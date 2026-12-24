@@ -217,7 +217,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectTemplateService, ProjectTemplateService>();
         services.AddScoped<ITemplateProjects, TemplateProjects>();
         services.AddScoped<ITaskTemplateService, TaskTemplateService>();
+        services.AddScoped<ITaskTemplateAccess, TaskTemplateAccess>();
+        services.AddScoped<ITemplateOffers, TemplateOffers>();
+        services.AddScoped<ITemplateReading, TemplateReading>();
+        services.AddScoped<ITemplateSaving, TemplateSaving>();
         services.AddScoped<ITemplateTasks, TemplateTasks>();
+        services.AddScoped<ITemplateCopies, TemplateCopies>();
+        services.AddScoped<ITasksAsTemplates, TasksAsTemplates>();
         services.AddScoped<IProjectHeadlines, ProjectHeadlines>();
         services.AddScoped<IGoalService, GoalService>();
         services.AddScoped<IGoalConnectionService, GoalConnectionService>();

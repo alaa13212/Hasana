@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224093304_KeepRemovedMyTaskSections";
+    public override string LastMigrationId => "20261224093921_HoldTemplateParts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -529,6 +529,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("task_id");
 
+                b.Property<long?>("TaskTemplateId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_template_id");
+
+                b.Property<long?>("TaskTemplateTaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_template_task_id");
+
                 b.Property<string>("Url")
                     .HasMaxLength(2000)
                     .HasColumnType("character varying(2000)")
@@ -570,9 +578,15 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("TaskId")
                     .HasDatabaseName("ix_attachments_task_id");
 
+                b.HasIndex("TaskTemplateId")
+                    .HasDatabaseName("ix_attachments_task_template_id");
+
+                b.HasIndex("TaskTemplateTaskId")
+                    .HasDatabaseName("ix_attachments_task_template_task_id");
+
                 b.ToTable("attachments", t =>
                     {
-                        t.HasCheckConstraint("ck_attachments_one_owner", "num_nonnulls(task_id, project_id, form_id) = 1");
+                        t.HasCheckConstraint("ck_attachments_one_owner", "num_nonnulls(task_id, project_id, form_id, task_template_id) = 1");
                     });
             });
 
@@ -5584,6 +5598,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("due_after");
 
+                b.Property<bool>("IsMilestone")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_milestone");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(500)
@@ -5602,6 +5620,26 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("task_template_id");
 
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Repeat", "Hasana.Domain.TaskTemplates.TaskTemplateTask.Repeat#TemplateRepeat", b1 =>
+                    {
+                        b1.Property<int>("Interval")
+                            .HasColumnType("integer")
+                            .HasColumnName("repeat_interval");
+
+                        b1.Property<int>("Kind")
+                            .HasColumnType("integer")
+                            .HasColumnName("repeat_kind");
+
+                        b1.Property<int>("Unit")
+                            .HasColumnType("integer")
+                            .HasColumnName("repeat_unit");
+
+                        b1.PrimitiveCollection<int[]>("Weekdays")
+                            .IsRequired()
+                            .HasColumnType("integer[]")
+                            .HasColumnName("repeat_weekdays");
+                    });
+
                 b.HasKey("Id")
                     .HasName("pk_task_template_tasks");
 
@@ -5615,6 +5653,121 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_task_template_tasks_task_template_id_position");
 
                 b.ToTable("task_template_tasks");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateDependency", b =>
+            {
+                b.Property<long>("BlockingTaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("blocking_task_id");
+
+                b.Property<long>("BlockedTaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("blocked_task_id");
+
+                b.Property<int>("Type")
+                    .HasColumnType("integer")
+                    .HasColumnName("type");
+
+                b.HasKey("BlockingTaskId", "BlockedTaskId")
+                    .HasName("pk_template_dependencies");
+
+                b.HasIndex("BlockedTaskId")
+                    .HasDatabaseName("ix_template_dependencies_blocked_task_id");
+
+                b.ToTable("template_dependencies");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateTaskField", b =>
+            {
+                b.Property<long>("TaskTemplateTaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_template_task_id");
+
+                b.Property<long>("CustomFieldId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("custom_field_id");
+
+                b.Property<decimal?>("Number")
+                    .HasColumnType("numeric")
+                    .HasColumnName("number");
+
+                b.Property<long?>("OptionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("option_id");
+
+                b.Property<string>("Text")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("text");
+
+                b.HasKey("TaskTemplateTaskId", "CustomFieldId")
+                    .HasName("pk_template_task_fields");
+
+                b.HasIndex("CustomFieldId")
+                    .HasDatabaseName("ix_template_task_fields_custom_field_id");
+
+                b.HasIndex("OptionId")
+                    .HasDatabaseName("ix_template_task_fields_option_id");
+
+                b.ToTable("template_task_fields");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateTaskFollower", b =>
+            {
+                b.Property<long>("TaskTemplateTaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_template_task_id");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.HasKey("TaskTemplateTaskId", "PersonId")
+                    .HasName("pk_template_task_followers");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_template_task_followers_person_id");
+
+                b.ToTable("template_task_followers");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateTaskProject", b =>
+            {
+                b.Property<long>("TaskTemplateTaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_template_task_id");
+
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.HasKey("TaskTemplateTaskId", "ProjectId")
+                    .HasName("pk_template_task_projects");
+
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_template_task_projects_project_id");
+
+                b.ToTable("template_task_projects");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateTaskTag", b =>
+            {
+                b.Property<long>("TaskTemplateTaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_template_task_id");
+
+                b.Property<long>("TagId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("tag_id");
+
+                b.HasKey("TaskTemplateTaskId", "TagId")
+                    .HasName("pk_template_task_tags");
+
+                b.HasIndex("TagId")
+                    .HasDatabaseName("ix_template_task_tags_tag_id");
+
+                b.ToTable("template_task_tags");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.AssignmentChange", b =>
@@ -7375,6 +7528,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_attachments_tasks_task_id");
 
+                b.HasOne("Hasana.Domain.TaskTemplates.TaskTemplate", "TaskTemplate")
+                    .WithMany()
+                    .HasForeignKey("TaskTemplateId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_attachments_task_templates_task_template_id");
+
+                b.HasOne("Hasana.Domain.TaskTemplates.TaskTemplateTask", "TaskTemplateTask")
+                    .WithMany("Attachments")
+                    .HasForeignKey("TaskTemplateTaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_attachments_task_template_tasks_task_template_task_id");
+
                 b.Navigation("AddedBy");
 
                 b.Navigation("Comment");
@@ -7394,6 +7559,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ReviewRound");
 
                 b.Navigation("Task");
+
+                b.Navigation("TaskTemplate");
+
+                b.Navigation("TaskTemplateTask");
             });
 
         modelBuilder.Entity("Hasana.Domain.Capacity.WeeklyCapacityOverride", b =>
@@ -9293,6 +9462,118 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("TaskTemplate");
             });
 
+        modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateDependency", b =>
+            {
+                b.HasOne("Hasana.Domain.TaskTemplates.TaskTemplateTask", "BlockedTask")
+                    .WithMany("BlockedBy")
+                    .HasForeignKey("BlockedTaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_template_dependencies_task_template_tasks_blocked_task_id");
+
+                b.HasOne("Hasana.Domain.TaskTemplates.TaskTemplateTask", "BlockingTask")
+                    .WithMany()
+                    .HasForeignKey("BlockingTaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_template_dependencies_task_template_tasks_blocking_task_id");
+
+                b.Navigation("BlockedTask");
+
+                b.Navigation("BlockingTask");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateTaskField", b =>
+            {
+                b.HasOne("Hasana.Domain.Tasks.CustomField", "CustomField")
+                    .WithMany()
+                    .HasForeignKey("CustomFieldId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_template_task_fields_custom_fields_custom_field_id");
+
+                b.HasOne("Hasana.Domain.Tasks.CustomFieldOption", "Option")
+                    .WithMany()
+                    .HasForeignKey("OptionId")
+                    .HasConstraintName("fk_template_task_fields_custom_field_options_option_id");
+
+                b.HasOne("Hasana.Domain.TaskTemplates.TaskTemplateTask", "TaskTemplateTask")
+                    .WithMany("Fields")
+                    .HasForeignKey("TaskTemplateTaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_template_task_fields_task_template_tasks_task_template_task");
+
+                b.Navigation("CustomField");
+
+                b.Navigation("Option");
+
+                b.Navigation("TaskTemplateTask");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateTaskFollower", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_template_task_followers_people_person_id");
+
+                b.HasOne("Hasana.Domain.TaskTemplates.TaskTemplateTask", "TaskTemplateTask")
+                    .WithMany("Followers")
+                    .HasForeignKey("TaskTemplateTaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_template_task_followers_task_template_tasks_task_template_t");
+
+                b.Navigation("Person");
+
+                b.Navigation("TaskTemplateTask");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateTaskProject", b =>
+            {
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_template_task_projects_projects_project_id");
+
+                b.HasOne("Hasana.Domain.TaskTemplates.TaskTemplateTask", "TaskTemplateTask")
+                    .WithMany("Projects")
+                    .HasForeignKey("TaskTemplateTaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_template_task_projects_task_template_tasks_task_template_ta");
+
+                b.Navigation("Project");
+
+                b.Navigation("TaskTemplateTask");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.TaskTemplates.TemplateTaskTag", b =>
+            {
+                b.HasOne("Hasana.Domain.Tasks.Tag", "Tag")
+                    .WithMany()
+                    .HasForeignKey("TagId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_template_task_tags_tags_tag_id");
+
+                b.HasOne("Hasana.Domain.TaskTemplates.TaskTemplateTask", "TaskTemplateTask")
+                    .WithMany("Tags")
+                    .HasForeignKey("TaskTemplateTaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_template_task_tags_task_template_tasks_task_template_task_id");
+
+                b.Navigation("Tag");
+
+                b.Navigation("TaskTemplateTask");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.AssignmentChange", b =>
             {
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
@@ -10088,6 +10369,21 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Hasana.Domain.TaskTemplates.TaskTemplate", b =>
             {
                 b.Navigation("Tasks");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.TaskTemplates.TaskTemplateTask", b =>
+            {
+                b.Navigation("Attachments");
+
+                b.Navigation("BlockedBy");
+
+                b.Navigation("Fields");
+
+                b.Navigation("Followers");
+
+                b.Navigation("Projects");
+
+                b.Navigation("Tags");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.CustomField", b =>

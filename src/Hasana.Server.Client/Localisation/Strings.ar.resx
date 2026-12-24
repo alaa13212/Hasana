@@ -8205,6 +8205,90 @@
   <data name="RemoveWithSubtasks" xml:space="preserve">
     <value>إزالة {0} ومهامها الفرعية</value>
   </data>
+  <data name="TemplateRepeatInTeam" xml:space="preserve">
+    <value>تتكرر المهمة داخل فريق هذا المشروع فقط. ولا تتكرر عند إسنادها إلى فريق آخر.</value>
+  </data>
+  <data name="TemplateAlsoIn" xml:space="preserve">
+    <value>في مشاريع أخرى أيضًا</value>
+  </data>
+  <data name="ChooseSubtask" xml:space="preserve">
+    <value>اختر مهمة فرعية</value>
+  </data>
+  <data name="TemplatePrivateProjectsZero" xml:space="preserve">
+    <value>ليست في أي مشروع خاص محجوب عنك</value>
+  </data>
+  <data name="TemplatePrivateProjectsOne" xml:space="preserve">
+    <value>وفي مشروع خاص واحد لا يمكنك رؤيته</value>
+  </data>
+  <data name="TemplatePrivateProjectsTwo" xml:space="preserve">
+    <value>وفي مشروعين خاصين لا يمكنك رؤيتهما</value>
+  </data>
+  <data name="TemplatePrivateProjectsFew" xml:space="preserve">
+    <value>وفي {0} مشاريع خاصة لا يمكنك رؤيتها</value>
+  </data>
+  <data name="TemplatePrivateProjectsMany" xml:space="preserve">
+    <value>وفي {0} مشروعًا خاصًا لا يمكنك رؤيتها</value>
+  </data>
+  <data name="TemplatePrivateProjectsOther" xml:space="preserve">
+    <value>وفي {0} مشروع خاص لا يمكنك رؤيتها</value>
+  </data>
+  <data name="TaskMadeInPart" xml:space="preserve">
+    <value>أُضيفت المهمة من دون ما يلي</value>
+  </data>
+  <data name="TemplateMadeInPart" xml:space="preserve">
+    <value>حُفظ القالب من دون ما يلي</value>
+  </data>
+  <data name="OpenTask" xml:space="preserve">
+    <value>فتح المهمة</value>
+  </data>
+  <data name="OpenTemplate" xml:space="preserve">
+    <value>فتح القالب</value>
+  </data>
+  <data name="LeftOutProjects" xml:space="preserve">
+    <value>لم تُضف إلى مشاريع لا يمكنك تعديلها: {0}</value>
+  </data>
+  <data name="LeftOutPrivateProjectsZero" xml:space="preserve">
+    <value>لم يُستبعد أي مشروع خاص</value>
+  </data>
+  <data name="LeftOutPrivateProjectsOne" xml:space="preserve">
+    <value>استُبعد مشروع خاص واحد</value>
+  </data>
+  <data name="LeftOutPrivateProjectsTwo" xml:space="preserve">
+    <value>استُبعد مشروعان خاصان</value>
+  </data>
+  <data name="LeftOutPrivateProjectsFew" xml:space="preserve">
+    <value>استُبعدت {0} مشاريع خاصة</value>
+  </data>
+  <data name="LeftOutPrivateProjectsMany" xml:space="preserve">
+    <value>استُبعد {0} مشروعًا خاصًا</value>
+  </data>
+  <data name="LeftOutPrivateProjectsOther" xml:space="preserve">
+    <value>استُبعد {0} مشروع خاص</value>
+  </data>
+  <data name="LeftOutFields" xml:space="preserve">
+    <value>حقول ليست في المشروع، أو ليس فيها الخيار المحدد: {0}</value>
+  </data>
+  <data name="LeftOutTags" xml:space="preserve">
+    <value>وسوم ليست في المشروع: {0}</value>
+  </data>
+  <data name="LeftOutFiles" xml:space="preserve">
+    <value>ملفات ما زالت قيد الفحص أو حُظرت: {0}</value>
+  </data>
+  <data name="LeftOutMilestones" xml:space="preserve">
+    <value>لم تعد معالم لأن قائمة الأعمال المؤجلة لا معالم فيها: {0}</value>
+  </data>
+  <data name="CopyToProject" xml:space="preserve">
+    <value>نسخ إلى مشروع</value>
+  </data>
+  <data name="CopyTemplate" xml:space="preserve">
+    <value>نسخ القالب</value>
+  </data>
+  <data name="CopyTaskTemplateHint" xml:space="preserve">
+    <value>تُطابَق الحقول بالاسم. وما لا يوجد في المشروع يُستبعد، ونخبرك به.</value>
+  </data>
+  <data name="SaveTaskAsTemplateHint" xml:space="preserve">
+    <value>يأخذ القالب المهمة مع كل مهامها الفرعية كعمل مفتوح. تُحسب التواريخ من تاريخ البدء، أو من يوم إنشاء المهمة. ولا تُنقل التعليقات والمراجعات والقرارات والسجل.</value>
+  </data>
   <data name="AddTemplateSubtask" xml:space="preserve">
     <value>إضافة مهمة فرعية</value>
   </data>

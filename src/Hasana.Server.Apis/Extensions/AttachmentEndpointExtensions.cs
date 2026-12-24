@@ -90,12 +90,13 @@ public static class AttachmentEndpointExtensions
         return media.IsSvg ? SecurityHeaderValues.SANDBOXED_PICTURE : SHOWN_POLICY;
     }
 
-    /// <summary>The place the query names; null when it names no task, project or Form.</summary>
+    /// <summary>The place the query names; null when it names no task, project, Form or Task template.</summary>
     private static AttachmentPlace? PlaceOf(IQueryCollection query)
     {
         long? projectId = long.TryParse(query[AttachmentRoutes.PROJECT_PARAMETER], out long project) ? project : null;
         long? formId = long.TryParse(query[AttachmentRoutes.FORM_PARAMETER], out long form) ? form : null;
-        if (!long.TryParse(query[AttachmentRoutes.TASK_PARAMETER], out long taskId) && projectId is null && formId is null)
+        long? templateId = long.TryParse(query[AttachmentRoutes.TASK_TEMPLATE_PARAMETER], out long template) ? template : null;
+        if (!long.TryParse(query[AttachmentRoutes.TASK_PARAMETER], out long taskId) && projectId is null && formId is null && templateId is null)
             return null;
 
         return new AttachmentPlace
@@ -104,6 +105,7 @@ public static class AttachmentEndpointExtensions
             ProjectId = projectId,
             RecordedDecisionId = long.TryParse(query[AttachmentRoutes.RECORDED_DECISION_PARAMETER], out long recordedDecisionId) ? recordedDecisionId : null,
             FormId = formId,
+            TaskTemplateId = templateId,
             IsForComment = bool.TryParse(query[AttachmentRoutes.COMMENT_PARAMETER], out bool isForComment) && isForComment,
             DeliverableId = long.TryParse(query[AttachmentRoutes.DELIVERABLE_PARAMETER], out long deliverableId) ? deliverableId : null,
             DecisionRequestId = long.TryParse(query[AttachmentRoutes.DECISION_PARAMETER], out long decisionId) ? decisionId : null,

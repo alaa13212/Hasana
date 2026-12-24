@@ -2,13 +2,13 @@ namespace Hasana.Application.Attachments;
 
 /// <summary>
 ///     Where an attachment goes: on the task itself unless it is for a comment not posted yet, or names a deliverable or a Decision
-///     request, whose current round it goes on. One that names a project is a Key resource of it, or goes on the Recorded decision of it
-///     that it names, and names nothing else. One that names a Form is for answers to it the caller has not sent yet, and names nothing else.
+///     request, whose current round it goes on. One that names a project, a Form or a Task template goes there and names nothing else.
 /// </summary>
 public sealed class AttachmentPlace
 {
     public long TaskId { get; set; }
 
+    /// <summary>The project it is a Key resource of, or whose Recorded decision it goes on.</summary>
     public long? ProjectId { get; set; }
 
     /// <summary>The Recorded decision of <see cref="ProjectId" /> it goes on; null for a Key resource.</summary>
@@ -19,6 +19,9 @@ public sealed class AttachmentPlace
 
     /// <summary>The Form whose answers, not sent yet, it goes in.</summary>
     public long? FormId { get; set; }
+
+    /// <summary>The Task template it goes on once the caller saves that with it.</summary>
+    public long? TaskTemplateId { get; set; }
 
     public long? DeliverableId { get; set; }
 

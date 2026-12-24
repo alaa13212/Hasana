@@ -1,0 +1,76 @@
+@using System.Globalization
+@using Hasana.Application.People
+@using Hasana.Application.TaskTemplates
+@using Hasana.Application.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (HasAny)
+{
+    <dl class="template-parts-view">
+        @foreach (TaskFieldView field in Task.Fields)
+        {
+            <div @key="field.FieldId">
+                <dt><UserText Text="@field.Name"/></dt>
+                <dd><UserText Text="@(field.ReadAs(CultureInfo.CurrentCulture) ?? string.Empty)"/></dd>
+            </div>
+        }
+        @if (Task.Tags.Count > 0)
+        {
+            <div>
+                <dt>@Localizer["Tags"]</dt>
+                <dd class="flex flex-wrap gap-2">
+                    @foreach (TagSummary tag in Task.Tags)
+                    {
+                        <TagChip @key="tag.Id" Name="@tag.Name" Colour="tag.Colour"/>
+                    }
+                </dd>
+            </div>
+        }
+        @if (Task.Followers.Count > 0)
+        {
+            <div>
+                <dt>@Localizer["Followers"]</dt>
+                <dd><UserTextList Texts="Task.Followers.Select(follower => follower.Name).ToList()"/></dd>
+            </div>
+        }
+        @if (Task.Projects.Count + Task.PrivateProjectCount > 0)
+        {
+            <div>
+                <dt>@Localizer["TemplateAlsoIn"]</dt>
+                <dd>
+                    <UserTextList Texts="Task.Projects.Select(project => project.Name).ToList()"/>
+                    @if (Task.PrivateProjectCount > 0)
+                    {
+                        <span class="text-muted">@Localizer["TemplatePrivateProjects".PluralKey(Task.PrivateProjectCount), Task.PrivateProjectCount]</span>
+                    }
+                </dd>
+            </div>
+        }
+        @if (Task.BlockedBy.Count > 0)
+        {
+            <div>
+                <dt>@Localizer["DependencyDirectionBlockedBy"]</dt>
+                <dd class="flex flex-col gap-1">
+                    @foreach (TemplateTaskDependency link in Task.BlockedBy)
+                    {
+                        <span @key="link.BlockingKey" class="template-link"><span class="min-w-0 wrap-anywhere"><UserText Text="@Template.Tasks.Single(other => other.Id == link.BlockingKey).Name"/></span><DependencyTypePicker Id="@($"template-link-{Task.Id}-{link.BlockingKey}")" Type="link.Type"/></span>
+                    }
+                </dd>
+            </div>
+        }
+    </dl>
+}
+<AttachmentList Id="@($"template-files-{Task.Id}")" Items="Task.Files" IsReadOnly="true"/>
+
+@code {
+    /// <summary>The Task template the task is of.</summary>
+    [Parameter, EditorRequired]
+    public TaskTemplateDetail Template { get; set; } = null!;
+
+    /// <summary>The task whose fields, tags, Followers, other projects, dependencies and attachments are shown.</summary>
+    [Parameter, EditorRequired]
+    public TemplateTaskView Task { get; set; } = null!;
+
+    private bool HasAny => Task.Fields.Count + Task.Tags.Count + Task.Followers.Count + Task.Projects.Count + Task.PrivateProjectCount + Task.BlockedBy.Count > 0;
+}

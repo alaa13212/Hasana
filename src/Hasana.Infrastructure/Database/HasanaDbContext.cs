@@ -133,6 +133,16 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TaskTemplateTask> TaskTemplateTasks => Set<TaskTemplateTask>();
 
+    public DbSet<TemplateDependency> TemplateDependencies => Set<TemplateDependency>();
+
+    public DbSet<TemplateTaskField> TemplateTaskFields => Set<TemplateTaskField>();
+
+    public DbSet<TemplateTaskFollower> TemplateTaskFollowers => Set<TemplateTaskFollower>();
+
+    public DbSet<TemplateTaskProject> TemplateTaskProjects => Set<TemplateTaskProject>();
+
+    public DbSet<TemplateTaskTag> TemplateTaskTags => Set<TemplateTaskTag>();
+
     public DbSet<Goal> Goals => Set<Goal>();
 
     public DbSet<GoalActivity> GoalActivities => Set<GoalActivity>();

@@ -1,0 +1,71 @@
+@using Hasana.Application.TaskTemplates
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<Modal Id="@Id" Title="@Title" OnClosed="OnClosed">
+    <ul id="@($"{Id}-parts")" class="template-omissions">
+        @foreach ((string key, IReadOnlyList<string> names) in Named.Where(part => part.Names.Count > 0))
+        {
+            <li @key="key">@Localizer.WithUserText(key, new ListedText(names))</li>
+        }
+        @if (_leftOut.PrivateProjectCount > 0)
+        {
+            <li>@Localizer["LeftOutPrivateProjects".PluralKey(_leftOut.PrivateProjectCount), _leftOut.PrivateProjectCount]</li>
+        }
+    </ul>
+    <div class="flex justify-end">
+        <ActionButton Id="@($"{Id}-open-made")" Class="btn-primary btn-sm" Text="@OpenText" OnClick="OpenMadeAsync"/>
+    </div>
+</Modal>
+
+@code {
+    private TemplateLeftOut _leftOut = new();
+
+    /// <summary>The dialog's element id, which the ids of its parts start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What was made without everything it was made from.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>The words on the button that opens what was made.</summary>
+    [Parameter, EditorRequired]
+    public string OpenText { get; set; } = string.Empty;
+
+    /// <summary>Opens what was made.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnOpen { get; set; }
+
+    /// <summary>Runs when the dialog closes, before <see cref="OnOpen" /> when the person opens what was made.</summary>
+    [Parameter]
+    public EventCallback OnClosed { get; set; }
+
+    private IReadOnlyList<(string Key, IReadOnlyList<string> Names)> Named =>
+    [
+        ("LeftOutProjects", _leftOut.Projects), ("LeftOutMembers", _leftOut.Followers), ("LeftOutFields", _leftOut.Fields), ("LeftOutTags", _leftOut.Tags),
+        ("LeftOutFiles", _leftOut.Files), ("LeftOutMilestones", _leftOut.Milestones),
+    ];
+
+    /// <summary>Opens what was made at once when nothing was left out, else says first what was.</summary>
+    public async Task TellAsync(TemplateLeftOut leftOut)
+    {
+        if (leftOut.IsNothing)
+        {
+            await OnOpen.InvokeAsync();
+            return;
+        }
+
+        _leftOut = leftOut;
+        StateHasChanged();
+        await Elements.ShowDialogAsync(Id);
+    }
+
+    private async Task OpenMadeAsync()
+    {
+        await Elements.CloseDialogAsync(Id);
+        await OnOpen.InvokeAsync();
+    }
+}

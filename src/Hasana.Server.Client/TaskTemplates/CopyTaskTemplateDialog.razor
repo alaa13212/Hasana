@@ -1,0 +1,44 @@
+@using Hasana.Application.Projects
+@using Hasana.Application.TaskTemplates
+@using Hasana.Application.Teams
+@using Hasana.Server.Client.Extensions
+@inject ITaskTemplateService Templates
+@inject IProjectService ProjectService
+@inject ITeamService TeamService
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_projects.Count > 0)
+{
+    <FormDialog Id="copy-task-template" Title="@Localizer["CopyToProject"]" SubmitText="@Localizer["CopyTemplate"]" ButtonIcon="IconName.Copy" Model="_form" Send="CopyAsync" OnAccepted="() => _leftOut.TellAsync(_saved.LeftOut)">
+        <OptionField TValue="long?" Id="copy-task-template-project" Label="@Localizer["TaskProject"]" Items="ProjectIds" ItemText="ProjectText" @bind-Value="_form.ProjectId"/>
+        <p id="copy-task-template-hint" class="field-hint">@Localizer["CopyTaskTemplateHint"]</p>
+    </FormDialog>
+    <LeftOutDialog @ref="_leftOut" Id="copy-left-out" Title="@Localizer["TemplateMadeInPart"]" OpenText="@Localizer["OpenTemplate"]" OnOpen="OpenCopy"/>
+}
+
+@code {
+    private readonly CopyTaskTemplateForm _form = new();
+    private IReadOnlyList<ProjectSummary> _projects = [];
+    private SavedTaskTemplate _saved = null!;
+    private LeftOutDialog _leftOut = null!;
+
+    /// <summary>The Task template to copy.</summary>
+    [Parameter, EditorRequired]
+    public TaskTemplateDetail Template { get; set; } = null!;
+
+    /// <summary>No project yet, then each the person may change but the template's own.</summary>
+    private IReadOnlyList<long?> ProjectIds => [null, .. _projects.Select(project => (long?)project.Id)];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _form.TemplateId = Template.Id;
+        _projects = (await ProjectService.GetWorkedProjectsAsync(TeamService)).Where(project => project.Id != Template.Project.Id).ToList();
+    }
+
+    private async Task CopyAsync(CopyTaskTemplateForm form) => _saved = await Templates.CopyTemplateAsync(form, CancellationToken.None);
+
+    private void OpenCopy() => Navigation.NavigateTo(ProjectLink.TaskTemplatePathOf(_form.ProjectId!.Value, _saved.TemplateId));
+
+    private string ProjectText(long? projectId) => _projects.FirstOrDefault(project => project.Id == projectId)?.Name ?? Localizer["ChooseProject"];
+}

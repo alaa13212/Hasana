@@ -140,7 +140,8 @@ internal sealed class TaskHands(
         DateTimeOffset now = clock.GetUtcNow();
         long[] receivingIds = given.Where(task => task.Placement.AssigneeId is null).Select(task => task.Placement.TeamId).Distinct().ToArray();
         Dictionary<long, string> names = await db.Teams.Where(team => receivingIds.Contains(team.Id)).ToDictionaryAsync(team => team.Id, team => team.Name, cancellationToken);
-        await notices.ProducePlacedAsync(given, cancellationToken);
+        Dictionary<TaskItem, long?> assigneeIds = given.ToDictionary(task => task.Task, task => task.Placement.AssigneeId);
+        await notices.ProducePlacedAsync(given.Where(IsTold).ToList(), cancellationToken);
         foreach ((TaskItem task, AssignmentPlacement placement) in given)
         {
             db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = placement.AssigneeId ?? callerId });
@@ -148,12 +149,16 @@ internal sealed class TaskHands(
                 ? new ActivityChange(ActivityKind.Assigned, TargetId: assigneeId) { AssigneeTeamId = placement.TeamId }
                 : new ActivityChange(ActivityKind.AssignedToTeam, To: names[placement.TeamId], TargetId: placement.TeamId) { AssigneeTeamId = placement.TeamId });
             task.Place(placement, now);
-            if (placement.AssigneeId is not null)
+            if (!task.IsInIntake)
                 continue;
 
             task.RequesterId = callerId;
             activity.RecordStartMoved(task, task.EnterIntake(now));
         }
+
+        bool IsTold(PlacedTask placed) => placed.Placement.AssigneeId is { } assigneeId
+            ? placed.Task.Parent is not { } parent || assigneeIds.GetValueOrDefault(parent) != assigneeId
+            : !placed.Task.IsMilestone;
     }
 
     public Task ChangeAsync(TaskHandIntentionBase intention, CancellationToken cancellationToken) =>

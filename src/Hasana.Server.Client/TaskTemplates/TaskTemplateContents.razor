@@ -26,14 +26,16 @@
     [Parameter, EditorRequired]
     public TaskTemplateDetail Template { get; set; } = null!;
 
-    /// <summary>A task's name, whom it is given to, its dates and its description.</summary>
+    /// <summary>A task's name, whom it is given to, its dates, its description and everything else it holds.</summary>
     private RenderFragment TaskView(TemplateTaskView task) =>
         @<div class="template-task-view">
-            <UserText Text="@task.Name" Class="font-medium wrap-anywhere"/>
-            <TemplateTaskFacts Assignee="task.Assignee" PersonName="@task.PersonName" TeamName="@task.TeamName" IsGone="task.IsPersonGone" StartAfter="task.StartAfter" DueAfter="task.DueAfter"/>
+            <span class="font-medium wrap-anywhere"><UserText Text="@task.Name"/></span>
+            <TemplateTaskFacts Assignee="task.Assignee" PersonName="@task.PersonName" TeamName="@task.TeamName" IsGone="task.IsPersonGone" StartAfter="task.StartAfter" DueAfter="task.DueAfter"
+                               IsMilestone="task.IsMilestone" Repeat="task.Repeat"/>
             @if (task.DescriptionHtml.Length > 0)
             {
                 <RichTextView Html="@task.DescriptionHtml" EmptyText="" class="rich-text"/>
             }
+            <TemplateTaskPartsView Template="Template" Task="task"/>
         </div>;
 }

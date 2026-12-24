@@ -1,0 +1,110 @@
+@implements IAsyncDisposable
+@using Hasana.Application.Attachments
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.SignIn
+@using Hasana.Application.TaskTemplates
+@using Hasana.Domain.Attachments
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Drafts
+@using Hasana.Server.Client.LiveUpdates
+@inject IAttachmentService Attachments
+@inject IChangeFeed LiveFeed
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@($"{Id}-files")" class="flex flex-col gap-1" role="group" aria-label="@Localizer["Attachments"]">
+    <span class="label" aria-hidden="true">@Localizer["Attachments"]</span>
+    <div class="flex flex-col gap-2">
+        @if (Task.Files.Count > 0)
+        {
+            <ul class="flex flex-wrap gap-2">
+                @foreach (TemplateFile file in Task.Files)
+                {
+                    <AttachmentChip @key="file" Id="@(file.AttachmentId is { } fileId ? $"{Id}-file-{fileId}" : null)" Name="@(file.Name.Length > 0 ? file.Name : file.Url!)" AttachmentId="file.AttachmentId" Blocked="BlockOf(file)"
+                                    OnRemove="() => TakeOffAsync(file)"/>
+                }
+            </ul>
+        }
+        <AttachmentAdder Id="@($"{Id}-attach")" Place="new AttachmentPlace { TaskTemplateId = Template.Id }" DialogSection="@SectionOf(Id)" SendLink="AddLinkAsync" OnSending="Wait" OnSent="Add" OnChanged="ReadScansAsync"/>
+    </div>
+    <FieldMessages Id="@($"{Id}-files-refusal")" Field="FilesField"/>
+</div>
+
+@code {
+    private UnsentFiles _uploads = null!;
+    private LiveWatches? _drafts;
+
+    /// <summary>The element id of the task's fields, which the ids of the parts start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The answers about the task, whose files the field changes.</summary>
+    [Parameter, EditorRequired]
+    public TemplateTaskForm Task { get; set; } = null!;
+
+    /// <summary>The template as it was read, whose own files stay until it is saved.</summary>
+    [Parameter, EditorRequired]
+    public TaskTemplateDetail Template { get; set; } = null!;
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    private FieldIdentifier FilesField => FieldIdentifier.Create(() => Task.Files);
+
+    private IEnumerable<AttachmentView> SavedFiles => Template.Tasks.SelectMany(task => task.Files);
+
+    /// <summary>The section outlet outside the form that the dialog for a link stands in, for the task whose fields have <paramref name="id" />.</summary>
+    public static string SectionOf(string id) => $"{id}-dialogs";
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_drafts is not null)
+            await _drafts.DisposeAsync();
+    }
+
+    protected override async System.Threading.Tasks.Task OnInitializedAsync()
+    {
+        _uploads = new UnsentFiles(Attachments);
+        if (Me is { } me)
+        {
+            _drafts = new LiveWatches(LiveFeed);
+            await _drafts.AddAsync(new LiveItem(LiveItemKind.Drafts, me.Id), EventCallback.Factory.Create(this, ReadScansAsync));
+        }
+
+        await ReadScansAsync();
+    }
+
+    /// <summary>Why <paramref name="file" /> cannot be opened; null when it can.</summary>
+    private ScanState? BlockOf(TemplateFile file) => SavedFiles.FirstOrDefault(saved => saved.Id == file.AttachmentId) is { } known
+        ? known.Scan == ScanState.Ready ? null : known.Scan
+        : file.AttachmentId is { } uploadedId ? _uploads.BlockOf(uploadedId) : null;
+
+    private bool IsSaved(TemplateFile file) => SavedFiles.Any(saved => saved.Id == file.AttachmentId);
+
+    private System.Threading.Tasks.Task ReadScansAsync() => _uploads.ReadScansAsync(Task.Files.Where(file => file.AttachmentId is not null && !IsSaved(file)).Select(file => file.AttachmentId!.Value));
+
+    private void Wait(bool isSending)
+    {
+        Task.IsUploading = isSending;
+        EditContext.NotifyFieldChanged(FilesField);
+    }
+
+    private void Add(SentFile file) => Task.Files.Add(new TemplateFile(file.Name, file.Id));
+
+    private System.Threading.Tasks.Task AddLinkAsync(NewLinkForm link)
+    {
+        Task.Files.Add(new TemplateFile(link.Name, Url: link.Url));
+        return System.Threading.Tasks.Task.CompletedTask;
+    }
+
+    /// <summary>Takes a file or link off the task, and forgets a file the template does not hold yet.</summary>
+    private async System.Threading.Tasks.Task TakeOffAsync(TemplateFile file)
+    {
+        Task.Files.Remove(file);
+        EditContext.NotifyFieldChanged(FilesField);
+        if (file.AttachmentId is { } fileId && !IsSaved(file))
+            await _uploads.ForgetAsync(fileId);
+    }
+}

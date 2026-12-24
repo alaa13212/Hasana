@@ -1,6 +1,7 @@
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Application.Templates;
+using Hasana.Domain.Projects;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -10,9 +11,15 @@ internal static class TaskTemplateAnswers
     public const long TRAILER = 91;
     public const long HIRE = 92;
 
+    /// <summary>The ids of the tasks of the trailer's template.</summary>
+    public const long TASK = 911;
+    public const long SHOTS = 912;
+    public const long ORDER = 913;
+    public const long SOUND = 914;
+
     public static readonly DateTimeOffset CHANGED = new(2026, 12, 5, 9, 0, 0, TimeSpan.Zero);
 
-    public static readonly TaskTemplateProject PROJECT = new(DefaultServerAnswers.LAUNCH, "Launch", DefaultServerAnswers.CHARACTERS, "الشخصيات");
+    public static readonly TaskTemplateProject PROJECT = new(DefaultServerAnswers.LAUNCH, "Launch", DefaultServerAnswers.CHARACTERS, "الشخصيات", ProjectKind.Delivery);
 
     public static readonly ProjectTaskTemplates TEMPLATES = new(PROJECT, true, [new TaskTemplateSummary(TRAILER, "مقطع دعائي", "Cut the trailer", 3), new TaskTemplateSummary(HIRE, "Hire", "Hire", 0)]);
 
@@ -31,19 +38,20 @@ internal static class TaskTemplateAnswers
         Project = PROJECT,
         Tasks =
         [
-            Named("Cut the trailer", 0) with { Assignee = TemplateAssignee.USER, StartAfter = 0, DueAfter = 5, Description = "Use **new** shots", DescriptionHtml = "<p>Use <strong>new</strong> shots</p>" },
-            Named("Pick shots", 1) with { Assignee = TemplateAssignee.Person(DefaultServerAnswers.HUDA.Id, DefaultServerAnswers.CHARACTERS), PersonName = DefaultServerAnswers.HUDA.Name, TeamName = "الشخصيات", DueAfter = 1 },
-            Named("ترتيب اللقطات", 2) with { Assignee = TemplateAssignee.Team(DefaultServerAnswers.ART), TeamName = "Art", DueAfter = 0 },
-            Named("Mix sound", 1) with { Assignee = TemplateAssignee.Person(99, DefaultServerAnswers.ART), PersonName = "Omar Haddad", TeamName = "Art", IsPersonGone = true },
+            Named((TASK, "Cut the trailer"), 0) with { Assignee = TemplateAssignee.USER, StartAfter = 0, DueAfter = 5, Description = "Use **new** shots", DescriptionHtml = "<p>Use <strong>new</strong> shots</p>" },
+            Named((SHOTS, "Pick shots"), 1) with { Assignee = TemplateAssignee.Person(DefaultServerAnswers.HUDA.Id, DefaultServerAnswers.CHARACTERS), PersonName = DefaultServerAnswers.HUDA.Name, TeamName = "الشخصيات", DueAfter = 1 },
+            Named((ORDER, "ترتيب اللقطات"), 2) with { Assignee = TemplateAssignee.Team(DefaultServerAnswers.ART), TeamName = "Art", DueAfter = 0 },
+            Named((SOUND, "Mix sound"), 1) with { Assignee = TemplateAssignee.Person(99, DefaultServerAnswers.ART), PersonName = "Omar Haddad", TeamName = "Art", IsPersonGone = true },
         ],
         CanChange = true,
         LastChange = new TemplateChange("Sara", CHANGED, false),
     };
 
-    private static TemplateTaskView Named(string name, int depth) => new()
+    private static TemplateTaskView Named((long Id, string Name) task, int depth) => new()
     {
+        Id = task.Id,
         Depth = depth,
-        Name = name,
+        Name = task.Name,
         Description = string.Empty,
         DescriptionHtml = string.Empty,
         StartAfter = null,
@@ -52,5 +60,14 @@ internal static class TaskTemplateAnswers
         PersonName = null,
         TeamName = null,
         IsPersonGone = false,
+        IsMilestone = false,
+        Repeat = null,
+        Fields = [],
+        Tags = [],
+        Followers = [],
+        Projects = [],
+        PrivateProjectCount = 0,
+        Files = [],
+        BlockedBy = [],
     };
 }

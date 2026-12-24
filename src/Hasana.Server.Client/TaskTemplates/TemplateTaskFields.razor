@@ -1,3 +1,4 @@
+@inherits TemplateTaskFieldsBase
 @using Hasana.Application.TaskTemplates
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.TaskTemplates
@@ -7,8 +8,8 @@
 <div id="@($"{Id}-fields")" class="template-task-fields" role="group" aria-label="@Localizer["DetailsOf", Name.Isolated()]">
     <div class="template-assignee">
         <span class="label" aria-hidden="true">@Localizer["Assignee"]</span>
-        <PropertyPicker TValue="TemplateAssignee?" Id="@($"{Id}-assignee")" Label="@Localizer["Assignee"]" ButtonLabel="@AssigneeLabel" Items="Assignees.ChoicesWith(Task.Assignee)" ItemText="TextOf" GroupText="GroupOf"
-                        SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" IsReading="IsReading" Value="Current" ValueChanged="Assign">
+        <PropertyPicker TValue="TemplateAssignee?" Id="@($"{Id}-assignee")" Label="@Localizer["Assignee"]" ButtonLabel="@AssigneeLabel" Items="Choices.Assignees.ChoicesWith(Task.Assignee)" ItemText="TextOf" GroupText="GroupOf"
+                        SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" IsReading="Choices.IsReading" Value="Current" ValueChanged="Assign">
             <Leading Context="choice">
                 @if (choice is { PersonId: { } personId })
                 {
@@ -22,51 +23,53 @@
         </PropertyPicker>
     </div>
     <FieldMessages Id="@($"{Id}-assignee-refusal")" Field="AssigneeField"/>
-    @if (Assignees.IsGone(Task.Assignee) && EditContext.IsValid(AssigneeField))
+    @if (Choices.Assignees.IsGone(Task.Assignee) && EditContext.IsValid(AssigneeField))
     {
         <p id="@($"{Id}-gone")" class="text-warning text-sm" role="status">@Localizer.WithUserText("TemplatePersonGone", TextOf(Task.Assignee))</p>
     }
-    <div class="template-days">
-        <div>
-            <NumberField TValue="int?" Id="@($"{Id}-start")" Label="@Localizer["TemplateStartAfter"]" Min="0" UnreadableMessage="@Localizer["RefusalInvalidTemplateDays"]" @bind-Value="Task.StartAfter"/>
-        </div>
+    <div class="template-grid">
+        @if (!Task.IsMilestone)
+        {
+            <div>
+                <NumberField TValue="int?" Id="@($"{Id}-start")" Label="@Localizer["TemplateStartAfter"]" Min="0" UnreadableMessage="@Localizer["RefusalInvalidTemplateDays"]" @bind-Value="Task.StartAfter"/>
+            </div>
+        }
         <div>
             <NumberField TValue="int?" Id="@($"{Id}-due")" Label="@Localizer["TemplateDueAfter"]" Min="0" UnreadableMessage="@Localizer["RefusalInvalidTemplateDays"]" @bind-Value="Task.DueAfter"
-                         @bind-Value:after="CheckStart"/>
+                         @bind-Value:after="CheckDue"/>
         </div>
     </div>
     <p class="field-hint">@Localizer["TemplateDaysHint"]</p>
-    @if (Assignees.IsOtherTeam(Task.Assignee) && Task.DueAfter is not null)
+    @if (Choices.Assignees.IsOtherTeam(Task.Assignee) && Task.DueAfter is not null)
     {
         <p id="@($"{Id}-requested")" class="field-hint">@Localizer["TemplateForOtherTeam"]</p>
     }
     else if (Task.Assignee == TemplateAssignee.USER && Task.DueAfter is not null)
     {
-        <p id="@($"{Id}-requested")" class="field-hint">@Localizer.WithUserText("TemplateForOutsider", Assignees.Template.Project.TeamName)</p>
+        <p id="@($"{Id}-requested")" class="field-hint">@Localizer.WithUserText("TemplateForOutsider", Choices.Assignees.Template.Project.TeamName)</p>
     }
-    <RichTextField Id="@($"{Id}-description")" Label="@Localizer["Description"]" CanMention="true" MentionProjectId="Assignees.Template.Project.Id" @bind-Value="Task.Description"/>
+    @if (Choices.CanHoldMilestones || Task.IsMilestone)
+    {
+        <ToggleField Id="@($"{Id}-milestone")" Label="@Localizer["Milestone"]" @bind-Value="Task.IsMilestone" @bind-Value:after="ClearStart"/>
+    }
+    @if (Task.DueAfter is not null)
+    {
+        <div class="template-grid template-repeat">
+            <RepeatFields Id="@($"{Id}-repeat")" Label="@Localizer["Repeat"]" Answer="Task.Repeat"/>
+        </div>
+        @if (Task.Repeat.Kind is not null && (Choices.Assignees.IsOtherTeam(Task.Assignee) || Task.Assignee == TemplateAssignee.USER))
+        {
+            <p id="@($"{Id}-no-repeat")" class="field-hint">@Localizer["TemplateRepeatInTeam"]</p>
+        }
+    }
+    <RichTextField Id="@($"{Id}-description")" Label="@Localizer["Description"]" CanMention="true" MentionProjectId="Choices.Assignees.Template.Project.Id" @bind-Value="Task.Description"/>
+    <TemplateTaskParts Id="@Id" Task="Task" Choices="Choices"/>
 </div>
 
 @code {
-    /// <summary>The element id the ids of the fields start with.</summary>
-    [Parameter, EditorRequired]
-    public string Id { get; set; } = string.Empty;
-
     /// <summary>What the fields call the task.</summary>
     [Parameter, EditorRequired]
     public string Name { get; set; } = string.Empty;
-
-    /// <summary>The answers about one task of the template, which the fields change.</summary>
-    [Parameter, EditorRequired]
-    public TemplateTaskForm Task { get; set; } = null!;
-
-    /// <summary>Whom the task can go to.</summary>
-    [Parameter, EditorRequired]
-    public TemplateAssignees Assignees { get; set; } = null!;
-
-    /// <summary>Whether the teams and their people are still being read.</summary>
-    [Parameter]
-    public bool IsReading { get; set; }
 
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;
@@ -81,12 +84,12 @@
     {
         null => Localizer["Unassigned"],
         { Kind: TemplateAssigneeKind.User } => Localizer["WhoeverUsesTemplate"],
-        { Kind: TemplateAssigneeKind.Team } team => Localizer.OptionText(new OptionWords("TeamAsAssignee", Assignees.TeamNameOf(team) ?? string.Empty)),
-        { } person => Assignees.PersonNameOf(person) ?? string.Empty,
+        { Kind: TemplateAssigneeKind.Team } team => Localizer.OptionText(new OptionWords("TeamAsAssignee", Choices.Assignees.TeamNameOf(team) ?? string.Empty)),
+        { } person => Choices.Assignees.PersonNameOf(person) ?? string.Empty,
     };
 
     /// <summary>The team a team and its people are listed under; null for a choice outside the teams.</summary>
-    private string? GroupOf(TemplateAssignee? choice) => choice is { } picked ? Assignees.TeamNameOf(picked) : null;
+    private string? GroupOf(TemplateAssignee? choice) => choice is { } picked ? Choices.Assignees.TeamNameOf(picked) : null;
 
     private void Assign(TemplateAssignee? choice)
     {
@@ -94,6 +97,19 @@
         EditContext.NotifyFieldChanged(AssigneeField);
     }
 
-    /// <summary>Clears what the Start date was refused for with the earlier Due date.</summary>
-    private void CheckStart() => EditContext.NotifyFieldChanged(FieldIdentifier.Create(() => Task.StartAfter));
+    /// <summary>Clears what the Start date was refused for with the earlier Due date, and the Repeat of a task left without one.</summary>
+    private void CheckDue()
+    {
+        if (Task.DueAfter is null)
+            Task.Repeat.Kind = null;
+
+        EditContext.NotifyFieldChanged(FieldIdentifier.Create(() => Task.StartAfter));
+    }
+
+    /// <summary>Clears the Start date of a task made a Milestone, which has one date.</summary>
+    private void ClearStart()
+    {
+        if (Task.IsMilestone)
+            Task.StartAfter = null;
+    }
 }

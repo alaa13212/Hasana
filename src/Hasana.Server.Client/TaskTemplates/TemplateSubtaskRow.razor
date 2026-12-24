@@ -23,12 +23,12 @@
     <FieldMessages Id="@RefusalId" Field="FieldIdentifier.Create(() => Task.Name)"/>
     @if (IsOpen)
     {
-        <TemplateTaskFields Id="@Id" Name="@Name" Task="Task" Assignees="Assignees" IsReading="IsReading"/>
+        <TemplateTaskFields Id="@Id" Name="@Name" Task="Task" Choices="Choices"/>
     }
     else
     {
-        <TemplateTaskFacts Assignee="Task.Assignee" PersonName="@Assignees.PersonNameOf(Task.Assignee)" TeamName="@Assignees.TeamNameOf(Task.Assignee)" IsGone="Assignees.IsGone(Task.Assignee)"
-                           StartAfter="Task.StartAfter" DueAfter="Task.DueAfter"/>
+        <TemplateTaskFacts Assignee="Task.Assignee" PersonName="@Choices.Assignees.PersonNameOf(Task.Assignee)" TeamName="@Choices.Assignees.TeamNameOf(Task.Assignee)" IsGone="Choices.Assignees.IsGone(Task.Assignee)"
+                           StartAfter="Task.StartAfter" DueAfter="Task.DueAfter" IsMilestone="Task.IsMilestone" Repeat="WholeRepeat"/>
     }
 </li>
 
@@ -50,15 +50,11 @@
     [Parameter, EditorRequired]
     public TemplateOutline Outline { get; set; } = null!;
 
-    /// <summary>Whom the subtask can go to.</summary>
+    /// <summary>What the subtask can be given.</summary>
     [Parameter, EditorRequired]
-    public TemplateAssignees Assignees { get; set; } = null!;
+    public TemplateChoices Choices { get; set; } = null!;
 
-    /// <summary>Whether the teams and their people are still being read.</summary>
-    [Parameter]
-    public bool IsReading { get; set; }
-
-    /// <summary>Whether the subtask's assignee, dates and description can be changed below its name.</summary>
+    /// <summary>Whether what the subtask holds can be changed below its name.</summary>
     [Parameter]
     public bool IsOpen { get; set; }
 
@@ -90,6 +86,9 @@
 
     /// <summary>What the row's buttons and fields call the subtask.</summary>
     private string Name => string.IsNullOrWhiteSpace(Task.Name) ? Localizer["SubtaskNumber", Row] : Task.Name;
+
+    /// <summary>How the subtask repeats once its weekdays are picked; null for no Repeat.</summary>
+    private RepeatPattern? WholeRepeat => Task.Repeat is { ShouldHaveWeekdays: true, Weekdays.Count: 0 } ? null : Task.Repeat.Pattern;
 
     /// <summary>The element id of the name of the subtask in <paramref name="row" />.</summary>
     public static string IdOf(int row) => $"template-subtask-{row.ToInvariantString()}";
