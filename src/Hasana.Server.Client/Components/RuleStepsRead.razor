@@ -1,0 +1,26 @@
+@using Hasana.Application.Rules
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="rule-steps" class="rule-steps">
+    <RuleStep Id="@RuleSteps.TRIGGER_ID" Icon="IconName.Bolt" Order="@Localizer["RuleWhen"]" Sentence="Localizer.Sentence(Rule.Trigger, Sections)"/>
+    <ol class="rule-chain">
+        @for (int index = 0; index < Rule.Actions.Count; index++)
+        {
+            <li class="rule-link">
+                <RuleStep Id="@RuleSteps.ActionId(index)" Icon="IconName.ChevronRight" Order="@(Rule.Actions.Count == 1 ? Localizer["RuleThen"] : Localizer["RuleThenNumber", index + 1])"
+                          Sentence="Localizer.Sentence(Rule.Actions[index], Sections)"/>
+            </li>
+        }
+    </ol>
+</div>
+
+@code {
+    /// <summary>The Rule whose steps are only read.</summary>
+    [Parameter, EditorRequired]
+    public RuleView Rule { get; set; } = null!;
+
+    /// <summary>The project's sections, which name those the steps use.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<RuleSection> Sections { get; set; } = [];
+}

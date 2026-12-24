@@ -92,4 +92,52 @@ public sealed class ActorScreenTests : LocalisedContextBase
         Assert.NotEqual(marks[0].InnerHtml, marks[1].InnerHtml);
         Assert.Empty(page.FindAll("[data-initials]"));
     }
+
+    [Theory]
+    [InlineData("en", "Who started it", "Started by a change of Mona Al-Saud", "A rule")]
+    [InlineData("ar", "من شغّلها", "شغّلها تغيير من Mona Al-Saud", "إحدى القواعد")]
+    public void What_a_Rule_did_names_and_opens_the_Rule_and_tells_who_started_it_once_asked(string code, string ask, string started, string hidden)
+    {
+        UseLanguage(code);
+        ActorSummary rule = new(null, "Close finished work", ActorKind.Rule) { Path = "/projects/1/rules/81" };
+        ActorSummary unknown = new(null, string.Empty, ActorKind.Rule);
+        Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), []);
+        Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default),
+        [
+            new ActivityView(unknown, DefaultServerAnswers.POSTED, ActivityKind.StatusChanged, "ToDo", "InProgress", null),
+            new ActivityView(rule, DefaultServerAnswers.POSTED, ActivityKind.StatusChanged, "InProgress", "Done", null) { SetOffBy = new ActorSummary(3, "Mona Al-Saud", ActorKind.Person) },
+        ]);
+        IRenderedComponent<TaskFeed> feed = Render<TaskFeed>(parameters => parameters.Add(component => component.TaskId, 21));
+        feed.Find("#feed-mode-All").Change("All");
+
+        Assert.Equal(("Close finished work", "/projects/1/rules/81"), (feed.Find("#task-feed a").TextContent, feed.Find("#task-feed a").GetAttribute("href")));
+        Assert.Contains(feed.FindAll(".activity-text"), text => text.TextContent.Trim().StartsWith(hidden, StringComparison.Ordinal));
+        IElement opener = Assert.Single(feed.FindAll(".rule-starter-open"));
+        Assert.Equal(ask, opener.TextContent);
+        Assert.Empty(feed.FindAll(".rule-starter"));
+
+        opener.Click();
+
+        Assert.Equal(started, feed.Find(".rule-starter").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "made|changed|switched on|switched off|deleted")]
+    [InlineData("ar", "أنشأ|غيّر|فعّل|أوقف|حذف")]
+    public void The_Project_activity_tells_what_became_of_its_Rules(string code, string verbs)
+    {
+        UseLanguage(code);
+        ProjectActivityKind[] kinds = [ProjectActivityKind.RuleMade, ProjectActivityKind.RuleChanged, ProjectActivityKind.RuleSwitchedOn, ProjectActivityKind.RuleSwitchedOff, ProjectActivityKind.RuleDeleted];
+        ActorSummary mona = new(3, "Mona", ActorKind.Person);
+
+        IRenderedComponent<ProjectActivityList> list = Render<ProjectActivityList>(parameters => parameters
+            .Add(activity => activity.ProjectId, DefaultServerAnswers.LAUNCH)
+            .Add(activity => activity.Latest, kinds.Select(kind => new ProjectActivityView(mona, DefaultServerAnswers.POSTED, kind, null, null) { ToLabelOrName = "Close" }).ToArray()));
+
+        Assert.All(list.FindAll(".activity-text").Zip(verbs.Split('|')), pair =>
+        {
+            Assert.StartsWith($"Mona {pair.Second}", pair.First.TextContent.Trim());
+            Assert.Contains("Close", pair.First.TextContent);
+        });
+    }
 }

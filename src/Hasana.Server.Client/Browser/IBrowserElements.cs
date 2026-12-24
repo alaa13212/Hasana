@@ -46,6 +46,9 @@ public interface IBrowserElements
     /// </summary>
     Task ScrollToOpeningAsync(string elementId);
 
+    /// <summary>Opens the dialog with <paramref name="elementId" /> over the page.</summary>
+    Task ShowDialogAsync(string elementId);
+
     /// <summary>Closes the dialog with <paramref name="elementId" />.</summary>
     Task CloseDialogAsync(string elementId);
 

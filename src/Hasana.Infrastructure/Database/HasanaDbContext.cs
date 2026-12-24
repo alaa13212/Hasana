@@ -20,6 +20,7 @@ using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Rules;
 using Hasana.Domain.SavedSearches;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
@@ -159,6 +160,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<Form> Forms => Set<Form>();
 
     public DbSet<FormQuestion> FormQuestions => Set<FormQuestion>();
+
+    public DbSet<Rule> Rules => Set<Rule>();
+
+    public DbSet<RuleAction> RuleActions => Set<RuleAction>();
 
     public DbSet<FormMadeTask> FormMadeTasks => Set<FormMadeTask>();
 

@@ -7494,4 +7494,202 @@
   <data name="NoMoveHereMatchesFilter" xml:space="preserve">
     <value>No task here that is your move matches the filter.</value>
   </data>
+  <data name="Rules" xml:space="preserve">
+    <value>Rules</value>
+  </data>
+  <data name="RulesOrder" xml:space="preserve">
+    <value>A rule waits for something to happen to a task, then does the next step for you. Rules run from top to bottom; when two set the same thing, the later one wins.</value>
+  </data>
+  <data name="RulesPaused" xml:space="preserve">
+    <value>This project is completed, so its rules wait until it is reopened.</value>
+  </data>
+  <data name="NoRules" xml:space="preserve">
+    <value>No rules yet. A rule waits for something to happen to a task, then does the next step for you.</value>
+  </data>
+  <data name="NewRule" xml:space="preserve">
+    <value>New rule</value>
+  </data>
+  <data name="RuleColumn" xml:space="preserve">
+    <value>Rule</value>
+  </data>
+  <data name="RuleWhen" xml:space="preserve">
+    <value>When</value>
+  </data>
+  <data name="RuleThen" xml:space="preserve">
+    <value>Then</value>
+  </data>
+  <data name="RuleThenNumber" xml:space="preserve">
+    <value>Then {0}</value>
+  </data>
+  <data name="RuleOn" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="RuleOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="RuleSwitch" xml:space="preserve">
+    <value>Run the rule {0}</value>
+  </data>
+  <data name="RuleSwitchOff" xml:space="preserve">
+    <value>Switch off</value>
+  </data>
+  <data name="DeleteRule" xml:space="preserve">
+    <value>Delete rule</value>
+  </data>
+  <data name="DeleteRuleIntro" xml:space="preserve">
+    <value>“{0}” stops for good and can't be brought back. What it already did stays. Switch it off instead to keep it for later.</value>
+  </data>
+  <data name="DeleteRuleOffIntro" xml:space="preserve">
+    <value>“{0}” can't be brought back. What it already did stays.</value>
+  </data>
+  <data name="RuleName" xml:space="preserve">
+    <value>Rule name</value>
+  </data>
+  <data name="RulePressStep" xml:space="preserve">
+    <value>Press a step to change it.</value>
+  </data>
+  <data name="SaveNewRule" xml:space="preserve">
+    <value>Save and switch on</value>
+  </data>
+  <data name="AddRuleAction" xml:space="preserve">
+    <value>Add action</value>
+  </data>
+  <data name="RemoveRuleAction" xml:space="preserve">
+    <value>Remove action</value>
+  </data>
+  <data name="RuleTriggerTitle" xml:space="preserve">
+    <value>What starts it</value>
+  </data>
+  <data name="RuleActionTitle" xml:space="preserve">
+    <value>What it does</value>
+  </data>
+  <data name="RuleGroupProject" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="RuleGroupSections" xml:space="preserve">
+    <value>Sections</value>
+  </data>
+  <data name="RuleGroupStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="RuleSection" xml:space="preserve">
+    <value>Section</value>
+  </data>
+  <data name="RuleStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="RuleChooseSection" xml:space="preserve">
+    <value>Choose a section</value>
+  </data>
+  <data name="RuleChooseStatus" xml:space="preserve">
+    <value>Choose a status</value>
+  </data>
+  <data name="RuleNoSections" xml:space="preserve">
+    <value>This project has no sections yet.</value>
+  </data>
+  <data name="RuleTriggerToChoose" xml:space="preserve">
+    <value>Choose what starts it</value>
+  </data>
+  <data name="RuleActionToChoose" xml:space="preserve">
+    <value>Choose what it does</value>
+  </data>
+  <data name="RuleTriggerKindAddedToProjectAny" xml:space="preserve">
+    <value>A task is added to the project</value>
+  </data>
+  <data name="RuleTriggerKindMovedToSectionAny" xml:space="preserve">
+    <value>A task moves to any section</value>
+  </data>
+  <data name="RuleTriggerKindMovedToSectionChosen" xml:space="preserve">
+    <value>A task moves to a section you choose</value>
+  </data>
+  <data name="RuleTriggerKindStatusSetAny" xml:space="preserve">
+    <value>A task gets any status</value>
+  </data>
+  <data name="RuleTriggerKindStatusSetChosen" xml:space="preserve">
+    <value>A task gets a status you choose</value>
+  </data>
+  <data name="RuleTriggerKindStatusSetAnyCompleted" xml:space="preserve">
+    <value>A task gets any completed status</value>
+  </data>
+  <data name="RuleTriggerMovedTo" xml:space="preserve">
+    <value>A task moves to “{0}”</value>
+  </data>
+  <data name="RuleTriggerSectionRemoved" xml:space="preserve">
+    <value>A task moves to a section that was removed</value>
+  </data>
+  <data name="RuleTriggerStatusIs" xml:space="preserve">
+    <value>A task gets the status {0}</value>
+  </data>
+  <data name="RuleActionKindMoveToSection" xml:space="preserve">
+    <value>Move the task to a section you choose</value>
+  </data>
+  <data name="RuleActionKindSetStatus" xml:space="preserve">
+    <value>Set the task to a status you choose</value>
+  </data>
+  <data name="RuleActionMoveTo" xml:space="preserve">
+    <value>Move the task to “{0}”</value>
+  </data>
+  <data name="RuleActionSectionRemoved" xml:space="preserve">
+    <value>Move the task to a section that was removed</value>
+  </data>
+  <data name="RuleActionSetTo" xml:space="preserve">
+    <value>Set the task to {0}</value>
+  </data>
+  <data name="ARule" xml:space="preserve">
+    <value>A rule</value>
+  </data>
+  <data name="RuleWhoStarted" xml:space="preserve">
+    <value>Who started it</value>
+  </data>
+  <data name="RuleStartedBy" xml:space="preserve">
+    <value>Started by a change of {0}</value>
+  </data>
+  <data name="LeaveUnsavedTitle" xml:space="preserve">
+    <value>Leave without saving?</value>
+  </data>
+  <data name="LeaveUnsavedIntro" xml:space="preserve">
+    <value>Your changes here will be lost.</value>
+  </data>
+  <data name="LeaveUnsaved" xml:space="preserve">
+    <value>Leave</value>
+  </data>
+  <data name="KeepEditing" xml:space="preserve">
+    <value>Keep editing</value>
+  </data>
+  <data name="ProjectActivityRuleMade" xml:space="preserve">
+    <value>made the rule “{0}”</value>
+  </data>
+  <data name="ProjectActivityRuleChanged" xml:space="preserve">
+    <value>changed the rule “{0}”</value>
+  </data>
+  <data name="ProjectActivityRuleSwitchedOn" xml:space="preserve">
+    <value>switched on the rule “{0}”</value>
+  </data>
+  <data name="ProjectActivityRuleSwitchedOff" xml:space="preserve">
+    <value>switched off the rule “{0}”</value>
+  </data>
+  <data name="ProjectActivityRuleDeleted" xml:space="preserve">
+    <value>deleted the rule “{0}”</value>
+  </data>
+  <data name="RefusalUnknownRule" xml:space="preserve">
+    <value>This rule does not exist.</value>
+  </data>
+  <data name="RefusalRuleChangeNotAllowed" xml:space="preserve">
+    <value>Only those who work on the owning team's projects make and change its rules. An agent cannot.</value>
+  </data>
+  <data name="RefusalMissingRuleName" xml:space="preserve">
+    <value>Enter the rule's name.</value>
+  </data>
+  <data name="RefusalIncompleteRule" xml:space="preserve">
+    <value>Choose what is still missing first.</value>
+  </data>
+  <data name="RefusalTooManyRules" xml:space="preserve">
+    <value>A project can have at most 50 rules.</value>
+  </data>
+  <data name="RefusalTooManyRuleActions" xml:space="preserve">
+    <value>A rule can have at most 20 actions.</value>
+  </data>
+  <data name="RuleQuoted" xml:space="preserve">
+    <value>“{0}”</value>
+  </data>
 </root>

@@ -167,6 +167,11 @@ export function scrollToOpening(elementId) {
     open();
 }
 
+/** Opens the dialog with this id over the page. */
+export function showDialog(elementId) {
+    document.getElementById(elementId)?.showModal();
+}
+
 /** Closes the dialog with this id. */
 export function closeDialog(elementId) {
     document.getElementById(elementId)?.close();

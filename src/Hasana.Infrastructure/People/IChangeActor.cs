@@ -17,6 +17,9 @@ internal interface IChangeActor
 
     bool IsAgent { get; }
 
+    /// <summary>The Rule the Actor is; null for any other.</summary>
+    RuleMark? Rule { get; }
+
     /// <summary>The id of the person, or of the person the agent acts for; refuses an Actor that is no person.</summary>
     long RequirePersonId();
 

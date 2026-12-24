@@ -1,0 +1,36 @@
+@using Hasana.Application.Rules
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Sections.Count == 0)
+{
+    <p id="@($"{Id}-none")" class="field-hint">@Localizer["RuleNoSections"]</p>
+}
+else
+{
+    <OptionPicker TValue="long?" Id="@Id" Label="@Localizer["RuleSection"]" Items="Items" ItemText="@(id => NameOf(id) ?? Localizer["RuleChooseSection"])" Value="Picked"
+                  ValueChanged="ValueChanged"/>
+}
+
+@code {
+    /// <summary>The select's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The project's sections, in their order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<RuleSection> Sections { get; set; } = [];
+
+    /// <summary>The id of the section chosen; null for none yet.</summary>
+    [Parameter]
+    public long? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<long?> ValueChanged { get; set; }
+
+    private long? Picked => NameOf(Value) is null ? null : Value;
+
+    /// <summary>The sections, after words that ask for one while none is chosen.</summary>
+    private IReadOnlyList<long?> Items => [.. Picked is null ? [null] : Array.Empty<long?>(), .. Sections.Select(section => section.Id)];
+
+    private string? NameOf(long? sectionId) => Sections.FirstOrDefault(section => section.Id == sectionId)?.Name;
+}

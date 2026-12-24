@@ -19,5 +19,10 @@ else
     [Parameter]
     public bool IsSmall { get; set; }
 
-    private IconName Mark => Actor.Kind == ActorKind.GitHub ? IconName.PullRequest : IconName.Clock;
+    private IconName Mark => Actor.Kind switch
+    {
+        ActorKind.GitHub => IconName.PullRequest,
+        ActorKind.Rule => IconName.Bolt,
+        _ => IconName.Clock,
+    };
 }

@@ -1,0 +1,36 @@
+@implements IAsyncDisposable
+@using Hasana.Server.Client.Browser
+@inject IBrowserDragging Dragging
+
+<div id="@Id" class="@Class" @ref="_root" data-drag-by-handle>@ChildContent</div>
+
+@code {
+    private ElementReference _root;
+    private IAsyncDisposable? _dragging;
+
+    [Parameter]
+    public string? Id { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>The lists whose items are dragged by their handles.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Runs with the item a person let go of and its new place.</summary>
+    [Parameter]
+    public EventCallback<ItemDrop> OnDropped { get; set; }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_dragging is not null)
+            await _dragging.DisposeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            _dragging = await Dragging.EnableAsync(_root, drop => InvokeAsync(() => OnDropped.InvokeAsync(drop)));
+    }
+}

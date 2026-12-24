@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.People;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -36,9 +37,22 @@ public sealed class TaskActivity : ITaskScoped, IDescriptionEntry
     /// <summary>The reason given for the change, when the kind records one.</summary>
     [StringLength(MAX_VALUE_LENGTH)] public string? Reason { get; set; }
 
+    /// <summary>The id of the Rule that made the change; null for another Actor, and once the Rule's project was purged.</summary>
+    public long? RuleId { get; set; }
+
+    /// <summary>The kind of Actor whose change started the Rule; null when no Rule made this one.</summary>
+    public ActorKind? SetOffByKind { get; set; }
+
+    /// <summary>The id of the person behind the change that started the Rule; null when there is none.</summary>
+    public long? SetOffById { get; set; }
+
     public TaskItem Task { get; set; } = null!;
 
     public Person? Actor { get; set; }
+
+    public Rule? Rule { get; set; }
+
+    public Person? SetOffBy { get; set; }
 
     /// <summary>The descriptions before and after, when the entry is a description change that kept them.</summary>
     public DescriptionRevision? Revision { get; set; }

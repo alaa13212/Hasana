@@ -60,6 +60,10 @@ else
                             <Icon Name="IconName.File" Class="size-4"/>
                             @Localizer["Forms"]
                         </a>
+                        <a id="project-rules" class="btn btn-ghost btn-sm justify-start" href="@ProjectLink.RulesPathOf(ProjectId)">
+                            <Icon Name="IconName.Bolt" Class="size-4"/>
+                            @Localizer["Rules"]
+                        </a>
                         <SaveAsTemplateDialog ProjectId="ProjectId" ProjectName="@detail.Name" TeamId="detail.TeamId" ProjectVisibility="detail.Visibility"/>
                         @if (detail is { CanEdit: true, IsCompleted: true })
                         {

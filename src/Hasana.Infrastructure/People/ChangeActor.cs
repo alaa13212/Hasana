@@ -31,6 +31,8 @@ internal sealed class ChangeActor(HasanaDbContext db, ICurrentSession session) :
 
     public bool IsAgent => _system is null && _recordedId is null && session.IsAgent;
 
+    public RuleMark? Rule => _system?.Rule;
+
     public long RequirePersonId()
     {
         if (_system is not null)

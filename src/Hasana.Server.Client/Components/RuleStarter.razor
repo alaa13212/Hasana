@@ -1,0 +1,19 @@
+@using Hasana.Application.People
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<button type="button" class="btn btn-ghost btn-xs rule-starter-open" aria-expanded="@(_isOpen ? "true" : "false")" @onclick="() => _isOpen = !_isOpen">@Localizer["RuleWhoStarted"]</button>
+@if (_isOpen)
+{
+    <span class="rule-starter text-muted text-sm">@Localizer.WithUserText("RuleStartedBy", Starter)</span>
+}
+
+@code {
+    private bool _isOpen;
+
+    /// <summary>Whose change started the Rule, which shows once the person asks.</summary>
+    [Parameter, EditorRequired]
+    public ActorSummary Actor { get; set; } = null!;
+
+    private RenderFragment Starter => @<ActorName Actor="Actor"/>;
+}

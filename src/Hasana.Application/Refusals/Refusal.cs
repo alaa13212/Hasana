@@ -1147,4 +1147,22 @@ public enum Refusal
 
     /// <summary>A Report's own dates are missing, out of order, out of range or too far apart.</summary>
     InvalidReportPeriod,
+
+    /// <summary>No Rule has this id, or the caller may not read the project of the Rule they would change.</summary>
+    UnknownRule,
+
+    /// <summary>Only whoever works on the owning team's projects makes, changes, orders, switches and deletes a project's Rules, and no agent does.</summary>
+    RuleChangeNotAllowed,
+
+    /// <summary>The Rule's name is empty, longer than the limit or holds a control character.</summary>
+    MissingRuleName,
+
+    /// <summary>The Rule misses its trigger, an action, or the section or status one of them names, or names a status no Rule sets.</summary>
+    IncompleteRule,
+
+    /// <summary>The project has as many Rules as a project may.</summary>
+    TooManyRules,
+
+    /// <summary>The Rule has more actions than a Rule may.</summary>
+    TooManyRuleActions,
 }

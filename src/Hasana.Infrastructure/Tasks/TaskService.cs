@@ -232,7 +232,8 @@ internal sealed class TaskService(
             if (form.Status == task.Status)
                 return;
 
-            new ReviewedTask(task, state).CheckManualStatus(form.Status).ThrowIfDenied();
+            ReviewedTask reviewed = new(task, state);
+            (actor.Kind == ActorKind.Rule ? reviewed.CheckRuleStatus(form.Status) : reviewed.CheckManualStatus(form.Status)).ThrowIfDenied();
             result = await statuses.SetByHandAsync(new StatusByHand(task, state, form.Status) { IsNoticeHeld = form.IsNoticeHeld }, cancellationToken);
             if (task.Status == WorkStatus.Rejected && state.Work is { HasOpenRejection: true })
                 await notices.ProduceToRequesterAsync(task, NoticeKind.ClosedAsRejected, cancellationToken);

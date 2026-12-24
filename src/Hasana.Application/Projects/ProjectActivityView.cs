@@ -1,4 +1,5 @@
 using Hasana.Application.People;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 
@@ -21,7 +22,7 @@ public sealed record ProjectActivityView(ActorSummary Actor, DateTimeOffset At, 
     /// <summary>The role's label before, the name of the Key resource taken off, or the title of the Status update deleted.</summary>
     public string? FromLabelOrName { get; init; }
 
-    /// <summary>The role's label after, the name of the Key resource added or restored, the title of the Status update posted, what a Recorded decision decided, or the name of the Milestone or Form.</summary>
+    /// <summary>The role's label after, the name of the Key resource added or restored, the title of the Status update posted, what a Recorded decision decided, or the name of the Milestone, Form or Rule.</summary>
     public string? ToLabelOrName { get; init; }
 
     /// <summary>The Shift mode before a Shift mode change.</summary>
@@ -36,9 +37,9 @@ public sealed record ProjectActivityView(ActorSummary Actor, DateTimeOffset At, 
     /// <summary>The date after a start date or Target finish move; null for none.</summary>
     public DateOnly? ToDate { get; init; }
 
-    /// <summary>The view of an entry, whose people are loaded.</summary>
-    public static ProjectActivityView From(ProjectActivity entry, long? revisionId) =>
-        new(ActorSummary.Of(entry.Actor, entry.ActorKind), entry.At, entry.Kind, entry.FromVisibility, entry.ToVisibility, revisionId,
+    /// <summary>The view of an entry, whose people and Rule are loaded, with what <paramref name="readout" /> read beside it.</summary>
+    public static ProjectActivityView From(ProjectActivity entry, ProjectActivityReadout readout) =>
+        new(entry.ActorKind == ActorKind.Rule ? ActorSummary.OfRule(readout.IsRuleKnown ? entry.Rule : null) : ActorSummary.Of(entry.Actor, entry.ActorKind), entry.At, entry.Kind, entry.FromVisibility, entry.ToVisibility, readout.RevisionId,
             entry.FromOwner is null ? null : PersonSummary.From(entry.FromOwner), entry.ToOwner is null ? null : PersonSummary.From(entry.ToOwner))
         {
             RolePerson = entry.RolePerson is null ? null : PersonSummary.From(entry.RolePerson),

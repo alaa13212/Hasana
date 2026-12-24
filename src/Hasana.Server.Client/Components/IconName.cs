@@ -132,4 +132,6 @@ public enum IconName
     PersonOff,
     Goal,
     Download,
+
+    Bolt,
 }

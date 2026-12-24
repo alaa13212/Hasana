@@ -57,6 +57,9 @@ public static class ProjectLink
     /// <summary>The segment of the path of a project's Forms page, which the page that edits a Form extends with its id.</summary>
     public const string FORMS_SEGMENT = "forms";
 
+    /// <summary>The segment of the path of a project's Rules page, which the page of a Rule extends with its id.</summary>
+    public const string RULES_SEGMENT = "rules";
+
     /// <summary>The path of a project's page.</summary>
     public static string PathOf(long projectId) => $"{ROOT}/{projectId}";
 
@@ -68,6 +71,15 @@ public static class ProjectLink
 
     /// <summary>The path of the page that edits a Form of a project.</summary>
     public static string FormPathOf(long projectId, long formId) => $"{FormsPathOf(projectId)}/{formId}";
+
+    /// <summary>The path of a project's Rules page.</summary>
+    public static string RulesPathOf(long projectId) => $"{PathOf(projectId)}/{RULES_SEGMENT}";
+
+    /// <summary>The path of the page that makes a new Rule of a project.</summary>
+    public static string NewRulePathOf(long projectId) => $"{RulesPathOf(projectId)}/{NEW_SEGMENT}";
+
+    /// <summary>The path of the page of a project's Rule.</summary>
+    public static string RulePathOf(long projectId, long ruleId) => $"{RulesPathOf(projectId)}/{ruleId}";
 
     /// <summary>The path of a project's page with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string TaskPathOf(long projectId, long taskId) => $"{PathOf(projectId)}?{TASK_QUERY}={taskId}";

@@ -11,13 +11,14 @@ public static class ActorKindExtensions
     /// <summary>Whether the Actor is a person or a person's agent.</summary>
     public static bool HasPerson(this ActorKind kind) => kind is ActorKind.Person or ActorKind.Agent;
 
-    /// <summary>The Actor's name on what it did, with <paramref name="person" /> the person behind it, null for an Actor that is no person.</summary>
+    /// <summary>The Actor's name on what it did, with <paramref name="person" /> the person behind it, null for an Actor that is no person; empty for a Rule, whose name not every reader may know.</summary>
     public static string NameOf(this ActorKind kind, Person? person) => kind switch
     {
         ActorKind.Person => person!.NameAs(isByAgent: false),
         ActorKind.Agent => person!.NameAs(isByAgent: true),
         ActorKind.GitHub => GITHUB_NAME,
         ActorKind.Hasana => HASANA_NAME,
+        ActorKind.Rule => string.Empty,
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 }
