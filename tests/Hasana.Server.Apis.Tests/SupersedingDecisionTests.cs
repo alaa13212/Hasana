@@ -2,9 +2,11 @@ using Hasana.Application.Decisions;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -76,6 +78,28 @@ public sealed class SupersedingDecisionTests(PostgresContainer postgres) : IAsyn
 
         Assert.Equal(0, await _workspace.ToldAsync(_sami, NoticeKind.DecisionSuperseded));
         Assert.Equal([new SupersededDecisionView(null, requestId, "Which style?", _task, "Sketch the hero")], (await Decisions(_omar).GetAsync(newer, Ct)).Supersedes);
+    }
+
+    [Fact]
+    public async Task What_supersedes_a_task_Decision_from_a_private_project_is_named_only_to_who_may_read_that_project()
+    {
+        long requestId = await DecideAsync(_task, "Which style?");
+        long art = (await _mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _project }, Ct)).TeamId;
+        long secret = await _mona.CreateProjectAsync("Secret release", (art, ItemVisibility.Private));
+        await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _task, ProjectId = secret }, Ct);
+
+        long newer = await RecordAsync(_mona, Form("Drop the hero", form => (form.ProjectId, form.SupersededRequestIds) = (secret, [requestId])));
+
+        SupersedingDecisionView named = new(newer, "Drop the hero");
+        foreach ((TestWorkspace.Member reader, SupersedingDecisionView? expected) in new[] { (_mona, named), (_omar, null) })
+        {
+            ProjectDecisions tab = await TabAsync(reader);
+            Assert.Empty(tab.Items);
+            ProjectDecision listed = Assert.Single(tab.Superseded.Items).Asked!;
+            Assert.Equal((requestId, expected), (listed.RequestId, listed.SupersededBy));
+            DecisionRequestView onTask = Assert.Single((await reader.Tasks.GetTaskAsync(_task, Ct)).DecisionRequests!);
+            Assert.Equal((true, expected), (onTask.IsSuperseded, onTask.SupersededBy));
+        }
     }
 
     [Fact]
