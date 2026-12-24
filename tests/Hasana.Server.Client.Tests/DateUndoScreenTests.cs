@@ -1,4 +1,3 @@
-using System.Globalization;
 using Bunit;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
@@ -40,7 +39,7 @@ public sealed class DateUndoScreenTests : LocalisedContextBase
         IRenderedComponent<UndoMessage> message = Show(Moved(DUE, LATER));
 
         Assert.Contains(moved, message.Markup);
-        Assert.Contains(LATER.ToString("d", CultureInfo.CurrentCulture), message.Markup);
+        Assert.Contains(Written(LATER), message.Markup);
         Assert.Contains("Ship feature", message.Markup);
         message.WaitForAssertion(() => Assert.Contains("Scope grew", message.Markup));
         Assert.Contains(save, message.Find("#date-undo-reason-form").TextContent);
@@ -113,7 +112,7 @@ public sealed class DateUndoScreenTests : LocalisedContextBase
 
         Assert.Equal(moved, message.Find("#date-undo-shifted p").TextContent);
         Assert.Contains("Ink the hero", message.Find("#date-undo-shifted .shifted-task").TextContent);
-        Assert.Contains(LATER.ToString("d", CultureInfo.CurrentCulture), message.Find("#date-undo-shifted .shifted-task").TextContent);
+        Assert.Contains(Written(LATER), message.Find("#date-undo-shifted .shifted-task").TextContent);
         Assert.Equal(kept, message.Find("#date-undo-kept p").TextContent);
         Assert.Contains(privateTask, message.Find("#date-undo-kept .kept-task").TextContent);
         Assert.Contains(noRight, message.Find("#date-undo-kept .kept-task").TextContent);

@@ -1,12 +1,14 @@
 using System.Diagnostics;
 using Hasana.Application.Decisions;
 using Hasana.Application.Inbox;
+using Hasana.Application.People;
 using Hasana.Application.Intake;
 using Hasana.Application.Projects;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -128,7 +130,8 @@ public sealed class MemberLoadAndTriageTargetTests(PostgresContainer postgres)
         await Task.Delay(TimeSpan.FromMilliseconds(200), TimeProvider.System, Ct);
 
         IReadOnlyList<InboxItemView> linaItems = await workspace.Server.Api<IInboxService>(lina.Browser).GetItemsAsync(InboxQueue.TeamIntake, Ct);
-        Assert.Single(linaItems, item => item.TaskId == taskWithOwnLeaders && item.Kind == NoticeKind.TriageTargetPassed);
+        InboxItemView passed = Assert.Single(linaItems, item => item.TaskId == taskWithOwnLeaders && item.Kind == NoticeKind.TriageTargetPassed);
+        Assert.Equal(new ActorSummary(null, "Hasana", ActorKind.Hasana), passed.Actor);
         IReadOnlyList<InboxItemView> parentItems = await workspace.Server.Api<IInboxService>(parentLead.Browser).GetItemsAsync(InboxQueue.TeamIntake, Ct);
         Assert.Single(parentItems, item => item.TaskId == taskWithoutOwnLeaders && item.Kind == NoticeKind.TriageTargetPassed);
         Assert.DoesNotContain(parentItems, item => item.TaskId == taskWithOwnLeaders && item.Kind == NoticeKind.TriageTargetPassed);

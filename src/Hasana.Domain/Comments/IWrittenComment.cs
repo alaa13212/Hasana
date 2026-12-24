@@ -2,19 +2,19 @@ using Hasana.Domain.People;
 
 namespace Hasana.Domain.Comments;
 
-/// <summary>A comment a person writes, on a task or on a Status update.</summary>
+/// <summary>A comment on a task or on a Status update.</summary>
 public interface IWrittenComment
 {
     long Id { get; }
 
-    long AuthorId { get; }
+    /// <summary>The id of the person who wrote it, or whose agent did; null when no person wrote it.</summary>
+    long? AuthorId { get; }
 
-    /// <summary>Whether the author's agent wrote the comment for them.</summary>
-    bool IsByAgent { get; }
+    ActorKind AuthorKind { get; }
 
     DateTimeOffset CreatedAt { get; }
 
-    Person Author { get; }
+    Person? Author { get; }
 
     /// <summary>When it was deleted; null while it stands.</summary>
     DateTimeOffset? DeletedAt { get; }

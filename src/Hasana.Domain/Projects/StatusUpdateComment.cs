@@ -28,5 +28,11 @@ public sealed class StatusUpdateComment : DeletableBase, IWrittenComment, IWorkR
 
     public Person Author { get; set; } = null!;
 
+    long? IWrittenComment.AuthorId => AuthorId;
+
+    ActorKind IWrittenComment.AuthorKind => IsByAgent ? ActorKind.Agent : ActorKind.Person;
+
+    Person IWrittenComment.Author => Author;
+
     public void Write(StoredText body) => Body = body.Value;
 }

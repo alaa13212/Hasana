@@ -1,3 +1,4 @@
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.People;
@@ -8,11 +9,12 @@ internal sealed class ProjectActivityLog(HasanaDbContext db, IChangeActor actor,
 {
     public ProjectActivity Record(long projectId, ProjectActivityChange change)
     {
+        Maker maker = actor.Maker;
         ProjectActivity entry = new()
         {
             ProjectId = projectId,
-            ActorId = actor.PersonId ?? change.FallbackActorId ?? actor.RequirePersonId(),
-            IsByAgent = actor.IsAgent,
+            ActorId = maker.PersonId,
+            ActorKind = maker.Kind,
             At = clock.GetUtcNow(),
             Kind = change.Kind,
             FromVisibility = change.FromVisibility,

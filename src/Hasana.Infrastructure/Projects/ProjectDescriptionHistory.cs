@@ -14,7 +14,7 @@ internal sealed class ProjectDescriptionHistory(HasanaDbContext db, IProjectActi
             .Where(entry => entry.ProjectId == edit.ProjectId && entry.Kind == ProjectActivityKind.DescriptionChanged)
             .OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id)
             .FirstOrDefaultAsync(cancellationToken);
-        DescriptionFold fold = DescriptionFolds.Apply(latest, new DescriptionEditBy(actor.RequirePersonId(), actor.IsAgent, clock.GetUtcNow(), edit.Before, edit.After));
+        DescriptionFold fold = DescriptionFolds.Apply(latest, new DescriptionEditBy(actor.RequireMaker(), clock.GetUtcNow(), edit.Before, edit.After));
         if (fold == DescriptionFold.Cancelled)
             db.ProjectActivities.Remove(latest!);
 

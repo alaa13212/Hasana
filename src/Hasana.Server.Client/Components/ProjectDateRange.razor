@@ -6,11 +6,11 @@
 
 @if (CanEdit)
 {
-    <Dropdown ButtonId="project-dates-toggle" ContentId="project-dates-panel" IsStartAligned="true" Title="@FullText" AriaLabel="@FullText" ButtonClass="@($"btn-ghost btn-xs project-dates-toggle {Tone}")"
+    <Dropdown ButtonId="project-dates-toggle" ContentId="project-dates-panel" IsStartAligned="true" Title="@NamedText" AriaLabel="@NamedText" ButtonClass="btn-ghost btn-xs project-dates-toggle"
               ContentClass="project-dates-panel" @bind-IsOpen="_isOpen">
         <ButtonContent>
             <Icon Name="IconName.Calendar" Class="size-3.5"/>
-            @ShortText
+            <ProjectDatesText Range="Range" IsLate="Dates.IsLate"/>
         </ButtonContent>
         <ChildContent>
             <ProjectDateBar ProjectId="ProjectId" Dates="Dates" CanEdit="true" OnChanged="OnChanged"/>
@@ -19,7 +19,7 @@
 }
 else if (!IsUnset)
 {
-    <span id="project-dates-text" class="@($"inline-flex items-center gap-1 {Tone}")" title="@FullText"><Icon Name="IconName.Calendar" Class="size-3.5"/>@ShortText</span>
+    <span id="project-dates-text" class="inline-flex items-center gap-1" title="@NamedText"><Icon Name="IconName.Calendar" Class="size-3.5"/><ProjectDatesText Range="Range" IsLate="Dates.IsLate"/></span>
 }
 @if (Dates.IsLate)
 {
@@ -53,9 +53,7 @@ else if (!IsUnset)
 
     private bool IsUnset => Range is { Start: null, End: null };
 
-    private string? Tone => Dates.IsLate ? "text-error" : null;
+    private string DatesText => Localizer.ProjectDates(Range, Calendar);
 
-    private string ShortText => Localizer.ProjectDates(Range, Localizer.ShortDates(Range, Calendar));
-
-    private string FullText => IsUnset ? ShortText : Localizer["ProjectDatesOf", Localizer.ProjectDates(Range, Range.ToShortDates()).Isolated()];
+    private string NamedText => IsUnset ? DatesText : Localizer["ProjectDatesOf", DatesText.Isolated()];
 }

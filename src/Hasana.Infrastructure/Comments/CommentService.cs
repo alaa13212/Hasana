@@ -75,7 +75,7 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
     /// <summary>Takes a comment of the Requester as the answer to an open question, which brings the task back to its assignee.</summary>
     private async Task AnswerAsync(TaskItem task, Comment comment, CancellationToken cancellationToken)
     {
-        if (task.QuestionAskedById is null || task.RequesterId != comment.AuthorId)
+        if (task.QuestionAskedById is null || comment.AuthorId is null || task.RequesterId != comment.AuthorId)
             return;
 
         await changes.SaveSoFarAsync(cancellationToken);

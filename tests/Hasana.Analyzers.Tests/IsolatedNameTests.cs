@@ -24,11 +24,20 @@ public sealed class IsolatedNameTests
 
         public sealed record Person(string Name, int Age);
 
+        public sealed record WorkingCalendar(System.DateTime Today);
+
+        public interface IFormatter
+        {
+            string BrowserDate(System.DateTimeOffset at);
+        }
+
         public static class Texts
         {
             public static string Isolated(this string text) => text;
 
             public static string ToShortDate(this System.DateTime day) => day.ToString();
+
+            public static string ShortDate(this IStringLocalizer words, System.DateTime day, WorkingCalendar? calendar) => day.ToString();
 
             public static string ListOf(this IStringLocalizer words, string[] names) => string.Concat(names);
 
@@ -58,6 +67,8 @@ public sealed class IsolatedNameTests
     [InlineData("words[\"Remove\", NameOf(person).Isolated()]")]
     [InlineData("words[\"Remove\", person.Age]")]
     [InlineData("words[\"Remove\", System.DateTime.MinValue.ToShortDate()]")]
+    [InlineData("words[\"Remove\", words.ShortDate(System.DateTime.MinValue, _calendar)]")]
+    [InlineData("words[\"Remove\", _formatter.BrowserDate(System.DateTimeOffset.MinValue)]")]
     [InlineData("words[\"Remove\", words.ListOf([person.Name])]")]
     [InlineData("words[\"Remove\", words.DayName(System.DayOfWeek.Friday)]")]
     [InlineData("words[\"Remove\", person.Age.ToString(System.Globalization.CultureInfo.CurrentCulture)]")]
@@ -98,6 +109,8 @@ public sealed class IsolatedNameTests
             sealed class People
             {
                 private readonly string _name = string.Empty;
+                private readonly WorkingCalendar? _calendar;
+                private readonly IFormatter _formatter = null!;
                 private readonly System.Func<Person, string> _nameOf = person => person.Name;
 
                 string Write(IStringLocalizer<Person> words, Person person) => {{call}};

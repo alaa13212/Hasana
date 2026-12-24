@@ -33,6 +33,7 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
+using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.RichText;
@@ -55,6 +56,7 @@ internal sealed class TaskService(
     IMentionFollowing following,
     IMentionRelating relating,
     ICurrentSession session,
+    IChangeActor actor,
     IVisibility visibility,
     ITaskHands hands,
     ITriageGate triage,
@@ -318,7 +320,7 @@ internal sealed class TaskService(
                 throw new RefusedException(Refusal.ClosedTaskDatesNotChanged);
 
             bool canChange = await tasks.CanChangeAsync(task, cancellationToken);
-            if (!task.MayChangeRequestedDate(new TaskChanger(session.RequirePersonId(), canChange)))
+            if (!task.MayChangeRequestedDate(new TaskChanger(actor.PersonId, canChange)))
                 throw new RefusedException(Refusal.RequestedDateNotAllowed);
 
             if (form.Date == task.RequestedDate)

@@ -92,7 +92,7 @@
                         }
                         else
                         {
-                            <PersonAvatar PersonId="item.Actor.Id" Name="@item.Actor.Name" IsSmall="true"/>
+                            <ActorAvatar Actor="item.Actor" IsSmall="true"/>
                         }
                         <div class="inbox-words">
                             <a id="@LinkIdOf(item.Id)" class="row-link inbox-sentence" href="@PathOf(Shown, item.Id)" title="@item.Text" aria-current="@(item.Id == Item ? "true" : null)"><InboxSentence Item="item"/></a>
@@ -422,7 +422,7 @@
     }
 
     private string GroupOf(InboxItemView item, WorkingCalendar calendar) =>
-        _listedAsNew.Contains(item.Id) ? Localizer["New"] : Localizer.ShortDate(calendar.DayOf(item.At), calendar);
+        _listedAsNew.Contains(item.Id) ? Localizer["New"] : Localizer.DayHeading(calendar.DayOf(item.At), calendar);
 
     /// <summary>Opens the task of the item the address names beside the list and marks the item seen; an item that is not listed opens nothing.</summary>
     private async Task OpenAsync()

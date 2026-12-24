@@ -524,6 +524,10 @@ _Avoid_: Subscription, follow (a Follower is a person who receives a task's upda
 An AI assistant a person connects to Hasana, acting as that person with their rights; its actions are shown as theirs, marked "[bot]" after their name. Hasana records that an agent did something, not which one. It works through MCP tools that call the same services as the app, so every team and review rule binds it; a Read only connection gets only the tools that read, and the Markdown they return names Mentions and inline attachments as its person may read them now, with a private item's address kept only where they may change the task. It may answer and finish a Wizard round for its person, each such answer marked "[bot]", but gives no verdict and answers no Decision request. It may send Forms, use Task templates and Project templates, and create projects and sections, but it only reads Goals, Rules and My Tasks sections, builds no Form, Rule or template, and sees no Report, Home page, Draft or Private note.
 _Avoid_: Bot account (an agent has no account of its own)
 
+**Actor**:
+Who makes a change, a task, a comment or a notice: a person, their Agent, or something that is no person, such as GitHub, a Rule or a date that passed. Each has its own rights and is bound by the team, Visibility and review rules those rights meet. What an Actor that is no person did shows under its own name with an icon, never under a person's name or picture; nobody can undo it, and it is never a Requester, an assignee or a Follower.
+_Avoid_: User, system user, service account
+
 **Agent client**:
 The program that connects as a person's Agent, known by the address of its metadata document or by registering itself; its name is its own claim, which the consent page shows unchecked. A workspace admin blocks one for everyone, which ends its connections and stops new ones, also for a client that returns with the same name, or at a website the blocked one connected from or is described at; a client without a name is called by the host it returns to.
 _Avoid_: App, integration
