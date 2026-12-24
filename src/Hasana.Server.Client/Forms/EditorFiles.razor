@@ -1,0 +1,116 @@
+@using Hasana.Application.Attachments
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@inject IBrowserFiles Files
+@inject IAttachmentService Attachments
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_waiting.Count > 0)
+{
+    <ul id="@Id" class="editor-uploads">
+        @foreach (OfferedFile file in _waiting)
+        {
+            <li @key="file.Key">
+                <UserText Text="@file.Name"/>
+                <progress class="progress progress-primary" max="100" value="@(file == _waiting[0] ? _percent : 0)" aria-label="@Localizer["UploadingNamed", file.Name.Isolated()]"></progress>
+            </li>
+        }
+    </ul>
+}
+@if (_isRefused)
+{
+    <p id="@($"{Id}-refused")" class="validation-message text-sm" role="alert">@Localizer["TextTakesNoFiles"]</p>
+}
+<FailedFiles Files="_failed" SizeLimit="_sizeLimit"/>
+
+@code {
+    private readonly List<OfferedFile> _waiting = new();
+    private readonly List<SentFile> _failed = new();
+    private Task<bool> _sending = Task.FromResult(true);
+    private long _sizeLimit;
+    private int _percent;
+    private bool _isRefused;
+
+    /// <summary>The element id of the list of files on their way.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Where the files go; null for a text that takes none.</summary>
+    [Parameter, EditorRequired]
+    public AttachmentPlace? Place { get; set; }
+
+    /// <summary>Runs with each file offered and what became of it.</summary>
+    [Parameter, EditorRequired]
+    public Func<OfferedFile, SentFile, Task> OnSent { get; set; } = null!;
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    /// <summary>Sends <paramref name="offered" /> one after another, after those on their way, or says that the text takes none.</summary>
+    public Task SendAsync(IReadOnlyList<OfferedFile> offered)
+    {
+        if (_waiting.Count == 0)
+            _failed.Clear();
+
+        _isRefused = Place is null;
+        if (Place is { } place)
+        {
+            _waiting.AddRange(offered);
+            _sending = SendAfterAsync(_sending, new Offer(offered, place));
+            FormUploads.Of(EditContext).Add(_sending);
+        }
+
+        StateHasChanged();
+        return Place is null ? Task.CompletedTask : _sending;
+    }
+
+    /// <summary>Forgets that the text was offered files it does not take.</summary>
+    public void Forget()
+    {
+        if (!_isRefused)
+            return;
+
+        _isRefused = false;
+        StateHasChanged();
+    }
+
+    /// <summary>Sends the files of <paramref name="offer" /> once <paramref name="earlier" /> are; whether all became attachments.</summary>
+    private async Task<bool> SendAfterAsync(Task<bool> earlier, Offer offer)
+    {
+        await Task.WhenAny(earlier);
+        bool isAllSent = true;
+        try
+        {
+            _sizeLimit = await Attachments.GetSizeLimitAsync(CancellationToken.None);
+            foreach (OfferedFile file in offer.Files)
+            {
+                SentFile sent = await Files.SendOfferedAsync(new FileToSend(file, new FileDestination(offer.Place, _sizeLimit)), ShowProgress);
+                if (sent.Id is null)
+                {
+                    isAllSent = false;
+                    _failed.Add(sent);
+                }
+
+                _waiting.Remove(file);
+                ShowProgress(0);
+                await OnSent(file, sent);
+            }
+        }
+        finally
+        {
+            _waiting.RemoveAll(offer.Files.Contains);
+            StateHasChanged();
+        }
+
+        return isAllSent;
+    }
+
+    private void ShowProgress(int percent)
+    {
+        _percent = percent;
+        StateHasChanged();
+    }
+
+    /// <summary>Files offered at once, and where they go.</summary>
+    private sealed record Offer(IReadOnlyList<OfferedFile> Files, AttachmentPlace Place);
+}

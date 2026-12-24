@@ -65,6 +65,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         Attached(File(1, ("hero.png", true)), File(2, ("drawing.svg", true)), File(3, ("take.mp4", false)), File(4, ("theme.mp3", false)), File(5, ("brief.pdf", false)),
             File(6, ("notes.docx", false)), Link(7, ("shot.png", "https://drive.example/shot.png")));
         _files.Answer.AddRange([new SentFile("draft.png", 1, 8), new SentFile("draft.zip", 1, 9)]);
+        _textAreas.Picked.AddRange([new OfferedFile("a", "draft.png", 1), new OfferedFile("b", "draft.zip", 1)]);
 
         IRenderedComponent<TaskPane> pane = Show();
         pane.Find("#comment-attach-file").Change("draft.png");
@@ -184,6 +185,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         _files.Answer.Add(new SentFile("hero.png", 5, 31));
+        _textAreas.Picked.Add(new OfferedFile("a", "hero.png", 5));
         Server.Answer<IAttachmentService, IReadOnlyDictionary<long, ScanState>>(service => service.GetBlockedAsync(default!, default),
             new Dictionary<long, ScanState> { [31] = ScanState.Scanning });
         IRenderedComponent<TaskPane> pane = Show();
@@ -251,6 +253,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         _files.Answer.AddRange([new SentFile("hero.png", 5, 31), new SentFile("notes.txt", 5, 32)]);
+        _textAreas.Picked.AddRange([new OfferedFile("a", "hero.png", 5), new OfferedFile("b", "notes.txt", 5)]);
         IRenderedComponent<TaskPane> pane = Show();
 
         pane.Find("#comment-attach-file").Change("hero.png");
@@ -260,7 +263,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
 
         pane.WaitForAssertion(() =>
         {
-            Assert.True(Assert.Single(_files.Sent).Place.IsForComment);
+            Assert.All(_files.Sent, destination => Assert.True(destination.Place.IsForComment));
             Assert.Equal([32], Server.Sent<IAttachmentService, long>(service => service.RemoveAsync(0, default)));
             Assert.Equal(2, pane.FindAll("#comment-files li").Count);
         });
@@ -272,27 +275,10 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         pane.WaitForAssertion(() =>
         {
             NewCommentForm added = Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default)));
-            Assert.Equal((string.Empty, "https://drive.example/brief"), (added.Body, Assert.Single(added.Links).Url));
+            Assert.Equal(("![hero.png](hasana:attachment/31)", "https://drive.example/brief"), (added.Body, Assert.Single(added.Links).Url));
             Assert.Equal([31], added.AttachmentIds);
             Assert.Empty(pane.FindAll("#comment-files"));
         });
-    }
-
-    [Fact]
-    public async Task A_picture_pasted_into_the_comment_or_the_description_is_sent_and_shown_in_the_text()
-    {
-        UseLanguage("en");
-        _files.Answer.Add(new SentFile("image[1].png", 5, 31));
-        IRenderedComponent<TaskPane> pane = Show();
-        pane.EditDescription();
-        Assert.Equal(2, _textAreas.Pastes.Count);
-
-        foreach (Func<Task> paste in _textAreas.Pastes.ToList())
-            await pane.InvokeAsync(paste);
-
-        Assert.Equal(["![image1.png](hasana:attachment/31)", "![image1.png](hasana:attachment/31)"], _textAreas.Inserted);
-        Assert.Equal([false, true], _files.Sent.Select(destination => destination.Place.IsForComment).Order());
-        Assert.Single(pane.FindAll("#comment-files li"));
     }
 
     [Fact]
@@ -300,6 +286,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         _files.Answer.Add(new SentFile("hero.png", 5, 31));
+        _textAreas.Picked.Add(new OfferedFile("a", "hero.png", 5));
         IRenderedComponent<TaskPane> pane = Show();
         pane.Find("#comment-attach-file").Change("hero.png");
         pane.Find("#comment-body").Input("See ![hero.png](hasana:attachment/31)![hero.png](hasana:attachment/31?size=small) and ![x](hasana:attachment/311)");
@@ -314,6 +301,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         _files.Answer.Add(new SentFile("hero.png", 5, 31));
+        _textAreas.Picked.Add(new OfferedFile("a", "hero.png", 5));
         IRenderedComponent<TaskPane> pane = Show();
         pane.Find("#comment-attach-file").Change("hero.png");
         pane.Find("#comment-body").Input("See ![hero \\[2\\].png](hasana:attachment/31) now");

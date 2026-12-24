@@ -1,0 +1,31 @@
+@using Hasana.Domain.Comments
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<EditorActions Id="@Id" Label="@Localizer["PictureSizes"]" OnClose="OnClose">
+    @foreach (PictureSize size in SIZES)
+    {
+        <button @key="size" id="@($"{Id}-{MentionLink.AddressNameOf(size)}")" type="button" class="@($"btn btn-ghost btn-sm {(size == Size ? "btn-active" : null)}".TrimEnd())"
+                aria-pressed="@(size == Size ? "true" : "false")" @onclick="() => OnPick.InvokeAsync(size)">@Localizer.Name(size)</button>
+    }
+</EditorActions>
+
+@code {
+    private static readonly IReadOnlyList<PictureSize> SIZES = Enum.GetValues<PictureSize>();
+
+    /// <summary>The box's element id, which the ids of its buttons start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The size the selected picture shows in.</summary>
+    [Parameter, EditorRequired]
+    public PictureSize Size { get; set; }
+
+    /// <summary>Runs with the size the person picks.</summary>
+    [Parameter]
+    public EventCallback<PictureSize> OnPick { get; set; }
+
+    /// <summary>Runs when the person leaves the size as it is.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+}

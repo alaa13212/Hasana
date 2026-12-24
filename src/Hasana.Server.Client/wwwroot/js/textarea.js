@@ -89,17 +89,6 @@ function startLines(textArea, { marker, prefix }) {
     textArea.setRangeText(changed.join("\n"), from, to, "select");
 }
 
-/** Puts Markdown in place of what is selected in textArea, leaving the cursor after it, and returns the text box's new text. */
-export async function insert(textArea, markdown) {
-    const editor = await editorFor(textArea);
-    if (editor)
-        return editor.insert(markdown);
-
-    const isInWord = /\S$/.test(textArea.value.slice(0, textArea.selectionStart));
-    textArea.setRangeText((isInWord ? " " : "") + markdown, textArea.selectionStart, textArea.selectionEnd, "end");
-    return textArea.value;
-}
-
 /** Puts Markdown in place of what is typed in textArea from an @ or a / on, and returns the text box's new text. */
 export function replaceTyped(textArea, markdown) {
     return editingOf(textArea).replaceTyped(markdown);
@@ -116,18 +105,24 @@ export function showBox(textArea, box) {
     editingOf(textArea)?.showBox(box);
 }
 
-/**
- * Keeps pictures pasted into textArea and tells listener. A paste that also holds text pastes as usual.
- */
-export function watchPastedImages(textArea, listener) {
-    textArea.parentElement.addEventListener("paste", (event) => {
-        const images = [...(event.clipboardData?.files ?? [])].filter((file) => file.type.startsWith("image/"));
-        if (images.length === 0 || event.clipboardData.types.includes("text/plain"))
-            return;
+/** Lets the person choose files for the text of textArea. */
+export function pickFiles(textArea) {
+    editingOf(textArea)?.pickFiles();
+}
 
-        event.preventDefault();
-        event.stopPropagation();
-        textArea.pastedFiles = images;
-        listener.invokeMethodAsync("PastedAsync");
-    }, { capture: true });
+/** Takes the files picked in source, a file input, for the text of textArea. */
+export function offerFiles(textArea, source) {
+    const files = [...source.files];
+    source.value = "";
+    return editingOf(textArea)?.offerFiles(files);
+}
+
+/** Puts Markdown, or nothing, where the file with key belongs in textArea, and returns the text box's new text; null when textArea is gone. */
+export function putFile(textArea, key, markdown) {
+    return editingOf(textArea)?.putFile(key, markdown) ?? null;
+}
+
+/** Shows the picture selected in textArea in size, and returns the text box's new text. */
+export function setPictureSize(textArea, size) {
+    return editingOf(textArea).setPictureSize(size);
 }

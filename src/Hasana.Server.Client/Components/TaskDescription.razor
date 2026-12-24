@@ -22,7 +22,7 @@
                 </div>
             }
             <RichTextField @ref="_field" Id="@FIELD_ID" Label="@Localizer["Description"]" Placeholder="@Localizer["DescriptionPlaceholder"]"
-                           ImagePlace="@(new AttachmentPlace { TaskId = Detail.Id })" OnImageSent="() => OnChanged.InvokeAsync()"
+                           FilePlace="@(new AttachmentPlace { TaskId = Detail.Id })" OnFileSent="() => OnChanged.InvokeAsync()"
                            CanMention="true" MentionTaskId="Detail.Id" MentionProjectId="ProjectId" @bind-Value="Editor.Form.Description"/>
         </FormSection>
     </RefusalForm>

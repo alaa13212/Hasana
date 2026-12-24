@@ -2322,6 +2322,27 @@
   <data name="Uploading" xml:space="preserve">
     <value>Uploading…</value>
   </data>
+  <data name="PictureOrFile" xml:space="preserve">
+    <value>Picture or file</value>
+  </data>
+  <data name="PictureSizes" xml:space="preserve">
+    <value>Picture size</value>
+  </data>
+  <data name="PictureSizeSmall" xml:space="preserve">
+    <value>Small</value>
+  </data>
+  <data name="PictureSizeMedium" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="PictureSizeFull" xml:space="preserve">
+    <value>Full width</value>
+  </data>
+  <data name="UploadingNamed" xml:space="preserve">
+    <value>Uploading {0}</value>
+  </data>
+  <data name="TextTakesNoFiles" xml:space="preserve">
+    <value>This text takes no pictures or files.</value>
+  </data>
   <data name="UploadFailed" xml:space="preserve">
     <value>it could not be sent. Check your connection and try again.</value>
   </data>
@@ -2998,7 +3019,7 @@
     <value>Comment</value>
   </data>
   <data name="DiscardDescriptionDraftIntro" xml:space="preserve">
-    <value>The draft is removed. Pictures you pasted stay on the task. This can't be undone.</value>
+    <value>The draft is removed. Pictures and files you added stay on the task. This can't be undone.</value>
   </data>
   <data name="DraftNotKept" xml:space="preserve">
     <value>This draft is not being kept. {0}</value>

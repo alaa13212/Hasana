@@ -1,3 +1,4 @@
+import { describe, forget, offer } from "./files.js";
 import { takeOpening } from "./page.js";
 import { runsIntoWord, TypedBoxes } from "./typed.js";
 
@@ -90,6 +91,14 @@ class Editing {
             }, { signal });
         }
 
+        this.#box.addEventListener("paste", event => this.#pasteFiles(event), { capture: true, signal });
+        for (const move of ["dragover", "dragleave", "drop"])
+            this.#box.addEventListener(move, event => this.#dropFiles(event), { capture: true, signal });
+
+        this.#box.addEventListener("click", ({ target }) => {
+            if (target.matches("img"))
+                this.#boxes.pressPicture(this.#editor?.selectedPicture() ?? null);
+        }, { signal });
         this.#boxes.listen(signal);
         if (this.#settings.isSentByKeys)
             this.#box.addEventListener("keydown", event => this.#sendOnKeys(event), { capture: true, signal });
@@ -122,11 +131,6 @@ class Editing {
     format(name) {
         this.#editor.focus();
         this.#editor.run(name);
-        return this.flush();
-    }
-
-    insert(markdown) {
-        this.#editor.insert(markdown);
         return this.flush();
     }
 
@@ -174,10 +178,59 @@ class Editing {
         return this.flush();
     }
 
-    /** Asks again for each picture that did not show. */
+    /** Asks again for each file that did not show. */
     refreshPictures() {
-        for (const picture of this.#box.querySelectorAll("img.is-missing[src]"))
-            picture.src = picture.getAttribute("src");
+        for (const file of this.#box.querySelectorAll(".editor-file.is-missing"))
+            file.dispatchEvent(new Event("refresh"));
+    }
+
+    /** Lets the person choose files, which then go into the text at the cursor. */
+    pickFiles() {
+        const input = document.createElement("input");
+        Object.assign(input, { type: "file", multiple: true, hidden: true });
+        input.addEventListener("cancel", () => input.remove());
+        input.addEventListener("change", () => {
+            input.remove();
+            this.offerFiles([...input.files]);
+        });
+        this.#box.append(input);
+        input.click();
+    }
+
+    /** Marks where the pictures and audio among files go in the text, which is at the cursor, and tells the page to send them all. */
+    async offerFiles(files) {
+        await this.#load();
+        if (files.length === 0 || this.#leaving.signal.aborted)
+            return;
+
+        this.#textArea.focus();
+        const keys = files.map(offer);
+        if (this.isShown && this.#settings.canTakeFiles)
+            this.#editor.markPlaces(keys.filter((_, index) => this.#isShownInText(files[index].name)));
+
+        this.#tellOffered(keys);
+    }
+
+    /** Puts markdown, or nothing, where the file with key belongs, which is at the cursor when no place is marked, and returns the text box's text. */
+    putFile(key, markdown) {
+        if (this.isShown) {
+            if (!this.#editor.fill(key, markdown) && markdown)
+                this.#editor.insert(markdown);
+
+            return this.flush();
+        }
+
+        if (markdown)
+            this.#textArea.setRangeText(markdown, this.#textArea.selectionStart, this.#textArea.selectionEnd, "end");
+
+        return this.#textArea.value;
+    }
+
+    /** Shows the selected picture in size, and returns the text box's text. */
+    setPictureSize(size) {
+        this.#editor.setPictureSize(size);
+        this.#editor.focus();
+        return this.flush();
     }
 
     /** Puts what was written since the last time in the text box, and returns the text box's text. */
@@ -237,6 +290,15 @@ class Editing {
                 onLink: link => this.#boxes.pressLink(link),
                 onMention: address => this.#openMention(address),
                 runsIntoWord,
+                keepFile: file => {
+                    if (this.#settings.canTakeFiles)
+                        return offer(file);
+
+                    this.#tellOffered([offer(file)]);
+                    return null;
+                },
+                onArrived: keys => this.#tellOffered(keys),
+                readFileState: id => this.#listener.invokeMethodAsync("FileStateAsync", id),
                 findItem: address => this.#listener.invokeMethodAsync("AddressPastedAsync", address),
             })), late => late.destroy());
             if (signal.aborted) {
@@ -331,6 +393,54 @@ class Editing {
             this.#boxes.read(this.#isTyped);
 
         this.#isTyped = false;
+        this.#boxes.selectPicture(this.#editor?.selectedPicture() ?? null);
+    }
+
+    /** Tells the page of files to send, or only their names in a text that takes none. */
+    #tellOffered(keys) {
+        const files = keys.map(describe);
+        if (!this.#settings.canTakeFiles)
+            keys.forEach(forget);
+
+        this.#listener.invokeMethodAsync("FilesOfferedAsync", files);
+    }
+
+    #isShownInText(name) {
+        const { pictureEndings, audioEndings } = this.#settings;
+        return [...pictureEndings, ...audioEndings].some(ending => name.toLowerCase().endsWith(ending));
+    }
+
+    /** Takes files that were copied; those that come with words, as from a spreadsheet, are only a picture of the words. */
+    #pasteFiles(event) {
+        const { files, types } = event.clipboardData ?? { files: [], types: [] };
+        if (files.length === 0 || (types.includes("text/plain") && event.clipboardData.getData("text/plain").trim()))
+            return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        this.offerFiles([...files]);
+    }
+
+    /** Takes files dragged from the computer, and leaves what is dragged from a page or within the text to the browser. */
+    #dropFiles(event) {
+        const { types, files } = event.dataTransfer ?? { types: [] };
+        if (!types.includes("Files") || types.includes("text/html"))
+            return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        const isTaken = !this.#textArea.matches(":disabled");
+        this.#box.classList.toggle("is-dropping", event.type === "dragover" && isTaken);
+        if (event.type === "dragover")
+            event.dataTransfer.dropEffect = isTaken ? "copy" : "none";
+
+        if (event.type !== "drop" || !isTaken)
+            return;
+
+        if (this.isShown)
+            this.#editor.pointAt({ x: event.clientX, y: event.clientY });
+
+        this.offerFiles([...files]);
     }
 
     /** Opens the page of what a mention names in another tab, when it has one the person may open. */

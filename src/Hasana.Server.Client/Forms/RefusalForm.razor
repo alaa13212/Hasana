@@ -161,10 +161,13 @@
         _editContext.OnFieldChanged -= CheckChangedAnswer;
     }
 
-    /// <summary>Checks the answers and sends them when they pass, as the submit button does; nothing while they are being sent.</summary>
+    /// <summary>
+    ///     Checks the answers and sends them when they pass, as the submit button does, once the files on their way into a text are there; nothing while
+    ///     they are being sent, or when one of those files did not arrive.
+    /// </summary>
     public async Task SubmitAsync()
     {
-        if (_isSending)
+        if (_isSending || !await WaitForFilesAsync())
             return;
 
         _isPressing = false;
@@ -258,11 +261,33 @@
         return OnTyped.InvokeAsync();
     }
 
-    /// <summary>Sends the answers; the refusal of the server, or null when it accepted them.</summary>
-    private async Task<RefusedException?> SendAsync()
+    /// <summary>Waits for the files on their way into the texts of the form; whether all arrived.</summary>
+    private async Task<bool> WaitForFilesAsync()
+    {
+        FormUploads uploads = FormUploads.Of(_editContext);
+        return !uploads.IsAny || await WhileSendingAsync(uploads.WhenSentAsync);
+    }
+
+    /// <summary>Does <paramref name="work" /> with the submit button showing that the form is being sent.</summary>
+    private async Task<T> WhileSendingAsync<T>(Func<Task<T>> work)
     {
         _isSending = true;
         await OnSending.InvokeAsync(true);
+        StateHasChanged();
+        try
+        {
+            return await work();
+        }
+        finally
+        {
+            _isSending = false;
+            await OnSending.InvokeAsync(false);
+        }
+    }
+
+    /// <summary>Sends the answers; the refusal of the server, or null when it accepted them.</summary>
+    private Task<RefusedException?> SendAsync() => WhileSendingAsync<RefusedException?>(async () =>
+    {
         try
         {
             await Send(Model);
@@ -272,10 +297,5 @@
         {
             return refused;
         }
-        finally
-        {
-            _isSending = false;
-            await OnSending.InvokeAsync(false);
-        }
-    }
+    });
 }

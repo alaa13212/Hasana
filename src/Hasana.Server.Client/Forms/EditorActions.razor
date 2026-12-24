@@ -1,0 +1,23 @@
+<div id="@Id" popover="manual" class="editor-menu editor-actions" role="group" aria-label="@Label" data-closes-on-escape="true" @onmousedown:preventDefault @onkeydown="PressAsync" @onkeydown:stopPropagation>
+    @ChildContent
+</div>
+
+@code {
+    /// <summary>The element id of the box at the cursor.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What a screen reader calls the box.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The buttons in the box.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    /// <summary>Runs when the person closes the box with Escape.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private Task PressAsync(KeyboardEventArgs press) => press.Key == KeyNames.ESCAPE ? OnClose.InvokeAsync() : Task.CompletedTask;
+}

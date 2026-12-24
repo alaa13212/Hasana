@@ -25,7 +25,8 @@ export function submitOnEnter(elementId) {
 
 /**
  * Sends a form marked autosave inside the element with this id once focus leaves the form with a changed answer, or with any answer
- * when marked data-send-on-leave, so text saves when editing ends. A click on a text marked data-edit-by presses the button it names.
+ * when marked data-send-on-leave, so text saves when editing ends. A formatted text stays open while the person is in
+ * another window, from which they may bring a file. A click on a text marked data-edit-by presses the button it names.
  */
 export function autoSave(elementId) {
     const root = document.getElementById(elementId);
@@ -43,6 +44,9 @@ export function autoSave(elementId) {
         const field = fieldOf(event.target);
         const form = field.form;
         if (!form?.classList.contains("autosave") || form.contains(event.relatedTarget))
+            return;
+
+        if (event.target.closest(".editor-box") && !document.hasFocus())
             return;
 
         const changed = started.has(field) && started.get(field) !== field.value;

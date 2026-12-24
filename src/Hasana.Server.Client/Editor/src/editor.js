@@ -1,11 +1,11 @@
-import { Editor, documentSerializerCtx, editorViewCtx, editorViewOptionsCtx, markdownSourceKey, parserCtx, preserveSourceCtx, remarkCtx, remarkStringifyOptionsCtx, rootCtx, serializerCtx, sourceParserCtx } from "@milkdown/kit/core";
+import { Editor, documentSerializerCtx, editorViewCtx, editorViewOptionsCtx, markdownSourceKey, parserCtx, preserveSourceCtx, remarkCtx, remarkStringifyOptionsCtx, rootCtx, schemaCtx, serializerCtx, sourceParserCtx } from "@milkdown/kit/core";
 import { gapCursorPlugin } from "@milkdown/kit/plugin/cursor";
 import { history } from "@milkdown/kit/plugin/history";
 import * as commonmark from "@milkdown/kit/preset/commonmark";
 import * as gfm from "@milkdown/kit/preset/gfm";
 import { toggleMark } from "@milkdown/kit/prose/commands";
 import { keydownHandler } from "@milkdown/kit/prose/keymap";
-import { Slice } from "@milkdown/kit/prose/model";
+import { DOMSerializer, Slice } from "@milkdown/kit/prose/model";
 import { Plugin, Selection, TextSelection } from "@milkdown/kit/prose/state";
 import { isInTable } from "@milkdown/kit/prose/tables";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
@@ -13,8 +13,11 @@ import { $prose, replaceAll } from "@milkdown/kit/utils";
 import { addressesOf } from "./addresses.js";
 import { directions, isBlank } from "./directions.js";
 import { formatsOf, paragraphsOf } from "./formats.js";
-import { linkAt, linkTarget, setLink, textBefore } from "./links.js";
-import { cells, codeView, hasanaMarkdown, heading, linkView, meansTheSame, mention, mentionView, picture, pictureView } from "./markdown.js";
+import { isInCode, linkAt, linkTarget, setLink, textBefore } from "./links.js";
+import { cells, codeView, filesOf, hasanaMarkdown, heading, linkView, meansTheSame, mention, mentionView, picture } from "./markdown.js";
+import { cleanHtml, markOwn } from "./pastedHtml.js";
+import { forCell, forTable, isWordsAlone, pasteInCell, pasteText } from "./pasting.js";
+import { fillPlace, markPlaces, pendingAddressOf, uploads } from "./uploads.js";
 
 const PIECES = ["mention", "image"];
 /** The name of the bar's button that opens the link box. */
@@ -31,15 +34,21 @@ const KIT = [
  * whether it can be typed in, and what EditorSettings has; onChange runs after each change of the text and onSelect after
  * each move of the cursor, onLink with the words and address of a link that was pressed, and onMention with the address of a mention. findItem
  * answers the words and address of a mention of the item at an address of this site, or nothing, and runsIntoWord whether a word put after a text
- * needs a space.
+ * needs a space. keepFile keeps the file of a pasted picture and answers its key, or null in a text that takes none, and onArrived hears the keys of
+ * those that stand in the text.
  */
-export async function createEditor(root, { attributes, placeholder, isEditable, codeLanguage, onChange, onSelect, onLink, runsIntoWord, ...settings }) {
+export async function createEditor(root, { attributes, placeholder, isEditable, codeLanguage, onChange, onSelect, onLink, runsIntoWord, keepFile, onArrived, ...settings }) {
     const addresses = addressesOf(settings);
-    const behaviour = $prose(() => new Plugin({
+    const files = filesOf(settings);
+    let arriving = {};
+    const behaviour = $prose(ctx => new Plugin({
         appendTransaction: (changes, _, state) => changes.some(change => change.docChanged) ? unwrapPieces(state) : null,
         props: {
             decorations: ({ doc }) => isBlank(doc) ? DecorationSet.create(doc, [Decoration.node(0, doc.content.size, { class: "is-empty", "data-placeholder": placeholder })]) : null,
-            transformPastedHTML: linkPictures,
+            clipboardSerializer: copySerializerOf(ctx.get(schemaCtx)),
+            transformPastedHTML: clean,
+            transformPasted: fitTable,
+            handlePaste: paste,
             handleClick: pressLink,
             handleKeyDown: keydownHandler({
                 "Mod-e": (state, dispatch) => toggleMark(state.schema.marks.inlineCode)(state, dispatch),
@@ -47,7 +56,11 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
                 "Shift-Enter": isInTable,
                 Backspace: deletePiece,
             }),
-            handleDOMEvents: { beforeinput: deletePieceBefore },
+            handleDOMEvents: {
+                beforeinput: (view, event) => pasteTyped(view, event) || deletePieceBefore(view, event),
+                paste: (_, { clipboardData }) => noteArrival(clipboardData, true),
+                drop: (_, { dataTransfer }) => noteArrival(dataTransfer, false),
+            },
         },
         view(view) {
             nameCodeBlocks(view.dom, codeLanguage);
@@ -70,7 +83,7 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
             ctx.update(remarkStringifyOptionsCtx, options => ({ ...options, bullet: "-", rule: "-" }));
             ctx.set(editorViewOptionsCtx, { attributes, editable: isEditable });
         })
-        .use(KIT).use([hasanaMarkdown(settings), mention, mentionView(settings), heading, linkView(settings), picture, cells, pictureView(settings), codeView(settings), directions, history, gapCursorPlugin, addresses.plugin, behaviour].flat())
+        .use(KIT).use([hasanaMarkdown(settings), mention, mentionView(settings), heading, linkView(settings), picture, cells, files.view, uploads({ onArrived }), codeView(settings), directions, history, gapCursorPlugin, addresses.plugin, behaviour].flat())
         .create();
     const { ctx } = editor;
     const view = ctx.get(editorViewCtx);
@@ -85,6 +98,65 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         } catch {
             return false;
         }
+    }
+
+    function noteArrival(transfer, isPasted) {
+        arriving = { isPasted, rtf: transfer?.getData("text/rtf") ?? "" };
+        return false;
+    }
+
+    /** The HTML pasted or dropped, with only what the text can say. */
+    function clean(html) {
+        const cleaned = cleanHtml(html, { ...settings, rtf: arriving.rtf, keepPicture });
+        Object.assign(arriving, { isFormatted: cleaned.isFormatted, isTable: cleaned.isTable });
+        return cleaned.html;
+    }
+
+    /** What is pasted, in the shape that the table under the cursor takes. */
+    function fitTable(slice, view) {
+        if (!arriving.isPasted)
+            return slice;
+
+        return arriving.isTable ? forTable(view.state, slice) : forCell(view.state, slice);
+    }
+
+    function keepPicture(file) {
+        const key = keepFile(file);
+        return key && pendingAddressOf(key);
+    }
+
+    /** Pastes what is on the clipboard as text where it is only words, code or a line of a table; the editor pastes the rest. */
+    function paste(view, { clipboardData }, slice) {
+        const text = clipboardData?.getData("text/plain") ?? "";
+        const isLiteral = isWordsAlone(view);
+        if (text && (isLiteral || isInCode(view.state) || !clipboardData.getData("text/html") || !arriving.isFormatted)) {
+            pasteText(view, text, { parse: ctx.get(parserCtx), isLiteral });
+            return true;
+        }
+
+        return pasteInCell(view, slice);
+    }
+
+    /** Pastes several lines that arrive at once as typed text, as a phone's keyboard gives its clipboard. */
+    function pasteTyped(view, event) {
+        if (event.inputType !== "insertText" || !/\S[^]*\n[^]*\S/.test(event.data ?? ""))
+            return false;
+
+        event.preventDefault();
+        pasteText(view, event.data, { parse: ctx.get(parserCtx), isLiteral: false });
+        return true;
+    }
+
+    /** Shows the selected picture in size. */
+    function setPictureSize(size) {
+        const { selection, tr } = view.state;
+        if (files.sizeOf(selection.node))
+            view.dispatch(tr.setNodeAttribute(selection.from, "src", files.addressIn(selection.node.attrs.src, size)));
+    }
+
+    /** Puts what Markdown says in one line, or nothing, in the place marked for the file with key; false when it has none. */
+    function fill(key, markdown) {
+        return fillPlace(view, key, markdown ? ctx.get(parserCtx)(markdown).firstChild.content : null);
     }
 
     /** Puts Markdown in place of the selection, inside its paragraph when it is one, after a space when it would run into a word. */
@@ -159,6 +231,20 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         return source?.current?.source.endsWith("\n") ? text : text.replace(/\n$/, "");
     }
 
+    /** The size of the picture that is selected and its place in the text; null for none. */
+    function selectedPicture() {
+        const { node, from } = view.state.selection;
+        const size = files.sizeOf(node);
+        return size && { size, place: from };
+    }
+
+    /** Where the line length letters before the cursor stands in the window, or the picture that is selected. */
+    function caret(length) {
+        const { selection } = view.state;
+        const picture = files.sizeOf(selection.node) ? view.nodeDOM(selection.from)?.querySelector("img") : null;
+        return picture?.getBoundingClientRect() ?? view.coordsAtPos(selection.from - length, 1);
+    }
+
     /** Moves the cursor to the text shown at a point of the window. */
     function pointAt({ x, y }) {
         const place = view.posAtCoords({ left: x, top: y });
@@ -176,8 +262,12 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         linkTyped: () => addresses.linkTyped(view),
         linkAddress: () => linkAt(view.state)?.address ?? null,
         beforeCursor: () => textBefore(view.state),
-        caret: length => view.coordsAtPos(view.state.selection.from - length, 1),
+        caret,
         replaceBefore,
+        markPlaces: keys => markPlaces(view, keys),
+        fill,
+        selectedPicture,
+        setPictureSize,
         typeSign,
         pointAt,
         markdown,
@@ -229,16 +319,18 @@ function deletePieceBefore(view, event) {
     return true;
 }
 
-/** The pasted HTML with a link in place of each picture that is not an attachment. */
-function linkPictures(html) {
-    const page = new DOMParser().parseFromString(html, "text/html");
-    for (const image of page.querySelectorAll("img:not([data-address])")) {
-        const address = image.getAttribute("src") ?? "";
-        const link = page.createElement("a");
-        link.textContent = image.alt || address;
-        link.href = address;
-        image.replaceWith(/^https?:/i.test(address) ? link : page.createTextNode(image.alt));
-    }
+function copySerializerOf(schema) {
+    const { nodes, marks } = DOMSerializer.fromSchema(schema);
+    return new CopySerializer(nodes, marks);
+}
 
-    return page.body.innerHTML;
+/** Writes what is copied from the text as HTML that says where it comes from. */
+class CopySerializer extends DOMSerializer {
+    serializeFragment(content, options, target) {
+        const copied = super.serializeFragment(content, options, target);
+        if (!target)
+            [...copied.children].forEach(markOwn);
+
+        return copied;
+    }
 }

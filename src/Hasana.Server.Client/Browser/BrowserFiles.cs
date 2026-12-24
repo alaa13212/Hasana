@@ -13,22 +13,16 @@ namespace Hasana.Server.Client.Browser;
 internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, IEnumerable<IRemoteExceptionConverter> converters) : IBrowserFiles
 {
     private const string SEND = "send";
+    private const string SEND_OFFERED = "sendOffered";
     private const string IMPORT = "import";
     private const string MODULE = "./js/files.js";
 
     public async Task<IReadOnlyList<SentFile>> SendAsync(ElementReference source, FileDestination destination)
     {
-        object request = new
-        {
-            Address = AttachmentRoutes.UploadPathOf(destination.Place),
-            NameParameter = AttachmentRoutes.NAME_PARAMETER,
-            ContentType = AttachmentRoutes.UPLOAD_CONTENT_TYPE,
-            destination.SizeLimit,
-        };
         try
         {
             await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
-            Response[]? responses = await module.InvokeAsync<Response[]?>(SEND, source, request);
+            Response[]? responses = await module.InvokeAsync<Response[]?>(SEND, source, RequestTo(destination));
             return (responses ?? []).Select(Read).ToList();
         }
         catch (JSException)
@@ -36,6 +30,28 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
             return [];
         }
     }
+
+    public async Task<SentFile> SendOfferedAsync(FileToSend file, Action<int> sent)
+    {
+        using DotNetObjectReference<UploadListener> listener = DotNetObjectReference.Create(new UploadListener(sent));
+        try
+        {
+            await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
+            return Read(await module.InvokeAsync<Response>(SEND_OFFERED, file.File.Key, RequestTo(file.Destination), listener));
+        }
+        catch (JSException)
+        {
+            return new SentFile(file.File.Name, file.File.Size);
+        }
+    }
+
+    private static object RequestTo(FileDestination destination) => new
+    {
+        Address = AttachmentRoutes.UploadPathOf(destination.Place),
+        NameParameter = AttachmentRoutes.NAME_PARAMETER,
+        ContentType = AttachmentRoutes.UPLOAD_CONTENT_TYPE,
+        destination.SizeLimit,
+    };
 
     private SentFile Read(Response response)
     {
