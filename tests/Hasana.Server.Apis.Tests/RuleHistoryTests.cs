@@ -1,6 +1,7 @@
 using Hasana.Application.Deletion;
 using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.Sections;
@@ -135,16 +136,25 @@ public sealed class RuleHistoryTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task Only_as_many_runs_as_asked_for_are_read_and_all_are_counted()
+    public async Task Runs_are_read_by_the_page_up_to_a_limit_and_all_are_counted()
     {
         long rule = await _rules.MakeAsync(("Start", RuleCast.Added), RuleCast.Set(WorkStatus.InProgress));
-        for (int made = 0; made < 3; made++)
-            await _cast.Mona.QuickAddAsync(_cast.ProjectId, $"Sketch {made}");
+        long task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch");
+        int most = RuleRunsQuery.PAGE_SIZE * RuleRunsQuery.MAX_PAGES;
+        await using (HasanaDbContext db = _cast.Workspace.OpenDatabase())
+        {
+            DateTimeOffset now = _cast.Workspace.Server.Clock.GetUtcNow();
+            db.RuleRuns.AddRange(Enumerable.Range(0, most).Select(_ => new RuleRun { RuleId = rule, TaskId = task, At = now, Trigger = RuleTriggerKind.AddedToProject, SetOffByKind = ActorKind.Hasana }));
+            await db.SaveChangesAsync(Ct);
+        }
+
         await _rules.RunAsync();
 
-        RuleRunList read = await _rules.Of(_cast.Mona).GetRunsAsync(new RuleRunsQuery { RuleId = rule, Take = 2 }, Ct);
-
-        Assert.Equal((3, 2), (read.Total, read.Runs.Count));
+        foreach ((int pages, int read) in new[] { (0, RuleRunsQuery.PAGE_SIZE), (2, 2 * RuleRunsQuery.PAGE_SIZE), (int.MaxValue, most) })
+        {
+            RuleRunList runs = await _rules.Of(_cast.Mona).GetRunsAsync(new RuleRunsQuery { RuleId = rule, Pages = pages }, Ct);
+            Assert.Equal((most + 1, read), (runs.Total, runs.Runs.Count));
+        }
     }
 
     [Fact]
@@ -162,6 +172,38 @@ public sealed class RuleHistoryTests(PostgresContainer postgres) : IAsyncLifetim
         await using HubConnection connection = _cast.Workspace.Server.Connect(_cast.Omar.Browser);
         await connection.StartAsync(Ct);
         await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync(LiveUpdateMessages.WATCH, new LiveItem(LiveItemKind.RuleRuns, hidden), Ct));
+    }
+
+    [Fact]
+    public async Task Whoever_looks_at_the_runs_hears_when_a_task_in_one_is_renamed_deleted_restored_purged_or_hidden()
+    {
+        await _rules.MakeAsync(("Start", RuleCast.Added), RuleCast.Set(WorkStatus.InProgress));
+        long other = await _cast.Mona.CreateProjectAsync("Ideas", _cast.ArtId);
+        long task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch");
+        long moved = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Moved");
+        await _rules.RunAsync();
+        await _cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = moved, ProjectId = other }, Ct);
+        await _cast.Mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = moved, ProjectId = _cast.ProjectId }, Ct);
+        IDeletionService deletion = _cast.Workspace.Server.Api<IDeletionService>(_cast.Mona.Browser);
+        IDeletionService admin = _cast.Workspace.Server.Api<IDeletionService>(_cast.Workspace.Admin.Browser);
+        IProjectService projects = _cast.Workspace.Server.Api<IProjectService>(_cast.Mona.Browser);
+        DeletedItemForm deleted = new() { Kind = DeletedKind.Task, Id = task };
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _cast.Workspace.Server.ChangeFeed(_cast.Omar.Browser).WatchAsync(new LiveItem(LiveItemKind.RuleRuns, _cast.ProjectId), signal.SignalAsync);
+
+        await HearsAsync(() => _cast.Mona.Tasks.RenameTaskAsync(new TaskRenameForm { TaskId = task, Name = "Poster" }, Ct));
+        await HearsAsync(() => deletion.DeleteTaskAsync(task, Ct));
+        await HearsAsync(() => admin.RestoreAsync(deleted, Ct));
+        await HearsAsync(() => deletion.DeleteTaskAsync(task, Ct));
+        await HearsAsync(() => admin.PurgeAsync(deleted, Ct));
+        await HearsAsync(() => projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = other, Visibility = ItemVisibility.Private }, Ct));
+
+        async Task HearsAsync(Func<Task> change)
+        {
+            await signal.DrainAsync();
+            await change();
+            await signal.WaitAsync();
+        }
     }
 
     [Fact]

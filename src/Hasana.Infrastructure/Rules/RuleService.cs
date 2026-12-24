@@ -63,11 +63,14 @@ internal sealed class RuleService(
         await ChangeRulesAsync(form.ProjectId, async rules =>
         {
             await RequireSectionsAsync(form, cancellationToken);
+            await conditions.FollowAsync(form.Conditions, form.ProjectId, cancellationToken);
             RuleTrigger trigger = form.Trigger.ToTrigger()!.Value;
             if (form.RuleId is { } ruleId)
             {
                 saved = rules.Find(rule => rule.Id == ruleId) ?? throw new RefusedException(Refusal.UnknownRule);
-                if (form.IsAsSaved(RuleView.From(saved)))
+                RuleView view = RuleView.From(saved);
+                await stale.MarkAsync(view.Conditions, form.ProjectId, cancellationToken);
+                if (form.IsAsSaved(view))
                     return;
 
                 if (form.Version != saved.Version)
@@ -76,7 +79,7 @@ internal sealed class RuleService(
                 if (trigger != saved.Trigger)
                     await RequireKnownAsync(form.ProjectId, trigger, cancellationToken);
 
-                if (FilterAddress.Write(form.Conditions) != saved.ConditionsText)
+                if (!RuleFilter.IsSame(form.Conditions, view.Conditions))
                     await conditions.RequireKnownAsync(WantedBy(form), cancellationToken);
 
                 Write(form, saved);
@@ -188,7 +191,7 @@ internal sealed class RuleService(
     /// <summary>The views of <paramref name="rules" /> of the project with <paramref name="projectId" />, with their latest runs and the conditions that name something gone marked.</summary>
     private async Task<IReadOnlyList<RuleView>> ViewsOfAsync(long projectId, List<Rule> rules, CancellationToken cancellationToken)
     {
-        Dictionary<long, FilterGroup?> filters = rules.ToDictionary(rule => rule.Id, rule => FilterAddress.Read(rule.ConditionsText));
+        Dictionary<long, FilterGroup?> filters = rules.ToDictionary(rule => rule.Id, rule => RuleFilter.Read(rule.ConditionsText));
         await stale.MarkAsync(new FilterGroup { Groups = filters.Values.OfType<FilterGroup>().ToList() }, projectId, cancellationToken);
         IReadOnlyDictionary<long, RecentRuns> recent = await runs.ReadRecentAsync(projectId, cancellationToken);
         return rules.Select(rule => RuleView.From(rule, new RuleReadout(filters[rule.Id], recent.GetValueOrDefault(rule.Id)))).ToList();

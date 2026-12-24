@@ -13,4 +13,7 @@ public sealed class RuleProgress
 
     /// <summary>The id of the run of that Rule; null when it did not run.</summary>
     public long? RunId { get; set; }
+
+    /// <summary>The <see cref="Rule.Version" /> that run is of; 0 when the Rule did not run.</summary>
+    public int RuleVersion { get; set; }
 }

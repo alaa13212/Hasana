@@ -9159,6 +9159,15 @@
   <data name="RuleOr" xml:space="preserve">
     <value>أو</value>
   </data>
+  <data name="RuleGroupAny" xml:space="preserve">
+    <value>أي من:</value>
+  </data>
+  <data name="RuleGroupAll" xml:space="preserve">
+    <value>كل من:</value>
+  </data>
+  <data name="RuleGroupEnd" xml:space="preserve">
+    <value>نهاية المجموعة</value>
+  </data>
   <data name="RuleMatchesZero" xml:space="preserve">
     <value>لا مهام مفتوحة تطابق الآن.</value>
   </data>
@@ -9222,6 +9231,9 @@
   <data name="RuleRunsMore" xml:space="preserve">
     <value>عرض مرات أقدم</value>
   </data>
+  <data name="RuleRunsNewest" xml:space="preserve">
+    <value>لا تُعرض إلا أحدث {0} مرة.</value>
+  </data>
   <data name="RuleRunTask" xml:space="preserve">
     <value>المهمة</value>
   </data>
@@ -9259,7 +9271,19 @@
     <value>المشروع لا يضم هذه المهمة مباشرة.</value>
   </data>
   <data name="RuleSkippedRuleDateMoved" xml:space="preserve">
-    <value>تغيّر التاريخ أو أُغلقت المهمة أو اكتمل المشروع قبل هذا الإجراء.</value>
+    <value>تغيّر التاريخ أو أُوقف مؤقتًا، أو أُغلقت المهمة أو خرجت من المشروع، قبل هذا الإجراء.</value>
+  </data>
+  <data name="RuleSkippedRuleSwitchedOff" xml:space="preserve">
+    <value>أُوقفت القاعدة قبل هذا الإجراء.</value>
+  </data>
+  <data name="RuleSkippedRuleChanged" xml:space="preserve">
+    <value>تغيّرت القاعدة قبل هذا الإجراء.</value>
+  </data>
+  <data name="RuleSkippedRuleProjectCompleted" xml:space="preserve">
+    <value>اكتمل المشروع قبل هذا الإجراء.</value>
+  </data>
+  <data name="RuleSkippedRuleActionNotReached" xml:space="preserve">
+    <value>لم تصل القاعدة إلى هذا الإجراء.</value>
   </data>
   <data name="RuleTriggerKindAddedToProjectCause" xml:space="preserve">
     <value>أُضيفت إلى المشروع</value>
@@ -9335,5 +9359,17 @@
   </data>
   <data name="RefusalRuleDateMoved" xml:space="preserve">
     <value>تغيّر التاريخ الذي انتظرته هذه القاعدة.</value>
+  </data>
+  <data name="RefusalRuleSwitchedOff" xml:space="preserve">
+    <value>أُوقفت هذه القاعدة أثناء عملها.</value>
+  </data>
+  <data name="RefusalRuleChanged" xml:space="preserve">
+    <value>تغيّرت هذه القاعدة أثناء عملها.</value>
+  </data>
+  <data name="RefusalRuleProjectCompleted" xml:space="preserve">
+    <value>اكتمل المشروع أثناء عمل هذه القاعدة.</value>
+  </data>
+  <data name="RefusalRuleActionNotReached" xml:space="preserve">
+    <value>لم تصل القاعدة إلى هذا الإجراء.</value>
   </data>
 </root>

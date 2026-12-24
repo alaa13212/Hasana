@@ -10,6 +10,9 @@ public sealed record RunRules(long TaskId, long[] RuleIds, RuleCause Cause, Guid
     /// <summary>What every run that goes back to the same change has in common.</summary>
     public Guid CauseId => Cause.Id ?? ProgressId;
 
+    /// <summary>What each of <see cref="RuleIds" /> waited for when it was started.</summary>
+    public IReadOnlyList<RuleTrigger> Triggers { get; init; } = [];
+
     /// <summary>The date each Rule started for; empty for Rules a change started.</summary>
     public IReadOnlyList<RuleDateRun> DateRuns { get; init; } = [];
 }

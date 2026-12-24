@@ -53,6 +53,13 @@ internal partial class AddRuleConditionsAndRuns : Migration
             nullable: false,
             defaultValue: 0);
 
+        migrationBuilder.AddColumn<int>(
+            name: "rule_version",
+            table: "rule_progress",
+            type: "integer",
+            nullable: false,
+            defaultValue: 0);
+
         migrationBuilder.AddColumn<long>(
             name: "run_id",
             table: "rule_progress",
@@ -107,12 +114,12 @@ internal partial class AddRuleConditionsAndRuns : Migration
             name: "rule_run_actions",
             columns: table => new
             {
-                run_id = table.Column<long>(type: "bigint", nullable: false),
                 position = table.Column<int>(type: "integer", nullable: false),
+                run_id = table.Column<long>(type: "bigint", nullable: false),
+                skipped_for = table.Column<string>(type: "character varying(60)", maxLength: 60, nullable: true),
                 kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                 section_id = table.Column<long>(type: "bigint", nullable: true),
-                status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
-                skipped_for = table.Column<string>(type: "character varying(60)", maxLength: 60, nullable: true)
+                status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true)
             },
             constraints: table =>
             {
@@ -220,6 +227,10 @@ internal partial class AddRuleConditionsAndRuns : Migration
         migrationBuilder.DropColumn(
             name: "version",
             table: "rules");
+
+        migrationBuilder.DropColumn(
+            name: "rule_version",
+            table: "rule_progress");
 
         migrationBuilder.DropColumn(
             name: "run_id",

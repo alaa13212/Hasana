@@ -1,9 +1,11 @@
 using System.Linq.Expressions;
+using Hasana.Application.Calendar;
 using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.Search;
 using Hasana.Application.Visibility;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
@@ -11,38 +13,65 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Search;
+using Hasana.Infrastructure.Views;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Rules;
 
-internal sealed class RuleConditions(HasanaDbContext db, ITaskFiltering filtering, ISearchNamer namer, IVisibility visibility) : IRuleConditions
+internal sealed class RuleConditions(
+    HasanaDbContext db,
+    ITaskFiltering filtering,
+    IStaleConditions stale,
+    ISearchNamer namer,
+    IVisibility visibility,
+    IWorkingCalendarService calendars,
+    TimeProvider clock,
+    ILogger<RuleConditions> logger) : IRuleConditions
 {
+    /// <summary>The working calendar the first test read; null before it.</summary>
+    private WorkingCalendar? _calendar;
+
     public async Task<bool> AreMetAsync(Rule rule, long taskId, CancellationToken cancellationToken)
     {
-        if (rule.ConditionsText is null)
+        if (RuleFilter.Read(rule.ConditionsText) is not { } conditions)
             return true;
 
-        if (FilterAddress.Read(rule.ConditionsText) is not { } conditions)
-            return false;
+        _calendar ??= await calendars.ReadCalendarAsync(clock, cancellationToken);
+        FilterRequest request = new(conditions, await visibility.GetScopeAsync(cancellationToken), rule.ProjectId) { Calendar = _calendar };
+        Expression<Func<TaskItem, bool>>? test = await filtering.CompileAsync(request, cancellationToken);
+        if (test is not null && !conditions.AllConditions().Any(RuleFilter.IsGone))
+            return await db.Tasks.Where(task => task.Id == taskId).AnyAsync(test, cancellationToken);
 
-        Expression<Func<TaskItem, bool>>? test = await filtering.CompileAsync(new FilterRequest(conditions, await visibility.GetScopeAsync(cancellationToken), rule.ProjectId), cancellationToken);
-        return test is not null && conditions.AllConditions().All(condition => !condition.IsUnavailable)
-                                && await db.Tasks.Where(task => task.Id == taskId).AnyAsync(test, cancellationToken);
+        logger.LogWarning("Rule {RuleId} of project {ProjectId} left task {TaskId} alone: its conditions cannot be read or name something that is gone", rule.Id, rule.ProjectId, taskId);
+        return false;
+    }
+
+    public async Task FollowAsync(FilterGroup? conditions, long projectId, CancellationToken cancellationToken)
+    {
+        FilterRules.EnforceTasks(conditions);
+        List<FilterCondition> named = conditions?.AllConditions().Where(condition => condition.Field == FilterField.CustomField).ToList() ?? [];
+        if (named.Count > 0)
+        {
+            List<CustomField> fields = await db.CustomFields.AsNoTracking().Include(field => field.Options).Where(field => field.ProjectId == projectId && !field.IsOffList).ToListAsync(cancellationToken);
+            foreach (FilterCondition condition in named)
+                KeepIds(condition, fields);
+        }
+
+        await stale.MarkAsync(conditions, projectId, cancellationToken);
     }
 
     public async Task<int> CountOpenAsync(ConditionsWanted wanted, CancellationToken cancellationToken)
     {
         (long projectId, FilterGroup? conditions, bool canRunOnSubtasks) = wanted;
-        FilterRules.EnforceTasks(conditions);
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<TaskListing> listings = db.TaskListings();
-        IQueryable<TaskItem> open = db.Tasks.Where(scope.Tasks).Where(task => task.ClosedAt == null
-                                                                              && (db.TaskHomes.Any(home => home.TaskId == task.Id && home.ProjectId == projectId)
-                                                                                  || canRunOnSubtasks && listings.Any(listing => listing.TaskId == task.Id && listing.ProjectId == projectId)));
-        Expression<Func<TaskItem, bool>>? test = await filtering.CompileAsync(new FilterRequest(conditions, scope, projectId), cancellationToken);
-        if (conditions is not null && conditions.AllConditions().Any(condition => condition.IsUnavailable))
+        await FollowAsync(conditions, projectId, cancellationToken);
+        if (conditions?.AllConditions().Any(RuleFilter.IsGone) == true)
             return 0;
 
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IQueryable<RuleListing> listings = db.RuleListings().Where(listing => listing.ProjectId == projectId && listing.CanRunOnSubtasks == canRunOnSubtasks);
+        IQueryable<TaskItem> open = db.Tasks.Where(scope.Tasks).Where(task => task.ClosedAt == null && listings.Any(listing => listing.TaskId == task.Id));
+        Expression<Func<TaskItem, bool>>? test = await filtering.CompileAsync(new FilterRequest(conditions, scope, projectId), cancellationToken);
         return await (test is null ? open : open.Where(test)).CountAsync(cancellationToken);
     }
 
@@ -51,14 +80,34 @@ internal sealed class RuleConditions(HasanaDbContext db, ITaskFiltering filterin
         if (wanted.Conditions is not { } conditions)
             return;
 
-        FilterRules.EnforceTasks(conditions);
+        await FollowAsync(conditions, wanted.ProjectId, cancellationToken);
         if (!RuleFilter.IsComplete(conditions))
             throw new RefusedException(Refusal.IncompleteRule);
 
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        await filtering.CompileAsync(new FilterRequest(conditions, scope, wanted.ProjectId), cancellationToken);
         SearchNames names = await namer.NameAsync(new SearchNameForm { Where = conditions }, scope, cancellationToken);
-        if (RuleFilter.AsksForReader(conditions) || conditions.AllConditions().Any(condition => condition.IsUnavailable) || names.Items.Any(item => item.Name is null))
+        if (RuleFilter.AsksForReader(conditions) || conditions.AllConditions().Any(RuleFilter.IsGone) || names.Items.Any(item => item.Name is null))
             throw new RefusedException(Refusal.InvalidFilter);
+    }
+
+    /// <summary>Has <paramref name="condition" /> keep the ids of the Custom field among <paramref name="fields" /> and of the options it names, those it keeps already left as they are.</summary>
+    private static void KeepIds(FilterCondition condition, List<CustomField> fields)
+    {
+        condition.FieldId ??= fields.Find(field => field.Kind == condition.CustomKind && string.Equals(field.Name, condition.CustomName, StringComparison.OrdinalIgnoreCase))?.Id;
+        if (condition.CustomKind != CustomFieldKind.Dropdown || FilterFields.IsUnary(condition.Operator))
+        {
+            condition.OptionIds = null;
+            return;
+        }
+
+        List<CustomFieldOption> options = fields.Find(field => field.Id == condition.FieldId)?.Options ?? [];
+        Dictionary<string, long> ids = new();
+        foreach (string value in condition.Values)
+        {
+            if ((condition.OptionIdOf(value) ?? options.Find(option => string.Equals(option.Name, value, StringComparison.OrdinalIgnoreCase))?.Id) is { } id)
+                ids[value] = id;
+        }
+
+        condition.OptionIds = ids;
     }
 }

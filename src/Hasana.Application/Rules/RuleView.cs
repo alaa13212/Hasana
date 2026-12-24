@@ -25,7 +25,7 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
     public RecentRuns? Recent { get; init; }
 
     /// <summary>The view of <paramref name="rule" />, read with its actions, without who saved it or its runs.</summary>
-    public static RuleView From(Rule rule) => From(rule, new RuleReadout(FilterAddress.Read(rule.ConditionsText), null));
+    public static RuleView From(Rule rule) => From(rule, new RuleReadout(RuleFilter.Read(rule.ConditionsText), null));
 
     /// <summary>The view of <paramref name="rule" />, read with its actions and who saved it last.</summary>
     public static RuleView From(Rule rule, RuleReadout readout) =>

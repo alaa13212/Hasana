@@ -14,7 +14,7 @@ public static class FilterAddress
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Converters = { new JsonStringEnumConverter() },
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { LeaveOutUnavailable } },
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { LeaveOutWhatIsGone } },
     };
 
     /// <summary>The text of <paramref name="filter" />; null for none or a filter of tasks with nothing in it.</summary>
@@ -37,10 +37,13 @@ public static class FilterAddress
         }
     }
 
-    /// <summary>Keeps <see cref="FilterCondition.IsUnavailable" /> out of an address: only the server says what is gone.</summary>
-    private static void LeaveOutUnavailable(JsonTypeInfo info)
+    /// <summary>Keeps <see cref="FilterCondition.IsUnavailable" /> and <see cref="FilterCondition.GoneOptions" /> out of an address: only the server says what is gone.</summary>
+    private static void LeaveOutWhatIsGone(JsonTypeInfo info)
     {
-        if (info.Type == typeof(FilterCondition))
-            info.Properties.Remove(info.Properties.Single(property => property.Name == "isUnavailable"));
+        if (info.Type != typeof(FilterCondition))
+            return;
+
+        foreach (JsonPropertyInfo property in info.Properties.Where(property => property.Name is "isUnavailable" or "goneOptions").ToList())
+            info.Properties.Remove(property);
     }
 }

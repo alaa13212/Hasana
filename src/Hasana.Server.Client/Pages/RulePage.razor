@@ -21,7 +21,7 @@ else if (_content is { } content)
     {
         <div class="rules-page">
             @Heading(rules)
-            <RuleRuns ProjectId="ProjectId" RuleId="ranId" Choices="rules.Choices"/>
+            <RuleRuns ProjectId="ProjectId" RuleId="ranId" Choices="rules.Choices" OnCounted="ShowRunCount"/>
         </div>
         return;
     }
@@ -80,7 +80,7 @@ else if (Saved is { } rule)
         @Heading(rules)
         @if (_isOnRuns)
         {
-            <RuleRuns ProjectId="ProjectId" RuleId="rule.Id" Choices="rules.Choices"/>
+            <RuleRuns ProjectId="ProjectId" RuleId="rule.Id" Choices="rules.Choices" OnCounted="ShowRunCount"/>
         }
         else
         {
@@ -111,6 +111,7 @@ else if (Saved is { } rule)
     private bool _isOnRuns;
     private string? _tabAsked;
     private bool _isGone;
+    private int _runCount;
 
     /// <summary>The id of the project the Rule belongs to.</summary>
     [Parameter]
@@ -130,7 +131,7 @@ else if (Saved is { } rule)
 
     protected override (long ProjectId, long? RuleId) Address => (ProjectId, RuleId);
 
-    protected override IEnumerable<LiveItem> Watching => _rules is not null ? [new(LiveItemKind.Project, ProjectId), new(LiveItemKind.RuleRuns, ProjectId)] : [];
+    protected override IEnumerable<LiveItem> Watching => _rules is not null ? [new(LiveItemKind.Project, ProjectId)] : [];
 
     /// <summary>The Rule as it is saved; null for a new one.</summary>
     private RuleView? Saved => _rules?.Rules.FirstOrDefault(rule => rule.Id == RuleId);
@@ -163,6 +164,7 @@ else if (Saved is { } rule)
         if (saved is null && !rules.CanChange)
             throw new RefusedException(Application.Refusals.Refusal.RuleChangeNotAllowed);
 
+        _runCount = saved?.Recent?.Count ?? 0;
         _rules = rules.CanChange ? rules with { Choices = await RuleService.GetRuleChoicesAsync(ProjectId, RuleId, cancellationToken) } : rules;
         if (rules.CanChange)
             Fill(saved);
@@ -213,7 +215,7 @@ else if (Saved is { } rule)
         {
             <SegmentedTabs Id="rule-tabs" Class="self-start" role="group" aria-label="@shown.Name">
                 <SegmentedTab Id="rule-tab" IsActive="!_isOnRuns" OnClick="() => ShowRuns(false)">@Localizer["RuleColumn"]</SegmentedTab>
-                <SegmentedTab Id="rule-runs-tab" IsActive="_isOnRuns" OnClick="() => ShowRuns(true)">@Localizer["RuleRunsCount", shown.Recent?.Count ?? 0]</SegmentedTab>
+                <SegmentedTab Id="rule-runs-tab" IsActive="_isOnRuns" OnClick="() => ShowRuns(true)">@Localizer["RuleRunsCount", _runCount]</SegmentedTab>
             </SegmentedTabs>
         }
         </text>;
@@ -231,7 +233,7 @@ else if (Saved is { } rule)
         if (_content is { } content && (_isChanged || saved is null || content.IsAsSaved(saved)))
         {
             if (!_isChanged && saved is not null)
-                content.Version = saved.Version;
+                content.TakeOver(saved);
 
             return;
         }
@@ -305,6 +307,8 @@ else if (Saved is { } rule)
     private Task SwitchAsync(bool isOn) => ActAsync(() => RuleService.SetOnAsync(new RuleSwitchForm { RuleId = RuleId!.Value, IsOn = isOn }, CancellationToken.None));
 
     private void MarkChanged() => _isChanged = true;
+
+    private void ShowRunCount(int count) => _runCount = count;
 
     private void ShowRuns(bool isOnRuns) => _isOnRuns = isOnRuns;
 

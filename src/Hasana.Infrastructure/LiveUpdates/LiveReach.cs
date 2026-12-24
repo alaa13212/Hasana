@@ -3,6 +3,7 @@ using Hasana.Domain.Goals;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -61,6 +62,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         await AddLinkedTasksAsync(db, reach, cancellationToken);
         reach.Items.UnionWith(await ProjectsListingAsync(db, reach.TaskIds, cancellationToken));
         await AddProjectsNamingAsync(db, reach, cancellationToken);
+        await AddRuleRunsAsync(db, reach, cancellationToken);
         reach.Items.UnionWith(await ReachOfListingsAsync(db, new ListingReach(reach.ListedProjectIds, reach.ListingPortfolioIds, reach.ShownPortfolioIds), cancellationToken));
         reach.Items.UnionWith(await GoalsAroundAsync(db, reach.ConnectedGoalIds, cancellationToken));
         if (reach.TeamIds.Count > 0)
@@ -111,6 +113,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             .. reached,
             .. teamIds.Select(id => new LiveItem(LiveItemKind.Intake, id)),
             .. await ReachOfPeopleAsync(db, reached, cancellationToken),
+            .. await RuleRunsAsync(db.RuleRuns.Where(run => tasks.TaskIds.Contains(run.TaskId)), cancellationToken),
         ];
     }
 
@@ -122,11 +125,12 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             return [LiveItem.Import];
 
         IQueryable<long> taskIds = imported.Tasks.Select(task => task.Id);
+        IReadOnlyList<LiveItem> ruleRuns = await RuleRunsAsync(db.RuleRuns.Where(run => taskIds.Contains(run.TaskId)), cancellationToken);
         List<long> teamIds = await imported.Tasks.Where(task => task.AssigneeTeamId != null).Select(task => task.AssigneeTeamId!.Value).Distinct().ToListAsync(cancellationToken);
         List<long> recipientIds = await db.InboxItems.AsNoTracking().IgnoreQueryFilters().Where(item => taskIds.Contains(item.TaskId!.Value))
             .Select(item => item.RecipientId).Distinct().ToListAsync(cancellationToken);
         SaveReach reach = new();
-        reach.Items.UnionWith([LiveItem.Import, LiveItem.ProjectList, LiveItem.PortfolioList]);
+        reach.Items.UnionWith([LiveItem.Import, LiveItem.ProjectList, LiveItem.PortfolioList, .. ruleRuns]);
         reach.Items.UnionWith(projectIds.Select(id => new LiveItem(LiveItemKind.Project, id)));
         reach.Items.UnionWith(portfolioIds.Select(id => new LiveItem(LiveItemKind.Portfolio, id)));
         reach.Items.UnionWith(await GoalsConnectedToAsync(db, new ListedIn([.. projectIds], [.. portfolioIds]), cancellationToken));
@@ -165,6 +169,12 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         long[] teamIds = await memberships.Select(membership => membership.TeamId).Distinct().ToArrayAsync(cancellationToken);
         PortfolioWorkloadReach portfolios = new([], [], personId is { } holderId ? [holderId] : [], [], [], IsEvery: personId is null);
         Record(db, [.. await WorkloadsAboveAsync(db, teamIds, cancellationToken), .. await PortfolioWorkloadsAsync(db, portfolios, cancellationToken)]);
+    }
+
+    public async Task<IReadOnlyList<LiveItem>> RuleRunsAsync(IQueryable<RuleRun> runs, CancellationToken cancellationToken)
+    {
+        List<long> projectIds = await runs.AsNoTracking().IgnoreQueryFilters().Select(run => run.Rule.ProjectId).Distinct().ToListAsync(cancellationToken);
+        return projectIds.Select(id => new LiveItem(LiveItemKind.RuleRuns, id)).ToList();
     }
 
     public void Record(HasanaDbContext db, IEnumerable<LiveItem> items)
@@ -230,6 +240,14 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             .Distinct()
             .ToListAsync(cancellationToken);
         reach.Items.UnionWith(projectIds.Select(id => new LiveItem(LiveItemKind.Project, id)));
+    }
+
+    /// <summary>Adds the runs of Rules on a renamed task, which name it, and on one whose readers changed, which hide or show it.</summary>
+    private async Task AddRuleRunsAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
+    {
+        long[] taskIds = reach.RenamedTaskIds.Union(reach.ResightedTaskIds).ToArray();
+        if (taskIds.Length > 0)
+            reach.Items.UnionWith(await RuleRunsAsync(db.RuleRuns.Where(run => taskIds.Contains(run.TaskId)), cancellationToken));
     }
 
     /// <summary>Adds the items reached on their own, the projects listing a task whose Likes changed, every Intake or Backlog when the save reaches every one, and the tasks with a deliverable of a restyled kind.</summary>
@@ -428,7 +446,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
     /// <summary>
     ///     The portfolios listing <c>ProjectIds</c>, whose pages show those projects, the projects <c>PortfolioIds</c> list, whose Overviews show those portfolios,
     ///     every portfolio above those portfolios and <c>ShownPortfolioIds</c> at any depth, whose pages roll them up, the goals those projects and portfolios are connected to, and the projects listing a task that waits
-    ///     on one <c>ProjectIds</c> list, whose Timelines show it to those who may read it.
+    ///     on one <c>ProjectIds</c> list, whose Timelines show it to those who may read it, and the runs of Rules on a task <c>ProjectIds</c> list.
     /// </summary>
     private async Task<IReadOnlyList<LiveItem>> ReachOfListingsAsync(HasanaDbContext db, ListingReach listings, CancellationToken cancellationToken)
     {
@@ -444,7 +462,8 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         [
             .. pageIds.Select(id => new LiveItem(LiveItemKind.Portfolio, id)),
             .. listedIds.Select(id => new LiveItem(LiveItemKind.Project, id)),
-            .. await ProjectsWaitingOnAsync(db, listings.ProjectIds.ToArray(), cancellationToken),
+            .. await ProjectsWaitingOnAsync(db, listed.ProjectIds, cancellationToken),
+            .. await RuleRunsInAsync(db, listed.ProjectIds, cancellationToken),
             .. await GoalsConnectedToAsync(db, listed, cancellationToken),
         ];
     }
@@ -483,6 +502,16 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         List<long> waitingIds = await db.Dependencies.AsNoTracking().IgnoreQueryFilters().Where(link => listedIds.Contains(link.BlockingTaskId))
             .Select(link => link.BlockedTaskId).Distinct().ToListAsync(cancellationToken);
         return await ProjectsListingAsync(db, waitingIds, cancellationToken);
+    }
+
+    /// <summary>The runs of Rules on a task the projects with <paramref name="projectIds" /> list.</summary>
+    private async Task<IReadOnlyList<LiveItem>> RuleRunsInAsync(HasanaDbContext db, long[] projectIds, CancellationToken cancellationToken)
+    {
+        if (projectIds.Length == 0)
+            return [];
+
+        IQueryable<long> listedIds = db.TaskListings().Where(listing => projectIds.Contains(listing.ProjectId)).Select(listing => listing.TaskId);
+        return await RuleRunsAsync(db.RuleRuns.Where(run => listedIds.Contains(run.TaskId)), cancellationToken);
     }
 
     /// <summary>The portfolios of <paramref name="listed" />, those listing one of its projects, and every portfolio above them at any depth.</summary>

@@ -17,7 +17,7 @@ public static class ConditionWordsText
     /// <summary>What <paramref name="condition" /> says, the things it names called as <paramref name="naming" /> says.</summary>
     public static ConditionWords WordsOf(this IStringLocalizer<Strings> localizer, FilterCondition condition, ConditionNaming naming)
     {
-        ConditionWords field = condition.Field == FilterField.CustomField ? new ConditionWords(condition.CustomName ?? string.Empty, true) : new ConditionWords(localizer.Name(condition.Field));
+        ConditionWords field = localizer.FieldOf(condition, naming);
         TypedValue? typed = TypedConditions.ValueOf(condition);
         bool isFlag = FilterFields.KindOf(condition) == FilterFieldKind.Flag;
         if (isFlag && typed is not null)
@@ -45,8 +45,16 @@ public static class ConditionWordsText
             FilterValueType.StatusUpdateValue => start.Then(localizer.Enums<StatusUpdateValue>(condition)),
             FilterValueType.Person or FilterValueType.Team or FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag or FilterValueType.Task => start with { Values = condition.Values.Select(value => localizer.NamedValue((FilterFields.ShapeOf(condition).ValueType, value), naming)).ToList() },
             FilterValueType.Flag => start.Then(localizer[condition.IsNo ? "FilterNo" : "FilterYes"]),
-            _ => start with { Values = condition.Values },
+            _ => start with { Values = condition.Values.Select(value => naming.Gone is { } gone && condition.GoneOptions?.Contains(value) == true ? gone : value).ToList() },
         };
+    }
+
+    private static ConditionWords FieldOf(this IStringLocalizer<Strings> localizer, FilterCondition condition, ConditionNaming naming)
+    {
+        if (condition.Field != FilterField.CustomField)
+            return new ConditionWords(localizer.Name(condition.Field));
+
+        return condition.IsFieldGone && naming.Gone is { } gone ? new ConditionWords(gone) : new ConditionWords(condition.CustomName ?? string.Empty, true);
     }
 
     private static string DateText(this IStringLocalizer<Strings> localizer, (FilterDate Date, string? Typed) compared, WorkingCalendar? calendar) => compared.Date.Kind switch

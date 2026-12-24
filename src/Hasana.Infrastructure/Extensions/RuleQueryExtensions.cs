@@ -15,13 +15,18 @@ internal static class RuleQueryExtensions
     public static IQueryable<Rule> Running(this IQueryable<Rule> rules) => rules.Standing().Where(rule => rule.IsOn && rule.Project.CompletedAt == null);
 
     /// <summary>
-    ///     Whether a Rule is about the task with <paramref name="taskId" />: its project lists the task itself or, for a Rule that runs on subtasks, a task above it.
+    ///     The tasks the Rules of each project are about: those the project lists itself or, for Rules that run on subtasks, those below them too. Take it into a local variable before
+    ///     using it inside another query, which cannot translate the call.
     /// </summary>
+    public static IQueryable<RuleListing> RuleListings(this HasanaDbContext db) =>
+        db.TaskHomes.Select(home => new RuleListing { TaskId = home.TaskId, ProjectId = home.ProjectId, CanRunOnSubtasks = false })
+            .Concat(db.TaskListings().Select(listing => new RuleListing { TaskId = listing.TaskId, ProjectId = listing.ProjectId, CanRunOnSubtasks = true }));
+
+    /// <summary>Whether a Rule is about the task with <paramref name="taskId" />, as <see cref="RuleListings" /> says.</summary>
     public static Expression<Func<Rule, bool>> IsForTask(this HasanaDbContext db, long taskId)
     {
-        IQueryable<TaskListing> listings = db.TaskListings();
-        return rule => db.TaskHomes.Any(home => home.TaskId == taskId && home.ProjectId == rule.ProjectId)
-                       || rule.CanRunOnSubtasks && listings.Any(listing => listing.TaskId == taskId && listing.ProjectId == rule.ProjectId);
+        IQueryable<RuleListing> listings = db.RuleListings().Where(listing => listing.TaskId == taskId);
+        return rule => listings.Any(listing => listing.ProjectId == rule.ProjectId && listing.CanRunOnSubtasks == rule.CanRunOnSubtasks);
     }
 
     /// <summary>Those of the Rules with <paramref name="ruleIds" /> whose project the reader with <paramref name="scope" /> may read, deleted Rules too.</summary>

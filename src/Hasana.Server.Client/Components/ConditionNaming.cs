@@ -10,4 +10,7 @@ public readonly record struct ConditionNaming(Func<FilterValueType, long, string
 {
     /// <summary>What stands for a name while the names are read.</summary>
     public const string NAME_NOT_READ_YET = "\u2026";
+
+    /// <summary>What stands for a Custom field or option that is gone; null to go on calling it by its last name.</summary>
+    public string? Gone { get; init; }
 }

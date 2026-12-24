@@ -5137,7 +5137,7 @@
         margin-inline-start: -0.75rem;
     }
 
-    .search-panel .filter-condition {
+    .search-panel .filter-condition > div {
         align-items: flex-start;
     }
 

@@ -9159,6 +9159,15 @@
   <data name="RuleOr" xml:space="preserve">
     <value>or</value>
   </data>
+  <data name="RuleGroupAny" xml:space="preserve">
+    <value>any of:</value>
+  </data>
+  <data name="RuleGroupAll" xml:space="preserve">
+    <value>all of:</value>
+  </data>
+  <data name="RuleGroupEnd" xml:space="preserve">
+    <value>end of the group</value>
+  </data>
   <data name="RuleMatchesZero" xml:space="preserve">
     <value>No open tasks match right now.</value>
   </data>
@@ -9222,6 +9231,9 @@
   <data name="RuleRunsMore" xml:space="preserve">
     <value>Show older runs</value>
   </data>
+  <data name="RuleRunsNewest" xml:space="preserve">
+    <value>Only the newest {0} runs are listed.</value>
+  </data>
   <data name="RuleRunTask" xml:space="preserve">
     <value>Task</value>
   </data>
@@ -9259,7 +9271,19 @@
     <value>The project does not list this task itself.</value>
   </data>
   <data name="RuleSkippedRuleDateMoved" xml:space="preserve">
-    <value>The date was moved, the task was closed or the project was completed before this action.</value>
+    <value>The date was moved or paused, or the task was closed or left the project, before this action.</value>
+  </data>
+  <data name="RuleSkippedRuleSwitchedOff" xml:space="preserve">
+    <value>The rule was switched off before this action.</value>
+  </data>
+  <data name="RuleSkippedRuleChanged" xml:space="preserve">
+    <value>The rule was changed before this action.</value>
+  </data>
+  <data name="RuleSkippedRuleProjectCompleted" xml:space="preserve">
+    <value>The project was completed before this action.</value>
+  </data>
+  <data name="RuleSkippedRuleActionNotReached" xml:space="preserve">
+    <value>The rule did not get to this action.</value>
   </data>
   <data name="RuleTriggerKindAddedToProjectCause" xml:space="preserve">
     <value>Added to the project</value>
@@ -9335,5 +9359,17 @@
   </data>
   <data name="RefusalRuleDateMoved" xml:space="preserve">
     <value>The date this rule waited for was moved.</value>
+  </data>
+  <data name="RefusalRuleSwitchedOff" xml:space="preserve">
+    <value>This rule was switched off while it ran.</value>
+  </data>
+  <data name="RefusalRuleChanged" xml:space="preserve">
+    <value>This rule was changed while it ran.</value>
+  </data>
+  <data name="RefusalRuleProjectCompleted" xml:space="preserve">
+    <value>The project was completed while this rule ran.</value>
+  </data>
+  <data name="RefusalRuleActionNotReached" xml:space="preserve">
+    <value>The rule did not get to this action.</value>
   </data>
 </root>

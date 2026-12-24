@@ -18,15 +18,15 @@ internal sealed class RuleDates(HasanaDbContext db, IWorkChanges changes, IRuleQ
 
     public IQueryable<long> TasksWaiting(RuleTiming timing, DaysToStart days)
     {
-        IQueryable<TaskListing> listings = db.TaskListings();
+        IQueryable<RuleListing> listings = db.RuleListings();
         ((RuleDate date, (int offset, RuleDayUnit unit)), (DateOnly first, DateOnly last)) = (timing, timing.Day.DatesReaching(days.Days, days.Calendar));
         return from task in db.Tasks.AsNoTracking()
                let counted = date == RuleDate.Due ? task.DueDate : date == RuleDate.Start ? task.StartDate : task.RequestedDate
                where task.ClosedAt == null && counted >= first && counted <= last
                                            && (date != RuleDate.Due || !db.OpenDueDatePauses.Any(pause => pause.TaskId == task.Id))
                                            && Waiting.Any(rule => rule.TriggerDate == date && rule.TriggerDayOffset == offset && rule.TriggerDayUnit == unit
-                                                                  && (db.TaskHomes.Any(home => home.TaskId == task.Id && home.ProjectId == rule.ProjectId)
-                                                                      || rule.CanRunOnSubtasks && listings.Any(listing => listing.TaskId == task.Id && listing.ProjectId == rule.ProjectId))
+                                                                  && listings.Any(listing => listing.TaskId == task.Id && listing.ProjectId == rule.ProjectId
+                                                                                                                       && listing.CanRunOnSubtasks == rule.CanRunOnSubtasks)
                                                                   && !db.RuleDateRuns.Any(run => run.RuleId == rule.Id && run.TaskId == task.Id && run.Date == date && run.On == counted
                                                                                                  && run.Offset == offset && run.Unit == unit))
                select task.Id;

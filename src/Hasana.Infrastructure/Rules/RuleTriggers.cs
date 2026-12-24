@@ -71,13 +71,10 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IChange
         long[] taskIds = happenings.Select(task => task.Key).ToArray();
         ILookup<long, Rule> byProject = rules.ToLookup(rule => rule.ProjectId);
         long[] projectIds = byProject.Select(project => project.Key).ToArray();
-        HashSet<HomeKey> homes = (await db.TaskHomes.Where(home => taskIds.Contains(home.TaskId) && projectIds.Contains(home.ProjectId))
-            .Select(home => new HomeKey(home.TaskId, home.ProjectId)).ToListAsync(cancellationToken)).ToHashSet();
-        List<HomeKey> listed = await db.TaskListings().Where(listing => taskIds.Contains(listing.TaskId) && projectIds.Contains(listing.ProjectId))
-            .Select(listing => new HomeKey(listing.TaskId, listing.ProjectId)).Distinct().ToListAsync(cancellationToken);
-        return listed
+        List<RuleListing> places = await db.RuleListings().Where(listing => taskIds.Contains(listing.TaskId) && projectIds.Contains(listing.ProjectId)).Distinct().ToListAsync(cancellationToken);
+        return places
             .SelectMany(place => byProject[place.ProjectId]
-                .Where(rule => (rule.CanRunOnSubtasks || homes.Contains(place)) && happenings[place.TaskId].Any(happening => IsStartedBy(rule, happening)))
+                .Where(rule => rule.CanRunOnSubtasks == place.CanRunOnSubtasks && happenings[place.TaskId].Any(happening => IsStartedBy(rule, happening)))
                 .Select(rule => new RuleStart(place.TaskId, rule)))
             .ToList();
     }
@@ -85,25 +82,34 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IChange
     /// <summary>That the subtasks of each task <paramref name="events" /> added to a project came to it too, those left out that it listed already.</summary>
     private async Task<List<TaskEvent>> ReadAddedBelowAsync(List<TaskEvent> events, CancellationToken cancellationToken)
     {
-        List<HomeKey> added = events.Where(item => item.Happening is { Kind: RuleTriggerKind.AddedToProject, ProjectId: not null })
-            .Select(item => new HomeKey(item.TaskId, item.Happening.ProjectId!.Value)).Distinct().ToList();
-        List<TaskEvent> below = new();
-        foreach (IGrouping<long, HomeKey> project in added.GroupBy(place => place.ProjectId))
-        {
-            long projectId = project.Key;
-            long[] addedIds = project.Select(place => place.TaskId).ToArray();
-            IQueryable<TaskHome> earlier = db.TaskHomes.Where(home => home.ProjectId == projectId && !addedIds.Contains(home.TaskId));
-            List<long> taskIds = await db.TaskAncestors
-                .Where(above => addedIds.Contains(above.AncestorId) && !addedIds.Contains(above.TaskId)
-                                                                    && !earlier.Any(home => home.TaskId == above.TaskId || db.TaskAncestors.Any(other => other.TaskId == above.TaskId && other.AncestorId == home.TaskId)))
-                .Select(above => above.TaskId).Distinct().ToListAsync(cancellationToken);
-            below.AddRange(taskIds.Select(taskId => new TaskEvent(taskId, new TaskHappening(RuleTriggerKind.AddedToProject, projectId))));
-        }
-
-        return below;
+        HashSet<HomeKey> added = events.Where(item => item.Happening is { Kind: RuleTriggerKind.AddedToProject, ProjectId: not null })
+            .Select(item => new HomeKey(item.TaskId, item.Happening.ProjectId!.Value)).ToHashSet();
+        long[] addedIds = added.Select(place => place.TaskId).Distinct().ToArray();
+        long[] projectIds = added.Select(place => place.ProjectId).Distinct().ToArray();
+        IQueryable<long> belowIds = db.TaskAncestors.Where(above => addedIds.Contains(above.AncestorId)).Select(above => above.TaskId);
+        IQueryable<TaskHome> homes = db.TaskHomes.Where(home => projectIds.Contains(home.ProjectId));
+        List<HomeInReach> reached = await homes.Where(home => belowIds.Contains(home.TaskId)).Select(home => new HomeInReach { TaskId = home.TaskId, HomeTaskId = home.TaskId, ProjectId = home.ProjectId })
+            .Concat(homes.SelectMany(home => db.TaskAncestors.Where(above => above.AncestorId == home.TaskId && belowIds.Contains(above.TaskId)),
+                (home, above) => new HomeInReach { TaskId = above.TaskId, HomeTaskId = home.TaskId, ProjectId = home.ProjectId }))
+            .ToListAsync(cancellationToken);
+        return reached.GroupBy(home => new HomeKey(home.TaskId, home.ProjectId))
+            .Where(place => !added.Contains(place.Key) && place.All(home => added.Contains(new HomeKey(home.HomeTaskId, home.ProjectId))))
+            .Select(place => new TaskEvent(place.Key.TaskId, new TaskHappening(RuleTriggerKind.AddedToProject, place.Key.ProjectId)))
+            .ToList();
     }
 
     private static bool IsStartedBy(Rule rule, TaskHappening happening) => (happening.ProjectId is null || happening.ProjectId == rule.ProjectId) && rule.Trigger.IsMetBy(happening);
+
+    /// <summary>A project a task is in by its own home or by the home of a task above it.</summary>
+    private sealed class HomeInReach
+    {
+        public long TaskId { get; init; }
+
+        /// <summary>The id of the task the project lists itself.</summary>
+        public long HomeTaskId { get; init; }
+
+        public long ProjectId { get; init; }
+    }
 
     /// <summary>Something that happened to a task.</summary>
     private readonly record struct TaskEvent(long TaskId, TaskHappening Happening);

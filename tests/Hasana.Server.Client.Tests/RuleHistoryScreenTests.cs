@@ -63,14 +63,14 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Status: In progress", "and", "Assignee: Sara Haddad", "or", "Tags: something private", "Skipped an action", "No runs in 30 days")]
-    [InlineData("ar", "الحالة: قيد التنفيذ", "و", "المكلَّف: Sara Haddad", "أو", "الوسوم: شيء خاص", "تخطّت إجراءً", "لا تشغيل منذ 30 يومًا")]
-    public void The_list_tells_the_conditions_with_their_groups_and_when_each_rule_last_ran(string code, string status, string and, string person, string or, string tag, string skipped, string never)
+    [InlineData("en", "Status: In progress", "and", "Assignee: Sara Haddad", "or", "Tags: something private", "any of:", "end of the group", "Skipped an action", "No runs in 30 days")]
+    [InlineData("ar", "الحالة: قيد التنفيذ", "و", "المكلَّف: Sara Haddad", "أو", "الوسوم: شيء خاص", "أي من:", "نهاية المجموعة", "تخطّت إجراءً", "لا تشغيل منذ 30 يومًا")]
+    public void The_list_tells_the_conditions_with_their_groups_and_when_each_rule_last_ran(string code, string status, string and, string person, string or, string tag, string opening, string end, string skipped, string never)
     {
         UseLanguage(code);
         IRenderedComponent<ProjectRulesPage> page = ShowRules();
 
-        Assert.Equal([status, $"{and} {person} {or} {tag}"], page.FindAll("#rules .rule-only-if > .rule-conditions > .rule-condition").Select(WordsOf));
+        Assert.Equal([status, $"{and} {opening} {person} {or} {tag} {end}"], page.FindAll("#rules .rule-only-if > .rule-conditions > .rule-condition").Select(WordsOf));
         Assert.Contains(skipped, page.Find("#rules li:first-child .rule-ran").TextContent);
         Assert.NotNull(page.Find("#rules li:first-child .rule-ran time"));
         Assert.Equal(never, page.Find("#rules li:last-child .rule-ran").TextContent.Trim());
@@ -209,13 +209,13 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
     public async Task Runs_tell_the_task_what_set_the_rule_off_and_each_action_and_follow_live(string code, string cause, string done, string skipped, string hidden, string numbered, string deleted, string day)
     {
         UseLanguage(code);
-        RuleRunView open = new(3, NOW, new RuleRunTask(7, "Draw the poster", DefaultServerAnswers.LAUNCH, false, true), RuleTriggerKind.MovedToSection, new ActorSummary(SARA, "Sara Haddad", ActorKind.Person),
+        RuleRunView open = new(3, NOW, RuleRunTask.Readable(7, "Draw the poster") with { PageProjectId = DefaultServerAnswers.LAUNCH }, RuleTriggerKind.MovedToSection, new ActorSummary(SARA, "Sara Haddad", ActorKind.Person),
         [
             new RuleRunActionView(1, false, new RuleEffect(RuleActionKind.SetStatus, null, WorkStatus.Done), null),
             new RuleRunActionView(2, true, new RuleEffect(RuleActionKind.MoveToSection, null, null), Refusal.UnknownSection),
         ]);
         RuleRunView closed = new(2, NOW, RuleRunTask.PRIVATE, RuleTriggerKind.MovedToSection, null, [new RuleRunActionView(1, false, null, null), new RuleRunActionView(2, true, null, null)]);
-        RuleRunView gone = new(1, NOW, new RuleRunTask(8, null, null, true, true), RuleTriggerKind.DateComing, null, [new RuleRunActionView(1, false, new RuleEffect(RuleActionKind.SetStatus, null, WorkStatus.Done), null)]);
+        RuleRunView gone = new(1, NOW, RuleRunTask.Deleted(8), RuleTriggerKind.DateComing, null, [new RuleRunActionView(1, false, new RuleEffect(RuleActionKind.SetStatus, null, WorkStatus.Done), null)]);
         Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(60, [open, closed]));
         Navigation.NavigateTo(RUNS_ADDRESS);
         IRenderedComponent<RulePage> page = ShowRule(CLOSES);
@@ -231,7 +231,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
 
         Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(3, [open, closed, gone]));
         page.Find("#more-rule-runs").Click();
-        Assert.Equal([50, 100], Server.Sent<IRuleService, RuleRunsQuery>(service => service.GetRunsAsync(default!, default)).Select(query => query.Take));
+        Assert.Equal([1, 2], Server.Sent<IRuleService, RuleRunsQuery>(service => service.GetRunsAsync(default!, default)).Select(query => query.Pages));
         IElement last = page.Find("#rule-runs > li:last-child");
         Assert.Equal((deleted, day), (last.QuerySelector(".item-name")!.TextContent.Trim(), WordsOf(last.QuerySelector(".run-cause")!)));
         Assert.Empty(page.FindAll("#more-rule-runs"));
@@ -239,15 +239,58 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
         Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(1, [gone]));
         await Feed.RaiseAsync(new LiveItem(LiveItemKind.RuleRuns, DefaultServerAnswers.LAUNCH));
         page.WaitForAssertion(() => Assert.Single(page.FindAll("#rule-runs > li")));
+        page.WaitForAssertion(() => Assert.Contains("(1)", page.Find("#rule-runs-tab").TextContent));
+        Assert.Single(Server.Sent<IRuleService, long>(service => service.GetRulesAsync(default, default)));
     }
 
     [Theory]
-    [InlineData("en", "Runs (3)", "No runs in the last 30 days.", "Another name")]
-    [InlineData("ar", "مرات التشغيل (3)", "لا تشغيل في آخر 30 يومًا.", "اسم آخر")]
+    [InlineData("en", "Only the newest 2 runs are listed.")]
+    [InlineData("ar", "لا تُعرض إلا أحدث 2 مرة.")]
+    public void Older_runs_are_offered_up_to_a_limit_that_is_told(string code, string newest)
+    {
+        UseLanguage(code);
+        RuleRunView run = new(3, NOW, RuleRunTask.Deleted(8), RuleTriggerKind.DateComing, null, []);
+        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(9999, [run, run with { Id = 2 }]));
+        Navigation.NavigateTo(RUNS_ADDRESS);
+        IRenderedComponent<RulePage> page = ShowRule(CLOSES);
+
+        for (int pages = 1; pages < RuleRunsQuery.MAX_PAGES; pages++)
+            page.Find("#more-rule-runs").Click();
+
+        Assert.Empty(page.FindAll("#more-rule-runs"));
+        Assert.Equal(newest, page.Find("#rule-runs-newest").TextContent);
+        Assert.Equal(RuleRunsQuery.MAX_PAGES, Server.Sent<IRuleService, RuleRunsQuery>(service => service.GetRunsAsync(default!, default))[^1].Pages);
+    }
+
+    [Theory]
+    [InlineData("en", "something that was removed: Blocked", "Stage is not something that was removed, Ready", "something that was removed is not empty")]
+    [InlineData("ar", "شيء أُزيل: Blocked", "Stage ليس شيء أُزيل، Ready", "شيء أُزيل غير فارغ")]
+    public void A_condition_on_a_field_or_option_that_was_removed_says_so(string code, string field, string option, string unreadable)
+    {
+        UseLanguage(code);
+        FilterCondition gone = Is(FilterField.CustomField, "Blocked");
+        (gone.CustomName, gone.CustomKind, gone.IsUnavailable) = ("Stage", CustomFieldKind.Dropdown, true);
+        FilterCondition without = gone.With(FilterOperator.IsNot);
+        (without.Values, without.GoneOptions) = (["Blocked", "Ready"], ["Blocked"]);
+        FilterCondition unread = new() { Field = FilterField.CustomField, Operator = FilterOperator.IsNotEmpty, IsUnavailable = true };
+        Answer(RULES with { Rules = [CLOSING with { Conditions = new FilterGroup { Conditions = [gone, without, unread] } }] });
+
+        IRenderedComponent<ProjectRulesPage> page = ShowRules();
+
+        string[] told = page.FindAll("#rules .rule-only-if > .rule-conditions > .rule-condition").Select(WordsOf).ToArray();
+        Assert.Equal(field, told[0]);
+        Assert.EndsWith(option, told[1]);
+        Assert.EndsWith(unreadable, told[2]);
+    }
+
+    [Theory]
+    [InlineData("en", "Runs (0)", "No runs in the last 30 days.", "Another name")]
+    [InlineData("ar", "مرات التشغيل (0)", "لا تشغيل في آخر 30 يومًا.", "اسم آخر")]
     public void Looking_at_the_runs_keeps_what_was_changed(string code, string tab, string none, string name)
     {
         UseLanguage(code);
         IRenderedComponent<RulePage> page = ShowRule(CLOSES);
+        Assert.Contains("(3)", page.Find("#rule-runs-tab").TextContent);
         Navigation.NavigateTo(RUNS_ADDRESS);
         page.WaitForAssertion(() => Assert.Equal("true", page.Find("#rule-runs-tab").GetAttribute("aria-pressed")));
         page.Find("#rule-tab").Click();
@@ -330,7 +373,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
     private static FilterCondition Is(FilterField field, string value) => new() { Field = field, Operator = FilterOperator.Is, Values = [value] };
 
     /// <summary>The words of <paramref name="element" /> on one line.</summary>
-    private static string WordsOf(IElement element) => string.Join(' ', element.Descendants<IText>().SelectMany(text => text.Data.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+    private static string WordsOf(IElement element) => string.Join(' ', element.Descendants<IText>().SelectMany(text => text.Data.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))).Replace(" ,", ",").Replace(" ،", "،");
 
     private static string? NameIn(IRenderedComponent<RulePage> page) => page.Find("#rule-name").GetAttribute("value");
 

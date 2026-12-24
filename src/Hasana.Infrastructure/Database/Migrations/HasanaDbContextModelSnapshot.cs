@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224125045_AddRuleConditionsAndRuns";
+    public override string LastMigrationId => "20261224135613_AddRuleConditionsAndRuns";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -5452,6 +5452,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("RulePlace")
                     .HasColumnType("integer")
                     .HasColumnName("rule_place");
+
+                b.Property<int>("RuleVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("rule_version");
 
                 b.Property<long?>("RunId")
                     .HasColumnType("bigint")

@@ -17,6 +17,6 @@ public sealed class RuleRunAction : RuleEffectBase
 
     public RuleRun Run { get; set; } = null!;
 
-    /// <summary>What became of <paramref name="action" />: done, or skipped for the reason named <paramref name="skippedFor" />.</summary>
-    public static RuleRunAction Of(RuleAction action, string? skippedFor) => new() { Position = action.Position, Effect = action.Effect, SkippedFor = skippedFor };
+    /// <summary>The place of <paramref name="action" /> in a run that has yet to come to it, skipped until then for the reason named <paramref name="skippedFor" />.</summary>
+    public static RuleRunAction Of(RuleAction action, string skippedFor) => new() { Position = action.Position, Effect = action.Effect, SkippedFor = skippedFor };
 }

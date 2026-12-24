@@ -10,7 +10,7 @@
     {
         <span @key="condition" class="rule-condition">
             @JoinerAt(index)
-            <ConditionText Words="Localizer.WordsOf(condition, new ConditionNaming((type, id) => NameOf(condition, type, id), Calendar))"/>
+            <ConditionText Words="Localizer.WordsOf(condition, NamingOf(condition))"/>
             @if (!RuleFilter.IsComplete(condition))
             {
                 <span class="rule-joiner">@Localizer["RuleConditionToChoose"]</span>
@@ -21,7 +21,9 @@
     {
         <span @key="inner" class="rule-condition is-group">
             @JoinerAt(Group.Conditions.Count + index)
+            <span class="sr-only">@Localizer[inner.IsAny ? "RuleGroupAny" : "RuleGroupAll"]</span>
             <RuleConditionList Group="inner" Names="Names"/>
+            <span class="sr-only">@Localizer["RuleGroupEnd"]</span>
         </span>
     }
 </span>
@@ -41,6 +43,8 @@
 
     /// <summary>The word that joins the part at <paramref name="place" /> to the one before it; nothing for the first.</summary>
     private RenderFragment? JoinerAt(int place) => place == 0 ? null : @<span class="rule-joiner">@Localizer[Group.IsAny ? "RuleOr" : "RuleAnd"]</span>;
+
+    private ConditionNaming NamingOf(FilterCondition condition) => new((type, id) => NameOf(condition, type, id), Calendar) { Gone = Localizer["RuleSomethingRemoved"] };
 
     private string NameOf(FilterCondition condition, FilterValueType type, long id) =>
         Names is null ? ConditionNaming.NAME_NOT_READ_YET : Names.NameOf(type, id) ?? Localizer[condition.IsUnavailable ? "RuleSomethingRemoved" : "RuleSomethingPrivate"];

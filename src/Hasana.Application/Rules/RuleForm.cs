@@ -58,9 +58,23 @@ public sealed class RuleForm : ICompositeForm
         Actions = rule.Actions.Select(RuleActionForm.From).ToList(),
     };
 
+    /// <summary>Takes from <paramref name="rule" />, which <see cref="IsAsSaved" /> holds for, which save it is and what the server says of the conditions.</summary>
+    public void TakeOver(RuleView rule)
+    {
+        Version = rule.Version;
+        if (Conditions is null || rule.Conditions is null)
+            return;
+
+        foreach ((FilterCondition mine, FilterCondition saved) in Conditions.AllConditions().Zip(rule.Conditions.AllConditions()))
+        {
+            (mine.FieldId, mine.OptionIds) = (saved.FieldId, saved.Copy().OptionIds);
+            (mine.IsUnavailable, mine.GoneOptions) = (saved.IsUnavailable, saved.GoneOptions);
+        }
+    }
+
     /// <summary>Whether <paramref name="rule" /> does what the form says already, under its name.</summary>
     public bool IsAsSaved(RuleView rule) =>
-        Name.Trim() == rule.Name && Trigger.ToTrigger() == rule.Trigger && FilterAddress.Write(Conditions) == FilterAddress.Write(rule.Conditions)
+        Name.Trim() == rule.Name && Trigger.ToTrigger() == rule.Trigger && RuleFilter.IsSame(Conditions, rule.Conditions)
         && (CanRunOnSubtasks, CanBeSetOffByRules) == (rule.CanRunOnSubtasks, rule.CanBeSetOffByRules)
         && Actions.Select(action => action.ToEffect()).SequenceEqual(rule.Actions.Select(effect => (RuleEffect?)effect));
 }

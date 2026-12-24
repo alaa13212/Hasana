@@ -1,4 +1,5 @@
 using Hasana.Application.LiveUpdates;
+using Hasana.Domain.Rules;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Tasks;
 
@@ -46,6 +47,9 @@ internal interface ILiveReach
 
     /// <summary>Every project that lists one of the tasks with <paramref name="taskIds" /> or a task above it, as live-update items, deleted ones included.</summary>
     Task<IReadOnlyList<LiveItem>> ProjectsListingAsync(HasanaDbContext db, IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken);
+
+    /// <summary>The runs of the Rules that <paramref name="runs" /> are of, deleted tasks' included, as live-update items.</summary>
+    Task<IReadOnlyList<LiveItem>> RuleRunsAsync(IQueryable<RuleRun> runs, CancellationToken cancellationToken);
 
     /// <summary>Drops any items buffered for an uncommitted transaction.</summary>
     void Clear();

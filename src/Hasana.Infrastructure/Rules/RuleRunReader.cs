@@ -38,7 +38,7 @@ internal sealed class RuleRunReader(HasanaDbContext db, IVisibility visibility, 
     {
         IQueryable<RuleRun> all = Kept.Where(run => run.RuleId == query.RuleId);
         List<RuleRun> runs = await all.Include(run => run.Actions).Include(run => run.SetOffBy).Include(run => run.SetOffByRule)
-            .OrderByDescending(run => run.At).ThenByDescending(run => run.Id).Take(Math.Max(1, query.Take)).ToListAsync(cancellationToken);
+            .OrderByDescending(run => run.At).ThenByDescending(run => run.Id).Take(Math.Clamp(query.Pages, 1, RuleRunsQuery.MAX_PAGES) * RuleRunsQuery.PAGE_SIZE).ToListAsync(cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         Dictionary<long, RuleRunTask> tasks = await ReadTasksAsync(scope, runs.Select(run => run.TaskId).Distinct().ToArray(), cancellationToken);
         IReadOnlySet<long> known = await db.ReadKnownRulesAsync(scope, runs.Select(run => run.SetOffByRuleId), cancellationToken);
@@ -50,10 +50,10 @@ internal sealed class RuleRunReader(HasanaDbContext db, IVisibility visibility, 
     private async Task<Dictionary<long, RuleRunTask>> ReadTasksAsync(ReadScope scope, long[] taskIds, CancellationToken cancellationToken)
     {
         Dictionary<long, RuleRunTask> tasks = (await db.ReadTaskPagesAsync(scope, taskIds, cancellationToken))
-            .ToDictionary(page => page.Id, page => new RuleRunTask(page.Id, page.Name, page.PageProjectId, false, true));
+            .ToDictionary(page => page.Id, page => RuleRunTask.Readable(page.Id, page.Name) with { PageProjectId = page.PageProjectId });
         List<long> deleted = await db.Tasks.IgnoreQueryFilters().Where(task => taskIds.Contains(task.Id) && task.DeletedAt != null).Where(scope.Tasks).Select(task => task.Id).ToListAsync(cancellationToken);
         foreach (long taskId in deleted)
-            tasks[taskId] = new RuleRunTask(taskId, null, null, true, true);
+            tasks[taskId] = RuleRunTask.Deleted(taskId);
 
         return tasks;
     }

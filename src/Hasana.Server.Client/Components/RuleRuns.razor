@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using System.Globalization
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.Rules
@@ -48,7 +49,11 @@
                 </div>
             </ItemTemplate>
         </ItemTable>
-        @if (runs.Total > runs.Runs.Count)
+        @if (runs.Total > runs.Runs.Count && _pages == RuleRunsQuery.MAX_PAGES)
+        {
+            <p id="rule-runs-newest" class="section-hint">@Localizer["RuleRunsNewest", runs.Runs.Count.ToString("N0", CultureInfo.CurrentCulture)]</p>
+        }
+        else if (runs.Total > runs.Runs.Count)
         {
             <ActionButton Id="more-rule-runs" Class="btn-ghost btn-sm self-start" Text="@Localizer["RuleRunsMore"]" OnClick="ShowMoreAsync"/>
         }
@@ -61,7 +66,7 @@ else if (!IsMissing)
 
 @code {
     private RuleRunList? _runs;
-    private int _take = RuleRunsQuery.PAGE_SIZE;
+    private int _pages = 1;
 
     /// <summary>The project the Rule belongs to.</summary>
     [Parameter, EditorRequired]
@@ -75,13 +80,21 @@ else if (!IsMissing)
     [Parameter, EditorRequired]
     public RuleChoices Choices { get; set; } = RuleChoices.NONE;
 
+    /// <summary>Runs with how many runs there are, each time they are read.</summary>
+    [Parameter]
+    public EventCallback<int> OnCounted { get; set; }
+
     protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.RuleRuns, ProjectId)];
 
     protected override ReadSource LoadsFor => new(RuleService, RuleId);
 
     private IReadOnlyList<ItemColumn> Columns => [new(Localizer["RuleRunTask"]), new(Localizer["RuleRunAt"]), new(Localizer["RuleRunCause"]), new(Localizer["RuleRunDid"])];
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _runs = await RuleService.GetRunsAsync(new RuleRunsQuery { RuleId = RuleId, Take = _take }, cancellationToken);
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _runs = await RuleService.GetRunsAsync(new RuleRunsQuery { RuleId = RuleId, Pages = _pages }, cancellationToken);
+        await OnCounted.InvokeAsync(_runs.Total);
+    }
 
     private RenderFragment TaskOf(RuleRunTask task) => task switch
     {
@@ -93,7 +106,7 @@ else if (!IsMissing)
 
     private Task ShowMoreAsync()
     {
-        _take += RuleRunsQuery.PAGE_SIZE;
+        _pages++;
         return ReloadAsync();
     }
 }

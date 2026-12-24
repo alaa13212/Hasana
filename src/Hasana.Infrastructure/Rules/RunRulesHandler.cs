@@ -19,7 +19,8 @@ namespace Hasana.Infrastructure.Rules;
 
 /// <summary>
 ///     Runs the Rules started for a task, each with the rights of a plain member of its project's team. A Rule runs when the task passes its conditions as the Rules before it
-///     left the task, and its <see cref="RuleRun" /> keeps which actions were done and which were refused. What the job finished in an earlier attempt is not done again.
+///     left the task, and its <see cref="RuleRun" /> keeps which actions were done and why the others were not. Each step reads the Rule again while its project is held, and one
+///     that was deleted, switched off or changed does nothing more. What the job finished in an earlier attempt is not done again.
 /// </summary>
 internal sealed class RunRulesHandler(
     HasanaDbContext db,
@@ -34,54 +35,63 @@ internal sealed class RunRulesHandler(
 {
     public async Task HandleAsync(RunRules job, CancellationToken cancellationToken)
     {
-        Dictionary<long, Rule> rules = await db.Rules.Running().AsNoTracking().Where(rule => job.RuleIds.Contains(rule.Id))
-            .Include(rule => rule.Project).Include(rule => rule.Actions).ToDictionaryAsync(rule => rule.Id, cancellationToken);
+        Dictionary<long, Rule> rules = await db.Rules.AsNoTracking().Where(rule => job.RuleIds.Contains(rule.Id)).Include(rule => rule.Project).ToDictionaryAsync(rule => rule.Id, cancellationToken);
         foreach ((int index, long ruleId) in job.RuleIds.Index())
         {
-            if (!rules.TryGetValue(ruleId, out Rule? rule))
-                continue;
-
-            actor.ActAs(SystemActor.OfRule(rule, job.Cause));
-            RuleTurn turn = new(job, index + 1, rule);
-            if (await TryBeginAsync(turn, cancellationToken) is not { } runId)
-                continue;
-
-            foreach (RuleAction action in rule.Actions.OrderBy(action => action.Position))
-                await TryRunAsync(new RuleStep(turn, runId, action), cancellationToken);
+            if (rules.TryGetValue(ruleId, out Rule? rule))
+                await TakeTurnAsync(new RuleTurn(job, index + 1, rule), cancellationToken);
         }
 
         await db.RuleProgress.Where(progress => progress.Id == job.ProgressId).ExecuteDeleteAsync(cancellationToken);
     }
 
-    /// <summary>Begins the run of the Rule whose turn it is, or finds the one an earlier attempt began; the id of the run, or null when the Rule does not run or has already.</summary>
-    private async Task<long?> TryBeginAsync(RuleTurn turn, CancellationToken cancellationToken)
+    private async Task TakeTurnAsync(RuleTurn turn, CancellationToken cancellationToken)
     {
-        long? runId = null;
+        actor.ActAs(SystemActor.OfRule(turn.Rule, turn.Job.Cause));
+        if (await TryBeginAsync(turn, cancellationToken) is not { } begun)
+            return;
+
         try
         {
-            await changes.ChangeTogetherAsync(async () =>
+            List<RuleRunAction> actions = await db.RuleRunActions.AsNoTracking().Where(action => action.RunId == begun.RunId).OrderBy(action => action.Position).ToListAsync(cancellationToken);
+            foreach (RuleRunAction action in actions)
+                await TryRunAsync(new RuleStep(turn, begun, action), cancellationToken);
+        }
+        finally
+        {
+            reach.Record(db, [new LiveItem(LiveItemKind.RuleRuns, turn.Rule.ProjectId)]);
+        }
+    }
+
+    /// <summary>Begins the run of the Rule whose turn it is, or finds the one an earlier attempt began; null when the Rule does not run or has already.</summary>
+    private async Task<BegunRun?> TryBeginAsync(RuleTurn turn, CancellationToken cancellationToken)
+    {
+        BegunRun? begun = null;
+        (Guid progressId, int place) = (turn.Job.ProgressId, turn.Place);
+        IQueryable<RuleProgress> ofJob = db.RuleProgress.Where(progress => progress.Id == progressId);
+        try
+        {
+            await changes.ChangeOnProjectAsync(turn.Rule.ProjectId, async () =>
             {
-                runId = null;
-                db.ChangeTracker.Clear();
-                Guid progressId = turn.Job.ProgressId;
-                int place = turn.Place;
-                int begun = await db.RuleProgress.Where(progress => progress.Id == progressId && progress.RulePlace < place)
-                    .ExecuteUpdateAsync(setters => setters.SetProperty(progress => progress.RulePlace, place).SetProperty(progress => progress.ActionPosition, 0).SetProperty(progress => progress.RunId, (long?)null), cancellationToken);
-                if (begun == 0)
+                begun = null;
+                int moved = await ofJob.Where(progress => progress.RulePlace < place)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(progress => progress.RulePlace, place).SetProperty(progress => progress.ActionPosition, 0)
+                        .SetProperty(progress => progress.RunId, (long?)null).SetProperty(progress => progress.RuleVersion, 0), cancellationToken);
+                if (moved == 0)
                 {
-                    runId = await db.RuleProgress.Where(progress => progress.Id == progressId && progress.RulePlace == place).Select(progress => progress.RunId).SingleOrDefaultAsync(cancellationToken);
+                    RuleProgress? earlier = await ofJob.AsNoTracking().SingleOrDefaultAsync(progress => progress.RulePlace == place, cancellationToken);
+                    begun = earlier?.RunId is { } earlierId ? new BegunRun(earlierId, earlier.RuleVersion) : null;
                     return;
                 }
 
-                if (!await IsToRunAsync(turn, cancellationToken))
+                if (await FindToRunAsync(turn, cancellationToken) is not { } rule)
                     return;
 
-                RuleRun run = RunOf(turn);
+                RuleRun run = RunOf(turn.Job, rule);
                 db.RuleRuns.Add(run);
                 await changes.SaveSoFarAsync(cancellationToken);
-                await db.RuleProgress.Where(progress => progress.Id == progressId).ExecuteUpdateAsync(setters => setters.SetProperty(progress => progress.RunId, run.Id), cancellationToken);
-                RecordRun(turn);
-                runId = run.Id;
+                begun = new BegunRun(run.Id, rule.Version);
+                await ofJob.ExecuteUpdateAsync(setters => setters.SetProperty(progress => progress.RunId, run.Id).SetProperty(progress => progress.RuleVersion, rule.Version), cancellationToken);
             }, cancellationToken);
         }
         catch (RefusedException refused)
@@ -90,16 +100,21 @@ internal sealed class RunRulesHandler(
             return null;
         }
 
-        return runId;
+        return begun;
     }
 
-    private async Task<bool> IsToRunAsync(RuleTurn turn, CancellationToken cancellationToken)
+    /// <summary>The Rule as it is now, with its actions; null when it is not to run on the task.</summary>
+    private async Task<Rule?> FindToRunAsync(RuleTurn turn, CancellationToken cancellationToken)
     {
-        long taskId = turn.Job.TaskId;
-        if (!await db.Tasks.AnyAsync(task => task.Id == taskId, cancellationToken) || !await IsStillStartedAsync(turn, cancellationToken) || await IsWornOutAsync(turn, cancellationToken))
-            return false;
+        (long ruleId, long taskId) = (turn.Rule.Id, turn.Job.TaskId);
+        Rule? rule = await db.Rules.Running().AsNoTracking().Include(item => item.Actions).SingleOrDefaultAsync(item => item.Id == ruleId, cancellationToken);
+        if (rule is null || rule.Trigger != turn.Job.Triggers[turn.Place - 1] || !await db.Tasks.AnyAsync(task => task.Id == taskId, cancellationToken))
+            return null;
 
-        return await conditions.AreMetAsync(turn.Rule, taskId, cancellationToken);
+        if (!await IsStillStartedAsync(turn, cancellationToken) || await IsWornOutAsync(turn, cancellationToken) || !await conditions.AreMetAsync(rule, taskId, cancellationToken))
+            return null;
+
+        return rule;
     }
 
     /// <summary>Whether other Rules started the Rule on the task <see cref="RuleRun.MAX_SET_OFF_BY_RULES" /> times already after the change the job goes back to.</summary>
@@ -117,9 +132,8 @@ internal sealed class RunRulesHandler(
         return isWornOut;
     }
 
-    private RuleRun RunOf(RuleTurn turn)
+    private RuleRun RunOf(RunRules job, Rule rule)
     {
-        (RunRules job, Rule rule) = (turn.Job, turn.Rule);
         bool isSetOffByRule = job.Cause.Chain.Length > 0;
         return new RuleRun
         {
@@ -131,6 +145,7 @@ internal sealed class RunRulesHandler(
             SetOffById = isSetOffByRule ? null : job.Cause.SetOffBy.PersonId,
             SetOffByRuleId = isSetOffByRule ? job.Cause.Chain[^1] : null,
             CauseId = job.CauseId,
+            Actions = rule.Actions.Select(action => RuleRunAction.Of(action, nameof(Refusal.RuleActionNotReached))).ToList(),
         };
     }
 
@@ -138,13 +153,13 @@ internal sealed class RunRulesHandler(
     {
         try
         {
-            await changes.ChangeTogetherAsync(async () =>
+            await changes.ChangeOnProjectAsync(step.Turn.Rule.ProjectId, async () =>
             {
                 if (!await TryFinishAsync(step, cancellationToken))
                     return;
 
-                if (!await IsStillStartedAsync(step.Turn, cancellationToken))
-                    throw new RefusedException(Refusal.RuleDateMoved);
+                if (await ReasonToStopAsync(step, cancellationToken) is { } reason)
+                    throw new RefusedException(reason);
 
                 await RunAsync(step, cancellationToken);
                 await KeepAsync(step, null, cancellationToken);
@@ -172,18 +187,27 @@ internal sealed class RunRulesHandler(
             .ExecuteUpdateAsync(setters => setters.SetProperty(progress => progress.ActionPosition, position), cancellationToken) > 0;
     }
 
-    /// <summary>Keeps in the run that the action was done, or skipped for <paramref name="skippedFor" />.</summary>
+    /// <summary>Keeps in the run that the action was done, or skipped for <paramref name="skippedFor" />; nothing for a run that is gone.</summary>
     private async Task KeepAsync(RuleStep step, Refusal? skippedFor, CancellationToken cancellationToken)
     {
-        db.ChangeTracker.Clear();
-        RuleRunAction kept = RuleRunAction.Of(step.Action, skippedFor?.ToString());
-        kept.RunId = step.RunId;
-        db.RuleRunActions.Add(kept);
-        await changes.SaveSoFarAsync(cancellationToken);
-        RecordRun(step.Turn);
+        (long runId, int position, string? reason) = (step.Begun.RunId, step.Action.Position, skippedFor?.ToString());
+        await db.RuleRunActions.Where(action => action.RunId == runId && action.Position == position)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(action => action.SkippedFor, reason), cancellationToken);
     }
 
-    private void RecordRun(RuleTurn turn) => reach.Record(db, [new LiveItem(LiveItemKind.RuleRuns, turn.Rule.ProjectId)]);
+    /// <summary>Why the Rule, read again, is not to do anything more in the run; null when it is.</summary>
+    private async Task<Refusal?> ReasonToStopAsync(RuleStep step, CancellationToken cancellationToken)
+    {
+        long ruleId = step.Turn.Rule.Id;
+        return await db.Rules.Standing().AsNoTracking().Include(rule => rule.Project).SingleOrDefaultAsync(rule => rule.Id == ruleId, cancellationToken) switch
+        {
+            null => Refusal.UnknownRule,
+            { IsOn: false } => Refusal.RuleSwitchedOff,
+            { Project.CompletedAt: not null } => Refusal.RuleProjectCompleted,
+            { Version: int version } when version != step.Begun.RuleVersion => Refusal.RuleChanged,
+            _ => await IsStillStartedAsync(step.Turn, cancellationToken) ? null : Refusal.RuleDateMoved,
+        };
+    }
 
     /// <summary>
     ///     Whether a Rule started for a date still starts for it, holding its project and the task: the Rule runs as it did, and the task has the date unpaused, is one the
@@ -234,10 +258,14 @@ internal sealed class RunRulesHandler(
         }
     }
 
+    /// <summary>A run that was begun, of the Rule as its <see cref="Rule.Version" /> then was.</summary>
+    private readonly record struct BegunRun(long RunId, int RuleVersion);
+
     /// <summary>One action of a run.</summary>
-    private readonly record struct RuleStep(RuleTurn Turn, long RunId, RuleAction Action);
+    private readonly record struct RuleStep(RuleTurn Turn, BegunRun Begun, RuleRunAction Action);
 
     /// <summary>The turn of one Rule in a job.</summary>
     /// <param name="Place">Where the Rule stands among those the job runs, counting from 1.</param>
+    /// <param name="Rule">The Rule as the job found it.</param>
     private readonly record struct RuleTurn(RunRules Job, int Place, Rule Rule);
 }

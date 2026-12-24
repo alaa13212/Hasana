@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261224125045_AddRuleConditionsAndRuns")]
+[Migration("20261224135613_AddRuleConditionsAndRuns")]
 partial class AddRuleConditionsAndRuns
 {
     /// <inheritdoc />
@@ -5450,6 +5450,10 @@ partial class AddRuleConditionsAndRuns
                 b.Property<int>("RulePlace")
                     .HasColumnType("integer")
                     .HasColumnName("rule_place");
+
+                b.Property<int>("RuleVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("rule_version");
 
                 b.Property<long?>("RunId")
                     .HasColumnType("bigint")

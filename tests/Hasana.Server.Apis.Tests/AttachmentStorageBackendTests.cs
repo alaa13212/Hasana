@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using Amazon.S3;
@@ -161,7 +160,7 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
         private TestWorkspace _workspace = null!;
         private long _task;
 
-        public Logged Log { get; } = new();
+        public ServerLog Log { get; } = new(LogLevel.Error);
 
         public TestWorkspace.Member Owner { get; private set; } = null!;
 
@@ -212,36 +211,6 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
         }
 
         public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
-    }
-
-    /// <summary>What a server logged.</summary>
-    private sealed class Logged : ILoggerProvider
-    {
-        private readonly ConcurrentQueue<string> _messages = new();
-
-        public ILogger CreateLogger(string categoryName) => new Sink(_messages);
-
-        public async Task WaitForAsync(string text, CancellationToken cancellationToken)
-        {
-            using CancellationTokenSource patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            patience.CancelAfter(TimeSpan.FromMinutes(2));
-            while (!_messages.Any(message => message.Contains(text, StringComparison.Ordinal)))
-                await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, patience.Token);
-        }
-
-        public void Dispose()
-        {
-        }
-
-        private sealed class Sink(ConcurrentQueue<string> messages) : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-            public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
-
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-                messages.Enqueue(formatter(state, exception));
-        }
     }
 
     /// <summary>The install configuration a server starts with, and the services a test puts in place of its own.</summary>

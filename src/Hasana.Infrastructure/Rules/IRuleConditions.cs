@@ -1,3 +1,4 @@
+using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Rules;
 
@@ -8,9 +9,15 @@ internal interface IRuleConditions
 {
     /// <summary>
     ///     Whether the task with <paramref name="taskId" /> passes the conditions of <paramref name="rule" /> now, read with the rights of the Actor at hand; false when one of them
-    ///     names something that is gone.
+    ///     names something that is gone or they cannot be read, which is logged.
     /// </summary>
     Task<bool> AreMetAsync(Rule rule, long taskId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Has <paramref name="conditions" /> of a Rule of the project with <paramref name="projectId" /> keep the ids of the Custom fields and options they name, call those what they
+    ///     are called now, and marks each condition that names something gone; refuses with <see cref="Refusal.InvalidFilter" /> conditions that cannot be run.
+    /// </summary>
+    Task FollowAsync(FilterGroup? conditions, long projectId, CancellationToken cancellationToken);
 
     /// <summary>How many open tasks a Rule of <paramref name="wanted" /> would be about now, counting those the caller may read.</summary>
     Task<int> CountOpenAsync(ConditionsWanted wanted, CancellationToken cancellationToken);

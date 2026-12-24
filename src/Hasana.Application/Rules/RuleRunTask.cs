@@ -7,4 +7,10 @@ public readonly record struct RuleRunTask(long Id, string? Name, long? PageProje
 {
     /// <summary>A task the reader may not read.</summary>
     public static readonly RuleRunTask PRIVATE = default;
+
+    /// <summary>The task with <paramref name="id" />, which the reader may read, with no page to open it on yet.</summary>
+    public static RuleRunTask Readable(long id, string name) => new(id, name, null, false, true);
+
+    /// <summary>The deleted task with <paramref name="id" />, which the reader might read before.</summary>
+    public static RuleRunTask Deleted(long id) => new(id, null, null, true, true);
 }
