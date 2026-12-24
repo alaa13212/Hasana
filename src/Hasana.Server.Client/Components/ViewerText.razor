@@ -1,6 +1,5 @@
 @implements IDisposable
 @using Hasana.Application.Attachments
-@using Hasana.Application.Refusals
 @using Hasana.Domain.Attachments
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Viewing
@@ -62,7 +61,7 @@ else
 
     private static readonly TextView[] VIEWS = Enum.GetValues<TextView>();
 
-    private readonly CancellationTokenSource _closed = new();
+    private FileReads? _reads;
     private AttachmentText? _text;
     private TextView _view = TextView.Formatted;
     private bool _isUnreached;
@@ -102,34 +101,16 @@ else
         }
     </text>;
 
-    public void Dispose()
-    {
-        _closed.Cancel();
-        _closed.Dispose();
-    }
+    public void Dispose() => _reads?.Dispose();
 
     protected override async Task OnInitializedAsync()
     {
-        CancellationToken closed = _closed.Token;
-        using CancellationTokenSource limit = new(READ_LIMIT, Clock);
-        using CancellationTokenSource either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, closed);
-        try
-        {
-            _text = await Texts.GetTextAsync(File.Id, either.Token).WaitAsync(either.Token);
-        }
-        catch (Exception) when (closed.IsCancellationRequested)
-        {
-        }
-        catch (RefusedException)
-        {
-            _isUnreached = true;
+        _reads = new FileReads(File.Id, Clock, Logger) { What = "text", Limit = READ_LIMIT };
+        FileReading<AttachmentText> reading = await _reads.ReadAsync(Texts.GetTextAsync);
+        _text = reading.Answer;
+        _isUnreached = reading.Outcome is FileReadOutcome.Refused or FileReadOutcome.Failed;
+        if (reading.Outcome == FileReadOutcome.Refused)
             await OnRefused.InvokeAsync();
-        }
-        catch (Exception exception)
-        {
-            Logger.LogWarning(exception, "Attachment viewer: reading the text of AttachmentId={AttachmentId} failed or timed out.", File.Id);
-            _isUnreached = true;
-        }
     }
 
     /// <summary>The words for why a text in <paramref name="state" /> does not show; null for one that does.</summary>

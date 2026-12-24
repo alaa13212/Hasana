@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Hasana.Domain.WizardRounds;
 
@@ -29,7 +31,7 @@ public sealed class WizardFileReaderTests
         WizardQuestion followUp = Assert.Single(choice.FollowUps);
         Assert.Equal(("a1", "Look", false), (followUp.Id, followUp.Section, followUp.IsTypingAllowed));
         Assert.Equal(["Blue"], followUp.When);
-        Assert.Equal((new WizardRange(0.5m, 4, 0.5m, "m"), "2"), (round.Questions[1].Range, round.Questions[1].Recommended));
+        Assert.Equal((new WizardRange(0.5m, 4, 0.5m, "m"), 2m), (round.Questions[1].Range, round.Questions[1].RecommendedNumber));
         Assert.Equal(new WizardLine("x", "Intro") { Note = "Short", Recommended = "Keep" }, Assert.Single(round.Questions[2].Lines));
     }
 
@@ -57,6 +59,13 @@ public sealed class WizardFileReaderTests
     [InlineData("""{ "id": "b", "section": "S", "title": "T", "type": "number", "min": 1, "max": 5, "followups": [{ "id": "f", "title": "F", "options": ["A"] }] }""", WizardProblemKind.WrongFollowUp)]
     [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "followups": [{ "id": "f", "title": "F", "options": ["A"], "when": ["Z"] }] }""", WizardProblemKind.WrongFollowUp)]
     [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "followups": [{ "id": "f", "title": "F", "options": ["A"], "followups": [{ "id": "g", "title": "G", "options": ["A"] }] }] }""", WizardProblemKind.WrongFollowUp)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "recommend": "Z" }""", WizardProblemKind.WrongRecommendation)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "recommend": "" }""", WizardProblemKind.WrongRecommendation)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "followups": [{ "id": "f", "title": "F", "options": ["B"], "recommend": "A" }] }""", WizardProblemKind.WrongRecommendation)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "type": "number", "min": 1, "max": 5, "recommend": 6 }""", WizardProblemKind.WrongRecommendation)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "type": "number", "min": 1, "max": 5, "recommend": "3" }""", WizardProblemKind.WrongRecommendation)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "type": "batch", "options": ["A"], "items": [{ "id": "x", "label": "X", "recommend": "Z" }] }""", WizardProblemKind.WrongRecommendation)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "type": "batch", "options": ["A"], "recommend": "A", "items": [{ "id": "x", "label": "X" }] }""", WizardProblemKind.WrongRecommendation)]
     [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "context": 5 }""", WizardProblemKind.WrongPart)]
     [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["\ud800"] }""", WizardProblemKind.WrongPart)]
     [InlineData("""{ "id": "b", "section": "S", "title": "T\u0000", "options": ["A"] }""", WizardProblemKind.WrongPart)]
@@ -93,6 +102,49 @@ public sealed class WizardFileReaderTests
     [InlineData("""{ "questions": [{ "text": "How many?", "options": ["1", "2"] }] }""")]
     [InlineData("""{ "meta": { "tool": "other" }, "answers": [] }""")]
     public void Any_other_file_is_plain_code_without_a_reason(string text) => Assert.Equal(WizardFile.NONE, WizardFileReader.Read(text));
+
+    [Theory]
+    [InlineData(4.3, 4.5)]
+    [InlineData(4.1, 4)]
+    [InlineData(5.9, 5.5)]
+    [InlineData(0, 0)]
+    public void A_recommended_number_between_two_steps_is_the_nearest_one_the_question_takes(double recommended, double read)
+    {
+        string number = recommended.ToString(CultureInfo.InvariantCulture);
+        WizardQuestion question = WizardFileReader.Read(Round($$"""{ "id": "b", "section": "S", "title": "T", "type": "number", "min": 0, "max": 5.9, "step": 0.5, "recommend": {{number}} }""")).Round!.Questions[0];
+
+        Assert.Equal((decimal)read, question.RecommendedNumber);
+        Assert.True(question.Range!.Takes(question.RecommendedNumber!.Value));
+    }
+
+    [Fact]
+    public void A_file_of_the_largest_size_with_many_options_and_follow_ups_is_read_once_through()
+    {
+        string options = string.Join(',', Enumerable.Range(0, 40_000).Select(index => $"\"{index}\""));
+        string followUps = string.Join(',', Enumerable.Range(0, 12_000).Select(index => $$"""{"id":"f{{index}}","title":"F","when":["{{index}}"],"options":["A"]}"""));
+        string text = Round($$"""{ "id": "a", "section": "S", "title": "T", "options": [{{options}}], "followups": [{{followUps}}] }""");
+        Assert.InRange(text.Length, WizardRound.MAX_BYTES * 8 / 10, WizardRound.MAX_BYTES);
+
+        Stopwatch taken = Stopwatch.StartNew();
+        WizardQuestion question = Assert.Single(WizardFileReader.Read(text).Round!.Questions);
+
+        Assert.InRange(taken.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(5));
+        Assert.Equal((40_000, 12_000), (question.Options.Count, question.FollowUps.Count));
+    }
+
+    [Fact]
+    public void The_answers_to_a_round_nested_as_deep_as_a_round_may_be_read_back()
+    {
+        const int AROUND = 3;
+        const int MAX_DEPTH = 64;
+        string source = Nested(MAX_DEPTH - AROUND);
+        WizardFinish finish = new(WizardFileReader.Read(source).Round!, new WizardReplies([]), source) { PersonId = 42, PersonName = "Mona", At = DateTimeOffset.UnixEpoch };
+
+        Assert.Equal(1, WizardFileReader.Read(WizardAnswersWriter.Write(finish)).Answers!.Total);
+        Assert.Null(WizardFileReader.Read(Nested(MAX_DEPTH - AROUND + 1)).Round);
+
+        static string Nested(int depth) => Round($$"""{ "id": "a", "section": "S", "title": "T", "options": ["A"], "unheard": {{new string('[', depth)}}{{new string(']', depth)}} }""");
+    }
 
     [Fact]
     public void Answers_count_each_question_once_and_only_when_whole()

@@ -4,11 +4,11 @@
 
 @if (_isOpen || Value.Length > 0)
 {
-    <WizardTextBox Id="@Id" Label="@Localizer["WizardNote"]" DescribedBy="@LabelledBy" Value="@Value" OnTyped="OnTyped"/>
+    <WizardTextBox Id="@Id" Label="@Localizer["WizardNote"]" LabelledBy="@LabelledBy" Value="@Value" OnTyped="OnTyped"/>
 }
 else
 {
-    <button id="@($"{Id}-add")" type="button" class="btn btn-ghost btn-sm self-start" aria-labelledby="@($"{Id}-add {LabelledBy}".TrimEnd())" @onclick="Open">@Localizer["WizardAddNote"]</button>
+    <button id="@($"{Id}-add")" type="button" class="btn btn-ghost btn-sm self-start" aria-labelledby="@($"{Id}-add {LabelledBy}")" @onclick="Open">@Localizer["WizardAddNote"]</button>
 }
 
 @code {
@@ -19,9 +19,9 @@ else
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>The id of the element that names what the note is about; null for the question itself.</summary>
-    [Parameter]
-    public string? LabelledBy { get; set; }
+    /// <summary>The id of the element that names what the note is about.</summary>
+    [Parameter, EditorRequired]
+    public string LabelledBy { get; set; } = string.Empty;
 
     /// <summary>The note as it stands.</summary>
     [Parameter, EditorRequired]

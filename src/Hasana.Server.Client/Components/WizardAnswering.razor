@@ -1,4 +1,3 @@
-@implements IDisposable
 @using Hasana.Application.Refusals
 @using Hasana.Application.WizardRounds
 @using Hasana.Domain.WizardRounds
@@ -17,7 +16,7 @@
     <div class="viewer-text-tools">
         @Lead
         <span id="wizard-count" class="wizard-count" role="status">@Localizer["WizardAnswered", Answered, Round.Questions.Count]</span>
-        @if (!IsFinished)
+        @if (!IsFinished && Current is not null)
         {
             <ActionButton Id="wizard-finish" Class="btn-primary btn-sm" Text="@FinishWords" OnClick="FinishAsync"/>
         }
@@ -154,13 +153,8 @@
 
     private string FinishWords => Localizer[Mine?.FinishedAt is null ? "WizardFinish" : "WizardFinishAgain"];
 
-    public void Dispose() => Sheet.Changed -= ShowChange;
-
-    protected override void OnInitialized()
-    {
-        Sheet.Changed += ShowChange;
+    protected override void OnInitialized() =>
         _place = Place ?? (Mine?.FinishedAt is not null ? Round.Questions.Count : Open is [(int first, _), ..] ? first : Round.Questions.Count);
-    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -170,8 +164,6 @@
         _isFocusOwed = false;
         await Elements.FocusAsync(HEADING_ID);
     }
-
-    private void ShowChange(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
 
     private Task MoveOnIfWholeAsync() => Current is { } current && Sheet.Replies.IsAnswered(current) ? GoAsync(_place + 1) : Task.CompletedTask;
 

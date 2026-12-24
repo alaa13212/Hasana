@@ -872,6 +872,10 @@
         overflow-wrap: anywhere;
     }
 
+    .wizard-finished {
+        flex: none;
+    }
+
     .wizard-person {
         display: flex;
         align-items: center;

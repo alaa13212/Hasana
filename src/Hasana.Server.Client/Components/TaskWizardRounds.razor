@@ -8,22 +8,36 @@
 @using Microsoft.Extensions.Logging
 @inject IWizardRoundService Rounds
 @inject IViewerRequests Viewer
+@inject TimeProvider Clock
 @inject ILogger<TaskWizardRounds> Logger
 @inject IStringLocalizer<Strings> Localizer
 
-@foreach (WizardRoundSummary round in _rounds)
+@foreach (WizardRoundSummary round in _rounds?.Latest ?? [])
 {
     WizardProgress? mine = round.People.FirstOrDefault(person => person.IsMine);
+    int finished = round.People.Count(person => person.FinishedAt is not null);
+    bool isOpen = finished == 0 || _unfolded.Contains(round.AttachmentId);
     <section @key="round.AttachmentId" id="@($"wizard-round-{round.AttachmentId}")" class="review-card wizard-card" aria-labelledby="@($"wizard-round-{round.AttachmentId}-title")">
         <div class="section-head">
+            @if (finished > 0)
+            {
+                <ExpandButton Id="@($"wizard-fold-{round.AttachmentId}")" IsExpanded="isOpen" AriaLabel="@Localizer["WizardPeopleOf", round.Title.Isolated()]" OnClick="() => Fold(round.AttachmentId)"/>
+            }
             <div class="wizard-card-name">
                 <h3 id="@($"wizard-round-{round.AttachmentId}-title")" class="section-title"><UserText Text="@round.Title"/></h3>
-                <p class="text-muted text-sm">@Localizer["WizardQuestionCount".PluralKey(round.Total), round.Total]</p>
+                @if (isOpen)
+                {
+                    <p class="text-muted text-sm">@Localizer["WizardQuestionCount".PluralKey(round.Total), round.Total]</p>
+                }
             </div>
+            @if (!isOpen)
+            {
+                <span class="wizard-finished text-muted text-sm">@Localizer["WizardFinishedCount".PluralKey(finished), finished]</span>
+            }
             <ActionButton Id="@($"wizard-answer-{round.AttachmentId}")" Class="@(mine?.FinishedAt is not null && !mine.IsChangedSince ? "btn-sm" : "btn-primary btn-sm")" Text="@Localizer[ActionOf(mine)]"
                           AriaLabel="@Localizer["WizardActionOn", Localizer[ActionOf(mine)], round.Title.Isolated()]" OnClick="() => Viewer.Open(round.AttachmentId)"/>
         </div>
-        @if (round.People is [_, ..])
+        @if (isOpen && round.People is [_, ..])
         {
             <ul class="wizard-people">
                 @foreach (WizardProgress person in round.People)
@@ -44,7 +58,8 @@
 }
 
 @code {
-    private IReadOnlyList<WizardRoundSummary> _rounds = [];
+    private readonly HashSet<long> _unfolded = new();
+    private TaskReadLoader<IReadOnlyList<WizardRoundSummary>>? _rounds;
 
     /// <summary>The task whose Wizard rounds show.</summary>
     [Parameter, EditorRequired]
@@ -52,22 +67,33 @@
 
     protected override ReadSource LoadsFor => new(Detail);
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    public override ValueTask DisposeAsync()
     {
-        if (!(Detail.Attachments ?? []).Any(file => file is { CommentId: null, Url: null, Scan: ScanState.Ready } && AttachmentMedia.IsJson(file.Name)))
-        {
-            _rounds = [];
-            return;
-        }
+        _rounds?.Dispose();
+        return base.DisposeAsync();
+    }
 
-        try
-        {
-            _rounds = await Rounds.GetRoundsAsync(Detail.Id, cancellationToken).OrIfRefusedAsync([]);
-        }
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
-        {
-            Logger.LogWarning(exception, "Wizard rounds: reading those of TaskId={TaskId} failed, so its pane shows those read before.", Detail.Id);
-        }
+    protected override void OnInitialized() => _rounds = new TaskReadLoader<IReadOnlyList<WizardRoundSummary>>(
+        (taskId, cancellationToken) => Rounds.GetRoundsAsync(taskId, cancellationToken).OrIfRefusedAsync([]), Clock, Logger, StateHasChanged)
+    {
+        What = "Wizard rounds",
+        IsLatestKeptOnFailure = true,
+    };
+
+    protected override Task ReadAsync(CancellationToken cancellationToken)
+    {
+        if ((Detail.Attachments ?? []).Any(file => file is { CommentId: null, Url: null, Scan: ScanState.Ready } && AttachmentMedia.IsJson(file.Name)))
+            return _rounds!.BeginLoadAsync(Detail.Id);
+
+        _rounds!.Clear();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Folds the finished round with <paramref name="roundId" /> to its line, or opens it.</summary>
+    private void Fold(long roundId)
+    {
+        if (!_unfolded.Remove(roundId))
+            _unfolded.Add(roundId);
     }
 
     /// <summary>The words of the button that opens a round for a reader who is as far as <paramref name="mine" />.</summary>

@@ -1,3 +1,4 @@
+@using System.Globalization
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.WizardRounds
 @using Hasana.Server.Client.Extensions
@@ -73,31 +74,31 @@
         @if (Question.Range is { } range)
         {
             <WizardNumberBox Id="@($"{Id}-number")" Range="range" LabelledBy="@TitleId" Value="Reply.Number" OnTyped="TypeNumberAsync"/>
-            @if (Question.Recommended is { } wanted)
+            @if (Question.RecommendedNumber is { } wanted)
             {
-                <ActionButton Id="@($"{Id}-recommended")" Class="btn-sm self-start" Text="@Localizer["WizardUseRecommended", $"{wanted} {range.Unit}".Trim().Isolated()]" OnClick="() => UseNumberAsync(wanted)"/>
+                <ActionButton Id="@($"{Id}-recommended")" Class="btn-sm self-start" Text="@Localizer["WizardUseRecommended", $"{wanted.ToGroupedString(CultureInfo.CurrentCulture)} {range.Unit}".Trim().Isolated()]" OnClick="() => Sheet.AnswerAsync(Blank with { Number = wanted })"/>
             }
         }
-        @if (Question.Because is { } because)
-        {
-            <p class="wizard-because">@Localizer.WithUserText("WizardBecause", because)</p>
-        }
-        @if (Question.IsTypingAllowed)
-        {
-            <WizardTextBox Id="@($"{Id}-typed")" Label="@(Question.TypedLabel ?? Localizer["WizardOwnAnswer"])" IsLabelTyped="Question.TypedLabel is not null" Value="@(Reply.Typed ?? string.Empty)" OnTyped="TypeAsync"/>
-        }
-        @foreach (WizardQuestion followUp in Sheet.Replies.OpenedBy(Question))
-        {
-            <WizardQuestionFields @key="followUp.Id" Question="followUp" Sheet="Sheet" IdStart="@($"{Id}-{Question.FollowUps.Index().First(entry => entry.Item == followUp).Index + 1}")" OnPicked="OnPicked"/>
-        }
-        <div class="wizard-extras">
-            <WizardNote Id="@($"{Id}-note")" Value="@Reply.Note" OnTyped="NoteAsync"/>
-            @if (Reply.IsAnswered)
-            {
-                <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-sm self-start" Text="@Localizer["WizardClear"]" OnClick="() => Sheet.AnswerAsync(Blank)"/>
-            }
-        </div>
     }
+    @if (Question.Because is { } because)
+    {
+        <p class="wizard-because">@Localizer.WithUserText("WizardBecause", because)</p>
+    }
+    @if (Question.IsTypingAllowed)
+    {
+        <WizardTextBox Id="@($"{Id}-typed")" Label="@(Question.TypedLabel ?? Localizer["WizardOwnAnswer"])" IsLabelTyped="Question.TypedLabel is not null" LabelledBy="@TitleId" Value="@(Reply.Typed ?? string.Empty)" OnTyped="TypeAsync"/>
+    }
+    @foreach (WizardQuestion followUp in Sheet.Replies.OpenedBy(Question))
+    {
+        <WizardQuestionFields @key="followUp.Id" Question="followUp" Sheet="Sheet" IdStart="@($"{Id}-{Question.FollowUps.Index().First(entry => entry.Item == followUp).Index + 1}")" OnPicked="OnPicked"/>
+    }
+    <div class="wizard-extras">
+        <WizardNote Id="@($"{Id}-note")" LabelledBy="@TitleId" Value="@Reply.Note" OnTyped="NoteAsync"/>
+        @if (Reply.IsAnswered)
+        {
+            <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-sm self-start" Text="@Localizer["WizardClear"]" AriaLabel="@Localizer["WizardActionOn", Localizer["WizardClear"], Question.Title.Isolated()]" OnClick="() => Sheet.AnswerAsync(Blank)"/>
+        }
+    </div>
 </section>
 
 @code {
@@ -146,7 +147,5 @@
 
     private Task TypeNumberAsync(decimal? number) => Sheet.TypeAsync(Blank with { Number = number });
 
-    private Task UseNumberAsync(string number) => Sheet.AnswerAsync(Blank with { Number = number.ParseInvariant<decimal>() });
-
-    private Task NoteAsync(string note) => Sheet.TypeAsync(Reply with { Note = string.IsNullOrWhiteSpace(note) ? string.Empty : note });
+    private Task NoteAsync(string note) => Sheet.TypeAsync(Reply.Noting(note));
 }

@@ -1,7 +1,6 @@
 @implements IDisposable
 @using Hasana.Application.Attachments
 @using Hasana.Application.LiveUpdates
-@using Hasana.Application.Refusals
 @using Hasana.Application.WizardRounds
 @using Hasana.Domain.WizardRounds
 @using Hasana.Server.Client.Extensions
@@ -18,7 +17,7 @@
 }
 else if (_file is not { } file || (file.Round is null && file.Answers is null))
 {
-    <ViewerText File="File" Notice="@ReasonOf(_file?.Problem)" OnRefused="OnRefused"/>
+    <ViewerText File="File" Notice="@Reason" OnRefused="OnRefused"/>
 }
 else if (_view == WizardView.Code)
 {
@@ -36,6 +35,12 @@ else
 {
     <WizardAnswersRead File="file" Lead="Switch"/>
 }
+@if (_file?.Round is not null)
+{
+    <div class="contents" data-viewer-form data-viewer-held="@(!_sheet.IsSaved)">
+        <LeaveUnsaved @ref="_leaving" IsUnsaved="() => !_sheet.IsSaved"/>
+    </div>
+}
 
 @code {
     /// <summary>How long reading the file may take before it shows as code.</summary>
@@ -43,12 +48,14 @@ else
 
     private static readonly WizardView[] VIEWS = Enum.GetValues<WizardView>();
 
-    private readonly CancellationTokenSource _closed = new();
+    private FileReads _reads = null!;
     private WizardSheet _sheet = null!;
+    private LeaveUnsaved? _leaving;
     private WizardFileView? _file;
     private WizardView _view = WizardView.Readable;
     private int? _place;
     private bool _isUnread;
+    private bool _isFailed;
 
     /// <summary>The JSON file, which is ready.</summary>
     [Parameter, EditorRequired]
@@ -62,20 +69,34 @@ else
     [Parameter]
     public EventCallback OnRefused { get; set; }
 
+    /// <summary>The line that says why the file shows as code; null for one that has nothing of a round about it.</summary>
+    private string? Reason => _file is { } file ? ReasonOf(file.Problem) : _isFailed ? Localizer["WizardNotChecked"].Value : null;
+
     /// <summary>Switches between the questions or answers and the code.</summary>
     private RenderFragment Switch => @<ChoiceChips TValue="WizardView" Id="viewer-wizard-view" Class="is-segmented" Label="@Localizer["TextView"]" Items="VIEWS" ItemText="NameOf"
                                                    IsPicked="view => view == _view" ValueChanged="view => _view = view"/>;
 
     public void Dispose()
     {
-        _closed.Cancel();
-        _closed.Dispose();
+        _reads.Dispose();
+        _sheet.Changed -= ShowChange;
         _ = SaveRestAsync();
+    }
+
+    /// <summary>Runs <paramref name="leave" />, which leaves the file, once every answer is saved, or the reader agrees to lose those that cannot be.</summary>
+    public async Task LeaveAsync(Func<Task> leave)
+    {
+        if (!_reads.IsLeft && !await _sheet.SettleAsync() && _leaving is { } leaving)
+            await leaving.AskBeforeAsync(leave);
+        else
+            await leave();
     }
 
     protected override Task OnInitializedAsync()
     {
+        _reads = new FileReads(File.Id, Clock, Logger) { What = "a Wizard round", Limit = READ_LIMIT };
         _sheet = new WizardSheet(File.Id, Rounds, Clock, Logger);
+        _sheet.Changed += ShowChange;
         return ReadAsync();
     }
 
@@ -89,6 +110,8 @@ else
         _ => Localizer.Name(problem.Kind),
     };
 
+    private void ShowChange(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
     /// <summary>Saves what was typed just before the file was left.</summary>
     private async Task SaveRestAsync()
     {
@@ -99,38 +122,24 @@ else
     /// <summary>Reads what the file is and the reader's answers; again when an answer was given meanwhile, which an older read does not hold.</summary>
     private async Task ReadAsync()
     {
-        CancellationToken closed = _closed.Token;
+        FileReading<WizardFileView> reading;
         int edits;
-        _isUnread = false;
         do
         {
             edits = _sheet.Edits;
-            using CancellationTokenSource limit = new(READ_LIMIT, Clock);
-            using CancellationTokenSource either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, closed);
-            try
-            {
-                WizardFileView read = await Rounds.GetFileAsync(File.Id, either.Token).WaitAsync(either.Token);
-                if (edits != _sheet.Edits)
-                    continue;
-
-                _file = read;
-                _sheet.Show(read.Replies);
-            }
-            catch (Exception) when (closed.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (RefusedException)
-            {
-                _isUnread = true;
-                await OnRefused.InvokeAsync();
-            }
-            catch (Exception exception)
-            {
-                Logger.LogWarning(exception, "Attachment viewer: reading AttachmentId={AttachmentId} as a Wizard round failed or timed out.", File.Id);
-                _isUnread = true;
-            }
+            reading = await _reads.ReadAsync(Rounds.GetFileAsync);
         }
-        while (edits != _sheet.Edits && !_isUnread);
+        while (reading.Outcome == FileReadOutcome.Answered && edits != _sheet.Edits);
+
+        _isFailed = reading.Outcome == FileReadOutcome.Failed;
+        _isUnread = _isFailed || reading.Outcome == FileReadOutcome.Refused;
+        if (reading.Answer is { } read)
+        {
+            _file = read;
+            _sheet.Show(read.Replies);
+        }
+
+        if (reading.Outcome == FileReadOutcome.Refused)
+            await OnRefused.InvokeAsync();
     }
 }

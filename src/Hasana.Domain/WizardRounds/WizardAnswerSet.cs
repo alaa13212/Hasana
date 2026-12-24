@@ -40,6 +40,9 @@ public sealed class WizardAnswerSet : ITaskScoped
     /// <summary>Whether answers changed after the person finished.</summary>
     public bool IsChangedSince => FinishedRevision is { } finished && finished != Revision;
 
+    /// <summary>A set with no answers yet, on the task with <paramref name="taskId" />.</summary>
+    public static WizardAnswerSet Begin(long taskId, WizardAnswerer answerer) => new() { TaskId = taskId, RoundId = answerer.RoundId, PersonId = answerer.PersonId };
+
     public WizardReplies ToReplies() => new(Answers.Select(answer => answer.ToReply()));
 
     /// <summary>Puts <paramref name="reply" />, to a question of <paramref name="round" />, in place of what was said to it before; an empty one clears that.</summary>

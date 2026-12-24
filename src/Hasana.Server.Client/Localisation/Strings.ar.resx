@@ -9333,6 +9333,36 @@
   <data name="WizardProblemKindWrongFollowUp" xml:space="preserve">
     <value>فيه سؤال متابعة لا يناسبه، لذا يُعرض الملف شيفرةً.</value>
   </data>
+  <data name="WizardNotChecked" xml:space="preserve">
+    <value>تعذّر على حسنة التحقق مما إذا كان في هذا الملف أسئلة، لذا يُعرض شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindWrongRecommendation" xml:space="preserve">
+    <value>يوصي بإجابة ليست من إجاباته، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindTooLarge" xml:space="preserve">
+    <value>هذا الملف أكبر من أن يُعرض أسئلةً.</value>
+  </data>
+  <data name="WizardPeopleOf" xml:space="preserve">
+    <value>من أجاب عن {0}</value>
+  </data>
+  <data name="WizardFinishedCountZero" xml:space="preserve">
+    <value>لم ينهِ أحد</value>
+  </data>
+  <data name="WizardFinishedCountOne" xml:space="preserve">
+    <value>أنهى شخص واحد</value>
+  </data>
+  <data name="WizardFinishedCountTwo" xml:space="preserve">
+    <value>أنهى شخصان</value>
+  </data>
+  <data name="WizardFinishedCountFew" xml:space="preserve">
+    <value>أنهى {0} أشخاص</value>
+  </data>
+  <data name="WizardFinishedCountMany" xml:space="preserve">
+    <value>أنهى {0} شخصًا</value>
+  </data>
+  <data name="WizardFinishedCountOther" xml:space="preserve">
+    <value>أنهى {0} شخص</value>
+  </data>
   <data name="WizardProblemKindWrongPart" xml:space="preserve">
     <value>فيه جزء ليس من النوع المتوقع، لذا يُعرض الملف شيفرةً.</value>
   </data>

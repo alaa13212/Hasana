@@ -3,6 +3,7 @@ using Bunit;
 using Hasana.Application.Attachments;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
+using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.WizardRounds;
 using Hasana.Domain.WizardRounds;
@@ -30,8 +31,8 @@ public sealed class WizardScreenTests : LocalisedContextBase
           { "id": "hero", "section": "Look", "title": "أي بطل؟", "question": "Which hero?", "recommend": "Blue", "because": "It is calm.", "options": ["Blue", "Red"],
             "links": [{ "label": "Drawings", "url": "https://art.example/1" }, { "label": "Trick", "url": "javascript:alert(1)" }],
             "followups": [{ "id": "shade", "when": ["Blue"], "title": "Shade", "options": ["Light", "Dark"] }] },
-          { "id": "size", "section": "Look", "title": "Size", "type": "number", "min": 1, "max": 9, "unit": "GB", "recommend": 4, "skip": false },
-          { "id": "themes", "section": "Sound", "title": "Themes", "type": "batch", "options": ["Keep", "Drop"], "items": [{ "id": "intro", "label": "Intro" }, { "id": "end", "label": "End" }] }
+          { "id": "size", "section": "Look", "title": "Size", "type": "number", "min": 1, "max": 9000, "unit": "GB", "recommend": 4500, "skip": false },
+          { "id": "themes", "section": "Sound", "title": "Themes", "type": "batch", "because": "They sound alike.", "options": ["Keep", "Drop"], "items": [{ "id": "intro", "label": "Intro" }, { "id": "end", "label": "End" }] }
         ] }
         """).Round!;
 
@@ -82,7 +83,7 @@ public sealed class WizardScreenTests : LocalisedContextBase
         IRenderedComponent<AttachmentViewer> viewer = await OpenAsync();
         viewer.Find("#wizard-go-2").Click();
 
-        viewer.Find("#wizard-question-number").Input("١٢");
+        viewer.Find("#wizard-question-number").Input("٩٠٠١");
         await PauseAsync(viewer);
         Assert.Equal("true", viewer.Find("#wizard-question-number").GetAttribute("aria-invalid"));
         Assert.Empty(Sent());
@@ -109,6 +110,134 @@ public sealed class WizardScreenTests : LocalisedContextBase
         viewer.Find("#wizard-question-note").Input("Like grass");
         await viewer.InvokeAsync(() => _browser.Actions.Close());
         viewer.WaitForAssertion(() => Assert.Equal(new WizardReply("hero") { Typed = "Green", Note = "Like grass" }, Sent()[^1]));
+    }
+
+    [Theory]
+    [InlineData("en", "Leave without saving?")]
+    [InlineData("ar", "المغادرة دون حفظ؟")]
+    public async Task Leaving_with_an_answer_that_cannot_be_saved_asks_first(string code, string asks)
+    {
+        UseLanguage(code);
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync();
+        Assert.False(viewer.Find("[data-viewer-form]:has(#leave-unsaved-dialog)").HasAttribute("data-viewer-held"));
+        Server.Fault<IWizardRoundService>(service => service.AnswerAsync(default!, default), new HttpRequestException("Offline"));
+        viewer.Find("#wizard-question-option-2").Click();
+        Assert.True(viewer.Find("[data-viewer-form]:has(#leave-unsaved-dialog)").HasAttribute("data-viewer-held"));
+
+        viewer.Find("#viewer-close").Click();
+        await viewer.InvokeAsync(() => _browser.PressEscapeAsync(isHeld: true));
+        Assert.True(_browser.IsShown);
+        Assert.Equal(["leave-unsaved-dialog", "leave-unsaved-dialog"], _elements.OpenedDialogs);
+        Assert.Equal(asks, TextOf(viewer, "#leave-unsaved-dialog-title"));
+
+        viewer.Find("#leave-unsaved").Click();
+        Assert.False(_browser.IsShown);
+    }
+
+    [Fact]
+    public async Task Leaving_right_after_typing_saves_and_asks_nothing()
+    {
+        UseLanguage("en");
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync();
+        viewer.Find("#wizard-question-typed").Input("Green");
+
+        viewer.Find("#viewer-close").Click();
+
+        Assert.False(_browser.IsShown);
+        Assert.Empty(_elements.OpenedDialogs);
+        Assert.Equal([new WizardReply("hero") { Typed = "Green" }], Sent());
+    }
+
+    [Fact]
+    public async Task An_answer_that_was_not_saved_is_sent_again_by_itself_once_the_server_is_back()
+    {
+        UseLanguage("en");
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync();
+        Server.Fault<IWizardRoundService>(service => service.AnswerAsync(default!, default), new HttpRequestException("Offline"));
+        viewer.Find("#wizard-question-option-2").Click();
+        await viewer.InvokeAsync(() => _clock.Advance(TimeSpan.FromSeconds(6)));
+        Assert.Single(viewer.FindAll("#wizard-not-saved"));
+
+        Server.Answer<IWizardRoundService>(service => service.AnswerAsync(default!, default));
+        await viewer.InvokeAsync(() => _clock.Advance(TimeSpan.FromSeconds(6)));
+
+        viewer.WaitForAssertion(() => Assert.Empty(viewer.FindAll("#wizard-not-saved")));
+        Assert.Equal(3, Sent().Count);
+        await viewer.InvokeAsync(() => _clock.Advance(TimeSpan.FromSeconds(60)));
+        Assert.Equal(3, Sent().Count);
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public async Task An_answer_the_server_refuses_gives_way_to_the_one_it_holds_and_stops_finishing(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync();
+        viewer.Find("#wizard-go-2").Click();
+        viewer.Find("#wizard-question-number").Input("5");
+        await PauseAsync(viewer);
+        Server.Refuse<IWizardRoundService>(service => service.AnswerAsync(default!, default), Refusal.InvalidWizardAnswer);
+        viewer.Find("#wizard-question-number").Input("7");
+        viewer.Find("#wizard-finish").Click();
+
+        viewer.WaitForAssertion(() => Assert.Equal(Services.GetRequiredService<IStringLocalizer<Strings>>()[$"{nameof(Refusal)}{nameof(Refusal.InvalidWizardAnswer)}"].Value, TextOf(viewer, "#wizard-round > .alert")));
+        Assert.Equal("5", viewer.Find("#wizard-question-number").GetAttribute("value"));
+        Assert.Empty(Server.CallsTo<IWizardRoundService>(service => service.FinishAsync(0, default)));
+
+        viewer.Find("#wizard-go-1").Click();
+        viewer.Find("#wizard-question-option-2").Click();
+        Assert.DoesNotContain("is-answered", viewer.Find("#wizard-go-1").ClassList);
+    }
+
+    [Theory]
+    [InlineData("en", "Why: They sound alike.", "Use the recommended 4,500 GB", "From 1 to 9,000")]
+    [InlineData("ar", "They sound alike.", "4,500 GB", "9,000")]
+    public async Task A_table_shows_why_and_takes_a_note_of_its_own_and_numbers_are_grouped(string code, string why, string recommended, string range)
+    {
+        UseLanguage(code);
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync();
+        viewer.Find("#wizard-go-2").Click();
+        Assert.Contains(recommended, Plain("#wizard-question-recommended"));
+        Assert.Contains(range, Plain("#wizard-question-number-hint"));
+        viewer.Find("#wizard-question-recommended").Click();
+        Assert.Equal([new WizardReply("size") { Number = 4500 }], Sent());
+
+        viewer.Find("#wizard-go-3").Click();
+        Assert.Contains(why, Plain(".wizard-because"));
+        viewer.Find("#wizard-question-note-add").Click();
+        viewer.Find("#wizard-question-note").Input("All but one");
+        await PauseAsync(viewer);
+        Assert.Equal(new WizardReply("themes") { Note = "All but one" }, Sent()[^1]);
+        AssertFitsAPhone(viewer);
+
+        string Plain(string selector) => string.Concat(TextOf(viewer, selector).Where(character => character is not ('\u2066' or '\u2067' or '\u2068' or '\u2069')));
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public async Task A_question_and_its_follow_up_name_their_controls_apart_and_the_end_offers_to_finish_once(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync();
+        viewer.Find("#wizard-question-option-1").Click();
+        viewer.Find("#wizard-question-1-option-1").Click();
+        viewer.Find("#wizard-go-1").Click();
+
+        foreach (string selector in new[] { "textarea", ".wizard-extras button" })
+        {
+            List<string> names = viewer.FindAll($"#wizard-question {selector}").Select(NameOf).ToList();
+            Assert.Equal(names.Count, names.Distinct().Count());
+            Assert.Equal(names.Count / 2, names.Count(name => name.Contains("Shade")));
+        }
+
+        viewer.Find("#wizard-go-review").Click();
+        Assert.Empty(viewer.FindAll("#wizard-finish"));
+        Assert.Single(viewer.FindAll("#wizard-finish-here"));
+
+        string NameOf(IElement element) => element.GetAttribute("aria-label")
+                                           ?? string.Join(' ', element.GetAttribute("aria-labelledby")!.Split(' ').Select(id => viewer.Find($"#{id}").TextContent.Trim()));
     }
 
     [Theory]
@@ -223,7 +352,7 @@ public sealed class WizardScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public async Task Any_other_JSON_file_and_one_that_cannot_be_asked_about_show_as_code_without_a_reason()
+    public async Task Any_other_JSON_file_shows_as_code_without_a_reason_and_one_that_cannot_be_asked_about_says_so()
     {
         UseLanguage("en");
         IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(new WizardFileView(null, null, null));
@@ -233,7 +362,8 @@ public sealed class WizardScreenTests : LocalisedContextBase
         Server.Fault<IWizardRoundService, WizardFileView>(service => service.GetFileAsync(0, default), new HttpRequestException("Offline"));
         await viewer.InvokeAsync(() => _browser.Actions.Close());
         await viewer.InvokeAsync(() => _browser.Actions.Open(ROUND_FILE));
-        viewer.WaitForAssertion(() => Assert.Single(viewer.FindAll("#viewer-text [data-line]")));
+        viewer.WaitForAssertion(() => Assert.Equal("Hasana could not check whether this file holds questions, so it shows as code.", TextOf(viewer, "#viewer-notice")));
+        Assert.Single(viewer.FindAll("#viewer-text [data-line]"));
     }
 
     [Theory]
@@ -281,15 +411,20 @@ public sealed class WizardScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "3 questions", "Answer", "Continue", "Change answers", "Finished")]
-    [InlineData("ar", "3 أسئلة", "الإجابة", "متابعة", "تعديل الإجابات", "انتهى")]
-    public void The_task_shows_everyone_who_began_and_a_button_to_answer(string code, string questions, string answer, string goOn, string change, string finished)
+    [InlineData("en", "3 questions", "Answer", "Continue", "Change answers", "Finished", "1 finished")]
+    [InlineData("ar", "3 أسئلة", "الإجابة", "متابعة", "تعديل الإجابات", "انتهى", "أنهى شخص واحد")]
+    public void A_finished_round_folds_to_one_line_on_the_task_and_opens_to_everyone_who_began(string code, string questions, string answer, string goOn, string change, string finished, string count)
     {
         UseLanguage(code);
         WizardProgress huda = new(HUDA) { Answered = 2, FinishedAt = DefaultServerAnswers.POSTED, FileId = 2 };
         IRenderedComponent<TaskPane> pane = ShowTask(huda);
 
         IElement card = pane.Find("#wizard-round-1");
+        Assert.DoesNotContain("Huda Karim", card.TextContent);
+        Assert.Equal(count, TextOf(pane, "#wizard-round-1 .wizard-finished"));
+        AssertFitsAPhone(pane);
+        pane.Find("#wizard-fold-1").Click();
+        card = pane.Find("#wizard-round-1");
         Assert.Contains(questions, card.TextContent);
         Assert.Contains("Huda Karim", card.TextContent);
         Assert.Equal((answer, finished), (TextOf(pane, "#wizard-answer-1"), TextOf(pane, "#wizard-round-1 .wizard-person button")));
@@ -303,6 +438,10 @@ public sealed class WizardScreenTests : LocalisedContextBase
 
         Assert.Equal(goOn, TextOf(ShowTask(huda, Mine(null)), "#wizard-answer-1"));
         Assert.Equal(change, TextOf(ShowTask(huda, Mine(DefaultServerAnswers.POSTED)), "#wizard-answer-1"));
+
+        IRenderedComponent<TaskPane> begun = ShowTask(Mine(null));
+        Assert.Empty(begun.FindAll("#wizard-fold-1"));
+        Assert.Contains("Huda Karim", begun.Find("#wizard-round-1").TextContent);
 
         void KeepOpened(object? sender, long id) => opened.Add(id);
     }

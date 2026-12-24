@@ -24,7 +24,8 @@ internal sealed class WizardAnswerKeeper(HasanaDbContext db, ICurrentPerson pers
     public async Task RestoreAsync(Attachment file, CancellationToken cancellationToken)
     {
         file.Restore();
-        if (await RoundOfAsync(file, cancellationToken) is not { } roundId)
+        WizardAnswersFile answers = file.Answers!;
+        if (answers.RoundId is not { } roundId)
             return;
 
         IQueryable<Attachment> others = db.Attachments.Where(other => other.Answers!.RoundId == roundId && other.AddedById == file.AddedById && other.Id != file.Id);
@@ -34,23 +35,17 @@ internal sealed class WizardAnswerKeeper(HasanaDbContext db, ICurrentPerson pers
         WizardAnswerSet? set = await FindSetAsync(file, cancellationToken);
         if (set is null)
         {
-            set = new WizardAnswerSet { TaskId = file.TaskId!.Value, RoundId = roundId, PersonId = file.AddedById };
+            set = WizardAnswerSet.Begin(file.TaskId!.Value, new WizardAnswerer(roundId, file.AddedById));
             db.WizardAnswerSets.Add(set);
         }
 
-        set.BringBack(await FindRecordAsync(file, cancellationToken));
+        set.BringBack(answers);
     }
 
     /// <summary>The answers saved by whoever finished <paramref name="file" /> to its round; null when there are none.</summary>
-    private async Task<WizardAnswerSet?> FindSetAsync(Attachment file, CancellationToken cancellationToken)
+    private Task<WizardAnswerSet?> FindSetAsync(Attachment file, CancellationToken cancellationToken)
     {
-        long? roundId = await RoundOfAsync(file, cancellationToken);
-        return await db.WizardAnswerSets.Include(set => set.Answers).SingleOrDefaultAsync(set => set.RoundId == roundId && set.PersonId == file.AddedById, cancellationToken);
+        long? roundId = file.Answers!.RoundId;
+        return db.WizardAnswerSets.Include(set => set.Answers).SingleOrDefaultAsync(set => set.RoundId == roundId && set.PersonId == file.AddedById, cancellationToken);
     }
-
-    /// <summary>The id of the round <paramref name="file" /> answers; null once that is purged.</summary>
-    private async Task<long?> RoundOfAsync(Attachment file, CancellationToken cancellationToken) => (await FindRecordAsync(file, cancellationToken)).RoundId;
-
-    private Task<WizardAnswersFile> FindRecordAsync(Attachment file, CancellationToken cancellationToken) =>
-        db.WizardAnswersFiles.IgnoreQueryFilters().SingleAsync(record => record.AttachmentId == file.Id, cancellationToken);
 }

@@ -10,4 +10,11 @@ public sealed record WizardRange(decimal Min, decimal Max, decimal Step, string?
 
     /// <summary>Whether <paramref name="number" /> is one of them.</summary>
     public bool Takes(decimal number) => number >= Min && number <= Max && (number - Min) % Step == 0;
+
+    /// <summary>The one of them nearest to <paramref name="number" />, which lies between the lowest and the highest.</summary>
+    public decimal NearestTo(decimal number)
+    {
+        decimal below = number - (number - Min) % Step;
+        return number - below < Step / 2 || below + Step > Max ? below : below + Step;
+    }
 }

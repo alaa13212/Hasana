@@ -181,10 +181,13 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task A_file_over_the_limit_a_wrong_round_and_answers_from_elsewhere_are_no_rounds()
     {
         long large = await UploadAsync(ROUND + new string(' ', WizardRound.MAX_BYTES));
+        long data = await UploadAsync("[1]" + new string(' ', WizardRound.MAX_BYTES));
         long wrong = await UploadAsync("""{ "config": { "title": "T" }, "questions": [] }""");
         long foreign = await UploadAsync("""{ "meta": { "tool": "decision-wizard", "answered_by": { "id": 1, "name": "Mona" } }, "answers": [{ "issue": "Hero", "status": "open", "answer": "" }] }""");
 
-        Assert.Equal((null, null), ((await Rounds(_sara).GetFileAsync(large, Ct)).Round, (await Rounds(_sara).GetFileAsync(large, Ct)).Problem));
+        WizardFileView oversized = await Rounds(_sara).GetFileAsync(large, Ct);
+        Assert.Equal((null, new WizardProblem(WizardProblemKind.TooLarge)), (oversized.Round, oversized.Problem));
+        Assert.Null((await Rounds(_sara).GetFileAsync(data, Ct)).Problem);
         Assert.Equal(WizardProblemKind.NoQuestions, (await Rounds(_sara).GetFileAsync(wrong, Ct)).Problem!.Kind);
         WizardFileView answers = await Rounds(_sara).GetFileAsync(foreign, Ct);
         Assert.Equal((1, null, null), (answers.Answers!.Total, answers.AnsweredBy, answers.AnsweredAt));
@@ -254,6 +257,44 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
         }
 
         Assert.Empty(await reading);
+    }
+
+    [Fact]
+    public async Task A_task_with_many_JSON_files_reads_a_few_at_a_time_and_a_failed_one_not_again_at_once()
+    {
+        await _workspace.DisposeAsync();
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        await SeedAsync();
+        const int FILES = 9;
+        const int AT_A_TIME = 4;
+        for (int count = 0; count < FILES; count++)
+            await UploadAsync(ROUND);
+
+        InMemoryAttachmentStorage storage = _workspace.Server.Files;
+        int before = storage.Opens;
+        storage.IsSilent = true;
+        Task<IReadOnlyList<WizardRoundSummary>>[] readings = [Rounds(_sara).GetRoundsAsync(_task, Ct), Rounds(_mona).GetRoundsAsync(_task, Ct)];
+        while (storage.Opens == before)
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, Ct);
+
+        await Task.Delay(TimeSpan.FromMilliseconds(300), TimeProvider.System, Ct);
+        Assert.Equal(AT_A_TIME, storage.Opens - before);
+
+        storage.IsSilent = false;
+        storage.IsFailing = true;
+        while (!readings.All(reading => reading.IsCompleted) || storage.Opens - before < FILES)
+        {
+            _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, Ct);
+        }
+
+        await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, Ct);
+        Assert.Empty(await Rounds(_sara).GetRoundsAsync(_task, Ct));
+        Assert.Equal(FILES, storage.Opens - before);
+
+        storage.IsFailing = false;
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(FILES, (await Rounds(_sara).GetRoundsAsync(_task, Ct)).Count);
     }
 
     [Fact]

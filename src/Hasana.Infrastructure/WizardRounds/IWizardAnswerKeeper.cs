@@ -3,7 +3,7 @@ using Hasana.Domain.Attachments;
 
 namespace Hasana.Infrastructure.WizardRounds;
 
-/// <summary>Keeps a person's saved answers in step with their answers file as it is taken off and restored; the file's task is held.</summary>
+/// <summary>Keeps a person's saved answers in step with their answers file, read with its <see cref="Attachment.Answers" />, as it is taken off and restored; the file's task is held.</summary>
 internal interface IWizardAnswerKeeper
 {
     /// <summary>

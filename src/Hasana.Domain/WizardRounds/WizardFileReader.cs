@@ -6,17 +6,27 @@ namespace Hasana.Domain.WizardRounds;
 /// <summary>Tells what a JSON file is to the Decision Wizard.</summary>
 public static class WizardFileReader
 {
+    /// <summary>How deep the parts of a round may be nested in each other.</summary>
+    private const int MAX_ROUND_DEPTH = 64;
+
+    /// <summary>How deep those of an answers file may be, which holds its round one level down.</summary>
+    private const int MAX_ANSWERS_DEPTH = MAX_ROUND_DEPTH + 1;
+
     /// <summary>Reads <paramref name="text" /> whole: a round or answers with nothing left out, or why it is neither when it looks like a round.</summary>
-    public static WizardFile Read(string text)
+    public static WizardFile Read(string text) =>
+        TryRead(text, MAX_ROUND_DEPTH) ?? (TryRead(text, MAX_ANSWERS_DEPTH) is { Round: null } deeper ? deeper : WizardFile.NONE);
+
+    /// <summary>As <see cref="Read(string)" />; null when it is no JSON, or is nested over <paramref name="maxDepth" />.</summary>
+    private static WizardFile? TryRead(string text, int maxDepth)
     {
         try
         {
-            using JsonDocument document = JsonDocument.Parse(text);
+            using JsonDocument document = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = maxDepth });
             return Read(document.RootElement);
         }
         catch (JsonException)
         {
-            return WizardFile.NONE;
+            return null;
         }
         catch (WizardFileException wrong)
         {

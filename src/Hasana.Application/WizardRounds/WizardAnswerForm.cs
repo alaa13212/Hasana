@@ -42,11 +42,5 @@ public sealed class WizardAnswerForm
     };
 
     /// <summary>The answer as given; blank words are none.</summary>
-    public WizardReply ToReply() => new(QuestionId, LineId)
-    {
-        Choice = Choice,
-        Typed = string.IsNullOrWhiteSpace(Typed) ? null : Typed,
-        Number = Number,
-        Note = string.IsNullOrWhiteSpace(Note) ? string.Empty : Note,
-    };
+    public WizardReply ToReply() => new WizardReply(QuestionId, LineId) { Choice = Choice, Typed = string.IsNullOrWhiteSpace(Typed) ? null : Typed, Number = Number }.Noting(Note);
 }

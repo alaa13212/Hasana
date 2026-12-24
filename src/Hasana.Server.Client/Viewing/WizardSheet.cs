@@ -11,12 +11,21 @@ public sealed class WizardSheet(long attachmentId, IWizardRoundService rounds, T
     /// <summary>How long saving one answer, or finishing, may take.</summary>
     public static readonly TimeSpan SAVE_LIMIT = TimeSpan.FromSeconds(20);
 
+    /// <summary>How long after a failed save the next try is.</summary>
+    private static readonly TimeSpan RETRY = TimeSpan.FromSeconds(5);
+
+    /// <summary>How long leaving the round waits for a save.</summary>
+    private static readonly TimeSpan SETTLE_LIMIT = TimeSpan.FromSeconds(2);
+
     /// <summary>Raised when an answer was given, saved or not saved.</summary>
     public event EventHandler? Changed;
 
     private readonly Dictionary<(string QuestionId, string? LineId), WizardReply> _unsaved = new();
     private readonly TypingPause _pause = new();
     private Task _saving = Task.CompletedTask;
+    private WizardReplies _stored = new([]);
+    private CancellationTokenSource? _retry;
+    private int _refusals;
 
     /// <summary>The answers as they show.</summary>
     public WizardReplies Replies { get; private set; } = new([]);
@@ -36,12 +45,17 @@ public sealed class WizardSheet(long attachmentId, IWizardRoundService rounds, T
     /// <summary>Whether an answer was given after the server's were last shown.</summary>
     public bool IsChangedSinceShown { get; private set; }
 
-    public void Dispose() => _pause.Dispose();
+    public void Dispose()
+    {
+        _pause.Dispose();
+        CancelRetry();
+    }
 
     /// <summary>Shows <paramref name="stored" />, the answers the server holds, under those not saved yet.</summary>
     public void Show(IEnumerable<WizardReply> stored)
     {
-        WizardReplies replies = new(stored);
+        _stored = new WizardReplies(stored);
+        WizardReplies replies = new(_stored.All);
         foreach (WizardReply reply in _unsaved.Values)
             replies.Set(reply);
 
@@ -64,10 +78,12 @@ public sealed class WizardSheet(long attachmentId, IWizardRoundService rounds, T
             await SaveAsync();
     }
 
-    /// <summary>Saves what is not saved yet, after a save under way; whether nothing is left.</summary>
+    /// <summary>Saves what is not saved yet, after a save under way, and again later while the server is not reached; whether it took every answer.</summary>
     public async Task<bool> SaveAsync()
     {
         _pause.Cancel();
+        CancelRetry();
+        int refusals = _refusals;
         Task before = _saving;
         TaskCompletionSource done = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _saving = done.Task;
@@ -83,8 +99,49 @@ public sealed class WizardSheet(long attachmentId, IWizardRoundService rounds, T
             done.SetResult();
         }
 
+        if (!IsSaved)
+            _ = RetryAsync();
+
         Changed?.Invoke(this, EventArgs.Empty);
+        return IsSaved && refusals == _refusals;
+    }
+
+    /// <summary>Saves what is not saved yet before the round is left, without waiting long; whether nothing is left.</summary>
+    public async Task<bool> SettleAsync()
+    {
+        try
+        {
+            if (!IsSaved)
+                await SaveAsync().WaitAsync(SETTLE_LIMIT, clock);
+        }
+        catch (TimeoutException)
+        {
+        }
+
         return IsSaved;
+    }
+
+    private async Task RetryAsync()
+    {
+        CancelRetry();
+        _retry = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(RETRY, clock, _retry.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        await SaveAsync();
+    }
+
+    private void CancelRetry()
+    {
+        _retry?.Cancel();
+        _retry?.Dispose();
+        _retry = null;
     }
 
     private void Take(WizardReply reply)
@@ -97,17 +154,20 @@ public sealed class WizardSheet(long attachmentId, IWizardRoundService rounds, T
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Sends <paramref name="reply" />; false when the server was not reached. One it refuses is dropped.</summary>
+    /// <summary>Sends <paramref name="reply" />; false when the server was not reached. One it refuses gives way to what the server holds.</summary>
     private async Task<bool> TrySendAsync(WizardReply reply)
     {
+        (string, string?) key = (reply.QuestionId, reply.LineId);
         using CancellationTokenSource limit = new(SAVE_LIMIT, clock);
         try
         {
             await rounds.AnswerAsync(WizardAnswerForm.Of(attachmentId, reply), limit.Token).WaitAsync(limit.Token);
+            _stored.Set(reply);
         }
         catch (RefusedException refused)
         {
             Refused = refused.Reason;
+            _refusals++;
         }
         catch (Exception exception)
         {
@@ -118,9 +178,11 @@ public sealed class WizardSheet(long attachmentId, IWizardRoundService rounds, T
 
         IsNotSaved = false;
         Edits++;
-        (string, string?) key = (reply.QuestionId, reply.LineId);
         if (_unsaved.GetValueOrDefault(key) == reply)
+        {
             _unsaved.Remove(key);
+            Replies.Set(_stored.Of(reply.QuestionId, reply.LineId));
+        }
 
         return true;
     }

@@ -21,8 +21,11 @@ public sealed record WizardQuestion(string Id, string Section, string Title, Wiz
     /// <summary>Whether the question offers to be left open.</summary>
     public bool IsSkippable { get; init; }
 
-    /// <summary>The label of the option, or the number, the asker recommends.</summary>
+    /// <summary>The label of the option the asker recommends; rows have their own.</summary>
     public string? Recommended { get; init; }
+
+    /// <summary>The number the asker recommends.</summary>
+    public decimal? RecommendedNumber { get; init; }
 
     /// <summary>Why the asker recommends it.</summary>
     public string? Because { get; init; }

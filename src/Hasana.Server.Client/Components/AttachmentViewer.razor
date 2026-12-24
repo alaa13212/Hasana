@@ -92,6 +92,7 @@
     private const long LARGE_PICTURE_BYTES = 25 * 1024 * 1024;
 
     private IViewerDialog? _dialog;
+    private ViewerWizard? _wizard;
     private AttachmentRun? _run;
     private long? _openId;
     private string? _openedAt;
@@ -162,7 +163,7 @@
         if (firstRender)
         {
             _dialog = await Browser.AttachAsync(DIALOG_ID, new ViewerActions(id => InvokeAsync(() => OpenAsync(id)), step => InvokeAsync(() => MoveAsync(step)),
-                id => InvokeAsync(() => FailAsync(id)), () => InvokeAsync(Forget)));
+                id => InvokeAsync(() => FailAsync(id)), () => InvokeAsync(LeaveAsync), () => InvokeAsync(Forget)));
             if (_openId is not null && _dialog is not null)
                 await _dialog.ShowAsync();
         }
@@ -201,7 +202,7 @@
             return @<audio @key="file.Id" class="viewer-audio" src="@file.Address" aria-label="@file.Name" controls preload="metadata" data-file="@id"></audio>;
 
         if (AttachmentMedia.IsJson(file.Name))
-            return @<ViewerWizard @key="file.Id" File="file" TaskId="_run?.TaskId" OnRefused="() => FailAsync(file.Id)"/>;
+            return @<ViewerWizard @key="file.Id" @ref="_wizard" File="file" TaskId="_run?.TaskId" OnRefused="() => FailAsync(file.Id)"/>;
 
         if (media.Text is not null)
             return @<ViewerText @key="file.Id" File="file" OnRefused="() => FailAsync(file.Id)"/>;
@@ -235,13 +236,19 @@
 
     private async Task MoveAsync(int step)
     {
-        if (Neighbour(step) is not { } next)
-            return;
-
-        Turn(next.Id);
-        StateHasChanged();
-        await ReadAsync(next.Id);
+        if (Neighbour(step) is { } next)
+            await LeaveFileAsync(() => ShowNextAsync(next.Id));
     }
+
+    private async Task ShowNextAsync(long attachmentId)
+    {
+        Turn(attachmentId);
+        StateHasChanged();
+        await ReadAsync(attachmentId);
+    }
+
+    /// <summary>Runs <paramref name="leave" />, which leaves the open file, once nothing of the reader's is lost by it or they agree.</summary>
+    private Task LeaveFileAsync(Func<Task> leave) => _wizard is { } wizard ? wizard.LeaveAsync(leave) : leave();
 
     /// <summary>Shows why the browser could not show a file: it is gone, out of reach, or not something the browser can show.</summary>
     private async Task FailAsync(long attachmentId)
@@ -261,6 +268,7 @@
     private void Turn(long? attachmentId)
     {
         _openId = attachmentId;
+        _wizard = null;
         _isGone = false;
         _isFailed = false;
         _isUnreached = false;
@@ -318,7 +326,7 @@
         }
     }
 
-    private Task LeaveAsync() => _dialog?.LeaveAsync() ?? Task.CompletedTask;
+    private Task LeaveAsync() => _dialog is { } dialog ? LeaveFileAsync(dialog.LeaveAsync) : Task.CompletedTask;
 
     private void Forget()
     {

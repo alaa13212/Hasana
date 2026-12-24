@@ -1,7 +1,7 @@
 @using Hasana.Application.WizardRounds
 
 <div class="wizard-field">
-    <label class="label" for="@Id">
+    <label id="@($"{Id}-label")" class="label" for="@Id">
         @if (IsLabelTyped)
         {
             <UserText Text="@Label"/>
@@ -11,7 +11,7 @@
             @Label
         }
     </label>
-    <textarea id="@Id" class="textarea wizard-text" rows="1" dir="auto" maxlength="@WizardAnswerForm.MAX_TEXT_LENGTH" aria-describedby="@DescribedBy" value="@_text" @oninput="TypeAsync"></textarea>
+    <textarea id="@Id" class="textarea wizard-text" rows="1" dir="auto" maxlength="@WizardAnswerForm.MAX_TEXT_LENGTH" aria-labelledby="@($"{Id}-label {LabelledBy}")" value="@_text" @oninput="TypeAsync"></textarea>
 </div>
 
 @code {
@@ -28,9 +28,9 @@
     [Parameter]
     public bool IsLabelTyped { get; set; }
 
-    /// <summary>The id of the element that says what the words are about; null for none.</summary>
-    [Parameter]
-    public string? DescribedBy { get; set; }
+    /// <summary>The id of the element that names what the words are about.</summary>
+    [Parameter, EditorRequired]
+    public string LabelledBy { get; set; } = string.Empty;
 
     /// <summary>The words as they stand.</summary>
     [Parameter, EditorRequired]

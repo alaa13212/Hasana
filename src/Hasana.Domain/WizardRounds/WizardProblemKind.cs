@@ -53,6 +53,12 @@ public enum WizardProblemKind
     /// <summary>A follow-up is on another kind of question than one with options, has follow-ups of its own, or waits for an option its question has not.</summary>
     WrongFollowUp,
 
+    /// <summary>A question or row recommends an answer it does not offer, or a question with rows recommends one itself.</summary>
+    WrongRecommendation,
+
+    /// <summary>The file is over the size read for the wizard.</summary>
+    TooLarge,
+
     /// <summary>A part is not of the kind the format asks for.</summary>
     WrongPart,
 }

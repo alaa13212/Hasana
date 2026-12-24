@@ -22,4 +22,7 @@ public sealed record WizardReply(string QuestionId, string? LineId = null)
 
     /// <summary>The answer as text; null for only a note.</summary>
     public string? Words => Choice ?? Typed ?? Number?.ToInvariantString();
+
+    /// <summary>The same answer with <paramref name="note" />; a blank one is none.</summary>
+    public WizardReply Noting(string note) => this with { Note = string.IsNullOrWhiteSpace(note) ? string.Empty : note };
 }

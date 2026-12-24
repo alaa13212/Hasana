@@ -1,3 +1,4 @@
+@using System.Globalization
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.WizardRounds
 @using Hasana.Server.Client.Extensions
@@ -13,7 +14,7 @@
         }
     </div>
     <p id="@($"{Id}-hint")" class="@(_isWrong ? "field-hint wizard-wrong" : "field-hint")" role="@(_isWrong ? "alert" : null)">
-        @Localizer[Range.Step == 1 ? "WizardRange" : "WizardRangeStep", Range.Min.ToInvariantString().Isolated(), Range.Max.ToInvariantString().Isolated(), Range.Step.ToInvariantString().Isolated()]
+        @Localizer[Range.Step == 1 ? "WizardRange" : "WizardRangeStep", Written(Range.Min).Isolated(), Written(Range.Max).Isolated(), Written(Range.Step).Isolated()]
     </p>
 </div>
 
@@ -50,6 +51,8 @@
         _text = Value?.ToInvariantString() ?? string.Empty;
         _isWrong = false;
     }
+
+    private static string Written(decimal number) => number.ToGroupedString(CultureInfo.CurrentCulture);
 
     private async Task TypeAsync(ChangeEventArgs args)
     {

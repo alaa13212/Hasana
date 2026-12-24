@@ -15,11 +15,10 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.WizardRounds;
 
-internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IVisibility visibility, IWizardFiles files, IAttachmentStorage storage, IJobQueue jobs, ICurrentSession session, TimeProvider clock, ILogger<WizardRoundService> logger) : IWizardRoundService
+internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IVisibility visibility, IWizardFiles files, IAttachmentStorage storage, IJobQueue jobs, ICurrentSession session, TimeProvider clock) : IWizardRoundService
 {
     private const string EXTENSION_PATTERN = "%.json";
 
@@ -35,7 +34,7 @@ internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges change
                            && EF.Functions.ILike(file.Name, EXTENSION_PATTERN))
             .OrderBy(file => file.AddedAt).ThenBy(file => file.Id)
             .ToListAsync(cancellationToken);
-        WizardRound?[] rounds = await Task.WhenAll(candidates.Select(file => FindRoundAsync(file, cancellationToken)));
+        WizardRound?[] rounds = await Task.WhenAll(candidates.Select(async file => (await files.FindAsync(file, cancellationToken))?.File.Round));
         long[] roundIds = candidates.Where((_, index) => rounds[index] is not null).Select(file => file.Id).ToArray();
         if (roundIds.Length == 0)
             return [];
@@ -138,20 +137,6 @@ internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges change
         return kept!.Id;
     }
 
-    /// <summary>The round <paramref name="file" /> is, or null; a file the storage does not give is logged and is none.</summary>
-    private async Task<WizardRound?> FindRoundAsync(Attachment file, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return (await files.ReadAsync(file, cancellationToken)).File.Round;
-        }
-        catch (Exception failure) when (!cancellationToken.IsCancellationRequested)
-        {
-            logger.LogWarning(failure, "Wizard rounds: attachment {AttachmentId} could not be read, so its task shows no round for it. Check that file storage answers.", file.Id);
-            return null;
-        }
-    }
-
     /// <summary>The files, not taken off, of those who finished a round among <paramref name="roundIds" />.</summary>
     private IQueryable<WizardAnswersFile> FinishedFiles(long[] roundIds) => db.WizardAnswersFiles.AsNoTracking().Include(file => file.Attachment)
         .Where(file => file.RoundId != null && roundIds.Contains(file.RoundId.Value) && file.Attachment.DeletedAt == null);
@@ -190,7 +175,7 @@ internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges change
     /// <summary>Begins the caller's answers to <paramref name="round" />.</summary>
     private WizardAnswerSet AddSet(Attachment round)
     {
-        WizardAnswerSet set = new() { TaskId = round.TaskId!.Value, RoundId = round.Id, PersonId = session.RequirePersonId() };
+        WizardAnswerSet set = WizardAnswerSet.Begin(round.TaskId!.Value, new WizardAnswerer(round.Id, session.RequirePersonId()));
         db.WizardAnswerSets.Add(set);
         return set;
     }

@@ -33,7 +33,8 @@ internal sealed class WizardRoundReader(JsonElement root)
         try
         {
             string section = RequireWords(record, "section");
-            return ReadQuestion(record, section) with { FollowUps = record.ListOf("followups").Select(followUp => ReadFollowUp(followUp, record)).ToList() };
+            WizardQuestion question = ReadQuestion(record, section);
+            return question with { FollowUps = ReadFollowUps(record, question) };
         }
         catch (WizardFileException wrong)
         {
@@ -41,14 +42,26 @@ internal sealed class WizardRoundReader(JsonElement root)
         }
     }
 
-    private WizardQuestion ReadFollowUp(JsonElement record, JsonElement above)
+    /// <summary>Reads the follow-ups of <paramref name="above" />, which <paramref name="record" /> holds.</summary>
+    private List<WizardQuestion> ReadFollowUps(JsonElement record, WizardQuestion above)
     {
-        List<string> when = record.ListOf("when").Select(WizardJsonExtensions.ReadWords).ToList();
-        HashSet<string> offered = ReadOptions(above).Select(option => option.Label).ToHashSet();
-        if (above.PartOf("type") is not null || record.PartOf("type") is not null || record.ListOf("followups").Count > 0 || !when.All(offered.Contains))
+        IReadOnlyList<JsonElement> records = record.ListOf("followups");
+        if (records.Count > 0 && record.PartOf("type") is not null)
             throw Not(WizardProblemKind.WrongFollowUp);
 
-        return ReadQuestion(record, RequireWords(above, "section")) with { When = when };
+        HashSet<string> offered = LabelsOf(above.Options);
+        List<WizardQuestion> followUps = records.Select(followUp => ReadFollowUp(followUp, above.Section)).ToList();
+        return followUps.All(followUp => followUp.When.All(offered.Contains)) ? followUps : throw Not(WizardProblemKind.WrongFollowUp);
+    }
+
+    /// <summary>Reads a follow-up of a question in <paramref name="section" />.</summary>
+    private WizardQuestion ReadFollowUp(JsonElement record, string section)
+    {
+        List<string> when = record.ListOf("when").Select(WizardJsonExtensions.ReadWords).ToList();
+        if (record.PartOf("type") is not null || record.ListOf("followups").Count > 0)
+            throw Not(WizardProblemKind.WrongFollowUp);
+
+        return ReadQuestion(record, section) with { When = when };
     }
 
     private WizardQuestion ReadQuestion(JsonElement record, string section)
@@ -68,6 +81,7 @@ internal sealed class WizardRoundReader(JsonElement root)
         if (kind != WizardQuestionKind.Number && options.Count == 0 && (!isTypingAllowed || record.PartOf("options") is null))
             throw Not(WizardProblemKind.MissingOptions);
 
+        WizardRange? range = kind == WizardQuestionKind.Number ? ReadRange(record) : null;
         return new WizardQuestion(RequireId(record, _ids), section, RequireWords(record, "title"), kind)
         {
             Question = record.FilledWordsOf("question"),
@@ -76,10 +90,11 @@ internal sealed class WizardRoundReader(JsonElement root)
             IsTypingAllowed = isTypingAllowed,
             TypedLabel = record.FilledWordsOf("customLabel"),
             IsSkippable = record.FlagOf("skip", true),
-            Recommended = kind == WizardQuestionKind.Number ? record.NumberOf("recommend")?.ToInvariantString() : record.FilledWordsOf("recommend"),
+            Recommended = kind == WizardQuestionKind.Choice ? ReadRecommended(record, LabelsOf(options)) : null,
+            RecommendedNumber = kind == WizardQuestionKind.Choice ? null : ReadRecommendedNumber(record, range),
             Because = record.FilledWordsOf("because"),
-            Range = kind == WizardQuestionKind.Number ? ReadRange(record) : null,
-            Lines = kind == WizardQuestionKind.Table ? ReadLines(record) : [],
+            Range = range,
+            Lines = kind == WizardQuestionKind.Table ? ReadLines(record, LabelsOf(options)) : [],
             Links = record.ListOf("links").Select(ReadLink).ToList(),
         };
     }
@@ -120,7 +135,25 @@ internal sealed class WizardRoundReader(JsonElement root)
             : throw Not(WizardProblemKind.WrongRange);
     }
 
-    private static List<WizardLine> ReadLines(JsonElement record)
+    private static HashSet<string> LabelsOf(IReadOnlyList<WizardOption> options) => options.Select(option => option.Label).ToHashSet();
+
+    /// <summary>The option recommended for a question or row, one of those labelled <paramref name="offered" />; null for none.</summary>
+    private static string? ReadRecommended(JsonElement record, HashSet<string> offered) =>
+        record.WordsOf("recommend") is not { } label ? null : offered.Contains(label) ? label : throw Not(WizardProblemKind.WrongRecommendation);
+
+    /// <summary>The number recommended, in <paramref name="range" />, moved to its nearest step; null for none. A question without a range takes none.</summary>
+    private static decimal? ReadRecommendedNumber(JsonElement record, WizardRange? range)
+    {
+        if (record.PartOf("recommend") is null)
+            return null;
+
+        return record.NumberOf("recommend") is { } number && range is not null && number >= range.Min && number <= range.Max
+            ? range.NearestTo(number)
+            : throw Not(WizardProblemKind.WrongRecommendation);
+    }
+
+    /// <summary>Reads the rows of a question whose options are labelled <paramref name="offered" />.</summary>
+    private static List<WizardLine> ReadLines(JsonElement record, HashSet<string> offered)
     {
         IReadOnlyList<JsonElement> rows = record.ListOf("items");
         if (rows.Count == 0 || record.ListOf("options").Any(option => option.ValueKind == JsonValueKind.Object))
@@ -130,7 +163,7 @@ internal sealed class WizardRoundReader(JsonElement root)
         return rows.Select(row => new WizardLine(RequireId(row, ids), RequireWords(row, "label"))
         {
             Note = row.FilledWordsOf("note"),
-            Recommended = row.FilledWordsOf("recommend"),
+            Recommended = ReadRecommended(row, offered),
             Because = row.FilledWordsOf("because"),
         }).ToList();
     }

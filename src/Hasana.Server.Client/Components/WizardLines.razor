@@ -34,7 +34,7 @@
                         </button>
                     }
                 </div>
-                <WizardNote Id="@($"{id}-note")" Value="@reply.Note" LabelledBy="@($"{id}-label")" OnTyped="note => Sheet.TypeAsync(Sheet.Replies.Of(Question.Id, line.Id) with { Note = string.IsNullOrWhiteSpace(note) ? string.Empty : note })"/>
+                <WizardNote Id="@($"{id}-note")" Value="@reply.Note" LabelledBy="@($"{id}-label")" OnTyped="note => Sheet.TypeAsync(Sheet.Replies.Of(Question.Id, line.Id).Noting(note))"/>
             </div>
         </li>
     }
