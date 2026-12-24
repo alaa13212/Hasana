@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224012449_AddGoals";
+    public override string LastMigrationId => "20261224012935_AddForms";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -784,6 +784,127 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_drafts_author_id_task_id_kind");
 
                 b.ToTable("drafts");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Forms.Form", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("AfterSending")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("after_sending");
+
+                b.Property<string>("Introduction")
+                    .IsRequired()
+                    .HasMaxLength(20000)
+                    .HasColumnType("character varying(20000)")
+                    .HasColumnName("introduction");
+
+                b.Property<bool>("IsOpen")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_open");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
+
+                b.HasKey("Id")
+                    .HasName("pk_forms");
+
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_forms_project_id");
+
+                b.ToTable("forms");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Forms.FormMadeTask", b =>
+            {
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<long>("FormId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("form_id");
+
+                b.HasKey("TaskId", "FormId")
+                    .HasName("pk_form_made_tasks");
+
+                b.HasIndex("FormId")
+                    .HasDatabaseName("ix_form_made_tasks_form_id");
+
+                b.ToTable("form_made_tasks");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Forms.FormQuestion", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Fills")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("fills");
+
+                b.Property<long>("FormId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("form_id");
+
+                b.Property<string>("HelpText")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("help_text");
+
+                b.Property<bool>("IsRequired")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_required");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Label")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("label");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.HasKey("Id")
+                    .HasName("pk_form_questions");
+
+                b.HasIndex("FormId", "Position")
+                    .HasDatabaseName("ix_form_questions_form_id_position");
+
+                b.ToTable("form_questions");
             });
 
         modelBuilder.Entity("Hasana.Domain.GitHub.GitHubConnection", b =>
@@ -6190,6 +6311,51 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Task");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Forms.Form", b =>
+            {
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_forms_projects_project_id");
+
+                b.Navigation("Project");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Forms.FormMadeTask", b =>
+            {
+                b.HasOne("Hasana.Domain.Forms.Form", "Form")
+                    .WithMany()
+                    .HasForeignKey("FormId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_form_made_tasks_forms_form_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_form_made_tasks_tasks_task_id");
+
+                b.Navigation("Form");
+
+                b.Navigation("Task");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Forms.FormQuestion", b =>
+            {
+                b.HasOne("Hasana.Domain.Forms.Form", "Form")
+                    .WithMany("Questions")
+                    .HasForeignKey("FormId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_form_questions_forms_form_id");
+
+                b.Navigation("Form");
+            });
+
         modelBuilder.Entity("Hasana.Domain.GitHub.GitHubReview", b =>
             {
                 b.HasOne("Hasana.Domain.Reviews.ReviewRound", "Round")
@@ -8014,6 +8180,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Hasana.Domain.Drafts.Draft", b =>
             {
                 b.Navigation("Attachments");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Forms.Form", b =>
+            {
+                b.Navigation("Questions");
             });
 
         modelBuilder.Entity("Hasana.Domain.Goals.GoalActivity", b =>

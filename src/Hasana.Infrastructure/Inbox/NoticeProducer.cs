@@ -373,6 +373,13 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await TellMentionedAsync(notice, task.Description.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
     }
 
+    public async Task ProduceFormMentionsAsync(TaskItem task, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = NoticeKind.MentionedYou, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
+        long[] landedWith = task.AssigneeTeamId is { } teamId ? (await ReadAddressedAsync([teamId], cancellationToken)).Select(row => row.PersonId).ToArray() : [];
+        await DeliverAsync(await MentionDeliveriesAsync(new Mentioning(notice, task.Description.Mentions()), landedWith, cancellationToken), cancellationToken);
+    }
+
     public async Task ProduceProjectDescriptionMentionsAsync(Project project, string previous, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.MentionedInProject, ActorId = actor.RequirePersonId(), ProjectId = project.Id, At = clock.GetUtcNow() };

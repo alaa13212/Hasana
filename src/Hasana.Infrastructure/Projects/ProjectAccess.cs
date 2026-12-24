@@ -11,13 +11,11 @@ namespace Hasana.Infrastructure.Projects;
 
 internal sealed class ProjectAccess(HasanaDbContext db, IVisibility visibility, IChangeActor actor) : IProjectAccess
 {
-    public async Task<bool> CanWorkAsync(long teamId, CancellationToken cancellationToken)
-    {
-        return (await actor.RightsInAsync(teamId, cancellationToken)).Has(TeamRight.WorkOnProjects);
-    }
+    public Task<bool> CanWorkAsync(long teamId, CancellationToken cancellationToken) => HasAsync(TeamRight.WorkOnProjects, teamId, cancellationToken);
 
-    public async Task<bool> CanLeadAsync(long teamId, CancellationToken cancellationToken) =>
-        (await actor.RightsInAsync(teamId, cancellationToken)).Has(TeamRight.Lead);
+    public Task<bool> CanLeadAsync(long teamId, CancellationToken cancellationToken) => HasAsync(TeamRight.Lead, teamId, cancellationToken);
+
+    public Task<bool> CanDispatchAsync(long teamId, CancellationToken cancellationToken) => HasAsync(TeamRight.Dispatch, teamId, cancellationToken);
 
     public async Task RequireWorkAsync(long teamId, CancellationToken cancellationToken)
     {
@@ -39,4 +37,7 @@ internal sealed class ProjectAccess(HasanaDbContext db, IVisibility visibility, 
         await RequireWorkAsync(project.TeamId, cancellationToken);
         return project;
     }
+
+    private async Task<bool> HasAsync(TeamRight right, long teamId, CancellationToken cancellationToken) =>
+        (await actor.RightsInAsync(teamId, cancellationToken)).Has(right);
 }

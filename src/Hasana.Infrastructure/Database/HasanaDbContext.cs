@@ -5,6 +5,7 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Capacity;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
+using Hasana.Domain.Forms;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
@@ -141,6 +142,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<SupersededDecision> SupersededDecisions => Set<SupersededDecision>();
 
     public DbSet<ProjectDescriptionRevision> ProjectDescriptionRevisions => Set<ProjectDescriptionRevision>();
+
+    public DbSet<Form> Forms => Set<Form>();
+
+    public DbSet<FormQuestion> FormQuestions => Set<FormQuestion>();
+
+    public DbSet<FormMadeTask> FormMadeTasks => Set<FormMadeTask>();
 
     public DbSet<SavedView> SavedViews => Set<SavedView>();
 

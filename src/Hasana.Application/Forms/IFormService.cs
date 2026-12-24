@@ -1,0 +1,36 @@
+using Hasana.Application.Refusals;
+using Hasana.RemoteService;
+
+namespace Hasana.Application.Forms;
+
+/// <summary>Makes a project's Forms, and turns what people send through them into tasks.</summary>
+[RemoteService]
+public interface IFormService
+{
+    /// <summary>
+    ///     The Forms of a project the caller may read, in the order they were made: every one for whoever may change them, the open ones for anyone else, and
+    ///     none for them while the project is completed or archived.
+    /// </summary>
+    Task<ProjectForms> GetFormsAsync(long projectId, CancellationToken cancellationToken);
+
+    /// <summary>Makes a closed Form that asks what is needed and when, in the language of the page; answers its id.</summary>
+    Task<long> CreateFormAsync(NewFormForm form, CancellationToken cancellationToken);
+
+    /// <summary>A Form as whoever may change it edits it.</summary>
+    Task<FormBuilderView> GetFormAsync(long formId, CancellationToken cancellationToken);
+
+    /// <summary>Replaces the texts and questions of a Form; answers the ids of its questions, in the order they are asked.</summary>
+    Task<IReadOnlyList<long>> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken);
+
+    /// <summary>Opens or closes a Form.</summary>
+    Task SetOpenAsync(FormOpenForm form, CancellationToken cancellationToken);
+
+    /// <summary>An open Form as anyone signed in fills it in; refuses with <see cref="Refusal.FormClosed" /> while it takes no answers.</summary>
+    Task<OpenFormView> GetOpenFormAsync(long formId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Makes a task of the answers in the Intake of the team that owns the Form's project. Refuses with <see cref="Refusal.FormChanged" /> answers to an
+    ///     earlier version, and with an <see cref="AnswersRefusedException" /> answers that are missing or wrong.
+    /// </summary>
+    Task<SentForm> SendAsync(FormSubmission submission, CancellationToken cancellationToken);
+}

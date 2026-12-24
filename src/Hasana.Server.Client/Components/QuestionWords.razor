@@ -1,0 +1,18 @@
+@using Hasana.Application.Forms
+@using Hasana.Domain.Forms
+@inject IStringLocalizer<Strings> Localizer
+
+@if (string.IsNullOrWhiteSpace(Question.Label))
+{
+    <span class="text-muted">@Localizer[Question.Kind == FormQuestionKind.Heading ? "HeadingWithoutWords" : "QuestionWithoutWords"]</span>
+}
+else
+{
+    <UserText Text="@Question.Label"/>
+}
+
+@code {
+    /// <summary>The question whose words are shown, or that it has none yet.</summary>
+    [Parameter, EditorRequired]
+    public FormQuestionForm Question { get; set; } = null!;
+}

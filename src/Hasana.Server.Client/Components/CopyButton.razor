@@ -9,7 +9,7 @@
 }
 else
 {
-    <ActionButton Id="@Id" Class="@Class" Text="@(_isCopied ? Localizer["Copied"] : Text)" OnClick="CopyAsync"/>
+    <ActionButton Id="@Id" Class="@Class" LeadingIcon="LeadingIcon" Text="@(_isCopied ? Localizer["Copied"] : Text)" OnClick="CopyAsync"/>
 }
 
 @code {
@@ -34,6 +34,10 @@ else
     /// <summary>The icon the button shows in place of its words, which then name it on hover; words when null.</summary>
     [Parameter]
     public IconName? Icon { get; set; }
+
+    /// <summary>An icon shown before the words, as the items of a menu have; null for none.</summary>
+    [Parameter]
+    public IconName? LeadingIcon { get; set; }
 
     protected override void OnParametersSet() => _isCopied = false;
 

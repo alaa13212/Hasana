@@ -70,6 +70,12 @@ internal interface INoticeProducer
     /// </summary>
     Task ProduceDescriptionMentionsAsync(TaskItem task, string previous, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Tells whoever the description of <paramref name="task" /> mentions, as <see cref="ProduceMentionsAsync" /> does for a comment, apart from the caller,
+    ///     who sent the Form that made it, and those told that it landed in its team's Intake.
+    /// </summary>
+    Task ProduceFormMentionsAsync(TaskItem task, CancellationToken cancellationToken);
+
     /// <summary>Tells the people the Project description of <paramref name="project" /> mentions that <paramref name="previous" /> did not, apart from the caller, who wrote it.</summary>
     Task ProduceProjectDescriptionMentionsAsync(Project project, string previous, CancellationToken cancellationToken);
 

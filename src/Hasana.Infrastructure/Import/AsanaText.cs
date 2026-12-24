@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
 
@@ -9,7 +10,7 @@ namespace Hasana.Infrastructure.Import;
 /// <summary>Turns the plain text Asana keeps into the Markdown Hasana stores, which shows it as it was written.</summary>
 internal static partial class AsanaText
 {
-    private const string SPECIAL = "\\`*_[]<>#~|";
+    private const char ESCAPE = '\\';
 
     /// <summary><paramref name="text" /> with its special characters escaped, its line breaks kept, its lists as lists and its checklists as plain ones; empty for no text.</summary>
     public static string ToMarkdown(string? text)
@@ -52,27 +53,14 @@ internal static partial class AsanaText
     {
         int start = ListItem().Match(line) is { Success: true } item ? item.Length - 1 : line.Length;
         if (ChecklistMarks.IsOnlyBoxes(line[start..]))
-            return Escape(line[..start]) + line[start..];
+            return line[..start].EscapeMarkdown() + line[start..];
 
         int boxes = ChecklistMarks.LengthIn(line[start..]);
         string words = line[(start + boxes)..];
-        if (boxes == 0 || ChecklistMarks.EscapeIndexIn(words) is not { } index || SPECIAL.Contains(words[index]))
-            return Escape(line[..start] + words);
+        if (boxes == 0 || ChecklistMarks.EscapeIndexIn(words) is not { } index)
+            return (line[..start] + words).EscapeMarkdown();
 
-        return $"{Escape(line[..start] + words[..index])}\\{Escape(words[index..])}";
-    }
-
-    private static string Escape(string line)
-    {
-        StringBuilder escaped = new();
-        foreach (char character in line)
-        {
-            if (SPECIAL.Contains(character))
-                escaped.Append('\\');
-
-            escaped.Append(character);
-        }
-
-        return escaped.ToString();
+        string rest = words[index..].EscapeMarkdown();
+        return $"{(line[..start] + words[..index]).EscapeMarkdown()}{(rest[0] == ESCAPE ? null : ESCAPE)}{rest}";
     }
 }

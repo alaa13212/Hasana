@@ -21,7 +21,7 @@ public sealed record ProjectActivityView(ActorSummary Actor, DateTimeOffset At, 
     /// <summary>The role's label before, the name of the Key resource taken off, or the title of the Status update deleted.</summary>
     public string? FromLabelOrName { get; init; }
 
-    /// <summary>The role's label after, the name of the Key resource added or restored, or the title of the Status update posted.</summary>
+    /// <summary>The role's label after, the name of the Key resource added or restored, the title of the Status update posted, what a Recorded decision decided, or the name of the Milestone or Form.</summary>
     public string? ToLabelOrName { get; init; }
 
     /// <summary>The Shift mode before a Shift mode change.</summary>

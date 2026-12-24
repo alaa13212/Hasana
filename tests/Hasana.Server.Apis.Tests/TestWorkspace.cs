@@ -90,7 +90,7 @@ internal sealed class TestWorkspace : IAsyncDisposable
 
     /// <summary>Fails unless <paramref name="call" /> is refused with <paramref name="expected" />.</summary>
     public static async Task AssertRefusedAsync(Refusal expected, Func<Task> call) =>
-        Assert.Equal(expected, (await Assert.ThrowsAsync<RefusedException>(call)).Reason);
+        Assert.Equal(expected, (await Assert.ThrowsAnyAsync<RefusedException>(call)).Reason);
 
     /// <summary>What <paramref name="call" /> was refused for; null when it was accepted.</summary>
     public static async Task<Refusal?> OutcomeAsync(Func<Task> call)

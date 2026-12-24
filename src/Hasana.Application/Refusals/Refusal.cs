@@ -1055,6 +1055,57 @@ public enum Refusal
     /// <summary>A portfolio the import would load has no Hasana team: teams tie for it or none of its projects goes to one, and no workspace admin chose one.</summary>
     ImportPortfoliosHaveNoTeam,
 
+    /// <summary>No Form has this id, or the caller may not read the project of the Form they would change.</summary>
+    UnknownForm,
+
+    /// <summary>Only the lead and Dispatchers of the team that owns the project, and those of teams above it, make, change, open and close its Forms, and no agent does.</summary>
+    FormChangeNotAllowed,
+
+    /// <summary>The Form is closed, or its project is completed or archived, so it takes no answers.</summary>
+    FormClosed,
+
+    /// <summary>The Form was changed after the answers were given to it.</summary>
+    FormChanged,
+
+    /// <summary>The Form's name is empty, longer than the limit or holds a control character.</summary>
+    MissingFormName,
+
+    /// <summary>The text above a Form's questions is longer than the limit.</summary>
+    FormIntroductionTooLong,
+
+    /// <summary>A Form's text for after sending is longer than the limit.</summary>
+    AfterSendingTooLong,
+
+    /// <summary>The project has as many Forms as a project may.</summary>
+    TooManyForms,
+
+    /// <summary>The Form has more questions than a Form may.</summary>
+    TooManyFormQuestions,
+
+    /// <summary>A Form's questions are not one required short text for the task's name, at most one date for the Requested date and others of a known kind.</summary>
+    InvalidFormQuestions,
+
+    /// <summary>A Form's question or heading has no words, or more than the limit.</summary>
+    MissingQuestionLabel,
+
+    /// <summary>The help text of a Form's question is longer than the limit.</summary>
+    QuestionHelpTooLong,
+
+    /// <summary>A required question of a Form has no answer.</summary>
+    MissingAnswer,
+
+    /// <summary>The answer to a question of a Form is longer than the limit.</summary>
+    AnswerTooLong,
+
+    /// <summary>The answers to a Form are longer together than a task's description may be.</summary>
+    AnswersTooLong,
+
+    /// <summary>An answer is of another kind than its question, is one of two to the same question, or answers a question the Form does not have.</summary>
+    UnreadableAnswer,
+
+    /// <summary>A Form's answer asks for the task before today.</summary>
+    RequestedDateInPast,
+
     /// <summary>A goal has no name or a name longer than the limit.</summary>
     MissingGoalName,
 

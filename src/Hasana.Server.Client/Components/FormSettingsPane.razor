@@ -1,0 +1,44 @@
+@using Hasana.Application.Forms
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<SidePane Id="form-settings-pane" IsSheet="true" Label="@Localizer["FormSettings"]" CloseId="close-form-settings" CloseText="@Localizer["Close"]" OnClose="OnClose">
+    <Bar>
+        <h2 class="text-muted text-sm font-medium">@Localizer["FormSettings"]</h2>
+    </Bar>
+    <ChildContent>
+        <div class="task-pane-body flex flex-1 flex-col gap-6 overflow-y-auto p-5">
+            <div class="flex flex-col items-start gap-2">
+                <p id="form-state">@Localizer[Form.IsOpen ? "FormIsOpen" : "FormIsClosed"]</p>
+                <ActionButton Id="form-toggle" Class="btn-sm" Text="@Localizer[Form.IsOpen ? "CloseFormForAnswers" : "OpenFormForAnswers"]" OnClick="OnToggled"/>
+            </div>
+            @if (Form.IsOpen)
+            {
+                <div class="copy-block">
+                    <CopyLink Id="form-link" Label="@Localizer["FormLinkLabel"]" Link="@Navigation.ToAbsoluteUri(FormLink.PathOf(Form.Id)).ToString()"/>
+                </div>
+            }
+            <div class="field-form">
+                <TextField Id="form-after-sending" Label="@Localizer["AfterSending"]" Hint="@Localizer["AfterSendingHint"]" IsMultiline="true" @bind-Value="Content.AfterSending"/>
+            </div>
+        </div>
+    </ChildContent>
+</SidePane>
+
+@code {
+    /// <summary>The Form as it is saved.</summary>
+    [Parameter, EditorRequired]
+    public FormBuilderView Form { get; set; } = null!;
+
+    /// <summary>The Form's texts and questions as they are being changed.</summary>
+    [Parameter, EditorRequired]
+    public FormContentForm Content { get; set; } = null!;
+
+    /// <summary>Closes the settings.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Opens the Form for answers, or closes an open one.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnToggled { get; set; }
+}

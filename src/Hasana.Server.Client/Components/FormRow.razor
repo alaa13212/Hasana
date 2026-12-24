@@ -1,0 +1,62 @@
+@using Hasana.Application.Forms
+@using Hasana.Application.Projects
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="list-col-grow flex flex-col">
+    <a id="@($"form-{Form.Id}")" class="row-link font-medium wrap-anywhere" href="@(CanChange ? EditPath : FillPath)"><UserText Text="@Form.Name"/></a>
+    @if (CanChange)
+    {
+        <span id="@($"form-state-{Form.Id}")" class="text-muted text-sm">@Localizer[Form.IsOpen ? "FormIsOpen" : "FormIsClosed"]</span>
+    }
+</span>
+@if (CanChange)
+{
+    <MoreActionsMenu Id="@($"form-actions-{Form.Id}")" @bind-IsOpen="_isMenuOpen">
+        <a id="@($"form-edit-{Form.Id}")" class="btn btn-ghost btn-sm justify-start" href="@EditPath">
+            <Icon Name="IconName.Pencil" Class="size-4"/>
+            @Localizer["Edit"]
+        </a>
+        @if (Form.IsOpen)
+        {
+            <a id="@($"form-visit-{Form.Id}")" class="btn btn-ghost btn-sm justify-start" href="@FillPath">
+                <Icon Name="IconName.File" Class="size-4"/>
+                @Localizer["VisitForm"]
+            </a>
+            <CopyButton Id="@($"form-copy-{Form.Id}")" Class="btn-ghost btn-sm justify-start" Text="@Localizer["CopySearchLink"]" Link="@Navigation.ToAbsoluteUri(FillPath).ToString()"
+                        LeadingIcon="IconName.Link"/>
+        }
+        <ActionButton Id="@($"form-toggle-{Form.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="@(Form.IsOpen ? IconName.Lock : IconName.Check)"
+                      Text="@Localizer[Form.IsOpen ? "CloseFormForAnswers" : "OpenFormForAnswers"]" OnClick="ToggleAsync"/>
+    </MoreActionsMenu>
+}
+
+@code {
+    private bool _isMenuOpen;
+
+    /// <summary>The Form the row shows.</summary>
+    [Parameter, EditorRequired]
+    public FormSummary Form { get; set; } = null!;
+
+    /// <summary>The project the Form belongs to.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>Whether the row leads to editing the Form, and opens and closes it, instead of to filling it in.</summary>
+    [Parameter]
+    public bool CanChange { get; set; }
+
+    /// <summary>Runs with whether the Form should take answers when the person opens or closes it.</summary>
+    [Parameter]
+    public EventCallback<bool> OnToggled { get; set; }
+
+    private string EditPath => ProjectLink.FormPathOf(ProjectId, Form.Id);
+
+    private string FillPath => FormLink.PathOf(Form.Id);
+
+    private Task ToggleAsync()
+    {
+        _isMenuOpen = false;
+        return OnToggled.InvokeAsync(!Form.IsOpen);
+    }
+}

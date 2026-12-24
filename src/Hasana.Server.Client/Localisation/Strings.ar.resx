@@ -6660,6 +6660,231 @@
   <data name="ShowOnTimeline" xml:space="preserve">
     <value>أظهِر {0} على المخطط الزمني</value>
   </data>
+  <data name="Forms" xml:space="preserve">
+    <value>النماذج</value>
+  </data>
+  <data name="FormsSendTo" xml:space="preserve">
+    <value>كل نموذج يُرسل يصبح مهمة في طلبات فريق {0}</value>
+  </data>
+  <data name="CreateForm" xml:space="preserve">
+    <value>إنشاء نموذج</value>
+  </data>
+  <data name="FormName" xml:space="preserve">
+    <value>اسم النموذج</value>
+  </data>
+  <data name="NoForms" xml:space="preserve">
+    <value>لا توجد نماذج بعد.</value>
+  </data>
+  <data name="NoOpenForms" xml:space="preserve">
+    <value>لا توجد نماذج مفتوحة.</value>
+  </data>
+  <data name="FormsTakeNothing" xml:space="preserve">
+    <value>هذا المشروع مكتمل أو مؤرشف، لذا لا تستقبل نماذجه إجابات.</value>
+  </data>
+  <data name="FormIsOpen" xml:space="preserve">
+    <value>مفتوح لكل من في المنظمة</value>
+  </data>
+  <data name="FormIsClosed" xml:space="preserve">
+    <value>مغلق</value>
+  </data>
+  <data name="VisitForm" xml:space="preserve">
+    <value>فتح النموذج</value>
+  </data>
+  <data name="OpenFormForAnswers" xml:space="preserve">
+    <value>بدء استقبال الإجابات</value>
+  </data>
+  <data name="CloseFormForAnswers" xml:space="preserve">
+    <value>إيقاف استقبال الإجابات</value>
+  </data>
+  <data name="FormSettings" xml:space="preserve">
+    <value>إعدادات النموذج</value>
+  </data>
+  <data name="FormIntroduction" xml:space="preserve">
+    <value>النص أعلى الأسئلة (اختياري)</value>
+  </data>
+  <data name="AfterSending" xml:space="preserve">
+    <value>بعد الإرسال (اختياري)</value>
+  </data>
+  <data name="AfterSendingHint" xml:space="preserve">
+    <value>ما يقرؤه الناس بعد إرسال النموذج، فوق رابط مهمتهم.</value>
+  </data>
+  <data name="FormQuestions" xml:space="preserve">
+    <value>الأسئلة</value>
+  </data>
+  <data name="FormTask" xml:space="preserve">
+    <value>المهمة</value>
+  </data>
+  <data name="FormTaskHeading" xml:space="preserve">
+    <value>المهمة التي ينشئها</value>
+  </data>
+  <data name="AddQuestion" xml:space="preserve">
+    <value>إضافة سؤال</value>
+  </data>
+  <data name="QuestionWithoutWords" xml:space="preserve">
+    <value>سؤال بلا نص بعد</value>
+  </data>
+  <data name="HeadingWithoutWords" xml:space="preserve">
+    <value>عنوان بلا نص بعد</value>
+  </data>
+  <data name="WhoeverSendsForm" xml:space="preserve">
+    <value>من يرسله</value>
+  </data>
+  <data name="NotAsked" xml:space="preserve">
+    <value>لا يُسأل عنه</value>
+  </data>
+  <data name="OnlyOtherAnswers" xml:space="preserve">
+    <value>تأتي هنا الإجابات الأخرى، كل منها تحت سؤالها.</value>
+  </data>
+  <data name="QuestionLabel" xml:space="preserve">
+    <value>السؤال</value>
+  </data>
+  <data name="HeadingLabel" xml:space="preserve">
+    <value>العنوان</value>
+  </data>
+  <data name="QuestionHelp" xml:space="preserve">
+    <value>نص مساعد (اختياري)</value>
+  </data>
+  <data name="HeadingText" xml:space="preserve">
+    <value>النص (اختياري)</value>
+  </data>
+  <data name="QuestionKindLabel" xml:space="preserve">
+    <value>النوع</value>
+  </data>
+  <data name="QuestionFills" xml:space="preserve">
+    <value>يملأ</value>
+  </data>
+  <data name="FormAnswerPlaceDescription" xml:space="preserve">
+    <value>الوصف</value>
+  </data>
+  <data name="FormAnswerPlaceName" xml:space="preserve">
+    <value>اسم المهمة</value>
+  </data>
+  <data name="FormAnswerPlaceRequestedDate" xml:space="preserve">
+    <value>التاريخ المطلوب</value>
+  </data>
+  <data name="FormQuestionKindShortText" xml:space="preserve">
+    <value>نص قصير</value>
+  </data>
+  <data name="FormQuestionKindLongText" xml:space="preserve">
+    <value>نص طويل</value>
+  </data>
+  <data name="FormQuestionKindNumber" xml:space="preserve">
+    <value>رقم</value>
+  </data>
+  <data name="FormQuestionKindDate" xml:space="preserve">
+    <value>تاريخ</value>
+  </data>
+  <data name="FormQuestionKindHeading" xml:space="preserve">
+    <value>عنوان ونص</value>
+  </data>
+  <data name="QuestionRequired" xml:space="preserve">
+    <value>مطلوب</value>
+  </data>
+  <data name="NameQuestionRequired" xml:space="preserve">
+    <value>مطلوب دائمًا، لأنه يسمّي المهمة.</value>
+  </data>
+  <data name="MoveUp" xml:space="preserve">
+    <value>نقل لأعلى</value>
+  </data>
+  <data name="MoveDown" xml:space="preserve">
+    <value>نقل لأسفل</value>
+  </data>
+  <data name="RemoveQuestion" xml:space="preserve">
+    <value>إزالة السؤال</value>
+  </data>
+  <data name="FormSentAs" xml:space="preserve">
+    <value>ترسل هذا باسم {0}</value>
+  </data>
+  <data name="OptionalQuestion" xml:space="preserve">
+    <value>(اختياري)</value>
+  </data>
+  <data name="SendForm" xml:space="preserve">
+    <value>إرسال</value>
+  </data>
+  <data name="FormChangedNotice" xml:space="preserve">
+    <value>تغيّر هذا النموذج أثناء تعبئته، وإجاباتك محفوظة. راجعها ثم أرسلها من جديد.</value>
+  </data>
+  <data name="FormSent" xml:space="preserve">
+    <value>أُرسل</value>
+  </data>
+  <data name="SendAnother" xml:space="preserve">
+    <value>إرسال آخر</value>
+  </data>
+  <data name="OpenSentTask" xml:space="preserve">
+    <value>فتح المهمة</value>
+  </data>
+  <data name="ActivityCreatedThroughForm" xml:space="preserve">
+    <value>أنشأ المهمة عبر النموذج «{0}»</value>
+  </data>
+  <data name="ActivityCreatedThroughHiddenForm" xml:space="preserve">
+    <value>أنشأ المهمة عبر نموذج</value>
+  </data>
+  <data name="ProjectActivityFormMade" xml:space="preserve">
+    <value>أنشأ النموذج «{0}»</value>
+  </data>
+  <data name="ProjectActivityFormChanged" xml:space="preserve">
+    <value>غيّر النموذج «{0}»</value>
+  </data>
+  <data name="ProjectActivityFormOpened" xml:space="preserve">
+    <value>فتح النموذج «{0}»</value>
+  </data>
+  <data name="ProjectActivityFormClosed" xml:space="preserve">
+    <value>أغلق النموذج «{0}»</value>
+  </data>
+  <data name="RefusalUnknownForm" xml:space="preserve">
+    <value>هذا النموذج غير موجود.</value>
+  </data>
+  <data name="RefusalFormChangeNotAllowed" xml:space="preserve">
+    <value>لا ينشئ نماذج الفريق المالك ولا يغيّرها إلا قائده وموزّعوه، أو قائد فريق أعلى منه وموزّعوه. ولا يستطيع ذلك أي وكيل.</value>
+  </data>
+  <data name="RefusalFormClosed" xml:space="preserve">
+    <value>هذا النموذج مغلق ولا يستقبل إجابات الآن.</value>
+  </data>
+  <data name="RefusalFormChanged" xml:space="preserve">
+    <value>تغيّر هذا النموذج. افتحه من جديد وراجع إجاباتك.</value>
+  </data>
+  <data name="RefusalMissingFormName" xml:space="preserve">
+    <value>أدخل اسم النموذج.</value>
+  </data>
+  <data name="RefusalFormIntroductionTooLong" xml:space="preserve">
+    <value>النص أعلى الأسئلة طويل جدًا. اختصره.</value>
+  </data>
+  <data name="RefusalAfterSendingTooLong" xml:space="preserve">
+    <value>النص طويل جدًا. لا تتجاوز 2000 حرف.</value>
+  </data>
+  <data name="RefusalTooManyForms" xml:space="preserve">
+    <value>لا يزيد المشروع على 20 نموذجًا.</value>
+  </data>
+  <data name="RefusalTooManyFormQuestions" xml:space="preserve">
+    <value>لا يزيد النموذج على 100 سؤال وعنوان.</value>
+  </data>
+  <data name="RefusalInvalidFormQuestions" xml:space="preserve">
+    <value>يحتاج النموذج إلى سؤال قصير مطلوب واحد يسمّي المهمة، وسؤال واحد على الأكثر يحدد التاريخ المطلوب.</value>
+  </data>
+  <data name="RefusalMissingQuestionLabel" xml:space="preserve">
+    <value>اكتب النص في حدود 500 حرف.</value>
+  </data>
+  <data name="RefusalQuestionHelpTooLong" xml:space="preserve">
+    <value>النص طويل جدًا. لا تتجاوز 1000 حرف.</value>
+  </data>
+  <data name="RefusalMissingAnswer" xml:space="preserve">
+    <value>هذا السؤال يحتاج إلى إجابة.</value>
+  </data>
+  <data name="RefusalAnswerTooLong" xml:space="preserve">
+    <value>الإجابة طويلة جدًا.</value>
+  </data>
+  <data name="RefusalAnswersTooLong" xml:space="preserve">
+    <value>الإجابات معًا أطول مما تتسع له مهمة واحدة. اختصرها.</value>
+  </data>
+  <data name="RefusalUnreadableAnswer" xml:space="preserve">
+    <value>هذه الإجابة لا تناسب سؤالها.</value>
+  </data>
+  <data name="RefusalRequestedDateInPast" xml:space="preserve">
+    <value>اختر اليوم أو يومًا بعده.</value>
+  </data>
+  <data name="FormLinkLabel" xml:space="preserve">
+    <value>رابط النموذج</value>
+  </data>
   <data name="Goals" xml:space="preserve">
     <value>الأهداف</value>
   </data>

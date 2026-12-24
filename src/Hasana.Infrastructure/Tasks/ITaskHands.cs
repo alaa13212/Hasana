@@ -35,6 +35,9 @@ internal interface ITaskHands
     /// <summary>Assigns the task as <paramref name="form" /> asks, optionally sharing <paramref name="sharedTicket" /> with a Date change made in the same move.</summary>
     Task<AssignmentChangeResult> AssignAsync(AssignTaskForm form, DateChangeTicket? sharedTicket, CancellationToken cancellationToken);
 
+    /// <summary>Lands <paramref name="task" />, new, open and saved with nobody assigned, in the Intake of the team with <paramref name="teamId" />, the caller its Requester.</summary>
+    Task LandAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
+
     /// <summary>Executes <paramref name="intention" />, checking rights, closed-task rules, Intake, Request chain, Followers, Activity history and Notices.</summary>
     Task ChangeAsync(TaskHandIntentionBase intention, CancellationToken cancellationToken);
 }

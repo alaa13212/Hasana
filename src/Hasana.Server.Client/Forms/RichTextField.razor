@@ -1,3 +1,4 @@
+@inherits LabelledFieldBase
 @implements IDisposable
 @using System.Linq.Expressions
 @using Hasana.Application.Attachments
@@ -11,7 +12,7 @@
 @inject IAttachmentService Attachments
 @inject IStringLocalizer<Strings> Localizer
 
-<span id="@LabelId" class="@(IsLabelHidden ? "sr-only" : "label")">@Label</span>
+<span id="@LabelId" class="@(IsLabelHidden ? "sr-only" : "label")">@ShownLabel</span>
 <div id="@FieldId" class="@($"editor-field flex flex-col gap-2 {(_isPreview ? "is-preview" : null)}".TrimEnd())" tabindex="-1">
     <div class="editor-bar flex flex-wrap items-center justify-between gap-2">
         <div id="@ToolbarId" class="editor-toolbar flex flex-wrap gap-0.5" role="toolbar" aria-labelledby="@LabelId">
@@ -73,14 +74,6 @@
     private IDisposable? _watching;
     private IReadOnlyList<SentFile> _failed = [];
     private long _sizeLimit;
-
-    /// <summary>The text box's id, which its label, toolbar, toggle and refusal ids start with.</summary>
-    [Parameter, EditorRequired]
-    public string Id { get; set; } = string.Empty;
-
-    /// <summary>The words that name the answer.</summary>
-    [Parameter, EditorRequired]
-    public string Label { get; set; } = string.Empty;
 
     /// <summary>The Markdown in the text box.</summary>
     [Parameter]
