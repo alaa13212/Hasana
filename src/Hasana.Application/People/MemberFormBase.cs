@@ -3,7 +3,7 @@ using Hasana.Application.Validation;
 
 namespace Hasana.Application.People;
 
-/// <summary>What adding a person to a Private project or portfolio, or removing them, asks.</summary>
+/// <summary>What adding a person to a Private project, portfolio or goal, or removing them, asks.</summary>
 public abstract class MemberFormBase
 {
     /// <summary>The id of the person; null until one is picked.</summary>

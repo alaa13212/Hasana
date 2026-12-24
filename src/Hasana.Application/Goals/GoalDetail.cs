@@ -1,5 +1,6 @@
 using Hasana.Application.People;
 using Hasana.Domain.Goals;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Application.Goals;
 
@@ -20,10 +21,20 @@ public sealed record GoalDetail(
     bool HasMoreActivity,
     GoalCalendar Calendar)
 {
-    /// <summary>The page of <paramref name="goal" />, whose team and owner are loaded, with what <paramref name="readout" /> holds.</summary>
+    /// <summary>Who may read the goal.</summary>
+    public ItemVisibility Visibility { get; init; }
+
+    /// <summary>The goal's Goal members, by name.</summary>
+    public IReadOnlyList<PersonSummary> Members { get; init; } = [];
+
+    /// <summary>The page of <paramref name="goal" />, whose team, owner and members with their people are loaded, with what <paramref name="readout" /> holds.</summary>
     public static GoalDetail From(Goal goal, GoalReadout readout) =>
         new(goal.Id, goal.Name, goal.TeamId, goal.Team?.Name, goal.Owner is null ? null : PersonSummary.From(goal.Owner), goal.Period, goal.Period.IsPastOn(readout.Calendar.Today),
-            readout.CanEdit, readout.Description, readout.DescriptionHtml, readout.LatestActivity, readout.HasMoreActivity, readout.Calendar);
+            readout.CanEdit, readout.Description, readout.DescriptionHtml, readout.LatestActivity, readout.HasMoreActivity, readout.Calendar)
+        {
+            Visibility = goal.Visibility,
+            Members = PersonSummary.ByName(goal.Members.Select(member => member.Person)),
+        };
 }
 
 /// <summary>What a goal's page adds to the goal: whether the caller may change it, its description as shown to them, its latest activity and what picking a period needs.</summary>

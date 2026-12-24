@@ -1431,6 +1431,9 @@
   <data name="AccessItemKindPortfolio" xml:space="preserve">
     <value>محفظة خاصة</value>
   </data>
+  <data name="AccessItemKindGoal" xml:space="preserve">
+    <value>هدف خاص</value>
+  </data>
   <data name="TaskFilterIncomplete" xml:space="preserve">
     <value>المهام غير المكتملة</value>
   </data>
@@ -6190,7 +6193,7 @@
     <value>السبب: {0}</value>
   </data>
   <data name="RefusalUnknownAccessItemKind" xml:space="preserve">
-    <value>اطلب الوصول إلى مشروع أو محفظة.</value>
+    <value>اطلب الوصول إلى مشروع أو محفظة أو هدف.</value>
   </data>
   <data name="RefusalAccessNotNeeded" xml:space="preserve">
     <value>يمكنك فتح هذا العنصر بالفعل.</value>
@@ -7311,6 +7314,30 @@
   <data name="ParentGoals" xml:space="preserve">
     <value>الأهداف الأعلى</value>
   </data>
+  <data name="GoalVisibility" xml:space="preserve">
+    <value>من يستطيع رؤية هذا الهدف</value>
+  </data>
+  <data name="GoalVisibilityIntro" xml:space="preserve">
+    <value>رؤية الهدف لا تكشف أبدًا هدفًا أو مشروعًا أو محفظة مرتبطة به لا يستطيع الشخص قراءتها أصلًا.</value>
+  </data>
+  <data name="GoalSharedWithTeam" xml:space="preserve">
+    <value>من يعملون على مشاريع الفريق ومديرو مساحة العمل يمكنهم قراءته بالفعل.</value>
+  </data>
+  <data name="GoalSharedWithOrganisation" xml:space="preserve">
+    <value>مديرو مساحة العمل وقادة الفرق التي لا فريق فوقها يمكنهم قراءته بالفعل.</value>
+  </data>
+  <data name="GoalMembers" xml:space="preserve">
+    <value>أعضاء الهدف</value>
+  </data>
+  <data name="GoalMembersIntro" xml:space="preserve">
+    <value>يستطيع أعضاء الهدف قراءته دون تغييره. ولا يرون مما يرتبط به إلا ما يستطيعون قراءته أصلًا.</value>
+  </data>
+  <data name="NoGoalMembers" xml:space="preserve">
+    <value>لا يوجد أعضاء في الهدف بعد.</value>
+  </data>
+  <data name="AddToGoal" xml:space="preserve">
+    <value>إضافة إلى الهدف</value>
+  </data>
   <data name="ConnectedWork" xml:space="preserve">
     <value>العمل المرتبط</value>
   </data>
@@ -7523,6 +7550,9 @@
   </data>
   <data name="GoalActivityMeasureChanged" xml:space="preserve">
     <value>غيّر قياس الهدف من «{0}» إلى «{1}»</value>
+  </data>
+  <data name="GoalActivityVisibilityChanged" xml:space="preserve">
+    <value>غيّر من يقرأ هذا الهدف من {0} إلى {1}</value>
   </data>
   <data name="GoalActivityTargetChanged" xml:space="preserve">
     <value>غيّر القيمة المستهدفة من {0} إلى {1}</value>

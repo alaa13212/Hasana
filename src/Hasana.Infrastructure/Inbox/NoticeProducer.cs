@@ -68,9 +68,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public Task ProduceNamedGoalOwnerAsync(long goalId, long personId, CancellationToken cancellationToken) =>
         ProduceForAsync(new Notice { Kind = NoticeKind.NamedGoalOwner, ActorId = actor.RequirePersonId(), GoalId = goalId, At = clock.GetUtcNow() }, personId, cancellationToken);
 
-    public async Task ProduceAccessRequestedAsync(AccessRequest request, long teamId, CancellationToken cancellationToken)
+    public Task ProduceAddedToGoalAsync(long goalId, long personId, CancellationToken cancellationToken) =>
+        ProduceForAsync(new Notice { Kind = NoticeKind.AddedToGoal, ActorId = actor.RequirePersonId(), GoalId = goalId, At = clock.GetUtcNow() }, personId, cancellationToken);
+
+    public async Task ProduceAccessRequestedAsync(AccessRequest request, long? teamId, CancellationToken cancellationToken)
     {
-        long[] recipients = await TeamLeadersOrAncestorLeadsAsync(teamId, request.RequesterId, cancellationToken);
+        long[] recipients = await db.ReadAccessAnswerersAsync(teamId, request.RequesterId, cancellationToken);
         Notice notice = new() { Kind = NoticeKind.AccessRequested, ActorId = request.RequesterId, AccessRequestId = request.Id, At = request.CreatedAt };
         await DeliverAsync([new Delivery(notice, recipients)], cancellationToken);
     }
@@ -85,6 +88,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
             AccessRequestId = request.Id,
             ProjectId = isGranted ? request.ProjectId : null,
             PortfolioId = isGranted ? request.PortfolioId : null,
+            GoalId = isGranted ? request.GoalId : null,
             At = clock.GetUtcNow(),
         };
         return ProduceForAsync(notice, request.RequesterId, cancellationToken);

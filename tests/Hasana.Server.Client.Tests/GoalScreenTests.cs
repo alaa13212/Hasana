@@ -60,7 +60,8 @@ public sealed class GoalScreenTests : LocalisedContextBase
             new ConnectedWorkRow(new GoalItem(GoalItemKind.Portfolio, 8), "خريطة الطريق", "Art", ItemVisibility.Private, IsArchived: false, 1),
         ],
         [DefaultServerAnswers.GOALS[0] with { Id = 9 }],
-        HasHiddenItems: false);
+        HasHiddenGoals: false,
+        HasHiddenWork: false);
 
     /// <summary>A change to a connected item, then its sentence with and without the item's name in English and in Arabic.</summary>
     public static readonly TheoryData<(GoalActivityKind Kind, GoalItemKind Item), string, string, string, string> ITEM_CHANGES = new()
@@ -519,7 +520,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { CanEdit = false });
-        AnswerConnections(new GoalConnections([], [], [], HasHiddenItems: true));
+        AnswerConnections(new GoalConnections([], [], [], HasHiddenGoals: false, HasHiddenWork: true));
         Server.Answer<IAccessRequestService, IReadOnlyList<HiddenItemRow>>(service => service.GetHiddenGoalItemsAsync(0, default), [new HiddenItemRow(AccessItem.OfProject(7), "Art", IsRequested: false)]);
 
         IRenderedComponent<GoalPage> page = Show();
@@ -532,6 +533,110 @@ public sealed class GoalScreenTests : LocalisedContextBase
         AccessRequestForm asked = Assert.Single(Server.Sent<IAccessRequestService, AccessRequestForm>(service => service.RequestAsync(default!, default)));
         Assert.Equal((AccessItemKind.Project, 7L), (asked.Kind, asked.ItemId));
         AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Private goal", "Organisation goal")]
+    [InlineData("ar", "هدف خاص", "هدف المنظمة")]
+    public void An_unreadable_sub_goal_shows_only_in_the_banner_and_leaves_no_word_that_there_are_none(string code, string kind, string organisation)
+    {
+        UseLanguage(code);
+        AnswerConnections(new GoalConnections([], [], [], HasHiddenGoals: true, HasHiddenWork: false));
+        Server.Answer<IAccessRequestService, IReadOnlyList<HiddenItemRow>>(service => service.GetHiddenGoalItemsAsync(0, default), [new HiddenItemRow(AccessItem.OfGoal(7), null, IsRequested: false)]);
+
+        IRenderedComponent<GoalPage> page = Show();
+        page.Find("#private-items-toggle").Click();
+        Assert.Equal((kind, organisation), (page.Find("#private-items-list .font-medium").TextContent, page.Find("#private-items-list .text-muted").TextContent));
+        Assert.Empty(page.FindAll("#sub-goals .empty-line"));
+        Assert.Single(page.FindAll("#connected-work .empty-line"));
+        page.Find("#request-access-Goal-7").Click();
+
+        AccessRequestForm asked = Assert.Single(Server.Sent<IAccessRequestService, AccessRequestForm>(service => service.RequestAsync(default!, default)));
+        Assert.Equal((AccessItemKind.Goal, 7L), (asked.Kind, asked.ItemId));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Private", "Who can see this goal", "Goal members", "No Goal members yet.")]
+    [InlineData("ar", "خاص", "من يستطيع رؤية هذا الهدف", "أعضاء الهدف", "لا يوجد أعضاء في الهدف بعد.")]
+    public void Whoever_may_change_the_goal_makes_it_Private_and_adds_and_removes_its_members(string code, string restricted, string visibility, string members, string none)
+    {
+        UseLanguage(code);
+        IRenderedComponent<GoalPage> page = Show();
+        Assert.Equal(visibility, page.Find("#goal-visibility-section h2").TextContent);
+        Assert.Empty(page.FindAll("#goal-members-section, h1 ~ * .badge-ghost"));
+
+        page.Find("#goal-visibility").Change("1");
+        AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { Visibility = ItemVisibility.Private });
+        page = Show();
+
+        Assert.Equal(ItemVisibility.Private, Assert.Single(Server.Sent<IGoalService, GoalVisibilityForm>(service => service.SetVisibilityAsync(default!, default))).Visibility);
+        Assert.Contains(restricted, page.FindAll(".badge").Select(badge => badge.TextContent));
+        Assert.Equal(members, page.Find("#goal-members-section h2").TextContent);
+        Assert.Contains(none, page.Find("#goal-members-section").TextContent, StringComparison.Ordinal);
+        page.Find("#new-goal-member").Change("1");
+        page.Find("#add-goal-member-form").Submit();
+        GoalMemberForm added = Assert.Single(Server.Sent<IGoalService, GoalMemberForm>(service => service.AddMemberAsync(default!, default)));
+        Assert.Equal(DefaultServerAnswers.GROWTH, added.GoalId);
+        Assert.NotNull(added.PersonId);
+
+        AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { Visibility = ItemVisibility.Private, Members = [DefaultServerAnswers.SAAD] });
+        page = Show();
+        Assert.Equal(DefaultServerAnswers.SAAD.Name, page.Find("#goal-members li bdi").TextContent);
+        AssertFitsAPhone(page);
+        page.Find($"#remove-goal-member-{DefaultServerAnswers.SAAD.Id}").Click();
+        Assert.Equal(DefaultServerAnswers.SAAD.Id, Assert.Single(Server.Sent<IGoalService, GoalMemberForm>(service => service.RemoveMemberAsync(default!, default))).PersonId);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_reader_who_may_not_change_a_Private_goal_sees_its_members_but_changes_neither(string code)
+    {
+        UseLanguage(code);
+        AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { CanEdit = false, Visibility = ItemVisibility.Private, Members = [DefaultServerAnswers.SAAD] });
+
+        IRenderedComponent<GoalPage> page = Show();
+
+        Assert.Single(page.FindAll("#goal-members li"));
+        Assert.Empty(page.FindAll("#goal-visibility, #add-goal-member-open, [id^=remove-goal-member]"));
+    }
+
+    [Theory]
+    [InlineData("en", "Workspace admins and the leads of teams with no team above them", "People who work on the team's projects")]
+    [InlineData("ar", "مديرو مساحة العمل وقادة الفرق", "من يعملون على مشاريع الفريق")]
+    public void A_goal_made_Private_is_shared_with_the_people_picked_and_says_who_reads_it_already(string code, string ofOrganisation, string ofTeam)
+    {
+        UseLanguage(code);
+        AllowOrganisationGoals();
+        Lead(DefaultServerAnswers.ART);
+        IRenderedComponent<GoalsPage> page = Render<GoalsPage>();
+
+        page.Find("#create-goal-open").Click();
+        page.Find("#goal-name").Change("Grow");
+        page.Find("#goal-visibility").Change("1");
+        Assert.Contains(page.FindAll("#create-goal .field-hint"), hint => hint.TextContent.StartsWith(ofOrganisation, StringComparison.Ordinal));
+        page.Find("#goal-team").Change("1");
+        Assert.Contains(page.FindAll("#create-goal .field-hint"), hint => hint.TextContent.StartsWith(ofTeam, StringComparison.Ordinal));
+        AssertFitsAPhone(page);
+        page.Find("#create-goal-form").Submit();
+
+        Assert.Equal(ItemVisibility.Private, Assert.Single(Server.Sent<IGoalService, NewGoalForm>(service => service.CreateGoalAsync(default!, default))).Visibility);
+    }
+
+    [Theory]
+    [InlineData("en", "Private", "changed who can read this goal from Public to the workspace to Private")]
+    [InlineData("ar", "خاص", "غيّر من يقرأ هذا الهدف من عام لمساحة العمل إلى خاص")]
+    public void A_Private_goal_is_marked_in_the_list_and_its_activity_tells_when_it_became_so(string code, string restricted, string change)
+    {
+        UseLanguage(code);
+        Server.Answer<IGoalService, IReadOnlyList<GoalSummary>>(service => service.GetGoalsAsync(default!, default), [DefaultServerAnswers.GOALS[1] with { Visibility = ItemVisibility.Private }]);
+        AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with
+        {
+            LatestActivity = [new GoalActivityView(DefaultServerAnswers.HUDA.AsActor(), DefaultServerAnswers.POSTED, GoalActivityKind.VisibilityChanged) { FromVisibility = ItemVisibility.Public, ToVisibility = ItemVisibility.Private }],
+        });
+
+        Assert.Equal(restricted, Render<GoalsPage>().Find("#goals .badge-ghost").TextContent);
+        Assert.EndsWith(change, Flat(Show().Find("#goal-activity .activity-text").TextContent).Trim(), StringComparison.Ordinal);
     }
 
     [Theory]

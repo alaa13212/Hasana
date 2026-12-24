@@ -219,6 +219,9 @@
   <data name="MentionedYourTeamInGoal" xml:space="preserve">
     <value>{0} mentioned {2} in the description of the goal {7}</value>
   </data>
+  <data name="AddedToGoal" xml:space="preserve">
+    <value>{0} added you to the goal {7}</value>
+  </data>
   <data name="CommentedOnStatusUpdate" xml:space="preserve">
     <value>{0} commented on your status update of {7}</value>
   </data>
@@ -272,6 +275,15 @@
   </data>
   <data name="PortfolioPrivate" xml:space="preserve">
     <value>a private portfolio of {0}</value>
+  </data>
+  <data name="GoalNamed" xml:space="preserve">
+    <value>the goal {0}</value>
+  </data>
+  <data name="GoalPrivate" xml:space="preserve">
+    <value>a private goal of {0}</value>
+  </data>
+  <data name="GoalPrivateOfOrganisation" xml:space="preserve">
+    <value>a private Organisation goal</value>
   </data>
   <data name="ARule" xml:space="preserve">
     <value>A rule</value>

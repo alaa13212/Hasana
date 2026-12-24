@@ -4,6 +4,7 @@ using Hasana.Domain.Names;
 using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Goals;
@@ -16,6 +17,9 @@ public sealed class Goal : INamed
     public long Id { get; set; }
 
     [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
+
+    /// <summary>Who may read the goal.</summary>
+    public ItemVisibility Visibility { get; set; }
 
     /// <summary>The id of the team the goal belongs to; null for an Organisation goal.</summary>
     public long? TeamId { get; set; }
@@ -43,6 +47,9 @@ public sealed class Goal : INamed
     public Team? Team { get; set; }
 
     [DeleteBehavior(DeleteBehavior.Restrict)] public Person? Owner { get; set; }
+
+    /// <summary>The people added to the goal, who may read it.</summary>
+    public List<GoalMember> Members { get; set; } = new();
 
     /// <summary>Replaces the description.</summary>
     public void Describe(StoredText description) => Description = description.Value;

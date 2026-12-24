@@ -4,6 +4,7 @@ using Hasana.Domain.Names;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Visibility;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Goals;
@@ -66,6 +67,12 @@ public sealed class GoalActivity : IDescriptionEntry
 
     /// <summary>The measure after, for a <see cref="GoalActivityKind.MeasureChanged" /> entry.</summary>
     public GoalMeasure? ToMeasure { get; set; }
+
+    /// <summary>The visibility before, for a <see cref="GoalActivityKind.VisibilityChanged" /> entry.</summary>
+    public ItemVisibility? FromVisibility { get; set; }
+
+    /// <summary>The visibility after, for a <see cref="GoalActivityKind.VisibilityChanged" /> entry.</summary>
+    public ItemVisibility? ToVisibility { get; set; }
 
     public Goal Goal { get; set; } = null!;
 

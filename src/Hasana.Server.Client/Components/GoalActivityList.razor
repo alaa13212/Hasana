@@ -34,6 +34,7 @@
         GoalActivityKind.PeriodChanged => Localizer.WithUserText("GoalActivityPeriodChanged", Localizer.PeriodName(entry.FromPeriod!, Today), Localizer.PeriodName(entry.ToPeriod!, Today)),
         GoalActivityKind.ItemConnected or GoalActivityKind.ItemDisconnected or GoalActivityKind.ItemReweighted => ItemChange(entry),
         GoalActivityKind.MeasureChanged => MeasureChange(entry.FromMeasure!, entry.ToMeasure!),
+        GoalActivityKind.VisibilityChanged => Localizer.WithUserText("GoalActivityVisibilityChanged", Localizer.Name(entry.FromVisibility!.Value), Localizer.Name(entry.ToVisibility!.Value)),
         _ => throw new ArgumentOutOfRangeException(nameof(entry), entry.Kind, "No words write this change."),
     };
 

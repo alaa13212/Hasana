@@ -521,6 +521,8 @@ public sealed class InboxPageTests : LocalisedContextBase
     [InlineData(NoticeKind.NamedGoalOwner)]
     [InlineData(NoticeKind.MentionedInGoal)]
     [InlineData(NoticeKind.MentionedYourTeamInGoal)]
+    [InlineData(NoticeKind.AddedToGoal)]
+    [InlineData(NoticeKind.AccessGranted)]
     public void Opening_an_item_about_a_goal_goes_to_the_goal(NoticeKind kind)
     {
         UseLanguage("en");

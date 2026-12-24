@@ -4,7 +4,7 @@ using Hasana.Domain.AccessRequests;
 
 namespace Hasana.Application.AccessRequests;
 
-/// <summary>What asking for access asks: the kind and id of the project or portfolio.</summary>
+/// <summary>What asking for access asks: the kind and id of the project, portfolio or goal.</summary>
 public sealed class AccessRequestForm
 {
     [DefinedValue(Refusal.UnknownAccessItemKind)]

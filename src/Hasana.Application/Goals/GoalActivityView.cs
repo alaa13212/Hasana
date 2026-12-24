@@ -1,5 +1,6 @@
 using Hasana.Application.People;
 using Hasana.Domain.Goals;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Application.Goals;
 
@@ -44,6 +45,12 @@ public sealed record GoalActivityView(ActorSummary Actor, DateTimeOffset At, Goa
     /// <summary>The measure after a change of it.</summary>
     public GoalMeasure? ToMeasure { get; init; }
 
+    /// <summary>Who could read the goal before a visibility change.</summary>
+    public ItemVisibility? FromVisibility { get; init; }
+
+    /// <summary>Who may read the goal after a visibility change.</summary>
+    public ItemVisibility? ToVisibility { get; init; }
+
     /// <summary>The view of an entry, whose people are loaded, with what <paramref name="readout" /> holds.</summary>
     public static GoalActivityView From(GoalActivity entry, GoalActivityReadout readout) =>
         new(ActorSummary.Of(entry.Actor, entry.ActorKind), entry.At, entry.Kind, readout.RevisionId)
@@ -60,6 +67,8 @@ public sealed record GoalActivityView(ActorSummary Actor, DateTimeOffset At, Goa
             ToWeight = entry.ToWeight,
             FromMeasure = entry.FromMeasure,
             ToMeasure = entry.ToMeasure,
+            FromVisibility = entry.FromVisibility,
+            ToVisibility = entry.ToVisibility,
         };
 
     private static PersonSummary? SummaryOf(Domain.People.Person? person) => person is null ? null : PersonSummary.From(person);

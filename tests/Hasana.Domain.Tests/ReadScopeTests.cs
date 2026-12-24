@@ -1,3 +1,4 @@
+using Hasana.Domain.Goals;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
@@ -10,8 +11,8 @@ public sealed class ReadScopeTests
     private const long ART = 1;
     private const long ENGINEERING = 2;
 
-    private static readonly ReadScope ART_WORKER = new(PERSON, new ReadReach(false, [ART], []));
-    private static readonly ReadScope ADMIN = new(PERSON, new ReadReach(true, [], []));
+    private static readonly ReadScope ART_WORKER = new(PERSON, new ReadReach(false, false, [ART], []));
+    private static readonly ReadScope ADMIN = new(PERSON, new ReadReach(true, false, [], []));
 
     [Fact]
     public void A_scope_carries_the_id_of_its_person() => Assert.Equal(PERSON, ART_WORKER.PersonId);
@@ -46,6 +47,32 @@ public sealed class ReadScopeTests
 
         Assert.True(new[] { project }.AsQueryable().Where(ADMIN.Projects).Any());
         Assert.True(new[] { task }.AsQueryable().Where(ADMIN.Tasks).Any());
+    }
+
+    [Theory]
+    [InlineData(null, true, true)]
+    [InlineData(null, false, false)]
+    [InlineData(ENGINEERING, true, false)]
+    [InlineData(ART, false, true)]
+    public void A_Private_goal_is_read_through_its_team_and_an_Organisation_goal_by_the_lead_of_a_team_with_none_above(long? teamId, bool isTopLead, bool canRead)
+    {
+        ReadScope scope = new(PERSON, new ReadReach(false, isTopLead, [ART], []));
+        Goal goal = new() { Visibility = ItemVisibility.Private, TeamId = teamId };
+
+        Assert.Equal(canRead, new[] { goal }.AsQueryable().Where(scope.Goals).Any());
+    }
+
+    [Fact]
+    public void A_Private_goal_is_read_by_its_owner_its_members_and_a_workspace_admin()
+    {
+        Goal owned = new() { Visibility = ItemVisibility.Private, TeamId = ENGINEERING, OwnerId = PERSON };
+        Goal joined = new() { Visibility = ItemVisibility.Private, TeamId = ENGINEERING, Members = [new GoalMember { PersonId = PERSON }] };
+        Goal other = new() { Visibility = ItemVisibility.Private, TeamId = ENGINEERING, OwnerId = PERSON + 1, Members = [new GoalMember { PersonId = PERSON + 1 }] };
+        Goal open = new() { TeamId = ENGINEERING };
+        Goal[] goals = [owned, joined, other, open];
+
+        Assert.Equal([owned, joined, open], goals.AsQueryable().Where(ART_WORKER.Goals));
+        Assert.Equal(goals, goals.AsQueryable().Where(ADMIN.Goals));
     }
 
     [Fact]

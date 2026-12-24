@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Goals;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
@@ -9,10 +10,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.AccessRequests;
 
-/// <summary>A reader's request to be added as a Project member of a project, or a Portfolio member of a portfolio, they may not read.</summary>
+/// <summary>A reader's request to be added as a member of a project, portfolio or goal they may not read.</summary>
 [Index(nameof(ProjectId))]
 [Index(nameof(PortfolioId))]
-public sealed class AccessRequest
+[Index(nameof(GoalId))]
+public sealed class AccessRequest : IAccessItemReference
 {
     public const int MAX_REASON_LENGTH = TaskActivity.MAX_VALUE_LENGTH;
 
@@ -20,15 +22,18 @@ public sealed class AccessRequest
 
     public long RequesterId { get; set; }
 
-    /// <summary>The id of the project asked for; null when a portfolio is.</summary>
+    /// <summary>The id of the project asked for; null when the request asks for no project.</summary>
     public long? ProjectId { get; set; }
 
-    /// <summary>The id of the portfolio asked for; null when a project is.</summary>
+    /// <summary>The id of the portfolio asked for; null when the request asks for no portfolio.</summary>
     public long? PortfolioId { get; set; }
+
+    /// <summary>The id of the goal asked for; null when the request asks for no goal.</summary>
+    public long? GoalId { get; set; }
 
     public AccessRequestState State { get; set; }
 
-    /// <summary>The id of the lead or Dispatcher who answered; null while open or when it closed by itself.</summary>
+    /// <summary>The id of the person who answered; null while open or when it closed by itself.</summary>
     public long? AnsweredById { get; set; }
 
     /// <summary>Why the request was declined; null when no reason was given or it was not declined.</summary>
@@ -47,16 +52,20 @@ public sealed class AccessRequest
     [DeleteBehavior(DeleteBehavior.Cascade)]
     public Portfolio? Portfolio { get; set; }
 
+    /// <summary>The goal asked for, whose deletion takes the request with it.</summary>
+    [DeleteBehavior(DeleteBehavior.Cascade)]
+    public Goal? Goal { get; set; }
+
     public Person? AnsweredBy { get; set; }
 
-    /// <summary>The project or portfolio asked for.</summary>
-    public AccessItem Item => AccessItem.Of(ProjectId, PortfolioId);
+    /// <summary>The project, portfolio or goal asked for.</summary>
+    public AccessItem Item => AccessItem.Of(this);
 
-    /// <summary>The name of the item asked for; read with <see cref="Project" /> or <see cref="Portfolio" />.</summary>
-    public string ItemName => Project?.Name ?? Portfolio!.Name;
+    /// <summary>The name of the item asked for; read with <see cref="Project" />, <see cref="Portfolio" /> or <see cref="Goal" />.</summary>
+    public string ItemName => Project?.Name ?? Portfolio?.Name ?? Goal!.Name;
 
-    /// <summary>The team owning the item asked for; read with the item's team.</summary>
-    public Team ItemTeam => Project?.Team ?? Portfolio!.Team;
+    /// <summary>The team owning the item asked for, null for an Organisation goal; read with the item's team.</summary>
+    public Team? ItemTeam => Project?.Team ?? Portfolio?.Team ?? Goal?.Team;
 
     /// <summary>Whether the request waits for an answer.</summary>
     public bool IsOpen => State == AccessRequestState.Open;
@@ -67,6 +76,7 @@ public sealed class AccessRequest
         RequesterId = asked.PersonId,
         ProjectId = item.ProjectId,
         PortfolioId = item.PortfolioId,
+        GoalId = item.GoalId,
         State = AccessRequestState.Open,
         CreatedAt = asked.At,
     };
@@ -76,7 +86,8 @@ public sealed class AccessRequest
     {
         long? projectId = item.ProjectId;
         long? portfolioId = item.PortfolioId;
-        return request => request.ProjectId == projectId && request.PortfolioId == portfolioId;
+        long? goalId = item.GoalId;
+        return request => request.ProjectId == projectId && request.PortfolioId == portfolioId && request.GoalId == goalId;
     }
 
     /// <summary>Records that <paramref name="answer" />'s person granted the request.</summary>

@@ -421,6 +421,13 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         if (privatePortfolioIds.Count > 0)
             items.AddRange([LiveItem.PortfolioList, .. privatePortfolioIds.Select(id => new LiveItem(LiveItemKind.Portfolio, id))]);
 
+        List<long> privateGoalIds = await db.Goals.AsNoTracking()
+            .Where(goal => goal.Visibility == ItemVisibility.Private && (goal.TeamId == null || affectedTeams.Contains(goal.TeamId.Value)))
+            .Select(goal => goal.Id)
+            .ToListAsync(cancellationToken);
+        if (privateGoalIds.Count > 0)
+            items.AddRange([LiveItem.GoalList, .. privateGoalIds.Select(id => new LiveItem(LiveItemKind.Goal, id)), .. await GoalsAroundAsync(db, privateGoalIds, cancellationToken)]);
+
         items.AddRange(await ReachOfListingsAsync(db, new ListingReach(privateProjectIds, privatePortfolioIds, []), cancellationToken));
         return items;
     }

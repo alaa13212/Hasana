@@ -73,7 +73,7 @@ public sealed class InboxItem
     /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>
     public long? PortfolioId { get; set; }
 
-    /// <summary>The id of the goal the recipient was named owner of or whose description mentions the recipient; null for any other kind.</summary>
+    /// <summary>The id of the goal the recipient was named owner of, added a member of or given access to, or whose description mentions the recipient; null for any other kind.</summary>
     public long? GoalId { get; set; }
 
     /// <summary>The id of the Access request the item is about; null for any other kind.</summary>

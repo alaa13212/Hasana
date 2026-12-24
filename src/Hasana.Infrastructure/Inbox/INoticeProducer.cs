@@ -198,11 +198,14 @@ internal interface INoticeProducer
     /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were named owner of the goal with <paramref name="goalId" />.</summary>
     Task ProduceNamedGoalOwnerAsync(long goalId, long personId, CancellationToken cancellationToken);
 
+    /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were added as a Goal member of the goal with <paramref name="goalId" />.</summary>
+    Task ProduceAddedToGoalAsync(long goalId, long personId, CancellationToken cancellationToken);
+
     /// <summary>Tells the people <paramref name="goal" />'s description mentions, and the leads and Dispatchers of the teams it mentions, where <paramref name="previous" /> did not.</summary>
     Task ProduceGoalDescriptionMentionsAsync(Goal goal, string previous, CancellationToken cancellationToken);
 
-    /// <summary>Tells the people asked to act for the team with <paramref name="teamId" />, apart from the requester, of the saved <paramref name="request" />.</summary>
-    Task ProduceAccessRequestedAsync(AccessRequest request, long teamId, CancellationToken cancellationToken);
+    /// <summary>Tells the people who answer for the team with <paramref name="teamId" />, or the workspace admins when it is null, apart from the requester, of the saved <paramref name="request" />.</summary>
+    Task ProduceAccessRequestedAsync(AccessRequest request, long? teamId, CancellationToken cancellationToken);
 
     /// <summary>Tells the requester, and nobody else, that the caller granted or declined the saved <paramref name="request" />.</summary>
     Task ProduceAccessAnsweredAsync(AccessRequest request, CancellationToken cancellationToken);

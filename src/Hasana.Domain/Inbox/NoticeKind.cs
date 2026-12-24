@@ -228,7 +228,7 @@ public enum NoticeKind
     /// <summary>A Milestone of a project the recipient owns, or whose owning team they lead or dispatch for with no Project owner, passed its date while open.</summary>
     MilestoneLate,
 
-    /// <summary>Someone asked for access to a project or portfolio of a team the recipient leads or dispatches, or is asked to answer for.</summary>
+    /// <summary>Someone asked for access to an item of a team the recipient leads or dispatches, or is asked to answer for, or, as a workspace admin, to an Organisation goal.</summary>
     AccessRequested,
 
     /// <summary>The recipient's Access request was granted.</summary>
@@ -245,4 +245,7 @@ public enum NoticeKind
 
     /// <summary>A goal's description mentioned a team the recipient leads or dispatches.</summary>
     MentionedYourTeamInGoal,
+
+    /// <summary>The recipient was added as a Goal member.</summary>
+    AddedToGoal,
 }

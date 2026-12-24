@@ -3,10 +3,10 @@ namespace Hasana.Domain.AccessRequests;
 /// <summary>Where an Access request stands.</summary>
 public enum AccessRequestState
 {
-    /// <summary>Waiting for the owning team's lead or a Dispatcher to answer.</summary>
+    /// <summary>Waiting for an answer: of the owning team's lead or a Dispatcher, or of a workspace admin for an Organisation goal.</summary>
     Open,
 
-    /// <summary>Answered by adding the requester as a Project member or Portfolio member.</summary>
+    /// <summary>Answered by adding the requester as a Project member, Portfolio member or Goal member.</summary>
     Granted,
 
     /// <summary>Answered by declining, with an optional reason.</summary>
