@@ -27,6 +27,15 @@ internal static class DecisionQueryExtensions
         return db.RecordedDecisions.Where(decision => readableIds.Contains(decision.ProjectId));
     }
 
+    /// <summary>The ids of the projects the <paramref name="scope" /> may read among those of the Recorded decisions that supersede <paramref name="requests" />, read with them.</summary>
+    public static async Task<IReadOnlySet<long>> ReadableSupersedingProjectsAsync(this HasanaDbContext db, ReadScope scope, IEnumerable<DecisionRequest> requests, CancellationToken cancellationToken)
+    {
+        long[] projectIds = requests.SelectMany(request => request.SupersededBy).Select(link => link.Decision.ProjectId).Distinct().ToArray();
+        return projectIds.Length == 0
+            ? new HashSet<long>()
+            : (await db.Projects.Where(scope.Projects).Where(project => projectIds.Contains(project.Id)).Select(project => project.Id).ToListAsync(cancellationToken)).ToHashSet();
+    }
+
     /// <summary>The <paramref name="decisions" /> read with their deciders, who withdrew them and the decisions that supersede them, as a summary shows them.</summary>
     public static IQueryable<RecordedDecision> ForSummary(this IQueryable<RecordedDecision> decisions) =>
         decisions.Include(decision => decision.Deciders).ThenInclude(decider => decider.Person).Include(decision => decision.WithdrawnBy).IncludeSuperseding();
