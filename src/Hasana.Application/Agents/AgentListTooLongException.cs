@@ -6,5 +6,5 @@ namespace Hasana.Application.Agents;
 public sealed class AgentListTooLongException(string list, int max) : RefusedException(Refusal.AgentListTooLong)
 {
     /// <summary>The reason, the list and how many entries it takes.</summary>
-    public override string Message { get; } = $"Refused: {Refusal.AgentListTooLong}. {list} takes at most {max} entries in one call, so nothing was changed; send fewer at a time.";
+    public override string Message => $"{base.Message} {list} takes at most {max} entries in one call, so nothing was changed; send fewer at a time.";
 }

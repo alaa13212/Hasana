@@ -8,7 +8,6 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.TaskTemplates;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Extensions;
@@ -57,7 +56,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
     public async Task<IReadOnlyList<long>> CreateSubtasksAsync(NewAgentSubtasks subtasks, CancellationToken cancellationToken)
     {
-        AgentList.RequireWithinLimits(new AgentList(nameof(subtasks.Names), subtasks.Names.Count) { Max = TaskTemplate.MAX_SUBTASKS });
+        AgentList.RequireWithinLimits(new AgentList(nameof(subtasks.Names), subtasks.Names.Count));
         IReadOnlyList<TaskRow> siblings = await SectionOfAsync(subtasks.ParentId, subtasks.SectionId, cancellationToken);
         AgentPlace place = subtasks.Place ?? new AgentPlace();
         Neighbour? start = place.IsLast ? null : Locate(siblings, place);

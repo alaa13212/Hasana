@@ -47,8 +47,9 @@ public interface IAgentWriter
     Task UndoDateChangeAsync(Guid undoToken, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Takes away and then adds the dependencies of one task the change names, each as <see cref="Tasks.IDependencyService" /> does, all or none, and
-    ///     answers the shifts the added ones made with one token that undoes them, telling those concerned at once.
+    ///     Takes away and then adds the dependencies of one task the change names, each as <see cref="Tasks.IDependencyService" /> does, all or none.
+    ///     A link named twice counts as last named, and every named task must be one the caller may read. Answers the shifts the added ones made
+    ///     with one token that undoes them, telling those concerned at once.
     /// </summary>
     Task<Tasks.DateChangeResult> ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken);
 
