@@ -25,7 +25,7 @@ Done when every open rule is answered, or the owner has left it open on purpose.
 
 ## 3. Open the integration branch
 
-Create `feat/implement-issues-<numbers>` from `origin/development` in a worktree of its own, with an empty commit, and open a draft pull request into `development` that lists the tickets and their dependencies.
+Create `feat/implement-issues-<numbers>` from `origin/development` in a worktree of its own, with an empty commit, and open a draft pull request into `development` that lists the tickets and their dependencies. Its body ends with `Closes #<n>, closes #<m>`, one `closes` for every ticket: GitHub closes issues only from a pull request into the default branch, so the line in a ticket's own pull request closes nothing.
 
 ## 4. Build the tickets in parallel
 
