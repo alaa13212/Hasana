@@ -15,6 +15,9 @@ internal sealed class LimitedTableParser(LineBreakInlineParser lineBreaks) : Pip
     /// <summary>How many empty cells the short rows of all tables of a document together may be filled up with.</summary>
     private const int MAX_FILLED_CELLS = 5_000;
 
+    /// <summary>How many pipes a row may leave out at its two ends without lacking a cell.</summary>
+    private const int OUTER_PIPES = 2;
+
     bool IPostInlineProcessor.PostProcess(InlineProcessor state, Inline? root, Inline? lastChild, int postInlineProcessorIndex, bool isFinalProcessing)
     {
         if (!isFinalProcessing || root is not ContainerInline container || state.ParserStates[Index] is null)
@@ -36,7 +39,7 @@ internal sealed class LimitedTableParser(LineBreakInlineParser lineBreaks) : Pip
         return !isTable;
     }
 
-    /// <summary>How many cells the rows between the pipes of <paramref name="container" /> lack to be as wide as the widest.</summary>
+    /// <summary>How many cells the rows between the pipes of <paramref name="container" /> lack to be as wide as the widest, leaving out up to <see cref="OUTER_PIPES" /> for each row.</summary>
     private static long FilledCellsOf(ContainerInline container)
     {
         long rows = 1;
@@ -58,7 +61,7 @@ internal sealed class LimitedTableParser(LineBreakInlineParser lineBreaks) : Pip
             }
         }
 
-        return rows * widest - pipes;
+        return Math.Max(0, rows * (widest - OUTER_PIPES) - pipes);
     }
 
     private static void KeepAsText(ContainerInline container)

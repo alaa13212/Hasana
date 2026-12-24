@@ -100,10 +100,11 @@ public sealed class HostileMarkdownTests
     [InlineData("| a | b | c | d | e |")]
     [InlineData("| `||||||||||||||||||||||||||||||||||||||||` | b |")]
     [InlineData(@"| \|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\| | b |")]
+    [InlineData("a|b")]
     [InlineData("a | [b](https://example.com) | `c`")]
     public void A_long_ordinary_table_stays_a_table(string row)
     {
-        const int ROWS = 2_000;
+        const int ROWS = 3_000;
         string markdown = $"{string.Concat(Enumerable.Repeat("Words before it\n", 200))}\n| a | b |\n|---|---|\n| 1 | 2 |\n{string.Concat(Enumerable.Repeat(row + "\n", ROWS))}";
 
         Table table = Assert.Single(markdown.ParseMarkdown().Descendants<Table>());
