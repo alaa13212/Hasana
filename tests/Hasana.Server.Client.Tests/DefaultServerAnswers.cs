@@ -344,7 +344,7 @@ internal static class DefaultServerAnswers
         server.Answer<IPasswordResetService>(service => service.RequestAsync(default!, default));
         server.Answer<IPasswordResetService>(service => service.ResetAsync(default!, default));
 
-        server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default), new AuthenticatorCodeStatus(true, false, false));
+        server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default), new AuthenticatorCodeStatus(true, false, false, true));
         server.Answer<IAuthenticatorCodeService, AuthenticatorSetup>(service => service.StartSetupAsync(default), AUTHENTICATOR_SETUP);
         server.Answer<IAuthenticatorCodeService>(service => service.AddAsync(default!, default));
         server.Answer<IAuthenticatorCodeService>(service => service.RemoveAsync(default!, default));

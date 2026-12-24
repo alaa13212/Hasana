@@ -276,6 +276,12 @@ public enum Refusal
     /// <summary>Too many authenticator codes were wrong in a row; every code is refused for a while, whether or not it is right.</summary>
     TooManyAuthenticatorCodeAttempts,
 
+    /// <summary>The password is not the current one of the session's person.</summary>
+    WrongPassword,
+
+    /// <summary>Too many passwords were wrong in a row while adding an authenticator code; every password is refused there for a while, whether or not it is right.</summary>
+    TooManyPasswordAttempts,
+
     /// <summary>The sign-in provider's token left out the groups claim, which the Team source needs.</summary>
     ProviderGroupsMissing,
 

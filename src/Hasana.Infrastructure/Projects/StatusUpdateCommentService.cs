@@ -39,8 +39,9 @@ internal sealed class StatusUpdateCommentService(
             .OrderBy(comment => comment.CreatedAt).ThenBy(comment => comment.Id)
             .ToListAsync(cancellationToken);
         Dictionary<long, IReadOnlyList<CommentView>> views = ids.ToDictionary(id => id, _ => (IReadOnlyList<CommentView>)new List<CommentView>());
-        foreach (StatusUpdateComment comment in comments)
-            ((List<CommentView>)views[comment.StatusUpdateId]).Add(CommentView.From(comment, new CommentReading(await richText.RenderAsync(comment.Body, cancellationToken), me)));
+        IReadOnlyList<string> htmls = await richText.RenderAllAsync(comments.Select(comment => comment.Body).ToList(), cancellationToken);
+        foreach ((StatusUpdateComment comment, string html) in comments.Zip(htmls))
+            ((List<CommentView>)views[comment.StatusUpdateId]).Add(CommentView.From(comment, new CommentReading(html, me)));
 
         return views;
     }
@@ -48,9 +49,11 @@ internal sealed class StatusUpdateCommentService(
     public async Task<long> AddCommentAsync(NewStatusUpdateCommentForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        StoredText body = Store(form.Body);
         long projectId = await db.StatusUpdates.Where(update => update.Id == form.StatusUpdateId).Select(update => (long?)update.ProjectId).SingleOrDefaultAsync(cancellationToken)
                          ?? throw new RefusedException(Refusal.UnknownStatusUpdate);
+        await (await ReadableAsync(cancellationToken)).FindStatusUpdateAsync(form.StatusUpdateId, cancellationToken);
+        StoredText body = TextLimit.OF_POSTED_COMMENT.Store(form.Body, markdownText, cancellationToken);
+        IReadOnlyList<MentionLink> mentioned = body.Value.Mentions(cancellationToken);
         StatusUpdateComment added = null!;
         await changes.ChangeOnProjectAsync(projectId, async () =>
         {
@@ -58,7 +61,7 @@ internal sealed class StatusUpdateCommentService(
             added = new StatusUpdateComment { StatusUpdate = update, AuthorId = actor.RequirePersonId(), IsByAgent = actor.IsAgent, CreatedAt = clock.GetUtcNow() };
             added.Write(body);
             db.StatusUpdateComments.Add(added);
-            await notices.ProduceStatusUpdateCommentAsync(added, cancellationToken);
+            await notices.ProduceStatusUpdateCommentAsync(added, mentioned, cancellationToken);
         }, cancellationToken);
         return added.Id;
     }
@@ -79,8 +82,6 @@ internal sealed class StatusUpdateCommentService(
 
     /// <summary>The Status updates of the projects the caller may read.</summary>
     private async Task<IQueryable<StatusUpdate>> ReadableAsync(CancellationToken cancellationToken) => db.StatusUpdates.ReadableIn(await visibility.GetScopeAsync(cancellationToken));
-
-    private StoredText Store(string typed) => TextLimit.OF_POSTED_COMMENT.Store(typed, markdownText);
 
     /// <summary>
     ///     Changes a comment the caller wrote; refuses with <see cref="Refusal.UnknownComment" /> for a comment they may not see and

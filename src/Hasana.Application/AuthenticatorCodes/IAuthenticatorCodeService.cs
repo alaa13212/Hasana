@@ -12,7 +12,7 @@ namespace Hasana.Application.AuthenticatorCodes;
 [RemoteService]
 public interface IAuthenticatorCodeService
 {
-    /// <summary>Whether the session's person has a password account and an authenticator code, and whether they must add one.</summary>
+    /// <summary>Whether the session's person has a password account and an authenticator code, whether they must add one, and whether adding it takes their password.</summary>
     [Authorize(Policy = SessionPolicy.NAME)]
     Task<AuthenticatorCodeStatus> GetStatusAsync(CancellationToken cancellationToken);
 
@@ -24,9 +24,9 @@ public interface IAuthenticatorCodeService
     Task<AuthenticatorSetup> StartSetupAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Saves the secret as the session's person's authenticator code once the code their app shows for it matches;
-    ///     refuses with <see cref="Refusal.WrongAuthenticatorCode" />, <see cref="Refusal.AuthenticatorCodeAlreadySet" /> or
-    ///     <see cref="Refusal.NoPasswordAccount" />.
+    ///     Saves the secret as the session's person's authenticator code and uses the code up; refuses with <see cref="Refusal.WrongAuthenticatorCode" />,
+    ///     <see cref="Refusal.AuthenticatorCodeAlreadySet" />, <see cref="Refusal.NoPasswordAccount" /> or, in a session started
+    ///     with a password, <see cref="Refusal.WrongPassword" /> or <see cref="Refusal.TooManyPasswordAttempts" />.
     /// </summary>
     [Authorize(Policy = SessionPolicy.NAME)]
     Task AddAsync(AddAuthenticatorCodeForm form, CancellationToken cancellationToken);

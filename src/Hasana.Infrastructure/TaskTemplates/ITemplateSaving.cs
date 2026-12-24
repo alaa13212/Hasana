@@ -6,11 +6,14 @@ namespace Hasana.Infrastructure.TaskTemplates;
 /// <summary>Saves the tasks a Task template holds, with their parts.</summary>
 internal interface ITemplateSaving
 {
+    /// <summary>What <paramref name="form" /> says, ready to save.</summary>
+    WrittenTemplate Read(TaskTemplateForm form, CancellationToken cancellationToken);
+
     /// <summary>
-    ///     Makes the tasks of <paramref name="template" />, whose project is loaded and held by the open change, those of <paramref name="form" />; refuses as
+    ///     Makes the tasks of <paramref name="template" />, whose project is loaded and held by the open change, those of <paramref name="written" />; refuses as
     ///     <see cref="ITaskTemplateService.ChangeTemplateAsync" /> says.
     /// </summary>
-    Task SaveAsync(TaskTemplate template, TaskTemplateForm form, CancellationToken cancellationToken);
+    Task SaveAsync(TaskTemplate template, WrittenTemplate written, CancellationToken cancellationToken);
 
     /// <summary>Forgets the stored files of the template with <paramref name="templateId" />, which the open change deletes, unless something else holds them.</summary>
     Task ReleaseFilesAsync(long templateId, CancellationToken cancellationToken);

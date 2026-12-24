@@ -6,6 +6,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -302,6 +303,16 @@ public sealed class GoalTests(PostgresContainer postgres) : IAsyncLifetime
         await DescribeAsync(_mona, (goal, "Twice as many"));
 
         await page.WaitAsync();
+    }
+
+    [Fact]
+    public async Task Who_may_not_change_the_goal_is_refused_before_the_text_is_read()
+    {
+        long goal = await Goals(_lina).CreateGoalAsync(New("Double installs", _art), Ct);
+        GoalDescriptionForm form = new() { GoalId = goal, Description = new string('a', TaskItem.MAX_DESCRIPTION_LENGTH + 1) };
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.GoalChangeNotAllowed, () => Goals(_omar).DescribeAsync(form, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionTooLong, () => Goals(_lina).DescribeAsync(form, Ct));
     }
 
     /// <summary>Saves a description over the one the goal has now.</summary>

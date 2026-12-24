@@ -99,9 +99,9 @@ internal sealed class TaskService(
 
         IReadOnlyList<DecisionRequestView> decisions = await reviews.ReadDecisionsAsync(task, canChange, cancellationToken);
         DueDatePause? pause = task.IsClosed ? null : await db.OpenDueDatePauses.AsNoTracking().SingleOrDefaultAsync(item => item.TaskId == taskId, cancellationToken);
+        (string description, string descriptionHtml) = await richText.ShowAsync(task.Description, canChange, cancellationToken);
         return new TaskDetail(task.Id, task.ProjectId, homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name,
-            canChange ? await richText.NameForEditingAsync(task.Description, cancellationToken) : string.Empty,
-            await richText.RenderAsync(task.Description, cancellationToken), task.Status,
+            description, descriptionHtml, task.Status,
             canChange, subtasks,
             SummaryOf(task.Assignee), await hands.MayAssignAsync(task.AssigningTeamId, cancellationToken),
             homes, await facets.ReadFieldsAsync(task.Id, homes, cancellationToken),
@@ -190,9 +190,11 @@ internal sealed class TaskService(
     public async Task DescribeTaskAsync(TaskDescriptionForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText);
-        string seen = StoredText.Of(form.PreviousDescription, markdownText).Value;
-        long[] held = [form.TaskId, .. description.Value.Mentions().Except(seen.Mentions()).IdsOf(MentionKind.Task)];
+        await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
+        StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
+        StoredText seen = TextLimit.OF_DESCRIPTION.Read(form.PreviousDescription, markdownText, cancellationToken);
+        IReadOnlyList<MentionLink> mentioned = description.NewMentions(seen, cancellationToken);
+        long[] held = [form.TaskId, .. mentioned.IdsOf(MentionKind.Task)];
         await changes.ChangeTasksAsync(held, async () =>
         {
             TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
@@ -201,14 +203,14 @@ internal sealed class TaskService(
             if (description.Value == previous)
                 return;
 
-            if (seen != previous)
+            if (seen.Value != previous)
                 throw new RefusedException(Refusal.DescriptionChanged);
 
             task.Describe(description);
             await descriptions.RecordAsync(new DescriptionEdit(task, previous, description.Value), cancellationToken);
-            MentioningTask mentioning = new(task.Id, description.Value.Mentions().Except(previous.Mentions()).ToList());
+            MentioningTask mentioning = new(task.Id, mentioned);
             await following.FollowMentionedPeopleAsync([mentioning], cancellationToken);
-            await notices.ProduceDescriptionMentionsAsync(task, previous, cancellationToken);
+            await notices.ProduceDescriptionMentionsAsync(task, mentioned, cancellationToken);
             await relating.RelateMentionedTasksAsync([mentioning], cancellationToken);
         }, cancellationToken);
     }

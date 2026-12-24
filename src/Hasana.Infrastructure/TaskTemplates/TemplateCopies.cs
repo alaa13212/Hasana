@@ -70,7 +70,7 @@ internal sealed class TemplateCopies(HasanaDbContext db, IWorkChanges changes, I
 
         await changes.SaveSoFarAsync(cancellationToken);
         foreach (TaskTemplateTask original in originals)
-            copies[original.Id].Describe(files.Describe(original, markdownText));
+            copies[original.Id].Describe(files.Describe(original, markdownText, cancellationToken));
 
         return new SavedTaskTemplate(made.Id, leftOut.ToLeftOut());
     }

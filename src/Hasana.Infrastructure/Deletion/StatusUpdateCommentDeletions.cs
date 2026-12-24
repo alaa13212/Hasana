@@ -4,6 +4,7 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Projects;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,7 +26,7 @@ internal sealed class StatusUpdateCommentDeletions(HasanaDbContext db, IWorkChan
             .Select(comment => new { comment.Id, comment.Body, Within = comment.StatusUpdate.Title, comment.StatusUpdate.ProjectId, comment.DeletedBy, DeletedAt = comment.DeletedAt!.Value })
             .ToListAsync(cancellationToken);
         DeletedContainerLookup lookup = await containers.LoadAsync([], cancellationToken);
-        IReadOnlyList<string> excerpts = await richText.ExcerptAsync(rows.Select(row => row.Body).ToList(), CommentDeletions.EXCERPT_LENGTH, cancellationToken);
+        IReadOnlyList<string> excerpts = await richText.ExcerptAsync(rows.Select(row => row.Body), CommentDeletions.EXCERPT_LENGTH, cancellationToken);
         return rows.Select((row, index) => DeletedItem.From(Kind, new DeletedReadout(row.Id, excerpts[index], row.Within, row.DeletedBy!, row.DeletedAt) { DeletedWithin = lookup.OfProject(row.ProjectId) })).ToList();
     }
 

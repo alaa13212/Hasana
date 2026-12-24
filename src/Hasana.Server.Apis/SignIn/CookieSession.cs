@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Hasana.Application.Push;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.SignIn;
 using Hasana.Server.Apis.Agents;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -21,6 +22,7 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
     private const string COOKIE_NAME = "hasana.session";
     private const string RECHECKED_AT_ITEM = "hasana.rechecked-at";
     private const string REFRESH_TOKEN_NAME = "refresh_token";
+    private const string SIGN_IN_METHOD_ITEM = "hasana.sign-in-method";
 
     private static readonly TimeSpan LIFETIME = TimeSpan.FromDays(30);
 
@@ -48,18 +50,20 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
         options.Events.OnRedirectToAccessDenied = context => RespondAsync(context, StatusCodes.Status403Forbidden);
     }
 
-    public async Task StartAsync(SignedInPerson person, string? providerRefreshToken = null)
+    public async Task StartAsync(SignedInPerson person, SessionSignIn signIn)
     {
         await push.EndForOthersAsync(person.Id, Http.RequestAborted);
         Claim id = new(ClaimTypes.NameIdentifier, person.Id.ToInvariantString());
         ClaimsPrincipal principal = new(new ClaimsIdentity([id], CookieAuthenticationDefaults.AuthenticationScheme));
         AuthenticationProperties properties = new() { IsPersistent = true };
         MarkRecheckedAt(properties, clock.GetUtcNow());
-        HoldRefreshToken(properties, providerRefreshToken);
+        properties.Items[SIGN_IN_METHOD_ITEM] = signIn.Method.ToString();
+        HoldRefreshToken(properties, signIn.ProviderRefreshToken);
         await Http.SignInAsync(principal, properties);
     }
 
-    public async Task<string?> GetProviderRefreshTokenAsync() => (await Http.AuthenticateAsync()).Properties?.GetTokenValue(REFRESH_TOKEN_NAME);
+    public async Task<SessionSignIn> GetSignInAsync() =>
+        SignInOf((await Http.AuthenticateAsync()).Properties ?? throw new InvalidOperationException("The browser has no live session."));
 
     public async Task EndAsync()
     {
@@ -91,8 +95,7 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
         if (personId is { } known)
         {
             ISessionRechecks rechecks = context.HttpContext.RequestServices.GetRequiredService<ISessionRechecks>();
-            string? refreshToken = context.Properties.GetTokenValue(REFRESH_TOKEN_NAME);
-            recheck = await rechecks.RecheckAsync(new SessionToRecheck(known, refreshToken), context.HttpContext.RequestAborted);
+            recheck = await rechecks.RecheckAsync(new SessionToRecheck(known, SignInOf(context.Properties)), context.HttpContext.RequestAborted);
         }
 
         if (!recheck.IsLive)
@@ -107,6 +110,11 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
         context.ShouldRenew = true;
         return true;
     }
+
+    /// <summary>The sign-in sealed into the cookie; one with no readable record of its method counts as a password sign-in.</summary>
+    private static SessionSignIn SignInOf(AuthenticationProperties properties) => new(
+        properties.Items.TryGetValue(SIGN_IN_METHOD_ITEM, out string? text) && Enum.TryParse(text, out SignInMethod method) ? method : SignInMethod.Password,
+        properties.GetTokenValue(REFRESH_TOKEN_NAME));
 
     private static void MarkRecheckedAt(AuthenticationProperties properties, DateTimeOffset at) =>
         properties.Items[RECHECKED_AT_ITEM] = at.ToString("O", CultureInfo.InvariantCulture);

@@ -34,6 +34,9 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
     /// <summary>Whether the provider answers nothing, as when it is down.</summary>
     public bool IsDown { get; set; }
 
+    /// <summary>What happens while Hasana waits for the provider's configuration, or null for nothing.</summary>
+    public Func<Task>? WhileConfigurationIsRead { get; set; }
+
     /// <summary>The email_verified claim as the provider writes it, for providers that send it as text.</summary>
     public bool ShouldSendEmailVerifiedAsText { get; set; }
 
@@ -54,6 +57,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
         _refreshTokens.Clear();
         HasRefreshTokens = true;
         IsDown = false;
+        WhileConfigurationIsRead = null;
         ShouldSendEmailVerifiedAsText = false;
         _refreshCount = 0;
     }
@@ -82,7 +86,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
 
         return request.RequestUri!.AbsolutePath switch
         {
-            "/.well-known/openid-configuration" => Json(Configuration()),
+            "/.well-known/openid-configuration" => await ConfigurationAsync(),
             "/jwks" => Json(new { keys = new[] { JsonWebKeyConverter.ConvertFromRSASecurityKey(SIGNING_KEY) } }),
             "/token" => await TokenAsync(request, cancellationToken),
             _ => new HttpResponseMessage(HttpStatusCode.NotFound),
@@ -92,6 +96,14 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
     private static HttpResponseMessage Json(object body) => new(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
 
     private static string ChallengeOf(string verifier) => Base64UrlEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+
+    private async Task<HttpResponseMessage> ConfigurationAsync()
+    {
+        if (WhileConfigurationIsRead is { } happening)
+            await happening();
+
+        return Json(Configuration());
+    }
 
     private object Configuration() => new
     {

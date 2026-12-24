@@ -34,6 +34,6 @@ internal sealed class FileCopies(LeftOutParts leftOut, long addedById, DateTimeO
     }
 
     /// <summary>The description of <paramref name="original" />, showing the copies made so far, once they are saved, in place of the files they are of, and none left out.</summary>
-    public StoredText Describe(TaskTemplateTask original, IMarkdownText markdownText) =>
-        StoredText.Of(original.Description, markdownText).WithAttachments(_copies.ToDictionary(file => file.Key, file => file.Value?.Id), markdownText);
+    public StoredText Describe(TaskTemplateTask original, IMarkdownText markdownText, CancellationToken cancellationToken) =>
+        StoredText.Of(original.Description, markdownText, cancellationToken).WithAttachments(_copies.ToDictionary(file => file.Key, file => file.Value?.Id), markdownText, cancellationToken);
 }

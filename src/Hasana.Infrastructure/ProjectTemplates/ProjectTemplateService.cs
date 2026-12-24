@@ -82,7 +82,7 @@ internal sealed class ProjectTemplateService(HasanaDbContext db, IWorkChanges ch
             template.ProjectVisibility = project.Visibility;
             template.ShiftMode = project.ShiftMode;
             template.StatusCadence = project.StatusCadence;
-            template.Describe(StoredText.Of(project.Description.WithoutAttachments(), markdownText));
+            template.Describe(StoredText.Of(project.Description.WithoutAttachments(cancellationToken), markdownText, cancellationToken));
             db.ProjectTemplates.Add(template);
             await FillAsync(template, projectId, cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
@@ -103,7 +103,7 @@ internal sealed class ProjectTemplateService(HasanaDbContext db, IWorkChanges ch
         foreach (TemplateFieldForm field in form.Fields)
             field.Kind.RequireOptionsFit(field.OptionNames.Count);
 
-        StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText);
+        StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
         await ChangeHoldingAsync(form.TemplateId, async template =>
         {
             if (template.Version != form.Version)

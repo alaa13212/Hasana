@@ -57,6 +57,15 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task Who_may_not_change_the_project_is_refused_before_the_text_is_read()
+    {
+        ProjectDescriptionForm form = new() { ProjectId = _project, Description = new string('a', TaskItem.MAX_DESCRIPTION_LENGTH + 1) };
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed, () => Overviews(_guest).DescribeProjectAsync(form, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionTooLong, () => Overviews(_mona).DescribeProjectAsync(form, Ct));
+    }
+
+    [Fact]
     public async Task A_description_saved_over_one_the_person_has_not_seen_is_refused()
     {
         await DescribeAsync(_mona, "First");

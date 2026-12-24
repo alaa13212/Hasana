@@ -7,6 +7,8 @@ namespace Hasana.Infrastructure.Tests;
 
 public sealed class MarkdownRenderingTests
 {
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
     [Fact]
     public void CommonMark_renders_as_html()
     {
@@ -36,8 +38,8 @@ public sealed class MarkdownRenderingTests
     [InlineData("- [ ] [site]: check\n\n[site]: https://example.com", "- [site]\\: check\n\n[site]: https://example.com")]
     public void A_checklist_is_stored_as_a_plain_list(string typed, string stored)
     {
-        Assert.Equal(stored, typed.ToStoredMarkdown());
-        Assert.Equal(stored, stored.ToStoredMarkdown());
+        Assert.Equal(stored, typed.ToStoredMarkdown(Ct));
+        Assert.Equal(stored, stored.ToStoredMarkdown(Ct));
     }
 
     [Theory]
@@ -52,7 +54,7 @@ public sealed class MarkdownRenderingTests
     [InlineData("- [ ] *one* `two`", "<li><em>one</em> <code dir=\"ltr\">two</code></li>")]
     [InlineData("- [ ] ```two```", "<li><code dir=\"ltr\">two</code></li>")]
     public void The_words_of_a_checklist_item_stay_words_without_its_box(string typed, string expected) =>
-        Assert.Equal($"<ul dir=\"ltr\">\n{expected}\n</ul>\n", Render(typed.ToStoredMarkdown()));
+        Assert.Equal($"<ul dir=\"ltr\">\n{expected}\n</ul>\n", Render(typed.ToStoredMarkdown(Ct)));
 
     [Theory]
     [InlineData("- [ ]", "- ", "<ul><li></li></ul>")]
@@ -69,8 +71,8 @@ public sealed class MarkdownRenderingTests
     [InlineData("- [ ]\n\n  - [x] child", "- \n  - child", "<ul><li><ul><li>child</li></ul></li></ul>")]
     public void A_checklist_item_of_only_a_box_is_an_empty_bullet(string typed, string stored, string expected)
     {
-        Assert.Equal(stored, typed.ToStoredMarkdown());
-        Assert.Equal(stored, stored.ToStoredMarkdown());
+        Assert.Equal(stored, typed.ToStoredMarkdown(Ct));
+        Assert.Equal(stored, stored.ToStoredMarkdown(Ct));
         Assert.Equal(expected, Render(stored).Replace("\n", string.Empty).Replace(" dir=\"ltr\"", string.Empty).Replace(" dir=\"auto\"", string.Empty));
     }
 
@@ -82,7 +84,7 @@ public sealed class MarkdownRenderingTests
     [InlineData("[ ] no list")]
     [InlineData("```\n- [ ] code\n```")]
     [InlineData("-     - [ ] code")]
-    public void What_is_no_checklist_is_stored_as_written(string typed) => Assert.Equal(typed, typed.ToStoredMarkdown());
+    public void What_is_no_checklist_is_stored_as_written(string typed) => Assert.Equal(typed, typed.ToStoredMarkdown(Ct));
 
     [Fact]
     public void A_script_tag_is_text()

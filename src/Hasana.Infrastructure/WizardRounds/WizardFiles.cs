@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using Hasana.Application.Attachments;
 using Hasana.Domain.Attachments;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.WizardRounds;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.Extensions.Caching.Memory;
@@ -89,7 +88,7 @@ internal sealed class WizardFiles(IAttachmentStorage storage, TimeProvider clock
         try
         {
             using CancellationTokenSource limit = new(READ_LIMIT, clock);
-            string? text = await ReadTextAsync(attachment, limit.Token).WaitAsync(limit.Token);
+            string? text = (await storage.ReadContentAsync(attachment, limit.Token))?.ToText();
             StoredWizardFile read = text is null ? StoredWizardFile.UNREADABLE : Read(text, attachment.Size);
             _kept.Set(attachment.StorageKey!, read, new MemoryCacheEntryOptions { Size = ENTRY_LENGTH + read.Text.Length });
             return read;
@@ -104,14 +103,6 @@ internal sealed class WizardFiles(IAttachmentStorage storage, TimeProvider clock
             _underWay.TryRemove(attachment.StorageKey!, out _);
             _reads.Release();
         }
-    }
-
-    /// <summary>The text of the stored file; null when it is no text.</summary>
-    private async Task<string?> ReadTextAsync(Attachment attachment, CancellationToken cancellationToken)
-    {
-        await using Stream content = await storage.OpenAsync(attachment.StorageKey!, cancellationToken)
-                                     ?? throw new FileNotFoundException($"Wizard rounds: the content of attachment {attachment.Id} is missing from storage.");
-        return (await content.ReadWithinAsync((int)attachment.Size, cancellationToken))?.ToText();
     }
 
     /// <summary>What the moment until which a file counts as failed is kept under.</summary>

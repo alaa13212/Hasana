@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
+using Hasana.Domain.SignIn;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Agents;
@@ -28,6 +29,9 @@ public sealed class AgentAuthorizationCode
     public AgentAccess Access { get; set; }
 
     [StringLength(AgentConnection.MAX_RESOURCE_LENGTH)] public string Resource { get; set; } = string.Empty;
+
+    /// <summary>How the person signed in to the session they approved the client in.</summary>
+    public SignInMethod SignInMethod { get; set; }
 
     public string? EncryptedProviderToken { get; set; }
 

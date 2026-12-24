@@ -1,18 +1,19 @@
-using Hasana.Infrastructure.Highlighting;
-
 namespace Hasana.Infrastructure.RichText;
 
-/// <summary>Turns stored rich text into what a page shows.</summary>
+/// <summary>Turns stored rich text into what a page shows. A text that takes too much work to read, or for which a page with many has no time left, shows as plain text.</summary>
 internal interface IRichText
 {
     /// <summary>The HTML of <paramref name="markdown" />, with every <c>hasana:</c> link showing the current name of its item.</summary>
     Task<string> RenderAsync(string markdown, CancellationToken cancellationToken);
 
+    /// <summary>The HTML of each of <paramref name="texts" /> as <see cref="RenderAsync" /> answers it.</summary>
+    Task<IReadOnlyList<string>> RenderAllAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken);
+
     /// <summary>
     ///     The HTML of a Markdown file as <see cref="RenderAsync" /> writes it; null when it is too tangled, links to too many items or is not
-    ///     ready within <paramref name="time" />.
+    ///     ready within the time of <paramref name="work" />.
     /// </summary>
-    Task<string?> RenderFileAsync(string markdown, TimeBudget time, CancellationToken cancellationToken);
+    Task<string?> RenderFileAsync(string markdown, FileWork work, CancellationToken cancellationToken);
 
     /// <summary>
     ///     <paramref name="before" /> and <paramref name="after" /> as written, with every <c>hasana:</c> link replaced by the current name of
@@ -28,7 +29,7 @@ internal interface IRichText
 
     /// <summary>
     ///     Each of <paramref name="texts" /> as a page shows it: as <see cref="NameForEditingAsync" /> answers, empty unless <paramref name="canEdit" />, and as
-    ///     <see cref="RenderAsync" /> answers.
+    ///     <see cref="RenderAsync" /> answers. The Markdown of one there was no time to read holds no names.
     /// </summary>
     Task<IReadOnlyList<ShownText>> ShowAllAsync(IReadOnlyList<string> texts, bool canEdit, CancellationToken cancellationToken);
 
@@ -36,7 +37,7 @@ internal interface IRichText
     ///     The start of each of <paramref name="texts" /> in plain words, at most <paramref name="length" /> characters, with every
     ///     <c>hasana:</c> link reading as for <see cref="NameForEditingAsync" />.
     /// </summary>
-    Task<IReadOnlyList<string>> ExcerptAsync(IReadOnlyList<string> texts, int length, CancellationToken cancellationToken);
+    Task<IReadOnlyList<string>> ExcerptAsync(IReadOnlyList<ExcerptSource> texts, int length, CancellationToken cancellationToken);
 
     /// <summary>
     ///     <paramref name="markdown" /> as an agent reads it: every <c>hasana:</c> link holds the current name of its item. A link to an item the

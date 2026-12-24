@@ -16,17 +16,22 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Comments;
 
-internal sealed class CommentWriter(HasanaDbContext db, INoticeProducer notices, IMentionFollowing following, IMentionRelating relating, IChangeActor actor, IMarkdownText markdown, TimeProvider clock) : ICommentWriter
+internal sealed class CommentWriter(HasanaDbContext db, ITaskAccess tasks, INoticeProducer notices, IMentionFollowing following, IMentionRelating relating, IChangeActor actor, IMarkdownText markdown, TimeProvider clock) : ICommentWriter
 {
-    public long[] TasksToHold(NewCommentForm form) => [form.TaskId, .. TextLimit.OF_POSTED_COMMENT.Store(form.Body, markdown).Value.Mentions().IdsOf(MentionKind.Task)];
-
-    public async Task<Comment> AddAsync(NewCommentForm form, CancellationToken cancellationToken)
+    public async Task<WrittenComment> ReadAsync(NewCommentForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        await tasks.RequireReadAsync(form.TaskId, cancellationToken);
+        StoredText body = TextLimit.OF_POSTED_COMMENT.Store(form.Body, markdown, cancellationToken);
+        return new WrittenComment(form, body, body.Value.Mentions(cancellationToken));
+    }
+
+    public async Task<Comment> AddAsync(WrittenComment comment, CancellationToken cancellationToken)
+    {
+        (NewCommentForm form, StoredText body, IReadOnlyList<MentionLink> links) = comment;
         Maker maker = actor.RequireMaker();
         Comment added = new() { TaskId = form.TaskId, AuthorId = maker.PersonId, AuthorKind = maker.Kind, CreatedAt = clock.GetUtcNow() };
-        added.Write(TextLimit.OF_POSTED_COMMENT.Store(form.Body, markdown));
-        IReadOnlyList<MentionLink> links = added.Body.Mentions();
+        added.Write(body);
         added.Mentions.AddRange(links.Select(link => link.ToMention()));
         db.Comments.Add(added);
         await AttachAsync(added, form, cancellationToken);

@@ -35,7 +35,7 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
                 To = [change.Source.ToString()],
             });
             organisation.TeamSource = change.Source;
-            await db.SaveChangesAsync(cancellationToken);
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);
@@ -67,7 +67,7 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
             Add(admin, MappingChange(before, existing.Describe(team?.Name)));
         }
 
-        await db.SaveChangesAsync(cancellationToken);
+        await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         return await ReadAsync(cancellationToken);
     }
 
@@ -81,7 +81,7 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
 
         Add(admin, MappingChange(mapping.Describe(mapping.Team?.Name), []));
         db.GroupMappings.Remove(mapping);
-        await db.SaveChangesAsync(cancellationToken);
+        await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         return await ReadAsync(cancellationToken);
     }
 

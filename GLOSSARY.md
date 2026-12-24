@@ -72,7 +72,7 @@ A person's way to sign in with their email and a Hasana password of at least 14 
 _Avoid_: Local account, credentials
 
 **Authenticator code**:
-The six-digit code an authenticator app (TOTP) shows, which a member adds to their password account so that sign-in asks for it after the password; it works once, and removing it takes a current code.
+The six-digit code an authenticator app (TOTP) shows, which a member adds to their password account so that sign-in asks for it after the password; it works once, adding it takes the current password in a session started with one, and removing it takes a current code.
 _Avoid_: 2FA code, MFA token, one-time password
 
 **Authenticator code requirement**:
@@ -82,11 +82,15 @@ An organisation setting that makes every password account add an authenticator c
 A browser's signed-in state for one person; a password session ends after 30 days without use, and every session is re-checked every 30 minutes.
 _Avoid_: Login (for the state; "sign in" is the act)
 
+**Sign-in method**:
+How a session's person signed in: with a password, through the sign-in provider or with an Admin sign-in link. The session keeps it, and so does an Agent connection allowed from that session. A session with no record of it counts as a password one.
+_Avoid_: Authentication type
+
 **Re-check**:
-The silent check every 30 minutes that a session's person is still active and, for a provider session, that the sign-in provider still honours it; a failed re-check ends the session and sends the member to sign-in. There is no idle sign-out.
+The silent check every 30 minutes that a session's person is still active, that password sign-in is not off when the session came from a password and, for a provider session, that the sign-in provider still honours it; a failed re-check ends the session and sends the member to sign-in. There is no idle sign-out.
 
 **Deactivated person**:
-A person a workspace admin turned off: they cannot sign in at once and their sessions end at the next re-check, within 30 minutes; their work and history stay.
+A person a workspace admin turned off: they can no longer sign in or act as a workspace admin from that moment, and their sessions end at the next re-check, within 30 minutes; their work and history stay.
 _Avoid_: Disabled, suspended, deleted, offboarded
 
 **Sign-in provider**:
@@ -94,10 +98,10 @@ The one outside service an organisation may connect so its people sign in to Has
 _Avoid_: SSO, identity provider, IdP
 
 **Admin sign-in link**:
-A one-time link that whoever runs an install prints on the server to sign a workspace admin in when the sign-in provider has failed; it expires unused after an hour.
+A one-time link that whoever runs an install prints on the server to sign a workspace admin in when the sign-in provider has failed; it expires unused after an hour, and the session it starts goes on while password sign-in is off.
 
 **Invite**:
-A workspace admin's email or link that lets one named person create a password account; it expires unused after 7 days.
+A workspace admin's email or link that lets one named person create a password account; it expires unused after 7 days, and none is sent or accepted while password sign-in is off.
 
 ## Teams
 
@@ -419,11 +423,11 @@ The tasks, at most 100, that a person has picked on a List, a Board, My Tasks, a
 _Avoid_: Multi-select, bulk edit, batch
 
 **Rich text**:
-Text with formatting, such as a task's description, written in an editor that shows it formatted, stored as CommonMark Markdown with tables and strikethrough and shown as HTML the server renders; raw HTML in it is shown as text, a checklist becomes a plain list, a code block that names its language shows in colours, and only https, http, mailto and Hasana links stay links (ADR 0012). Each part of it runs right to left when at least 40 percent of its words do, whichever language it starts with. A picture in it is small, medium (unless said otherwise) or full, and an audio file shows as a small player; only a task's description and its Comments take them.
+Text with formatting, such as a task's description, written in an editor that shows it formatted, stored as CommonMark Markdown with tables and strikethrough and shown as HTML the server renders; raw HTML in it is shown as text, as is a table whose short rows would need too many empty cells, a text nested too deep, or so tangled that reading it takes too much work, shows as typed, with only its Mentions and files in place, a checklist becomes a plain list, the first 100 code blocks of a text that name their language show in colours, and only https, http, mailto and Hasana links stay links (ADR 0012). Each part of it runs right to left when at least 40 percent of its words do, whichever language it starts with. A picture in it is small, medium (unless said otherwise) or full, and an audio file shows as a small player; only a task's description and its Comments take them.
 _Avoid_: HTML description, Formatted text
 
 **Mention**:
-A link in Rich text that names a person, task, team or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:team/3`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item the reader may not read, or that no longer exists, shows as a private item of its kind ("Private task"), never as the text written in brackets. A Mention of a person new to a description, a Comment, or the words of a Verdict or Decision makes that person a Follower: when it is posted, or for a description once its writer leaves it. One of a task new to a description or Comment relates that task then too (see Related task). Names are never stored: the text holds only the address, and the editor shows each by its current name, or as "Private task" and the like. A portfolio is a target too (`hasana:portfolio/2`). It is found by typing @, among what the writer may read: before a name is typed, the people on the task and what the writer's Comments mentioned last; then the best match first, with closed tasks last. The menu says when a Mention would let a person into the task. The pasted address of a task, project, team or portfolio the writer may read becomes a Mention too. Clicking one opens the page of its item, a person's being their Person page.
+A link in Rich text that names a person, task, team or project by id (`hasana:person/42`, `hasana:task/118`, `hasana:team/3`, `hasana:project/7`) and shows the item's current name wherever the text is read; one to an item the reader may not read, or that no longer exists, shows as a private item of its kind ("Private task"), never as the text written in brackets. A Mention of a person new to a description, a Comment, or the words of a Verdict or Decision makes that person a Follower: when it is posted, or for a description once its writer leaves it. One of a task new to a description or Comment relates that task then too (see Related task). Names are not stored: the text holds only the address (a text nested too deep or too tangled to read keeps the names typed in links by reference), and the editor shows each by its current name, or as "Private task" and the like. A portfolio is a target too (`hasana:portfolio/2`). It is found by typing @, among what the writer may read: before a name is typed, the people on the task and what the writer's Comments mentioned last; then the best match first, with closed tasks last. The menu says when a Mention would let a person into the task. The pasted address of a task, project, team or portfolio the writer may read becomes a Mention too. Clicking one opens the page of its item, a person's being their Person page.
 _Avoid_: Tag, @-name
 
 **Comment**:
@@ -533,7 +537,7 @@ The program that connects as a person's Agent, known by the address of its metad
 _Avoid_: App, integration
 
 **Agent connection**:
-One person's consent for one Agent client to act as them, either Read only or Read and change. It is re-checked like a session, ends after 30 days without a call, ends with its person's deactivation, and its person or a workspace admin revokes it at once; its person is told of every new one in the Inbox.
+One person's consent for one Agent client to act as them, either Read only or Read and change. It keeps the Sign-in method of the session it was allowed from and is re-checked like that session, so turning password sign-in off ends one that came from a password; it ends after 30 days without a call, ends with its person's deactivation, and its person or a workspace admin revokes it at once; its person is told of every new one in the Inbox.
 _Avoid_: Grant, token
 
 **Attachment**:

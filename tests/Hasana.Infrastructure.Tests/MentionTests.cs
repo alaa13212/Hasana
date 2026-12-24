@@ -5,6 +5,8 @@ namespace Hasana.Infrastructure.Tests;
 
 public sealed class MentionTests
 {
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
     [Fact]
     public void The_mentions_of_a_text_are_its_person_task_and_project_links_in_order_without_repeats()
     {
@@ -15,7 +17,7 @@ public sealed class MentionTests
                 new MentionLink(MentionKind.Person, 42), new MentionLink(MentionKind.Task, 118), new MentionLink(MentionKind.Project, 7),
                 new MentionLink(MentionKind.Team, 3), new MentionLink(MentionKind.Portfolio, 2),
             ],
-            text.Mentions());
+            text.Mentions(Ct));
     }
 
     [Fact]
@@ -23,11 +25,11 @@ public sealed class MentionTests
     {
         const string text = "![a.png](hasana:attachment/9) [p](hasana:person/x) [w](https://example.com) `[c](hasana:person/5)`\n\n```\n[d](hasana:task/6)\n```";
 
-        Assert.Empty(text.Mentions());
+        Assert.Empty(text.Mentions(Ct));
     }
 
     [Fact]
-    public void An_empty_text_has_no_mentions() => Assert.Empty(string.Empty.Mentions());
+    public void An_empty_text_has_no_mentions() => Assert.Empty(string.Empty.Mentions(Ct));
 
     [Theory]
     [InlineData("hasana:person/42", "Person", 42)]

@@ -40,7 +40,7 @@ internal sealed class AgentConnectionService(
     public async Task RevokeAsync(long connectionId, CancellationToken cancellationToken)
     {
         long personId = session.RequirePersonId();
-        bool isAdmin = await db.People.AnyAsync(person => person.Id == personId && person.IsWorkspaceAdmin, cancellationToken);
+        bool isAdmin = await currentPerson.IsWorkspaceAdminAsync(cancellationToken);
         if (!await db.AgentConnections.AnyAsync(connection => connection.Id == connectionId && (isAdmin || connection.PersonId == personId), cancellationToken))
             throw new RefusedException(Refusal.UnknownAgentConnection);
 
