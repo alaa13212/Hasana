@@ -3281,7 +3281,7 @@
         margin-block: -0.35rem -0.65rem;
     }
 
-    /* The heads of a project, a team and a portfolio are one height, so that their tabs stand in one place. */
+    /* The heads of a project, a team, a portfolio and a person are one height, so that their tabs stand in one place. */
     @media (width >= 40rem) {
         .page-head:has(> :is(.name-tile, .avatar-initials)) {
             min-block-size: 3.635rem;

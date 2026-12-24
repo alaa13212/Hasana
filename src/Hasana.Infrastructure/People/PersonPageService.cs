@@ -32,7 +32,7 @@ internal sealed class PersonPageService(
                         ?? throw new RefusedException(Refusal.UnknownPerson);
         List<PersonTeam> teams = await db.TeamMemberships.Where(membership => membership.PersonId == person.Id)
             .OrderBy(membership => membership.Team.Name).ThenBy(membership => membership.TeamId)
-            .Select(membership => new PersonTeam(membership.TeamId, membership.Team.Name))
+            .Select(PersonTeam.FROM_MEMBERSHIP)
             .ToListAsync(cancellationToken);
 
         DateTimeOffset since = clock.GetUtcNow() - MyTaskPlace.COMPLETED_SPAN;
@@ -58,10 +58,12 @@ internal sealed class PersonPageService(
         List<TaskRow> read = await rows.ReadRowsAsync(tasks, today, cancellationToken);
         Dictionary<long, TaskPage> pages = (await db.ReadTaskPagesAsync(scope, tasks, cancellationToken)).ToDictionary(page => page.Id);
         IReadOnlySet<long> changeable = await access.FindChangeableAsync(tasks, cancellationToken);
+        Dictionary<long, int> subtasks = await db.Tasks.Where(scope.Tasks).Where(subtask => tasks.Any(task => task.Id == subtask.ParentId)).GroupBy(subtask => subtask.ParentId!.Value)
+            .Select(siblings => new { ParentId = siblings.Key, Count = siblings.Count() }).ToDictionaryAsync(siblings => siblings.ParentId, siblings => siblings.Count, cancellationToken);
         return read.ToDictionary(row => row.Id, row =>
         {
             TaskPage? page = pages.GetValueOrDefault(row.Id);
-            return PersonTaskRow.From(row, new PersonTaskReadout(page?.PageProjectId, page?.PageProjectName, changeable.Contains(row.Id)));
+            return PersonTaskRow.From(row, new PersonTaskReadout(page?.PageProjectId, page?.PageProjectName, changeable.Contains(row.Id), subtasks.GetValueOrDefault(row.Id)));
         });
     }
 }

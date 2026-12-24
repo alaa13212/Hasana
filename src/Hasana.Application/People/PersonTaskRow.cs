@@ -9,5 +9,5 @@ namespace Hasana.Application.People;
 public sealed record PersonTaskRow(TaskRow Task, long? ProjectId, string? ProjectName, bool CanChange)
 {
     /// <summary>The row of <paramref name="task" /> with what <paramref name="readout" /> read beside it.</summary>
-    public static PersonTaskRow From(TaskRow task, PersonTaskReadout readout) => new(task, readout.ProjectId, readout.ProjectName, readout.CanChange);
+    public static PersonTaskRow From(TaskRow task, PersonTaskReadout readout) => new(task.Counting(readout.SubtaskCount), readout.ProjectId, readout.ProjectName, readout.CanChange);
 }

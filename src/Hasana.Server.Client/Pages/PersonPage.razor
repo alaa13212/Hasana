@@ -75,7 +75,7 @@ else
                 }
                 @if (shown.Groups.Count == 0)
                 {
-                    <EmptyLine Id="no-open-tasks" Text="@Localizer[IsFiltered ? "NoFilterResults" : "NoOpenTasksToShow"]" Action="@(IsFiltered ? ClearFilter : null)"/>
+                    <EmptyLine Id="no-open-tasks" Text="@Localizer[IsFiltered && shown.CompletedThisWeek.Count == 0 ? "NoFilterResults" : "NoOpenTasksToShow"]" Action="@(IsFiltered ? ClearFilter : null)"/>
                 }
                 @if (IsBoard)
                 {

@@ -125,6 +125,18 @@ public sealed class PersonPageTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_task_read_through_one_subtask_counts_no_others()
+    {
+        long parent = await _mona.QuickAddOwnAsync(_secret, "Hidden");
+        long shared = await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Shared" }, Ct);
+        await _mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Not shared" }, Ct);
+        await _mona.DescribeAsync(shared, $"Ask [](hasana:person/{_omar.Id})");
+
+        Assert.Equal(1, Assert.Single((await PageAsync(_omar)).Groups[0].Rows).Task.SubtaskCount);
+        Assert.Equal(2, Assert.Single((await PageAsync(_huda)).Groups[0].Rows).Task.SubtaskCount);
+    }
+
+    [Fact]
     public async Task The_page_keeps_neither_the_persons_own_order_and_sections_nor_the_reviews_and_decisions_they_owe()
     {
         long first = await _mona.QuickAddOwnAsync(_project, "First");

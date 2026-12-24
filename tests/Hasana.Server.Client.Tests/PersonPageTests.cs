@@ -146,6 +146,19 @@ public sealed class PersonPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_filter_that_matches_closed_tasks_alone_says_that_none_is_open()
+    {
+        UseLanguage("en");
+        Answer(PAGE with { Groups = [] });
+        Navigation.NavigateTo("/people/7".WithFilter(FilterAddress.Write(ReadyFilters.Of(ReadyFilter.Late))));
+
+        IRenderedComponent<PersonPage> page = Show();
+
+        Assert.StartsWith("No open tasks to show.", page.Find("#no-open-tasks").TextContent.Trim());
+        Assert.Equal([31L], Shown(page));
+    }
+
+    [Fact]
     public void A_filter_opens_the_fold_of_closed_tasks_by_itself()
     {
         UseLanguage("en");
