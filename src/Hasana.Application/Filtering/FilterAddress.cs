@@ -37,7 +37,7 @@ public static class FilterAddress
         }
     }
 
-    /// <summary>Keeps <see cref="FilterCondition.IsUnavailable" /> and <see cref="FilterCondition.GoneOptions" /> out of an address: only the server says what is gone.</summary>
+    /// <summary>Keeps <see cref="FilterCondition.IsUnavailable" /> and <see cref="FilterCondition.GoneOptions" /> out of an address: only the server says what is unavailable.</summary>
     private static void LeaveOutWhatIsGone(JsonTypeInfo info)
     {
         if (info.Type != typeof(FilterCondition))

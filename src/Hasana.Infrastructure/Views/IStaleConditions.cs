@@ -4,7 +4,7 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Views;
 
-/// <summary>Finds the conditions of a filter that name something that is gone.</summary>
+/// <summary>Finds the conditions of a filter that name something that is gone or that its reader may not read.</summary>
 internal interface IStaleConditions
 {
     /// <summary>

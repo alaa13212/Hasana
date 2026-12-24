@@ -114,13 +114,24 @@ public sealed class RuleConditionTests(PostgresContainer postgres) : RuleFinishe
     }
 
     [Fact]
-    public async Task The_count_answers_a_condition_naming_what_the_asker_may_not_read_as_one_naming_what_does_not_exist()
+    public async Task There_is_no_count_when_a_condition_names_what_the_asker_may_not_read_or_what_does_not_exist()
     {
         long hidden = await Cast.Lina.CreateProjectAsync("Secret launch", (Cast.StudioId, ItemVisibility.Private));
         await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Poster");
 
-        foreach (long project in new[] { hidden, TestWorkspace.UNKNOWN_ID })
-            Assert.Equal(0, await CountAsync(Of(new FilterCondition { Field = FilterField.Project, Operator = FilterOperator.IsNot, Values = [$"{project}"] }), false));
+        long open = await Cast.Mona.CreateProjectAsync("Open launch", Cast.ArtId);
+
+        foreach (FilterOperator compared in new[] { FilterOperator.Is, FilterOperator.IsNot })
+        {
+            foreach (long project in new[] { hidden, TestWorkspace.UNKNOWN_ID })
+            {
+                FilterCondition condition = new() { Field = FilterField.Project, Operator = compared, Values = [$"{project}"] };
+                Assert.Null(await CountAsync(Of(condition), false));
+                Assert.Null(await CountAsync(new FilterGroup { IsAny = true, Conditions = [Named("Poster")], Groups = [Of(condition)] }, false));
+            }
+        }
+
+        Assert.Equal(1, await CountAsync(Of(new FilterCondition { Field = FilterField.Project, Operator = FilterOperator.IsNot, Values = [$"{open}"] }), false));
     }
 
     [Fact]
@@ -254,8 +265,8 @@ public sealed class RuleConditionTests(PostgresContainer postgres) : RuleFinishe
 
     private async Task<IReadOnlyList<RuleRunView>> RunsAsync(long ruleId) => (await Rules.Of(Cast.Mona).GetRunsAsync(new RuleRunsQuery { RuleId = ruleId }, Ct)).Runs;
 
-    private Task<int> CountAsync(FilterGroup? conditions, bool canRunOnSubtasks) =>
-        Rules.Of(Cast.Mona).CountMatchesAsync(new RuleMatchForm { ProjectId = Cast.ProjectId, Conditions = conditions, CanRunOnSubtasks = canRunOnSubtasks }, Ct);
+    private async Task<int?> CountAsync(FilterGroup? conditions, bool canRunOnSubtasks) =>
+        (await Rules.Of(Cast.Mona).CountMatchesAsync(new RuleMatchForm { ProjectId = Cast.ProjectId, Conditions = conditions, CanRunOnSubtasks = canRunOnSubtasks }, Ct)).Count;
 
     private Task<long> AddSubtaskAsync(long parentId, string name) => Cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parentId, Name = name }, Ct);
 

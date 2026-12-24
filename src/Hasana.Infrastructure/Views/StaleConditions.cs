@@ -146,13 +146,13 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
         public CustomFieldKind Kind { get; init; }
     }
 
-    /// <summary>What a filter may name: the ids of the things there are of a type, and the Custom fields.</summary>
+    /// <summary>What a condition may name and stay unmarked: the ids of the things of a type, and the Custom fields.</summary>
     private readonly record struct Holders(Func<FilterValueType, IQueryable<long>> IdsOf, IQueryable<HeldField> Fields)
     {
         /// <summary>The Custom fields a condition may keep the id of; null where it goes by name alone.</summary>
         public IQueryable<CustomField>? Followed { get; init; }
     }
 
-    /// <summary>What still exists: the ids of each kind of thing and the Custom fields.</summary>
+    /// <summary>What the conditions name that is neither gone nor left out: the ids of each kind of thing, and the Custom fields.</summary>
     private readonly record struct Live(Dictionary<FilterValueType, HashSet<long>> Ids, HashSet<FieldKey> Fields);
 }

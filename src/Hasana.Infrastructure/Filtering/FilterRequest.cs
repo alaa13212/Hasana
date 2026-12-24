@@ -10,6 +10,6 @@ internal readonly record struct FilterRequest(FilterGroup? Filter, ReadScope Sco
     /// <summary>The organisation's working calendar, when it was read already; null to have it read.</summary>
     public WorkingCalendar? Calendar { get; init; }
 
-    /// <summary>Whether a Rule asks: a condition naming what its Actor may not read is then kept and only one naming something gone is marked.</summary>
-    public bool IsOfRule { get; init; }
+    /// <summary>Whether <see cref="Views.IStaleConditions" /> marked the conditions already; false to have those marked that name something gone or that <c>Scope</c> may not read.</summary>
+    public bool IsMarked { get; init; }
 }

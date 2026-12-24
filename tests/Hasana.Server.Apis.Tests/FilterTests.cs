@@ -119,7 +119,7 @@ public sealed class FilterTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_private_projects_fields_are_not_offered_or_matched_for_someone_who_cannot_read_it()
+    public async Task A_private_projects_fields_are_not_offered_and_a_condition_on_one_narrows_nothing_for_someone_who_cannot_read_it()
     {
         long secret = await _lead.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
         long outsiderTeam = await _workspace.CreateTeamAsync("Audio");
@@ -130,10 +130,32 @@ public sealed class FilterTests(PostgresContainer postgres) : IAsyncLifetime
         await SetOptionAsync(task, (secret, field, "Dark"));
         FilterCondition mood = new() { Field = FilterField.CustomField, Operator = FilterOperator.Is, CustomName = "Mood", CustomKind = CustomFieldKind.Dropdown, Values = ["Dark"] };
 
+        long plain = await TaskOfAsync(_mona, "Plain");
+
         Assert.Empty((await Filters(outsider).GetChoicesAsync(null, Ct)).Fields);
-        Assert.Equal([task], await FindAsync(outsider, All(mood)));
+        Assert.Equal(Sorted(task, plain), await FindAsync(outsider, All(mood)));
         Assert.DoesNotContain("Secret", JsonSerializer.Serialize(await Search(outsider).SearchAsync(new SearchForm { Where = All(mood) }, Ct)));
         Assert.Equal([task], await FindAsync(_mona, All(mood)));
+    }
+
+    [Fact]
+    public async Task One_value_that_is_gone_or_that_the_reader_may_not_read_makes_the_whole_condition_narrow_nothing()
+    {
+        long secret = await _lead.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
+        TestWorkspace.Member outsider = await _workspace.AddPersonToAsync("Omar Aziz", (await _workspace.CreateTeamAsync("Audio"), TeamRole.Member));
+        long here = await TaskOfAsync(_mona, "Here");
+        long elsewhere = await _mona.QuickAddAsync(await _mona.CreateProjectAsync("Other", _art), "Elsewhere");
+
+        foreach (long unavailable in new[] { secret, TestWorkspace.UNKNOWN_ID })
+        {
+            foreach (FilterOperator compared in new[] { FilterOperator.Is, FilterOperator.IsNot })
+            {
+                FilterCondition either = new() { Field = FilterField.Project, Operator = compared, Values = [$"{_project}", $"{unavailable}"] };
+                Assert.Equal(Sorted(here, elsewhere), await FindAsync(outsider, All(either)));
+            }
+        }
+
+        Assert.Equal([here], await FindAsync(_lead, All(new FilterCondition { Field = FilterField.Project, Operator = FilterOperator.Is, Values = [$"{_project}", $"{secret}"] })));
     }
 
     [Fact]

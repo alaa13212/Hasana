@@ -101,10 +101,10 @@ internal sealed class RuleService(
         return new SavedRule(saved!.Id, saved.Version);
     }
 
-    public async Task<int> CountMatchesAsync(RuleMatchForm form, CancellationToken cancellationToken)
+    public async Task<RuleMatches> CountMatchesAsync(RuleMatchForm form, CancellationToken cancellationToken)
     {
         await RequireChangeAsync(form.ProjectId, cancellationToken);
-        return await conditions.CountOpenAsync(new ConditionsWanted(form.ProjectId, form.Conditions, form.CanRunOnSubtasks), cancellationToken);
+        return new RuleMatches(await conditions.CountOpenAsync(new ConditionsWanted(form.ProjectId, form.Conditions, form.CanRunOnSubtasks), cancellationToken));
     }
 
     public async Task<RuleRunList> GetRunsAsync(RuleRunsQuery query, CancellationToken cancellationToken)

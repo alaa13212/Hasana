@@ -17,7 +17,7 @@ public static class RuleFilter
     public static bool IsSame(FilterGroup? one, FilterGroup? other) =>
         TextByName(one) == TextByName(other) && (one is null || other is null || one.AllConditions().Zip(other.AllConditions()).All(pair => IsSameField(pair.First, pair.Second)));
 
-    /// <summary>Whether <paramref name="condition" /> names something that is gone, or a Custom field whose id it does not keep.</summary>
+    /// <summary>Whether <paramref name="condition" /> is marked <see cref="FilterCondition.IsUnavailable" />, or is on a Custom field whose id it does not keep.</summary>
     public static bool IsGone(FilterCondition condition) => condition.IsUnavailable || condition is { Field: FilterField.CustomField, FieldId: null };
 
     /// <summary>Whether no condition of <paramref name="conditions" /> misses what it compares with, and no group is empty.</summary>

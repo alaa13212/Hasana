@@ -8,7 +8,7 @@ public interface ISavedViewService
 {
     /// <summary>
     ///     The default of a page and whether the caller may save it. A condition of the default naming something that is gone, such as a
-    ///     Custom field taken off the list, a removed Tag or section or a deactivated person, comes back unavailable and narrows nothing.
+    ///     Custom field taken off the list, a removed Tag or section or a deactivated person, or that the caller may not read, comes back unavailable and narrows nothing.
     ///     Refuses with <see cref="Refusal.InvalidSavedViewTarget" />, <see cref="Refusal.UnknownProject" /> or <see cref="Refusal.UnknownTeam" />.
     /// </summary>
     Task<PageDefault> GetDefaultAsync(SavedViewTarget target, CancellationToken cancellationToken);
