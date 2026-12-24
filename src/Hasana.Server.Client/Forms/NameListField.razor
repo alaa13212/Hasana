@@ -16,6 +16,7 @@
                     <DragHandle Id="@HandleId(index)" Name="@RowLabel(index + 1)" OnNudged="places => NudgeAsync(index, places)"/>
                     <input id="@RowId(index)" class="input min-w-0 flex-1" dir="auto" maxlength="@MaxLength" value="@NameOf(Value[index])"
                            aria-label="@RowLabel(index + 1)" @onchange="change => RenameAsync(index, change)"/>
+                    @RowEnd?.Invoke(index)
                     @if (CanRemove?.Invoke(Value[index]) != false)
                     {
                         <button id="@($"{RowId(index)}-remove")" type="button" class="btn btn-square btn-ghost btn-sm" aria-label="@Localizer["Remove"]"
@@ -75,6 +76,10 @@
     /// <summary>Whether a row can be taken out; null when every row can.</summary>
     [Parameter]
     public Func<TItem, bool>? CanRemove { get; set; }
+
+    /// <summary>What follows the name in the row at a place, counting from 0; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment<int>? RowEnd { get; set; }
 
     /// <summary>The words on the button that adds a row.</summary>
     [Parameter, EditorRequired]

@@ -150,7 +150,7 @@ public sealed class FormChoiceTests(PostgresContainer postgres) : FormTestsBase(
         await RefusedAsync(Refusal.InvalidFormQuestions, content =>
         {
             content.Questions.Add(FormCast.Question(FormQuestionKind.Files, "Pictures?"));
-            content.Questions[^1].Fills = FormAnswerPlace.Description;
+            content.Questions[^1].Fills = FormAnswerPlace.Unlinked;
         });
 
         await Forms.ChangeAsync(id, Choice(Names(100)));

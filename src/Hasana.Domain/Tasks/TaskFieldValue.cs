@@ -29,6 +29,9 @@ public sealed class TaskFieldValue : ITaskScoped, ISearchable, IFieldAnswer
 
     public CustomFieldOption? Option { get; set; }
 
+    /// <summary>The value <paramref name="answer" /> gives the Custom field with <paramref name="customFieldId" />, on no task yet.</summary>
+    public static TaskFieldValue From(long customFieldId, FieldAnswer answer) => new() { CustomFieldId = customFieldId, Text = answer.Text, Number = answer.Number, OptionId = answer.OptionId };
+
     /// <summary>Folds the text into <see cref="SearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Text);
 }

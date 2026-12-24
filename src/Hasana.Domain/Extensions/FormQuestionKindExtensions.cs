@@ -12,6 +12,19 @@ public static class FormQuestionKindExtensions
     /// <summary>Whether the editor of the Form writes the options.</summary>
     public static bool HasWordedOptions(this FormQuestionKind kind) => kind is FormQuestionKind.SingleChoice or FormQuestionKind.MultipleChoice;
 
+    /// <summary>The kind of Custom field an answer of <paramref name="kind" /> can fill; null for none.</summary>
+    public static CustomFieldKind? FieldKind(this FormQuestionKind kind) => kind switch
+    {
+        FormQuestionKind.ShortText => CustomFieldKind.Text,
+        FormQuestionKind.Number => CustomFieldKind.Number,
+        FormQuestionKind.SingleChoice or FormQuestionKind.YesNo => CustomFieldKind.Dropdown,
+        _ => null,
+    };
+
+    /// <summary>Whether an answer may be a part of the task's name.</summary>
+    public static bool CanNameTask(this FormQuestionKind kind) =>
+        kind is FormQuestionKind.ShortText or FormQuestionKind.Number or FormQuestionKind.SingleChoice or FormQuestionKind.YesNo or FormQuestionKind.Date;
+
     /// <summary>The most characters any answer of <paramref name="kind" /> may have; 0 for a kind not answered in text.</summary>
     public static int TextRoom(this FormQuestionKind kind) => kind switch
     {

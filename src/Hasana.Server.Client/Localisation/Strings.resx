@@ -6988,7 +6988,7 @@
     <value>Fills</value>
   </data>
   <data name="FormAnswerPlaceDescription" xml:space="preserve">
-    <value>Description</value>
+    <value>Description, at the top</value>
   </data>
   <data name="FormAnswerPlaceName" xml:space="preserve">
     <value>Name of the task</value>
@@ -7093,7 +7093,7 @@
     <value>A form can have at most 100 questions and headings.</value>
   </data>
   <data name="RefusalInvalidFormQuestions" xml:space="preserve">
-    <value>A form needs one required short question that names the task, and at most one that sets the Requested date.</value>
+    <value>A form needs one required short question that names the task, or a name put together from its answers, and at most one question that sets the Requested date.</value>
   </data>
   <data name="RefusalMissingQuestionLabel" xml:space="preserve">
     <value>Write the words, up to 500 characters.</value>
@@ -8528,5 +8528,95 @@
   </data>
   <data name="LikedByAndMoreOther" xml:space="preserve">
     <value>Liked by {0} and {1} more</value>
+  </data>
+  <data name="FormAnswerPlaceUnlinked" xml:space="preserve">
+    <value>Description, under its question</value>
+  </data>
+  <data name="FormAnswerPlaceCustomField" xml:space="preserve">
+    <value>Custom field</value>
+  </data>
+  <data name="AnswerFillsField" xml:space="preserve">
+    <value>Field: {0}</value>
+  </data>
+  <data name="AnswerFillsMissingField" xml:space="preserve">
+    <value>Field: {0} (off the project's list)</value>
+  </data>
+  <data name="AnswerAddsTags" xml:space="preserve">
+    <value>Adds tags</value>
+  </data>
+  <data name="FieldIsMissing" xml:space="preserve">
+    <value>A field is missing</value>
+  </data>
+  <data name="MissingFieldExplained" xml:space="preserve">
+    <value>“{0}” is off the project's list, so the answers go into the description. Put the field back on the list, or choose something else to fill.</value>
+  </data>
+  <data name="OptionsOfField" xml:space="preserve">
+    <value>The options are those of the field “{0}”. Change them on the project's Custom fields.</value>
+  </data>
+  <data name="FieldOptionForYes" xml:space="preserve">
+    <value>Yes sets</value>
+  </data>
+  <data name="FieldOptionForNo" xml:space="preserve">
+    <value>No sets</value>
+  </data>
+  <data name="ChooseFieldOption" xml:space="preserve">
+    <value>Choose an option</value>
+  </data>
+  <data name="RefusalMissingFieldOption" xml:space="preserve">
+    <value>Choose the field's option for yes and the one for no.</value>
+  </data>
+  <data name="NewFieldFromQuestion" xml:space="preserve">
+    <value>New field from this question</value>
+  </data>
+  <data name="TagOfOption" xml:space="preserve">
+    <value>Tag that “{0}” adds</value>
+  </data>
+  <data name="NoTagAdded" xml:space="preserve">
+    <value>No tag</value>
+  </data>
+  <data name="TagOffList" xml:space="preserve">
+    <value>{0} (off the project's list)</value>
+  </data>
+  <data name="AskForIt" xml:space="preserve">
+    <value>Ask for it</value>
+  </data>
+  <data name="AskForPlace" xml:space="preserve">
+    <value>Ask for it: {0}</value>
+  </data>
+  <data name="FirstAnswerFills" xml:space="preserve">
+    <value>The first of these that is answered fills it. The others are written into the description.</value>
+  </data>
+  <data name="PrivateAnswersWritten" xml:space="preserve">
+    <value>This project is Private, so answers that fill a field are written here too, where the sender can read them.</value>
+  </data>
+  <data name="TaskNameComesFrom" xml:space="preserve">
+    <value>Name of the task comes from</value>
+  </data>
+  <data name="NamedByQuestion" xml:space="preserve">
+    <value>A required question</value>
+  </data>
+  <data name="NamedByPattern" xml:space="preserve">
+    <value>Several answers put together</value>
+  </data>
+  <data name="NamedByThisQuestion" xml:space="preserve">
+    <value>The answer to “{0}” names the task.</value>
+  </data>
+  <data name="NameParts" xml:space="preserve">
+    <value>Parts of the name</value>
+  </data>
+  <data name="AddNamePart" xml:space="preserve">
+    <value>Add a part</value>
+  </data>
+  <data name="NamePartSender" xml:space="preserve">
+    <value>Sender's name</value>
+  </data>
+  <data name="NamePartsHint" xml:space="preserve">
+    <value>Empty parts are left out. When nothing is left, the name of the form is used.</value>
+  </data>
+  <data name="ChangeTaskName" xml:space="preserve">
+    <value>Change how it is named</value>
+  </data>
+  <data name="RemoveNamePart" xml:space="preserve">
+    <value>Take “{0}” out of the name</value>
   </data>
 </root>

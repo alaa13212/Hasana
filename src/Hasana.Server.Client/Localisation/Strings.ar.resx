@@ -6988,7 +6988,7 @@
     <value>يملأ</value>
   </data>
   <data name="FormAnswerPlaceDescription" xml:space="preserve">
-    <value>الوصف</value>
+    <value>الوصف، في أعلاه</value>
   </data>
   <data name="FormAnswerPlaceName" xml:space="preserve">
     <value>اسم المهمة</value>
@@ -7093,7 +7093,7 @@
     <value>لا يزيد النموذج على 100 سؤال وعنوان.</value>
   </data>
   <data name="RefusalInvalidFormQuestions" xml:space="preserve">
-    <value>يحتاج النموذج إلى سؤال قصير مطلوب واحد يسمّي المهمة، وسؤال واحد على الأكثر يحدد التاريخ المطلوب.</value>
+    <value>يحتاج النموذج إلى سؤال قصير مطلوب واحد يسمّي المهمة، أو اسم مركّب من إجاباته، وسؤال واحد على الأكثر يحدد التاريخ المطلوب.</value>
   </data>
   <data name="RefusalMissingQuestionLabel" xml:space="preserve">
     <value>اكتب النص في حدود 500 حرف.</value>
@@ -8528,5 +8528,95 @@
   </data>
   <data name="LikedByAndMoreOther" xml:space="preserve">
     <value>نال إعجاب {0} و{1} شخص آخر</value>
+  </data>
+  <data name="FormAnswerPlaceUnlinked" xml:space="preserve">
+    <value>الوصف، تحت سؤالها</value>
+  </data>
+  <data name="FormAnswerPlaceCustomField" xml:space="preserve">
+    <value>حقل مخصص</value>
+  </data>
+  <data name="AnswerFillsField" xml:space="preserve">
+    <value>الحقل: {0}</value>
+  </data>
+  <data name="AnswerFillsMissingField" xml:space="preserve">
+    <value>الحقل: {0} (ليس في قائمة المشروع)</value>
+  </data>
+  <data name="AnswerAddsTags" xml:space="preserve">
+    <value>يضيف وسومًا</value>
+  </data>
+  <data name="FieldIsMissing" xml:space="preserve">
+    <value>حقل مفقود</value>
+  </data>
+  <data name="MissingFieldExplained" xml:space="preserve">
+    <value>«{0}» ليس في قائمة المشروع، لذا تُكتب الإجابات في الوصف. أعد الحقل إلى القائمة، أو اختر شيئًا آخر تملؤه الإجابة.</value>
+  </data>
+  <data name="OptionsOfField" xml:space="preserve">
+    <value>هذه خيارات الحقل «{0}». غيّرها من الحقول المخصصة للمشروع.</value>
+  </data>
+  <data name="FieldOptionForYes" xml:space="preserve">
+    <value>«نعم» تختار</value>
+  </data>
+  <data name="FieldOptionForNo" xml:space="preserve">
+    <value>«لا» تختار</value>
+  </data>
+  <data name="ChooseFieldOption" xml:space="preserve">
+    <value>اختر خيارًا</value>
+  </data>
+  <data name="RefusalMissingFieldOption" xml:space="preserve">
+    <value>اختر خيار الحقل لإجابة «نعم» وخياره لإجابة «لا».</value>
+  </data>
+  <data name="NewFieldFromQuestion" xml:space="preserve">
+    <value>حقل جديد من هذا السؤال</value>
+  </data>
+  <data name="TagOfOption" xml:space="preserve">
+    <value>الوسم الذي يضيفه «{0}»</value>
+  </data>
+  <data name="NoTagAdded" xml:space="preserve">
+    <value>بلا وسم</value>
+  </data>
+  <data name="TagOffList" xml:space="preserve">
+    <value>{0} (ليس في قائمة المشروع)</value>
+  </data>
+  <data name="AskForIt" xml:space="preserve">
+    <value>اسأل عنه</value>
+  </data>
+  <data name="AskForPlace" xml:space="preserve">
+    <value>اسأل عنه: {0}</value>
+  </data>
+  <data name="FirstAnswerFills" xml:space="preserve">
+    <value>تملؤه أول إجابة من هذه الأسئلة، وتُكتب البقية في الوصف.</value>
+  </data>
+  <data name="PrivateAnswersWritten" xml:space="preserve">
+    <value>هذا المشروع خاص، لذا تُكتب هنا أيضًا الإجابات التي تملأ حقلًا، ليتمكن المرسل من قراءتها.</value>
+  </data>
+  <data name="TaskNameComesFrom" xml:space="preserve">
+    <value>يأتي اسم المهمة من</value>
+  </data>
+  <data name="NamedByQuestion" xml:space="preserve">
+    <value>سؤال مطلوب</value>
+  </data>
+  <data name="NamedByPattern" xml:space="preserve">
+    <value>عدة إجابات معًا</value>
+  </data>
+  <data name="NamedByThisQuestion" xml:space="preserve">
+    <value>إجابة «{0}» هي اسم المهمة.</value>
+  </data>
+  <data name="NameParts" xml:space="preserve">
+    <value>أجزاء الاسم</value>
+  </data>
+  <data name="AddNamePart" xml:space="preserve">
+    <value>أضف جزءًا</value>
+  </data>
+  <data name="NamePartSender" xml:space="preserve">
+    <value>اسم المرسل</value>
+  </data>
+  <data name="NamePartsHint" xml:space="preserve">
+    <value>تُحذف الأجزاء الفارغة. وإن لم يبقَ شيء، يُستخدم اسم النموذج.</value>
+  </data>
+  <data name="ChangeTaskName" xml:space="preserve">
+    <value>غيّر طريقة التسمية</value>
+  </data>
+  <data name="RemoveNamePart" xml:space="preserve">
+    <value>أزل «{0}» من الاسم</value>
   </data>
 </root>

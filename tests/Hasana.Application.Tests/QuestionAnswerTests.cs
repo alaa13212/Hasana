@@ -40,5 +40,5 @@ public sealed class QuestionAnswerTests
     }
 
     private static QuestionAnswer Answer(FormQuestionKind kind) =>
-        new(new FormQuestionView(1, kind, FormAnswerPlace.Description, "Why?", string.Empty, IsRequired: false) { Limits = new FormAnswerLimits { MaxCharacters = 10 } }, new DateOnly(2026, 12, 24));
+        new(new FormQuestionView(1, kind, FormAnswerPlace.Unlinked, "Why?", string.Empty, IsRequired: false) { Limits = new FormAnswerLimits { MaxCharacters = 10 } }, new DateOnly(2026, 12, 24));
 }

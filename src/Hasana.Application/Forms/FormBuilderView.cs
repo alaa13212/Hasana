@@ -9,10 +9,29 @@ namespace Hasana.Application.Forms;
 public sealed record FormBuilderView(long Id, FormProject Project, string Name, string Introduction, string AfterSending, bool IsOpen, IReadOnlyList<FormQuestionView> Questions,
     string RequestedDateQuestion)
 {
+    /// <summary>The words the question that names the task starts with.</summary>
+    public string NameQuestion { get; init; } = string.Empty;
+
+    /// <summary>Whether tasks are named by <see cref="NameParts" /> instead of by a question.</summary>
+    public bool IsNamedByPattern { get; init; }
+
+    /// <summary>The parts of the name of a Form named by them, in their order.</summary>
+    public IReadOnlyList<FormNamePartView> NameParts { get; init; } = [];
+
+    /// <summary>What the project has for answers to fill.</summary>
+    public FormTaskPlaces Places { get; init; } = FormTaskPlaces.NONE;
+
     /// <summary>The Form of <paramref name="readout" />, read with its project and team.</summary>
     public static FormBuilderView From(FormBuilderReadout readout)
     {
         Form form = readout.Form;
-        return new FormBuilderView(form.Id, FormProject.From(form.Project), form.Name, readout.Introduction, form.AfterSending, form.IsOpen, FormQuestionView.ListOf(form), readout.RequestedDateQuestion);
+        return new FormBuilderView(form.Id, FormProject.From(form.Project), form.Name, readout.Introduction, form.AfterSending, form.IsOpen, FormQuestionView.LinkedListOf(form),
+            readout.Words.RequestedDateQuestion)
+        {
+            NameQuestion = readout.Words.NameQuestion,
+            IsNamedByPattern = form.IsNamedByPattern,
+            NameParts = FormNamePartView.ListOf(form),
+            Places = readout.Places,
+        };
     }
 }

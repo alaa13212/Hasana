@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224092854_AddOpenedReports";
+    public override string LastMigrationId => "20261224092937_LinkFormAnswers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -840,6 +840,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20000)")
                     .HasColumnName("introduction");
 
+                b.Property<bool>("IsNamedByPattern")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_named_by_pattern");
+
                 b.Property<bool>("IsOpen")
                     .HasColumnType("boolean")
                     .HasColumnName("is_open");
@@ -905,6 +909,45 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("form_made_tasks");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Forms.FormNamePart", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("FormId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("form_id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("kind");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.Property<long?>("QuestionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("question_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_form_name_parts");
+
+                b.HasIndex("FormId")
+                    .HasDatabaseName("ix_form_name_parts_form_id");
+
+                b.HasIndex("QuestionId")
+                    .HasDatabaseName("ix_form_name_parts_question_id");
+
+                b.ToTable("form_name_parts");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Forms.FormOption", b =>
             {
                 var id = b.Property<long>("Id")
@@ -913,6 +956,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("id");
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long?>("FieldOptionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("field_option_id");
 
                 b.Property<bool?>("IsYes")
                     .HasColumnType("boolean")
@@ -932,11 +979,21 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("question_id");
 
+                b.Property<long?>("TagId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("tag_id");
+
                 b.HasKey("Id")
                     .HasName("pk_form_options");
 
+                b.HasIndex("FieldOptionId")
+                    .HasDatabaseName("ix_form_options_field_option_id");
+
                 b.HasIndex("QuestionId")
                     .HasDatabaseName("ix_form_options_question_id");
+
+                b.HasIndex("TagId")
+                    .HasDatabaseName("ix_form_options_tag_id");
 
                 b.ToTable("form_options");
             });
@@ -949,6 +1006,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("id");
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long?>("CustomFieldId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("custom_field_id");
 
                 b.Property<string>("Fills")
                     .IsRequired()
@@ -1004,6 +1065,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_form_questions");
+
+                b.HasIndex("CustomFieldId")
+                    .HasDatabaseName("ix_form_questions_custom_field_id");
 
                 b.HasIndex("FormId", "Position")
                     .HasDatabaseName("ix_form_questions_form_id_position");
@@ -5814,6 +5878,25 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("due_date_pauses");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.FormerProjectTag", b =>
+            {
+                b.Property<long>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<long>("TagId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("tag_id");
+
+                b.HasKey("ProjectId", "TagId")
+                    .HasName("pk_former_project_tags");
+
+                b.HasIndex("TagId")
+                    .HasDatabaseName("ix_former_project_tags_tag_id");
+
+                b.ToTable("former_project_tags");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.HandOff", b =>
             {
                 var id = b.Property<long>("Id")
@@ -7338,8 +7421,34 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Task");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Forms.FormNamePart", b =>
+            {
+                b.HasOne("Hasana.Domain.Forms.Form", "Form")
+                    .WithMany("NameParts")
+                    .HasForeignKey("FormId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_form_name_parts_forms_form_id");
+
+                b.HasOne("Hasana.Domain.Forms.FormQuestion", "Question")
+                    .WithMany()
+                    .HasForeignKey("QuestionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_form_name_parts_form_questions_question_id");
+
+                b.Navigation("Form");
+
+                b.Navigation("Question");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Forms.FormOption", b =>
             {
+                b.HasOne("Hasana.Domain.Tasks.CustomFieldOption", "FieldOption")
+                    .WithMany()
+                    .HasForeignKey("FieldOptionId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_form_options_custom_field_options_field_option_id");
+
                 b.HasOne("Hasana.Domain.Forms.FormQuestion", "Question")
                     .WithMany("Options")
                     .HasForeignKey("QuestionId")
@@ -7347,17 +7456,35 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_form_options_form_questions_question_id");
 
+                b.HasOne("Hasana.Domain.Tasks.Tag", "Tag")
+                    .WithMany()
+                    .HasForeignKey("TagId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_form_options_tags_tag_id");
+
+                b.Navigation("FieldOption");
+
                 b.Navigation("Question");
+
+                b.Navigation("Tag");
             });
 
         modelBuilder.Entity("Hasana.Domain.Forms.FormQuestion", b =>
             {
+                b.HasOne("Hasana.Domain.Tasks.CustomField", "CustomField")
+                    .WithMany()
+                    .HasForeignKey("CustomFieldId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_form_questions_custom_fields_custom_field_id");
+
                 b.HasOne("Hasana.Domain.Forms.Form", "Form")
                     .WithMany("Questions")
                     .HasForeignKey("FormId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_form_questions_forms_form_id");
+
+                b.Navigation("CustomField");
 
                 b.Navigation("Form");
             });
@@ -9054,6 +9181,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Task");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.FormerProjectTag", b =>
+            {
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_former_project_tags_projects_project_id");
+
+                b.HasOne("Hasana.Domain.Tasks.Tag", "Tag")
+                    .WithMany("FormerListings")
+                    .HasForeignKey("TagId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_former_project_tags_tags_tag_id");
+
+                b.Navigation("Project");
+
+                b.Navigation("Tag");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.HandOff", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "Person")
@@ -9589,6 +9737,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Forms.Form", b =>
             {
+                b.Navigation("NameParts");
+
                 b.Navigation("Questions");
             });
 
@@ -9754,6 +9904,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Tasks.Tag", b =>
             {
+                b.Navigation("FormerListings");
+
                 b.Navigation("Listings");
             });
 

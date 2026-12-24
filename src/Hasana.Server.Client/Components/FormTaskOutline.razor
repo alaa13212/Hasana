@@ -1,4 +1,6 @@
 @using Hasana.Application.Forms
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Forms
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -6,32 +8,90 @@
 <h2 class="section-title">@Localizer["FormTaskHeading"]</h2>
 <dl id="form-task" class="fact-list form-task">
     <dt>@Localizer["Name"]</dt>
-    <dd>@FillersOf(FormAnswerPlace.Name)</dd>
+    <dd id="form-task-name">
+        @if (Content.IsNamedByPattern)
+        {
+            @foreach (FormNamePartForm part in Content.NameParts)
+            {
+                @if (Content.Questions.Find(question => question.Key == part.Question) is { } answered)
+                {
+                    @FillerOf(answered)
+                }
+                else
+                {
+                    <span>@Localizer.NamePart(Content, part)</span>
+                }
+            }
+            @if (Content.NameParts.Count == 0)
+            {
+                <span>@Localizer["FormName"]</span>
+            }
+        }
+        else
+        {
+            @FillersOf(On(FormAnswerPlace.Name))
+        }
+        <ActionButton Id="change-task-name" Class="btn-ghost btn-sm ask-for" LeadingIcon="IconName.Pencil" Text="@Localizer["ChangeTaskName"]" OnClick="OnNamingOpened"/>
+    </dd>
     <dt>@Localizer["Assignee"]</dt>
     <dd id="form-task-assignee">@Localizer.WithUserText("IntakeOf", TeamName)</dd>
     <dt>@Localizer["Requester"]</dt>
     <dd>@Localizer["WhoeverSendsForm"]</dd>
     <dt>@Localizer["RequestedDate"]</dt>
-    <dd>
-        @if (Content.Questions.Any(question => question.Fills == FormAnswerPlace.RequestedDate))
+    <dd id="form-task-requested-date">
+        @if (On(FormAnswerPlace.RequestedDate) is { Count: > 0 } dates)
         {
-            @FillersOf(FormAnswerPlace.RequestedDate)
+            @FillersOf(dates)
         }
         else
         {
             <span class="text-muted">@Localizer["NotAsked"]</span>
+            @AskFor("requested-date", Localizer["RequestedDate"], () => FormQuestionForm.ForRequestedDate(RequestedDateQuestion))
         }
     </dd>
-    <dt>@Localizer["Description"]</dt>
-    <dd>
-        <span class="text-muted">@Localizer["OnlyOtherAnswers"]</span>
-        @FillersOf(FormAnswerPlace.Description)
-    </dd>
-    @if (Content.Questions.Any(question => question.Fills == FormAnswerPlace.Attachments))
+    @foreach (CustomFieldSummary field in Places.ListedFields)
     {
-        <dt>@Localizer["Attachments"]</dt>
-        <dd id="form-task-attachments">@FillersOf(FormAnswerPlace.Attachments)</dd>
+        <dt @key="field.Id" class="wrap-anywhere"><UserText Text="@field.Name"/></dt>
+        <dd @key="(field.Id, field.Kind)" id="@($"form-task-field-{field.Id}")">
+            @FilledOrAsked(Content.Questions.Where(question => question.Fills == FormAnswerPlace.CustomField && question.CustomFieldId == field.Id).ToList(),
+                AskFor($"field-{field.Id}", field.Name, () => FormQuestionForm.For(field)))
+        </dd>
     }
+    @if (Places.Tags.Where(tag => tag.IsListed).ToList() is { Count: > 0 } tags)
+    {
+        <dt>@Localizer["Tags"]</dt>
+        <dd id="form-task-tags">
+            @if (Content.Questions.Where(Places.AddsTag).ToList() is { Count: > 0 } tagging)
+            {
+                @FillersOf(tagging)
+            }
+            else
+            {
+                @AskFor("tags", Localizer["Tags"], () => FormQuestionForm.For(tags))
+            }
+        </dd>
+    }
+    <dt>@Localizer["Description"]</dt>
+    <dd id="form-task-description">
+        @FilledOrAsked(On(FormAnswerPlace.Description), AskFor("description", Localizer["Description"], () => AskedFor(FormQuestionKind.LongText, FormAnswerPlace.Description)))
+        @if (Places.IsPrivate)
+        {
+            <span id="private-answers-written" class="text-muted">@Localizer["PrivateAnswersWritten"]</span>
+        }
+        <span class="text-muted">@Localizer["OnlyOtherAnswers"]</span>
+        @FillersOf(Content.Questions.Where(question => question.Kind != FormQuestionKind.Heading && (question.Fills == FormAnswerPlace.Unlinked || Places.IsFieldMissing(question))).ToList())
+    </dd>
+    <dt>@Localizer["Attachments"]</dt>
+    <dd id="form-task-attachments">
+        @if (On(FormAnswerPlace.Attachments) is { Count: > 0 } files)
+        {
+            @FillersOf(files)
+        }
+        else
+        {
+            @AskFor("attachments", Localizer["Attachments"], () => FormQuestionForm.New(FormQuestionKind.Files))
+        }
+    </dd>
 </dl>
 
 @code {
@@ -39,20 +99,74 @@
     [Parameter, EditorRequired]
     public FormContentForm Content { get; set; } = null!;
 
+    /// <summary>What the project has for answers to fill.</summary>
+    [Parameter, EditorRequired]
+    public FormTaskPlaces Places { get; set; } = FormTaskPlaces.NONE;
+
     /// <summary>The name of the team whose Intake the task goes to.</summary>
     [Parameter, EditorRequired]
     public string TeamName { get; set; } = string.Empty;
+
+    /// <summary>The words the question for the Requested date starts with.</summary>
+    [Parameter, EditorRequired]
+    public string RequestedDateQuestion { get; set; } = string.Empty;
 
     /// <summary>Runs with the question whose settings the person opens.</summary>
     [Parameter]
     public EventCallback<FormQuestionForm> OnOpened { get; set; }
 
-    /// <summary>The questions whose answers go to <paramref name="place" />, in the order they are asked, each opening its settings.</summary>
-    private RenderFragment FillersOf(FormAnswerPlace place) =>
+    /// <summary>Runs with a new question, linked to the place it is to fill.</summary>
+    [Parameter]
+    public EventCallback<FormQuestionForm> OnAsked { get; set; }
+
+    /// <summary>Runs when the person goes to change how the task is named.</summary>
+    [Parameter]
+    public EventCallback OnNamingOpened { get; set; }
+
+    private static FormQuestionForm AskedFor(FormQuestionKind kind, FormAnswerPlace place)
+    {
+        FormQuestionForm question = FormQuestionForm.New(kind);
+        question.Fill(place);
+        return question;
+    }
+
+    /// <summary>The questions whose answers go to <paramref name="place" />, in the order they are asked.</summary>
+    private IReadOnlyList<FormQuestionForm> On(FormAnswerPlace place) => Content.Questions.Where(question => question.Fills == place).ToList();
+
+    /// <summary>The questions <paramref name="fillers" />, only the first answered of which fills the place, or <paramref name="ask" /> when there are none.</summary>
+    private RenderFragment FilledOrAsked(IReadOnlyList<FormQuestionForm> fillers, RenderFragment ask) =>
         @<text>
-            @foreach (FormQuestionForm question in Content.Questions.Where(item => item.Fills == place && item.Kind != FormQuestionKind.Heading))
+            @if (fillers.Count == 0)
             {
-                <button @key="question" type="button" class="form-filler" @onclick="() => OnOpened.InvokeAsync(question)"><QuestionWords Question="question"/></button>
+                @ask
+            }
+            @FillersOf(fillers)
+            @if (fillers.Count > 1)
+            {
+                <span class="text-muted">@Localizer["FirstAnswerFills"]</span>
             }
         </text>;
+
+    /// <summary>The questions <paramref name="fillers" />, each opening its settings.</summary>
+    private RenderFragment FillersOf(IReadOnlyList<FormQuestionForm> fillers) =>
+        @<text>
+            @foreach (FormQuestionForm question in fillers)
+            {
+                @FillerOf(question)
+            }
+        </text>;
+
+    private RenderFragment FillerOf(FormQuestionForm question) =>
+        @<button @key="question" type="button" class="form-filler" @onclick="() => OnOpened.InvokeAsync(question)">
+            <QuestionWords Question="question"/>
+            @if (Places.IsFieldMissing(question))
+            {
+                <span class="badge badge-soft badge-warning badge-sm">@Localizer["FieldIsMissing"]</span>
+            }
+        </button>;
+
+    /// <summary>The button that adds the question <paramref name="make" /> gives for the place <paramref name="name" />.</summary>
+    private RenderFragment AskFor(string id, string name, Func<FormQuestionForm> make) =>
+        @<ActionButton Id="@($"ask-{id}")" Class="btn-ghost btn-sm ask-for" LeadingIcon="IconName.Plus" Text="@Localizer["AskForIt"]" AriaLabel="@Localizer["AskForPlace", name.Isolated()]"
+                       OnClick="() => OnAsked.InvokeAsync(make())"/>;
 }

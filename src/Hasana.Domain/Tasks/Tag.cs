@@ -24,6 +24,9 @@ public sealed class Tag : IWorkRecord, IImported
     /// <summary>The projects that list the tag.</summary>
     public List<ProjectTag> Listings { get; set; } = new();
 
+    /// <summary>The projects that have taken the tag off their list.</summary>
+    public List<FormerProjectTag> FormerListings { get; set; } = new();
+
     /// <summary>The first of the colours that the fewest of <paramref name="taken" /> have.</summary>
     public static TagColour LeastUsedColour(IReadOnlyCollection<TagColour> taken) => LeastUsedColour(taken.GroupBy(colour => colour).ToDictionary(group => group.Key, group => group.Count()));
 

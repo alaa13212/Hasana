@@ -8,6 +8,10 @@
     @if (CanChange)
     {
         <span id="@($"form-state-{Form.Id}")" class="text-muted text-sm">@Localizer[Form.IsOpen ? "FormIsOpen" : "FormIsClosed"]</span>
+        @if (Form.HasMissingField)
+        {
+            <span id="@($"form-missing-field-{Form.Id}")" class="badge badge-soft badge-warning badge-sm">@Localizer["FieldIsMissing"]</span>
+        }
     }
 </span>
 @if (CanChange)
