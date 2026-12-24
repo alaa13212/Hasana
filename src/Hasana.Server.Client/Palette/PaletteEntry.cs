@@ -1,0 +1,131 @@
+using System.Globalization;
+using Hasana.Application.Inbox;
+using Hasana.Application.Palette;
+using Hasana.Application.Portfolios;
+using Hasana.Application.Projects;
+using Hasana.Application.Search;
+using Hasana.Application.Teams;
+using Hasana.Domain.Extensions;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Extensions;
+using Hasana.Server.Client.Layout;
+using Hasana.Server.Client.Localisation;
+using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Shortcuts;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Localization;
+
+namespace Hasana.Server.Client.Palette;
+
+/// <summary>One line of the Command palette and what picking it does.</summary>
+public sealed record PaletteEntry
+{
+    private const string PERSON_PATH = "/people/";
+    private const string INTAKE_KEY = "IntakeOf";
+
+    /// <summary>What tells the entry from the others.</summary>
+    public required string Key { get; init; }
+
+    public required RenderFragment Label { get; init; }
+
+    /// <summary>The names typed words find the entry by.</summary>
+    public IReadOnlyList<string> Names { get; init; } = [];
+
+    /// <summary>Words of the interface that tell the entry from others of its name; null for none.</summary>
+    public string? Note { get; init; }
+
+    public IconName Icon { get; init; }
+
+    /// <summary>The item the entry opens; null for a page or an action.</summary>
+    public PaletteItem? Item { get; init; }
+
+    /// <summary>The Shortcut that does the same; null for none.</summary>
+    public Shortcut? Shortcut { get; init; }
+
+    /// <summary>The address the entry opens; null for an action.</summary>
+    public string? Href { get; init; }
+
+    /// <summary>What an entry with no address does.</summary>
+    public Func<Task> ActAsync { get; init; } = () => Task.CompletedTask;
+
+    /// <summary>The page <paramref name="place" />.</summary>
+    public static PaletteEntry OfPage(IStringLocalizer<Strings> localizer, MenuPlace place) =>
+        OfWords(localizer, place.NameKey) with { Icon = place.Icon, Href = place.Href, Shortcut = place.Shortcut };
+
+    /// <summary>What the words of <paramref name="key" /> name.</summary>
+    public static PaletteEntry OfWords(IStringLocalizer<Strings> localizer, string key)
+    {
+        string name = localizer[key];
+        return new PaletteEntry { Key = key, Label = builder => builder.AddContent(0, name), Names = [name, EnglishStrings.Of(key)] };
+    }
+
+    /// <summary>A view of the Inbox, found by the Inbox's name too.</summary>
+    public static PaletteEntry OfInboxView(IStringLocalizer<Strings> localizer, InboxView view)
+    {
+        PaletteEntry entry = OfWords(localizer, EnumStringExtensions.KeyOf(view));
+        string inbox = localizer["Inbox"];
+        return entry with
+        {
+            Icon = IconName.Inbox,
+            Href = InboxLink.PathOf(view),
+            Note = inbox,
+            Names = [.. entry.Names, $"{inbox} {entry.Names[0]}", $"{EnglishStrings.Of("Inbox")} {entry.Names[1]}"],
+        };
+    }
+
+    /// <summary>The item <paramref name="item" />.</summary>
+    public static PaletteEntry OfItem(IStringLocalizer<Strings> localizer, PaletteItem item)
+    {
+        bool isIntake = item.Kind == PaletteKind.Intake;
+        return new PaletteEntry
+        {
+            Key = $"{item.Kind}-{item.Id.ToInvariantString()}",
+            Label = isIntake ? localizer.WithUserText(INTAKE_KEY, item.Name) : UserTextOf(item.Name),
+            Names = isIntake ? [item.Name, localizer[INTAKE_KEY, item.Name.Isolated()], string.Format(CultureInfo.InvariantCulture, EnglishStrings.Of(INTAKE_KEY), item.Name.Isolated())] : [item.Name],
+            Note = item.IsClosed ? localizer[item.Kind == PaletteKind.Project ? "Archived" : "MentionClosed"].Value : null,
+            Icon = IconOf(item.Kind),
+            Item = item,
+            Href = HrefOf(item),
+        };
+    }
+
+    /// <summary>The search for <paramref name="text" /> on the search page.</summary>
+    public static PaletteEntry OfSearch(IStringLocalizer<Strings> localizer, string text) => new()
+    {
+        Key = "search",
+        Label = localizer.WithUserText("PaletteSearchFor", text),
+        Icon = IconName.Search,
+        Href = SearchAddress.Write(new SearchQuery(text)),
+    };
+
+    private static RenderFragment UserTextOf(string name) => builder =>
+    {
+        builder.OpenComponent<UserText>(0);
+        builder.AddComponentParameter(1, nameof(UserText.Text), name);
+        builder.CloseComponent();
+    };
+
+    private static IconName IconOf(PaletteKind kind) => kind switch
+    {
+        PaletteKind.Intake => IconName.Inbox,
+        PaletteKind.Project => IconName.Projects,
+        PaletteKind.Team => IconName.Teams,
+        PaletteKind.Person => IconName.Person,
+        PaletteKind.Task => IconName.Check,
+        PaletteKind.Portfolio => IconName.Portfolio,
+        PaletteKind.SavedSearch => IconName.Search,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+    };
+
+    private static string HrefOf(PaletteItem item) => item.Kind switch
+    {
+        PaletteKind.Intake => IntakePage.PathOf(item.Id),
+        PaletteKind.Project => ProjectLink.PathOf(item.Id),
+        PaletteKind.Team => TeamLink.PathOf(item.Id),
+        PaletteKind.Person => PERSON_PATH + item.Id.ToInvariantString(),
+        PaletteKind.Task => item.ProjectId is { } projectId ? ProjectLink.TaskPathOf(projectId, item.Id) : MyTasksPage.PathOf(item.Id),
+        PaletteKind.Portfolio => PortfolioLink.PathOf(item.Id),
+        PaletteKind.SavedSearch => SearchAddress.WriteSaved(item.Id),
+        _ => throw new ArgumentOutOfRangeException(nameof(item), item.Kind, null),
+    };
+}

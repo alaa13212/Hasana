@@ -46,6 +46,11 @@ const MODIFIERS = ["Shift", "Control", "Alt", "Meta", "CapsLock"];
 /** How long after the first key of two the second still counts. */
 const SEQUENCE_MS = 1500;
 
+const SHIFT = "Shift";
+
+/** How long after one press of Shift the next still makes two. */
+const DOUBLE_PRESS_MS = 500;
+
 /** Whether the keyboard is a Mac's, where Cmd stands for Ctrl. */
 export function isMac() {
     return /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform);
@@ -79,19 +84,28 @@ export function listen(keys, receiver) {
     const hasCommand = isMac();
     let areLettersOn = true;
     let first = null;
+    let shift = null;
     let paneClose = null;
     let isLatin = null;
     let running = 0;
 
     const on = (type, handle, isCaptured) => window.addEventListener(type, handle, { capture: isCaptured, signal: removal.signal });
-    on("pointerdown", () => first = null, true);
+    on("pointerdown", () => first = shift = null, true);
     on("keydown", event => {
+        shift = pressShift(event, shift);
         isLatin = isLayoutChanger(event, hasCommand) ? null : isLayoutLatin(event, isLatin);
         paneClose = event.key === "Escape" && !event.isComposing ? takeEscape(event) : null;
     }, true);
+    on("keyup", event => {
+        const pressed = shift;
+        shift = releaseShift(event, shift);
+        const found = pressed?.isSecond && !shift && event.timeStamp - pressed.at < DOUBLE_PRESS_MS && keys.find(key => key.after === SHIFT && key.key === SHIFT);
+        if (found && mayAct(found, event))
+            run(found.shortcut);
+    }, true);
     on("blur", event => {
         if (event.target === window)
-            isLatin = null;
+            isLatin = shift = null;
     }, true);
     on("keydown", event => {
         if (!event.key || event.defaultPrevented || event.isComposing || MODIFIERS.includes(event.key))
@@ -139,10 +153,10 @@ export function listen(keys, receiver) {
         if ((key.isPlainCharacter && !areLettersOn) || !document.querySelector(reach) || (event.repeat && reach === ANYWHERE))
             return false;
 
-        if (document.querySelector(DIALOG))
+        if (document.querySelector(DIALOG) && !key.isHeardInDialogs)
             return false;
 
-        const isSpare = key.isWithControl && reach === ANYWHERE;
+        const isSpare = key.isHeardInDialogs || (key.isWithControl && reach === ANYWHERE);
         if (!isSpare && (isTyping(target) || document.querySelector(`${MENU_BACKDROP}, ${POPOVER}`)))
             return false;
 
@@ -161,6 +175,22 @@ export function listen(keys, receiver) {
             removal.abort();
         }
     };
+}
+
+/** The press of Shift under way after this key went down: the first or second of two, or null when it is another key, held down or held with others. */
+function pressShift({ key, repeat, ctrlKey, altKey, metaKey, isComposing, timeStamp }, last) {
+    if (key !== SHIFT || repeat || ctrlKey || altKey || metaKey || isComposing || last?.isDown)
+        return null;
+
+    return { at: timeStamp, isDown: true, isSecond: last !== null && timeStamp - last.at < DOUBLE_PRESS_MS };
+}
+
+/** The press of Shift that still counts after this key went up; null once the second of two is over. */
+function releaseShift({ key }, last) {
+    if (key !== SHIFT || !last)
+        return last;
+
+    return last.isSecond ? null : { ...last, isDown: false };
 }
 
 function nameOf(row) {

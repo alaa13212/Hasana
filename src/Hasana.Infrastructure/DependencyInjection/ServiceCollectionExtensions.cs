@@ -41,6 +41,8 @@ using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Application.Teams;
 using Hasana.Application.SavedSearches;
+using Hasana.Application.Palette;
+using Hasana.Infrastructure.Palette;
 using Hasana.Application.Views;
 using Hasana.Application.Workload;
 using Hasana.Infrastructure.SavedSearches;
@@ -184,6 +186,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISearchService, SearchService>();
         services.AddScoped<ISearchSuggester, SearchSuggester>();
         services.AddScoped<ISearchNamer, SearchNamer>();
+        services.AddScoped<IPaletteService, PaletteService>();
         services.AddScoped<IAdminSignInLinkService, AdminSignInLinkService>();
         services.AddScoped<ISignInProviderService, SignInProviderService>();
         services.AddScoped<IAuthenticatorCodeChecks, AuthenticatorCodeChecks>();

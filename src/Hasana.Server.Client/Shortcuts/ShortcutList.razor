@@ -28,7 +28,7 @@
                                     <span class="text-muted">@Localizer["ShortcutOr"]</span>
                                 }
                                 <span class="@(key.IsPlainCharacter && !Shortcuts.HasLetters ? "shortcut-off" : null)">
-                                    @(key.After is { } first ? Localizer.WithUserText("ShortcutThen", Caps([ShortcutText.CapOf(first)]), Caps(Shortcuts.CapsOf(key))) : Caps(Shortcuts.CapsOf(key)))
+                                    <KeyCaps Key="key"/>
                                 </span>
                             }
                         </dd>
@@ -45,7 +45,7 @@
 
     private static readonly IReadOnlyList<(string Heading, IReadOnlyList<Shortcut> Shortcuts)> GROUPS =
     [
-        ("ShortcutsAnywhere", [Shortcut.GoToSearch, Shortcut.ShowList, Shortcut.Close]),
+        ("ShortcutsAnywhere", [Shortcut.OpenPalette, Shortcut.GoToSearch, Shortcut.ShowList, Shortcut.Close]),
         ("ShortcutsToPages", [Shortcut.GoHome, Shortcut.GoToMyTasks, Shortcut.GoToInbox, Shortcut.GoToProjects, Shortcut.GoToTeams]),
         ("ShortcutsInLists",
         [
@@ -60,15 +60,6 @@
     }
 
     protected override void OnInitialized() => Shortcuts.Changed += Refresh;
-
-    /// <summary>Keycaps held together, left to right in every language.</summary>
-    private static RenderFragment Caps(IReadOnlyList<string> caps) =>
-        @<bdi dir="ltr" class="shortcut-caps">
-            @foreach (string cap in caps)
-            {
-                <kbd @key="cap" class="kbd kbd-sm">@cap</kbd>
-            }
-        </bdi>;
 
     private Task SaveAsync(bool isOn)
     {

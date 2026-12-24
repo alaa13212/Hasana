@@ -11,6 +11,8 @@ public sealed record ShortcutKey(Shortcut Shortcut, string Key)
     /// <summary>Every key, the first of a Shortcut's keys being the one its button names.</summary>
     public static readonly IReadOnlyList<ShortcutKey> ALL =
     [
+        new(Shortcut.OpenPalette, "k") { IsWithControl = true, IsHeardInDialogs = true },
+        new(Shortcut.OpenPalette, KeyNames.SHIFT) { After = KeyNames.SHIFT, IsPlainCharacter = true, IsHeardInDialogs = true },
         new(Shortcut.GoToSearch, SLASH) { IsPlainCharacter = true },
         new(Shortcut.ShowList, SLASH) { IsWithControl = true },
         new(Shortcut.ShowList, "?") { IsPlainCharacter = true },
@@ -37,8 +39,12 @@ public sealed record ShortcutKey(Shortcut Shortcut, string Key)
     /// <summary>Whether Ctrl is held with the key, or Cmd on a Mac.</summary>
     public bool IsWithControl { get; init; }
 
-    /// <summary>Whether the key is a plain letter or sign, which the switch in the list of Shortcuts stops.</summary>
+    /// <summary>Whether the key is a plain letter or sign, or Shift pressed twice, which the switch in the list of Shortcuts stops.</summary>
     public bool IsPlainCharacter { get; init; }
+
+    /// <summary>Whether the key works while a dialog is open and while the person is typing, whatever it types.</summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
+    public bool IsHeardInDialogs { get; init; }
 
     /// <summary>What the page must show for the key to do anything.</summary>
     // ReSharper disable once UnusedAutoPropertyAccessor.Global

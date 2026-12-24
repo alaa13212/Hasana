@@ -1,0 +1,48 @@
+@using Hasana.Application.Palette
+@using Hasana.Server.Client.Extensions
+@inject IShortcuts Shortcuts
+
+<div id="@IdOf(Entry)" role="option" aria-selected="@(IsHighlighted ? "true" : "false")" class="picker-option palette-option" @onclick="OnPick">
+    @switch (Entry.Item?.Kind)
+    {
+        case PaletteKind.Person:
+            <PersonAvatar PersonId="Entry.Item.Id" Name="@Entry.Item.Name" IsSmall="true"/>
+            break;
+        case PaletteKind.Project:
+            <NameTile ItemId="Entry.Item.Id" Name="@Entry.Item.Name" IsSmall="true"/>
+            break;
+        default:
+            <span class="palette-mark"><Icon Name="Entry.Icon" Class="size-4"/></span>
+            break;
+    }
+    <span class="palette-name">@Entry.Label</span>
+    @if (Entry.Item?.Place is { } place)
+    {
+        <span class="picker-option-note"><UserText Text="@place"/></span>
+    }
+    @if (Entry.Note is { } note)
+    {
+        <span class="picker-option-note palette-note">@note</span>
+    }
+    @if (Entry.Shortcut is { } shortcut && Shortcuts.WorkingKeyOf(shortcut) is { } key)
+    {
+        <span class="palette-keys"><KeyCaps Key="key"/></span>
+    }
+</div>
+
+@code {
+    /// <summary>What the line opens or does.</summary>
+    [Parameter, EditorRequired]
+    public PaletteEntry Entry { get; set; } = null!;
+
+    /// <summary>Whether Enter picks the entry.</summary>
+    [Parameter]
+    public bool IsHighlighted { get; set; }
+
+    /// <summary>Runs when the person clicks the entry.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnPick { get; set; }
+
+    /// <summary>The element id of the line of <paramref name="entry" />.</summary>
+    public static string IdOf(PaletteEntry entry) => $"palette-{entry.Key}";
+}

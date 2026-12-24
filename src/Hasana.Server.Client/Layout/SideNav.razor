@@ -1,5 +1,3 @@
-@using Hasana.Application.GitHub
-@using Hasana.Application.Import
 @using Hasana.Application.SignIn
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -37,15 +35,10 @@
                     <details id="admin-menu" open="@IsOnAdminPage">
                         <summary class="nav-group-title">@Localizer["WorkspaceAdminMenu"]</summary>
                         <ul>
-                            <SideNavLink Href="@OrganisationSettingsPage.ROUTE" Text="@Localizer["OrganisationSettings"]" Icon="IconName.Settings"/>
-                            <SideNavLink Href="@PeoplePage.ROUTE" Text="@Localizer["People"]" Icon="IconName.Person"/>
-                            <SideNavLink Href="@InvitesPage.ROUTE" Text="@Localizer["InvitePeople"]" Icon="IconName.Invite"/>
-                            <SideNavLink Id="nav-sign-in-provider" Href="@SignInProviderPage.ROUTE.TrimStart('/')" Text="@Localizer["SignInProvider"]" Icon="IconName.Key"/>
-                            <SideNavLink Id="nav-team-source" Href="@TeamSourcePage.ROUTE.TrimStart('/')" Text="@Localizer["TeamSource"]" Icon="IconName.Exchange"/>
-                            <SideNavLink Id="nav-github" Href="@GitHubRoutes.SETTINGS_PAGE.TrimStart('/')" Text="@Localizer["GitHub"]" Icon="IconName.Link"/>
-                            <SideNavLink Id="nav-import" Href="@RawCrawlRoutes.PAGE.TrimStart('/')" Text="@Localizer["ImportFromAsana"]" Icon="IconName.Archive"/>
-                            <SideNavLink Id="nav-deleted" Href="@DeletedPage.ROUTE.TrimStart('/')" Text="@Localizer["DeletedItems"]" Icon="IconName.Trash"/>
-                            <SideNavLink Id="nav-agent-connections" Href="@AgentConnectionsPage.ROUTE.TrimStart('/')" Text="@Localizer["AgentConnections"]" Icon="IconName.Key"/>
+                            @foreach (MenuPlace place in MenuPlace.ADMIN)
+                            {
+                                <SideNavLink @key="place.Href" Id="@place.Id" Href="@place.Href" Text="@Localizer[place.NameKey]" Icon="place.Icon"/>
+                            }
                         </ul>
                     </details>
                 </li>
@@ -55,9 +48,6 @@
 </div>
 
 @code {
-    private static readonly string[] ADMIN_ROUTES =
-        [OrganisationSettingsPage.ROUTE, PeoplePage.ROUTE, InvitesPage.ROUTE, SignInProviderPage.ROUTE, TeamSourcePage.ROUTE, AgentConnectionsPage.ROUTE, DeletedPage.ROUTE, GitHubRoutes.SETTINGS_PAGE, RawCrawlRoutes.PAGE];
-
     /// <summary>The person signed in, whose rights decide which places are listed.</summary>
     [CascadingParameter]
     private SignedInPerson Person { get; set; } = null!;
@@ -68,7 +58,7 @@
         get
         {
             string path = "/" + Navigation.PagePath();
-            return ADMIN_ROUTES.Any(route => path.StartsWith(route, StringComparison.OrdinalIgnoreCase));
+            return MenuPlace.ADMIN.Any(place => path.StartsWith(place.Href, StringComparison.OrdinalIgnoreCase));
         }
     }
 }

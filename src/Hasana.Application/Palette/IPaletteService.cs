@@ -1,0 +1,15 @@
+using Hasana.Application.Refusals;
+using Hasana.RemoteService;
+
+namespace Hasana.Application.Palette;
+
+/// <summary>What the Command palette finds beside the pages everyone has.</summary>
+[RemoteService]
+public interface IPaletteService
+{
+    /// <summary>
+    ///     With words, the first few of each kind that has them all in its name; without, what was opened last, then the caller's Intakes and
+    ///     saved searches. Leaves out what the caller may not read, deleted items and deactivated people. Refuses with <see cref="Refusal.SearchTooLong" />.
+    /// </summary>
+    Task<IReadOnlyList<PaletteItem>> FindAsync(PaletteForm form, CancellationToken cancellationToken);
+}

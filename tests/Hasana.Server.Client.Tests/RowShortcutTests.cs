@@ -417,7 +417,7 @@ public sealed class RowShortcutTests : LocalisedContextBase
 
     private Task RefreshProjectAsync() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, LAUNCH.Id));
 
-    private IRenderedComponent<ShortcutKeys> ShowKeys() => Render<ShortcutKeys>(parameters => parameters.Add(keys => keys.HasLetters, true));
+    private IRenderedComponent<ShortcutKeys> ShowKeys() => Render<ShortcutKeys>(parameters => parameters.Add(keys => keys.Me, DefaultServerAnswers.ADMIN));
 
     private IRenderedComponent<ProjectPage> ShowProject()
     {

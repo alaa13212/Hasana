@@ -7933,7 +7933,7 @@
     <value>استخدام اختصارات الحروف</value>
   </data>
   <data name="LetterShortcutsHint" xml:space="preserve">
-    <value>أوقفها إذا تعارضت الحروف المفردة أو مفاتيح G أو / أو ? مع أداة أخرى. تبقى مفاتيح Ctrl وEsc وEnter والأسهم تعمل.</value>
+    <value>أوقفها إذا تعارضت الحروف المفردة أو مفاتيح G أو / أو ? أو ضغط Shift مرتين مع أداة أخرى. تبقى مفاتيح Ctrl وEsc وEnter والأسهم تعمل.</value>
   </data>
   <data name="ShortcutHint" xml:space="preserve">
     <value>الاختصار: {0}</value>
@@ -7946,6 +7946,33 @@
   </data>
   <data name="NameWithKey" xml:space="preserve">
     <value>{0} ({1})</value>
+  </data>
+  <data name="ShortcutOpenPalette" xml:space="preserve">
+    <value>الانتقال إلى أي شيء باسمه</value>
+  </data>
+  <data name="CommandPalette" xml:space="preserve">
+    <value>لوحة الأوامر</value>
+  </data>
+  <data name="PalettePlaceholder" xml:space="preserve">
+    <value>انتقل إلى صفحة أو مشروع أو مهمة أو شخص أو فريق</value>
+  </data>
+  <data name="PalettePages" xml:space="preserve">
+    <value>الصفحات</value>
+  </data>
+  <data name="PaletteAccount" xml:space="preserve">
+    <value>الحساب</value>
+  </data>
+  <data name="PaletteRecent" xml:space="preserve">
+    <value>المفتوحة مؤخرًا</value>
+  </data>
+  <data name="PaletteSearchFor" xml:space="preserve">
+    <value>البحث عن {0}</value>
+  </data>
+  <data name="PaletteNothing" xml:space="preserve">
+    <value>لا يوجد هنا ما يحمل {0} في اسمه.</value>
+  </data>
+  <data name="PaletteFailed" xml:space="preserve">
+    <value>تعذّر البحث عن الأسماء الآن. قد يجد البحث ما تريده.</value>
   </data>
   <data name="ShortcutsAnywhere" xml:space="preserve">
     <value>في أي مكان</value>

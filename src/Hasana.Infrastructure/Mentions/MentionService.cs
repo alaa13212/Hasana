@@ -13,14 +13,12 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
-using Hasana.Infrastructure.Search;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Mentions;
 
 internal sealed class MentionService(HasanaDbContext db, IVisibility visibility) : IMentionService
 {
-    private const string ANY_TEXT = "%";
     private const char NUMBER_SIGN = '#';
 
     /// <summary>How many of the caller's last mentioned items are looked through for some they may still read.</summary>
@@ -72,22 +70,6 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility)
     /// <summary>Whether <paramref name="text" /> asks for a task by its number, as #118 does.</summary>
     private static bool IsNumbered(string text) => text.AsSpan().TrimStart().StartsWith([NUMBER_SIGN]);
 
-    /// <summary>Those of <paramref name="items" /> that have every one of <paramref name="words" />, with how well they match.</summary>
-    private static IQueryable<RankedMention> Rank(IQueryable<MentionCandidate> items, MentionWords words)
-    {
-        string typed = words.Typed;
-        string start = string.Join(' ', words.Terms.Select(term => term.Variants[0])) + ANY_TEXT;
-        string laterStart = $"{ANY_TEXT} {start}";
-        return items.MatchingAll(item => item.SearchText, words.Terms).Select(item => new RankedMention
-        {
-            Item = item,
-            Match = SearchFunctions.Unaccent(item.Name).ToLower() == SearchFunctions.Unaccent(typed).ToLower() ? MentionMatch.Whole
-                : EF.Functions.ILike(SearchFunctions.Unaccent(item.SearchText), SearchFunctions.Unaccent(start)) ? MentionMatch.Start
-                : EF.Functions.ILike(SearchFunctions.Unaccent(item.SearchText), SearchFunctions.Unaccent(laterStart)) ? MentionMatch.Word
-                : MentionMatch.Other,
-        });
-    }
-
     /// <summary>What <paramref name="text" /> may mean among <paramref name="items" />, in the order the menu lists it.</summary>
     private static async Task<IReadOnlyList<MentionCandidate>> SearchAsync(string text, MentionableItems items, CancellationToken cancellationToken)
     {
@@ -99,9 +81,9 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility)
         if (SearchFolding.Terms(text) is { Count: > 0 } terms)
         {
             MentionWords words = new(text.Trim(), terms);
-            found.Add(Rank(items.Tasks.Where(task => number == null || task.Id != number), words));
+            found.Add(items.Tasks.Where(task => number == null || task.Id != number).Rank(words));
             if (!IsNumbered(text))
-                found.AddRange(items.Others.Select(others => Rank(others, words)));
+                found.AddRange(items.Others.Select(others => others.Rank(words)));
         }
 
         if (found.Count == 0)
@@ -112,7 +94,7 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility)
             .ThenBy(ranked => ranked.Item.IsClosed)
             .ThenBy(ranked => ranked.Match)
             .ThenBy(ranked => ranked.Item.Kind != MentionKind.Person)
-            .ThenByDescending(ranked => ranked.Item.IsHere)
+            .ThenByDescending(ranked => ranked.Item.IsPreferred)
             .ThenBy(ranked => ranked.Item.Name)
             .ThenBy(ranked => ranked.Item.Id)
             .Take(MentionSuggestForm.MAX_COUNT).Select(ranked => ranked.Item).ToListAsync(cancellationToken);
@@ -161,9 +143,6 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility)
         List<long> readers = await scopes.Select(scope => task.Where(scope.Tasks).Select(_ => scope.PersonId)).Aggregate(Queryable.Concat).ToListAsync(cancellationToken);
         return personIds.Except(readers).ToHashSet();
     }
-
-    /// <summary>The words typed, as written and as search looks for them.</summary>
-    private sealed record MentionWords(string Typed, IReadOnlyList<SearchTerm> Terms);
 
     /// <summary>What the writer may read and the task they write on; null for a text on no task.</summary>
     private readonly record struct Writing(ReadScope Scope, TaskItem? Task);
