@@ -14,7 +14,7 @@ public sealed class HostileMarkdownTests
     private const int PART_LENGTH = 64 * 1024 - 2;
 
     /// <summary>The most cells the tables of a hostile text here may have.</summary>
-    private const int MAX_CELLS = 60_000;
+    private const int MAX_CELLS = 6_000;
 
     private static readonly TimeSpan LIMIT = TimeSpan.FromMilliseconds(200);
 
@@ -100,10 +100,11 @@ public sealed class HostileMarkdownTests
     [InlineData("| a | b | c | d | e |")]
     [InlineData("| `||||||||||||||||||||||||||||||||||||||||` | b |")]
     [InlineData(@"| \|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\|\| | b |")]
+    [InlineData("a|b")]
     [InlineData("a | [b](https://example.com) | `c`")]
     public void A_long_ordinary_table_stays_a_table(string row)
     {
-        const int ROWS = 2_000;
+        const int ROWS = 3_000;
         string markdown = $"{string.Concat(Enumerable.Repeat("Words before it\n", 200))}\n| a | b |\n|---|---|\n| 1 | 2 |\n{string.Concat(Enumerable.Repeat(row + "\n", ROWS))}";
 
         Table table = Assert.Single(markdown.ParseMarkdown().Descendants<Table>());
@@ -121,6 +122,7 @@ public sealed class HostileMarkdownTests
 
     public static TheoryData<string> UnevenTables() => new(
         Uneven(300, 400),
+        Uneven(80, 90),
         string.Join("\n\n", Enumerable.Repeat(Uneven(150, 200), 10)),
         $"> {Uneven(300, 400).Replace("\n", "\n> ")}",
         $"a|b\n-|-\n{string.Concat(Enumerable.Repeat("|\n", 400))}{string.Concat(Enumerable.Repeat("| `\n` ", 400))}|",
