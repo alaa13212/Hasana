@@ -9,9 +9,9 @@ internal sealed class NoSession : ICurrentSession
 
     public bool IsAgent => false;
 
-    public Task<string?> GetProviderRefreshTokenAsync() => Task.FromResult<string?>(null);
+    public Task<SessionSignIn> GetSignInAsync() => throw new InvalidOperationException("There is no session outside a browser request.");
 
-    public Task StartAsync(SignedInPerson person, string? providerRefreshToken = null) =>
+    public Task StartAsync(SignedInPerson person, SessionSignIn signIn) =>
         throw new InvalidOperationException($"Cannot start a session for PersonId={person.Id} outside a browser request.");
 
     public Task EndAsync() => Task.CompletedTask;

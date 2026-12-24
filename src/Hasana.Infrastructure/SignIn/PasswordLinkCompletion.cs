@@ -1,6 +1,7 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.People;
+using Hasana.Domain.SignIn;
 using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -33,7 +34,7 @@ internal sealed class PasswordLinkCompletion(HasanaDbContext db, IPasswordHasher
         }
 
         if (!person.HasAuthenticatorCode)
-            await session.StartAsync(SignedInPerson.From(person));
+            await session.StartAsync(SignedInPerson.From(person), new SessionSignIn(SignInMethod.Password));
 
         return true;
     }

@@ -5,6 +5,7 @@ using Hasana.Domain.People;
 using Hasana.Domain.SignIn;
 using Hasana.Infrastructure.AuthenticatorCodes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -38,7 +39,7 @@ internal sealed class SignInService(
 
     public async Task SignInAsync(PasswordSignIn signIn, CancellationToken cancellationToken)
     {
-        if (await db.SignInProviders.AnyAsync(provider => provider.IsPasswordSignInOff, cancellationToken))
+        if (await db.IsPasswordSignInOffAsync(cancellationToken))
             throw new RefusedException(Refusal.PasswordSignInOff);
 
         string email = EmailAddress.Normalise(signIn.Email);
@@ -65,7 +66,7 @@ internal sealed class SignInService(
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        await session.StartAsync(SignedInPerson.From(person));
+        await session.StartAsync(SignedInPerson.From(person), new SessionSignIn(SignInMethod.Password));
     }
 
     public Task SignOutAsync(CancellationToken cancellationToken) => session.EndAsync();

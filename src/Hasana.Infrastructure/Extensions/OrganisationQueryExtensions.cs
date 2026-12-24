@@ -16,4 +16,8 @@ internal static class OrganisationQueryExtensions
     public static async Task<int> ReadGoalYearStartMonthAsync(this HasanaDbContext db, CancellationToken cancellationToken) =>
         await db.Organisations.Select(organisation => (int?)organisation.GoalYearStartMonth).FirstOrDefaultAsync(cancellationToken)
         ?? GoalYear.DEFAULT_START_MONTH;
+
+    /// <summary>Whether a sign-in provider is connected and password sign-in is off.</summary>
+    public static Task<bool> IsPasswordSignInOffAsync(this HasanaDbContext db, CancellationToken cancellationToken) =>
+        db.SignInProviders.AnyAsync(provider => provider.IsPasswordSignInOff, cancellationToken);
 }
