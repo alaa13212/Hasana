@@ -19,7 +19,7 @@ public interface IDecisionRequestService
     Task ChangeAsync(DecisionRequestForm form, CancellationToken cancellationToken);
 
     /// <summary>Records the caller's decision on a waiting request, telling the round's Author and the assignee.</summary>
-    /// <exception cref="RefusedException">The caller is not the decider, the request no longer waits or has changed, or the words or the option are missing.</exception>
+    /// <exception cref="RefusedException">The caller is not the decider or may no longer decide on the task, the request no longer waits or has changed, or the words or the option are missing.</exception>
     Task DecideAsync(DecideForm form, CancellationToken cancellationToken);
 
     /// <summary>Withdraws an open request, for whoever may change the task; its rounds are kept.</summary>

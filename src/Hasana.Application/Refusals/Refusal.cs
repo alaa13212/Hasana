@@ -267,7 +267,7 @@ public enum Refusal
     /// <summary>The person has no password account, which is what an authenticator code protects.</summary>
     NoPasswordAccount,
 
-    /// <summary>A workspace admin deactivated this person, so they cannot sign in.</summary>
+    /// <summary>A workspace admin deactivated this person, so they cannot sign in, give a verdict or decide.</summary>
     PersonDeactivated,
 
     /// <summary>A workspace admin cannot deactivate themselves.</summary>
@@ -325,7 +325,7 @@ public enum Refusal
     /// <summary>The person asking for a review is one of its reviewers.</summary>
     AuthorCannotReview,
 
-    /// <summary>The person named is a Guest of the task's team, and Guests never review.</summary>
+    /// <summary>The person named, or giving the verdict, is a Guest of the task's team, and Guests never review.</summary>
     GuestCannotReview,
 
     /// <summary>The approval rule is not all, any one or a number of the reviewers.</summary>

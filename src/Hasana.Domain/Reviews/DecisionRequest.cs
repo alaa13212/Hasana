@@ -196,7 +196,7 @@ public sealed class DecisionRequest : ITaskScoped, ISupersedable
     {
         bool isDecider = CurrentRound.DeciderId == viewer.PersonId;
         return new DecisionRights(
-            isDecider && !viewer.IsTaskClosed && IsWaiting,
+            isDecider && !viewer.IsBarredFromReview && !viewer.IsTaskClosed && IsWaiting,
             CheckChange(viewer) is null,
             CheckAskAgain(viewer) is null,
             CheckWithdraw(viewer) is null,

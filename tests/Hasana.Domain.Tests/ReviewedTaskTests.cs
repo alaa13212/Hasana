@@ -211,6 +211,14 @@ public sealed class ReviewedTaskTests
     }
 
     [Fact]
+    public void A_reviewer_barred_from_the_task_is_offered_no_verdict_but_may_still_hand_or_decline()
+    {
+        DeliverableRights rights = NewWorkReview(SARA).Deliverables[0].RightsFor(new ReviewViewer(SARA, CanChange: false, IsTaskClosed: false, IsBarredFromReview: true));
+
+        Assert.Equal((false, true, true), (rights.CanAnswer, rights.CanHand, rights.CanDecline));
+    }
+
+    [Fact]
     public void Changing_reviews_and_decision_requests_is_denied_when_viewer_cannot_change_the_task()
     {
         ReviewViewer readOnlyAuthor = new(AUTHOR, CanChange: false, IsTaskClosed: false);

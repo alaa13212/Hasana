@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, IVisibility visibility, IWorkingCalendarService calendars, IReviewTypes types, TimeProvider clock) : ITaskReviews
+internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, IVisibility visibility, ITaskReviewers reviewers, IWorkingCalendarService calendars, IReviewTypes types, TimeProvider clock) : ITaskReviews
 {
     /// <summary>The Work reviews with their deliverables, reviewers, rounds and verdicts.</summary>
     private IQueryable<WorkReview> WholeReviews => db.WorkReviews
@@ -60,10 +60,12 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         IReadOnlySet<long> readableProjectIds = decisions.Exists(decision => decision.SupersededBy.Count > 0)
             ? await db.ReadableSupersedingProjectsAsync(await visibility.GetScopeAsync(cancellationToken), decisions, cancellationToken)
             : new HashSet<long>();
+        bool isBarred = decisions.Exists(decision => decision.IsWaiting && decision.CurrentRound.DeciderId == viewerId) && await reviewers.FindBarAsync(task, viewerId, cancellationToken) is not null;
+        ReviewViewer viewer = new(viewerId, canChange, task.IsClosed, IsBarredFromReview: isBarred);
         return decisions.Select(decision =>
         {
             bool canRoute = decision.CurrentRound.TeamId is { } teamId && tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch);
-            return DecisionRequestView.From(decision, new DecisionReading(new ReviewReading(new ReviewViewer(viewerId, canChange, task.IsClosed, canRoute), today), readableProjectIds));
+            return DecisionRequestView.From(decision, new DecisionReading(new ReviewReading(viewer with { CanRoute = canRoute }, today), readableProjectIds));
         }).ToList();
     }
 
@@ -81,7 +83,8 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
             return null;
 
         long viewerId = session.RequirePersonId();
-        ReviewViewer viewer = new(viewerId, canChange, task.IsClosed, IsClosedByReview: review.IsClosing(task.Status));
+        bool isBarred = review.Deliverables.Any(deliverable => deliverable.IsReviewer(viewerId)) && await reviewers.FindBarAsync(task, viewerId, cancellationToken) is not null;
+        ReviewViewer viewer = new(viewerId, canChange, task.IsClosed, IsClosedByReview: review.IsClosing(task.Status), IsBarredFromReview: isBarred);
         WorkReviewRights rights = review.RightsFor(viewer);
         (TeamTree tree, WorkspaceStanding standing) = await ReadDispatchStandingAsync(viewerId, review.Deliverables.Any(d => d.TeamId is not null), cancellationToken);
         DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;

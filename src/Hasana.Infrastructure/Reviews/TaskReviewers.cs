@@ -14,22 +14,21 @@ internal sealed class TaskReviewers(HasanaDbContext db, ITeamRights rights) : IT
 {
     public async Task<IReadOnlyList<PersonSummary>> ReadEligibleAsync(TaskItem task, CancellationToken cancellationToken)
     {
-        long[] teamIds = [task.Project.TeamId, task.AssigningTeamId];
-        List<TeamMembership> guests = await db.TeamMemberships.AsNoTracking()
-            .Where(membership => teamIds.Contains(membership.TeamId) && membership.Role == TeamRole.Guest)
-            .ToListAsync(cancellationToken);
-        List<long> barred = new();
-        foreach (TeamMembership seat in guests)
-        {
-            if (!VerdictRule.MayReview(await rights.GetAsync(seat.PersonId, seat.TeamId, cancellationToken)))
-                barred.Add(seat.PersonId);
-        }
-
+        List<long> barred = await ReadBarredGuestsAsync(task, db.TeamMemberships, cancellationToken);
         List<Person> people = await db.People.AsNoTracking()
             .Where(person => person.DeactivatedAt == null && !barred.Contains(person.Id))
             .OrderBy(person => person.Name).ThenBy(person => person.Id)
             .ToListAsync(cancellationToken);
         return people.Select(PersonSummary.From).ToList();
+    }
+
+    public async Task<ReviewerBar?> FindBarAsync(TaskItem task, long personId, CancellationToken cancellationToken)
+    {
+        if (!await db.People.AnyAsync(person => person.Id == personId && person.DeactivatedAt == null, cancellationToken))
+            return ReviewerBar.Deactivated;
+
+        List<long> barred = await ReadBarredGuestsAsync(task, db.TeamMemberships.Where(membership => membership.PersonId == personId), cancellationToken);
+        return barred.Count > 0 ? ReviewerBar.Guest : null;
     }
 
     public async Task<IReadOnlyList<PersonSummary>> ReadDirectCandidatesAsync(TaskItem task, long authorId, CancellationToken cancellationToken)
@@ -126,6 +125,23 @@ internal sealed class TaskReviewers(HasanaDbContext db, ITeamRights rights) : IT
             throw new RefusedException(Refusal.ReviewReviewerNotAllowed);
 
         return await db.Teams.Where(team => team.Id == validation.TeamId).Select(team => team.Name).SingleAsync(cancellationToken);
+    }
+
+    /// <summary>The ids of the people who, by one of <paramref name="memberships" />, are Guests of the owning or assigning team of <paramref name="task" /> and so may not review it.</summary>
+    private async Task<List<long>> ReadBarredGuestsAsync(TaskItem task, IQueryable<TeamMembership> memberships, CancellationToken cancellationToken)
+    {
+        long[] teamIds = [task.Project.TeamId, task.AssigningTeamId];
+        List<TeamMembership> guests = await memberships.AsNoTracking()
+            .Where(membership => teamIds.Contains(membership.TeamId) && membership.Role == TeamRole.Guest)
+            .ToListAsync(cancellationToken);
+        List<long> barred = new();
+        foreach (TeamMembership seat in guests)
+        {
+            if (!VerdictRule.MayReview(await rights.GetAsync(seat.PersonId, seat.TeamId, cancellationToken)))
+                barred.Add(seat.PersonId);
+        }
+
+        return barred;
     }
 
     private async Task<long?> PersonBeforeInChainAsync(TaskItem task, long authorId, CancellationToken cancellationToken) =>

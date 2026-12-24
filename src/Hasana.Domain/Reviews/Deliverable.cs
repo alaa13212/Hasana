@@ -275,14 +275,14 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>What <paramref name="viewer" /> may do on this deliverable.</summary>
     public DeliverableRights RightsFor(ReviewViewer viewer)
     {
-        bool canAnswer = IsReviewer(viewer.PersonId) && !IsOver && !HasAnswered(viewer.PersonId);
+        bool isAsked = IsReviewer(viewer.PersonId) && !IsOver && !HasAnswered(viewer.PersonId);
         bool isRequired = Reviewers.FirstOrDefault(reviewer => reviewer.PersonId == viewer.PersonId)?.IsRequired ?? false;
         return new DeliverableRights(
-            canAnswer,
+            isAsked && !viewer.IsBarredFromReview,
             CheckResubmit(viewer) is null,
             CheckAttach(viewer, CurrentRound.Number) is null,
-            canAnswer && !isRequired,
-            canAnswer,
+            isAsked && !isRequired,
+            isAsked,
             TeamId is not null && !IsOver && viewer.CanRoute);
     }
 
