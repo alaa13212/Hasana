@@ -41,10 +41,12 @@ public sealed class HostileMarkdownTests
         string block = string.Concat(Enumerable.Repeat(part, PART_LENGTH / part.Length)) + "\n\n";
         string markdown = string.Concat(Enumerable.Repeat(block, FILE_LENGTH / block.Length));
         using CancellationTokenSource time = new(LIMIT);
+        CancellationToken stop = time.Token;
         Stopwatch watch = Stopwatch.StartNew();
 
-        Record.Exception(() => markdown.ParseMarkdown(time.Token).ToHtml(new Dictionary<MentionLink, LinkedItem>(), time.Token));
+        Exception? stopped = Record.Exception(() => markdown.ParseMarkdown(stop).ToHtml(new Dictionary<MentionLink, LinkedItem>(), stop));
 
+        Assert.True(stopped is null or OperationCanceledException, $"Stopped by {stopped}.");
         Assert.True(watch.Elapsed < LIMIT + GRACE, $"Took {watch.Elapsed}.");
     }
 

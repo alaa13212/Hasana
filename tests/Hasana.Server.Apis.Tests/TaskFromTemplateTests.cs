@@ -106,11 +106,11 @@ public sealed class TaskFromTemplateTests(PostgresContainer postgres) : IAsyncLi
 
         Assert.Equal((_cast.Dina.Id, _cast.ArtId), (task.Assignee?.Id, task.AssigneeTeam?.Id));
         TaskDetail write = await ReadAsync(task.Subtasks[0].Id);
-        Assert.Equal((Sami.Id, _cast.ArtId, (long?)null), (write.Assignee?.Id, write.AssigneeTeam?.Id, write.Requester?.Id));
+        Assert.Equal((Sami.Id, _cast.ArtId, null), (write.Assignee?.Id, write.AssigneeTeam?.Id, write.Requester?.Id));
         TaskDetail sort = await ReadAsync(task.Subtasks[1].Id);
         Assert.Equal((null, _cast.ArtId, _cast.Dina.Id, SUNDAY, null), (sort.Assignee?.Id, sort.AssigneeTeam?.Id, sort.Requester?.Id, sort.DueDate, sort.StartDate));
         TaskDetail nobody = await ReadAsync(task.Subtasks[2].Id);
-        Assert.Equal(((long?)null, (long?)null), (nobody.Assignee?.Id, nobody.AssigneeTeam?.Id));
+        Assert.Equal((null, null), (nobody.Assignee?.Id, nobody.AssigneeTeam?.Id));
     }
 
     [Fact]

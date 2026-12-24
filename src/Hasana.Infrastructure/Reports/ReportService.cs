@@ -55,12 +55,11 @@ internal sealed class ReportService(HasanaDbContext db, ICurrentSession session,
     {
         DateTimeOffset startBefore = window.StartBefore;
         DateTimeOffset end = window.End;
-        IQueryable<RoundAsk> counted = asks.Asks.Where(ask => !ask.IsFromImport && ask.Task.DeletedAt == null && ask.AskedAt >= startBefore && ask.AskedAt < end);
+        CountedAsks counted = asks with { Asks = asks.Asks.Where(ask => !ask.IsFromImport && ask.Task.DeletedAt == null && ask.AskedAt >= startBefore && ask.AskedAt < end) };
         List<AskTimes> times = new();
         for (long after = 0; ;)
         {
-            long last = after;
-            List<AskTimes> page = await counted.Where(ask => ask.Id > last).OrderBy(ask => ask.Id).Select(asks.TimesOf).Take(ASKS_PER_PAGE).ToListAsync(cancellationToken);
+            List<AskTimes> page = await counted.ReadPageAsync(after, ASKS_PER_PAGE, cancellationToken);
             times.AddRange(page);
             if (page.Count < ASKS_PER_PAGE)
                 return times.ToLookup(ask => window.Holds(ask.AskedAt));

@@ -198,7 +198,7 @@ else if (Saved is { } rule)
             FocusOnceShown(NAME_ID);
         else if (!marks.IsValid(() => content.Trigger.IsComplete))
             Open(content.Trigger);
-        else if (content.Actions.FirstOrDefault(action => !marks.IsValid(() => action.IsComplete)) is { } action)
-            Open(action);
+        else if (content.Actions.FirstOrDefault(action => !marks.IsValid(() => action.IsComplete)) is { } marked)
+            Open(marked);
     }
 }
