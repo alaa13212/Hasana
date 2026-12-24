@@ -76,7 +76,7 @@ public sealed class LikeScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_second_click_waits_for_the_first_like_and_a_refusal_shows_beside_the_button()
+    public async Task A_second_click_waits_for_the_first_like_and_a_refusal_shows_beside_the_button()
     {
         UseLanguage("en");
         TaskCompletionSource<object?> held = Server.Hold<ILikeService>(service => service.SetLikeAsync(default!, default));
@@ -88,7 +88,7 @@ public sealed class LikeScreenTests : LocalisedContextBase
         Assert.Single(Sent());
         held.SetException(new RefusedException(Refusal.UnknownTask));
         button.WaitForAssertion(() => Assert.NotEmpty(button.FindAll("[role=alert]")));
-        button.Find("button").Click();
+        await button.Find("button").ClickAsync();
         Assert.Equal(2, Sent().Count);
     }
 
