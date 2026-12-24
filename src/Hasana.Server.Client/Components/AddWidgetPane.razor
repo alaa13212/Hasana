@@ -3,7 +3,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<SidePane Id="add-widget-pane" Label="@Localizer["AddWidget"]" CloseId="@CLOSE_ID" CloseText="@Localizer["Close"]" OnClose="OnClose">
+<SidePane Id="add-widget-pane" IsSheet="true" Label="@Localizer["AddWidget"]" CloseId="@CLOSE_ID" CloseText="@Localizer["Close"]" OnClose="OnClose">
     <Bar><h2 class="section-title">@Localizer["AddWidget"]</h2></Bar>
     <ChildContent>
         <div class="task-pane-body">

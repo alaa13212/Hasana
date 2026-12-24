@@ -268,6 +268,7 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
 
         home.Find("#add-widget").Click();
 
+        Assert.Contains("pane-sheet", home.Find("#add-widget-pane").ClassList);
         Assert.Equal(["missing-widget-todaystrip", "missing-widget-drafts"], home.FindAll("#missing-widgets > li").Select(item => item.Id));
         Assert.Contains(about, home.Find("#missing-widget-drafts").TextContent);
         Assert.Equal(add, home.Find("#add-widget-drafts").GetAttribute("aria-label"));

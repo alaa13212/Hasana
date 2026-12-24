@@ -603,7 +603,7 @@ What the member must act on among their My Tasks: every task they owe a verdict 
 The tasks assigned to the member while any Deliverable sits with its reviewers, a Decision request waits on its decider, or the Requester has not yet answered Ask requester, or a finish to start blocking task is still open, even when another Deliverable is back with the assignee; a task the member owes an answer on is their move instead. Each group of My Tasks folds its own at its foot, and a quick filter shows them all. This is wider than the Due date pause, which needs every Deliverable that is not optional to be with its reviewers.
 
 **Home page**:
-The page a member opens Hasana on: their Widgets, in the order and widths they chose, the same on every device and arranged on a computer only. It starts with every Widget but Recent activity, and Reset returns it to that.
+The page a member opens Hasana on: their Widgets, in the order and widths they chose, the same on every device and arranged on any screen but a phone's. It starts with every Widget but Recent activity, and Reset returns it to that.
 _Avoid_: Dashboard, Home (that is a project a task is listed in)
 
 **Widget**:

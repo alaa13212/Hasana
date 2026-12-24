@@ -42,10 +42,10 @@ export function enableWidgetDragging(root, receiver) {
         drag.frame = requestAnimationFrame(step);
     }
 
-    /** Scrolls the page for the time since the last frame while the pointer is held at its bottom or under its top bar, and aims at what came under the pointer. */
+    /** Scrolls the page for the time since the last frame while the pointer is held at its bottom or its top, under the top bar while that is in sight, and aims at what came under the pointer. */
     function step(now) {
         const reach = TOP_SCROLL_PX_PER_MS * (now - (drag.steppedAt ?? now));
-        const top = document.querySelector(TOP_BAR)?.offsetHeight ?? 0;
+        const top = Math.max(0, document.querySelector(TOP_BAR)?.getBoundingClientRect().bottom ?? 0);
         drag.steppedAt = now;
         scrollBy({ top: reach * pullOf(drag.point.y, drag.first.y, top, innerHeight), behavior: "instant" });
         aim();

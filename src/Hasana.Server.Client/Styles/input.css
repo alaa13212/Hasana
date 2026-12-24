@@ -1231,14 +1231,14 @@
         }
     }
 
-    @media (width < 64rem) {
+    /* A phone has no arranging, and chips that jump to a Widget. */
+    @media (width < 40rem) {
         .home-arranging,
         .widget .section-head > :is(.drag-handle, .widget-menu) {
             display: none;
         }
 
         .widget {
-            grid-column: 1 / -1;
             scroll-margin-block-start: 4rem;
         }
 
@@ -8211,6 +8211,13 @@
 
         :has(+ .pane-sheet) {
             padding-block-end: var(--pane-sheet-size);
+        }
+    }
+
+    /* The Undo message of a Widget just removed stands clear of the sheet that adds one back. */
+    @media (width < 64rem) {
+        body:has(#add-widget-pane) #undo-message {
+            inset-block: 1rem auto;
         }
     }
 
