@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Net.Http.Headers;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Hasana.Application.Activity;
@@ -763,7 +762,7 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         using HttpRequestMessage request = new(HttpMethod.Post, GitHubRoutes.WEBHOOKS);
         request.Content = content;
         request.Headers.Add("X-GitHub-Event", payload.Split('.')[0]);
-        request.Headers.Add("X-Hub-Signature-256", "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), bytes)));
+        request.Headers.Add("X-Hub-Signature-256", FakeGitHub.Sign(bytes, secret));
         return await client.SendAsync(request, sender ?? Ct);
     }
 

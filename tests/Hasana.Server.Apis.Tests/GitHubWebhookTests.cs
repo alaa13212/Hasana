@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Hasana.Application.GitHub;
 using Hasana.Server.Apis.Extensions;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -59,9 +57,9 @@ public sealed class GitHubWebhookTests(PostgresContainer postgres) : IAsyncLifet
         byte[] larger = new byte[GitHubEndpointExtensions.MAX_DELIVERY_BYTES + 1];
         HeldBody unread = new();
 
-        Assert.Equal(StatusCodes.Status202Accepted, await SendAsync(new Delivery(new MemoryStream(largest), Sign(largest), largest.Length)));
-        Assert.Equal(StatusCodes.Status202Accepted, await SendAsync(new Delivery(new MemoryStream(largest), Sign(largest))));
-        Assert.Equal(StatusCodes.Status413PayloadTooLarge, await SendAsync(new Delivery(new MemoryStream(larger), Sign(larger))));
+        Assert.Equal(StatusCodes.Status202Accepted, await SendAsync(new Delivery(new MemoryStream(largest), FakeGitHub.Sign(largest), largest.Length)));
+        Assert.Equal(StatusCodes.Status202Accepted, await SendAsync(new Delivery(new MemoryStream(largest), FakeGitHub.Sign(largest))));
+        Assert.Equal(StatusCodes.Status413PayloadTooLarge, await SendAsync(new Delivery(new MemoryStream(larger), FakeGitHub.Sign(larger))));
         Assert.Equal(StatusCodes.Status413PayloadTooLarge, await SendAsync(new Delivery(unread, FORGED, larger.Length)).WaitAsync(PATIENCE, Ct));
         Assert.False(unread.Asked.IsCompleted);
     }
@@ -73,7 +71,7 @@ public sealed class GitHubWebhookTests(PostgresContainer postgres) : IAsyncLifet
         (HeldBody[] bodies, Task<int>[] held) = await FillPlacesAsync();
         HeldBody next = new();
 
-        Task<int> waiting = SendAsync(new Delivery(next, Sign([])));
+        Task<int> waiting = SendAsync(new Delivery(next, FakeGitHub.Sign([])));
         await Task.Delay(TimeSpan.FromMilliseconds(300), TimeProvider.System, Ct);
         Assert.False(next.Asked.IsCompleted);
         bodies[0].End();
@@ -94,7 +92,7 @@ public sealed class GitHubWebhookTests(PostgresContainer postgres) : IAsyncLifet
         (HeldBody[] bodies, Task<int>[] held) = await FillPlacesAsync();
         HeldBody next = new();
 
-        Task<int> waiting = SendAsync(new Delivery(next, Sign([])));
+        Task<int> waiting = SendAsync(new Delivery(next, FakeGitHub.Sign([])));
         TimeSpan passed = TimeSpan.Zero;
         while (!waiting.IsCompleted && passed + GitHubEndpointExtensions.WAIT_LIMIT < GitHubEndpointExtensions.READ_LIMIT)
         {
@@ -120,11 +118,8 @@ public sealed class GitHubWebhookTests(PostgresContainer postgres) : IAsyncLifet
         _workspace.Server.Clock.Advance(GitHubEndpointExtensions.READ_LIMIT);
 
         Assert.All(await Task.WhenAll(held).WaitAsync(PATIENCE, Ct), status => Assert.Equal(StatusCodes.Status408RequestTimeout, status));
-        Assert.Equal(StatusCodes.Status202Accepted, await SendAsync(new Delivery(new MemoryStream(), Sign([]))).WaitAsync(PATIENCE, Ct));
+        Assert.Equal(StatusCodes.Status202Accepted, await SendAsync(new Delivery(new MemoryStream(), FakeGitHub.Sign([]))).WaitAsync(PATIENCE, Ct));
     }
-
-    private static string Sign(byte[] body) =>
-        "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(FakeGitHub.WEBHOOK_SECRET), body));
 
     private Task<GitHubSettings> ConnectAsync() => _workspace.Server.Api<IGitHubService>(_workspace.Admin.Browser).SaveKeysAsync(GitHubTests.Keys(), Ct);
 

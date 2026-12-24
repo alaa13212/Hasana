@@ -43,6 +43,10 @@ internal sealed class FakeGitHub : HttpMessageHandler
     /// <summary>How many GraphQL queries Hasana has sent.</summary>
     public int Queries => _queries;
 
+    /// <summary>The signature GitHub sends with a delivery of <paramref name="body" /> signed with <paramref name="secret" />.</summary>
+    public static string Sign(byte[] body, string secret = WEBHOOK_SECRET) =>
+        "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), body));
+
     /// <summary>Keeps back the answer to the next query not yet held, as it stood when asked, until the source is completed.</summary>
     public TaskCompletionSource Hold()
     {

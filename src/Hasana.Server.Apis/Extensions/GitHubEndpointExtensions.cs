@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Hasana.Server.Apis.Extensions;
 
@@ -26,7 +27,7 @@ public static class GitHubEndpointExtensions
     /// <summary>How long a delivery waits for a place in memory.</summary>
     internal static readonly TimeSpan WAIT_LIMIT = TimeSpan.FromSeconds(3);
 
-    /// <summary>How long a sender may take over a delivery's body: the time GitHub gives a delivery to be answered.</summary>
+    /// <summary>How long a sender may take over a delivery's body.</summary>
     internal static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(10);
 
     /// <summary>Maps the address GitHub delivers webhooks to, open to anyone and answering only what the app signed.</summary>
@@ -49,7 +50,11 @@ public static class GitHubEndpointExtensions
         using (RateLimitLease? place = await FindPlaceAsync(http, places))
         {
             if (place is not { IsAcquired: true })
+            {
+                http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(GitHubEndpointExtensions))
+                    .LogWarning("GitHub: a delivery was turned away because {Places} others were being read; its change shows at the next read of open pull requests.", MAX_DELIVERIES);
                 return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            }
 
             try
             {
