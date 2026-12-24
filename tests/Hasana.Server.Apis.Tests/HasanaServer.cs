@@ -45,7 +45,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     /// <summary>The install's key that encrypts organisation secrets.</summary>
     public const string SECRET_KEY = "a test key of at least thirty-two characters";
 
-    /// <summary>The address the tests' browsers reach Hasana at.</summary>
+    /// <summary>The address a browser names as Hasana's own when it starts a sign-in.</summary>
     public const string BROWSER_ADDRESS = "https://hasana.alnoor.example/";
 
     /// <summary>The time every server's clock starts at.</summary>
@@ -289,7 +289,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     internal static Action<IWebHostBuilder> Email(Outbox outbox) => builder =>
     {
         WebOnly(builder);
-        builder.UseSetting("Hasana:Email:PublicUrl", Outbox.PUBLIC_URL);
+        builder.UseSetting(ConfiguredAddress.EMAIL_PUBLIC_URL_KEY, Outbox.PUBLIC_URL);
         builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(outbox));
     };
 

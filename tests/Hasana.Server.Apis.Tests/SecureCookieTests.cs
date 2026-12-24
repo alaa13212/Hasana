@@ -12,13 +12,12 @@ public sealed class SecureCookieTests(PostgresContainer postgres)
     private const string BROWSER_COOKIE = "hasana.browser";
     private const string PROVIDER_COOKIE = "hasana.provider-sign-in";
     private const string SESSION_COOKIE = "hasana.session";
-    private const string EMAIL_URL_KEY = "Hasana:Email:PublicUrl";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
     [InlineData(ConfiguredAddress.PUBLIC_URL_KEY)]
-    [InlineData(EMAIL_URL_KEY)]
+    [InlineData(ConfiguredAddress.EMAIL_PUBLIC_URL_KEY)]
     public async Task Behind_a_proxy_that_ends_TLS_every_cookie_is_Secure_once_the_address_set_is_https(string setting)
     {
         await using TestWorkspace workspace = await StartAsync(setting, "https://hasana.alnoor.example");
@@ -50,7 +49,7 @@ public sealed class SecureCookieTests(PostgresContainer postgres)
         await SignInProviderTests.ConnectAsync(workspace.Server, workspace.Admin.Browser);
         CookieContainer browser = new();
         HttpClient client = workspace.Server.CreateDefaultClient(new CookieContainerHandler(browser));
-        client.BaseAddress = TlsProxyHandler.ADDRESS;
+        client.BaseAddress = new Uri("https://localhost/");
         using IServiceScope scope = TestApiClientFactory.CreateScope(client);
         ISignInService signIn = scope.ServiceProvider.GetRequiredService<ISignInService>();
         await signIn.SignInAsync(new PasswordSignIn { Email = SetupTests.ADMIN_EMAIL, Password = SetupTests.PASSWORD }, Ct);

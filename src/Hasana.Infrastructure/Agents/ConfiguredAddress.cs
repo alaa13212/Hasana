@@ -7,8 +7,9 @@ namespace Hasana.Infrastructure.Agents;
 internal sealed class ConfiguredAddress(IConfiguration configuration) : IConfiguredAddress
 {
     public const string PUBLIC_URL_KEY = "Hasana:PublicUrl";
+    public const string EMAIL_PUBLIC_URL_KEY = "Hasana:Email:PublicUrl";
 
-    private static readonly string[] SETTINGS = [PUBLIC_URL_KEY, "Hasana:Email:PublicUrl"];
+    private static readonly string[] SETTINGS = [PUBLIC_URL_KEY, EMAIL_PUBLIC_URL_KEY];
 
     public string? Root => SETTINGS.Select(key => configuration[key]).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.TrimEnd('/');
 

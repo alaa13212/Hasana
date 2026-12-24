@@ -51,7 +51,7 @@ public static class ServiceCollectionExtensions
             options.AddPolicy(SessionPolicy.NAME, policy => policy.RequireAuthenticatedUser());
             options.AddPolicy(AgentPolicy.NAME, AgentPolicy.Configure);
         });
-        services.AddOptions<CookiePolicyOptions>().Configure<IConfiguredAddress>(SecureCookies);
+        services.AddOptions<CookiePolicyOptions>().Configure<IConfiguredAddress>(ConfigureCookiePolicy);
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentSession, CookieSession>();
         services.AddScoped<IPageLanguage, AcceptLanguagePage>();
@@ -63,7 +63,7 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>Makes every cookie Secure when the address set for the install is https, and otherwise when its request is.</summary>
-    private static void SecureCookies(CookiePolicyOptions options, IConfiguredAddress address) =>
+    private static void ConfigureCookiePolicy(CookiePolicyOptions options, IConfiguredAddress address) =>
         options.Secure = address.IsHttps ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
 
     private static void AddAgentServer(IServiceCollection services)
