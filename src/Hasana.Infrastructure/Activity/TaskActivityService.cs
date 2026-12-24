@@ -104,7 +104,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             ? await ShownTagIdsAsync(batch.TaskId, batch.Scope, cancellationToken)
             : [];
         HashSet<long> readableTasks = await ReadableTaskIdsAsync(byTarget[ActivityTarget.RelatedTask].Concat(byTarget[ActivityTarget.ReasonTask]), batch.Scope, cancellationToken);
-        HashSet<long> shownSubtasks = await ShownSubtaskIdsAsync(byTarget[ActivityTarget.Subtask], batch, cancellationToken);
+        HashSet<long> shownSubtasks = await ShownSubtaskIdsAsync(byTarget[ActivityTarget.Subtask].ToList(), batch, cancellationToken);
         HashSet<long> readableForms = await ReadableFormIdsAsync(byTarget[ActivityTarget.Form], batch.Scope, cancellationToken);
         long readerId = session.RequirePersonId();
 
@@ -211,7 +211,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
     }
 
     /// <summary>The subtasks the entries name to the caller: every one, deleted ones too, when they read the task in another way than by following below it, else those they may read now.</summary>
-    private async Task<HashSet<long>> ShownSubtaskIdsAsync(IEnumerable<TaskActivity> entries, ActivityBatch batch, CancellationToken cancellationToken)
+    private async Task<HashSet<long>> ShownSubtaskIdsAsync(IReadOnlyCollection<TaskActivity> entries, ActivityBatch batch, CancellationToken cancellationToken)
     {
         long[] subtaskIds = TargetIds(entries);
         if (subtaskIds.Length == 0)

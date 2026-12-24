@@ -164,14 +164,7 @@ public sealed class LiveUpdateRecheckTests(PostgresContainer postgres) : IAsyncL
         CookieContainer sara = await SignInSaraAsync(server);
         using IServiceScope page = TestApiClientFactory.CreateScope(server.CreateOutsideClient(new CookieContainerHandler(sara)));
         server.Clock.Advance(TimeSpan.FromMinutes(askedAt));
-        server.Provider.WhileConfigurationIsRead = async () =>
-        {
-            server.Provider.WhileConfigurationIsRead = null;
-            server.Clock.Advance(TimeSpan.FromMinutes(minutesUntilReconnect));
-            await using HubConnection connection = server.Connect(sara);
-            await connection.StartAsync(Ct);
-            Assert.Equal(1, server.Provider.RefreshCount);
-        };
+        ReconnectDuringNextCall(server, new Reconnection(sara, TimeSpan.FromMinutes(minutesUntilReconnect)));
 
         await HasanaServer.StartProviderSignInAsync(page.ServiceProvider.GetRequiredService<ISignInService>());
 
@@ -327,4 +320,17 @@ public sealed class LiveUpdateRecheckTests(PostgresContainer postgres) : IAsyncL
 
     private Task PublishAsync(LiveItem item) =>
         _workspace.Server.Services.GetRequiredService<IChangePublisher>().PublishAsync([item], Ct);
+
+    /// <summary>Makes the browser reconnect during its next call that reads the provider's configuration.</summary>
+    private static void ReconnectDuringNextCall(HasanaSession server, Reconnection reconnection) => server.Provider.WhileConfigurationIsRead = async () =>
+    {
+        server.Provider.WhileConfigurationIsRead = null;
+        server.Clock.Advance(reconnection.Wait);
+        await using HubConnection connection = server.Connect(reconnection.Browser);
+        await connection.StartAsync(Ct);
+        Assert.Equal(1, server.Provider.RefreshCount);
+    };
+
+    /// <summary>A live-update connection that <paramref name="Browser" /> opens <paramref name="Wait" /> after a call began.</summary>
+    private readonly record struct Reconnection(CookieContainer Browser, TimeSpan Wait);
 }
