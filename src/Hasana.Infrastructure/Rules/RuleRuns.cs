@@ -21,9 +21,10 @@ internal sealed class RuleRuns(HasanaDbContext db, IJobQueue jobs) : IRuleRuns
             long[] ruleIds = task.Select(start => start.Rule)
                 .OrderByDescending(rule => owners.TryGetValue(task.Key, out long ownerId) && rule.ProjectId == ownerId).ThenBy(rule => rule.ProjectId).ThenBy(rule => rule.Position)
                 .Select(rule => rule.Id).ToArray();
+            RuleDateRun[] dateRuns = task.Select(start => start.DateRun).OfType<RuleDateRun>().ToArray();
             RuleProgress progress = new() { Id = Guid.NewGuid() };
             db.RuleProgress.Add(progress);
-            await jobs.EnqueueAsync(new RunRules(task.Key, ruleIds, setOffBy, progress.Id), cancellationToken);
+            await jobs.EnqueueAsync(new RunRules(task.Key, ruleIds, setOffBy, progress.Id) { DateRuns = dateRuns }, cancellationToken);
         }
     }
 }

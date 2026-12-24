@@ -8371,7 +8371,7 @@
     <value>This project lists no tags yet.</value>
   </data>
   <data name="RuleNoFields" xml:space="preserve">
-    <value>This project has no custom fields yet.</value>
+    <value>This project lists no custom fields.</value>
   </data>
   <data name="RulePickerNamed" xml:space="preserve">
     <value>{0}: {1}</value>
@@ -8381,6 +8381,12 @@
   </data>
   <data name="RuleSomethingPrivate" xml:space="preserve">
     <value>something private</value>
+  </data>
+  <data name="RuleTagOffList" xml:space="preserve">
+    <value>a tag that is off the project's list</value>
+  </data>
+  <data name="RuleTagOffListChoice" xml:space="preserve">
+    <value>A tag off the project's list</value>
   </data>
   <data name="RuleSomethingRemoved" xml:space="preserve">
     <value>something that was removed</value>

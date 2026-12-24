@@ -1,3 +1,4 @@
+using Hasana.Application.Extensions;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Rules;
@@ -62,13 +63,13 @@ public static class RuleText
         return (trigger.Kind, trigger.Choice) switch
         {
             (RuleTriggerKind.AssignedToPerson, RuleTriggerChoice.Chosen) =>
-                localizer.WithUserText("RuleTriggerAssignedTo", choices.People.FirstOrDefault(person => person.Id == trigger.PersonId)?.Name ?? localizer.WhyUnnamed(trigger.PersonId)),
+                localizer.WithUserText("RuleTriggerAssignedTo", choices.People.NameOf(trigger.PersonId) ?? localizer.WhyUnnamed(trigger.PersonId)),
             (RuleTriggerKind.AssignedToTeam, RuleTriggerChoice.Chosen) => localizer.WithUserText("RuleTriggerAssignedTo", localizer.TeamName(trigger, choices)),
             (RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Chosen) => localizer.WithUserText("RuleTriggerLandedInIntake", localizer.TeamName(trigger, choices)),
             (RuleTriggerKind.TagAdded, RuleTriggerChoice.Chosen) => localizer.WithUserText("RuleTriggerTagAdded", localizer.TagName(trigger, choices)),
             (RuleTriggerKind.TagRemoved, RuleTriggerChoice.Chosen) => localizer.WithUserText("RuleTriggerTagRemoved", localizer.TagName(trigger, choices)),
             (RuleTriggerKind.FieldChanged, RuleTriggerChoice.Chosen) => localizer.WithUserText("RuleTriggerFieldChosen", localizer.FieldName(trigger, field),
-                field?.Options.FirstOrDefault(option => option.Id == trigger.OptionId)?.Name is { } name ? localizer.WithUserText("RuleQuoted", name) : localizer.WhyUnnamed(trigger.OptionId)),
+                field?.Options.NameOf(trigger.OptionId) is { } name ? localizer.WithUserText("RuleQuoted", name) : localizer.WhyUnnamed(trigger.OptionId)),
             (RuleTriggerKind.FieldChanged, _) => localizer.WithUserText("RuleTriggerField" + trigger.Choice, localizer.FieldName(trigger, field)),
             (RuleTriggerKind.DateChanged, _) when trigger.Date is { } date => localizer.WithUserText("RuleTriggerDate" + trigger.Choice, localizer.InPhrase(date)),
             (RuleTriggerKind.DateComing, _) when trigger is { Date: { } date, Day: { } day } => localizer.Coming(date, day),
@@ -91,18 +92,16 @@ public static class RuleText
     private static LocalizedString InPhrase(this IStringLocalizer<Strings> localizer, RuleDate date) => localizer[EnumStringExtensions.KeyOf(date) + "InPhrase"];
 
     private static object TeamName(this IStringLocalizer<Strings> localizer, RuleTrigger trigger, RuleChoices choices) =>
-        choices.Teams.FirstOrDefault(team => team.Id == trigger.TeamId)?.Name is { } name ? localizer.WithUserText("RuleTheTeam", name) : localizer.WhyUnnamed(trigger.TeamId);
+        choices.Teams.NameOf(trigger.TeamId) is { } name ? localizer.WithUserText("RuleTheTeam", name) : localizer.WhyUnnamed(trigger.TeamId);
 
+    /// <summary>The words for the trigger's Tag: its name, that it was removed, or, for one the reader knows no name of, that the project does not list it.</summary>
     private static object TagName(this IStringLocalizer<Strings> localizer, RuleTrigger trigger, RuleChoices choices) =>
-        choices.Tags.FirstOrDefault(tag => tag.Id == trigger.TagId)?.Name is { } name ? localizer.WithUserText("RuleTheTag", name) : localizer.WhyUnnamed(trigger.TagId);
+        choices.Tags.NameOf(trigger.TagId) is { } name ? localizer.WithUserText("RuleTheTag", name) : localizer[trigger.TagId is null ? "RuleSomethingRemoved" : "RuleTagOffList"];
 
     private static object FieldName(this IStringLocalizer<Strings> localizer, RuleTrigger trigger, CustomFieldSummary? field) => field?.Name is { } name ? localizer.WithUserText("RuleTheField", name) : localizer.WhyUnnamed(trigger.FieldId);
 
     /// <summary>The words for something the reader knows no name of: removed when it has no <paramref name="id" /> left, else private.</summary>
     private static object WhyUnnamed(this IStringLocalizer<Strings> localizer, long? id) => localizer[id is null ? "RuleSomethingRemoved" : "RuleSomethingPrivate"];
-
-    /// <summary>The name of the section with <paramref name="sectionId" />; null when it is none of <paramref name="sections" />.</summary>
-    private static string? NameOf(this IReadOnlyList<RuleSection> sections, long? sectionId) => sections.FirstOrDefault(section => section.Id == sectionId)?.Name;
 
     private static LocalizedString Words(this IStringLocalizer<Strings> localizer, WorkStatus status) => localizer[EnumStringExtensions.KeyOf(status)];
 }

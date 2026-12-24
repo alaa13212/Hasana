@@ -6,14 +6,18 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Extensions;
+using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 
 namespace Hasana.Server.Client.Tests;
 
 /// <summary>What starts a Rule, as the Rules page tells it and as it is chosen.</summary>
 public sealed class RuleTriggerScreenTests : LocalisedContextBase
 {
+    private const long DOING = 31;
     private const long MONA = 41;
     private const long ART = 51;
     private const long SIZE = 61;
@@ -23,7 +27,7 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
     private const long UNSEEN = 99;
 
     private static readonly RuleChoices CHOICES = new(
-        [new RuleSection(31, "Doing")],
+        [new RuleSection(DOING, "Doing")],
         [new PersonSummary(MONA, "Mona Al-Saud", string.Empty), new PersonSummary(42, "سامي ناصر", string.Empty)],
         [new FilterChoice(ART, "Art")],
         [
@@ -161,12 +165,12 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "This project has no custom fields yet.", "This project lists no tags yet.")]
-    [InlineData("ar", "لا حقول مخصصة في هذا المشروع بعد.", "لا وسوم في هذا المشروع بعد.")]
+    [InlineData("en", "This project lists no custom fields.", "This project lists no tags yet.")]
+    [InlineData("ar", "لا حقول مخصصة في قائمة هذا المشروع.", "لا وسوم في هذا المشروع بعد.")]
     public void A_project_without_fields_or_tags_says_so(string code, string noFields, string noTags)
     {
         UseLanguage(code);
-        Server.Answer<IRuleService, ProjectRules>(service => service.GetRulesAsync(0, default), Rules(RuleChoices.NONE));
+        Answer(RuleChoices.NONE);
         IRenderedComponent<RulePage> page = OpenTrigger();
 
         page.Find("#rule-choice-RuleTriggerKindFieldChangedAny").Click();
@@ -175,6 +179,69 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
         page.Find("#rule-trigger-tag").Click();
         Assert.Equal(noTags, page.Find("#rule-trigger-tag-empty").TextContent);
     }
+
+    [Theory]
+    [InlineData("en", "A tag off the project's list")]
+    [InlineData("ar", "وسم ليس في قائمة المشروع")]
+    public void The_pane_says_that_the_tag_of_a_saved_rule_is_off_the_list(string code, string picked)
+    {
+        UseLanguage(code);
+        Answer(Chosen(RuleTriggerKind.TagAdded) with { TagId = UNSEEN });
+        IRenderedComponent<RulePage> page = Render<RulePage>(parameters => parameters.Add(rule => rule.ProjectId, DefaultServerAnswers.LAUNCH).Add(rule => rule.RuleId, 1));
+
+        page.Find("#rule-trigger").Click();
+
+        Assert.Equal(picked, page.Find("#rule-trigger-tag").TextContent.Trim());
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Every_kind_of_trigger_is_offered_asks_for_what_it_names_and_is_told_with_it(string code)
+    {
+        UseLanguage(code);
+        List<RuleTrigger> complete = [.. Enum.GetValues<RuleTriggerKind>().SelectMany(CompleteTriggers)];
+        Assert.Equal(Enum.GetValues<RuleTriggerKind>(), complete.Select(trigger => trigger.Kind).Distinct());
+        IRenderedComponent<RulePage> page = OpenTrigger();
+        foreach (IGrouping<string, RuleTrigger> offered in complete.GroupBy(OfferOf))
+        {
+            page.Find($"#rule-choice-{offered.Key}").Click();
+            Assert.True(offered.Any(IsNamingNothing) || page.FindAll("#rule-choice-details").Count == 1, $"{offered.Key} asks for nothing");
+        }
+
+        Answer([.. complete]);
+        string[] told = [.. Render<ProjectRulesPage>(parameters => parameters.Add(rules => rules.ProjectId, DefaultServerAnswers.LAUNCH)).FindAll("#rules .rule-when > span:last-child").Select(cell => cell.TextContent)];
+        Assert.Equal(complete.Count, told.Length);
+        IStringLocalizer<Strings> words = Services.GetRequiredService<IStringLocalizer<Strings>>();
+        foreach ((RuleTrigger trigger, string sentence) in complete.Zip(told))
+        {
+            LocalizedString offer = words[OfferOf(trigger)];
+            Assert.False(offer.ResourceNotFound, offer.Name);
+            Assert.True(IsNamingNothing(trigger) == (sentence == offer.Value), $"{trigger} is told as {sentence}");
+        }
+    }
+
+    private static string OfferOf(RuleTrigger trigger) => RuleText.KeyOf(trigger.Kind, trigger.Kind.HasOneEntry() ? RuleTriggerChoice.Any : trigger.Choice);
+
+    private static bool IsNamingNothing(RuleTrigger trigger) => trigger == new RuleTrigger(trigger.Kind, trigger.Choice, null, null);
+
+    /// <summary>Every complete trigger of a kind, each part it names given one value.</summary>
+    private static IEnumerable<RuleTrigger> CompleteTriggers(RuleTriggerKind kind) =>
+        from choice in Enum.GetValues<RuleTriggerChoice>()
+        from parts in Enumerable.Range(0, 1 << 9)
+        let trigger = new RuleTrigger(kind, choice, Has(parts, 0) ? DOING : null, Has(parts, 1) ? WorkStatus.Done : null)
+        {
+            PersonId = Has(parts, 2) ? MONA : null,
+            TeamId = Has(parts, 3) ? ART : null,
+            FieldId = Has(parts, 4) ? SIZE : null,
+            OptionId = Has(parts, 5) ? LARGE : null,
+            TagId = Has(parts, 6) ? URGENT : null,
+            Date = Has(parts, 7) ? RuleDate.Due : null,
+            Day = Has(parts, 8) ? RuleDay.ON_THE_DATE : null,
+        }
+        where trigger.IsComplete
+        select trigger;
+
+    private static bool Has(int parts, int place) => (parts & 1 << place) != 0;
 
     private static IEnumerable<(RuleTrigger Trigger, string English, string Arabic)> Told()
     {
@@ -186,7 +253,8 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
         yield return (Chosen(RuleTriggerKind.AssignedToTeam) with { TeamId = UNSEEN }, "A task is assigned to something private", "تُسند مهمة إلى شيء خاص");
         yield return (Chosen(RuleTriggerKind.LandedInIntake) with { TeamId = ART }, "A task lands in the Intake of the team “Art”", "تصل مهمة إلى طلبات الفريق «Art»");
         yield return (Chosen(RuleTriggerKind.TagAdded) with { TagId = URGENT }, "A task gets the tag “عاجل”", "يُضاف إلى مهمة الوسم «عاجل»");
-        yield return (Chosen(RuleTriggerKind.TagRemoved) with { TagId = UNSEEN }, "A task loses something private", "يُزال من مهمة شيء خاص");
+        yield return (Chosen(RuleTriggerKind.TagRemoved) with { TagId = UNSEEN }, "A task loses a tag that is off the project's list", "يُزال من مهمة وسم ليس في قائمة المشروع");
+        yield return (Chosen(RuleTriggerKind.TagAdded), "A task gets something that was removed", "يُضاف إلى مهمة شيء أُزيل");
         yield return (Of(RuleTriggerKind.FieldChanged) with { FieldId = SIZE }, "A task has the field “Size” set, changed or cleared", "في مهمة، يُحدَّد الحقل «Size» أو يتغير أو يُمسح");
         yield return (Chosen(RuleTriggerKind.FieldChanged) with { FieldId = SIZE, OptionId = LARGE }, "A task has the field “Size” set to “Large”", "في مهمة، يُحدَّد الحقل «Size» بالقيمة «Large»");
         yield return (Of(RuleTriggerKind.FieldChanged) with { FieldId = UNSEEN }, "A task has something private set, changed or cleared", "في مهمة، يُحدَّد شيء خاص أو يتغير أو يُمسح");
@@ -212,7 +280,13 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
         page.FindAll($"#rule-trigger-{item.Part}-options .picker-option").Single(option => option.TextContent.Trim() == item.Name).Click();
     }
 
-    private void Answer(params RuleTrigger[] triggers) => Server.Answer<IRuleService, ProjectRules>(service => service.GetRulesAsync(0, default), Rules(CHOICES, triggers));
+    private void Answer(params RuleTrigger[] triggers) => Answer(CHOICES, triggers);
+
+    private void Answer(RuleChoices choices, params RuleTrigger[] triggers)
+    {
+        Server.Answer<IRuleService, ProjectRules>(service => service.GetRulesAsync(0, default), Rules(choices, triggers));
+        Server.Answer<IRuleService, RuleChoices>(service => service.GetRuleChoicesAsync(0, null, default), choices);
+    }
 
     /// <summary>Opens a new Rule, named and with an action, at the choices of what starts it.</summary>
     private IRenderedComponent<RulePage> OpenTrigger()

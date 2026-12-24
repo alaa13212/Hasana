@@ -64,7 +64,7 @@
         (RuleTriggerKind.AssignedToTeam or RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Chosen) => @<RuleNamePicker Id="rule-trigger-team" Label="@Localizer["RuleTeam"]" SearchLabel="@Localizer["FindTeam"]"
                                                                                                                        ChooseText="@Localizer["RuleChooseTeam"]" Names="Offered.Teams" Value="Trigger.TeamId" ValueChanged="PickTeamAsync"/>,
         (RuleTriggerKind.TagAdded or RuleTriggerKind.TagRemoved, RuleTriggerChoice.Chosen) => @<RuleNamePicker Id="rule-trigger-tag" Label="@Localizer["RuleTag"]" SearchLabel="@Localizer["FindTag"]"
-                                                                                                             ChooseText="@Localizer["RuleChooseTag"]" EmptyText="@Localizer["RuleNoTags"]" Names="Offered.Tags" Value="Trigger.TagId" ValueChanged="PickTagAsync"/>,
+                                                                                                             ChooseText="@Localizer["RuleChooseTag"]" EmptyText="@Localizer["RuleNoTags"]" UnnamedText="@Localizer["RuleTagOffListChoice"]" Names="Offered.Tags" Value="Trigger.TagId" ValueChanged="PickTagAsync"/>,
         (RuleTriggerKind.FieldChanged, _) => @<RuleFieldDetails Trigger="Trigger" Fields="Offered.Fields" OnChanged="TellAsync"/>,
         (RuleTriggerKind.DateChanged or RuleTriggerKind.DateComing, _) => @<RuleDateDetails Trigger="Trigger" OnChanged="TellAsync"/>,
         _ => null,

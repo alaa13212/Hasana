@@ -39,7 +39,7 @@ internal sealed class RuleDates(HasanaDbContext db, IWorkChanges changes, IRuleR
         List<RuleDateRun> done = await db.RuleDateRuns.AsNoTracking().Where(run => run.TaskId == taskId).ToListAsync(cancellationToken);
         bool isPaused = await db.OpenDueDatePauses.AnyAsync(pause => pause.TaskId == taskId, cancellationToken);
         List<ComingDay> coming = rules.Select(rule => days.ComingFor(rule, open)).OfType<ComingDay>()
-            .Where(day => !(isPaused && day.Run.Date == RuleDate.Due) && !done.Exists(day.IsRunAs)).ToList();
+            .Where(day => !(isPaused && day.Run.Date == RuleDate.Due) && !done.Exists(day.Run.IsSameAs)).ToList();
         if (coming.Exists(day => day.Day < days.Calendar.Today))
         {
             RuleDayStanding standing = await RuleDayStanding.ReadAsync(db, open, cancellationToken);
@@ -47,6 +47,6 @@ internal sealed class RuleDates(HasanaDbContext db, IWorkChanges changes, IRuleR
         }
 
         db.RuleDateRuns.AddRange(coming.Select(day => day.Run));
-        await runs.QueueAsync(coming.Select(day => new RuleStart(taskId, day.Rule)).ToList(), Maker.HASANA, cancellationToken);
+        await runs.QueueAsync(coming.Select(day => new RuleStart(taskId, day.Rule) { DateRun = day.Run }).ToList(), Maker.HASANA, cancellationToken);
     }, cancellationToken);
 }

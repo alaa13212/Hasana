@@ -25,7 +25,7 @@
 }
 else
 {
-    <OptionPicker TValue="RuleTriggerChoice" Id="rule-trigger-change" Label="@Localizer["RuleDateChange"]" Items="CHANGES" ItemText="change => Localizer[RuleText.ChangeKeyOf(change)]" Value="Trigger.Choice"
+    <OptionPicker TValue="RuleTriggerChoice" Id="rule-trigger-change" Label="@Localizer["RuleDateChange"]" Items="RuleTrigger.CHANGES" ItemText="change => Localizer[RuleText.ChangeKeyOf(change)]" Value="Trigger.Choice"
                   ValueChanged="PickChangeAsync"/>
 }
 
@@ -37,7 +37,6 @@ else
     private static readonly IReadOnlyList<RuleDate?> DATES = [.. Enum.GetValues<RuleDate>()];
     private static readonly IReadOnlyList<int> SIDES = [BEFORE, ON, AFTER];
     private static readonly IReadOnlyList<RuleDayUnit> UNITS = Enum.GetValues<RuleDayUnit>();
-    private static readonly IReadOnlyList<RuleTriggerChoice> CHANGES = [RuleTriggerChoice.Any, RuleTriggerChoice.Set, RuleTriggerChoice.Changed, RuleTriggerChoice.Cleared];
 
     private int _retyped;
 

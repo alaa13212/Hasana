@@ -1,3 +1,4 @@
+@using Hasana.Application.Extensions
 @using Hasana.Domain
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
@@ -30,6 +31,10 @@
     [Parameter]
     public string? EmptyText { get; set; }
 
+    /// <summary>The words for a pick that is not among <see cref="Names" />; that it is private when null.</summary>
+    [Parameter]
+    public string? UnnamedText { get; set; }
+
     /// <summary>What can be picked, in the order it is listed.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<INamed> Names { get; set; } = [];
@@ -43,5 +48,5 @@
 
     private IReadOnlyList<long?> Items => Names.Select(named => (long?)named.Id).ToList();
 
-    private string TextOf(long? id) => id is null ? ChooseText : Names.FirstOrDefault(named => named.Id == id)?.Name ?? Localizer["RulePrivateChoice"];
+    private string TextOf(long? id) => id is null ? ChooseText : Names.NameOf(id) ?? UnnamedText ?? Localizer["RulePrivateChoice"];
 }

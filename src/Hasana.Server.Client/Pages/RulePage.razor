@@ -100,7 +100,7 @@ else if (Saved is { } rule)
         if (saved is null && !rules.CanChange)
             throw new RefusedException(Application.Refusals.Refusal.RuleChangeNotAllowed);
 
-        _rules = rules;
+        _rules = rules.CanChange ? rules with { Choices = await RuleService.GetRuleChoicesAsync(ProjectId, RuleId, cancellationToken) } : rules;
         if (rules.CanChange)
             Fill(saved);
         else

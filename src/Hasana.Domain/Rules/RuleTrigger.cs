@@ -8,6 +8,9 @@ namespace Hasana.Domain.Rules;
 /// <param name="Status">The status the task must get.</param>
 public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoice Choice, long? SectionId, WorkStatus? Status)
 {
+    /// <summary>What can happen to the value of a field or date, every one of them first.</summary>
+    public static readonly IReadOnlyList<RuleTriggerChoice> CHANGES = [RuleTriggerChoice.Any, RuleTriggerChoice.Set, RuleTriggerChoice.Changed, RuleTriggerChoice.Cleared];
+
     /// <summary>The id of the person the task must be assigned to.</summary>
     public long? PersonId { get; init; }
 
@@ -69,10 +72,10 @@ public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoic
         (RuleTriggerKind.AssignedToTeam or RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Any) => TriggerParts.None,
         (RuleTriggerKind.AssignedToTeam or RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Chosen) => TriggerParts.Team,
         (RuleTriggerKind.FieldChanged, RuleTriggerChoice.Chosen) => TriggerParts.Field | TriggerParts.Option,
-        (RuleTriggerKind.FieldChanged, RuleTriggerChoice.Any or RuleTriggerChoice.Set or RuleTriggerChoice.Changed or RuleTriggerChoice.Cleared) => TriggerParts.Field,
+        (RuleTriggerKind.FieldChanged, _) when CHANGES.Contains(Choice) => TriggerParts.Field,
         (RuleTriggerKind.TagAdded or RuleTriggerKind.TagRemoved, RuleTriggerChoice.Any) => TriggerParts.None,
         (RuleTriggerKind.TagAdded or RuleTriggerKind.TagRemoved, RuleTriggerChoice.Chosen) => TriggerParts.Tag,
-        (RuleTriggerKind.DateChanged, RuleTriggerChoice.Any or RuleTriggerChoice.Set or RuleTriggerChoice.Changed or RuleTriggerChoice.Cleared) => TriggerParts.Date,
+        (RuleTriggerKind.DateChanged, _) when CHANGES.Contains(Choice) => TriggerParts.Date,
         (RuleTriggerKind.DateComing, RuleTriggerChoice.Any) => TriggerParts.Date | TriggerParts.Day,
         _ => null,
     };

@@ -6,7 +6,7 @@ using Hasana.Domain.Rules;
 
 namespace Hasana.Application.Rules;
 
-/// <summary>What a project's Rules name and the reader may see, and, for whoever changes them, everything they may name.</summary>
+/// <summary>What a project's Rules name and the reader may see, or everything one of them may name.</summary>
 /// <param name="Sections">The project's sections, in their order.</param>
 /// <param name="Fields">The project's Custom fields, in their order.</param>
 public sealed record RuleChoices(

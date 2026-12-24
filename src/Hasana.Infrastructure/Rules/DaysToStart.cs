@@ -1,5 +1,4 @@
 using Hasana.Domain.Calendar;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 
@@ -11,10 +10,9 @@ internal readonly record struct DaysToStart(DaySpan Days, WorkingCalendar Calend
     /// <summary>The day <paramref name="rule" /> waits for on <paramref name="task" /> when it is one of the days; null for another day or none.</summary>
     public ComingDay? ComingFor(Rule rule, TaskItem task)
     {
-        if (rule.Trigger is not { Date: { } date, Day: { } day } || date.Of(task) is not { } counted || !day.DatesReaching(Days, Calendar).Contains(counted))
+        if (rule.Trigger.Day is not { } day || RuleDateRun.For(rule, task) is not { } run || !day.DatesReaching(Days, Calendar).Contains(run.On))
             return null;
 
-        RuleDateRun run = new() { RuleId = rule.Id, TaskId = task.Id, Date = date, On = counted, Offset = day.Offset, Unit = day.Unit };
-        return new ComingDay(rule, day.From(counted, Calendar), run);
+        return new ComingDay(rule, day.From(run.On, Calendar), run);
     }
 }

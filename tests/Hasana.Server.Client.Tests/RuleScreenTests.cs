@@ -275,7 +275,11 @@ public sealed class RuleScreenTests : LocalisedContextBase
         page.Find("#rule-pane select").Change((offered.IndexOf(status) + 1).ToString());
     }
 
-    private void Answer(ProjectRules rules) => Server.Answer<IRuleService, ProjectRules>(service => service.GetRulesAsync(0, default), rules);
+    private void Answer(ProjectRules rules)
+    {
+        Server.Answer<IRuleService, ProjectRules>(service => service.GetRulesAsync(0, default), rules);
+        Server.Answer<IRuleService, RuleChoices>(service => service.GetRuleChoicesAsync(0, null, default), rules.Choices);
+    }
 
     private IReadOnlyList<RuleForm> Saved() => Server.Sent<IRuleService, RuleForm>(service => service.SaveRuleAsync(default!, default));
 

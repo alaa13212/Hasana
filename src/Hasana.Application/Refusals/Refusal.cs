@@ -1241,7 +1241,7 @@ public enum Refusal
     /// <summary>The Rule's name is empty, longer than the limit or holds a control character.</summary>
     MissingRuleName,
 
-    /// <summary>The Rule misses its trigger, an action, or the section or status one of them names, or names a status no Rule sets.</summary>
+    /// <summary>The Rule misses its trigger, an action or something one of them names, names more than its trigger needs, or names a status no Rule sets.</summary>
     IncompleteRule,
 
     /// <summary>The project has as many Rules as a project may.</summary>

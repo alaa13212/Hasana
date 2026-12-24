@@ -8371,7 +8371,7 @@
     <value>لا وسوم في هذا المشروع بعد.</value>
   </data>
   <data name="RuleNoFields" xml:space="preserve">
-    <value>لا حقول مخصصة في هذا المشروع بعد.</value>
+    <value>لا حقول مخصصة في قائمة هذا المشروع.</value>
   </data>
   <data name="RulePickerNamed" xml:space="preserve">
     <value>{0}: {1}</value>
@@ -8381,6 +8381,12 @@
   </data>
   <data name="RuleSomethingPrivate" xml:space="preserve">
     <value>شيء خاص</value>
+  </data>
+  <data name="RuleTagOffList" xml:space="preserve">
+    <value>وسم ليس في قائمة المشروع</value>
+  </data>
+  <data name="RuleTagOffListChoice" xml:space="preserve">
+    <value>وسم ليس في قائمة المشروع</value>
   </data>
   <data name="RuleSomethingRemoved" xml:space="preserve">
     <value>شيء أُزيل</value>

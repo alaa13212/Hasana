@@ -35,8 +35,15 @@ internal sealed class RuleService(
         Project project = await projects.RequireReadAsync(projectId, cancellationToken);
         List<Rule> rules = await InOrder(projectId).AsNoTracking().ToListAsync(cancellationToken);
         bool canChange = await CanChangeAsync(project, cancellationToken);
-        RuleChoices choices = await ReadChoicesAsync(new ChoicesWanted(projectId, rules.Select(rule => rule.Trigger).ToList(), canChange), cancellationToken);
+        RuleChoices choices = await ReadChoicesAsync(new ChoicesWanted(projectId, rules.Select(rule => rule.Trigger).ToList()), cancellationToken);
         return new ProjectRules(project.Id, project.Name, canChange, project.IsCompleted, choices, rules.Select(RuleView.From).ToList());
+    }
+
+    public async Task<RuleChoices> GetRuleChoicesAsync(long projectId, long? ruleId, CancellationToken cancellationToken)
+    {
+        await RequireChangeAsync(projectId, cancellationToken);
+        List<Rule> named = await db.Rules.Standing().AsNoTracking().Where(rule => rule.ProjectId == projectId && rule.Id == ruleId).ToListAsync(cancellationToken);
+        return await ReadChoicesAsync(new ChoicesWanted(projectId, named.Select(rule => rule.Trigger).ToList()) { ShouldOffer = true }, cancellationToken);
     }
 
     public async Task<long> SaveRuleAsync(RuleForm form, CancellationToken cancellationToken)
@@ -127,9 +134,7 @@ internal sealed class RuleService(
     private Task ChangeRulesAsync(long projectId, Func<List<Rule>, Task> change, CancellationToken cancellationToken) =>
         changes.ChangeOnProjectAsync(projectId, async () =>
         {
-            if (!await CanChangeAsync(await projects.RequireReadAsync(projectId, cancellationToken), cancellationToken))
-                throw new RefusedException(Refusal.RuleChangeNotAllowed);
-
+            await RequireChangeAsync(projectId, cancellationToken);
             await change(await InOrder(projectId).ToListAsync(cancellationToken));
         }, cancellationToken);
 
@@ -143,7 +148,8 @@ internal sealed class RuleService(
 
     private async Task<RuleChoices> ReadChoicesAsync(ChoicesWanted wanted, CancellationToken cancellationToken)
     {
-        (long projectId, IReadOnlyCollection<RuleTrigger> triggers, bool shouldOffer) = wanted;
+        (long projectId, IReadOnlyCollection<RuleTrigger> triggers) = wanted;
+        (bool shouldOffer, bool isNew) = (wanted.ShouldOffer, wanted.IsNew);
         long[] personIds = triggers.Select(trigger => trigger.PersonId).OfType<long>().ToArray();
         long[] teamIds = triggers.Select(trigger => trigger.TeamId).OfType<long>().ToArray();
         long[] fieldIds = triggers.Select(trigger => trigger.FieldId).OfType<long>().ToArray();
@@ -153,11 +159,11 @@ internal sealed class RuleService(
 
         List<RuleSection> sections = await db.Sections.Where(section => section.ProjectId == projectId).OrderBy(section => section.Position).ThenBy(section => section.Id)
             .Select(RuleSection.FROM_SECTION).ToListAsync(cancellationToken);
-        List<Person> people = await db.People.AsNoTracking().Where(person => personIds.Contains(person.Id) || shouldOffer && person.DeactivatedAt == null).ToListAsync(cancellationToken);
+        List<Person> people = await db.People.AsNoTracking().Where(person => (personIds.Contains(person.Id) || shouldOffer) && person.DeactivatedAt == null || personIds.Contains(person.Id) && !isNew).ToListAsync(cancellationToken);
         List<FilterChoice> teams = await db.Teams.Where(team => shouldOffer || teamIds.Contains(team.Id)).OrderBy(team => team.Name).ThenBy(team => team.Id)
             .Select(team => new FilterChoice(team.Id, team.Name)).ToListAsync(cancellationToken);
         List<CustomField> fields = await db.CustomFields.AsNoTracking().WithOptions<CustomField, CustomFieldOption>()
-            .Where(field => field.ProjectId == projectId && (fieldIds.Contains(field.Id) || shouldOffer && !field.IsOffList))
+            .Where(field => field.ProjectId == projectId && ((fieldIds.Contains(field.Id) || shouldOffer) && !field.IsOffList || fieldIds.Contains(field.Id) && !isNew))
             .OrderBy(field => field.Position).ThenBy(field => field.Id).ToListAsync(cancellationToken);
         List<TagSummary> tags = await db.Tags
             .Where(tag => tag.Listings.Any(listing => shouldOffer && listing.ProjectId == projectId || tagIds.Contains(tag.Id) && readable.Contains(listing.ProjectId)))
@@ -165,10 +171,10 @@ internal sealed class RuleService(
         return new RuleChoices(sections, PersonSummary.ByName(people), teams, fields.Select(CustomFieldSummary.From).ToList(), tags);
     }
 
-    /// <summary>Refuses unless the caller may see everything <paramref name="trigger" /> names, and a section or Custom field it names is one of the project.</summary>
+    /// <summary>Refuses unless the caller may see everything <paramref name="trigger" /> names, a section it names is one of the project, a Custom field is on its list and a person is active.</summary>
     private async Task RequireKnownAsync(long projectId, RuleTrigger trigger, CancellationToken cancellationToken)
     {
-        if ((await ReadChoicesAsync(new ChoicesWanted(projectId, [trigger], ShouldOffer: false), cancellationToken)).FaultOf(trigger) is { } fault)
+        if ((await ReadChoicesAsync(new ChoicesWanted(projectId, [trigger]) { IsNew = true }, cancellationToken)).FaultOf(trigger) is { } fault)
             throw new RefusedException(fault);
     }
 
@@ -180,12 +186,25 @@ internal sealed class RuleService(
             throw new RefusedException(Refusal.UnknownSection);
     }
 
+    /// <summary>Refuses unless the caller may read the project and change its Rules.</summary>
+    private async Task RequireChangeAsync(long projectId, CancellationToken cancellationToken)
+    {
+        if (!await CanChangeAsync(await projects.RequireReadAsync(projectId, cancellationToken), cancellationToken))
+            throw new RefusedException(Refusal.RuleChangeNotAllowed);
+    }
+
     private async Task<bool> CanChangeAsync(Project project, CancellationToken cancellationToken) =>
         !session.IsAgent && await projects.CanWorkAsync(project.TeamId, cancellationToken);
 
     private void Record(Rule rule, ProjectActivityKind kind) => activity.Record(rule.ProjectId, new ProjectActivityChange(kind) { ToLabelOrName = rule.Name });
 
     /// <summary>What to read for the Rules of a project: what <paramref name="Triggers" /> name and the caller may see.</summary>
-    /// <param name="ShouldOffer">Whether to read everything a Rule of the project can name too.</param>
-    private readonly record struct ChoicesWanted(long ProjectId, IReadOnlyCollection<RuleTrigger> Triggers, bool ShouldOffer);
+    private readonly record struct ChoicesWanted(long ProjectId, IReadOnlyCollection<RuleTrigger> Triggers)
+    {
+        /// <summary>Whether to read everything a Rule of the project can name too.</summary>
+        public bool ShouldOffer { get; init; }
+
+        /// <summary>Whether the triggers are yet to be saved, so a deactivated person or a Custom field off the list is left out.</summary>
+        public bool IsNew { get; init; }
+    }
 }

@@ -15,7 +15,7 @@ public enum RuleTriggerKind
     /// <summary>The task is assigned to a person.</summary>
     AssignedToPerson,
 
-    /// <summary>The task is assigned to a team, or to a person in it.</summary>
+    /// <summary>The task is assigned to a team other than the one it had.</summary>
     AssignedToTeam,
 
     /// <summary>The task lands in a team's Intake.</summary>

@@ -1,3 +1,5 @@
+using Hasana.Domain.Extensions;
+using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Rules;
@@ -22,4 +24,13 @@ public sealed class RuleDateRun
 
     /// <summary>The <see cref="RuleDay.Unit" /> of the trigger.</summary>
     public RuleDayUnit Unit { get; set; }
+
+    /// <summary>The run of <paramref name="rule" /> for the date <paramref name="task" /> has now; null when the Rule counts from none or the task has none.</summary>
+    public static RuleDateRun? For(Rule rule, TaskItem task) =>
+        rule.Trigger is { Date: { } date, Day: { } day } && date.Of(task) is { } on
+            ? new RuleDateRun { RuleId = rule.Id, TaskId = task.Id, Date = date, On = on, Offset = day.Offset, Unit = day.Unit }
+            : null;
+
+    /// <summary>Whether <paramref name="other" /> is of the same Rule, task, date and day.</summary>
+    public bool IsSameAs(RuleDateRun other) => (RuleId, TaskId, Date, On, Offset, Unit) == (other.RuleId, other.TaskId, other.Date, other.On, other.Offset, other.Unit);
 }

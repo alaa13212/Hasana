@@ -1,4 +1,5 @@
 using Hasana.Application.Intake;
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Rules;
@@ -7,7 +8,9 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Tests.Extensions;
+using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Client;
 
 namespace Hasana.Server.Apis.Tests;
@@ -143,6 +146,23 @@ public sealed class RuleTriggerTests(PostgresContainer postgres) : RuleStartTest
     }
 
     [Fact]
+    public async Task A_rule_that_two_tags_put_on_in_one_save_both_match_starts_once()
+    {
+        long plants = await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Water the plants");
+        await TagAsync("Urgent", plants);
+        await TagAsync("Calm", plants);
+        await Cast.Sami.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(plants, TUESDAY), Ct);
+        await Cast.Sami.Tasks.ChangeRepeatAsync(new RepeatForm { TaskId = plants, Kind = RepeatKind.Monthly }, Ct);
+        await MakeAsync("Any added", new RuleTriggerForm { Kind = RuleTriggerKind.TagAdded });
+
+        await Cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = plants, Status = WorkStatus.Done }, Ct);
+
+        Assert.Equal(["Any added"], await Rules.TakeWaitingAsync());
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        Assert.Equal(2, await db.TaskTags.CountAsync(tag => tag.TaskId == db.Tasks.Max(task => task.Id), Ct));
+    }
+
+    [Fact]
     public async Task An_agent_a_shift_and_a_resumed_due_date_start_the_rules_for_a_changed_due_date()
     {
         await Cast.Sami.AssignAsync(SketchId, Cast.Mona.Id);
@@ -220,7 +240,39 @@ public sealed class RuleTriggerTests(PostgresContainer postgres) : RuleStartTest
     }
 
     [Fact]
-    public async Task What_changers_may_name_is_offered_to_them_and_a_reader_sees_only_what_the_rules_name()
+    public async Task A_field_off_the_list_and_a_deactivated_person_stay_in_their_rules_and_come_into_no_other()
+    {
+        (long size, _, _) = await AddSizeAsync();
+        RuleForm onSize = FormOf("Sized", FieldIs(size, RuleTriggerChoice.Set));
+        RuleForm onOmar = FormOf("Omar", new RuleTriggerForm { Kind = RuleTriggerKind.AssignedToPerson, Choice = RuleTriggerChoice.Chosen, PersonId = Cast.Omar.Id });
+        onSize.RuleId = await Rules.MakeAsync(Cast.Mona, onSize);
+        onOmar.RuleId = await Rules.MakeAsync(Cast.Mona, onOmar);
+        await Cast.Mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = size, IsListed = false }, Ct);
+        await Cast.Workspace.Server.Api<IPersonService>(Cast.Workspace.Admin.Browser).DeactivateAsync(Cast.Omar.Id, Ct);
+
+        onSize.Name = "Still sized";
+        onOmar.Name = "Still Omar";
+        await Rules.MakeAsync(Cast.Mona, onSize);
+        await Rules.MakeAsync(Cast.Mona, onOmar);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownField, () => MakeAsync("New", onSize.Trigger));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => MakeAsync("New", onOmar.Trigger));
+        (onSize.Trigger, onOmar.Trigger) = (onOmar.Trigger, FieldIs(size, RuleTriggerChoice.Cleared));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => Rules.MakeAsync(Cast.Mona, onSize));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownField, () => Rules.MakeAsync(Cast.Mona, onOmar));
+
+        IRuleService rules = Rules.Of(Cast.Mona);
+        ProjectRules read = await rules.GetRulesAsync(Cast.ProjectId, Ct);
+        Assert.Equal(["Still sized", "Still Omar"], read.Rules.Select(rule => rule.Name));
+        Assert.Equal((size, Cast.Omar.Id), (Assert.Single(read.Choices.Fields).Id, Assert.Single(read.Choices.People).Id));
+        RuleChoices forSize = await rules.GetRuleChoicesAsync(Cast.ProjectId, onSize.RuleId, Ct);
+        Assert.Equal((size, false), (Assert.Single(forSize.Fields).Id, forSize.People.Any(person => person.Id == Cast.Omar.Id)));
+        RuleChoices forOmar = await rules.GetRuleChoicesAsync(Cast.ProjectId, onOmar.RuleId, Ct);
+        Assert.Equal((0, true), (forOmar.Fields.Count, forOmar.People.Any(person => person.Id == Cast.Omar.Id)));
+    }
+
+    [Fact]
+    public async Task Everything_a_rule_may_name_is_offered_to_changers_and_the_list_reads_only_what_the_rules_name()
     {
         long urgent = await TagAsync("Urgent");
         await TagAsync("Calm");
@@ -228,15 +280,19 @@ public sealed class RuleTriggerTests(PostgresContainer postgres) : RuleStartTest
         await MakeAsync("Urgent added", new RuleTriggerForm { Kind = RuleTriggerKind.TagAdded, Choice = RuleTriggerChoice.Chosen, TagId = urgent });
         await MakeAsync("Mona", new RuleTriggerForm { Kind = RuleTriggerKind.AssignedToPerson, Choice = RuleTriggerChoice.Chosen, PersonId = Cast.Mona.Id });
 
-        RuleChoices offered = (await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct)).Choices;
-        RuleChoices read = (await Rules.Of(Cast.Omar).GetRulesAsync(Cast.ProjectId, Ct)).Choices;
+        RuleChoices offered = await Rules.Of(Cast.Mona).GetRuleChoicesAsync(Cast.ProjectId, null, Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.RuleChangeNotAllowed, () => Rules.Of(Cast.Omar).GetRuleChoicesAsync(Cast.ProjectId, null, Ct));
 
         Assert.Equal(["Calm", "Urgent"], offered.Tags.Select(tag => tag.Name));
         Assert.Contains("Omar Haddad", offered.People.Select(person => person.Name));
         Assert.Equal(["Art", "Studio"], offered.Teams.Select(team => team.Name));
         Assert.Equal((size, 2), (Assert.Single(offered.Fields).Id, offered.Fields[0].Options.Count));
-        Assert.Equal(("Urgent", "Mona Al-Saud"), (Assert.Single(read.Tags).Name, Assert.Single(read.People).Name));
-        Assert.Equal((0, 0), (read.Teams.Count, read.Fields.Count));
+        foreach (TestWorkspace.Member reader in new[] { Cast.Mona, Cast.Omar })
+        {
+            RuleChoices read = (await Rules.Of(reader).GetRulesAsync(Cast.ProjectId, Ct)).Choices;
+            Assert.Equal(("Urgent", "Mona Al-Saud"), (Assert.Single(read.Tags).Name, Assert.Single(read.People).Name));
+            Assert.Equal((0, 0), (read.Teams.Count, read.Fields.Count));
+        }
     }
 
     [Fact]
@@ -246,13 +302,7 @@ public sealed class RuleTriggerTests(PostgresContainer postgres) : RuleStartTest
         long inSecret = await Cast.Lina.QuickAddAsync(secret, "Plan");
         await Cast.Lina.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = inSecret, OpenedFromProjectId = secret, Name = "Codename" }, Ct);
         long codename = Assert.Single(await Cast.Lina.Tags.GetProjectTagsAsync(secret, Ct)).Id;
-        RuleForm form = new()
-        {
-            ProjectId = Cast.ProjectId,
-            Name = "Watch it",
-            Trigger = new RuleTriggerForm { Kind = RuleTriggerKind.TagAdded, Choice = RuleTriggerChoice.Chosen, TagId = codename },
-            Actions = [RuleCast.Set(WorkStatus.InProgress)],
-        };
+        RuleForm form = FormOf("Watch it", new RuleTriggerForm { Kind = RuleTriggerKind.TagAdded, Choice = RuleTriggerChoice.Chosen, TagId = codename });
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTag, () => Rules.MakeAsync(Cast.Mona, form));
         form.RuleId = await Rules.MakeAsync(Cast.Lina, form);
 
@@ -287,14 +337,17 @@ public sealed class RuleTriggerTests(PostgresContainer postgres) : RuleStartTest
 
     private static RuleTriggerForm DateIs(RuleDate date, RuleTriggerChoice choice) => new() { Kind = RuleTriggerKind.DateChanged, Choice = choice, Date = date };
 
+    /// <summary>A Rule of the cast's project that sets the task's status, to be made and changed.</summary>
+    private RuleForm FormOf(string name, RuleTriggerForm trigger) => new() { ProjectId = Cast.ProjectId, Name = name, Trigger = trigger, Actions = [RuleCast.Set(WorkStatus.InProgress)] };
+
     private protected override Task<long> AddSketchAsync() => Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
 
     private Task<DateChangeResult> DueAsync(DateOnly? date) => Cast.Sami.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(SketchId, date), Ct);
 
-    /// <summary>Puts a new Tag on the task and answers its id.</summary>
-    private async Task<long> TagAsync(string name)
+    /// <summary>Puts a new Tag on a task, Sketch when null, and answers its id.</summary>
+    private async Task<long> TagAsync(string name, long? taskId = null)
     {
-        await Cast.Mona.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = SketchId, OpenedFromProjectId = Cast.ProjectId, Name = name }, Ct);
+        await Cast.Mona.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = taskId ?? SketchId, OpenedFromProjectId = Cast.ProjectId, Name = name }, Ct);
         return (await Cast.Mona.Tags.GetProjectTagsAsync(Cast.ProjectId, Ct)).Single(tag => tag.Name == name).Id;
     }
 

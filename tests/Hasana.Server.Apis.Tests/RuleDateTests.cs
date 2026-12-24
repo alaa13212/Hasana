@@ -4,6 +4,7 @@ using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Import;
 using Hasana.Domain.Organisations;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
@@ -115,8 +116,7 @@ public sealed class RuleDateTests(PostgresContainer postgres) : RuleStartTestsBa
         await Rules.Of(Cast.Mona).SetOnAsync(new RuleSwitchForm { RuleId = rule, IsOn = true }, Ct);
         Assert.Empty(await CheckAsync());
 
-        await Cast.Workspace.Server.Api<IStatusUpdateService>(Cast.Mona.Browser).PostAsync(new NewStatusUpdateForm { ProjectId = Cast.ProjectId, Value = StatusUpdateValue.Complete, Title = "Shipped" }, Ct);
-        await Cast.Mona.Projects.SetCompletedAsync(new ProjectCompletionForm { ProjectId = Cast.ProjectId, IsCompleted = true }, Ct);
+        await CompleteProjectAsync();
         Cast.MoveTo(Day(14));
         await Cast.Mona.Projects.SetCompletedAsync(new ProjectCompletionForm { ProjectId = Cast.ProjectId }, Ct);
         Assert.Empty(await CheckAsync());
@@ -247,6 +247,116 @@ public sealed class RuleDateTests(PostgresContainer postgres) : RuleStartTestsBa
         Assert.False(await db.RuleDateRuns.AnyAsync(Ct));
     }
 
+    [Theory]
+    [InlineData(Meanwhile.Nothing)]
+    [InlineData(Meanwhile.TaskClosed)]
+    [InlineData(Meanwhile.RuleSwitchedOff)]
+    [InlineData(Meanwhile.RuleChanged)]
+    [InlineData(Meanwhile.ProjectCompleted)]
+    [InlineData(Meanwhile.DateMoved)]
+    [InlineData(Meanwhile.DateMovedToOneThatStartedIt)]
+    [InlineData(Meanwhile.DueDatePaused)]
+    [InlineData(Meanwhile.TaskLeftTheProject)]
+    public async Task A_rule_queued_for_a_date_leaves_the_task_alone_when_that_no_longer_stands_as_it_runs(Meanwhile meanwhile)
+    {
+        long doing = await Rules.AddSectionAsync("Doing");
+        long task = await Cast.Mona.QuickAddOwnAsync(await Cast.Mona.CreateProjectAsync("Ideas", Cast.ArtId), "Shared");
+        await Cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = Cast.ProjectId }, Ct);
+        await Rules.MakeAsync(("Remind", ON_DUE_DATE), RuleCast.MoveTo(doing), RuleCast.Set(WorkStatus.InProgress));
+        await DueAsync(9, task);
+        Assert.Equal(["Remind"], await CheckAsync(9));
+        await DueAsync(10, task);
+        Cast.MoveTo(Day(10));
+        await Cast.Workspace.Server.RunCheckAsync<RuleDateWorker>();
+        Assert.Equal(1, await Rules.CountWaitingAsync());
+
+        await HappenAsync(meanwhile, task);
+        await RunWaitingAsync();
+
+        TaskDetail after = await Cast.Mona.Tasks.GetTaskAsync(task, Ct);
+        WorkStatus status = meanwhile switch
+        {
+            Meanwhile.Nothing => WorkStatus.InProgress,
+            Meanwhile.TaskClosed => WorkStatus.Done,
+            Meanwhile.DueDatePaused => WorkStatus.InReview,
+            _ => WorkStatus.ToDo,
+        };
+        Assert.Equal((status, meanwhile == Meanwhile.Nothing), (after.Status, after.Homes.Any(home => home.SectionName == "Doing")));
+    }
+
+    [Fact]
+    public async Task Rules_queued_for_a_date_go_on_after_one_of_them_closes_the_task()
+    {
+        long filed = await Rules.AddSectionAsync("Filed");
+        long seen = await Rules.AddSectionAsync("Seen");
+        await Rules.MakeAsync(("Close", ON_DUE_DATE), RuleCast.Set(WorkStatus.Done), RuleCast.MoveTo(filed));
+        await Rules.MakeAsync(("See", ON_DUE_DATE), RuleCast.MoveTo(seen));
+        await DueAsync(10);
+        Cast.MoveTo(Day(10));
+        await Cast.Workspace.Server.RunCheckAsync<RuleDateWorker>();
+
+        await RunWaitingAsync();
+
+        Assert.Equal((WorkStatus.Done, "Seen"), await Rules.OutcomeAsync(SketchId));
+        Assert.Equal(["See", "Close", "Close"], (await Rules.HistoryAsync(Cast.Mona, SketchId)).Where(entry => entry.Actor.Kind == ActorKind.Rule).Select(entry => entry.Actor.Name));
+    }
+
+    /// <summary>Has <paramref name="meanwhile" /> happen while the Rule waits to run for the task with <paramref name="taskId" />.</summary>
+    private async Task HappenAsync(Meanwhile meanwhile, long taskId)
+    {
+        switch (meanwhile)
+        {
+            case Meanwhile.Nothing:
+                break;
+            case Meanwhile.TaskClosed:
+                await Cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = WorkStatus.Done }, Ct);
+                break;
+            case Meanwhile.RuleSwitchedOff:
+                await Rules.Of(Cast.Mona).SetOnAsync(new RuleSwitchForm { RuleId = (await FindRuleAsync()).Id }, Ct);
+                break;
+            case Meanwhile.RuleChanged:
+                RuleForm form = RuleForm.From(await FindRuleAsync(), Cast.ProjectId);
+                form.Trigger = RuleCast.Comes(RuleDate.Due, new RuleDay(3, RuleDayUnit.Days));
+                await Rules.MakeAsync(Cast.Mona, form);
+                break;
+            case Meanwhile.ProjectCompleted:
+                await CompleteProjectAsync();
+                break;
+            case Meanwhile.DateMoved:
+                await DueAsync(14, taskId);
+                break;
+            case Meanwhile.DateMovedToOneThatStartedIt:
+                await DueAsync(9, taskId);
+                break;
+            case Meanwhile.DueDatePaused:
+                await Cast.Mona.RequestApprovalAsync(taskId, Cast.Sami);
+                break;
+            case Meanwhile.TaskLeftTheProject:
+                await Cast.Mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = taskId, ProjectId = Cast.ProjectId }, Ct);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(meanwhile), meanwhile, null);
+        }
+    }
+
+    /// <summary>The one Rule of the cast's project.</summary>
+    private async Task<RuleView> FindRuleAsync() => Assert.Single((await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct)).Rules);
+
+    /// <summary>Lets another server, which runs the background workers, run the Rules that wait.</summary>
+    private async Task RunWaitingAsync()
+    {
+        HasanaServer worker = Cast.Workspace.AddServer(HasanaServer.AllInOne);
+        worker.Clock.SetUtcNow(Cast.Workspace.Server.Clock.GetUtcNow());
+        _ = worker.Services;
+        await Rules.RunAsync(worker);
+    }
+
+    private async Task CompleteProjectAsync()
+    {
+        await Cast.Workspace.Server.Api<IStatusUpdateService>(Cast.Mona.Browser).PostAsync(new NewStatusUpdateForm { ProjectId = Cast.ProjectId, Value = StatusUpdateValue.Complete, Title = "Shipped" }, Ct);
+        await Cast.Mona.Projects.SetCompletedAsync(new ProjectCompletionForm { ProjectId = Cast.ProjectId, IsCompleted = true }, Ct);
+    }
+
     private static DateOnly Day(int day) => new(2026, 12, day);
 
     private protected override Task<long> AddSketchAsync() => Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Sketch");
@@ -271,5 +381,19 @@ public sealed class RuleDateTests(PostgresContainer postgres) : RuleStartTestsBa
         await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
         change(await db.Organisations.SingleAsync(Ct));
         await db.SaveChangesAsync(Ct);
+    }
+
+    /// <summary>What happens between a Rule's day and its run.</summary>
+    public enum Meanwhile
+    {
+        Nothing,
+        TaskClosed,
+        RuleSwitchedOff,
+        RuleChanged,
+        ProjectCompleted,
+        DateMoved,
+        DateMovedToOneThatStartedIt,
+        DueDatePaused,
+        TaskLeftTheProject,
     }
 }
