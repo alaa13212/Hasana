@@ -31,9 +31,18 @@ public sealed class PostgresContainer : IAsyncLifetime
     /// <summary>The pool of one isolated database.</summary>
     private const int ISOLATED_POOL_SIZE = 32;
 
-    private const int MAX_CONNECTIONS = SHARED_POOL_SIZE + MAX_PARALLEL_TESTS * ISOLATED_POOL_SIZE + ADMIN_CONNECTIONS;
+    private const int MAX_CONNECTIONS = 3000;
     private const string TEMPLATE_DATABASE = "hasana_template";
     private const string SHARED_DATABASE = "hasana_shared";
+
+    private const string FIND_FILLED_TABLES =
+        """
+        SELECT format('%I', relname) FROM pg_class
+        WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname NOT IN ('__EFMigrationsHistory', @kept) AND pg_relation_size(oid) > 0
+        """;
+
+    private const string RESTART_SEQUENCES =
+        "SELECT setval(format('%I.%I', schemaname, sequencename)::regclass, start_value, false) FROM pg_sequences WHERE last_value IS NOT NULL";
 
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:16")
         .WithCommand(
@@ -44,8 +53,8 @@ public sealed class PostgresContainer : IAsyncLifetime
             "-c", "autovacuum=off",
             "-c", "wal_level=minimal",
             "-c", "max_wal_senders=0",
-            "-c", "shared_buffers=256MB")
-        .Build();
+            "-c", "shared_buffers=256MB", "-c", "jit=off")
+        .WithTmpfsMount("/var/lib/postgresql/data").Build();
 
     private readonly RedisContainer _redis = new RedisBuilder("redis:7").Build();
     private readonly SemaphoreSlim _templateLock = new(1, 1);
@@ -57,8 +66,6 @@ public sealed class PostgresContainer : IAsyncLifetime
     private readonly Lazy<HasanaServer> _emailServer;
     private readonly Lazy<HasanaServer> _agentToolsServer;
     private string _sharedDatabase = string.Empty;
-    private string _truncateUserTablesSql = string.Empty;
-    private string _truncateAllTablesSql = string.Empty;
     private HasanaServer _sharedServer = null!;
     private Uri _sharedBaseAddress = null!;
     private Cookie[] _adminCookies = [];
@@ -89,7 +96,6 @@ public sealed class PostgresContainer : IAsyncLifetime
         await using (HasanaDbContext db = TestDatabase.Open(templateConnection))
             await new DatabaseMigrator(db).MigrateAsync(CancellationToken.None);
 
-        (_truncateUserTablesSql, _truncateAllTablesSql) = await BuildTruncateStatementsAsync(templateConnection);
         NpgsqlConnection.ClearAllPools();
         await TerminateConnectionsAsync(TEMPLATE_DATABASE);
 
@@ -156,7 +162,7 @@ public sealed class PostgresContainer : IAsyncLifetime
         }
         else
         {
-            await ExecuteAsync(slot.Database, _truncateUserTablesSql);
+            await EmptyAsync(slot.Database, "data_protection_keys");
             slot.Server.ResetForReuse();
         }
 
@@ -165,7 +171,7 @@ public sealed class PostgresContainer : IAsyncLifetime
         return new HasanaSession(slot.Server, slot.Server.Clock, async () =>
         {
             await slot.Server.StopWorkersAsync();
-            ClearPool(slot.Database);
+
             pool.Add(slot);
         });
     }
@@ -176,11 +182,11 @@ public sealed class PostgresContainer : IAsyncLifetime
         if (!_isolatedDatabases.TryTake(out string? database))
             database = await CloneFromTemplateAsync($"hasana_db_{Interlocked.Increment(ref _databaseCounter)}", ISOLATED_POOL_SIZE);
         else
-            await ExecuteAsync(database, _truncateAllTablesSql);
+            await EmptyAsync(database);
 
         return new IsolatedDatabase(database, returned =>
         {
-            ClearPool(returned);
+
             _isolatedDatabases.Add(returned);
         });
     }
@@ -243,21 +249,36 @@ public sealed class PostgresContainer : IAsyncLifetime
         _container.GetConnectionString(),
         $"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{databaseName}' AND pid <> pg_backend_pid()");
 
-    private static async Task<(string UserTables, string AllTables)> BuildTruncateStatementsAsync(string database)
+    /// <summary>
+    ///     Empties every table that holds rows, but for <paramref name="keptTable" />, and restarts every sequence that has
+    ///     moved. A test fills few of the tables, so this is many times quicker than truncating them all. The vacuum gives
+    ///     the emptied tables' pages back, so the next test's rows lie in the order it adds them.
+    /// </summary>
+    private static async Task EmptyAsync(string database, string? keptTable = null)
     {
-        List<string> allTables = new();
         await using NpgsqlConnection connection = new(database);
         await connection.OpenAsync();
-        await using NpgsqlCommand command = new(
-            "SELECT format('%I', tablename) FROM pg_tables WHERE schemaname = 'public' AND tablename <> '__EFMigrationsHistory' ORDER BY tablename",
-            connection);
-        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-            allTables.Add(reader.GetString(0));
+        List<string> filled = new();
+        await using (NpgsqlCommand find = new(FIND_FILLED_TABLES, connection))
+        {
+            find.Parameters.AddWithValue("kept", keptTable ?? string.Empty);
+            await using NpgsqlDataReader reader = await find.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                filled.Add(reader.GetString(0));
+        }
 
-        string all = $"TRUNCATE {string.Join(", ", allTables)} RESTART IDENTITY CASCADE";
-        string user = $"TRUNCATE {string.Join(", ", allTables.Where(table => table != "data_protection_keys"))} RESTART IDENTITY CASCADE";
-        return (user, all);
+        if (filled.Count > 0)
+        {
+            // Without foreign keys, which the replica role turns off, the tables can be emptied in any order.
+            string deletes = string.Concat(filled.Select(table => $"DELETE FROM {table};"));
+            await using NpgsqlCommand delete = new($"BEGIN; SET LOCAL session_replication_role = replica; {deletes} COMMIT", connection);
+            await delete.ExecuteNonQueryAsync();
+            await using NpgsqlCommand vacuum = new($"VACUUM {string.Join(", ", filled)}", connection);
+            await vacuum.ExecuteNonQueryAsync();
+        }
+
+        await using NpgsqlCommand restart = new(RESTART_SEQUENCES, connection);
+        await restart.ExecuteNonQueryAsync();
     }
 
     private static async Task ExecuteAsync(string database, string sql)
