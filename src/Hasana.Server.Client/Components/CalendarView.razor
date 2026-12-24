@@ -186,7 +186,7 @@
 
     /// <summary>The name of the month shown, or the first and last days of the week.</summary>
     private string Heading(WorkingCalendar calendar) => IsWeek
-        ? new DateRange(_weeks[0].First, WorkingCalendar.EndOfWeek(_weeks[0].First)).Join(day => day.ToDayAndMonth(calendar.Today))
+        ? Localizer.ShortDates(new DateRange(_weeks[0].First, WorkingCalendar.EndOfWeek(_weeks[0].First)), calendar)
         : _place.Day.ToMonthAndYear();
 
     private RenderFragment TaskIn(TaskPlace place) =>

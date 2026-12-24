@@ -488,9 +488,9 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Name", "Assignee", "Due date", "Status", "Tomorrow")]
-    [InlineData("ar", "الاسم", "المُسنَد إليه", "تاريخ الاستحقاق", "الحالة", "غدًا")]
-    public void The_list_heads_its_columns_and_names_the_person_or_else_the_team_of_each_task(string code, string name, string assignee, string due, string status, string tomorrow)
+    [InlineData("en", "Name", "Assignee", "Due date", "Status", "9 Dec")]
+    [InlineData("ar", "الاسم", "المُسنَد إليه", "تاريخ الاستحقاق", "الحالة", "9 ديسمبر")]
+    public void The_list_heads_its_columns_and_names_the_person_or_else_the_team_of_each_task(string code, string name, string assignee, string due, string status, string date)
     {
         UseLanguage(code);
         TaskRow row = new(21, "Set up the rig", WorkStatus.ToDo, 0, DueDate: new DateOnly(2026, 12, 9), AssigneeTeamName: "Rigging");
@@ -506,7 +506,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Contains(DefaultServerAnswers.SARA.Name, page.Find("#task-22 .task-cell-lead").TextContent);
         Assert.DoesNotContain("Rigging", page.Find("#task-22 .task-cell-lead").TextContent);
         Assert.Empty(page.Find("#task-23 .task-cell-lead").TextContent.Trim());
-        Assert.Equal(tomorrow, page.Find("#task-21 .task-cell-due").TextContent.Trim());
+        Assert.Equal(date, page.Find("#task-21 .task-cell-due").TextContent.Trim());
         AssertFitsAPhone(page);
     }
 

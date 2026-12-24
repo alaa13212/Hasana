@@ -18,13 +18,13 @@ public sealed class TodayStripTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Today", "Your task, late", "3 decisions you owe", "Intake past target")]
-    [InlineData("ar", "اليوم", "مهمتك، متأخرة", "3 قرارات مطلوبة منك", "وارد تجاوز المهلة")]
-    public void The_Today_strip_lists_what_to_see_to_at_the_top_of_Home(string code, string title, string late, string decision, string intake)
+    [InlineData("en", "Today", "Your task, late", "3 decisions you owe", "Intake past target", "4 – 7 Dec", "7 Dec")]
+    [InlineData("ar", "اليوم", "مهمتك، متأخرة", "3 قرارات مطلوبة منك", "وارد تجاوز المهلة", "4 – 7 ديسمبر", "7 ديسمبر")]
+    public void The_Today_strip_lists_what_to_see_to_at_the_top_of_Home(string code, string title, string late, string decision, string intake, string dates, string due)
     {
         UseLanguage(code);
         Server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView(
-            [new TodayTask(11, "Rig the cape", TODAY.AddDays(-1), true)],
+            [new TodayTask(11, "Rig the cape", TODAY.AddDays(-1), true, StartDate: TODAY.AddDays(-4))],
             [new TodayAnswer(new OwedOnTask(12, "Pick a palette", new OwedOfKind(OwedKind.Decision, 3, TODAY)), false)],
             [new TodayIntakeItem(13, "A new prop", 4, "Props")],
             []));
@@ -34,6 +34,8 @@ public sealed class TodayStripTests : LocalisedContextBase
         Assert.Equal(title, home.Find("#today h2").TextContent.Trim());
         Assert.Equal(["today-task-11", "today-decision-12", "today-intake-13"], home.FindAll("#today-list > li").Select(item => item.Id));
         Assert.Contains(late, home.Find("#today-task-11").TextContent);
+        Assert.Equal(dates, home.Find("#today-task-11 .due-when").TextContent);
+        Assert.Equal(due, home.Find("#today-task-11 .text-error").TextContent);
         Assert.Contains(decision, home.Find("#today-decision-12").TextContent);
         Assert.Contains(intake, home.Find("#today-intake-13").TextContent);
         Assert.Equal(Home.PathOf(11), home.Find("#today-task-11 a").GetAttribute("href"));
@@ -67,7 +69,7 @@ public sealed class TodayStripTests : LocalisedContextBase
 
         Assert.Equal(["today-status-21", "today-status-22"], home.FindAll("#today-list > li").Select(item => item.Id));
         Assert.Contains(late, home.Find("#today-status-21").TextContent);
-        Assert.NotEmpty(home.FindAll("#today-status-21 .due-when.text-error"));
+        Assert.NotEmpty(home.FindAll("#today-status-21 .due-when .text-error"));
         Assert.Contains(due, home.Find("#today-status-22").TextContent);
         Assert.Empty(home.FindAll("#today-status-22 .text-error"));
         Assert.Equal(ProjectLink.NewStatusUpdatePathOf(22), home.Find("#today-status-22 a").GetAttribute("href"));

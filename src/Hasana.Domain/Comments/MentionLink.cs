@@ -11,21 +11,27 @@ public readonly record struct MentionLink(MentionKind Kind, long Id)
 
     private const string SCHEME = "hasana:";
     private const char SEPARATOR = '/';
+    private const char QUERY_START = '?';
+    private const char QUERY_SEPARATOR = '&';
+    private const string SIZE_PARAMETER = "size=";
 
     private static readonly Dictionary<string, MentionKind> KINDS = Enum.GetValues<MentionKind>().ToDictionary(kind => kind.ToString(), StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Reads <c>hasana:kind/id</c>; false for any other address, an unknown kind or an id that is not a positive whole number.</summary>
+    private static readonly Dictionary<string, PictureSize> SIZES = Enum.GetValues<PictureSize>().ToDictionary(size => size.ToString(), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Reads <c>hasana:kind/id</c>, where an attachment's may end in a query such as <c>?size=small</c>; false for any other address, an unknown kind or an id that is not a positive whole number.</summary>
     public static bool TryParse(string? address, out MentionLink link)
     {
         link = default;
         if (address is null || !address.StartsWith(SCHEME, StringComparison.OrdinalIgnoreCase))
             return false;
 
-        string[] parts = address[SCHEME.Length..].Split(SEPARATOR);
+        string[] parts = address[SCHEME.Length..].Split(SEPARATOR, 2);
         if (parts.Length != 2 || !KINDS.TryGetValue(parts[0], out MentionKind kind))
             return false;
 
-        if (!long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out long id) || id <= 0)
+        string number = kind == MentionKind.Attachment ? parts[1].Split(QUERY_START)[0] : parts[1];
+        if (!long.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out long id) || id <= 0)
             return false;
 
         link = new MentionLink(kind, id);
@@ -45,6 +51,24 @@ public readonly record struct MentionLink(MentionKind Kind, long Id)
         string name = address[SCHEME.Length..].Split(SEPARATOR)[0];
         return KINDS.TryGetValue(name, out kind);
     }
+
+    /// <summary>The size the address of a picture carries; null when it carries none of the known sizes.</summary>
+    public static PictureSize? SizeIn(string? address)
+    {
+        if (!TryParse(address, out MentionLink link) || link.Kind != MentionKind.Attachment)
+            return null;
+
+        foreach (string part in address!.Split(QUERY_START, 2).Skip(1).SelectMany(query => query.Split(QUERY_SEPARATOR)))
+        {
+            if (part.StartsWith(SIZE_PARAMETER, StringComparison.OrdinalIgnoreCase) && SIZES.TryGetValue(part[SIZE_PARAMETER.Length..], out PictureSize size))
+                return size;
+        }
+
+        return null;
+    }
+
+    /// <summary>What a picture's address ends in to carry <paramref name="size" />, such as <c>?size=small</c>; empty for none.</summary>
+    public static string QueryOf(PictureSize? size) => size is { } known ? $"{QUERY_START}{SIZE_PARAMETER}{known.ToString().ToLowerInvariant()}" : string.Empty;
 
     /// <summary>Whether <paramref name="text" /> holds a <c>hasana:</c> address of a known kind anywhere in it.</summary>
     public static bool HoldsAddress(string? text)

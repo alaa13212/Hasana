@@ -4,6 +4,7 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
 @using Hasana.Application.Views
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Views
@@ -173,6 +174,10 @@ else
 
         </ChildContent>
         <Pane>
+            @if (_openTaskId is null)
+            {
+                <LinkedFile/>
+            }
             @if (_openTaskId is { } taskId)
             {
                 <TaskPane @key="_paneKey" TaskId="taskId" ProjectId="ProjectId" SelectName="_isNameSelected" OnClose="CloseAsync" OnOpen="id => Open(id, false)"
@@ -195,6 +200,7 @@ else
     private readonly HashSet<long> _foldedHere = [];
 
     private ProjectDetail? _detail;
+    private WorkingCalendar? _calendar;
     private ProjectOverview? _overview;
     private StatusGuard _guard = null!;
     private TaskArrangementBase? _arrangement;
@@ -261,7 +267,7 @@ else
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
-        await OrganisationCalendar.ReadAsync(cancellationToken);
+        _calendar = await OrganisationCalendar.ReadAsync(cancellationToken);
         ViewLayout layout = Layout;
         ProjectDetail detail = await ProjectService.GetProjectAsync(QueryFor(layout), cancellationToken);
         if (layout == ViewLayout.Timeline && detail.Kind == ProjectKind.Backlog)
@@ -488,7 +494,7 @@ else
     private RenderFragment FilterTools(ProjectDetail detail) => @<div class="view-tools">@FilterOf(detail)</div>;
 
     private RenderFragment FilterOf(ProjectDetail detail) => @<FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
-                                                                             Summary="@CompletionFilters.SummaryOf(detail, Localizer)" ToggleLabel="@Localizer["FilterTasks", CompletionFilters.SummaryOf(detail, Localizer)]">
+                                                                             Summary="@CompletionFilters.SummaryOf(detail, Localizer, _calendar)" ToggleLabel="@Localizer["FilterTasks", CompletionFilters.SummaryOf(detail, Localizer, _calendar)]">
         @if (IsTimeline || IsCalendar)
         {
             <CompletionFilters Detail="detail" Filters="UNWINDOWED_FILTERS" OnFilter="FilterAsync"/>

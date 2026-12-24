@@ -3,7 +3,9 @@
 @using Hasana.Application.Deletion
 @using Hasana.Domain.Deletion
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Formatting
 @inject IDeletionService Deletion
+@inject IFormatter Formatter
 @inject IStringLocalizer<Strings> Localizer
 
 <SettingsLayout Heading="@Localizer["DeletedItems"]" Intro="@(Person.IsWorkspaceAdmin ? Localizer["DeletedIntro", DeletionRetention.DAYS].Value : null)" IsWide="true">
@@ -16,7 +18,7 @@
                         <span class="badge badge-ghost badge-sm">@Localizer.Name(item.Kind)</span>
                     </p>
                     <p class="text-muted text-sm">@Localizer.WithUserText("DeletedIn", item.WithinName)</p>
-                    <p class="text-muted text-sm">@Localizer.WithUserText("DeletedOnBy", item.DeletedAt.LocalDateTime, item.DeletedBy.Name, item.PurgeAt.LocalDateTime)</p>
+                    <p class="text-muted text-sm">@Localizer.WithUserText("DeletedOnBy", Formatter.BrowserDate(item.DeletedAt), item.DeletedBy.Name, Formatter.BrowserDate(item.PurgeAt))</p>
                     @if (item.DeletedWithin is { } container)
                     {
                         <p class="text-sm">@WithinNote(item, container)</p>

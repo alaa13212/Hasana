@@ -1,4 +1,5 @@
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
@@ -16,7 +17,7 @@
                 <span class="calendar-parent text-muted">@Localizer.WithUserText("SubtaskOf", parent)</span>
             }
         </span>
-        <bdi class="sr-only">@Task.Dates</bdi>
+        <span class="sr-only"><WrittenDates Range="Task.Dates"/></span>
         @if (Task.Row.IsMilestone)
         {
             <span class="sr-only">@Localizer["Milestone"]</span>
@@ -52,8 +53,12 @@
     [Parameter]
     public string? DialogId { get; set; }
 
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
     /// <summary>The task's whole name, the name of its parent and its dates.</summary>
-    private string Title => string.Join(TITLE_MARK, new[] { Task.Row.Name.Isolated(), Task.ParentName is { } parent ? Localizer["SubtaskOf", parent.Isolated()].Value : null, Task.Dates }.OfType<string>());
+    private string Title => string.Join(TITLE_MARK, new[] { Task.Row.Name.Isolated(), Task.ParentName is { } parent ? Localizer["SubtaskOf", parent.Isolated()].Value : null, Localizer.ShortDates(Task.Dates, Calendar).Isolated() }.OfType<string>());
 
     /// <summary>Runs with the task and the status its check moves it to.</summary>
     [Parameter]

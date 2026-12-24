@@ -2,6 +2,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Settings
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Undo
@@ -35,6 +36,10 @@
     private Countdown _countdown = null!;
     private bool _isReasonFocused;
     private bool _isReasonSaved;
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     private IReadOnlyList<string> ReasonChoices => [string.Empty, .. _presets, Localizer["OtherReason"].Value];
 
@@ -160,13 +165,13 @@
     private string DateSentence(DateChangeResult change)
     {
         if (change.Due.IsMoved && change.IsMilestone)
-            return change.Due.To is { } date ? Localizer["MilestoneDateChangedTo", date.ToShortDate()] : Localizer["MilestoneDateCleared"];
+            return change.Due.To is { } date ? Localizer["MilestoneDateChangedTo", Localizer.ShortDate(date, Calendar)] : Localizer["MilestoneDateCleared"];
 
         if (change.Due.IsMoved)
-            return change.Due.To is { } due ? Localizer["DueDateChangedTo", due.ToShortDate()] : Localizer["DueDateCleared"];
+            return change.Due.To is { } due ? Localizer["DueDateChangedTo", Localizer.ShortDate(due, Calendar)] : Localizer["DueDateCleared"];
 
         if (change.Start.IsMoved)
-            return change.Start.To is { } start ? Localizer["StartDateChangedTo", start.ToShortDate()] : Localizer["StartDateCleared"];
+            return change.Start.To is { } start ? Localizer["StartDateChangedTo", Localizer.ShortDate(start, Calendar)] : Localizer["StartDateCleared"];
 
         return Localizer[change.Shifted.Count > 0 ? "DependentsShifted" : "DependentsInConflict"];
     }

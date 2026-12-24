@@ -1,8 +1,9 @@
+@using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
 @inject IStringLocalizer<Strings> Localizer
 
-<span class="@($"calendar-flag {Flag.Class}")" title="@Flag.Date.ToShortDate()">
+<span class="@($"calendar-flag {Flag.Class}")" title="@Localizer.ShortDate(Flag.Date, Calendar)">
     <Icon Name="IconName.Flag" Class="size-3.5"/>
     <span>@Localizer[Flag.TextKey]</span>
 </span>
@@ -11,4 +12,8 @@
     /// <summary>The project's date the flag names, on its day.</summary>
     [Parameter, EditorRequired]
     public TimelineLine Flag { get; set; } = null!;
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 }

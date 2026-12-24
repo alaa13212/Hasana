@@ -1054,4 +1054,7 @@ public enum Refusal
 
     /// <summary>A portfolio the import would load has no Hasana team: teams tie for it or none of its projects goes to one, and no workspace admin chose one.</summary>
     ImportPortfoliosHaveNoTeam,
+
+    /// <summary>A Report's own dates are missing, out of order, out of range or too far apart.</summary>
+    InvalidReportPeriod,
 }

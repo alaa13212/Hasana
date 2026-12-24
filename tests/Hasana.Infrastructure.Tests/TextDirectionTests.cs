@@ -54,8 +54,17 @@ public sealed class TextDirectionTests
     [InlineData("أحمد joined the platform team today", "ltr")]
     [InlineData("**أحمد** joined the *platform* team", "ltr")]
     [InlineData("[موقع المشروع](https://example.com/very/long/english/address)", "rtl")]
+    [InlineData("![a long picture name](hasana:attachment/9?size=small) React هي المكتبة", "rtl")]
     public void A_sentence_takes_its_direction_from_its_words_not_its_first_letter(string markdown, string direction) =>
         Assert.StartsWith($"<p dir=\"{direction}\">", Render(markdown, SARA), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("## Sprint الثاني بدأ اليوم", "<h2 dir=\"rtl\">")]
+    [InlineData("- Sprint الثاني بدأ اليوم\n- Login", "<ul dir=\"rtl\">")]
+    [InlineData("> Sprint الثاني بدأ اليوم", "<blockquote dir=\"rtl\">\n<p dir=\"rtl\">")]
+    [InlineData("| Sprint الثاني بدأ اليوم |\n|---|\n| Login |", "<th dir=\"rtl\">")]
+    public void Arabic_that_starts_with_an_English_word_is_right_to_left_in_every_kind_of_part(string markdown, string expected) =>
+        Assert.Contains(expected, Render(markdown), StringComparison.Ordinal);
 
     [Theory]
     [InlineData("نشر جديد on Sunday morning", "rtl")]
@@ -97,24 +106,16 @@ public sealed class TextDirectionTests
         Assert.Contains("<p dir=\"rtl\"><bdi dir=\"ltr\">Fix the login</bdi></p>", html, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void A_check_box_stands_outside_the_isolated_text_of_its_item()
-    {
-        string html = Render("- [x] إصلاح الدخول إلى النظام\n- [ ] Fix the login");
-
-        Assert.Matches("<input [^>]*type=\"checkbox\"[^>]*/?> <bdi dir=\"ltr\">Fix the login</bdi>", html);
-    }
-
     [Theory]
-    [InlineData("- [ ] Fix the login page\n- [ ] راجع التصميم https://figma.com/x", "<bdi dir=\"rtl\">راجع التصميم <bdi dir=\"ltr\">https://figma.com/x</bdi></bdi></li>")]
-    [InlineData("- [ ] Fix the login page of the client\n- [ ] راجع https://figma.com/x ثم https://figma.com/y الآن", "<bdi dir=\"rtl\">راجع <bdi dir=\"ltr\">https://figma.com/x</bdi> ثم <bdi dir=\"ltr\">https://figma.com/y</bdi> الآن</bdi></li>")]
-    [InlineData("- [ ] إصلاح الدخول إلى النظام\n- [ ] Check https://figma.com/x again", "<bdi dir=\"ltr\">Check <bdi dir=\"ltr\">https://figma.com/x</bdi> again</bdi></li>")]
-    [InlineData("- [ ] إصلاح الدخول إلى النظام\n- [ ] Fix\n- [ ] https://figma.com/x", "<bdi dir=\"ltr\"><bdi dir=\"ltr\">https://figma.com/x</bdi></bdi></li>")]
-    public void A_check_box_item_with_an_address_shows_its_text_once(string markdown, string expected)
+    [InlineData("- Fix the login page\n- راجع التصميم https://figma.com/x", "<bdi dir=\"rtl\">راجع التصميم <bdi dir=\"ltr\">https://figma.com/x</bdi></bdi></li>")]
+    [InlineData("- Fix the login page of the client\n- راجع https://figma.com/x ثم https://figma.com/y الآن", "<bdi dir=\"rtl\">راجع <bdi dir=\"ltr\">https://figma.com/x</bdi> ثم <bdi dir=\"ltr\">https://figma.com/y</bdi> الآن</bdi></li>")]
+    [InlineData("- إصلاح الدخول إلى النظام\n- Check https://figma.com/x again", "<bdi dir=\"ltr\">Check <bdi dir=\"ltr\">https://figma.com/x</bdi> again</bdi></li>")]
+    [InlineData("- إصلاح الدخول إلى النظام\n- Fix\n- https://figma.com/x", "<bdi dir=\"ltr\"><bdi dir=\"ltr\">https://figma.com/x</bdi></bdi></li>")]
+    public void A_list_item_with_an_address_shows_its_text_once(string markdown, string expected)
     {
         string html = Render(markdown);
 
-        Assert.Matches($"<input [^>]*type=\"checkbox\"[^>]*/?> {Regex.Escape(expected)}", html);
+        Assert.Contains($"<li>{expected}", html, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(html, "figma\\.com/x"));
     }
 

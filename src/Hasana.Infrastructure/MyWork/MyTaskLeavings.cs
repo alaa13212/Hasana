@@ -1,0 +1,100 @@
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.MyWork;
+
+internal sealed class MyTaskLeavings(HasanaDbContext db, IOwedAnswers owedAnswers, IMyTaskPlaces places) : IMyTaskLeavings
+{
+    public async Task PrepareAsync(MyTaskHolderChange change, CancellationToken cancellationToken)
+    {
+        await ReadTasksAsync(change.TaskOfDeliverable,
+            ids => db.Deliverables.Where(deliverable => ids.Contains(deliverable.Id)).Select(deliverable => new KeyValuePair<long, long>(deliverable.Id, deliverable.Review.TaskId)), cancellationToken);
+        await ReadTasksAsync(change.TaskOfDecisionRequest,
+            ids => db.DecisionRequests.Where(request => ids.Contains(request.Id)).Select(request => new KeyValuePair<long, long>(request.Id, request.TaskId)), cancellationToken);
+        long[] teamIds = await ReadReroutedTeamsAsync(change, cancellationToken);
+        foreach ((long teamId, long[] routers) in await db.ReadRoutersAsync(teamIds, exceptPersonId: null, cancellationToken))
+            change.RoutersBefore.TryAdd(teamId, routers);
+    }
+
+    public async Task NoteAsync(MyTaskHolderChange change, CancellationToken cancellationToken)
+    {
+        long[] taskIds = change.AllTaskIds;
+        long[] teamIds = change.RoutersBefore.Keys.Union(change.Asked.Select(asked => asked.TeamId).OfType<long>()).ToArray();
+        Dictionary<long, long[]> routers = await db.ReadRoutersAsync(teamIds, exceptPersonId: null, cancellationToken);
+        Rerouting rerouting = new(change.RoutersBefore, routers);
+        List<long> keepers = await db.MyTaskPlaces.Where(place => place.SectionId != null && taskIds.Contains(place.TaskId)).Select(place => place.PersonId).Distinct().ToListAsync(cancellationToken);
+        long[] touched = [.. keepers.Union(rerouting.PersonIds).Union(change.Asked.SelectMany(asked => asked.PeopleIn(routers)))];
+        foreach (long personId in change.PersonIds.Union(touched).Order())
+            await db.HoldPersonSharedAsync(personId, cancellationToken);
+
+        if (change.PersonIds.Count == 0 && touched.Length == 0)
+            return;
+
+        IReadOnlyList<WaitingAnswer> answers = await owedAnswers.ReadWaitingAsync(taskIds, rerouting.TeamIds, cancellationToken);
+        long[] otherTeamIds = answers.Select(answer => answer.TeamId).OfType<long>().Except(routers.Keys).ToArray();
+        foreach ((long teamId, long[] ofTeam) in await db.ReadRoutersAsync(otherTeamIds, exceptPersonId: null, cancellationToken))
+            routers[teamId] = ofTeam;
+
+        WaitingAnswers waiting = new(answers, routers);
+        await NotePlacesAsync(change, new Readings(rerouting, waiting), cancellationToken);
+        IEnumerable<(long PersonId, long TaskId)> rerouted = answers.SelectMany(answer => rerouting.JoinedIn(answer.TeamId), (answer, personId) => (personId, answer.TaskId));
+        IEnumerable<(long PersonId, long TaskId)> asked = change.Asked.SelectMany(asked => asked.PeopleIn(routers), (asked, personId) => (personId, change.TaskOf(asked) ?? 0));
+        foreach (IGrouping<long, long> arrived in rerouted.Concat(asked).Distinct().Where(arrival => waiting.IsOwed(arrival.PersonId, arrival.TaskId)).GroupBy(arrival => arrival.PersonId, arrival => arrival.TaskId))
+            await places.PutAskedOnTopAsync(arrived.Key, waiting.LastAskedFirst(arrived), cancellationToken);
+    }
+
+    /// <summary>Fills in the task of each item in <paramref name="taskOf" /> that has none yet, as <paramref name="read" /> reads them.</summary>
+    private static async Task ReadTasksAsync(Dictionary<long, long?> taskOf, Func<long[], IQueryable<KeyValuePair<long, long>>> read, CancellationToken cancellationToken)
+    {
+        long[] unread = taskOf.Where(item => item.Value is null).Select(item => item.Key).ToArray();
+        if (unread.Length == 0)
+            return;
+
+        foreach ((long id, long taskId) in await read(unread).ToListAsync(cancellationToken))
+            taskOf[id] = taskId;
+    }
+
+    /// <summary>The ids of the teams for which <paramref name="change" /> may change who is asked to act.</summary>
+    private async Task<long[]> ReadReroutedTeamsAsync(MyTaskHolderChange change, CancellationToken cancellationToken)
+    {
+        HashSet<long> dispatched = [.. change.RedispatchedTeamIds];
+        HashSet<long> led = [.. change.ReledTeamIds];
+        if (change.SwitchedPersonIds.Count > 0)
+        {
+            foreach (TeamMembership seat in await db.TeamMemberships.AsNoTracking()
+                         .Where(seat => change.SwitchedPersonIds.Contains(seat.PersonId) && TeamRoutingExtensions.ADDRESSED_ROLES.Contains(seat.Role)).ToListAsync(cancellationToken))
+                (seat.Role == TeamRole.Lead ? led : dispatched).Add(seat.TeamId);
+        }
+
+        if (led.Count == 0)
+            return [.. dispatched];
+
+        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+        return led.SelectMany(tree.SelfAndBelow).Union(dispatched).ToArray();
+    }
+
+    /// <summary>Notes on the section places of the tasks <paramref name="change" /> names, and on those of the people it reroutes, whether the task is on that person's My Tasks.</summary>
+    private async Task NotePlacesAsync(MyTaskHolderChange change, Readings read, CancellationToken cancellationToken)
+    {
+        long[] taskIds = change.AllTaskIds;
+        long[] waitingIds = read.Waiting.All.Select(answer => answer.TaskId).Distinct().ToArray();
+        long[] personIds = [.. read.Rerouting.PersonIds];
+        List<MyTaskPlace> touched = await db.MyTaskPlaces.Include(place => place.Task)
+            .Where(place => place.SectionId != null && place.Task.DeletedAt == null)
+            .Where(place => taskIds.Contains(place.TaskId) || (personIds.Contains(place.PersonId) && waitingIds.Contains(place.TaskId)))
+            .ToListAsync(cancellationToken);
+        foreach (MyTaskPlace place in touched)
+        {
+            if (place.Task.AssigneeId == place.PersonId || read.Waiting.IsOwed(place.PersonId, place.TaskId))
+                place.NoteListed();
+            else
+                place.NoteLeft(change.UndoTokens.TryGetValue(place.TaskId, out Guid token) ? token : null);
+        }
+    }
+
+    /// <summary>What was read once the saves were written.</summary>
+    private readonly record struct Readings(Rerouting Rerouting, WaitingAnswers Waiting);
+}

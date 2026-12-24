@@ -1,0 +1,36 @@
+@using Hasana.Server.Client.Viewing
+@inject IViewerRequests Viewer
+@inject NavigationManager Navigation
+
+@code {
+    /// <summary>The file to open once the address has forgotten it.</summary>
+    private long? _openingId;
+
+    /// <summary>The id of the file the address opens; null for none.</summary>
+    [SupplyParameterFromQuery(Name = ViewerAddress.FILE_QUERY)]
+    private long? FileId { get; set; }
+
+    /// <summary>Whether the page may open the file: the reader sees what holds it. Otherwise the address only forgets it.</summary>
+    [Parameter]
+    public bool CanOpen { get; set; } = true;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (FileId is { } fileId)
+        {
+            if (_openingId == fileId)
+                return;
+
+            _openingId = fileId;
+            Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(ViewerAddress.FILE_QUERY, (long?)null), replace: true);
+            return;
+        }
+
+        if (_openingId is not { } openingId)
+            return;
+
+        _openingId = null;
+        if (CanOpen)
+            Viewer.Open(openingId);
+    }
+}

@@ -1,7 +1,8 @@
+using System.Globalization;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Import;
+using Hasana.Domain.Localisation;
 using Hasana.Domain.Names;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
@@ -23,6 +24,9 @@ internal sealed class StatusUpdateBuilder(ProjectStructure structure, WorkingCal
         ["complete"] = StatusUpdateValue.Complete,
         ["dropped"] = StatusUpdateValue.Dropped,
     };
+
+    /// <summary>The culture of the language the import writes its own texts in.</summary>
+    private static readonly CultureInfo WRITTEN_IN = Language.ENGLISH.CreateCulture();
 
     private readonly List<StatusUpdate> _updates = new();
 
@@ -61,7 +65,7 @@ internal sealed class StatusUpdateBuilder(ProjectStructure structure, WorkingCal
         {
             ProjectId = structure.Project.Id,
             Value = value,
-            Title = shortTitle.Length == 0 ? day.ToIsoDate() : shortTitle,
+            Title = shortTitle.Length == 0 ? day.ToString("d", WRITTEN_IN) : shortTitle,
             CurrentProgress = StoredText.Of(currentProgress, markdown).Value,
             NextSteps = StoredText.Of(nextSteps, markdown).Value,
             AuthorId = AuthorOf(posted),

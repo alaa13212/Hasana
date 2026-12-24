@@ -1,4 +1,3 @@
-using System.Globalization;
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.People;
@@ -14,7 +13,9 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -25,25 +26,26 @@ public sealed class StartDateScreenTests : LocalisedContextBase
 
     public StartDateScreenTests()
     {
+        Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
     }
 
     [Theory]
-    [InlineData("en", "Start date")]
-    [InlineData("ar", "تاريخ البدء")]
-    public void The_due_date_of_the_pane_shows_the_start_date_and_picks_both_in_each_language(string code, string label)
+    [InlineData("en", "Start date", "21 – 25 Dec")]
+    [InlineData("ar", "تاريخ البدء", "21 – 25 ديسمبر")]
+    public void The_due_date_of_the_pane_shows_the_start_date_and_picks_both_in_each_language(string code, string label, string range)
     {
         UseLanguage(code);
         Answer(Detail(canEditStartDate: true) with { CanEditDueDate = true });
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
 
-        Assert.Equal($"{START.ToString("d", CultureInfo.CurrentCulture)} – {DUE.ToString("d", CultureInfo.CurrentCulture)}", pane.Find("button#task-due-date [title]").GetAttribute("title"));
+        Assert.Equal(range, pane.Find("button#task-due-date bdi").TextContent);
         pane.Find("button#task-due-date").Click();
         Assert.Contains(label, pane.Find("#task-due-date-start").TextContent);
-        Assert.Contains(START.ToString("d", CultureInfo.CurrentCulture), pane.Find("#task-due-date-start").TextContent);
+        Assert.Contains(Written(START), pane.Find("#task-due-date-start").TextContent);
         AssertFitsAPhone(pane);
     }
 
@@ -54,7 +56,7 @@ public sealed class StartDateScreenTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
 
-        Assert.Equal($"{START.ToString("d", CultureInfo.CurrentCulture)} – {DUE.ToString("d", CultureInfo.CurrentCulture)}", pane.Find("span#task-due-date").GetAttribute("title"));
+        Assert.Equal("21 – 25 Dec", pane.Find("span#task-due-date").TextContent.Trim());
         Assert.Empty(pane.FindAll("button#task-due-date"));
     }
 
@@ -104,9 +106,9 @@ public sealed class StartDateScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en")]
-    [InlineData("ar")]
-    public void The_project_list_shows_the_start_date_before_the_due_date(string code)
+    [InlineData("en", "21 – 25 Dec")]
+    [InlineData("ar", "21 – 25 ديسمبر")]
+    public void The_project_list_shows_both_dates_as_one_range_under_Due_date(string code, string range)
     {
         UseLanguage(code);
         TaskRow row = new(1, "Task", WorkStatus.InProgress, 0, null, false, false, DUE, StartDate: START);
@@ -115,8 +117,7 @@ public sealed class StartDateScreenTests : LocalisedContextBase
 
         IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(component => component.ProjectId, 1));
 
-        string text = page.Markup;
-        Assert.True(text.IndexOf(START.ToString("d", CultureInfo.CurrentCulture), StringComparison.Ordinal) < text.IndexOf(DUE.ToString("d", CultureInfo.CurrentCulture), StringComparison.Ordinal));
+        Assert.Equal(range, page.Find("#task-1 .task-cell-due").TextContent.Trim());
         AssertFitsAPhone(page);
     }
 
@@ -128,10 +129,10 @@ public sealed class StartDateScreenTests : LocalisedContextBase
         UseLanguage(code);
 
         IRenderedComponent<ActivitySentence> sentence = Render<ActivitySentence>(parameters => parameters
-            .Add(component => component.Entry, new ActivityView(new PersonSummary(1, "Omar", "omar@example.com"), default, ActivityKind.StartDateChanged, null, "2026-12-21", null)));
+            .Add(component => component.Entry, new ActivityView(new PersonSummary(1, "Omar", "omar@example.com").AsActor(), default, ActivityKind.StartDateChanged, null, "2026-12-21", null)));
 
         Assert.Contains(words, sentence.Markup);
-        Assert.Contains(START.ToString("d", CultureInfo.CurrentCulture), sentence.Markup);
+        Assert.Contains(Written(START), sentence.Markup);
     }
 
     [Fact]

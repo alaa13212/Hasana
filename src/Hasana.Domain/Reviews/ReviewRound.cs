@@ -8,7 +8,7 @@ namespace Hasana.Domain.Reviews;
 
 /// <summary>One submission of a deliverable for review, with the verdicts given on it.</summary>
 [Index(nameof(DeliverableId), nameof(Number), IsUnique = true)]
-public sealed class ReviewRound : IWorkRecord, IReminded, IAuthorReminded
+public sealed class ReviewRound : IWorkRecord, IReminded, IAuthorReminded, IAskedRound
 {
     public long Id { get; set; }
 
@@ -68,9 +68,14 @@ public sealed class ReviewRound : IWorkRecord, IReminded, IAuthorReminded
 
     public List<Attachment> Attachments { get; set; } = new();
 
+    /// <summary>Every ask of a reviewer, an unrouted team or GitHub during the round.</summary>
+    public List<RoundAsk> Asks { get; set; } = new();
+
     public Deliverable Deliverable { get; set; } = null!;
 
     public Person Author { get; set; } = null!;
+
+    DateOnly IAskedRound.AnswerDate => DueDate;
 
     DateOnly? IReminded.DueSoonRemindedFor
     {

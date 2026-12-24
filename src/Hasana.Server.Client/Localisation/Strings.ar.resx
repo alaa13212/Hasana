@@ -283,10 +283,10 @@
     <value>لا توجد دعوات منتظرة.</value>
   </data>
   <data name="InviteExpiresOn" xml:space="preserve">
-    <value>تنتهي في {0:d}</value>
+    <value>تنتهي في {0}</value>
   </data>
   <data name="InviteExpiredOn" xml:space="preserve">
-    <value>انتهت في {0:d}</value>
+    <value>انتهت في {0}</value>
   </data>
   <data name="Resend" xml:space="preserve">
     <value>إعادة الإرسال</value>
@@ -2827,7 +2827,7 @@
     <value>يُمحى {0} وما يتبعه نهائيًا. لا يمكن التراجع عن ذلك.</value>
   </data>
   <data name="DeletedOnBy" xml:space="preserve">
-    <value>حُذف في {0:d} بواسطة {1}، ويُمحى في {2:d}</value>
+    <value>حُذف في {0} بواسطة {1}، ويُمحى في {2}</value>
   </data>
   <data name="DeletedIn" xml:space="preserve">
     <value>في {0}</value>
@@ -3453,6 +3453,39 @@
   <data name="ScanStateUnscannable" xml:space="preserve">
     <value>تعذّر فحصه</value>
   </data>
+  <data name="FilePlace" xml:space="preserve">
+    <value>{0} من {1}</value>
+  </data>
+  <data name="NextFile" xml:space="preserve">
+    <value>الملف التالي</value>
+  </data>
+  <data name="PreviousFile" xml:space="preserve">
+    <value>الملف السابق</value>
+  </data>
+  <data name="CopyFileLink" xml:space="preserve">
+    <value>نسخ رابط هذا الملف</value>
+  </data>
+  <data name="OpenInNewTab" xml:space="preserve">
+    <value>فتح في علامة تبويب جديدة</value>
+  </data>
+  <data name="ShowAnyway" xml:space="preserve">
+    <value>عرض على أي حال</value>
+  </data>
+  <data name="LargePicture" xml:space="preserve">
+    <value>حجم هذه الصورة {0}، وقد يستغرق عرضها بعض الوقت.</value>
+  </data>
+  <data name="FileGone" xml:space="preserve">
+    <value>لم يعد هذا الملف متاحًا.</value>
+  </data>
+  <data name="PictureNotShown" xml:space="preserve">
+    <value>تعذّر على متصفحك عرض هذه الصورة. نزّلها لتراها.</value>
+  </data>
+  <data name="FileNotPlayed" xml:space="preserve">
+    <value>تعذّر على متصفحك تشغيل هذا الملف. نزّله لتشغّله.</value>
+  </data>
+  <data name="FileNotReached" xml:space="preserve">
+    <value>تعذّر تحميل هذا الملف. أغلقه وحاول مرة أخرى.</value>
+  </data>
   <data name="RefusalInvalidBrandColour" xml:space="preserve">
     <value>اكتب اللون على صورة # تتبعها ستة أرقام، مثل ‎#1f6feb.</value>
   </data>
@@ -3547,7 +3580,7 @@
     <value>رمز وصول شخصي من لوحة مطوّري Asana. يُحفظ مشفّرًا.</value>
   </data>
   <data name="AsanaTokenSaved" xml:space="preserve">
-    <value>حفظ {1} الرمز المنتهي بـ {0} في {2:g}.</value>
+    <value>حفظ {1} الرمز المنتهي بـ {0} في {2}.</value>
   </data>
   <data name="AsanaReplaceToken" xml:space="preserve">
     <value>استبدال الرمز</value>
@@ -3732,11 +3765,8 @@
   <data name="NothingYourMove" xml:space="preserve">
     <value>لا شيء بانتظارك.</value>
   </data>
-  <data name="NothingWaiting" xml:space="preserve">
-    <value>لا شيء بانتظار الآخرين.</value>
-  </data>
-  <data name="NothingCompletedThisWeek" xml:space="preserve">
-    <value>لم يكتمل شيء خلال الأيام السبعة الماضية.</value>
+  <data name="NothingYourMoveHere" xml:space="preserve">
+    <value>لا شيء هنا بانتظارك.</value>
   </data>
   <data name="BackToYou" xml:space="preserve">
     <value>عادت إليك</value>
@@ -6689,5 +6719,206 @@
   </data>
   <data name="CalendarDayEmpty" xml:space="preserve">
     <value>لا توجد مهام في هذا اليوم.</value>
+  </data>
+  <data name="Reports" xml:space="preserve">
+    <value>التقارير</value>
+  </data>
+  <data name="MyReport" xml:space="preserve">
+    <value>تقريري</value>
+  </data>
+  <data name="RefusalInvalidReportPeriod" xml:space="preserve">
+    <value>اختر يومًا أول ويومًا أخيرًا، على ألا يأتي الأول بعد الأخير وألا يفصل بينهما أكثر من عشر سنوات.</value>
+  </data>
+  <data name="ReportPeriod" xml:space="preserve">
+    <value>الفترة</value>
+  </data>
+  <data name="ReportPeriodFourWeeks" xml:space="preserve">
+    <value>آخر 4 أسابيع</value>
+  </data>
+  <data name="ReportPeriodThreeMonths" xml:space="preserve">
+    <value>آخر 3 أشهر</value>
+  </data>
+  <data name="ReportPeriodSixMonths" xml:space="preserve">
+    <value>آخر 6 أشهر</value>
+  </data>
+  <data name="ReportPeriodTwelveMonths" xml:space="preserve">
+    <value>آخر 12 شهرًا</value>
+  </data>
+  <data name="ReportPeriodOwnDates" xml:space="preserve">
+    <value>تواريخ محددة</value>
+  </data>
+  <data name="ReportFrom" xml:space="preserve">
+    <value>من</value>
+  </data>
+  <data name="ReportTo" xml:space="preserve">
+    <value>إلى</value>
+  </data>
+  <data name="ReportDates" xml:space="preserve">
+    <value>{0}، مقارنةً بـ {1}</value>
+  </data>
+  <data name="ReviewsAskedOfMe" xml:space="preserve">
+    <value>مراجعات طُلبت مني</value>
+  </data>
+  <data name="ReviewsAskedOfMeHint" xml:space="preserve">
+    <value>المراجعات والقرارات التي وصلتك في هذه الفترة.</value>
+  </data>
+  <data name="ReviewsAskedOfMeEmpty" xml:space="preserve">
+    <value>لم تصلك أي مراجعة أو قرار في هذه الفترة ولا في التي قبلها. قد تُظهر فترة أطول بعضها.</value>
+  </data>
+  <data name="ReportAsked" xml:space="preserve">
+    <value>طُلبت</value>
+  </data>
+  <data name="ReportLate" xml:space="preserve">
+    <value>متأخرة</value>
+  </data>
+  <data name="ReportLateOf" xml:space="preserve">
+    <value>{0} من {1}</value>
+  </data>
+  <data name="ReportTypicalAnswer" xml:space="preserve">
+    <value>الوقت المعتاد للرد</value>
+  </data>
+  <data name="ReportTypicalAnswerHint" xml:space="preserve">
+    <value>نصفها أسرع من ذلك، دون أيام العطلة</value>
+  </data>
+  <data name="ReportTypicalLate" xml:space="preserve">
+    <value>التأخر المعتاد</value>
+  </data>
+  <data name="ReportWaiting" xml:space="preserve">
+    <value>بالانتظار الآن</value>
+  </data>
+  <data name="ReportWaitingLateSame" xml:space="preserve">
+    <value>المتأخر منها: {0}، كالفترة السابقة</value>
+  </data>
+  <data name="ReportWaitingLateMore" xml:space="preserve">
+    <value>المتأخر منها: {0}، أكثر بمقدار {1} عن {2} سابقًا</value>
+  </data>
+  <data name="ReportWaitingLateLess" xml:space="preserve">
+    <value>المتأخر منها: {0}، أقل بمقدار {1} عن {2} سابقًا</value>
+  </data>
+  <data name="ReportNoFigure" xml:space="preserve">
+    <value>لا يوجد</value>
+  </data>
+  <data name="ReportNothingBefore" xml:space="preserve">
+    <value>لا شيء للمقارنة قبلها</value>
+  </data>
+  <data name="ReportSameAsBefore" xml:space="preserve">
+    <value>كالفترة السابقة</value>
+  </data>
+  <data name="ReportMoreThanBefore" xml:space="preserve">
+    <value>أكثر بمقدار {0} عن {1} سابقًا</value>
+  </data>
+  <data name="ReportLessThanBefore" xml:space="preserve">
+    <value>أقل بمقدار {0} عن {1} سابقًا</value>
+  </data>
+  <data name="ReportUpFromBefore" xml:space="preserve">
+    <value>ارتفع من {0} سابقًا</value>
+  </data>
+  <data name="ReportDownFromBefore" xml:space="preserve">
+    <value>انخفض من {0} سابقًا</value>
+  </data>
+  <data name="DurationUnderHour" xml:space="preserve">
+    <value>أقل من ساعة</value>
+  </data>
+  <data name="DurationUnderHourInPhrase" xml:space="preserve">
+    <value>أقل من ساعة</value>
+  </data>
+  <data name="DurationHoursZero" xml:space="preserve">
+    <value>{0} ساعة</value>
+  </data>
+  <data name="DurationHoursOne" xml:space="preserve">
+    <value>ساعة واحدة</value>
+  </data>
+  <data name="DurationHoursTwo" xml:space="preserve">
+    <value>ساعتان</value>
+  </data>
+  <data name="DurationHoursTwoInPhrase" xml:space="preserve">
+    <value>ساعتين</value>
+  </data>
+  <data name="DurationHoursFew" xml:space="preserve">
+    <value>{0} ساعات</value>
+  </data>
+  <data name="DurationHoursMany" xml:space="preserve">
+    <value>{0} ساعة</value>
+  </data>
+  <data name="DurationHoursOther" xml:space="preserve">
+    <value>{0} ساعة</value>
+  </data>
+  <data name="DurationDaysZero" xml:space="preserve">
+    <value>{0} يوم</value>
+  </data>
+  <data name="DurationDaysOne" xml:space="preserve">
+    <value>يوم واحد</value>
+  </data>
+  <data name="DurationDaysTwo" xml:space="preserve">
+    <value>يومان</value>
+  </data>
+  <data name="DurationDaysTwoInPhrase" xml:space="preserve">
+    <value>يومين</value>
+  </data>
+  <data name="DurationDaysFew" xml:space="preserve">
+    <value>{0} أيام</value>
+  </data>
+  <data name="DurationDaysMany" xml:space="preserve">
+    <value>{0} يومًا</value>
+  </data>
+  <data name="DurationDaysOther" xml:space="preserve">
+    <value>{0} يوم</value>
+  </data>
+  <data name="DurationWorkingDaysZero" xml:space="preserve">
+    <value>{0} يوم عمل</value>
+  </data>
+  <data name="DurationWorkingDaysOne" xml:space="preserve">
+    <value>يوم عمل واحد</value>
+  </data>
+  <data name="DurationWorkingDaysTwo" xml:space="preserve">
+    <value>يوما عمل</value>
+  </data>
+  <data name="DurationWorkingDaysTwoInPhrase" xml:space="preserve">
+    <value>يومي عمل</value>
+  </data>
+  <data name="DurationWorkingDaysFew" xml:space="preserve">
+    <value>{0} أيام عمل</value>
+  </data>
+  <data name="DurationWorkingDaysMany" xml:space="preserve">
+    <value>{0} يوم عمل</value>
+  </data>
+  <data name="DurationWorkingDaysOther" xml:space="preserve">
+    <value>{0} يوم عمل</value>
+  </data>
+  <data name="PercentagePointsZero" xml:space="preserve">
+    <value>{0} نقطة</value>
+  </data>
+  <data name="PercentagePointsOne" xml:space="preserve">
+    <value>نقطة واحدة</value>
+  </data>
+  <data name="PercentagePointsTwo" xml:space="preserve">
+    <value>نقطتان</value>
+  </data>
+  <data name="PercentagePointsTwoInPhrase" xml:space="preserve">
+    <value>نقطتين</value>
+  </data>
+  <data name="PercentagePointsFew" xml:space="preserve">
+    <value>{0} نقاط</value>
+  </data>
+  <data name="PercentagePointsMany" xml:space="preserve">
+    <value>{0} نقطة</value>
+  </data>
+  <data name="PercentagePointsOther" xml:space="preserve">
+    <value>{0} نقطة</value>
+  </data>
+  <data name="ReportWasBefore" xml:space="preserve">
+    <value>{0} سابقًا</value>
+  </data>
+  <data name="RecentlyAssigned" xml:space="preserve">
+    <value>المسندة حديثًا</value>
+  </data>
+  <data name="WaitingOnNames" xml:space="preserve">
+    <value>بانتظار {0}</value>
+  </data>
+  <data name="NoMoveMatchesFilter" xml:space="preserve">
+    <value>لا مهمة بانتظارك تطابق عامل التصفية.</value>
+  </data>
+  <data name="NoMoveHereMatchesFilter" xml:space="preserve">
+    <value>لا مهمة هنا بانتظارك تطابق عامل التصفية.</value>
   </data>
 </root>

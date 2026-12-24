@@ -169,7 +169,7 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
         page.Find("#calendar-span-Week").Change(true);
         Assert.Contains("span=week", Navigation.Uri);
         Assert.Equal([THIS_WEEK], page.FindAll($"{CALENDAR} section").Select(week => week.Id));
-        Assert.Equal("6 Dec – 12 Dec", page.Find("#calendar-heading").TextContent);
+        Assert.Equal("6 – 12 Dec", page.Find("#calendar-heading").TextContent);
         page.Find("[aria-label='Next week']").Click();
         page.Find("[aria-label='Next week']").Click();
         Assert.Contains("day=2026-12-22", Navigation.Uri);
@@ -241,7 +241,7 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
 
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal("6 Dec – 12 Dec", page.Find("#calendar-heading").TextContent);
+        Assert.Equal("6 – 12 Dec", page.Find("#calendar-heading").TextContent);
         page.WaitForAssertion(() => Assert.Contains("day=2026-12-08", Navigation.Uri));
         page.Find("[aria-label='Next week']").Click();
         OpenViewMenu(page);
@@ -249,7 +249,7 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
         page.Find("#calendar-span-Month").Change(true);
         page.Find("#reset-view").Click();
 
-        Assert.Equal("6 Dec – 12 Dec", page.Find("#calendar-heading").TextContent);
+        Assert.Equal("6 – 12 Dec", page.Find("#calendar-heading").TextContent);
         Assert.EndsWith("span=week", page.Find("#view-calendar").GetAttribute("href")!.Split("&named")[0]);
     }
 
@@ -433,7 +433,7 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
         Assert.Equal(["--day: 5", "--day: 6"], page.FindAll("#calendar-2026-12-07 .calendar-cell.is-off").Select(cell => cell.GetAttribute("style")));
         Assert.Equal("--day: 0; --days: 7; --lane: 0", PlaceOf(page, $"calendar-2026-12-07-task-{SKETCH}"));
         page.Find("#calendar-span-Week").Change(true);
-        Assert.Equal("7 Dec – 13 Dec", page.Find("#calendar-heading").TextContent);
+        Assert.Equal("7 – 13 Dec", page.Find("#calendar-heading").TextContent);
     }
 
     [Fact]

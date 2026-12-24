@@ -9,8 +9,9 @@ namespace Hasana.Domain.Localisation;
 public sealed class Language
 {
     private const char TAG_SEPARATOR = '-';
+    private const string SHORT_DATE_PATTERN = "d MMM yyyy";
 
-    public static readonly Language ENGLISH = new("en", "d MMM yyyy");
+    public static readonly Language ENGLISH = new("en");
     public static readonly Language ARABIC = new("ar");
 
     /// <summary>The language for a member whose browser asks for none of the listed ones.</summary>
@@ -21,8 +22,6 @@ public sealed class Language
 
     /// <summary>The language of the current UI culture.</summary>
     public static Language Current => FromTag(CultureInfo.CurrentUICulture.Name) ?? WORKSPACE_DEFAULT;
-
-    private readonly string? _shortDatePattern;
 
     /// <summary>The two-letter ISO code, such as ar.</summary>
     public string Code { get; }
@@ -35,11 +34,7 @@ public sealed class Language
     /// <summary>The HTML <c>dir</c> value of <see cref="Direction" />.</summary>
     public string HtmlDirection => Direction.ToHtmlDirection();
 
-    private Language(string code, string? shortDatePattern = null)
-    {
-        Code = code;
-        _shortDatePattern = shortDatePattern;
-    }
+    private Language(string code) => Code = code;
 
     /// <summary>The listed language with this code, or null.</summary>
     public static Language? Find(string? code) => LISTED.FirstOrDefault(language => language.Code == code);
@@ -52,7 +47,7 @@ public sealed class Language
         Find(picked) ?? FromTag(browser.Name) ?? WORKSPACE_DEFAULT;
 
     /// <summary>
-    /// The culture this language formats with: the Gregorian calendar, and Western digits with a point for
+    /// The culture this language formats with: the Gregorian calendar, short dates with the day first and the month's name, and Western digits with a point for
     /// decimals and a comma between thousands. Platforms' culture data disagree on these, so they are set here.
     /// </summary>
     public CultureInfo CreateCulture()
@@ -67,9 +62,7 @@ public sealed class Language
         culture.NumberFormat.PercentGroupSeparator = ",";
         culture.NumberFormat.CurrencyDecimalSeparator = ".";
         culture.NumberFormat.CurrencyGroupSeparator = ",";
-        if (_shortDatePattern is not null)
-            culture.DateTimeFormat.ShortDatePattern = _shortDatePattern;
-
+        culture.DateTimeFormat.ShortDatePattern = SHORT_DATE_PATTERN;
         return culture;
     }
 

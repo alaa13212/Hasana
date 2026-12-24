@@ -1,7 +1,7 @@
 @using Hasana.Application.Comments
 @inject IStringLocalizer<Strings> Localizer
 
-<PersonAvatar PersonId="Comment.Author.Id" Name="@Comment.Author.Name"/>
+<ActorAvatar Actor="Comment.Author"/>
 <div class="comment-block list-col-grow flex min-w-0 flex-col gap-0.5">
     <p class="flex flex-wrap items-baseline gap-2 text-sm">
         <span class="font-medium"><UserText Text="@Comment.Author.Name"/></span>

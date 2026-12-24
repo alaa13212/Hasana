@@ -14,7 +14,7 @@ public readonly record struct TaskDateStanding(long? AssigneeId, bool IsClosed, 
     ///     date anyone who may change it, else its assignee or a lead or Dispatcher.
     /// </summary>
     public bool MayChange(TaskChanger changer, TeamRights teamRights) =>
-        !IsClosed && (IsMilestone ? changer.CanChangeTask : AssigneeId == changer.PersonId || teamRights.Has(TeamRight.Dispatch));
+        !IsClosed && (IsMilestone ? changer.CanChangeTask : changer.Is(AssigneeId) || teamRights.Has(TeamRight.Dispatch));
 
     /// <summary>Whether <paramref name="changer" /> with <paramref name="teamRights" /> in the task's team may give it a Start date or change the one it has.</summary>
     public bool MayChangeStartDate(TaskChanger changer, TeamRights teamRights) => CanHaveStartDate && MayChange(changer, teamRights);

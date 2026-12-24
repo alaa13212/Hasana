@@ -1,4 +1,3 @@
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
@@ -26,7 +25,7 @@
     }
     @if (Task.IsDated)
     {
-        <bdi class="@($"agenda-dates {(Task.Row.IsLate ? "text-error" : "text-muted")}")" title="@Task.Dates">@(Calendar is null ? Task.Dates : Task.ShortDatesOn(Calendar.Today))</bdi>
+        <span class="agenda-dates text-muted"><WrittenDates Range="Task.Dates" IsLate="Task.Row.IsLate"/></span>
         @if (IsInConflict)
         {
             <span class="agenda-conflict text-error"><Icon Name="IconName.ExclamationMark" Class="size-3.5"/>@Localizer["DatesBreakDependency"]</span>
@@ -50,8 +49,4 @@
     /// <summary>The days of the week the task runs; null for a task with no date or listed on one day.</summary>
     [Parameter]
     public AgendaSpan? Span { get; set; }
-
-    /// <summary>The organisation's working calendar; null while it is read.</summary>
-    [CascadingParameter]
-    private WorkingCalendar? Calendar { get; set; }
 }
