@@ -65,6 +65,12 @@ public enum IconName
 
     ArrowBackUp,
 
+    ArrowUp,
+
+    ArrowDown,
+
+    Report,
+
     ExclamationMark,
 
     Plus,
@@ -82,6 +88,8 @@ public enum IconName
     Trash,
 
     Dots,
+
+    Flag,
 
     Paperclip,
 
@@ -123,4 +131,5 @@ public enum IconName
     PlugConnected,
     PersonOff,
     Goal,
+    Download,
 }

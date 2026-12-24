@@ -11,6 +11,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Undo;
 using Hasana.Server.Client.LiveUpdates;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -242,7 +243,7 @@ public sealed class DependencyScreenTests : LocalisedContextBase
         UseLanguage(code);
 
         IRenderedComponent<ActivitySentence> sentence = Render<ActivitySentence>(parameters => parameters
-            .Add(component => component.Entry, new ActivityView(new PersonSummary(1, "Omar", "omar@example.com"), default, kind, nameof(DependencyType.FinishToStart), name, null)));
+            .Add(component => component.Entry, new ActivityView(new PersonSummary(1, "Omar", "omar@example.com").AsActor(), default, kind, nameof(DependencyType.FinishToStart), name, null)));
 
         Assert.Contains(words, System.Text.RegularExpressions.Regex.Replace(sentence.Markup, "<[^>]+>", string.Empty));
     }

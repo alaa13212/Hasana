@@ -6,8 +6,8 @@
 
 @if (Project is not { StartDate: null, TargetFinish: null })
 {
-    <span class="@($"truncate {(Project.IsLate ? "text-error font-medium" : "text-muted")}")" title="@Localizer["ProjectDatesOf", Localizer.ProjectDates(Range, Range.ToShortDates()).Isolated()]">
-        @Localizer.ProjectDates(Range, Localizer.ShortDates(Range, Calendar))
+    <span class="text-muted truncate" title="@Localizer["ProjectDatesOf", Localizer.ProjectDates(Range, Calendar).Isolated()]">
+        <ProjectDatesText Range="Range" IsLate="Project.IsLate"/>
         @if (Project.IsLate)
         {
             <span class="project-late sr-only">@Localizer["ProjectLate"]</span>

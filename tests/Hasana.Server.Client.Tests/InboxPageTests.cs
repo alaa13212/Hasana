@@ -20,6 +20,7 @@ using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -44,7 +45,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
             queue => queue == InboxQueue.Activity
                 ? [.. DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind, default) == queue),
-                   new InboxItemView(4, NoticeKind.AgentConnected, new PersonSummary(1, "Huda", "huda@alnoor.example"), null, null,
+                   new InboxItemView(4, NoticeKind.AgentConnected, new PersonSummary(1, "Huda", "huda@alnoor.example").AsActor(), null, null,
                        "Desk helper was connected to your account", DefaultServerAnswers.POSTED, true)]
                 : DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind, default) == queue).ToArray());
         BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
@@ -62,7 +63,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         UseLanguage("en");
         Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default), _ =>
         [
-            new InboxItemView(5, NoticeKind.DueDateExtendedPastRequested, new PersonSummary(1, "Huda", "huda@alnoor.example"), null, null,
+            new InboxItemView(5, NoticeKind.DueDateExtendedPastRequested, new PersonSummary(1, "Huda", "huda@alnoor.example").AsActor(), null, null,
                 "Waiting moved the Due date", DefaultServerAnswers.POSTED, true),
         ]);
 
@@ -79,7 +80,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         UseLanguage(code);
         Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default), _ =>
         [
-            new InboxItemView(6, NoticeKind.FileInfected, new PersonSummary(1, "Huda", "huda@alnoor.example"), null, null,
+            new InboxItemView(6, NoticeKind.FileInfected, new PersonSummary(1, "Huda", "huda@alnoor.example").AsActor(), null, null,
                 "Malware was found in virus.exe", DefaultServerAnswers.POSTED, true),
         ]);
 
@@ -341,7 +342,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         UseLanguage("en");
         Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
             queue => queue == InboxQueue.TeamIntake
-                ? [new InboxItemView(5, NoticeKind.LeftTeam, new PersonSummary(9, "Omar Salem", "omar@alnoor.example"), null, null, "Omar Salem left Art", DefaultServerAnswers.POSTED, true, TeamId: 1)]
+                ? [new InboxItemView(5, NoticeKind.LeftTeam, new PersonSummary(9, "Omar Salem", "omar@alnoor.example").AsActor(), null, null, "Omar Salem left Art", DefaultServerAnswers.POSTED, true, TeamId: 1)]
                 : DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind, default) == queue).ToArray());
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
 
@@ -357,7 +358,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         UseLanguage("en");
         Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
             queue => queue == InboxQueue.Activity
-                ? [new InboxItemView(6, NoticeKind.MentionedInProject, new PersonSummary(9, "Omar Salem", "omar@alnoor.example"), null, DefaultServerAnswers.LAUNCH, "Omar Salem mentioned you in the description of the project Launch", DefaultServerAnswers.POSTED, true)]
+                ? [new InboxItemView(6, NoticeKind.MentionedInProject, new PersonSummary(9, "Omar Salem", "omar@alnoor.example").AsActor(), null, DefaultServerAnswers.LAUNCH, "Omar Salem mentioned you in the description of the project Launch", DefaultServerAnswers.POSTED, true)]
                 : DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind, default) == queue).ToArray());
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
 
@@ -377,7 +378,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         UseLanguage(code);
         Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
             asked => asked == queue
-                ? [new InboxItemView(7, kind, new PersonSummary(9, "Omar Salem", "omar@alnoor.example"), null, DefaultServerAnswers.LAUNCH, text, DefaultServerAnswers.POSTED, true)]
+                ? [new InboxItemView(7, kind, new PersonSummary(9, "Omar Salem", "omar@alnoor.example").AsActor(), null, DefaultServerAnswers.LAUNCH, text, DefaultServerAnswers.POSTED, true)]
                 : DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind, default) == asked).ToArray());
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
 
@@ -395,7 +396,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         UseLanguage("en");
         Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
             queue => queue == InboxQueue.Activity
-                ? [new InboxItemView(7, kind, new PersonSummary(9, "Omar Salem", "omar@alnoor.example"), null, DefaultServerAnswers.LAUNCH, "Omar Salem mentioned you in a decision recorded on Launch", DefaultServerAnswers.POSTED, true)]
+                ? [new InboxItemView(7, kind, new PersonSummary(9, "Omar Salem", "omar@alnoor.example").AsActor(), null, DefaultServerAnswers.LAUNCH, "Omar Salem mentioned you in a decision recorded on Launch", DefaultServerAnswers.POSTED, true)]
                 : DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind, default) == queue).ToArray());
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
 
@@ -493,7 +494,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         UseLanguage(code);
         Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
             queue => queue == InboxQueue.Activity
-                ? [new InboxItemView(8, NoticeKind.AddedToPortfolio, new PersonSummary(9, "Omar Salem", "omar@alnoor.example"), null, null, text, DefaultServerAnswers.POSTED, true, PortfolioId: 52)]
+                ? [new InboxItemView(8, NoticeKind.AddedToPortfolio, new PersonSummary(9, "Omar Salem", "omar@alnoor.example").AsActor(), null, null, text, DefaultServerAnswers.POSTED, true, PortfolioId: 52)]
                 : DefaultServerAnswers.INBOX_ITEMS.Where(item => InboxItem.QueueOf(item.Kind, default) == queue).ToArray());
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
 

@@ -59,6 +59,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         reach.ResightedTaskIds.UnionWith([.. rootTaskIds, .. descendantIds]);
         await AddLinkedTasksAsync(db, reach, cancellationToken);
         reach.Items.UnionWith(await ProjectsListingAsync(db, reach.TaskIds, cancellationToken));
+        await AddProjectsNamingAsync(db, reach, cancellationToken);
         reach.Items.UnionWith(await ReachOfListingsAsync(db, new ListingReach(reach.ListedProjectIds, reach.ListingPortfolioIds, reach.ShownPortfolioIds), cancellationToken));
         if (reach.TeamIds.Count > 0)
             reach.Items.UnionWith(await ReachOfTeamsAsync(db, reach.TeamIds.Distinct().ToArray(), cancellationToken));
@@ -197,6 +198,20 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             .ToListAsync(cancellationToken);
         reach.Items.UnionWith(linkedIds.Select(id => new LiveItem(LiveItemKind.Task, id)));
         reach.TaskIds.AddRange(linkedIds);
+    }
+
+    /// <summary>Adds the projects that list a subtask of a renamed task, which name it there.</summary>
+    private static async Task AddProjectsNamingAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
+    {
+        if (reach.RenamedTaskIds.Count == 0)
+            return;
+
+        List<long> projectIds = await db.TaskHomes.AsNoTracking().IgnoreQueryFilters()
+            .Where(home => reach.RenamedTaskIds.Contains(home.Task.ParentId!.Value))
+            .Select(home => home.ProjectId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        reach.Items.UnionWith(projectIds.Select(id => new LiveItem(LiveItemKind.Project, id)));
     }
 
     /// <summary>Adds the items reached on their own, every Intake or Backlog when the save reaches every one, and the tasks with a deliverable of a restyled kind.</summary>

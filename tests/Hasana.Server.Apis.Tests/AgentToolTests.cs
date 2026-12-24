@@ -664,6 +664,26 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_agent_reads_and_writes_a_pictures_size_and_its_checklists_are_saved_as_plain_lists()
+    {
+        long picture = await new AttachmentCalls(_workspace, _mona).UploadAsync(new AttachmentPlace { TaskId = _task }, "hero.png");
+        await _mona.DescribeAsync(_task, $"![](hasana:attachment/{picture}?size=small)");
+        await using McpClient agent = await OpenAsync(_mona);
+
+        string before = (await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task })).Description;
+        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, description = $"- [x] Rig\n\n{before.Replace("small", "full")}", previousDescription = before } });
+        await agent.CallOkAsync("add_comment", new { comment = new { taskId = _task, body = "- [ ] Print" } });
+        await agent.CallOkAsync("post_status_update", new { statusUpdate = new { projectId = _project, value = "OnTrack", title = "Week one", currentProgress = "- [x] Hero", nextSteps = "1. [ ] Post" } });
+
+        Assert.Equal($"![hero.png](hasana:attachment/{picture}?size=small)", before);
+        AgentTask after = await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task });
+        Assert.Equal($"- Rig\n\n![hero.png](hasana:attachment/{picture}?size=full)", after.Description);
+        Assert.Equal("- Print", Assert.Single(after.Comments).Body);
+        AgentStatusUpdate update = (await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project })).LatestStatusUpdate!;
+        Assert.Equal(("- Hero", "1. Post"), (update.CurrentProgress, update.NextSteps));
+    }
+
+    [Fact]
     public async Task An_agent_posts_edits_reads_and_deletes_Status_updates_as_its_person_could()
     {
         await using McpClient agent = await OpenAsync(_mona);

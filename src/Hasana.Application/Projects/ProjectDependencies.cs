@@ -2,7 +2,7 @@ using Hasana.Application.Tasks;
 
 namespace Hasana.Application.Projects;
 
-/// <summary>What the tasks a project shows wait on, as its Timeline draws it.</summary>
+/// <summary>What the tasks a project shows wait on, as its Timeline draws it and its Calendar view flags it.</summary>
 public sealed record ProjectDependencies
 {
     /// <summary>No dependencies.</summary>

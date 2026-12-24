@@ -4,7 +4,7 @@ using Hasana.Application.Tasks;
 
 namespace Hasana.Server.Client.Timelines;
 
-/// <summary>The tasks a Timeline shows of <paramref name="detail" />, each of the project's own with what the reader may do to its dates, and each expanded one, dated or not, followed by its subtasks.</summary>
+/// <summary>The tasks a Timeline or a Calendar view shows of <paramref name="detail" />, each of the project's own with what the reader may do to its dates and the name of its parent as far as they were read, and each expanded one, dated or not, followed by its subtasks.</summary>
 public sealed class TimelineTasks(ProjectDetail detail)
 {
     private readonly Dictionary<long, TaskDateRights> _rights = detail.DateRights.ToDictionary(right => right.TaskId);
@@ -13,7 +13,7 @@ public sealed class TimelineTasks(ProjectDetail detail)
     /// <summary>The project's own tasks and the subtasks expanded that have a Due date, in the project's order.</summary>
     public IEnumerable<TimelineTask> Dated => All.Where(task => task.IsDated);
 
-    /// <summary>Those with no Due date, in the project's order, which wait in the Unscheduled panel or list.</summary>
+    /// <summary>Those with no Due date, in the project's order, which wait in the Timeline's Unscheduled panel or list and in a Calendar view's list on a phone.</summary>
     public IEnumerable<TimelineTask> Unscheduled => All.Where(task => !task.IsDated);
 
     /// <summary>The tasks of other projects that block one shown, each with the name of the one that shows it to the reader.</summary>
@@ -25,8 +25,8 @@ public sealed class TimelineTasks(ProjectDetail detail)
     /// <summary>The tasks of <paramref name="section" /> in order, dated or not.</summary>
     public IEnumerable<TimelineTask> In(SectionView section) => section.Tasks.SelectMany(WithSubtasks);
 
-    /// <summary><paramref name="row" /> with what the reader may do to its dates.</summary>
-    private TimelineTask Of(TaskRow row) => new(row, _rights.GetValueOrDefault(row.Id));
+    /// <summary><paramref name="row" /> with what the reader may do to its dates and the name of its parent.</summary>
+    private TimelineTask Of(TaskRow row) => new(row, _rights.GetValueOrDefault(row.Id)) { ParentName = detail.ParentNames.GetValueOrDefault(row.Id) };
 
     private IEnumerable<TimelineTask> WithSubtasks(TaskRow row)
     {

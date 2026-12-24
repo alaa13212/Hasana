@@ -1081,4 +1081,7 @@ public enum Refusal
 
     /// <summary>The month a goal year starts is not one of the twelve.</summary>
     InvalidGoalYearStartMonth,
+
+    /// <summary>A Report's own dates are missing, out of order, out of range or too far apart.</summary>
+    InvalidReportPeriod,
 }

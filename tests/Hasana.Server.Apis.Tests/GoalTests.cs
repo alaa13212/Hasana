@@ -220,7 +220,7 @@ public sealed class GoalTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal([GoalActivityKind.OwnerChanged, GoalActivityKind.OwnerChanged, GoalActivityKind.PeriodChanged, GoalActivityKind.NameChanged, GoalActivityKind.Made],
             detail.LatestActivity.Select(entry => entry.Kind));
-        Assert.Equal(["Lina Haddad", "Lina Haddad", "Mona Al-Saud", "Mona Al-Saud", "Lina Haddad"], detail.LatestActivity.Select(entry => entry.Actor?.Name));
+        Assert.Equal(["Lina Haddad", "Lina Haddad", "Mona Al-Saud", "Mona Al-Saud", "Lina Haddad"], detail.LatestActivity.Select(entry => entry.Actor.Name));
         Assert.Equal(("Mona Al-Saud", null), (detail.LatestActivity[0].FromOwner?.Name, detail.LatestActivity[0].ToOwner?.Name));
         Assert.Equal(("Lina Haddad", "Mona Al-Saud"), (detail.LatestActivity[1].FromOwner?.Name, detail.LatestActivity[1].ToOwner?.Name));
         Assert.Equal((FIRST_QUARTER, secondHalf), (detail.LatestActivity[2].FromPeriod, detail.LatestActivity[2].ToPeriod));

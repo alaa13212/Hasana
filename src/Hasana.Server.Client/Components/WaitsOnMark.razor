@@ -1,0 +1,25 @@
+@using Hasana.Application.MyWork
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="waits-on" title="@Title">
+    @if (Row.WaitsOn.Count == 0)
+    {
+        @Title
+    }
+    else
+    {
+        @Localizer.WithUserText("WaitingOnNames", new ListedText(Names))
+    }
+</span>
+
+@code {
+    /// <summary>The task that waits on others.</summary>
+    [Parameter, EditorRequired]
+    public MyTaskRow Row { get; set; } = null!;
+
+    /// <summary>The names of whom and what the task waits on, a task the reader may not read as Private task.</summary>
+    private IEnumerable<string> Names => Row.WaitsOn.Select(wait => wait.Name ?? Localizer["PrivateTask"].Value);
+
+    private string Title => Row.WaitsOn.Count == 0 ? Localizer["WaitingOnOthers"] : Localizer["WaitingOnNames", Localizer.ListOf(Names)];
+}

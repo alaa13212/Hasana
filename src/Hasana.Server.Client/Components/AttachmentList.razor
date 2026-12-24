@@ -2,9 +2,7 @@
 @using Hasana.Application.Attachments
 @using Hasana.Domain.Attachments
 @using Hasana.Domain.Extensions
-@using Hasana.Server.Client.Formatting
 @inject IAttachmentService Attachments
-@inject IFormatter Formatter
 @inject IStringLocalizer<Strings> Localizer
 
 @if (Items.Count > 0)
@@ -12,7 +10,7 @@
     <ul id="@Id" class="attachments">
         @foreach (AttachmentView attachment in Items)
         {
-            <li @key="attachment.Id" id="@Id-@attachment.Id" class="attachment">
+            <li @key="attachment.Id" id="@Id-@attachment.Id" class="@($"attachment {(attachment.Scan == ScanState.Ready ? "is-openable" : null)}".TrimEnd())">
                 @if (attachment.IsImage && attachment.Scan == ScanState.Ready)
                 {
                     <img class="attachment-thumb" src="@attachment.Address" alt="" loading="lazy"/>
@@ -26,21 +24,17 @@
                 <div class="flex min-w-0 grow flex-col">
                     @if (attachment.Scan == ScanState.Ready)
                     {
-                        <a class="link attachment-name" href="@attachment.Address" target="_blank" rel="noopener"><UserText Text="@attachment.Name"/></a>
+                        <AttachmentLink Id="attachment.Id" Name="@attachment.Name" Address="@attachment.Address" IsViewable="attachment.IsViewable"/>
                     }
                     else
                     {
                         <span class="attachment-name"><UserText Text="@attachment.Name"/></span>
                         <ScanBadge Scan="attachment.Scan"/>
                     }
-                    <span class="text-muted flex flex-wrap gap-x-2 text-sm">
-                        @if (attachment.Url is null)
-                        {
-                            <span dir="ltr">@Formatter.FileSize(attachment.Size)</span>
-                        }
-                        <UserText Text="@attachment.AddedBy.Name"/>
-                        <RelativeTime At="attachment.AddedAt"/>
-                    </span>
+                    @if (attachment.Scan == ScanState.Ready)
+                    {
+                        <AttachmentFacts Attachment="attachment"/>
+                    }
                 </div>
                 @if (!IsReadOnly && attachment.CanRemove)
                 {

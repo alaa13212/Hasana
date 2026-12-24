@@ -6,6 +6,9 @@ public sealed class WorkingCalendar
     /// <summary>The days in a week.</summary>
     public const int DAYS_IN_WEEK = 7;
 
+    /// <summary>The fewest working days something past its date counts as late.</summary>
+    public const int LEAST_LATE_DAYS = 1;
+
     private readonly TimeProvider _clock;
     private readonly HashSet<DayOfWeek> _workWeek;
     private readonly TimeZoneInfo _timeZone;
@@ -104,6 +107,24 @@ public sealed class WorkingCalendar
         return count;
     }
 
+    /// <summary>The exact time from <paramref name="start" /> to <paramref name="end" /> without the days outside the work week.</summary>
+    public TimeSpan TimeOnWorkingDays(DateTimeOffset start, DateTimeOffset end)
+    {
+        TimeSpan time = TimeSpan.Zero;
+        for (DateTimeOffset from = start; from < end;)
+        {
+            DateOnly day = DayOf(from);
+            DateTimeOffset nextDay = StartOf(day.AddDays(1));
+            DateTimeOffset to = nextDay < end ? nextDay : end;
+            if (IsWorkingDay(day))
+                time += to - from;
+
+            from = to;
+        }
+
+        return time;
+    }
+
     /// <summary>The moment before which something entered to have waited longer than <paramref name="count" /> working days by today.</summary>
     public DateTimeOffset WaitedLongerThan(int count)
     {
@@ -119,6 +140,12 @@ public sealed class WorkingCalendar
 
     /// <summary>Whether <paramref name="due" /> has ended in the organisation's time zone.</summary>
     public bool IsLate(DateOnly due) => Today > due;
+
+    /// <summary>
+    ///     The working days <paramref name="day" /> lies past <paramref name="due" />: at least <see cref="LEAST_LATE_DAYS" /> once
+    ///     <paramref name="due" /> has ended, and 0 until then.
+    /// </summary>
+    public int DaysLate(DateOnly due, DateOnly day) => day <= due ? 0 : Math.Max(LEAST_LATE_DAYS, WorkingDaysBetween(due, day));
 
     /// <summary>
     ///     The first day of the week <paramref name="day" /> falls in: the working day after the longest run of days off,

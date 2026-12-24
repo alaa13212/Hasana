@@ -6,7 +6,10 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Agents;
 
-/// <summary>A task as an agent's list shows it; <c>Project</c> is null where no readable project page shows it, <c>Section</c> where the task sits in none there, <c>Part</c> where the list is not My Tasks.</summary>
+/// <summary>
+///     A task as an agent's list shows it. <c>Project</c> is null where no readable project page shows it, <c>Section</c> where the task sits in none there, and <c>Part</c> where the
+///     list is not My Tasks. On My Tasks, <c>Section</c> names one of the person's own sections or Recently assigned.
+/// </summary>
 public sealed record AgentTaskRow(long Id, string Name, WorkStatus Status, string? StatusName, string? Assignee, DateOnly? DueDate, DateOnly? StartDate, string? Project, string? Section, AgentMyTasksPart? Part, bool IsMilestone = false)
 {
     /// <summary>The row of <paramref name="task" />, listed where <paramref name="place" /> says.</summary>

@@ -1,0 +1,66 @@
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inherits TimelineTaskBase
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="@($"calendar-task {Task.Class} {(Task.StartDate is null ? null : "is-bar")} {(IsOpen ? "is-open" : null)} {Class}")">
+    <CompletionCheck Task="Task.Row" IdPrefix="@IdPrefix" CanEdit="CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((Task.Row, CompletionCheck.StatusOf(isDone)))"/>
+    <button id="@($"{IdPrefix}task-{Task.Row.Id.ToInvariantString()}")" type="button" class="calendar-task-open" title="@Title" aria-current="@(IsOpen ? "true" : null)"
+            commandfor="@DialogId" command="@(DialogId is null ? null : "close")" @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
+        <span class="calendar-task-text">
+            <span class="timeline-task-name" @onclick="OpenNameAsync" @onclick:stopPropagation><UserText Text="@Task.Row.Name"/></span>
+            @if (Task.ParentName is { } parent)
+            {
+                <span class="calendar-parent text-muted">@Localizer.WithUserText("SubtaskOf", parent)</span>
+            }
+        </span>
+        <span class="sr-only"><WrittenDates Range="Task.Dates"/></span>
+        @if (Task.Row.IsMilestone)
+        {
+            <span class="sr-only">@Localizer["Milestone"]</span>
+        }
+        @if (IsInConflict)
+        {
+            <TimelineIconBadge Class="calendar-conflict" Icon="IconName.ExclamationMark" Text="@Localizer["DatesBreakDependency"]"/>
+        }
+        <TimelineBadges Task="Task.Row"/>
+        @if (Task.Row.Assignee is { } assignee)
+        {
+            <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
+        }
+    </button>
+</div>
+
+@code {
+    private const string TITLE_MARK = " · ";
+
+    /// <summary>What the element ids start with: a task stands in each week it runs, and in the list of its day.</summary>
+    [Parameter, EditorRequired]
+    public string IdPrefix { get; set; } = string.Empty;
+
+    /// <summary>Classes added to the task; null for none.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>Whether the reader may complete the task.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    /// <summary>The element id of the dialog the task is listed in, which closes as the task opens; null for none.</summary>
+    [Parameter]
+    public string? DialogId { get; set; }
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    /// <summary>The task's whole name, the name of its parent and its dates.</summary>
+    private string Title => string.Join(TITLE_MARK, new[] { Task.Row.Name.Isolated(), Task.ParentName is { } parent ? Localizer["SubtaskOf", parent.Isolated()].Value : null, Localizer.ShortDates(Task.Dates, Calendar).Isolated() }.OfType<string>());
+
+    /// <summary>Runs with the task and the status its check moves it to.</summary>
+    [Parameter]
+    public EventCallback<(TaskRow Task, WorkStatus Status)> OnStatus { get; set; }
+}

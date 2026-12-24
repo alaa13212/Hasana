@@ -1,0 +1,47 @@
+using Hasana.Domain.Calendar;
+using Hasana.Domain.Extensions;
+using Hasana.Domain.Reviews;
+
+namespace Hasana.Application.Reports;
+
+/// <summary>What became of the reviews and decisions asked in a period.</summary>
+public sealed record ReviewFigures
+{
+    /// <summary>How many were asked.</summary>
+    public int Asked { get; init; }
+
+    /// <summary>How many of them were answered late or are late without an answer.</summary>
+    public int Late { get; init; }
+
+    /// <summary>The median time to an answer without the days outside the work week; null when none was answered.</summary>
+    public TimeSpan? TypicalAnswer { get; init; }
+
+    /// <summary>The median working days the late ones are late by; null when none is late.</summary>
+    public double? TypicalDaysLate { get; init; }
+
+    /// <summary>How many still waited for an answer.</summary>
+    public int Waiting { get; init; }
+
+    /// <summary>How many of those waiting were late.</summary>
+    public int WaitingLate { get; init; }
+
+    /// <summary>The figures of <paramref name="asks" />, with those waiting counted at <paramref name="moment" />.</summary>
+    public static ReviewFigures From(IReadOnlyCollection<AskTimes> asks, ReportMoment moment)
+    {
+        WorkingCalendar calendar = moment.Calendar;
+        double[] daysLate = asks.Select(ask => ask.DaysLateAt(calendar.Now, calendar)).Where(days => days > 0).Select(days => (double)days).ToArray();
+        double? answerHours = asks.Where(ask => ask.AnsweredAt is not null)
+            .Select(ask => calendar.TimeOnWorkingDays(ask.AskedAt, ask.AnsweredAt!.Value).TotalHours)
+            .Median();
+        AskTimes[] waiting = asks.Where(ask => ask.IsWaitingAt(moment.WaitingAt)).ToArray();
+        return new ReviewFigures
+        {
+            Asked = asks.Count,
+            Late = daysLate.Length,
+            TypicalAnswer = answerHours is { } hours ? TimeSpan.FromHours(hours) : null,
+            TypicalDaysLate = daysLate.Median(),
+            Waiting = waiting.Length,
+            WaitingLate = waiting.Count(ask => ask.DaysLateAt(moment.WaitingAt, calendar) > 0),
+        };
+    }
+}

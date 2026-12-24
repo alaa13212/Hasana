@@ -283,10 +283,10 @@
     <value>No invites are waiting.</value>
   </data>
   <data name="InviteExpiresOn" xml:space="preserve">
-    <value>Expires {0:d}</value>
+    <value>Expires {0}</value>
   </data>
   <data name="InviteExpiredOn" xml:space="preserve">
-    <value>Expired {0:d}</value>
+    <value>Expired {0}</value>
   </data>
   <data name="Resend" xml:space="preserve">
     <value>Resend</value>
@@ -2827,7 +2827,7 @@
     <value>{0} and what goes with it are removed for good. This cannot be undone.</value>
   </data>
   <data name="DeletedOnBy" xml:space="preserve">
-    <value>Deleted {0:d} by {1}, purged {2:d}</value>
+    <value>Deleted {0} by {1}, purged {2}</value>
   </data>
   <data name="DeletedIn" xml:space="preserve">
     <value>In {0}</value>
@@ -3453,6 +3453,39 @@
   <data name="ScanStateUnscannable" xml:space="preserve">
     <value>Could not be scanned</value>
   </data>
+  <data name="FilePlace" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="NextFile" xml:space="preserve">
+    <value>Next file</value>
+  </data>
+  <data name="PreviousFile" xml:space="preserve">
+    <value>Previous file</value>
+  </data>
+  <data name="CopyFileLink" xml:space="preserve">
+    <value>Copy link to this file</value>
+  </data>
+  <data name="OpenInNewTab" xml:space="preserve">
+    <value>Open in a new tab</value>
+  </data>
+  <data name="ShowAnyway" xml:space="preserve">
+    <value>Show anyway</value>
+  </data>
+  <data name="LargePicture" xml:space="preserve">
+    <value>This picture is {0}, so it may take a while to show.</value>
+  </data>
+  <data name="FileGone" xml:space="preserve">
+    <value>This file is no longer available.</value>
+  </data>
+  <data name="PictureNotShown" xml:space="preserve">
+    <value>Your browser could not show this picture. Download it to see it.</value>
+  </data>
+  <data name="FileNotPlayed" xml:space="preserve">
+    <value>Your browser could not play this file. Download it to play it.</value>
+  </data>
+  <data name="FileNotReached" xml:space="preserve">
+    <value>This file could not be loaded. Close it and try again.</value>
+  </data>
   <data name="RefusalInvalidBrandColour" xml:space="preserve">
     <value>Write the colour as # and six digits, such as #1f6feb.</value>
   </data>
@@ -3547,7 +3580,7 @@
     <value>A personal access token from the Asana developer console. It is stored encrypted.</value>
   </data>
   <data name="AsanaTokenSaved" xml:space="preserve">
-    <value>The token ending {0} was saved by {1} on {2:g}.</value>
+    <value>The token ending {0} was saved by {1} on {2}.</value>
   </data>
   <data name="AsanaReplaceToken" xml:space="preserve">
     <value>Replace token</value>
@@ -3732,11 +3765,8 @@
   <data name="NothingYourMove" xml:space="preserve">
     <value>Nothing is your move.</value>
   </data>
-  <data name="NothingWaiting" xml:space="preserve">
-    <value>Nothing waits on others.</value>
-  </data>
-  <data name="NothingCompletedThisWeek" xml:space="preserve">
-    <value>Nothing completed in the last 7 days.</value>
+  <data name="NothingYourMoveHere" xml:space="preserve">
+    <value>Nothing here is your move.</value>
   </data>
   <data name="BackToYou" xml:space="preserve">
     <value>Back to you</value>
@@ -6788,5 +6818,263 @@
   </data>
   <data name="GoalYearSpan" xml:space="preserve">
     <value>{0:yyyy}/{1:yy}</value>
+  </data>
+  <data name="ViewCalendar" xml:space="preserve">
+    <value>Calendar</value>
+  </data>
+  <data name="CalendarSpan" xml:space="preserve">
+    <value>Days shown</value>
+  </data>
+  <data name="CalendarSpanMonth" xml:space="preserve">
+    <value>Month</value>
+  </data>
+  <data name="CalendarSpanWeek" xml:space="preserve">
+    <value>Week</value>
+  </data>
+  <data name="CalendarMoreZero" xml:space="preserve">
+    <value>{0} more</value>
+  </data>
+  <data name="CalendarMoreOne" xml:space="preserve">
+    <value>{0} more</value>
+  </data>
+  <data name="CalendarMoreTwo" xml:space="preserve">
+    <value>{0} more</value>
+  </data>
+  <data name="CalendarMoreFew" xml:space="preserve">
+    <value>{0} more</value>
+  </data>
+  <data name="CalendarMoreMany" xml:space="preserve">
+    <value>{0} more</value>
+  </data>
+  <data name="CalendarMoreOther" xml:space="preserve">
+    <value>{0} more</value>
+  </data>
+  <data name="CalendarDayTasksZero" xml:space="preserve">
+    <value>{1}, no tasks</value>
+  </data>
+  <data name="CalendarDayTasksOne" xml:space="preserve">
+    <value>{1}, {0} task</value>
+  </data>
+  <data name="CalendarDayTasksTwo" xml:space="preserve">
+    <value>{1}, {0} tasks</value>
+  </data>
+  <data name="CalendarDayTasksFew" xml:space="preserve">
+    <value>{1}, {0} tasks</value>
+  </data>
+  <data name="CalendarDayTasksMany" xml:space="preserve">
+    <value>{1}, {0} tasks</value>
+  </data>
+  <data name="CalendarDayTasksOther" xml:space="preserve">
+    <value>{1}, {0} tasks</value>
+  </data>
+  <data name="CalendarDayFiltered" xml:space="preserve">
+    <value>{0}, no tasks match the filter</value>
+  </data>
+  <data name="PhraseSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="CalendarDayEmpty" xml:space="preserve">
+    <value>No tasks on this day.</value>
+  </data>
+  <data name="Reports" xml:space="preserve">
+    <value>Reports</value>
+  </data>
+  <data name="MyReport" xml:space="preserve">
+    <value>My report</value>
+  </data>
+  <data name="RefusalInvalidReportPeriod" xml:space="preserve">
+    <value>Pick a first and a last day, the first no later than the last and at most ten years apart.</value>
+  </data>
+  <data name="ReportPeriod" xml:space="preserve">
+    <value>Period</value>
+  </data>
+  <data name="ReportPeriodFourWeeks" xml:space="preserve">
+    <value>Last 4 weeks</value>
+  </data>
+  <data name="ReportPeriodThreeMonths" xml:space="preserve">
+    <value>Last 3 months</value>
+  </data>
+  <data name="ReportPeriodSixMonths" xml:space="preserve">
+    <value>Last 6 months</value>
+  </data>
+  <data name="ReportPeriodTwelveMonths" xml:space="preserve">
+    <value>Last 12 months</value>
+  </data>
+  <data name="ReportPeriodOwnDates" xml:space="preserve">
+    <value>Custom dates</value>
+  </data>
+  <data name="ReportFrom" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="ReportTo" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="ReportDates" xml:space="preserve">
+    <value>{0}, compared with {1}</value>
+  </data>
+  <data name="ReviewsAskedOfMe" xml:space="preserve">
+    <value>Reviews asked of me</value>
+  </data>
+  <data name="ReviewsAskedOfMeHint" xml:space="preserve">
+    <value>Reviews and decisions that reached you in this period.</value>
+  </data>
+  <data name="ReviewsAskedOfMeEmpty" xml:space="preserve">
+    <value>No review or decision reached you in this period or the one before it. A longer period may show some.</value>
+  </data>
+  <data name="ReportAsked" xml:space="preserve">
+    <value>Asked</value>
+  </data>
+  <data name="ReportLate" xml:space="preserve">
+    <value>Late</value>
+  </data>
+  <data name="ReportLateOf" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="ReportTypicalAnswer" xml:space="preserve">
+    <value>Typical time to answer</value>
+  </data>
+  <data name="ReportTypicalAnswerHint" xml:space="preserve">
+    <value>Half took less, days off left out</value>
+  </data>
+  <data name="ReportTypicalLate" xml:space="preserve">
+    <value>Typically late by</value>
+  </data>
+  <data name="ReportWaiting" xml:space="preserve">
+    <value>Waiting now</value>
+  </data>
+  <data name="ReportWaitingLateSame" xml:space="preserve">
+    <value>{0} late, same as before</value>
+  </data>
+  <data name="ReportWaitingLateMore" xml:space="preserve">
+    <value>{0} late, {1} more than the {2} before</value>
+  </data>
+  <data name="ReportWaitingLateLess" xml:space="preserve">
+    <value>{0} late, {1} less than the {2} before</value>
+  </data>
+  <data name="ReportNoFigure" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="ReportNothingBefore" xml:space="preserve">
+    <value>Nothing to compare with before</value>
+  </data>
+  <data name="ReportSameAsBefore" xml:space="preserve">
+    <value>Same as before</value>
+  </data>
+  <data name="ReportMoreThanBefore" xml:space="preserve">
+    <value>{0} more than the {1} before</value>
+  </data>
+  <data name="ReportLessThanBefore" xml:space="preserve">
+    <value>{0} less than the {1} before</value>
+  </data>
+  <data name="ReportUpFromBefore" xml:space="preserve">
+    <value>Up from {0} before</value>
+  </data>
+  <data name="ReportDownFromBefore" xml:space="preserve">
+    <value>Down from {0} before</value>
+  </data>
+  <data name="DurationUnderHour" xml:space="preserve">
+    <value>Less than 1 h</value>
+  </data>
+  <data name="DurationUnderHourInPhrase" xml:space="preserve">
+    <value>less than 1 h</value>
+  </data>
+  <data name="DurationHoursZero" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="DurationHoursOne" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="DurationHoursTwo" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="DurationHoursTwoInPhrase" xml:space="preserve">
+    <value>2 h</value>
+  </data>
+  <data name="DurationHoursFew" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="DurationHoursMany" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="DurationHoursOther" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="DurationDaysZero" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="DurationDaysOne" xml:space="preserve">
+    <value>{0} day</value>
+  </data>
+  <data name="DurationDaysTwo" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="DurationDaysTwoInPhrase" xml:space="preserve">
+    <value>2 days</value>
+  </data>
+  <data name="DurationDaysFew" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="DurationDaysMany" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="DurationDaysOther" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="DurationWorkingDaysZero" xml:space="preserve">
+    <value>{0} working days</value>
+  </data>
+  <data name="DurationWorkingDaysOne" xml:space="preserve">
+    <value>{0} working day</value>
+  </data>
+  <data name="DurationWorkingDaysTwo" xml:space="preserve">
+    <value>{0} working days</value>
+  </data>
+  <data name="DurationWorkingDaysTwoInPhrase" xml:space="preserve">
+    <value>2 working days</value>
+  </data>
+  <data name="DurationWorkingDaysFew" xml:space="preserve">
+    <value>{0} working days</value>
+  </data>
+  <data name="DurationWorkingDaysMany" xml:space="preserve">
+    <value>{0} working days</value>
+  </data>
+  <data name="DurationWorkingDaysOther" xml:space="preserve">
+    <value>{0} working days</value>
+  </data>
+  <data name="PercentagePointsZero" xml:space="preserve">
+    <value>{0} points</value>
+  </data>
+  <data name="PercentagePointsOne" xml:space="preserve">
+    <value>{0} point</value>
+  </data>
+  <data name="PercentagePointsTwo" xml:space="preserve">
+    <value>{0} points</value>
+  </data>
+  <data name="PercentagePointsTwoInPhrase" xml:space="preserve">
+    <value>2 points</value>
+  </data>
+  <data name="PercentagePointsFew" xml:space="preserve">
+    <value>{0} points</value>
+  </data>
+  <data name="PercentagePointsMany" xml:space="preserve">
+    <value>{0} points</value>
+  </data>
+  <data name="PercentagePointsOther" xml:space="preserve">
+    <value>{0} points</value>
+  </data>
+  <data name="ReportWasBefore" xml:space="preserve">
+    <value>{0} before</value>
+  </data>
+  <data name="RecentlyAssigned" xml:space="preserve">
+    <value>Recently assigned</value>
+  </data>
+  <data name="WaitingOnNames" xml:space="preserve">
+    <value>Waiting on {0}</value>
+  </data>
+  <data name="NoMoveMatchesFilter" xml:space="preserve">
+    <value>No task that is your move matches the filter.</value>
+  </data>
+  <data name="NoMoveHereMatchesFilter" xml:space="preserve">
+    <value>No task here that is your move matches the filter.</value>
   </data>
 </root>

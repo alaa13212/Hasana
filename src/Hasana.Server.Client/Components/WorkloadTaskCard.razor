@@ -22,7 +22,7 @@
                     <UserText Text="@project"/>
                     @WorkloadLane.SEPARATOR
                 }
-                <bdi title="@Dates.ToShortDates()">@Dates.Join(day => day.ToDayAndMonth(Today))</bdi>
+                <WrittenDates Range="Dates"/>
             </p>
         </div>
     </div>
@@ -38,14 +38,10 @@
     [Parameter, EditorRequired]
     public WorkloadTask Task { get; set; } = null!;
 
-    /// <summary>The date it is now, which a near year is left out by.</summary>
-    [Parameter, EditorRequired]
-    public DateOnly Today { get; set; }
-
     /// <summary>What the person may do with the task, under its name and dates; null for nothing.</summary>
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 
     /// <summary>The days the task runs, or its one day.</summary>
-    private DateRange Dates => new(Task.StartDate == Task.DueDate ? null : Task.StartDate, Task.DueDate);
+    private DateRange Dates => new(Task.StartDate, Task.DueDate);
 }

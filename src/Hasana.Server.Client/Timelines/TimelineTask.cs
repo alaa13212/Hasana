@@ -3,11 +3,10 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Extensions;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
-using Hasana.Server.Client.Extensions;
 
 namespace Hasana.Server.Client.Timelines;
 
-/// <summary>A task as a Timeline shows it: the classes that draw its state and, for one with a Due date, the days it covers, how they are written and how it may be dragged.</summary>
+/// <summary>A task as a Timeline or a Calendar view shows it: the classes that draw its state and, for one with a Due date, the days it covers, how they are written and how it may be dragged.</summary>
 /// <param name="Rights">What the reader may do to its dates; null when nobody may change them, or when they were not read.</param>
 public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
 {
@@ -23,13 +22,13 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
     /// <summary>The subtasks the task has to expand; null when it has none.</summary>
     public ParentTask? Parent { get; init; }
 
-    /// <summary>The name of the task whose expanded subtask this is; null for a task of the project's own or of others.</summary>
+    /// <summary>The name of the task this is a subtask of, where it is named; null for a task that is no subtask, or whose parent the reader may not read.</summary>
     public string? ParentName { get; init; }
 
     /// <summary>Whether the task's parent stands above it on the chart, which one with no Due date does not.</summary>
     public bool IsUnderParent { get; init; }
 
-    /// <summary>Whether the task has a Due date, without which it has no place on the calendar.</summary>
+    /// <summary>Whether the task has a Due date, without which it has no place on a Timeline's chart or in a Calendar view.</summary>
     public bool IsDated => Row.DueDate is not null;
 
     /// <summary>Whether the task is in other projects only, where its dates are changed.</summary>
@@ -51,8 +50,8 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
     /// <summary>The first day covered: the start date, or the Due date when there is none.</summary>
     public DateOnly Start => StartDate ?? Due;
 
-    /// <summary>The start date and Due date, or the Due date alone, as the reader's language writes them.</summary>
-    public string Dates => StartDate is { } start ? $"{start.ToShortDate()} – {Due.ToShortDate()}" : Due.ToShortDate();
+    /// <summary>The start date and Due date, or the Due date alone.</summary>
+    public DateRange Dates => new(StartDate, Due);
 
     /// <summary>Whether the reader may give the task a start date or change the one it has.</summary>
     public bool CanMoveStart => Rights is { CanChangeStart: true };
@@ -97,9 +96,6 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
 
     /// <summary>Whether the reader may drag the bar on <paramref name="scale" />: they may change its dates and all of it is on the chart.</summary>
     public bool CanMoveOn(TimelineScale scale) => Rights is { CanChange: true } && !IsBeyond(scale);
-
-    /// <summary>The dates of <see cref="Dates" /> as days and months, a year only where it is not clear on <paramref name="today" />.</summary>
-    public string ShortDatesOn(DateOnly today) => new DateRange(StartDate, Due).Join(day => day.ToDayAndMonth(today));
 
     /// <summary>The task where <paramref name="drag" /> takes it on <paramref name="scale" />: on the chart, with neither edge past the other.</summary>
     public TimelineTask MovedBy(TimelineDrag drag, TimelineScale scale)

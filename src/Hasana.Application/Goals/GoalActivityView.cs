@@ -4,9 +4,9 @@ using Hasana.Domain.Goals;
 namespace Hasana.Application.Goals;
 
 /// <summary>One entry of a goal's activity.</summary>
-/// <param name="Actor">Who made the change; null for one Hasana made.</param>
+/// <param name="Actor">Who made the change.</param>
 /// <param name="RevisionId">The id to ask <see cref="IGoalService.GetDescriptionChangesAsync" /> by, for a description change.</param>
-public sealed record GoalActivityView(PersonSummary? Actor, DateTimeOffset At, GoalActivityKind Kind, long? RevisionId = null)
+public sealed record GoalActivityView(ActorSummary Actor, DateTimeOffset At, GoalActivityKind Kind, long? RevisionId = null)
 {
     /// <summary>The name before a name change.</summary>
     public string? FromName { get; init; }
@@ -28,7 +28,7 @@ public sealed record GoalActivityView(PersonSummary? Actor, DateTimeOffset At, G
 
     /// <summary>The view of an entry, whose people are loaded.</summary>
     public static GoalActivityView From(GoalActivity entry, long? revisionId) =>
-        new(SummaryOf(entry.Actor), entry.At, entry.Kind, revisionId)
+        new(ActorSummary.Of(entry.Actor, entry.ActorKind), entry.At, entry.Kind, revisionId)
         {
             FromName = entry.FromName,
             ToName = entry.ToName,

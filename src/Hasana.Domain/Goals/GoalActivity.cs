@@ -17,6 +17,8 @@ public sealed class GoalActivity : IDescriptionEntry
     /// <summary>The id of the person who made the change; null for one Hasana made.</summary>
     public long? ActorId { get; set; }
 
+    public ActorKind ActorKind { get; set; }
+
     public DateTimeOffset At { get; set; }
 
     public GoalActivityKind Kind { get; set; }
@@ -49,10 +51,6 @@ public sealed class GoalActivity : IDescriptionEntry
 
     /// <summary>The descriptions before and after, when the entry is a description change.</summary>
     public GoalDescriptionRevision? Revision { get; set; }
-
-    long IDescriptionEntry.ActorId => ActorId!.Value;
-
-    bool IDescriptionEntry.IsByAgent => false;
 
     IDescriptionRevision? IDescriptionEntry.DescriptionRevision => Revision;
 }

@@ -11,6 +11,9 @@ internal sealed class SaveReach
 
     public List<long> ClosedAtChangedTaskIds { get; } = new();
 
+    /// <summary>The tasks whose name changed, which reach the projects that list a subtask of theirs.</summary>
+    public HashSet<long> RenamedTaskIds { get; } = new();
+
     public List<long> DescendantRoots { get; } = new();
 
     /// <summary>The tasks whose readers or homes the save changed: the descendant roots and the tasks below them.</summary>

@@ -4,9 +4,12 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
 @using Hasana.Application.Views
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Calendar
+@using Hasana.Server.Client.CalendarViews
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Undo
 @inject IProjectService ProjectService
@@ -78,7 +81,10 @@ else
                 </Actions>
             </PageHeading>
 
-            <RefusalAlert Refusal="Refusal"/>
+            @if (!_isDayListed)
+            {
+                <RefusalAlert Refusal="Refusal"/>
+            }
 
             @if (detail.IsArchived)
             {
@@ -97,6 +103,7 @@ else
                     <ViewTab Id="view-overview" IsSelected="IsOverview" Href="@ProjectLink.OverviewPathOf(ProjectId)" Icon="IconName.Overview">@Localizer["ViewOverview"]</ViewTab>
                     <ViewTab Id="view-list" IsSelected="IsList" Href="@WithPageState(ProjectLink.PathOf(ProjectId))" Icon="IconName.LayoutList">@Localizer["ViewList"]</ViewTab>
                     <ViewTab Id="view-board" IsSelected="IsBoard" Href="@WithPageState(ProjectLink.BoardPathOf(ProjectId))" Icon="IconName.LayoutBoard">@Localizer["ViewBoard"]</ViewTab>
+                    <ViewTab Id="view-calendar" IsSelected="IsCalendar" Href="@WithPageState(ProjectLink.CalendarPathOf(ProjectId, _calendarSpan))" Icon="IconName.Calendar">@Localizer["ViewCalendar"]</ViewTab>
                     @if (detail.Kind == ProjectKind.Delivery)
                     {
                         <ViewTab Id="view-timeline" IsSelected="IsTimeline" Href="@WithPageState(ProjectLink.TimelinePathOf(ProjectId))" Icon="IconName.Timeline">@Localizer["ViewTimeline"]</ViewTab>
@@ -126,7 +133,10 @@ else
                 </div>
             }
 
-            <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
+            @if (!_isDayListed)
+            {
+                @Guard
+            }
             @if (IsOverview)
             {
                 @if (_overview is { } overview)
@@ -144,7 +154,12 @@ else
             }
             else if (IsTimeline)
             {
-                <Timeline Detail="detail" Tools="TimelineTools(detail)" OpenTaskId="_openTaskId" OnOpen="id => Open(id, false)" OnOpenName="id => Open(id, true)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
+                <Timeline Detail="detail" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnOpen="id => Open(id, false)" OnOpenName="id => Open(id, true)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
+            }
+            else if (IsCalendar)
+            {
+                <CalendarView Detail="detail" IsFiltered="@(IsFiltered || detail.Filter != TaskFilter.All)" Messages="ListMessages" OnListOpen="isOpen => _isDayListed = isOpen" Span="_calendarSpan" Day="_calendarDay" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnMove="MoveCalendar" OnOpen="id => Open(id, false)" OnOpenName="id => Open(id, true)"
+                              OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))"/>
             }
             else if (IsBoard)
             {
@@ -159,6 +174,10 @@ else
 
         </ChildContent>
         <Pane>
+            @if (_openTaskId is null)
+            {
+                <LinkedFile/>
+            }
             @if (_openTaskId is { } taskId)
             {
                 <TaskPane @key="_paneKey" TaskId="taskId" ProjectId="ProjectId" SelectName="_isNameSelected" OnClose="CloseAsync" OnOpen="id => Open(id, false)"
@@ -172,20 +191,23 @@ else
     /// <summary>Where a project's List view lives.</summary>
     public const string ROUTE = "/projects/{ProjectId:long}";
 
-    /// <summary>The completion filters the Timeline offers.</summary>
-    private static readonly IReadOnlyList<TaskFilter> TIMELINE_FILTERS = [TaskFilter.All, TaskFilter.Incomplete];
+    /// <summary>The completion filters the Timeline and the Calendar view offer.</summary>
+    private static readonly IReadOnlyList<TaskFilter> UNWINDOWED_FILTERS = [TaskFilter.All, TaskFilter.Incomplete];
 
-    private const int PROJECT_TAB_COUNT = 5;
+    private const int PROJECT_TAB_COUNT = 6;
 
     private readonly HashSet<long> _expandedHere = [];
     private readonly HashSet<long> _foldedHere = [];
 
     private ProjectDetail? _detail;
+    private WorkingCalendar? _calendar;
     private ProjectOverview? _overview;
     private StatusGuard _guard = null!;
     private TaskArrangementBase? _arrangement;
     private TaskFilter? _filter;
-    private TaskFilter? _ownFilter;
+    private CalendarSpan _calendarSpan;
+    private DateOnly? _calendarDay;
+    private bool _isDayListed;
     private int? _windowDays;
     private int? _ownWindowDays;
     private DateOnly? _since;
@@ -203,6 +225,14 @@ else
     /// <summary>The view the address names: one of <see cref="ProjectLink" />'s view values, anything else for the List.</summary>
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.VIEW_QUERY)]
     public string? View { get; set; }
+
+    /// <summary>What the address has the Calendar view show at a time: <see cref="ProjectLink.WEEK_SPAN" />, anything else for a month.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = ProjectLink.SPAN_QUERY)]
+    public string? CalendarSpanText { get; set; }
+
+    /// <summary>The day of the month or week the address has the Calendar view show, as an ISO date; anything else for today.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = ProjectLink.DAY_QUERY)]
+    public string? CalendarDayText { get; set; }
 
     /// <summary>The id of the task whose pane the address opens; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.TASK_QUERY)]
@@ -223,25 +253,30 @@ else
             Open(taskId, false);
 
         _namedTaskId = OpenTask;
+        if (IsCalendar)
+        {
+            _calendarSpan = LayoutAddress.ReadSpan(CalendarSpanText);
+            _calendarDay = CalendarDayText.TryParseIsoDate(out DateOnly day) ? day : null;
+        }
+        else
+            _isDayListed = false;
+
         if (!IsTimeline)
             ForgetExpandedHere();
     }
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
-        await OrganisationCalendar.ReadAsync(cancellationToken);
-        bool isTimeline = IsTimeline;
-        ProjectDetail detail = await ProjectService.GetProjectAsync(QueryFor(isTimeline), cancellationToken);
-        if (isTimeline && detail.Kind == ProjectKind.Backlog)
-            detail = await ProjectService.GetProjectAsync(QueryFor(false), cancellationToken);
+        _calendar = await OrganisationCalendar.ReadAsync(cancellationToken);
+        ViewLayout layout = Layout;
+        ProjectDetail detail = await ProjectService.GetProjectAsync(QueryFor(layout), cancellationToken);
+        if (layout == ViewLayout.Timeline && detail.Kind == ProjectKind.Backlog)
+            detail = await ProjectService.GetProjectAsync(QueryFor(ViewLayout.List), cancellationToken);
 
         _detail = detail;
         _overview = IsOverview ? await OverviewService.GetOverviewAsync(ProjectId, cancellationToken) : null;
         if (IsOverview || IsDecisions)
             return;
-
-        if (_filter is null)
-            _ownFilter = _detail.Filter;
 
         if (_windowDays is null && _since is null && _detail.Filter is TaskFilter.OpenAndRecentlyClosed or TaskFilter.CompletedOnly)
             _ownWindowDays = _detail.WindowDays;
@@ -252,26 +287,40 @@ else
         IsOverview ? LoadingShape.Overview
         : IsBoard ? LoadingShape.Cards
         : IsTimeline ? LoadingShape.Timeline
+        : IsCalendar ? LoadingShape.Calendar
         : IsDecisions ? LoadingShape.Rows
         : LoadingShape.Table;
 
-    /// <summary>What the page asks of its project, for the Timeline or for any other layout.</summary>
-    private ProjectQuery QueryFor(bool isTimeline) => new()
+    /// <summary>What the page asks of its project to show it in <paramref name="layout" />.</summary>
+    private ProjectQuery QueryFor(ViewLayout layout)
     {
-        ProjectId = ProjectId,
-        Filter = isTimeline && _filter is not (null or TaskFilter.Incomplete) ? TaskFilter.All : _filter,
-        WindowDays = _windowDays,
-        Since = _since,
-        Sort = isTimeline ? TaskSort.Position : Sort,
-        IsSortDescending = !isTimeline && IsSortDescending,
-        Where = Filter,
-        IsHeaderOnly = IsOverview || IsDecisions,
-        ShouldReadDateRights = isTimeline,
-        ShouldReadDependencies = isTimeline,
-        ShouldReadSubtasks = isTimeline,
-        ExpandedTaskIds = _expandedHere.ToList(),
-        FoldedTaskIds = _foldedHere.ToList(),
-    };
+        bool isTimeline = layout == ViewLayout.Timeline;
+        bool isByDate = isTimeline || layout == ViewLayout.Calendar;
+        return new ProjectQuery
+        {
+            ProjectId = ProjectId,
+            Filter = isByDate && _filter is not (null or TaskFilter.Incomplete) ? TaskFilter.All : _filter,
+            WindowDays = _windowDays,
+            Since = _since,
+            Sort = isByDate ? TaskSort.Position : Sort,
+            IsSortDescending = !isByDate && IsSortDescending,
+            Where = Filter,
+            IsHeaderOnly = IsOverview || IsDecisions,
+            Layout = layout,
+            ShouldReadDateRights = isTimeline,
+            ShouldReadDependencies = isByDate,
+            ShouldReadSubtasks = isTimeline,
+            ShouldReadParentNames = layout == ViewLayout.Calendar,
+            ExpandedTaskIds = _expandedHere.ToList(),
+            FoldedTaskIds = _foldedHere.ToList(),
+        };
+    }
+
+    /// <summary>The completion filter the layout shown starts with; null while the project is read.</summary>
+    private TaskFilter? OwnFilter => _detail is { } detail ? Project.DefaultFilterOf(detail.Kind, Layout) : null;
+
+    /// <summary>The layout named by the address that is read from the server otherwise than the List and the Board are; null for one of those.</summary>
+    private ViewLayout? NamedDateLayout => LayoutAddress.Read(View) is var named and (ViewLayout.Timeline or ViewLayout.Calendar) ? named : null;
 
     /// <summary>Leaves behind the pane and filters of the project shown before this one.</summary>
     protected override void ShowAfresh()
@@ -282,7 +331,9 @@ else
         _openTaskId = null;
         _namedTaskId = null;
         _filter = null;
-        _ownFilter = null;
+        _calendarSpan = CalendarSpan.Month;
+        _calendarDay = null;
+        _isDayListed = false;
         _windowDays = null;
         _ownWindowDays = null;
         _since = null;
@@ -302,7 +353,8 @@ else
     protected override SavedViewSettings Current => new()
     {
         Layout = Layout,
-        CompletionFilter = _filter == _ownFilter ? null : _filter,
+        CalendarSpan = IsCalendar ? _calendarSpan : null,
+        CompletionFilter = _filter,
         WindowDays = _windowDays == _ownWindowDays ? null : _windowDays,
         Since = _since,
         Where = Filter,
@@ -311,7 +363,7 @@ else
         IsDoneGrouped = _isDoneGrouped,
     };
 
-    protected override object AskedBesides => (_filter, _windowDays, _since, IsOverview, IsDecisions, LayoutAddress.Read(View) == ViewLayout.Timeline);
+    protected override object AskedBesides => (_filter, _windowDays, _since, IsOverview, IsDecisions, NamedDateLayout);
 
     protected override bool IsAddressNaming => View is not null || base.IsAddressNaming;
 
@@ -321,6 +373,8 @@ else
         _windowDays = settings.WindowDays;
         _since = settings.Since;
         _isDoneGrouped = settings.IsDoneGrouped;
+        _calendarSpan = settings.CalendarSpan ?? CalendarSpan.Month;
+        _calendarDay = null;
         View = LayoutAddress.Write(settings.Layout);
         base.Show(settings);
     }
@@ -329,8 +383,27 @@ else
     {
         Dictionary<string, object?> query = base.QueryOf(settings);
         query[ProjectLink.VIEW_QUERY] = LayoutAddress.Write(settings.Layout);
+        query[ProjectLink.SPAN_QUERY] = LayoutAddress.WriteSpan(settings.CalendarSpan);
+        query[ProjectLink.DAY_QUERY] = null;
         return query;
     }
+
+    /// <summary>Has the address hold the day a Calendar view opened on.</summary>
+    protected override async Task OnLoadedAsync()
+    {
+        if (!IsCalendar || _calendarDay is not null || IsAddressBehind)
+            return;
+
+        if (await OrganisationCalendar.ReadAsync(CancellationToken.None) is { } calendar && IsCalendar)
+            NavigateAfterRender(Navigation.GetUriWithQueryParameter(ProjectLink.DAY_QUERY, calendar.Today.ToIsoDate()));
+    }
+
+    /// <summary>Shows another month or week, or another day of the one shown, and names it in the address.</summary>
+    private void MoveCalendar(CalendarPlace place) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+    {
+        [ProjectLink.SPAN_QUERY] = LayoutAddress.WriteSpan(place.Span),
+        [ProjectLink.DAY_QUERY] = place.Day.ToIsoDate(),
+    }), replace: true);
 
     /// <summary>The layout the address names, or the List in place of the Timeline a Backlog has none of.</summary>
     private ViewLayout Layout => LayoutAddress.Read(View) is var named && named == ViewLayout.Timeline && _detail?.Kind == ProjectKind.Backlog ? ViewLayout.List : named;
@@ -340,6 +413,8 @@ else
     private bool IsOverview => Layout == ViewLayout.Overview;
 
     private bool IsTimeline => Layout == ViewLayout.Timeline;
+
+    private bool IsCalendar => Layout == ViewLayout.Calendar;
 
     private bool IsDecisions => View == ProjectLink.DECISIONS_VIEW;
 
@@ -372,7 +447,7 @@ else
 
     private Task FilterAsync(TaskFilter filter)
     {
-        _filter = filter;
+        _filter = filter == OwnFilter ? null : filter;
         return LoadAsync();
     }
 
@@ -407,13 +482,22 @@ else
         return Task.CompletedTask;
     }
 
-    private RenderFragment TimelineTools(ProjectDetail detail) => @<div class="view-tools">@FilterOf(detail)</div>;
+    private RenderFragment Guard => @<StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>;
+
+    /// <summary>What the page says of a check in the Calendar view's list of a day, in place of saying it behind the list.</summary>
+    private RenderFragment ListMessages =>
+        @<text>
+            <RefusalAlert Refusal="Refusal"/>
+            @Guard
+        </text>;
+
+    private RenderFragment FilterTools(ProjectDetail detail) => @<div class="view-tools">@FilterOf(detail)</div>;
 
     private RenderFragment FilterOf(ProjectDetail detail) => @<FilterBuilder @key="@($"filter-{ProjectId}")" ProjectId="ProjectId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu"
-                                                                             Summary="@CompletionFilters.SummaryOf(detail, Localizer)" ToggleLabel="@Localizer["FilterTasks", CompletionFilters.SummaryOf(detail, Localizer)]">
-        @if (IsTimeline)
+                                                                             Summary="@CompletionFilters.SummaryOf(detail, Localizer, _calendar)" ToggleLabel="@Localizer["FilterTasks", CompletionFilters.SummaryOf(detail, Localizer, _calendar)]">
+        @if (IsTimeline || IsCalendar)
         {
-            <CompletionFilters Detail="detail" Filters="TIMELINE_FILTERS" OnFilter="FilterAsync"/>
+            <CompletionFilters Detail="detail" Filters="UNWINDOWED_FILTERS" OnFilter="FilterAsync"/>
         }
         else
         {

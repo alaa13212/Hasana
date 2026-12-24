@@ -1,6 +1,7 @@
 @inherits ActivityListBase<ProjectActivityView>
 @using Hasana.Application.Activity
 @using Hasana.Application.Projects
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
 @inject IProjectOverviewService Overviews
@@ -12,6 +13,10 @@
 </ActivitySection>
 
 @code {
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
     /// <summary>The id of the project whose activity is shown.</summary>
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
@@ -64,17 +69,17 @@
     /// <summary>The sentence for a date set, moved or cleared, its key starting <paramref name="keyStart" />.</summary>
     private RenderFragment DateSentence(ProjectActivityView entry, string keyStart) => entry switch
     {
-        { FromDate: { } from, ToDate: { } to } => Localizer.WithUserText($"{keyStart}Moved", from.ToShortDate(), to.ToShortDate()),
-        { ToDate: { } to } => Localizer.WithUserText($"{keyStart}Set", to.ToShortDate()),
-        _ => Localizer.WithUserText($"{keyStart}Cleared", entry.FromDate!.Value.ToShortDate()),
+        { FromDate: { } from, ToDate: { } to } => Localizer.WithUserText($"{keyStart}Moved", Localizer.ShortDate(from, Calendar), Localizer.ShortDate(to, Calendar)),
+        { ToDate: { } to } => Localizer.WithUserText($"{keyStart}Set", Localizer.ShortDate(to, Calendar)),
+        _ => Localizer.WithUserText($"{keyStart}Cleared", Localizer.ShortDate(entry.FromDate!.Value, Calendar)),
     };
 
     /// <summary>The sentence for a Milestone's date set, moved or cleared.</summary>
     private RenderFragment MilestoneSentence(ProjectActivityView entry) => entry switch
     {
-        { FromDate: { } from, ToDate: { } to } => Localizer.WithUserText("ProjectActivityMilestoneMoved", entry.ToLabelOrName!, from.ToShortDate(), to.ToShortDate()),
-        { ToDate: { } to } => Localizer.WithUserText("ProjectActivityMilestoneDateSet", entry.ToLabelOrName!, to.ToShortDate()),
-        _ => Localizer.WithUserText("ProjectActivityMilestoneDateCleared", entry.ToLabelOrName!, entry.FromDate!.Value.ToShortDate()),
+        { FromDate: { } from, ToDate: { } to } => Localizer.WithUserText("ProjectActivityMilestoneMoved", entry.ToLabelOrName!, Localizer.ShortDate(from, Calendar), Localizer.ShortDate(to, Calendar)),
+        { ToDate: { } to } => Localizer.WithUserText("ProjectActivityMilestoneDateSet", entry.ToLabelOrName!, Localizer.ShortDate(to, Calendar)),
+        _ => Localizer.WithUserText("ProjectActivityMilestoneDateCleared", entry.ToLabelOrName!, Localizer.ShortDate(entry.FromDate!.Value, Calendar)),
     };
 
     private RenderFragment OwnerSentence(ProjectActivityView entry) => entry switch

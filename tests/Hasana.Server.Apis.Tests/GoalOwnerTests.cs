@@ -4,6 +4,7 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.Goals;
+using Hasana.Domain.People;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -217,7 +218,7 @@ public sealed class GoalOwnerTests(PostgresContainer postgres) : IAsyncLifetime
         GoalDetail detail = await Goals(_lina).GetGoalAsync(goal, Ct);
         GoalActivityView entry = detail.LatestActivity[0];
         Assert.Null(detail.Owner);
-        Assert.Equal((GoalActivityKind.OwnerChanged, null, owner.Id, null), (entry.Kind, entry.Actor, entry.FromOwner?.Id, entry.ToOwner));
+        Assert.Equal((GoalActivityKind.OwnerChanged, ActorKind.Hasana, owner.Id, null), (entry.Kind, entry.Actor.Kind, entry.FromOwner?.Id, entry.ToOwner));
     }
 
     private async Task<long?> OwnerAsync(long goal) => (await Goals(_lina).GetGoalAsync(goal, Ct)).Owner?.Id;

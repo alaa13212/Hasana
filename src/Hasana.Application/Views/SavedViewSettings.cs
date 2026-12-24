@@ -13,7 +13,11 @@ public sealed class SavedViewSettings
     [DefinedValue(Refusal.InvalidSavedViewSettings)]
     public ViewLayout Layout { get; set; }
 
-    /// <summary>Which tasks a project page shows by whether they are completed; null for the project's own default.</summary>
+    /// <summary>What a <see cref="ViewLayout.Calendar" /> layout shows at a time, a month when null; null for any other layout.</summary>
+    [DefinedValue(Refusal.InvalidSavedViewSettings)]
+    public CalendarSpan? CalendarSpan { get; set; }
+
+    /// <summary>Which tasks a project page shows by whether they are completed; null for the default of the project's kind in <see cref="Layout" />.</summary>
     public TaskFilter? CompletionFilter { get; set; }
 
     /// <summary>The days back from now that count as recently completed; null for the Backlog completion window. At least 1.</summary>
@@ -40,6 +44,7 @@ public sealed class SavedViewSettings
     public static SavedViewSettings From(SavedView view, FilterGroup? where) => new()
     {
         Layout = view.Layout,
+        CalendarSpan = view.CalendarSpan,
         CompletionFilter = view.CompletionFilter,
         WindowDays = view.WindowDays,
         Since = view.Since,
@@ -51,9 +56,9 @@ public sealed class SavedViewSettings
     };
 
     /// <summary>Whether <paramref name="other" /> holds the same as these settings.</summary>
-    public bool IsSameAs(SavedViewSettings other) => Layout == other.Layout && IsSameBesidesLayout(other);
+    public bool IsSameAs(SavedViewSettings other) => Layout == other.Layout && CalendarSpan == other.CalendarSpan && IsSameBesidesLayout(other);
 
-    /// <summary>Whether <paramref name="other" /> holds the same as these settings, their layouts left aside.</summary>
+    /// <summary>Whether <paramref name="other" /> holds the same as these settings, their layouts and what a Calendar view shows at a time left aside.</summary>
     public bool IsSameBesidesLayout(SavedViewSettings other) =>
         CompletionFilter == other.CompletionFilter && WindowDays == other.WindowDays && Since == other.Since
         && FilterAddress.Write(Where) == FilterAddress.Write(other.Where) && Sort == other.Sort && IsSortDescending == other.IsSortDescending
@@ -63,6 +68,7 @@ public sealed class SavedViewSettings
     public void WriteTo(SavedView view)
     {
         view.Layout = Layout;
+        view.CalendarSpan = CalendarSpan;
         view.CompletionFilter = CompletionFilter;
         view.WindowDays = WindowDays;
         view.Since = Since;
@@ -79,6 +85,7 @@ public sealed class SavedViewSettings
         SavedViewPage.Project => new SavedViewSettings
         {
             Layout = Layout,
+            CalendarSpan = Layout == ViewLayout.Calendar ? CalendarSpan ?? Domain.Views.CalendarSpan.Month : null,
             CompletionFilter = CompletionFilter,
             WindowDays = WindowDays,
             Since = Since,

@@ -1,0 +1,49 @@
+@using Hasana.Application.Reports
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<dl class="report-figures">
+    <ReportFigure Id="report-asked" Name="@Localizer["ReportAsked"]" Now="Figures.Asked" Before="Before.Asked" TextOf="ReportText.ToCountText"/>
+    <ReportFigure Id="report-late" Name="@Localizer["ReportLate"]" Now="LateShare(Figures)" Before="LateShare(Before)" TextOf="ReportText.ToShareText"
+                  DifferenceOf="Localizer.PercentagePoints" IsLessBetter="true"
+                  Detail="@LateDetail"/>
+    <ReportFigure Id="report-answer" Name="@Localizer["ReportTypicalAnswer"]" Now="Figures.TypicalAnswer?.ToShownHours()" Before="Before.TypicalAnswer?.ToShownHours()"
+                  TextOf="Localizer.Duration" PhraseOf="Localizer.DurationInPhrase" LeastExact="ReportText.LEAST_EXACT_HOURS" IsLessBetter="true" Detail="@AnswerDetail"/>
+    <ReportFigure Id="report-late-by" Name="@Localizer["ReportTypicalLate"]" Now="Figures.TypicalDaysLate" Before="Before.TypicalDaysLate" TextOf="Localizer.WorkingDays"
+                  PhraseOf="Localizer.WorkingDaysInPhrase" IsLessBetter="true"/>
+    <ReportFigure Id="report-waiting" Name="@Localizer["ReportWaiting"]" Now="Figures.Waiting" Before="Before.Waiting" TextOf="ReportText.ToCountText" IsLessBetter="true"
+                  Detail="@WaitingDetail"/>
+</dl>
+
+@code {
+    /// <summary>The figures of the period.</summary>
+    [Parameter, EditorRequired]
+    public ReviewFigures Figures { get; set; } = null!;
+
+    /// <summary>The figures of the period before.</summary>
+    [Parameter, EditorRequired]
+    public ReviewFigures Before { get; set; } = null!;
+
+    private string? LateDetail => Figures.Asked == 0 ? null : Localizer["ReportLateOf", Figures.Late, Figures.Asked].Value;
+
+    private string? AnswerDetail => Figures.TypicalAnswer is null ? null : Localizer["ReportTypicalAnswerHint"].Value;
+
+    /// <summary>How many of those waiting are late, with the change from the period before; null when none waits and none was late.</summary>
+    private string? WaitingDetail
+    {
+        get
+        {
+            int now = Figures.WaitingLate;
+            int before = Before.WaitingLate;
+            if (Figures.Waiting == 0 && before == 0)
+                return null;
+
+            return now == before
+                ? Localizer["ReportWaitingLateSame", now]
+                : Localizer[now > before ? "ReportWaitingLateMore" : "ReportWaitingLateLess", now, Math.Abs(now - before), before];
+        }
+    }
+
+    /// <summary>The share that was late in whole percentages; null when nothing was asked.</summary>
+    private static double? LateShare(ReviewFigures figures) => figures.Asked == 0 ? null : Math.Round((double)figures.Late / figures.Asked, 2, MidpointRounding.AwayFromZero);
+}

@@ -66,6 +66,7 @@ internal partial class AddGoals : Migration
                     .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                 goal_id = table.Column<long>(type: "bigint", nullable: false),
                 actor_id = table.Column<long>(type: "bigint", nullable: true),
+                actor_kind = table.Column<int>(type: "integer", nullable: false),
                 at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 kind = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
                 from_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),

@@ -5,11 +5,13 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
 using Hasana.Domain.Goals;
+using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
@@ -74,7 +76,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
             Period = period,
             LatestActivity =
             [
-                new GoalActivityView(DefaultServerAnswers.HUDA, DefaultServerAnswers.POSTED, GoalActivityKind.PeriodChanged) { FromPeriod = DefaultServerAnswers.NEXT_YEAR, ToPeriod = period },
+                new GoalActivityView(DefaultServerAnswers.HUDA.AsActor(), DefaultServerAnswers.POSTED, GoalActivityKind.PeriodChanged) { FromPeriod = DefaultServerAnswers.NEXT_YEAR, ToPeriod = period },
             ],
         });
 
@@ -310,12 +312,12 @@ public sealed class GoalScreenTests : LocalisedContextBase
     public void The_activity_tells_each_change_and_what_Hasana_did_itself(string code, string cleared, string period, string renamed, string owner)
     {
         UseLanguage(code);
-        GoalActivityView entry = new(DefaultServerAnswers.HUDA, DefaultServerAnswers.POSTED, GoalActivityKind.OwnerChanged);
+        GoalActivityView entry = new(DefaultServerAnswers.HUDA.AsActor(), DefaultServerAnswers.POSTED, GoalActivityKind.OwnerChanged);
         AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with
         {
             LatestActivity =
             [
-                entry with { Actor = null, FromOwner = DefaultServerAnswers.HUDA },
+                entry with { Actor = ActorSummary.Of(null, ActorKind.Hasana), FromOwner = DefaultServerAnswers.HUDA },
                 entry with { Kind = GoalActivityKind.PeriodChanged, FromPeriod = DefaultServerAnswers.THIRD_QUARTER, ToPeriod = DefaultServerAnswers.NEXT_YEAR },
                 entry with { Kind = GoalActivityKind.NameChanged, FromName = "Grow", ToName = "Lead" },
                 entry with { FromOwner = DefaultServerAnswers.HUDA, ToOwner = DefaultServerAnswers.SAAD },
@@ -333,7 +335,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
     {
         AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { HasMoreActivity = true });
         Server.Answer<IGoalService, IReadOnlyList<GoalActivityView>>(service => service.GetActivityAsync(0, default),
-            Enumerable.Range(0, 12).Select(index => new GoalActivityView(DefaultServerAnswers.HUDA, DefaultServerAnswers.POSTED.AddDays(-index), GoalActivityKind.DescriptionChanged, index + 1)).ToArray());
+            Enumerable.Range(0, 12).Select(index => new GoalActivityView(DefaultServerAnswers.HUDA.AsActor(), DefaultServerAnswers.POSTED.AddDays(-index), GoalActivityKind.DescriptionChanged, index + 1)).ToArray());
         IRenderedComponent<GoalPage> page = Show();
 
         page.Find("#goal-activity-all").Click();

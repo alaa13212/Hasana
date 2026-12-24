@@ -27,20 +27,20 @@ internal sealed class MyWorkService(
     IOwedAnswers owedAnswers,
     IWorkingCalendarService calendars,
     IMyTaskPlaces places,
+    IMyTaskWaits waits,
     ICurrentSession session,
     ITaskFiltering filtering,
     IStatusOwings owings,
     TimeProvider clock) : IMyWorkService
 {
-    private static readonly TimeSpan COMPLETED_SPAN = TimeSpan.FromDays(7);
-
     public async Task<MyTasks> GetMyTasksAsync(MyTasksQuery query, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         IQueryable<OwedAnswer> owedQuery = await owedAnswers.QueryAsync(scope.PersonId, cancellationToken);
-        Board board = await ReadBoardAsync(scope, owedQuery, cancellationToken);
-        DateTimeOffset since = clock.GetUtcNow() - COMPLETED_SPAN;
+        List<MyTaskSection> sections = await SectionsAsync(scope.PersonId, cancellationToken);
+        Board board = (await ReadBoardAsync(scope, owedQuery, cancellationToken)).InGroups(sections);
+        DateTimeOffset since = CompletedSince();
         Expression<Func<TaskItem, bool>>? passes = await filtering.CompileAsync(new FilterRequest(query.Where, scope), cancellationToken);
         IQueryable<TaskItem> passing = db.Tasks.Where(scope.Tasks);
         if (passes is not null)
@@ -54,29 +54,29 @@ internal sealed class MyWorkService(
             .Where(task => (task.AssigneeId == scope.PersonId && (task.ClosedAt == null || task.ClosedAt >= since))
                            || (task.ClosedAt == null && owedQuery.Any(answer => answer.TaskId == task.Id)));
         HashSet<long> eligible = (await shown.Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
-        long[] pageIds = board.YourMove.Concat(board.Waiting).Concat(completed).Where(eligible.Contains)
+        long[] pageIds = board.YourMove.Concat(board.Waiting).Concat(completed.OrderBy(board.GroupOf)).Where(eligible.Contains)
             .Skip(Math.Max(query.Offset, 0)).Take(query.Count ?? int.MaxValue).ToArray();
         IQueryable<TaskItem> onPage = shown.Where(task => pageIds.Contains(task.Id));
         Dictionary<long, TaskRow> read = (await rows.ReadRowsAsync(onPage, calendar.Today, cancellationToken)).ToDictionary(row => row.Id);
         Dictionary<long, TaskPage> pages = (await db.ReadTaskPagesAsync(scope, onPage, cancellationToken)).ToDictionary(page => page.Id);
-        List<MyTaskSection> sections = await db.MyTaskSections.AsNoTracking().Where(section => section.PersonId == scope.PersonId)
-            .OrderBy(section => section.Position).ToListAsync(cancellationToken);
-        HashSet<long> sectionIds = sections.Select(section => section.Id).ToHashSet();
-        return new MyTasks(
-            RowsOf(board.YourMove.Where(taskId => board.SectionOf.GetValueOrDefault(taskId) is not { } sectionId || !sectionIds.Contains(sectionId))),
-            RowsOf(board.Waiting),
-            RowsOf(completed),
-            sections.Select(section => MyTaskSectionView.From(section,
-                RowsOf(board.YourMove.Where(taskId => board.SectionOf.GetValueOrDefault(taskId) == section.Id)))).ToList());
+        ILookup<long, WaitedOn> waitsOn = await waits.ReadAsync(scope, board.Waiting.Where(read.ContainsKey).ToList(), cancellationToken);
+        List<MyTaskFold> folds = await db.MyTaskFolds.AsNoTracking().Where(fold => fold.PersonId == scope.PersonId).ToListAsync(cancellationToken);
+        return new MyTasks([GroupOf(null), .. sections.Select(GroupOf)]);
 
-        List<MyTaskRow> RowsOf(IEnumerable<long> taskIds) => taskIds.Where(read.ContainsKey)
+        MyTaskGroup GroupOf(MyTaskSection? section) => MyTaskGroup.From(section, new MyTaskGroupReadout(
+            RowsOf(board.YourMove, section),
+            RowsOf(board.Waiting, section),
+            RowsOf(completed, section),
+            folds.Where(fold => fold.SectionId == section?.Id).Select(fold => fold.Kind).ToList()));
+
+        List<MyTaskRow> RowsOf(IEnumerable<long> taskIds, MyTaskSection? section) => taskIds.Where(taskId => board.SectionOf.GetValueOrDefault(taskId) == section?.Id && read.ContainsKey(taskId))
             .Select(taskId => MyTaskRow.From(read[taskId], ReadoutOf(taskId)))
             .ToList();
 
         MyTaskReadout ReadoutOf(long taskId)
         {
             TaskPage? page = pages.GetValueOrDefault(taskId);
-            return new MyTaskReadout(scope.PersonId, page?.PageProjectId, page?.PageProjectName, board.Back.Contains(taskId), board.Owed.GetValueOrDefault(taskId, []));
+            return new MyTaskReadout(scope.PersonId, page?.PageProjectId, page?.PageProjectName, board.Back.Contains(taskId), board.Owed.GetValueOrDefault(taskId, []), waitsOn[taskId].ToList());
         }
     }
 
@@ -97,7 +97,7 @@ internal sealed class MyWorkService(
             order.Insert(before < 0 ? order.Count : before, form.TaskId);
             await places.ArrangeAsync(new Arrangement(personId, order, board.Back.Where(taskId => taskId != form.TaskId).ToHashSet()), cancellationToken);
             MyTaskPlace moved = await db.MyTaskPlaces.SingleAsync(place => place.PersonId == personId && place.TaskId == form.TaskId, cancellationToken);
-            moved.SectionId = form.SectionId;
+            moved.PutIn(form.SectionId);
             await db.SaveChangesAsync(cancellationToken);
         });
     }
@@ -136,9 +136,30 @@ internal sealed class MyWorkService(
         {
             MyTaskSection section = await OwnSectionAsync(personId, sectionId, cancellationToken);
             foreach (MyTaskPlace place in await db.MyTaskPlaces.Where(place => place.SectionId == sectionId).ToListAsync(cancellationToken))
-                place.SectionId = null;
+                place.PutIn(null);
 
             db.MyTaskSections.Remove(section);
+            await db.SaveChangesAsync(cancellationToken);
+        });
+    }
+
+    public Task SetFoldAsync(FoldMyTasksForm form, CancellationToken cancellationToken)
+    {
+        long personId = session.RequirePersonId();
+        return db.ChangeHoldingPersonAsync(personId, async () =>
+        {
+            if (form.SectionId is { } sectionId)
+                await OwnSectionAsync(personId, sectionId, cancellationToken);
+
+            MyTaskFold? open = await db.MyTaskFolds.SingleOrDefaultAsync(fold => fold.PersonId == personId && fold.SectionId == form.SectionId && fold.Kind == form.Fold, cancellationToken);
+            if (open is null == !form.IsOpen)
+                return;
+
+            if (open is null)
+                db.MyTaskFolds.Add(new MyTaskFold { PersonId = personId, SectionId = form.SectionId, Kind = form.Fold });
+            else
+                db.MyTaskFolds.Remove(open);
+
             await db.SaveChangesAsync(cancellationToken);
         });
     }
@@ -158,6 +179,13 @@ internal sealed class MyWorkService(
             await ReadLateIntakeAsync(scope, calendar, cancellationToken),
             await ReadOwedStatusUpdatesAsync(scope, calendar, cancellationToken)));
     }
+
+    /// <summary>The person's own sections, in order.</summary>
+    private Task<List<MyTaskSection>> SectionsAsync(long personId, CancellationToken cancellationToken) =>
+        db.MyTaskSections.AsNoTracking().Where(section => section.PersonId == personId).OrderBy(section => section.Position).ToListAsync(cancellationToken);
+
+    /// <summary>When a task was closed at the earliest to still show as completed.</summary>
+    private DateTimeOffset CompletedSince() => clock.GetUtcNow() - MyTaskPlace.COMPLETED_SPAN;
 
     private IQueryable<TaskItem> Assigned(ReadScope scope) => db.Tasks.Where(scope.Tasks).Where(task => task.AssigneeId == scope.PersonId);
 
@@ -213,8 +241,7 @@ internal sealed class MyWorkService(
     private async Task<Board> ReadBoardAsync(ReadScope scope, IQueryable<OwedAnswer> owedQuery, CancellationToken cancellationToken)
     {
         IQueryable<TaskItem> mine = AssignedOpen(scope);
-        IQueryable<TaskItem> open = db.Tasks.Where(scope.Tasks)
-            .Where(task => task.ClosedAt == null && (task.AssigneeId == scope.PersonId || owedQuery.Any(answer => answer.TaskId == task.Id)));
+        DateTimeOffset since = CompletedSince();
         Dictionary<long, DateTimeOffset> arrived = await mine.ToDictionaryAsync(task => task.Id, task => task.AssignedAt ?? task.CreatedAt, cancellationToken);
         HashSet<long> waiting = (await mine.Where(TaskWaits.IS_WAITING_ON_OTHERS).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
         List<OwedAnswer> answers = await owedQuery.Where(answer => db.Tasks.Where(scope.Tasks).Any(task => task.Id == answer.TaskId)).ToListAsync(cancellationToken);
@@ -225,13 +252,13 @@ internal sealed class MyWorkService(
             .ToDictionary(onTask => onTask.Key, IReadOnlyList<OwedOfKind> (onTask) => onTask.ToList());
         foreach (IGrouping<long, OwedAnswer> onTask in answers.GroupBy(answer => answer.TaskId))
         {
-            DateTimeOffset askedAt = onTask.MinBy(answer => (answer.DueDate, answer.AskedAt))!.AskedAt;
+            DateTimeOffset askedAt = onTask.Max(answer => answer.AskedAt);
             if (!arrived.TryGetValue(onTask.Key, out DateTimeOffset at) || askedAt > at)
                 arrived[onTask.Key] = askedAt;
         }
 
         Dictionary<long, MyTaskPlace> kept = await db.MyTaskPlaces.AsNoTracking()
-            .Where(place => place.PersonId == scope.PersonId && open.Any(task => task.Id == place.TaskId))
+            .Where(place => place.PersonId == scope.PersonId && db.Tasks.Any(task => task.Id == place.TaskId && (task.ClosedAt == null || task.ClosedAt >= since)))
             .ToDictionaryAsync(place => place.TaskId, cancellationToken);
         List<long> ordered = arrived.Keys.OrderBy(RankOf).ThenByDescending(taskId => taskId).ToList();
         return new Board(
@@ -239,7 +266,7 @@ internal sealed class MyWorkService(
             ordered.Where(taskId => !owed.ContainsKey(taskId) && waiting.Contains(taskId)).ToList(),
             owed,
             ordered.Where(taskId => kept.TryGetValue(taskId, out MyTaskPlace? place) && place.IsBack && place.Rank <= MyTaskPlace.RankOf(arrived[taskId])).ToHashSet(),
-            kept.ToDictionary(pair => pair.Key, pair => pair.Value.SectionId));
+            kept.ToDictionary(pair => pair.Key, pair => pair.Value.HasLeft ? null : pair.Value.SectionId));
 
         long RankOf(long taskId) => Math.Min(kept.TryGetValue(taskId, out MyTaskPlace? place) ? place.Rank : long.MaxValue, MyTaskPlace.RankOf(arrived[taskId]));
     }
@@ -250,7 +277,24 @@ internal sealed class MyWorkService(
 
     private sealed record Board(List<long> YourMove, List<long> Waiting, Dictionary<long, IReadOnlyList<OwedOfKind>> Owed, HashSet<long> Back, Dictionary<long, long?> SectionOf)
     {
-        /// <summary>Where in <paramref name="order" />, the whole of Your move, a task goes to stand last in <paramref name="sectionId" />'s group; -1 for the end.</summary>
+        private long[] GroupOrder { get; init; } = [];
+
+        /// <summary>The board with its tasks group by group: those in none of <paramref name="sections" /> first, in Recently assigned, then each section's in turn.</summary>
+        public Board InGroups(IEnumerable<MyTaskSection> sections)
+        {
+            long[] order = sections.Select(section => section.Id).ToArray();
+            Board grouped = this with
+            {
+                GroupOrder = order,
+                SectionOf = SectionOf.Where(pair => pair.Value is { } sectionId && order.Contains(sectionId)).ToDictionary(),
+            };
+            return grouped with { YourMove = YourMove.OrderBy(grouped.GroupOf).ToList(), Waiting = Waiting.OrderBy(grouped.GroupOf).ToList() };
+        }
+
+        /// <summary>The place among the groups of the one that holds the task with <paramref name="taskId" />; -1 for the first, Recently assigned.</summary>
+        public int GroupOf(long taskId) => SectionOf.GetValueOrDefault(taskId) is { } sectionId ? Array.IndexOf(GroupOrder, sectionId) : -1;
+
+        /// <summary>Where in <paramref name="order" />, every task that is the person's move, a task goes to stand last in <paramref name="sectionId" />'s group; -1 for the end.</summary>
         public int EndOf(List<long> order, long? sectionId)
         {
             int last = order.FindLastIndex(taskId => SectionOf.GetValueOrDefault(taskId) == sectionId);

@@ -2,9 +2,11 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Settings
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Undo
+@using Microsoft.AspNetCore.Components.Sections
 @inject IUndoOffers UndoOffers
 @inject ITaskUndoService UndoService
 @inject ITaskDateService DateService
@@ -12,58 +14,16 @@
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_offer is { } offer)
+@if (_offer is { } shown)
 {
-    <div id="undo-message" class="fixed inset-x-4 bottom-4 z-40 sm:start-auto sm:w-80">
-        <div class="flex max-h-[70vh] flex-col gap-2 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-3 shadow-lg">
-            <div class="flex items-start gap-2">
-                <div class="min-w-0 flex-1 wrap-anywhere" role="status">
-                    @if (offer.Assignment is { } assignment)
-                    {
-                        <p class="text-sm font-semibold">@AssignmentSentence(assignment)</p>
-                        @if (offer.Dates is { } dates && (dates.Due.IsMoved || dates.Start.IsMoved))
-                        {
-                            <p id="undo-dates-line" class="text-xs">@DateSentence(dates)</p>
-                        }
-                    }
-                    else if (offer.Dates is { } dates)
-                    {
-                        <p class="text-sm font-semibold">@DateSentence(dates)</p>
-                    }
-                    else if (offer.Status is { } status)
-                    {
-                        <p class="text-sm font-semibold">@StatusSentence(status)</p>
-                    }
-                    <p class="text-muted text-xs"><UserText Text="@offer.TaskName"/></p>
-                </div>
-                <ActionButton Id="undo-close" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Close"]" AriaLabel="@Localizer["Close"]" OnClick="CloseAsync"/>
-            </div>
-            @if (offer.Dates is { } shifted && shifted.Shifted.Count + shifted.Kept.Count > 0)
-            {
-                <ShiftedTaskList Change="shifted"/>
-            }
-            <RefusalAlert Refusal="_refusal" IsSmall="true"/>
-            @if (_isReasonSaved)
-            {
-                <p id="date-undo-reason-saved" class="text-sm" role="status">@Localizer["ReasonSaved"]</p>
-            }
-            else if (offer.UndoToken is not null && offer.Dates is { } later && IsLater(later))
-            {
-                <div id="date-undo-reason" @onfocusin="HoldForReason" @onfocusout="LeaveReason">
-                    <RefusalForm @key="_reason" Id="date-undo-reason-form" Model="_reason" Send="GiveReasonAsync" SubmitText="@Localizer["SaveReason"]" OnAccepted="ReasonAccepted">
-                        <OptionField TValue="string" Id="due-date-reason-preset" Label="@Localizer["DelayReason"]" Items="ReasonChoices" ItemText="ReasonChoiceText"
-                                     @bind-Value="_reason.ReasonPreset"/>
-                        <TextField Id="due-date-reason-text" Label="@Localizer["DelayReasonDetails"]" MaxLength="ChangeDatesForm.MAX_REASON_TEXT_LENGTH" IsWrapping="true"
-                                   @bind-Value="_reason.ReasonText"/>
-                    </RefusalForm>
-                </div>
-            }
-            @if (offer.UndoToken is not null)
-            {
-                <ActionButton Id="undo-button" Class="btn-sm self-start" Text="@Localizer["Undo"]" OnClick="UndoAsync"/>
-            }
-        </div>
-    </div>
+    if (UndoOffers.IsInDialog)
+    {
+        <SectionContent SectionName="@UndoOutlet.SECTION">@Message(shown)</SectionContent>
+    }
+    else
+    {
+        @Message(shown)
+    }
 }
 
 @code {
@@ -77,6 +37,10 @@
     private bool _isReasonFocused;
     private bool _isReasonSaved;
 
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
     private IReadOnlyList<string> ReasonChoices => [string.Empty, .. _presets, Localizer["OtherReason"].Value];
 
     private bool IsReasonBeingGiven =>
@@ -85,6 +49,7 @@
     public void Dispose()
     {
         UndoOffers.Offered -= Show;
+        UndoOffers.Moved -= MoveMessage;
         _countdown.Dispose();
     }
 
@@ -92,12 +57,15 @@
     {
         _countdown = new Countdown(Clock, SHOWN_FOR, () => InvokeAsync(ExpireAsync));
         UndoOffers.Offered += Show;
+        UndoOffers.Moved += MoveMessage;
     }
 
     /// <summary>Whether the change pushed the Due date later, which a reason may explain.</summary>
     private static bool IsLater(DateChangeResult change) => !change.IsMilestone && change.Due.To > change.Due.From;
 
     private void Show(object? sender, UndoOffer offer) => _ = InvokeAsync(() => ShowAsync(offer));
+
+    private void MoveMessage(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
 
     private async Task ShowAsync(UndoOffer offer)
     {
@@ -118,6 +86,59 @@
         _presets = (await SettingsService.GetAsync(CancellationToken.None)).DueDateReasonPresets;
         StateHasChanged();
     }
+
+    /// <summary>The words of <paramref name="offer" />, its details and its buttons.</summary>
+    private RenderFragment Message(UndoOffer offer) =>
+        @<div id="undo-message" class="fixed inset-x-4 bottom-4 z-40 sm:start-auto sm:w-80">
+            <div class="flex max-h-[70vh] flex-col gap-2 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-3 shadow-lg">
+                <div class="flex items-start gap-2">
+                    <div class="min-w-0 flex-1 wrap-anywhere" role="status">
+                        @if (offer.Assignment is { } assignment)
+                        {
+                            <p class="text-sm font-semibold">@AssignmentSentence(assignment)</p>
+                            @if (offer.Dates is { } dates && (dates.Due.IsMoved || dates.Start.IsMoved))
+                            {
+                                <p id="undo-dates-line" class="text-xs">@DateSentence(dates)</p>
+                            }
+                        }
+                        else if (offer.Dates is { } dates)
+                        {
+                            <p class="text-sm font-semibold">@DateSentence(dates)</p>
+                        }
+                        else if (offer.Status is { } status)
+                        {
+                            <p class="text-sm font-semibold">@StatusSentence(status)</p>
+                        }
+                        <p class="text-muted text-xs"><UserText Text="@offer.TaskName"/></p>
+                    </div>
+                    <ActionButton Id="undo-close" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Close"]" AriaLabel="@Localizer["Close"]" OnClick="CloseAsync"/>
+                </div>
+                @if (offer.Dates is { } shifted && shifted.Shifted.Count + shifted.Kept.Count > 0)
+                {
+                    <ShiftedTaskList Change="shifted"/>
+                }
+                <RefusalAlert Refusal="_refusal" IsSmall="true"/>
+                @if (_isReasonSaved)
+                {
+                    <p id="date-undo-reason-saved" class="text-sm" role="status">@Localizer["ReasonSaved"]</p>
+                }
+                else if (offer.UndoToken is not null && offer.Dates is { } later && IsLater(later))
+                {
+                    <div id="date-undo-reason" @onfocusin="HoldForReason" @onfocusout="LeaveReason">
+                        <RefusalForm @key="_reason" Id="date-undo-reason-form" Model="_reason" Send="GiveReasonAsync" SubmitText="@Localizer["SaveReason"]" OnAccepted="ReasonAccepted">
+                            <OptionField TValue="string" Id="due-date-reason-preset" Label="@Localizer["DelayReason"]" Items="ReasonChoices" ItemText="ReasonChoiceText"
+                                         @bind-Value="_reason.ReasonPreset"/>
+                            <TextField Id="due-date-reason-text" Label="@Localizer["DelayReasonDetails"]" MaxLength="ChangeDatesForm.MAX_REASON_TEXT_LENGTH" IsWrapping="true"
+                                       @bind-Value="_reason.ReasonText"/>
+                        </RefusalForm>
+                    </div>
+                }
+                @if (offer.UndoToken is not null)
+                {
+                    <ActionButton Id="undo-button" Class="btn-sm self-start" Text="@Localizer["Undo"]" OnClick="UndoAsync"/>
+                }
+            </div>
+        </div>;
 
     private RenderFragment AssignmentSentence(AssignmentChangeResult assignment)
     {
@@ -144,13 +165,13 @@
     private string DateSentence(DateChangeResult change)
     {
         if (change.Due.IsMoved && change.IsMilestone)
-            return change.Due.To is { } date ? Localizer["MilestoneDateChangedTo", date.ToShortDate()] : Localizer["MilestoneDateCleared"];
+            return change.Due.To is { } date ? Localizer["MilestoneDateChangedTo", Localizer.ShortDate(date, Calendar)] : Localizer["MilestoneDateCleared"];
 
         if (change.Due.IsMoved)
-            return change.Due.To is { } due ? Localizer["DueDateChangedTo", due.ToShortDate()] : Localizer["DueDateCleared"];
+            return change.Due.To is { } due ? Localizer["DueDateChangedTo", Localizer.ShortDate(due, Calendar)] : Localizer["DueDateCleared"];
 
         if (change.Start.IsMoved)
-            return change.Start.To is { } start ? Localizer["StartDateChangedTo", start.ToShortDate()] : Localizer["StartDateCleared"];
+            return change.Start.To is { } start ? Localizer["StartDateChangedTo", Localizer.ShortDate(start, Calendar)] : Localizer["StartDateCleared"];
 
         return Localizer[change.Shifted.Count > 0 ? "DependentsShifted" : "DependentsInConflict"];
     }

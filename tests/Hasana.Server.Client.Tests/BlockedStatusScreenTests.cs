@@ -145,7 +145,7 @@ public sealed class BlockedStatusScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default),
-            new MyTasks([new MyTaskRow(new TaskRow(11, "Rig the cape", WorkStatus.InProgress, 0, OpenBlockingCount: 1), null, true)], [], []));
+            MyTaskLists.Of(new MyTaskRow(new TaskRow(11, "Rig the cape", WorkStatus.InProgress, 0, OpenBlockingCount: 1), null, true)));
 
         IRenderedComponent<MyTasksPage> page = ShowMyTasks();
         page.Find("#my-task-11 .check-circle").Click();

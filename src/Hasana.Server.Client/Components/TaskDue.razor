@@ -5,13 +5,13 @@
 
 @if (Dates is not { Start: null, End: null })
 {
-    <span class="@($"inline-flex min-w-0 items-center gap-1 text-sm whitespace-nowrap {(Task.IsLate ? "text-error font-medium" : "text-muted")}")" title="@Title">
+    <span class="text-muted inline-flex min-w-0 items-center gap-1 text-sm whitespace-nowrap" title="@Title">
         @if (Task.IsPaused)
         {
             <Icon Name="IconName.Pause" Class="size-3.5 shrink-0"/>
             <span class="sr-only">@Localizer["DueDatePaused"]</span>
         }
-        <span class="truncate">@Localizer.ShortDates(Dates, Calendar)</span>
+        <span class="truncate"><WrittenDates Range="Dates" IsLate="Task.IsLate"/></span>
     </span>
 }
 
@@ -26,7 +26,7 @@
 
     private DateRange Dates => new(Task.StartDate, Task.DueDate);
 
-    /// <summary>Each of the task's dates in full, a line for each.</summary>
+    /// <summary>Each of the task's dates by its name, a line for each.</summary>
     private string Title => string.Join('\n', new[]
     {
         Line("StartDate", Task.StartDate),
@@ -34,5 +34,5 @@
         Line("OriginalDueDate", Task.OriginalDueDate == Task.DueDate ? null : Task.OriginalDueDate),
     }.OfType<string>());
 
-    private string? Line(string key, DateOnly? date) => date is { } day ? $"{Localizer[key]}: {day.ToShortDate()}" : null;
+    private string? Line(string key, DateOnly? date) => date is { } day ? $"{Localizer[key]}: {Localizer.ShortDate(day, Calendar)}" : null;
 }
