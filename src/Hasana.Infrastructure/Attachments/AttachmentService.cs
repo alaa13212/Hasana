@@ -31,7 +31,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
 {
     private const long BYTES_PER_MEGABYTE = 1024 * 1024;
 
-    /// <summary>How long an upload for a comment or a Form waits to be sent, unless a draft holds it.</summary>
+    /// <summary>How long an upload for a comment, a Form or a Task template waits to be sent or saved, unless a draft holds it.</summary>
     private static readonly TimeSpan DRAFT_LIFETIME = TimeSpan.FromDays(1);
 
     public async Task<long> GetSizeLimitAsync(CancellationToken cancellationToken)
@@ -82,8 +82,8 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         if (opened.IsDraft)
             return AttachmentRun.From(opened, [opened]);
 
-        IQueryable<Attachment> run = opened.TaskId is { } taskId
-            ? files.Where(attachment => attachment.TaskId == taskId && !attachment.IsDraft)
+        IQueryable<Attachment> run = opened.TaskId is { } taskId ? files.Where(attachment => attachment.TaskId == taskId && !attachment.IsDraft)
+            : opened.TaskTemplateTaskId is { } templateTaskId ? files.Where(attachment => attachment.TaskTemplateTaskId == templateTaskId)
             : files.Where(attachment => attachment.ProjectId == opened.ProjectId && attachment.RecordedDecisionId == opened.RecordedDecisionId);
         return AttachmentRun.From(opened, await run.ToListAsync(cancellationToken));
     }
@@ -109,7 +109,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     public async Task<long> AddLinkAsync(NewLinkForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        if (form.Place.IsForComment || form.Place.FormId is not null)
+        if (form.Place.IsForComment || form.Place.FormId is not null || form.Place.TaskTemplateId is not null)
             throw new RefusedException(Refusal.UnknownAttachment);
 
         return await AttachAsync(form.Place, form.ToLink(), cancellationToken);
@@ -126,7 +126,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
             Attachment attachment = await db.ReadableAttachments(scope).Include(item => item.Comment).SingleOrDefaultAsync(item => item.Id == attachmentId, cancellationToken)
                                     ?? throw new RefusedException(Refusal.UnknownAttachment);
-            if (holder.FormProjectId is not null && !attachment.IsDraft)
+            if (holder.HeldProjectId is not null && !attachment.IsDraft)
                 throw new RefusedException(Refusal.UnknownAttachment);
 
             await RemoveHeldAsync(attachment, cancellationToken);
@@ -226,12 +226,13 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
                 ProjectId = place.ProjectId,
                 RecordedDecisionId = place.RecordedDecisionId,
                 FormId = place.FormId,
+                TaskTemplateId = place.TaskTemplateId,
                 Name = attachment.Name,
                 Url = attachment.Url,
                 StorageKey = attachment.StorageKey,
                 Size = attachment.Size,
                 Scan = attachment.StorageKey is not null && scanning.IsEnabled ? ScanState.Scanning : ScanState.Ready,
-                IsDraft = place.IsForComment || place.FormId is not null,
+                IsDraft = place.IsForComment || place.FormId is not null || place.TaskTemplateId is not null,
                 AddedById = session.RequirePersonId(),
                 AddedAt = clock.GetUtcNow(),
             };
@@ -257,6 +258,9 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     {
         if (place.FormId is { } formId)
             return new AttachmentHolder(null, null, await db.Forms.Where(form => form.Id == formId).Select(form => (long?)form.ProjectId).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownForm));
+
+        if (place.TaskTemplateId is { } templateId)
+            return new AttachmentHolder(null, null, await db.TaskTemplates.Where(template => template.Id == templateId).Select(template => (long?)template.ProjectId).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownTaskTemplate));
 
         return new AttachmentHolder(place.ProjectId is null ? place.TaskId : null, place.ProjectId);
     }
@@ -284,12 +288,17 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     /// <summary>What <paramref name="place" /> names, refused unless the caller may add to it.</summary>
     private async Task<Spot> RequirePlaceAsync(AttachmentPlace place, CancellationToken cancellationToken)
     {
-        if (place.FormId is { } formId)
+        if ((place.FormId ?? place.TaskTemplateId) is not null)
         {
-            if (place.TaskId != 0 || place.ProjectId is not null || place.RecordedDecisionId is not null || place.IsForComment || place.DeliverableId is not null || place.DecisionRequestId is not null)
+            if (place is not ({ FormId: null } or { TaskTemplateId: null })
+                || place.TaskId != 0 || place.ProjectId is not null || place.RecordedDecisionId is not null || place.IsForComment || place.DeliverableId is not null || place.DecisionRequestId is not null)
                 throw new RefusedException(Refusal.UnknownAttachment);
 
-            await RequireFormAsync(formId, cancellationToken);
+            if (place.FormId is { } formId)
+                await RequireFormAsync(formId, cancellationToken);
+            else
+                await RequireTemplateAsync(place.TaskTemplateId!.Value, cancellationToken);
+
             return new Spot(null);
         }
 
@@ -337,6 +346,19 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             throw new RefusedException(Refusal.UnknownAttachment);
     }
 
+    /// <summary>Refuses unless the caller may change the Task template with <paramref name="templateId" />.</summary>
+    private async Task RequireTemplateAsync(long templateId, CancellationToken cancellationToken)
+    {
+        if (session.IsAgent)
+            throw new RefusedException(Refusal.TaskTemplateChangeNotForAgents);
+
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        long projectId = await db.Projects.Where(scope.Projects).Where(project => db.TaskTemplates.Any(template => template.Id == templateId && template.ProjectId == project.Id))
+                             .Select(project => (long?)project.Id).SingleOrDefaultAsync(cancellationToken)
+                         ?? throw new RefusedException(Refusal.UnknownTaskTemplate);
+        await projects.RequireWorkOnProjectAsync(projectId, cancellationToken);
+    }
+
     private ReviewViewer ViewerOf(TaskItem task) => new(session.RequirePersonId(), CanChange: true, task.IsClosed);
 
     /// <summary>
@@ -357,6 +379,6 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     /// <summary>A change to the attachments of a deliverable's current round, and the history entry that records it.</summary>
     private readonly record struct RoundChange(ReviewedTask Reviewed, Deliverable Deliverable, ActivityChange Entry);
 
-    /// <summary>A task, and the round of one of its reviews an attachment goes on, when it goes on one; no task for a Key resource or a Form.</summary>
+    /// <summary>A task, and the round of one of its reviews an attachment goes on, when it goes on one; no task for a Key resource, a Form or a Task template.</summary>
     private readonly record struct Spot(TaskItem? Task, TaskReviewState? Reviews = null, Deliverable? Deliverable = null, DecisionRequest? Decision = null);
 }

@@ -95,7 +95,7 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
 
     [McpServerTool(Name = "test_use_task_template", ReadOnly = false)]
     [Description("Makes a task from a Task template.")]
-    public Task<long> UseTaskTemplateAsync(long templateId, string name, CancellationToken cancellationToken) =>
+    public Task<TaskFromTemplate> UseTaskTemplateAsync(long templateId, string name, CancellationToken cancellationToken) =>
         taskTemplates.CreateTaskAsync(new TaskFromTemplateForm { TemplateId = templateId, Name = name }, cancellationToken);
 
     [McpServerTool(Name = "test_save_rule", ReadOnly = false)]

@@ -24,9 +24,9 @@ public interface ITaskTemplateService
     Task<long> CreateTemplateAsync(NewTaskTemplateForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Replaces what a Task template holds and changes no task. Refuses as <see cref="DeleteTemplateAsync" /> does, with <see cref="Refusal.TaskTemplateSavedMeanwhile" /> when
-    ///     it is at another version than the form names, and with a <see cref="TemplateAssigneesRefusedException" /> for assignees it adds who are no active person of the team or no
-    ///     team; one it already gives a task to stays.
+    ///     Replaces what a Task template holds, leaving what the caller may not read, and changes no task. Refuses as <see cref="DeleteTemplateAsync" /> and
+    ///     <see cref="TaskTemplateForm.CheckTasks" /> say, with <see cref="Refusal.TaskTemplateSavedMeanwhile" /> at another version than the form's, with a
+    ///     <see cref="TemplateAssigneesRefusedException" />, and as by hand for any other part it adds and may not; what the template holds already may stay.
     /// </summary>
     Task ChangeTemplateAsync(TaskTemplateForm form, CancellationToken cancellationToken);
 
@@ -37,11 +37,25 @@ public interface ITaskTemplateService
     Task DeleteTemplateAsync(long templateId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes a task and its subtasks from a Task template and answers the task's id, its dates counted from today. An assignee the caller may not assign, or who left the
-    ///     team named with them or was deactivated, leaves the task in that team's Intake. Refuses with <see cref="Refusal.UnknownTaskTemplate" />,
+    ///     Makes a task and its subtasks from a Task template, its dates counted from today, and answers it with what was left out. An assignee the caller may not assign, or who
+    ///     left the team named with them or was deactivated, leaves the task in that team's Intake; a task for another team has no Repeat. Refuses with <see cref="Refusal.UnknownTaskTemplate" />,
     ///     <see cref="Refusal.ProjectChangeNotAllowed" /> and <see cref="Refusal.UnknownSection" />, making nothing.
     /// </summary>
-    Task<long> CreateTaskAsync(TaskFromTemplateForm form, CancellationToken cancellationToken);
+    Task<TaskFromTemplate> CreateTaskAsync(TaskFromTemplateForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Copies a Task template the caller may read to a project, and answers the copy with what was left out: the fields and tags the project lacks, the Milestones of a
+    ///     template copied to a Backlog, the other projects the caller may not read and the files that cannot be opened. Fields match by name and kind. Refuses as
+    ///     <see cref="CreateTemplateAsync" /> does and with <see cref="Refusal.UnknownTaskTemplate" />.
+    /// </summary>
+    Task<SavedTaskTemplate> CopyTemplateAsync(CopyTaskTemplateForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Makes a Task template from a task and its subtasks, all of them as open work, and answers it with what was left out; the task stays as it is. Its dates count from
+    ///     the Start date of the task, or from the day it was made. Refuses as <see cref="CreateTemplateAsync" /> does and with <see cref="Refusal.UnknownTask" />,
+    ///     <see cref="Refusal.TaskNotInProject" /> and <see cref="Refusal.TooManyTemplateSubtasks" />.
+    /// </summary>
+    Task<SavedTaskTemplate> SaveTaskAsTemplateAsync(TaskAsTemplateForm form, CancellationToken cancellationToken);
 
     /// <summary>Every team, with its people, that a Task template may give a task to, by name.</summary>
     Task<IReadOnlyList<TeamChoice>> GetAssigneeChoicesAsync(CancellationToken cancellationToken);

@@ -12,13 +12,15 @@
                 Model="_form" Send="MakeAsync" OnAccepted="ShowMadeAsync">
         <TextField Id="@NameId" Label="@Localizer["TaskName"]" MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
     </FormDialog>
+    <LeftOutDialog @ref="_leftOut" Id="@($"{Id}-left-out")" Title="@Localizer["TaskMadeInPart"]" OpenText="@Localizer["OpenTask"]" OnOpen="() => OnOpen.InvokeAsync(_made.TaskId)"/>
 }
 
 @code {
     private TaskFromTemplateForm _form = new();
     private TaskTemplateSummary? _template;
     private bool _isOpening;
-    private long _madeId;
+    private TaskFromTemplate _made = null!;
+    private LeftOutDialog _leftOut = null!;
 
     /// <summary>The dialog's element id, which the ids of its parts start with.</summary>
     [Parameter, EditorRequired]
@@ -32,7 +34,7 @@
     [Parameter]
     public EventCallback OnAdded { get; set; }
 
-    /// <summary>Runs with the id of the task made, to open it.</summary>
+    /// <summary>Runs with the id of the task made, to open it, once the person read what was left out of it.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
 
@@ -57,11 +59,11 @@
         await Elements.SelectTextAsync(NameId);
     }
 
-    private async Task MakeAsync(TaskFromTemplateForm form) => _madeId = await Templates.CreateTaskAsync(form, CancellationToken.None);
+    private async Task MakeAsync(TaskFromTemplateForm form) => _made = await Templates.CreateTaskAsync(form, CancellationToken.None);
 
     private async Task ShowMadeAsync()
     {
         await OnAdded.InvokeAsync();
-        await OnOpen.InvokeAsync(_madeId);
+        await _leftOut.TellAsync(_made.LeftOut);
     }
 }

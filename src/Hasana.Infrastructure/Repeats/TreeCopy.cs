@@ -81,18 +81,12 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
 
     private static TaskFollower CopyOf(TaskFollower follower, TaskItem copy) => new() { Task = copy, PersonId = follower.PersonId };
 
-    private static Attachment CopyOf(Attachment attachment, TaskItem copy) => new()
+    private static Attachment CopyOf(Attachment attachment, TaskItem copy)
     {
-        Task = copy,
-        Name = attachment.Name,
-        Url = attachment.Url,
-        StorageKey = attachment.StorageKey,
-        Size = attachment.Size,
-        Scan = attachment.Scan,
-        AddedById = attachment.AddedById,
-        AddedAt = attachment.AddedAt,
-        SearchText = attachment.SearchText,
-    };
+        Attachment copied = attachment.Copy();
+        copied.Task = copy;
+        return copied;
+    }
 
     /// <summary>The ids of the task and every subtask below it.</summary>
     private IQueryable<long> TreeIds()

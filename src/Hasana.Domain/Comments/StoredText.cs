@@ -12,6 +12,9 @@ public sealed record StoredText
     /// <summary>What is stored of <paramref name="typed" />.</summary>
     public static StoredText Of(string typed, IMarkdownText markdown) => new(markdown.ToStoredMarkdown(typed));
 
+    /// <summary>The text with each attachment it shows or links, by its id among <paramref name="replacements" />, replaced by the one with the id it has there.</summary>
+    public StoredText WithAttachments(IReadOnlyDictionary<long, long> replacements) => new(MentionLink.ReplaceAttachments(Value, replacements));
+
     /// <summary>The text without white space around it.</summary>
     public StoredText Trim() => new(Value.Trim());
 }

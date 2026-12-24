@@ -29,10 +29,7 @@ else if (Detail.Repeat is not null)
 @code {
     private const string REPEAT_ID = "task-repeat";
 
-    private static readonly IReadOnlyList<RepeatKind?> KINDS = [null, .. Enum.GetValues<RepeatKind>().Cast<RepeatKind?>()];
-
     private readonly RepeatForm _form = new();
-    private readonly IReadOnlyList<RepeatKind?> _kinds = KINDS;
     private TaskDetail? _shown;
 
     /// <summary>The task whose Repeat this section shows and changes.</summary>
@@ -56,19 +53,7 @@ else if (Detail.Repeat is not null)
                 <span id="@REPEAT_ID" class="truncate">@Summary</span>
             </ButtonContent>
             <ChildContent>
-                <OptionField TValue="RepeatKind?" Id="repeat-kind" Label="@Localizer["RepeatPattern"]" Items="_kinds" ItemText="KindText" @bind-Value="_form.Kind"/>
-                @if (_form.Kind == RepeatKind.Custom)
-                {
-                    <EnumField TEnum="RepeatUnit" Id="repeat-unit" Label="@Localizer["RepeatUnit"]" @bind-Value="_form.Unit"/>
-                }
-                @if (_form.HasInterval)
-                {
-                    <NumberField TValue="int" Id="repeat-interval" Label="@Localizer["RepeatInterval"]" InputClass="w-24" @bind-Value="_form.Interval"/>
-                }
-                @if (_form.ShouldHaveWeekdays)
-                {
-                    <DaysOfWeekField Id="repeat-weekdays" Legend="@Localizer["RepeatWeekdays"]" @bind-Value="_form.Weekdays"/>
-                }
+                <RepeatFields Id="repeat" Label="@Localizer["RepeatPattern"]" Answer="_form"/>
             </ChildContent>
         </FormDialog>;
 
@@ -85,6 +70,4 @@ else if (Detail.Repeat is not null)
         _form.Interval = pattern?.Interval ?? 1;
         _form.Weekdays = pattern?.Weekdays ?? (Detail.DueDate is { } due ? [due.DayOfWeek] : []);
     }
-
-    private string KindText(RepeatKind? kind) => kind is { } named ? Localizer.Name(named) : Localizer["NoRepeat"];
 }

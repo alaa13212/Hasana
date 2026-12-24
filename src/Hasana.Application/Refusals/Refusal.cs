@@ -1214,7 +1214,7 @@ public enum Refusal
     /// <summary>The Task template holds more subtasks than it may.</summary>
     TooManyTemplateSubtasks,
 
-    /// <summary>The tasks of a Task template are not one task followed by its subtasks, each under one before it.</summary>
+    /// <summary>The tasks of a Task template are not one task followed by its subtasks, each under one before it, or a dependency is not between two of its subtasks.</summary>
     InvalidTemplateTasks,
 
     /// <summary>A date of a Task template is not a whole number of Working days from 0 to the limit.</summary>

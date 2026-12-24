@@ -17,6 +17,7 @@
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.LiveUpdates
+@using Hasana.Server.Client.TaskTemplates
 @using Hasana.Server.Client.Undo
 @inject ITaskService TaskService
 @inject IUndoOffers UndoOffers
@@ -111,6 +112,10 @@
                 {
                     <ActionButton Id="mark-milestone" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Milestone" Text="@Localizer[menued.IsMilestone ? "UnmarkMilestone" : "MarkMilestone"]"
                                   OnClick="() => MarkMilestoneAsync(!menued.IsMilestone)"/>
+                }
+                @if (SaveTaskAsTemplateDialog.HomesFor(menued).Count > 0)
+                {
+                    <SaveTaskAsTemplateDialog Detail="menued" OpenedFromProjectId="ProjectId" OnDone="() => _isMenuOpen = false"/>
                 }
                 @if (menued.CanDelete)
                 {
@@ -498,7 +503,7 @@
 
     /// <summary>Whether the menu of the pane has any action for the person.</summary>
     private static bool HasMenu(TaskDetail task) =>
-        task.CanDelete || task.CanMarkMilestone || task.CanReturn
+        task.CanDelete || task.CanMarkMilestone || task.CanReturn || SaveTaskAsTemplateDialog.HomesFor(task).Count > 0
         || (task.CanEdit && (IsAttentionAwaited(task) || (task.Review is null && task.Status == WorkStatus.InProgress)));
 
     /// <summary>Whether the person may say that work on the task has begun.</summary>

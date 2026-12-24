@@ -21,7 +21,7 @@ public sealed class TaskTemplateUseTests : LocalisedContextBase
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Server.Answer<ITaskTemplateService, ProjectTaskTemplates>(service => service.GetTemplatesAsync(0, default), () => _templates);
         Server.Answer<ITaskTemplateService, long>(service => service.CreateTemplateAsync(default!, default), TaskTemplateAnswers.TRAILER);
-        Server.Answer<ITaskTemplateService, long>(service => service.CreateTaskAsync(default!, default), DefaultServerAnswers.REVIEW_TASK);
+        Server.Answer<ITaskTemplateService, TaskFromTemplate>(service => service.CreateTaskAsync(default!, default), new TaskFromTemplate(DefaultServerAnswers.REVIEW_TASK, new TemplateLeftOut()));
     }
 
     [Theory]
@@ -112,10 +112,36 @@ public sealed class TaskTemplateUseTests : LocalisedContextBase
         Assert.Single(page.FindAll("#task-pane"));
     }
 
+    [Theory]
+    [InlineData("en", "The task was added without these", "Open task", "Not added to projects you can't change: Second",
+        "Not added because they are deactivated: Omar, سارة|Fields the project doesn't have: Points|Tags the project doesn't have: Urgent|Files that are still being scanned or were blocked: brief.png|2 private projects were left out")]
+    [InlineData("ar", "أُضيفت المهمة من دون ما يلي", "فتح المهمة", "لم تُضف إلى مشاريع لا يمكنك تعديلها: Second",
+        "لم يُضافوا لأن حساباتهم معطّلة: Omar، سارة|حقول ليست في المشروع: Points|وسوم ليست في المشروع: Urgent|ملفات ما زالت قيد الفحص أو حُظرت: brief.png|استُبعد مشروعان خاصان")]
+    public void What_was_left_out_of_the_task_is_told_before_it_opens(string code, string title, string open, string projects, string others)
+    {
+        UseLanguage(code);
+        TemplateLeftOut leftOut = new() { Projects = ["Second"], Followers = ["Omar", "سارة"], Fields = ["Points"], Tags = ["Urgent"], Files = ["brief.png"], PrivateProjectCount = 2 };
+        Server.Answer<ITaskTemplateService, TaskFromTemplate>(service => service.CreateTaskAsync(default!, default), new TaskFromTemplate(DefaultServerAnswers.REVIEW_TASK, leftOut));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        page.Find("#add-task-template-button").Click();
+        page.Find($"#add-task-template-{TaskTemplateAnswers.HIRE}").Click();
+
+        page.Find("#add-task-from-template-form").Submit();
+
+        Assert.Equal("add-task-from-template-left-out", _elements.OpenedDialogs[^1]);
+        Assert.Equal((title, open), (page.Find("#add-task-from-template-left-out-title").TextContent, page.Find("#add-task-from-template-left-out-open-made").TextContent.Trim()));
+        Assert.Equal([projects, .. others.Split('|')], page.FindAll("#add-task-from-template-left-out-parts li").Select(part => part.TextContent));
+        Assert.Empty(page.FindAll("#task-pane"));
+        AssertFitsAPhone(page);
+
+        page.Find("#add-task-from-template-left-out-open-made").Click();
+        Assert.Single(page.FindAll("#task-pane"));
+    }
+
     [Fact]
     public void A_task_that_cannot_be_made_says_why_and_the_dialog_stays()
     {
-        Server.Refuse<ITaskTemplateService, long>(service => service.CreateTaskAsync(default!, default), Refusal.UnknownTaskTemplate);
+        Server.Refuse<ITaskTemplateService, TaskFromTemplate>(service => service.CreateTaskAsync(default!, default), Refusal.UnknownTaskTemplate);
         IRenderedComponent<ProjectPage> page = ShowProject();
         page.Find("#add-task-template-button").Click();
         page.Find($"#add-task-template-{TaskTemplateAnswers.HIRE}").Click();

@@ -134,6 +134,11 @@ internal static class EntityReach
         typeof(TaskTemplate),
         typeof(TaskTemplateTask),
         typeof(TeamPolicyChange),
+        typeof(TemplateDependency),
+        typeof(TemplateTaskField),
+        typeof(TemplateTaskFollower),
+        typeof(TemplateTaskProject),
+        typeof(TemplateTaskTag),
     ];
 
     /// <summary>The entities whose every change a screen shows is saved with a row that reaches the screen, each with the entity of that row.</summary>
@@ -335,8 +340,8 @@ internal static class EntityReach
             reach.Add(LiveItemKind.Drafts, file.AddedById);
         else if (file.ProjectId is { } keyResourceOf)
             reach.Add(LiveItemKind.Project, keyResourceOf);
-        else
-            reach.Add(LiveItemKind.Task, file.TaskId!.Value);
+        else if (file.TaskId is { } taskId)
+            reach.Add(LiveItemKind.Task, taskId);
     }
 
     private static void AddTask(PendingChange change, SaveReach reach)

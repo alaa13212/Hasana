@@ -1,11 +1,16 @@
 @using Hasana.Application.TaskTemplates
 @using Hasana.Domain.TaskTemplates
+@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 @if (HasAny)
 {
     <span class="template-task-facts">
+        @if (IsMilestone)
+        {
+            <MilestoneBadge/>
+        }
         @switch (Assignee.Kind)
         {
             case TemplateAssigneeKind.Person when PersonName is { } person:
@@ -35,6 +40,13 @@
         {
             <span>@Localizer.DayAfterUse("TemplateDue", due)</span>
         }
+        @if (Repeat is { } repeat)
+        {
+            <span>
+                <Icon Name="IconName.Repeat" Class="size-4"/>
+                @Localizer.Describe(repeat)
+            </span>
+        }
     </span>
 }
 
@@ -63,5 +75,13 @@
     [Parameter]
     public int? DueAfter { get; set; }
 
-    private bool HasAny => Assignee != TemplateAssignee.NOBODY || StartAfter is not null || DueAfter is not null;
+    /// <summary>Whether the task is a Milestone.</summary>
+    [Parameter]
+    public bool IsMilestone { get; set; }
+
+    /// <summary>How the task repeats; null for no Repeat.</summary>
+    [Parameter]
+    public RepeatPattern? Repeat { get; set; }
+
+    private bool HasAny => Assignee != TemplateAssignee.NOBODY || StartAfter is not null || DueAfter is not null || IsMilestone || Repeat is not null;
 }

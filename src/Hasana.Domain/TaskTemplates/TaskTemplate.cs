@@ -28,4 +28,19 @@ public sealed class TaskTemplate : TemplateBase, IWorkRecord
     /// <summary>Whether <paramref name="depths" /> are those of one task followed by its subtasks, none deeper than one step under the one before it.</summary>
     public static bool IsOutline(IReadOnlyList<int> depths) =>
         depths.Count > 0 && depths[0] == 0 && depths.Skip(1).Zip(depths, (depth, before) => depth >= 1 && depth <= before + 1).All(isPlaced => isPlaced);
+
+    /// <summary>The projects each task of an outline lives in: the one with <paramref name="projectId" />, those that list the task itself and those that list a task above it.</summary>
+    public static IReadOnlyList<IReadOnlySet<long>> ProjectsAlong(IEnumerable<(int Depth, IEnumerable<long> ProjectIds)> outline, long projectId)
+    {
+        List<IReadOnlySet<long>> found = new();
+        List<IReadOnlySet<long>> path = new();
+        foreach ((int depth, IEnumerable<long> own) in outline)
+        {
+            path.RemoveRange(depth, path.Count - depth);
+            path.Add(own.Concat(path.Count == 0 ? [projectId] : path[^1]).ToHashSet());
+            found.Add(path[^1]);
+        }
+
+        return found;
+    }
 }

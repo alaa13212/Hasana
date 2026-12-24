@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.People;
 using Hasana.Domain.Positions;
@@ -43,11 +44,31 @@ public sealed class TaskTemplateTask : IWorkRecord, IPositioned
     /// <summary>The id of the team the task is given to, or of the person's team it was picked from; null when neither is named.</summary>
     public long? AssigneeTeamId { get; set; }
 
+    /// <summary>Whether the task is a Milestone, which only a template of a Delivery project makes.</summary>
+    public bool IsMilestone { get; set; }
+
+    /// <summary>The Repeat of the task; null for none.</summary>
+    public TemplateRepeat? Repeat { get; set; }
+
     public TaskTemplate TaskTemplate { get; set; } = null!;
 
     public Person? Assignee { get; set; }
 
     public Team? AssigneeTeam { get; set; }
+
+    public List<TemplateTaskField> Fields { get; set; } = new();
+
+    public List<TemplateTaskTag> Tags { get; set; } = new();
+
+    public List<TemplateTaskFollower> Followers { get; set; } = new();
+
+    public List<TemplateTaskProject> Projects { get; set; } = new();
+
+    /// <summary>The files and links the task gets copies of.</summary>
+    public List<Attachment> Attachments { get; set; } = new();
+
+    /// <summary>The dependencies in which the task waits on another.</summary>
+    public List<TemplateDependency> BlockedBy { get; set; } = new();
 
     /// <summary>Replaces the description.</summary>
     public void Describe(StoredText description) => Description = description.Value;

@@ -8,6 +8,9 @@ namespace Hasana.Server.Client.TaskTemplates;
 /// </summary>
 public sealed class TemplateOutline(List<TemplateTaskForm> tasks)
 {
+    /// <summary>A key no task has, for one that is not saved yet.</summary>
+    private long NewKey => Math.Min(0, tasks.Min(task => task.Key)) - 1;
+
     /// <summary>Whether the subtask in <paramref name="row" /> can go under the one above it.</summary>
     public bool CanGoUnderAbove(int row) => row > 1 && tasks[row].Depth <= tasks[row - 1].Depth;
 
@@ -25,11 +28,21 @@ public sealed class TemplateOutline(List<TemplateTaskForm> tasks)
     public int AddBelow(int row)
     {
         int added = EndOf(row);
-        tasks.Insert(added, new TemplateTaskForm { Depth = Math.Max(1, tasks[row].Depth) });
+        tasks.Insert(added, new TemplateTaskForm { Key = NewKey, Depth = Math.Max(1, tasks[row].Depth) });
         return added;
     }
 
-    public void Remove(int row) => tasks.RemoveRange(row, EndOf(row) - row);
+    /// <summary>Adds an empty subtask below all others, under the task itself.</summary>
+    public void AddLast() => tasks.Add(new TemplateTaskForm { Key = NewKey, Depth = 1 });
+
+    /// <summary>Removes the subtask in <paramref name="row" /> with those under it, on which none of the others waits any more.</summary>
+    public void Remove(int row)
+    {
+        tasks.RemoveRange(row, EndOf(row) - row);
+        HashSet<long> keys = tasks.Select(task => task.Key).ToHashSet();
+        foreach (TemplateTaskForm task in tasks)
+            task.BlockedBy.RemoveAll(link => !keys.Contains(link.BlockingKey));
+    }
 
     /// <summary>Moves the subtask in <paramref name="row" /> to where it was dropped: the row <paramref name="to" />, counted without it but with those under it.</summary>
     public void Drop(int row, int to)

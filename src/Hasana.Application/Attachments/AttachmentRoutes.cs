@@ -21,6 +21,8 @@ public static class AttachmentRoutes
 
     public const string FORM_PARAMETER = "formId";
 
+    public const string TASK_TEMPLATE_PARAMETER = "taskTemplateId";
+
     public const string RECORDED_DECISION_PARAMETER = "recordedDecisionId";
 
     public const string COMMENT_PARAMETER = "isForComment";
@@ -49,6 +51,9 @@ public static class AttachmentRoutes
 
         if (place.FormId is { } formId)
             parameters.Add($"{FORM_PARAMETER}={formId.ToInvariantString()}");
+
+        if (place.TaskTemplateId is { } templateId)
+            parameters.Add($"{TASK_TEMPLATE_PARAMETER}={templateId.ToInvariantString()}");
 
         if (place.RecordedDecisionId is { } recordedDecisionId)
             parameters.Add($"{RECORDED_DECISION_PARAMETER}={recordedDecisionId.ToInvariantString()}");

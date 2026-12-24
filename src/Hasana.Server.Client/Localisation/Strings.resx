@@ -7992,6 +7992,90 @@
   <data name="RemoveWithSubtasks" xml:space="preserve">
     <value>Remove {0} and its subtasks</value>
   </data>
+  <data name="TemplateRepeatInTeam" xml:space="preserve">
+    <value>The task repeats only in this project's team. For another team it does not repeat.</value>
+  </data>
+  <data name="TemplateAlsoIn" xml:space="preserve">
+    <value>Also in projects</value>
+  </data>
+  <data name="ChooseSubtask" xml:space="preserve">
+    <value>Choose a subtask</value>
+  </data>
+  <data name="TemplatePrivateProjectsZero" xml:space="preserve">
+    <value>In no private project you can't see</value>
+  </data>
+  <data name="TemplatePrivateProjectsOne" xml:space="preserve">
+    <value>Also in 1 private project you can't see</value>
+  </data>
+  <data name="TemplatePrivateProjectsTwo" xml:space="preserve">
+    <value>Also in {0} private projects you can't see</value>
+  </data>
+  <data name="TemplatePrivateProjectsFew" xml:space="preserve">
+    <value>Also in {0} private projects you can't see</value>
+  </data>
+  <data name="TemplatePrivateProjectsMany" xml:space="preserve">
+    <value>Also in {0} private projects you can't see</value>
+  </data>
+  <data name="TemplatePrivateProjectsOther" xml:space="preserve">
+    <value>Also in {0} private projects you can't see</value>
+  </data>
+  <data name="TaskMadeInPart" xml:space="preserve">
+    <value>The task was added without these</value>
+  </data>
+  <data name="TemplateMadeInPart" xml:space="preserve">
+    <value>The template was saved without these</value>
+  </data>
+  <data name="OpenTask" xml:space="preserve">
+    <value>Open task</value>
+  </data>
+  <data name="OpenTemplate" xml:space="preserve">
+    <value>Open template</value>
+  </data>
+  <data name="LeftOutProjects" xml:space="preserve">
+    <value>Not added to projects you can't change: {0}</value>
+  </data>
+  <data name="LeftOutPrivateProjectsZero" xml:space="preserve">
+    <value>No private projects were left out</value>
+  </data>
+  <data name="LeftOutPrivateProjectsOne" xml:space="preserve">
+    <value>1 private project was left out</value>
+  </data>
+  <data name="LeftOutPrivateProjectsTwo" xml:space="preserve">
+    <value>{0} private projects were left out</value>
+  </data>
+  <data name="LeftOutPrivateProjectsFew" xml:space="preserve">
+    <value>{0} private projects were left out</value>
+  </data>
+  <data name="LeftOutPrivateProjectsMany" xml:space="preserve">
+    <value>{0} private projects were left out</value>
+  </data>
+  <data name="LeftOutPrivateProjectsOther" xml:space="preserve">
+    <value>{0} private projects were left out</value>
+  </data>
+  <data name="LeftOutFields" xml:space="preserve">
+    <value>Fields the project doesn't have: {0}</value>
+  </data>
+  <data name="LeftOutTags" xml:space="preserve">
+    <value>Tags the project doesn't have: {0}</value>
+  </data>
+  <data name="LeftOutFiles" xml:space="preserve">
+    <value>Files that are still being scanned or were blocked: {0}</value>
+  </data>
+  <data name="LeftOutMilestones" xml:space="preserve">
+    <value>No longer milestones, because a Backlog has none: {0}</value>
+  </data>
+  <data name="CopyToProject" xml:space="preserve">
+    <value>Copy to project</value>
+  </data>
+  <data name="CopyTemplate" xml:space="preserve">
+    <value>Copy template</value>
+  </data>
+  <data name="CopyTaskTemplateHint" xml:space="preserve">
+    <value>Fields are matched by name. Whatever the project doesn't have is left out, and you are told what.</value>
+  </data>
+  <data name="SaveTaskAsTemplateHint" xml:space="preserve">
+    <value>The template takes the task with all its subtasks, as open work. Dates count from the Start date, or from the day the task was made. Comments, reviews, Decisions and history stay behind.</value>
+  </data>
   <data name="AddTemplateSubtask" xml:space="preserve">
     <value>Add subtask</value>
   </data>
