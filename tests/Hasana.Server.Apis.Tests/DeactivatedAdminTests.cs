@@ -1,5 +1,6 @@
 using Hasana.Application.Activity;
 using Hasana.Application.Agents;
+using Hasana.Application.Branding;
 using Hasana.Application.GitHub;
 using Hasana.Application.Invites;
 using Hasana.Application.People;
@@ -145,6 +146,8 @@ public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLi
     public async Task An_admin_deactivated_while_they_change_the_workspace_changes_nothing()
     {
         await As<ISignInProviderService>(_workspace.Admin).ConnectAsync(SignInProviderTests.Form(), Ct);
+        await _workspace.Server.Agents.ConnectAsync(_workspace.Admin.Browser);
+        long client = Assert.Single((await As<IAgentConnectionService>(_workspace.Admin).GetAllAsync(Ct)).Connections).ClientId;
         long mapping = Assert.Single((await As<ITeamSourceService>(_workspace.Admin).MapGroupAsync(new GroupMappingForm { Group = "directory-admins", IsWorkspaceAdmin = true }, Ct)).Mappings).Id;
 
         Refusal?[] outcomes =
@@ -154,8 +157,9 @@ public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLi
             await DeactivatedMidwayAsync(_mappingsRead, () => As<ITeamSourceService>(_sara).UnmapGroupAsync(mapping, Ct)),
             await DeactivatedMidwayAsync(_organisationHeld, () => As<ITeamSourceService>(_sara).SwitchAsync(new TeamSourceSwitch { Source = TeamSource.ProviderGroups }, Ct)),
             await DeactivatedMidwayAsync(_organisationHeld, () => As<IOrganisationSettingsService>(_sara).ChangeAsync(ChangedSettings(), Ct)),
+            await DeactivatedMidwayAsync(_organisationHeld, () => As<IOrganisationBrandingService>(_sara).ChangeAsync(new BrandingForm { Name = "Sara's own" }, Ct)),
+            await DeactivatedMidwayAsync(_connectionsRead, () => As<IAgentConnectionService>(_sara).BlockClientAsync(client, Ct)),
             await DeactivatedMidwayAsync(_gitHubRead, () => As<IGitHubService>(_sara).SaveKeysAsync(GitHubTests.Keys(), Ct)),
-            await DeactivatedMidwayAsync(_connectionsRead, () => As<IPersonService>(_sara).DeactivateAsync(_workspace.Admin.Id, Ct)),
         ];
 
         Assert.Equal([Refusal.WorkspaceAdminsOnly, .. Enumerable.Repeat<Refusal?>(Refusal.NotWorkspaceAdmin, outcomes.Length - 1)], outcomes);
@@ -163,6 +167,8 @@ public sealed class DeactivatedAdminTests(PostgresContainer postgres) : IAsyncLi
         Assert.Equal((TeamSource.Hasana, mapping), (source.Source, Assert.Single(source.Mappings).Id));
         Assert.Single(await As<IOrganisationSettingsService>(_workspace.Admin).GetChangesAsync(Ct));
         Assert.Null((await As<IGitHubService>(_workspace.Admin).GetSettingsAsync(Ct)).App);
+        Assert.NotEqual("Sara's own", (await As<IOrganisationBrandingService>(_workspace.Admin).GetAsync(Ct)).Name);
+        Assert.Empty((await As<IAgentConnectionService>(_workspace.Admin).GetAllAsync(Ct)).Blocked);
     }
 
     [Fact]

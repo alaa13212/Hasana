@@ -233,8 +233,10 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Connecting_twice_at_once_leaves_one_connection()
     {
-        await Task.WhenAll(ConnectAsync(), ConnectAsync());
+        Refusal?[] outcomes = await Task.WhenAll(TestWorkspace.OutcomeAsync(ConnectAsync), TestWorkspace.OutcomeAsync(ConnectAsync));
 
+        Assert.Contains(null, outcomes);
+        Assert.All(outcomes, outcome => Assert.True(outcome is null or Refusal.GitHubConnectionChanged));
         Assert.NotNull((await Settings(_workspace.Admin).GetSettingsAsync(Ct)).App);
     }
 
