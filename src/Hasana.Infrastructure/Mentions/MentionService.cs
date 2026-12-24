@@ -44,7 +44,6 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility)
 
     public async Task<FoundMention> FindAsync(MentionQuery query, CancellationToken cancellationToken)
     {
-        MentionLink link = new(query.Kind, query.Id);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         if (query.Kind == MentionKind.Task)
         {

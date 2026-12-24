@@ -353,7 +353,7 @@ public sealed class EditorMenuTests : LocalisedContextBase
     public async Task A_pasted_address_of_an_item_becomes_a_Mention_of_it(string path, MentionKind kind, long id)
     {
         Server.Answer<IMentionService, MentionQuery, FoundMention>(service => service.FindAsync(default!, default),
-            query => new FoundMention(new MentionedItem("Cover", null)));
+            _ => new FoundMention(new MentionedItem("Cover", null)));
         IRenderedComponent<TaskPane> pane = Show();
 
         LinkText? pasted = await pane.InvokeAsync(() => _textArea.Started[0].AddressPasted(SITE + path));
