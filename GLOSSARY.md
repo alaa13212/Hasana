@@ -579,7 +579,7 @@ A browser on one device where a person turned push on; signing out there or remo
 _Avoid_: Subscription, endpoint
 
 **Reminder hour**:
-The hour, 08:00 unless a workspace admin changes it, from which reminders tied to a date, and what a Rule did because of one, are sent through the Notice channels that day, in the organisation's time zone; the Inbox has them from the start of the day.
+The hour, 08:00 unless a workspace admin changes it, from which reminders tied to a date, and what a Rule did because of one, are sent through the Notice channels that day, in the organisation's time zone; the Inbox has the reminders from the start of the day and a Rule's notices once it has run.
 _Avoid_: Quiet hours
 
 **Inbox**:

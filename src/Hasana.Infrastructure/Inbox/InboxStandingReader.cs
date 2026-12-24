@@ -1,5 +1,6 @@
 using Hasana.Application.Inbox;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -39,7 +40,7 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
         InboxSubject.Review or InboxSubject.Decision => StandingOfRounds(entry, context),
         InboxSubject.Assignment => new AskedStanding(null, StandingOfAssignment(entry.Item.Task, context)),
         InboxSubject.Intake => new AskedStanding(null, StandingInIntake(entry.Item.Task, context)),
-        InboxSubject.StatusUpdate => new AskedStanding(null, entry.Item.ProjectId is { } projectId && context.OwingProjects.Contains(projectId) ? default : SETTLED),
+        InboxSubject.StatusUpdate => new AskedStanding(null, IsStatusUpdateWaiting(entry.Item.ProjectId, context) ? default : SETTLED),
         _ => default,
     };
 
@@ -64,6 +65,10 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
 
         return new InboxItemStanding(context.PausedTasks.Contains(task.Id) ? null : task.DueDate);
     }
+
+    /// <summary>Whether the project still owes a Status update that is not another owner's to post.</summary>
+    private static bool IsStatusUpdateWaiting(long? projectId, StandingContext context) =>
+        projectId is { } id && context.OwingProjects.TryGetValue(id, out long? ownerId) && (ownerId is null || ownerId == context.PersonId);
 
     private static InboxItemStanding StandingInIntake(TaskItem? task, StandingContext context) =>
         task is { IsInIntake: true, AssigneeTeamId: { } teamId } && context.DispatchedTeams.Contains(teamId)
@@ -113,13 +118,15 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
     private async Task<HashSet<long>> ReadPausedAsync(long[] taskIds, CancellationToken cancellationToken) =>
         taskIds.Length == 0 ? [] : await db.OpenDueDatePauses.Where(pause => taskIds.Contains(pause.TaskId)).Select(pause => pause.TaskId).ToHashSetAsync(cancellationToken);
 
-    /// <summary>The ids of those of the projects that owe a Status update due today or late.</summary>
-    private async Task<HashSet<long>> ReadOwingAsync(long[] projectIds, CancellationToken cancellationToken)
+    /// <summary>Those of the projects that owe a Status update due today or late, by id, each with the id of its owner.</summary>
+    private async Task<Dictionary<long, long?>> ReadOwingAsync(long[] projectIds, CancellationToken cancellationToken)
     {
         if (projectIds.Length == 0 || await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar)
             return [];
 
-        return (await owings.ReadAsync(db.Projects.AsNoTracking().Where(project => projectIds.Contains(project.Id)), calendar, cancellationToken)).Select(owing => owing.Project.Id).ToHashSet();
+        IQueryable<Project> asked = db.Projects.AsNoTracking().Where(project => projectIds.Contains(project.Id));
+        long[] owingIds = (await owings.ReadAsync(asked, calendar, cancellationToken)).Select(owing => owing.Project.Id).ToArray();
+        return await asked.Where(project => owingIds.Contains(project.Id)).ToDictionaryAsync(project => project.Id, project => project.OwnerId, cancellationToken);
     }
 
     /// <summary>The ids of the teams whose Intake the person triages and whose requests they route.</summary>
@@ -135,7 +142,7 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
     /// <summary>A Review or Decision round an item is about: whether it waits for an answer, and whether for the reader's own.</summary>
     private sealed record LinkedRound(long InboxItemId, long RoundId, string Label, DateOnly DueDate, long? TeamId, bool IsWaiting, bool IsWantedFromReader);
 
-    private sealed record StandingContext(long PersonId, ILookup<long, LinkedRound> Rounds, HashSet<long> PausedTasks, HashSet<long> DispatchedTeams, HashSet<long> OwingProjects)
+    private sealed record StandingContext(long PersonId, ILookup<long, LinkedRound> Rounds, HashSet<long> PausedTasks, HashSet<long> DispatchedTeams, Dictionary<long, long?> OwingProjects)
     {
         /// <summary>Whether <paramref name="round" /> still waits for <paramref name="answerer" />.</summary>
         public bool IsWaiting(LinkedRound round, InboxAnswerer answerer) => answerer switch

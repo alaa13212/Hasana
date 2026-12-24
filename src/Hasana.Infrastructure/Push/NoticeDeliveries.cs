@@ -11,7 +11,7 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, IPushMessages message
     /// <summary>How many deliveries are read at a time.</summary>
     private const int BATCH_SIZE = 64;
 
-    /// <summary>The most deliveries one message stands for, whose ids its address carries within what a push service takes.</summary>
+    /// <summary>The most deliveries one message stands for.</summary>
     private const int MAX_JOINED = 50;
 
     /// <summary>How long a delivery being sent is kept from other processes.</summary>

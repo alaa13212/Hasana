@@ -237,6 +237,18 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
+    public async Task A_reminder_no_longer_waits_for_the_former_owner_once_the_project_has_another()
+    {
+        await CheckOnAsync(FIRST_DUE);
+        Assert.False(Assert.Single(await RemindersAsync(_cast.Mona)).Standing.IsSettled);
+
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        await db.Projects.Where(project => project.Id == _cast.ProjectId).ExecuteUpdateAsync(set => set.SetProperty(project => project.OwnerId, _cast.Omar.Id), Ct);
+
+        Assert.True(Assert.Single(await RemindersAsync(_cast.Mona)).Standing.IsSettled);
+    }
+
+    [Fact]
     public async Task A_monthly_update_is_due_on_the_last_Working_day_of_the_next_month()
     {
         await CheckOnAsync(new DateOnly(2026, 12, 21));
