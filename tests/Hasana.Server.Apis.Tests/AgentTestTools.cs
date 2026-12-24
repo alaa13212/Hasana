@@ -18,7 +18,7 @@ namespace Hasana.Server.Apis.Tests;
 ///     tool call passes.
 /// </summary>
 [McpServerToolType]
-internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments, ISavedSearchService savedSearches, IFormService forms, IGoalService goals)
+internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments, ISavedSearchService savedSearches, IFormService forms, IGoalService goals, IGoalConnectionService goalConnections)
 {
     /// <summary>Configuration for a server that serves HTTP without running the background workers and has these tools.</summary>
     public static void ConfigureWebOnly(IWebHostBuilder builder)
@@ -80,4 +80,9 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
     [Description("Renames a goal.")]
     public Task RenameGoalAsync(long goalId, string name, CancellationToken cancellationToken) =>
         goals.RenameAsync(new GoalNameForm { GoalId = goalId, Name = name }, cancellationToken);
+
+    [McpServerTool(Name = "test_connect_project_to_goal", ReadOnly = false)]
+    [Description("Connects a project to a goal.")]
+    public Task ConnectToGoalAsync(long goalId, long projectId, CancellationToken cancellationToken) =>
+        goalConnections.ConnectAsync(new GoalItemForm { GoalId = goalId, Kind = GoalItemKind.Project, ItemId = projectId }, cancellationToken);
 }

@@ -1188,6 +1188,10 @@
         gap: 0.25rem;
     }
 
+    .is-tabled > .alert {
+        margin-block-end: 0.5rem;
+    }
+
     .is-tabled .item-table .list {
         border-block-start: 1px solid var(--task-rule);
     }
@@ -3894,13 +3898,37 @@
         inline-size: 9rem;
     }
 
+    /* A weight's digits stand under the column's heading while its input keeps room around them. */
+    input.goal-weight {
+        inline-size: 3.75rem;
+        margin-inline: -0.8rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* What is wrong with a weight, under it and over the next row. */
+    .goal-weight-cell {
+        position: relative;
+    }
+
+    .goal-weight-refusal {
+        position: absolute;
+        z-index: 1;
+        inset-block-start: calc(100% - 0.35rem);
+        inset-inline-end: 0;
+        inline-size: max-content;
+        padding: 0.35rem 0.65rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-field);
+        background: var(--color-base-100);
+    }
+
     .portfolio-value-refusal {
         inline-size: 14rem;
         white-space: normal;
     }
 
     /* Text lines up with its column or row whichever way its own words run. */
-    [dir=rtl] :is(.portfolio-value, .item-asked):dir(ltr),
+    [dir=rtl] :is(.portfolio-value, .goal-weight, .item-asked):dir(ltr),
     [dir=ltr] :is(.portfolio-value, .item-asked):dir(rtl) {
         text-align: end;
     }
@@ -5127,6 +5155,8 @@
     .found-decision-table { --item-columns: 1.8rem minmax(0, 1fr); }
     .portfolio-list { --item-columns: minmax(0, 1fr) 14rem 9rem; }
     .goal-list { --item-columns: minmax(0, 1fr) 14rem 13rem; }
+    .goal-item-table { --item-columns: minmax(0, 1fr) 11rem 6rem; --item-indent: 0rem; }
+    .goal-item-table.has-tools { --item-columns: minmax(0, 1fr) 11rem 6rem 2.75rem; }
     .team-table { --item-columns: minmax(0, 1fr) 15rem 8rem 9rem; }
     .member-table { --item-columns: minmax(0, 1fr) 8.5rem; }
     .member-table.has-tools { --item-columns: minmax(0, 1fr) 8.5rem 2.75rem; }
@@ -5216,6 +5246,11 @@
             position: absolute;
             inset-block: 0;
             inset-inline-end: 0;
+        }
+
+        .goal-weight-refusal {
+            inset-block-start: calc(100% + 0.2rem);
+            inset-inline: 0 auto;
         }
 
         .team-table .item-cell {

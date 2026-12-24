@@ -7230,6 +7230,117 @@
   <data name="RefusalInvalidGoalYearStartMonth" xml:space="preserve">
     <value>Pick one of the twelve months.</value>
   </data>
+  <data name="SubGoals" xml:space="preserve">
+    <value>Sub-goals</value>
+  </data>
+  <data name="ParentGoals" xml:space="preserve">
+    <value>Parent goals</value>
+  </data>
+  <data name="ConnectedWork" xml:space="preserve">
+    <value>Connected work</value>
+  </data>
+  <data name="NoSubGoals" xml:space="preserve">
+    <value>No sub-goals yet.</value>
+  </data>
+  <data name="NoConnectedWork" xml:space="preserve">
+    <value>No projects or portfolios are connected yet.</value>
+  </data>
+  <data name="ConnectToGoalGoal" xml:space="preserve">
+    <value>Add sub-goal</value>
+  </data>
+  <data name="ConnectToGoalProject" xml:space="preserve">
+    <value>Connect project</value>
+  </data>
+  <data name="ConnectToGoalPortfolio" xml:space="preserve">
+    <value>Connect portfolio</value>
+  </data>
+  <data name="FindToConnectGoal" xml:space="preserve">
+    <value>Find a goal</value>
+  </data>
+  <data name="FindToConnectProject" xml:space="preserve">
+    <value>Find a project</value>
+  </data>
+  <data name="FindToConnectPortfolio" xml:space="preserve">
+    <value>Find a portfolio</value>
+  </data>
+  <data name="NothingToConnect" xml:space="preserve">
+    <value>There is nothing left to add.</value>
+  </data>
+  <data name="Weight" xml:space="preserve">
+    <value>Weight</value>
+  </data>
+  <data name="WeightOf" xml:space="preserve">
+    <value>Weight of {0}</value>
+  </data>
+  <data name="RemoveFromGoal" xml:space="preserve">
+    <value>Remove {0} from the goal</value>
+  </data>
+  <data name="GoalActivityItemConnectedGoal" xml:space="preserve">
+    <value>added the sub-goal “{0}”</value>
+  </data>
+  <data name="GoalActivityItemConnectedGoalUnnamed" xml:space="preserve">
+    <value>added a sub-goal</value>
+  </data>
+  <data name="GoalActivityItemConnectedProject" xml:space="preserve">
+    <value>connected the project “{0}”</value>
+  </data>
+  <data name="GoalActivityItemConnectedProjectUnnamed" xml:space="preserve">
+    <value>connected a project</value>
+  </data>
+  <data name="GoalActivityItemConnectedPortfolio" xml:space="preserve">
+    <value>connected the portfolio “{0}”</value>
+  </data>
+  <data name="GoalActivityItemConnectedPortfolioUnnamed" xml:space="preserve">
+    <value>connected a portfolio</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedGoal" xml:space="preserve">
+    <value>removed the sub-goal “{0}”</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedGoalUnnamed" xml:space="preserve">
+    <value>removed a sub-goal</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedProject" xml:space="preserve">
+    <value>disconnected the project “{0}”</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedProjectUnnamed" xml:space="preserve">
+    <value>disconnected a project</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedPortfolio" xml:space="preserve">
+    <value>disconnected the portfolio “{0}”</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedPortfolioUnnamed" xml:space="preserve">
+    <value>disconnected a portfolio</value>
+  </data>
+  <data name="GoalActivityItemReweightedGoal" xml:space="preserve">
+    <value>changed the weight of the sub-goal “{0}” from {1} to {2}</value>
+  </data>
+  <data name="GoalActivityItemReweightedGoalUnnamed" xml:space="preserve">
+    <value>changed the weight of a sub-goal from {0} to {1}</value>
+  </data>
+  <data name="GoalActivityItemReweightedProject" xml:space="preserve">
+    <value>changed the weight of the project “{0}” from {1} to {2}</value>
+  </data>
+  <data name="GoalActivityItemReweightedProjectUnnamed" xml:space="preserve">
+    <value>changed the weight of a project from {0} to {1}</value>
+  </data>
+  <data name="GoalActivityItemReweightedPortfolio" xml:space="preserve">
+    <value>changed the weight of the portfolio “{0}” from {1} to {2}</value>
+  </data>
+  <data name="GoalActivityItemReweightedPortfolioUnnamed" xml:space="preserve">
+    <value>changed the weight of a portfolio from {0} to {1}</value>
+  </data>
+  <data name="RefusalUnknownGoalItemKind" xml:space="preserve">
+    <value>Only goals, projects and portfolios can be connected to a goal.</value>
+  </data>
+  <data name="RefusalGoalCycle" xml:space="preserve">
+    <value>A goal cannot sit under itself, directly or through the goals under it.</value>
+  </data>
+  <data name="RefusalGoalItemNotConnected" xml:space="preserve">
+    <value>This is no longer connected to the goal.</value>
+  </data>
+  <data name="RefusalInvalidGoalWeight" xml:space="preserve">
+    <value>A weight is a whole number from 1 to 100.</value>
+  </data>
   <data name="GoalYearName" xml:space="preserve">
     <value>{0:yyyy}</value>
   </data>

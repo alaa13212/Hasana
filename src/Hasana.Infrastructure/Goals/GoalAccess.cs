@@ -1,6 +1,8 @@
+using Hasana.Application.AccessRequests;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Goals;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -41,4 +43,7 @@ internal sealed class GoalAccess(HasanaDbContext db, ICurrentSession session) : 
         if (session.IsAgent)
             throw new RefusedException(Refusal.GoalChangeNotForAgents);
     }
+
+    public IQueryable<HiddenListing> HiddenItemsOf(long goalId, ReadScope scope) =>
+        db.HiddenAmong(db.GoalConnections.Where(connection => connection.GoalId == goalId).Select(HiddenListing.FROM_GOAL_CONNECTION), scope);
 }

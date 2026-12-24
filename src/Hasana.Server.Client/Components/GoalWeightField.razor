@@ -1,0 +1,39 @@
+@using Hasana.Application.Goals
+@using Hasana.Application.Refusals
+@using Hasana.Application.Validation
+@using Hasana.Domain.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<CommitField Id="@Id" Class="goal-weight input-ghost" Label="@Localizer["WeightOf", Name.Isolated()]" InputMode="numeric" Direction="TextDirection.Ltr" MaxLength="MAX_LENGTH"
+             Saved="@Weight.ToInvariantString()" SaveOf="SaveOf">
+    <Refused>
+        <div id="@($"{Id}-refusal")" class="goal-weight-refusal"><RefusalAlert Refusal="Refusal.InvalidGoalWeight" IsSmall="true"/></div>
+    </Refused>
+</CommitField>
+
+@code {
+    private const int MAX_LENGTH = 6;
+
+    /// <summary>The input's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The name of the item weighed, which names the input.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The saved weight.</summary>
+    [Parameter, EditorRequired]
+    public int Weight { get; set; }
+
+    /// <summary>Runs with the weight the person gives.</summary>
+    [Parameter]
+    public EventCallback<int> OnSet { get; set; }
+
+    /// <summary>The save of the weight typed; null for what is no weight.</summary>
+    private Func<Task>? SaveOf(string text)
+    {
+        GoalItemWeightForm form = new() { Weight = text.ReadTyped<int>() ?? 0 };
+        return RefusalRules.Check(form).Count == 0 ? () => OnSet.InvokeAsync(form.Weight) : null;
+    }
+}

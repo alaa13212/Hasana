@@ -48,8 +48,42 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
             Server.Sent<IWeeklyCapacityService, DefaultWeeklyCapacityForm>(service => service.SetDefaultAsync(default!, default)).Select(form => (form.Kind, form.Value))));
     }
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void A_capacity_typed_in_Arabic_digits_is_saved_and_shows_in_Western_digits(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderSettings();
+
+        page.Find("#weekly-capacity-defaults-1-value").Change("٣");
+        page.Find("#weekly-capacity-defaults-0-value").Input("٦");
+        page.Find("#weekly-capacity-defaults-0-value").Change("٦");
+
+        page.WaitForAssertion(() => Assert.Equal([3m, 6m],
+            Server.Sent<IWeeklyCapacityService, DefaultWeeklyCapacityForm>(service => service.SetDefaultAsync(default!, default)).Select(form => form.Value)));
+        page.WaitForAssertion(() => Assert.Equal("6", page.Find("#weekly-capacity-defaults-0-value").GetAttribute("value")));
+        Assert.Equal(("text", "decimal"), (page.Find("#weekly-capacity-defaults-0-value").GetAttribute("type"), page.Find("#weekly-capacity-defaults-0-value").GetAttribute("inputmode")));
+    }
+
+    [Theory]
+    [InlineData("en", "Use a number from 0, and a whole number for tasks.")]
+    [InlineData("ar", "استخدم رقمًا من 0، وعددًا صحيحًا للمهام.")]
+    public void Text_that_is_no_number_stays_with_a_message_and_is_not_sent(string code, string why)
+    {
+        UseLanguage(code);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderSettings();
+
+        page.Find("#weekly-capacity-defaults-0-value").Change("many");
+
+        Assert.Equal(why, page.Find("#weekly-capacity-defaults-0 [role=alert]").TextContent);
+        Assert.Equal("many", page.Find("#weekly-capacity-defaults-0-value").GetAttribute("value"));
+        Assert.Empty(Server.CallsTo<IWeeklyCapacityService>(service => service.SetDefaultAsync(default!, default)));
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
-    public void A_refused_default_says_why_and_unreadable_text_is_refused_without_asking()
+    public void A_refused_default_says_why()
     {
         UseLanguage("en");
         Server.Refuse<IWeeklyCapacityService>(service => service.SetDefaultAsync(default!, default), Refusal.InvalidWeeklyCapacity);
@@ -58,6 +92,10 @@ public sealed class WeeklyCapacityScreenTests : LocalisedContextBase
         page.Find("#weekly-capacity-defaults-0-value").Change("-1");
 
         page.WaitForAssertion(() => Assert.Equal("Use a number from 0, and a whole number for tasks.", page.Find("#weekly-capacity [role=alert]").TextContent));
+
+        page.Find("#weekly-capacity-defaults-0-value").Change("many");
+
+        page.WaitForAssertion(() => Assert.Single(page.FindAll("#weekly-capacity [role=alert]")));
     }
 
     [Fact]

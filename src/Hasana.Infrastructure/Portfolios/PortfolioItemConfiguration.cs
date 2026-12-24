@@ -11,7 +11,7 @@ internal sealed class PortfolioItemConfiguration : IEntityTypeConfiguration<Port
 
     public void Configure(EntityTypeBuilder<PortfolioItem> builder)
     {
-        builder.HasQueryFilter(item => item.ProjectId == null || item.Project!.DeletedAt == null);
+        builder.HasQueryFilter(item => item.ProjectId == null || item.Project != null);
         builder.ToTable(table => table.HasCheckConstraint(ONE_ITEM_CONSTRAINT, "(project_id IS NULL) <> (nested_portfolio_id IS NULL)"));
         builder.HasOne(item => item.Project).WithMany().OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(item => item.NestedPortfolio).WithMany(portfolio => portfolio.Listings).OnDelete(DeleteBehavior.Cascade);

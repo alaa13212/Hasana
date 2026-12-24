@@ -8,5 +8,5 @@ namespace Hasana.Infrastructure.Portfolios;
 internal sealed class PortfolioFieldValueConfiguration : IEntityTypeConfiguration<PortfolioFieldValue>
 {
     public void Configure(EntityTypeBuilder<PortfolioFieldValue> builder) =>
-        builder.HasQueryFilter(value => value.PortfolioItem.ProjectId == null || value.PortfolioItem.Project!.DeletedAt == null);
+        builder.HasQueryFilter(value => value.PortfolioItem.ProjectId == null || value.PortfolioItem.Project != null);
 }

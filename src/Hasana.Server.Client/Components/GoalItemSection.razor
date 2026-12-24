@@ -1,0 +1,148 @@
+@typeparam TRow
+@inherits ActingComponentBase
+@using Hasana.Application.Goals
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Goals
+@inject IGoalConnectionService Connections
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="@Id" Heading="@Heading" Class="@($"is-tabled {Class}")">
+    <Actions>
+        @if (CanEdit)
+        {
+            <div class="flex flex-wrap items-center">
+                @foreach (GoalItemKind kind in Kinds)
+                {
+                    <PropertyPicker @key="kind" TValue="long?" Id="@($"connect-{kind.ToString().ToLowerInvariant()}")" Class="goal-item-picker" Label="@Localizer[$"ConnectToGoal{kind}"]" Items="ChoiceIds"
+                                    ItemText="@(id => ChoiceOf(id)?.Name ?? Localizer[$"ConnectToGoal{kind}"].Value)" GroupText="@(id => ChoiceOf(id)?.TeamName ?? Localizer["OrganisationGoal"].Value)"
+                                    EmptyIcon="IconName.Plus" SearchLabel="@Localizer[$"FindToConnect{kind}"]" EmptyText="@Localizer["NothingToConnect"]" IsReading="IsReading" Value="null"
+                                    OnOpening="() => ReadChoicesAsync(kind)" ValueChanged="id => ConnectAsync(new GoalItem(kind, id!.Value))"/>
+                }
+            </div>
+        }
+    </Actions>
+    <ChildContent>
+        <RefusalAlert Refusal="Refusal"/>
+        @Notice
+        @if (Rows.Count > 0 || EmptyText is not null)
+        {
+            <ItemTable TItem="TRow" Id="@($"{Id}-list")" Label="@Heading" Class="@($"goal-item-table {(CanEdit ? "has-tools" : null)}")" Columns="Columns" Items="Rows" ItemKey="row => LineOf(row).Item"
+                       ItemId="@(row => $"goal-item-{LineOf(row).Key}")" EmptyText="@(EmptyText ?? string.Empty)">
+                <ItemTemplate Context="row">
+                    @{ GoalItemLine line = LineOf(row); }
+                    <span class="item-name">
+                        @if (line.Item.Kind != GoalItemKind.Goal)
+                        {
+                            <NameTile ItemId="line.Item.Id" Name="@line.Name" IsSmall="true"/>
+                        }
+                        <a class="row-link truncate font-medium" href="@line.Href" title="@line.Name"><UserText Text="@line.Name"/></a>
+                        @Badges(row)
+                    </span>
+                    <span class="item-cell">@Fact(row)</span>
+                    <span class="item-cell goal-weight-cell">
+                        <span class="cell-words">@Localizer["Weight"]</span>
+                        @if (CanEdit)
+                        {
+                            <GoalWeightField Id="@($"goal-weight-{line.Key}")" Name="@line.Name" Weight="line.Weight" OnSet="weight => WeighAsync(line.Item, weight)"/>
+                        }
+                        else
+                        {
+                            <span class="goal-weight">@line.Weight</span>
+                        }
+                    </span>
+                    @if (CanEdit)
+                    {
+                        <span class="item-cell is-tool row-tools">
+                            <ActionButton Id="@($"disconnect-{line.Key}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
+                                          AriaLabel="@Localizer["RemoveFromGoal", line.Name.Isolated()]" OnClick="() => DisconnectAsync(line.Item)"/>
+                        </span>
+                    }
+                </ItemTemplate>
+            </ItemTable>
+        }
+    </ChildContent>
+</PageSection>
+
+@code {
+    private IReadOnlyList<GoalItemChoice>? _choices;
+    private GoalItemKind _choosing;
+
+    /// <summary>The section's element id, which its list's id starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>The id of the goal the items are connected to.</summary>
+    [Parameter, EditorRequired]
+    public long GoalId { get; set; }
+
+    /// <summary>The items connected, in the order they are listed.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TRow> Rows { get; set; } = [];
+
+    /// <summary>What every kind of row says of its item.</summary>
+    [Parameter, EditorRequired]
+    public Func<TRow, GoalItemLine> LineOf { get; set; } = null!;
+
+    /// <summary>What follows an item's name.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<TRow> Badges { get; set; } = null!;
+
+    /// <summary>The words above <see cref="Fact" />.</summary>
+    [Parameter, EditorRequired]
+    public string FactName { get; set; } = string.Empty;
+
+    /// <summary>What the column between an item's name and its weight says.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<TRow> Fact { get; set; } = null!;
+
+    /// <summary>The kinds of item that may be connected here.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<GoalItemKind> Kinds { get; set; } = [];
+
+    /// <summary>The words shown when nothing is connected; null for no table then.</summary>
+    [Parameter]
+    public string? EmptyText { get; set; }
+
+    /// <summary>What stands above the items; nothing when null.</summary>
+    [Parameter]
+    public RenderFragment? Notice { get; set; }
+
+    /// <summary>Whether the reader may connect, disconnect and weigh items.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    private IReadOnlyList<ItemColumn> Columns => [new(Localizer["Name"]), new(FactName), new(Localizer["Weight"]), .. CanEdit ? [new ItemColumn(string.Empty, "is-tool")] : Array.Empty<ItemColumn>()];
+
+    private bool IsReading => _choices is null && Refusal is null;
+
+    private IReadOnlyList<long?> ChoiceIds => (_choices ?? []).Select(choice => (long?)choice.Id).ToList();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
+        _choices = await Connections.GetChoicesAsync(GoalId, _choosing, cancellationToken);
+
+    /// <summary>Reads what of <paramref name="kind" /> may be connected.</summary>
+    private Task ReadChoicesAsync(GoalItemKind kind)
+    {
+        _choosing = kind;
+        _choices = null;
+        return LoadAsync();
+    }
+
+    private GoalItemChoice? ChoiceOf(long? itemId) => _choices?.FirstOrDefault(choice => choice.Id == itemId);
+
+    private Task ConnectAsync(GoalItem item) =>
+        ActAsync(() => Connections.ConnectAsync(new GoalItemForm { GoalId = GoalId, Kind = item.Kind, ItemId = item.Id }, CancellationToken.None), shouldReload: false);
+
+    private Task DisconnectAsync(GoalItem item) =>
+        ActAsync(() => Connections.DisconnectAsync(new GoalItemForm { GoalId = GoalId, Kind = item.Kind, ItemId = item.Id }, CancellationToken.None), shouldReload: false);
+
+    private Task WeighAsync(GoalItem item, int weight) =>
+        ActAsync(() => Connections.SetWeightAsync(new GoalItemWeightForm { GoalId = GoalId, Kind = item.Kind, ItemId = item.Id, Weight = weight }, CancellationToken.None), shouldReload: false);
+}

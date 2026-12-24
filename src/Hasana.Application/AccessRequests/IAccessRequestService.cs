@@ -16,9 +16,12 @@ public interface IAccessRequestService
     /// </summary>
     Task<IReadOnlyList<HiddenItemRow>> GetHiddenItemsAsync(long portfolioId, CancellationToken cancellationToken);
 
+    /// <summary>As <see cref="GetHiddenItemsAsync" />, for the items connected to a goal; refuses with <see cref="Refusal.UnknownGoal" />.</summary>
+    Task<IReadOnlyList<HiddenItemRow>> GetHiddenGoalItemsAsync(long goalId, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Asks for access to a project or portfolio the caller may not read, telling the owning team's lead and Dispatchers in Team intake; refuses with <see cref="Refusal.UnknownProject" />
-    ///     or <see cref="Refusal.UnknownPortfolio" /> alike when it does not exist or no portfolio the caller may read lists it, with <see cref="Refusal.AccessNotNeeded" /> when the
+    ///     or <see cref="Refusal.UnknownPortfolio" /> alike when it does not exist or no portfolio or goal the caller may read lists it, with <see cref="Refusal.AccessNotNeeded" /> when the
     ///     caller may read it, and with <see cref="Refusal.AccessRequestAlreadyOpen" /> while the caller's earlier request for it is open.
     /// </summary>
     Task RequestAsync(AccessRequestForm form, CancellationToken cancellationToken);

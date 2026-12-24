@@ -1,3 +1,4 @@
+using Hasana.Application.AccessRequests;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
@@ -84,9 +85,9 @@ internal sealed class PortfolioFieldService(HasanaDbContext db, IVisibility visi
     /// </summary>
     private async Task<PortfolioItem> FindReadableItemAsync(PortfolioField field, long itemId, CancellationToken cancellationToken)
     {
-        IQueryable<PortfolioItem> hidden = access.HiddenItemsOf(field.PortfolioId, await visibility.GetScopeAsync(cancellationToken));
+        IQueryable<HiddenListing> hidden = access.HiddenItemsOf(field.PortfolioId, await visibility.GetScopeAsync(cancellationToken));
         return await db.PortfolioItems.Include(item => item.Values.Where(value => value.PortfolioFieldId == field.Id))
-                   .Where(item => item.PortfolioId == field.PortfolioId && !hidden.Any(other => other.Id == item.Id))
+                   .Where(item => item.PortfolioId == field.PortfolioId && !hidden.Any(listing => listing.Id == item.Id))
                    .SingleOrDefaultAsync(item => item.Id == itemId, cancellationToken)
                ?? throw new RefusedException(Refusal.PortfolioItemNotListed);
     }

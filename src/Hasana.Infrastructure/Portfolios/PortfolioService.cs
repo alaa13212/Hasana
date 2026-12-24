@@ -179,11 +179,14 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
         });
 
     /// <summary>
-    ///     The portfolio with <paramref name="portfolioId" />, tracked with its items and the items listing it, whose deletion beside it reaches the Overviews of the
-    ///     projects it lists and the pages of the portfolios listing it.
+    ///     The portfolio with <paramref name="portfolioId" />, tracked with its items, the items listing it and its connections to goals, whose deletion beside it
+    ///     reaches the Overviews of the projects it lists and the pages of the portfolios and goals listing it.
     /// </summary>
-    private Task<Portfolio> ReadWithItemsAsync(long portfolioId, CancellationToken cancellationToken) =>
-        db.Portfolios.Include(portfolio => portfolio.Items).Include(portfolio => portfolio.Listings).SingleAsync(portfolio => portfolio.Id == portfolioId, cancellationToken);
+    private async Task<Portfolio> ReadWithItemsAsync(long portfolioId, CancellationToken cancellationToken)
+    {
+        await db.GoalConnections.Where(connection => connection.PortfolioId == portfolioId).LoadAsync(cancellationToken);
+        return await db.Portfolios.Include(portfolio => portfolio.Items).Include(portfolio => portfolio.Listings).SingleAsync(portfolio => portfolio.Id == portfolioId, cancellationToken);
+    }
 
     /// <summary>The ids of the items of one kind a change adds and removes, an id both added and removed being added.</summary>
     private sealed record ItemChange(IReadOnlyList<long> Added, IReadOnlyList<long> Removed)

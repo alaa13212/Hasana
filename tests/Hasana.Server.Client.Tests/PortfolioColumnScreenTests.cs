@@ -138,6 +138,23 @@ public sealed class PortfolioColumnScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void A_number_typed_in_Arabic_digits_is_saved_and_shows_in_Western_digits(string code)
+    {
+        UseLanguage(code);
+        PortfolioDetail portfolio = AnswerFields(canEdit: true);
+        IRenderedComponent<PortfolioPage> page = Show();
+        Answer(WithValue(portfolio, AnswerOf(BUDGET, "3")));
+
+        page.Find(ValueOf(LAUNCH_ITEM, BUDGET)).Input("٣");
+        page.Find(ValueOf(LAUNCH_ITEM, BUDGET)).Change("٣");
+
+        Assert.Equal(3m, Assert.Single(SentValues()).Number);
+        Assert.Equal("3", page.Find(ValueOf(LAUNCH_ITEM, BUDGET)).GetAttribute("value"));
+    }
+
+    [Theory]
     [InlineData("en", "1e30", "This number can't be saved, so the saved value is unchanged. Use a number such as 1250.5.")]
     [InlineData("ar", "12-", "لا يمكن حفظ هذا الرقم، فبقيت القيمة المحفوظة كما هي. استخدم رقمًا مثل 1250.5.")]
     public void A_number_that_cannot_be_read_is_refused_and_leaves_the_saved_one(string code, string typed, string why)

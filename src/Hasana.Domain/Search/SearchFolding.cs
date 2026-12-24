@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Hasana.Domain.Extensions;
 
 namespace Hasana.Domain.Search;
 
@@ -8,9 +9,6 @@ public static class SearchFolding
 {
     private const int MIN_ARTICLE_STEM_LENGTH = 2;
     private const int MIN_STEM_LENGTH = 3;
-    private const int ARABIC_INDIC_ZERO = 0x0660;
-    private const int EASTERN_ARABIC_INDIC_ZERO = 0x06F0;
-    private const int DIGIT_COUNT = 10;
     private const char ARABIC_BLOCK_START = '؀';
     private const char ARABIC_BLOCK_END = 'ۿ';
     private const string ARTICLE = "ال";
@@ -34,17 +32,10 @@ public static class SearchFolding
     {
         StringBuilder folded = new(text.ToLowerInvariant());
         for (int index = 0; index < folded.Length; index++)
-            folded[index] = FoldDigit(folded[index]);
+            folded[index] = folded[index].ToWesternDigit();
 
         return folded.ToString();
     }
-
-    private static char FoldDigit(char character) => character switch
-    {
-        >= (char)ARABIC_INDIC_ZERO and < (char)(ARABIC_INDIC_ZERO + DIGIT_COUNT) => (char)('0' + (character - ARABIC_INDIC_ZERO)),
-        >= (char)EASTERN_ARABIC_INDIC_ZERO and < (char)(EASTERN_ARABIC_INDIC_ZERO + DIGIT_COUNT) => (char)('0' + (character - EASTERN_ARABIC_INDIC_ZERO)),
-        _ => character,
-    };
 
     private static IEnumerable<string> Words(string folded)
     {

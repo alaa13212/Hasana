@@ -7230,6 +7230,117 @@
   <data name="RefusalInvalidGoalYearStartMonth" xml:space="preserve">
     <value>اختر شهرًا من الأشهر الاثني عشر.</value>
   </data>
+  <data name="SubGoals" xml:space="preserve">
+    <value>الأهداف الفرعية</value>
+  </data>
+  <data name="ParentGoals" xml:space="preserve">
+    <value>الأهداف الأعلى</value>
+  </data>
+  <data name="ConnectedWork" xml:space="preserve">
+    <value>العمل المرتبط</value>
+  </data>
+  <data name="NoSubGoals" xml:space="preserve">
+    <value>لا أهداف فرعية بعد.</value>
+  </data>
+  <data name="NoConnectedWork" xml:space="preserve">
+    <value>لا مشاريع ولا محافظ مرتبطة بعد.</value>
+  </data>
+  <data name="ConnectToGoalGoal" xml:space="preserve">
+    <value>إضافة هدف فرعي</value>
+  </data>
+  <data name="ConnectToGoalProject" xml:space="preserve">
+    <value>ربط مشروع</value>
+  </data>
+  <data name="ConnectToGoalPortfolio" xml:space="preserve">
+    <value>ربط محفظة</value>
+  </data>
+  <data name="FindToConnectGoal" xml:space="preserve">
+    <value>ابحث عن هدف</value>
+  </data>
+  <data name="FindToConnectProject" xml:space="preserve">
+    <value>ابحث عن مشروع</value>
+  </data>
+  <data name="FindToConnectPortfolio" xml:space="preserve">
+    <value>ابحث عن محفظة</value>
+  </data>
+  <data name="NothingToConnect" xml:space="preserve">
+    <value>لم يبق ما يمكن إضافته.</value>
+  </data>
+  <data name="Weight" xml:space="preserve">
+    <value>الوزن</value>
+  </data>
+  <data name="WeightOf" xml:space="preserve">
+    <value>وزن {0}</value>
+  </data>
+  <data name="RemoveFromGoal" xml:space="preserve">
+    <value>إزالة {0} من الهدف</value>
+  </data>
+  <data name="GoalActivityItemConnectedGoal" xml:space="preserve">
+    <value>أضاف الهدف الفرعي «{0}»</value>
+  </data>
+  <data name="GoalActivityItemConnectedGoalUnnamed" xml:space="preserve">
+    <value>أضاف هدفًا فرعيًا</value>
+  </data>
+  <data name="GoalActivityItemConnectedProject" xml:space="preserve">
+    <value>ربط المشروع «{0}»</value>
+  </data>
+  <data name="GoalActivityItemConnectedProjectUnnamed" xml:space="preserve">
+    <value>ربط مشروعًا</value>
+  </data>
+  <data name="GoalActivityItemConnectedPortfolio" xml:space="preserve">
+    <value>ربط المحفظة «{0}»</value>
+  </data>
+  <data name="GoalActivityItemConnectedPortfolioUnnamed" xml:space="preserve">
+    <value>ربط محفظة</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedGoal" xml:space="preserve">
+    <value>أزال الهدف الفرعي «{0}»</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedGoalUnnamed" xml:space="preserve">
+    <value>أزال هدفًا فرعيًا</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedProject" xml:space="preserve">
+    <value>ألغى ربط المشروع «{0}»</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedProjectUnnamed" xml:space="preserve">
+    <value>ألغى ربط مشروع</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedPortfolio" xml:space="preserve">
+    <value>ألغى ربط المحفظة «{0}»</value>
+  </data>
+  <data name="GoalActivityItemDisconnectedPortfolioUnnamed" xml:space="preserve">
+    <value>ألغى ربط محفظة</value>
+  </data>
+  <data name="GoalActivityItemReweightedGoal" xml:space="preserve">
+    <value>غيّر وزن الهدف الفرعي «{0}» من {1} إلى {2}</value>
+  </data>
+  <data name="GoalActivityItemReweightedGoalUnnamed" xml:space="preserve">
+    <value>غيّر وزن هدف فرعي من {0} إلى {1}</value>
+  </data>
+  <data name="GoalActivityItemReweightedProject" xml:space="preserve">
+    <value>غيّر وزن المشروع «{0}» من {1} إلى {2}</value>
+  </data>
+  <data name="GoalActivityItemReweightedProjectUnnamed" xml:space="preserve">
+    <value>غيّر وزن مشروع من {0} إلى {1}</value>
+  </data>
+  <data name="GoalActivityItemReweightedPortfolio" xml:space="preserve">
+    <value>غيّر وزن المحفظة «{0}» من {1} إلى {2}</value>
+  </data>
+  <data name="GoalActivityItemReweightedPortfolioUnnamed" xml:space="preserve">
+    <value>غيّر وزن محفظة من {0} إلى {1}</value>
+  </data>
+  <data name="RefusalUnknownGoalItemKind" xml:space="preserve">
+    <value>لا يُربط بالهدف إلا الأهداف والمشاريع والمحافظ.</value>
+  </data>
+  <data name="RefusalGoalCycle" xml:space="preserve">
+    <value>لا يمكن أن يندرج الهدف تحت نفسه، مباشرة أو عبر الأهداف التي تحته.</value>
+  </data>
+  <data name="RefusalGoalItemNotConnected" xml:space="preserve">
+    <value>لم يعد هذا مرتبطًا بالهدف.</value>
+  </data>
+  <data name="RefusalInvalidGoalWeight" xml:space="preserve">
+    <value>الوزن عدد صحيح من 1 إلى 100.</value>
+  </data>
   <data name="GoalYearName" xml:space="preserve">
     <value>{0:yyyy}</value>
   </data>

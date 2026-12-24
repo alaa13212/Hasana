@@ -35,14 +35,17 @@ internal sealed class SaveReach
 
     public HashSet<long> DeactivationIds { get; } = new();
 
-    /// <summary>The projects whose readers or rows changed or that posted a Status update, which reach the portfolios listing them and the portfolios above those.</summary>
+    /// <summary>The projects whose readers or rows changed or that posted a Status update, which reach the portfolios listing them, the portfolios above those and the goals they are connected to.</summary>
     public HashSet<long> ListedProjectIds { get; } = new();
 
-    /// <summary>The portfolios whose name, visibility or readers changed, which reach the Overviews of the projects they list.</summary>
+    /// <summary>The portfolios whose name, visibility or readers changed, which reach the Overviews of the projects they list and the goals they are connected to.</summary>
     public HashSet<long> ListingPortfolioIds { get; } = new();
 
-    /// <summary>The portfolios whose items changed or that an Access request asks for, which reach their pages and the pages of the portfolios above them.</summary>
+    /// <summary>The portfolios whose items changed or that an Access request asks for, which reach their pages, the pages of the portfolios above them and the goals they are connected to.</summary>
     public HashSet<long> ShownPortfolioIds { get; } = new();
+
+    /// <summary>The goals that changed, which reach the pages of the goals above and under them.</summary>
+    public HashSet<long> ConnectedGoalIds { get; } = new();
 
     /// <summary>Whether the save changed a Number field, which reaches every Workload.</summary>
     public bool IsEveryWorkloadReached { get; set; }

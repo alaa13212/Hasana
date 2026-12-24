@@ -58,6 +58,7 @@ internal static class EntityReach
         On<PortfolioFieldValue>((value, reach) => AddPortfolio(value.PortfolioField, reach)),
         On<PortfolioItem>(AddPortfolioItem),
         On<Goal>(AddGoal),
+        On<GoalConnection>(AddGoalConnection),
         On<GoalActivity>((entry, reach) => reach.Add(LiveItemKind.Goal, entry.GoalId)),
         On<AccessRequest>(AddAccessRequest),
         On<RecordedDecision>(AddRecordedDecision),
@@ -229,6 +230,14 @@ internal static class EntityReach
     {
         reach.Items.Add(LiveItem.GoalList);
         reach.Add(LiveItemKind.Goal, goal.Id);
+        reach.ConnectedGoalIds.Add(goal.Id);
+    }
+
+    private static void AddGoalConnection(GoalConnection connection, SaveReach reach)
+    {
+        reach.Add(LiveItemKind.Goal, connection.GoalId);
+        if (connection.SubgoalId is { } subgoalId)
+            reach.Add(LiveItemKind.Goal, subgoalId);
     }
 
     private static void AddAccessRequest(AccessRequest request, SaveReach reach)
