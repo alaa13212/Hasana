@@ -76,7 +76,7 @@
             </div>
             @if (column.CanDrop && Detail.CanEdit)
             {
-                <QuickAdd ProjectId="Detail.Id" SectionId="column.SectionId" OnAdded="OnChanged"/>
+                <QuickAdd ProjectId="Detail.Id" SectionId="column.SectionId" SectionName="@column.Name" OnAdded="OnChanged" OnOpen="OnOpen"/>
             }
         </section>
     };

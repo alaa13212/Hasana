@@ -1,6 +1,7 @@
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Application.Templates;
 using Hasana.Application.Views;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
@@ -55,6 +56,6 @@ internal static class TemplateAnswers
         Portfolios = [DefaultServerAnswers.PORTFOLIOS[0]],
         PrivatePortfolioCount = 1,
         CanChange = true,
-        LastChange = new ProjectTemplateChange("Sara", CHANGED, false),
+        LastChange = new TemplateChange("Sara", CHANGED, false),
     };
 }

@@ -1,5 +1,6 @@
 using Hasana.Application.Portfolios;
 using Hasana.Application.Tasks;
+using Hasana.Application.Templates;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Visibility;
@@ -58,7 +59,7 @@ public sealed record ProjectTemplateDetail
     public required bool CanChange { get; init; }
 
     /// <summary>Who changed the template last; null for a caller who may not change it.</summary>
-    public required ProjectTemplateChange? LastChange { get; init; }
+    public required TemplateChange? LastChange { get; init; }
 
     /// <summary>The detail of <paramref name="template" />, whose team, sections, fields, maker and last changer are loaded.</summary>
     public static ProjectTemplateDetail From(ProjectTemplate template, ProjectTemplateReadout readout) => new()
@@ -83,6 +84,6 @@ public sealed record ProjectTemplateDetail
         Portfolios = readout.Portfolios,
         PrivatePortfolioCount = readout.PrivatePortfolioCount,
         CanChange = readout.CanChange,
-        LastChange = readout.CanChange ? ProjectTemplateChange.From(template) : null,
+        LastChange = readout.CanChange ? TemplateChange.From(template) : null,
     };
 }

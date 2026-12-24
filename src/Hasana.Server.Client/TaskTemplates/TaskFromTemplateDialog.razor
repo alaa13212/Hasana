@@ -1,0 +1,67 @@
+@using Hasana.Application.TaskTemplates
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
+@inject ITaskTemplateService Templates
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_template is { } template)
+{
+    <FormDialog TModel="TaskFromTemplateForm" Id="@Id" IsOpenedElsewhere="true" Title="@Localizer["NewTaskFrom", template.Name.Isolated()]" SubmitText="@Localizer["AddProjectTask"]"
+                Model="_form" Send="MakeAsync" OnAccepted="ShowMadeAsync">
+        <TextField Id="@NameId" Label="@Localizer["TaskName"]" MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
+    </FormDialog>
+}
+
+@code {
+    private TaskFromTemplateForm _form = new();
+    private TaskTemplateSummary? _template;
+    private bool _isOpening;
+    private long _madeId;
+
+    /// <summary>The dialog's element id, which the ids of its parts start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The id of the section the task goes in; null for no section.</summary>
+    [Parameter]
+    public long? SectionId { get; set; }
+
+    /// <summary>Runs once the task is made, before <see cref="OnOpen" />.</summary>
+    [Parameter]
+    public EventCallback OnAdded { get; set; }
+
+    /// <summary>Runs with the id of the task made, to open it.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    private string NameId => $"{Id}-name";
+
+    /// <summary>Opens the dialog for a task from <paramref name="template" />, its name filled in and selected.</summary>
+    public void Open(TaskTemplateSummary template)
+    {
+        _template = template;
+        _form = new TaskFromTemplateForm { TemplateId = template.Id, Name = template.TaskName, SectionId = SectionId };
+        _isOpening = true;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isOpening)
+            return;
+
+        _isOpening = false;
+        await Elements.ShowDialogAsync(Id);
+        await Elements.SelectTextAsync(NameId);
+    }
+
+    private async Task MakeAsync(TaskFromTemplateForm form) => _madeId = await Templates.CreateTaskAsync(form, CancellationToken.None);
+
+    private async Task ShowMadeAsync()
+    {
+        await OnAdded.InvokeAsync();
+        await OnOpen.InvokeAsync(_madeId);
+    }
+}

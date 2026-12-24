@@ -122,8 +122,23 @@ internal sealed class TaskHands(
         return result;
     }
 
-    public Task LandAsync(TaskItem task, long teamId, CancellationToken cancellationToken) =>
-        ApplyIntakeArrivalAsync(task, new IntakeArrival(new AssignmentPlacement(teamId)), cancellationToken);
+    public async Task<AssignmentPlacement> PlaceNewAsync(AssigneeWish wish, CancellationToken cancellationToken)
+    {
+        await db.HoldPersonSharedAsync(wish.PersonId, cancellationToken);
+        bool isActive = await db.People.AnyAsync(person => person.Id == wish.PersonId && person.DeactivatedAt == null, cancellationToken);
+        List<TeamMembership> seats = isActive ? await ReadSeatsAsync(wish, cancellationToken) : [];
+        if (await MayAssignAsync(wish.TaskTeamId, cancellationToken) && await FindAssignableSeatAsync(seats, cancellationToken) is { } assignable)
+            return new AssignmentPlacement(assignable.TeamId, wish.PersonId);
+
+        return seats.FirstOrDefault(seat => seat.Role != TeamRole.Guest) is { } receiving
+            ? new AssignmentPlacement(receiving.TeamId, SuggestedAssigneeId: wish.PersonId)
+            : new AssignmentPlacement(wish.NamedTeamId ?? wish.TaskTeamId);
+    }
+
+    public Task GiveNewAsync(TaskItem task, AssignmentPlacement placement, CancellationToken cancellationToken) =>
+        placement.AssigneeId is null
+            ? ApplyIntakeArrivalAsync(task, new IntakeArrival(placement), cancellationToken)
+            : ApplyDirectAssignmentAsync(task, new DirectAssignment(placement, null, false), cancellationToken);
 
     public Task ChangeAsync(TaskHandIntentionBase intention, CancellationToken cancellationToken) =>
         intention switch
@@ -443,7 +458,7 @@ internal sealed class TaskHands(
             throw new RefusedException(Refusal.AssignmentNotAllowed);
 
         if (form.PersonId is { } personId)
-            return await PlacePersonAsync(new Wanted(teamId, personId, form.TeamId), cancellationToken);
+            return await PlacePersonAsync(new AssigneeWish(teamId, personId, form.TeamId), cancellationToken);
 
         if (form.TeamId is not { } destination)
             throw new RefusedException(Refusal.UnknownPerson);
@@ -452,27 +467,41 @@ internal sealed class TaskHands(
         return new AssignmentPlacement(destination);
     }
 
-    private async Task<AssignmentPlacement> PlacePersonAsync(Wanted wanted, CancellationToken cancellationToken)
+    private async Task<AssignmentPlacement> PlacePersonAsync(AssigneeWish wanted, CancellationToken cancellationToken)
     {
         await db.HoldPersonSharedAsync(wanted.PersonId, cancellationToken);
         if (!await db.People.AnyAsync(person => person.Id == wanted.PersonId && person.DeactivatedAt == null, cancellationToken))
             throw new RefusedException(Refusal.UnknownPerson);
 
-        IQueryable<TeamMembership> theirs = db.TeamMemberships.AsNoTracking()
-            .Where(membership => membership.PersonId == wanted.PersonId && (wanted.NamedTeamId == null || membership.TeamId == wanted.NamedTeamId));
-        List<TeamMembership> seats = await InPlacingOrder(theirs, wanted.TaskTeamId).ToListAsync(cancellationToken);
-        foreach (TeamMembership seat in seats)
-        {
-            AssignmentAttempt attempt = await AttemptAsync(seat.TeamId, seat.Role, cancellationToken);
-            if (AssignmentRule.Check(attempt) is null)
-                return new AssignmentPlacement(seat.TeamId, wanted.PersonId);
-        }
+        List<TeamMembership> seats = await ReadSeatsAsync(wanted, cancellationToken);
+        if (await FindAssignableSeatAsync(seats, cancellationToken) is { } assignable)
+            return new AssignmentPlacement(assignable.TeamId, wanted.PersonId);
 
         TeamMembership? receiving = seats.FirstOrDefault(seat => seat.Role != TeamRole.Guest);
         if (receiving is not null)
             return new AssignmentPlacement(receiving.TeamId, SuggestedAssigneeId: wanted.PersonId);
 
         throw new RefusedException(seats.Count > 0 ? Refusal.GuestCannotBeAssigned : Refusal.AssigneeNotInTeam);
+    }
+
+    /// <summary>The seats of the person <paramref name="wish" /> names, in the team named with them or in every team, in placing order.</summary>
+    private Task<List<TeamMembership>> ReadSeatsAsync(AssigneeWish wish, CancellationToken cancellationToken)
+    {
+        IQueryable<TeamMembership> theirs = db.TeamMemberships.AsNoTracking()
+            .Where(membership => membership.PersonId == wish.PersonId && (wish.NamedTeamId == null || membership.TeamId == wish.NamedTeamId));
+        return InPlacingOrder(theirs, wish.TaskTeamId).ToListAsync(cancellationToken);
+    }
+
+    /// <summary>The first of <paramref name="seats" /> in which the Actor may assign its person; null for none.</summary>
+    private async Task<TeamMembership?> FindAssignableSeatAsync(IReadOnlyList<TeamMembership> seats, CancellationToken cancellationToken)
+    {
+        foreach (TeamMembership seat in seats)
+        {
+            if (AssignmentRule.Check(await AttemptAsync(seat.TeamId, seat.Role, cancellationToken)) is null)
+                return seat;
+        }
+
+        return null;
     }
 
     private async Task<AssignmentPlacement> KeepWaitingUnlessTriagedAsync(TaskItem task, AssignmentPlacement placement, CancellationToken cancellationToken)
@@ -571,7 +600,4 @@ internal sealed class TaskHands(
 
     /// <summary>A team placement with the trace recording what an undoable assignment changes.</summary>
     private readonly record struct IntakeArrival(AssignmentPlacement Placement, AssignmentTrace? Trace = null);
-
-    /// <summary>The person asked for on a task of a team, and the team of theirs named with them, if any.</summary>
-    private readonly record struct Wanted(long TaskTeamId, long PersonId, long? NamedTeamId);
 }

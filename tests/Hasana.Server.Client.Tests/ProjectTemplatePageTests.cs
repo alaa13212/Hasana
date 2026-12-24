@@ -3,6 +3,7 @@ using Hasana.Application.People;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
+using Hasana.Application.Templates;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
@@ -392,7 +393,7 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
     /// <summary>Has Omar save the template as <paramref name="version" /> while the page holds an earlier one.</summary>
     private void SaveMeanwhile(int version)
     {
-        _template = _template with { Version = version, Name = "Theirs", LastChange = new ProjectTemplateChange("Omar", TemplateAnswers.CHANGED, false) };
+        _template = _template with { Version = version, Name = "Theirs", LastChange = new TemplateChange("Omar", TemplateAnswers.CHANGED, false) };
         Server.Refuse<IProjectTemplateService>(service => service.ChangeTemplateAsync(default!, default), Refusal.ProjectTemplateSavedMeanwhile);
     }
 }

@@ -11,4 +11,9 @@ internal interface INewTasks
     ///     <see cref="Refusal.UnknownSection" />.
     /// </summary>
     Task<TaskItem> AddAsync(NewTask wanted, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Adds the subtask <paramref name="wanted" /> under its parent within the open change, which saves it, recording it in its own history alone.
+    /// </summary>
+    TaskItem AddSubtask(NewSubtask wanted);
 }

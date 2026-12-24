@@ -7,6 +7,7 @@
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.TaskTemplates
 @using Hasana.Server.Client.Timelines
 @using Hasana.Server.Client.Undo
 @inject IDependencyService Dependencies
@@ -23,10 +24,7 @@
     <div class="view-toolbar timeline-tools">
         @if (Detail.CanEdit)
         {
-            <ActionButton Id="@ADD_ID" Class="btn-primary btn-sm" Text="@Localizer["AddProjectTask"]" OnClick="BeginAdd">
-                <Icon Name="IconName.Plus" Class="size-4"/>
-                @Localizer["AddProjectTask"]
-            </ActionButton>
+            <AddTaskButton Id="@ADD_ID" ProjectId="Detail.Id" OnClick="BeginAdd" OnAdded="OnChanged" OnOpen="OnOpen"/>
         }
         <ChoiceChips TValue="TimelineZoom" Id="timeline-zoom" Class="is-segmented" Label="@Localizer["TimelineZoom"]" Items="ZOOMS" ItemText="Localizer.Name" IsPicked="zoom => zoom == _zoom" ValueChanged="ZoomTo"/>
         <ActionButton Id="timeline-today" Class="btn-ghost btn-sm" Text="@Localizer["Today"]" OnClick="ShowTodayAsync"/>
@@ -43,7 +41,7 @@
     @if (_isAdding)
     {
         <div id="timeline-add" @onkeydown="LeaveAddingAsync">
-            <QuickAdd ProjectId="Detail.Id" SectionId="AddSectionId" OnAdded="ShowAddedAsync"/>
+            <QuickAdd ProjectId="Detail.Id" SectionId="AddSectionId" OnAdded="ShowAddedAsync" OnOpen="OnOpen"/>
         </div>
     }
     <div id="timeline" class="timeline">

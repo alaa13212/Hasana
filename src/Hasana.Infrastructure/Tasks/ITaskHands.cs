@@ -35,8 +35,15 @@ internal interface ITaskHands
     /// <summary>Assigns the task as <paramref name="form" /> asks, optionally sharing <paramref name="sharedTicket" /> with a Date change made in the same move.</summary>
     Task<AssignmentChangeResult> AssignAsync(AssignTaskForm form, DateChangeTicket? sharedTicket, CancellationToken cancellationToken);
 
-    /// <summary>Lands <paramref name="task" />, new, open and saved with nobody assigned, in the Intake of the team with <paramref name="teamId" />, the caller its Requester.</summary>
-    Task LandAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
+    /// <summary>
+    ///     Where a new task of a project goes that <paramref name="wish" /> wants done by a person: to the person when the caller may assign them, else to their team's Intake
+    ///     with them as Suggested assignee. When they are deactivated or no member of the team named with them, or of any when none is, it goes to that team's Intake, or to
+    ///     that of the project's team, with nobody suggested.
+    /// </summary>
+    Task<AssignmentPlacement> PlaceNewAsync(AssigneeWish wish, CancellationToken cancellationToken);
+
+    /// <summary>Gives <paramref name="task" />, new, open and saved with nobody assigned, to where <paramref name="placement" /> says; landing in Intake makes the caller its Requester.</summary>
+    Task GiveNewAsync(TaskItem task, AssignmentPlacement placement, CancellationToken cancellationToken);
 
     /// <summary>Executes <paramref name="intention" />, checking rights, closed-task rules, Intake, Request chain, Followers, Activity history and Notices.</summary>
     Task ChangeAsync(TaskHandIntentionBase intention, CancellationToken cancellationToken);

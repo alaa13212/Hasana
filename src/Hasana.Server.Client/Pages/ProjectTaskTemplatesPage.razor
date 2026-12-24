@@ -1,0 +1,69 @@
+@attribute [Route(ProjectTaskTemplatesPage.ROUTE)]
+@inherits LoadOnParametersComponentBase
+@using Hasana.Application.Projects
+@using Hasana.Application.TaskTemplates
+@using Hasana.Domain.Names
+@using Hasana.Server.Client.TaskTemplates
+@inject ITaskTemplateService Templates
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+@if (IsMissing || _list is not { } list || list.Project.Id != ProjectId)
+{
+    <PageInWaiting Refusal="Refusal"/>
+}
+else
+{
+    <div class="update-page">
+        <PageHeading Text="@Localizer["TaskTemplates"]" Crumbs="Crumbs(list.Project)">
+            <Facts>
+                <p id="task-templates-hint">@Localizer["TaskTemplatesHint"]</p>
+            </Facts>
+        </PageHeading>
+
+        @if (list.CanChange)
+        {
+            <div class="view-toolbar">
+                <FormDialog Id="create-task-template" Title="@Localizer["CreateTaskTemplate"]" Model="_newTemplate" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnAccepted="OpenCreated">
+                    <TextField Id="new-task-template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newTemplate.Name"/>
+                </FormDialog>
+            </div>
+        }
+
+        <ItemList TItem="TaskTemplateSummary" Id="task-templates" Label="@Localizer["TaskTemplates"]" Items="list.Templates" ItemKey="template => template.Id" ItemClass="@(_ => "row-linked")"
+                  EmptyText="@Localizer["NoTaskTemplates"]">
+            <ItemTemplate Context="template">
+                <TaskTemplateRow Template="template" ProjectId="ProjectId"/>
+            </ItemTemplate>
+        </ItemList>
+    </div>
+}
+
+@code {
+    /// <summary>Where a project's Task templates are listed.</summary>
+    public const string ROUTE = "/projects/{ProjectId:long}/" + ProjectLink.TASK_TEMPLATES_SEGMENT;
+
+    private ProjectTaskTemplates? _list;
+    private NewTaskTemplateForm _newTemplate = new();
+    private long _createdId;
+
+    /// <summary>The id of the project whose Task templates the page lists.</summary>
+    [Parameter]
+    public long ProjectId { get; set; }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _list = await Templates.GetTemplatesAsync(ProjectId, cancellationToken);
+        _newTemplate = new NewTaskTemplateForm { ProjectId = ProjectId };
+    }
+
+    private IReadOnlyList<Crumb> Crumbs(TaskTemplateProject project) =>
+    [
+        new(ProjectsPage.ROUTE, Localizer["Projects"], IsTyped: false),
+        new(ProjectLink.PathOf(project.Id), project.Name, IsTyped: true),
+    ];
+
+    private async Task CreateAsync(NewTaskTemplateForm form) => _createdId = await Templates.CreateTemplateAsync(form, CancellationToken.None);
+
+    private void OpenCreated() => Navigation.NavigateTo(ProjectLink.TaskTemplatePathOf(ProjectId, _createdId));
+}

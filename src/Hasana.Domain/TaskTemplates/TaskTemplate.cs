@@ -1,0 +1,31 @@
+using Hasana.Domain.Projects;
+using Hasana.Domain.Templates;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Domain.TaskTemplates;
+
+/// <summary>A task of one project, saved with its subtasks to make new tasks from, to which no task keeps a tie.</summary>
+[Index(nameof(ProjectId))]
+[Index(nameof(CreatedById))]
+[Index(nameof(ChangedById))]
+public sealed class TaskTemplate : TemplateBase, IWorkRecord
+{
+    public const int MAX_PER_PROJECT = 50;
+
+    /// <summary>The most subtasks a template holds, those of every depth together.</summary>
+    public const int MAX_SUBTASKS = 100;
+
+    /// <summary>The most Working days after the day of use that a date of a template falls.</summary>
+    public const int MAX_DAYS_AFTER_USE = 999;
+
+    public long ProjectId { get; set; }
+
+    public Project Project { get; set; } = null!;
+
+    /// <summary>The task the template makes and its subtasks, each after the one it is under, by <see cref="TaskTemplateTask.Position" />.</summary>
+    public List<TaskTemplateTask> Tasks { get; set; } = new();
+
+    /// <summary>Whether <paramref name="depths" /> are those of one task followed by its subtasks, none deeper than one step under the one before it.</summary>
+    public static bool IsOutline(IReadOnlyList<int> depths) =>
+        depths.Count > 0 && depths[0] == 0 && depths.Skip(1).Zip(depths, (depth, before) => depth >= 1 && depth <= before + 1).All(isPlaced => isPlaced);
+}

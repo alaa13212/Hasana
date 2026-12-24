@@ -373,11 +373,11 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         await TellMentionedAsync(notice, task.Description.Mentions().Except(previous.Mentions()).ToList(), cancellationToken);
     }
 
-    public async Task ProduceFormMentionsAsync(TaskItem task, CancellationToken cancellationToken)
+    public async Task ProduceNewTaskMentionsAsync(TaskItem task, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.MentionedYou, ActorId = actor.RequirePersonId(), TaskId = task.Id, At = clock.GetUtcNow() };
-        long[] landedWith = task.AssigneeTeamId is { } teamId ? (await ReadAddressedAsync([teamId], cancellationToken)).Select(row => row.PersonId).ToArray() : [];
-        await DeliverAsync(await MentionDeliveriesAsync(new Mentioning(notice, task.Description.Mentions()), landedWith, cancellationToken), cancellationToken);
+        long[] givenTo = await ReadGivenToAsync(task, cancellationToken);
+        await DeliverAsync(await MentionDeliveriesAsync(new Mentioning(notice, task.Description.Mentions()), givenTo, cancellationToken), cancellationToken);
     }
 
     public async Task ProduceProjectDescriptionMentionsAsync(Project project, string previous, CancellationToken cancellationToken)
@@ -440,6 +440,15 @@ internal sealed class NoticeProducer(HasanaDbContext db, IEnumerable<INoticeChan
         Notice commented = new() { Kind = NoticeKind.CommentedOnStatusUpdate, ActorId = comment.AuthorId, ProjectId = comment.StatusUpdate.ProjectId, At = comment.CreatedAt };
         List<Delivery> mentioned = await MentionDeliveriesAsync(new Mentioning(commented with { Kind = NoticeKind.MentionedInStatusUpdateComment }, comment.Body.Mentions()), author, cancellationToken);
         await DeliverAsync([new Delivery(commented, author), .. mentioned], cancellationToken);
+    }
+
+    /// <summary>The ids of the people told of <paramref name="task" /> being given away: its assignee, or the leads and Dispatchers of the team in whose Intake it waits.</summary>
+    private async Task<long[]> ReadGivenToAsync(TaskItem task, CancellationToken cancellationToken)
+    {
+        if (task.AssigneeId is { } assigneeId)
+            return [assigneeId];
+
+        return task.AssigneeTeamId is { } teamId ? (await ReadAddressedAsync([teamId], cancellationToken)).Select(row => row.PersonId).ToArray() : [];
     }
 
     private async Task TellMentionedAsync(Notice notice, IReadOnlyList<MentionLink> mentions, CancellationToken cancellationToken) =>

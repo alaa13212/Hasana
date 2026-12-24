@@ -9,7 +9,6 @@ using Hasana.Application.Visibility;
 using Hasana.Domain;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
@@ -47,7 +46,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
     {
         MarkdownDocument document = markdown.ParseMarkdown();
         ReaderMentions mentions = await ReadReaderMentionsAsync([document], cancellationToken);
-        return document.RewriteMentions(markdown, (kind, link) => mentions.TextOf(kind, link).EscapeMarkdownLinkText());
+        return document.RewriteMentions(markdown, mentions.EditedTextOf);
     }
 
     public async Task<string> NameForAgentAsync(string markdown, bool isAddressKept, CancellationToken cancellationToken)
@@ -64,6 +63,17 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         MarkdownDocument[] documents = texts.Select(text => text.ParseMarkdown()).ToArray();
         ReaderMentions mentions = await ReadReaderMentionsAsync(documents, cancellationToken);
         return documents.Select(document => document.PlainTextNamed(mentions.TextOf).Trim().CutTo(length)).ToList();
+    }
+
+    public async Task<IReadOnlyList<ShownText>> ShowAllAsync(IReadOnlyList<string> texts, bool canEdit, CancellationToken cancellationToken)
+    {
+        MarkdownDocument[] documents = texts.Select(text => text.ParseMarkdown()).ToArray();
+        ReaderMentions mentions = await ReadReaderMentionsAsync(documents, cancellationToken);
+        return documents.Zip(texts, (document, text) =>
+        {
+            string markdown = canEdit ? document.RewriteMentions(text, mentions.EditedTextOf) : string.Empty;
+            return new ShownText(markdown, document.ToHtml(mentions.Items));
+        }).ToList();
     }
 
     private async Task<ReaderMentions> ReadReaderMentionsAsync(MarkdownDocument[] documents, CancellationToken cancellationToken) =>

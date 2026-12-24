@@ -1,0 +1,31 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="add-task">
+    <ActionButton Id="@Id" Class="btn-primary btn-sm" Text="@Localizer["AddProjectTask"]" LeadingIcon="IconName.Plus" OnClick="OnClick"/>
+    <TaskTemplateMenu Id="@($"{Id}-template")" ProjectId="ProjectId" ButtonIcon="IconName.ChevronDown" ButtonClass="btn-primary" IsStartAligned="true" OnPick="template => _dialog.Open(template)"/>
+</div>
+<TaskFromTemplateDialog @ref="_dialog" Id="@($"{Id}-from-template")" OnAdded="OnAdded" OnOpen="OnOpen"/>
+
+@code {
+    private TaskFromTemplateDialog _dialog = null!;
+
+    /// <summary>The element id of the button that adds a task, which the ids of the template menu and dialog start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The id of the project the task goes in.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>Runs when the person asks to add a task by typing its name.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClick { get; set; }
+
+    /// <summary>Runs once a task was made from a template.</summary>
+    [Parameter]
+    public EventCallback OnAdded { get; set; }
+
+    /// <summary>Runs with the id of the task made from a template, to open it.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+}

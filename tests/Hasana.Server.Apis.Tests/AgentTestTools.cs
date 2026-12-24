@@ -4,6 +4,7 @@ using Hasana.Application.Forms;
 using Hasana.Application.Goals;
 using Hasana.Application.SavedSearches;
 using Hasana.Application.Tasks;
+using Hasana.Application.TaskTemplates;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
 using Microsoft.AspNetCore.Hosting;
@@ -18,7 +19,7 @@ namespace Hasana.Server.Apis.Tests;
 ///     tool call passes.
 /// </summary>
 [McpServerToolType]
-internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments, ISavedSearchService savedSearches, IFormService forms, IGoalService goals)
+internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments, ISavedSearchService savedSearches, IFormService forms, IGoalService goals, ITaskTemplateService taskTemplates)
 {
     /// <summary>Configuration for a server that serves HTTP without running the background workers and has these tools.</summary>
     public static void ConfigureWebOnly(IWebHostBuilder builder)
@@ -70,6 +71,29 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
     [Description("Opens or closes a Form.")]
     public Task SetFormOpenAsync(long formId, bool isOpen, CancellationToken cancellationToken) =>
         forms.SetOpenAsync(new FormOpenForm { FormId = formId, IsOpen = isOpen }, cancellationToken);
+
+    [McpServerTool(Name = "test_make_task_template", ReadOnly = false)]
+    [Description("Makes a Task template in a project.")]
+    public Task<long> MakeTaskTemplateAsync(long projectId, string name, CancellationToken cancellationToken) =>
+        taskTemplates.CreateTemplateAsync(new NewTaskTemplateForm { ProjectId = projectId, Name = name }, cancellationToken);
+
+    [McpServerTool(Name = "test_rename_task_template", ReadOnly = false)]
+    [Description("Renames a Task template.")]
+    public async Task RenameTaskTemplateAsync(long templateId, string name, CancellationToken cancellationToken)
+    {
+        TaskTemplateForm form = TaskTemplateForm.From(await taskTemplates.GetTemplateAsync(templateId, cancellationToken));
+        form.Name = name;
+        await taskTemplates.ChangeTemplateAsync(form, cancellationToken);
+    }
+
+    [McpServerTool(Name = "test_delete_task_template", ReadOnly = false)]
+    [Description("Deletes a Task template.")]
+    public Task DeleteTaskTemplateAsync(long templateId, CancellationToken cancellationToken) => taskTemplates.DeleteTemplateAsync(templateId, cancellationToken);
+
+    [McpServerTool(Name = "test_use_task_template", ReadOnly = false)]
+    [Description("Makes a task from a Task template.")]
+    public Task<long> UseTaskTemplateAsync(long templateId, string name, CancellationToken cancellationToken) =>
+        taskTemplates.CreateTaskAsync(new TaskFromTemplateForm { TemplateId = templateId, Name = name }, cancellationToken);
 
     [McpServerTool(Name = "test_make_goal", ReadOnly = false)]
     [Description("Makes an Organisation goal.")]

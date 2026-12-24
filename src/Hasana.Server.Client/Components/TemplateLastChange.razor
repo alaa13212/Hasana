@@ -1,0 +1,11 @@
+@using Hasana.Application.Templates
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<span id="template-last-change">@Localizer.WithUserText(Change.IsCreation ? "TemplateMadeBy" : "TemplateChangedBy", Change.Name) <RelativeTime At="Change.At"/></span>
+
+@code {
+    /// <summary>Who changed the template last and when.</summary>
+    [Parameter, EditorRequired]
+    public TemplateChange Change { get; set; } = null!;
+}

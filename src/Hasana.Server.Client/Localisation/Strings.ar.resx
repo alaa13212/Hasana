@@ -7494,4 +7494,112 @@
   <data name="NoMoveHereMatchesFilter" xml:space="preserve">
     <value>لا مهمة هنا بانتظارك تطابق عامل التصفية.</value>
   </data>
+  <data name="TaskTemplates" xml:space="preserve">
+    <value>قوالب المهام</value>
+  </data>
+  <data name="TaskTemplatesHint" xml:space="preserve">
+    <value>احفظ مهمة تتكرر مع مهامها الفرعية، ثم أضفها من زر إضافة مهمة أو من أي قسم.</value>
+  </data>
+  <data name="CreateTaskTemplate" xml:space="preserve">
+    <value>إنشاء قالب مهمة</value>
+  </data>
+  <data name="NoTaskTemplates" xml:space="preserve">
+    <value>لا توجد قوالب مهام بعد.</value>
+  </data>
+  <data name="AddFromTemplate" xml:space="preserve">
+    <value>إضافة من قالب</value>
+  </data>
+  <data name="AddFromTemplateTo" xml:space="preserve">
+    <value>إضافة من قالب إلى {0}</value>
+  </data>
+  <data name="NewTaskFrom" xml:space="preserve">
+    <value>مهمة جديدة من {0}</value>
+  </data>
+  <data name="TemplateTask" xml:space="preserve">
+    <value>المهمة التي يُنشئها</value>
+  </data>
+  <data name="WhoeverUsesTemplate" xml:space="preserve">
+    <value>من يستخدم القالب</value>
+  </data>
+  <data name="TeamAsAssignee" xml:space="preserve">
+    <value>{0} (فريق)</value>
+  </data>
+  <data name="TemplateStartAfter" xml:space="preserve">
+    <value>البدء بعد، بأيام العمل</value>
+  </data>
+  <data name="TemplateDueAfter" xml:space="preserve">
+    <value>الاستحقاق بعد، بأيام العمل</value>
+  </data>
+  <data name="TemplateDaysHint" xml:space="preserve">
+    <value>تُحسب من يوم استخدام القالب، وهو اليوم 0. اترك الخانة فارغة لعدم تحديد تاريخ.</value>
+  </data>
+  <data name="TemplateForOtherTeam" xml:space="preserve">
+    <value>عند الإسناد إلى فريق آخر يصبح تاريخ الاستحقاق هو التاريخ المطلوب، ولا يُحدَّد تاريخ بدء.</value>
+  </data>
+  <data name="TemplateStartsAtOnce" xml:space="preserve">
+    <value>تبدأ في اليوم نفسه</value>
+  </data>
+  <data name="TemplateStartsLater" xml:space="preserve">
+    <value>تبدأ بعد {0}</value>
+  </data>
+  <data name="TemplateDueAtOnce" xml:space="preserve">
+    <value>تُستحق في اليوم نفسه</value>
+  </data>
+  <data name="TemplateDueLater" xml:space="preserve">
+    <value>تُستحق بعد {0}</value>
+  </data>
+  <data name="TemplatePersonGone" xml:space="preserve">
+    <value>لم يعد {0} ضمن هذا الفريق أو عُطّل حسابه، لذا تذهب المهمة إلى طلبات الفريق.</value>
+  </data>
+  <data name="SubtaskNumber" xml:space="preserve">
+    <value>المهمة الفرعية {0}</value>
+  </data>
+  <data name="DetailsOf" xml:space="preserve">
+    <value>تفاصيل {0}</value>
+  </data>
+  <data name="MakeSubtaskOfAbove" xml:space="preserve">
+    <value>نقل {0} تحت المهمة التي فوقها</value>
+  </data>
+  <data name="MoveUpOneLevel" xml:space="preserve">
+    <value>نقل {0} إلى مستوى أعلى</value>
+  </data>
+  <data name="RemoveWithSubtasks" xml:space="preserve">
+    <value>إزالة {0} ومهامها الفرعية</value>
+  </data>
+  <data name="AddTemplateSubtask" xml:space="preserve">
+    <value>إضافة مهمة فرعية</value>
+  </data>
+  <data name="NoTemplateSubtasks" xml:space="preserve">
+    <value>لا توجد مهام فرعية في هذا القالب.</value>
+  </data>
+  <data name="SaveTaskTemplateHint" xml:space="preserve">
+    <value>تبقى المهام المُنشأة منه كما هي.</value>
+  </data>
+  <data name="DeleteTaskTemplateIntro" xml:space="preserve">
+    <value>يُحذف القالب {0} نهائيًا. وتبقى المهام المُنشأة منه كما هي.</value>
+  </data>
+  <data name="RefusalMissingTaskTemplateName" xml:space="preserve">
+    <value>أعطِ القالب اسمًا.</value>
+  </data>
+  <data name="RefusalUnknownTaskTemplate" xml:space="preserve">
+    <value>حُذف هذا القالب أو لا يمكنك رؤيته. لم يُحفظ شيء.</value>
+  </data>
+  <data name="RefusalTaskTemplateChangeNotForAgents" xml:space="preserve">
+    <value>لا يستطيع الوكيل إنشاء قوالب المهام أو تغييرها. الأشخاص وحدهم يفعلون ذلك.</value>
+  </data>
+  <data name="RefusalTaskTemplateSavedMeanwhile" xml:space="preserve">
+    <value>حُفظ هذا القالب بعد أن فتحته.</value>
+  </data>
+  <data name="RefusalTooManyTaskTemplates" xml:space="preserve">
+    <value>لا يزيد المشروع على 50 قالب مهمة.</value>
+  </data>
+  <data name="RefusalTooManyTemplateSubtasks" xml:space="preserve">
+    <value>لا يزيد قالب المهمة على 100 مهمة فرعية.</value>
+  </data>
+  <data name="RefusalInvalidTemplateTasks" xml:space="preserve">
+    <value>ترتيب المهام الفرعية غير صحيح. افتح القالب من جديد.</value>
+  </data>
+  <data name="RefusalInvalidTemplateDays" xml:space="preserve">
+    <value>استخدم عددًا صحيحًا من 0 إلى 999.</value>
+  </data>
 </root>

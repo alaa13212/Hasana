@@ -157,19 +157,8 @@ internal sealed class TaskService(
             OrderedSections<SubtaskSection, TaskItem> sections = db.SectionsOfTask(parent.Id);
             await sections.RequireAsync(form.SectionId, cancellationToken);
             int position = await sections.NextPlaceAsync(form.SectionId, cancellationToken);
-            List<long> above = await db.TaskAncestors.Where(item => item.TaskId == parent.Id).Select(item => item.AncestorId).ToListAsync(cancellationToken);
-            added = new()
-            {
-                ProjectId = parent.ProjectId,
-                ParentId = parent.Id,
-                SectionId = form.SectionId,
-                Name = form.Name.Trim(),
-                Position = position,
-                CreatedAt = clock.GetUtcNow(),
-                Ancestors = above.Append(parent.Id).Select(id => new TaskAncestor { AncestorId = id }).ToList(),
-            };
-            db.Tasks.Add(added);
-            activity.Record(added, new ActivityChange(ActivityKind.Created));
+            await db.Entry(parent).Collection(task => task.Ancestors).LoadAsync(cancellationToken);
+            added = newTasks.AddSubtask(new NewSubtask(parent, form.Name.Trim(), position) { SectionId = form.SectionId });
             activity.Record(parent, new ActivityChange(ActivityKind.SubtaskAdded, To: added.Name, TargetId: added.Id));
         }, cancellationToken);
         return added!.Id;

@@ -1,0 +1,31 @@
+@typeparam TTemplate where TTemplate : class
+@inject IStringLocalizer<Strings> Localizer
+
+@if (IsMissing)
+{
+    <PageHeading Text="@Localizer["TemplateNotFound"]"/>
+}
+else if (Template is null)
+{
+    <Loading HasHeading="true"/>
+}
+else
+{
+    <div class="settings-page">
+        @ChildContent(Template)
+    </div>
+}
+
+@code {
+    /// <summary>Whether there is no such template, or none the person may read.</summary>
+    [Parameter, EditorRequired]
+    public bool IsMissing { get; set; }
+
+    /// <summary>The template the page shows; null while it is being read.</summary>
+    [Parameter, EditorRequired]
+    public TTemplate? Template { get; set; }
+
+    /// <summary>What the page shows of the template.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<TTemplate> ChildContent { get; set; } = null!;
+}

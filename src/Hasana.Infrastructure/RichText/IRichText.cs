@@ -19,6 +19,12 @@ internal interface IRichText
     Task<string> NameForEditingAsync(string markdown, CancellationToken cancellationToken);
 
     /// <summary>
+    ///     Each of <paramref name="texts" /> as a page shows it: as <see cref="NameForEditingAsync" /> answers, empty unless <paramref name="canEdit" />, and as
+    ///     <see cref="RenderAsync" /> answers.
+    /// </summary>
+    Task<IReadOnlyList<ShownText>> ShowAllAsync(IReadOnlyList<string> texts, bool canEdit, CancellationToken cancellationToken);
+
+    /// <summary>
     ///     The start of each of <paramref name="texts" /> in plain words, at most <paramref name="length" /> characters, with every
     ///     <c>hasana:</c> link reading as for <see cref="NameForEditingAsync" />.
     /// </summary>

@@ -7494,4 +7494,112 @@
   <data name="NoMoveHereMatchesFilter" xml:space="preserve">
     <value>No task here that is your move matches the filter.</value>
   </data>
+  <data name="TaskTemplates" xml:space="preserve">
+    <value>Task templates</value>
+  </data>
+  <data name="TaskTemplatesHint" xml:space="preserve">
+    <value>Save a task you make often with its subtasks, then add it from Add task or from any section.</value>
+  </data>
+  <data name="CreateTaskTemplate" xml:space="preserve">
+    <value>Create task template</value>
+  </data>
+  <data name="NoTaskTemplates" xml:space="preserve">
+    <value>No task templates yet.</value>
+  </data>
+  <data name="AddFromTemplate" xml:space="preserve">
+    <value>Add from a template</value>
+  </data>
+  <data name="AddFromTemplateTo" xml:space="preserve">
+    <value>Add from a template to {0}</value>
+  </data>
+  <data name="NewTaskFrom" xml:space="preserve">
+    <value>New task from {0}</value>
+  </data>
+  <data name="TemplateTask" xml:space="preserve">
+    <value>The task it makes</value>
+  </data>
+  <data name="WhoeverUsesTemplate" xml:space="preserve">
+    <value>Whoever uses the template</value>
+  </data>
+  <data name="TeamAsAssignee" xml:space="preserve">
+    <value>{0} (team)</value>
+  </data>
+  <data name="TemplateStartAfter" xml:space="preserve">
+    <value>Start after, in working days</value>
+  </data>
+  <data name="TemplateDueAfter" xml:space="preserve">
+    <value>Due after, in working days</value>
+  </data>
+  <data name="TemplateDaysHint" xml:space="preserve">
+    <value>Counted from the day the template is used, which is 0. Leave empty for no date.</value>
+  </data>
+  <data name="TemplateForOtherTeam" xml:space="preserve">
+    <value>For another team, the Due date becomes the Requested date, and there is no Start date.</value>
+  </data>
+  <data name="TemplateStartsAtOnce" xml:space="preserve">
+    <value>Starts the same day</value>
+  </data>
+  <data name="TemplateStartsLater" xml:space="preserve">
+    <value>Starts after {0}</value>
+  </data>
+  <data name="TemplateDueAtOnce" xml:space="preserve">
+    <value>Due the same day</value>
+  </data>
+  <data name="TemplateDueLater" xml:space="preserve">
+    <value>Due after {0}</value>
+  </data>
+  <data name="TemplatePersonGone" xml:space="preserve">
+    <value>{0} left this team or is deactivated, so the task goes to the team's Intake.</value>
+  </data>
+  <data name="SubtaskNumber" xml:space="preserve">
+    <value>Subtask {0}</value>
+  </data>
+  <data name="DetailsOf" xml:space="preserve">
+    <value>Details of {0}</value>
+  </data>
+  <data name="MakeSubtaskOfAbove" xml:space="preserve">
+    <value>Move {0} under the task above</value>
+  </data>
+  <data name="MoveUpOneLevel" xml:space="preserve">
+    <value>Move {0} up one level</value>
+  </data>
+  <data name="RemoveWithSubtasks" xml:space="preserve">
+    <value>Remove {0} and its subtasks</value>
+  </data>
+  <data name="AddTemplateSubtask" xml:space="preserve">
+    <value>Add subtask</value>
+  </data>
+  <data name="NoTemplateSubtasks" xml:space="preserve">
+    <value>This template has no subtasks.</value>
+  </data>
+  <data name="SaveTaskTemplateHint" xml:space="preserve">
+    <value>Tasks already made from it stay as they are.</value>
+  </data>
+  <data name="DeleteTaskTemplateIntro" xml:space="preserve">
+    <value>The template {0} is deleted for good. The tasks made from it stay as they are.</value>
+  </data>
+  <data name="RefusalMissingTaskTemplateName" xml:space="preserve">
+    <value>Give the template a name.</value>
+  </data>
+  <data name="RefusalUnknownTaskTemplate" xml:space="preserve">
+    <value>This template was deleted, or you can't see it. Nothing was saved.</value>
+  </data>
+  <data name="RefusalTaskTemplateChangeNotForAgents" xml:space="preserve">
+    <value>An agent cannot make or change task templates. Only people do.</value>
+  </data>
+  <data name="RefusalTaskTemplateSavedMeanwhile" xml:space="preserve">
+    <value>This template was saved after you opened it.</value>
+  </data>
+  <data name="RefusalTooManyTaskTemplates" xml:space="preserve">
+    <value>A project can have at most 50 task templates.</value>
+  </data>
+  <data name="RefusalTooManyTemplateSubtasks" xml:space="preserve">
+    <value>A task template can have at most 100 subtasks.</value>
+  </data>
+  <data name="RefusalInvalidTemplateTasks" xml:space="preserve">
+    <value>The subtasks are out of order. Open the template again.</value>
+  </data>
+  <data name="RefusalInvalidTemplateDays" xml:space="preserve">
+    <value>Use a whole number from 0 to 999.</value>
+  </data>
 </root>

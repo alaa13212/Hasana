@@ -1,0 +1,25 @@
+@using Hasana.Application.Projects
+@using Hasana.Application.TaskTemplates
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="list-col-grow flex flex-col">
+    <a id="@($"task-template-{Template.Id}")" class="row-link font-medium wrap-anywhere" href="@ProjectLink.TaskTemplatePathOf(ProjectId, Template.Id)"><UserText Text="@Template.Name"/></a>
+    @if (Template.TaskName != Template.Name)
+    {
+        <span class="text-muted text-sm wrap-anywhere"><UserText Text="@Template.TaskName"/></span>
+    }
+</span>
+@if (Template.SubtaskCount > 0)
+{
+    <span class="text-muted text-sm whitespace-nowrap">@Localizer["SubtaskCount", Template.SubtaskCount]</span>
+}
+
+@code {
+    /// <summary>The Task template the row shows.</summary>
+    [Parameter, EditorRequired]
+    public TaskTemplateSummary Template { get; set; } = null!;
+
+    /// <summary>The id of the project the template belongs to.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+}

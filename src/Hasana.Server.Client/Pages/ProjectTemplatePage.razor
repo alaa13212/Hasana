@@ -7,53 +7,38 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-@if (IsMissing)
-{
-    <PageHeading Text="@Localizer["TemplateNotFound"]"/>
-}
-else if (_template is not { } template || template.Id != TemplateId)
-{
-    <Loading HasHeading="true"/>
-}
-else
-{
-    <div @key="TemplateId" class="settings-page">
-        <PageHeading Text="@template.Name" IsTyped="true" Crumbs="[new Crumb(TeamPage.RouteOf(template.TeamId), template.TeamName, IsTyped: true)]">
-            <Facts>
-                <span>@Localizer["TemplateFor", Localizer.Name(template.Kind)]</span>
-                <VisibilityBadge Visibility="template.Visibility" Class="badge-sm"/>
-                @if (template.LastChange is { } change)
-                {
-                    <span aria-hidden="true">·</span>
-                    <span id="template-last-change">@Localizer.WithUserText(change.IsCreation ? "TemplateMadeBy" : "TemplateChangedBy", change.Name) <RelativeTime At="change.At"/></span>
-                }
-            </Facts>
-            <Actions>
-                <NewProjectDialog Id="use-template" Title="@Localizer["UseTemplate"]" TemplateId="TemplateId" OnMadeInPart="made => _made = made"/>
-            </Actions>
-        </PageHeading>
+<TemplatePageBody @key="TemplateId" TTemplate="ProjectTemplateDetail" IsMissing="IsMissing" Template="@(_template?.Id == TemplateId ? _template : null)" Context="template">
+    <PageHeading Text="@template.Name" IsTyped="true" Crumbs="[new Crumb(TeamPage.RouteOf(template.TeamId), template.TeamName, IsTyped: true)]">
+        <Facts>
+            <span>@Localizer["TemplateFor", Localizer.Name(template.Kind)]</span>
+            <VisibilityBadge Visibility="template.Visibility" Class="badge-sm"/>
+            @if (template.LastChange is { } change)
+            {
+                <span aria-hidden="true">·</span>
+                <TemplateLastChange Change="change"/>
+            }
+        </Facts>
+        <Actions>
+            <NewProjectDialog Id="use-template" Title="@Localizer["UseTemplate"]" TemplateId="TemplateId" OnMadeInPart="made => _made = made"/>
+        </Actions>
+    </PageHeading>
 
-        <RefusalAlert Refusal="Refusal"/>
-        @if (_made is not null)
-        {
-            <LeftOutNotice Made="_made"/>
-        }
+    <RefusalAlert Refusal="Refusal"/>
+    @if (_made is not null)
+    {
+        <LeftOutNotice Made="_made"/>
+    }
 
-        @if (template.CanChange)
-        {
-            <ProjectTemplateEditor Template="template" OnSaved="LoadAsync"/>
-            <PageSection Id="delete-template-section" Class="danger-section" Heading="@Localizer["DeleteTemplate"]">
-                <ConfirmButton Id="delete-template" Class="btn-error btn-outline self-start" Text="@Localizer["DeleteTemplate"]" Title="@Localizer["DeleteTemplate"]" OnConfirm="DeleteAsync">
-                    <Message>@Localizer.WithUserText("DeleteTemplateIntro", template.Name)</Message>
-                </ConfirmButton>
-            </PageSection>
-        }
-        else
-        {
-            <ProjectTemplateContents Template="template"/>
-        }
-    </div>
-}
+    @if (template.CanChange)
+    {
+        <ProjectTemplateEditor Template="template" OnSaved="LoadAsync"/>
+        <DeleteTemplateSection OnConfirm="DeleteAsync">@Localizer.WithUserText("DeleteTemplateIntro", template.Name)</DeleteTemplateSection>
+    }
+    else
+    {
+        <ProjectTemplateContents Template="template"/>
+    }
+</TemplatePageBody>
 
 @code {
     /// <summary>Where a project template's page lives.</summary>

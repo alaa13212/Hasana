@@ -13,6 +13,7 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string FOLD_OVERFLOW = "foldOverflow";
     private const string FOCUS = "focus";
     private const string FOCUS_IF_LOST = "focusIfLost";
+    private const string SHOW_DIALOG = "showDialog";
     private const string CLOSE_DIALOG = "closeDialog";
     private const string SHOW_MENU = "showMenu";
     private const string SCROLL_SIDEWAYS_TO = "scrollSidewaysTo";
@@ -39,6 +40,8 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     public Task ScrollSidewaysByAsync(string elementId, int pixels) => CallAsync(SCROLL_SIDEWAYS_BY, elementId, pixels);
 
     public Task ScrollToOpeningAsync(string elementId) => CallAsync(SCROLL_TO_OPENING, elementId);
+
+    public Task ShowDialogAsync(string elementId) => CallAsync(SHOW_DIALOG, elementId);
 
     public Task CloseDialogAsync(string elementId) => CallAsync(CLOSE_DIALOG, elementId);
 

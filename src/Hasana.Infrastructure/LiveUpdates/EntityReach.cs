@@ -23,6 +23,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.SavedSearches;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -95,7 +96,7 @@ internal static class EntityReach
 
     /// <summary>
     ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, the histories of settings and team policies, the
-    ///     workings of an import, Project templates, and what only the choices of a form being filled in show.
+    ///     workings of an import, Project templates, Task templates, and what only the choices of a form being filled in show.
     /// </summary>
     private static readonly HashSet<Type> UNSEEN =
     [
@@ -123,6 +124,8 @@ internal static class EntityReach
         typeof(ReviewType),
         typeof(SeenGroup),
         typeof(SignInProvider),
+        typeof(TaskTemplate),
+        typeof(TaskTemplateTask),
         typeof(TeamPolicyChange),
     ];
 

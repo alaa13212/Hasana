@@ -1,0 +1,39 @@
+@using Hasana.Application.TaskTemplates
+@using Hasana.Domain.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="template-task" Heading="@Localizer["TemplateTask"]">
+    @TaskView(Template.Tasks[0])
+</PageSection>
+<PageSection Id="template-subtasks" Heading="@Localizer["Subtasks"]">
+    @if (Template.Tasks.Count == 1)
+    {
+        <EmptyLine Text="@Localizer["NoTemplateSubtasks"]"/>
+    }
+    else
+    {
+        <ol class="template-subtask-list" aria-label="@Localizer["Subtasks"]">
+            @foreach (TemplateTaskView task in Template.Tasks.Skip(1))
+            {
+                <li class="template-subtask" style="@($"--depth: {(task.Depth - 1).ToInvariantString()}")">@TaskView(task)</li>
+            }
+        </ol>
+    }
+</PageSection>
+
+@code {
+    /// <summary>The Task template to show.</summary>
+    [Parameter, EditorRequired]
+    public TaskTemplateDetail Template { get; set; } = null!;
+
+    /// <summary>A task's name, whom it is given to, its dates and its description.</summary>
+    private RenderFragment TaskView(TemplateTaskView task) =>
+        @<div class="template-task-view">
+            <UserText Text="@task.Name" Class="font-medium wrap-anywhere"/>
+            <TemplateTaskFacts Assignee="task.Assignee" PersonName="@task.PersonName" TeamName="@task.TeamName" IsGone="task.IsPersonGone" StartAfter="task.StartAfter" DueAfter="task.DueAfter"/>
+            @if (task.DescriptionHtml.Length > 0)
+            {
+                <RichTextView Html="@task.DescriptionHtml" EmptyText="" class="rich-text"/>
+            }
+        </div>;
+}

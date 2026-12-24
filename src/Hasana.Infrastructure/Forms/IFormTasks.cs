@@ -12,7 +12,4 @@ internal interface IFormTasks
     ///     that owns the project; refuses with <see cref="Refusal.AnswersTooLong" /> answers longer than a description. Answers its id.
     /// </summary>
     Task<long> MakeAsync(Form form, FormFilling filling, CancellationToken cancellationToken);
-
-    /// <summary>Follows, tells and relates whoever and whatever the description of the task with <paramref name="taskId" /> mentions.</summary>
-    Task SettleMentionsAsync(long taskId, CancellationToken cancellationToken);
 }

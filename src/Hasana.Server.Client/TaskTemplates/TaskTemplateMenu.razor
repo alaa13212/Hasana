@@ -1,0 +1,100 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Projects
+@using Hasana.Application.TaskTemplates
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@inject ITaskTemplateService Templates
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<DropdownMenu IsOpen="_isOpen" IsOpenChanged="ToggleAsync" ButtonId="@($"{Id}-button")" ContentId="@MenuId" ButtonIcon="@ButtonIcon" ButtonText="@Words" AriaLabel="@Words"
+              ButtonClass="@ButtonClass" IsStartAligned="IsStartAligned" ContentClass="action-menu template-menu">
+    <RefusalAlert Refusal="Refusal"/>
+    @if (_templates is { } templates)
+    {
+        <div class="template-menu-list">
+            @foreach (TaskTemplateSummary template in templates)
+            {
+                <button @key="template.Id" id="@($"{Id}-{template.Id}")" type="button" class="btn btn-ghost btn-sm" @onclick="() => PickAsync(template)"><UserText Text="@template.Name"/></button>
+            }
+        </div>
+        @if (templates.Count == 0)
+        {
+            <p id="@($"{Id}-none")" class="template-menu-none">@Localizer["NoTaskTemplates"]</p>
+        }
+    }
+    else if (Refusal is null)
+    {
+        <Loading/>
+    }
+    <a id="@($"{Id}-all")" class="btn btn-ghost btn-sm menu-last" href="@ProjectLink.TaskTemplatesPathOf(ProjectId)">
+        <Icon Name="IconName.LayoutList" Class="size-4"/>
+        @Localizer["TaskTemplates"]
+    </a>
+</DropdownMenu>
+
+@code {
+    private IReadOnlyList<TaskTemplateSummary>? _templates;
+    private bool _isOpen;
+    private bool _isPlacing;
+
+    /// <summary>The element id the ids of the menu's button, content and templates start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The id of the project whose Task templates the menu offers.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>The name of the section the task goes in, which the button's name says; null for none.</summary>
+    [Parameter]
+    public string? SectionName { get; set; }
+
+    /// <summary>The icon on the button.</summary>
+    [Parameter]
+    public IconName ButtonIcon { get; set; } = IconName.Copy;
+
+    /// <summary>The classes of the button beside its size.</summary>
+    [Parameter]
+    public string ButtonClass { get; set; } = "btn-ghost";
+
+    /// <summary>Whether the menu lines up with the button's start instead of its end.</summary>
+    [Parameter]
+    public bool IsStartAligned { get; set; }
+
+    /// <summary>Runs with the template the person picks.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<TaskTemplateSummary> OnPick { get; set; }
+
+    private string MenuId => $"{Id}-menu";
+
+    private string Words => SectionName is { } section ? Localizer["AddFromTemplateTo", section.Isolated()] : Localizer["AddFromTemplate"];
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _templates = (await Templates.GetTemplatesAsync(ProjectId, cancellationToken)).Templates;
+        _isPlacing = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isPlacing || !_isOpen)
+            return;
+
+        _isPlacing = false;
+        await Elements.ShowMenuAsync(MenuId);
+    }
+
+    private Task ToggleAsync(bool isOpen)
+    {
+        _isOpen = isOpen;
+        _templates = null;
+        return isOpen ? LoadAsync() : Task.CompletedTask;
+    }
+
+    private Task PickAsync(TaskTemplateSummary template)
+    {
+        _isOpen = false;
+        return OnPick.InvokeAsync(template);
+    }
+}

@@ -12,6 +12,7 @@
 @using Hasana.Server.Client.CalendarViews
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.ProjectTemplates
+@using Hasana.Server.Client.TaskTemplates
 @using Hasana.Server.Client.Undo
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
@@ -59,6 +60,10 @@ else
                         <a id="project-forms" class="btn btn-ghost btn-sm justify-start" href="@ProjectLink.FormsPathOf(ProjectId)">
                             <Icon Name="IconName.File" Class="size-4"/>
                             @Localizer["Forms"]
+                        </a>
+                        <a id="project-task-templates" class="btn btn-ghost btn-sm justify-start" href="@ProjectLink.TaskTemplatesPathOf(ProjectId)">
+                            <Icon Name="IconName.LayoutList" Class="size-4"/>
+                            @Localizer["TaskTemplates"]
                         </a>
                         <SaveAsTemplateDialog ProjectId="ProjectId" ProjectName="@detail.Name" TeamId="detail.TeamId" ProjectVisibility="detail.Visibility"/>
                         @if (detail is { CanEdit: true, IsCompleted: true })
@@ -127,10 +132,7 @@ else
                 <div class="view-toolbar">
                     @if (detail.CanEdit)
                     {
-                        <ActionButton Id="add-task" Class="btn-primary btn-sm" Text="@Localizer["AddProjectTask"]" OnClick="() => _arrangement!.BeginAddAsync()">
-                            <Icon Name="IconName.Plus" Class="size-4"/>
-                            @Localizer["AddProjectTask"]
-                        </ActionButton>
+                        <AddTaskButton Id="add-task" ProjectId="ProjectId" OnClick="() => _arrangement!.BeginAddAsync()" OnAdded="ReloadAsync" OnOpen="id => Open(id, false)"/>
                     }
                     <div class="view-tools">
                         @FilterOf(detail)
