@@ -11,6 +11,7 @@ using Hasana.Application.Teams;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Organisations;
+using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
@@ -106,7 +107,7 @@ public sealed class TeamSourceTests(PostgresContainer postgres) : IAsyncLifetime
 
         GoalDetail detail = await goals.GetGoalAsync(goal, Ct);
         Assert.Null(detail.Owner);
-        Assert.Equal((GoalActivityKind.OwnerChanged, null, admin?.Id), (detail.LatestActivity[0].Kind, detail.LatestActivity[0].Actor, detail.LatestActivity[0].FromOwner?.Id));
+        Assert.Equal((GoalActivityKind.OwnerChanged, ActorKind.Hasana, admin?.Id), (detail.LatestActivity[0].Kind, detail.LatestActivity[0].Actor.Kind, detail.LatestActivity[0].FromOwner?.Id));
     }
 
     [Fact]
