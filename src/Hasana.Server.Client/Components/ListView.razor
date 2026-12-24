@@ -19,7 +19,14 @@
         <section @key="key" class="task-section">
             @if (section.Tasks.Count > 0)
             {
-                <TaskGroupHeading Id="@($"{SECTION_PREFIX}{key}")" Text="@Localizer["NoSection"]" Count="section.Tasks.Count" IsFolded="isFolded" OnFold="() => _folded.ToggleAsync(fold)"/>
+                <TaskGroupHeading Id="@($"{SECTION_PREFIX}{key}")" Text="@Localizer["NoSection"]" Count="section.Tasks.Count" IsFolded="isFolded" OnFold="() => _folded.ToggleAsync(fold)">
+                    <Actions>
+                        @if (!isFolded)
+                        {
+                            <SelectTasksMenu Id="@($"select-{key}")" Name="@Localizer["NoSection"]" Group="@key"/>
+                        }
+                    </Actions>
+                </TaskGroupHeading>
             }
             <div hidden="@isFolded">@Body(section)</div>
         </section>
@@ -31,12 +38,20 @@
             @foreach (SectionView section in ShownSections.Where(view => view.Id is not null))
             {
                 long sectionId = section.Id!.Value;
-                string fold = FoldOf(SectionKeys.Of(sectionId));
+                string key = SectionKeys.Of(sectionId);
+                string fold = FoldOf(key);
                 bool isFolded = _folded.Contains(fold);
                 <section @key="sectionId" class="task-section" data-drag-id="@sectionId">
                     <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(section.Name!)" CanEdit="Detail.CanEdit" Count="section.Tasks.Count"
                                     IsFolded="isFolded" OnFold="() => _folded.ToggleAsync(fold)" Rename="RenameSectionAsync" OnRenamed="OnChanged"
-                                    OnRemove="() => RemoveSectionAsync(sectionId)" OnNudge="places => NudgeSectionAsync(sectionId, places)"/>
+                                    OnRemove="() => RemoveSectionAsync(sectionId)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
+                        <Tools>
+                            @if (!isFolded && section.Tasks.Count > 0)
+                            {
+                                <SelectTasksMenu Id="@($"select-{key}")" Name="@section.Name" Group="@key"/>
+                            }
+                        </Tools>
+                    </SectionHeading>
                     <div hidden="@isFolded">@Body(section)</div>
                 </section>
             }
@@ -48,7 +63,14 @@
         string fold = FoldOf(DONE_KEY);
         bool isFolded = _folded.Contains(fold);
         <section @key="DONE_KEY" class="task-section">
-            <TaskGroupHeading Id="@($"{SECTION_PREFIX}{DONE_KEY}")" Text="@Localizer["DoneGroup"]" Count="done.Count" IsFolded="isFolded" OnFold="() => _folded.ToggleAsync(fold)"/>
+            <TaskGroupHeading Id="@($"{SECTION_PREFIX}{DONE_KEY}")" Text="@Localizer["DoneGroup"]" Count="done.Count" IsFolded="isFolded" OnFold="() => _folded.ToggleAsync(fold)">
+                <Actions>
+                    @if (!isFolded)
+                    {
+                        <SelectTasksMenu Id="@($"select-{DONE_KEY}")" Name="@Localizer["DoneGroup"]" Group="@DONE_KEY"/>
+                    }
+                </Actions>
+            </TaskGroupHeading>
             <div hidden="@isFolded">
                 <ul id="@($"tasks-{DONE_KEY}")" class="list">
                     @Rows(done, false)
@@ -64,7 +86,7 @@
     }
     </TaskRowEditing>
 </div>
-<RowHighlight Rows="VisibleRows()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync"/>
+<RowHighlight Rows="VisibleRows()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
 
 @code {
     /// <summary>Whether a filter narrows the list.</summary>
@@ -101,8 +123,8 @@
     {
         IEnumerable<ShortcutTarget> open = ShownSections
             .Where(section => section.Tasks.Count > 0 && !_folded.Contains(FoldOf(SectionKeys.Of(section.Id))))
-            .SelectMany(section => section.Tasks).SelectMany(task => SubtaskRowsOf(task).Prepend(Movable(RowOf(task))));
-        IEnumerable<ShortcutTarget> done = _folded.Contains(FoldOf(DONE_KEY)) ? [] : Shown.Done.SelectMany(task => SubtaskRowsOf(task).Prepend(RowOf(task)));
+            .SelectMany(section => section.Tasks.SelectMany(task => SubtaskRowsOf(task).Prepend(Movable(RowOf(task)))).Select(row => row with { Group = SectionKeys.Of(section.Id) }));
+        IEnumerable<ShortcutTarget> done = _folded.Contains(FoldOf(DONE_KEY)) ? [] : Shown.Done.SelectMany(task => SubtaskRowsOf(task).Prepend(RowOf(task))).Select(row => row with { Group = DONE_KEY });
         return open.Concat(done).DistinctBy(row => row.ElementId).ToList();
     }
 

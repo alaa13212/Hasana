@@ -14,4 +14,10 @@ public interface IShortcutRows
 
     /// <summary>Moves the highlighted row one place up or down, or says that the person may not.</summary>
     Task MoveAsync(bool isUp);
+
+    /// <summary>Highlights the task before or after the one highlighted and extends the Selection to it.</summary>
+    Task SelectAsync(bool isUp);
+
+    /// <summary>Copies the names and links of the selected tasks.</summary>
+    Task CopyAsync();
 }

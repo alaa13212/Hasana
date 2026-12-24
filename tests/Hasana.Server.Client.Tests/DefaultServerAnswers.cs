@@ -34,6 +34,7 @@ using Hasana.Application.Reviews;
 using Hasana.Application.Mentions;
 using Hasana.Application.Search;
 using Hasana.Application.Sections;
+using Hasana.Application.Selections;
 using Hasana.Application.Settings;
 using Hasana.Application.Setup;
 using Hasana.Application.Shortcuts;
@@ -349,6 +350,14 @@ internal static class DefaultServerAnswers
 
         server.Answer<IPersonLanguageService>(service => service.SaveAsync(default, default));
         server.Answer<ILetterShortcutService>(service => service.SaveAsync(default, default));
+
+        server.Answer<ISelectionService, SelectionStanding>(service => service.GetStandingAsync(default!, default), new SelectionStanding([], [], 0));
+        server.Answer<ISelectionService>(service => service.SetStatusAsync(default!, default));
+        server.Answer<ISelectionService>(service => service.AddTagAsync(default!, default));
+        server.Answer<ISelectionService>(service => service.RemoveTagAsync(default!, default));
+        server.Answer<ISelectionService>(service => service.FollowAsync(default!, default));
+        server.Answer<ISelectionService>(service => service.StopFollowingAsync(default!, default));
+        server.Answer<ISelectionService>(service => service.DeleteAsync(default!, default));
 
         server.Answer<IDeletionService>(service => service.DeleteTaskAsync(0, default));
         server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default), new FoundDraft(null));

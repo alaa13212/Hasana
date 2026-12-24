@@ -1,13 +1,10 @@
-@using Hasana.Domain.Tasks
 @inject IStringLocalizer<Strings> Localizer
 
 @if (_pending is { } waiting)
 {
-    <div id="task-status-warning" class="alert alert-warning alert-soft task-status-warning" role="alert">
-        <span><strong><UserText Text="@waiting.Name"/></strong> @Localizer["StatusWhileWaiting", waiting.OpenBlockingCount]</span>
-        <ActionButton Id="status-anyway" Class="btn-sm btn-warning" Text="@Localizer[waiting.Status == WorkStatus.InProgress ? "StartAnyway" : "CompleteAnyway"]" OnClick="ConfirmAsync"/>
-        <ActionButton Id="status-cancel" Class="btn-sm btn-ghost" Text="@Localizer["Cancel"]" OnClick="Cancel"/>
-    </div>
+    <StatusWarning Id="task-status-warning" ButtonPrefix="status" Status="waiting.Status" OnConfirm="ConfirmAsync" OnCancel="Cancel">
+        <strong><UserText Text="@waiting.Name"/></strong> @Localizer["StatusWhileWaiting", waiting.OpenBlockingCount]
+    </StatusWarning>
 }
 
 @code {

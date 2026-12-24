@@ -1,0 +1,34 @@
+@using Hasana.Domain.Tasks
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="alert alert-warning alert-soft task-status-warning" role="alert">
+    <span>@ChildContent</span>
+    <ActionButton Id="@($"{ButtonPrefix}-anyway")" Class="btn-sm btn-warning" Text="@Localizer[Status == WorkStatus.InProgress ? "StartAnyway" : "CompleteAnyway"]" OnClick="OnConfirm"/>
+    <ActionButton Id="@($"{ButtonPrefix}-cancel")" Class="btn-sm btn-ghost" Text="@Localizer["Cancel"]" OnClick="OnCancel"/>
+</div>
+
+@code {
+    /// <summary>The element id of the warning.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the element ids of the buttons start with.</summary>
+    [Parameter, EditorRequired]
+    public string ButtonPrefix { get; set; } = string.Empty;
+
+    /// <summary>The status asked for: In progress or Done.</summary>
+    [Parameter, EditorRequired]
+    public WorkStatus Status { get; set; }
+
+    /// <summary>What waits on open tasks.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    /// <summary>Runs when the person goes on anyway.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnConfirm { get; set; }
+
+    /// <summary>Runs when the person changes nothing.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnCancel { get; set; }
+}

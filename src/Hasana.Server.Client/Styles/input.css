@@ -6992,6 +6992,123 @@
         }
     }
 
+    /* The rows and cards of a Selection, one of which may be highlighted too. */
+    .task-item[data-selected] > .list-row,
+    .list-row[data-selected],
+    .item-table [data-selected],
+    .board-card[data-selected] {
+        background: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100));
+    }
+
+    .board-card[data-selected]:not([data-highlighted]) {
+        outline: 1px solid var(--color-primary);
+        outline-offset: -1px;
+    }
+
+    @media not (any-pointer: fine) {
+        .select-tasks {
+            display: none;
+        }
+    }
+
+    /* The bar stays at the bottom of the window within the column of the tasks, beside an open pane. */
+    .selection-bar-place {
+        position: sticky;
+        inset-block-end: 1rem;
+        z-index: 30;
+        container-type: inline-size;
+        margin-block-start: auto;
+        pointer-events: none;
+    }
+
+    .selection-bar {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        inline-size: fit-content;
+        max-inline-size: 100%;
+        margin-inline: auto;
+        padding: 0.375rem 0.5rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+        box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+        pointer-events: auto;
+    }
+
+    .selection-bar-line {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+    }
+
+    .selection-bar-count {
+        padding-inline: 0.5rem 0.75rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .selection-bar-clear {
+        margin-inline-start: 0.25rem;
+    }
+
+    .selection-bar .btn.btn-sm {
+        --aim: 2.15rem;
+        min-block-size: var(--aim);
+        min-inline-size: var(--aim);
+        white-space: nowrap;
+    }
+
+    /* A dimmed action can still be pressed, to say what stops it. */
+    .btn[aria-disabled="true"] {
+        opacity: 0.55;
+        color: var(--color-base-content);
+        pointer-events: auto;
+    }
+
+    @container (width < 42rem) {
+        .selection-bar .selection-bar-line > .btn > .btn-words:not(.btn-main-words) {
+            position: absolute;
+            inline-size: 1px;
+            block-size: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+        }
+
+        .selection-bar-count {
+            padding-inline: 0.25rem;
+        }
+    }
+
+    @container (width < 28rem) {
+        .selection-bar .selection-bar-line > .btn > .btn-main-words {
+            position: absolute;
+            inline-size: 1px;
+            block-size: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+        }
+    }
+
+    /* Messages stand above the bar. */
+    body:has(.selection-bar) :is(#undo-message, .shortcut-message) {
+        inset-block-end: 7rem;
+    }
+
+    .selection-note {
+        margin-block-start: 0.375rem;
+        padding: 0.375rem 0.75rem;
+        border-radius: var(--radius-field);
+        background: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100));
+        font-size: 0.875rem;
+    }
+
+    /* An Intake without a name has only the menu above its requests. */
+    .intake-heading:empty {
+        display: none;
+    }
+
     .shortcut-message {
         position: fixed;
         inset-block-end: 1.5rem;

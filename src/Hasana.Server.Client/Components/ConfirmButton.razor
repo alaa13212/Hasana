@@ -1,35 +1,16 @@
-@inject IStringLocalizer<Strings> Localizer
+@inherits ConfirmComponentBase
 
 <button id="@Id" type="button" class="btn @Class" commandfor="@DialogId" command="show-modal" aria-label="@AriaLabel" title="@(Icon is null ? null : AriaLabel)">
     <ButtonFace Text="@Text" Icon="Icon" LeadingIcon="LeadingIcon"/>
 </button>
 <DialogPlace Section="@DialogSection">
-    <Modal Id="@DialogId" Title="@Title">
-        <p>@Message</p>
-        <div class="dialog-actions">
-            <button type="button" class="btn btn-ghost" commandfor="@DialogId" command="close">@Localizer["Cancel"]</button>
-            @Alternative?.Invoke(DialogId)
-            <button id="@($"{Id}-confirm")" type="button" class="btn btn-error" commandfor="@DialogId" command="close" @onclick="OnConfirm">@Text</button>
-        </div>
-    </Modal>
+    <ConfirmDialog Id="@DialogId" Title="@Title" Message="Message" ConfirmId="@($"{Id}-confirm")" ConfirmText="@Text" Alternative="Alternative" OnConfirm="OnConfirm"/>
 </DialogPlace>
 
 @code {
-    /// <summary>The element id of the button, which the ids in its dialog start with.</summary>
-    [Parameter, EditorRequired]
-    public string Id { get; set; } = string.Empty;
-
     /// <summary>The words on the button and on the confirming button in its dialog.</summary>
     [Parameter, EditorRequired]
     public string Text { get; set; } = string.Empty;
-
-    /// <summary>The dialog's heading.</summary>
-    [Parameter, EditorRequired]
-    public string Title { get; set; } = string.Empty;
-
-    /// <summary>What the dialog says about what is about to happen.</summary>
-    [Parameter, EditorRequired]
-    public RenderFragment Message { get; set; } = null!;
 
     /// <summary>The daisyUI button classes beside <c>btn</c>, such as <c>btn-ghost</c>.</summary>
     [Parameter]
@@ -50,14 +31,6 @@
     /// <summary>The section outlet the dialog stands in, as <see cref="DialogPlace.Section" /> tells; null to stand beside its button.</summary>
     [Parameter]
     public string? DialogSection { get; set; }
-
-    /// <summary>What the person may do instead, beside the confirming button, given the id of the dialog it closes; null for nothing.</summary>
-    [Parameter]
-    public RenderFragment<string>? Alternative { get; set; }
-
-    /// <summary>Runs once the person confirms.</summary>
-    [Parameter, EditorRequired]
-    public EventCallback OnConfirm { get; set; }
 
     private string DialogId => $"{Id}-dialog";
 }

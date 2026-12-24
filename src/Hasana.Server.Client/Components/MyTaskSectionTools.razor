@@ -9,6 +9,10 @@
             <Icon Name="IconName.Pencil" Class="size-4"/>
             @Localizer["RenameSection"]
         </button>
+        @if (HasTasks)
+        {
+            <SelectTasksItem MenuId="@MenuId" Group="@Group"/>
+        }
         <MoreActionsItem Id="@($"my-section-up-{SectionId}")" MenuId="@MenuId" Text="@Localizer["MoveUp"]" Icon="IconName.ArrowUp" IsDisabled="!CanMoveUp" OnClick="() => OnMove.InvokeAsync(-1)"/>
         <MoreActionsItem Id="@($"my-section-down-{SectionId}")" MenuId="@MenuId" Text="@Localizer["MoveDown"]" Icon="IconName.ArrowDown" IsDisabled="!CanMoveDown" OnClick="() => OnMove.InvokeAsync(1)"/>
         <MoreActionsItem Id="@($"my-section-remove-{SectionId}")" MenuId="@MenuId" Class="menu-danger" Text="@Localizer["Remove"]" Icon="IconName.Trash" OnClick="OnRemove"/>
@@ -25,6 +29,14 @@
 
     [Parameter, EditorRequired]
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>What the rows of the section's tasks name it by.</summary>
+    [Parameter, EditorRequired]
+    public string Group { get; set; } = string.Empty;
+
+    /// <summary>Whether any of the section's tasks show, which can then all be selected.</summary>
+    [Parameter]
+    public bool HasTasks { get; set; }
 
     /// <summary>Whether another of the person's sections stands above it.</summary>
     [Parameter]

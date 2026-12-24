@@ -9729,4 +9729,166 @@
   <data name="WizardQuestionCountOther" xml:space="preserve">
     <value>{0} سؤال</value>
   </data>
+  <data name="RefusalSelectionRefused" xml:space="preserve">
+    <value>بعض هذه المهام يمنع التغيير. لم يتغير شيء.</value>
+  </data>
+  <data name="RefusalTooManySelected" xml:space="preserve">
+    <value>حدد 100 مهمة على الأكثر في المرة الواحدة.</value>
+  </data>
+  <data name="RefusalTagNotOffered" xml:space="preserve">
+    <value>لا يوجد هذا الوسم في أي من مشاريع المهمة.</value>
+  </data>
+  <data name="Selection" xml:space="preserve">
+    <value>المهام المحددة</value>
+  </data>
+  <data name="TasksSelectedOne" xml:space="preserve">
+    <value>مهمة واحدة محددة</value>
+  </data>
+  <data name="TasksSelectedTwo" xml:space="preserve">
+    <value>مهمتان محددتان</value>
+  </data>
+  <data name="TasksSelectedFew" xml:space="preserve">
+    <value>{0} مهام محددة</value>
+  </data>
+  <data name="TasksSelectedMany" xml:space="preserve">
+    <value>{0} مهمة محددة</value>
+  </data>
+  <data name="TasksSelectedOther" xml:space="preserve">
+    <value>{0} مهمة محددة</value>
+  </data>
+  <data name="SelectionIsFull" xml:space="preserve">
+    <value>يمكنك تحديد {0} مهمة على الأكثر. لم يُحدَّد الباقي.</value>
+  </data>
+  <data name="SelectAllTasks" xml:space="preserve">
+    <value>تحديد كل المهام</value>
+  </data>
+  <data name="ClearSelection" xml:space="preserve">
+    <value>إلغاء التحديد</value>
+  </data>
+  <data name="TakeTagOff" xml:space="preserve">
+    <value>إزالة وسم</value>
+  </data>
+  <data name="SelectionNoTags" xml:space="preserve">
+    <value>لا وسوم متاحة في مشاريع هذه المهام.</value>
+  </data>
+  <data name="CopyNamesAndLinks" xml:space="preserve">
+    <value>نسخ الأسماء والروابط</value>
+  </data>
+  <data name="LinksCopiedOne" xml:space="preserve">
+    <value>نُسخت مهمة واحدة</value>
+  </data>
+  <data name="LinksCopiedTwo" xml:space="preserve">
+    <value>نُسخت مهمتان</value>
+  </data>
+  <data name="LinksCopiedFew" xml:space="preserve">
+    <value>نُسخت {0} مهام</value>
+  </data>
+  <data name="LinksCopiedMany" xml:space="preserve">
+    <value>نُسخت {0} مهمة</value>
+  </data>
+  <data name="LinksCopiedOther" xml:space="preserve">
+    <value>نُسخت {0} مهمة</value>
+  </data>
+  <data name="LinksNotCopied" xml:space="preserve">
+    <value>منع المتصفح النسخ.</value>
+  </data>
+  <data name="DeleteTasksOne" xml:space="preserve">
+    <value>حذف مهمة واحدة؟</value>
+  </data>
+  <data name="DeleteTasksTwo" xml:space="preserve">
+    <value>حذف مهمتين؟</value>
+  </data>
+  <data name="DeleteTasksFew" xml:space="preserve">
+    <value>حذف {0} مهام؟</value>
+  </data>
+  <data name="DeleteTasksMany" xml:space="preserve">
+    <value>حذف {0} مهمة؟</value>
+  </data>
+  <data name="DeleteTasksOther" xml:space="preserve">
+    <value>حذف {0} مهمة؟</value>
+  </data>
+  <data name="DeleteTasksSubtasksOne" xml:space="preserve">
+    <value>تُحذف معها مهمة فرعية واحدة.</value>
+  </data>
+  <data name="DeleteTasksSubtasksTwo" xml:space="preserve">
+    <value>تُحذف معها مهمتان فرعيتان.</value>
+  </data>
+  <data name="DeleteTasksSubtasksFew" xml:space="preserve">
+    <value>تُحذف معها {0} مهام فرعية.</value>
+  </data>
+  <data name="DeleteTasksSubtasksMany" xml:space="preserve">
+    <value>تُحذف معها {0} مهمة فرعية.</value>
+  </data>
+  <data name="DeleteTasksSubtasksOther" xml:space="preserve">
+    <value>تُحذف معها {0} مهمة فرعية.</value>
+  </data>
+  <data name="DeleteTasksIntro" xml:space="preserve">
+    <value>تخرج من كل المشاريع. يستطيع مدير مساحة العمل استعادتها خلال {0} يومًا، ولا يُبلَّغ أحد.</value>
+  </data>
+  <data name="SelectionWhileWaitingOne" xml:space="preserve">
+    <value>ما زالت مهمة محددة تنتظر مهام معترضة مفتوحة.</value>
+  </data>
+  <data name="SelectionWhileWaitingTwo" xml:space="preserve">
+    <value>ما زالت مهمتان محددتان تنتظران مهام معترضة مفتوحة.</value>
+  </data>
+  <data name="SelectionWhileWaitingFew" xml:space="preserve">
+    <value>ما زالت {0} مهام محددة تنتظر مهام معترضة مفتوحة.</value>
+  </data>
+  <data name="SelectionWhileWaitingMany" xml:space="preserve">
+    <value>ما زالت {0} مهمة محددة تنتظر مهام معترضة مفتوحة.</value>
+  </data>
+  <data name="SelectionWhileWaitingOther" xml:space="preserve">
+    <value>ما زالت {0} مهمة محددة تنتظر مهام معترضة مفتوحة.</value>
+  </data>
+  <data name="SelectionBlocked" xml:space="preserve">
+    <value>بعض المهام يمنع ذلك</value>
+  </data>
+  <data name="SelectionBlockedHint" xml:space="preserve">
+    <value>يشمل التغيير كل المهام المحددة أو لا يشمل أيًّا منها.</value>
+  </data>
+  <data name="SelectionBlockedUnseenOne" xml:space="preserve">
+    <value>مهمة محددة لم تعد موجودة أو لم يعد بإمكانك رؤيتها.</value>
+  </data>
+  <data name="SelectionBlockedUnseenTwo" xml:space="preserve">
+    <value>مهمتان محددتان لم تعودا موجودتين أو لم يعد بإمكانك رؤيتهما.</value>
+  </data>
+  <data name="SelectionBlockedUnseenFew" xml:space="preserve">
+    <value>{0} مهام محددة لم تعد موجودة أو لم يعد بإمكانك رؤيتها.</value>
+  </data>
+  <data name="SelectionBlockedUnseenMany" xml:space="preserve">
+    <value>{0} مهمة محددة لم تعد موجودة أو لم يعد بإمكانك رؤيتها.</value>
+  </data>
+  <data name="SelectionBlockedUnseenOther" xml:space="preserve">
+    <value>{0} مهمة محددة لم تعد موجودة أو لم يعد بإمكانك رؤيتها.</value>
+  </data>
+  <data name="PaneChangesOnlyThisOne" xml:space="preserve">
+    <value>حُددت مهمة واحدة. التغييرات هنا تخص هذه المهمة وحدها.</value>
+  </data>
+  <data name="PaneChangesOnlyThisTwo" xml:space="preserve">
+    <value>حُددت مهمتان. التغييرات هنا تخص هذه المهمة وحدها.</value>
+  </data>
+  <data name="PaneChangesOnlyThisFew" xml:space="preserve">
+    <value>حُددت {0} مهام. التغييرات هنا تخص هذه المهمة وحدها.</value>
+  </data>
+  <data name="PaneChangesOnlyThisMany" xml:space="preserve">
+    <value>حُددت {0} مهمة. التغييرات هنا تخص هذه المهمة وحدها.</value>
+  </data>
+  <data name="PaneChangesOnlyThisOther" xml:space="preserve">
+    <value>حُددت {0} مهمة. التغييرات هنا تخص هذه المهمة وحدها.</value>
+  </data>
+  <data name="ShortcutsForSelecting" xml:space="preserve">
+    <value>تحديد المهام</value>
+  </data>
+  <data name="SelectingHint" xml:space="preserve">
+    <value>{0} مع النقر يضيف مهمة أو يزيلها، وShift مع النقر يحدد نطاقًا.</value>
+  </data>
+  <data name="ShortcutSelectUp" xml:space="preserve">
+    <value>التحديد إلى أعلى</value>
+  </data>
+  <data name="ShortcutSelectDown" xml:space="preserve">
+    <value>التحديد إلى أسفل</value>
+  </data>
+  <data name="ShortcutCopySelection" xml:space="preserve">
+    <value>نسخ أسماء المهام المحددة وروابطها</value>
+  </data>
 </root>

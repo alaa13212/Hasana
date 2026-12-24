@@ -30,7 +30,7 @@
         </div>
     }
 </div>
-<RowHighlight Rows="Cards()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync"/>
+<RowHighlight Rows="Cards()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
 
 @code {
     private const string SECTIONS_KEY = "sections";
@@ -51,7 +51,7 @@
 
     /// <summary>The cards, column by column.</summary>
     private List<ShortcutTarget> Cards() =>
-        Columns.SelectMany(column => column.Tasks.Select(task => CardOf(task) with { Column = column.Key }).Select(card => column.CanDrop ? Movable(card) : card)).ToList();
+        Columns.SelectMany(column => column.Tasks.Select(task => CardOf(task) with { Column = column.Key, Group = column.Key }).Select(card => column.CanDrop ? Movable(card) : card)).ToList();
 
     private ShortcutTarget CardOf(TaskRow task) => RowOf(CardId(task), task);
 
@@ -69,12 +69,14 @@
                                 HeadingId="@($"board-heading-{column.Key}")" Rename="RenameSectionAsync" OnRenamed="OnChanged"
                                 OnRemove="() => RemoveSectionAsync(sectionId)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
                     <Facts><span class="section-count">@column.Tasks.Count</span></Facts>
+                    <Tools>@SelectMenu(column)</Tools>
                 </SectionHeading>
             }
             else
             {
                 <div class="section-heading">
                     <h2 id="@($"board-heading-{column.Key}")" class="section-title"><span>@column.Fallback</span><span class="section-count">@column.Tasks.Count</span></h2>
+                    @SelectMenu(column)
                 </div>
             }
             <div id="@($"board-column-{column.Key}")" class="board-cards" data-drop-list="@(column.CanDrop ? "" : null)"
@@ -90,6 +92,9 @@
             }
         </section>
     };
+
+    private static RenderFragment? SelectMenu(BoardColumn column) => column.Tasks.Count == 0 ? null
+        : @<SelectTasksMenu Id="@($"select-{column.Key}")" Name="@(column.Name ?? column.Fallback)" Group="@column.Key"/>;
 
     /// <summary>One task's card, which the person opens by its body or name.</summary>
     private RenderFragment Card(TaskRow task) => __builder =>

@@ -1,0 +1,15 @@
+@using Hasana.Server.Client.Selecting
+@inject ISelection Selection
+@inject IStringLocalizer<Strings> Localizer
+
+<MoreActionsItem Id="@($"{MenuId}-select")" MenuId="@MenuId" Class="select-tasks" Text="@Localizer["SelectAllTasks"]" Icon="IconName.Checks" OnClick="() => Selection.SelectGroup(Group)"/>
+
+@code {
+    /// <summary>The id of the menu the item is in.</summary>
+    [Parameter, EditorRequired]
+    public string MenuId { get; set; } = string.Empty;
+
+    /// <summary>The section whose tasks it selects, as their rows name it.</summary>
+    [Parameter, EditorRequired]
+    public string Group { get; set; } = string.Empty;
+}

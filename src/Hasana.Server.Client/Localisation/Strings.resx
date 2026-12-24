@@ -9729,4 +9729,166 @@
   <data name="WizardQuestionCountOther" xml:space="preserve">
     <value>{0} questions</value>
   </data>
+  <data name="RefusalSelectionRefused" xml:space="preserve">
+    <value>Some of these tasks stop the change. Nothing was changed.</value>
+  </data>
+  <data name="RefusalTooManySelected" xml:space="preserve">
+    <value>Select at most 100 tasks at once.</value>
+  </data>
+  <data name="RefusalTagNotOffered" xml:space="preserve">
+    <value>None of the task’s projects has this tag.</value>
+  </data>
+  <data name="Selection" xml:space="preserve">
+    <value>Selected tasks</value>
+  </data>
+  <data name="TasksSelectedOne" xml:space="preserve">
+    <value>{0} task selected</value>
+  </data>
+  <data name="TasksSelectedTwo" xml:space="preserve">
+    <value>{0} tasks selected</value>
+  </data>
+  <data name="TasksSelectedFew" xml:space="preserve">
+    <value>{0} tasks selected</value>
+  </data>
+  <data name="TasksSelectedMany" xml:space="preserve">
+    <value>{0} tasks selected</value>
+  </data>
+  <data name="TasksSelectedOther" xml:space="preserve">
+    <value>{0} tasks selected</value>
+  </data>
+  <data name="SelectionIsFull" xml:space="preserve">
+    <value>You can select at most {0} tasks. The rest were left out.</value>
+  </data>
+  <data name="SelectAllTasks" xml:space="preserve">
+    <value>Select all tasks</value>
+  </data>
+  <data name="ClearSelection" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="TakeTagOff" xml:space="preserve">
+    <value>Remove tag</value>
+  </data>
+  <data name="SelectionNoTags" xml:space="preserve">
+    <value>No tags to offer in the projects of these tasks.</value>
+  </data>
+  <data name="CopyNamesAndLinks" xml:space="preserve">
+    <value>Copy names and links</value>
+  </data>
+  <data name="LinksCopiedOne" xml:space="preserve">
+    <value>{0} task copied</value>
+  </data>
+  <data name="LinksCopiedTwo" xml:space="preserve">
+    <value>{0} tasks copied</value>
+  </data>
+  <data name="LinksCopiedFew" xml:space="preserve">
+    <value>{0} tasks copied</value>
+  </data>
+  <data name="LinksCopiedMany" xml:space="preserve">
+    <value>{0} tasks copied</value>
+  </data>
+  <data name="LinksCopiedOther" xml:space="preserve">
+    <value>{0} tasks copied</value>
+  </data>
+  <data name="LinksNotCopied" xml:space="preserve">
+    <value>The browser blocked copying.</value>
+  </data>
+  <data name="DeleteTasksOne" xml:space="preserve">
+    <value>Delete {0} task?</value>
+  </data>
+  <data name="DeleteTasksTwo" xml:space="preserve">
+    <value>Delete {0} tasks?</value>
+  </data>
+  <data name="DeleteTasksFew" xml:space="preserve">
+    <value>Delete {0} tasks?</value>
+  </data>
+  <data name="DeleteTasksMany" xml:space="preserve">
+    <value>Delete {0} tasks?</value>
+  </data>
+  <data name="DeleteTasksOther" xml:space="preserve">
+    <value>Delete {0} tasks?</value>
+  </data>
+  <data name="DeleteTasksSubtasksOne" xml:space="preserve">
+    <value>{0} subtask goes too.</value>
+  </data>
+  <data name="DeleteTasksSubtasksTwo" xml:space="preserve">
+    <value>{0} subtasks go too.</value>
+  </data>
+  <data name="DeleteTasksSubtasksFew" xml:space="preserve">
+    <value>{0} subtasks go too.</value>
+  </data>
+  <data name="DeleteTasksSubtasksMany" xml:space="preserve">
+    <value>{0} subtasks go too.</value>
+  </data>
+  <data name="DeleteTasksSubtasksOther" xml:space="preserve">
+    <value>{0} subtasks go too.</value>
+  </data>
+  <data name="DeleteTasksIntro" xml:space="preserve">
+    <value>They leave every project. A workspace admin can restore them for {0} days; nobody is told.</value>
+  </data>
+  <data name="SelectionWhileWaitingOne" xml:space="preserve">
+    <value>{0} selected task still waits on open blocking tasks.</value>
+  </data>
+  <data name="SelectionWhileWaitingTwo" xml:space="preserve">
+    <value>{0} selected tasks still wait on open blocking tasks.</value>
+  </data>
+  <data name="SelectionWhileWaitingFew" xml:space="preserve">
+    <value>{0} selected tasks still wait on open blocking tasks.</value>
+  </data>
+  <data name="SelectionWhileWaitingMany" xml:space="preserve">
+    <value>{0} selected tasks still wait on open blocking tasks.</value>
+  </data>
+  <data name="SelectionWhileWaitingOther" xml:space="preserve">
+    <value>{0} selected tasks still wait on open blocking tasks.</value>
+  </data>
+  <data name="SelectionBlocked" xml:space="preserve">
+    <value>Some tasks stop this</value>
+  </data>
+  <data name="SelectionBlockedHint" xml:space="preserve">
+    <value>A change is made to every selected task or to none.</value>
+  </data>
+  <data name="SelectionBlockedUnseenOne" xml:space="preserve">
+    <value>{0} selected task is gone, or you can no longer see it.</value>
+  </data>
+  <data name="SelectionBlockedUnseenTwo" xml:space="preserve">
+    <value>{0} selected tasks are gone, or you can no longer see them.</value>
+  </data>
+  <data name="SelectionBlockedUnseenFew" xml:space="preserve">
+    <value>{0} selected tasks are gone, or you can no longer see them.</value>
+  </data>
+  <data name="SelectionBlockedUnseenMany" xml:space="preserve">
+    <value>{0} selected tasks are gone, or you can no longer see them.</value>
+  </data>
+  <data name="SelectionBlockedUnseenOther" xml:space="preserve">
+    <value>{0} selected tasks are gone, or you can no longer see them.</value>
+  </data>
+  <data name="PaneChangesOnlyThisOne" xml:space="preserve">
+    <value>{0} task is selected. Changes made here reach only this one.</value>
+  </data>
+  <data name="PaneChangesOnlyThisTwo" xml:space="preserve">
+    <value>{0} tasks are selected. Changes made here reach only this one.</value>
+  </data>
+  <data name="PaneChangesOnlyThisFew" xml:space="preserve">
+    <value>{0} tasks are selected. Changes made here reach only this one.</value>
+  </data>
+  <data name="PaneChangesOnlyThisMany" xml:space="preserve">
+    <value>{0} tasks are selected. Changes made here reach only this one.</value>
+  </data>
+  <data name="PaneChangesOnlyThisOther" xml:space="preserve">
+    <value>{0} tasks are selected. Changes made here reach only this one.</value>
+  </data>
+  <data name="ShortcutsForSelecting" xml:space="preserve">
+    <value>Selecting tasks</value>
+  </data>
+  <data name="SelectingHint" xml:space="preserve">
+    <value>{0} and click adds or removes a task. Shift and click selects a range.</value>
+  </data>
+  <data name="ShortcutSelectUp" xml:space="preserve">
+    <value>Select upwards</value>
+  </data>
+  <data name="ShortcutSelectDown" xml:space="preserve">
+    <value>Select downwards</value>
+  </data>
+  <data name="ShortcutCopySelection" xml:space="preserve">
+    <value>Copy the names and links of the selected tasks</value>
+  </data>
 </root>

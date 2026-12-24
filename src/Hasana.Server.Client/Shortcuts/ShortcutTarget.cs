@@ -9,6 +9,12 @@ public sealed record ShortcutTarget(string ElementId, long Id, Func<Task> OpenAs
     /// <summary>Whether the row opens in the pane beside the list rather than on a page of its own.</summary>
     public bool IsOpenedBeside { get; init; } = true;
 
+    /// <summary>Whether the row shows a task, which can then be selected.</summary>
+    public bool IsTask { get; init; }
+
+    /// <summary>What tells the row's section from the others for selecting all its tasks; null for rows in none.</summary>
+    public string? Group { get; init; }
+
     /// <summary>What tells the row's column from the others; null for rows in no columns.</summary>
     public string? Column { get; init; }
 

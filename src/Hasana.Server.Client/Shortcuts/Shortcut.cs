@@ -34,4 +34,10 @@ public enum Shortcut
     MoveRowUp,
 
     MoveRowDown,
+
+    SelectUp,
+
+    SelectDown,
+
+    CopySelection,
 }

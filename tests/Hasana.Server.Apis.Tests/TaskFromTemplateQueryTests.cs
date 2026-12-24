@@ -4,9 +4,6 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
-using Hasana.Infrastructure.Database;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -19,11 +16,7 @@ public sealed class TaskFromTemplateQueryTests(PostgresContainer postgres) : IAs
 
     private TestWorkspace _workspace = null!;
 
-    public async ValueTask InitializeAsync() => _workspace = await TestWorkspace.StartAsync(postgres, builder =>
-    {
-        HasanaServer.WebOnly(builder);
-        builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(_queries)));
-    });
+    public async ValueTask InitializeAsync() => _workspace = await _queries.StartWorkspaceAsync(postgres);
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 
