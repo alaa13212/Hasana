@@ -26,6 +26,9 @@ internal sealed class GoalProgressService(HasanaDbContext db, IGoalAccess access
         await access.ChangeAsync(form.GoalId, goal =>
         {
             RequireLine(goal, form.Line);
+            if (goal.Measure != form.Seen)
+                throw new RefusedException(Refusal.GoalMeasureChanged);
+
             if (goal.Measure == measure)
                 return Task.CompletedTask;
 

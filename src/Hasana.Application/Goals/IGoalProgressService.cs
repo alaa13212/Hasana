@@ -17,7 +17,7 @@ public interface IGoalProgressService
     /// <summary>
     ///     Changes how a goal is measured. Another way or unit takes the goal back to its starting value on a new line, its values so far kept as earlier ones; another
     ///     starting value or target keeps the line. Refuses with <see cref="Refusal.UnknownGoal" />, with <see cref="Refusal.GoalChangeNotAllowed" /> and with
-    ///     <see cref="Refusal.GoalMeasureChanged" /> when the line is no longer the one the caller saw.
+    ///     <see cref="Refusal.GoalMeasureChanged" /> when the line or any part of the measure is no longer the one the caller saw.
     /// </summary>
     Task SetMeasureAsync(GoalMeasureForm form, CancellationToken cancellationToken);
 

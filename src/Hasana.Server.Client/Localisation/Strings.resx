@@ -7452,6 +7452,9 @@
   <data name="GoalLineEnding" xml:space="preserve">
     <value>The goal goes back to its starting value and a new line begins. The values set so far stay under Earlier values.</value>
   </data>
+  <data name="GoalMeasureEnding" xml:space="preserve">
+    <value>The current value, the progress bar and the line go. The values set so far stay under Earlier values.</value>
+  </data>
   <data name="SetGoalValue" xml:space="preserve">
     <value>Set current value</value>
   </data>
@@ -7507,7 +7510,7 @@
     <value>The target must differ from the starting value.</value>
   </data>
   <data name="RefusalGoalMeasureChanged" xml:space="preserve">
-    <value>Someone changed how this goal is measured meanwhile. Close this and look again.</value>
+    <value>Someone changed how this goal is measured meanwhile, so nothing was saved. Look at how it is measured now, then try again.</value>
   </data>
   <data name="RefusalGoalValueNotAllowed" xml:space="preserve">
     <value>Only people who can change the goal, and the owner of an Organisation goal, can set its value.</value>

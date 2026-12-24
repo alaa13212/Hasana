@@ -65,16 +65,21 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
-    public void A_value_typed_in_Arabic_digits_is_sent_for_the_line_seen_and_text_that_is_no_number_is_not(string code)
+    public void A_value_typed_in_Arabic_digits_is_sent_for_the_line_seen_and_text_that_is_no_number_or_has_a_comma_is_not(string code)
     {
         UseLanguage(code);
         IRenderedComponent<GoalPage> page = Show(HALFWAY);
 
         page.Find("#set-goal-value-open").Click();
         Assert.Equal(("50", "text", "decimal"), (page.Find("#goal-value").GetAttribute("value"), page.Find("#goal-value").GetAttribute("type"), page.Find("#goal-value").GetAttribute("inputmode")));
-        page.Find("#goal-value").Change("many");
-        page.Find("#set-goal-value-form").Submit();
-        Assert.Empty(Values());
+        foreach (string typed in new[] { "many", "1,5", "١,٥", "١،٥", "1,500" })
+        {
+            page.Find("#goal-value").Change(typed);
+            page.Find("#set-goal-value-form").Submit();
+            Assert.Empty(Values());
+            Assert.NotEmpty(page.Find("#goal-value-refusal").TextContent.Trim());
+        }
+
         page.Find("#goal-value").Change("٦٥٫٥");
         page.Find("#set-goal-value-form").Submit();
 
@@ -105,9 +110,12 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
         page.WaitForAssertion(() => Assert.Equal([(GoalMeasureKind.Number, "hours", (decimal?)0m, (decimal?)-40m)], Measures().Select(form => (form.Kind, form.Unit, form.Start, form.Target))));
     }
 
-    [Fact]
-    public void Changing_the_way_or_unit_warns_that_a_new_line_begins_and_a_target_at_the_start_is_not_sent()
+    [Theory]
+    [InlineData("en", "The goal goes back to its starting value and a new line begins.", "The current value, the progress bar and the line go.")]
+    [InlineData("ar", "يعود الهدف إلى قيمة البداية ويبدأ خط جديد.", "تزول القيمة الحالية وشريط التقدم والخط،")]
+    public void Changing_the_way_or_unit_warns_what_becomes_of_the_line_and_a_target_at_the_start_is_not_sent(string code, string renewed, string ended)
     {
+        UseLanguage(code);
         IRenderedComponent<GoalPage> page = Show(DOWNWARDS);
         page.Find("#change-goal-measure-open").Click();
         page.Find("#goal-target").Change("200");
@@ -116,12 +124,49 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
         Assert.Empty(Measures());
 
         page.Find("#goal-unit").Change("USD");
-        Assert.Single(page.FindAll("#goal-line-ending"));
+        Assert.StartsWith(renewed, Words(page.Find("#goal-line-ending")), StringComparison.Ordinal);
         page.Find("#goal-measure-kind-None").Change(true);
         Assert.Empty(page.FindAll("#goal-unit, #goal-start, #goal-target"));
-        Assert.Single(page.FindAll("#goal-line-ending"));
+        Assert.StartsWith(ended, Words(page.Find("#goal-line-ending")), StringComparison.Ordinal);
+        AssertFitsAPhone(page);
         page.Find("#change-goal-measure-form").Submit();
         page.WaitForAssertion(() => Assert.Equal([GoalMeasureKind.None], Measures().Select(form => form.Kind)));
+    }
+
+    [Theory]
+    [InlineData("en", "Someone changed how this goal is measured meanwhile, so nothing was saved.")]
+    [InlineData("ar", "غيّر أحدهم طريقة قياس هذا الهدف في هذه الأثناء، فلم يُحفظ شيء.")]
+    public void A_measure_someone_else_changed_meanwhile_is_shown_in_place_of_the_one_seen(string code, string refusal)
+    {
+        UseLanguage(code);
+        Server.Refuse<IGoalProgressService>(service => service.SetMeasureAsync(default!, default), Refusal.GoalMeasureChanged);
+        IRenderedComponent<GoalPage> page = Show(HALFWAY);
+        page.Find("#change-goal-measure-open").Click();
+        page.Find("#goal-start").Change("10");
+        GoalMeasure changed = HALFWAY.Measure with { Target = 200 };
+        Server.Answer<IGoalProgressService, GoalProgress>(service => service.GetProgressAsync(0, default), HALFWAY with { Measure = changed });
+        page.Find("#change-goal-measure-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal(("0", "200"), (page.Find("#goal-start").GetAttribute("value"), page.Find("#goal-target").GetAttribute("value"))));
+        Assert.Contains(refusal, page.Find("#change-goal-measure-form").TextContent);
+        AssertFitsAPhone(page);
+        page.Find("#change-goal-measure-form").Submit();
+        page.WaitForAssertion(() => Assert.Equal([HALFWAY.Measure, changed], Measures().Select(form => form.Seen)));
+    }
+
+    [Fact]
+    public void A_value_set_for_a_measure_changed_meanwhile_shows_the_current_value()
+    {
+        Server.Refuse<IGoalProgressService>(service => service.SetValueAsync(default!, default), Refusal.GoalMeasureChanged);
+        IRenderedComponent<GoalPage> page = Show(HALFWAY);
+        page.Find("#set-goal-value-open").Click();
+        page.Find("#goal-value").Change("60");
+        Server.Answer<IGoalProgressService, GoalProgress>(service => service.GetProgressAsync(0, default), DOWNWARDS with { Line = HALFWAY.Line + 1 });
+        page.Find("#set-goal-value-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal(("20", "Current value (SAR)"), (page.Find("#goal-value").GetAttribute("value"), Words(page.Find("label[for=goal-value]")))));
+        page.Find("#set-goal-value-form").Submit();
+        page.WaitForAssertion(() => Assert.Equal([HALFWAY.Line, HALFWAY.Line + 1], Values().Select(form => form.Line)));
     }
 
     [Theory]

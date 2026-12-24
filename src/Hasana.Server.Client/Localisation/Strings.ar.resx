@@ -7452,6 +7452,9 @@
   <data name="GoalLineEnding" xml:space="preserve">
     <value>يعود الهدف إلى قيمة البداية ويبدأ خط جديد. وتبقى القيم المسجلة حتى الآن ضمن القيم السابقة.</value>
   </data>
+  <data name="GoalMeasureEnding" xml:space="preserve">
+    <value>تزول القيمة الحالية وشريط التقدم والخط، وتبقى القيم المسجلة حتى الآن ضمن القيم السابقة.</value>
+  </data>
   <data name="SetGoalValue" xml:space="preserve">
     <value>تحديد القيمة الحالية</value>
   </data>
@@ -7507,7 +7510,7 @@
     <value>يجب أن تختلف القيمة المستهدفة عن قيمة البداية.</value>
   </data>
   <data name="RefusalGoalMeasureChanged" xml:space="preserve">
-    <value>غيّر أحدهم طريقة قياس هذا الهدف في هذه الأثناء. أغلق النافذة وانظر مرة أخرى.</value>
+    <value>غيّر أحدهم طريقة قياس هذا الهدف في هذه الأثناء، فلم يُحفظ شيء. انظر كيف يُقاس الآن، ثم حاول مرة أخرى.</value>
   </data>
   <data name="RefusalGoalValueNotAllowed" xml:space="preserve">
     <value>لا يستطيع تحديد قيمة الهدف إلا من يستطيعون تغييره، ومالك هدف المنظمة.</value>

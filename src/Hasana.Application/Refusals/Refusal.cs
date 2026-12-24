@@ -1205,7 +1205,7 @@ public enum Refusal
     /// <summary>The target of a goal is its starting value.</summary>
     GoalTargetIsStart,
 
-    /// <summary>The way a goal is measured, or its unit, has changed since the caller saw it.</summary>
+    /// <summary>How a goal is measured has changed since the caller saw it.</summary>
     GoalMeasureChanged,
 
     /// <summary>The caller may not change the goal, nor own it as an Organisation goal.</summary>

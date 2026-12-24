@@ -24,7 +24,7 @@ public static class GoalText
     /// <summary>What <paramref name="measure" /> runs from and to, such as "0% to 100%"; the words for no measure when there is none.</summary>
     public static LocalizedString MeasureText(this IStringLocalizer<Strings> localizer, GoalMeasure measure) => measure.IsMeasured
         ? localizer["GoalMeasureSpan", localizer.AmountText(measure.AmountOf(measure.Start)), localizer.AmountText(measure.AmountOf(measure.Target))]
-        : localizer[$"{nameof(GoalMeasureKind)}{measure.Kind}"];
+        : localizer[EnumStringExtensions.KeyOf(measure.Kind)];
 
     /// <summary>The words of <paramref name="key" /> that name a number box, followed by the unit of <paramref name="amount" /> once it has one.</summary>
     public static LocalizedString FieldName(this IStringLocalizer<Strings> localizer, string key, GoalAmount amount) => amount.Kind == GoalMeasureKind.Percentage

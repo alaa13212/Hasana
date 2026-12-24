@@ -1,9 +1,11 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace Hasana.Domain.Goals;
 
 /// <summary>How a goal is measured: the way, and the numbers its progress runs between.</summary>
 /// <param name="Unit">What a number counts, as typed; empty for any other way.</param>
 /// <param name="Target">The number aimed for, which may be below <paramref name="Start" />.</param>
-public sealed record GoalMeasure(GoalMeasureKind Kind, string Unit, decimal Start, decimal Target)
+public sealed record GoalMeasure(GoalMeasureKind Kind, [property: StringLength(GoalMeasure.MAX_UNIT_LENGTH)] string Unit, decimal Start, decimal Target)
 {
     public const int MAX_UNIT_LENGTH = 30;
 

@@ -17,6 +17,8 @@ namespace Hasana.Server.Apis.Tests;
 /// </summary>
 public sealed class GoalProgressTests(PostgresContainer postgres) : IAsyncLifetime
 {
+    private const int RACES = 5;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private TestWorkspace _workspace = null!;
@@ -176,19 +178,64 @@ public sealed class GoalProgressTests(PostgresContainer postgres) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task A_value_or_measure_meant_for_a_line_that_has_ended_is_refused_also_when_sent_at_once()
+    public async Task Of_two_measures_sent_at_once_one_is_refused_and_so_is_a_value_meant_for_the_line_that_ended()
     {
         await MeasureAsync(_mona, Number("hours", (0, 100)));
-        int seen = (await ReadAsync(_mona)).Line;
+        GoalProgress seen = await ReadAsync(_mona);
 
         Refusal?[] outcomes = await Task.WhenAll(
             TestWorkspace.OutcomeAsync(() => Progress(_lina).SetMeasureAsync(Named(Number("SAR", (0, 100)), seen), Ct)),
             TestWorkspace.OutcomeAsync(() => Progress(_mona).SetMeasureAsync(Named(Number("days", (0, 100)), seen), Ct)));
 
         Assert.Equal([null, Refusal.GoalMeasureChanged], outcomes.Order());
-        await AssertRefusedAsync(Refusal.GoalMeasureChanged, () => Progress(_mona).SetValueAsync(new GoalValueForm { GoalId = _goal, Line = seen, Number = 40 }, Ct));
+        await AssertRefusedAsync(Refusal.GoalMeasureChanged, () => Progress(_mona).SetValueAsync(new GoalValueForm { GoalId = _goal, Line = seen.Line, Number = 40 }, Ct));
         GoalProgress progress = await ReadAsync(_mona);
         Assert.Equal((outcomes[0] is null ? "SAR" : "days", 0), (progress.Measure.Unit, progress.Values.Count));
+    }
+
+    [Fact]
+    public async Task A_value_sent_at_once_with_another_unit_is_refused_or_kept_as_an_earlier_one()
+    {
+        await MeasureAsync(_mona, Number("unit", (0, 100)));
+        int kept = 0;
+        for (int round = 1; round <= RACES; round++)
+        {
+            GoalProgress seen = await ReadAsync(_mona);
+            Refusal?[] outcomes = await Task.WhenAll(
+                TestWorkspace.OutcomeAsync(() => Progress(_lina).SetMeasureAsync(Named(Number($"unit {round}", (0, 100)), seen), Ct)),
+                TestWorkspace.OutcomeAsync(() => Progress(_mona).SetValueAsync(new GoalValueForm { GoalId = _goal, Line = seen.Line, Number = round }, Ct)));
+
+            Assert.Null(outcomes[0]);
+            Assert.Contains(outcomes[1], new Refusal?[] { null, Refusal.GoalMeasureChanged });
+            GoalProgress progress = await ReadAsync(_mona);
+            Assert.Equal((0, 0), (progress.Current, progress.Values.Count));
+            if (outcomes[1] is null)
+            {
+                kept++;
+                Assert.Equal(seen.Measure.AmountOf(round), progress.EarlierValues[0].Amount);
+            }
+
+            Assert.Equal(kept, progress.EarlierValues.Count);
+        }
+    }
+
+    [Fact]
+    public async Task A_measure_sent_from_one_that_has_changed_since_is_refused_and_undoes_nothing()
+    {
+        await MeasureAsync(_mona, Percentage(0, 100));
+        GoalProgress seen = await ReadAsync(_mona);
+        await MeasureAsync(_lina, Percentage(0, 200));
+
+        await AssertRefusedAsync(Refusal.GoalMeasureChanged, () => Progress(_mona).SetMeasureAsync(Named(Percentage(10, 100), seen), Ct));
+
+        GoalProgress current = await ReadAsync(_mona);
+        Assert.Equal((seen.Line, 0m, 200m), (current.Line, current.Measure.Start, current.Measure.Target));
+        Refusal?[] outcomes = await Task.WhenAll(
+            TestWorkspace.OutcomeAsync(() => Progress(_mona).SetMeasureAsync(Named(Percentage(10, 200), current), Ct)),
+            TestWorkspace.OutcomeAsync(() => Progress(_lina).SetMeasureAsync(Named(Percentage(0, 300), current), Ct)));
+        Assert.Equal([null, Refusal.GoalMeasureChanged], outcomes.Order());
+        GoalMeasure measure = (await ReadAsync(_mona)).Measure;
+        Assert.Equal(outcomes[0] is null ? (10m, 200m) : (0m, 300m), (measure.Start, measure.Target));
     }
 
     [Fact]
@@ -251,15 +298,16 @@ public sealed class GoalProgressTests(PostgresContainer postgres) : IAsyncLifeti
 
     /// <summary>Measures the goal by <paramref name="form" /> as <paramref name="member" />, who has just read it.</summary>
     private async Task MeasureAsync(TestWorkspace.Member member, GoalMeasureForm form) =>
-        await Progress(member).SetMeasureAsync(Named(form, (await ReadAsync(member)).Line), Ct);
+        await Progress(member).SetMeasureAsync(Named(form, await ReadAsync(member)), Ct);
 
     /// <summary>Sets the goal's value as <paramref name="member" />, who has just read it.</summary>
     private async Task SetAsync(TestWorkspace.Member member, decimal? number) =>
         await Progress(member).SetValueAsync(new GoalValueForm { GoalId = _goal, Line = (await ReadAsync(member)).Line, Number = number }, Ct);
 
-    private GoalMeasureForm Named(GoalMeasureForm form, int line)
+    /// <summary><paramref name="form" /> for the goal as <paramref name="seen" />.</summary>
+    private GoalMeasureForm Named(GoalMeasureForm form, GoalProgress seen)
     {
-        (form.GoalId, form.Line) = (_goal, line);
+        (form.GoalId, form.Line, form.Seen) = (_goal, seen.Line, seen.Measure);
         return form;
     }
 

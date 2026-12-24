@@ -13,6 +13,9 @@ public sealed class GoalMeasureForm
     /// <summary>The number of the progress line the caller saw.</summary>
     public int Line { get; set; }
 
+    /// <summary>The measure the caller saw.</summary>
+    public GoalMeasure Seen { get; set; } = GoalMeasure.NONE;
+
     [DefinedValue(Refusal.UnknownGoalMeasure)]
     public GoalMeasureKind Kind { get; set; }
 
@@ -36,6 +39,6 @@ public sealed class GoalMeasureForm
     [JsonIgnore]
     public bool IsTargetAtStart => IsMeasured && Start == Target;
 
-    /// <summary>The measure asked for, once the answers pass their rules.</summary>
-    public GoalMeasure ToMeasure() => IsMeasured ? new GoalMeasure(Kind, IsNumber ? Unit.Trim() : string.Empty, Start!.Value, Target!.Value) : GoalMeasure.NONE;
+    /// <summary>The measure asked for, with 0 for a number not answered yet.</summary>
+    public GoalMeasure ToMeasure() => IsMeasured ? new GoalMeasure(Kind, IsNumber ? Unit.Trim() : string.Empty, Start.GetValueOrDefault(), Target.GetValueOrDefault()) : GoalMeasure.NONE;
 }
