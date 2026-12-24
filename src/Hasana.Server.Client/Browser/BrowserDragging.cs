@@ -1,3 +1,4 @@
+using Hasana.Server.Client.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
@@ -42,27 +43,13 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
     /// <summary>The dragging that disposing switches off.</summary>
     private sealed class Dragging(IJSObjectReference? handle, IDisposable? receiver) : IAsyncDisposable
     {
-        private const string REMOVE = "remove";
-
         public static readonly Dragging NONE = new(null, null);
 
         public async ValueTask DisposeAsync()
         {
             receiver?.Dispose();
-            if (handle is null)
-                return;
-
-            try
-            {
-                await handle.InvokeVoidAsync(REMOVE);
-                await handle.DisposeAsync();
-            }
-            catch (JSException)
-            {
-            }
-            catch (JSDisconnectedException)
-            {
-            }
+            if (handle is not null)
+                await handle.RemoveAsync();
         }
     }
 

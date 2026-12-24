@@ -63,5 +63,5 @@ public sealed class TaskMoveTests : LocalisedContextBase
 
     private IRenderedComponent<TaskMove> Show(TaskDetail detail, long readerId) => Render<TaskMove>(parameters => parameters
         .Add(move => move.Detail, detail)
-        .AddCascadingValue(new SignedInPerson(readerId, "Reader", false)));
+        .AddCascadingValue(new SignedInPerson(readerId, "Reader", false, HasLetterShortcuts: true)));
 }

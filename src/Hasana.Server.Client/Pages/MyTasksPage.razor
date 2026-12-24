@@ -426,10 +426,10 @@
 
     private async Task NudgeAsync(MyTaskRow row, KeyboardEventArgs args)
     {
-        if (args.Key is not ("ArrowUp" or "ArrowDown"))
+        if (args.Key is not (KeyNames.ARROW_UP or KeyNames.ARROW_DOWN))
             return;
 
-        if (await MoveWithinGroupAsync(new RowMove(row.Task.Id, args.Key == "ArrowUp")))
+        if (await MoveWithinGroupAsync(new RowMove(row.Task.Id, args.Key == KeyNames.ARROW_UP)))
             await Elements.FocusAsync(HandleId(row));
     }
 

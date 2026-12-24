@@ -153,7 +153,7 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
     public void Dialogs_after_a_return_prefill_no_seat_of_the_person_asking(string code)
     {
         UseLanguage(code);
-        SignedInPerson me = new(DefaultServerAnswers.OMAR.Id, DefaultServerAnswers.OMAR.Name, false);
+        SignedInPerson me = new(DefaultServerAnswers.OMAR.Id, DefaultServerAnswers.OMAR.Name, false, HasLetterShortcuts: true);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
             new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], [], [ART_CHECK]));
         TaskDetail detail = Asked(DefaultServerAnswers.OMAR, DefaultServerAnswers.SAAD);

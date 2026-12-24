@@ -11,10 +11,12 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Shortcuts;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -269,7 +271,7 @@ public sealed class RowShortcutTests : LocalisedContextBase
     public async Task The_keys_go_through_the_Inbox_and_open_its_items()
     {
         ShowKeys();
-        RenderSignedIn<InboxPage>(new SignedInPerson(ME, "Huda", IsWorkspaceAdmin: false));
+        RenderSignedIn<InboxPage>(new SignedInPerson(ME, "Huda", IsWorkspaceAdmin: false, HasLetterShortcuts: true));
 
         Assert.Equal(["inbox-item-1", "inbox-item-3", "inbox-item-2"], await PressEachAsync(Shortcut.NextRow, 3));
         await _keyboard.PressAsync(Shortcut.OpenRow);
@@ -303,6 +305,63 @@ public sealed class RowShortcutTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task Another_search_starts_from_its_first_row_and_the_same_one_read_again_goes_on()
+    {
+        AnswerSearch(21, 22, 23);
+        ShowKeys();
+        Navigation.NavigateTo(SearchAddress.Write(new SearchQuery("rig")));
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+        await PressEachAsync(Shortcut.NextRow, 2);
+
+        AnswerSearch(20, 21, 22, 23);
+        await ReadAgainAsync(page);
+        Assert.Equal(["search-task-23"], await PressEachAsync(Shortcut.NextRow, 1));
+
+        await page.InvokeAsync(() => Navigation.NavigateTo(SearchAddress.Write(new SearchQuery("cape"))));
+
+        Assert.Null(_keyboard.Highlighted);
+        Assert.Equal(["search-task-20"], await PressEachAsync(Shortcut.NextRow, 1));
+    }
+
+    [Fact]
+    public async Task Another_queue_of_the_Inbox_starts_from_its_first_item()
+    {
+        ShowKeys();
+        IRenderedComponent<InboxPage> page = RenderSignedIn<InboxPage>(new SignedInPerson(ME, "Huda", IsWorkspaceAdmin: false, HasLetterShortcuts: true));
+        await PressEachAsync(Shortcut.NextRow, 3);
+
+        await page.InvokeAsync(() => Navigation.NavigateTo(InboxPage.PathOf(InboxView.Archived)));
+        await page.InvokeAsync(() => Navigation.NavigateTo(InboxPage.PathOf(InboxView.All)));
+
+        Assert.Equal(["inbox-item-1"], await PressEachAsync(Shortcut.NextRow, 1));
+    }
+
+    [Fact]
+    public async Task A_subtask_and_a_search_result_keep_their_row_when_the_one_above_goes()
+    {
+        AnswerProject(LAUNCH with { Sections = [new SectionView(null, null, [Row(DefaultServerAnswers.SETUP_TASK) with { SubtaskCount = 2 }])] });
+        IRenderedComponent<ProjectPage> project = ShowProject();
+        project.Find("#task-expand-21").Click();
+        CompletionCheck subtask = CheckOf(project, 42);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { SubtaskSections = [new SectionView(null, null, [Row(42)])] });
+        await _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, DefaultServerAnswers.SETUP_TASK));
+        Assert.Empty(project.FindAll("#task-41"));
+        Assert.Same(subtask, CheckOf(project, 42));
+
+        AnswerSearch(21, 22);
+        Navigation.NavigateTo(SearchAddress.Write(new SearchQuery("rig")));
+        IRenderedComponent<SearchPage> search = Render<SearchPage>();
+        CompletionCheck result = CheckOf(search, 22);
+        AnswerSearch(22);
+        await ReadAgainAsync(search);
+        Assert.Same(result, CheckOf(search, 22));
+
+        static CompletionCheck CheckOf(IRenderedComponent<IComponent> page, long id) =>
+            page.FindComponents<CompletionCheck>().Single(check => check.Instance.Task.Id == id).Instance;
+    }
+
+    [Fact]
     public async Task On_a_page_without_rows_the_keys_do_nothing()
     {
         ShowKeys();
@@ -313,6 +372,13 @@ public sealed class RowShortcutTests : LocalisedContextBase
     private static TaskRow Row(long id) => new(id, $"Task {id}", WorkStatus.ToDo, 0);
 
     private void AnswerProject(ProjectDetail detail) => Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default), detail);
+
+    private void AnswerSearch(params long[] ids) => Server.Answer<ISearchService, SearchResults>(service => service.SearchAsync(default!, default),
+        SearchResults.Empty with { Tasks = new SearchGroup<TaskResult>([.. ids.Select(id => new TaskResult(id, $"Task {id}", WorkStatus.ToDo, 1, "Launch") { Row = Row(id) })], ids.Length) });
+
+    /// <summary>Has the page read the search it shows again, as it does after a change to a result.</summary>
+    private static Task ReadAgainAsync(IRenderedComponent<SearchPage> page) =>
+        page.InvokeAsync(() => page.FindComponent<RecordedDecisionDetails>().Instance.OnChanged.InvokeAsync());
 
     private IReadOnlyList<MoveTaskForm> Moves() => Server.Sent<ITaskHomeService, MoveTaskForm>(service => service.MoveTaskAsync(default!, default));
 
@@ -339,7 +405,7 @@ public sealed class RowShortcutTests : LocalisedContextBase
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([recent, later]));
         IRenderedComponent<ShortcutKeys> keys = ShowKeys();
         Navigation.NavigateTo(path);
-        RenderSignedIn<MyTasksPage>(new SignedInPerson(ME, "Huda", IsWorkspaceAdmin: false));
+        RenderSignedIn<MyTasksPage>(new SignedInPerson(ME, "Huda", IsWorkspaceAdmin: false, HasLetterShortcuts: true));
         return keys;
 
         static MyTaskRow Mine(long id) => new(Row(id), null, true);

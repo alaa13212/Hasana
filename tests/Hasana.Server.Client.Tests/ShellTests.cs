@@ -356,7 +356,7 @@ public sealed class ShellTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
-            new SignInState(true, new SignedInPerson(2, "Omar Haddad", false), false));
+            new SignInState(true, new SignedInPerson(2, "Omar Haddad", false, HasLetterShortcuts: true), false));
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
 

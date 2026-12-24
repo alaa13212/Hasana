@@ -33,7 +33,7 @@
             <div id="@($"reassign-team-{group.TeamId}")">
                 <h3 class="intake-subheading">@Localizer["ToReassign"]</h3>
                 <ItemTable TItem="ReassignmentRow" Id="@($"reassign-tasks-{group.TeamId}")" Class="reassign-table" Columns="[]" Items="group.ToReassign" ItemKey="row => row.Id"
-                           ItemId="@(row => $"reassign-task-{row.Id}")" ItemClass="row => RowClass(row.Id)" EmptyText="@EmptyText">
+                           ItemId="row => ReassignRowId(row.Id)" ItemClass="row => RowClass(row.Id)" EmptyText="@EmptyText">
                     <ItemTemplate Context="row">
                         <span class="item-name"><a class="row-link" href="@LinkOf(row.Id)" title="@row.Name"><UserText Text="@row.Name"/></a></span>
                         <span class="item-cell reassign-assignee"><span class="truncate">@Localizer.WithUserText("AssignedToPerson", row.Assignee.Name)</span></span>
@@ -49,7 +49,7 @@
         else if (group.Tasks.Count > 0)
         {
             <ItemTable TItem="IntakeRow" Id="@TasksIdOf(group.TeamId)" Class="@(CanTriage(group) ? "intake-table can-triage" : "intake-table")" Columns="ColumnsOf(group)" Items="group.Tasks" ItemKey="row => row.Id"
-                       ItemId="@(row => $"intake-task-{row.Id}")" ItemClass="row => RowClass(row.Id)" EmptyText="@EmptyText">
+                       ItemId="row => IntakeRowId(row.Id)" ItemClass="row => RowClass(row.Id)" EmptyText="@EmptyText">
                 <ItemTemplate Context="row">
                     <span class="item-name">
                         <a id="@LinkIdOf(row.Id)" class="row-link" href="@LinkOf(row.Id)" title="@row.Name"><UserText Text="@row.Name"/></a>
@@ -195,7 +195,7 @@
 
     /// <summary>The tasks listed, in the order they stand on the page.</summary>
     private List<ShortcutTarget> Rows => Listed
-        .SelectMany(group => group.ToReassign.Select(row => RowOf($"reassign-task-{row.Id}", row.Id)).Concat(group.Tasks.Select(row => RowOf($"intake-task-{row.Id}", row.Id))))
+        .SelectMany(group => group.ToReassign.Select(row => RowOf(ReassignRowId(row.Id), row.Id)).Concat(group.Tasks.Select(row => RowOf(IntakeRowId(row.Id), row.Id))))
         .ToList();
 
     /// <summary>The element id of the link that opens the request <paramref name="taskId" />.</summary>
@@ -203,6 +203,10 @@
 
     /// <summary>The members a request can be assigned to from its row; the picker names no one until one is picked.</summary>
     private static IReadOnlyList<long?> AssignChoices(IReadOnlyList<MemberLoad> members) => members.Select(member => (long?)member.Member.Id).ToList();
+
+    private static string ReassignRowId(long taskId) => $"reassign-task-{taskId}";
+
+    private static string IntakeRowId(long taskId) => $"intake-task-{taskId}";
 
     private static bool CanTriage(IntakeGroup group) => group.Members is { Count: > 0 };
 

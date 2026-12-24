@@ -106,7 +106,9 @@
         return open.Concat(done).DistinctBy(row => row.ElementId).ToList();
     }
 
-    private ShortcutTarget RowOf(TaskRow task) => RowOf($"task-{task.Id}", task);
+    private ShortcutTarget RowOf(TaskRow task) => RowOf(RowId(task), task);
+
+    private static string RowId(TaskRow task) => $"task-{task.Id}";
 
     private IEnumerable<ShortcutTarget> SubtaskRowsOf(TaskRow task) =>
         _expanded.Contains(task.Id) && task.SubtaskCount > 0 ? _subtasks.GetValueOrDefault(task.Id, []).Select(RowOf) : [];
@@ -134,7 +136,7 @@
     {
         @foreach (TaskRow task in tasks)
         {
-            <li @key="task.Id" id="@($"task-{task.Id}")" class="@RowClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
+            <li @key="task.Id" id="@RowId(task)" class="@RowClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
                 <div class="list-row cursor-pointer">
                     <div class="task-cell-name">
                         <span class="task-lane" @onclick:stopPropagation>

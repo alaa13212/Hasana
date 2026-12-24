@@ -145,7 +145,7 @@
                         }
                     </ItemTemplate>
                 </ItemList>
-                <RowHighlight Rows="Rows" IsPaneOpen="_openTaskId is not null"/>
+                <RowHighlight @key="_itemsView" Rows="Rows" IsPaneOpen="_openTaskId is not null"/>
             }
         }
     </ChildContent>
@@ -180,6 +180,9 @@
     private IReadOnlyList<InboxQueueSummary>? _queues;
     private IReadOnlyList<InboxItemView>? _items;
     private InboxView? _listedView;
+
+    /// <summary>The view whose items show; null until they are read.</summary>
+    private InboxView? _itemsView;
     private long? _openItemId;
     private long? _openTaskId;
     private long? _openProjectId;
@@ -369,6 +372,7 @@
             InboxView.All => await ReadEverythingAsync(cancellationToken),
             _ => NewFirst(await Inbox.GetItemsAsync(Queue!.Value, cancellationToken)),
         };
+        _itemsView = _listedView;
     }
 
     /// <summary>Every queue's items in one feed.</summary>

@@ -50,5 +50,5 @@ public static class ShortcutText
     }
 
     private static IEnumerable<ShortcutKey> WorkingKeys(IShortcuts shortcuts, Shortcut shortcut) =>
-        ShortcutKey.Of(shortcut).Where(key => shortcuts.HasLetters || !key.IsLetter);
+        ShortcutKey.Of(shortcut).Where(key => shortcuts.HasLetters || !key.IsPlainCharacter);
 }

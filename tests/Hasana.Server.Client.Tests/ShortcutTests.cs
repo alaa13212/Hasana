@@ -53,7 +53,7 @@ public sealed class ShortcutTests : LocalisedContextBase
     [Fact]
     public void The_letters_and_signs_are_those_the_switch_stops_and_no_two_shortcuts_share_a_key()
     {
-        Assert.Equal(["/", "?", "gh", "gi", "gm", "gp", "gt", "j", "k"], ShortcutKey.ALL.Where(key => key.IsLetter).Select(key => key.After + key.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(["/", "?", "gh", "gi", "gm", "gp", "gt", "j", "k"], ShortcutKey.ALL.Where(key => key.IsPlainCharacter).Select(key => key.After + key.Key).Order(StringComparer.Ordinal));
         Assert.Distinct(ShortcutKey.ALL.Select(key => (key.After, key.Key, key.IsWithControl)));
     }
 
@@ -86,6 +86,9 @@ public sealed class ShortcutTests : LocalisedContextBase
         Assert.Equal("Shortcut: /", Plain(shell.Find("#search-box").GetAttribute("title")));
         Assert.Equal("/", shell.Find("#search-box").GetAttribute("aria-keyshortcuts"));
 
+        shell.Find("#account-menu").Click();
+        Assert.Equal("Control+/ ?", shell.Find("#account-shortcuts").GetAttribute("aria-keyshortcuts"));
+
         shell.Find("#letter-shortcuts").Change(false);
 
         Assert.Equal([false], Server.Sent<ILetterShortcutService, bool>(service => service.SaveAsync(default, default)));
@@ -93,7 +96,6 @@ public sealed class ShortcutTests : LocalisedContextBase
         Assert.False(shell.Find("a[href=my-tasks]").HasAttribute("title"));
         Assert.False(shell.Find("#search-box").HasAttribute("aria-keyshortcuts"));
         Assert.Equal(["/", "?", "G then H", "G then M", "G then I", "G then P", "G then T", "J", "K"], shell.FindAll(".shortcut-off").Select(keys => Flat(keys.TextContent).Trim()));
-        shell.Find("#account-menu").Click();
         Assert.Equal("Shortcut: Ctrl+/", Plain(shell.Find("#account-shortcuts").GetAttribute("title")));
         Assert.Equal("Control+/", shell.Find("#account-shortcuts").GetAttribute("aria-keyshortcuts"));
     }

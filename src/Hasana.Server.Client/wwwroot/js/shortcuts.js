@@ -6,11 +6,17 @@ const HIGHLIGHTED = "data-highlighted";
 const ROW_NAME = ".row-link, .task-name, .card-link";
 const ROW_OPENER = "a[href], button";
 
+const ANYWHERE = "body";
+
 /** What must be on the page for a key to do anything, in the order of ShortcutReach. */
-const REACHES = ["body", ROWS, COLUMNS, `[${HIGHLIGHTED}]`];
+const REACHES = [ANYWHERE, ROWS, COLUMNS, `[${HIGHLIGHTED}]`];
 
 const DIALOG = "dialog[open], [role=dialog]";
 const MENU_BACKDROP = "[data-menu-backdrop]";
+
+/** A list open in the page itself, which closes on Escape pressed in it. */
+const OPEN_LIST = "[data-closes-on-escape]";
+
 const PANE_CLOSE = "[data-pane-close]";
 const PANE = ".task-pane";
 
@@ -22,6 +28,15 @@ const ARROWED = "[data-drag-handle], [role=separator], [role=slider], [role=list
 
 /** What Enter already presses. */
 const PRESSED = "a, button, input, summary, [tabindex='0']";
+
+const SIGNS = ["/", "?"];
+const LATIN_LETTER = /^\p{Script=Latin}$/u;
+
+/** What only a layout without Latin letters types. */
+const FOREIGN = /[^\u0000-\u00bf\p{Script=Latin}]/u;
+
+/** What the slash key of an English keyboard types on Cyrillic and Hebrew layouts. */
+const FOREIGN_SLASHES = [".", ","];
 
 const MODIFIERS = ["Shift", "Control", "Alt", "Meta", "CapsLock"];
 
@@ -61,26 +76,32 @@ export function listen(keys, receiver) {
     const hasCommand = isMac();
     let areLettersOn = true;
     let first = null;
-    let isEscapeSpent = false;
+    let paneClose = null;
+    let isLatin = null;
     let running = 0;
 
     const on = (type, handle, isCaptured) => window.addEventListener(type, handle, { capture: isCaptured, signal: removal.signal });
     on("pointerdown", () => first = null, true);
     on("keydown", event => {
-        isEscapeSpent = event.key === "Escape" && closeMenu(event);
+        isLatin = isLayoutChanger(event, hasCommand) ? null : isLayoutLatin(event, isLatin);
+        paneClose = event.key === "Escape" && !event.isComposing ? takeEscape(event) : null;
+    }, true);
+    on("blur", event => {
+        if (event.target === window)
+            isLatin = null;
     }, true);
     on("keydown", event => {
-        if (!event.key || event.defaultPrevented || isEscapeSpent || event.isComposing || MODIFIERS.includes(event.key))
+        if (!event.key || event.defaultPrevented || event.isComposing || MODIFIERS.includes(event.key))
             return;
 
         if (event.key === "Escape")
-            closePane(event);
+            closePane(event, paneClose);
         else
             press(event);
     }, false);
 
     function press(event) {
-        const stroke = strokeOf(event, hasCommand);
+        const stroke = strokeOf(event, hasCommand, isLatin);
         const before = first && event.timeStamp - first.at < SEQUENCE_MS ? first.key : null;
         first = null;
         const found = stroke && keys.find(key => key.after === before && isStroke(key, stroke));
@@ -111,13 +132,14 @@ export function listen(keys, receiver) {
 
     function mayAct(key, event) {
         const { target } = event;
-        if ((key.isLetter && !areLettersOn) || !document.querySelector(REACHES[key.reach]) || (event.repeat && key.reach === 0))
+        const reach = REACHES[key.reach];
+        if ((key.isPlainCharacter && !areLettersOn) || !document.querySelector(reach) || (event.repeat && reach === ANYWHERE))
             return false;
 
         if (document.querySelector(DIALOG))
             return false;
 
-        const isSpare = key.isWithControl && key.reach === 0;
+        const isSpare = key.isWithControl && reach === ANYWHERE;
         if (!isSpare && (isTyping(target) || document.querySelector(MENU_BACKDROP)))
             return false;
 
@@ -147,19 +169,39 @@ function isStroke(key, stroke) {
 }
 
 /** The key pressed as an English keyboard names it, and whether Ctrl, or Cmd on a Mac, was held; null for one held with other keys. */
-function strokeOf(event, hasCommand) {
+function strokeOf(event, hasCommand, isLatin) {
     const isWithControl = hasCommand ? event.metaKey : event.ctrlKey;
     if (event.altKey || (hasCommand ? event.ctrlKey : event.metaKey))
         return null;
 
-    const key = isLatin(event.key) ? event.key : physicalKey(event);
-    const isSign = key === "/" || key === "?";
-    return event.shiftKey && !isSign ? null : { key: key.length === 1 ? key.toLowerCase() : key, isWithControl };
+    const key = keyOf(event, isLatin);
+    return event.shiftKey && !SIGNS.includes(key) ? null : { key: key.length === 1 ? key.toLowerCase() : key, isWithControl };
 }
 
-/** Whether the layout typed something an English one could; the keys it has names for count too. */
-function isLatin(key) {
-    return /^[\x20-\x7e]+$/.test(key);
+/** Whether the key is one held or pressed to change the layout. */
+function isLayoutChanger({ key, ctrlKey }, hasCommand) {
+    return key === "Alt" || (key === "Meta" && !hasCommand) || (key === " " && ctrlKey);
+}
+
+/** Whether the layout types Latin letters, by what this key typed and by what was known before; null while nothing has told. */
+function isLayoutLatin({ key, ctrlKey, metaKey, altKey }, known) {
+    if (!key || ctrlKey || metaKey || altKey)
+        return known;
+
+    return LATIN_LETTER.test(key) ? true : FOREIGN.test(key) ? false : known;
+}
+
+/** The key by what the layout types, or by where it is on a layout that types no Latin letter; a slash or question mark typed counts on every layout. */
+function keyOf(event, isLatin) {
+    const { key } = event;
+    if (FOREIGN.test(key))
+        return physicalKey(event);
+
+    if (key.length > 1 || SIGNS.includes(key) || LATIN_LETTER.test(key))
+        return key;
+
+    const isForeign = isLatin === null ? FOREIGN_SLASHES.includes(key) : !isLatin;
+    return isForeign ? physicalKey(event) : key;
 }
 
 /** What the same key types on an English keyboard. */
@@ -172,6 +214,34 @@ function physicalKey({ code, shiftKey }) {
 
 function isTyping(target) {
     return target.isContentEditable || !!target.closest?.("textarea, select") || (target.matches?.("input") && !NOT_TYPED.includes(target.type));
+}
+
+/**
+ * Settles what Escape closes while the page still shows what was open when it was pressed: a list or menu, then a dialog, then the pane.
+ * Returns the button that closes the pane when that is on top, and null otherwise.
+ */
+function takeEscape(event) {
+    const { target } = event;
+    if (event.repeat) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return null;
+    }
+
+    if (target.closest?.(OPEN_LIST)) {
+        event.preventDefault();
+        return null;
+    }
+
+    if (closeMenu(event))
+        return null;
+
+    if (document.querySelector(DIALOG)) {
+        event.stopImmediatePropagation();
+        return null;
+    }
+
+    return isTyping(target) && !target.closest(PANE) ? null : [...document.querySelectorAll(PANE_CLOSE)].at(-1) ?? null;
 }
 
 /**
@@ -196,19 +266,14 @@ function closeMenu(event) {
     return true;
 }
 
-/** Closes the pane as its button does, after what is being typed in it has saved; text typed elsewhere, and a list open under its box, keep Escape. */
-function closePane(event) {
-    const { target } = event;
-    if (document.querySelector(DIALOG) || target.closest?.("[role=combobox][aria-expanded=true]"))
-        return;
-
-    const close = [...document.querySelectorAll(PANE_CLOSE)].at(-1);
-    if (!close || (isTyping(target) && !target.closest(PANE)))
+/** Presses the button that closes the pane, if there is one, after what is being typed in the pane has saved. */
+function closePane(event, close) {
+    if (!close)
         return;
 
     event.preventDefault();
-    if (isTyping(target))
-        target.blur();
+    if (isTyping(event.target))
+        event.target.blur();
 
     close.click();
 }

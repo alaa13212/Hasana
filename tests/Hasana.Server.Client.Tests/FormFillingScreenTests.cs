@@ -23,7 +23,7 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
 {
     private const long BANNER = 71;
 
-    private static readonly SignedInPerson OMAR = new(9, "Omar Haddad", false);
+    private static readonly SignedInPerson OMAR = new(9, "Omar Haddad", false, HasLetterShortcuts: true);
     private static readonly PersonSummary MONA = new(8, "Mona Al-Saud", "mona@alnoor.example");
 
     private static readonly OpenFormView BANNER_FORM = new(BANNER, 1, "طلب لافتة", "<p>Hello <strong>there</strong></p>",

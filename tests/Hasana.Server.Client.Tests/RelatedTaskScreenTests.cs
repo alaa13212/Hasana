@@ -133,6 +133,25 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
         });
     }
 
+    [Theory]
+    [InlineData("#related-picker-text")]
+    [InlineData("#related-picker-pick-31")]
+    public void Escape_in_the_open_results_closes_only_them(string pressedIn)
+    {
+        Answer(RELATED, canEdit: true);
+        Server.Answer<IRelatedTaskService, IReadOnlyList<SearchSuggestion>>(service => service.FindRelatableAsync(default!, default), [new SearchSuggestion(31, "Sew the cape")]);
+        IRenderedComponent<TaskPane> pane = OpenPane();
+        Assert.False(pane.Find("#related-picker").HasAttribute("data-closes-on-escape"));
+        pane.Find("#related-picker-text").Input("cape");
+        Assert.True(pane.Find("#related-picker").HasAttribute("data-closes-on-escape"));
+
+        pane.Find(pressedIn).KeyDown("Escape");
+
+        Assert.Empty(pane.FindAll("#related-picker-results"));
+        Assert.False(pane.Find("#related-picker").HasAttribute("data-closes-on-escape"));
+        Assert.Single(pane.FindAll("#task-pane"));
+    }
+
     [Fact]
     public void The_picker_says_when_no_task_matches_and_remove_takes_a_related_task_away()
     {

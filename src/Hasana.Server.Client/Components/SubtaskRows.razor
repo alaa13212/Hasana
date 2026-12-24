@@ -11,7 +11,7 @@
 <div class="subtask-rows" @onclick:stopPropagation>
     <TaskRowEditing Source="_subtasks ?? []" Tasks="_subtasks ?? []" OnChanged="TellListAsync">
     <ItemList TItem="TaskRow" Id="@($"task-{TaskId}-subtasks")" Items="_subtasks" EmptyText="@Localizer["NoSubtasks"]" IsPlain="true"
-              ItemId="@(subtask => $"task-{subtask.Id}")" ItemClass="RowClass" OnItemClick="subtask => OnOpen.InvokeAsync(subtask.Id)">
+              ItemId="@(subtask => $"task-{subtask.Id}")" ItemKey="subtask => subtask.Id" ItemClass="RowClass" OnItemClick="subtask => OnOpen.InvokeAsync(subtask.Id)">
         <ItemTemplate Context="subtask">
             <div class="task-cell-name">
                 <CompletionCheck @key="subtask.Id" Task="subtask" CanEdit="Project.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((subtask, CompletionCheck.StatusOf(isDone)))"/>

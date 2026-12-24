@@ -11,18 +11,18 @@ public sealed record ShortcutKey(Shortcut Shortcut, string Key)
     /// <summary>Every key, the first of a Shortcut's keys being the one its button names.</summary>
     public static readonly IReadOnlyList<ShortcutKey> ALL =
     [
-        new(Shortcut.GoToSearch, SLASH) { IsLetter = true },
+        new(Shortcut.GoToSearch, SLASH) { IsPlainCharacter = true },
         new(Shortcut.ShowList, SLASH) { IsWithControl = true },
-        new(Shortcut.ShowList, "?") { IsLetter = true },
+        new(Shortcut.ShowList, "?") { IsPlainCharacter = true },
         new(Shortcut.Close, KeyNames.ESCAPE),
-        new(Shortcut.GoHome, "h") { After = GO, IsLetter = true },
-        new(Shortcut.GoToMyTasks, "m") { After = GO, IsLetter = true },
-        new(Shortcut.GoToInbox, "i") { After = GO, IsLetter = true },
-        new(Shortcut.GoToProjects, "p") { After = GO, IsLetter = true },
-        new(Shortcut.GoToTeams, "t") { After = GO, IsLetter = true },
-        new(Shortcut.NextRow, "j") { IsLetter = true, Reach = ShortcutReach.Rows },
+        new(Shortcut.GoHome, "h") { After = GO, IsPlainCharacter = true },
+        new(Shortcut.GoToMyTasks, "m") { After = GO, IsPlainCharacter = true },
+        new(Shortcut.GoToInbox, "i") { After = GO, IsPlainCharacter = true },
+        new(Shortcut.GoToProjects, "p") { After = GO, IsPlainCharacter = true },
+        new(Shortcut.GoToTeams, "t") { After = GO, IsPlainCharacter = true },
+        new(Shortcut.NextRow, "j") { IsPlainCharacter = true, Reach = ShortcutReach.Rows },
         new(Shortcut.NextRow, KeyNames.ARROW_DOWN) { Reach = ShortcutReach.Rows },
-        new(Shortcut.PreviousRow, "k") { IsLetter = true, Reach = ShortcutReach.Rows },
+        new(Shortcut.PreviousRow, "k") { IsPlainCharacter = true, Reach = ShortcutReach.Rows },
         new(Shortcut.PreviousRow, KeyNames.ARROW_UP) { Reach = ShortcutReach.Rows },
         new(Shortcut.ColumnToTheLeft, KeyNames.ARROW_LEFT) { Reach = ShortcutReach.Columns },
         new(Shortcut.ColumnToTheRight, KeyNames.ARROW_RIGHT) { Reach = ShortcutReach.Columns },
@@ -38,7 +38,7 @@ public sealed record ShortcutKey(Shortcut Shortcut, string Key)
     public bool IsWithControl { get; init; }
 
     /// <summary>Whether the key is a plain letter or sign, which the switch in the list of Shortcuts stops.</summary>
-    public bool IsLetter { get; init; }
+    public bool IsPlainCharacter { get; init; }
 
     /// <summary>What the page must show for the key to do anything.</summary>
     // ReSharper disable once UnusedAutoPropertyAccessor.Global

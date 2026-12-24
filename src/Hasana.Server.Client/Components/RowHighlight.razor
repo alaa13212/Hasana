@@ -82,7 +82,7 @@
             _place = place;
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender) => _isShown ? Browser.HighlightAsync(_elementId, false) : Task.CompletedTask;
+    protected override Task OnAfterRenderAsync(bool firstRender) => _isShown || firstRender ? Browser.HighlightAsync(_isShown ? _elementId : null, false) : Task.CompletedTask;
 
     /// <summary>Moves the highlighted row once the move <paramref name="before" /> it has ended, however it ended.</summary>
     private async Task MoveAfterAsync(Task before, bool isUp)

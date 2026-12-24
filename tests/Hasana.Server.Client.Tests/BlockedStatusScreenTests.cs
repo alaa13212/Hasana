@@ -188,5 +188,5 @@ public sealed class BlockedStatusScreenTests : LocalisedContextBase
         Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
             DefaultServerAnswers.LAUNCH_DETAIL with { Sections = [new SectionView(null, null, [task])] });
 
-    private IRenderedComponent<MyTasksPage> ShowMyTasks() => RenderSignedIn<MyTasksPage>(new SignedInPerson(ME, "Huda", IsWorkspaceAdmin: false));
+    private IRenderedComponent<MyTasksPage> ShowMyTasks() => RenderSignedIn<MyTasksPage>(new SignedInPerson(ME, "Huda", IsWorkspaceAdmin: false, HasLetterShortcuts: true));
 }

@@ -27,7 +27,7 @@
                                 {
                                     <span class="text-muted">@Localizer["ShortcutOr"]</span>
                                 }
-                                <span class="@(key.IsLetter && !Shortcuts.HasLetters ? "shortcut-off" : null)">
+                                <span class="@(key.IsPlainCharacter && !Shortcuts.HasLetters ? "shortcut-off" : null)">
                                     @(key.After is { } first ? Localizer.WithUserText("ShortcutThen", Caps([ShortcutText.CapOf(first)]), Caps(Shortcuts.CapsOf(key))) : Caps(Shortcuts.CapsOf(key)))
                                 </span>
                             }

@@ -53,7 +53,9 @@
     private List<ShortcutTarget> Cards() =>
         Columns.SelectMany(column => column.Tasks.Select(task => CardOf(task) with { Column = column.Key }).Select(card => column.CanDrop ? Movable(card) : card)).ToList();
 
-    private ShortcutTarget CardOf(TaskRow task) => RowOf($"board-task-{task.Id}", task);
+    private ShortcutTarget CardOf(TaskRow task) => RowOf(CardId(task), task);
+
+    private static string CardId(TaskRow task) => $"board-task-{task.Id}";
 
     /// <summary>A column with its heading, its cards and, for an editor, its add-task row.</summary>
     private RenderFragment Column(BoardColumn column) => __builder =>
@@ -92,7 +94,7 @@
     /// <summary>One task's card, which the person opens by its body or name.</summary>
     private RenderFragment Card(TaskRow task) => __builder =>
     {
-        <article @key="task.Id" id="@($"board-task-{task.Id}")" class="@CardClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
+        <article @key="task.Id" id="@CardId(task)" class="@CardClass(task)" data-drag-id="@task.Id" @onclick="() => OnOpen.InvokeAsync(task.Id)">
             <TaskCard Task="task" CanEdit="Detail.CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((task, CompletionCheck.StatusOf(isDone)))">
                 <button id="@($"board-task-name-{task.Id}")" type="button" class="card-link link" @onclick="() => OnOpenName.InvokeAsync(task.Id)" @onclick:stopPropagation>
                     <UserText Text="@task.Name"/>

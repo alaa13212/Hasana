@@ -58,9 +58,19 @@
 
     private bool _isMenuOpen;
 
-    protected override void OnInitialized() => Navigation.LocationChanged += CloseMenu;
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += CloseMenu;
+        Shortcuts.Changed += Refresh;
+    }
 
-    public void Dispose() => Navigation.LocationChanged -= CloseMenu;
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= CloseMenu;
+        Shortcuts.Changed -= Refresh;
+    }
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
 
     /// <summary>Closes the account menu once a place in it is opened.</summary>
     private void CloseMenu(object? sender, LocationChangedEventArgs args)
