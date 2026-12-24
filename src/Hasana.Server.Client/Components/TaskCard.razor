@@ -35,7 +35,7 @@
             </span>
         }
         <TaskFlags Task="Task"/>
-        @if (AreLikesShown)
+        @if (HasLikes)
         {
             <TaskRowLikes Id="@($"board-task-like-{Task.Id}")" Task="Task" OnChanged="OnLiked"/>
         }
@@ -68,11 +68,15 @@
     [Parameter]
     public bool IsAssigneeShown { get; set; } = true;
 
+    /// <summary>Whether the card shows the task's likes, from the first one on.</summary>
+    [Parameter]
+    public bool AreLikesShown { get; set; } = true;
+
     /// <summary>Runs with whether the task is done when the person ticks or unticks it.</summary>
     [Parameter]
     public EventCallback<bool> OnToggle { get; set; }
 
-    /// <summary>Runs after the person gave or took back their like; the card shows the task's likes only when this is given.</summary>
+    /// <summary>Runs after the person gave or took back their like.</summary>
     [Parameter]
     public EventCallback OnLiked { get; set; }
 
@@ -90,10 +94,10 @@
 
     private bool IsStatusShown => Task.Status is not (WorkStatus.ToDo or WorkStatus.Done);
 
-    private bool AreLikesShown => OnLiked.HasDelegate && Task.Likes is { Count: > 0 };
+    private bool HasLikes => AreLikesShown && Task.Likes is { Count: > 0 };
 
     /// <summary>Whether the card has anything to say beside the task's name and who has it.</summary>
-    private bool HasFacts => Cue is not null || IsStatusShown || Task.SubtaskCount > 0 || Task.DueDate is not null || Task.StartDate is not null || Task.IsToReassign || Task.PushCount + Task.ShiftPushCount > 0 || AreLikesShown;
+    private bool HasFacts => Cue is not null || IsStatusShown || Task.SubtaskCount > 0 || Task.DueDate is not null || Task.StartDate is not null || Task.IsToReassign || Task.PushCount + Task.ShiftPushCount > 0 || HasLikes;
 
     /// <summary>Whether the card names somebody: the assignee, or the team the task waits with.</summary>
     private bool HasWho => IsAssigneeShown && (Task.Assignee is not null || Task.AssigneeTeamName is not null);

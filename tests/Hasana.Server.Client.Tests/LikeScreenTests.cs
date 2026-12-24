@@ -19,7 +19,9 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -61,7 +63,7 @@ public sealed class LikeScreenTests : LocalisedContextBase
 
         Assert.Equal([(LikedKind.Task, TASK, true)], Sent());
         Assert.Equal((label, "true", "2"), Shown(pane.Find("#like-task")));
-        Assert.Equal(names, string.Join(' ', pane.Find("#like-task-names").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Replace(" ,", ",").Replace(" ،", "،"));
+        Assert.Equal(names, WordsOf(pane.Find("#like-task-names")));
         Assert.Equal("like-task-names", pane.Find("#like-task").GetAttribute("aria-describedby"));
         AssertFitsAPhone(pane);
 
@@ -78,8 +80,7 @@ public sealed class LikeScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         TaskCompletionSource<object?> held = Server.Hold<ILikeService>(service => service.SetLikeAsync(default!, default));
-        IRenderedComponent<LikeButton> button = Render<LikeButton>(parameters => parameters
-            .Add(shown => shown.Id, "like").Add(shown => shown.Kind, LikedKind.Comment).Add(shown => shown.ItemId, 7).Add(shown => shown.Label, "Like it"));
+        IRenderedComponent<LikeButton> button = RenderButton(LikesView.NONE);
 
         button.Find("button").Click();
         button.Find("button").Click();
@@ -89,6 +90,63 @@ public sealed class LikeScreenTests : LocalisedContextBase
         button.WaitForAssertion(() => Assert.NotEmpty(button.FindAll("[role=alert]")));
         button.Find("button").Click();
         Assert.Equal(2, Sent().Count);
+    }
+
+    [Fact]
+    public void Holding_the_button_on_touch_shows_the_names_without_liking_and_a_short_tap_likes()
+    {
+        UseLanguage("en");
+        FakeTimeProvider clock = new();
+        Services.AddSingleton<TimeProvider>(clock);
+        IRenderedComponent<LikeButton> button = RenderButton(BY_SARA_AND_HUDA);
+
+        Press("touch");
+        clock.Advance(TimeSpan.FromMilliseconds(200));
+        button.Find("button").PointerUp();
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Empty(button.FindAll(".is-held"));
+        button.Find("button").Click(new MouseEventArgs { Detail = 1 });
+        Assert.Single(Sent());
+
+        Press("touch");
+        clock.Advance(TimeSpan.FromMilliseconds(400));
+        button.WaitForAssertion(() => Assert.Single(button.FindAll(".is-held")));
+        button.Find("button").PointerUp();
+        button.Find("button").Click(new MouseEventArgs { Detail = 1 });
+        Assert.Single(Sent());
+        Assert.Single(button.FindAll(".is-held"));
+
+        button.Find("button").FocusOut();
+        Assert.Empty(button.FindAll(".is-held"));
+        button.Find("button").Click(new MouseEventArgs { Detail = 0 });
+        Assert.Equal(2, Sent().Count);
+
+        Press("mouse");
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Empty(button.FindAll(".is-held"));
+        button.Find("button").Click(new MouseEventArgs { Detail = 1 });
+        Assert.Equal(3, Sent().Count);
+
+        void Press(string pointer) => button.Find("button").PointerDown(new PointerEventArgs { PointerType = pointer });
+    }
+
+    [Theory]
+    [InlineData("en", 8, "Liked by P1, P2, P3, P4, P5, P6, P7, P8")]
+    [InlineData("en", 9, "Liked by P1, P2, P3, P4, P5, P6, P7, P8 and 1 more")]
+    [InlineData("en", 30, "Liked by P1, P2, P3, P4, P5, P6, P7, P8 and 22 more")]
+    [InlineData("ar", 8, "نال إعجاب P1، P2، P3، P4، P5، P6، P7، P8")]
+    [InlineData("ar", 9, "نال إعجاب P1، P2، P3، P4، P5، P6، P7، P8 وشخص آخر")]
+    [InlineData("ar", 10, "نال إعجاب P1، P2، P3، P4، P5، P6، P7، P8 وشخصين آخرين")]
+    [InlineData("ar", 11, "نال إعجاب P1، P2، P3، P4، P5، P6، P7، P8 و3 أشخاص آخرين")]
+    [InlineData("ar", 30, "نال إعجاب P1، P2، P3، P4، P5، P6، P7، P8 و22 شخصًا آخر")]
+    public void Eight_people_are_named_and_the_rest_counted(string code, int count, string names)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<LikeButton> button = RenderButton(new LikesView(Enumerable.Range(1, count).Select(number => $"P{number}").ToList(), IsLiked: false));
+
+        Assert.Equal(names, WordsOf(button.Find("#like-names")));
+        Assert.Equal("like-names", button.Find("button").GetAttribute("aria-describedby"));
     }
 
     [Theory]
@@ -211,6 +269,13 @@ public sealed class LikeScreenTests : LocalisedContextBase
     /// <summary>What a like button says: its accessible name, whether it is pressed, and its count.</summary>
     private static (string? Label, string? IsPressed, string Count) Shown(IElement button) =>
         (button.GetAttribute("aria-label"), button.GetAttribute("aria-pressed"), button.TextContent.Trim());
+
+    /// <summary>What <paramref name="names" /> reads as on one line.</summary>
+    private static string WordsOf(IElement names) =>
+        string.Join(' ', names.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Replace(" ,", ",").Replace(" ،", "،");
+
+    private IRenderedComponent<LikeButton> RenderButton(LikesView likes) => Render<LikeButton>(parameters => parameters
+        .Add(shown => shown.Id, "like").Add(shown => shown.Kind, LikedKind.Comment).Add(shown => shown.ItemId, 7).Add(shown => shown.Label, "Like it").Add(shown => shown.Likes, likes));
 
     private IReadOnlyList<(LikedKind Kind, long ItemId, bool IsLiked)> Sent() =>
         Server.Sent<ILikeService, LikeForm>(service => service.SetLikeAsync(default!, default)).Select(form => (form.Kind, form.ItemId, form.IsLiked)).ToList();

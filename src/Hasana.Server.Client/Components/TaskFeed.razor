@@ -215,7 +215,7 @@
     /// <summary>The element id of the card that pins a decision above the feed.</summary>
     public static string PinnedIdOf(long decisionId) => $"decision-pinned-{decisionId}";
 
-    /// <summary>What an entry is known by when the feed is read again: a comment by its id, so focus stays in it when its likes change.</summary>
+    /// <summary>What an entry is known by when the feed is read again: the id of its comment, or the entry itself.</summary>
     private static object KeyOf(FeedEntry entry) => entry.Comment is { } comment ? comment.Id : entry;
 
     /// <summary>Reads the comments and the changes again, the oldest first.</summary>

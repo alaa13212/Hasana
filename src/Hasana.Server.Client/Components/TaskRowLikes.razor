@@ -17,7 +17,7 @@
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>Runs after the person gave or took back their like, so the rows are read again.</summary>
+    /// <summary>Runs after the person gave or took back their like.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 }

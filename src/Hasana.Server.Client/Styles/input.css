@@ -5696,7 +5696,12 @@
         inline-size: 1.6rem;
     }
 
-    /* Hangs from its button in the window rather than in the list, whose edges would cut it off. */
+    .like {
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+
+    /* The names of those who like something, over the page beside their button. */
     .like-names {
         display: none;
         position: fixed;
@@ -5706,7 +5711,6 @@
         z-index: 40;
         inline-size: max-content;
         max-inline-size: min(18rem, calc(100vw - 1rem));
-        max-block-size: 40vh;
         margin-block: 0.25rem;
         padding: 0.3rem 0.6rem;
         border-radius: 0.4rem;
@@ -5718,7 +5722,6 @@
         text-align: start;
         overflow-wrap: anywhere;
         white-space: normal;
-        overflow: hidden;
         pointer-events: none;
     }
 
@@ -5727,7 +5730,7 @@
         min-inline-size: 3.25rem;
     }
 
-    /* The board fades at its edges, and the names on a card with it, so they keep to their column. */
+    /* The names on a card, no wider than its column. */
     .card-facts .like-names {
         max-inline-size: 11.5rem;
     }
@@ -5746,7 +5749,7 @@
         }
     }
 
-    .like-button:is(:hover, :focus-visible) + .like-names {
+    .like-button:is(:hover, :focus-visible, .is-held) + .like-names {
         display: block;
     }
 

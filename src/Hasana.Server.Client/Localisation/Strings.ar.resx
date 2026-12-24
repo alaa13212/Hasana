@@ -8325,4 +8325,22 @@
   <data name="LikedBy" xml:space="preserve">
     <value>نال إعجاب {0}</value>
   </data>
+  <data name="LikedByAndMoreZero" xml:space="preserve">
+    <value>نال إعجاب {0}</value>
+  </data>
+  <data name="LikedByAndMoreOne" xml:space="preserve">
+    <value>نال إعجاب {0} وشخص آخر</value>
+  </data>
+  <data name="LikedByAndMoreTwo" xml:space="preserve">
+    <value>نال إعجاب {0} وشخصين آخرين</value>
+  </data>
+  <data name="LikedByAndMoreFew" xml:space="preserve">
+    <value>نال إعجاب {0} و{1} أشخاص آخرين</value>
+  </data>
+  <data name="LikedByAndMoreMany" xml:space="preserve">
+    <value>نال إعجاب {0} و{1} شخصًا آخر</value>
+  </data>
+  <data name="LikedByAndMoreOther" xml:space="preserve">
+    <value>نال إعجاب {0} و{1} شخص آخر</value>
+  </data>
 </root>

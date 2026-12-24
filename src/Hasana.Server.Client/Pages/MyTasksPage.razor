@@ -325,7 +325,7 @@
     {
         <article @key="row.Task.Id" id="@CardId(row)" data-drag-id="@(isOrdered ? row.Task.Id : null)"
                  class="board-card row-linked @(row.Task.Id == OpenTask ? "board-card-open" : null) @(row.Task.Status.IsClosed() ? "task-done" : null) @(IsWaiting(row) ? "my-task-waiting" : null)">
-            <TaskCard Task="row.Task" CanEdit="row.IsAssigned" IsAssigneeShown="!row.IsAssigned" Cue="row.Owed.Count > 0 ? OwedOf(row) : null" Note="NoteOf(row)"
+            <TaskCard Task="row.Task" CanEdit="row.IsAssigned" IsAssigneeShown="!row.IsAssigned" AreLikesShown="false" Cue="row.Owed.Count > 0 ? OwedOf(row) : null" Note="NoteOf(row)"
                       OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))">
                 <a class="row-link card-link link" href="@PathWith(row.Task.Id)"><UserText Text="@row.Task.Name"/></a>
             </TaskCard>

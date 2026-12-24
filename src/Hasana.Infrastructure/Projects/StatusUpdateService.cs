@@ -57,10 +57,8 @@ internal sealed class StatusUpdateService(
     public async Task<StatusUpdateView> GetStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<long> readable = db.Projects.Where(scope.Projects).Select(project => project.Id);
         StatusUpdate update = await db.StatusUpdates.AsNoTracking().Include(item => item.Author).Include(item => item.Project)
-                                  .SingleOrDefaultAsync(item => item.Id == statusUpdateId && readable.Contains(item.ProjectId), cancellationToken)
-                              ?? throw new RefusedException(Refusal.UnknownStatusUpdate);
+            .ReadableIn(scope).FindStatusUpdateAsync(statusUpdateId, cancellationToken);
         return await ViewAsync(update, await access.CanWorkAsync(update.Project.TeamId, cancellationToken), cancellationToken);
     }
 
@@ -202,8 +200,7 @@ internal sealed class StatusUpdateService(
         long projectId = (await GetStatusUpdateAsync(statusUpdateId, cancellationToken)).ProjectId;
         await changes.ChangeProjectAsync(projectId, async () =>
         {
-            StatusUpdate update = await db.StatusUpdates.SingleOrDefaultAsync(item => item.Id == statusUpdateId, cancellationToken)
-                                  ?? throw new RefusedException(Refusal.UnknownStatusUpdate);
+            StatusUpdate update = await db.StatusUpdates.FindStatusUpdateAsync(statusUpdateId, cancellationToken);
             await decide(update);
         }, cancellationToken);
     }

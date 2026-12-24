@@ -8325,4 +8325,22 @@
   <data name="LikedBy" xml:space="preserve">
     <value>Liked by {0}</value>
   </data>
+  <data name="LikedByAndMoreZero" xml:space="preserve">
+    <value>Liked by {0} and {1} more</value>
+  </data>
+  <data name="LikedByAndMoreOne" xml:space="preserve">
+    <value>Liked by {0} and {1} more</value>
+  </data>
+  <data name="LikedByAndMoreTwo" xml:space="preserve">
+    <value>Liked by {0} and {1} more</value>
+  </data>
+  <data name="LikedByAndMoreFew" xml:space="preserve">
+    <value>Liked by {0} and {1} more</value>
+  </data>
+  <data name="LikedByAndMoreMany" xml:space="preserve">
+    <value>Liked by {0} and {1} more</value>
+  </data>
+  <data name="LikedByAndMoreOther" xml:space="preserve">
+    <value>Liked by {0} and {1} more</value>
+  </data>
 </root>

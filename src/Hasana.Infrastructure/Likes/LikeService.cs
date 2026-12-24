@@ -81,9 +81,6 @@ internal sealed class LikeService(HasanaDbContext db, IWorkChanges changes, IVis
     private async Task<StatusUpdate> FindStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        return await db.StatusUpdates.Where(update => update.Id == statusUpdateId)
-                   .WherePart(update => update.Project, scope.Projects)
-                   .SingleOrDefaultAsync(cancellationToken)
-               ?? throw new RefusedException(Refusal.UnknownStatusUpdate);
+        return await db.StatusUpdates.ReadableIn(scope).FindStatusUpdateAsync(statusUpdateId, cancellationToken);
     }
 }

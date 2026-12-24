@@ -27,7 +27,8 @@ internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workl
 
     [McpServerTool(Name = "search", Title = "Search", ReadOnly = true, UseStructuredContent = true)]
     [Description("Finds tasks, projects, teams, people and Recorded decisions, each decision with its project and state (Withdrawn ones after the Standing ones that match as well). The query is the words with typed operators such as assignee:me (find:projects lists projects only, narrowed by kind:, team:, owner:, status:, start:, finish: and is:late), or the query string of a Hasana search link (q, filter, scope). " +
-                 "Without a kind it shows the first few of each, with how many there are in all; with one it lists every match of that kind, 50 at a time, with a cursor for the next page.")]
+                 "Without a kind it shows the first few of each, with how many there are in all; with one it lists every match of that kind, 50 at a time, with a cursor for the next page. " +
+                 "It does not read likes: a task it finds has likes null whether or not anyone likes it, so read them with list_tasks or get_task.")]
     public Task<AgentSearchResults> SearchAsync(AgentSearchRequest search, CancellationToken cancellationToken) => reader.SearchAsync(search, cancellationToken);
 
     [McpServerTool(Name = "list_tasks", Title = "List tasks", ReadOnly = true, UseStructuredContent = true)]
@@ -35,7 +36,7 @@ internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workl
     public Task<AgentPage<AgentTaskRow>> ListTasksAsync(AgentTaskListRequest list, CancellationToken cancellationToken) => reader.ListTasksAsync(list, cancellationToken);
 
     [McpServerTool(Name = "list_my_tasks", Title = "List my tasks", ReadOnly = true, UseStructuredContent = true)]
-    [Description("The tasks of the person you act for: those that are their move, those waiting on others and those they completed this week, as the part of each row, whose section is the person's own My Tasks section it sits in or Recently assigned; no tool moves a task between them, and its likes (how many, and the names). " +
+    [Description("The tasks of the person you act for: those that are their move, those waiting on others and those they completed this week, as the part of each row. Each row also has its likes (how many, and the names) and its section, the person's own My Tasks section it sits in or Recently assigned; no tool moves a task between sections of My Tasks. " +
                  "An optional query of typed operators narrows them. 50 at a time, with a cursor for the next page.")]
     public Task<AgentPage<AgentTaskRow>> ListMyTasksAsync(AgentMyTasksRequest mine, CancellationToken cancellationToken) => reader.ListMyTasksAsync(mine, cancellationToken);
 

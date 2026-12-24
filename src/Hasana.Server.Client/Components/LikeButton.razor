@@ -2,20 +2,29 @@
 @using System.Globalization
 @using Hasana.Application.Likes
 @using Hasana.Domain.Likes
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject ILikeService LikeService
+@inject IBrowserElements Elements
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <span class="like" @onclick:stopPropagation>
-    <button id="@Id" type="button" class="btn btn-ghost btn-sm like-button @(Likes.Count == 0 ? "btn-square" : null)" aria-pressed="@(Likes.IsLiked ? "true" : "false")"
-            aria-label="@Label" aria-describedby="@(Likes.Count > 0 ? NamesId : null)" @onclick="ToggleAsync">
+    <button id="@Id" type="button" class="@ButtonClass" aria-pressed="@(Likes.IsLiked ? "true" : "false")"
+            aria-label="@Label" aria-describedby="@(Likes.Count > 0 ? NamesId : null)" @onclick="ClickAsync"
+            @onpointerdown="Press" @onpointerup="Release" @onpointercancel="Release" @onpointerleave="Release" @onfocusout="() => _areNamesHeld = false"
+            @oncontextmenu:preventDefault="_isTouched" @onmousedown:preventDefault="_wasHeld">
         <Icon Name="IconName.ThumbUp" Class="size-4"/>
         @if (Likes.Count > 0)
         {
             <span class="like-count">@Likes.Count.ToString(CultureInfo.CurrentCulture)</span>
         }
     </button>
-    <span id="@NamesId" class="like-names">@if (Likes.Count > 0)
+    <span id="@NamesId" class="like-names">@if (Likes.Count > NAMED)
+        {
+            @Localizer.WithUserText("LikedByAndMore".PluralKey(Likes.Count - NAMED), new ListedText(Likes.Names.Take(NAMED)), Likes.Count - NAMED)
+        }
+        else if (Likes.Count > 0)
         {
             @Localizer.WithUserText("LikedBy", new ListedText(Likes.Names))
         }
@@ -27,7 +36,26 @@
 </span>
 
 @code {
+    /// <summary>How many of the people who like the item are named before the rest are counted.</summary>
+    private const int NAMED = 8;
+
+    /// <summary>The pointer type of a mouse, which hovers.</summary>
+    private const string MOUSE = "mouse";
+
+    /// <summary>How long a finger rests on the button before the names show.</summary>
+    private static readonly TimeSpan HOLD = TimeSpan.FromMilliseconds(400);
+
+    private Countdown _hold = null!;
     private bool _isSaving;
+
+    /// <summary>Whether the last press was by a finger or a pen.</summary>
+    private bool _isTouched;
+
+    /// <summary>Whether the last press was held until the names showed.</summary>
+    private bool _wasHeld;
+
+    /// <summary>Whether the names show after a held press.</summary>
+    private bool _areNamesHeld;
 
     /// <summary>The button's element id.</summary>
     [Parameter, EditorRequired]
@@ -50,6 +78,39 @@
     public string Label { get; set; } = string.Empty;
 
     private string NamesId => $"{Id}-names";
+
+    private string ButtonClass => $"btn btn-ghost btn-sm like-button {(Likes.Count == 0 ? "btn-square" : null)} {(_areNamesHeld ? "is-held" : null)}";
+
+    public override async ValueTask DisposeAsync()
+    {
+        _hold.Dispose();
+        await base.DisposeAsync();
+    }
+
+    protected override void OnInitialized() => _hold = new Countdown(Clock, HOLD, () => InvokeAsync(ShowNamesAsync));
+
+    private void Press(PointerEventArgs press)
+    {
+        _isTouched = press.PointerType != MOUSE;
+        _wasHeld = false;
+        _areNamesHeld = false;
+        if (_isTouched)
+            _hold.Restart();
+    }
+
+    private void Release() => _hold.Stop();
+
+    /// <summary>Shows the names until focus leaves the button.</summary>
+    private async Task ShowNamesAsync()
+    {
+        _wasHeld = true;
+        _areNamesHeld = true;
+        StateHasChanged();
+        await Elements.FocusAsync(Id);
+    }
+
+    /// <summary>Gives the reader's like or takes it back, unless the click ends a held press; a click by a key has no detail.</summary>
+    private Task ClickAsync(MouseEventArgs click) => _wasHeld && click.Detail > 0 ? Task.CompletedTask : ToggleAsync();
 
     /// <summary>Gives the reader's like, or takes it back; a click made while the last one is saved does nothing.</summary>
     private async Task ToggleAsync()
