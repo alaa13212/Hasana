@@ -31,7 +31,7 @@ public sealed class PostgresContainer : IAsyncLifetime
     /// <summary>The pool of one isolated database.</summary>
     private const int ISOLATED_POOL_SIZE = 32;
 
-    private const int MAX_CONNECTIONS = 3000;
+    private const int MAX_CONNECTIONS = SHARED_POOL_SIZE + MAX_PARALLEL_TESTS * ISOLATED_POOL_SIZE + ADMIN_CONNECTIONS;
     private const string TEMPLATE_DATABASE = "hasana_template";
     private const string SHARED_DATABASE = "hasana_shared";
 
@@ -42,7 +42,10 @@ public sealed class PostgresContainer : IAsyncLifetime
         """;
 
     private const string RESTART_SEQUENCES =
-        "SELECT setval(format('%I.%I', schemaname, sequencename)::regclass, start_value, false) FROM pg_sequences WHERE last_value IS NOT NULL";
+        """
+        SELECT setval(format('%I.%I', schemaname, sequencename)::regclass, start_value, false) FROM pg_sequences
+        WHERE last_value IS NOT NULL AND sequencename <> @kept || '_id_seq'
+        """;
 
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:16")
         .WithCommand(
@@ -53,8 +56,8 @@ public sealed class PostgresContainer : IAsyncLifetime
             "-c", "autovacuum=off",
             "-c", "wal_level=minimal",
             "-c", "max_wal_senders=0",
-            "-c", "shared_buffers=256MB", "-c", "jit=off")
-        .WithTmpfsMount("/var/lib/postgresql/data").Build();
+            "-c", "shared_buffers=256MB")
+        .Build();
 
     private readonly RedisContainer _redis = new RedisBuilder("redis:7").Build();
     private readonly SemaphoreSlim _templateLock = new(1, 1);
@@ -171,7 +174,7 @@ public sealed class PostgresContainer : IAsyncLifetime
         return new HasanaSession(slot.Server, slot.Server.Clock, async () =>
         {
             await slot.Server.StopWorkersAsync();
-
+            ClearPool(slot.Database);
             pool.Add(slot);
         });
     }
@@ -186,7 +189,7 @@ public sealed class PostgresContainer : IAsyncLifetime
 
         return new IsolatedDatabase(database, returned =>
         {
-
+            ClearPool(returned);
             _isolatedDatabases.Add(returned);
         });
     }
@@ -250,9 +253,8 @@ public sealed class PostgresContainer : IAsyncLifetime
         $"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{databaseName}' AND pid <> pg_backend_pid()");
 
     /// <summary>
-    ///     Empties every table that holds rows, but for <paramref name="keptTable" />, and restarts every sequence that has
-    ///     moved. A test fills few of the tables, so this is many times quicker than truncating them all. The vacuum gives
-    ///     the emptied tables' pages back, so the next test's rows lie in the order it adds them.
+    ///     Empties the few tables a test filled, but for <paramref name="keptTable" />, which is many times quicker than truncating all.
+    ///     The replica role turns foreign keys off, so any order works. The vacuum gives the pages back, so the next test's rows lie in order.
     /// </summary>
     private static async Task EmptyAsync(string database, string? keptTable = null)
     {
@@ -269,7 +271,6 @@ public sealed class PostgresContainer : IAsyncLifetime
 
         if (filled.Count > 0)
         {
-            // Without foreign keys, which the replica role turns off, the tables can be emptied in any order.
             string deletes = string.Concat(filled.Select(table => $"DELETE FROM {table};"));
             await using NpgsqlCommand delete = new($"BEGIN; SET LOCAL session_replication_role = replica; {deletes} COMMIT", connection);
             await delete.ExecuteNonQueryAsync();
@@ -278,6 +279,7 @@ public sealed class PostgresContainer : IAsyncLifetime
         }
 
         await using NpgsqlCommand restart = new(RESTART_SEQUENCES, connection);
+        restart.Parameters.AddWithValue("kept", keptTable ?? string.Empty);
         await restart.ExecuteNonQueryAsync();
     }
 

@@ -5,11 +5,9 @@ using Hasana.Infrastructure.Attachments;
 using Microsoft.Extensions.Configuration;
 using Testcontainers.Azurite;
 
-[assembly: AssemblyFixture(typeof(Hasana.Server.Apis.Tests.ObjectStorageContainers))]
-
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>One S3-compatible store and one Azure Blob emulator for the whole test run, each with a private bucket or container.</summary>
+/// <summary>One S3-compatible store and one Azure Blob emulator for the tests of <see cref="ObjectStorageCollection" />, each with a private bucket or container.</summary>
 public sealed class ObjectStorageContainers : IAsyncLifetime
 {
     /// <summary>The name of the bucket and of the container.</summary>

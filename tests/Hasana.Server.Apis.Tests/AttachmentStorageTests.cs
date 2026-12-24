@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>What every <see cref="IAttachmentStorage" /> does: local disk, S3, Azure Blob and the one the other tests run on.</summary>
+[Collection(typeof(ObjectStorageCollection))]
 public sealed class AttachmentStorageTests(ObjectStorageContainers containers) : IDisposable
 {
     private const string DISPOSITION = "inline; filename=photo.png";
