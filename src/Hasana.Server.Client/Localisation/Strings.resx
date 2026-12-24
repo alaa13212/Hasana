@@ -6654,6 +6654,24 @@
   <data name="LeftOutPortfolios" xml:space="preserve">
     <value>Not added to portfolios you can't change: {0}</value>
   </data>
+  <data name="PrivatePortfoliosZero" xml:space="preserve">
+    <value>No private portfolios</value>
+  </data>
+  <data name="PrivatePortfoliosOne" xml:space="preserve">
+    <value>1 private portfolio</value>
+  </data>
+  <data name="PrivatePortfoliosTwo" xml:space="preserve">
+    <value>{0} private portfolios</value>
+  </data>
+  <data name="PrivatePortfoliosFew" xml:space="preserve">
+    <value>{0} private portfolios</value>
+  </data>
+  <data name="PrivatePortfoliosMany" xml:space="preserve">
+    <value>{0} private portfolios</value>
+  </data>
+  <data name="PrivatePortfoliosOther" xml:space="preserve">
+    <value>{0} private portfolios</value>
+  </data>
   <data name="PrivatePortfoliosLeftOutZero" xml:space="preserve">
     <value>No private portfolios were left out</value>
   </data>

@@ -26,8 +26,8 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Template for: Delivery project", "Changed by Sara,", "Save template", "1 private portfolio was left out", "Deactivated, so left out of new projects: Omar Haddad")]
-    [InlineData("ar", "قالب لـ: مشروع تسليم", "آخر تعديل بواسطة Sara،", "حفظ القالب", "استُبعدت محفظة خاصة واحدة", "حساباتهم معطّلة، لذا لا يُضافون إلى المشاريع الجديدة: Omar Haddad")]
+    [InlineData("en", "Template for: Delivery project", "Changed by Sara,", "Save template", "1 private portfolio", "Deactivated, so left out of new projects: Omar Haddad")]
+    [InlineData("ar", "قالب لـ: مشروع تسليم", "آخر تعديل بواسطة Sara،", "حفظ القالب", "محفظة خاصة واحدة", "حساباتهم معطّلة، لذا لا يُضافون إلى المشاريع الجديدة: Omar Haddad")]
     public void The_editor_speaks_its_language(string code, string kind, string change, string save, string count, string deactivated)
     {
         UseLanguage(code);

@@ -6654,6 +6654,24 @@
   <data name="LeftOutPortfolios" xml:space="preserve">
     <value>لم يُضف إلى محافظ لا يمكنك تعديلها: {0}</value>
   </data>
+  <data name="PrivatePortfoliosZero" xml:space="preserve">
+    <value>لا محافظ خاصة</value>
+  </data>
+  <data name="PrivatePortfoliosOne" xml:space="preserve">
+    <value>محفظة خاصة واحدة</value>
+  </data>
+  <data name="PrivatePortfoliosTwo" xml:space="preserve">
+    <value>محفظتان خاصتان</value>
+  </data>
+  <data name="PrivatePortfoliosFew" xml:space="preserve">
+    <value>{0} محافظ خاصة</value>
+  </data>
+  <data name="PrivatePortfoliosMany" xml:space="preserve">
+    <value>{0} محفظة خاصة</value>
+  </data>
+  <data name="PrivatePortfoliosOther" xml:space="preserve">
+    <value>{0} محفظة خاصة</value>
+  </data>
   <data name="PrivatePortfoliosLeftOutZero" xml:space="preserve">
     <value>لم تُستبعد أي محفظة خاصة</value>
   </data>
