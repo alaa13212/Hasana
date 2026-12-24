@@ -26,12 +26,10 @@ internal sealed class GatheredNotices(HasanaDbContext db, IEnumerable<INoticeCha
 
         List<Told> kept = OnePerTask(_gathered);
         _gathered.Clear();
-        foreach (IGrouping<Notice, Told> told in kept.GroupBy(item => item.Notice))
-        {
-            List<Person> recipients = told.Select(item => item.Recipient).ToList();
-            foreach (INoticeChannel channel in channels)
-                await channel.DeliverAsync(told.Key, recipients, cancellationToken);
-        }
+        List<DeliveredNotice> delivered = kept.Select(told => new DeliveredNotice(told.Notice, told.Recipient, InboxItem.Of(told.Notice, told.Recipient.Id))).ToList();
+        db.InboxItems.AddRange(delivered.Select(told => told.Item));
+        foreach (INoticeChannel channel in channels)
+            await channel.DeliverAsync(delivered, cancellationToken);
 
         return true;
     }

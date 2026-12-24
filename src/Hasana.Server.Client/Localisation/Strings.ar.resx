@@ -8619,4 +8619,142 @@
   <data name="RemoveNamePart" xml:space="preserve">
     <value>أزل «{0}» من الاسم</value>
   </data>
+  <data name="PushMessages" xml:space="preserve">
+    <value>الإشعارات الفورية</value>
+  </data>
+  <data name="PushIntro" xml:space="preserve">
+    <value>يمكن أن يرسل Hasana إشعارًا إلى هاتفك أو حاسوبك عندما تُسند إليك مهمة، أو يصل طلب إلى فريقك، أو تُطلب مراجعتك، أو يأتي رد على ما تنتظره، أو يذكرك أحد.</value>
+  </data>
+  <data name="PushOnThisDevice" xml:space="preserve">
+    <value>هذا الجهاز</value>
+  </data>
+  <data name="PushTurnOn" xml:space="preserve">
+    <value>تشغيل</value>
+  </data>
+  <data name="PushTurnOff" xml:space="preserve">
+    <value>إيقاف</value>
+  </data>
+  <data name="PushIsOn" xml:space="preserve">
+    <value>الإشعارات الفورية تعمل على هذا الجهاز.</value>
+  </data>
+  <data name="PushIsOff" xml:space="preserve">
+    <value>الإشعارات الفورية متوقفة على هذا الجهاز.</value>
+  </data>
+  <data name="PushUnsupported" xml:space="preserve">
+    <value>لا يستطيع هذا المتصفح عرض الإشعارات الفورية.</value>
+  </data>
+  <data name="PushBlocked" xml:space="preserve">
+    <value>يحظر هذا المتصفح إشعارات Hasana. اسمح بها من إعدادات المتصفح، ثم عد إلى هنا.</value>
+  </data>
+  <data name="PushFailed" xml:space="preserve">
+    <value>تعذّر على المتصفح تشغيل الإشعارات الفورية. تحقق من اتصالك وحاول مرة أخرى.</value>
+  </data>
+  <data name="PushNotSetUp" xml:space="preserve">
+    <value>لم تُجهَّز الإشعارات الفورية بعد. على من يشغّل Hasana أن يضبط مفتاحه السري أولًا.</value>
+  </data>
+  <data name="PushNeedsHomeScreen" xml:space="preserve">
+    <value>على iPhone أو iPad لا تصل الإشعارات الفورية إلا إلى Hasana المضاف إلى الشاشة الرئيسية:</value>
+  </data>
+  <data name="PushHomeScreenShare" xml:space="preserve">
+    <value>افتح قائمة المشاركة في المتصفح.</value>
+  </data>
+  <data name="PushHomeScreenAdd" xml:space="preserve">
+    <value>اختر «إضافة إلى الشاشة الرئيسية»، ثم «إضافة».</value>
+  </data>
+  <data name="PushHomeScreenOpen" xml:space="preserve">
+    <value>افتح Hasana من الشاشة الرئيسية وشغّل الإشعارات الفورية من هنا.</value>
+  </data>
+  <data name="PushOffer" xml:space="preserve">
+    <value>استقبل إشعارًا على هذا الجهاز عندما يحتاج إليك أمر.</value>
+  </data>
+  <data name="PushOfferHomeScreen" xml:space="preserve">
+    <value>استقبل إشعارًا على هذا الجهاز عندما يحتاج إليك أمر: أضف Hasana إلى الشاشة الرئيسية.</value>
+  </data>
+  <data name="PushOfferSteps" xml:space="preserve">
+    <value>أرني الطريقة</value>
+  </data>
+  <data name="PushOfferDismiss" xml:space="preserve">
+    <value>عدم عرض الإشعارات الفورية على هذا الجهاز مرة أخرى</value>
+  </data>
+  <data name="PushDevices" xml:space="preserve">
+    <value>أجهزتك</value>
+  </data>
+  <data name="PushDevicesHint" xml:space="preserve">
+    <value>لا يرى هذه القائمة سواك. تسجيل الخروج من جهاز يوقف إشعاراته الفورية.</value>
+  </data>
+  <data name="NoPushDevices" xml:space="preserve">
+    <value>الإشعارات الفورية لا تعمل على أي جهاز بعد.</value>
+  </data>
+  <data name="PushDeviceName" xml:space="preserve">
+    <value>{0} على {1}</value>
+  </data>
+  <data name="PushDeviceNumbered" xml:space="preserve">
+    <value>{0} على {1} ({2})</value>
+  </data>
+  <data name="PushDeviceHere" xml:space="preserve">
+    <value>هذا الجهاز</value>
+  </data>
+  <data name="PushDeviceLastUsed" xml:space="preserve">
+    <value>آخر استخدام</value>
+  </data>
+  <data name="PushDeviceRemove" xml:space="preserve">
+    <value>إزالة {0}، آخر استخدام {1}</value>
+  </data>
+  <data name="PushDeviceExpired" xml:space="preserve">
+    <value>لن تصل إليه الإشعارات حتى يُفتح Hasana عليه من جديد.</value>
+  </data>
+  <data name="PushBrowserOther" xml:space="preserve">
+    <value>متصفح</value>
+  </data>
+  <data name="PushBrowserChrome" xml:space="preserve">
+    <value>Chrome</value>
+  </data>
+  <data name="PushBrowserEdge" xml:space="preserve">
+    <value>Edge</value>
+  </data>
+  <data name="PushBrowserFirefox" xml:space="preserve">
+    <value>Firefox</value>
+  </data>
+  <data name="PushBrowserSafari" xml:space="preserve">
+    <value>Safari</value>
+  </data>
+  <data name="PushBrowserOpera" xml:space="preserve">
+    <value>Opera</value>
+  </data>
+  <data name="PushBrowserSamsung" xml:space="preserve">
+    <value>Samsung Internet</value>
+  </data>
+  <data name="PushSystemOther" xml:space="preserve">
+    <value>نظام آخر</value>
+  </data>
+  <data name="PushSystemWindows" xml:space="preserve">
+    <value>Windows</value>
+  </data>
+  <data name="PushSystemMacOs" xml:space="preserve">
+    <value>macOS</value>
+  </data>
+  <data name="PushSystemLinux" xml:space="preserve">
+    <value>Linux</value>
+  </data>
+  <data name="PushSystemChromeOs" xml:space="preserve">
+    <value>ChromeOS</value>
+  </data>
+  <data name="PushSystemAndroid" xml:space="preserve">
+    <value>Android</value>
+  </data>
+  <data name="PushSystemIPhone" xml:space="preserve">
+    <value>iPhone</value>
+  </data>
+  <data name="PushSystemIPad" xml:space="preserve">
+    <value>iPad</value>
+  </data>
+  <data name="RefusalUnknownPushDevice" xml:space="preserve">
+    <value>لم يعد هذا الجهاز في قائمتك.</value>
+  </data>
+  <data name="RefusalUnknownPushService" xml:space="preserve">
+    <value>لا يرسل Hasana إلى خدمة الإشعارات في هذا المتصفح. يستطيع من يشغّل Hasana إضافتها.</value>
+  </data>
+  <data name="RefusalInvalidPushKeys" xml:space="preserve">
+    <value>أعطى المتصفح مفاتيح لا يستطيع Hasana استخدامها. حاول مرة أخرى.</value>
+  </data>
 </root>

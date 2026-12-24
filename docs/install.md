@@ -20,7 +20,7 @@ Hasana is one container image plus PostgreSQL 16 or later. The `compose.yaml` at
    ```
 
    - `POSTGRES_PASSWORD` is the database password. Without it `compose.yaml` falls back to `hasana`, so set it before the database holds anything. The password is fixed when the `db` volume is first created; changing it later means changing it in PostgreSQL too.
-   - `HASANA_SECRET_KEY` becomes `Hasana__SecretKey`. Make it at least 32 random characters, for example the output of `openssl rand -base64 32`. It encrypts organisation secrets such as the sign-in provider's client secret and the Asana token. Hasana connects neither until it is set. Keep it with your backups: without it a stored secret cannot be read.
+   - `HASANA_SECRET_KEY` becomes `Hasana__SecretKey`. Make it at least 32 random characters, for example the output of `openssl rand -base64 32`. It encrypts organisation secrets such as the sign-in provider's client secret and the Asana token, and the key pair that signs [push messages](#push-messages). Hasana connects neither, and offers no push, until it is set. Keep it with your backups: without it a stored secret cannot be read.
    - `HASANA_PORT` is the port the host publishes; it defaults to `8080`.
 3. Start it:
 
@@ -46,6 +46,27 @@ Point your reverse proxy at the published port. Then:
 Every setting is an environment variable on the `hasana` service. The [README](../README.md#run-it) lists them all with their defaults: the role of the container, email, Redis, ClamAV malware scanning, upload limits and [file storage](../README.md#file-storage) (local disk, S3-compatible or Azure Blob).
 
 Email is off until you set `Hasana__Email__SmtpHost`, `Hasana__Email__From` and `Hasana__Email__PublicUrl`. Without it invites are links you copy and send yourself, and passwords cannot be reset by email.
+
+## Push messages
+
+Each person can have Hasana send the notices of their Inbox to a phone or a computer, from the line in the Inbox or **Push messages** in the account menu. An install needs three things for it:
+
+- **HTTPS.** Browsers allow push only on an `https` address, or on `localhost` while you try Hasana out. See [Put it behind HTTPS](#put-it-behind-https).
+- **A way out to the push services.** Messages go through the service of each browser's maker, encrypted so that only the person's device can read them. Let the `hasana` container (with [separate workers](#bigger-installs), the worker containers) make HTTPS connections to:
+
+  | Host | Browsers |
+  | --- | --- |
+  | `fcm.googleapis.com` | Chrome and most browsers built on it |
+  | `*.push.services.mozilla.com` | Firefox |
+  | `*.push.apple.com` | Safari, and every browser on iPhone and iPad |
+  | `*.notify.windows.com` | Edge |
+
+  Hasana sends to no other host. For a browser that uses another service, add its host to `Hasana__Push__Hosts`, with commas between several; `*.` at the start stands for every name below it.
+- **The key pair.** Hasana makes its own the first time someone opens Hasana, and keeps it in the database encrypted with `Hasana__SecretKey`. There is nothing to create, but [keep both](backups.md): a device takes messages only from the key pair it was turned on with.
+
+Set `Hasana__PublicUrl` as well, on the worker containers too: each message tells the push service whom to contact about it, which is that address (without it, `Hasana__Email__PublicUrl`). Hasana reads it as it sends, so setting it later needs nothing turned on again. While neither is an `https` address, messages name the Hasana project's page, `https://github.com/alaa13212/Hasana`, instead.
+
+When a push service cannot be reached, Hasana retries a message for up to an hour and then drops it; the notice stays in the Inbox.
 
 ## Upgrade
 

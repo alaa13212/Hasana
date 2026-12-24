@@ -20,6 +20,7 @@ using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
+using Hasana.Domain.Push;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.SavedSearches;
@@ -54,8 +55,8 @@ internal static class EntityReach
         On<Section>((section, reach) => reach.Add(LiveItemKind.Project, section.ProjectId)),
         On<Rule>((rule, reach) => reach.Add(LiveItemKind.Project, rule.ProjectId)),
         On<StatusUpdate>(AddStatusUpdate),
-        On<StatusUpdateComment>(AddStatusUpdateComment),
         On<StatusUpdateLike>(AddStatusUpdateLike),
+        OnChange<StatusUpdateComment>(AddStatusUpdateComment),
         On<Portfolio>((portfolio, reach) => AddPortfolioAccess(portfolio.Id, reach)),
         On<PortfolioMember>((member, reach) => AddPortfolioAccess(member.PortfolioId, reach)),
         On<PortfolioField>((field, reach) => reach.Add(LiveItemKind.Portfolio, field.PortfolioId)),
@@ -105,7 +106,7 @@ internal static class EntityReach
     ]);
 
     /// <summary>
-    ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, the histories of settings and team policies, the
+    ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, Push devices and what is on its way to them, the histories of settings and team policies, the
     ///     workings of an import, Project templates, Task templates, and what only the choices of a form being filled in show.
     /// </summary>
     private static readonly HashSet<Type> UNSEEN =
@@ -123,6 +124,7 @@ internal static class EntityReach
         typeof(Invite),
         typeof(Job),
         typeof(RuleProgress),
+        typeof(NoticeDelivery),
         typeof(OrganisationSettingChange),
         typeof(PasswordReset),
         typeof(ProjectTemplate),
@@ -132,6 +134,8 @@ internal static class EntityReach
         typeof(ProjectTemplateSection),
         typeof(ProjectTemplateTag),
         typeof(ProviderTokenTrade),
+        typeof(PushDevice),
+        typeof(PushKeyPair),
         typeof(ReviewType),
         typeof(SeenGroup),
         typeof(SignInProvider),
@@ -218,8 +222,12 @@ internal static class EntityReach
         reach.ListedProjectIds.Add(update.ProjectId);
     }
 
-    private static void AddStatusUpdateComment(StatusUpdateComment comment, SaveReach reach)
+    private static void AddStatusUpdateComment(PendingChange change, SaveReach reach)
     {
+        StatusUpdateComment comment = (StatusUpdateComment)change.Entity;
+        if (change.HasChanged(nameof(StatusUpdateComment.DeletedAt)))
+            reach.HiddenOrShownCommentIds.Add(comment.Id);
+
         if (comment.StatusUpdate is { } update)
             reach.Add(LiveItemKind.Project, update.ProjectId);
     }

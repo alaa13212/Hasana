@@ -145,4 +145,5 @@ public enum IconName
     IndentDecrease,
     Bolt,
     ThumbUp,
+    Bell,
 }

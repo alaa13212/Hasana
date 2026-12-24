@@ -1,7 +1,9 @@
 @using Hasana.Application.SignIn
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject ISignInService SignInService
 @inject NavigationManager Navigation
+@inject IBrowserPush Push
 @inject IShortcuts Shortcuts
 @inject IStringLocalizer<Strings> Localizer
 @implements IDisposable
@@ -33,6 +35,10 @@
             <a id="account-connected-agents" class="btn btn-ghost btn-sm justify-start" href="@ConnectedAgentsPage.ROUTE">
                 <Icon Name="IconName.PlugConnected" Class="size-4"/>
                 @Localizer["ConnectedAgents"]
+            </a>
+            <a id="account-push" class="btn btn-ghost btn-sm justify-start" href="@PushPage.ROUTE">
+                <Icon Name="IconName.Bell" Class="size-4"/>
+                @Localizer["PushMessages"]
             </a>
             <button type="button" class="btn btn-ghost btn-sm justify-start" commandfor="@LanguageDialog.ID" command="show-modal">
                 <Icon Name="IconName.Language" Class="size-4"/>
@@ -82,6 +88,7 @@
     private async Task SignOutAsync()
     {
         await SignInService.SignOutAsync(CancellationToken.None);
+        await Push.EndAsync();
         Navigation.NavigateTo(SignInPage.ROUTE, forceLoad: true);
     }
 }

@@ -59,6 +59,9 @@ internal sealed class SaveReach
     /// <summary>The deliverable kinds whose name or icon changed, which reach the tasks with a deliverable of theirs.</summary>
     public HashSet<long> RestyledKindIds { get; } = new();
 
+    /// <summary>The comments on Status updates that were deleted or brought back, which reach the Inboxes holding an item about them.</summary>
+    public HashSet<long> HiddenOrShownCommentIds { get; } = new();
+
     /// <summary>Whether the save changed the capacity every Intake shows.</summary>
     public bool IsEveryIntakeReached { get; set; }
 

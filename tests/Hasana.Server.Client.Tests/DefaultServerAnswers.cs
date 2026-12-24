@@ -26,6 +26,7 @@ using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
+using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Search;
@@ -320,6 +321,11 @@ internal static class DefaultServerAnswers
         server.Answer<ISignInService, string>(service => service.StartProviderSignInAsync(default!, default), PROVIDER_ADDRESS);
         server.Answer<ISignInService, FinishedProviderSignIn>(service => service.FinishProviderSignInAsync(default!, default), new FinishedProviderSignIn(null));
         server.Answer<ISignInService>(service => service.SignInWithAdminSignInLinkAsync(default!, default));
+
+        server.Answer<IPushDeviceService, PushSetup>(service => service.GetAsync(default), new PushSetup("the-public-key", false, []));
+        server.Answer<IPushDeviceService>(service => service.TurnOnAsync(default!, default));
+        server.Answer<IPushDeviceService, bool>(service => service.RenewAsync(default!, default), true);
+        server.Answer<IPushDeviceService>(service => service.RemoveAsync(default, default));
 
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default), new SignInProviderSettings(null, true, false));
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.ConnectAsync(default!, default), new SignInProviderSettings(null, true, false));

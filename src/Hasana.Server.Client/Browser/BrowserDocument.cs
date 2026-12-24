@@ -1,5 +1,4 @@
 using Hasana.Domain.Localisation;
-using Hasana.Server.Client.Extensions;
 using Microsoft.JSInterop;
 
 namespace Hasana.Server.Client.Browser;
@@ -33,11 +32,11 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
         try
         {
             await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
-            return new Watch(await module.InvokeAsync<IJSObjectReference?>(WATCH_HIDDEN, listener), listener);
+            return new ScriptWatch(await module.InvokeAsync<IJSObjectReference?>(WATCH_HIDDEN, listener), listener);
         }
         catch (JSException)
         {
-            return new Watch(null, listener);
+            return new ScriptWatch(null, listener);
         }
     }
 
@@ -51,23 +50,6 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
         catch (JSException)
         {
             return false;
-        }
-    }
-
-    /// <summary>The listeners that disposing removes.</summary>
-    private sealed class Watch(IJSObjectReference? added, IDisposable listener) : IAsyncDisposable
-    {
-        public async ValueTask DisposeAsync()
-        {
-            try
-            {
-                if (added is not null)
-                    await added.RemoveAsync();
-            }
-            finally
-            {
-                listener.Dispose();
-            }
         }
     }
 }

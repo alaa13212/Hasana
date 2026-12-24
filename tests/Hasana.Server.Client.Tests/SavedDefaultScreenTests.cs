@@ -333,7 +333,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         Serve(new SavedViewSettings { Queue = InboxQueue.ReviewsForMe });
-        Navigation.NavigateTo(InboxPage.PathOf(InboxView.Activity));
+        Navigation.NavigateTo(InboxLink.PathOf(InboxView.Activity));
 
         Render<InboxPage>();
 
@@ -345,7 +345,7 @@ public sealed class SavedDefaultScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         Serve(new SavedViewSettings { Queue = InboxQueue.ReviewsForMe });
-        Navigation.NavigateTo(InboxPage.PathOf(InboxView.Activity));
+        Navigation.NavigateTo(InboxLink.PathOf(InboxView.Activity));
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
         page.Find("#save-default").Click();

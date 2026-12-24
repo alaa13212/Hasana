@@ -4,7 +4,6 @@ using System.Resources;
 using Hasana.Application.Attachments;
 using Hasana.Application.Extensions;
 using Hasana.Application.Portfolios;
-using Hasana.Application.SignIn;
 using Hasana.Application.Projects;
 using Hasana.Application.Teams;
 using Hasana.Application.Visibility;
@@ -19,13 +18,14 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Highlighting;
 using Markdig.Syntax;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.RichText;
 
-internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility, ICurrentSession session, ITextWorkshop workshop, ICodeColours colours, ICodeHighlighters highlighters) : IRichText
+internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility, IChangeActor actor, ITextWorkshop workshop, ICodeColours colours, ICodeHighlighters highlighters) : IRichText
 {
     /// <summary>The longest part of a file without an empty line that is read as Markdown.</summary>
     private const int MAX_FILE_PART_LENGTH = 64 * 1024;
@@ -154,7 +154,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
     /// <summary>The words for a private item of each kind, in the reader's language.</summary>
     private async Task<Func<MentionKind, string>> ReadPrivateWordsByKindAsync(CancellationToken cancellationToken)
     {
-        long readerId = session.RequirePersonId();
+        long readerId = actor.RequirePersonId();
         Language language = await db.People.Where(person => person.Id == readerId).Select(person => person.Language).SingleAsync(cancellationToken);
         CultureInfo culture = language.CreateCulture();
         return kind => STRINGS.GetString($"Private{kind}", culture) ?? throw new InvalidOperationException($"MentionStrings has no Private{kind}.");

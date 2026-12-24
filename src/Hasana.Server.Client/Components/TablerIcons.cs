@@ -89,6 +89,7 @@ public static class TablerIcons
         [IconName.IndentDecrease] = ["M20 6l-7 0", "M20 12l-9 0", "M20 18l-7 0", "M8 8l-4 4l4 4"],
         [IconName.Bolt] = ["M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11"],
         [IconName.ThumbUp] = ["M7 11v8a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1h3a4 4 0 0 0 4 -4v-1a2 2 0 0 1 4 0v5h3a2 2 0 0 1 2 2l-1 5a2 3 0 0 1 -2 2h-7a3 3 0 0 1 -3 -3"],
+        [IconName.Bell] = ["M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6", "M9 17v1a3 3 0 0 0 6 0v-1"],
     }.ToFrozenDictionary();
 
     /// <summary>The SVG path data that draws <paramref name="name" />.</summary>

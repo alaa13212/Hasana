@@ -1282,4 +1282,13 @@ public enum Refusal
 
     /// <summary>Only members of the team or a team above, guests aside, and workspace admins may open a team's Report.</summary>
     ReportNotAllowed,
+
+    /// <summary>No Push device of the caller has this id.</summary>
+    UnknownPushDevice,
+
+    /// <summary>The address is not an https address of a push service this install sends to.</summary>
+    UnknownPushService,
+
+    /// <summary>The keys a browser gave are not ones a message can be encrypted for.</summary>
+    InvalidPushKeys,
 }

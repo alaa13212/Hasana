@@ -1,6 +1,7 @@
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Filtering;
+using Hasana.Application.Inbox;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
@@ -330,8 +331,8 @@ public sealed class RowShortcutTests : LocalisedContextBase
         IRenderedComponent<InboxPage> page = RenderSignedIn<InboxPage>(new SignedInPerson(ME, "Huda", IsWorkspaceAdmin: false, HasLetterShortcuts: true));
         await PressEachAsync(Shortcut.NextRow, 3);
 
-        await page.InvokeAsync(() => Navigation.NavigateTo(InboxPage.PathOf(InboxView.Archived)));
-        await page.InvokeAsync(() => Navigation.NavigateTo(InboxPage.PathOf(InboxView.All)));
+        await page.InvokeAsync(() => Navigation.NavigateTo(InboxLink.PathOf(InboxView.Archived)));
+        await page.InvokeAsync(() => Navigation.NavigateTo(InboxLink.PathOf(InboxView.All)));
 
         Assert.Equal(["inbox-item-1"], await PressEachAsync(Shortcut.NextRow, 1));
     }

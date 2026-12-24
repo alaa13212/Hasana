@@ -136,14 +136,14 @@ public sealed class AccessRequestScreenTests : LocalisedContextBase
         Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default),
             queue => queue == InboxQueue.Activity ? [AccessItem(NoticeKind.AccessDeclined, new AccessRequestView(REQUEST, AccessRequestState.Declined, LINA, "Board only"))] : []);
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
-        navigation.NavigateTo(InboxPage.PathOf(InboxView.Activity));
+        navigation.NavigateTo(InboxLink.PathOf(InboxView.Activity));
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
         Assert.Contains("Reason: Board only", page.Find("#inbox-items").TextContent, StringComparison.Ordinal);
         Assert.Empty(page.FindAll($"#access-state-{REQUEST}"));
-        navigation.NavigateTo(InboxPage.PathOf(InboxView.Activity, 8));
+        navigation.NavigateTo(InboxLink.PathOf(InboxView.Activity, 8));
 
-        Assert.EndsWith(InboxPage.PathOf(InboxView.Activity, 8), navigation.Uri, StringComparison.Ordinal);
+        Assert.EndsWith(InboxLink.PathOf(InboxView.Activity, 8), navigation.Uri, StringComparison.Ordinal);
     }
 
     private static InboxItemView AccessItem(NoticeKind kind, AccessRequestView request) =>
@@ -161,7 +161,7 @@ public sealed class AccessRequestScreenTests : LocalisedContextBase
 
     private IRenderedComponent<InboxPage> ShowTeamIntake()
     {
-        Services.GetRequiredService<NavigationManager>().NavigateTo(InboxPage.PathOf(InboxView.TeamIntake));
+        Services.GetRequiredService<NavigationManager>().NavigateTo(InboxLink.PathOf(InboxView.TeamIntake));
         return Render<InboxPage>();
     }
 }

@@ -3,6 +3,7 @@ using System.Net;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Jobs;
+using Hasana.Infrastructure.Push;
 using Hasana.Server.Client.LiveUpdates;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -27,6 +28,8 @@ internal sealed class HasanaSession : IAsyncDisposable
     public FakeGitHub GitHub => _server.GitHub;
 
     public FakeAsana Asana => _server.Asana;
+
+    public FakePushService Push => _server.Push;
 
     public RoutedAgentClientDocuments Documents => _server.Documents;
 
@@ -96,6 +99,9 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>Runs one check of the background worker <typeparamref name="TWorker" /> on this server, as it runs each quarter of an hour.</summary>
     public Task RunCheckAsync<TWorker>() where TWorker : PeriodicWorkerBase =>
         ActivatorUtilities.CreateInstance<TWorker>(Services).CheckOnceAsync(TestContext.Current.CancellationToken);
+
+    /// <summary>Sends the notices that are due to Push devices, as the background worker does every second.</summary>
+    public Task SendDueNoticesAsync() => ActivatorUtilities.CreateInstance<NoticeDeliveryWorker>(Services).SendDueAsync(TestContext.Current.CancellationToken);
 
     /// <summary>Runs <c>admin-link</c> against this session's database using this session's clock.</summary>
     public Task<int> RunAdminLinkAsync(TextWriter output, params string[] answers) =>

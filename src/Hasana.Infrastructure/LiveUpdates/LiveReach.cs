@@ -66,6 +66,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         if (reach.TeamIds.Count > 0)
             reach.Items.UnionWith(await ReachOfTeamsAsync(db, reach.TeamIds.Distinct().ToArray(), cancellationToken));
 
+        await AddInboxesAsync(db, reach, cancellationToken);
         await AddMyWorkAsync(db, reach, cancellationToken);
         await AddWorkloadsAsync(db, reach, cancellationToken);
         await AddPortfolioWorkloadsAsync(db, reach, cancellationToken);
@@ -201,6 +202,20 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             .ToListAsync(cancellationToken);
         reach.Items.UnionWith(linkedIds.Select(id => new LiveItem(LiveItemKind.Task, id)));
         reach.TaskIds.AddRange(linkedIds);
+    }
+
+    /// <summary>Adds the Inboxes that hold an item about a comment on a Status update that was deleted or brought back.</summary>
+    private static async Task AddInboxesAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
+    {
+        if (reach.HiddenOrShownCommentIds.Count == 0)
+            return;
+
+        List<long> recipientIds = await db.InboxItems.AsNoTracking()
+            .Where(item => reach.HiddenOrShownCommentIds.Contains(item.StatusUpdateCommentId!.Value))
+            .Select(item => item.RecipientId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        reach.Items.UnionWith(recipientIds.Select(id => new LiveItem(LiveItemKind.Inbox, id)));
     }
 
     /// <summary>Adds the projects that list a subtask of a renamed task, which name it there.</summary>
