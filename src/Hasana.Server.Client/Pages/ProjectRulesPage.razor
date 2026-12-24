@@ -68,14 +68,14 @@ else
                         </div>
                         <div class="item-cell rule-when">
                             <span class="cell-words">@Localizer["RuleWhen"]</span>
-                            <span>@Localizer.Sentence(rule.Trigger, rules.Sections)</span>
+                            <span>@Localizer.Sentence(rule.Trigger, rules.Choices)</span>
                         </div>
                         <div class="item-cell rule-then">
                             <span class="cell-words">@Localizer["RuleThen"]</span>
                             <div class="rule-does">
                                 @foreach (RuleEffect action in rule.Actions)
                                 {
-                                    <p>@Localizer.Sentence(action, rules.Sections)</p>
+                                    <p>@Localizer.Sentence(action, rules.Choices)</p>
                                 }
                             </div>
                         </div>

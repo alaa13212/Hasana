@@ -1,0 +1,91 @@
+@using System.Globalization
+@using Hasana.Application.Rules
+@using Hasana.Domain.Rules
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<OptionPicker TValue="RuleDate?" Id="rule-trigger-date" Label="@Localizer["RuleDate"]" Items="DATES" ItemText="date => Localizer.Name(date!.Value)" Value="Trigger.Date" ValueChanged="PickDateAsync"/>
+@if (Trigger.Day is { } day)
+{
+    <OptionPicker TValue="int" Id="rule-trigger-side" Label="@Localizer["RuleDay"]" Items="SIDES" ItemText="side => Localizer[SideKeyOf(side)]" Value="Math.Sign(day.Offset)" ValueChanged="PickSideAsync"/>
+    @if (day.Offset != 0)
+    {
+        <div class="flex flex-wrap items-end gap-2">
+            <div class="w-20">
+                <CommitInput @key="_retyped" Id="rule-trigger-count" Type="number" Step="1" InputMode="numeric" Label="@Localizer["RuleDayCount"]"
+                             Value="@Math.Abs(day.Offset).ToString(CultureInfo.InvariantCulture)" ValueChanged="CountAsync"/>
+            </div>
+            <div class="flex-1">
+                <OptionPicker TValue="RuleDayUnit" Id="rule-trigger-unit" Label="@Localizer["RuleDayUnit"]" IsLabelHidden="true" Items="UNITS" ItemText="unit => Localizer.Name(unit)" Value="day.Unit"
+                              ValueChanged="unit => SetDayAsync(day with { Unit = unit })"/>
+            </div>
+        </div>
+    }
+    <p class="field-hint">@Localizer["RuleDayHint"]</p>
+}
+else
+{
+    <OptionPicker TValue="RuleTriggerChoice" Id="rule-trigger-change" Label="@Localizer["RuleDateChange"]" Items="CHANGES" ItemText="change => Localizer[RuleText.ChangeKeyOf(change)]" Value="Trigger.Choice"
+                  ValueChanged="PickChangeAsync"/>
+}
+
+@code {
+    private const int BEFORE = -1;
+    private const int ON = 0;
+    private const int AFTER = 1;
+
+    private static readonly IReadOnlyList<RuleDate?> DATES = [.. Enum.GetValues<RuleDate>()];
+    private static readonly IReadOnlyList<int> SIDES = [BEFORE, ON, AFTER];
+    private static readonly IReadOnlyList<RuleDayUnit> UNITS = Enum.GetValues<RuleDayUnit>();
+    private static readonly IReadOnlyList<RuleTriggerChoice> CHANGES = [RuleTriggerChoice.Any, RuleTriggerChoice.Set, RuleTriggerChoice.Changed, RuleTriggerChoice.Cleared];
+
+    private int _retyped;
+
+    /// <summary>The trigger about a date, which the choices change.</summary>
+    [Parameter, EditorRequired]
+    public RuleTriggerForm Trigger { get; set; } = null!;
+
+    /// <summary>Runs once the trigger is changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private static string SideKeyOf(int side) => side switch
+    {
+        BEFORE => "RuleDayBefore",
+        ON => "RuleDayOn",
+        _ => "RuleDayAfter",
+    };
+
+    private Task PickDateAsync(RuleDate? date)
+    {
+        Trigger.Date = date;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task PickChangeAsync(RuleTriggerChoice change)
+    {
+        Trigger.Choice = change;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task PickSideAsync(int side)
+    {
+        RuleDay day = Trigger.Day ?? RuleDay.ON_THE_DATE;
+        return SetDayAsync(side == ON ? RuleDay.ON_THE_DATE : day with { Offset = side * Math.Max(1, Math.Abs(day.Offset)) });
+    }
+
+    /// <summary>Takes the count typed, brought within what a Rule may count; what is no whole number changes nothing.</summary>
+    private Task CountAsync(string typed)
+    {
+        _retyped++;
+        return Trigger.Day is { } day && int.TryParse(typed, NumberStyles.Integer, CultureInfo.InvariantCulture, out int count)
+            ? SetDayAsync(day with { Offset = Math.Sign(day.Offset) * Math.Clamp(count, 1, RuleDay.MAX_COUNT) })
+            : Task.CompletedTask;
+    }
+
+    private Task SetDayAsync(RuleDay day)
+    {
+        Trigger.Day = day;
+        return OnChanged.InvokeAsync();
+    }
+}

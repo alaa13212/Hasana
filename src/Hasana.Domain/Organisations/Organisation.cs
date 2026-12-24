@@ -71,6 +71,9 @@ public sealed class Organisation
     /// <summary>The logo shown in the dark mode in place of <see cref="LogoId" />; null for none.</summary>
     public long? DarkLogoId { get; set; }
 
+    /// <summary>The last day the Rules waiting for a day were checked for; null before the first check.</summary>
+    public DateOnly? RuleDatesCheckedFor { get; set; }
+
     public BrandLogo? Logo { get; set; }
 
     public BrandLogo? DarkLogo { get; set; }

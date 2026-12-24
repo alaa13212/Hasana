@@ -15,12 +15,14 @@ using Hasana.Domain.Jobs;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.People;
+using Hasana.Infrastructure.Rules;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -341,6 +343,22 @@ public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((WorkStatus.Done, "Finished"), await _rules.OutcomeAsync(byGitHub));
         Assert.Equal(ActorKind.Agent, Assert.Single(await ByRulesAsync(byAgent)).SetOffBy!.Kind);
         Assert.Equal("GitHub", Assert.Single(await ByRulesAsync(byGitHub)).SetOffBy!.Name);
+    }
+
+    [Fact]
+    public async Task A_day_that_comes_runs_the_rule_with_nobody_behind_it_and_an_assignment_runs_one_for_whoever_made_it()
+    {
+        long task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch");
+        await _rules.MakeAsync(("Given", new RuleTriggerForm { Kind = RuleTriggerKind.AssignedToPerson }), RuleCast.MoveTo(_doing));
+        await _rules.MakeAsync(("Due", RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE)), RuleCast.MoveTo(_finished));
+        await _cast.Sami.AssignAsync(task, _cast.Mona.Id);
+        Assert.Equal((WorkStatus.ToDo, "Doing"), await _rules.OutcomeAsync(task));
+
+        await _cast.Sami.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(task, new DateOnly(2026, 12, 8)), Ct);
+        await _cast.Workspace.Server.RunCheckAsync<RuleDateWorker>();
+
+        Assert.Equal((WorkStatus.ToDo, "Finished"), await _rules.OutcomeAsync(task));
+        Assert.Equal([("Due", ActorKind.Hasana), ("Given", ActorKind.Person)], (await ByRulesAsync(task)).Select(entry => (entry.Actor.Name, entry.SetOffBy!.Kind)));
     }
 
     [Fact]

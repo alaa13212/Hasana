@@ -11,4 +11,28 @@ public enum RuleTriggerKind
 
     /// <summary>The task gets a status.</summary>
     StatusSet,
+
+    /// <summary>The task is assigned to a person.</summary>
+    AssignedToPerson,
+
+    /// <summary>The task is assigned to a team, or to a person in it.</summary>
+    AssignedToTeam,
+
+    /// <summary>The task lands in a team's Intake.</summary>
+    LandedInIntake,
+
+    /// <summary>The value of a Custom field is set, changed or cleared.</summary>
+    FieldChanged,
+
+    /// <summary>The task gets a Tag.</summary>
+    TagAdded,
+
+    /// <summary>The task loses a Tag.</summary>
+    TagRemoved,
+
+    /// <summary>A date of the task is set, changed or cleared.</summary>
+    DateChanged,
+
+    /// <summary>A day counted from a date of the task comes.</summary>
+    DateComing,
 }

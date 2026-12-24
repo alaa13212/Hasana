@@ -40,7 +40,7 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
         ProjectRules read = await ReadAsync(_cast.Mona);
 
         Assert.Equal(("Spring release", true, false), (read.ProjectName, read.CanChange, read.IsPaused));
-        Assert.Equal([(doing, "Doing"), (done, "Finished")], read.Sections.Select(section => (section.Id, section.Name)));
+        Assert.Equal([(doing, "Doing"), (done, "Finished")], read.Choices.Sections.Select(section => (section.Id, section.Name)));
         Assert.Equal([("Start what arrives", true), ("File it", true)], read.Rules.Select(rule => (rule.Name, rule.IsOn)));
         Assert.Equal(new RuleTrigger(RuleTriggerKind.MovedToSection, RuleTriggerChoice.Chosen, doing, null), read.Rules[0].Trigger);
         Assert.Equal([new RuleEffect(RuleActionKind.MoveToSection, done, null), new RuleEffect(RuleActionKind.SetStatus, null, WorkStatus.ToDo)], read.Rules[1].Actions);

@@ -8307,4 +8307,229 @@
   <data name="RuleQuoted" xml:space="preserve">
     <value>«{0}»</value>
   </data>
+  <data name="RuleGroupPeople" xml:space="preserve">
+    <value>الأشخاص والفرق</value>
+  </data>
+  <data name="RuleGroupFields" xml:space="preserve">
+    <value>الحقول والوسوم</value>
+  </data>
+  <data name="RuleGroupDates" xml:space="preserve">
+    <value>التواريخ</value>
+  </data>
+  <data name="RulePerson" xml:space="preserve">
+    <value>الشخص</value>
+  </data>
+  <data name="RuleTeam" xml:space="preserve">
+    <value>الفريق</value>
+  </data>
+  <data name="RuleTag" xml:space="preserve">
+    <value>الوسم</value>
+  </data>
+  <data name="RuleField" xml:space="preserve">
+    <value>الحقل</value>
+  </data>
+  <data name="RuleFieldValue" xml:space="preserve">
+    <value>ما الذي يحدث له</value>
+  </data>
+  <data name="RuleDate" xml:space="preserve">
+    <value>التاريخ</value>
+  </data>
+  <data name="RuleDateChange" xml:space="preserve">
+    <value>ما الذي يحدث له</value>
+  </data>
+  <data name="RuleDay" xml:space="preserve">
+    <value>متى</value>
+  </data>
+  <data name="RuleDayCount" xml:space="preserve">
+    <value>عدد الأيام</value>
+  </data>
+  <data name="RuleDayUnit" xml:space="preserve">
+    <value>الأيام المحسوبة</value>
+  </data>
+  <data name="RuleDayHint" xml:space="preserve">
+    <value>تعمل في الصباح الباكر، مرة واحدة لكل مهمة وتاريخ، ما دامت المهمة مفتوحة.</value>
+  </data>
+  <data name="RuleChoosePerson" xml:space="preserve">
+    <value>اختر شخصًا</value>
+  </data>
+  <data name="RuleChooseTeam" xml:space="preserve">
+    <value>اختر فريقًا</value>
+  </data>
+  <data name="RuleChooseTag" xml:space="preserve">
+    <value>اختر وسمًا</value>
+  </data>
+  <data name="RuleChooseField" xml:space="preserve">
+    <value>اختر حقلًا</value>
+  </data>
+  <data name="FindTag" xml:space="preserve">
+    <value>ابحث عن وسم</value>
+  </data>
+  <data name="FindField" xml:space="preserve">
+    <value>ابحث عن حقل</value>
+  </data>
+  <data name="RuleNoTags" xml:space="preserve">
+    <value>لا وسوم في هذا المشروع بعد.</value>
+  </data>
+  <data name="RuleNoFields" xml:space="preserve">
+    <value>لا حقول مخصصة في هذا المشروع بعد.</value>
+  </data>
+  <data name="RulePickerNamed" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="RulePrivateChoice" xml:space="preserve">
+    <value>شيء خاص</value>
+  </data>
+  <data name="RuleSomethingPrivate" xml:space="preserve">
+    <value>شيء خاص</value>
+  </data>
+  <data name="RuleSomethingRemoved" xml:space="preserve">
+    <value>شيء أُزيل</value>
+  </data>
+  <data name="RuleDateDue" xml:space="preserve">
+    <value>تاريخ الاستحقاق</value>
+  </data>
+  <data name="RuleDateStart" xml:space="preserve">
+    <value>تاريخ البدء</value>
+  </data>
+  <data name="RuleDateRequested" xml:space="preserve">
+    <value>التاريخ المطلوب</value>
+  </data>
+  <data name="RuleDateDueInPhrase" xml:space="preserve">
+    <value>تاريخ الاستحقاق</value>
+  </data>
+  <data name="RuleDateStartInPhrase" xml:space="preserve">
+    <value>تاريخ البدء</value>
+  </data>
+  <data name="RuleDateRequestedInPhrase" xml:space="preserve">
+    <value>التاريخ المطلوب</value>
+  </data>
+  <data name="RuleDayUnitDays" xml:space="preserve">
+    <value>أيام</value>
+  </data>
+  <data name="RuleDayUnitWorkingDays" xml:space="preserve">
+    <value>أيام عمل</value>
+  </data>
+  <data name="RuleDayBefore" xml:space="preserve">
+    <value>قبل التاريخ</value>
+  </data>
+  <data name="RuleDayOn" xml:space="preserve">
+    <value>في التاريخ نفسه</value>
+  </data>
+  <data name="RuleDayAfter" xml:space="preserve">
+    <value>بعد التاريخ</value>
+  </data>
+  <data name="RuleChangeAny" xml:space="preserve">
+    <value>يُحدَّد أو يتغير أو يُمسح</value>
+  </data>
+  <data name="RuleChangeSet" xml:space="preserve">
+    <value>يُحدَّد</value>
+  </data>
+  <data name="RuleChangeChanged" xml:space="preserve">
+    <value>يتغير</value>
+  </data>
+  <data name="RuleChangeCleared" xml:space="preserve">
+    <value>يُمسح</value>
+  </data>
+  <data name="RuleSetToOption" xml:space="preserve">
+    <value>يُحدَّد بالقيمة {0}</value>
+  </data>
+  <data name="RuleTriggerKindAssignedToPersonAny" xml:space="preserve">
+    <value>تُسند مهمة إلى أي شخص</value>
+  </data>
+  <data name="RuleTriggerKindAssignedToPersonChosen" xml:space="preserve">
+    <value>تُسند مهمة إلى شخص تختاره</value>
+  </data>
+  <data name="RuleTriggerKindAssignedToTeamAny" xml:space="preserve">
+    <value>تُسند مهمة إلى أي فريق</value>
+  </data>
+  <data name="RuleTriggerKindAssignedToTeamChosen" xml:space="preserve">
+    <value>تُسند مهمة إلى فريق تختاره</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeAny" xml:space="preserve">
+    <value>تصل مهمة إلى طلبات أي فريق</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeChosen" xml:space="preserve">
+    <value>تصل مهمة إلى طلبات فريق تختاره</value>
+  </data>
+  <data name="RuleTriggerKindFieldChangedAny" xml:space="preserve">
+    <value>يتغير حقل مخصص تختاره</value>
+  </data>
+  <data name="RuleTriggerKindTagAddedAny" xml:space="preserve">
+    <value>يُضاف أي وسم إلى مهمة</value>
+  </data>
+  <data name="RuleTriggerKindTagAddedChosen" xml:space="preserve">
+    <value>يُضاف وسم تختاره إلى مهمة</value>
+  </data>
+  <data name="RuleTriggerKindTagRemovedAny" xml:space="preserve">
+    <value>يُزال أي وسم من مهمة</value>
+  </data>
+  <data name="RuleTriggerKindTagRemovedChosen" xml:space="preserve">
+    <value>يُزال وسم تختاره من مهمة</value>
+  </data>
+  <data name="RuleTriggerKindDateChangedAny" xml:space="preserve">
+    <value>يتغير تاريخ تختاره</value>
+  </data>
+  <data name="RuleTriggerKindDateComingAny" xml:space="preserve">
+    <value>يحل يوم قبل تاريخ أو فيه أو بعده</value>
+  </data>
+  <data name="RuleTriggerAssignedTo" xml:space="preserve">
+    <value>تُسند مهمة إلى {0}</value>
+  </data>
+  <data name="RuleTriggerLandedInIntake" xml:space="preserve">
+    <value>تصل مهمة إلى طلبات {0}</value>
+  </data>
+  <data name="RuleTriggerTagAdded" xml:space="preserve">
+    <value>يُضاف إلى مهمة {0}</value>
+  </data>
+  <data name="RuleTriggerTagRemoved" xml:space="preserve">
+    <value>يُزال من مهمة {0}</value>
+  </data>
+  <data name="RuleTriggerFieldAny" xml:space="preserve">
+    <value>في مهمة، يُحدَّد {0} أو يتغير أو يُمسح</value>
+  </data>
+  <data name="RuleTriggerFieldSet" xml:space="preserve">
+    <value>في مهمة، يُحدَّد {0}</value>
+  </data>
+  <data name="RuleTriggerFieldChanged" xml:space="preserve">
+    <value>في مهمة، يتغير {0}</value>
+  </data>
+  <data name="RuleTriggerFieldCleared" xml:space="preserve">
+    <value>في مهمة، يُمسح {0}</value>
+  </data>
+  <data name="RuleTriggerFieldChosen" xml:space="preserve">
+    <value>في مهمة، يُحدَّد {0} بالقيمة {1}</value>
+  </data>
+  <data name="RuleTriggerDateAny" xml:space="preserve">
+    <value>يُحدَّد {0} لمهمة أو يتغير أو يُمسح</value>
+  </data>
+  <data name="RuleTriggerDateSet" xml:space="preserve">
+    <value>يُحدَّد {0} لمهمة</value>
+  </data>
+  <data name="RuleTriggerDateChanged" xml:space="preserve">
+    <value>يتغير {0} لمهمة</value>
+  </data>
+  <data name="RuleTriggerDateCleared" xml:space="preserve">
+    <value>يُمسح {0} لمهمة</value>
+  </data>
+  <data name="RuleTriggerDateComes" xml:space="preserve">
+    <value>يحل {0} لمهمة</value>
+  </data>
+  <data name="RuleTriggerBeforeDate" xml:space="preserve">
+    <value>قبل {0} من {1} لمهمة</value>
+  </data>
+  <data name="RuleTriggerAfterDate" xml:space="preserve">
+    <value>بعد {0} من {1} لمهمة</value>
+  </data>
+  <data name="RuleStartedByDate" xml:space="preserve">
+    <value>شغّلها حلول يومها</value>
+  </data>
+  <data name="RuleTheTeam" xml:space="preserve">
+    <value>الفريق «{0}»</value>
+  </data>
+  <data name="RuleTheTag" xml:space="preserve">
+    <value>الوسم «{0}»</value>
+  </data>
+  <data name="RuleTheField" xml:space="preserve">
+    <value>الحقل «{0}»</value>
+  </data>
 </root>

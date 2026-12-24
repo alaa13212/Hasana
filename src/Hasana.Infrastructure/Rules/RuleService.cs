@@ -1,11 +1,18 @@
+using Hasana.Application.Filtering;
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.SignIn;
+using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
+using Hasana.Application.Visibility;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.People;
 using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Rules;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -19,16 +26,17 @@ internal sealed class RuleService(
     IWorkChanges changes,
     IProjectAccess projects,
     IProjectActivityLog activity,
+    IVisibility visibility,
     ICurrentSession session,
     TimeProvider clock) : IRuleService
 {
     public async Task<ProjectRules> GetRulesAsync(long projectId, CancellationToken cancellationToken)
     {
         Project project = await projects.RequireReadAsync(projectId, cancellationToken);
-        List<RuleSection> sections = await db.Sections.Where(section => section.ProjectId == projectId).OrderBy(section => section.Position).ThenBy(section => section.Id)
-            .Select(RuleSection.FROM_SECTION).ToListAsync(cancellationToken);
         List<Rule> rules = await InOrder(projectId).AsNoTracking().ToListAsync(cancellationToken);
-        return new ProjectRules(project.Id, project.Name, await CanChangeAsync(project, cancellationToken), project.IsCompleted, sections, rules.Select(RuleView.From).ToList());
+        bool canChange = await CanChangeAsync(project, cancellationToken);
+        RuleChoices choices = await ReadChoicesAsync(new ChoicesWanted(projectId, rules.Select(rule => rule.Trigger).ToList(), canChange), cancellationToken);
+        return new ProjectRules(project.Id, project.Name, canChange, project.IsCompleted, choices, rules.Select(RuleView.From).ToList());
     }
 
     public async Task<long> SaveRuleAsync(RuleForm form, CancellationToken cancellationToken)
@@ -38,9 +46,13 @@ internal sealed class RuleService(
         await ChangeRulesAsync(form.ProjectId, async rules =>
         {
             await RequireSectionsAsync(form, cancellationToken);
+            RuleTrigger trigger = form.Trigger.ToTrigger()!.Value;
             if (form.RuleId is { } ruleId)
             {
                 saved = rules.Find(rule => rule.Id == ruleId) ?? throw new RefusedException(Refusal.UnknownRule);
+                if (trigger != saved.Trigger)
+                    await RequireKnownAsync(form.ProjectId, trigger, cancellationToken);
+
                 if (form.IsAsSaved(RuleView.From(saved)))
                     return;
 
@@ -52,7 +64,9 @@ internal sealed class RuleService(
             if (rules.Count >= Rule.MAX_PER_PROJECT)
                 throw new RefusedException(Refusal.TooManyRules);
 
-            saved = new Rule { ProjectId = form.ProjectId, Position = rules.Count + 1, IsOn = true };
+            await RequireKnownAsync(form.ProjectId, trigger, cancellationToken);
+            saved = new Rule { ProjectId = form.ProjectId, Position = rules.Count + 1 };
+            saved.SwitchOn(clock.GetUtcNow());
             Write(form, saved);
             db.Rules.Add(saved);
             Record(saved, ProjectActivityKind.RuleMade);
@@ -64,18 +78,28 @@ internal sealed class RuleService(
         ChangeRuleAsync(form.RuleId, (_, rule) =>
         {
             if (rule.IsOn == form.IsOn)
-                return;
+                return Task.CompletedTask;
 
-            rule.IsOn = form.IsOn;
+            if (form.IsOn)
+                rule.SwitchOn(clock.GetUtcNow());
+            else
+                rule.SwitchOff();
+
             Record(rule, form.IsOn ? ProjectActivityKind.RuleSwitchedOn : ProjectActivityKind.RuleSwitchedOff);
+            return Task.CompletedTask;
         }, cancellationToken);
 
     public Task MoveRuleAsync(MoveRuleForm form, CancellationToken cancellationToken) =>
-        ChangeRuleAsync(form.RuleId, (rules, rule) => rules.Move(rule, form.Places), cancellationToken);
+        ChangeRuleAsync(form.RuleId, (rules, rule) =>
+        {
+            rules.Move(rule, form.Places);
+            return Task.CompletedTask;
+        }, cancellationToken);
 
     public Task DeleteRuleAsync(long ruleId, CancellationToken cancellationToken) =>
-        ChangeRuleAsync(ruleId, (rules, rule) =>
+        ChangeRuleAsync(ruleId, async (rules, rule) =>
         {
+            await db.RuleDateRuns.Where(run => run.RuleId == ruleId).ExecuteDeleteAsync(cancellationToken);
             rules.Remove(rule);
             PositionedList.Number(rules);
             db.RuleActions.RemoveRange(rule.Actions);
@@ -87,7 +111,9 @@ internal sealed class RuleService(
     private void Write(RuleForm form, Rule rule)
     {
         rule.Name = form.Name.Trim();
-        rule.StartOn(form.Trigger.ToTrigger()!.Value);
+        if (form.Trigger.ToTrigger() is { } trigger && trigger != rule.Trigger)
+            rule.StartOn(trigger, clock.GetUtcNow());
+
         db.RuleActions.RemoveRange(rule.Actions);
         rule.Actions = form.Actions.Select(action => RuleAction.Of(action.ToEffect()!.Value)).ToList();
         PositionedList.Number(rule.Actions);
@@ -108,20 +134,48 @@ internal sealed class RuleService(
         }, cancellationToken);
 
     /// <summary>As <see cref="ChangeRulesAsync" />, for the Rule with <paramref name="ruleId" /> among them; refuses with <see cref="Refusal.UnknownRule" />.</summary>
-    private async Task ChangeRuleAsync(long ruleId, Action<List<Rule>, Rule> change, CancellationToken cancellationToken)
+    private async Task ChangeRuleAsync(long ruleId, Func<List<Rule>, Rule, Task> change, CancellationToken cancellationToken)
     {
         long projectId = await db.Rules.Where(rule => rule.Id == ruleId).Select(rule => (long?)rule.ProjectId).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownRule);
-        await ChangeRulesAsync(projectId, rules =>
-        {
-            change(rules, rules.Find(rule => rule.Id == ruleId) ?? throw new RefusedException(Refusal.UnknownRule));
-            return Task.CompletedTask;
-        }, cancellationToken).RefuseUnknownProjectAsAsync(Refusal.UnknownRule);
+        await ChangeRulesAsync(projectId, rules => change(rules, rules.Find(rule => rule.Id == ruleId) ?? throw new RefusedException(Refusal.UnknownRule)), cancellationToken)
+            .RefuseUnknownProjectAsAsync(Refusal.UnknownRule);
     }
 
-    /// <summary>Refuses with <see cref="Refusal.UnknownSection" /> unless every section <paramref name="form" /> names is one of its project.</summary>
+    private async Task<RuleChoices> ReadChoicesAsync(ChoicesWanted wanted, CancellationToken cancellationToken)
+    {
+        (long projectId, IReadOnlyCollection<RuleTrigger> triggers, bool shouldOffer) = wanted;
+        long[] personIds = triggers.Select(trigger => trigger.PersonId).OfType<long>().ToArray();
+        long[] teamIds = triggers.Select(trigger => trigger.TeamId).OfType<long>().ToArray();
+        long[] fieldIds = triggers.Select(trigger => trigger.FieldId).OfType<long>().ToArray();
+        long[] tagIds = triggers.Select(trigger => trigger.TagId).OfType<long>().ToArray();
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IQueryable<long> readable = db.Projects.Where(scope.Projects).Select(project => project.Id);
+
+        List<RuleSection> sections = await db.Sections.Where(section => section.ProjectId == projectId).OrderBy(section => section.Position).ThenBy(section => section.Id)
+            .Select(RuleSection.FROM_SECTION).ToListAsync(cancellationToken);
+        List<Person> people = await db.People.AsNoTracking().Where(person => personIds.Contains(person.Id) || shouldOffer && person.DeactivatedAt == null).ToListAsync(cancellationToken);
+        List<FilterChoice> teams = await db.Teams.Where(team => shouldOffer || teamIds.Contains(team.Id)).OrderBy(team => team.Name).ThenBy(team => team.Id)
+            .Select(team => new FilterChoice(team.Id, team.Name)).ToListAsync(cancellationToken);
+        List<CustomField> fields = await db.CustomFields.AsNoTracking().WithOptions<CustomField, CustomFieldOption>()
+            .Where(field => field.ProjectId == projectId && (fieldIds.Contains(field.Id) || shouldOffer && !field.IsOffList))
+            .OrderBy(field => field.Position).ThenBy(field => field.Id).ToListAsync(cancellationToken);
+        List<TagSummary> tags = await db.Tags
+            .Where(tag => tag.Listings.Any(listing => shouldOffer && listing.ProjectId == projectId || tagIds.Contains(tag.Id) && readable.Contains(listing.ProjectId)))
+            .OrderBy(tag => tag.Name.ToLower()).ThenBy(tag => tag.Id).Select(TagSummary.FROM_TAG).ToListAsync(cancellationToken);
+        return new RuleChoices(sections, PersonSummary.ByName(people), teams, fields.Select(CustomFieldSummary.From).ToList(), tags);
+    }
+
+    /// <summary>Refuses unless the caller may see everything <paramref name="trigger" /> names, and a section or Custom field it names is one of the project.</summary>
+    private async Task RequireKnownAsync(long projectId, RuleTrigger trigger, CancellationToken cancellationToken)
+    {
+        if ((await ReadChoicesAsync(new ChoicesWanted(projectId, [trigger], ShouldOffer: false), cancellationToken)).FaultOf(trigger) is { } fault)
+            throw new RefusedException(fault);
+    }
+
+    /// <summary>Refuses with <see cref="Refusal.UnknownSection" /> unless every section the actions of <paramref name="form" /> name is one of its project.</summary>
     private async Task RequireSectionsAsync(RuleForm form, CancellationToken cancellationToken)
     {
-        long[] named = form.Actions.Select(action => action.SectionId).Append(form.Trigger.SectionId).OfType<long>().Distinct().ToArray();
+        long[] named = form.Actions.Select(action => action.SectionId).OfType<long>().Distinct().ToArray();
         if (await db.Sections.CountAsync(section => section.ProjectId == form.ProjectId && named.Contains(section.Id), cancellationToken) != named.Length)
             throw new RefusedException(Refusal.UnknownSection);
     }
@@ -130,4 +184,8 @@ internal sealed class RuleService(
         !session.IsAgent && await projects.CanWorkAsync(project.TeamId, cancellationToken);
 
     private void Record(Rule rule, ProjectActivityKind kind) => activity.Record(rule.ProjectId, new ProjectActivityChange(kind) { ToLabelOrName = rule.Name });
+
+    /// <summary>What to read for the Rules of a project: what <paramref name="Triggers" /> name and the caller may see.</summary>
+    /// <param name="ShouldOffer">Whether to read everything a Rule of the project can name too.</param>
+    private readonly record struct ChoicesWanted(long ProjectId, IReadOnlyCollection<RuleTrigger> Triggers, bool ShouldOffer);
 }

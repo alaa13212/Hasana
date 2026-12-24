@@ -472,7 +472,7 @@ public enum Refusal
     /// <summary>The Decision request is decided or withdrawn already.</summary>
     DecisionNotOpen,
 
-    /// <summary>The round offers no such option.</summary>
+    /// <summary>The round, or the field, offers no such option.</summary>
     UnknownOption,
 
     /// <summary>The outcome is none of those a decision has.</summary>

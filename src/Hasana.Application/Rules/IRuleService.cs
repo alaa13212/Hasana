@@ -7,7 +7,7 @@ namespace Hasana.Application.Rules;
 [RemoteService]
 public interface IRuleService
 {
-    /// <summary>The Rules of a project the caller may read, in the order they run, with the sections they may name.</summary>
+    /// <summary>The Rules of a project the caller may read, in the order they run, with what they may name.</summary>
     Task<ProjectRules> GetRulesAsync(long projectId, CancellationToken cancellationToken);
 
     /// <summary>

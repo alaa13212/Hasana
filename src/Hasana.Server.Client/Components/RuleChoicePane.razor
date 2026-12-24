@@ -1,4 +1,6 @@
 @typeparam TChoice
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <SidePane Id="rule-pane" IsSheet="true" Label="@Title" CloseId="close-rule-pane" CloseText="@Localizer["Close"]" OnClose="OnClose">
@@ -9,7 +11,7 @@
         <div class="task-pane-body flex flex-1 flex-col gap-4 overflow-y-auto p-5">
             @if (Details is not null)
             {
-                <div class="field-form">@Details</div>
+                <div id="@DETAILS_ID" class="field-form scroll-mt-5">@Details</div>
             }
             @foreach (IGrouping<string, TChoice> group in Choices.GroupBy(GroupOf))
             {
@@ -18,7 +20,7 @@
                     @foreach (TChoice choice in group)
                     {
                         <button id="@($"rule-choice-{KeyOf(choice)}")" type="button" class="rule-choice" aria-pressed="@(Equals(choice, Picked) ? "true" : "false")"
-                                @onclick="() => OnPicked.InvokeAsync(choice)">@Localizer[KeyOf(choice)]</button>
+                                @onclick="() => PickAsync(choice)">@Localizer[KeyOf(choice)]</button>
                     }
                 </div>
             }
@@ -27,6 +29,10 @@
 </SidePane>
 
 @code {
+    private const string DETAILS_ID = "rule-choice-details";
+
+    private bool _isAsking;
+
     /// <summary>What is being chosen.</summary>
     [Parameter, EditorRequired]
     public string Title { get; set; } = string.Empty;
@@ -58,4 +64,21 @@
     /// <summary>Closes the pane.</summary>
     [Parameter, EditorRequired]
     public EventCallback OnClose { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isAsking)
+            return;
+
+        _isAsking = false;
+        if (Details is not null)
+            await Elements.ScrollIntoViewAsync(DETAILS_ID);
+    }
+
+    /// <summary>Hands on the choice, then shows what it still asks for, above the choices.</summary>
+    private async Task PickAsync(TChoice choice)
+    {
+        await OnPicked.InvokeAsync(choice);
+        _isAsking = true;
+    }
 }

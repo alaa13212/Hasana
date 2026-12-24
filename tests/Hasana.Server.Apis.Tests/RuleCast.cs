@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Hasana.Application.Activity;
 using Hasana.Application.Projects;
 using Hasana.Application.Rules;
@@ -31,6 +32,9 @@ internal sealed class RuleCast(ArtTeamCast cast)
     /// <summary>Started by <paramref name="status" />, or any status when null.</summary>
     public static RuleTriggerForm Gets(WorkStatus? status) =>
         new() { Kind = RuleTriggerKind.StatusSet, Choice = status is null ? RuleTriggerChoice.Any : RuleTriggerChoice.Chosen, Status = status };
+
+    /// <summary>Started by <paramref name="day" />, counted from <paramref name="date" />.</summary>
+    public static RuleTriggerForm Comes(RuleDate date, RuleDay day) => new() { Kind = RuleTriggerKind.DateComing, Date = date, Day = day };
 
     public static RuleActionForm MoveTo(long sectionId) => new() { Kind = RuleActionKind.MoveToSection, SectionId = sectionId };
 
@@ -87,6 +91,16 @@ internal sealed class RuleCast(ArtTeamCast cast)
     {
         await using HasanaDbContext db = cast.Workspace.OpenDatabase();
         return await Waiting(db).CountAsync(Ct);
+    }
+
+    /// <summary>The names of the Rules that wait to run, those of one run in their order, which then never run.</summary>
+    public async Task<IReadOnlyList<string>> TakeWaitingAsync()
+    {
+        await using HasanaDbContext db = cast.Workspace.OpenDatabase();
+        List<string> payloads = await Waiting(db).OrderBy(job => job.Id).Select(job => job.Payload).ToListAsync(Ct);
+        await Waiting(db).ExecuteDeleteAsync(Ct);
+        Dictionary<long, string> names = await db.Rules.ToDictionaryAsync(rule => rule.Id, rule => rule.Name, Ct);
+        return payloads.SelectMany(payload => JsonSerializer.Deserialize<RunRules>(payload, JsonSerializerOptions.Web)!.RuleIds).Select(ruleId => names[ruleId]).ToList();
     }
 
     /// <summary>The status of the task and the name of its section in the cast's project, once the Rules ran.</summary>
