@@ -1,0 +1,48 @@
+@using Hasana.Application.Attachments
+@using Hasana.Domain.Attachments
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="viewer-card" class="viewer-card">
+    <Icon Name="IconName.File" Class="size-10"/>
+    @if (File is { } file)
+    {
+        <p class="viewer-card-name"><UserText Text="@file.Name"/></p>
+        @if (file.Scan != ScanState.Ready)
+        {
+            <ScanBadge Scan="file.Scan"/>
+        }
+        else if (!IsGone)
+        {
+            <AttachmentFacts Attachment="file"/>
+        }
+    }
+    @if (Reason is not null)
+    {
+        <p id="viewer-reason" role="status">@Reason</p>
+    }
+    @if (File is { Scan: ScanState.Ready } ready && !IsGone)
+    {
+        <div class="flex flex-wrap justify-center gap-2">
+            @ChildContent
+            <a id="viewer-card-download" class="btn" href="@AttachmentRoutes.DownloadPathOf(ready.Id)" download>@Localizer["Download"]</a>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The file the card stands for; null when nothing is known of it.</summary>
+    [Parameter]
+    public AttachmentView? File { get; set; }
+
+    /// <summary>Why the file is not shown; null when its kind says so.</summary>
+    [Parameter]
+    public string? Reason { get; set; }
+
+    /// <summary>Whether the file is no longer the reader's to open; then only its name shows.</summary>
+    [Parameter]
+    public bool IsGone { get; set; }
+
+    /// <summary>Buttons before Download.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

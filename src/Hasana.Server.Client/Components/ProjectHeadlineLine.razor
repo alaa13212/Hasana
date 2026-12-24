@@ -48,7 +48,7 @@
         }
         @if (Headline.TargetFinish is { } finish)
         {
-            <span class="@($"headline-finish flex items-center gap-1 whitespace-nowrap {(Headline.IsLate ? "text-error" : null)}")" title="@($"{Localizer["TargetFinish"]} {finish.ToShortDate()}")">
+            <span class="@($"headline-finish flex items-center gap-1 whitespace-nowrap {(Headline.IsLate ? "text-error" : null)}")" title="@($"{Localizer["TargetFinish"]} {Localizer.ShortDate(finish, Calendar)}")">
                 <span class="sr-only">@Localizer["TargetFinish"]</span>
                 <span>@Localizer.ShortDate(finish, Calendar)</span>
                 @if (Headline.IsLate)

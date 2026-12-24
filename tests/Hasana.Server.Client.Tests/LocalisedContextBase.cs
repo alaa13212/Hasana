@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.DependencyInjection;
 using Hasana.Application.Projects;
@@ -7,6 +8,7 @@ using Hasana.Application.SignIn;
 using Hasana.Domain.Localisation;
 using Hasana.RemoteService;
 using Hasana.Server.Client.DependencyInjection;
+using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Browser;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,8 +23,13 @@ public abstract partial class LocalisedContextBase : BunitContext
     private const int TAILWIND_SPACING_PX = 4;
     private const int WAIT_LIMIT_SECONDS = 30;
 
+    /// <summary>The attributes whose words a person reads or hears.</summary>
+    private static readonly string[] SHOWN_ATTRIBUTES = ["title", "aria-label", "placeholder", "alt"];
+
     /// <summary>The code of every listed language, for theories that render a screen in each.</summary>
     public static readonly TheoryData<string> LANGUAGES = new(Language.LISTED.Select(language => language.Code));
+
+    private readonly List<IRenderedComponent<IComponent>> _screens = [];
 
     /// <summary>The fake remote server backing every generated service proxy in this test.</summary>
     protected FakeRemoteServer Server { get; } = new();
@@ -44,6 +51,15 @@ public abstract partial class LocalisedContextBase : BunitContext
         DefaultServerAnswers.Configure(Server);
         JSInterop.Mode = JSRuntimeMode.Loose;
         DefaultWaitTimeout = TimeSpan.FromSeconds(WAIT_LIMIT_SECONDS);
+    }
+
+    public override IRenderedComponent<TComponent> Render<TComponent>(Action<ComponentParameterCollectionBuilder<TComponent>>? parameterBuilder = null)
+    {
+        IRenderedComponent<TComponent> screen = base.Render(parameterBuilder);
+        if (screen is IRenderedComponent<IComponent> rendered)
+            _screens.Add(rendered);
+
+        return screen;
     }
 
     /// <summary>Every query the screen has loaded a project with, in the order sent.</summary>
@@ -72,6 +88,9 @@ public abstract partial class LocalisedContextBase : BunitContext
     /// </summary>
     protected static string? PlainSpaces(string? text) => text?.Replace('\u202F', ' ');
 
+    /// <summary><paramref name="day" /> as a screen writes it in its own year, such as "24 Dec".</summary>
+    protected static string Written(DateOnly day) => day.ToDayAndMonth(day);
+
     /// <summary><paramref name="text" /> with each run of whitespace, such as markup's line breaks, made one space.</summary>
     protected static string Flat(string text) => Whitespace().Replace(text, " ");
 
@@ -94,6 +113,30 @@ public abstract partial class LocalisedContextBase : BunitContext
         Assert.All(screen.FindAll("[class]").SelectMany(element => element.ClassList), FitsAPhone);
     }
 
+    /// <summary>Fails the test when a screen it rendered ends with a date written in numbers; xunit disposes a test this way alone.</summary>
+    protected override async ValueTask DisposeAsyncCore()
+    {
+        try
+        {
+            Assert.Empty(_screens.Where(screen => !screen.IsDisposed).SelectMany(NumericDatesIn));
+        }
+        finally
+        {
+            await base.DisposeAsyncCore();
+        }
+    }
+
+    /// <summary>The words on <paramref name="screen" /> that hold a date written in numbers.</summary>
+    protected static IEnumerable<string> NumericDatesIn(IRenderedComponent<IComponent> screen)
+    {
+        if (!NumericDate().IsMatch(screen.Markup))
+            return [];
+
+        IEnumerable<string> texts = screen.Nodes.SelectMany(node => node.DescendantsAndSelf<IText>()).Select(text => text.Data);
+        IEnumerable<string> attributes = screen.FindAll("*").SelectMany(element => SHOWN_ATTRIBUTES.Select(element.GetAttribute)).OfType<string>();
+        return texts.Concat(attributes).Where(text => NumericDate().IsMatch(text));
+    }
+
     private static void FitsAPhone(string cssClass)
     {
         Match width = FixedWidth().Match(cssClass);
@@ -102,6 +145,22 @@ public abstract partial class LocalisedContextBase : BunitContext
 
         Assert.True(int.Parse(width.Groups["units"].Value) * TAILWIND_SPACING_PX <= PHONE_WIDTH_PX, $"{cssClass} is wider than a phone.");
     }
+
+    /// <summary>
+    ///     A date with a year, or a day and month of which one is past 12, as other pairs are read as counts. A release number has no year of four digits, which
+    ///     tells it from a date with points.
+    /// </summary>
+    [GeneratedRegex(
+        """
+        (?<!\d|\d[./])(?:
+          \d{4}\u200f?(?<mark>[/.-])\d{1,2}\u200f?\k<mark>\d{1,2}
+        | \d{1,2}\u200f?(?<mark>[/.-])\d{1,2}\u200f?\k<mark>\d{4}
+        | \d{1,2}\u200f?(?<mark>[/-])\d{1,2}\u200f?\k<mark>\d{2}
+        | (?:1[3-9]|2\d|3[01])\u200f?/(?:0?[1-9]|1[0-2])
+        | (?:0?[1-9]|1[0-2])\u200f?/(?:1[3-9]|2\d|3[01])
+        )(?!\d|[./]\d)
+        """, RegexOptions.IgnorePatternWhitespace)]
+    private static partial Regex NumericDate();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();

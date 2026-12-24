@@ -20,7 +20,7 @@ else
     {
         <PageSection Heading="@Localizer[DateKey]" HeadingLevel="3" Class="task-property">
             <div class="due-date-line">
-                <DateField Id="task-due-date" Label="@Localizer[DateKey]" CanEdit="Detail.CanEditDueDate" IsShort="true" IsIconShown="true" HasShortcuts="true"
+                <DateField Id="task-due-date" Label="@Localizer[DateKey]" CanEdit="Detail.CanEditDueDate" IsIconShown="true" HasShortcuts="true"
                            Placeholder="@Localizer["NoDueDate"]" IsLate="Detail.IsLate" IsMuted="Detail.Pause is not null" Value="Detail.DueDate" ValueChanged="SetDueDateAsync"
                            HasStart="Dated.CanHaveStart" Start="Detail.StartDate" RangeChanged="SetDatesAsync"/>
                 @if (Detail.Pause is not null && Detail.DueDate is not null)
@@ -33,7 +33,7 @@ else
                 }
                 @if (Detail.OriginalDueDate is { } original && original != Detail.DueDate)
                 {
-                    <WasDate Id="task-original-due-date" Date="original" IsShort="true" Title="@Localizer["OriginalDueDate"]"/>
+                    <WasDate Id="task-original-due-date" Date="original" Title="@Localizer["OriginalDueDate"]"/>
                 }
                 @if (!Detail.IsMilestone)
                 {
@@ -52,7 +52,7 @@ else
             else
             {
                 <div class="due-date-line">
-                    <DateField Id="@REQUESTED_DATE_ID" Label="@Localizer["RequestedDate"]" IsIconShown="true" IsShort="true" Value="requested"/>
+                    <DateField Id="@REQUESTED_DATE_ID" Label="@Localizer["RequestedDate"]" IsIconShown="true" Value="requested"/>
                 </div>
             }
         </PageSection>
@@ -73,7 +73,7 @@ else
     private DatedTask Dated => DatedTask.From(Detail);
 
     private RenderFragment RequestedPicker =>
-        @<DatePicker Id="@REQUESTED_DATE_ID" Label="@Localizer["RequestedDate"]" IsLabelHidden="true" IsClearable="true" IsIconShown="!IsAdding" HasShortcuts="true" IsShort="true"
+        @<DatePicker Id="@REQUESTED_DATE_ID" Label="@Localizer["RequestedDate"]" IsLabelHidden="true" IsClearable="true" IsIconShown="!IsAdding" HasShortcuts="true"
                      Placeholder="@Localizer["RequestedDate"]" Value="Detail.RequestedDate" ValueChanged="SetRequestedDateAsync"/>;
 
     /// <summary>The name of the date: a Milestone's plain date, or the Due date.</summary>

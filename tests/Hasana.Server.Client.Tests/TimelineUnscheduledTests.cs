@@ -1,4 +1,3 @@
-using System.Globalization;
 using Bunit;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -109,7 +108,7 @@ public sealed class TimelineUnscheduledTests : ProjectPageContextBase
         Assert.Empty(page.FindAll("#timeline-landing"));
 
         await ScheduleAsync(page, new TimelineScheduling(SOMEDAY, TimelineDragStage.Moved, LANDED.DayNumber, new TimelinePoint(500, 300)));
-        Assert.Equal(LANDED.ToString("d", CultureInfo.CurrentCulture), page.Find(".timeline-carried-day").TextContent);
+        Assert.Equal(Written(LANDED), page.Find(".timeline-carried-day").TextContent);
         int landing = LeftOf(page.Find("#timeline-landing").GetAttribute("style")!);
         Assert.Equal(LeftOf(page.Find("#timeline-task-20").GetAttribute("style")!) + 5 * 34, landing);
         Assert.Empty(Sent());

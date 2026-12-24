@@ -67,6 +67,24 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task A_related_task_carries_both_its_dates_and_whether_it_is_late()
+    {
+        await _cast.Mona.AssignAsync(_hero, _cast.Mona.Id);
+        await _cast.Mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_hero, DUE), Ct);
+        await _cast.Mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(_hero, DUE.AddDays(-3)), Ct);
+        await RelateAsync(_cast.Mona, (_release, _hero));
+
+        RelatedTaskView onTime = Assert.Single((await Related(_cast.Mona, _release)).Items);
+        _cast.Workspace.Server.Clock.Advance(DUE.AddDays(2).ToDateTime(TimeOnly.MinValue) - _cast.Workspace.Server.Clock.GetUtcNow().UtcDateTime);
+        RelatedTaskView late = Assert.Single((await Related(_cast.Mona, _release)).Items);
+        await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _hero, Status = WorkStatus.Done }, Ct);
+        RelatedTaskView done = Assert.Single((await Related(_cast.Mona, _release)).Items);
+
+        Assert.Equal((DUE.AddDays(-3), DUE, false), (onTime.StartDate, onTime.DueDate, onTime.IsLate));
+        Assert.Equal((true, false), (late.IsLate, done.IsLate));
+    }
+
+    [Fact]
     public async Task Anyone_who_may_change_either_task_and_read_the_other_relates_them_across_teams_and_projects()
     {
         long engineeringProject = await _cast.Lina.CreateProjectAsync("Platform", _cast.EngineeringId);

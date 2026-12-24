@@ -3,6 +3,7 @@ using Hasana.Application.Jobs;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
@@ -61,10 +62,9 @@ internal sealed class TaskStatuses(
     /// <summary>The record of <paramref name="change" /> as the task stands before it, added to be saved with it; null when it offers no Undo.</summary>
     private StatusChange? StartRecord(StatusByHand change)
     {
-        if (actor.IsAgent || !change.CanUndo)
+        if (actor.Kind != ActorKind.Person || !change.CanUndo || shifts.IssueTicket(change.IsNoticeHeld) is not { } ticket)
             return null;
 
-        DateChangeTicket ticket = shifts.IssueTicket(change.IsNoticeHeld);
         StatusChange record = StatusChange.Before(change.Task);
         record.Token = ticket.Token;
         record.ActorId = ticket.ActorId;

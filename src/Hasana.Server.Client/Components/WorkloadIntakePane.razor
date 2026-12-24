@@ -16,7 +16,7 @@
             <RefusalAlert Refusal="Refusal"/>
             @if (Group is { Intake: { } intake } && Shown is { } task)
             {
-                <WorkloadTaskCard Id="@($"workload-intake-task-{task.TaskId}")" Task="task" Today="Workload.CurrentWeek">
+                <WorkloadTaskCard Id="@($"workload-intake-task-{task.TaskId}")" Task="task">
                     <a class="link text-xs" href="@Home.PathOf(task.TaskId!.Value)">@Localizer["WorkloadOpenTask"]</a>
                     @if (intake.Triage.CanClaim)
                     {

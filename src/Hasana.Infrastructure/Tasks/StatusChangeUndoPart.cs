@@ -4,6 +4,7 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Comments;
@@ -112,7 +113,7 @@ internal sealed class StatusChangeUndoPart(
 
         await dependencies.TellReleasedAsync(change, cancellationToken);
         if (task.IsMilestone && change.HeldMilestoneLateFor is { } late && late == task.DueDate)
-            await notices.ProduceMilestoneLateAsync(task, change.ActorId, cancellationToken);
+            await notices.ProduceMilestoneLateAsync(task, new Maker(ActorKind.Person, change.ActorId), cancellationToken);
     }
 
     /// <summary>When the last offer to undo a later status change of the same task ends; null when none is open.</summary>

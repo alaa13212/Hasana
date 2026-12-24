@@ -419,7 +419,7 @@ The tasks, at most 100, that a person has picked on a List, a Board, My Tasks, a
 _Avoid_: Multi-select, bulk edit, batch
 
 **Rich text**:
-Text with formatting, such as a task's description, written in an editor that shows it formatted, stored as CommonMark Markdown with tables and strikethrough and shown as HTML the server renders; raw HTML in it is shown as text, a checklist becomes a plain list, and only https, http, mailto and Hasana links stay links (ADR 0012). Each part of it runs right to left when at least 40 percent of its words do, whichever language it starts with. A picture in it is small, medium (unless said otherwise) or full.
+Text with formatting, such as a task's description, written in an editor that shows it formatted, stored as CommonMark Markdown with tables and strikethrough and shown as HTML the server renders; raw HTML in it is shown as text, a checklist becomes a plain list, and only https, http, mailto and Hasana links stay links (ADR 0012). Each part of it runs right to left when at least 40 percent of its words do, whichever language it starts with. A picture in it is small, medium (unless said otherwise) or full, and an audio file shows as a small player.
 _Avoid_: HTML description, Formatted text
 
 **Mention**:
@@ -524,6 +524,10 @@ _Avoid_: Subscription, follow (a Follower is a person who receives a task's upda
 An AI assistant a person connects to Hasana, acting as that person with their rights; its actions are shown as theirs, marked "[bot]" after their name. Hasana records that an agent did something, not which one. It works through MCP tools that call the same services as the app, so every team and review rule binds it; a Read only connection gets only the tools that read, and the Markdown they return names Mentions and inline attachments as its person may read them now, with a private item's address kept only where they may change the task. It may answer and finish a Wizard round for its person, each such answer marked "[bot]", but gives no verdict and answers no Decision request. It may send Forms, use Task templates and Project templates, and create projects and sections, but it only reads Goals, Rules and My Tasks sections, builds no Form, Rule or template, and sees no Report, Home page, Draft or Private note.
 _Avoid_: Bot account (an agent has no account of its own)
 
+**Actor**:
+Who makes a change, a task, a comment or a notice: a person, their Agent, or something that is no person, such as GitHub, a Rule or a date that passed. Each has its own rights and is bound by the team, Visibility and review rules those rights meet. What an Actor that is no person did shows under its own name with an icon, never under a person's name or picture; nobody can undo it, and it is never a Requester, an assignee or a Follower.
+_Avoid_: User, system user, service account
+
 **Agent client**:
 The program that connects as a person's Agent, known by the address of its metadata document or by registering itself; its name is its own claim, which the consent page shows unchecked. A workspace admin blocks one for everyone, which ends its connections and stops new ones, also for a client that returns with the same name, or at a website the blocked one connected from or is described at; a client without a name is called by the host it returns to.
 _Avoid_: App, integration
@@ -537,7 +541,7 @@ A file or a link to an outside service (such as Google Drive) on a task, comment
 _Avoid_: File (a link attachment has no file), Version (a same-named upload is a separate attachment)
 
 **Attachment viewer**:
-The layer over the whole window that shows an Attachment inside Hasana: pictures, video, audio, CSV as a table, code and text with highlighting, and Markdown. A file it cannot show, one over its limits, and one waiting for or blocked by a Malware scan show there as a card with their details; a PDF opens in a new tab instead. It moves through every file on the task, its Comments and its rounds, and the open file has a link that only the task's readers can use. A Wizard round opens there to be answered, and its answers files as readable answers.
+The layer over the whole window that shows an Attachment inside Hasana: pictures, video, audio, CSV as a table, code and text with highlighting, and Markdown. A file it cannot show, one over its limits, and one waiting for or blocked by a Malware scan show there as a card with their details; a PDF opens in a new tab instead. It moves through every file on the task, its Comments and its rounds, oldest first; a project's Key resources and a Recorded decision's files each make a run of their own. The open file has a link that only the people who can read what it is on can use. A Wizard round opens there to be answered, and its answers files as readable answers.
 _Avoid_: Lightbox, Preview, Gallery
 
 **Wizard round**:

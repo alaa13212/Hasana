@@ -99,10 +99,10 @@ public sealed class MyTasksPageTests : LocalisedContextBase
 
 
     [Theory]
-    [InlineData("en", "", "#my-task-12", "Review due Thursday", "2 · Answer by Monday", "2 decisions you owe")]
-    [InlineData("ar", "", "#my-task-12", "المراجعة مطلوبة بحلول الخميس", "2 · الرد بحلول الاثنين", "قراران مطلوبان منك")]
-    [InlineData("en", "?view=board", "#my-card-12", "Review due Thursday", "2 · Answer by Monday", "2 decisions you owe")]
-    [InlineData("ar", "?view=board", "#my-card-12", "المراجعة مطلوبة بحلول الخميس", "2 · الرد بحلول الاثنين", "قراران مطلوبان منك")]
+    [InlineData("en", "", "#my-task-12", "Review due 10 Dec", "2 · Answer by 14 Dec", "2 decisions you owe")]
+    [InlineData("ar", "", "#my-task-12", "المراجعة مطلوبة بحلول 10 ديسمبر", "2 · الرد بحلول 14 ديسمبر", "قراران مطلوبان منك")]
+    [InlineData("en", "?view=board", "#my-card-12", "Review due 10 Dec", "2 · Answer by 14 Dec", "2 decisions you owe")]
+    [InlineData("ar", "?view=board", "#my-card-12", "المراجعة مطلوبة بحلول 10 ديسمبر", "2 · الرد بحلول 14 ديسمبر", "قراران مطلوبان منك")]
     public void A_task_names_the_review_and_the_decisions_owed_on_it_each_with_its_date(string code, string layout, string row, string review, string decisions, string inFull)
     {
         UseLanguage(code);
@@ -111,7 +111,7 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         IRenderedComponent<MyTasksPage> page = Show();
 
         Assert.Equal([review, decisions], page.FindAll($"{row} .owed-mark").Select(mark => mark.TextContent.Replace("\u200f", string.Empty, StringComparison.Ordinal).Trim()));
-        Assert.Contains(DUE.ToShortDate(), page.Find($"{row} .owed-mark").GetAttribute("title"));
+        Assert.Contains(Written(DUE), page.Find($"{row} .owed-mark").GetAttribute("title"));
         Assert.StartsWith(inFull, page.FindAll($"{row} .owed-mark")[1].GetAttribute("title"));
         Assert.Equal(2, page.FindAll(".owed-mark").Count);
         AssertFitsAPhone(page);

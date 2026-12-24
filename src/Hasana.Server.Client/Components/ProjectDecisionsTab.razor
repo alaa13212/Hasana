@@ -70,7 +70,7 @@
                             <RecordedDecisionLink Id="@($"recorded-decision-open-{recorded.Id}")" Decision="recorded" DetailsId="@DETAILS_ID" Class="font-medium" OnOpen="Open"/>
                         </div>
                         <span class="item-cell"><span class="truncate"><UserTextList Texts="recorded.Deciders.Select(person => person.Name)"/></span></span>
-                        <span class="item-cell whitespace-nowrap" title="@recorded.DecidedOn.ToShortDate()">@Localizer.ShortDate(recorded.DecidedOn, Calendar)</span>
+                        <span class="item-cell whitespace-nowrap">@Localizer.ShortDate(recorded.DecidedOn, Calendar)</span>
                         <span id="@($"recorded-decision-source-{recorded.Id}")" class="item-cell">
                             @if (recorded.FirstTask is { } first)
                             {
@@ -118,7 +118,7 @@
                 else if (entry.Recorded is { } recorded)
                 {
                     <RecordedDecisionLink Id="@($"recorded-decision-open-{recorded.Id}")" Decision="recorded" DetailsId="@DETAILS_ID" Class="text-muted" OnOpen="Open"/>
-                    <span class="text-muted text-sm">@recorded.DecidedOn.ToShortDate()</span>
+                    <span class="text-muted text-sm">@Localizer.ShortDate(recorded.DecidedOn, Calendar)</span>
                     <SupersededByNote Id="@($"superseded-by-{entry.Key}")" Decision="recorded.SupersededBy" DetailsId="@DETAILS_ID" OnOpen="Open"/>
                 }
             </ItemTemplate>

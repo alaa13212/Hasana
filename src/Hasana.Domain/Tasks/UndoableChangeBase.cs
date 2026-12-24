@@ -11,7 +11,7 @@ public abstract class UndoableChangeBase : ITaskScoped
 
     public long TaskId { get; set; }
 
-    /// <summary>The id of the person who made the change.</summary>
+    /// <summary>The id of the person who made the change, who may undo it.</summary>
     public long ActorId { get; set; }
 
     /// <summary>When the change can no longer be undone.</summary>

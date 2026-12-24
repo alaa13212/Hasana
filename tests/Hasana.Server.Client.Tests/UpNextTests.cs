@@ -35,9 +35,9 @@ public sealed class UpNextTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Up next", "Review you owe", "Tomorrow", "Thursday", "Your task")]
-    [InlineData("ar", "التالي", "مراجعة مطلوبة منك", "غدًا", "الخميس", "مهمتك")]
-    public void What_waits_after_today_is_listed_the_soonest_first(string code, string title, string review, string tomorrow, string later, string own)
+    [InlineData("en", "Up next", "Review you owe", "9 Dec", "10 Dec", "Your task")]
+    [InlineData("ar", "التالي", "مراجعة مطلوبة منك", "9 ديسمبر", "10 ديسمبر", "مهمتك")]
+    public void What_waits_after_today_is_listed_the_soonest_first(string code, string title, string review, string reviewDue, string decisionDue, string own)
     {
         UseLanguage(code);
         AnswerMine(Assigned(14, null), Assigned(13, TODAY.AddDays(20)), Owed(12, OwedKind.Decision), Owed(11, OwedKind.Review));
@@ -47,8 +47,8 @@ public sealed class UpNextTests : LocalisedContextBase
         Assert.Equal(title, home.Find("#up-next h2").TextContent.Trim());
         Assert.Equal(["next-review-11", "next-decision-12", "next-task-13", "next-task-14"], RowIds(home));
         Assert.Contains(review, home.Find("#next-review-11").TextContent);
-        Assert.Equal(tomorrow, home.Find("#next-review-11 .due-when").TextContent);
-        Assert.Equal(later, home.Find("#next-decision-12 .due-when").TextContent);
+        Assert.Equal(reviewDue, home.Find("#next-review-11 .due-when").TextContent);
+        Assert.Equal(decisionDue, home.Find("#next-decision-12 .due-when").TextContent);
         Assert.Contains(own, home.Find("#next-task-14").TextContent);
         Assert.Empty(home.FindAll("#next-task-14 .due-when"));
         Assert.Equal(Home.PathOf(11), home.Find("#next-review-11 a").GetAttribute("href"));
@@ -66,6 +66,21 @@ public sealed class UpNextTests : LocalisedContextBase
         ]));
 
         Assert.Equal(["next-task-14", "next-task-11", "next-task-13", "next-task-12"], RowIds(Render<Home>()));
+    }
+
+    [Fact]
+    public void A_task_s_range_is_written_as_in_other_rows_and_a_paused_one_shows_no_dates()
+    {
+        MyTaskRow ranged = Assigned(13, TODAY.AddDays(20));
+        MyTaskRow paused = Assigned(14, TODAY.AddDays(21));
+        AnswerMine(ranged with { Task = ranged.Task with { StartDate = TODAY.AddDays(12) } }, paused with { Task = paused.Task with { StartDate = TODAY, IsPaused = true } });
+
+        IRenderedComponent<Home> home = Render<Home>();
+
+        IElement dates = home.Find("#next-task-13 .due-when");
+        Assert.Equal("20 – 28 Dec", dates.TextContent);
+        Assert.Equal("Start date: 20 Dec\nDue \u206828 Dec\u2069", dates.GetAttribute("title"));
+        Assert.Empty(home.FindAll("#next-task-14 .due-when"));
     }
 
     [Fact]
@@ -89,7 +104,7 @@ public sealed class UpNextTests : LocalisedContextBase
         Assert.Equal(["next-review-11", "next-task-13", "next-decision-11"], RowIds(home));
         Assert.Contains("Review you owe", home.Find("#next-review-11").TextContent);
         Assert.Contains("2 decisions you owe", home.Find("#next-decision-11").TextContent);
-        Assert.Equal("Thursday", home.Find("#next-decision-11 .due-when").TextContent);
+        Assert.Equal("10 Dec", home.Find("#next-decision-11 .due-when").TextContent);
 
         AnswerMine(Owing(11, new OwedOfKind(OwedKind.Decision, 1, TODAY.AddDays(2))));
         await home.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.MyWork, DefaultServerAnswers.ADMIN.Id)));

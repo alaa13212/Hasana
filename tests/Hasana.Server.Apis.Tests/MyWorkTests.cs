@@ -238,13 +238,14 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
         await _sara.AssignTeamAsync(belowWaiting, below);
         _workspace.Server.Clock.Advance(TimeSpan.FromDays(14));
         await SetDueAsync(late, Today.AddDays(-1));
+        await _lead.Dates.ChangeDatesAsync(ChangeDatesForm.ForStartDate(late, Today.AddDays(-3)), Ct);
         await SetDueAsync(due, Today);
         await SetDueAsync(later, Today.AddDays(1));
         await SetDueAsync(paused, Today.AddDays(-1));
 
         TodayView today = await Work(_lead).GetTodayAsync(Ct);
 
-        Assert.Equal([(late, true), (due, false)], today.Tasks.Select(task => (task.TaskId, task.IsLate)));
+        Assert.Equal([(late, Today.AddDays(-3), true), (due, null, false)], today.Tasks.Select(task => (task.TaskId, task.StartDate, task.IsLate)));
         Assert.Equal([(reviewed, OwedKind.Review, true)], today.Answers.Select(answer => (answer.OnTask.TaskId, answer.OnTask.Owed.Kind, answer.IsLate)));
         Assert.Equal([waiting], today.Intake.Select(item => item.TaskId));
         TodayView member = await Work(_huda).GetTodayAsync(Ct);

@@ -16,6 +16,7 @@ using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -505,7 +506,7 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
     }
 
     private static ProjectActivityView ActivityOf(ProjectActivityKind kind) =>
-        new(SARA, DefaultServerAnswers.POSTED, kind, null, null) { ToLabelOrName = "Ship in May" };
+        new(SARA.AsActor(), DefaultServerAnswers.POSTED, kind, null, null) { ToLabelOrName = "Ship in May" };
 
     private static TaskDetail Task(IReadOnlyList<TaskHomeView> homes) =>
         DefaultServerAnswers.BARE_TASK_DETAIL with { ProjectId = DefaultServerAnswers.LAUNCH, ProjectName = "Launch", Homes = homes };

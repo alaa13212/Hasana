@@ -1,4 +1,3 @@
-using System.Globalization;
 using Bunit;
 using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
@@ -141,7 +140,7 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
         Assert.Equal("Mona Al-Saud", page.Find("#timeline-task-20 .avatar-initials").GetAttribute("aria-label"));
         Assert.Contains("2", page.Find("#timeline-task-20 .badge").TextContent);
         Assert.Equal(direction, page.Find("#timeline-task-20 .timeline-badges").GetAttribute("dir"));
-        Assert.Contains(new DateOnly(2026, 12, 10).ToString("d", CultureInfo.CurrentCulture), page.Find("#timeline-task-20").GetAttribute("title"));
+        Assert.Contains(Written(new DateOnly(2026, 12, 10)), page.Find("#timeline-task-20").GetAttribute("title"));
     }
 
     [Fact]
@@ -274,8 +273,8 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
     }
 
     [Theory]
-    [InlineData("en", "Name", "Assignee", "Start date", "Due date")]
-    [InlineData("ar", "الاسم", "المُسنَد إليه", "تاريخ البدء", "تاريخ الاستحقاق")]
+    [InlineData("en", "Name", "Assignee", "Due date")]
+    [InlineData("ar", "الاسم", "المُسنَد إليه", "تاريخ الاستحقاق")]
     public void The_grid_beside_the_canvas_lists_each_task_with_its_assignee_and_dates(string code, params string[] columns)
     {
         string direction = UseLanguage(code).HtmlDirection;
@@ -286,7 +285,7 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
         Assert.Equal("ltr", page.Find(".timeline-grid").Closest("[dir]")?.GetAttribute("dir"));
         Assert.All(page.FindAll(".timeline-name"), name => Assert.Equal("ltr", name.Closest("[dir], bdi")?.GetAttribute("dir")));
         Assert.Equal(columns, page.FindAll("#timeline-grid [role=columnheader]").Select(head => head.TextContent.Trim()));
-        Assert.Equal(["Sketch the hero", "Mona Al-Saud", new DateOnly(2026, 12, 6).ToString("d MMM", CultureInfo.CurrentCulture), new DateOnly(2026, 12, 10).ToString("dddd", CultureInfo.CurrentCulture)],
+        Assert.Equal(["Sketch the hero", "Mona Al-Saud", $"6 – {Written(new DateOnly(2026, 12, 10))}"],
             page.FindAll("#timeline-grid-task-20 [role=cell]").Select(cell => cell.TextContent.Trim()));
         Assert.Equal(page.FindAll(".timeline-canvas .timeline-row").Count, page.FindAll("#timeline-grid .timeline-row").Count);
     }
@@ -382,7 +381,7 @@ public sealed class TimelineScreenTests : ProjectPageContextBase
         IRenderedComponent<ProjectPage> page = ShowWith(LAUNCH with { Sections = [new SectionView(null, null, [longRunning])] });
 
         Assert.Equal(["is-beyond"], States(page, 44));
-        Assert.Equal($"{start:d} – {due:d}", page.Find("#timeline-task-44 .timeline-label > .text-muted").TextContent);
+        Assert.Equal($"{start:d} – {Written(due)}", page.Find("#timeline-task-44 .timeline-label > .text-muted").TextContent);
     }
 
     [Theory]

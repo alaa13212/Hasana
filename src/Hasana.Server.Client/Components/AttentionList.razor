@@ -26,9 +26,9 @@
             }
         </span>
         <span class="item-cell home-when">
-            @if (line.DueDate is { } due)
+            @if (line is not { StartDate: null, DueDate: null })
             {
-                <span class="@($"due-when {(line.IsLate ? "text-error font-medium" : "text-muted")}")" title="@Localizer[line.IsRequestedDate ? "NeedsItBy" : "DueWhen", due.ToShortDate().Isolated()]">@Localizer.ShortDate(due, Calendar)</span>
+                <span class="due-when text-muted" title="@TitleOf(line)"><WrittenDates Range="new DateRange(line.StartDate, line.DueDate)" IsLate="line.IsLate"/></span>
             }
         </span>
     </ItemTemplate>
@@ -66,6 +66,13 @@
     /// <summary>Runs with the status the person's tick asks for.</summary>
     [Parameter]
     public EventCallback<StatusRequest> OnStatus { get; set; }
+
+    /// <summary>Each of the line's dates by what it is, a line for each.</summary>
+    private string TitleOf(AttentionLine line) => string.Join('\n', new[]
+    {
+        line.StartDate is { } start ? $"{Localizer["StartDate"]}: {Localizer.ShortDate(start, Calendar)}" : null,
+        line.DueDate is { } due ? Localizer[line.IsRequestedDate ? "NeedsItBy" : "DueWhen", Localizer.ShortDate(due, Calendar).Isolated()].Value : null,
+    }.OfType<string>());
 
     private MyTaskRow? RowOf(AttentionLine line) =>
         Mine is { } mine && line.TaskId is { } taskId ? mine.YourMove.FirstOrDefault(row => row.Task.Id == taskId) : null;

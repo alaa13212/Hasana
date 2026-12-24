@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261223225241_GroupMyTasksBySections")]
+[Migration("20261224011530_GroupMyTasksBySections")]
 partial class GroupMyTasksBySections
 {
     /// <inheritdoc />
@@ -144,9 +144,13 @@ partial class GroupMyTasksBySections
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
-                b.Property<long>("ActorId")
+                b.Property<long?>("ActorId")
                     .HasColumnType("bigint")
                     .HasColumnName("actor_id");
+
+                b.Property<int>("ActorKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("actor_kind");
 
                 b.Property<DateTimeOffset>("At")
                     .HasColumnType("timestamp with time zone")
@@ -156,14 +160,6 @@ partial class GroupMyTasksBySections
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("from");
-
-                b.Property<bool>("IsByAgent")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_by_agent");
-
-                b.Property<bool>("IsByGitHub")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_by_git_hub");
 
                 b.Property<string>("Kind")
                     .IsRequired()
@@ -624,9 +620,13 @@ partial class GroupMyTasksBySections
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
-                b.Property<long>("AuthorId")
+                b.Property<long?>("AuthorId")
                     .HasColumnType("bigint")
                     .HasColumnName("author_id");
+
+                b.Property<int>("AuthorKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("author_kind");
 
                 b.Property<string>("Body")
                     .IsRequired()
@@ -645,10 +645,6 @@ partial class GroupMyTasksBySections
                 b.Property<long?>("DeletedById")
                     .HasColumnType("bigint")
                     .HasColumnName("deleted_by_id");
-
-                b.Property<bool>("IsByAgent")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_by_agent");
 
                 b.Property<string>("SearchText")
                     .IsRequired()
@@ -1603,9 +1599,13 @@ partial class GroupMyTasksBySections
                     .HasColumnType("bigint")
                     .HasColumnName("access_request_id");
 
-                b.Property<long>("ActorId")
+                b.Property<long?>("ActorId")
                     .HasColumnType("bigint")
                     .HasColumnName("actor_id");
+
+                b.Property<int>("ActorKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("actor_kind");
 
                 b.Property<long?>("AgentConnectionId")
                     .HasColumnType("bigint")
@@ -1631,10 +1631,6 @@ partial class GroupMyTasksBySections
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)")
                     .HasColumnName("file_name");
-
-                b.Property<bool>("IsByAgent")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_by_agent");
 
                 b.Property<string>("Kind")
                     .IsRequired()
@@ -2544,9 +2540,13 @@ partial class GroupMyTasksBySections
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
-                b.Property<long>("ActorId")
+                b.Property<long?>("ActorId")
                     .HasColumnType("bigint")
                     .HasColumnName("actor_id");
+
+                b.Property<int>("ActorKind")
+                    .HasColumnType("integer")
+                    .HasColumnName("actor_kind");
 
                 b.Property<DateTimeOffset>("At")
                     .HasColumnType("timestamp with time zone")
@@ -2576,10 +2576,6 @@ partial class GroupMyTasksBySections
                 b.Property<int?>("FromVisibility")
                     .HasColumnType("integer")
                     .HasColumnName("from_visibility");
-
-                b.Property<bool>("IsByAgent")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_by_agent");
 
                 b.Property<string>("Kind")
                     .IsRequired()
@@ -5623,7 +5619,6 @@ partial class GroupMyTasksBySections
                     .WithMany()
                     .HasForeignKey("ActorId")
                     .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_task_activities_people_actor_id");
 
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
@@ -5780,7 +5775,6 @@ partial class GroupMyTasksBySections
                     .WithMany()
                     .HasForeignKey("AuthorId")
                     .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_comments_people_author_id");
 
                 b.HasOne("Hasana.Domain.People.Person", "DeletedBy")
@@ -6078,7 +6072,6 @@ partial class GroupMyTasksBySections
                     .WithMany()
                     .HasForeignKey("ActorId")
                     .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_inbox_items_people_actor_id");
 
                 b.HasOne("Hasana.Domain.Agents.AgentConnection", "AgentConnection")
@@ -6422,7 +6415,6 @@ partial class GroupMyTasksBySections
                     .WithMany()
                     .HasForeignKey("ActorId")
                     .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_project_activities_people_actor_id");
 
                 b.HasOne("Hasana.Domain.People.Person", "FromOwner")

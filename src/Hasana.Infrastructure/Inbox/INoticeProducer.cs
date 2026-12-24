@@ -3,6 +3,7 @@ using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
@@ -148,10 +149,10 @@ internal interface INoticeProducer
 
     /// <summary>
     ///     Tells the Project owner of the Milestone's owning project, which <paramref name="milestone" /> has loaded, or with none the owning team's own lead
-    ///     and Dispatchers or the nearest ancestor lead, that the Milestone passed its date, all but the person with <paramref name="changedById" /> whose
-    ///     change made it passed; null when time did.
+    ///     and Dispatchers or the nearest ancestor lead, that the Milestone passed its date by a change of
+    ///     <paramref name="maker" />, who is not told, or by Hasana when time did.
     /// </summary>
-    Task ProduceMilestoneLateAsync(TaskItem milestone, long? changedById, CancellationToken cancellationToken);
+    Task ProduceMilestoneLateAsync(TaskItem milestone, Maker maker, CancellationToken cancellationToken);
 
     /// <summary>Tells the leads and Dispatchers of the team named by <paramref name="ask" />, or the nearest ancestor leads if it has none, that Work review rounds await routing.</summary>
     Task ProduceTeamReviewRequestedAsync(TaskItem task, TeamReviewAsk ask, CancellationToken cancellationToken);
