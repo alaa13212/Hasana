@@ -12,11 +12,13 @@
 @using Hasana.Server.Client.CalendarViews
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.ProjectTemplates
+@using Hasana.Server.Client.Selecting
 @using Hasana.Server.Client.TaskTemplates
 @using Hasana.Server.Client.Undo
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
 @inject IUndoOffers UndoOffers
+@inject ISelection Selection
 @inject IProjectOverviewService OverviewService
 @inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
@@ -470,19 +472,25 @@ else
     private Task FilterAsync(TaskFilter filter)
     {
         _filter = filter == OwnFilter ? null : filter;
-        return LoadAsync();
+        return LoadFilteredAsync();
     }
 
     private Task WindowDaysAsync(int days)
     {
         _windowDays = days;
         _since = null;
-        return LoadAsync();
+        return LoadFilteredAsync();
     }
 
     private Task SinceAsync(DateOnly? since)
     {
         _since = since;
+        return LoadFilteredAsync();
+    }
+
+    private Task LoadFilteredAsync()
+    {
+        Selection.Clear();
         return LoadAsync();
     }
 

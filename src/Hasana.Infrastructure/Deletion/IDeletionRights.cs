@@ -11,6 +11,9 @@ internal interface IDeletionRights
     /// </summary>
     Task<bool> MayDeleteTaskAsync(TaskItem task, CancellationToken cancellationToken);
 
+    /// <summary>The ids of the <paramref name="tasks" />, which need their projects loaded, that the caller may delete, as <see cref="MayDeleteTaskAsync" /> says.</summary>
+    Task<IReadOnlySet<long>> FindDeletableAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken);
+
     /// <summary>Whether the caller may delete a project or portfolio that the team with <paramref name="teamId" /> owns: the lead of that team or of a team above, or a workspace admin.</summary>
     Task<bool> MayDeleteOwnedByAsync(long teamId, CancellationToken cancellationToken);
 }

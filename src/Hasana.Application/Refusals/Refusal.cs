@@ -1297,4 +1297,13 @@ public enum Refusal
 
     /// <summary>The person keeps as many My Tasks sections as a person may.</summary>
     TooManyMyTaskSections,
+
+    /// <summary>Some task of the Selection refuses the change, so none was changed.</summary>
+    SelectionRefused,
+
+    /// <summary>More tasks are named than a Selection holds.</summary>
+    TooManySelected,
+
+    /// <summary>No project of the task that the caller may read lists the tag.</summary>
+    TagNotOffered,
 }

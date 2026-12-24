@@ -53,6 +53,7 @@ public abstract partial class LocalisedContextBase : BunitContext
         Services.AddSingleton<IBrowserBranding>(Branding);
         Services.AddSingleton<IBrowserPush>(Push);
         Services.AddSingleton<IBrowserShortcuts>(new StubBrowserShortcuts());
+        Services.AddSingleton<IBrowserSelecting>(new StubBrowserSelecting());
         DefaultServerAnswers.Configure(Server);
         JSInterop.Mode = JSRuntimeMode.Loose;
         DefaultWaitTimeout = TimeSpan.FromSeconds(WAIT_LIMIT_SECONDS);

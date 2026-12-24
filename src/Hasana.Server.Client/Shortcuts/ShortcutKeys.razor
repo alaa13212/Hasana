@@ -79,6 +79,9 @@
             Shortcut.OpenRow => Shortcuts.Rows.OpenAsync(),
             Shortcut.MoveRowUp => Shortcuts.Rows.MoveAsync(true),
             Shortcut.MoveRowDown => Shortcuts.Rows.MoveAsync(false),
+            Shortcut.SelectUp => Shortcuts.Rows.SelectAsync(true),
+            Shortcut.SelectDown => Shortcuts.Rows.SelectAsync(false),
+            Shortcut.CopySelection => Shortcuts.Rows.CopyAsync(),
             _ => Task.CompletedTask,
         };
     }

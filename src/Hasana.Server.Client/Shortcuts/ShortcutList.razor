@@ -1,5 +1,6 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Shortcuts
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject ILetterShortcutService LetterShortcuts
 @inject IShortcuts Shortcuts
@@ -15,6 +16,10 @@
     {
         <section @key="heading" class="shortcut-group">
             <h3>@Localizer[heading]</h3>
+            @if (heading == SELECTING)
+            {
+                <p class="text-muted text-sm">@Localizer["SelectingHint", Shortcuts.ControlCap().Isolated()]</p>
+            }
             <dl>
                 @foreach (Shortcut shortcut in shortcuts)
                 {
@@ -43,6 +48,8 @@
     /// <summary>The id that buttons open the list by.</summary>
     public const string ID = "shortcut-list";
 
+    private const string SELECTING = "ShortcutsForSelecting";
+
     private static readonly IReadOnlyList<(string Heading, IReadOnlyList<Shortcut> Shortcuts)> GROUPS =
     [
         ("ShortcutsAnywhere", [Shortcut.GoToSearch, Shortcut.ShowList, Shortcut.Close]),
@@ -51,6 +58,7 @@
         [
             Shortcut.NextRow, Shortcut.PreviousRow, Shortcut.ColumnToTheLeft, Shortcut.ColumnToTheRight, Shortcut.OpenRow, Shortcut.MoveRowUp, Shortcut.MoveRowDown,
         ]),
+        (SELECTING, [Shortcut.SelectDown, Shortcut.SelectUp, Shortcut.CopySelection]),
     ];
 
     public override ValueTask DisposeAsync()

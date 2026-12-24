@@ -29,7 +29,12 @@
             <RenameSectionDialog Id="@($"{IdPrefix}edit-{SectionId}")" SectionId="SectionId" Name="@Name" Rename="RenameAsync" OnRenamed="OnRenamed"/>
             <ActionButton Id="@($"{IdPrefix}remove-{SectionId}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" Icon="IconName.Trash"
                           AriaLabel="@Localizer["RemoveSection", Name.Isolated()]" OnClick="OnRemove"/>
+            @Tools
         </span>
+    }
+    else
+    {
+        @Tools
     }
 </div>
 
@@ -62,6 +67,10 @@
     /// <summary>What follows the name in the heading, such as a count; null for nothing.</summary>
     [Parameter]
     public RenderFragment? Facts { get; set; }
+
+    /// <summary>What the section offers besides its own changes, to its readers too; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Tools { get; set; }
 
     /// <summary>How many tasks the section holds, shown after its heading; null to leave it out.</summary>
     [Parameter]

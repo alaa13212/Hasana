@@ -24,10 +24,16 @@
 @foreach (IntakeGroup group in Listed)
 {
     <section @key="group.TeamId" id="@($"intake-team-{group.TeamId}")" class="intake-group">
-        @if (IsTeamNamed || Groups.Count > 1)
-        {
-            <h2 class="section-title"><UserText Text="@group.TeamName"/></h2>
-        }
+        <div class="section-heading intake-heading">
+            @if (IsTeamNamed || Groups.Count > 1)
+            {
+                <h2 class="section-title"><UserText Text="@group.TeamName"/></h2>
+            }
+            @if (group.Tasks.Count > 0 || group.ToReassign.Count > 0)
+            {
+                <SelectTasksMenu Id="@($"select-intake-{group.TeamId}")" Name="@group.TeamName" Group="@GroupOf(group)"/>
+            }
+        </div>
         @if (group.ToReassign.Count > 0)
         {
             <div id="@($"reassign-team-{group.TeamId}")">
@@ -147,7 +153,7 @@
         }
     </p>
 }
-<RowHighlight Rows="Rows" IsPaneOpen="OpenTaskId is not null"/>
+<RowHighlight Rows="Rows" IsPaneOpen="OpenTaskId is not null" OnChanged="OnChanged"/>
 
 @code {
     private const string EMPTY_ID = "intake-empty";
@@ -195,7 +201,7 @@
 
     /// <summary>The tasks listed, in the order they stand on the page.</summary>
     private List<ShortcutTarget> Rows => Listed
-        .SelectMany(group => group.ToReassign.Select(row => RowOf(ReassignRowId(row.Id), row.Id)).Concat(group.Tasks.Select(row => RowOf(IntakeRowId(row.Id), row.Id))))
+        .SelectMany(group => group.ToReassign.Select(row => RowOf(ReassignRowId(row.Id), row.Id)).Concat(group.Tasks.Select(row => RowOf(IntakeRowId(row.Id), row.Id))).Select(row => row with { Group = GroupOf(group) }))
         .ToList();
 
     /// <summary>The element id of the link that opens the request <paramref name="taskId" />.</summary>
@@ -208,9 +214,11 @@
 
     private static string IntakeRowId(long taskId) => $"intake-task-{taskId}";
 
+    private static string GroupOf(IntakeGroup group) => group.TeamId.ToString(CultureInfo.InvariantCulture);
+
     private static bool CanTriage(IntakeGroup group) => group.Members is { Count: > 0 };
 
-    private ShortcutTarget RowOf(string elementId, long taskId) => new(elementId, taskId, () => InvokeAsync(() => Navigation.NavigateTo(LinkOf(taskId)))) { IsOpen = taskId == OpenTaskId };
+    private ShortcutTarget RowOf(string elementId, long taskId) => new(elementId, taskId, () => InvokeAsync(() => Navigation.NavigateTo(LinkOf(taskId)))) { IsTask = true, IsOpen = taskId == OpenTaskId };
 
     private string RowClass(long taskId) => taskId == OpenTaskId ? "row-linked task-row-open" : "row-linked";
 

@@ -1,14 +1,21 @@
 @implements IShortcutRows
-@implements IDisposable
+@implements ISelectableRows
+@implements IAsyncDisposable
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Selecting
+@using Microsoft.AspNetCore.Components.Routing
 @inject IShortcuts Shortcuts
 @inject IBrowserShortcuts Browser
+@inject IBrowserSelecting Mouse
+@inject ISelection Selection
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 @if (Rows.Count > 0)
 {
-    <span hidden data-shortcut-rows="@(Rows.Any(row => row.Column is not null) ? "columns" : "rows")"></span>
+    <span hidden data-shortcut-rows="@(Rows.Any(row => row.Column is not null) ? "columns" : "rows")" data-selectable="@(HasTasks ? "" : null)"></span>
 }
+<SelectionBar @ref="_bar" TaskIds="Selection.TaskIds" OnClear="ClearAsync" OnChanged="OnChanged"/>
 
 @code {
     private const int NOWHERE = -1;
@@ -18,6 +25,10 @@
     private int _place = NOWHERE;
     private bool _isShown;
     private Task _lastMove = Task.CompletedTask;
+    private SelectionBar _bar = null!;
+    private IRowMarks? _marks;
+    private string _selectedAt = string.Empty;
+    private bool _isDisposed;
 
     /// <summary>The rows that can be seen, in the order they stand on the page.</summary>
     [Parameter, EditorRequired]
@@ -31,10 +42,29 @@
     [Parameter]
     public EventCallback<RowMove> OnMove { get; set; }
 
-    public void Dispose() => Shortcuts.Leave(this);
+    /// <summary>Runs after the selected tasks were changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private bool HasTasks => Rows.Any(row => row.IsTask);
+
+    /// <summary>The element id of the row highlighted, else of the one open in the pane; null for neither.</summary>
+    private string? CurrentElementId => (_isShown && PlaceNow() != NOWHERE ? _elementId : null) ?? _openElementId;
+
+    public async ValueTask DisposeAsync()
+    {
+        _isDisposed = true;
+        Shortcuts.Leave(this);
+        Navigation.LocationChanged -= EndElsewhere;
+        Selection.Changed -= Refresh;
+        Selection.Leave(this);
+        if (_marks is not null)
+            await _marks.DisposeAsync();
+    }
 
     public Task StepAsync(bool isUp)
     {
+        Selection.Clear();
         int place = PlaceNow();
         bool isGone = place == NOWHERE && _place != NOWHERE;
         int next = place != NOWHERE ? place + (isUp ? -1 : 1)
@@ -45,6 +75,7 @@
 
     public Task StepColumnAsync(bool isForward)
     {
+        Selection.Clear();
         int place = PlaceNow();
         if (place == NOWHERE)
             return ReachAsync(0);
@@ -62,13 +93,55 @@
 
     public Task OpenAsync()
     {
+        Selection.Clear();
         int place = PlaceNow();
         return place == NOWHERE ? Task.CompletedTask : Rows[place].OpenAsync();
     }
 
     public Task MoveAsync(bool isUp) => _lastMove = MoveAfterAsync(_lastMove, isUp);
 
-    protected override void OnInitialized() => Shortcuts.Follow(this);
+    public Task SelectAsync(bool isUp)
+    {
+        string? currentId = CurrentElementId;
+        int from = currentId is null ? Math.Max(PlaceNow(), 0) : PlaceOf(currentId);
+        IEnumerable<ShortcutTarget> onward = isUp ? Rows.Take(from + 1).Reverse() : Rows.Skip(from);
+        if (currentId is not null && onward.Skip(1).Any(row => row.IsTask))
+            onward = onward.Skip(1);
+
+        if (onward.FirstOrDefault(row => row.IsTask) is not { } next)
+            return Task.CompletedTask;
+
+        Selection.ExtendTo(new RowPick(next.ElementId, currentId));
+        return HighlightAsync(next.ElementId, true);
+    }
+
+    public Task CopyAsync() => _bar.CopyAsync();
+
+    public Task ToggleAsync(string elementId)
+    {
+        Selection.Toggle(new RowPick(elementId, CurrentElementId));
+        return IsSelected(Rows.FirstOrDefault(row => row.ElementId == elementId)) ? HighlightAsync(elementId, false) : DropHighlightAsync();
+    }
+
+    public Task ExtendToAsync(string elementId)
+    {
+        Selection.ExtendTo(new RowPick(elementId, CurrentElementId));
+        return HighlightAsync(elementId, false);
+    }
+
+    public Task EndAsync()
+    {
+        Selection.Clear();
+        return Task.CompletedTask;
+    }
+
+    protected override void OnInitialized()
+    {
+        Shortcuts.Follow(this);
+        Selection.Changed += Refresh;
+        Navigation.LocationChanged += EndElsewhere;
+        _selectedAt = SelectionAddress.PlaceOf(Navigation.Uri);
+    }
 
     protected override void OnParametersSet()
     {
@@ -80,9 +153,62 @@
         int place = PlaceNow();
         if (place != NOWHERE)
             _place = place;
+
+        Selection.Show(this, Rows);
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender) => _isShown || firstRender ? Browser.HighlightAsync(_isShown ? _elementId : null, false) : Task.CompletedTask;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_isShown || firstRender)
+            await Browser.HighlightAsync(_isShown ? _elementId : null, false);
+
+        if (firstRender)
+            _marks = await Mouse.ListenAsync(this);
+
+        if (_marks is null)
+            return;
+
+        if (_isDisposed)
+            await _marks.DisposeAsync();
+        else
+            await _marks.MarkAsync(Rows.Where(row => row.IsTask).Select(row => row.ElementId).ToList(), Rows.Where(IsSelected).Select(row => row.ElementId).ToList());
+    }
+
+    private bool IsSelected(ShortcutTarget? row) => row is { IsTask: true } && Selection.TaskIds.Contains(row.Id);
+
+    /// <summary>Ends the Selection and takes the highlight off with it.</summary>
+    private Task ClearAsync()
+    {
+        Selection.Clear();
+        return DropHighlightAsync();
+    }
+
+    private Task DropHighlightAsync()
+    {
+        _isShown = false;
+        return Browser.HighlightAsync(null, false);
+    }
+
+    private Task HighlightAsync(string elementId, bool shouldReach)
+    {
+        _elementId = elementId;
+        _place = PlaceNow();
+        _isShown = true;
+        return Browser.HighlightAsync(elementId, shouldReach);
+    }
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    /// <summary>Ends the Selection when the address goes to another page, tab or filter.</summary>
+    private void EndElsewhere(object? sender, LocationChangedEventArgs args)
+    {
+        string place = SelectionAddress.PlaceOf(args.Location);
+        if (place == _selectedAt)
+            return;
+
+        _selectedAt = place;
+        Selection.Clear();
+    }
 
     /// <summary>Moves the highlighted row once the move <paramref name="before" /> it has ended, however it ended.</summary>
     private async Task MoveAfterAsync(Task before, bool isUp)
@@ -116,9 +242,7 @@
 
         _place = Math.Clamp(place, 0, Rows.Count - 1);
         ShortcutTarget row = Rows[_place];
-        _elementId = row.ElementId;
-        _isShown = true;
-        await Browser.HighlightAsync(_elementId, true);
+        await HighlightAsync(row.ElementId, true);
         if (IsPaneOpen && row is { IsOpen: false, IsOpenedBeside: true })
             await row.OpenAsync();
     }

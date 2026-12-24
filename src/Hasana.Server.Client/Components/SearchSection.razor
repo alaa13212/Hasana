@@ -13,6 +13,7 @@
             {
                 <a id="@($"{SectionId}-all")" class="link text-sm" href="@SeeAllHref">@Localizer["SeeAll"]</a>
             }
+            @Tools
         </Actions>
         <ChildContent>
             <ItemTable TItem="TItem" Id="@($"{SectionId}-items")" Class="@TableClass" Columns="Columns" Items="Group.Items" EmptyText="@string.Empty" ItemTemplate="ItemTemplate" ItemId="ItemId" ItemKey="ItemId" ItemClass="ItemClass"/>
@@ -40,6 +41,10 @@
     /// <summary>The address of the page that shows the most results of this kind; null on that page.</summary>
     [Parameter]
     public string? SeeAllHref { get; set; }
+
+    /// <summary>What else the section offers, after the link to all its results; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Tools { get; set; }
 
     /// <summary>The element id of a result's row; null for none.</summary>
     [Parameter]
