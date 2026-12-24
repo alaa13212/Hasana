@@ -20,7 +20,7 @@ Done when you can name, for each acceptance criterion, the test that will prove 
 ## 2. Build
 
 - Call the Skill tool with `mattpocock-skills:tdd`. Behaviour is tested through the HTTP API against PostgreSQL (`tests/Hasana.Server.Apis.Tests`); screens with bUnit in every listed language.
-- Run the tests for what you are changing with `dotnet test --filter`. `scripts/check.sh` runs every affected test before you push, so that is the one full run.
+- Run the tests for what you are changing with `dotnet test --filter`. Never run a whole test project or the whole suite, `scripts/check.sh --full` or inspectcode: they are slow, many implementers share the machine, and the coordinator runs them once for the whole batch, on the integration branch.
 - Build exactly what the ticket and spec ask for. Work that belongs to another ticket gets no placeholder, link or hook.
 - Screens are low-friction and Asana-like: large click targets, drag to reorder, dialogs for creating things, and create buttons in the same place on every page. Arabic strings are real Arabic in the tone of the existing ones.
 - Migrations change the schema only, because Hasana has no release and so no old rows. One migration per ticket, generated once the model is final.
@@ -44,10 +44,10 @@ Done when everything is in one commit.
 
 ## 5. Finish
 
-1. Merge `origin/<base>` in if it moved, then run `sh scripts/check.sh` in the background and wait for it, because it can take over 10 minutes. It checks whitespace, runs inspectcode on the files you changed, and builds and tests the projects your changes can break; a ticket pull request runs no CI, so that is the only check it gets. A pull request into `development` also gets CI, which inspects every file. Fix what it reports, amend, and run it again. A test that fails and then passes is flaky: follow [Flaky tests](../../../CODE_STANDARDS.md#flaky-tests).
+1. Merge `origin/<base>` in if it moved, then run `sh scripts/check.sh`, which checks duplicates and whitespace and builds, and the tests that cover your change with `dotnet test --filter`. Fix what they report and amend, then repeat only what failed. A test that fails and then passes is flaky: follow [Flaky tests](../../../CODE_STANDARDS.md#flaky-tests).
 2. Push with `git push -u origin HEAD`, or `HEAD:<branch>` as in step 1 for a fix round, before you open the pull request: T3 Code's `pull_request_create` stops for the owner's approval when it has to push the branch itself.
-3. Open the pull request with `gh pr create --base <base>`. It stays outside a GitHub stack that way; `pull_request_create` adds it to one, and every pull request in a stack runs CI. Title: a plain sentence about the outcome. Body: call the Skill tool with `mattpocock-skills:pr`; the first line is `Closes #<n>`, then the tickets it depends on, if any. The owner merges it.
+3. Open the pull request with `gh pr create --base <base>`. It stays outside a GitHub stack that way; `pull_request_create` adds it to one, and every pull request in a stack runs CI. Title: a plain sentence about the outcome. Body: call the Skill tool with `mattpocock-skills:pr`; the first line is `Closes #<n>`, then the tickets it depends on, if any. The coordinator merges it, or the owner when there is none.
 
 A fix round pushes to the ticket's branch and leaves its pull request open as it is.
 
-Report only what the coordinator needs to review and hand over: pull request URL, head SHA, test counts, screenshot paths (a fix round: each finding, fixed in which commit or left and why), the product choices you made, and anything unfinished or unchecked.
+Report only what the coordinator needs to review and hand over: pull request URL, head SHA, the test classes you ran, screenshot paths (a fix round: each finding, fixed in which commit or left and why), the product choices you made, and anything unfinished or unchecked.
