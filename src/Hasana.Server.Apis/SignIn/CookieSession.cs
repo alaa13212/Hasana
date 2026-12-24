@@ -42,7 +42,6 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
         options.Cookie.Name = COOKIE_NAME;
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Strict;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         options.ExpireTimeSpan = LIFETIME;
         options.SlidingExpiration = true;
         options.Events.OnValidatePrincipal = ValidateAsync;

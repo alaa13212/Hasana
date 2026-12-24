@@ -21,7 +21,6 @@ internal sealed class CookiePendingProviderSignIn(IHttpContextAccessor accessor,
         {
             HttpOnly = true,
             SameSite = SameSiteMode.Strict,
-            Secure = Http.Request.IsHttps,
             MaxAge = ProviderSignInTicket.LIFETIME,
         });
 
