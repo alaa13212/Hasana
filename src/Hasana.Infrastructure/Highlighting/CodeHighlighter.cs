@@ -44,7 +44,7 @@ internal sealed class CodeHighlighter : ICodeHighlighter
                 continue;
             }
 
-            ITokenizeLineResult result = grammar.TokenizeLine(line, state, LINE_LIMIT);
+            ITokenizeLineResult result = ReadLine(grammar, line, state);
             state = result.RuleStack;
             List<CodeSpan> spans = SpansOf(result.Tokens, line.Length);
             count += spans.Count;
@@ -55,6 +55,13 @@ internal sealed class CodeHighlighter : ICodeHighlighter
         }
 
         return read;
+    }
+
+    /// <summary>The parts of <paramref name="line" />, read a second time when the first ran out of time, as the first use of a grammar can.</summary>
+    private static ITokenizeLineResult ReadLine(IGrammar grammar, string line, IStateStack? state)
+    {
+        ITokenizeLineResult result = grammar.TokenizeLine(line, state, LINE_LIMIT);
+        return result.StoppedEarly ? grammar.TokenizeLine(line, state, LINE_LIMIT) : result;
     }
 
     private IGrammar? GrammarOf(string language) => CodeLanguages.ScopeOf(language) is { } scope ? _registry.LoadGrammar(scope) : null;

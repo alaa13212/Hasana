@@ -69,12 +69,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        share: [1, 2, 3, 4, 5, 6, 7, 8]
+        share: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     steps:
       # Pulled during the build, so that the tests do not wait for them.
       - name: Start pulling the containers
         run: |
-          for image in postgres:16 redis:7 testcontainers/ryuk:0.14.0; do
+          for image in postgres:16 redis:7 testcontainers/ryuk:0.14.0 chrislusf/seaweedfs:4.58 mcr.microsoft.com/azure-storage/azurite:3.35.0; do
             nohup docker pull -q "$image" > /dev/null 2>&1 &
           done
       - uses: actions/checkout@v7
