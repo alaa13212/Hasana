@@ -1,3 +1,4 @@
+import { openedAddresses } from "./links.js";
 import { wordPictures } from "./wordPictures.js";
 
 /** Marks the HTML that this editor puts on the clipboard. */
@@ -19,6 +20,9 @@ const LIST_LEVEL = /mso-list:\s*\S+\s+level(\d+)/i;
 const LIST_MARK = /mso-list:\s*ignore/i;
 const NUMBERED = /^[\p{L}\p{N}]+[.)]/u;
 const LOCAL_FILE = /^(?:file|cid|blob|webkit-fake-url):/i;
+const PICTURE_DATA = /^data:image\//i;
+/** The pictures and files in HTML copied from this editor. */
+const OWN_FILES = 'img, [data-mention^="hasana:attachment/" i]';
 
 /** Marks HTML as copied from this editor. */
 export function markOwn(element) {
@@ -28,14 +32,22 @@ export function markOwn(element) {
 /**
  * The HTML that Word, Google Docs, Asana or a web page put on the clipboard, with only what Rich text can say, whether that is more than words, and
  * whether it is one table; HTML copied from this editor as it is. A picture whose bytes came along, in the HTML or in rtf, is given to keepPicture,
- * which answers its address or null; one that is only an address elsewhere becomes a link, and nothing is fetched.
+ * which answers its address; one that is only an address elsewhere becomes a link, and nothing is fetched. leaveOut runs for each picture that
+ * cannot be read, and for each picture or file of a text that does not take them.
  */
-export function cleanHtml(html, { rtf, linkSchemes, filePath, keepPicture }) {
+export function cleanHtml(html, { rtf, linkSchemes, filePath, canTakeFiles, keepPicture, leaveOut }) {
     const page = new DOMParser().parseFromString(html, "text/html");
     const { body } = page;
     const all = selector => [...body.querySelectorAll(selector)];
-    if (body.querySelector(`[${OWN}]`))
-        return { html, isFormatted: true, isTable: isOneTable(body) };
+    if (body.querySelector(`[${OWN}]`)) {
+        const isTable = isOneTable(body);
+        const left = canTakeFiles ? [] : all(OWN_FILES);
+        left.forEach(file => {
+            file.remove();
+            leaveOut();
+        });
+        return { html: left.length > 0 ? body.innerHTML : html, isFormatted: true, isTable };
+    }
 
     all(NO_TEXT).forEach(element => element.remove());
     removeComments(page);
@@ -47,8 +59,8 @@ export function cleanHtml(html, { rtf, linkSchemes, filePath, keepPicture }) {
     readStyles(all);
     all("pre").forEach(makeCodeBlock);
     all("tt, kbd, samp").forEach(element => rename(element, "code"));
-    readPictures(all("img"), { rtf, filePath, keepPicture });
-    const opened = new RegExp(`^(?:${linkSchemes.join("|")}):`, "i");
+    readPictures(all("img"), { rtf, filePath, canTakeFiles, keepPicture, leaveOut });
+    const opened = openedAddresses(linkSchemes);
     all("a").filter(link => !opened.test(link.getAttribute("href") ?? "") || link.querySelector("img")).forEach(unwrap);
     all("table").reverse().forEach(makePlainTable);
     all(`:is(p, ${HEADINGS})`).filter(isEmpty).forEach(element => element.remove());
@@ -194,7 +206,7 @@ function makeCodeBlock(block) {
 }
 
 /** Puts in place of each picture its address in this workspace, the address of its bytes once kept, or a link to where it stands. */
-function readPictures(pictures, { rtf, filePath, keepPicture }) {
+function readPictures(pictures, { rtf, filePath, canTakeFiles, keepPicture, leaveOut }) {
     const own = `${location.origin}${filePath}`;
     const files = pictures.filter(picture => LOCAL_FILE.test(sourceOf(picture)));
     const word = files.length > 0 ? wordPictures(rtf) : [];
@@ -203,16 +215,25 @@ function readPictures(pictures, { rtf, filePath, keepPicture }) {
         const id = source.startsWith(own) ? /^\d+/.exec(source.slice(own.length))?.[0] : null;
         const bytes = word.length === files.length ? word[files.indexOf(picture)] : null;
         const size = picture.dataset.size ? `?size=${picture.dataset.size}` : "";
-        const address = id ? `hasana:attachment/${id}${size}` : keep(bytes ?? bytesIn(source));
+        const address = id ? ownAddress(`hasana:attachment/${id}${size}`) : keep(source, bytes ?? bytesIn(source));
         if (address)
             picture.dataset.address = address;
+        else if (id)
+            picture.remove();
         else
             putLink(picture, source);
     }
 
-    function keep(found) {
+    function ownAddress(address) {
+        return canTakeFiles ? address : leaveOut();
+    }
+
+    function keep(source, found) {
         const ending = ENDINGS[found?.type];
-        return ending && found.bytes.length >= LEAST_PICTURE_BYTES ? keepPicture(new File([found.bytes], `image.${ending}`, { type: found.type })) : null;
+        if (found ? found.bytes.length < LEAST_PICTURE_BYTES : !(LOCAL_FILE.test(source) || PICTURE_DATA.test(source)))
+            return null;
+
+        return ending && canTakeFiles ? keepPicture(new File([found.bytes], `image.${ending}`, { type: found.type })) : leaveOut();
     }
 }
 

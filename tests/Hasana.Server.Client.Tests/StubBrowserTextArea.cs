@@ -15,6 +15,12 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     /// <summary>What was put in the text for each file offered, in order.</summary>
     public List<FileInText> Files { get; } = new();
 
+    /// <summary>The addresses of the files taken out of a text, in order.</summary>
+    public List<string> Removed { get; } = new();
+
+    /// <summary>Whether the text areas have left the page.</summary>
+    public bool IsGone { get; set; }
+
     /// <summary>The sizes set for the selected picture, in order.</summary>
     public List<PictureSize> Sizes { get; } = new();
 
@@ -30,8 +36,8 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     /// <summary>How many times an editor was asked to show a text the page changed.</summary>
     public int ShownCount { get; private set; }
 
-    /// <summary>How many times an editor was asked for its pictures again.</summary>
-    public int PictureRefreshCount { get; private set; }
+    /// <summary>How many times an editor was asked for its files again.</summary>
+    public int FileRefreshCount { get; private set; }
 
     /// <summary>The link at the cursor, or the selected words.</summary>
     public LinkText Link { get; set; } = new(string.Empty, string.Empty);
@@ -92,11 +98,19 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
         return Task.CompletedTask;
     }
 
-    public Task RefreshPicturesAsync(ElementReference textArea)
+    public Task RefreshFilesAsync(ElementReference textArea)
     {
-        PictureRefreshCount++;
+        FileRefreshCount++;
         return Task.CompletedTask;
     }
+
+    public Task<string?> RemoveFileAsync(ElementReference textArea, string address)
+    {
+        Removed.Add(address);
+        return Task.FromResult(Answer);
+    }
+
+    public Task FlushAsync(ElementReference textArea) => Task.CompletedTask;
 
     public Task PickFilesAsync(ElementReference textArea)
     {
@@ -109,6 +123,9 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     public Task<string?> PutFileAsync(ElementReference textArea, FileInText file)
     {
         Files.Add(file);
+        if (IsGone)
+            return Task.FromResult<string?>(null);
+
         return Task.FromResult(Answer ?? (file.Markdown is null ? null : string.Concat(Files.Select(put => put.Markdown))));
     }
 

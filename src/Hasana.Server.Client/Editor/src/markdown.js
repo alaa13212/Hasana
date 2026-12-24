@@ -5,6 +5,7 @@ import { gfmStrikethroughFromMarkdown, gfmStrikethroughToMarkdown } from "mdast-
 import { gfmTableFromMarkdown, gfmTableToMarkdown } from "mdast-util-gfm-table";
 import { gfmStrikethrough } from "micromark-extension-gfm-strikethrough";
 import { gfmTable } from "micromark-extension-gfm-table";
+import { openedAddresses } from "./links.js";
 
 const HASANA = /^hasana:/i;
 const FILE_ID = /^hasana:attachment\/(\d+)/i;
@@ -87,7 +88,7 @@ export const heading = headingSchema.extendSchema(base => ctx => ({ ...base(ctx)
 /** A link that opens only addresses of linkSchemes. */
 export const linkView = ({ linkSchemes }) => linkSchema.extendSchema(base => ctx => {
     const kit = base(ctx);
-    const opened = new RegExp(`^(?:${linkSchemes.join("|")}):`, "i");
+    const opened = openedAddresses(linkSchemes);
     return {
         ...kit,
         parseDOM: [...kit.parseDOM, { tag: "a[data-address]", getAttrs: dom => ({ href: dom.dataset.address, title: dom.title || null }) }],
@@ -109,14 +110,14 @@ export const cells = [tableCellSchema, tableHeaderSchema].flatMap(schema => sche
     return { ...cell, attrs: { ...cell.attrs, alignment: { default: null } }, parseDOM };
 }));
 
-/** How the pictures and audio files of a text show, by the settings of its editor. */
+/** How the pictures and audio files of a text show, by the settings of its editor. readFileState answers null for a file that is ready or that nothing is known of. */
 export function filesOf({ filePath, pictureEndings, audioEndings, pictureSizes, defaultPictureSize, readFileState }) {
     const sized = new RegExp(`[?&]size=(${pictureSizes.join("|")})(?:&|$)`, "i");
-    return { view: $view(imageSchema.node, () => showFile), sizeOf, addressIn };
+    return { view: $view(imageSchema.node, () => showFile), sizeOf, addressIn, isShown: name => endsIn(name, [...pictureEndings, ...audioEndings]) };
 
     /** The size a picture shows in; null for a node that is no picture. */
     function sizeOf(node) {
-        return node?.type.name === "image" && endsIn(node, pictureEndings) ? sized.exec(node.attrs.src)?.[1].toLowerCase() ?? defaultPictureSize : null;
+        return node?.type.name === "image" && endsIn(node.attrs.alt, pictureEndings) ? sized.exec(node.attrs.src)?.[1].toLowerCase() ?? defaultPictureSize : null;
     }
 
     /** The address of the picture at address, shown in size. */
@@ -124,8 +125,8 @@ export function filesOf({ filePath, pictureEndings, audioEndings, pictureSizes, 
         return address.split("?")[0] + (size === defaultPictureSize ? "" : `?size=${size}`);
     }
 
-    function endsIn({ attrs }, endings) {
-        return endings.some(ending => attrs.alt.toLowerCase().endsWith(ending));
+    function endsIn(name, endings) {
+        return endings.some(ending => name.toLowerCase().endsWith(ending));
     }
 
     /** Shows a picture, or a player under the name of an audio file; a file that is not ready, or no such file, shows only its name and where it stands. */
@@ -153,7 +154,7 @@ export function filesOf({ filePath, pictureEndings, audioEndings, pictureSizes, 
             if (id && sizeOf(node))
                 showPicture();
             else
-                showName(id && endsIn(node, audioEndings));
+                showName(id && endsIn(node.attrs.alt, audioEndings));
         }
 
         function showPicture() {
@@ -182,7 +183,7 @@ export function filesOf({ filePath, pictureEndings, audioEndings, pictureSizes, 
                 const badge = document.createElement("span");
                 badge.className = state.class;
                 badge.dataset.name = state.words;
-                name.ariaLabel = `${node.attrs.alt} ${state.words}`;
+                name.ariaLabel = `\u2068${node.attrs.alt}\u2069 ${state.words}`;
                 name.append(badge);
             } else if (isAudio) {
                 const player = document.createElement("audio");

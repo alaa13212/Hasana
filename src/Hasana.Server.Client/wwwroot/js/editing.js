@@ -1,9 +1,12 @@
+import { gather, within } from "./asking.js";
 import { describe, forget, offer } from "./files.js";
 import { takeOpening } from "./page.js";
 import { runsIntoWord, TypedBoxes } from "./typed.js";
 
 /** How long the editor's script may take before the person writes in the plain text box. */
 const LOAD_LIMIT_MS = 10000;
+/** How long the page may take to tell where files stand before they show as if nothing were known of them. */
+const STATE_LIMIT_MS = 5000;
 /** A text that takes longer than this to write as Markdown is written once the person pauses. */
 const SLOW_MS = 16;
 const PAUSE_MS = 400;
@@ -64,6 +67,9 @@ class Editing {
     #isShowing = false;
     #isTyped = false;
     #isMarkdown = false;
+    #isLeavingOut = false;
+    /** The keys of files that were given a place in the editor. */
+    #placed = new Set();
     #reason = null;
 
     constructor(textArea, settings, listener) {
@@ -179,7 +185,7 @@ class Editing {
     }
 
     /** Asks again for each file that did not show. */
-    refreshPictures() {
+    refreshFiles() {
         for (const file of this.#box.querySelectorAll(".editor-file.is-missing"))
             file.dispatchEvent(new Event("refresh"));
     }
@@ -205,16 +211,23 @@ class Editing {
 
         this.#textArea.focus();
         const keys = files.map(offer);
-        if (this.isShown && this.#settings.canTakeFiles)
-            this.#editor.markPlaces(keys.filter((_, index) => this.#isShownInText(files[index].name)));
+        if (this.isShown && this.#settings.canTakeFiles) {
+            const placed = keys.filter((_, index) => this.#editor.showsFile(files[index].name));
+            this.#notePlaced(placed);
+            this.#editor.markPlaces(placed);
+        }
 
         this.#tellOffered(keys);
     }
 
-    /** Puts markdown, or nothing, where the file with key belongs, which is at the cursor when no place is marked, and returns the text box's text. */
+    /**
+     * Puts markdown, or nothing, where the file with key belongs, and returns the text box's text: at the cursor when it never had a place, and
+     * nowhere when the person took its place away.
+     */
     putFile(key, markdown) {
+        const wasPlaced = this.#placed.delete(key);
         if (this.isShown) {
-            if (!this.#editor.fill(key, markdown) && markdown)
+            if (!this.#editor.fill(key, markdown) && markdown && !wasPlaced)
                 this.#editor.insert(markdown);
 
             return this.flush();
@@ -224,6 +237,12 @@ class Editing {
             this.#textArea.setRangeText(markdown, this.#textArea.selectionStart, this.#textArea.selectionEnd, "end");
 
         return this.#textArea.value;
+    }
+
+    /** Takes the file at address out of the text, and returns the text box's text. */
+    removeFile(address) {
+        this.#editor.removeFile(address);
+        return this.flush();
     }
 
     /** Shows the selected picture in size, and returns the text box's text. */
@@ -290,15 +309,13 @@ class Editing {
                 onLink: link => this.#boxes.pressLink(link),
                 onMention: address => this.#openMention(address),
                 runsIntoWord,
-                keepFile: file => {
-                    if (this.#settings.canTakeFiles)
-                        return offer(file);
-
-                    this.#tellOffered([offer(file)]);
-                    return null;
+                keepFile: offer,
+                onArrived: keys => {
+                    this.#notePlaced(keys);
+                    this.#tellOffered(keys);
                 },
-                onArrived: keys => this.#tellOffered(keys),
-                readFileState: id => this.#listener.invokeMethodAsync("FileStateAsync", id),
+                onLeftOut: () => this.#tellLeftOut(),
+                readFileState: gather(STATE_LIMIT_MS, ids => this.#listener.invokeMethodAsync("FileStatesAsync", ids)),
                 findItem: address => this.#listener.invokeMethodAsync("AddressPastedAsync", address),
             })), late => late.destroy());
             if (signal.aborted) {
@@ -405,12 +422,27 @@ class Editing {
         this.#listener.invokeMethodAsync("FilesOfferedAsync", files);
     }
 
-    #isShownInText(name) {
-        const { pictureEndings, audioEndings } = this.#settings;
-        return [...pictureEndings, ...audioEndings].some(ending => name.toLowerCase().endsWith(ending));
+    /** Tells the page once, after the text box has what is being pasted, that some of its pictures or files did not go in. */
+    #tellLeftOut() {
+        if (this.#isLeavingOut)
+            return;
+
+        this.#isLeavingOut = true;
+        setTimeout(() => {
+            this.#isLeavingOut = false;
+            if (this.#leaving.signal.aborted)
+                return;
+
+            this.flush();
+            this.#listener.invokeMethodAsync("FilesLeftOutAsync");
+        });
     }
 
-    /** Takes files that were copied; those that come with words, as from a spreadsheet, are only a picture of the words. */
+    #notePlaced(keys) {
+        keys.forEach(key => this.#placed.add(key));
+    }
+
+    /** Takes files that were copied without words. */
     #pasteFiles(event) {
         const { files, types } = event.clipboardData ?? { files: [], types: [] };
         if (files.length === 0 || (types.includes("text/plain") && event.clipboardData.getData("text/plain").trim()))
@@ -493,16 +525,4 @@ function scrollerOf(element) {
         scroller = scroller.parentElement;
 
     return scroller ?? document.scrollingElement;
-}
-
-/** What work gives when it does so within limit milliseconds; discard takes what it gives after that. */
-function within(limit, work, discard) {
-    return new Promise((resolve, reject) => {
-        let isLate = false;
-        const timer = setTimeout(() => {
-            isLate = true;
-            reject(new Error("The editor took too long to load."));
-        }, limit);
-        work.then(result => isLate ? discard(result) : resolve(result), reject).finally(() => clearTimeout(timer));
-    });
 }

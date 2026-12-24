@@ -66,13 +66,18 @@ public sealed record EditorSettings
     [JsonIgnore]
     public Func<IReadOnlyList<OfferedFile>, Task> FilesOffered { get; init; } = _ => Task.CompletedTask;
 
+    /// <summary>Runs once a paste stands in the text without some of its pictures or files, which cannot be read or which the text does not take.</summary>
+    [JsonIgnore]
+    public Func<Task> FilesLeftOut { get; init; } = () => Task.CompletedTask;
+
     /// <summary>Runs with the size of the picture the person selected, and with null once none is.</summary>
     [JsonIgnore]
     public Func<PictureSize?, Task> PictureSelected { get; init; } = _ => Task.CompletedTask;
 
-    /// <summary>Answers where the file with an id stands; null when it is ready or not there.</summary>
+    /// <summary>Answers where the files with some ids stand, by id, without those that are ready or not there.</summary>
     [JsonIgnore]
-    public Func<long, Task<FileState?>> FindFileState { get; init; } = _ => Task.FromResult<FileState?>(null);
+    public Func<IReadOnlyList<long>, Task<IReadOnlyDictionary<long, FileState>>> FindFileStates { get; init; } =
+        _ => Task.FromResult<IReadOnlyDictionary<long, FileState>>(new Dictionary<long, FileState>());
 
     /// <summary>Answers the path of the page that shows what the address of a pressed Mention names; null for none.</summary>
     [JsonIgnore]

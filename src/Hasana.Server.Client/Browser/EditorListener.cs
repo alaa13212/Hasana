@@ -22,10 +22,13 @@ internal sealed class EditorListener(EditorSettings settings)
     public Task FilesOfferedAsync(IReadOnlyList<OfferedFile> files) => settings.FilesOffered(files);
 
     [JSInvokable]
+    public Task FilesLeftOutAsync() => settings.FilesLeftOut();
+
+    [JSInvokable]
     public Task PictureSelectedAsync(string? size) => settings.PictureSelected(size is null ? null : Enum.Parse<PictureSize>(size, ignoreCase: true));
 
     [JSInvokable]
-    public Task<FileState?> FileStateAsync(long id) => settings.FindFileState(id);
+    public Task<IReadOnlyDictionary<long, FileState>> FileStatesAsync(IReadOnlyList<long> ids) => settings.FindFileStates(ids);
 
     [JSInvokable]
     public Task<string?> MentionPressedAsync(string address) => settings.MentionPressed(address);

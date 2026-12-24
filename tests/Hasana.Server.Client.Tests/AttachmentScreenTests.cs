@@ -206,12 +206,12 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Show();
         pane.EditDescription();
         pane.Find(editor).Input("![hero.png](hasana:attachment/31)");
-        int before = _textAreas.PictureRefreshCount;
+        int before = _textAreas.FileRefreshCount;
 
         long id = kind == LiveItemKind.Task ? TASK : DefaultServerAnswers.ADMIN.Id;
         await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(kind, id)));
 
-        pane.WaitForAssertion(() => Assert.True(_textAreas.PictureRefreshCount > before));
+        pane.WaitForAssertion(() => Assert.True(_textAreas.FileRefreshCount > before));
     }
 
     [Theory]

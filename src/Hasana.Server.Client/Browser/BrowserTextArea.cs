@@ -9,13 +9,15 @@ namespace Hasana.Server.Client.Browser;
 /// <summary><see cref="IBrowserTextArea" /> over <c>js/textarea.js</c>.</summary>
 internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
 {
+    private const string FLUSH = "flush";
     private const string FORMAT = "format";
     private const string IMPORT = "import";
     private const string OFFER_FILES = "offerFiles";
     private const string PICK_FILES = "pickFiles";
     private const string PUT_FILE = "putFile";
     private const string READ_LINK = "readLink";
-    private const string REFRESH_PICTURES = "refreshPictures";
+    private const string REFRESH_FILES = "refreshFiles";
+    private const string REMOVE_FILE = "removeFile";
     private const string REPLACE_TYPED = "replaceTyped";
     private const string SET_LINK = "setLink";
     private const string SET_PICTURE_SIZE = "setPictureSize";
@@ -46,7 +48,11 @@ internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
 
     public Task ShowBoxAsync(ElementReference textArea, EditorBox? box) => TellAsync(SHOW_BOX, textArea, box);
 
-    public Task RefreshPicturesAsync(ElementReference textArea) => TellAsync(REFRESH_PICTURES, textArea);
+    public Task RefreshFilesAsync(ElementReference textArea) => TellAsync(REFRESH_FILES, textArea);
+
+    public Task<string?> RemoveFileAsync(ElementReference textArea, string address) => AskAsync<string>(REMOVE_FILE, textArea, address);
+
+    public Task FlushAsync(ElementReference textArea) => TellAsync(FLUSH, textArea);
 
     public Task PickFilesAsync(ElementReference textArea) => TellAsync(PICK_FILES, textArea);
 

@@ -14,9 +14,19 @@ const LINE_STARTS = {
 };
 const DIVIDER = "\n\n---\n\n";
 
-/** Asks again for each picture in the text that did not show. */
-export function refreshPictures(textArea) {
-    editorOf(textArea)?.refreshPictures();
+/** Asks again for each file in the text that did not show. */
+export function refreshFiles(textArea) {
+    editorOf(textArea)?.refreshFiles();
+}
+
+/** Takes the file at address out of the text and returns the text box's new text; null while the person writes in the text box itself. */
+export function removeFile(textArea, address) {
+    return editorOf(textArea)?.removeFile(address) ?? null;
+}
+
+/** Puts what was typed up to now in the text box. */
+export function flush(textArea) {
+    editorOf(textArea)?.flush();
 }
 
 /** The words of the link at the cursor of textArea and its address, or the selected words and an empty address. */

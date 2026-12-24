@@ -46,7 +46,16 @@ public interface IBrowserTextArea
     Task ShowBoxAsync(ElementReference textArea, EditorBox? box);
 
     /// <summary>Asks again for each file in the text of <paramref name="textArea" /> that did not show.</summary>
-    Task RefreshPicturesAsync(ElementReference textArea);
+    Task RefreshFilesAsync(ElementReference textArea);
+
+    /// <summary>
+    ///     Takes the file at <paramref name="address" /> out of the text of <paramref name="textArea" />, with the cursor left where it is, and answers
+    ///     the text box's new text; null when no formatted editor shows the text.
+    /// </summary>
+    Task<string?> RemoveFileAsync(ElementReference textArea, string address);
+
+    /// <summary>Has <paramref name="textArea" /> take what was typed in its editor up to now.</summary>
+    Task FlushAsync(ElementReference textArea);
 
     /// <summary>Lets the person choose files for the text of <paramref name="textArea" />, which <see cref="EditorSettings.FilesOffered" /> then hears of.</summary>
     Task PickFilesAsync(ElementReference textArea);

@@ -5,8 +5,8 @@
 <EditorActions Id="@Id" Label="@Localizer["PictureSizes"]" OnClose="OnClose">
     @foreach (PictureSize size in SIZES)
     {
-        <button @key="size" id="@($"{Id}-{MentionLink.AddressNameOf(size)}")" type="button" class="@($"btn btn-ghost btn-sm {(size == Size ? "btn-active" : null)}".TrimEnd())"
-                aria-pressed="@(size == Size ? "true" : "false")" @onclick="() => OnPick.InvokeAsync(size)">@Localizer.Name(size)</button>
+        <ActionButton @key="size" Id="@($"{Id}-{MentionLink.AddressNameOf(size)}")" Class="@($"btn-ghost btn-sm {(size == Size ? "btn-active" : null)}".TrimEnd())"
+                      Text="@Localizer.Name(size)" aria-pressed="@(size == Size ? "true" : "false")" OnClick="() => OnPick.InvokeAsync(size)"/>
     }
 </EditorActions>
 

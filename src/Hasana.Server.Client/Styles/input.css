@@ -10451,7 +10451,7 @@
         text-align: end;
     }
 
-    /* A picture or an audio file in the text. Its name is drawn, not written, for a swipe on a phone's delete key to take the file whole. */
+    /* A picture or an audio file in the text. Its name is drawn, not written. */
     .editor-file-name::before,
     .editor-file-name > .badge::before {
         content: attr(data-name);

@@ -2,6 +2,7 @@
 @implements IAsyncDisposable
 @using System.Linq.Expressions
 @using System.Text.Json
+@using System.Text.RegularExpressions
 @using Hasana.Application.Attachments
 @using Hasana.Application.Mentions
 @using Hasana.Domain.Attachments
@@ -66,6 +67,7 @@
     private ElementReference _textArea;
     private IAsyncDisposable? _editor;
     private bool _isGone;
+    private bool _isPuttingFile;
     private LinkText? _link;
     private LinkText? _pressedLink;
     private EditorMenu _menu = null!;
@@ -100,6 +102,10 @@
     /// <summary>Runs with each of those files that became an attachment, once the text shows it when it is a picture or audio.</summary>
     [Parameter]
     public EventCallback<SentFile> OnFileSent { get; set; }
+
+    /// <summary>Runs with each of those files that became an attachment only after the text left the page, in place of <see cref="OnFileSent" />.</summary>
+    [Parameter]
+    public EventCallback<SentFile> OnFileLate { get; set; }
 
     /// <summary>Whether a button beside the text chooses its files, through <see cref="OfferFilesAsync" />, in place of the one in the bar.</summary>
     [Parameter]
@@ -177,7 +183,20 @@
     public Task OfferFilesAsync(ElementReference source) => TextArea.OfferFilesAsync(_textArea, source);
 
     /// <summary>Asks again for each file in the text that did not show, such as one that was still being scanned.</summary>
-    public Task RefreshPicturesAsync() => TextArea.RefreshPicturesAsync(_textArea);
+    public Task RefreshFilesAsync() => TextArea.RefreshFilesAsync(_textArea);
+
+    /// <summary>Has <see cref="Value" /> take what was typed up to now.</summary>
+    public Task FlushAsync() => TextArea.FlushAsync(_textArea);
+
+    /// <summary>Takes the file with <paramref name="id" /> out of the text.</summary>
+    public async Task RemoveFileAsync(long id)
+    {
+        string address = new MentionLink(MentionKind.Attachment, id).ToAddress();
+        if (await TextArea.RemoveFileAsync(_textArea, address) is { } text)
+            await ChangeAsync(text);
+        else
+            await ValueChanged.InvokeAsync(Regex.Replace(Value, $@"!?\[(?:\\.|[^\[\]\\])*\]\({Regex.Escape(address)}(?:\?[^()\s]*)?\)", string.Empty));
+    }
 
     protected override void OnInitialized()
     {
@@ -269,8 +288,9 @@
         MentionPressed = FindPathAsync,
         AddressPasted = FindPastedAsync,
         FilesOffered = files => InvokeAsync(() => _files.SendAsync(files)),
+        FilesLeftOut = () => InvokeAsync(_files.TellLeftOut),
         PictureSelected = size => InvokeAsync(() => ShowSizes(size)),
-        FindFileState = FindFileStateAsync,
+        FindFileStates = FindFileStatesAsync,
     };
 
     private void Explain(PlainTextReason? reason)
@@ -310,8 +330,8 @@
         await _textArea.FocusAsync();
     }
 
-    private async Task<FileState?> FindFileStateAsync(long id) =>
-        (await Attachments.GetBlockedAsync([id], CancellationToken.None)).TryGetValue(id, out ScanState scan) ? FileState.Of(scan, Localizer) : null;
+    private async Task<IReadOnlyDictionary<long, FileState>> FindFileStatesAsync(IReadOnlyList<long> ids) =>
+        (await Attachments.GetBlockedAsync(ids.ToArray(), CancellationToken.None)).ToDictionary(blocked => blocked.Key, blocked => FileState.Of(blocked.Value, Localizer));
 
     private async Task OpenLinkAsync()
     {
@@ -368,22 +388,31 @@
     private async Task ChangeAsync(string text)
     {
         _shown = text;
-        _files.Forget();
+        if (!_isPuttingFile)
+            _files.Forget();
+
         await ValueChanged.InvokeAsync(text);
         EditContext.NotifyFieldChanged(FieldIdentifier.Create(ValueExpression));
     }
 
-    /// <summary>Puts a picture or audio file in the place it was offered for, and hands on every file that became an attachment.</summary>
+    /// <summary>Puts a picture or audio file in the place it was offered for, or at the end where the browser cannot, and hands on every file that became an attachment.</summary>
     private async Task PutFileAsync(OfferedFile offered, SentFile sent)
     {
-        string? markdown = sent.Id is { } id && AttachmentMedia.Of(sent.Name).IsShownInText ? MarkdownOf(sent.Name, id) : null;
-        if (await TextArea.PutFileAsync(_textArea, new FileInText(offered.Key, markdown)) is { } text && text != Value)
-            await ChangeAsync(text);
+        _isPuttingFile = true;
+        try
+        {
+            string? text = await TextArea.PutFileAsync(_textArea, new FileInText(offered.Key, sent.Markdown));
+            if (text is not null && text != Value)
+                await ChangeAsync(text);
+            else if (text is null && sent.Markdown is { } markdown && !_isGone)
+                await ValueChanged.InvokeAsync(Value.AppendWord(markdown));
+        }
+        finally
+        {
+            _isPuttingFile = false;
+        }
 
         if (sent.Id is not null)
-            await OnFileSent.InvokeAsync(sent);
+            await (_isGone ? OnFileLate : OnFileSent).InvokeAsync(sent);
     }
-
-    private static string MarkdownOf(string name, long id) =>
-        $"![{string.Concat(name.Where(letter => letter is not ('[' or ']' or '\\')))}]({new MentionLink(MentionKind.Attachment, id).ToAddress()})";
 }

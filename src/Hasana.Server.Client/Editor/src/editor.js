@@ -17,7 +17,7 @@ import { isInCode, linkAt, linkTarget, setLink, textBefore } from "./links.js";
 import { cells, codeView, filesOf, hasanaMarkdown, heading, linkView, meansTheSame, mention, mentionView, picture } from "./markdown.js";
 import { cleanHtml, markOwn } from "./pastedHtml.js";
 import { forCell, forTable, isWordsAlone, pasteInCell, pasteText } from "./pasting.js";
-import { fillPlace, markPlaces, pendingAddressOf, uploads } from "./uploads.js";
+import { deletePlace, fillPlace, markPlaces, pendingAddressOf, placedKeys, restorePlaces, undoPlaces, uploads } from "./uploads.js";
 
 const PIECES = ["mention", "image"];
 /** The name of the bar's button that opens the link box. */
@@ -34,10 +34,10 @@ const KIT = [
  * whether it can be typed in, and what EditorSettings has; onChange runs after each change of the text and onSelect after
  * each move of the cursor, onLink with the words and address of a link that was pressed, and onMention with the address of a mention. findItem
  * answers the words and address of a mention of the item at an address of this site, or nothing, and runsIntoWord whether a word put after a text
- * needs a space. keepFile keeps the file of a pasted picture and answers its key, or null in a text that takes none, and onArrived hears the keys of
- * those that stand in the text.
+ * needs a space. keepFile keeps the file of a pasted picture and answers its key, onArrived hears the keys of those that stand in the text, and
+ * onLeftOut runs for each picture or file that is pasted and does not go in.
  */
-export async function createEditor(root, { attributes, placeholder, isEditable, codeLanguage, onChange, onSelect, onLink, runsIntoWord, keepFile, onArrived, ...settings }) {
+export async function createEditor(root, { attributes, placeholder, isEditable, codeLanguage, onChange, onSelect, onLink, runsIntoWord, keepFile, onArrived, onLeftOut, ...settings }) {
     const addresses = addressesOf(settings);
     const files = filesOf(settings);
     let arriving = {};
@@ -55,6 +55,7 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
                 "Mod-Shift-x": (state, dispatch) => toggleMark(state.schema.marks.strike_through)(state, dispatch),
                 "Shift-Enter": isInTable,
                 Backspace: deletePiece,
+                "Mod-z": undoPlaces,
             }),
             handleDOMEvents: {
                 beforeinput: (view, event) => pasteTyped(view, event) || deletePieceBefore(view, event),
@@ -107,7 +108,7 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
 
     /** The HTML pasted or dropped, with only what the text can say. */
     function clean(html) {
-        const cleaned = cleanHtml(html, { ...settings, rtf: arriving.rtf, keepPicture });
+        const cleaned = cleanHtml(html, { ...settings, rtf: arriving.rtf, keepPicture: file => pendingAddressOf(keepFile(file)), leaveOut: onLeftOut });
         Object.assign(arriving, { isFormatted: cleaned.isFormatted, isTable: cleaned.isTable });
         return cleaned.html;
     }
@@ -118,11 +119,6 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
             return slice;
 
         return arriving.isTable ? forTable(view.state, slice) : forCell(view.state, slice);
-    }
-
-    function keepPicture(file) {
-        const key = keepFile(file);
-        return key && pendingAddressOf(key);
     }
 
     /** Pastes what is on the clipboard as text where it is only words, code or a line of a table; the editor pastes the rest. */
@@ -157,6 +153,16 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
     /** Puts what Markdown says in one line, or nothing, in the place marked for the file with key; false when it has none. */
     function fill(key, markdown) {
         return fillPlace(view, key, markdown ? ctx.get(parserCtx)(markdown).firstChild.content : null);
+    }
+
+    /** Takes the file at address out of the text, in a change that Undo leaves alone. */
+    function removeFile(address) {
+        const { tr, doc } = view.state;
+        doc.descendants(({ attrs, nodeSize }, position) => {
+            if ([attrs.src, attrs.address].some(known => known?.split("?")[0] === address))
+                tr.delete(tr.mapping.map(position), tr.mapping.map(position + nodeSize));
+        });
+        view.dispatch(tr.setMeta("addToHistory", false));
     }
 
     /** Puts Markdown in place of the selection, inside its paragraph when it is one, after a space when it would run into a word. */
@@ -231,6 +237,18 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         return source?.current?.source.endsWith("\n") ? text : text.replace(/\n$/, "");
     }
 
+    /** Shows markdown in place of the text, with the cursor of a person who is writing at its end, and there the places of files on their way. */
+    function show(markdown) {
+        const keys = placedKeys(view);
+        const isWriting = view.hasFocus();
+        replaceAll(markdown, true)(ctx);
+        const { tr } = view.state;
+        if (isWriting)
+            view.dispatch(tr.setSelection(Selection.atEnd(tr.doc)));
+
+        restorePlaces(view, keys);
+    }
+
     /** The size of the picture that is selected and its place in the text; null for none. */
     function selectedPicture() {
         const { node, from } = view.state.selection;
@@ -266,12 +284,14 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         replaceBefore,
         markPlaces: keys => markPlaces(view, keys),
         fill,
+        removeFile,
+        showsFile: files.isShown,
         selectedPicture,
         setPictureSize,
         typeSign,
         pointAt,
         markdown,
-        show: markdown => replaceAll(markdown, true)(ctx),
+        show,
         focus: () => view.focus(),
         refresh: () => view.updateState(view.state),
         run: name => formats[name].run(),
@@ -300,8 +320,11 @@ function nameCodeBlocks(dom, name) {
     dom.querySelectorAll(".editor-code > select").forEach((choice, index) => choice.ariaLabel = name.replace("{0}", index + 1));
 }
 
-/** Takes out the mention or picture right before the cursor, whole. */
+/** Takes out the mention, picture or place of a file on its way right before the cursor, whole. */
 function deletePiece(state, dispatch) {
+    if (deletePlace(state, dispatch))
+        return true;
+
     const { empty, $from } = state.selection;
     if (!empty || !PIECES.includes($from.nodeBefore?.type.name))
         return false;

@@ -26,7 +26,8 @@ export function submitOnEnter(elementId) {
 /**
  * Sends a form marked autosave inside the element with this id once focus leaves the form with a changed answer, or with any answer
  * when marked data-send-on-leave, so text saves when editing ends. A formatted text stays open while the person is in
- * another window, from which they may bring a file. A click on a text marked data-edit-by presses the button it names.
+ * another window. A form that waits for a file on its way into its text gets a reset event, which clears nothing, when the person returns to it,
+ * unless they sent it themselves. A click on a text marked data-edit-by presses the button it names.
  */
 export function autoSave(elementId) {
     const root = document.getElementById(elementId);
@@ -35,10 +36,22 @@ export function autoSave(elementId) {
 
     root.dataset.autoSave = "on";
     const started = new WeakMap();
+    /** What each form was left with: the field that had focus and the answer that field started from. */
+    const left = new WeakMap();
+    /** The uploads during which the person sent their form themselves. */
+    const awaited = new WeakSet();
+    let leaving = null;
+    root.addEventListener("submit", ({ target }) => {
+        const uploads = uploadsIn(target);
+        if (uploads && target !== leaving)
+            awaited.add(uploads);
+    });
     root.addEventListener("focusin", event => {
         const field = fieldOf(event.target);
         if (field.form?.classList.contains("autosave") && !(field !== event.target && started.has(field)))
             started.set(field, field.value);
+
+        returnTo(field.form);
     });
     root.addEventListener("focusout", event => {
         const field = fieldOf(event.target);
@@ -49,13 +62,17 @@ export function autoSave(elementId) {
         if (event.target.closest(".editor-box") && !document.hasFocus())
             return;
 
-        const changed = started.has(field) && started.get(field) !== field.value;
+        const start = started.get(field);
+        const changed = started.has(field) && start !== field.value;
         started.delete(field);
         if (!changed && !("sendOnLeave" in form.dataset && document.hasFocus()))
             return;
 
+        left.set(form, { field, start });
         field.dispatchEvent(new Event("change", { bubbles: true }));
+        leaving = form;
         form.requestSubmit();
+        leaving = null;
     });
     root.addEventListener("click", event => {
         const section = event.target.closest("[data-edit-by]");
@@ -74,6 +91,22 @@ export function autoSave(elementId) {
         keepOpening(text, { x: event.clientX, y: event.clientY });
         button?.click();
     });
+
+    function returnTo(form) {
+        const { field, start } = left.get(form) ?? {};
+        left.delete(form);
+        const uploads = field && uploadsIn(form);
+        if (!uploads || awaited.has(uploads))
+            return;
+
+        started.set(field, start);
+        form.dispatchEvent(new Event("reset", { bubbles: true }));
+    }
+}
+
+/** The list of files on their way into the texts of form; null when there are none. */
+function uploadsIn(form) {
+    return form.querySelector(".editor-uploads");
 }
 
 /** What holds the answer that is given in element: the text box of a formatted editor, or the element itself. */

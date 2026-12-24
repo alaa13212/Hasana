@@ -2340,6 +2340,9 @@
   <data name="UploadingNamed" xml:space="preserve">
     <value>جارٍ رفع {0}</value>
   </data>
+  <data name="PictureNotPasted" xml:space="preserve">
+    <value>تعذّر لصق صورة. انسخها وحدها، أو أرفقها ملفًا.</value>
+  </data>
   <data name="TextTakesNoFiles" xml:space="preserve">
     <value>لا يقبل هذا النص صورًا أو ملفات.</value>
   </data>

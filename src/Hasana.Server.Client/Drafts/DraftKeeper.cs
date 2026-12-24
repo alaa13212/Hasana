@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Hasana.Application.Drafts;
 using Hasana.Application.Refusals;
+using Hasana.Domain.Drafts;
 using Hasana.Server.Client.Browser;
 
 namespace Hasana.Server.Client.Drafts;
@@ -205,6 +206,20 @@ public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimePr
         }
     }
 
+    /// <summary>
+    ///     Makes <paramref name="change" /> in what the draft holds now and saves it at once, also after the editor closed. A comment whose
+    ///     draft is gone by then is started anew, and a description whose draft is gone stays as it is.
+    /// </summary>
+    public async Task ChangeLateAsync(Action change)
+    {
+        await _saving;
+        if (_isStarted && !_isHeld && !IsChanged && !await ReadAgainAsync())
+            return;
+
+        change();
+        await SaveAsync();
+    }
+
     /// <summary>Stops listening to the page and saves what is left as the editor closes.</summary>
     public async ValueTask DisposeAsync()
     {
@@ -213,7 +228,7 @@ public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimePr
             await _hiddenWatch.DisposeAsync();
 
         await SaveAsync();
-        Stop();
+        CancelWait();
     }
 
     private static string Print(SaveDraftForm form) =>
@@ -224,6 +239,32 @@ public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimePr
         editor.Show(draft);
         Start(draft.Version);
         IsTaskClosedSince = draft.IsTaskClosedSince;
+    }
+
+    /// <summary>
+    ///     Shows the stored draft when it is another than the one shown; one that cannot be read stays as it is shown. False for a description whose
+    ///     draft is gone.
+    /// </summary>
+    private async Task<bool> ReadAgainAsync()
+    {
+        FoundDraft found;
+        try
+        {
+            found = await drafts.GetDraftAsync(editor.Query, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            return true;
+        }
+
+        if (found.Draft is { } draft && draft.Version != Version)
+            Show(draft);
+
+        if (found.Draft is not null || Version == 0)
+            return true;
+
+        Empty();
+        return editor.Query.Kind == DraftKind.Comment;
     }
 
     private void Empty()

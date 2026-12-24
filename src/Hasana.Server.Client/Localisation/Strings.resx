@@ -2340,6 +2340,9 @@
   <data name="UploadingNamed" xml:space="preserve">
     <value>Uploading {0}</value>
   </data>
+  <data name="PictureNotPasted" xml:space="preserve">
+    <value>A picture could not be pasted. Copy it on its own, or attach it as a file.</value>
+  </data>
   <data name="TextTakesNoFiles" xml:space="preserve">
     <value>This text takes no pictures or files.</value>
   </data>
