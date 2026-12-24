@@ -9,7 +9,7 @@ public sealed record TemplateLeftOut
     /// <summary>How many other projects the caller may not read were left out.</summary>
     public int PrivateProjectCount { get; init; }
 
-    /// <summary>The Followers who are deactivated.</summary>
+    /// <summary>The Followers who are deactivated or may not read the project.</summary>
     public IReadOnlyList<string> Followers { get; init; } = [];
 
     /// <summary>The custom fields that no project of the task lists, or lists without the chosen option.</summary>

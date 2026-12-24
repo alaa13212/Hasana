@@ -6795,6 +6795,9 @@
   <data name="LeftOutMembers" xml:space="preserve">
     <value>لم يُضافوا لأن حساباتهم معطّلة: {0}</value>
   </data>
+  <data name="LeftOutFollowers" xml:space="preserve">
+    <value>لم يُضافوا كمتابعين لأن حساباتهم معطّلة أو لا يمكنهم قراءة المشروع: {0}</value>
+  </data>
   <data name="LeftOutPortfolios" xml:space="preserve">
     <value>لم يُضف إلى محافظ لا يمكنك تعديلها: {0}</value>
   </data>
