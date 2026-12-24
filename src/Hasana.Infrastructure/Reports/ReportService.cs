@@ -8,7 +8,6 @@ using Hasana.Domain.Reviews;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
-using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reports;
 
