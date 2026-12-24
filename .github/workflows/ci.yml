@@ -1,7 +1,7 @@
 # Every push to development, so every merge, checks the whole solution on Linux. A pull request into development, an
 # integration pull request, checks the projects it can break, inspectcode included; its `build-and-test` result is the
-# check the ruleset requires. Ticket pull requests stacked on an integration branch run no CI: scripts/check.sh checks
-# them before the push. The build job builds once and shares that build with the jobs after it.
+# check the ruleset requires. Ticket pull requests stacked on an integration branch run no CI, so that the full
+# check runs once per batch; scripts/check.sh is their quick check before a push. The build job builds once and shares that build with the jobs after it.
 name: CI
 
 on:

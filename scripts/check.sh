@@ -1,10 +1,13 @@
 #!/bin/sh
-# Checks the checked-out commit before a push: duplicated blocks across the solution (scripts/check-duplicates.sh),
-# then whitespace, build, inspectcode on the changed files (scripts/inspect.sh) and tests for the projects its changes
-# can break (scripts/affected-projects.sh) since the branch it is based on. Ticket pull requests run no CI, so this is
-# their only check; CI checks pull requests into development.
-# Run: sh scripts/check.sh [base, such as origin/development]
+# The quick check before a push: duplicated blocks across the solution (scripts/check-duplicates.sh), then whitespace
+# and build for the projects the changes can break (scripts/affected-projects.sh) since the branch they are based on.
+# It runs no tests: run those that cover the change with `dotnet test --filter`.
+# --full adds inspectcode on the changed files (scripts/inspect.sh) and every affected test. It is slow: run it once for
+# a batch of tickets, on the integration branch with all of them merged, and never on a single ticket.
+# Run: sh scripts/check.sh [--full] [base, such as origin/development]
 set -eu
+full=
+if [ "${1:-}" = --full ]; then full=1; shift; fi
 cd "$(git rev-parse --show-toplevel)"
 
 # The remote branch with the fewest commits between it and HEAD: the branch it was made from.
@@ -44,6 +47,7 @@ dotnet format whitespace affected.slnf --verify-no-changes --no-restore
 step whitespace
 dotnet build affected.slnf -warnaserror -v q -nologo
 step build
+if [ -z "$full" ]; then exit 0; fi
 dotnet tool restore > /dev/null
 sh scripts/inspect.sh affected.slnf "$base"
 step inspectcode
