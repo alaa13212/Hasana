@@ -6,6 +6,8 @@ public static class ClientDateExtensions
 {
     private const string DAY_AND_MONTH_FORMAT = "d MMM";
     private const string WHOLE_DATE_FORMAT = "d";
+    private const string WEEKDAY_DAY_AND_MONTH_FORMAT = "dddd d MMMM";
+    private const string MONTH_AND_YEAR_FORMAT = "MMMM yyyy";
 
     /// <summary><paramref name="date" /> whole, always with its year, such as "24 Dec 2026", for a reader whose today is not known.</summary>
     public static string ToWholeDate(this DateOnly date) => date.ToString(WHOLE_DATE_FORMAT, CultureInfo.CurrentCulture);
@@ -13,4 +15,10 @@ public static class ClientDateExtensions
     /// <summary>The day and month of <paramref name="date" />, such as "24 Dec", with its year when that is not the year of <paramref name="today" />.</summary>
     public static string ToDayAndMonth(this DateOnly date, DateOnly today) =>
         date.Year == today.Year ? date.ToString(DAY_AND_MONTH_FORMAT, CultureInfo.CurrentCulture) : date.ToWholeDate();
+
+    /// <summary>The day of the week, day and month of <paramref name="date" />, such as "Thursday 24 December".</summary>
+    public static string ToWeekdayDayAndMonth(this DateOnly date) => date.ToString(WEEKDAY_DAY_AND_MONTH_FORMAT, CultureInfo.CurrentCulture);
+
+    /// <summary>The month and year of <paramref name="date" />, such as "December 2026".</summary>
+    public static string ToMonthAndYear(this DateOnly date) => date.ToString(MONTH_AND_YEAR_FORMAT, CultureInfo.CurrentCulture);
 }

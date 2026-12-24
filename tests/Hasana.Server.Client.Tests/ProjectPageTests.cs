@@ -239,7 +239,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     [Theory]
     [InlineData("en", new[] { "Incomplete tasks", "Incomplete and recently completed", "Completed tasks", "All tasks" })]
     [InlineData("ar", new[] { "المهام غير المكتملة", "غير المكتملة والمكتملة حديثًا", "المهام المكتملة", "كل المهام" })]
-    public void The_completion_filter_offers_its_four_modes_and_choosing_one_reads_the_project_again_with_it(string code, string[] words)
+    public void The_completion_filter_offers_its_four_modes_and_choosing_one_reads_the_project_again_with_it_or_with_none_for_its_own(string code, string[] words)
     {
         UseLanguage(code);
         IRenderedComponent<ProjectPage> page = OpenFilter(Show());
@@ -249,7 +249,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         {
             page.Find($"#task-filter-{filter}").Change("on");
 
-            Assert.Equal(filter, Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default))[^1].Filter);
+            Assert.Equal(filter == TaskFilter.All ? null : filter, Server.Sent<IProjectService, ProjectQuery>(service => service.GetProjectAsync(default!, default))[^1].Filter);
         }
     }
 

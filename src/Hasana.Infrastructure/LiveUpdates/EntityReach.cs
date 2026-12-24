@@ -306,6 +306,9 @@ internal static class EntityReach
         if (change.HasChanged(nameof(TaskItem.ClosedAt)))
             reach.ClosedAtChangedTaskIds.Add(task.Id);
 
+        if (change.HasChanged(nameof(TaskItem.Name)))
+            reach.RenamedTaskIds.Add(task.Id);
+
         if (change.OriginalPersonId is { } oldAssigneeId)
         {
             reach.PersonIds.Add(oldAssigneeId);

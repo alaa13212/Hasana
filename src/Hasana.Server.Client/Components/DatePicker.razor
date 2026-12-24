@@ -53,7 +53,7 @@
             }
             <div class="date-month">
                 <ChevronButton AriaLabel="@Localizer["PreviousMonth"]" OnClick="ShowPreviousMonth"/>
-                <span aria-live="polite">@_focused.ToString(MONTH_FORMAT, CultureInfo.CurrentCulture)</span>
+                <span aria-live="polite">@_focused.ToMonthAndYear()</span>
                 <ChevronButton IsForward="true" AriaLabel="@Localizer["NextMonth"]" OnClick="ShowNextMonth"/>
             </div>
             <table role="grid">
@@ -97,7 +97,6 @@
 </div>
 
 @code {
-    private const string MONTH_FORMAT = "MMMM yyyy";
     private const string DATA_DATE_FORMAT = "yyyy-MM-dd";
     private const string CURRENT_DATE = "date";
     private const int REACHABLE_TAB_INDEX = 0;

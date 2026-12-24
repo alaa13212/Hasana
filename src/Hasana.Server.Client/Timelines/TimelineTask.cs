@@ -6,7 +6,7 @@ using Hasana.Server.Client.Components;
 
 namespace Hasana.Server.Client.Timelines;
 
-/// <summary>A task as a Timeline shows it: the classes that draw its state and, for one with a Due date, the days it covers, how they are written and how it may be dragged.</summary>
+/// <summary>A task as a Timeline or a Calendar view shows it: the classes that draw its state and, for one with a Due date, the days it covers, how they are written and how it may be dragged.</summary>
 /// <param name="Rights">What the reader may do to its dates; null when nobody may change them, or when they were not read.</param>
 public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
 {
@@ -22,13 +22,13 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
     /// <summary>The subtasks the task has to expand; null when it has none.</summary>
     public ParentTask? Parent { get; init; }
 
-    /// <summary>The name of the task whose expanded subtask this is; null for a task of the project's own or of others.</summary>
+    /// <summary>The name of the task this is a subtask of, where it is named; null for a task that is no subtask, or whose parent the reader may not read.</summary>
     public string? ParentName { get; init; }
 
     /// <summary>Whether the task's parent stands above it on the chart, which one with no Due date does not.</summary>
     public bool IsUnderParent { get; init; }
 
-    /// <summary>Whether the task has a Due date, without which it has no place on the calendar.</summary>
+    /// <summary>Whether the task has a Due date, without which it has no place on a Timeline's chart or in a Calendar view.</summary>
     public bool IsDated => Row.DueDate is not null;
 
     /// <summary>Whether the task is in other projects only, where its dates are changed.</summary>

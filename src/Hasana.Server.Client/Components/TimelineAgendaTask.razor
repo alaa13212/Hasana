@@ -1,6 +1,7 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
+@inherits TimelineTaskBase
 @inject IStringLocalizer<Strings> Localizer
 
 <button id="@Id" type="button" class="@($"agenda-task {Task.Class}")" aria-current="@(IsOpen ? "true" : null)" @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
@@ -22,14 +23,17 @@
     {
         <span class="agenda-parent text-muted">@Localizer.WithUserText("SubtaskOf", parent)</span>
     }
-    @if (Span is { } span)
+    @if (Task.IsDated)
     {
         <span class="agenda-dates text-muted"><WrittenDates Range="Task.Dates" IsLate="Task.Row.IsLate"/></span>
         @if (IsInConflict)
         {
             <span class="agenda-conflict text-error"><Icon Name="IconName.ExclamationMark" Class="size-3.5"/>@Localizer["DatesBreakDependency"]</span>
         }
-        <span class="agenda-track" dir="ltr" aria-hidden="true"><span class="timeline-bar" style="@span.Place"></span></span>
+        @if (Span is { } span)
+        {
+            <span class="agenda-track" dir="ltr" aria-hidden="true"><span class="timeline-bar" style="@span.Place"></span></span>
+        }
     }
     else
     {
@@ -42,29 +46,7 @@
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>The task shown.</summary>
-    [Parameter, EditorRequired]
-    public TimelineTask Task { get; set; } = null!;
-
-    /// <summary>The days of the week the task runs; null for a task with no date.</summary>
+    /// <summary>The days of the week the task runs; null for a task with no date or listed on one day.</summary>
     [Parameter]
     public AgendaSpan? Span { get; set; }
-
-    /// <summary>Whether the task's dates break a dependency on a task it waits on.</summary>
-    [Parameter]
-    public bool IsInConflict { get; set; }
-
-    /// <summary>Whether the task's pane is open.</summary>
-    [Parameter]
-    public bool IsOpen { get; set; }
-
-    /// <summary>Runs with the task's id when it is tapped.</summary>
-    [Parameter]
-    public EventCallback<long> OnOpen { get; set; }
-
-    /// <summary>Runs with the task's id when its name is clicked, in place of <see cref="OnOpen" />; left out, the name opens the task like the rest.</summary>
-    [Parameter]
-    public EventCallback<long> OnOpenName { get; set; }
-
-    private Task OpenNameAsync() => (OnOpenName.HasDelegate ? OnOpenName : OnOpen).InvokeAsync(Task.Row.Id);
 }

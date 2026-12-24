@@ -1,4 +1,5 @@
 using Hasana.Domain.Projects;
+using Hasana.Domain.Views;
 
 namespace Hasana.Application.Projects;
 
@@ -19,6 +20,18 @@ public static class ProjectLink
 
     /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Timeline of a Delivery project.</summary>
     public const string TIMELINE_VIEW = "timeline";
+
+    /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Calendar view.</summary>
+    public const string CALENDAR_VIEW = "calendar";
+
+    /// <summary>The query name that picks how many days the Calendar view shows at a time.</summary>
+    public const string SPAN_QUERY = "span";
+
+    /// <summary>The value of <see cref="SPAN_QUERY" /> that shows a week; a month has none.</summary>
+    public const string WEEK_SPAN = "week";
+
+    /// <summary>The query name that holds a day of the month or week the Calendar view shows.</summary>
+    public const string DAY_QUERY = "day";
 
     /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Decisions tab.</summary>
     public const string DECISIONS_VIEW = "decisions";
@@ -73,4 +86,11 @@ public static class ProjectLink
 
     /// <summary>The path of a Delivery project's page showing its Timeline.</summary>
     public static string TimelinePathOf(long projectId) => $"{PathOf(projectId)}?{VIEW_QUERY}={TIMELINE_VIEW}";
+
+    /// <summary>The path of a project's page showing its Calendar view, <paramref name="span" /> at a time, on today.</summary>
+    public static string CalendarPathOf(long projectId, CalendarSpan span = CalendarSpan.Month)
+    {
+        string path = $"{PathOf(projectId)}?{VIEW_QUERY}={CALENDAR_VIEW}";
+        return span == CalendarSpan.Week ? $"{path}&{SPAN_QUERY}={WEEK_SPAN}" : path;
+    }
 }

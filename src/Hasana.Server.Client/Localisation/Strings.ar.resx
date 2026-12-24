@@ -6663,6 +6663,63 @@
   <data name="ShowOnTimeline" xml:space="preserve">
     <value>أظهِر {0} على المخطط الزمني</value>
   </data>
+  <data name="ViewCalendar" xml:space="preserve">
+    <value>تقويم</value>
+  </data>
+  <data name="CalendarSpan" xml:space="preserve">
+    <value>الأيام المعروضة</value>
+  </data>
+  <data name="CalendarSpanMonth" xml:space="preserve">
+    <value>شهر</value>
+  </data>
+  <data name="CalendarSpanWeek" xml:space="preserve">
+    <value>أسبوع</value>
+  </data>
+  <data name="CalendarMoreZero" xml:space="preserve">
+    <value>{0} مهمة أخرى</value>
+  </data>
+  <data name="CalendarMoreOne" xml:space="preserve">
+    <value>مهمة أخرى</value>
+  </data>
+  <data name="CalendarMoreTwo" xml:space="preserve">
+    <value>مهمتان أخريان</value>
+  </data>
+  <data name="CalendarMoreFew" xml:space="preserve">
+    <value>{0} مهام أخرى</value>
+  </data>
+  <data name="CalendarMoreMany" xml:space="preserve">
+    <value>{0} مهمة أخرى</value>
+  </data>
+  <data name="CalendarMoreOther" xml:space="preserve">
+    <value>{0} مهمة أخرى</value>
+  </data>
+  <data name="CalendarDayTasksZero" xml:space="preserve">
+    <value>{1}، بلا مهام</value>
+  </data>
+  <data name="CalendarDayTasksOne" xml:space="preserve">
+    <value>{1}، مهمة واحدة</value>
+  </data>
+  <data name="CalendarDayTasksTwo" xml:space="preserve">
+    <value>{1}، مهمتان</value>
+  </data>
+  <data name="CalendarDayTasksFew" xml:space="preserve">
+    <value>{1}، {0} مهام</value>
+  </data>
+  <data name="CalendarDayTasksMany" xml:space="preserve">
+    <value>{1}، {0} مهمة</value>
+  </data>
+  <data name="CalendarDayTasksOther" xml:space="preserve">
+    <value>{1}، {0} مهمة</value>
+  </data>
+  <data name="CalendarDayFiltered" xml:space="preserve">
+    <value>{0}، لا مهام تطابق عامل التصفية</value>
+  </data>
+  <data name="PhraseSeparator" xml:space="preserve">
+    <value>، </value>
+  </data>
+  <data name="CalendarDayEmpty" xml:space="preserve">
+    <value>لا توجد مهام في هذا اليوم.</value>
+  </data>
   <data name="Reports" xml:space="preserve">
     <value>التقارير</value>
   </data>

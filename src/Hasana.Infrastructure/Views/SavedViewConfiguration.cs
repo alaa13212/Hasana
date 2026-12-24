@@ -13,6 +13,7 @@ internal sealed class SavedViewConfiguration : IEntityTypeConfiguration<SavedVie
     {
         builder.Property(view => view.Page).HasConversion<string>().HasMaxLength(MAX_ENUM_NAME_LENGTH);
         builder.Property(view => view.Layout).HasConversion<string>().HasMaxLength(MAX_ENUM_NAME_LENGTH);
+        builder.Property(view => view.CalendarSpan).HasConversion<string>().HasMaxLength(MAX_ENUM_NAME_LENGTH);
         builder.Property(view => view.CompletionFilter).HasConversion<string>().HasMaxLength(MAX_ENUM_NAME_LENGTH);
         builder.Property(view => view.Sort).HasConversion<string>().HasMaxLength(MAX_ENUM_NAME_LENGTH);
         builder.Property(view => view.Queue).HasConversion<string>().HasMaxLength(MAX_ENUM_NAME_LENGTH);
