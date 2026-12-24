@@ -39,11 +39,4 @@ public sealed class DateChange : LateNewsChangeBase, IDueDateConcern
 
     /// <summary>The id of the blocking task whose new dependency shifted the task, of which the assignee is still to be told; null for none.</summary>
     public long? HeldBlockingTaskId { get; set; }
-
-    /// <summary>Ends the offer to undo the change at <paramref name="now" />, leaving it only the notice of its new dependency.</summary>
-    public void EndOffer(DateTimeOffset now)
-    {
-        ExpiresAt = now;
-        IsNoticeHeld = false;
-    }
 }

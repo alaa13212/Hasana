@@ -123,16 +123,16 @@ public sealed class OneRowPerTaskTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Theory]
-    [InlineData(HeldEnd.Closed, InboxQueue.WaitingOnOthers, NoticeKind.DueDateChanged)]
-    [InlineData(HeldEnd.Expired, InboxQueue.WaitingOnOthers, NoticeKind.DueDateChanged)]
-    [InlineData(HeldEnd.Undone, InboxQueue.Activity, NoticeKind.BlockingTaskAddedInConflict)]
-    public async Task A_dependency_that_shifts_a_task_its_Requester_works_on_gives_them_one_row_when_the_offer_ends(HeldEnd end, InboxQueue queue, NoticeKind kind)
+    [InlineData(HeldEnd.Closed)]
+    [InlineData(HeldEnd.Expired)]
+    [InlineData(HeldEnd.Undone)]
+    public async Task A_dependency_that_shifts_a_task_its_Requester_works_on_gives_them_one_row_when_the_offer_ends_and_none_when_undone(HeldEnd end)
     {
         (long ink, Guid linked) = await LinkHeldAsync();
         Assert.Empty(await RowsAsync(_huda));
         await EndAsync(linked, end);
 
-        Assert.Equal([(queue, kind, ink)], await RowsAsync(_huda));
+        Assert.Equal(end == HeldEnd.Undone ? [] : [(InboxQueue.WaitingOnOthers, NoticeKind.DueDateChanged, ink)], await RowsAsync(_huda));
     }
 
     [Fact]
@@ -140,9 +140,9 @@ public sealed class OneRowPerTaskTests(PostgresContainer postgres) : IAsyncLifet
     {
         (long ink, Guid linked) = await LinkHeldAsync();
         await _workspace.Server.Api<IDependencyService>(_mona.Browser).RemoveDependencyAsync(new DependencyLinkForm { TaskId = ink, OtherTaskId = _sketch, Direction = DependencyDirection.BlockedBy }, Ct);
-        await EndAsync(linked, HeldEnd.Undone);
+        await EndAsync(linked, HeldEnd.Closed);
 
-        Assert.Empty(await RowsAsync(_huda));
+        Assert.Equal(0, await ToldOfWaitingAsync());
     }
 
     [Theory]
@@ -227,7 +227,6 @@ public sealed class OneRowPerTaskTests(PostgresContainer postgres) : IAsyncLifet
     [Theory]
     [InlineData(HeldEnd.Closed, true)]
     [InlineData(HeldEnd.Expired, true)]
-    [InlineData(HeldEnd.Undone, true)]
     [InlineData(HeldEnd.Closed, false)]
     [InlineData(HeldEnd.Expired, false)]
     public async Task A_new_dependency_whose_offer_ends_while_a_task_of_it_is_closed_is_told_of_once_that_closing_is_undone(HeldEnd end, bool isBlockingClosed)
@@ -248,14 +247,12 @@ public sealed class OneRowPerTaskTests(PostgresContainer postgres) : IAsyncLifet
         Assert.Equal(1, await ToldOfWaitingAsync());
     }
 
-    [Theory]
-    [InlineData(HeldEnd.Closed)]
-    [InlineData(HeldEnd.Undone)]
-    public async Task A_new_dependency_on_a_task_that_stays_completed_is_not_told_of(HeldEnd end)
+    [Fact]
+    public async Task A_new_dependency_on_a_task_that_stays_completed_is_not_told_of()
     {
         (long _, Guid linked) = await LinkHeldAsync();
         await SetHeldAsync(_sketch, WorkStatus.Done);
-        await EndAsync(linked, end);
+        await EndAsync(linked, HeldEnd.Closed);
         await _workspace.ExpireDateChangesAsync();
 
         Assert.Equal(0, await ToldOfWaitingAsync());

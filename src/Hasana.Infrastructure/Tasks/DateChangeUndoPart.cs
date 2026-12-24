@@ -2,7 +2,6 @@ using Hasana.Application.Jobs;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
-using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Extensions;
@@ -15,7 +14,6 @@ namespace Hasana.Infrastructure.Tasks;
 internal sealed class DateChangeUndoPart(
     HasanaDbContext db,
     ITaskAccess tasks,
-    IWorkChanges changes,
     INoticeProducer notices,
     IMilestoneNews milestones,
     IDependencyEdits dependencies,
@@ -60,20 +58,10 @@ internal sealed class DateChangeUndoPart(
             if (!change.IsNoticeHeld)
                 await notices.ProduceDueDateChangeUndoneAsync(task, DueDateNotice.From(change), cancellationToken);
 
-            if (change.HeldBlockingTaskId is null)
-                db.DateChanges.Remove(change);
-            else
-                change.EndOffer(clock.GetUtcNow());
+            db.DateChanges.Remove(change);
         }
 
         db.HeldConflicts.RemoveRange(await db.HeldConflicts.Where(held => held.Token == token).ToListAsync(cancellationToken));
-        await changes.SaveSoFarAsync(cancellationToken);
-        foreach (DateChange change in group.Where(item => item.HeldBlockingTaskId is not null))
-        {
-            await dependencies.TellHeldWaitingAsync(change, cancellationToken);
-            if (change.HeldBlockingTaskId is null)
-                db.DateChanges.Remove(change);
-        }
     }
 
     public async Task SendHeldAsync(Guid token, CancellationToken cancellationToken)
