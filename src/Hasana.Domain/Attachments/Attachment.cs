@@ -8,19 +8,23 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.TaskTemplates;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Attachments;
 
 /// <summary>
 ///     A stored file or a link to an outside service on a task, one of its comments or a round of one of its reviews, or on a project,
-///     as a Key resource or on one of its Recorded decisions, or in answers to a Form that are not sent yet.
+///     as a Key resource or on one of its Recorded decisions, or in answers to a Form that are not sent yet, or on a Task template,
+///     whose tasks get copies of it.
 /// </summary>
 [Index(nameof(TaskId))]
 [Index(nameof(ProjectId))]
 [Index(nameof(StorageKey))]
 [Index(nameof(RecordedDecisionId))]
 [Index(nameof(FormId))]
+[Index(nameof(TaskTemplateId))]
+[Index(nameof(TaskTemplateTaskId))]
 public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 {
     public const int MAX_NAME_LENGTH = 255;
@@ -32,10 +36,10 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 
     public long Id { get; set; }
 
-    /// <summary>The task it belongs to; null for a Key resource and in answers to a Form not sent yet.</summary>
+    /// <summary>The task it belongs to; null for a Key resource, in answers to a Form not sent yet and on a Task template.</summary>
     public long? TaskId { get; set; }
 
-    /// <summary>The project it is a Key resource of, or whose Recorded decision it is on; null when it belongs to a task.</summary>
+    /// <summary>The project it is a Key resource of, or whose Recorded decision it is on; null otherwise.</summary>
     public long? ProjectId { get; set; }
 
     /// <summary>The Recorded decision of <see cref="ProjectId" /> it is on; null for a Key resource or on a task.</summary>
@@ -43,6 +47,12 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 
     /// <summary>The Form it was uploaded for in answers not sent yet; null once they are sent and it is on the task they made.</summary>
     public long? FormId { get; set; }
+
+    /// <summary>The Task template it belongs to; null otherwise.</summary>
+    public long? TaskTemplateId { get; set; }
+
+    /// <summary>The task of <see cref="TaskTemplateId" /> it is on; null while the template is not saved with it, and on no template.</summary>
+    public long? TaskTemplateTaskId { get; set; }
 
     /// <summary>The comment it is on; null when it is on the task or a round, or while its comment is not posted.</summary>
     public long? CommentId { get; set; }
@@ -53,7 +63,7 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
     /// <summary>The round of a Decision request it is on; null otherwise.</summary>
     public long? DecisionRoundId { get; set; }
 
-    /// <summary>Whether it was uploaded for a comment not posted or answers to a Form not sent yet, which only whoever uploaded it reads.</summary>
+    /// <summary>Whether it was uploaded for a comment not posted, answers to a Form not sent or a Task template not saved yet, which only whoever uploaded it reads.</summary>
     public bool IsDraft { get; set; }
 
     /// <summary>The comment draft holding the upload, safe from the clean-up of unposted ones; null while no draft holds it.</summary>
@@ -86,6 +96,10 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 
     public Form? Form { get; set; }
 
+    public TaskTemplate? TaskTemplate { get; set; }
+
+    public TaskTemplateTask? TaskTemplateTask { get; set; }
+
     public Comment? Comment { get; set; }
 
     public ReviewRound? ReviewRound { get; set; }
@@ -100,6 +114,9 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 
     /// <summary>Whether it is on a round of a review or of a Decision request.</summary>
     public bool IsOnRound => ReviewRoundId is not null || DecisionRoundId is not null;
+
+    /// <summary>A new attachment of the same file or link, on nothing yet, sharing the stored file.</summary>
+    public Attachment Copy() => new() { Name = Name, Url = Url, StorageKey = StorageKey, Size = Size, Scan = Scan, AddedById = AddedById, AddedAt = AddedAt, SearchText = SearchText };
 
     /// <summary>Folds the name into <see cref="SearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);

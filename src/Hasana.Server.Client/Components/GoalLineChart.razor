@@ -1,0 +1,131 @@
+@using System.Globalization
+@using Hasana.Application.Goals
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Goals
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Formatting
+@using Hasana.Server.Client.Reports
+@inject IFormatter Formatter
+@inject IStringLocalizer<Strings> Localizer
+
+@{
+    ChartScale scale = ScaleOf(Progress);
+    IReadOnlyList<(double Value, string Text)> marks = MarksOf(scale);
+    IReadOnlyList<LinePoint> points = PointsOn(scale);
+}
+<div id="goal-line" class="goal-line" style="@($"--marks: {marks.Max(mark => mark.Text.Length)}ch")">
+    <p class="report-legend">
+        <span class="report-key is-working is-line">@Localizer["GoalValueLegend"]</span>
+        <span class="report-key is-target">@Localizer["GoalTargetIs", Localizer.AmountText(Measure.AmountOf(Measure.Target))]</span>
+    </p>
+    <div class="chart" dir="ltr">
+        <div class="chart-plot">
+            @foreach ((double value, string text) in marks)
+            {
+                <span @key="value" class="chart-line" style="@ChartScale.ShareStyle(scale.PercentOf(value))" aria-hidden="true"><span class="chart-mark">@text</span></span>
+            }
+            <span class="chart-line is-target" style="@ChartScale.ShareStyle(scale.PercentOf((double)Measure.Target))" aria-hidden="true"></span>
+            <svg class="chart-trend" viewBox="0 0 @ChartScale.WHOLE @ChartScale.WHOLE" preserveAspectRatio="none" aria-hidden="true">
+                <polyline points="@string.Join(' ', points.Select(point => FormattableString.Invariant($"{point.Along:0.##},{ChartScale.WHOLE - point.Height:0.##}")))" vector-effect="non-scaling-stroke"/>
+            </svg>
+            <ul role="list" aria-label="@Localizer["GoalLineLabel", Localizer.AmountText(Measure.AmountOf(Measure.Target))]">
+                @foreach (LinePoint point in points)
+                {
+                    <li @key="point.Key" class="@($"goal-line-point {SideOf(point)}")" style="@FormattableString.Invariant($"--at: {point.Along:0.##}%; {ChartScale.ShareStyle(point.Height)}")" tabindex="-1">
+                        <span class="sr-only" dir="@Language.Current.HtmlDirection">@point.Words</span>
+                        <span class="@($"chart-dot {(point.Key == START_KEY ? "is-hollow" : null)}")"></span>
+                        <span class="chart-tip" aria-hidden="true">
+                            <span dir="@Language.Current.HtmlDirection">
+                                <span class="chart-fact">@point.Amount</span>
+                                <span class="chart-fact">@point.Fact</span>
+                                <span class="chart-fact">@Formatter.BrowserTime(point.At)</span>
+                            </span>
+                        </span>
+                    </li>
+                }
+            </ul>
+            <div class="goal-line-ends" aria-hidden="true">
+                <span dir="@Language.Current.HtmlDirection">@Formatter.BrowserDate(Progress.LineStartedAt)</span>
+                <span dir="@Language.Current.HtmlDirection">@(PeriodEnd > LastAt ? EndsOn.ToDayAndMonth(Today) : Formatter.BrowserDate(LastAt))</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>The key of the point the line begins at, which no value has.</summary>
+    private const long START_KEY = 0;
+
+    private const double SIDE_PERCENT = 25;
+
+    /// <summary>The measure and the values drawn, one at least.</summary>
+    [Parameter, EditorRequired]
+    public GoalProgress Progress { get; set; } = null!;
+
+    /// <summary>The last day of the Goal period, up to which the line has room.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly EndsOn { get; set; }
+
+    /// <summary>The organisation's today.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    private GoalMeasure Measure => Progress.Measure;
+
+    private DateTimeOffset LastAt => Progress.Values[^1].At;
+
+    private DateTimeOffset PeriodEnd => new(EndsOn.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
+
+    /// <summary>The scale the starting value, the target and every value of <paramref name="progress" /> fit on.</summary>
+    private static ChartScale ScaleOf(GoalProgress progress)
+    {
+        List<decimal> drawn = [progress.Measure.Start, progress.Measure.Target, .. progress.Values.Select(value => value.Amount.Number)];
+        return ChartScale.Between((double)drawn.Min(), (double)drawn.Max());
+    }
+
+    private static IReadOnlyList<(double Value, string Text)> MarksOf(ChartScale scale) => scale.Marks.Select(mark => (mark, mark.ToGroupedString(CultureInfo.CurrentCulture))).ToList();
+
+    /// <summary>The points of the line, the starting value first, as high as <paramref name="scale" /> puts them.</summary>
+    private IReadOnlyList<LinePoint> PointsOn(ChartScale scale) =>
+    [
+        PointOf(new LineStop(START_KEY, Measure.Start, Progress.LineStartedAt, null), scale),
+        .. Progress.Values.Select(value => PointOf(new LineStop(value.Id, value.Amount.Number, value.At, value.Person.Name), scale)),
+    ];
+
+    /// <summary>How far along the chart <paramref name="at" /> stands, in percent.</summary>
+    private double AlongOf(DateTimeOffset at)
+    {
+        TimeSpan whole = (PeriodEnd > LastAt ? PeriodEnd : LastAt) - Progress.LineStartedAt;
+        return whole <= TimeSpan.Zero ? 0 : (at - Progress.LineStartedAt) / whole * ChartScale.WHOLE;
+    }
+
+    private LinePoint PointOf(LineStop stop, ChartScale scale)
+    {
+        LocalizedString amount = Localizer.AmountText(Measure.AmountOf(stop.Number));
+        string at = Formatter.BrowserTime(stop.At);
+        return new LinePoint(stop.Key, AlongOf(stop.At), scale.PercentOf((double)stop.Number), stop.At)
+        {
+            Amount = amount,
+            Fact = stop.SetBy is { } name ? Localizer["GoalValueSetBy", name.Isolated()] : Localizer["GoalStartValue"],
+            Words = stop.SetBy is { } setter ? Localizer["GoalValuePoint", amount, at.Isolated(), setter.Isolated()] : Localizer["GoalStartPoint", amount, at.Isolated()],
+        };
+    }
+
+    /// <summary>Which way the point's facts open; null for both ways.</summary>
+    private static string? SideOf(LinePoint point) => point.Along < SIDE_PERCENT ? "is-first" : point.Along > ChartScale.WHOLE - SIDE_PERCENT ? "is-last" : null;
+
+    /// <summary>A number the line passes, when, and who set it; null for the starting value.</summary>
+    private readonly record struct LineStop(long Key, decimal Number, DateTimeOffset At, string? SetBy);
+
+    /// <summary>A point of the line, placed in percent from its beginning and from the bottom.</summary>
+    private sealed record LinePoint(long Key, double Along, double Height, DateTimeOffset At)
+    {
+        public required string Amount { get; init; }
+
+        /// <summary>Who set the value, or that it is the starting one.</summary>
+        public required string Fact { get; init; }
+
+        /// <summary>The whole point as a screen reader says it.</summary>
+        public required string Words { get; init; }
+    }
+}

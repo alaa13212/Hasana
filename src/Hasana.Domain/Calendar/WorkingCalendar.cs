@@ -91,6 +91,20 @@ public sealed class WorkingCalendar
     }
 
     /// <summary>
+    ///     The <paramref name="count" />th working day before <paramref name="from" />; <paramref name="from" /> itself,
+    ///     working day or not, when <paramref name="count" /> is zero.
+    /// </summary>
+    public DateOnly SubtractWorkingDays(DateOnly from, int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        DateOnly day = from;
+        for (int counted = 0; counted < count; counted++)
+            day = WorkingDayBefore(day);
+
+        return day;
+    }
+
+    /// <summary>
     ///     The working days after <paramref name="start" /> up to and including <paramref name="end" />; none when
     ///     <paramref name="end" /> is not after <paramref name="start" />.
     /// </summary>

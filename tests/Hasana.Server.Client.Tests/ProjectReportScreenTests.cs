@@ -39,7 +39,7 @@ public sealed class ProjectReportScreenTests : LocalisedContextBase
 
     private static readonly ReviewFigures REVIEWS_BEFORE = new() { Asked = 12, Late = 3 };
 
-    private static readonly ProjectReport REPORT = new(DATES, TASKS, TASKS_BEFORE, REVIEWS, REVIEWS_BEFORE)
+    private static readonly WorkReport REPORT = new(DATES, TASKS, TASKS_BEFORE, REVIEWS, REVIEWS_BEFORE)
     {
         LeftOut = 4,
         Points =
@@ -157,7 +157,7 @@ public sealed class ProjectReportScreenTests : LocalisedContextBase
         UseLanguage(code);
         Answer(REPORT with { Tasks = new CycleFigures() });
         IRenderedComponent<ProjectPage> some = Show();
-        Answer(new ProjectReport(DATES, new CycleFigures(), new CycleFigures(), new ReviewFigures(), new ReviewFigures()) { Points = REPORT.Points });
+        Answer(new WorkReport(DATES, new CycleFigures(), new CycleFigures(), new ReviewFigures(), new ReviewFigures()) { Points = REPORT.Points });
         IRenderedComponent<ProjectPage> none = Show();
 
         Assert.Equal((message, 4), (some.Find("#report-empty").TextContent, some.FindAll(".report-figure").Count));
@@ -214,7 +214,7 @@ public sealed class ProjectReportScreenTests : LocalisedContextBase
     public void A_refused_period_says_why_and_can_still_be_changed(string code, string message)
     {
         UseLanguage(code);
-        Server.Refuse<IReportService, ProjectReport>(service => service.GetProjectAsync(0, default!, default), Refusal.InvalidReportPeriod);
+        Server.Refuse<IReportService, WorkReport>(service => service.GetProjectAsync(0, default!, default), Refusal.InvalidReportPeriod);
 
         IRenderedComponent<ProjectPage> page = Show();
 
@@ -235,7 +235,7 @@ public sealed class ProjectReportScreenTests : LocalisedContextBase
     private static IEnumerable<string> TableOf(IRenderedComponent<ProjectPage> page, string chartId) =>
         page.FindAll($"#{chartId} tr").Select(row => string.Join('|', row.Children.Select(cell => Plain(cell.TextContent))));
 
-    private void Answer(ProjectReport report) => Server.Answer<IReportService, ProjectReport>(service => service.GetProjectAsync(0, default!, default), report);
+    private void Answer(WorkReport report) => Server.Answer<IReportService, WorkReport>(service => service.GetProjectAsync(0, default!, default), report);
 
     private IRenderedComponent<ProjectPage> Show()
     {

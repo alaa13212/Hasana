@@ -1,3 +1,7 @@
+using Hasana.Application.Attachments;
+using Hasana.Application.People;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 
 namespace Hasana.Application.TaskTemplates;
@@ -5,6 +9,8 @@ namespace Hasana.Application.TaskTemplates;
 /// <summary>The task a Task template makes, or one of its subtasks, as the template's page shows it.</summary>
 public sealed record TemplateTaskView
 {
+    public required long Id { get; init; }
+
     /// <summary>How many tasks are above it: 0 for the task itself, 1 for its subtasks and on.</summary>
     public required int Depth { get; init; }
 
@@ -32,9 +38,35 @@ public sealed record TemplateTaskView
     /// <summary>Whether the person it is given to left the team or was deactivated.</summary>
     public required bool IsPersonGone { get; init; }
 
-    /// <summary>The view of <paramref name="task" />, whose assignee is loaded.</summary>
+    public required bool IsMilestone { get; init; }
+
+    /// <summary>How the task repeats; null for no Repeat.</summary>
+    public required RepeatPattern? Repeat { get; init; }
+
+    /// <summary>The custom fields it gives a value, those of projects the caller may not read left out.</summary>
+    public required IReadOnlyList<TaskFieldView> Fields { get; init; }
+
+    /// <summary>Its tags, by name, those only projects the caller may not read list left out.</summary>
+    public required IReadOnlyList<TagSummary> Tags { get; init; }
+
+    /// <summary>Its Followers, by name, deactivated ones too.</summary>
+    public required IReadOnlyList<PersonSummary> Followers { get; init; }
+
+    /// <summary>The projects besides the template's own that list the task and the caller may read, by name.</summary>
+    public required IReadOnlyList<TemplateProject> Projects { get; init; }
+
+    /// <summary>How many more projects list the task, which the caller may not read.</summary>
+    public required int PrivateProjectCount { get; init; }
+
+    public required IReadOnlyList<AttachmentView> Files { get; init; }
+
+    /// <summary>The subtasks of the template it waits on, by their <see cref="Id" />.</summary>
+    public required IReadOnlyList<TemplateTaskDependency> BlockedBy { get; init; }
+
+    /// <summary>The view of <paramref name="task" />, whose assignee, Followers, attachments and dependencies are loaded.</summary>
     public static TemplateTaskView From(TaskTemplateTask task, TemplateTaskReadout readout) => new()
     {
+        Id = task.Id,
         Depth = task.Depth,
         Name = task.Name,
         Description = readout.Description,
@@ -45,5 +77,14 @@ public sealed record TemplateTaskView
         PersonName = task.Assignee?.Name,
         TeamName = task.AssigneeTeam?.Name,
         IsPersonGone = readout.IsPersonGone,
+        IsMilestone = task.IsMilestone,
+        Repeat = task.Repeat?.Pattern,
+        Fields = readout.Fields,
+        Tags = readout.Tags,
+        Followers = PersonSummary.ByName(task.Followers.Select(follower => follower.Person)),
+        Projects = readout.Projects,
+        PrivateProjectCount = task.Projects.Count - readout.Projects.Count,
+        Files = AttachmentView.ListOf(task.Attachments, _ => false),
+        BlockedBy = task.BlockedBy.Select(link => new TemplateTaskDependency(link.BlockingTaskId, link.Type)).ToList(),
     };
 }

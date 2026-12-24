@@ -1,0 +1,53 @@
+@attribute [Route(TeamReportPage.ROUTE)]
+@inherits ReportScreenBase
+@using Hasana.Application.Reports
+@using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Reports
+@using Hasana.Server.Client.Reports
+@inject IReportService Reports
+@inject ITeamService TeamService
+@inject IStringLocalizer<Strings> Localizer
+
+@if (IsUnreadable)
+{
+    <RefusalAlert Refusal="Refusal"/>
+}
+else if (_teams.FirstOrDefault(item => item.Id == TeamId) is not { } team)
+{
+    <Loading Shape="LoadingShape.Rows" RowCount="3" HasHeading="true" TabCount="TeamHead.TAB_COUNT" HasToolbar="true"/>
+}
+else
+{
+    <PaneLayout>
+        <TeamHead Team="team" Teams="_teams" Selected="TeamView.Report"/>
+        <PageTitle>@Localizer["ReportOf", team.Name.Isolated()]</PageTitle>
+        <div class="report">
+            <ReportSheet Picked="Picked" Dates="Report?.Dates" Refusal="Refusal">
+                <ReportBody Report="Report!"/>
+            </ReportSheet>
+        </div>
+    </PaneLayout>
+}
+
+@code {
+    /// <summary>Where a team's Report lives.</summary>
+    public const string ROUTE = "/teams/{TeamId:long}/report";
+
+    private IReadOnlyList<TeamSummary> _teams = [];
+
+    /// <summary>The id of the team the Report is on.</summary>
+    [Parameter]
+    public long TeamId { get; set; }
+
+    protected override ReportSubject? Subject => new ReportSubject(ReportSubjectKind.Team, TeamId);
+
+    /// <summary>The address of a team's Report.</summary>
+    public static string PathOf(long teamId) => $"{TeamPage.RouteOf(teamId)}/report";
+
+    protected override async Task<WorkReport> ReadReportAsync(ReportPeriodQuery query, CancellationToken cancellationToken)
+    {
+        _teams = (await TeamService.GetTeamsAsync(cancellationToken)).Teams;
+        return await Reports.GetTeamAsync(TeamId, query, cancellationToken);
+    }
+}

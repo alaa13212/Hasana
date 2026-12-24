@@ -28,7 +28,7 @@
         <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
             <FormSection>
                 <RichTextField @ref="_editor" Id="comment-body" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]"
-                               IsSentByKeys="true" ImagePlace="Place" OnImageSent="KeepImageAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
+                               IsSentByKeys="true" ImagePlace="Place" OnImageSent="KeepImageAsync" CanMention="true" MentionTaskId="TaskId" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
             </FormSection>
         </RefusalForm>
         <div class="composer-files" @onmousedown:preventDefault>
@@ -66,7 +66,7 @@
     [Parameter, EditorRequired]
     public long TaskId { get; set; }
 
-    /// <summary>The id of the project whose tasks can be mentioned: one the person may read and that lists the task; null when they may read none.</summary>
+    /// <summary>The id of the project whose tasks come before others to mention: one the person may read and that lists the task; null when they may read none.</summary>
     [Parameter, EditorRequired]
     public long? ProjectId { get; set; }
 

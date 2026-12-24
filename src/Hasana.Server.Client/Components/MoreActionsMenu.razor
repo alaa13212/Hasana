@@ -1,29 +1,61 @@
 @using Hasana.Domain.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<DropdownMenu IsOpen="IsOpen" IsOpenChanged="IsOpenChanged" ButtonId="@($"{Id}-button")" ContentId="@($"{Id}-menu")" ButtonIcon="IconName.Dots" ButtonText="@Localizer["MoreActions"]"
-              AriaLabel="@(Name is { } name ? Localizer["MoreActionsFor", name.Isolated()] : Localizer["MoreActions"])" ContentClass="action-menu">
-    @ChildContent
-</DropdownMenu>
+<button id="@ButtonIdOf(Id)" type="button" class="btn btn-ghost btn-sm btn-square sheet-menu-button" popovertarget="@ContentIdOf(Id)" aria-expanded="@(IsOpen ? "true" : "false")"
+        aria-label="@(Name is { } named ? Localizer["MoreActionsFor", named.Isolated()] : Localizer["MoreActions"])" title="@Localizer["MoreActions"]" @onclick="() => FollowAsync(true)">
+    <Icon Name="IconName.Dots" Class="size-4"/>
+</button>
+<div @key="_closings" id="@ContentIdOf(Id)" class="dropdown-content action-menu sheet-menu" popover @onmenutoggle="args => FollowAsync(args.IsOpen)">
+    @if (IsOpen)
+    {
+        @if (Name is { } name)
+        {
+            <p class="sheet-menu-name"><UserText Text="@name"/></p>
+        }
+        @ChildContent
+    }
+</div>
 
 @code {
-    /// <summary>The element id the ids of the menu's button and content start with.</summary>
+    private bool _wasOpen;
+
+    /// <summary>How often the menu closed; a new number puts a closed menu in place of the one the browser shows.</summary>
+    private int _closings;
+
+    /// <summary>What the element ids of the menu's button and content start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>What the actions are done to, which the button's label names; null to leave it out.</summary>
+    /// <summary>What the actions are done to, which the button's label names and the sheet of a phone shows on top; null to leave it out.</summary>
     [Parameter]
     public string? Name { get; set; }
 
     /// <summary>Whether the menu shows its actions.</summary>
-    [Parameter]
+    [Parameter, EditorRequired]
     public bool IsOpen { get; set; }
 
     /// <summary>Runs with the new state when the person opens or closes the menu.</summary>
-    [Parameter]
+    [Parameter, EditorRequired]
     public EventCallback<bool> IsOpenChanged { get; set; }
 
     /// <summary>The actions, one button each.</summary>
-    [Parameter]
-    public RenderFragment? ChildContent { get; set; }
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    /// <summary>The element id of the button that opens the menu with <paramref name="id" />.</summary>
+    public static string ButtonIdOf(string id) => $"{id}-button";
+
+    /// <summary>The element id of what the menu with <paramref name="id" /> shows.</summary>
+    public static string ContentIdOf(string id) => $"{id}-menu";
+
+    protected override void OnParametersSet()
+    {
+        if (_wasOpen && !IsOpen)
+            _closings++;
+
+        _wasOpen = IsOpen;
+    }
+
+    /// <summary>Notes that the browser opened or closed the menu.</summary>
+    private Task FollowAsync(bool isOpen) => isOpen == IsOpen ? Task.CompletedTask : IsOpenChanged.InvokeAsync(isOpen);
 }

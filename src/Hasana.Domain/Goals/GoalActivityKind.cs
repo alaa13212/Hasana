@@ -26,4 +26,7 @@ public enum GoalActivityKind
 
     /// <summary>The weight of a connected item changed, from and to.</summary>
     ItemReweighted,
+
+    /// <summary>The way of measuring, the unit, the starting value or the target changed, from and to.</summary>
+    MeasureChanged,
 }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using Hasana.Application.Push;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Extensions;
 using Hasana.Server.Apis.Agents;
@@ -15,7 +16,7 @@ namespace Hasana.Server.Apis.SignIn;
 ///     <see cref="SessionRecheck.INTERVAL" />; an agent's call has its person, and no cookie. Outside a request, such as in
 ///     a background job, it is nobody's.
 /// </summary>
-internal sealed class CookieSession(IHttpContextAccessor accessor, TimeProvider clock) : ICurrentSession
+internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere push, TimeProvider clock) : ICurrentSession
 {
     private const string COOKIE_NAME = "hasana.session";
     private const string RECHECKED_AT_ITEM = "hasana.rechecked-at";
@@ -47,19 +48,24 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, TimeProvider 
         options.Events.OnRedirectToAccessDenied = context => RespondAsync(context, StatusCodes.Status403Forbidden);
     }
 
-    public Task StartAsync(SignedInPerson person, string? providerRefreshToken = null)
+    public async Task StartAsync(SignedInPerson person, string? providerRefreshToken = null)
     {
+        await push.EndForOthersAsync(person.Id, Http.RequestAborted);
         Claim id = new(ClaimTypes.NameIdentifier, person.Id.ToInvariantString());
         ClaimsPrincipal principal = new(new ClaimsIdentity([id], CookieAuthenticationDefaults.AuthenticationScheme));
         AuthenticationProperties properties = new() { IsPersistent = true };
         MarkRecheckedAt(properties, clock.GetUtcNow());
         HoldRefreshToken(properties, providerRefreshToken);
-        return Http.SignInAsync(principal, properties);
+        await Http.SignInAsync(principal, properties);
     }
 
     public async Task<string?> GetProviderRefreshTokenAsync() => (await Http.AuthenticateAsync()).Properties?.GetTokenValue(REFRESH_TOKEN_NAME);
 
-    public Task EndAsync() => Http.SignOutAsync();
+    public async Task EndAsync()
+    {
+        await push.EndAsync(Http.RequestAborted);
+        await Http.SignOutAsync();
+    }
 
     private static async Task ValidateAsync(CookieValidatePrincipalContext context)
     {

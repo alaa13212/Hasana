@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Names;
 using Hasana.Domain.Positions;
+using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Forms;
@@ -22,5 +23,15 @@ public sealed class FormOption : IWorkRecord, IPositioned
     /// <summary>Where the option stands in its question, counting from 1.</summary>
     public int Position { get; set; }
 
+    /// <summary>The id of the option of the question's Dropdown field that picking this one sets; null for a question that fills none.</summary>
+    public long? FieldOptionId { get; set; }
+
+    /// <summary>The id of the Tag picking the option puts on the task; null for none.</summary>
+    public long? TagId { get; set; }
+
     public FormQuestion Question { get; set; } = null!;
+
+    public CustomFieldOption? FieldOption { get; set; }
+
+    public Tag? Tag { get; set; }
 }

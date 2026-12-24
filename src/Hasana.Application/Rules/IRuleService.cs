@@ -7,8 +7,14 @@ namespace Hasana.Application.Rules;
 [RemoteService]
 public interface IRuleService
 {
-    /// <summary>The Rules of a project the caller may read, in the order they run, with the sections they may name.</summary>
+    /// <summary>The Rules of a project the caller may read, in the order they run, with what they name.</summary>
     Task<ProjectRules> GetRulesAsync(long projectId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Everything a Rule of the project may name, and what the Rule with <paramref name="ruleId" />, null for a new one, names already; refuses with
+    ///     <see cref="Refusal.RuleChangeNotAllowed" /> whoever may not change the project's Rules.
+    /// </summary>
+    Task<RuleChoices> GetRuleChoicesAsync(long projectId, long? ruleId, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Makes a Rule, last in its project's order and switched on, or changes one; answers its id. Refuses with <see cref="Refusal.IncompleteRule" /> one that

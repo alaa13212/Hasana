@@ -2,6 +2,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="section-heading">
+    @Handle
     <ExpandButton Id="@($"{Id}-fold")" IsExpanded="!IsFolded" AriaLabel="@Localizer["SectionTasks", Text.Isolated()]" OnClick="OnFold"/>
     <h2 class="section-title">
         @if (IsTyped)
@@ -42,6 +43,10 @@
     /// <summary>Runs when the person folds or unfolds the group.</summary>
     [Parameter, EditorRequired]
     public EventCallback OnFold { get; set; }
+
+    /// <summary>What drags the group, before its name; null for a group that stays in place.</summary>
+    [Parameter]
+    public RenderFragment? Handle { get; set; }
 
     /// <summary>What marks the group, right after its count; null for nothing.</summary>
     [Parameter]

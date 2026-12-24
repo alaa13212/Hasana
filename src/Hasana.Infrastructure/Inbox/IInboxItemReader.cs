@@ -1,0 +1,15 @@
+using Hasana.Application.Inbox;
+using Hasana.Domain.Inbox;
+using Hasana.Domain.Visibility;
+
+namespace Hasana.Infrastructure.Inbox;
+
+/// <summary>Reads and words the Inbox items a person may read.</summary>
+internal interface IInboxItemReader
+{
+    /// <summary>The items of the person of <paramref name="scope" /> about no task or tasks and projects they may read, comments that stand and Access requests for items not deleted, archived and snoozed ones too.</summary>
+    IQueryable<InboxItem> ReadableBy(ReadScope scope);
+
+    /// <summary>The items of <paramref name="items" />, in its order, worded in the page language, else the saved one of the person of <paramref name="scope" />.</summary>
+    Task<IReadOnlyList<InboxItemView>> ReadAsync(ReadScope scope, IQueryable<InboxItem> items, CancellationToken cancellationToken);
+}

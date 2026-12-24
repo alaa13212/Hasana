@@ -3,32 +3,109 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Rules;
 
-/// <summary>What starts a <see cref="Rule" />.</summary>
-/// <param name="SectionId">The section named when <paramref name="Choice" /> is <see cref="RuleTriggerChoice.Chosen" /> for a move; null when it was removed since.</param>
-/// <param name="Status">The status named when <paramref name="Choice" /> is <see cref="RuleTriggerChoice.Chosen" /> for a status.</param>
+/// <summary>What starts a <see cref="Rule" />. The section, person, team, field, option or Tag it names is null once that was removed.</summary>
+/// <param name="SectionId">The id of the section a move must reach.</param>
+/// <param name="Status">The status the task must get.</param>
 public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoice Choice, long? SectionId, WorkStatus? Status)
 {
+    /// <summary>What can happen to the value of a field or date, every one of them first.</summary>
+    public static readonly IReadOnlyList<RuleTriggerChoice> CHANGES = [RuleTriggerChoice.Any, RuleTriggerChoice.Set, RuleTriggerChoice.Changed, RuleTriggerChoice.Cleared];
+
+    /// <summary>The id of the person the task must be assigned to.</summary>
+    public long? PersonId { get; init; }
+
+    /// <summary>The id of the team the task must be assigned to, or in whose Intake it must land.</summary>
+    public long? TeamId { get; init; }
+
+    /// <summary>The id of the Custom field whose value must change.</summary>
+    public long? FieldId { get; init; }
+
+    /// <summary>The id of the option the field must get.</summary>
+    public long? OptionId { get; init; }
+
+    /// <summary>The id of the Tag the task must get or lose.</summary>
+    public long? TagId { get; init; }
+
+    /// <summary>The date that must change, or that <see cref="Day" /> is counted from.</summary>
+    public RuleDate? Date { get; init; }
+
+    /// <summary>The day the Rule starts on.</summary>
+    public RuleDay? Day { get; init; }
+
     /// <summary>Whether the trigger names what its choice needs and nothing else.</summary>
-    public bool IsComplete => Kind switch
-    {
-        RuleTriggerKind.AddedToProject => Choice == RuleTriggerChoice.Any && SectionId is null && Status is null,
-        RuleTriggerKind.MovedToSection => Choice is RuleTriggerChoice.Any or RuleTriggerChoice.Chosen && Status is null && SectionId.HasValue == (Choice == RuleTriggerChoice.Chosen),
-        RuleTriggerKind.StatusSet => Enum.IsDefined(Choice) && SectionId is null && Status.HasValue == (Choice == RuleTriggerChoice.Chosen) && (Status is not { } status || Enum.IsDefined(status)),
-        _ => false,
-    };
+    public bool IsComplete => NeededParts() is { } needed && needed == NamedParts() && HasKnownValues;
+
+    private bool HasKnownValues =>
+        (Status is not { } status || Enum.IsDefined(status)) && (Date is not { } date || Enum.IsDefined(date)) && (Day is not { } day || day.IsValid);
 
     /// <summary>Whether <paramref name="happening" />, in the Rule's project or to a task it lists, starts the Rule.</summary>
-    public bool IsMetBy(TaskHappening happening)
-    {
-        if (happening.Kind != Kind)
-            return false;
-
-        return Choice switch
+    public bool IsMetBy(TaskHappening happening) =>
+        happening.Kind == Kind && IsComplete && IsNamed(happening) && Choice switch
         {
-            RuleTriggerChoice.Any => true,
-            RuleTriggerChoice.Chosen => Kind == RuleTriggerKind.MovedToSection ? SectionId is not null && happening.SectionId == SectionId : Status is not null && happening.Status == Status,
+            RuleTriggerChoice.Any or RuleTriggerChoice.Chosen => true,
             RuleTriggerChoice.AnyCompleted => happening.Status is { } status && status.IsClosed(),
+            RuleTriggerChoice.Set or RuleTriggerChoice.Changed or RuleTriggerChoice.Cleared => happening.Change == Choice,
             _ => throw new InvalidOperationException($"No rule trigger choice {Choice}."),
         };
+
+    /// <summary>Whether everything the trigger names is what <paramref name="happening" /> was about.</summary>
+    private bool IsNamed(TaskHappening happening) =>
+        (SectionId is null || SectionId == happening.SectionId)
+        && (Status is null || Status == happening.Status)
+        && (PersonId is null || PersonId == happening.PersonId)
+        && (TeamId is null || TeamId == happening.TeamId)
+        && (FieldId is null || FieldId == happening.FieldId)
+        && (OptionId is null || OptionId == happening.OptionId)
+        && (TagId is null || TagId == happening.TagId)
+        && (Date is null || Date == happening.Date);
+
+    /// <summary>What the kind and choice need named; null for a choice the kind does not have.</summary>
+    private TriggerParts? NeededParts() => (Kind, Choice) switch
+    {
+        (RuleTriggerKind.AddedToProject, RuleTriggerChoice.Any) => TriggerParts.None,
+        (RuleTriggerKind.MovedToSection, RuleTriggerChoice.Any) => TriggerParts.None,
+        (RuleTriggerKind.MovedToSection, RuleTriggerChoice.Chosen) => TriggerParts.Section,
+        (RuleTriggerKind.StatusSet, RuleTriggerChoice.Any or RuleTriggerChoice.AnyCompleted) => TriggerParts.None,
+        (RuleTriggerKind.StatusSet, RuleTriggerChoice.Chosen) => TriggerParts.Status,
+        (RuleTriggerKind.AssignedToPerson, RuleTriggerChoice.Any) => TriggerParts.None,
+        (RuleTriggerKind.AssignedToPerson, RuleTriggerChoice.Chosen) => TriggerParts.Person,
+        (RuleTriggerKind.AssignedToTeam or RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Any) => TriggerParts.None,
+        (RuleTriggerKind.AssignedToTeam or RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Chosen) => TriggerParts.Team,
+        (RuleTriggerKind.FieldChanged, RuleTriggerChoice.Chosen) => TriggerParts.Field | TriggerParts.Option,
+        (RuleTriggerKind.FieldChanged, _) when CHANGES.Contains(Choice) => TriggerParts.Field,
+        (RuleTriggerKind.TagAdded or RuleTriggerKind.TagRemoved, RuleTriggerChoice.Any) => TriggerParts.None,
+        (RuleTriggerKind.TagAdded or RuleTriggerKind.TagRemoved, RuleTriggerChoice.Chosen) => TriggerParts.Tag,
+        (RuleTriggerKind.DateChanged, _) when CHANGES.Contains(Choice) => TriggerParts.Date,
+        (RuleTriggerKind.DateComing, RuleTriggerChoice.Any) => TriggerParts.Date | TriggerParts.Day,
+        _ => null,
+    };
+
+    private TriggerParts NamedParts() =>
+        PartIf(SectionId is not null, TriggerParts.Section)
+        | PartIf(Status is not null, TriggerParts.Status)
+        | PartIf(PersonId is not null, TriggerParts.Person)
+        | PartIf(TeamId is not null, TriggerParts.Team)
+        | PartIf(FieldId is not null, TriggerParts.Field)
+        | PartIf(OptionId is not null, TriggerParts.Option)
+        | PartIf(TagId is not null, TriggerParts.Tag)
+        | PartIf(Date is not null, TriggerParts.Date)
+        | PartIf(Day is not null, TriggerParts.Day);
+
+    private static TriggerParts PartIf(bool isNamed, TriggerParts part) => isNamed ? part : TriggerParts.None;
+
+    /// <summary>The things a trigger may name.</summary>
+    [Flags]
+    private enum TriggerParts
+    {
+        None = 0,
+        Section = 1,
+        Status = 2,
+        Person = 4,
+        Team = 8,
+        Field = 16,
+        Option = 32,
+        Tag = 64,
+        Date = 128,
+        Day = 256,
     }
 }

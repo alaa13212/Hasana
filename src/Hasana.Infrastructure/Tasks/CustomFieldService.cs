@@ -6,6 +6,7 @@ using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Forms;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
@@ -77,6 +78,7 @@ internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges change
             RefusalRules.Enforce(form);
             await FieldsOf(field.ProjectId).RequireFreeNameAsync(field, form.Name.Trim(), cancellationToken);
             field.Edit(form);
+            await CarryToFormsAsync(field, cancellationToken);
         }, cancellationToken);
 
     public async Task MoveCustomFieldAsync(MoveCustomFieldForm form, CancellationToken cancellationToken) =>
@@ -117,7 +119,11 @@ internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges change
                 db.TaskFieldValues.Remove(existing);
 
             if (!answer.IsEmpty)
-                db.TaskFieldValues.Add(new TaskFieldValue { TaskId = task.Id, CustomFieldId = field.Id, Text = answer.Text, Number = answer.Number, OptionId = answer.OptionId });
+            {
+                TaskFieldValue given = TaskFieldValue.From(field.Id, answer);
+                given.TaskId = task.Id;
+                db.TaskFieldValues.Add(given);
+            }
 
             if (ChangeOf(new FieldEdit(field, existing, answer)) is { } change)
                 activity.Record(task, change);
@@ -138,6 +144,16 @@ internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges change
     }
 
     private IQueryable<CustomField> FieldsOf(long projectId) => db.CustomFields.Where(field => field.ProjectId == projectId);
+
+    /// <summary>Has the single choices of Forms linked to a Dropdown, read with its options, offer what it offers now, as a new version of each Form.</summary>
+    private async Task CarryToFormsAsync(CustomField field, CancellationToken cancellationToken)
+    {
+        List<FormQuestion> linked = await db.FormQuestions.Include(question => question.Options).Include(question => question.Form)
+            .Where(question => question.CustomFieldId == field.Id && question.Kind == FormQuestionKind.SingleChoice)
+            .ToListAsync(cancellationToken);
+        foreach (Form form in linked.Where(question => question.FollowOptions(field)).Select(question => question.Form).ToHashSet())
+            form.Version++;
+    }
 
     /// <summary>Adds a new field at the end of its project's list.</summary>
     private async Task AddToListAsync(CustomField field, CancellationToken cancellationToken)

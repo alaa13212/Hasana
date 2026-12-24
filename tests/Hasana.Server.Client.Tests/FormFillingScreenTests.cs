@@ -30,9 +30,9 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
     [
         new FormQuestionView(1, FormQuestionKind.ShortText, FormAnswerPlace.Name, "What do you need?", "In a few words", IsRequired: true),
         new FormQuestionView(2, FormQuestionKind.Date, FormAnswerPlace.RequestedDate, "When do you need it?", string.Empty, IsRequired: true),
-        new FormQuestionView(3, FormQuestionKind.Heading, FormAnswerPlace.Description, "المقاسات", "بالمتر", IsRequired: false),
-        new FormQuestionView(4, FormQuestionKind.Number, FormAnswerPlace.Description, "How wide?", string.Empty, IsRequired: false),
-        new FormQuestionView(5, FormQuestionKind.LongText, FormAnswerPlace.Description, "Anything else?", string.Empty, IsRequired: true),
+        new FormQuestionView(3, FormQuestionKind.Heading, FormAnswerPlace.Unlinked, "المقاسات", "بالمتر", IsRequired: false),
+        new FormQuestionView(4, FormQuestionKind.Number, FormAnswerPlace.Unlinked, "How wide?", string.Empty, IsRequired: false),
+        new FormQuestionView(5, FormQuestionKind.LongText, FormAnswerPlace.Unlinked, "Anything else?", string.Empty, IsRequired: true),
     ]);
 
     private readonly StubBrowserElements _elements = new();
@@ -177,7 +177,7 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
             page.Find("#question-1").Change("A banner");
 
         Server.Answer<IFormService, OpenFormView>(service => service.GetOpenFormAsync(0, default),
-            BANNER_FORM with { Version = 2, Questions = [BANNER_FORM.Questions[0], new FormQuestionView(6, FormQuestionKind.ShortText, FormAnswerPlace.Description, "Which colour?", string.Empty, IsRequired: true)] });
+            BANNER_FORM with { Version = 2, Questions = [BANNER_FORM.Questions[0], new FormQuestionView(6, FormQuestionKind.ShortText, FormAnswerPlace.Unlinked, "Which colour?", string.Empty, IsRequired: true)] });
         Server.Refuse<IFormService, SentForm>(service => service.SendAsync(default!, default), Refusal.FormChanged);
 
         page.Find("#fill-form").Submit();

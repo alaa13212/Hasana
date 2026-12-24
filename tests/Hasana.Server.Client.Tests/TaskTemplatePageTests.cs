@@ -67,7 +67,7 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
 
         IRenderedComponent<TaskTemplatePage> page = ShowToReader();
 
-        Assert.Equal(["Cut the trailer", "Pick shots", "ترتيب اللقطات", "Mix sound"], page.FindAll(".template-task-view > bdi").Select(name => name.TextContent));
+        Assert.Equal(["Cut the trailer", "Pick shots", "ترتيب اللقطات", "Mix sound"], page.FindAll(".template-task-view > span > bdi").Select(name => name.TextContent));
         Assert.Equal("new", page.Find("#template-task .rich-text strong").TextContent);
         Assert.Empty(page.FindAll("#task-template-form, #save-template, #delete-template, #template-last-change"));
         AssertFitsAPhone(page);

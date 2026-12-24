@@ -1,12 +1,21 @@
 @using Hasana.Application.Comments
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Likes
+@using Hasana.Server.Client.Formatting
 @inject IStringLocalizer<Strings> Localizer
+@inject IFormatter Formatter
 
 <ActorAvatar Actor="Comment.Author"/>
 <div class="comment-block list-col-grow flex min-w-0 flex-col gap-0.5">
-    <p class="flex flex-wrap items-baseline gap-2 text-sm">
+    <div class="flex flex-wrap items-baseline gap-2 text-sm">
         <span class="font-medium"><UserText Text="@Comment.Author.Name"/></span>
         <RelativeTime At="Comment.CreatedAt"/>
-    </p>
+        @if (Comment.Likes is { } likes)
+        {
+            <LikeButton Id="@($"like-{IdPrefix}-{Comment.Id}")" Kind="LikedKind.Comment" ItemId="Comment.Id" Likes="likes"
+                        Label="@Localizer["LikeComment", Comment.Author.Name.Isolated(), Formatter.BrowserTime(Comment.CreatedAt)]" OnChanged="OnLiked"/>
+        }
+    </div>
     @if (Comment.IsDeleted)
     {
         <p id="@($"{IdPrefix}-deleted-{Comment.Id}")" class="text-muted">@Localizer["CommentDeleted"]</p>
@@ -38,6 +47,10 @@ else if (Comment.IsOwn)
     /// <summary>What shows under the comment's words while it is not deleted.</summary>
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Runs after the person gave or took back their like.</summary>
+    [Parameter]
+    public EventCallback OnLiked { get; set; }
 
     /// <summary>Runs with the comment's id when its author deletes it.</summary>
     [Parameter]

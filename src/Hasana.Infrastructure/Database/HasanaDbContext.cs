@@ -20,6 +20,8 @@ using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
+using Hasana.Domain.Push;
+using Hasana.Domain.Reports;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.SavedSearches;
@@ -109,6 +111,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
 
+    public DbSet<OpenedReport> OpenedReports => Set<OpenedReport>();
+
     public DbSet<HomePage> HomePages => Set<HomePage>();
 
     public DbSet<PlacedWidget> PlacedWidgets => Set<PlacedWidget>();
@@ -129,11 +133,23 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TaskTemplateTask> TaskTemplateTasks => Set<TaskTemplateTask>();
 
+    public DbSet<TemplateDependency> TemplateDependencies => Set<TemplateDependency>();
+
+    public DbSet<TemplateTaskField> TemplateTaskFields => Set<TemplateTaskField>();
+
+    public DbSet<TemplateTaskFollower> TemplateTaskFollowers => Set<TemplateTaskFollower>();
+
+    public DbSet<TemplateTaskProject> TemplateTaskProjects => Set<TemplateTaskProject>();
+
+    public DbSet<TemplateTaskTag> TemplateTaskTags => Set<TemplateTaskTag>();
+
     public DbSet<Goal> Goals => Set<Goal>();
 
     public DbSet<GoalActivity> GoalActivities => Set<GoalActivity>();
 
     public DbSet<GoalConnection> GoalConnections => Set<GoalConnection>();
+
+    public DbSet<GoalValue> GoalValues => Set<GoalValue>();
 
     public DbSet<GoalDescriptionRevision> GoalDescriptionRevisions => Set<GoalDescriptionRevision>();
 
@@ -154,6 +170,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<StatusUpdate> StatusUpdates => Set<StatusUpdate>();
 
     public DbSet<StatusUpdateComment> StatusUpdateComments => Set<StatusUpdateComment>();
+
+    public DbSet<StatusUpdateLike> StatusUpdateLikes => Set<StatusUpdateLike>();
 
     public DbSet<ProjectActivity> ProjectActivities => Set<ProjectActivity>();
 
@@ -177,9 +195,13 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<FormCondition> FormConditions => Set<FormCondition>();
 
+    public DbSet<FormNamePart> FormNameParts => Set<FormNamePart>();
+
     public DbSet<Rule> Rules => Set<Rule>();
 
     public DbSet<RuleAction> RuleActions => Set<RuleAction>();
+
+    public DbSet<RuleDateRun> RuleDateRuns => Set<RuleDateRun>();
 
     public DbSet<RuleProgress> RuleProgress => Set<RuleProgress>();
 
@@ -219,6 +241,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectTag> ProjectTags => Set<ProjectTag>();
 
+    public DbSet<FormerProjectTag> FormerProjectTags => Set<FormerProjectTag>();
+
     public DbSet<TaskFollower> TaskFollowers => Set<TaskFollower>();
 
     public DbSet<Dependency> Dependencies => Set<Dependency>();
@@ -252,6 +276,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<DescriptionRevision> DescriptionRevisions => Set<DescriptionRevision>();
 
     public DbSet<InboxItem> InboxItems => Set<InboxItem>();
+
+    public DbSet<PushDevice> PushDevices => Set<PushDevice>();
+
+    public DbSet<PushKeyPair> PushKeyPairs => Set<PushKeyPair>();
+
+    public DbSet<NoticeDelivery> NoticeDeliveries => Set<NoticeDelivery>();
 
     public DbSet<InboxItemReviewRound> InboxItemReviewRounds => Set<InboxItemReviewRound>();
 

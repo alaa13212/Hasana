@@ -1,0 +1,55 @@
+@using Hasana.Application.Projects
+@using Hasana.Application.TaskTemplates
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Names
+@inject ITaskTemplateService Templates
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<FormDialog Id="save-task-as-template" Title="@Localizer["SaveAsTemplate"]" SubmitText="@Localizer["SaveTemplate"]" ButtonIcon="IconName.Copy" ButtonClass="btn-ghost btn-sm justify-start" Model="_form"
+            OnOpening="StartAnswers" Send="SaveAsync" OnAccepted="() => _leftOut.TellAsync(_saved.LeftOut)">
+    <TextField Id="save-task-as-template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
+    @if (Homes.Count > 1)
+    {
+        <OptionField TValue="long" Id="save-task-as-template-project" Label="@Localizer["TaskProject"]" Items="Homes.Select(home => home.ProjectId).ToList()"
+                     ItemText="projectId => Homes.First(home => home.ProjectId == projectId).ProjectName" @bind-Value="_form.ProjectId"/>
+    }
+    <p id="save-task-as-template-hint" class="field-hint">@Localizer["SaveTaskAsTemplateHint"]</p>
+</FormDialog>
+<LeftOutDialog @ref="_leftOut" Id="save-left-out" Title="@Localizer["TemplateMadeInPart"]" OpenText="@Localizer["OpenTemplate"]" OnOpen="OpenSaved" OnClosed="OnDone"/>
+
+@code {
+    private readonly TaskAsTemplateForm _form = new();
+    private SavedTaskTemplate _saved = null!;
+    private LeftOutDialog _leftOut = null!;
+
+    /// <summary>The task to save as a template.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>The id of the project the task was opened from, which gets the template unless the person picks another; null when it was not opened from one.</summary>
+    [Parameter]
+    public long? OpenedFromProjectId { get; set; }
+
+    /// <summary>Runs once the person closes what was left out of the template.</summary>
+    [Parameter]
+    public EventCallback OnDone { get; set; }
+
+    private IReadOnlyList<TaskHomeView> Homes => HomesFor(Detail);
+
+    /// <summary>The projects of <paramref name="task" /> that the person may give a template of it.</summary>
+    public static IReadOnlyList<TaskHomeView> HomesFor(TaskDetail task) => task.Homes.Where(home => home.CanEdit).ToList();
+
+    protected override void OnInitialized() => StartAnswers();
+
+    private void StartAnswers()
+    {
+        _form.TaskId = Detail.Id;
+        _form.Name = Detail.Name.Length > DisplayName.MAX_LENGTH ? Detail.Name[..DisplayName.MAX_LENGTH] : Detail.Name;
+        _form.ProjectId = Homes.OrderBy(home => home.ProjectId != OpenedFromProjectId).ThenBy(home => home.ProjectId != Detail.ProjectId).First().ProjectId;
+    }
+
+    private async Task SaveAsync(TaskAsTemplateForm form) => _saved = await Templates.SaveTaskAsTemplateAsync(form, CancellationToken.None);
+
+    private void OpenSaved() => Navigation.NavigateTo(ProjectLink.TaskTemplatePathOf(_form.ProjectId, _saved.TemplateId));
+}

@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary>What the browser lets people drag, by mouse or touch: items in lists, columns or slots, Widgets, bars, dates and undated tasks on a Timeline, and lines from one bar to another.</summary>
+/// <summary>What the browser lets people drag, by mouse or touch: items in lists, columns or slots, Widgets, bars, dates and undated tasks on a Timeline, tasks on a Calendar view, and lines from one bar to another.</summary>
 public interface IBrowserDragging
 {
     /// <summary>
@@ -29,4 +29,10 @@ public interface IBrowserDragging
     ///     to <paramref name="gestures" />, and lets Enter and Space click the line that has focus.
     /// </summary>
     Task<IAsyncDisposable> EnableTimelineAsync(ElementReference timeline, TimelineGestures gestures);
+
+    /// <summary>
+    ///     Until the returned handle is disposed, lets the tasks of the calendar in <paramref name="calendar" /> and the undated ones beside it be dragged onto a day, leaving
+    ///     them where the page draws them, and tells <paramref name="gestures" /> of each step and of each page to turn.
+    /// </summary>
+    Task<IAsyncDisposable> EnableCalendarAsync(ElementReference calendar, CalendarGestures gestures);
 }

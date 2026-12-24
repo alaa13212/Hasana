@@ -40,6 +40,7 @@ internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPe
         foreach (AgentConnection connection in standing)
             connection.End(now);
 
+        await db.PushDevices.Where(device => device.PersonId == personId).ExecuteDeleteAsync(cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
 }

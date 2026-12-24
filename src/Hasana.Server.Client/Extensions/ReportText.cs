@@ -47,6 +47,9 @@ public static class ReportText
         : hours < HOURS_IN_DAY ? localizer.AmountInPhrase("DurationHours", hours)
         : localizer.AmountInPhrase("DurationDays", hours / HOURS_IN_DAY);
 
+    /// <summary><paramref name="days" /> days as they stand after a preposition.</summary>
+    public static string DaysInPhrase(this IStringLocalizer<Strings> localizer, double days) => localizer.AmountInPhrase("DurationDays", days);
+
     /// <summary><paramref name="days" /> working days, such as "1.5 working days".</summary>
     public static string WorkingDays(this IStringLocalizer<Strings> localizer, double days) => localizer.Amount("DurationWorkingDays", days);
 

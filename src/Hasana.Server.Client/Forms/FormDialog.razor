@@ -1,4 +1,5 @@
 @typeparam TModel where TModel : class
+@using Hasana.Application.Refusals
 @using Hasana.Server.Client.Browser
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
@@ -25,7 +26,7 @@
                 <h2 id="@TitleId" class="dialog-title">@Title</h2>
             </div>
             @Header
-            <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="Send" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" OnAccepted="AcceptedAsync">
+            <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="Send" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" OnAccepted="AcceptedAsync" OnRefused="OnRefused">
                 <FormSection>
                     @ChildContent
                 </FormSection>
@@ -78,6 +79,10 @@
     /// <summary>Runs once the server accepted the answers and the dialog closed.</summary>
     [Parameter]
     public EventCallback OnAccepted { get; set; }
+
+    /// <summary>Runs when the server refuses the form without naming answers, after the refusal shows.</summary>
+    [Parameter]
+    public EventCallback<Refusal> OnRefused { get; set; }
 
     /// <summary>Runs as its button opens the dialog, such as to read what the form offers.</summary>
     [Parameter]

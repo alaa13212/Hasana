@@ -14,15 +14,39 @@
             <div class="field-form">
                 <TextField Id="@LABEL_ID" Label="@Localizer[IsHeading ? "HeadingLabel" : "QuestionLabel"]" IsWrapping="true" InputClass="min-h-10" @bind-Value="Question.Label"/>
                 <TextField Id="@HELP_ID" Label="@Localizer[IsHeading ? "HeadingText" : "QuestionHelp"]" IsMultiline="true" @bind-Value="Question.HelpText"/>
-                @if (Question.Fills is FormAnswerPlace.Description or FormAnswerPlace.Attachments)
+                @if (Question.Fills is not (FormAnswerPlace.Name or FormAnswerPlace.RequestedDate))
                 {
                     <EnumField TEnum="FormQuestionKind" Id="question-kind" Label="@Localizer["QuestionKindLabel"]" Value="Question.Kind" ValueChanged="ChangeKind" ValueExpression="() => Question.Kind"/>
                 }
-                @if (Question.HasWordedOptions)
+                @if (HasFillsPicker)
+                {
+                    <FormAnswerFills Question="Question" Places="Places" ProjectId="ProjectId" OptionsId="@OPTIONS_ID" ReadPlaces="ReadPlaces" OnLinked="TellLinkedAsync"/>
+                }
+                @if (Question.HasOwnOptions)
                 {
                     <NameListField TItem="FormOptionForm" @key="Question.Kind" Id="@OPTIONS_ID" Legend="@Localizer["FieldOptions"]" AddText="@Localizer["AddFieldOption"]" RowLabel="OptionLabel"
                                    MaxLength="DisplayName.MAX_LENGTH" NameOf="option => option.Name" Rename="(option, name) => option with { Name = name }" NewItem="() => FormOptionForm.New()"
-                                   Value="Question.Options" ValueChanged="ChangeOptions" ValueExpression="() => Question.Options"/>
+                                   Value="Question.Options" ValueChanged="ChangeOptions" ValueExpression="() => Question.Options" RowEnd="TagPicker"/>
+                }
+                else if (Question.HasWordedOptions || TagPicker is not null)
+                {
+                    <fieldset class="fieldset">
+                        <legend class="fieldset-legend">@Localizer["FieldOptions"]</legend>
+                        <ol id="question-fixed-options" class="flex flex-col gap-2">
+                            @for (int place = 0; place < Question.Options.Count; place++)
+                            {
+                                <li class="flex items-center gap-2">
+                                    <span class="min-w-0 flex-1 wrap-anywhere"><UserText Text="@WordsOf(place)"/></span>
+                                    @TagPicker?.Invoke(place)
+                                </li>
+                            }
+                        </ol>
+                        @if (Question.HasWordedOptions && Places.FieldOf(Question) is { } field)
+                        {
+                            <p class="field-hint">@Localizer.WithUserText("OptionsOfField", field.Name)</p>
+                            <FieldMessages Id="@($"{OPTIONS_ID}-refusal")" Field="OptionsField"/>
+                        }
+                    </fieldset>
                 }
                 @if (Question.Kind == FormQuestionKind.Number)
                 {
@@ -45,10 +69,13 @@
             </div>
             @if (!IsHeading)
             {
-                <dl class="fact-list">
-                    <dt>@Localizer["QuestionFills"]</dt>
-                    <dd id="question-fills">@Localizer.Name(Question.Fills)</dd>
-                </dl>
+                @if (!HasFillsPicker)
+                {
+                    <dl class="fact-list">
+                        <dt>@Localizer["QuestionFills"]</dt>
+                        <dd id="question-fills">@Localizer.Name(Question.Fills)</dd>
+                    </dl>
+                }
                 @if (Question.Fills == FormAnswerPlace.Name)
                 {
                     <p id="question-always-required" class="field-hint">@Localizer["NameQuestionRequired"]</p>
@@ -143,6 +170,18 @@
     [Parameter, EditorRequired]
     public FormQuestionForm Question { get; set; } = null!;
 
+    /// <summary>What the project has for answers to fill.</summary>
+    [Parameter, EditorRequired]
+    public FormTaskPlaces Places { get; set; } = FormTaskPlaces.NONE;
+
+    /// <summary>The id of the project the Form belongs to.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>Reads again what the project has for answers to fill.</summary>
+    [Parameter, EditorRequired]
+    public Func<Task<FormTaskPlaces>> ReadPlaces { get; set; } = null!;
+
     /// <summary>Closes the settings.</summary>
     [Parameter, EditorRequired]
     public EventCallback OnClose { get; set; }
@@ -152,6 +191,13 @@
     public EventCallback OnChanged { get; set; }
 
     private bool IsHeading => Question.Kind == FormQuestionKind.Heading;
+
+    private bool HasFillsPicker => FormAnswerFills.IsOfferedFor(Question, Places);
+
+    /// <summary>What picks the Tag that the option at a place, counting from 0, adds; null when there is none to pick.</summary>
+    private RenderFragment<int>? TagPicker => Places.OffersTags(Question) ? PickerOfTag : null;
+
+    private FieldIdentifier OptionsField => new(Question, nameof(FormQuestionForm.Options));
 
     /// <summary>The questions this one may depend on.</summary>
     private IReadOnlyList<FormQuestionForm> Offers => Content.OffersFor(Question);
@@ -196,6 +242,7 @@
     private void ChangeKind(FormQuestionKind kind)
     {
         Question.TurnInto(kind);
+        Content.DropLostNameParts();
         _lost = _lost.Then(Content.DropLostConditions());
     }
 
@@ -203,6 +250,36 @@
     {
         Question.Options = options;
         _lost = _lost.Then(Content.DropLostConditions());
+    }
+
+    /// <summary>The words of the option at <paramref name="place" />, counting from 0.</summary>
+    private string WordsOf(int place) => Localizer.OptionNames(Question, [Question.Options[place].Key])[0];
+
+    private RenderFragment PickerOfTag(int place) =>
+        @<OptionPicker TValue="long?" Id="@($"{OPTIONS_ID}-{place.ToInvariantString()}-tag")" Class="select-sm option-tag" IsLabelHidden="true"
+                       Label="@Localizer["TagOfOption", WordsOf(place).Isolated()]"
+                       Items="[null, .. Places.Tags.Where(tag => tag.IsListed || tag.Id == Question.Options[place].TagId).Select(tag => (long?)tag.Id)]" ItemText="TagText"
+                       Value="Question.Options[place].TagId" ValueChanged="id => SetTag(place, id)"/>;
+
+    private string TagText(long? id)
+    {
+        if (Places.Tags.FirstOrDefault(item => item.Id == id) is not { } tag)
+            return Localizer["NoTagAdded"];
+
+        return tag.IsListed ? tag.Name : Localizer.OptionText(new OptionWords("TagOffList", tag.Name));
+    }
+
+    private void SetTag(int place, long? id)
+    {
+        Question.Options = Question.Options.Select((option, index) => index == place ? option with { TagId = id } : option).ToList();
+        EditContext.NotifyFieldChanged(OptionsField);
+    }
+
+    /// <summary>Lets go of the conditions on options the question lost by filling something else.</summary>
+    private Task TellLinkedAsync()
+    {
+        _lost = _lost.Then(Content.DropLostConditions());
+        return OnChanged.InvokeAsync();
     }
 
     /// <summary>Has the question show for the first option of the one with <paramref name="key" />, or always for null.</summary>

@@ -1,3 +1,4 @@
+@inherits ActingComponentBase
 @using System.Globalization
 @using Hasana.Application.Projects
 @using Hasana.Application.Tasks
@@ -5,9 +6,12 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Domain.Views
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.CalendarViews
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
+@inject IBrowserDragging Dragging
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 @if (Calendar is not { } calendar)
@@ -18,56 +22,78 @@
 
 <div class="view-toolbar calendar-tools">
     <div class="calendar-turn">
-        <ChevronButton AriaLabel="@Localizer[IsWeek ? "PreviousWeek" : "PreviousMonth"]" OnClick="() => MoveAsync(_place.Turn(-1, calendar.Today))"/>
-        <ChevronButton IsForward="true" AriaLabel="@Localizer[IsWeek ? "NextWeek" : "NextMonth"]" OnClick="() => MoveAsync(_place.Turn(1, calendar.Today))"/>
+        <span data-calendar-turn="-1"><ChevronButton AriaLabel="@Localizer[IsWeek ? "PreviousWeek" : "PreviousMonth"]" OnClick="() => TurnAsync(-1)"/></span>
+        <span data-calendar-turn="1"><ChevronButton IsForward="true" AriaLabel="@Localizer[IsWeek ? "NextWeek" : "NextMonth"]" OnClick="() => TurnAsync(1)"/></span>
     </div>
     <h2 id="calendar-heading" class="calendar-heading" aria-live="polite"><bdi>@Heading(calendar)</bdi></h2>
     <ActionButton Id="calendar-today" Class="btn-ghost btn-sm" Text="@Localizer["Today"]" OnClick="() => MoveAsync(new CalendarPlace(Span, calendar.Today))"/>
     <ChoiceChips TValue="CalendarSpan" Id="calendar-span" Class="is-segmented" Label="@Localizer["CalendarSpan"]" Items="SPANS" ItemText="Localizer.Name" IsPicked="span => span == Span"
                  ValueChanged="span => MoveAsync(new CalendarPlace(span, _place.Day))"/>
+    @if (_contents.Unscheduled.Count > 0)
+    {
+        <UnscheduledToggle PanelId="@UNSCHEDULED_ID" Count="_contents.Unscheduled.Count" @bind-IsOpen="_isUnscheduledOpen"/>
+    }
     @Tools
 </div>
-<div id="calendar" class="@($"calendar {(IsWeek ? "is-week" : null)}")" role="region" aria-label="@Localizer["ViewCalendar"]" tabindex="@(IsWeek ? 0 : null)">
-    <div class="calendar-names" aria-hidden="true">
-        @foreach (CalendarDay day in _weeks[0].Days)
+<div @ref="_main" class="timeline-main calendar-main">
+    <div id="calendar" class="@($"calendar {(IsWeek ? "is-week" : null)}")" role="region" aria-label="@Localizer["ViewCalendar"]" tabindex="@(IsWeek ? 0 : null)">
+        <div class="calendar-names" aria-hidden="true">
+            @foreach (CalendarDay day in _weeks[0].Days)
+            {
+                <span @key="day.Date.DayOfWeek" class="@($"calendar-day-name {(day.IsDayOff ? "is-off" : null)}")">@CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(day.Date.DayOfWeek)</span>
+            }
+        </div>
+        @foreach (CalendarWeek week in _weeks)
         {
-            <span @key="day.Date.DayOfWeek" class="@($"calendar-day-name {(day.IsDayOff ? "is-off" : null)}")">@CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(day.Date.DayOfWeek)</span>
+            string weekId = $"calendar-{week.First.ToIsoDate()}";
+            <section @key="week.First" id="@weekId" class="calendar-week" aria-label="@Localizer["WorkloadWeekOf", week.First.ToDayAndMonth(calendar.Today)]" style="@($"--lanes: {week.LaneCount.ToInvariantString()}")">
+                @foreach ((int index, CalendarDay day) in week.Days.Index())
+                {
+                    <i @key="@($"cell-{index}")" class="@($"calendar-cell {day.Class} {(_landing?.Covers(day.Date) == true ? "is-landing" : null)}")" aria-hidden="true" data-calendar-day="@day.Date.DayNumber.ToInvariantString()" style="@($"--day: {index.ToInvariantString()}")"></i>
+                    <div @key="@($"date-{index}")" class="@($"calendar-date {day.Class}")" style="@($"--day: {index.ToInvariantString()}")" aria-current="@(day.IsToday ? "date" : null)">
+                        <span class="calendar-number" aria-hidden="true" title="@(day.IsDayOff ? Localizer["NonWorkingDay"].Value : null)">@day.Date.Day.ToString(CultureInfo.CurrentCulture)</span>
+                        <span class="sr-only">@day.Date.ToWeekdayDayAndMonth()</span>
+                        @foreach (TimelineLine flag in day.Flags)
+                        {
+                            <CalendarFlag @key="flag.Id" Flag="flag"/>
+                        }
+                        @if (Detail.CanAddOwn)
+                        {
+                            <ActionButton Id="@AddIdOf(day.Date)" Class="btn-ghost btn-xs btn-square calendar-add" Text="+" Icon="IconName.Plus" AriaLabel="@Localizer["CalendarAddOn", day.Date.ToWeekdayDayAndMonth()]" OnClick="() => ToggleAdding(day.Date)"
+                                          aria-expanded="@(day.Date == _addingOn ? "true" : "false")"/>
+                        }
+                    </div>
+                }
+                <ul class="calendar-runs">
+                    @foreach (CalendarRun run in week.Runs)
+                    {
+                        <li @key="run.Task.Row.Id" class="@($"calendar-run {(run.Task.Row.Id == _landing?.Held.Row.Id ? "is-held" : null)}")" style="@run.Place">
+                            @TaskIn(new TaskPlace(run.Task, $"{weekId}-") { Class = run.Class })
+                        </li>
+                    }
+                </ul>
+                @foreach ((int index, CalendarDay day) in week.Days.Index().Where(day => day.Item.HiddenCount > 0))
+                {
+                    <button @key="@($"more-{index}")" id="@($"calendar-more-{day.Date.ToIsoDate()}")" type="button" class="calendar-more" style="@($"--day: {index.ToInvariantString()}")" commandfor="@DAY_DIALOG_ID" command="show-modal" @onclick="() => ListDayAsync(day.Date)">
+                        @Localizer["CalendarMore".PluralKey(day.HiddenCount), day.HiddenCount]
+                        <span class="sr-only">@day.Date.ToWeekdayDayAndMonth()</span>
+                    </button>
+                }
+                @foreach ((int index, CalendarDay day) in week.Days.Index().Where(day => day.Item.Date == _addingOn))
+                {
+                    <div @key="@($"add-{index}")" class="calendar-adding" style="@($"--day: {index.ToInvariantString()}")">
+                        <CalendarAdd Detail="Detail" Day="day.Date" IsAtWeekEnd="@(index > WorkingCalendar.DAYS_IN_WEEK / 2)" OnAdded="CloseAddedAsync" OnLeave="CloseAddingAsync"/>
+                    </div>
+                }
+            </section>
         }
     </div>
-    @foreach (CalendarWeek week in _weeks)
+    @if (_contents.Unscheduled.Count > 0 && _isUnscheduledOpen)
     {
-        string weekId = $"calendar-{week.First.ToIsoDate()}";
-        <section @key="week.First" id="@weekId" class="calendar-week" aria-label="@Localizer["WorkloadWeekOf", week.First.ToDayAndMonth(calendar.Today)]" style="@($"--lanes: {week.LaneCount.ToInvariantString()}")">
-            @foreach ((int index, CalendarDay day) in week.Days.Index())
-            {
-                <i @key="@($"cell-{index}")" class="@($"calendar-cell {day.Class}")" aria-hidden="true" style="@($"--day: {index.ToInvariantString()}")"></i>
-                <div @key="@($"date-{index}")" class="@($"calendar-date {day.Class}")" style="@($"--day: {index.ToInvariantString()}")" aria-current="@(day.IsToday ? "date" : null)">
-                    <span class="calendar-number" aria-hidden="true" title="@(day.IsDayOff ? Localizer["NonWorkingDay"].Value : null)">@day.Date.Day.ToString(CultureInfo.CurrentCulture)</span>
-                    <span class="sr-only">@day.Date.ToWeekdayDayAndMonth()</span>
-                    @foreach (TimelineLine flag in day.Flags)
-                    {
-                        <CalendarFlag @key="flag.Id" Flag="flag"/>
-                    }
-                </div>
-            }
-            <ul class="calendar-runs">
-                @foreach (CalendarRun run in week.Runs)
-                {
-                    <li @key="run.Task.Row.Id" class="calendar-run" style="@run.Place">
-                        @TaskIn(new TaskPlace(run.Task, $"{weekId}-") { Class = run.Class })
-                    </li>
-                }
-            </ul>
-            @foreach ((int index, CalendarDay day) in week.Days.Index().Where(day => day.Item.HiddenCount > 0))
-            {
-                <button @key="@($"more-{index}")" id="@($"calendar-more-{day.Date.ToIsoDate()}")" type="button" class="calendar-more" style="@($"--day: {index.ToInvariantString()}")" commandfor="@DAY_DIALOG_ID" command="show-modal" @onclick="() => ListDayAsync(day.Date)">
-                    @Localizer["CalendarMore".PluralKey(day.HiddenCount), day.HiddenCount]
-                    <span class="sr-only">@day.Date.ToWeekdayDayAndMonth()</span>
-                </button>
-            }
-        </section>
+        <TimelineUnscheduled Id="@UNSCHEDULED_ID" Tasks="_contents.Unscheduled" LandingId="_landing?.Held.Row.Id" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnOpenName="OnOpenName"/>
     }
 </div>
+<CalendarDragger @ref="_dragger" ProjectId="Detail.Id" Tasks="_contents.Tasks.Concat(_contents.Unscheduled)" @bind-Landing="_landing" OnChanged="OnChanged"/>
 <Modal Id="@DAY_DIALOG_ID" Title="@(_listed?.ToWeekdayDayAndMonth() ?? string.Empty)" HoldsUndo="_isListOpen" OnClosed="CloseListAsync">
     @if (_isListOpen)
     {
@@ -87,19 +113,26 @@
         <EmptyLine Text="@Localizer[IsFiltered ? "NothingMatchesFilter" : "CalendarDayEmpty"]"/>
     }
 </Modal>
-<CalendarPhone IsFiltered="IsFiltered" Weeks="_weeks" Day="_place.Day" Unscheduled="_unscheduled" TaskIdsInConflict="_taskIdsInConflict" OpenTaskId="OpenTaskId" OnPick="day => MoveAsync(new CalendarPlace(Span, day))" OnOpen="OnOpen"/>
+<CalendarPhone IsFiltered="IsFiltered" Weeks="_weeks" Day="_place.Day" Unscheduled="AgendaEntry.ListOf(_contents.Unscheduled)" TaskIdsInConflict="_taskIdsInConflict" OpenTaskId="OpenTaskId" OnPick="day => MoveAsync(new CalendarPlace(Span, day))" OnOpen="OnOpen"/>
 
 @code {
     private const string DAY_DIALOG_ID = "calendar-day-list";
+    private const string UNSCHEDULED_ID = "calendar-unscheduled";
 
     private static readonly IReadOnlyList<CalendarSpan> SPANS = Enum.GetValues<CalendarSpan>();
 
     private CalendarPlace _place;
     private IReadOnlyList<CalendarWeek> _weeks = [];
-    private IReadOnlyList<AgendaEntry> _unscheduled = [];
+    private CalendarContents _contents = null!;
     private IReadOnlySet<long> _taskIdsInConflict = new HashSet<long>();
     private DateOnly? _listed;
     private bool _isListOpen;
+    private bool _isUnscheduledOpen;
+    private bool _isDraggable;
+    private DateOnly? _addingOn;
+    private CalendarLanding? _landing;
+    private CalendarDragger? _dragger;
+    private ElementReference _main;
 
     /// <summary>The project whose dated tasks the calendar shows.</summary>
     [Parameter, EditorRequired]
@@ -163,12 +196,46 @@
             return;
 
         _place = new CalendarPlace(Span, Day ?? calendar.Today);
-        _weeks = new CalendarContents(_place, calendar).Of(Detail).LayOut();
-        _unscheduled = AgendaEntry.ListOf(new TimelineTasks(Detail).Unscheduled);
+        _contents = new CalendarContents(_place, calendar).Of(Detail);
+        _weeks = _contents.LayOut();
         _taskIdsInConflict = Detail.Dependencies.FindTaskIdsInConflict();
+        if (!Detail.CanAddOwn || !_weeks.SelectMany(week => week.Days).Any(day => day.Date == _addingOn))
+            _addingOn = null;
     }
 
+    /// <summary>Lets tasks be dragged to other days once the calendar is drawn.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_isDraggable || Calendar is null)
+            return;
+
+        _isDraggable = true;
+        DisposeWithComponent(await Dragging.EnableCalendarAsync(_main, new CalendarGestures(drag => _dragger?.DragAsync(drag) ?? Task.CompletedTask, TurnAsync)));
+    }
+
+    private static string AddIdOf(DateOnly day) => $"calendar-add-{day.ToIsoDate()}";
+
     private Task MoveAsync(CalendarPlace place) => OnMove.InvokeAsync(place);
+
+    /// <summary>Moves <paramref name="count" /> months or weeks on, or back when negative.</summary>
+    private Task TurnAsync(int count) => MoveAsync(_place.Turn(count, Calendar!.Today));
+
+    private void ToggleAdding(DateOnly day) => _addingOn = _addingOn == day ? null : day;
+
+    private async Task CloseAddingAsync()
+    {
+        if (_addingOn is not { } day)
+            return;
+
+        _addingOn = null;
+        await Elements.FocusAsync(AddIdOf(day));
+    }
+
+    private async Task CloseAddedAsync()
+    {
+        await CloseAddingAsync();
+        await OnChanged.InvokeAsync();
+    }
 
     private Task ListDayAsync(DateOnly day)
     {

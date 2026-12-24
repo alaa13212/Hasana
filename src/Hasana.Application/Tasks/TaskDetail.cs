@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
+using Hasana.Application.Likes;
 using Hasana.Application.People;
 using Hasana.Application.Reviews;
 using Hasana.Application.Sections;
@@ -63,6 +64,9 @@ public sealed record TaskDetail(
     bool IsMilestone = false,
     bool CanMarkMilestone = false)
 {
+    /// <summary>The Likes of the task.</summary>
+    public LikesView Likes { get; init; } = LikesView.NONE;
+
     /// <summary>Every subtask, in the order the sections list them.</summary>
     [JsonIgnore]
     public IReadOnlyList<TaskRow> Subtasks => SubtaskSections.SelectMany(section => section.Tasks).ToList();

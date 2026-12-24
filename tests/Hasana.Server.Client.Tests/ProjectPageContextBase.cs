@@ -17,7 +17,7 @@ public abstract class ProjectPageContextBase : LocalisedContextBase
     /// <summary>The person the project's activity names.</summary>
     private protected static readonly PersonSummary MONA = new(8, "Mona Al-Saud", "mona@alnoor.example");
 
-    /// <summary>The offers to undo a change made since <see cref="ShowTimelineKeepingOffers" /> opened the page.</summary>
+    /// <summary>The offers to undo a change made since <see cref="ShowKeepingOffers" /> opened the page.</summary>
     private protected List<UndoOffer> Offers { get; } = [];
 
     protected ProjectPageContextBase()
@@ -33,10 +33,13 @@ public abstract class ProjectPageContextBase : LocalisedContextBase
         Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
 
     /// <summary>Opens the project's Timeline and keeps each offer to undo a change made there.</summary>
-    private protected IRenderedComponent<ProjectPage> ShowTimelineKeepingOffers()
+    private protected IRenderedComponent<ProjectPage> ShowTimelineKeepingOffers() => ShowKeepingOffers(ProjectLink.TimelinePathOf(DefaultServerAnswers.LAUNCH));
+
+    /// <summary>Opens the page at <paramref name="path" /> and keeps each offer to undo a change made there.</summary>
+    private protected IRenderedComponent<ProjectPage> ShowKeepingOffers(string path)
     {
         Services.GetRequiredService<IUndoOffers>().Offered += KeepOffer;
-        Services.GetRequiredService<NavigationManager>().NavigateTo(ProjectLink.TimelinePathOf(DefaultServerAnswers.LAUNCH));
+        Services.GetRequiredService<NavigationManager>().NavigateTo(path);
         return Show();
     }
 

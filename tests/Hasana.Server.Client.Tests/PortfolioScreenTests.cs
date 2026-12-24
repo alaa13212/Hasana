@@ -363,9 +363,9 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Workload")]
-    [InlineData("ar", "عبء العمل")]
-    public void A_reader_opens_the_portfolios_Workload_from_its_page(string code, string label)
+    [InlineData("en", "Workload", "Report")]
+    [InlineData("ar", "عبء العمل", "التقرير")]
+    public void A_reader_opens_the_portfolios_Workload_and_its_Report_beside_it_from_its_page(string code, string label, string report)
     {
         UseLanguage(code);
         AnswerPortfolio(DefaultServerAnswers.ROADMAP_DETAIL with { CanEdit = false });
@@ -374,6 +374,7 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
 
         page.WaitForAssertion(() => Assert.Equal(label, page.Find("#portfolio-workload").TextContent.Trim()));
         Assert.Equal(WorkloadPage.PortfolioPathOf(DefaultServerAnswers.ROADMAP), page.Find("#portfolio-workload").GetAttribute("href"));
+        Assert.Equal((report, $"/portfolios/{DefaultServerAnswers.ROADMAP}/report"), (page.Find("#portfolio-workload + #portfolio-report").TextContent.Trim(), page.Find("#portfolio-report").GetAttribute("href")));
     }
 
     private void AnswerNested()

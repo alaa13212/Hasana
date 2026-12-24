@@ -1,0 +1,79 @@
+@inherits DroppingComponentBase
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Views
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.CalendarViews
+@using Hasana.Server.Client.Timelines
+@using Hasana.Server.Client.Undo
+@inject IUndoableDates UndoableDates
+
+@if (Landing is { IsHeld: true } carried)
+{
+    <TimelineCarried Name="@carried.Held.Row.Name" Dates="carried.Moved?.Dates"/>
+}
+<TimelineNote @ref="_note"/>
+@if (Refusal is not null)
+{
+    <div class="timeline-refusal"><RefusalAlert Refusal="Refusal" OnClose="ForgetRefusal"/></div>
+}
+
+@code {
+    private TimelineNote? _note;
+
+    protected override ViewLayout Layout => ViewLayout.Calendar;
+
+    /// <summary>The id of the project whose Calendar view tasks are dragged on.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>The tasks there are to drag, dated or not.</summary>
+    [Parameter, EditorRequired]
+    public IEnumerable<TimelineTask> Tasks { get; set; } = [];
+
+    /// <summary>The task on its way to another day, which the pointer carries or whose dates are being saved; null for none.</summary>
+    [Parameter]
+    public CalendarLanding? Landing { get; set; }
+
+    /// <summary>Runs with the task as it comes to another day, and with null once it is on its way no more.</summary>
+    [Parameter]
+    public EventCallback<CalendarLanding?> LandingChanged { get; set; }
+
+    /// <summary>Marks the days <paramref name="drag" /> brings its task to, saves them once it is dropped there, and says why a task stays still.</summary>
+    public async Task DragAsync(CalendarDrag drag)
+    {
+        _note?.Hide();
+        if (HeldBy(drag) is not { } held)
+        {
+            await LandingChanged.InvokeAsync(null);
+            return;
+        }
+
+        CalendarLanding landing = new(held, drag.Day is { } day ? held.MovedOnto(day, drag.HeldDay) : null, drag.Stage == TimelineDragStage.Moved);
+        ChangeDatesForm? change = drag.Stage == TimelineDragStage.Dropped ? landing.Moved?.ChangeFrom(held.Row) : null;
+        await LandingChanged.InvokeAsync(landing.IsHeld || change is not null ? landing : null);
+        if (change is not null)
+            await LandAsync(landing, change, drag.Point);
+        else if (drag.Stage == TimelineDragStage.Refused)
+            _note?.ShowWhyStill(held, drag.Point);
+    }
+
+    /// <summary>The task of <paramref name="drag" /> as the drag took hold of it, whatever became of it since, or as it is now when it stays still; null when it is gone.</summary>
+    private TimelineTask? HeldBy(CalendarDrag drag) =>
+        drag.Stage != TimelineDragStage.Refused && Landing is { IsHeld: true } landing && landing.Held.Row.Id == drag.TaskId ? landing.Held : Tasks.FirstOrDefault(task => task.Row.Id == drag.TaskId);
+
+    /// <summary>Saves the dates of <paramref name="landing" />, which stays marked until the calendar shows them.</summary>
+    private async Task LandAsync(CalendarLanding landing, ChangeDatesForm change, TimelinePoint at)
+    {
+        change.Seen = new SeenDates(landing.Held.Row);
+        try
+        {
+            if (!await TrySaveAsync(ProjectId, () => UndoableDates.ChangeAsync(landing.Held.Row.Name, change)))
+                _note?.ShowNotSaved(at);
+        }
+        finally
+        {
+            if (ReferenceEquals(Landing, landing))
+                await LandingChanged.InvokeAsync(null);
+        }
+    }
+}

@@ -30,7 +30,7 @@ public sealed class RuleScreenTests : LocalisedContextBase
     private static readonly RuleView STARTING = new(STARTS, "Start", IsOn: false, new RuleTrigger(RuleTriggerKind.AddedToProject, RuleTriggerChoice.Any, null, null),
         [new RuleEffect(RuleActionKind.MoveToSection, null, null)]);
 
-    private static readonly ProjectRules RULES = new(DefaultServerAnswers.LAUNCH, "Launch", CanChange: true, IsPaused: false, SECTIONS, [CLOSING, STARTING]);
+    private static readonly ProjectRules RULES = new(DefaultServerAnswers.LAUNCH, "Launch", CanChange: true, IsPaused: false, RuleChoices.NONE with { Sections = SECTIONS }, [CLOSING, STARTING]);
 
     private readonly StubBrowserElements _elements = new();
     private readonly StubBrowserDragging _dragging = new();
@@ -275,7 +275,11 @@ public sealed class RuleScreenTests : LocalisedContextBase
         page.Find("#rule-pane select").Change((offered.IndexOf(status) + 1).ToString());
     }
 
-    private void Answer(ProjectRules rules) => Server.Answer<IRuleService, ProjectRules>(service => service.GetRulesAsync(0, default), rules);
+    private void Answer(ProjectRules rules)
+    {
+        Server.Answer<IRuleService, ProjectRules>(service => service.GetRulesAsync(0, default), rules);
+        Server.Answer<IRuleService, RuleChoices>(service => service.GetRuleChoicesAsync(0, null, default), rules.Choices);
+    }
 
     private IReadOnlyList<RuleForm> Saved() => Server.Sent<IRuleService, RuleForm>(service => service.SaveRuleAsync(default!, default));
 

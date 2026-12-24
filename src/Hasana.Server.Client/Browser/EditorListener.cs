@@ -2,9 +2,24 @@ using Microsoft.JSInterop;
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary>What <c>js/editing.js</c> calls when a person starts or stops writing in the plain text box.</summary>
-internal sealed class EditorListener(Func<PlainTextReason?, Task> explain)
+/// <summary>What <c>js/editing.js</c> and <c>js/typed.js</c> call as a person writes.</summary>
+internal sealed class EditorListener(EditorSettings settings)
 {
     [JSInvokable]
-    public Task PlainAsync(string? reason) => explain(reason is null ? null : Enum.Parse<PlainTextReason>(reason, ignoreCase: true));
+    public Task PlainAsync(string? reason) => settings.Explain(reason is null ? null : Enum.Parse<PlainTextReason>(reason, ignoreCase: true));
+
+    [JSInvokable]
+    public Task TypedAsync(string? typed) => settings.Typed(typed);
+
+    [JSInvokable]
+    public Task MenuKeyAsync(string key) => settings.MenuKeyPressed(key);
+
+    [JSInvokable]
+    public Task LinkPressedAsync(LinkText? link) => settings.LinkPressed(link);
+
+    [JSInvokable]
+    public Task<string?> MentionPressedAsync(string address) => settings.MentionPressed(address);
+
+    [JSInvokable]
+    public Task<LinkText?> AddressPastedAsync(string address) => settings.AddressPasted(address);
 }

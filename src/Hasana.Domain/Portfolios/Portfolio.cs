@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Import;
 using Hasana.Domain.Names;
+using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 using Hasana.Domain.Visibility;
@@ -10,7 +11,7 @@ namespace Hasana.Domain.Portfolios;
 /// <summary>A named collection of projects and other portfolios owned by one team, which grants nothing on what it lists.</summary>
 [Index(nameof(TeamId))]
 [Index(nameof(ImportLoadId), nameof(AsanaGid))]
-public sealed class Portfolio : INamed, IImported
+public sealed class Portfolio : INamed, IImported, ISearchable
 {
     private static readonly PortfolioColumn[] DEFAULT_COLUMNS =
         [PortfolioColumn.OwningTeam, PortfolioColumn.ProjectOwner, PortfolioColumn.MilestoneProgress, PortfolioColumn.LateTasks, PortfolioColumn.LastStatusUpdate];
@@ -29,6 +30,9 @@ public sealed class Portfolio : INamed, IImported
 
     /// <summary>The columns the portfolio's table shows, in the order of <see cref="PortfolioColumn" />.</summary>
     public PortfolioColumn[] Columns { get; private set; } = DEFAULT_COLUMNS;
+
+    /// <summary>The folded text of the row that search looks in.</summary>
+    public string SearchText { get; set; } = string.Empty;
 
     public long? ImportLoadId { get; set; }
 
@@ -56,4 +60,7 @@ public sealed class Portfolio : INamed, IImported
         IEnumerable<PortfolioColumn> others = Columns.Where(shown => shown != column);
         Columns = (isShown ? others.Append(column) : others).Order().ToArray();
     }
+
+    /// <summary>Folds the name into <see cref="SearchText" />.</summary>
+    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);
 }

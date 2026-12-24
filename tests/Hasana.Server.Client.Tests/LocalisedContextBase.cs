@@ -37,6 +37,9 @@ public abstract partial class LocalisedContextBase : BunitContext
     /// <summary>The browser's side of branding in this test.</summary>
     private protected StubBrowserBranding Branding { get; } = new();
 
+    /// <summary>The browser's side of push in this test, unsupported unless the test says otherwise.</summary>
+    private protected StubBrowserPush Push { get; } = new();
+
     /// <summary>Starts in the default language, because a previous test's <see cref="UseLanguage" /> would otherwise stay on the thread it ran on.</summary>
     protected LocalisedContextBase()
     {
@@ -48,6 +51,7 @@ public abstract partial class LocalisedContextBase : BunitContext
         Services.AddSingleton<IChangeFeed, StubChangeFeed>();
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Services.AddSingleton<IBrowserBranding>(Branding);
+        Services.AddSingleton<IBrowserPush>(Push);
         Services.AddSingleton<IBrowserShortcuts>(new StubBrowserShortcuts());
         DefaultServerAnswers.Configure(Server);
         JSInterop.Mode = JSRuntimeMode.Loose;

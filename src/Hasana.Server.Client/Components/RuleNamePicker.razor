@@ -1,0 +1,51 @@
+@using Hasana.Application.Extensions
+@using Hasana.Domain
+@using Hasana.Domain.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="assignee-field">
+    <span class="label">@Label</span>
+    <PropertyPicker TValue="long?" Id="@Id" Class="assignee-field-picker" Label="@Label" ButtonLabel="@Localizer["RulePickerNamed", Label.Isolated(), TextOf(Value).Isolated()]" Items="Items" ItemText="TextOf"
+                    SearchLabel="@SearchLabel" EmptyText="@EmptyText" Value="Value" ValueChanged="ValueChanged"/>
+</div>
+
+@code {
+    /// <summary>The button's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What sort of thing is picked.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>What the box that narrows the names asks for.</summary>
+    [Parameter, EditorRequired]
+    public string SearchLabel { get; set; } = string.Empty;
+
+    /// <summary>The words that ask for one while none is picked.</summary>
+    [Parameter, EditorRequired]
+    public string ChooseText { get; set; } = string.Empty;
+
+    /// <summary>What the open list says when there is nothing to pick.</summary>
+    [Parameter]
+    public string? EmptyText { get; set; }
+
+    /// <summary>The words for a pick that is not among <see cref="Names" />; that it is private when null.</summary>
+    [Parameter]
+    public string? UnnamedText { get; set; }
+
+    /// <summary>What can be picked, in the order it is listed.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<INamed> Names { get; set; } = [];
+
+    /// <summary>The id of what is picked; null for nothing yet.</summary>
+    [Parameter]
+    public long? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<long?> ValueChanged { get; set; }
+
+    private IReadOnlyList<long?> Items => Names.Select(named => (long?)named.Id).ToList();
+
+    private string TextOf(long? id) => id is null ? ChooseText : Names.NameOf(id) ?? UnnamedText ?? Localizer["RulePrivateChoice"];
+}

@@ -10,6 +10,6 @@ public static class FieldAnswerExtensions
     public static string? ReadAs(this IFieldAnswer answer, IEnumerable<INamed> options, CultureInfo culture) =>
         answer.Text ?? answer.Number?.ToString(culture) ?? options.NameOf(answer.OptionId);
 
-    /// <summary>The name of the option with <paramref name="optionId" />; null when there is none.</summary>
-    public static string? NameOf(this IEnumerable<INamed> options, long? optionId) => options.FirstOrDefault(option => option.Id == optionId)?.Name;
+    /// <summary>The name of the one of <paramref name="items" /> with <paramref name="id" />; null when there is none.</summary>
+    public static string? NameOf(this IEnumerable<INamed> items, long? id) => items.FirstOrDefault(item => item.Id == id)?.Name;
 }

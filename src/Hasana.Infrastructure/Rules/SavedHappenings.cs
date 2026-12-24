@@ -1,0 +1,115 @@
+using Hasana.Domain.Extensions;
+using Hasana.Domain.Rules;
+using Hasana.Domain.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+
+namespace Hasana.Infrastructure.Rules;
+
+/// <summary>Reads what the changes a save is about to write do to tasks. A change of a task itself that undoes an earlier one is left out.</summary>
+internal static class SavedHappenings
+{
+    public static IEnumerable<NotedHappening> Read(ChangeTracker tracker) =>
+        tracker.Entries<TaskHome>().SelectMany(OfHome)
+            .Concat(OfTasks(tracker))
+            .Concat(OfFields(tracker))
+            .Concat(OfTags(tracker))
+            .ToList();
+
+    private static IEnumerable<NotedHappening> OfHome(EntityEntry<TaskHome> home)
+    {
+        TaskHome place = home.Entity;
+        if (home.State == EntityState.Added)
+            yield return new NotedHappening(() => place.TaskId, new TaskHappening(RuleTriggerKind.AddedToProject, place.ProjectId));
+
+        bool isMoved = home.State == EntityState.Added || home.State == EntityState.Modified && home.Property(item => item.SectionId).IsModified;
+        if (isMoved && place.SectionId is { } sectionId)
+            yield return new NotedHappening(() => place.TaskId, new TaskHappening(RuleTriggerKind.MovedToSection, place.ProjectId, sectionId));
+    }
+
+    private static IEnumerable<NotedHappening> OfTasks(ChangeTracker tracker)
+    {
+        HashSet<long> undone = tracker.Entries<UndoableChangeBase>().Where(entry => entry.State == EntityState.Deleted).Select(entry => entry.Entity.TaskId).ToHashSet();
+        return tracker.Entries<TaskItem>()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified && !undone.Contains(entry.Entity.Id))
+            .SelectMany(entry => OfTask(entry).Select(happening => new NotedHappening(() => entry.Entity.Id, happening)));
+    }
+
+    private static IEnumerable<TaskHappening> OfTask(EntityEntry<TaskItem> entry)
+    {
+        TaskItem task = entry.Entity;
+        TaskItem? before = entry.State == EntityState.Added ? null : (TaskItem)entry.OriginalValues.ToObject();
+        if (before is not null && entry.Property(item => item.Status).IsModified)
+            yield return new TaskHappening(RuleTriggerKind.StatusSet, Status: task.Status);
+
+        if (task.AssigneeId is { } personId && personId != before?.AssigneeId)
+            yield return new TaskHappening(RuleTriggerKind.AssignedToPerson) { PersonId = personId };
+
+        if (task.AssigneeTeamId is { } teamId)
+        {
+            bool isOtherTeam = teamId != before?.AssigneeTeamId;
+            if (isOtherTeam)
+                yield return new TaskHappening(RuleTriggerKind.AssignedToTeam) { TeamId = teamId };
+
+            if (task.IsInIntake && (isOtherTeam || before is not { IsInIntake: true }))
+                yield return new TaskHappening(RuleTriggerKind.LandedInIntake) { TeamId = teamId };
+        }
+
+        foreach (RuleDate date in Enum.GetValues<RuleDate>())
+        {
+            if (ChangeOf(before is null ? null : date.Of(before), date.Of(task)) is { } change)
+                yield return new TaskHappening(RuleTriggerKind.DateChanged) { Date = date, Change = change };
+        }
+    }
+
+    private static IEnumerable<NotedHappening> OfFields(ChangeTracker tracker)
+    {
+        List<EntityEntry<TaskFieldValue>> values = tracker.Entries<TaskFieldValue>().ToList();
+        Dictionary<(long TaskId, long FieldId), TaskFieldValue> replaced = values.Where(entry => entry.State == EntityState.Deleted)
+            .ToDictionary(entry => (entry.Entity.TaskId, entry.Entity.CustomFieldId), entry => entry.Entity);
+        foreach (EntityEntry<TaskFieldValue> entry in values)
+        {
+            TaskFieldValue value = entry.Entity;
+            if (entry.State == EntityState.Added)
+            {
+                replaced.Remove((value.TaskId, value.CustomFieldId), out TaskFieldValue? before);
+                if (ChangeOf(AnswerIn(before), AnswerIn(value)) is { } change)
+                    yield return OfField(value, change);
+            }
+        }
+
+        foreach (TaskFieldValue cleared in replaced.Values)
+            yield return OfField(cleared, RuleTriggerChoice.Cleared);
+    }
+
+    private static NotedHappening OfField(TaskFieldValue value, RuleTriggerChoice change) =>
+        new(() => value.TaskId, new TaskHappening(RuleTriggerKind.FieldChanged)
+        {
+            FieldId = value.CustomFieldId,
+            OptionId = change == RuleTriggerChoice.Cleared ? null : value.OptionId,
+            Change = change,
+        });
+
+    private static FieldAnswer? AnswerIn(TaskFieldValue? value) => value is null ? null : new FieldAnswer(value.Text, value.Number, value.OptionId);
+
+    private static IEnumerable<NotedHappening> OfTags(ChangeTracker tracker)
+    {
+        ILookup<EntityState, TaskTag> tags = tracker.Entries<TaskTag>().ToLookup(entry => entry.State, entry => entry.Entity);
+        return OfTags(tags[EntityState.Added].ExceptBy(tags[EntityState.Deleted].Select(KeyOf), KeyOf), RuleTriggerKind.TagAdded)
+            .Concat(OfTags(tags[EntityState.Deleted].ExceptBy(tags[EntityState.Added].Select(KeyOf), KeyOf), RuleTriggerKind.TagRemoved));
+    }
+
+    private static IEnumerable<NotedHappening> OfTags(IEnumerable<TaskTag> tags, RuleTriggerKind kind) =>
+        tags.Select(tag => new NotedHappening(() => tag.TaskId, new TaskHappening(kind) { TagId = tag.TagId }));
+
+    private static (long TaskId, long TagId) KeyOf(TaskTag tag) => (tag.TaskId, tag.TagId);
+
+    /// <summary>What happened to a value that was <paramref name="before" /> and is <paramref name="now" />, either null for none; null when it stayed.</summary>
+    private static RuleTriggerChoice? ChangeOf<T>(T? before, T? now) where T : struct => (before, now) switch
+    {
+        (null, null) => null,
+        (null, _) => RuleTriggerChoice.Set,
+        (_, null) => RuleTriggerChoice.Cleared,
+        _ => before.Equals(now) ? null : RuleTriggerChoice.Changed,
+    };
+}

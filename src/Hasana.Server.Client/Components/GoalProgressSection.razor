@@ -1,0 +1,167 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Goals
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Goals
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Reports
+@inject IGoalProgressService ProgressService
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Goal.CanEdit || Measure.IsMeasured || Progress.EarlierValues.Count > 0)
+{
+    <PageSection Id="goal-progress" Heading="@Localizer["GoalProgress"]" Class="@Class">
+        <Actions>
+            @if (Goal.CanEdit)
+            {
+                <FormDialog Id="@MEASURE_DIALOG" Title="@Localizer["ChangeGoalMeasure"]" ButtonIcon="IconName.Pencil" Model="_measure" Send="SetMeasureAsync" OnOpening="FillMeasure" OnAccepted="OnChanged"
+                            OnRefused="ShowMeasureAsync">
+                    <ChoiceChips TValue="GoalMeasureKind" Id="goal-measure-kind" Label="@Localizer["GoalMeasureKindLabel"]" Items="KINDS" ItemText="Localizer.Name" IsPicked="kind => kind == _measure.Kind"
+                                 ValueChanged="PickKind"/>
+                    @if (_measure.IsNumber)
+                    {
+                        <TextField Id="goal-unit" Label="@Localizer["GoalUnit"]" MaxLength="GoalMeasure.MAX_UNIT_LENGTH" Hint="@Localizer["GoalUnitHint"]" @bind-Value="_measure.Unit"/>
+                    }
+                    @if (_measure.IsMeasured)
+                    {
+                        <NumberField TValue="decimal?" Id="goal-start" Label="@Localizer.FieldName("GoalStartValue", Picked.AmountOf(0))" IsWhole="false" CanTakeArabicDigits="true" @bind-Value="_measure.Start"/>
+                        <NumberField TValue="decimal?" Id="goal-target" Label="@Localizer.FieldName("GoalTargetValue", Picked.AmountOf(0))" IsWhole="false" CanTakeArabicDigits="true" Hint="@Localizer["GoalTargetHint"]"
+                                     @bind-Value="_measure.Target"/>
+                    }
+                    @if (IsLineEnding)
+                    {
+                        <p id="goal-line-ending" class="field-hint">@Localizer[_measure.IsMeasured ? "GoalLineEnding" : "GoalMeasureEnding"]</p>
+                    }
+                </FormDialog>
+            }
+        </Actions>
+        <ChildContent>
+            <RefusalAlert Refusal="Refusal"/>
+            @if (Measure.IsMeasured)
+            {
+                <div class="goal-standing">
+                    <div class="goal-standing-head">
+                        <span id="goal-current" class="goal-current" title="@Localizer["GoalCurrentValue"]"><span class="sr-only">@Localizer["GoalCurrentValue"] </span>@AmountText(Progress.Current)</span>
+                        @if (Progress.CanSetValue)
+                        {
+                            <FormDialog Id="set-goal-value" Title="@Localizer["SetGoalValue"]" ButtonIcon="IconName.Pencil" ButtonClass="btn-primary btn-sm" Model="_value" Send="SetValueAsync" OnOpening="FillValue"
+                                        OnAccepted="OnChanged" OnRefused="ShowValueAsync">
+                                <NumberField TValue="decimal?" Id="goal-value" Label="@Localizer.FieldName("GoalCurrentValue", Measure.AmountOf(0))" IsWhole="false" CanTakeArabicDigits="true"
+                                             @bind-Value="_value.Number"/>
+                            </FormDialog>
+                        }
+                    </div>
+                    <ProgressFigure Class="is-wide" DoneCount="@((int)Math.Clamp(Percent, 0, ChartScale.WHOLE))" Count="ChartScale.WHOLE" Figure="@Localizer.PercentText(Percent)"
+                                    Text="@Localizer["GoalProgressIs", Localizer.PercentText(Percent)]"/>
+                    <div class="goal-standing-ends">
+                        <span>@Localizer["GoalStartIs", AmountText(Measure.Start)]</span>
+                        <span>@Localizer["GoalTargetIs", AmountText(Measure.Target)]</span>
+                    </div>
+                </div>
+                @if (Progress.Values.Count > 0)
+                {
+                    <GoalLineChart Progress="Progress" EndsOn="Goal.Period.EndsOn" Today="Goal.Calendar.Today"/>
+                    <GoalValueList Id="goal-values" Heading="@Localizer["GoalValues", Progress.Values.Count]" Values="Progress.Values.Reverse().ToList()" CanRemove="Progress.CanSetValue" OnRemove="RemoveAsync"/>
+                }
+            }
+            else
+            {
+                <EmptyLine Id="goal-unmeasured" Text="@Localizer["GoalUnmeasured"]" Action="@(Goal.CanEdit ? MeasureLink : null)"/>
+            }
+            @if (Progress.EarlierValues.Count > 0)
+            {
+                <GoalValueList Id="goal-earlier-values" Heading="@Localizer["GoalEarlierValues", Progress.EarlierValues.Count]" Values="Progress.EarlierValues" CanRemove="Progress.CanSetValue" OnRemove="RemoveAsync"/>
+            }
+        </ChildContent>
+    </PageSection>
+}
+
+@code {
+    private const string MEASURE_DIALOG = "change-goal-measure";
+    private const decimal WHOLE_PERCENTAGE = 100;
+
+    private static readonly IReadOnlyList<GoalMeasureKind> KINDS = Enum.GetValues<GoalMeasureKind>();
+
+    private readonly GoalMeasureForm _measure = new();
+    private readonly GoalValueForm _value = new();
+
+    /// <summary>The goal whose progress is shown.</summary>
+    [Parameter, EditorRequired]
+    public GoalDetail Goal { get; set; } = null!;
+
+    /// <summary>How the goal is measured and how far it is.</summary>
+    [Parameter, EditorRequired]
+    public GoalProgress Progress { get; set; } = null!;
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    private GoalMeasure Measure => Progress.Measure;
+
+    private decimal Percent => Measure.PercentAt(Progress.Current);
+
+    /// <summary>The measure picked in the dialog.</summary>
+    private GoalMeasure Picked => _measure.ToMeasure();
+
+    /// <summary>Whether what is picked in the dialog leaves values on the line behind.</summary>
+    private bool IsLineEnding => Progress.Values.Count > 0 && !Picked.CountsAs(Measure);
+
+    private RenderFragment MeasureLink => @<DialogLink DialogId="@MEASURE_DIALOG" Text="@Localizer["ChooseGoalMeasure"]" OnOpening="FillMeasure"/>;
+
+    private LocalizedString AmountText(decimal number) => Localizer.AmountText(Measure.AmountOf(number));
+
+    /// <summary>Starts the change on how the goal is measured now; a goal without a measure starts on a percentage.</summary>
+    private void FillMeasure()
+    {
+        FillSeen();
+        PickKind(Measure.IsMeasured ? Measure.Kind : GoalMeasureKind.Percentage);
+    }
+
+    /// <summary>Notes the goal's measure as the one the person sees.</summary>
+    private void FillSeen() => (_measure.GoalId, _measure.Line, _measure.Seen, _measure.Unit) = (Goal.Id, Progress.Line, Measure, Measure.Unit);
+
+    /// <summary>Shows the goal's measure as it is now in the dialog when someone else changed it.</summary>
+    private async Task ShowMeasureAsync(Refusal refusal)
+    {
+        if (refusal != Application.Refusals.Refusal.GoalMeasureChanged)
+            return;
+
+        await ReadCurrentAsync();
+        FillSeen();
+        PickKind(Measure.Kind);
+    }
+
+    /// <summary>Shows the goal's value as it is now in the dialog when someone else changed the measure.</summary>
+    private async Task ShowValueAsync(Refusal refusal)
+    {
+        if (refusal != Application.Refusals.Refusal.GoalMeasureChanged)
+            return;
+
+        await ReadCurrentAsync();
+        FillValue();
+    }
+
+    /// <summary>Has the page read the goal again and waits until its progress is handed down.</summary>
+    private async Task ReadCurrentAsync()
+    {
+        await OnChanged.InvokeAsync();
+        await Task.Yield();
+    }
+
+    /// <summary>Picks a way of measuring, with the goal's own numbers for the way it is measured now.</summary>
+    private void PickKind(GoalMeasureKind kind)
+    {
+        bool isKept = kind == Measure.Kind && Measure.IsMeasured;
+        _measure.Kind = kind;
+        _measure.Start = isKept ? Measure.Start : 0;
+        _measure.Target = isKept ? Measure.Target : kind == GoalMeasureKind.Percentage ? WHOLE_PERCENTAGE : null;
+    }
+
+    private void FillValue() => (_value.GoalId, _value.Line, _value.Number) = (Goal.Id, Progress.Line, Progress.Current);
+
+    private Task SetMeasureAsync(GoalMeasureForm form) => ProgressService.SetMeasureAsync(form, CancellationToken.None);
+
+    private Task SetValueAsync(GoalValueForm form) => ProgressService.SetValueAsync(form, CancellationToken.None);
+
+    private Task RemoveAsync(long valueId) => ActAsync(() => ProgressService.RemoveValueAsync(Goal.Id, valueId, CancellationToken.None), shouldReload: false);
+}

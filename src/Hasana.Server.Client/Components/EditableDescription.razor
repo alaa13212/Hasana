@@ -11,7 +11,7 @@
     <section id="@($"{Id}-section")" class="@Class">
         <RefusalForm Id="@($"{Id}-form")" Model="Form" Class="description-form" Send="Send" OnAccepted="ReadAcceptedAsync" OnRefused="RefreshRefusedAsync">
             <ChildContent>
-                <RichTextField Id="@Id" Label="@Localizer["Description"]" Placeholder="@Placeholder" CanMention="CanMention" @bind-Value="Form.Description"/>
+                <RichTextField Id="@Id" Label="@Localizer["Description"]" Placeholder="@Placeholder" CanMention="true" MentionProjectId="ProjectId" @bind-Value="Form.Description"/>
             </ChildContent>
             <Buttons Context="isSending">
                 <button type="submit" class="btn btn-primary btn-sm" disabled="@isSending">@Localizer["Save"]</button>
@@ -66,9 +66,9 @@ else
     [Parameter, EditorRequired]
     public string Placeholder { get; set; } = string.Empty;
 
-    /// <summary>Whether the editor offers people, teams and projects to mention.</summary>
+    /// <summary>The id of the project whose tasks come before others to mention; null for none.</summary>
     [Parameter]
-    public bool CanMention { get; set; }
+    public long? ProjectId { get; set; }
 
     /// <summary>Sends the changed description to the server.</summary>
     [Parameter, EditorRequired]

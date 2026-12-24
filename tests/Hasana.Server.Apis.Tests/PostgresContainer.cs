@@ -232,6 +232,7 @@ public sealed class PostgresContainer : IAsyncLifetime
     private Action<IWebHostBuilder> ConfigurationOf(IsolatedServer kind) => kind switch
     {
         IsolatedServer.Web => HasanaServer.WebOnly,
+        IsolatedServer.WebOnHttps => HasanaServer.WebOnHttps,
         IsolatedServer.WebAndWorkers => HasanaServer.AllInOne,
         IsolatedServer.WebAndWorkersWithScanner => builder => HasanaServer.AllInOne(builder.UseSetting(FakeClamAv.SETTING, _scanner.Address)),
         IsolatedServer.AgentTools => AgentTestTools.ConfigureWebOnly,

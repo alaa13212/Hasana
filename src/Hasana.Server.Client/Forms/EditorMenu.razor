@@ -1,0 +1,293 @@
+@implements IDisposable
+@using System.Globalization
+@using Hasana.Application.Mentions
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Comments
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IMentionService Mentions
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+@inject ILogger<EditorMenu> Logger
+
+<p id="@($"{Id}-count")" class="sr-only" role="status">@Status</p>
+@if (_kind is { } kind)
+{
+    <div id="@Id" popover="manual" class="editor-menu" @onmousedown:preventDefault>
+        <RefusalAlert Refusal="_refusal" IsSmall="true"/>
+        @if (Count > 0)
+        {
+            <ul id="@ListId" role="listbox" aria-label="@Localizer[kind == MENTION_SIGN ? "MentionMenu" : "InsertMenu"]" class="picker-list">
+                @foreach ((int index, MentionSuggestion item) in _suggestions.Index())
+                {
+                    <li @key="item.Link" id="@OptionId(index)" role="option" aria-selected="@Selected(index)" class="picker-option" @onclick="() => PickAsync(index)">
+                        @if (item.Link.Kind == MentionKind.Person)
+                        {
+                            <PersonAvatar PersonId="item.Link.Id" Name="@item.Name" IsSmall="true"/>
+                        }
+                        else
+                        {
+                            <Icon Name="IconOf(item.Link.Kind)" Class="size-4 shrink-0 opacity-70"/>
+                        }
+                        <span class="editor-menu-words">
+                            <span class="editor-menu-line">
+                                <UserText Text="@item.Name" Class="editor-menu-name"/>
+                                <span class="picker-option-note">@NoteOf(item)</span>
+                            </span>
+                            @if (item.IsLetIn)
+                            {
+                                <span class="editor-menu-hint">@Localizer["MentionLetsIn"]</span>
+                            }
+                        </span>
+                    </li>
+                }
+                @foreach ((int index, EditorTool tool) in _tools.Index())
+                {
+                    <li @key="tool.EnglishName" id="@OptionId(index)" role="option" aria-selected="@Selected(index)" class="picker-option" @onclick="() => PickAsync(index)">
+                        <Icon Name="tool.Icon" Class="size-4 shrink-0 opacity-70"/>
+                        <span>@tool.Name</span>
+                    </li>
+                }
+            </ul>
+        }
+        else if (_refusal is null)
+        {
+            <p class="picker-none text-muted">
+                @if (_found.Length == 0)
+                {
+                    @Localizer["MentionHint"]
+                }
+                else
+                {
+                    @Localizer.WithUserText("NoSearchResults", _found)
+                }
+            </p>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>What a person types to find what they can mention.</summary>
+    public const char MENTION_SIGN = '@';
+
+    /// <summary>What a person types to find what they can insert.</summary>
+    public const char TOOL_SIGN = '/';
+
+    /// <summary>How long a search may take before the menu closes without its answer.</summary>
+    public static readonly TimeSpan SEARCH_LIMIT = TimeSpan.FromSeconds(5);
+
+    private readonly TypingPause _pause = new();
+    private CancellationTokenSource _searching = new();
+    private Task _search = Task.CompletedTask;
+    private IReadOnlyList<MentionSuggestion> _suggestions = [];
+    private IReadOnlyList<EditorTool> _tools = [];
+    private Refusal? _refusal;
+    private EditorBox? _shown;
+    private char? _kind;
+    private string? _typed;
+    private string? _nothingAfter;
+    private string _found = string.Empty;
+    private int _selected;
+    private bool _isBusy;
+
+    /// <summary>The menu's element id, which the ids of its options start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the / menu offers.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<EditorTool> Tools { get; set; } = [];
+
+    /// <summary>Whether an @ opens the menu.</summary>
+    [Parameter]
+    public bool CanMention { get; set; }
+
+    /// <summary>The id of the task the text is written on; null for none.</summary>
+    [Parameter]
+    public long? TaskId { get; set; }
+
+    /// <summary>The id of the project whose tasks come before others; null for none.</summary>
+    [Parameter]
+    public long? ProjectId { get; set; }
+
+    /// <summary>Runs with what the person picked to mention.</summary>
+    [Parameter]
+    public EventCallback<MentionSuggestion> OnMention { get; set; }
+
+    /// <summary>Runs with the tool the person picked.</summary>
+    [Parameter]
+    public EventCallback<EditorTool> OnTool { get; set; }
+
+    /// <summary>Runs with the menu once it shows on the page or another option is selected, and with null once it is gone.</summary>
+    [Parameter]
+    public EventCallback<EditorBox?> OnShown { get; set; }
+
+    /// <summary>Whether the menu of an @ shows.</summary>
+    public bool IsMentioning => _kind == MENTION_SIGN;
+
+    private string ListId => $"{Id}-options";
+
+    private int Count => _suggestions.Count + _tools.Count;
+
+    private string Status => _kind is null || _isBusy || _refusal is not null
+        ? string.Empty
+        : Count > 0 ? Localizer["MenuResults".PluralKey(Count), Count.ToString(CultureInfo.CurrentCulture)]
+        : _found.Length == 0 ? Localizer["MentionHint"] : Localizer["NoSearchResults", _found.Isolated()];
+
+    public void Dispose()
+    {
+        _pause.Dispose();
+        _searching.Cancel();
+        _searching.Dispose();
+    }
+
+    /// <summary>Offers what fits <paramref name="typed" />, which starts with its sign; null closes the menu.</summary>
+    public async Task TypeAsync(string? typed)
+    {
+        _typed = typed;
+        _pause.Cancel();
+        await _searching.CancelAsync();
+        _searching.Dispose();
+        _searching = new CancellationTokenSource();
+        _isBusy = false;
+        if (typed is null)
+            _nothingAfter = null;
+
+        if (typed is [TOOL_SIGN, .. { } words])
+        {
+            Close();
+            _tools = EditorTool.Matching(Tools, words);
+            _kind = _tools.Count > 0 ? TOOL_SIGN : null;
+        }
+        else if (typed is [MENTION_SIGN, .. { } name] && CanMention && (_nothingAfter is null || !name.StartsWith(_nothingAfter, StringComparison.Ordinal)))
+        {
+            if (_kind == TOOL_SIGN)
+                Close();
+
+            _isBusy = true;
+            _search = FindAsync(name, _searching.Token);
+        }
+        else
+        {
+            Close();
+        }
+
+        StateHasChanged();
+        await _search;
+    }
+
+    /// <summary>Selects another option or picks the selected one, once those for what was typed last are found.</summary>
+    public async Task PressAsync(string key)
+    {
+        if (key is KeyNames.ARROW_DOWN or KeyNames.ARROW_UP)
+        {
+            _selected = Count == 0 ? 0 : (_selected + (key == KeyNames.ARROW_DOWN ? 1 : Count - 1)) % Count;
+            StateHasChanged();
+            return;
+        }
+
+        string? typed = _typed;
+        await _search;
+        if (typed == _typed && _selected < Count)
+            await PickAsync(_selected);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        EditorBox? box = _kind is null ? null : new EditorBox { Id = Id, ListId = ListId, OptionId = Count > 0 ? OptionId(_selected) : null, IsBusy = _isBusy };
+        if (box == _shown)
+            return;
+
+        _shown = box;
+        await OnShown.InvokeAsync(box);
+    }
+
+    private static IconName IconOf(MentionKind kind) => kind switch
+    {
+        MentionKind.Task => IconName.Check,
+        MentionKind.Team => IconName.Teams,
+        MentionKind.Project => IconName.Projects,
+        MentionKind.Portfolio => IconName.Portfolio,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+    };
+
+    private string OptionId(int index) => $"{Id}-option-{index}";
+
+    private string Selected(int index) => index == _selected ? "true" : "false";
+
+    /// <summary>What tells an item from others of its name.</summary>
+    private RenderFragment NoteOf(MentionSuggestion item) => item.Link.Kind switch
+    {
+        MentionKind.Person => @<UserTextList Texts="item.Places"/>,
+        MentionKind.Task =>
+            @<text><bdi dir="ltr">#@item.Link.Id.ToInvariantString()</bdi>@if (item.IsClosed) {<text> · @Localizer["MentionClosed"]</text>}@if (item.Places is [_, ..]) {<text> · </text><UserTextList Texts="item.Places"/>}</text>,
+        _ => @<text>@Localizer.Name(item.Link.Kind)</text>,
+    };
+
+    private void Close()
+    {
+        _kind = null;
+        _suggestions = [];
+        _tools = [];
+        _refusal = null;
+        _selected = 0;
+    }
+
+    private async Task FindAsync(string name, CancellationToken cancellationToken)
+    {
+        string words = name.Trim();
+        if (words.Length > 0 && !await _pause.WaitAsync(Clock))
+            return;
+
+        IReadOnlyList<MentionSuggestion> found = [];
+        Refusal? refusal = null;
+        bool isAnswered = true;
+        using CancellationTokenSource limit = new(SEARCH_LIMIT, Clock);
+        using CancellationTokenSource either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
+        try
+        {
+            found = await Mentions.SuggestAsync(new MentionSuggestForm { Text = words, TaskId = TaskId, ProjectId = ProjectId }, either.Token).WaitAsync(either.Token);
+        }
+        catch (RefusedException refused)
+        {
+            refusal = refused.Reason;
+        }
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Editor menu: searching what to mention failed or timed out for TaskId={TaskId} ProjectId={ProjectId}.", TaskId, ProjectId);
+            isAnswered = false;
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+            return;
+
+        Close();
+        _isBusy = false;
+        _found = words;
+        _refusal = refusal;
+        _suggestions = found;
+        bool isNothingFound = isAnswered && refusal is null && found.Count == 0;
+        if (isNothingFound && name.Any(char.IsWhiteSpace))
+            _nothingAfter = name;
+        else if (isAnswered)
+            _kind = MENTION_SIGN;
+
+        StateHasChanged();
+    }
+
+    private async Task PickAsync(int index)
+    {
+        MentionSuggestion? item = _suggestions.ElementAtOrDefault(index);
+        EditorTool? tool = _tools.ElementAtOrDefault(index);
+        Close();
+        if (item is not null)
+            await OnMention.InvokeAsync(item);
+        else if (tool is not null)
+            await OnTool.InvokeAsync(tool);
+    }
+}

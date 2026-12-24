@@ -1,4 +1,5 @@
 using Hasana.Application.Calendar;
+using Hasana.Application.Likes;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
@@ -13,6 +14,7 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.Likes;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +34,7 @@ internal sealed class StatusUpdateService(
     IChangeActor actor,
     IWorkingCalendarService calendars,
     IMilestoneReader milestones,
+    IGivenLikes likes,
     TimeProvider clock) : IStatusUpdateService
 {
     public async Task<StatusUpdateList> GetStatusUpdatesAsync(long projectId, CancellationToken cancellationToken)
@@ -54,10 +57,8 @@ internal sealed class StatusUpdateService(
     public async Task<StatusUpdateView> GetStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        IQueryable<long> readable = db.Projects.Where(scope.Projects).Select(project => project.Id);
         StatusUpdate update = await db.StatusUpdates.AsNoTracking().Include(item => item.Author).Include(item => item.Project)
-                                  .SingleOrDefaultAsync(item => item.Id == statusUpdateId && readable.Contains(item.ProjectId), cancellationToken)
-                              ?? throw new RefusedException(Refusal.UnknownStatusUpdate);
+            .ReadableIn(scope).FindStatusUpdateAsync(statusUpdateId, cancellationToken);
         return await ViewAsync(update, await access.CanWorkAsync(update.Project.TeamId, cancellationToken), cancellationToken);
     }
 
@@ -183,7 +184,8 @@ internal sealed class StatusUpdateService(
     {
         (string currentProgress, string currentProgressHtml) = await richText.ShowAsync(update.CurrentProgress, canEdit, cancellationToken);
         (string nextSteps, string nextStepsHtml) = await richText.ShowAsync(update.NextSteps, canEdit, cancellationToken);
-        return StatusUpdateView.From(update, new StatusUpdateReadout(canEdit, currentProgress, currentProgressHtml, nextSteps, nextStepsHtml));
+        LikesView given = await likes.ReadOfStatusUpdateAsync(update.Id, cancellationToken);
+        return StatusUpdateView.From(update, new StatusUpdateReadout(canEdit, currentProgress, currentProgressHtml, nextSteps, nextStepsHtml, given));
     }
 
     private bool StillSays(StatusUpdate update, StatusUpdateContent seen) =>
@@ -198,8 +200,7 @@ internal sealed class StatusUpdateService(
         long projectId = (await GetStatusUpdateAsync(statusUpdateId, cancellationToken)).ProjectId;
         await changes.ChangeProjectAsync(projectId, async () =>
         {
-            StatusUpdate update = await db.StatusUpdates.SingleOrDefaultAsync(item => item.Id == statusUpdateId, cancellationToken)
-                                  ?? throw new RefusedException(Refusal.UnknownStatusUpdate);
+            StatusUpdate update = await db.StatusUpdates.FindStatusUpdateAsync(statusUpdateId, cancellationToken);
             await decide(update);
         }, cancellationToken);
     }

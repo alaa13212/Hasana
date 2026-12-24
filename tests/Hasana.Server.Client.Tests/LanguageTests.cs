@@ -85,6 +85,7 @@ public sealed class LanguageTests
 
         Assert.Equal("1,000.4", 1000.4.ToString("N1", culture));
         Assert.Equal("20%", 0.2.ToString("P0", culture));
+        Assert.Equal("-5", (-5).ToString("N0", culture));
         Assert.Equal((".", ","), (format.PercentDecimalSeparator, format.PercentGroupSeparator));
         Assert.Equal((".", ","), (format.CurrencyDecimalSeparator, format.CurrencyGroupSeparator));
     }

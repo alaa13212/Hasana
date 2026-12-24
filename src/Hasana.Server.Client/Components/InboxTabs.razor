@@ -2,7 +2,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <ViewTabs Id="inbox-views">
-    <ViewTab Id="@IdOf(InboxView.All)" IsSelected="IsFeed" Href="@InboxPage.PathOf(InboxView.All)">
+    <ViewTab Id="@IdOf(InboxView.All)" IsSelected="IsFeed" Href="@InboxLink.PathOf(InboxView.All)">
         <span class="tab-name">@Localizer["Inbox"]</span>
         @if (NewTotal > 0)
         {
@@ -11,7 +11,7 @@
     </ViewTab>
     @if (IntakeCount is { } waiting)
     {
-        <ViewTab Id="@IdOf(InboxView.Intake)" IsSelected="Selected == InboxView.Intake" Href="@InboxPage.PathOf(InboxView.Intake)">
+        <ViewTab Id="@IdOf(InboxView.Intake)" IsSelected="Selected == InboxView.Intake" Href="@InboxLink.PathOf(InboxView.Intake)">
             <span class="tab-name">@Localizer["Intake"]</span>
             @if (waiting > 0)
             {
@@ -19,7 +19,7 @@
             }
         </ViewTab>
     }
-    <ViewTab Id="@IdOf(InboxView.Archived)" IsSelected="Selected is InboxView.Archived or InboxView.Snoozed" Href="@InboxPage.PathOf(InboxView.Archived)">
+    <ViewTab Id="@IdOf(InboxView.Archived)" IsSelected="Selected is InboxView.Archived or InboxView.Snoozed" Href="@InboxLink.PathOf(InboxView.Archived)">
         <span class="tab-name">@Localizer["InboxViewArchived"]</span>
     </ViewTab>
 </ViewTabs>

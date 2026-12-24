@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
 
-/// <summary>Has a waiting file scanned and records the answer; deletes the content of an infected one and tells whoever uploaded it, once it is on something.</summary>
+/// <summary>Has a waiting file scanned and records the answer; deletes the content of an infected one and tells whoever uploaded it, once it is on a task or a project.</summary>
 internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges changes, IAttachmentStorage storage, IMalwareScanner scanner, MalwareScanSettings settings, IJobQueue jobs, INoticeProducer notices, TimeProvider clock, ILogger<ScanAttachmentHandler> logger) : IJobHandler<ScanAttachment>
 {
     /// <summary>How often a file is tried before the scanner's errors or missing content leave it unscannable.</summary>
@@ -88,7 +88,7 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
         foreach (Attachment attachment in await rows.Where(attachment => attachment.Scan == ScanState.Scanning).ToListAsync(cancellationToken))
         {
             attachment.Scan = state;
-            if (state == ScanState.Infected && attachment.FormId is null)
+            if (state == ScanState.Infected && (attachment.TaskId ?? attachment.ProjectId) is not null)
                 await notices.ProduceFileInfectedAsync(attachment, cancellationToken);
         }
     }

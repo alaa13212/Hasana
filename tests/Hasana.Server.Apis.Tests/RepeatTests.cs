@@ -4,6 +4,7 @@ using Hasana.Application.Comments;
 using Hasana.Application.Filtering;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
+using Hasana.Application.Likes;
 using Hasana.Application.MyWork;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
@@ -15,6 +16,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Likes;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -251,6 +253,7 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
         long notes = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _project, Name = "Notes", Kind = CustomFieldKind.Text }, Ct);
         await _mona.Fields.SetFieldValueAsync(new SetFieldValueForm { TaskId = main, FieldId = notes, Text = "Mind the hands" }, Ct);
         await sara.Followers.FollowTaskAsync(main, Ct);
+        await _workspace.Server.Api<ILikeService>(sara.Browser).SetLikeAsync(new LikeForm { Kind = LikedKind.Task, ItemId = main, IsLiked = true }, Ct);
         await new AttachmentCalls(_workspace, _omar).UploadAsync(new AttachmentPlace { TaskId = main }, "hero.png");
         await _workspace.Server.Api<ICommentService>(_omar.Browser).AddCommentAsync(new NewCommentForm { TaskId = main, Body = "Looks good" }, Ct);
         await RepeatAsync(_omar, new RepeatForm { TaskId = main, Kind = RepeatKind.Weekly, Weekdays = [DayOfWeek.Sunday] });
@@ -270,6 +273,7 @@ public sealed class RepeatTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Empty(await _workspace.Server.Api<ICommentService>(_omar.Browser).GetCommentsAsync(copyId, Ct));
         Assert.Equal((null, 0), (copy.Review, copy.DecisionRequests?.Count ?? 0));
         Assert.Null(copy.RequestChain);
+        Assert.Equal((0, 1), (copy.Likes.Count, (await _omar.Tasks.GetTaskAsync(main, Ct)).Likes.Count));
 
         SectionView copiedInk = Assert.Single(copy.SubtaskSections, section => section.Name == "Ink");
         TaskRow copiedChild = Assert.Single(copiedInk.Tasks);

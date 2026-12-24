@@ -42,7 +42,7 @@ public sealed class TeamTree
     /// <summary>
     ///     What the person with <paramref name="standing" /> may do to <paramref name="teamId" />: leads and Dispatchers of
     ///     the team or a team above act as its lead and Dispatcher, leads and workspace admins manage its members and
-    ///     sub-teams, admins move it, those who are more than a guest of it or of a team above, and admins, see its Workload, and its leads, Dispatchers and members work on its projects.
+    ///     sub-teams, admins move it, those who are more than a guest of it or of a team above, and admins, see its Workload and Report, and its leads, Dispatchers and members work on its projects.
     /// </summary>
     public TeamRights RightsIn(long teamId, WorkspaceStanding standing)
     {

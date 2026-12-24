@@ -147,42 +147,6 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         Assert.Contains("Added elsewhere", list.Markup);
     }
 
-    [Fact]
-    public void A_mention_is_picked_from_people_teams_projects_portfolios_and_the_projects_tasks_and_added_to_the_comment_as_a_Hasana_link()
-    {
-        UseLanguage("en");
-        IRenderedComponent<CommentComposer> list = ShowComposer();
-
-        list.Find("#comment-body-mention-open").Click();
-        Assert.Equal(["Person", "Team", "Project", "Portfolio", "Task"], list.FindAll("#comment-body-mention-kind option").Select(option => option.TextContent));
-        list.Find("#comment-body-mention-insert").Click();
-        list.Find("#comment-body-mention-kind").Change("2");
-        list.Find("#comment-body-mention-insert").Click();
-        list.Find("#comment-body-mention-kind").Change("4");
-        list.Find("#comment-body-mention-target").Change("1");
-        list.Find("#comment-body-mention-insert").Click();
-
-        Assert.Equal("[@هدى الحربي](hasana:person/10) [أفكار](hasana:project/2) [#22 Review shots](hasana:task/22) ", list.Find("#comment-body").GetAttribute("value"));
-    }
-
-    [Fact]
-    public void A_mention_picker_whose_project_is_refused_shows_the_refusal_and_still_offers_people_teams_and_projects_but_no_tasks()
-    {
-        UseLanguage("en");
-        IRenderedComponent<CommentComposer> list = Render<CommentComposer>(parameters => parameters
-            .Add(component => component.TaskId, TASK)
-            .Add(component => component.ProjectId, DefaultServerAnswers.LAUNCH + 1));
-
-        list.Find("#comment-body-mention-open").Click();
-
-        Assert.Contains("role=\"alert\"", list.Markup);
-        Assert.NotEmpty(list.FindAll("#comment-body-mention-target option"));
-        list.Find("#comment-body-mention-kind").Change("2");
-        Assert.NotEmpty(list.FindAll("#comment-body-mention-target option"));
-        list.Find("#comment-body-mention-kind").Change("4");
-        Assert.Empty(list.FindAll("#comment-body-mention-target option"));
-    }
-
     [Theory]
     [InlineData("en", "person", "Private person")]
     [InlineData("en", "task", "Private task")]

@@ -28,11 +28,19 @@ internal sealed class FormTasks(
 {
     public async Task<long> MakeAsync(Form form, FormFilling filling, CancellationToken cancellationToken)
     {
-        string name = filling.AnswerFor(FormAnswerPlace.Name)!.Line.ReplaceLineEndings(" ").Trim();
+        FormOutcome outcome = new(await ReadSendingAsync(form, filling, cancellationToken));
         ActivityChange made = new(ActivityKind.CreatedThroughForm, To: form.Name, TargetId: form.Id);
-        TaskItem task = await newTasks.AddAsync(new NewTask(form.ProjectId, name, made), cancellationToken);
+        TaskItem task = await newTasks.AddAsync(new NewTask(form.ProjectId, outcome.Name, made), cancellationToken);
         task.RequestedDate = filling.AnswerFor(FormAnswerPlace.RequestedDate)?.Date;
-        task.Describe(TextLimit.OF_FORM_ANSWERS.Store(filling.ToDescription(), markdownText));
+        task.Describe(TextLimit.OF_FORM_ANSWERS.Store(outcome.ToDescription(), markdownText));
+        foreach ((long fieldId, FieldAnswer answer) in outcome.Fields)
+        {
+            TaskFieldValue value = TaskFieldValue.From(fieldId, answer);
+            value.Task = task;
+            db.TaskFieldValues.Add(value);
+        }
+
+        db.TaskTags.AddRange(outcome.TagIds.Select(tagId => new TaskTag { Task = task, TagId = tagId }));
         db.FormMadeTasks.Add(new FormMadeTask { Task = task, FormId = form.Id });
         List<QuestionAnswer> withFiles = filling.Answers.Where(answer => answer.Question.Fills == FormAnswerPlace.Attachments && answer.IsGiven).ToList();
         IReadOnlyList<Attachment> uploads = await FindUploadsAsync(form.Id, withFiles, cancellationToken);
@@ -47,6 +55,15 @@ internal sealed class FormTasks(
             await notices.ProduceFileInfectedAsync(infected, cancellationToken);
 
         return task.Id;
+    }
+
+    /// <summary><paramref name="form" /> as the caller sends it, with the answers of <paramref name="filling" />.</summary>
+    private async Task<FormSending> ReadSendingAsync(Form form, FormFilling filling, CancellationToken cancellationToken)
+    {
+        long senderId = actor.RequirePersonId();
+        string sender = await db.People.Where(person => person.Id == senderId).Select(person => person.Name).SingleAsync(cancellationToken);
+        List<long> tagIds = await db.ProjectTags.Where(listing => listing.ProjectId == form.ProjectId).Select(listing => listing.TagId).ToListAsync(cancellationToken);
+        return new FormSending(form, filling, sender, tagIds.ToHashSet());
     }
 
     /// <summary>

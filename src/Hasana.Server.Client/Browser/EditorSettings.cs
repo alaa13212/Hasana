@@ -32,10 +32,34 @@ public sealed record EditorSettings
     /// <summary>The kinds of item a Mention may name, as an address has them.</summary>
     public required IReadOnlyCollection<string> MentionKinds { get; init; }
 
+    /// <summary>What a screen reader says before the name of a Mention, by its kind as an address has it.</summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
+    public required IReadOnlyDictionary<string, string> MentionWords { get; init; }
+
     /// <summary>The schemes of the addresses a link opens.</summary>
     public required IReadOnlyCollection<string> LinkSchemes { get; init; }
 
     /// <summary>Runs with the reason when the person writes in the plain text box instead, and with null when they no longer do.</summary>
     [JsonIgnore]
     public Func<PlainTextReason?, Task> Explain { get; init; } = _ => Task.CompletedTask;
+
+    /// <summary>Runs with what stands from an @ or a / up to the cursor as the person types it, and with null once they no longer do.</summary>
+    [JsonIgnore]
+    public Func<string?, Task> Typed { get; init; } = _ => Task.CompletedTask;
+
+    /// <summary>Runs with the name of a key pressed for the menu that shows at the cursor.</summary>
+    [JsonIgnore]
+    public Func<string, Task> MenuKeyPressed { get; init; } = _ => Task.CompletedTask;
+
+    /// <summary>Runs with a link the person pressed, and with null once the cursor left it.</summary>
+    [JsonIgnore]
+    public Func<LinkText?, Task> LinkPressed { get; init; } = _ => Task.CompletedTask;
+
+    /// <summary>Answers the path of the page that shows what the address of a pressed Mention names; null for none.</summary>
+    [JsonIgnore]
+    public Func<string, Task<string?>> MentionPressed { get; init; } = _ => Task.FromResult<string?>(null);
+
+    /// <summary>Answers the words and address of a Mention of the item at a pasted address of Hasana; null when it stays a link.</summary>
+    [JsonIgnore]
+    public Func<string, Task<LinkText?>> AddressPasted { get; init; } = _ => Task.FromResult<LinkText?>(null);
 }

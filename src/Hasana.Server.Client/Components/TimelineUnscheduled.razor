@@ -9,7 +9,7 @@
         @foreach (TimelineTask task in Tasks)
         {
             string taskId = task.Row.Id.ToInvariantString();
-            <li @key="taskId" class="@(taskId == LandingId ? "is-landing" : null)" data-timeline-unscheduled="@taskId" data-timeline-fixed="@(!task.CanSchedule)">
+            <li @key="taskId" class="@(task.Row.Id == LandingId ? "is-landing" : null)" data-timeline-unscheduled="@taskId" data-timeline-fixed="@(!task.CanSchedule)">
                 <TimelineAgendaTask Id="@($"timeline-unscheduled-task-{taskId}")" Task="task" IsOpen="task.Row.Id == OpenTaskId" OnOpen="OnOpen" OnOpenName="OnOpenName"/>
                 @if (task.Parent is { } parent)
                 {
@@ -29,9 +29,9 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<TimelineTask> Tasks { get; set; } = [];
 
-    /// <summary>The task being dragged onto the calendar; null for none.</summary>
+    /// <summary>The id of the task being dragged onto the calendar; null for none.</summary>
     [Parameter]
-    public TimelineLanding? Landing { get; set; }
+    public long? LandingId { get; set; }
 
     /// <summary>The id of the task whose pane is open; null for none.</summary>
     [Parameter]
@@ -48,6 +48,4 @@
     /// <summary>Runs with the subtasks to expand or fold.</summary>
     [Parameter]
     public EventCallback<ParentTask> OnToggle { get; set; }
-
-    private string? LandingId => Landing?.Task.Row.Id.ToInvariantString();
 }

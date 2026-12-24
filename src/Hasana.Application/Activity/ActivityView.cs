@@ -21,7 +21,7 @@ public sealed record ActivityView(
     /// <summary>The id of the entry.</summary>
     public long Id { get; init; }
 
-    /// <summary>Whose change started the Rule that made this one, when the reader may know the Rule by name; null otherwise.</summary>
+    /// <summary>Whose change started the Rule that made this one, Hasana for a day that came, when the reader may know the Rule by name; null otherwise.</summary>
     public ActorSummary? SetOffBy { get; init; }
 
     /// <summary>The view of <paramref name="entry" />, which needs its actor, Rule and whoever set that off loaded, with what <paramref name="readout" /> read beside it.</summary>

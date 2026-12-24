@@ -32,6 +32,21 @@ public interface IBrowserTextArea
     /// </summary>
     Task<string?> SetLinkAsync(ElementReference textArea, LinkText link);
 
+    /// <summary>
+    ///     Puts <paramref name="markdown" /> in place of what <see cref="EditorSettings.Typed" /> last told of <paramref name="textArea" />, and answers
+    ///     the text box's new text; null when the browser could not.
+    /// </summary>
+    Task<string?> ReplaceTypedAsync(ElementReference textArea, string markdown);
+
+    /// <summary>
+    ///     Types <paramref name="sign" /> at the cursor of <paramref name="textArea" />, which opens its menu, or closes the menu that is open; answers the
+    ///     text box's new text, null when the browser could not.
+    /// </summary>
+    Task<string?> TypeSignAsync(ElementReference textArea, char sign);
+
+    /// <summary>Shows <paramref name="box" /> at the cursor of <paramref name="textArea" />; null once none is on the page.</summary>
+    Task ShowBoxAsync(ElementReference textArea, EditorBox? box);
+
     /// <summary>Asks again for each picture in the text of <paramref name="textArea" /> that did not show.</summary>
     Task RefreshPicturesAsync(ElementReference textArea);
 

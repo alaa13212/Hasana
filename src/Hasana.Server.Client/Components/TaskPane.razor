@@ -12,11 +12,13 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Likes
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.LiveUpdates
+@using Hasana.Server.Client.TaskTemplates
 @using Hasana.Server.Client.Undo
 @inject ITaskService TaskService
 @inject IUndoOffers UndoOffers
@@ -112,6 +114,10 @@
                     <ActionButton Id="mark-milestone" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Milestone" Text="@Localizer[menued.IsMilestone ? "UnmarkMilestone" : "MarkMilestone"]"
                                   OnClick="() => MarkMilestoneAsync(!menued.IsMilestone)"/>
                 }
+                @if (SaveTaskAsTemplateDialog.HomesFor(menued).Count > 0)
+                {
+                    <SaveTaskAsTemplateDialog Detail="menued" OpenedFromProjectId="ProjectId" OnDone="() => _isMenuOpen = false"/>
+                }
                 @if (menued.CanDelete)
                 {
                     <ConfirmButton Id="delete-task" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteTask"]" Title="@Localizer["DeleteTask"]" OnConfirm="DeleteAsync">
@@ -166,6 +172,7 @@
                 {
                     <DuePauseLine Pause="pause"/>
                 }
+                <LikeButton Id="like-task" Kind="LikedKind.Task" ItemId="titled.Id" Likes="titled.Likes" Label="@Localizer["LikeTask", titled.Name.Isolated()]" OnChanged="ReloadPaneAsync"/>
             </div>
         }
     </Head>
@@ -317,7 +324,7 @@
                     <TaskDecisions @key="DECISIONS_KEY" Detail="task" Class="review-card" OnChanged="ReloadPaneAsync"/>
                 }
 
-                <TaskDescription @ref="_descriptionView" Detail="task" Editor="_description" OnChanged="ReloadPaneAsync" OnOutdated="RefreshAsync"/>
+                <TaskDescription @ref="_descriptionView" Detail="task" Editor="_description" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync" OnOutdated="RefreshAsync"/>
 
                 <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
                 @if (task.CanEdit || task.Attachments is [_, ..])
@@ -498,7 +505,7 @@
 
     /// <summary>Whether the menu of the pane has any action for the person.</summary>
     private static bool HasMenu(TaskDetail task) =>
-        task.CanDelete || task.CanMarkMilestone || task.CanReturn
+        task.CanDelete || task.CanMarkMilestone || task.CanReturn || SaveTaskAsTemplateDialog.HomesFor(task).Count > 0
         || (task.CanEdit && (IsAttentionAwaited(task) || (task.Review is null && task.Status == WorkStatus.InProgress)));
 
     /// <summary>Whether the person may say that work on the task has begun.</summary>

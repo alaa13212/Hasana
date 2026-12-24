@@ -31,10 +31,10 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
     /// <summary>Whether the task has a Due date, without which it has no place on a Timeline's chart or in a Calendar view.</summary>
     public bool IsDated => Row.DueDate is not null;
 
-    /// <summary>Whether the task is in other projects only, where its dates are changed.</summary>
+    /// <summary>Whether the task's dates are changed in another project: on a Timeline, one that is in other projects only; in a Calendar view, one that another project owns.</summary>
     public bool IsOutside { get; init; }
 
-    /// <summary>The name of the project a task of others is in; null for one of this project, or when the reader may read none it is in.</summary>
+    /// <summary>The name of the project a task of others is in; null for one the project shown lists, or when the reader may read none it is in.</summary>
     public string? ProjectName { get; init; }
 
     /// <summary>The start date; null when the task has a Due date alone.</summary>
@@ -56,8 +56,11 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
     /// <summary>Whether the reader may give the task a start date or change the one it has.</summary>
     public bool CanMoveStart => Rights is { CanChangeStart: true };
 
-    /// <summary>Whether the reader may drag the undated task onto a day: they may change its dates, and its team has committed to it.</summary>
-    public bool CanSchedule => Rights is { CanChange: true } && !Row.IsInIntake;
+    /// <summary>Whether the reader may drag the undated task onto a day: they may change its dates here, and its team has committed to it.</summary>
+    public bool CanSchedule => CanMove && !Row.IsInIntake;
+
+    /// <summary>Whether the reader may change the task's dates here.</summary>
+    public bool CanMove => Rights is { CanChange: true } && !IsOutside;
 
     /// <summary>Whether the task runs for longer than <see cref="TimelineScale.MAX_YEARS" />.</summary>
     public bool IsTooLong => Start.Year + TimelineScale.MAX_YEARS <= DateOnly.MaxValue.Year && Start.AddYears(TimelineScale.MAX_YEARS) < Due;
@@ -95,7 +98,7 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
     public bool IsBeyond(TimelineScale scale) => !scale.IsInReach(Start) || !scale.IsInReach(Due);
 
     /// <summary>Whether the reader may drag the bar on <paramref name="scale" />: they may change its dates and all of it is on the chart.</summary>
-    public bool CanMoveOn(TimelineScale scale) => Rights is { CanChange: true } && !IsBeyond(scale);
+    public bool CanMoveOn(TimelineScale scale) => CanMove && !IsBeyond(scale);
 
     /// <summary>The task where <paramref name="drag" /> takes it on <paramref name="scale" />: on the chart, with neither edge past the other.</summary>
     public TimelineTask MovedBy(TimelineDrag drag, TimelineScale scale)
@@ -110,6 +113,18 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
             _ => MovedWhole(Math.Clamp(drag.Days, earliest, latest)),
         };
     }
+
+    /// <summary>The task let go on <paramref name="day" />: due then when it has no Due date, else moved as a whole by as many days as that is from <paramref name="heldDay" />, both counted from the first day of year 1.</summary>
+    public TimelineTask MovedOnto(int day, int? heldDay)
+    {
+        if (!IsDated)
+            return this with { Due = DateOnly.FromDayNumber(day) };
+
+        return MovedWhole(Math.Clamp(day - (heldDay ?? day), -Start.DayNumber, DateOnly.MaxValue.DayNumber - Due.DayNumber));
+    }
+
+    /// <summary>The task as a Calendar view shows it, its dates left to the project that owns it when that is another one.</summary>
+    public TimelineTask LeftToItsOwner() => this with { IsOutside = Rights is { IsOfAnotherProject: true } };
 
     /// <summary>What saves the task on the days a drag brought it to when it stands as <paramref name="current" /> says; null when it is on them already, or on those the drag took it from.</summary>
     public ChangeDatesForm? ChangeFrom(TaskRow current) => IsOnDatesOf(current) || IsOnDatesOf(Row)

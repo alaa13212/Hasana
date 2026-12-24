@@ -1,24 +1,15 @@
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Browser
-@using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
 @using Hasana.Server.Client.Undo
-@inject IStringLocalizer<Strings> Localizer
 @inject IUndoableDates UndoableDates
 
 @if (Landing is { IsHeld: true } carried)
 {
-    <div class="timeline-carried" dir="ltr" aria-hidden="true">
-        <p dir="@Language.Current.HtmlDirection"><UserText Text="@carried.Task.Row.Name"/><bdi class="timeline-carried-day">@(carried.Due is { } due ? Localizer.ShortDate(due, Calendar) : null)</bdi></p>
-    </div>
+    <TimelineCarried Name="@carried.Task.Row.Name" Dates="@(carried.Due is { } due ? new DateRange(null, due) : null)"/>
 }
 
 @code {
-    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
-    [CascadingParameter]
-    private WorkingCalendar? Calendar { get; set; }
-
     /// <summary>The tasks with no Due date, which people drag onto the calendar.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<TimelineTask> Tasks { get; set; } = [];

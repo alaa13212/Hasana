@@ -3,18 +3,21 @@ using Hasana.Application.Refusals;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Positions;
+using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Forms;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Extensions;
 
-/// <summary>Reads and writes the questions of Forms with their options and conditions.</summary>
+/// <summary>Reads and writes the questions of Forms with their options and conditions, and the names Forms give.</summary>
 internal static class FormWritingExtensions
 {
-    /// <summary><paramref name="forms" />, each with its questions, their options and their conditions.</summary>
+    /// <summary><paramref name="forms" />, each with the parts of its name and its questions, their options, their conditions and the Custom fields they fill.</summary>
     public static IQueryable<Form> WithQuestions(this IQueryable<Form> forms) => forms
         .Include(form => form.Questions).ThenInclude(question => question.Options)
         .Include(form => form.Questions).ThenInclude(question => question.Conditions)
+        .Include(form => form.Questions).ThenInclude(question => question.CustomField)
+        .Include(form => form.NameParts)
         .AsSplitQuery();
 
     /// <summary>The Form of <paramref name="forms" /> with <paramref name="formId" />, its project and its questions, not tracked; refuses unless it takes answers.</summary>
@@ -26,29 +29,62 @@ internal static class FormWritingExtensions
     }
 
     /// <summary>
-    ///     Gives <paramref name="form" />, read as <see cref="WithQuestions" /> does, the questions <paramref name="wanted" /> in their order and no others; one whose
-    ///     id the Form does not have is a new one.
+    ///     Gives <paramref name="form" />, read as <see cref="WithQuestions" /> does, the questions of <paramref name="content" /> in their order and no others; one
+    ///     whose id the Form does not have is a new one. Then gives it the way <paramref name="content" /> names tasks.
     /// </summary>
-    public static IReadOnlyList<WrittenQuestion> WriteQuestions(this Form form, IReadOnlyList<FormQuestionForm> wanted)
+    public static IReadOnlyList<WrittenQuestion> WriteQuestions(this Form form, FormContentForm content)
     {
+        List<FormQuestionForm> wanted = content.Questions;
         List<WrittenQuestion> written = new();
-        foreach ((FormQuestion question, FormQuestionForm content) in form.Questions.Arrange(wanted.Select(content => content.Id), question => question.Id).Zip(wanted))
+        foreach ((FormQuestion question, FormQuestionForm asked) in form.Questions.Arrange(wanted.Select(asked => asked.Id), question => question.Id).Zip(wanted))
         {
-            question.Write(content);
-            written.Add(new WrittenQuestion(question, question.WriteOptions(content.Options)));
+            question.Write(asked);
+            written.Add(new WrittenQuestion(question, question.WriteOptions(asked.Options)));
         }
 
         Dictionary<Guid, FormOption> options = written.SelectMany(item => item.Options).ToDictionary();
-        foreach ((WrittenQuestion item, FormQuestionForm content) in written.Zip(wanted))
-            item.Question.WriteConditions(content.ShownFor.Select(key => options[key]).ToHashSet());
+        foreach ((WrittenQuestion item, FormQuestionForm asked) in written.Zip(wanted))
+            item.Question.WriteConditions(asked.ShownFor.Select(key => options[key]).ToHashSet());
 
+        form.WriteName(content, written);
         return written;
+    }
+
+    /// <summary>
+    ///     Has <paramref name="question" />, read with its options and those of the field, offer what the Dropdown <paramref name="field" /> it fills offers now; false when it
+    ///     does already.
+    /// </summary>
+    public static bool FollowOptions(this FormQuestion question, CustomField field)
+    {
+        List<(string, int, long)> before = Shown();
+        List<CustomFieldOption> offered = field.Options.OrderBy(option => option.Position).ToList();
+        IEnumerable<long?> held = offered.Select(option => question.Options.Find(item => item.FieldOption == option)?.Id);
+        foreach ((FormOption option, CustomFieldOption followed) in question.Options.Arrange(held, option => option.Id).Zip(offered))
+            (option.Name, option.FieldOption) = (followed.Name, followed);
+
+        return !before.SequenceEqual(Shown());
+
+        List<(string, int, long)> Shown() => question.Options.OrderBy(option => option.Position).Select(option => (option.Name, option.Position, option.Id)).ToList();
+    }
+
+    /// <summary>Has <paramref name="form" /> name tasks as <paramref name="content" /> says, the answers among the parts being those of the questions <paramref name="written" />.</summary>
+    private static void WriteName(this Form form, FormContentForm content, IReadOnlyList<WrittenQuestion> written)
+    {
+        form.IsNamedByPattern = content.IsNamedByPattern;
+        Dictionary<Guid, FormQuestion> questions = written.Zip(content.Questions).ToDictionary(pair => pair.Second.Key, pair => pair.First.Question);
+        List<(FormNamePartKind Kind, FormQuestion? Question)> wanted = content.IsNamedByPattern
+            ? content.NameParts.Select(part => (part.Kind, part.Question is { } key ? questions[key] : null)).ToList()
+            : [];
+        IEnumerable<long?> held = wanted.Select(part => form.NameParts.Find(item => item.Kind == part.Kind && item.Question == part.Question)?.Id);
+        foreach ((FormNamePart part, (FormNamePartKind Kind, FormQuestion? Question) named) in form.NameParts.Arrange(held, part => part.Id).Zip(wanted))
+            (part.Kind, part.Question) = named;
     }
 
     private static void Write(this FormQuestion question, FormQuestionForm content)
     {
         question.Kind = content.Kind;
         question.Fills = content.Fills;
+        question.CustomFieldId = content.CustomFieldId;
         question.Label = content.Label.ReplaceLineEndings(" ").Trim();
         question.HelpText = content.HelpText.Trim();
         question.IsRequired = content.IsRequired;
@@ -66,6 +102,8 @@ internal static class FormWritingExtensions
         {
             option.Name = question.Kind.HasWordedOptions() ? content.Name.Trim() : string.Empty;
             option.IsYes = content.IsYes;
+            option.FieldOptionId = content.FieldOptionId;
+            option.TagId = content.TagId;
             written.Add(content.Key, option);
         }
 

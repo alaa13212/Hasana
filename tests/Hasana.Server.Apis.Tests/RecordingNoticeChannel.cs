@@ -1,15 +1,14 @@
 using Hasana.Application.Inbox;
 using Hasana.Domain.Inbox;
-using Hasana.Domain.People;
 
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>A notice channel that keeps what it was asked to deliver, as a Slack or email digest channel would receive it.</summary>
 public sealed class RecordingNoticeChannel : INoticeChannel
 {
-    private readonly List<(Notice Notice, string[] Recipients)> _delivered = new();
+    private readonly List<(Notice Notice, string Recipient)> _delivered = new();
 
-    public IReadOnlyList<(Notice Notice, string[] Recipients)> Delivered
+    public IReadOnlyList<(Notice Notice, string Recipient)> Delivered
     {
         get
         {
@@ -18,10 +17,10 @@ public sealed class RecordingNoticeChannel : INoticeChannel
         }
     }
 
-    public Task DeliverAsync(Notice notice, IReadOnlyList<Person> recipients, CancellationToken cancellationToken)
+    public Task DeliverAsync(IReadOnlyList<DeliveredNotice> notices, CancellationToken cancellationToken)
     {
         lock (_delivered)
-            _delivered.Add((notice, recipients.Select(person => $"{person.Name}:{person.Language.Code}").ToArray()));
+            _delivered.AddRange(notices.Select(told => (told.Notice, $"{told.Recipient.Name}:{told.Recipient.Language.Code}")));
 
         return Task.CompletedTask;
     }

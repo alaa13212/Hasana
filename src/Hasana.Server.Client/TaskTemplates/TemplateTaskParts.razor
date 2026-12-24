@@ -1,0 +1,122 @@
+@inherits TemplateTaskFieldsBase
+@using Hasana.Application.TaskTemplates
+@using Hasana.Application.Tasks
+@using Hasana.Domain
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (FieldGroups is [_, ..] groups)
+{
+    <div id="@($"{Id}-custom-fields")" class="template-field-groups" role="group" aria-label="@Localizer["CustomFields"]">
+        @foreach (TemplateFieldGroup group in groups)
+        {
+            @if (groups.Count > 1)
+            {
+                <p @key="@($"name-{group.ProjectId}")" class="label"><UserText Text="@(Choices.ProjectNameOf(group.ProjectId) ?? string.Empty)"/></p>
+            }
+            <div @key="group.ProjectId" class="template-grid">
+                @foreach (IFieldSummary field in group.Fields)
+                {
+                    TemplateFieldForm answer = AnswerTo(field);
+                    <div @key="field.Id">
+                        @switch (field.Kind)
+                        {
+                            case CustomFieldKind.Dropdown:
+                                <OptionField TValue="long?" Id="@($"{Id}-field-{field.Id}")" Label="@field.Name" Items="@([null, .. field.Options.Select(option => (long?)option.Id)])"
+                                             ItemText="@(optionId => field.Options.FirstOrDefault(option => option.Id == optionId)?.Name ?? Localizer["FieldNone"])" @bind-Value="answer.OptionId"/>
+                                break;
+                            case CustomFieldKind.Number:
+                                <NumberField TValue="decimal?" Id="@($"{Id}-field-{field.Id}")" Label="@field.Name" IsWhole="false" Placeholder="@Localizer["EmptyField"]" @bind-Value="answer.Number"/>
+                                break;
+                            default:
+                                <TextField Id="@($"{Id}-field-{field.Id}")" Label="@field.Name" Placeholder="@Localizer["EmptyField"]" MaxLength="CustomField.MAX_TEXT_LENGTH" @bind-Value="answer.Text"/>
+                                break;
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
+<div class="template-grid">
+    @if (Choices.TagsFor(Task) is [_, ..] tags)
+    {
+        <PickedField TItem="INamed" Id="@($"{Id}-tags")" Label="@Localizer["Tags"]" Items="tags" ItemText="@(tagId => NameAmong(tags, tagId) ?? Localizer["AddTag"])" Value="Task.TagIds" ValueChanged="tagIds => Task.TagIds = tagIds.ToList()"/>
+    }
+    <PeopleField Id="@($"{Id}-followers")" Label="@Localizer["Followers"]" People="Choices.FollowersFor(Task)" Value="Task.FollowerIds" ValueChanged="personIds => Task.FollowerIds = personIds.ToList()"/>
+    @if (Choices.ProjectsFor(Task) is [_, ..] projects)
+    {
+        <PickedField TItem="TemplateProject" Id="@($"{Id}-projects")" Label="@Localizer["TemplateAlsoIn"]" Items="projects" ItemText="@(projectId => NameAmong(projects, projectId) ?? Localizer["ChooseProject"])" Value="Task.ProjectIds"
+                     ValueChanged="ListInAsync"/>
+    }
+    @if (Choices.BlockersFor(Task) is [_, ..] blockers)
+    {
+        <div class="picked-field">
+            <OptionPicker TValue="long?" @key="Task.BlockedBy.Count" Id="@($"{Id}-blockers")" Label="@Localizer["DependencyDirectionBlockedBy"]" Class="w-full" Items="CandidatesOf(blockers)"
+                          ItemText="@(key => key is { } picked ? NameOf(picked) : Localizer["ChooseSubtask"])" ValueChanged="WaitOn"/>
+            @if (Task.BlockedBy.Count > 0)
+            {
+                <ul id="@($"{Id}-blocked-by")" class="template-links">
+                    @foreach (TemplateTaskDependency link in Task.BlockedBy)
+                    {
+                        string linkId = $"{Id}-blocker-{Choices.RowOf(link.BlockingKey).ToInvariantString()}";
+                        <li @key="link.BlockingKey" class="template-link">
+                            <span class="min-w-0 flex-1 wrap-anywhere"><UserText Text="@NameOf(link.BlockingKey)"/></span>
+                            <DependencyTypePicker Id="@($"{linkId}-type")" Type="link.Type" CanChange="true" OnRetype="type => Replace(link, link with { Type = type })"/>
+                            <ActionButton Id="@($"{linkId}-remove")" Class="btn-ghost btn-xs btn-circle" Icon="IconName.Close" Text="@Localizer["Remove"]" AriaLabel="@Localizer["RemoveMember", NameOf(link.BlockingKey).Isolated()]"
+                                          OnClick="() => Task.BlockedBy.Remove(link)"/>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    }
+</div>
+@if (Choices.PrivateProjectCountOf(Task) is var privateCount and > 0)
+{
+    <p id="@($"{Id}-private-projects")" class="field-hint">@Localizer["TemplatePrivateProjects".PluralKey(privateCount), privateCount]</p>
+}
+<TemplateFilesField Id="@Id" Task="Task" Template="Choices.Template"/>
+
+@code {
+    private IReadOnlyList<TemplateFieldGroup> FieldGroups => Choices.FieldsFor(Task);
+
+    private static string? NameAmong(IEnumerable<INamed> items, long? id) => items.FirstOrDefault(item => item.Id == id)?.Name;
+
+    /// <summary>No subtask, then each of <paramref name="blockers" /> the task does not wait on yet.</summary>
+    private IReadOnlyList<long?> CandidatesOf(IReadOnlyList<TemplateTaskForm> blockers) =>
+        [null, .. blockers.Where(blocker => Task.BlockedBy.All(link => link.BlockingKey != blocker.Key)).Select(blocker => (long?)blocker.Key)];
+
+    /// <summary>The name of the subtask with <paramref name="key" />, or its number while it has none.</summary>
+    private string NameOf(long key)
+    {
+        int row = Choices.RowOf(key);
+        return string.IsNullOrWhiteSpace(Choices.Tasks[row].Name) ? Localizer["SubtaskNumber", row] : Choices.Tasks[row].Name;
+    }
+
+    /// <summary>The answer the task gives for <paramref name="field" />, an empty one until the person gives one.</summary>
+    private TemplateFieldForm AnswerTo(IFieldSummary field)
+    {
+        TemplateFieldForm? answer = Task.Fields.FirstOrDefault(given => given.FieldId == field.Id);
+        if (answer is null)
+            Task.Fields.Add(answer = new TemplateFieldForm { FieldId = field.Id });
+
+        return answer;
+    }
+
+    private Task ListInAsync(IReadOnlyList<long> projectIds)
+    {
+        Task.ProjectIds = projectIds.ToList();
+        return Choices.OnProjectsChanged.InvokeAsync();
+    }
+
+    private void WaitOn(long? key)
+    {
+        if (key is { } blocking)
+            Task.BlockedBy.Add(new TemplateTaskDependency(blocking, DependencyType.FinishToStart));
+    }
+
+    private void Replace(TemplateTaskDependency link, TemplateTaskDependency changed) => Task.BlockedBy[Task.BlockedBy.IndexOf(link)] = changed;
+}

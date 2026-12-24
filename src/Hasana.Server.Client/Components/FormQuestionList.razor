@@ -15,6 +15,10 @@
                 <button id="@($"form-question-{Content.Questions.IndexOf(question)}")" type="button" class="row-link text-start font-medium wrap-anywhere" aria-pressed="@(question == Selected ? "true" : "false")"
                         @onclick="() => OnOpened.InvokeAsync(question)"><QuestionWords Question="question"/></button>
                 <span class="text-muted text-sm">@Localizer.ListOfWords(FactsOf(question))</span>
+                @if (Places.IsFieldMissing(question))
+                {
+                    <span class="badge badge-soft badge-warning badge-sm field-missing">@Localizer["FieldIsMissing"]</span>
+                }
                 @if (Content.EarlierOf(question) is { } earlier)
                 {
                     <span class="shown-for text-muted text-sm">
@@ -45,7 +49,7 @@
     }
     @if (!Content.Questions.Any(question => question.Fills == FormAnswerPlace.RequestedDate))
     {
-        <ActionButton Id="add-question-requested-date" Class="btn-ghost btn-sm justify-start" Text="@RequestedDateQuestion" OnClick="AddRequestedDateAsync"/>
+        <ActionButton Id="add-question-requested-date" Class="btn-ghost btn-sm justify-start" Text="@RequestedDateQuestion" OnClick="() => AddAsync(FormQuestionForm.ForRequestedDate(RequestedDateQuestion))"/>
     }
 </DropdownMenu>
 
@@ -61,6 +65,10 @@
     /// <summary>The Form's texts and questions, which adding one changes.</summary>
     [Parameter, EditorRequired]
     public FormContentForm Content { get; set; } = null!;
+
+    /// <summary>What the project has for answers to fill.</summary>
+    [Parameter, EditorRequired]
+    public FormTaskPlaces Places { get; set; } = FormTaskPlaces.NONE;
 
     /// <summary>The question whose settings are open; null for none.</summary>
     [Parameter]
@@ -120,19 +128,26 @@
             await OnChanged.InvokeAsync();
     }
 
-    /// <summary>What a question asks for, whether it must be answered, and what it fills besides the description.</summary>
+    /// <summary>What a question asks for, whether it must be answered, and what it fills besides the text under its question.</summary>
     private IEnumerable<string> FactsOf(FormQuestionForm question)
     {
         yield return Localizer.Name(question.Kind);
         if (question.IsRequired)
             yield return Localizer["QuestionRequired"];
 
-        if (question.Fills != FormAnswerPlace.Description)
+        if (question.Fills == FormAnswerPlace.CustomField)
+        {
+            if (Places.FieldOf(question) is { } field)
+                yield return Localizer["AnswerFillsField", field.Name.Isolated()];
+        }
+        else if (question.Fills != FormAnswerPlace.Unlinked)
+        {
             yield return Localizer.Name(question.Fills);
-    }
+        }
 
-    private Task AddRequestedDateAsync() =>
-        AddAsync(new FormQuestionForm { Kind = FormQuestionKind.Date, Fills = FormAnswerPlace.RequestedDate, Label = RequestedDateQuestion });
+        if (Places.AddsTag(question))
+            yield return Localizer["AnswerAddsTags"];
+    }
 
     private async Task AddAsync(FormQuestionForm question)
     {

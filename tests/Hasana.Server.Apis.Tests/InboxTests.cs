@@ -504,7 +504,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Every_notice_is_produced_once_and_handed_to_every_channel_with_its_recipients_and_their_languages()
+    public async Task Every_notice_is_produced_once_and_handed_to_every_channel_for_each_recipient_with_their_language()
     {
         RecordingNoticeChannel channel = new();
         await using TestWorkspace workspace = await TestWorkspace.StartAsync(postgres, HasanaServer.Notices(channel));
@@ -519,8 +519,8 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         await workspace.Server.Api<ICommentService>(mona.Browser).AddCommentAsync(new NewCommentForm { TaskId = task, Body = $"[@x](hasana:person/{huda.Id}) [Art](hasana:team/{team})" }, Ct);
 
         Assert.Equal(
-            [(NoticeKind.Assigned, new[] { "Huda Karim:ar" }), (NoticeKind.MentionedYou, new[] { "Huda Karim:ar" }), (NoticeKind.MentionedYourTeam, new[] { "Lina Haddad:en" })],
-            channel.Delivered.Select(delivery => (delivery.Notice.Kind, delivery.Recipients)));
+            [(NoticeKind.Assigned, "Huda Karim:ar"), (NoticeKind.MentionedYou, "Huda Karim:ar"), (NoticeKind.MentionedYourTeam, "Lina Haddad:en")],
+            channel.Delivered.Select(delivery => (delivery.Notice.Kind, delivery.Recipient)));
         Assert.All(channel.Delivered, delivery => Assert.Equal((mona.Id, task), (delivery.Notice.ActorId, delivery.Notice.TaskId)));
         Assert.Equal(1, (await workspace.Server.Api<IInboxService>(lina.Browser).GetQueuesAsync(Ct)).Single(queue => queue.Queue == InboxQueue.Activity).NewCount);
     }

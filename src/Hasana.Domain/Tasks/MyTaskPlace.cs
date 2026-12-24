@@ -20,7 +20,7 @@ public sealed class MyTaskPlace
     /// <summary>Whether the task came back to the person, which it shows until they move it.</summary>
     public bool IsBack { get; set; }
 
-    /// <summary>The person's own section the task is kept in; null for Recently assigned.</summary>
+    /// <summary>The person's own section the task is kept in; null for Recently assigned, where the tasks of a removed section show too.</summary>
     public long? SectionId { get; set; }
 
     /// <summary>Whether the task has left the person's My Tasks since they put it in the section.</summary>

@@ -17,7 +17,7 @@ public sealed class ProjectQuery
     /// <summary>The layout the tasks are read for.</summary>
     public ViewLayout Layout { get; set; }
 
-    /// <summary>Whether to read what the caller may do to the dates of the project's open tasks shown, as the Timeline does.</summary>
+    /// <summary>Whether to read what the caller may do to the dates of the project's open tasks shown, as the Timeline and the Calendar view do.</summary>
     public bool ShouldReadDateRights { get; set; }
 
     /// <summary>Whether to also read what the tasks wait on.</summary>

@@ -1,10 +1,20 @@
 @inherits TemplateEditorBase<TaskTemplateDetail, TaskTemplateForm>
+@using Hasana.Application.People
+@using Hasana.Application.Projects
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Application.TaskTemplates
+@using Hasana.Application.Teams
 @using Hasana.Domain.Names
+@using Hasana.Domain.TaskTemplates
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@using Microsoft.AspNetCore.Components.Sections
 @inject ITaskTemplateService Templates
+@inject ITeamService TeamService
+@inject IProjectService ProjectService
+@inject ICustomFieldService FieldService
+@inject ITagService TagService
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalForm @key="Form" Id="@FORM_ID" Model="Form" Send="SaveAsync" OnAccepted="SavedAsync" OnSending="isSending => IsSending = isSending" FindRefusedAnswers="RefusedTasks"
@@ -16,30 +26,52 @@
         <TextField Id="template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="Form.Name"/>
         <PageSection Id="template-task-section" Heading="@Localizer["TemplateTask"]">
             <TextField Id="template-task-name" Label="@Localizer["TaskName"]" MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="Form.Tasks[0].Name"/>
-            <TemplateTaskFields Id="template-task" Name="@TaskName" Task="Form.Tasks[0]" Assignees="Assignees" IsReading="_teams is null"/>
+            <TemplateTaskFields Id="@TASK_ID" Name="@TaskName" Task="Form.Tasks[0]" Choices="Choices"/>
         </PageSection>
         <PageSection Id="template-subtasks-section" Heading="@Localizer["Subtasks"]">
-            <TemplateSubtaskList @ref="_subtasks" Tasks="Form.Tasks" Assignees="Assignees" IsReading="_teams is null"/>
+            <TemplateSubtaskList @ref="_subtasks" Tasks="Form.Tasks" Choices="Choices"/>
         </PageSection>
     </ChildContent>
 </RefusalForm>
+
+@for (int row = 0; row <= TaskTemplate.MAX_SUBTASKS; row++)
+{
+    string rowId = row == 0 ? TASK_ID : TemplateSubtaskRow.IdOf(row);
+    <SectionOutlet @key="rowId" SectionName="@TemplateFilesField.SectionOf(rowId)"/>
+}
 
 <TemplateSaveBar FormId="@FORM_ID" Hint="@Localizer["SaveTaskTemplateHint"]" IsSending="IsSending" SavedMeanwhile="Theirs?.LastChange" OnSaveMine="SaveMineAsync" OnSeeTheirs="OnSaved"/>
 
 @code {
     private const string FORM_ID = "task-template-form";
+    private const string TASK_ID = "template-task";
 
+    private readonly Dictionary<long, ProjectLists> _lists = new();
     private IReadOnlyList<TeamChoice>? _teams;
+    private IReadOnlyList<PersonSummary> _people = [];
+    private IReadOnlyList<TemplateProject> _projects = [];
     private TemplateSubtaskList _subtasks = null!;
 
     /// <summary>What the fields of the task the template makes call it.</summary>
     private string TaskName => string.IsNullOrWhiteSpace(Form.Tasks[0].Name) ? Localizer["TemplateTask"] : Form.Tasks[0].Name;
 
-    private TemplateAssignees Assignees => new(_teams ?? [], Template);
+    private TemplateChoices Choices => new()
+    {
+        Template = Template,
+        Tasks = Form.Tasks,
+        Assignees = new TemplateAssignees(_teams ?? [], Template),
+        IsReading = _teams is null,
+        People = _people,
+        Projects = _projects,
+        Lists = _lists,
+        OnProjectsChanged = EventCallback.Factory.Create(this, FollowProjectsAsync),
+    };
 
     protected override Refusal SavedMeanwhile => Refusal.TaskTemplateSavedMeanwhile;
 
-    protected override async Task OnInitializedAsync() => _teams = await Templates.GetAssigneeChoicesAsync(CancellationToken.None);
+    protected override async Task OnInitializedAsync() => await Task.WhenAll(ReadTeamsAsync(), ReadPeopleAsync(), ReadProjectsAsync());
+
+    protected override Task OnParametersSetAsync() => ReadListsAsync();
 
     protected override TaskTemplateForm FormOf(TaskTemplateDetail template) => TaskTemplateForm.From(template);
 
@@ -48,6 +80,35 @@
     protected override Task<TaskTemplateDetail> ReadAgainAsync() => Templates.GetTemplateAsync(Template.Id, CancellationToken.None);
 
     protected override void ReplaceVersion(TaskTemplateDetail theirs) => Form.Version = theirs.Version;
+
+    private async Task ReadTeamsAsync() => _teams = await Templates.GetAssigneeChoicesAsync(CancellationToken.None);
+
+    private async Task ReadPeopleAsync() => _people = await TeamService.GetPeopleAsync(CancellationToken.None);
+
+    private async Task ReadProjectsAsync() =>
+        _projects = (await ProjectService.GetWorkedProjectsAsync(TeamService)).Select(project => new TemplateProject(project.Id, project.Name)).ToList();
+
+    /// <summary>Reads the custom fields and tags of each project that lists a task and whose were not read yet.</summary>
+    private async Task ReadListsAsync()
+    {
+        List<long> unread = Form.Tasks.SelectMany(task => task.ProjectIds).Prepend(Template.Project.Id).Distinct().Where(projectId => !_lists.ContainsKey(projectId)).ToList();
+        foreach ((long projectId, ProjectLists lists) in unread.Zip(await Task.WhenAll(unread.Select(ReadListsOfAsync))))
+            _lists[projectId] = lists;
+    }
+
+    private async Task<ProjectLists> ReadListsOfAsync(long projectId)
+    {
+        Task<IReadOnlyList<CustomFieldSummary>> fields = FieldService.GetProjectFieldsAsync(projectId, CancellationToken.None).OrIfRefusedAsync([]);
+        Task<IReadOnlyList<ProjectTagView>> tags = TagService.GetProjectTagsAsync(projectId, CancellationToken.None).OrIfRefusedAsync([]);
+        return new ProjectLists(await fields, await tags);
+    }
+
+    /// <summary>Offers the custom fields and tags of the projects that list a task now, and drops those of the others.</summary>
+    private async Task FollowProjectsAsync()
+    {
+        await ReadListsAsync();
+        Choices.DropPartsOfLeftProjects();
+    }
 
     /// <summary>The answers <paramref name="refused" /> is about: the assignees it names, or the Start dates it is the reason against.</summary>
     private IEnumerable<(FieldIdentifier, Refusal)> RefusedTasks(RefusedException refused) => refused is TemplateAssigneesRefusedException named

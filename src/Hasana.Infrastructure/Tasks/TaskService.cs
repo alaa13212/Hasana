@@ -33,6 +33,7 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
+using Hasana.Infrastructure.Likes;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Reviews;
@@ -68,6 +69,7 @@ internal sealed class TaskService(
     ITeamRights rights,
     IWorkingCalendarService calendar,
     ITaskRows taskRows,
+    IGivenLikes likes,
     IDeletionRights deletionRights,
     IRelatedTaskViews relatedTasks,
     IMemberLoadReader memberLoads,
@@ -125,7 +127,10 @@ internal sealed class TaskService(
             await relatedTasks.ReadAsync(taskId, canChange, cancellationToken),
             task.Repeat is { } repeat ? RepeatView.From(repeat) : null, task.MayChangeRepeat(changer) && (task.Repeat is not null || task.CanHaveRepeat),
             task.IsInIntake && await db.IsRepeatCopyAsync(taskId, cancellationToken),
-            task.IsMilestone, task.MayMarkMilestone(canChange));
+            task.IsMilestone, task.MayMarkMilestone(canChange))
+        {
+            Likes = (await likes.ReadOfTasksAsync([taskId], cancellationToken))[taskId],
+        };
     }
 
     public async Task<IReadOnlyList<TaskRowRights>> GetRowRightsAsync(TaskRowRightsQuery query, CancellationToken cancellationToken)
@@ -144,7 +149,11 @@ internal sealed class TaskService(
         RefusalRules.Enforce(form);
         TaskItem? added = null;
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
-            added = await newTasks.AddAsync(new NewTask(form.ProjectId, form.Name.Trim(), new ActivityChange(ActivityKind.Created)) { SectionId = form.SectionId }, cancellationToken), cancellationToken);
+        {
+            added = await newTasks.AddAsync(new NewTask(form.ProjectId, form.Name.Trim(), new ActivityChange(ActivityKind.Created)) { SectionId = form.SectionId }, cancellationToken);
+            if (form.OwnDueDate is { } due)
+                await GiveToCallerAsync(added, due, cancellationToken);
+        }, cancellationToken);
         return added!.Id;
     }
 
@@ -359,10 +368,20 @@ internal sealed class TaskService(
                 throw new RefusedException(Refusal.MilestoneNeedsDeliveryProject);
 
             DateMove dropped = (await db.MarkMilestonesAsync([task], cancellationToken))[task.Id];
-            activity.Record(task, new ActivityChange(ActivityKind.MilestoneMarked));
+            activity.Record(task, new ActivityChange(ActivityKind.MilestoneMarked) { AssigneeTeamId = task.AssigneeTeamId });
             activity.RecordStartMoved(task, dropped);
             projectActivity.Record(task.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneMarked, task));
         }, cancellationToken);
+
+    /// <summary>Assigns <paramref name="task" />, just added to its project, to the caller, due on <paramref name="due" />.</summary>
+    private async Task GiveToCallerAsync(TaskItem task, DateOnly due, CancellationToken cancellationToken)
+    {
+        long teamId = await db.Projects.Where(project => project.Id == task.ProjectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
+        AssignmentPlacement placement = await hands.PlaceNewOnCallerAsync(teamId, cancellationToken);
+        task.AcceptDueDate(due);
+        await changes.SaveSoFarAsync(cancellationToken);
+        await hands.GiveNewAsync([new PlacedTask(task, placement)], cancellationToken);
+    }
 
     /// <summary>The attachments on the task and on its comments, as the caller, who may change the task when <paramref name="canChange" />, sees them.</summary>
     private async Task<IReadOnlyList<AttachmentView>> ReadAttachmentsAsync(long taskId, bool canChange, CancellationToken cancellationToken)

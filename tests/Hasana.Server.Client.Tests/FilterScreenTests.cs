@@ -114,7 +114,7 @@ public sealed class FilterScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
-    public void A_filtered_My_Tasks_asks_for_the_filter_takes_no_dragging_and_does_not_call_a_hidden_group_empty(string code)
+    public void A_filtered_My_Tasks_asks_for_the_filter_takes_no_dragging_and_hides_the_groups_without_a_match(string code)
     {
         UseLanguage(code);
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default),
@@ -135,9 +135,7 @@ public sealed class FilterScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll("[data-drag-handle]"));
         Assert.Equal(code == "ar" ? "امسح عامل التصفية لإعادة الترتيب." : "Clear the filter to reorder.", page.Find("#reorder-hint").TextContent.Trim());
         Assert.Contains("filter=", page.Find("#my-task-11 a.row-link").GetAttribute("href"));
-        string nothing = code == "ar" ? "لا شيء هنا يطابق عامل التصفية." : "Nothing here matches the filter.";
-        Assert.Equal(nothing, page.Find("#my-section-5-tasks").TextContent.Trim());
-        Assert.NotEqual(nothing, page.Find("#my-section-6-tasks").TextContent.Trim());
+        Assert.Equal(["my-recently-assigned", "my-section-6"], page.FindAll(".task-section").Select(section => section.Id));
     }
 
     [Theory]

@@ -1,0 +1,49 @@
+@using Hasana.Application.Goals
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Formatting
+@inject IFormatter Formatter
+@inject IStringLocalizer<Strings> Localizer
+
+<FoldedSection Id="@Id" Heading="@Heading" Class="report-fold">
+    <ItemList TItem="GoalValueRow" Id="@($"{Id}-list")" Label="@Heading" Items="Values" IsPlain="true" EmptyText="@string.Empty" ItemKey="value => value.Id" ItemId="@(value => $"goal-value-{value.Id}")">
+        <ItemTemplate Context="value">
+            <span class="list-col-grow goal-value">
+                <span class="goal-value-amount">@Localizer.AmountText(value.Amount)</span>
+                <span class="goal-value-by">
+                    <PersonAvatar PersonId="value.Person.Id" Name="@value.Person.Name" IsSmall="true"/>
+                    <span class="truncate" title="@value.Person.Name"><UserText Text="@value.Person.Name"/></span>
+                </span>
+                <RelativeTime At="value.At"/>
+            </span>
+            @if (CanRemove)
+            {
+                <ConfirmButton Id="@($"remove-goal-value-{value.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" Text="@Localizer["Remove"]" Title="@Localizer["RemoveGoalValue"]"
+                               AriaLabel="@Localizer["RemoveGoalValueOf", Localizer.AmountText(value.Amount), Formatter.BrowserTime(value.At).Isolated()]"
+                               Message="@Localizer.WithUserText("RemoveGoalValueWarning", Localizer.AmountText(value.Amount))" OnConfirm="() => OnRemove.InvokeAsync(value.Id)"/>
+            }
+        </ItemTemplate>
+    </ItemList>
+</FoldedSection>
+
+@code {
+    /// <summary>The fold's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the values.</summary>
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>The values, newest first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<GoalValueRow> Values { get; set; } = [];
+
+    /// <summary>Whether the reader may remove values.</summary>
+    [Parameter, EditorRequired]
+    public bool CanRemove { get; set; }
+
+    /// <summary>Runs with the id of a value the reader confirmed removing.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<long> OnRemove { get; set; }
+}

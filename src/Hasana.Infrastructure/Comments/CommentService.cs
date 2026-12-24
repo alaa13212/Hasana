@@ -1,4 +1,5 @@
 using Hasana.Application.Comments;
+using Hasana.Application.Likes;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
@@ -9,13 +10,14 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Likes;
 using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Comments;
 
-internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, IQuestionAnswers answers, ICurrentSession session, TimeProvider clock) : ICommentService
+internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, IQuestionAnswers answers, IGivenLikes likes, ICurrentSession session, TimeProvider clock) : ICommentService
 {
     public async Task<IReadOnlyList<CommentView>> GetCommentsAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -26,11 +28,12 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
             .Where(comment => comment.TaskId == taskId && (comment.DeletedAt == null || comment.AuthorId == me))
             .OrderBy(comment => comment.CreatedAt).ThenBy(comment => comment.Id)
             .ToListAsync(cancellationToken);
+        IReadOnlyDictionary<long, LikesView> given = await likes.ReadOfCommentsAsync(comments.Select(comment => comment.Id).ToArray(), cancellationToken);
         List<CommentView> views = new();
         foreach (Comment comment in comments)
         {
             string html = await richText.RenderAsync(comment.Body, cancellationToken);
-            views.Add(CommentView.OnTask(comment, new CommentReading(html, me)));
+            views.Add(CommentView.OnTask(comment, new CommentReading(html, me) { Likes = given[comment.Id] }));
         }
 
         return views;

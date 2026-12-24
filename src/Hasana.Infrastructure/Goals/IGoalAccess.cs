@@ -23,6 +23,12 @@ internal interface IGoalAccess
     /// </summary>
     Task ChangeAsync(long goalId, Func<Goal, Task> change, CancellationToken cancellationToken);
 
+    /// <summary>Whether the caller may set the values of <paramref name="goal" />: as whoever may change it, or as the owner of an Organisation goal; an agent may set none.</summary>
+    Task<bool> CanSetValuesAsync(Goal goal, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="ChangeAsync" />, for a change of the goal's values: refuses with <see cref="Refusal.GoalValueNotAllowed" /> unless <see cref="CanSetValuesAsync" />.</summary>
+    Task ChangeValuesAsync(long goalId, Func<Goal, Task> change, CancellationToken cancellationToken);
+
     /// <summary>Refuses an agent with <see cref="Refusal.GoalChangeNotForAgents" />.</summary>
     void RefuseAgents();
 

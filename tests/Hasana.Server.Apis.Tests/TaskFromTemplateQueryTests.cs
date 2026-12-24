@@ -1,6 +1,8 @@
+using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.TestHost;
@@ -35,6 +37,10 @@ public sealed class TaskFromTemplateQueryTests(PostgresContainer postgres) : IAs
         TestWorkspace.Member huda = await _workspace.AddPersonToAsync("Huda Karim", (air, TeamRole.Lead));
         TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Haddad");
         long project = await mona.CreateProjectAsync("Spring release", art);
+        long second = await mona.CreateProjectAsync("Second", art);
+        long points = await mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = project, Name = "Points", Kind = CustomFieldKind.Number }, Ct);
+        await mona.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = project, Name = "Hurry" }, Ct);
+        long urgent = (await mona.Tags.GetProjectTagsAsync(project, Ct)).Single().Id;
         long brief = await mona.QuickAddAsync(project, "The brief");
         ITaskTemplateService templates = _workspace.Server.Api<ITaskTemplateService>(mona.Browser);
         long small = await CreateAsync(1);
@@ -57,8 +63,20 @@ public sealed class TaskFromTemplateQueryTests(PostgresContainer postgres) : IAs
             string mentioning = $"[him]({new MentionLink(MentionKind.Person, omar.Id).ToAddress()}) [it]({new MentionLink(MentionKind.Task, brief).ToAddress()})";
             long id = await templates.CreateTemplateAsync(new NewTaskTemplateForm { ProjectId = project, Name = $"With {subtasks}" }, Ct);
             TaskTemplateForm form = TaskTemplateForm.From(await templates.GetTemplateAsync(id, Ct));
-            for (int number = 0; number < subtasks; number++)
+            for (int number = 1; number <= subtasks; number++)
             {
+                form.Tasks.Add(new TemplateTaskForm
+                {
+                    Key = -number,
+                    Depth = 1,
+                    Name = "Hold parts",
+                    Fields = [new TemplateFieldForm { FieldId = points, Number = number }],
+                    TagIds = [urgent],
+                    FollowerIds = [omar.Id],
+                    ProjectIds = [second],
+                    Files = [new TemplateFile("Guide", Url: "https://guide.example/")],
+                    BlockedBy = number == 1 ? [] : [new TemplateTaskDependency(1 - number, DependencyType.FinishToStart)],
+                });
                 form.Tasks.Add(new TemplateTaskForm { Name = "Write", Depth = 1, Description = mentioning, Assignee = TemplateAssignee.Person(sami.Id, art) });
                 form.Tasks.Add(new TemplateTaskForm { Name = "Air", Depth = 1, Description = mentioning, Assignee = TemplateAssignee.Team(air) });
             }

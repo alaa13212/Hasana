@@ -40,6 +40,12 @@ internal sealed class TaskHands(
         return AssignmentRule.MayAssign(attempt.Assigner, attempt.IsLeadOnly);
     }
 
+    public async Task<bool> MayAssignSelfAsync(long teamId, CancellationToken cancellationToken)
+    {
+        AssignmentAttempt attempt = await AttemptAsync(teamId, null, cancellationToken);
+        return AssignmentRule.Check(attempt with { AssigneeRole = attempt.Assigner.Role }) is null;
+    }
+
     public async Task<IReadOnlySet<long>> ListAssigningTeamsAsync(CancellationToken cancellationToken) =>
         (await ReadAssigningTeamsAsync(cancellationToken)).ToHashSet();
 
@@ -125,26 +131,34 @@ internal sealed class TaskHands(
     public async Task<AssignmentPlacement> PlaceNewAsync(AssigneeWish wish, CancellationToken cancellationToken) =>
         (await FindPlaceAsync(wish, cancellationToken)).Placement ?? new AssignmentPlacement(wish.NamedTeamId ?? wish.TaskTeamId);
 
+    public Task<AssignmentPlacement> PlaceNewOnCallerAsync(long teamId, CancellationToken cancellationToken) =>
+        PlaceInTeamAsync(teamId, new AssignTaskForm { PersonId = actor.RequirePersonId(), TeamId = teamId }, cancellationToken);
+
     public async Task GiveNewAsync(IReadOnlyCollection<PlacedTask> given, CancellationToken cancellationToken)
     {
         long callerId = actor.RequirePersonId();
         DateTimeOffset now = clock.GetUtcNow();
         long[] receivingIds = given.Where(task => task.Placement.AssigneeId is null).Select(task => task.Placement.TeamId).Distinct().ToArray();
         Dictionary<long, string> names = await db.Teams.Where(team => receivingIds.Contains(team.Id)).ToDictionaryAsync(team => team.Id, team => team.Name, cancellationToken);
-        await notices.ProducePlacedAsync(given, cancellationToken);
+        Dictionary<TaskItem, long?> assigneeIds = given.ToDictionary(task => task.Task, task => task.Placement.AssigneeId);
+        await notices.ProducePlacedAsync(given.Where(IsTold).ToList(), cancellationToken);
         foreach ((TaskItem task, AssignmentPlacement placement) in given)
         {
             db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = placement.AssigneeId ?? callerId });
             activity.Record(task, placement.AssigneeId is { } assigneeId
-                ? new ActivityChange(ActivityKind.Assigned, TargetId: assigneeId)
-                : new ActivityChange(ActivityKind.AssignedToTeam, To: names[placement.TeamId], TargetId: placement.TeamId));
+                ? new ActivityChange(ActivityKind.Assigned, TargetId: assigneeId) { AssigneeTeamId = placement.TeamId }
+                : new ActivityChange(ActivityKind.AssignedToTeam, To: names[placement.TeamId], TargetId: placement.TeamId) { AssigneeTeamId = placement.TeamId });
             task.Place(placement, now);
-            if (placement.AssigneeId is not null)
+            if (!task.IsInIntake)
                 continue;
 
             task.RequesterId = callerId;
             activity.RecordStartMoved(task, task.EnterIntake(now));
         }
+
+        bool IsTold(PlacedTask placed) => placed.Placement.AssigneeId is { } assigneeId
+            ? placed.Task.Parent is not { } parent || assigneeIds.GetValueOrDefault(parent) != assigneeId
+            : !placed.Task.IsMilestone;
     }
 
     public Task ChangeAsync(TaskHandIntentionBase intention, CancellationToken cancellationToken) =>
@@ -286,7 +300,7 @@ internal sealed class TaskHands(
                 throw new RefusedException(Refusal.ClosedTaskNotReturned);
 
             long teamId = task.AssigningTeamId;
-            activity.Record(task, new ActivityChange(ActivityKind.ReturnedToIntake, To: form.Note.Trim(), TargetId: teamId));
+            activity.Record(task, new ActivityChange(ActivityKind.ReturnedToIntake, To: form.Note.Trim(), TargetId: teamId) { AssigneeTeamId = teamId });
             if (task.IsMilestone)
             {
                 task.Place(new AssignmentPlacement(teamId), clock.GetUtcNow());
@@ -344,7 +358,7 @@ internal sealed class TaskHands(
         bool isHandOff = await RecordHandOffAsync(task, new IntakeArrival(placement, trace), cancellationToken);
         if (assigneeId != task.AssigneeId)
         {
-            TaskActivity entry = activity.Record(task, new ActivityChange(ActivityKind.Assigned, TargetId: assigneeId));
+            TaskActivity entry = activity.Record(task, new ActivityChange(ActivityKind.Assigned, TargetId: assigneeId) { AssigneeTeamId = placement.TeamId });
             trace?.Entries.Add(entry);
             if (await FollowAsync(task, assigneeId, cancellationToken))
                 trace?.AddedFollowerIds.Add(assigneeId);
@@ -358,7 +372,7 @@ internal sealed class TaskHands(
         {
             TaskActivity entry = actor.PersonId == assigneeId
                 ? await RecordHandedOffActivityAsync(task, placement, cancellationToken)
-                : activity.Record(task, new ActivityChange(ActivityKind.AssignedToTeam, null, await TeamNameAsync(placement.TeamId, cancellationToken), placement.TeamId) { AssigneeId = assigneeId });
+                : activity.Record(task, new ActivityChange(ActivityKind.AssignedToTeam, null, await TeamNameAsync(placement.TeamId, cancellationToken), placement.TeamId) { AssigneeId = assigneeId, AssigneeTeamId = placement.TeamId });
             trace?.Entries.Add(entry);
         }
 
@@ -429,7 +443,7 @@ internal sealed class TaskHands(
         {
             string? from = isForward ? await TeamNameAsync(task.AssigneeTeamId!.Value, cancellationToken) : null;
             ActivityKind kind = isForward ? ActivityKind.Forwarded : ActivityKind.AssignedToTeam;
-            TaskActivity entry = activity.Record(task, new ActivityChange(kind, from, await TeamNameAsync(placement.TeamId, cancellationToken), placement.TeamId));
+            TaskActivity entry = activity.Record(task, new ActivityChange(kind, from, await TeamNameAsync(placement.TeamId, cancellationToken), placement.TeamId) { AssigneeTeamId = placement.TeamId });
             trace?.Entries.Add(entry);
         }
 
@@ -452,7 +466,7 @@ internal sealed class TaskHands(
     {
         if (!await RecordHandOffAsync(task, arrival, cancellationToken))
         {
-            TaskActivity entry = activity.Record(task, new ActivityChange(ActivityKind.AssignedToTeam, null, await TeamNameAsync(arrival.Placement.TeamId, cancellationToken), arrival.Placement.TeamId));
+            TaskActivity entry = activity.Record(task, new ActivityChange(ActivityKind.AssignedToTeam, null, await TeamNameAsync(arrival.Placement.TeamId, cancellationToken), arrival.Placement.TeamId) { AssigneeTeamId = arrival.Placement.TeamId });
             arrival.Trace?.Entries.Add(entry);
         }
 
@@ -557,7 +571,7 @@ internal sealed class TaskHands(
         long fromId = task.AssigneeTeamId!.Value;
         Dictionary<long, string> names = await db.Teams.Where(team => team.Id == fromId || team.Id == toTeamId)
             .ToDictionaryAsync(team => team.Id, team => team.Name, cancellationToken);
-        return activity.Record(task, new ActivityChange(ActivityKind.HandedOff, names[fromId], names[toTeamId], toTeamId) { AssigneeId = to.AssigneeId });
+        return activity.Record(task, new ActivityChange(ActivityKind.HandedOff, names[fromId], names[toTeamId], toTeamId) { AssigneeId = to.AssigneeId, AssigneeTeamId = toTeamId });
     }
 
     /// <summary>Adds <paramref name="personId" /> as a follower of <paramref name="task" /> when not already following; answers whether they were added.</summary>

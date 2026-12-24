@@ -21,7 +21,7 @@ namespace Hasana.Server.Apis.Tests;
 ///     tool call passes.
 /// </summary>
 [McpServerToolType]
-internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments, ISavedSearchService savedSearches, IFormService forms, IGoalService goals, IGoalConnectionService goalConnections,
+internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments, ISavedSearchService savedSearches, IFormService forms, IGoalService goals, IGoalConnectionService goalConnections, IGoalProgressService goalProgress,
     ITaskTemplateService taskTemplates, IRuleService rules)
 {
     /// <summary>Configuration for a server that serves HTTP without running the background workers and has these tools.</summary>
@@ -95,7 +95,7 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
 
     [McpServerTool(Name = "test_use_task_template", ReadOnly = false)]
     [Description("Makes a task from a Task template.")]
-    public Task<long> UseTaskTemplateAsync(long templateId, string name, CancellationToken cancellationToken) =>
+    public Task<TaskFromTemplate> UseTaskTemplateAsync(long templateId, string name, CancellationToken cancellationToken) =>
         taskTemplates.CreateTaskAsync(new TaskFromTemplateForm { TemplateId = templateId, Name = name }, cancellationToken);
 
     [McpServerTool(Name = "test_save_rule", ReadOnly = false)]
@@ -124,6 +124,16 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
     [Description("Renames a goal.")]
     public Task RenameGoalAsync(long goalId, string name, CancellationToken cancellationToken) =>
         goals.RenameAsync(new GoalNameForm { GoalId = goalId, Name = name }, cancellationToken);
+
+    [McpServerTool(Name = "test_measure_goal", ReadOnly = false)]
+    [Description("Measures a goal as a percentage.")]
+    public Task MeasureGoalAsync(long goalId, CancellationToken cancellationToken) =>
+        goalProgress.SetMeasureAsync(new GoalMeasureForm { GoalId = goalId, Kind = GoalMeasureKind.Percentage, Start = 0, Target = 100 }, cancellationToken);
+
+    [McpServerTool(Name = "test_set_goal_value", ReadOnly = false)]
+    [Description("Sets a goal's current value.")]
+    public Task SetGoalValueAsync(long goalId, CancellationToken cancellationToken) =>
+        goalProgress.SetValueAsync(new GoalValueForm { GoalId = goalId, Number = 1 }, cancellationToken);
 
     [McpServerTool(Name = "test_connect_project_to_goal", ReadOnly = false)]
     [Description("Connects a project to a goal.")]

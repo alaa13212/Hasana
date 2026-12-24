@@ -4,17 +4,19 @@ using Microsoft.JSInterop;
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary><see cref="IBrowserDragging" /> through <c>js/dragging.js</c>, which drags items with SortableJS, <c>js/widgets.js</c> and <c>js/timeline.js</c>.</summary>
+/// <summary><see cref="IBrowserDragging" /> through <c>js/dragging.js</c>, which drags items with SortableJS, <c>js/widgets.js</c>, <c>js/timeline.js</c> and <c>js/calendar.js</c>.</summary>
 internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
 {
     private const string IMPORT = "import";
     private const string LISTS = "./js/dragging.js";
     private const string WIDGETS = "./js/widgets.js";
     private const string TIMELINE = "./js/timeline.js";
+    private const string CALENDAR = "./js/calendar.js";
     private const string ENABLE_DRAGGING = "enableDragging";
     private const string ENABLE_SLOT_DRAGGING = "enableSlotDragging";
     private const string ENABLE_WIDGET_DRAGGING = "enableWidgetDragging";
     private const string ENABLE_TIMELINE = "enableTimeline";
+    private const string ENABLE_CALENDAR = "enableCalendar";
 
     public Task<IAsyncDisposable> EnableAsync(ElementReference root, Func<ItemDrop, Task> onDropped) =>
         EnableWithAsync(new Enabling(LISTS, ENABLE_DRAGGING, root), new DropReceiver(onDropped));
@@ -27,6 +29,9 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
 
     public Task<IAsyncDisposable> EnableTimelineAsync(ElementReference timeline, TimelineGestures gestures) =>
         EnableWithAsync(new Enabling(TIMELINE, ENABLE_TIMELINE, timeline), new TimelineReceiver(gestures));
+
+    public Task<IAsyncDisposable> EnableCalendarAsync(ElementReference calendar, CalendarGestures gestures) =>
+        EnableWithAsync(new Enabling(CALENDAR, ENABLE_CALENDAR, calendar), new CalendarReceiver(gestures));
 
     /// <summary>Switches dragging on as <paramref name="enabling" /> says, passing the drops to <paramref name="receiving" />.</summary>
     private async Task<IAsyncDisposable> EnableWithAsync<TReceiver>(Enabling enabling, TReceiver receiving)
@@ -43,6 +48,16 @@ internal sealed class BrowserDragging(IJSRuntime js) : IBrowserDragging
             receiver.Dispose();
             return Dragging.NONE;
         }
+    }
+
+    /// <summary>Takes the drags on a Calendar view and the pages turned during them the script reports.</summary>
+    private sealed class CalendarReceiver(CalendarGestures gestures)
+    {
+        [JSInvokable]
+        public Task OnTaskDragged(CalendarDrag drag) => gestures.OnDragged(drag);
+
+        [JSInvokable]
+        public Task OnTurned(int count) => gestures.OnTurned(count);
     }
 
     /// <summary>The dragging that disposing switches off.</summary>

@@ -1,27 +1,12 @@
-@inherits ReportScreenBase<ProjectReport>
+@inherits ReportScreenBase
 @using Hasana.Application.Reports
+@using Hasana.Domain.Reports
 @using Hasana.Server.Client.Reports
 @inject IReportService Reports
-@inject IStringLocalizer<Strings> Localizer
 
 <div id="project-report" class="report">
     <ReportSheet Picked="Picked" Dates="Report?.Dates" Refusal="Refusal">
-        @if (Report!.Tasks.Completed == 0)
-        {
-            <EmptyLine Id="report-empty" Text="@Localizer["ReportNothingCompleted"]"/>
-        }
-        @if (!IsEmpty)
-        {
-            <CycleFigureStrip Report="Report"/>
-            <div class="report-charts">
-                <CycleTimeChart Points="Report.Points"/>
-                <ReviewsAskedChart Points="Report.Points"/>
-            </div>
-        }
-        @if (Report.LeftOut > 0)
-        {
-            <p id="report-left-out" class="report-note">@Localizer["ReportLeftOut", Report.LeftOut]</p>
-        }
+        <ReportBody Report="Report!"/>
     </ReportSheet>
 </div>
 
@@ -30,8 +15,7 @@
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
-    /// <summary>Whether neither period holds a completed task or a review asked.</summary>
-    private bool IsEmpty => Report is { } report && report.Tasks.Completed + report.TasksBefore.Completed + report.Reviews.Asked + report.ReviewsBefore.Asked == 0;
+    protected override ReportSubject? Subject => new ReportSubject(ReportSubjectKind.Project, ProjectId);
 
-    protected override Task<ProjectReport> ReadReportAsync(ReportPeriodQuery query, CancellationToken cancellationToken) => Reports.GetProjectAsync(ProjectId, query, cancellationToken);
+    protected override Task<WorkReport> ReadReportAsync(ReportPeriodQuery query, CancellationToken cancellationToken) => Reports.GetProjectAsync(ProjectId, query, cancellationToken);
 }

@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Hasana.Application.Likes;
 using Hasana.Application.People;
 using Hasana.Domain.Tasks;
 
@@ -26,6 +27,9 @@ public sealed record TaskRow(
     bool IsInIntake = false,
     string? AssigneeTeamName = null)
 {
+    /// <summary>The Likes of the task.</summary>
+    public LikesView Likes { get; init; } = LikesView.NONE;
+
     /// <summary>The row of each task, as the database reads it with <paramref name="queries" />.</summary>
     public static Expression<Func<TaskItem, TaskRow>> ReadWith(TaskRowQueries queries)
     {
@@ -44,4 +48,7 @@ public sealed record TaskRow(
         Expression assignee = Expression.Invoke(PersonSummary.FROM_PERSON_OR_NONE, Expression.Property(row, nameof(TaskItem.Assignee)));
         return Expression.Lambda<Func<TaskItem, TaskRow>>(Expression.Invoke(rowOf, row, assignee, Expression.Invoke(TaskItem.IS_IN_INTAKE, row)), row);
     }
+
+    /// <summary>The row with <paramref name="likes" />, which are read beside it.</summary>
+    public TaskRow Liked(LikesView likes) => likes.Count == 0 ? this : this with { Likes = likes };
 }

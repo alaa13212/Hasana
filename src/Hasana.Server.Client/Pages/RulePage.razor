@@ -29,7 +29,7 @@ else if (_content is { } content)
                         <TextField Id="@NAME_ID" Label="@Localizer["RuleName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="content.Name"/>
                     </div>
                     <p id="rule-hint" class="section-hint">@Localizer["RulePressStep"]</p>
-                    <RuleSteps Content="content" Sections="rules.Sections" Selected="_selected" OnOpened="Open" OnChanged="MarkChanged"/>
+                    <RuleSteps Content="content" Choices="rules.Choices" Selected="_selected" OnOpened="Open" OnChanged="MarkChanged"/>
                     <div class="form-save-bar">
                         @ending
                         @if (_isSaved && !_isChanged)
@@ -41,11 +41,11 @@ else if (_content is { } content)
                 <Pane>
                     @if (_selected is RuleTriggerForm trigger)
                     {
-                        <RuleTriggerPane Trigger="trigger" Sections="rules.Sections" OnClose="ClosePane" OnChanged="MarkChanged"/>
+                        <RuleTriggerPane Trigger="trigger" Offered="rules.Choices" OnClose="ClosePane" OnChanged="MarkChanged"/>
                     }
                     else if (_selected is RuleActionForm action)
                     {
-                        <RuleActionPane @key="action" Action="action" Sections="rules.Sections" OnClose="ClosePane" OnChanged="MarkChanged"/>
+                        <RuleActionPane @key="action" Action="action" Sections="rules.Choices.Sections" OnClose="ClosePane" OnChanged="MarkChanged"/>
                     }
                 </Pane>
             </PaneLayout>
@@ -56,7 +56,7 @@ else if (Saved is { } rule)
 {
     <div class="rules-page">
         @Heading(rules)
-        <RuleStepsRead Rule="rule" Sections="rules.Sections"/>
+        <RuleStepsRead Rule="rule" Choices="rules.Choices"/>
     </div>
 }
 
@@ -100,7 +100,7 @@ else if (Saved is { } rule)
         if (saved is null && !rules.CanChange)
             throw new RefusedException(Application.Refusals.Refusal.RuleChangeNotAllowed);
 
-        _rules = rules;
+        _rules = rules.CanChange ? rules with { Choices = await RuleService.GetRuleChoicesAsync(ProjectId, RuleId, cancellationToken) } : rules;
         if (rules.CanChange)
             Fill(saved);
         else

@@ -1,7 +1,6 @@
 @typeparam TValue
 @inherits PickerBase<TValue>
 @implements IAsyncDisposable
-@using System.Globalization
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IBrowserKeyboard Keyboard
@@ -207,10 +206,7 @@
 
     private static bool IsEmpty(TValue? item) => item is null;
 
-    private static bool Contains(string? text, string words) =>
-        text is not null && CultureInfo.CurrentCulture.CompareInfo.IndexOf(text, words, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
-
-    private bool IsMatch(TValue item) => _search.Trim() is not { Length: > 0 } words || Contains(PlainWords(item), words) || Contains(GroupText?.Invoke(item), words);
+    private bool IsMatch(TValue item) => _search.Trim() is not { Length: > 0 } words || PlainWords(item).HoldsWords(words) || (GroupText?.Invoke(item)).HoldsWords(words);
 
     private bool IsYou(TValue item) => !IsEmpty(item) && IsReader?.Invoke(item) == true;
 

@@ -4,8 +4,10 @@ using Hasana.Application.Intake;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
 using Hasana.Application.Views;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
@@ -328,6 +330,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
     public void My_Tasks_picks_a_view_without_putting_a_link_to_it_in_the_address(string code, string views, string defaultBadge)
     {
         UseLanguage(code);
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MyTaskLists.Of(new MyTaskRow(new TaskRow(11, "Rig the cape", WorkStatus.ToDo, 0), null, true)));
         IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
         Assert.Equal(views, page.Find("#view-menu-toggle").TextContent.Trim());
 
@@ -465,6 +468,27 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Assert.EndsWith("?view=board", Navigation.Uri);
         Assert.Equal(2, MyTasksLoads().Count);
         Assert.Null(LastMyTasks().Where);
+    }
+
+    [Fact]
+    public void My_Tasks_keeps_the_sort_and_the_quick_filter_in_a_view_and_shows_them_again()
+    {
+        UseLanguage("en");
+        IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
+        PickView(page, BOARD);
+        Assert.Contains("sort=DueDate", Navigation.Uri);
+        Assert.Equal("Sort: Due date", page.Find("#sort-menu").TextContent.Trim());
+
+        page.Find("#filter-menu").Click();
+        page.Find("#quick-WaitingOnOthers").Click();
+        OpenViewMenu(page);
+        page.Find("#save-view").Click();
+        ChangeViewForm form = Assert.Single(Server.Sent<ISavedViewService, ChangeViewForm>(service => service.ChangeViewAsync(default!, default)));
+        Assert.Equal((TaskSort.DueDate, FilterAddress.Write(ReadyFilters.WaitingOnOthers())), (form.Settings.Sort, FilterAddress.Write(form.Settings.Where)));
+
+        PickView(page, PLAIN);
+        Assert.DoesNotContain("sort=", Navigation.Uri);
+        Assert.Equal("Sort", page.Find("#sort-menu").TextContent.Trim());
     }
 
     [Fact]

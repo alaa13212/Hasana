@@ -1,4 +1,6 @@
+using System.Text.Json.Serialization;
 using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
@@ -8,6 +10,9 @@ namespace Hasana.Application.Forms;
 /// <summary>The texts and questions of a Form as they are saved, all together.</summary>
 public sealed class FormContentForm : ICompositeForm
 {
+    /// <summary>The key of the question that named the task when <see cref="NameByPattern" /> was called; null for none.</summary>
+    private Guid? _namedBefore;
+
     public long FormId { get; set; }
 
     [ValidDisplayName(Refusal.MissingFormName)]
@@ -24,17 +29,89 @@ public sealed class FormContentForm : ICompositeForm
     [MaxCount(Refusal.TooManyFormQuestions, Form.MAX_QUESTIONS)]
     public List<FormQuestionForm> Questions { get; set; } = new();
 
+    /// <summary>Whether tasks are named by <see cref="NameParts" /> instead of by the question that fills the name.</summary>
+    public bool IsNamedByPattern { get; set; }
+
+    /// <summary>The parts of the name of a Form named by them, in their order.</summary>
+    public List<FormNamePartForm> NameParts { get; set; } = new();
+
+    /// <summary>Whether each part of the name is there once, and each answer among them is one a name can hold.</summary>
+    [JsonIgnore]
+    public bool HasValidNameParts => NameParts.Distinct().Count() == NameParts.Count && NameParts.All(IsPartValid);
+
+    /// <summary>The question that names the task, or would without a pattern: the one that did before, or else the first, among the short texts that fill nothing and always show; null for none.</summary>
+    [JsonIgnore]
+    public FormQuestionForm? NameQuestion => Questions.Find(question => question.Fills == FormAnswerPlace.Name)
+                                             ?? Questions.Find(question => question.Key == _namedBefore && CanTakeName(question))
+                                             ?? Questions.Find(CanTakeName);
+
     IEnumerable<object> ICompositeForm.Parts => Questions;
 
     /// <summary>The content of <paramref name="form" />, to be changed.</summary>
-    public static FormContentForm From(FormBuilderView form) => new()
+    public static FormContentForm From(FormBuilderView form)
     {
-        FormId = form.Id,
-        Name = form.Name,
-        Introduction = form.Introduction,
-        AfterSending = form.AfterSending,
-        Questions = FormQuestionForm.ListOf(form.Questions),
-    };
+        List<FormQuestionForm> questions = FormQuestionForm.ListOf(form.Questions);
+        return new FormContentForm
+        {
+            FormId = form.Id,
+            Name = form.Name,
+            Introduction = form.Introduction,
+            AfterSending = form.AfterSending,
+            Questions = questions,
+            IsNamedByPattern = form.IsNamedByPattern,
+            NameParts = form.NameParts.Select(part => new FormNamePartForm(part.Kind, questions.Find(question => question.Id == part.QuestionId)?.Key)).ToList(),
+        };
+    }
+
+    /// <summary>Has tasks named by parts, to start with the Form's name and the answer that named them so far, which is now written into the description.</summary>
+    public void NameByPattern()
+    {
+        IsNamedByPattern = true;
+        if (Questions.Find(question => question.Fills == FormAnswerPlace.Name) is not { } named)
+            return;
+
+        _namedBefore = named.Key;
+        named.Fill(FormAnswerPlace.Unlinked);
+        if (NameParts.Count == 0)
+            NameParts = [new FormNamePartForm(FormNamePartKind.FormName), new FormNamePartForm(FormNamePartKind.Answer, named.Key)];
+    }
+
+    /// <summary>Has <see cref="NameQuestion" /> name tasks, a new first one with <paramref name="words" /> when there is none.</summary>
+    public void NameByQuestion(string words)
+    {
+        IsNamedByPattern = false;
+        FormQuestionForm? naming = NameQuestion;
+        if (naming is null)
+        {
+            naming = FormQuestionForm.New(FormQuestionKind.ShortText);
+            naming.Label = words;
+            Questions.Insert(0, naming);
+        }
+
+        naming.Fill(FormAnswerPlace.Name);
+        naming.IsRequired = true;
+    }
+
+    /// <summary>The parts the name does not have yet: an answer each that a name can hold, the sender and the Form's name.</summary>
+    public IReadOnlyList<FormNamePartForm> OfferedNameParts() => Questions.Where(question => question.Kind.CanNameTask())
+        .Select(question => new FormNamePartForm(FormNamePartKind.Answer, question.Key))
+        .Append(new FormNamePartForm(FormNamePartKind.Sender))
+        .Append(new FormNamePartForm(FormNamePartKind.FormName))
+        .Except(NameParts)
+        .ToList();
+
+    /// <summary>Takes the answers out of the name that the Form no longer asks for, or that a name cannot hold.</summary>
+    public void DropLostNameParts() => NameParts.RemoveAll(part => !IsPartValid(part));
+
+    /// <summary>Has every single choice linked to a Dropdown among <paramref name="fields" /> offer the options it has now.</summary>
+    public void Follow(IReadOnlyList<CustomFieldSummary> fields)
+    {
+        foreach (FormQuestionForm question in Questions)
+        {
+            if (fields.FirstOrDefault(item => item.Id == question.CustomFieldId) is { } field)
+                question.Follow(field);
+        }
+    }
 
     /// <summary>The question whose answer <paramref name="question" /> shows for; null when it always shows.</summary>
     public FormQuestionForm? EarlierOf(FormQuestionForm question) => question.DependsOn is { } key ? Questions.Find(other => other.Key == key) : null;
@@ -81,6 +158,7 @@ public sealed class FormContentForm : ICompositeForm
     {
         Questions.Remove(question);
         DropLostConditions();
+        DropLostNameParts();
     }
 
     /// <summary>Lets go of every option a question depends on that the Form no longer has; a question left with none always shows.</summary>
@@ -108,4 +186,14 @@ public sealed class FormContentForm : ICompositeForm
 
         return new LostConditions(narrowed, alwaysShown);
     }
+
+    /// <summary>Whether <paramref name="question" />, which does not name the task, could.</summary>
+    private static bool CanTakeName(FormQuestionForm question) => question is { Kind: FormQuestionKind.ShortText, Fills: FormAnswerPlace.Unlinked, IsDependent: false };
+
+    private bool IsPartValid(FormNamePartForm part) => part.Kind switch
+    {
+        FormNamePartKind.Answer => Questions.Find(item => item.Key == part.Question) is { } question && question.Kind.CanNameTask(),
+        FormNamePartKind.Sender or FormNamePartKind.FormName => part.Question is null,
+        _ => false,
+    };
 }

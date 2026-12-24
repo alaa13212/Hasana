@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Positions;
+using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Forms;
@@ -21,6 +22,9 @@ public sealed class FormQuestion : IWorkRecord, IPositioned
 
     /// <summary>What part of the task the answer fills.</summary>
     public FormAnswerPlace Fills { get; set; }
+
+    /// <summary>The id of the Custom field the answer fills; null for a question that fills none.</summary>
+    public long? CustomFieldId { get; set; }
 
     /// <summary>The words of the question or heading.</summary>
     [StringLength(MAX_LABEL_LENGTH)] public string Label { get; set; } = string.Empty;
@@ -46,6 +50,8 @@ public sealed class FormQuestion : IWorkRecord, IPositioned
     public int Position { get; set; }
 
     public Form Form { get; set; } = null!;
+
+    public CustomField? CustomField { get; set; }
 
     /// <summary>The options of a choice or yes or no question, by <see cref="FormOption.Position" />.</summary>
     public List<FormOption> Options { get; set; } = new();

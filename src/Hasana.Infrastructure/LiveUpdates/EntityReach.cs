@@ -20,6 +20,8 @@ using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
+using Hasana.Domain.Push;
+using Hasana.Domain.Reports;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.SavedSearches;
@@ -54,7 +56,8 @@ internal static class EntityReach
         On<Section>((section, reach) => reach.Add(LiveItemKind.Project, section.ProjectId)),
         On<Rule>((rule, reach) => reach.Add(LiveItemKind.Project, rule.ProjectId)),
         On<StatusUpdate>(AddStatusUpdate),
-        On<StatusUpdateComment>(AddStatusUpdateComment),
+        On<StatusUpdateLike>(AddStatusUpdateLike),
+        OnChange<StatusUpdateComment>(AddStatusUpdateComment),
         On<Portfolio>((portfolio, reach) => AddPortfolioAccess(portfolio.Id, reach)),
         On<PortfolioMember>((member, reach) => AddPortfolioAccess(member.PortfolioId, reach)),
         On<PortfolioField>((field, reach) => reach.Add(LiveItemKind.Portfolio, field.PortfolioId)),
@@ -63,6 +66,7 @@ internal static class EntityReach
         On<PortfolioItem>(AddPortfolioItem),
         On<Goal>(AddGoal),
         On<GoalConnection>(AddGoalConnection),
+        On<GoalValue>((value, reach) => reach.Add(LiveItemKind.Goal, value.GoalId)),
         On<GoalActivity>((entry, reach) => reach.Add(LiveItemKind.Goal, entry.GoalId)),
         On<AccessRequest>(AddAccessRequest),
         On<RecordedDecision>(AddRecordedDecision),
@@ -83,6 +87,8 @@ internal static class EntityReach
         OnChange<TaskItem>(AddTask),
         On<TaskHome>(AddTaskHome),
         On<Dependency>(AddDependency),
+        On<TaskLike>(AddTaskLike),
+        On<CommentLike>(AddCommentLike),
         On<TaskFollower>((follower, reach) => AddTaskAndBelow(follower.TaskId, reach)),
         On<SubtaskSection>((section, reach) => AddListedTask(section.TaskId, reach)),
         On<DueDatePause>((pause, reach) => AddListedTask(pause.TaskId, reach)),
@@ -101,8 +107,9 @@ internal static class EntityReach
     ]);
 
     /// <summary>
-    ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, the histories of settings and team policies, the
-    ///     workings of an import, Project templates, Task templates, and what only the choices of a form being filled in show.
+    ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, Push devices and what is on its way to them, the histories of settings and team policies, the
+    ///     workings of an import, Project templates, Task templates, when a person last opened a Report, the
+    ///     dates a Rule started for, and what only the choices of a form being filled in show.
     /// </summary>
     private static readonly HashSet<Type> UNSEEN =
     [
@@ -118,7 +125,10 @@ internal static class EntityReach
         typeof(ImportedDependency),
         typeof(Invite),
         typeof(Job),
+        typeof(RuleDateRun),
         typeof(RuleProgress),
+        typeof(NoticeDelivery),
+        typeof(OpenedReport),
         typeof(OrganisationSettingChange),
         typeof(PasswordReset),
         typeof(ProjectTemplate),
@@ -128,25 +138,33 @@ internal static class EntityReach
         typeof(ProjectTemplateSection),
         typeof(ProjectTemplateTag),
         typeof(ProviderTokenTrade),
+        typeof(PushDevice),
+        typeof(PushKeyPair),
         typeof(ReviewType),
         typeof(SeenGroup),
         typeof(SignInProvider),
         typeof(TaskTemplate),
         typeof(TaskTemplateTask),
         typeof(TeamPolicyChange),
+        typeof(TemplateDependency),
+        typeof(TemplateTaskField),
+        typeof(TemplateTaskFollower),
+        typeof(TemplateTaskProject),
+        typeof(TemplateTaskTag),
     ];
 
     /// <summary>The entities whose every change a screen shows is saved with a row that reaches the screen, each with the entity of that row.</summary>
     private static readonly Dictionary<Type, Type> SAVED_WITH_ANOTHER = new()
     {
-        [typeof(CommentLike)] = typeof(Comment),
         [typeof(DecisionOption)] = typeof(DecisionRequest),
         [typeof(DescriptionRevision)] = typeof(TaskActivity),
         [typeof(DraftLink)] = typeof(Draft),
         [typeof(Form)] = typeof(ProjectActivity),
         [typeof(FormCondition)] = typeof(ProjectActivity),
+        [typeof(FormNamePart)] = typeof(ProjectActivity),
         [typeof(FormOption)] = typeof(ProjectActivity),
         [typeof(FormQuestion)] = typeof(ProjectActivity),
+        [typeof(FormerProjectTag)] = typeof(ProjectTag),
         [typeof(GitHubReview)] = typeof(WorkReview),
         [typeof(GoalDescriptionRevision)] = typeof(GoalActivity),
         [typeof(ImportLoadPortfolio)] = typeof(ImportLoad),
@@ -213,10 +231,32 @@ internal static class EntityReach
         reach.ListedProjectIds.Add(update.ProjectId);
     }
 
-    private static void AddStatusUpdateComment(StatusUpdateComment comment, SaveReach reach)
+    private static void AddStatusUpdateComment(PendingChange change, SaveReach reach)
     {
+        StatusUpdateComment comment = (StatusUpdateComment)change.Entity;
+        if (change.HasChanged(nameof(StatusUpdateComment.DeletedAt)))
+            reach.HiddenOrShownCommentIds.Add(comment.Id);
+
         if (comment.StatusUpdate is { } update)
             reach.Add(LiveItemKind.Project, update.ProjectId);
+    }
+
+    private static void AddStatusUpdateLike(StatusUpdateLike like, SaveReach reach)
+    {
+        if (like.StatusUpdate is { } update)
+            reach.LoneItems.Add(new LiveItem(LiveItemKind.Project, update.ProjectId));
+    }
+
+    private static void AddTaskLike(TaskLike like, SaveReach reach)
+    {
+        reach.LoneItems.Add(new LiveItem(LiveItemKind.Task, like.TaskId));
+        reach.LikedTaskIds.Add(like.TaskId);
+    }
+
+    private static void AddCommentLike(CommentLike like, SaveReach reach)
+    {
+        if (like.Comment is { } comment)
+            reach.LoneItems.Add(new LiveItem(LiveItemKind.Task, comment.TaskId));
     }
 
     private static void AddPortfolio(PortfolioField? field, SaveReach reach)
@@ -335,8 +375,8 @@ internal static class EntityReach
             reach.Add(LiveItemKind.Drafts, file.AddedById);
         else if (file.ProjectId is { } keyResourceOf)
             reach.Add(LiveItemKind.Project, keyResourceOf);
-        else
-            reach.Add(LiveItemKind.Task, file.TaskId!.Value);
+        else if (file.TaskId is { } taskId)
+            reach.Add(LiveItemKind.Task, taskId);
     }
 
     private static void AddTask(PendingChange change, SaveReach reach)

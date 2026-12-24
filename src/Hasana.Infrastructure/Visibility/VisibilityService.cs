@@ -1,5 +1,6 @@
 using Hasana.Application.Visibility;
 using Hasana.Domain.AccessRequests;
+using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -10,11 +11,22 @@ namespace Hasana.Infrastructure.Visibility;
 
 internal sealed class VisibilityService(HasanaDbContext db, IChangeActor actor) : IVisibility
 {
+    private static readonly TeamTree NO_TEAMS = new([]);
+
     public async Task<ReadScope> GetScopeAsync(CancellationToken cancellationToken) =>
         await ScopeOfAsync(actor.PersonId ?? ReadScope.NOBODY_ID, await actor.ReadStandingAsync(cancellationToken), cancellationToken);
 
     public async Task<ReadScope> GetScopeOfAsync(long personId, CancellationToken cancellationToken) =>
         await ScopeOfAsync(personId, await db.ReadStandingAsync(personId, cancellationToken), cancellationToken);
+
+    public async Task<IReadOnlyList<ReadScope>> GetScopesOfAsync(IReadOnlyCollection<long> personIds, CancellationToken cancellationToken)
+    {
+        List<Person> people = await db.People.AsNoTracking().Where(person => personIds.Contains(person.Id)).ToListAsync(cancellationToken);
+        ILookup<long, TeamMembership> memberships = (await db.TeamMemberships.AsNoTracking().Where(membership => personIds.Contains(membership.PersonId)).ToListAsync(cancellationToken))
+            .ToLookup(membership => membership.PersonId);
+        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+        return people.Select(person => new ReadScope(person.Id, ReachIn(tree, WorkspaceStanding.Of(person, memberships[person.Id])))).ToList();
+    }
 
     public async Task<IReadOnlySet<AccessItem>> ReadableAmongAsync(ReadScope scope, IReadOnlyCollection<AccessItem> items, CancellationToken cancellationToken)
     {
@@ -30,12 +42,12 @@ internal sealed class VisibilityService(HasanaDbContext db, IChangeActor actor) 
     }
 
     /// <summary>What a person with <paramref name="personId" />, or an Actor that is no person, may read with <paramref name="standing" />.</summary>
-    private async Task<ReadScope> ScopeOfAsync(long personId, WorkspaceStanding standing, CancellationToken cancellationToken)
-    {
-        if (standing.Roles.Count == 0)
-            return new ReadScope(personId, new ReadReach(standing.IsWorkspaceAdmin, [], []));
+    private async Task<ReadScope> ScopeOfAsync(long personId, WorkspaceStanding standing, CancellationToken cancellationToken) =>
+        new(personId, ReachIn(standing.Roles.Count == 0 ? NO_TEAMS : await db.ReadTeamTreeAsync(cancellationToken), standing));
 
-        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+    /// <summary>What <paramref name="standing" /> lets a person read through the teams of <paramref name="tree" />.</summary>
+    private static ReadReach ReachIn(TeamTree tree, WorkspaceStanding standing)
+    {
         List<long> workedTeamIds = new();
         List<long> dispatchedTeamIds = new();
         foreach (long teamId in tree.TeamIds)
@@ -47,6 +59,6 @@ internal sealed class VisibilityService(HasanaDbContext db, IChangeActor actor) 
                 dispatchedTeamIds.Add(teamId);
         }
 
-        return new ReadScope(personId, new ReadReach(standing.IsWorkspaceAdmin, workedTeamIds, dispatchedTeamIds));
+        return new ReadReach(standing.IsWorkspaceAdmin, workedTeamIds, dispatchedTeamIds);
     }
 }

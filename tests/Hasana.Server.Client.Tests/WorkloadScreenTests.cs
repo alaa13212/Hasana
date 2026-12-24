@@ -282,7 +282,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void The_team_page_links_to_the_Workload_only_for_those_who_may_open_it()
+    public void The_team_page_links_to_the_Workload_and_the_Report_beside_it_only_for_those_who_may_open_them()
     {
         UseLanguage("en");
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
@@ -292,7 +292,8 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         IRenderedComponent<TeamPage> unseen = Render<TeamPage>(parameters => parameters.Add(team => team.TeamId, DefaultServerAnswers.CHARACTERS));
 
         seen.WaitForAssertion(() => Assert.Equal("/teams/1/workload", seen.Find("#team-workload").GetAttribute("href")));
-        unseen.WaitForAssertion(() => Assert.Empty(unseen.FindAll("#team-workload")));
+        Assert.Equal("/teams/1/report", seen.Find("#team-workload + #team-report").GetAttribute("href"));
+        unseen.WaitForAssertion(() => Assert.Empty(unseen.FindAll("#team-workload, #team-report")));
     }
 
     [Theory]

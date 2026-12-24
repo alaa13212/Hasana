@@ -23,6 +23,8 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
             await tasks.RequireMayChangeDatesAsync(task, cancellationToken);
+            if (form.Seen is { } seen && (seen.Start, seen.Due) != (task.StartDate, task.DueDate))
+                throw new RefusedException(Refusal.DatesChanged);
 
             string? reason = await FormatReasonAsync(form.ReasonPreset, form.ReasonText, cancellationToken);
             result = await moves.MoveAsync(new DueDateMove(task, DueDateMoveKind.ByHand)

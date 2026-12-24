@@ -4,16 +4,16 @@ namespace Hasana.Domain.Inbox;
 
 /// <summary>
 ///     What is true of every notice of one kind: its queue, the place an item about no task opens, the stakes that put it in
-///     <see cref="InboxQueue.WaitingOnOthers" /> instead, what it is about, whose answer it waits for and the least it
-///     weighs in any queue.
+///     <see cref="InboxQueue.WaitingOnOthers" /> instead, what it is about, whose answer it waits for, the least it
+///     weighs in any queue and whether it tells of a mention.
 /// </summary>
-public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake WaitingStakes = NoticeStake.None, InboxSubject Subject = InboxSubject.None, InboxAnswerer Answerer = InboxAnswerer.Nobody, NoticeWeight LeastWeight = NoticeWeight.Other)
+public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake WaitingStakes = NoticeStake.None, InboxSubject Subject = InboxSubject.None, InboxAnswerer Answerer = InboxAnswerer.Nobody, NoticeWeight LeastWeight = NoticeWeight.Other, bool IsMention = false)
 {
     private static readonly FrozenDictionary<NoticeKind, NoticeFacts> FACTS = new Dictionary<NoticeKind, NoticeFacts>
     {
         { NoticeKind.Assigned, new NoticeFacts(InboxQueue.AssignedToMe, InboxPlace.Nothing, Subject: InboxSubject.Assignment, Answerer: InboxAnswerer.Reader) },
-        { NoticeKind.MentionedYou, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, LeastWeight: NoticeWeight.Mention) },
-        { NoticeKind.MentionedYourTeam, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, LeastWeight: NoticeWeight.TeamMention) },
+        { NoticeKind.MentionedYou, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, LeastWeight: NoticeWeight.Mention, IsMention: true) },
+        { NoticeKind.MentionedYourTeam, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, LeastWeight: NoticeWeight.TeamMention, IsMention: true) },
         { NoticeKind.LandedInIntake, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.Nothing, Subject: InboxSubject.Intake, Answerer: InboxAnswerer.Team) },
         { NoticeKind.ReviewRequested, new NoticeFacts(InboxQueue.ReviewsForMe, InboxPlace.Nothing, Subject: InboxSubject.Review, Answerer: InboxAnswerer.Reader) },
         { NoticeKind.ReviewApproved, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
@@ -60,25 +60,25 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.QuestionAnswered, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester | NoticeStake.Assignee) },
         { NoticeKind.MappingAwaitsSignOff, new NoticeFacts(InboxQueue.Activity, InboxPlace.Import) },
         { NoticeKind.MappingSentBack, new NoticeFacts(InboxQueue.Activity, InboxPlace.Import) },
-        { NoticeKind.MentionedInProject, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
-        { NoticeKind.MentionedYourTeamInProject, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
+        { NoticeKind.MentionedInProject, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview, IsMention: true) },
+        { NoticeKind.MentionedYourTeamInProject, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview, IsMention: true) },
         { NoticeKind.BlockingTaskAdded, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
         { NoticeKind.NamedProjectOwner, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
         { NoticeKind.AddedToProject, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
-        { NoticeKind.MentionedInStatusUpdate, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
-        { NoticeKind.MentionedYourTeamInStatusUpdate, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
+        { NoticeKind.MentionedInStatusUpdate, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview, IsMention: true) },
+        { NoticeKind.MentionedYourTeamInStatusUpdate, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview, IsMention: true) },
         { NoticeKind.DueDateChangeUndone, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, WaitingStakes: NoticeStake.Requester, LeastWeight: NoticeWeight.DateChange) },
         { NoticeKind.BlockingTaskCompleted, new NoticeFacts(InboxQueue.WaitingOnOthers, InboxPlace.Nothing) },
         { NoticeKind.LeftInConflict, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
         { NoticeKind.BlockingTaskAddedInConflict, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
         { NoticeKind.ImportLinksFailed, new NoticeFacts(InboxQueue.Activity, InboxPlace.Import) },
         { NoticeKind.CommentedOnStatusUpdate, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
-        { NoticeKind.MentionedInStatusUpdateComment, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
-        { NoticeKind.MentionedYourTeamInStatusUpdateComment, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
+        { NoticeKind.MentionedInStatusUpdateComment, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview, IsMention: true) },
+        { NoticeKind.MentionedYourTeamInStatusUpdateComment, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview, IsMention: true) },
         { NoticeKind.StatusUpdateDue, new NoticeFacts(InboxQueue.AssignedToMe, InboxPlace.ProjectOverview) },
         { NoticeKind.StatusLate, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
-        { NoticeKind.MentionedInRecordedDecision, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectDecisions) },
-        { NoticeKind.MentionedYourTeamInRecordedDecision, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectDecisions) },
+        { NoticeKind.MentionedInRecordedDecision, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectDecisions, IsMention: true) },
+        { NoticeKind.MentionedYourTeamInRecordedDecision, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectDecisions, IsMention: true) },
         { NoticeKind.PastTargetFinish, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
         { NoticeKind.DecisionSuperseded, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, Subject: InboxSubject.Decision) },
         { NoticeKind.DecisionStandsAgain, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, Subject: InboxSubject.Decision) },
@@ -88,8 +88,8 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.AccessGranted, new NoticeFacts(InboxQueue.Activity, InboxPlace.GrantedItem) },
         { NoticeKind.AccessDeclined, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
         { NoticeKind.NamedGoalOwner, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal) },
-        { NoticeKind.MentionedInGoal, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal) },
-        { NoticeKind.MentionedYourTeamInGoal, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal) },
+        { NoticeKind.MentionedInGoal, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal, IsMention: true) },
+        { NoticeKind.MentionedYourTeamInGoal, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal, IsMention: true) },
     }.ToFrozenDictionary();
 
     /// <summary>The facts of <paramref name="kind" />.</summary>

@@ -472,7 +472,7 @@ public enum Refusal
     /// <summary>The Decision request is decided or withdrawn already.</summary>
     DecisionNotOpen,
 
-    /// <summary>The round offers no such option.</summary>
+    /// <summary>The round, or the field, offers no such option.</summary>
     UnknownOption,
 
     /// <summary>The outcome is none of those a decision has.</summary>
@@ -1095,8 +1095,8 @@ public enum Refusal
     TooManyFormQuestions,
 
     /// <summary>
-    ///     A Form's questions are not one required short text for the task's name, at most one date for the Requested date and others of a known kind, or one has
-    ///     limits or options its kind does not.
+    ///     A Form's questions are not one required short text for the task's name, unless the name is built from answers, at most one date for the Requested date and others of a known kind, one has
+    ///     limits or options its kind does not or fills what its kind cannot, or a part of the name is no answer a name can hold.
     /// </summary>
     InvalidFormQuestions,
 
@@ -1105,6 +1105,9 @@ public enum Refusal
 
     /// <summary>A choice question of a Form has more options than a question may.</summary>
     TooManyFormOptions,
+
+    /// <summary>A yes or no question of a Form fills a Dropdown field without naming an option of it for each answer.</summary>
+    MissingFieldOption,
 
     /// <summary>A question's smallest number is over its largest, or no whole number lies between them.</summary>
     InvalidNumberLimits,
@@ -1193,6 +1196,27 @@ public enum Refusal
     /// <summary>The weight of a connected item is not a whole number from 1 to 100.</summary>
     InvalidGoalWeight,
 
+    /// <summary>The way to measure a goal is none of those there are.</summary>
+    UnknownGoalMeasure,
+
+    /// <summary>A goal measured by a number has no unit or one longer than the limit.</summary>
+    InvalidGoalUnit,
+
+    /// <summary>A starting value, target or value of a goal is missing, too large or has too many decimals.</summary>
+    InvalidGoalNumber,
+
+    /// <summary>The target of a goal is its starting value.</summary>
+    GoalTargetIsStart,
+
+    /// <summary>How a goal is measured has changed since the caller saw it.</summary>
+    GoalMeasureChanged,
+
+    /// <summary>The caller may not change the goal, nor own it as an Organisation goal.</summary>
+    GoalValueNotAllowed,
+
+    /// <summary>The goal has no value with this id.</summary>
+    UnknownGoalValue,
+
     /// <summary>A Report's own dates are missing, out of order, out of range or too far apart.</summary>
     InvalidReportPeriod,
 
@@ -1214,7 +1238,7 @@ public enum Refusal
     /// <summary>The Task template holds more subtasks than it may.</summary>
     TooManyTemplateSubtasks,
 
-    /// <summary>The tasks of a Task template are not one task followed by its subtasks, each under one before it.</summary>
+    /// <summary>The tasks of a Task template are not one task followed by its subtasks, each under one before it, or a dependency is not between two of its subtasks.</summary>
     InvalidTemplateTasks,
 
     /// <summary>A date of a Task template is not a whole number of Working days from 0 to the limit.</summary>
@@ -1241,7 +1265,7 @@ public enum Refusal
     /// <summary>The Rule's name is empty, longer than the limit or holds a control character.</summary>
     MissingRuleName,
 
-    /// <summary>The Rule misses its trigger, an action, or the section or status one of them names, or names a status no Rule sets.</summary>
+    /// <summary>The Rule misses its trigger, an action or something one of them names, names more than its trigger needs, or names a status no Rule sets.</summary>
     IncompleteRule,
 
     /// <summary>The project has as many Rules as a project may.</summary>
@@ -1249,4 +1273,28 @@ public enum Refusal
 
     /// <summary>The Rule has more actions than a Rule may.</summary>
     TooManyRuleActions,
+
+    /// <summary>The task's dates are no longer the ones the caller moved it from.</summary>
+    DatesChanged,
+
+    /// <summary>Only tasks, comments on tasks and Status updates are liked.</summary>
+    UnknownLikedKind,
+
+    /// <summary>Only members of the team or a team above, guests aside, and workspace admins may open a team's Report.</summary>
+    ReportNotAllowed,
+
+    /// <summary>No Push device of the caller has this id.</summary>
+    UnknownPushDevice,
+
+    /// <summary>The address is not an https address of a push service this install sends to.</summary>
+    UnknownPushService,
+
+    /// <summary>The keys a browser gave are not ones a message can be encrypted for.</summary>
+    InvalidPushKeys,
+
+    /// <summary>Whoever runs the install has not set its https address or its secret key, both of which push needs.</summary>
+    PushNotSetUp,
+
+    /// <summary>The person keeps as many My Tasks sections as a person may.</summary>
+    TooManyMyTaskSections,
 }

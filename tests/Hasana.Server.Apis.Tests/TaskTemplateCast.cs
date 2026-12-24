@@ -1,4 +1,7 @@
+using Hasana.Application.Attachments;
+using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 
 namespace Hasana.Server.Apis.Tests;
@@ -39,5 +42,34 @@ internal sealed class TaskTemplateCast(ArtTeamCast cast)
     public async Task<TaskTemplateForm> FormAsync(TestWorkspace.Member member, long id) => TaskTemplateForm.From(await Of(member).GetTemplateAsync(id, Ct));
 
     /// <summary>Has <paramref name="member" /> make the task "Autumn launch" from the template, in no section; answers its id.</summary>
-    public Task<long> UseAsync(TestWorkspace.Member member, long id) => Of(member).CreateTaskAsync(new TaskFromTemplateForm { TemplateId = id, Name = "Autumn launch" }, Ct);
+    public async Task<long> UseAsync(TestWorkspace.Member member, long id) => (await MakeAsync(member, id)).TaskId;
+
+    /// <summary>As <see cref="UseAsync" />; answers the task with what was left out.</summary>
+    public Task<TaskFromTemplate> MakeAsync(TestWorkspace.Member member, long id) => Of(member).CreateTaskAsync(new TaskFromTemplateForm { TemplateId = id, Name = "Autumn launch" }, Ct);
+
+    /// <summary>Has the member save the template once <paramref name="change" /> changed its tasks, to which the subtask Write and Draft below it are added the first time.</summary>
+    public async Task SaveAsync((TestWorkspace.Member Member, long Id) saving, Action<List<TemplateTaskForm>> change)
+    {
+        TaskTemplateForm form = await FormAsync(saving.Member, saving.Id);
+        if (form.Tasks.Count == 1)
+            form.Tasks.AddRange([new TemplateTaskForm { Key = -1, Depth = 1, Name = "Write" }, new TemplateTaskForm { Key = -2, Depth = 2, Name = "Draft" }]);
+
+        change(form.Tasks);
+        await Of(saving.Member).ChangeTemplateAsync(form, Ct);
+    }
+
+    /// <summary>Has <paramref name="member" />, or Mona, upload a file for the template, which no save put on it yet; answers its id.</summary>
+    public Task<long> UploadAsync((long TemplateId, string Name) file, TestWorkspace.Member? member = null) =>
+        new AttachmentCalls(cast.Workspace, member ?? cast.Mona).UploadAsync(new AttachmentPlace { TaskTemplateId = file.TemplateId }, file.Name);
+
+    /// <summary>Has Mona add a Number field to a project; answers its id.</summary>
+    public Task<long> AddFieldAsync(long projectId, string name) =>
+        cast.Mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = projectId, Name = name, Kind = CustomFieldKind.Number }, Ct);
+
+    /// <summary>Has Mona add a tag to a project's list; answers its id.</summary>
+    public async Task<long> AddTagAsync(long projectId, string name)
+    {
+        await cast.Mona.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = projectId, Name = name }, Ct);
+        return (await cast.Mona.Tags.GetProjectTagsAsync(projectId, Ct)).Single(tag => tag.Name == name).Id;
+    }
 }

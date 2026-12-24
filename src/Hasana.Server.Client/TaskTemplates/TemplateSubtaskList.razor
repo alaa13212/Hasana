@@ -12,7 +12,7 @@
         {
             int row = place;
             TemplateTaskForm task = Tasks[row];
-            <TemplateSubtaskRow @key="task" Row="row" Task="task" Outline="Outline" Assignees="Assignees" IsReading="IsReading" IsOpen="_open.Contains(task)" OnToggle="() => Toggle(task)"
+            <TemplateSubtaskRow @key="task" Row="row" Task="task" Outline="Outline" Choices="Choices" IsOpen="_open.Contains(task)" OnToggle="() => Toggle(task)"
                                 OnShift="levels => Outline.Shift(row, levels)" OnRemove="() => Outline.Remove(row)" OnAddBelow="() => AddBelow(row)"
                                 OnHandleKey="args => Nudge(row, args)"/>
         }
@@ -37,13 +37,9 @@ else
     [Parameter, EditorRequired]
     public List<TemplateTaskForm> Tasks { get; set; } = [];
 
-    /// <summary>Whom the subtasks can go to.</summary>
+    /// <summary>What the subtasks can be given.</summary>
     [Parameter, EditorRequired]
-    public TemplateAssignees Assignees { get; set; } = null!;
-
-    /// <summary>Whether the teams and their people are still being read.</summary>
-    [Parameter]
-    public bool IsReading { get; set; }
+    public TemplateChoices Choices { get; set; } = null!;
 
     private TemplateOutline Outline => new(Tasks);
 
@@ -63,6 +59,8 @@ else
             FieldIdentifier[] details =
             [
                 FieldIdentifier.Create(() => task.Assignee), FieldIdentifier.Create(() => task.StartAfter), FieldIdentifier.Create(() => task.DueAfter), FieldIdentifier.Create(() => task.Description),
+                FieldIdentifier.Create(() => task.Files), FieldIdentifier.Create(() => task.Repeat.Interval), FieldIdentifier.Create(() => task.Repeat.Weekdays),
+                .. task.Fields.SelectMany(answer => new[] { FieldIdentifier.Create(() => answer.Text), FieldIdentifier.Create(() => answer.Number) }),
             ];
             if (details.Any(detail => !marks.IsValid(detail)))
                 _open.Add(task);
@@ -113,7 +111,7 @@ else
 
     private void AddLast()
     {
-        Tasks.Add(new TemplateTaskForm { Depth = 1 });
+        Outline.AddLast();
         _nextFocus = TemplateSubtaskRow.IdOf(Tasks.Count - 1);
     }
 }

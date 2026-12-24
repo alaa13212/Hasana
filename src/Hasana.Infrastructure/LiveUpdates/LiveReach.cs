@@ -66,6 +66,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         if (reach.TeamIds.Count > 0)
             reach.Items.UnionWith(await ReachOfTeamsAsync(db, reach.TeamIds.Distinct().ToArray(), cancellationToken));
 
+        await AddInboxesAsync(db, reach, cancellationToken);
         await AddMyWorkAsync(db, reach, cancellationToken);
         await AddWorkloadsAsync(db, reach, cancellationToken);
         await AddPortfolioWorkloadsAsync(db, reach, cancellationToken);
@@ -203,6 +204,20 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         reach.TaskIds.AddRange(linkedIds);
     }
 
+    /// <summary>Adds the Inboxes that hold an item about a comment on a Status update that was deleted or brought back.</summary>
+    private static async Task AddInboxesAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
+    {
+        if (reach.HiddenOrShownCommentIds.Count == 0)
+            return;
+
+        List<long> recipientIds = await db.InboxItems.AsNoTracking()
+            .Where(item => reach.HiddenOrShownCommentIds.Contains(item.StatusUpdateCommentId!.Value))
+            .Select(item => item.RecipientId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        reach.Items.UnionWith(recipientIds.Select(id => new LiveItem(LiveItemKind.Inbox, id)));
+    }
+
     /// <summary>Adds the projects that list a subtask of a renamed task, which name it there.</summary>
     private static async Task AddProjectsNamingAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
     {
@@ -217,10 +232,11 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         reach.Items.UnionWith(projectIds.Select(id => new LiveItem(LiveItemKind.Project, id)));
     }
 
-    /// <summary>Adds the items reached on their own, every Intake or Backlog when the save reaches every one, and the tasks with a deliverable of a restyled kind.</summary>
-    private static async Task AddLoneItemsAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
+    /// <summary>Adds the items reached on their own, the projects listing a task whose Likes changed, every Intake or Backlog when the save reaches every one, and the tasks with a deliverable of a restyled kind.</summary>
+    private async Task AddLoneItemsAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
     {
         reach.Items.UnionWith(reach.LoneItems);
+        reach.Items.UnionWith(await ProjectsListingAsync(db, reach.LikedTaskIds, cancellationToken));
         if (reach.IsEveryIntakeReached)
         {
             List<long> teamIds = await db.Teams.AsNoTracking().Select(team => team.Id).ToListAsync(cancellationToken);

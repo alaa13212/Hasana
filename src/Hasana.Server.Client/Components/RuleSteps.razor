@@ -6,7 +6,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <DragByHandle Id="rule-steps" Class="rule-steps" OnDropped="DropAsync">
-    <RuleStep Id="@TRIGGER_ID" Icon="IconName.Bolt" Order="@Localizer["RuleWhen"]" Sentence="Localizer.Draft(Content.Trigger, Sections)" IsSelected="Selected == Content.Trigger"
+    <RuleStep Id="@TRIGGER_ID" Icon="IconName.Bolt" Order="@Localizer["RuleWhen"]" Sentence="Localizer.Draft(Content.Trigger, Choices)" IsSelected="Selected == Content.Trigger"
               Marks="new FieldIdentifier(Content.Trigger, nameof(RuleTriggerForm.IsComplete))" OnOpened="() => OnOpened.InvokeAsync(Content.Trigger)"/>
     <ol class="rule-chain" data-drop-list>
         @for (int index = 0; index < Content.Actions.Count; index++)
@@ -15,7 +15,7 @@
             RuleActionForm action = Content.Actions[place];
 
             <li @key="action" class="rule-link" data-drag-id="@place">
-                <RuleStep Id="@ActionId(place)" Icon="IconName.ChevronRight" Order="@OrderOf(place)" Sentence="Localizer.Draft(action, Sections)" IsSelected="Selected == action"
+                <RuleStep Id="@ActionId(place)" Icon="IconName.ChevronRight" Order="@OrderOf(place)" Sentence="Localizer.Draft(action, Choices)" IsSelected="Selected == action"
                           Marks="new FieldIdentifier(action, nameof(RuleActionForm.IsComplete))" OnOpened="() => OnOpened.InvokeAsync(action)">
                     <Handle>
                         @if (Content.Actions.Count > 1)
@@ -59,9 +59,9 @@
     [Parameter, EditorRequired]
     public RuleForm Content { get; set; } = null!;
 
-    /// <summary>The sections a step may name.</summary>
+    /// <summary>What a step may name.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<RuleSection> Sections { get; set; } = [];
+    public RuleChoices Choices { get; set; } = RuleChoices.NONE;
 
     /// <summary>The trigger or action whose choices are open; null for none.</summary>
     [Parameter]

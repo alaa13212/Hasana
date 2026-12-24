@@ -124,6 +124,20 @@ public sealed class ActorScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Started because its day came")]
+    [InlineData("ar", "شغّلها حلول يومها")]
+    public void A_Rule_nobody_started_tells_that_its_day_came(string code, string started)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RuleStarter> starter = Render<RuleStarter>(parameters => parameters.Add(item => item.Id, "rule-starter-7").Add(item => item.EntryId, "activity-7")
+            .Add(item => item.Actor, new ActorSummary(null, "Hasana", ActorKind.Hasana)));
+
+        starter.Find("button").Click();
+
+        Assert.Equal(started, starter.Find(".rule-starter").TextContent);
+    }
+
+    [Theory]
     [InlineData("en", "made|changed|switched on|switched off|deleted")]
     [InlineData("ar", "أنشأ|غيّر|فعّل|أوقف|حذف")]
     public void The_Project_activity_tells_what_became_of_its_Rules(string code, string verbs)

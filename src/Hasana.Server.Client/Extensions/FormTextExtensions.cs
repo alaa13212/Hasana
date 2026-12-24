@@ -19,6 +19,15 @@ internal static class FormTextExtensions
         return localizer[question.Kind == FormQuestionKind.Heading ? "HeadingWithoutWords" : "QuestionWithoutWords"];
     }
 
+    /// <summary>What <paramref name="part" /> of the name puts into it: the answer to a question of <paramref name="content" />, or the name of the sender or the Form.</summary>
+    public static string NamePart(this IStringLocalizer<Strings> localizer, FormContentForm content, FormNamePartForm part) => part.Kind switch
+    {
+        FormNamePartKind.Answer => content.Questions.Find(item => item.Key == part.Question) is { } question ? localizer.QuestionName(question) : string.Empty,
+        FormNamePartKind.Sender => localizer["NamePartSender"],
+        FormNamePartKind.FormName => localizer["FormName"],
+        _ => throw new ArgumentOutOfRangeException(nameof(part), part.Kind, null),
+    };
+
     /// <summary>The words of <paramref name="option" />, in the language of the page for yes and no.</summary>
     public static string OptionName(this IStringLocalizer<Strings> localizer, FormOptionView option) => option.IsYes is { } isYes ? localizer.YesOrNo(isYes) : option.Name;
 

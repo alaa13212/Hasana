@@ -3,6 +3,7 @@
 @using System.Linq.Expressions
 @using System.Text.Json
 @using Hasana.Application.Attachments
+@using Hasana.Application.Mentions
 @using Hasana.Domain.Attachments
 @using Hasana.Domain.Comments
 @using Hasana.Server.Client.Browser
@@ -10,6 +11,8 @@
 @inject IBrowserTextArea TextArea
 @inject IBrowserFiles Files
 @inject IAttachmentService Attachments
+@inject IMentionService Mentions
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="@FieldId" class="@($"editor-field {FieldClass}".TrimEnd())" tabindex="-1">
@@ -30,14 +33,16 @@
         {
             <LinkBox Id="@LinkId" Link="_link" OnSet="SetLinkAsync" OnClose="CloseLinkAsync"/>
         }
+        else if (_pressedLink is not null)
+        {
+            <LinkActions Id="@LinkActionsId" Link="_pressedLink" OnChange="OpenLinkAsync" OnRemove="() => SetLinkAsync(_pressedLink with { Address = string.Empty })" OnClose="CloseLinkAsync"/>
+        }
+        <EditorMenu @ref="_menu" Id="@MenuId" Tools="Tools" CanMention="CanMention" TaskId="MentionTaskId" ProjectId="MentionProjectId"
+                    OnMention="MentionAsync" OnTool="UseAsync" OnShown="box => _menuBox = box"/>
     </div>
     @if (IsLabelHidden)
     {
         @Bar
-    }
-    @if (CanMention)
-    {
-        <MentionPicker IdPrefix="@MentionId" ProjectId="MentionProjectId" IsOpen="_isMentioning" OnPicked="MentionAsync"/>
     }
     @if (_plainReason is { } reason)
     {
@@ -50,12 +55,17 @@
 @code {
     private static readonly IReadOnlyList<EditorFormat> FORMATS = Enum.GetValues<EditorFormat>();
 
+    private IReadOnlyList<EditorTool> _barTools = [];
+    private EditorTool _mentionTool = null!;
     private ElementReference _textArea;
     private IAsyncDisposable? _editor;
     private IDisposable? _watching;
     private bool _isGone;
-    private bool _isMentioning;
     private LinkText? _link;
+    private LinkText? _pressedLink;
+    private EditorMenu _menu = null!;
+    private EditorBox? _menuBox;
+    private EditorBox? _shownBox;
     private PlainTextReason? _plainReason;
     private string _shown = string.Empty;
     private IReadOnlyList<SentFile> _failed = [];
@@ -88,13 +98,17 @@
     [Parameter]
     public EventCallback<SentFile> OnImageSent { get; set; }
 
-    /// <summary>Whether a picker of people, teams, projects and tasks to mention opens from the bar.</summary>
+    /// <summary>Whether an @, typed or pressed in the bar, opens a menu of people and work to mention.</summary>
     [Parameter]
     public bool CanMention { get; set; }
 
-    /// <summary>The project whose tasks can be mentioned: one the person may read; null to offer no tasks.</summary>
+    /// <summary>The project whose tasks come before others in the menu; null for none.</summary>
     [Parameter]
     public long? MentionProjectId { get; set; }
+
+    /// <summary>The task the text is written on, which the people it mentions come to follow; null for a text on no task.</summary>
+    [Parameter]
+    public long? MentionTaskId { get; set; }
 
     /// <summary>Whether Ctrl+Enter, or Cmd+Enter on a Mac, sends the form, as it does for a comment.</summary>
     [Parameter]
@@ -111,33 +125,31 @@
 
     private string MessageId => $"{Id}-refusal";
 
-    private string MentionId => $"{Id}-mention";
+    private string MenuId => $"{Id}-menu";
 
     private string LinkId => $"{Id}-link";
+
+    private string LinkActionsId => $"{Id}-link-actions";
 
     /// <summary>Where the bar stands: under a text whose label is hidden, or around a label with content of its own, which shows at all times.</summary>
     private string? FieldClass => IsLabelHidden ? "is-bar-under" : LabelContent is not null ? "has-long-label" : null;
 
     private string TextAreaClass => $"textarea editor-text rich-text {EditContext.FieldCssClass(FieldIdentifier.Create(ValueExpression))}".TrimEnd();
 
+    /// <summary>What the / menu offers: all that the bar does.</summary>
+    private IReadOnlyList<EditorTool> Tools => CanMention ? [.. _barTools, _mentionTool] : _barTools;
+
     private RenderFragment Bar =>
         @<div class="editor-bar">
             <div id="@ToolbarId" class="editor-toolbar" role="toolbar" aria-labelledby="@LabelId">
-                @foreach (EditorFormat format in FORMATS)
+                @foreach (EditorTool tool in _barTools)
                 {
-                    <EditorButton Format="@JsonNamingPolicy.CamelCase.ConvertName(format.ToString())" Name="@Localizer.Name(format)" IconName="IconOf(format)" OnClick="() => FormatAsync(format)"/>
-                    @if (format == EditorFormat.Strikethrough)
-                    {
-                        <EditorButton Format="link" Name="@Localizer["Link"]" IconName="IconName.Link" OnClick="OpenLinkAsync"/>
-                    }
+                    <EditorButton @key="tool.EnglishName" Tool="tool"/>
                 }
             </div>
             @if (CanMention)
             {
-                <button id="@($"{MentionId}-open")" type="button" class="@($"btn btn-sm {(_isMentioning ? "btn-active" : "btn-ghost")}")"
-                        aria-expanded="@(_isMentioning ? "true" : "false")" aria-controls="@MentionId" @onmousedown:preventDefault @onclick="() => _isMentioning = !_isMentioning">
-                    @Localizer["Mention"]
-                </button>
+                <EditorButton Id="@($"{Id}-mention-open")" Tool="_mentionTool" IsMenuOpen="_menuBox is not null && _menu.IsMentioning"/>
             }
         </div>;
 
@@ -151,6 +163,14 @@
 
     /// <summary>Asks again for each picture in the text that did not show, such as one that was still being scanned.</summary>
     public Task RefreshPicturesAsync() => TextArea.RefreshPicturesAsync(_textArea);
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        EditorTool link = ToolOf("Link", IconName.Link, OpenLinkAsync) with { Format = "link" };
+        _barTools = [.. FORMATS.SelectMany(format => format == EditorFormat.Strikethrough ? new[] { ToolOf(format), link } : [ToolOf(format)])];
+        _mentionTool = ToolOf("Mention", IconName.At, OpenMentionsAsync);
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -166,6 +186,13 @@
         {
             await DisposeAsync();
             return;
+        }
+
+        EditorBox? box = _menuBox ?? (_pressedLink is not null && _link is null ? new EditorBox { Id = LinkActionsId } : null);
+        if (box != _shownBox)
+        {
+            _shownBox = box;
+            await TextArea.ShowBoxAsync(_textArea, box);
         }
 
         if (_shown == Value)
@@ -192,6 +219,11 @@
         _ => throw new ArgumentOutOfRangeException(nameof(format), format, null),
     };
 
+    private EditorTool ToolOf(string key, IconName icon, Func<Task> run) => new() { Name = Localizer[key], EnglishName = EnglishStrings.Of(key), Icon = icon, Run = run };
+
+    private EditorTool ToolOf(EditorFormat format) =>
+        ToolOf(EnumStringExtensions.KeyOf(format), IconOf(format), () => FormatAsync(format)) with { Format = JsonNamingPolicy.CamelCase.ConvertName(format.ToString()) };
+
     private EditorSettings SettingsOf() => new()
     {
         ToolbarId = ToolbarId,
@@ -203,8 +235,14 @@
         PictureSizes = MentionLink.SizeNames,
         DefaultPictureSize = MentionLink.AddressNameOf(MentionLink.DEFAULT_SIZE),
         MentionKinds = MentionLink.KindNames,
+        MentionWords = Enum.GetValues<MentionKind>().ToDictionary(MentionLink.AddressNameOf, kind => Localizer["MentionKindBeforeName", Localizer.Name(kind)].Value),
         LinkSchemes = LinkAddress.Schemes,
         Explain = reason => InvokeAsync(() => Explain(reason)),
+        Typed = typed => InvokeAsync(() => _menu.TypeAsync(typed)),
+        MenuKeyPressed = key => InvokeAsync(() => _menu.PressAsync(key)),
+        LinkPressed = link => InvokeAsync(() => ShowPressed(link)),
+        MentionPressed = FindPathAsync,
+        AddressPasted = FindPastedAsync,
     };
 
     private void Explain(PlainTextReason? reason)
@@ -219,11 +257,22 @@
             await ChangeAsync(text);
     }
 
-    private async Task OpenLinkAsync() => _link = await TextArea.ReadLinkAsync(_textArea);
+    private void ShowPressed(LinkText? link)
+    {
+        _pressedLink = link;
+        StateHasChanged();
+    }
+
+    private async Task OpenLinkAsync()
+    {
+        _link = await TextArea.ReadLinkAsync(_textArea);
+        _pressedLink = null;
+    }
 
     private async Task SetLinkAsync(LinkText link)
     {
         _link = null;
+        _pressedLink = null;
         if (await TextArea.SetLinkAsync(_textArea, link) is { } text)
             await ChangeAsync(text);
     }
@@ -231,14 +280,38 @@
     private async Task CloseLinkAsync()
     {
         _link = null;
+        _pressedLink = null;
         await _textArea.FocusAsync();
     }
 
-    private async Task MentionAsync(string link)
+    private async Task MentionAsync(MentionSuggestion item)
     {
-        await ChangeAsync(await TextArea.InsertAsync(_textArea, $"{link} ") ?? Value.AppendWord(link));
+        await ChangeAsync(await TextArea.ReplaceTypedAsync(_textArea, $"{item.Markdown} ") ?? Value.AppendWord(item.Markdown));
         await _textArea.FocusAsync();
     }
+
+    /// <summary>Takes out what was typed to find <paramref name="tool" /> and does what it does.</summary>
+    private async Task UseAsync(EditorTool tool)
+    {
+        if (await TextArea.ReplaceTypedAsync(_textArea, string.Empty) is { } text)
+            await ChangeAsync(text);
+
+        await tool.Run();
+    }
+
+    private async Task OpenMentionsAsync()
+    {
+        if (await TextArea.TypeSignAsync(_textArea, EditorMenu.MENTION_SIGN) is { } text)
+            await ChangeAsync(text);
+    }
+
+    private async Task<string?> FindPathAsync(string address) => MentionLink.TryParse(address, out MentionLink link) ? (await FindAsync(link))?.Path : null;
+
+    private async Task<LinkText?> FindPastedAsync(string address) =>
+        CanMention && Navigation.ItemAt(address) is { } link && await FindAsync(link) is { } item ? new LinkText(link.TextFor(item.Name), link.ToAddress()) : null;
+
+    private async Task<MentionedItem?> FindAsync(MentionLink link) =>
+        (await Mentions.FindAsync(new MentionQuery { Kind = link.Kind, Id = link.Id }, CancellationToken.None).OrIfRefusedAsync(new FoundMention(null))).Item;
 
     private Task InputAsync(ChangeEventArgs change) => ChangeAsync((string?)change.Value ?? string.Empty);
 

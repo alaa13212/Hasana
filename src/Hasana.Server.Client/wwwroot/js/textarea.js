@@ -1,4 +1,4 @@
-import { editorFor, editorOf } from "./editing.js";
+import { editingOf, editorFor, editorOf } from "./editing.js";
 
 export { showText, startEditing } from "./editing.js";
 
@@ -98,6 +98,22 @@ export async function insert(textArea, markdown) {
     const isInWord = /\S$/.test(textArea.value.slice(0, textArea.selectionStart));
     textArea.setRangeText((isInWord ? " " : "") + markdown, textArea.selectionStart, textArea.selectionEnd, "end");
     return textArea.value;
+}
+
+/** Puts Markdown in place of what is typed in textArea from an @ or a / on, and returns the text box's new text. */
+export function replaceTyped(textArea, markdown) {
+    return editingOf(textArea).replaceTyped(markdown);
+}
+
+/** Types an @ or a / in textArea, which opens its menu, or closes the menu that is open, and returns the text box's new text. */
+export async function typeSign(textArea, sign) {
+    await editorFor(textArea);
+    return editingOf(textArea).typeSign(sign);
+}
+
+/** Shows a box of the page at the cursor of textArea; null once none shows. */
+export function showBox(textArea, box) {
+    editingOf(textArea)?.showBox(box);
 }
 
 /**

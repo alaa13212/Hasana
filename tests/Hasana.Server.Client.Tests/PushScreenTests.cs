@@ -1,0 +1,280 @@
+using AngleSharp.Dom;
+using Bunit;
+using Bunit.TestDoubles;
+using Hasana.Application.Push;
+using Hasana.Application.Refusals;
+using Hasana.Domain.Push;
+using Hasana.RemoteService;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Layout;
+using Hasana.Server.Client.Pages;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class PushScreenTests : LocalisedContextBase
+{
+    private const string KEY = "the-public-key";
+
+    private static readonly PushDeviceView HERE = new(7, PushBrowser.Edge, PushSystem.Windows, DefaultServerAnswers.POSTED, true, false);
+    private static readonly PushDeviceView PHONE = new(8, PushBrowser.Chrome, PushSystem.Android, DefaultServerAnswers.POSTED, false, false);
+
+    public static readonly TheoryData<Exception> FAILURES =
+        new((IEnumerable<Exception>)[new HttpRequestException("offline"), new RemoteServiceException("broken", 500), new RefusedException(Refusal.UnknownPerson)]);
+
+    private readonly StubBrowserStorage _storage = new();
+
+    public PushScreenTests() => Services.AddSingleton<IBrowserStorage>(_storage);
+
+    [Theory]
+    [InlineData("en", "Get a message on this device when something needs you.", "Turn on", "Push messages are on for this device.")]
+    [InlineData("ar", "استقبل إشعارًا على هذا الجهاز عندما يحتاج إليك أمر.", "تشغيل", "الإشعارات الفورية تعمل على هذا الجهاز.")]
+    public void The_Inbox_offers_push_for_this_device_and_turns_it_on(string code, string offer, string turnOn, string on)
+    {
+        UseLanguage(code);
+        Push.Ability = PushAbility.Askable;
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+        Assert.Equal((offer, turnOn), (page.Find("#push-offer p").TextContent, page.Find("#push-turn-on").TextContent.Trim()));
+        AssertFitsAPhone(page);
+        AnswerWith(new PushSetup(KEY, true, [HERE]));
+
+        page.Find("#push-turn-on").Click();
+
+        Assert.Equal(KEY, Push.RegisteredKey);
+        Assert.Equal(StubBrowserPush.REGISTRATION.Address, Assert.Single(TurnedOn()).Address);
+        Assert.Equal(on, page.Find("#push-offer").TextContent.Trim());
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Dismissing_the_line_is_final_on_the_device(string code)
+    {
+        UseLanguage(code);
+        Push.Ability = PushAbility.Askable;
+        IRenderedComponent<PushOffer> offer = Render<PushOffer>();
+        Assert.NotEmpty(offer.Find("#push-dismiss").GetAttribute("aria-label")!);
+
+        offer.Find("#push-dismiss").Click();
+
+        Assert.Empty(offer.FindAll("#push-offer"));
+        Assert.Empty(Render<PushOffer>().FindAll("#push-offer"));
+    }
+
+    [Theory]
+    [InlineData(PushAbility.Unsupported)]
+    [InlineData(PushAbility.Blocked)]
+    public void Nothing_is_offered_where_push_cannot_be_turned_on(PushAbility ability)
+    {
+        Push.Ability = ability;
+
+        Assert.Empty(Render<PushOffer>().FindAll("#push-offer"));
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(KEY, true)]
+    public void Nothing_is_offered_by_an_install_without_keys_or_once_push_is_on(string? key, bool isOn)
+    {
+        Push.Ability = PushAbility.Allowed;
+        AnswerWith(new PushSetup(key, isOn, []));
+
+        Assert.Empty(Render<PushOffer>().FindAll("#push-offer"));
+    }
+
+    [Theory]
+    [InlineData("en", "This browser blocks messages from Hasana.")]
+    [InlineData("ar", "يحظر هذا المتصفح إشعارات Hasana.")]
+    public void Refusing_the_browsers_question_tells_how_to_allow_messages(string code, string blocked)
+    {
+        UseLanguage(code);
+        Push.Ability = PushAbility.Askable;
+        Push.Answer = PushAbility.Blocked;
+        IRenderedComponent<PushOffer> offer = Render<PushOffer>();
+
+        offer.Find("#push-turn-on").Click();
+
+        Assert.StartsWith(blocked, offer.Find("#push-offer p").TextContent, StringComparison.Ordinal);
+        Assert.Empty(TurnedOn());
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void An_iPhone_is_shown_how_to_add_Hasana_to_the_Home_Screen(string code)
+    {
+        UseLanguage(code);
+        Push.Ability = PushAbility.NeedsHomeScreen;
+
+        Assert.Equal(PushPage.ROUTE, Render<PushOffer>().Find("#push-steps").GetAttribute("href"));
+        IRenderedComponent<PushPage> page = Render<PushPage>();
+
+        Assert.Equal(3, page.FindAll("#push-steps li").Count);
+        Assert.Empty(page.FindAll("#push-turn-on"));
+    }
+
+    [Theory]
+    [InlineData("en", "Push messages", "Edge on Windows", "Chrome on Android", "Remove")]
+    [InlineData("ar", "الإشعارات الفورية", "Edge على Windows", "Chrome على Android", "إزالة")]
+    public void The_page_lists_the_persons_devices_and_removes_any(string code, string title, string here, string phone, string remove)
+    {
+        UseLanguage(code);
+        Push.Ability = PushAbility.Allowed;
+        Push.Held = StubBrowserPush.REGISTRATION;
+        AnswerWith(new PushSetup(KEY, true, [HERE, PHONE]));
+        IRenderedComponent<PushPage> page = Render<PushPage>();
+        AssertFitsAPhone(page);
+        Assert.Equal(title, page.Find("h1").TextContent.Trim());
+        Assert.Equal([here, phone], page.FindAll("#push-device-list .font-medium").Select(name => name.TextContent));
+        Assert.Equal([1, 0], page.FindAll("#push-device-list li").Select(row => row.QuerySelectorAll(".badge").Length));
+        IElement removing = page.Find("#remove-push-device-8");
+        Assert.Equal(remove, removing.TextContent.Trim());
+        Assert.Contains(phone, removing.GetAttribute("aria-label"), StringComparison.Ordinal);
+
+        removing.Click();
+        Assert.NotNull(Push.Held);
+        page.Find("#push-turn-off").Click();
+
+        Assert.Equal([8L, 7L], Server.Sent<IPushDeviceService, long>(service => service.RemoveAsync(default, default)));
+        Assert.Null(Push.Held);
+    }
+
+    [Theory]
+    [InlineData("en", "Whoever runs Hasana has to set its https address and its secret key first.")]
+    [InlineData("ar", "على من يشغّل Hasana أن يضبط عنوانه الذي يبدأ بـ https ومفتاحه السري أولًا.")]
+    public void The_page_says_when_the_install_cannot_send_push(string code, string words)
+    {
+        UseLanguage(code);
+        Push.Ability = PushAbility.Askable;
+        AnswerWith(new PushSetup(null, false, []));
+
+        Assert.EndsWith(words, Render<PushPage>().Find("#push-here p").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_refused_registration_is_dropped_and_told()
+    {
+        Push.Ability = PushAbility.Askable;
+        Server.Refuse<IPushDeviceService>(service => service.TurnOnAsync(default!, default), Refusal.UnknownPushService);
+        IRenderedComponent<PushPage> page = Render<PushPage>();
+
+        page.Find("#push-turn-on").Click();
+
+        Assert.Contains("push service", page.Find("#push-here [role=alert]").TextContent, StringComparison.Ordinal);
+        Assert.Null(Push.Held);
+    }
+
+    [Fact]
+    public void A_browser_that_cannot_register_says_so()
+    {
+        Push.Ability = PushAbility.Askable;
+        Push.Offered = null;
+        IRenderedComponent<PushPage> page = Render<PushPage>();
+
+        page.Find("#push-turn-on").Click();
+
+        Assert.Contains("could not turn push messages on", page.Find("#push-here [role=alert]").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Opening_Hasana_renews_the_device_under_the_key_of_now()
+    {
+        Push.Ability = PushAbility.Allowed;
+        AnswerWith(new PushSetup(KEY, true, []));
+
+        Render<PushKeeper>();
+
+        Assert.Equal(KEY, Push.RegisteredKey);
+        Assert.Single(Server.CallsTo<IPushDeviceService>(service => service.RenewAsync(default!, default)));
+        Assert.NotNull(Push.Held);
+    }
+
+    [Fact]
+    public void A_registration_Hasana_does_not_know_for_the_person_is_dropped()
+    {
+        Push.Ability = PushAbility.Allowed;
+        Push.Held = StubBrowserPush.REGISTRATION;
+        Server.Answer<IPushDeviceService, bool>(service => service.RenewAsync(default!, default), false);
+
+        Render<PushKeeper>();
+
+        Assert.Null(Push.Held);
+        Assert.Null(Push.RegisteredKey);
+    }
+
+    [Theory]
+    [MemberData(nameof(FAILURES))]
+    public void A_renewal_that_cannot_be_made_leaves_the_page_and_the_registration_alone(Exception failure)
+    {
+        Push.Ability = PushAbility.Allowed;
+        Push.Held = StubBrowserPush.REGISTRATION;
+        Server.Fault<IPushDeviceService, PushSetup>(service => service.GetAsync(default), failure);
+
+        Render<PushKeeper>();
+
+        Assert.NotNull(Push.Held);
+        Assert.Empty(Server.CallsTo<IPushDeviceService>(service => service.RenewAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("en", "Push messages are on for this device.", "Gets no messages until Hasana is next opened there.")]
+    [InlineData("ar", "الإشعارات الفورية تعمل على هذا الجهاز.", "لن تصل إليه الإشعارات حتى يُفتح Hasana عليه من جديد.")]
+    public void An_expired_device_is_still_on_and_listed(string code, string on, string expired)
+    {
+        UseLanguage(code);
+        Push.Ability = PushAbility.Allowed;
+        AnswerWith(new PushSetup(KEY, true, [HERE with { IsExpired = true }, PHONE with { IsExpired = true }]));
+
+        IRenderedComponent<PushPage> page = Render<PushPage>();
+
+        Assert.Equal(on, page.Find("#push-here [role=status]").TextContent);
+        Assert.Equal(2, page.FindAll("#push-device-list li").Count);
+        Assert.DoesNotContain(expired, page.Find("#push-device-7").TextContent, StringComparison.Ordinal);
+        Assert.Contains(expired, page.Find("#push-device-8").TextContent, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Two_devices_alike_last_used_at_once_are_told_apart(string code)
+    {
+        UseLanguage(code);
+        Push.Ability = PushAbility.Allowed;
+        AnswerWith(new PushSetup(KEY, false, [PHONE, PHONE with { Id = 9 }]));
+
+        IRenderedComponent<PushPage> page = Render<PushPage>();
+
+        Assert.Equal(2, page.FindAll("#push-device-list .font-medium").Select(name => name.TextContent).Distinct().Count());
+        Assert.NotEqual(page.Find("#remove-push-device-8").GetAttribute("aria-label"), page.Find("#remove-push-device-9").GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public async Task Opening_a_message_goes_to_its_item_in_the_page_that_is_open()
+    {
+        IRenderedComponent<PushKeeper> keeper = Render<PushKeeper>();
+
+        await Push.OpenAsync("http://localhost/inbox?view=all&item=12");
+
+        Assert.EndsWith("/inbox?view=all&item=12", Services.GetRequiredService<BunitNavigationManager>().Uri, StringComparison.Ordinal);
+        await keeper.Instance.DisposeAsync();
+        Assert.False(Push.IsWatched);
+    }
+
+    [Theory]
+    [InlineData("en", "Push messages")]
+    [InlineData("ar", "الإشعارات الفورية")]
+    public void The_account_menu_leads_to_the_page_and_signing_out_drops_the_registration(string code, string name)
+    {
+        UseLanguage(code);
+        Push.Held = StubBrowserPush.REGISTRATION;
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        shell.Find("#account-menu").Click();
+        Assert.Equal((name, PushPage.ROUTE), (shell.Find("#account-push").TextContent.Trim(), shell.Find("#account-push").GetAttribute("href")));
+
+        shell.Find("#sign-out").Click();
+
+        Assert.Null(Push.Held);
+    }
+
+    private void AnswerWith(PushSetup setup) => Server.Answer<IPushDeviceService, PushSetup>(service => service.GetAsync(default), setup);
+
+    private IReadOnlyList<PushDeviceForm> TurnedOn() => Server.Sent<IPushDeviceService, PushDeviceForm>(service => service.TurnOnAsync(default!, default));
+}

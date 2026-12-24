@@ -16,4 +16,7 @@ public sealed record MyTasks(IReadOnlyList<MyTaskGroup> Groups)
     /// <summary>The tasks of every group completed in the last 7 days, in order.</summary>
     [JsonIgnore]
     public IReadOnlyList<MyTaskRow> CompletedThisWeek => Groups.SelectMany(group => group.CompletedThisWeek).ToList();
+
+    /// <summary>My Tasks with the tasks of each group in order of Due date.</summary>
+    public MyTasks ByDueDate() => new(Groups.Select(group => group.ByDueDate()).ToList());
 }

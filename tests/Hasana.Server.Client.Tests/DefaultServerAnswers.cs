@@ -19,14 +19,17 @@ using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.Invites;
 using Hasana.Application.Localisation;
+using Hasana.Application.Likes;
 using Hasana.Application.MyWork;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
+using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
+using Hasana.Application.Mentions;
 using Hasana.Application.Search;
 using Hasana.Application.Sections;
 using Hasana.Application.Settings;
@@ -142,6 +145,17 @@ internal static class DefaultServerAnswers
 
     public static readonly GoalDetail GROWTH_DETAIL = new(GROWTH, "النمو في الخليج", null, null, HUDA, THIRD_QUARTER, true, true, "Open in *Dubai*", "<p>Open in <em>Dubai</em></p>",
         [new GoalActivityView(HUDA.AsActor(), POSTED, GoalActivityKind.Made)], false, GOAL_CALENDAR);
+
+    public static readonly GoalProgress NO_PROGRESS = new()
+    {
+        Measure = GoalMeasure.NONE,
+        Line = 0,
+        LineStartedAt = POSTED,
+        Current = 0,
+        Values = [],
+        EarlierValues = [],
+        CanSetValue = true,
+    };
 
     public static readonly PortfolioProjectFacts LAUNCH_FACTS = new(SAAD, new MilestoneProgress(3, 1, new MilestoneView(41, "Beta", new DateOnly(2027, 2, 1), false, false)), 2,
         new DateTimeOffset(2026, 7, 1, 9, 0, 0, TimeSpan.Zero), new DateOnly(2026, 6, 1), 4);
@@ -298,6 +312,8 @@ internal static class DefaultServerAnswers
     {
         server.Answer<ISearchService, SearchNames>(service => service.NameAsync(default!, default), new SearchNames([]));
         server.Answer<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default), []);
+        server.Answer<IMentionService, IReadOnlyList<MentionSuggestion>>(service => service.SuggestAsync(default!, default), []);
+        server.Answer<IMentionService, FoundMention>(service => service.FindAsync(default!, default), new FoundMention(null));
         server.Answer<IAboutService, AboutInfo>(service => service.GetAboutAsync(default), new AboutInfo("1.2.3", "Initial"));
 
         server.Answer<ISetupService, SetupOutcome>(service => service.SetUpAsync(default!, default), new SetupOutcome(false));
@@ -308,6 +324,11 @@ internal static class DefaultServerAnswers
         server.Answer<ISignInService, string>(service => service.StartProviderSignInAsync(default!, default), PROVIDER_ADDRESS);
         server.Answer<ISignInService, FinishedProviderSignIn>(service => service.FinishProviderSignInAsync(default!, default), new FinishedProviderSignIn(null));
         server.Answer<ISignInService>(service => service.SignInWithAdminSignInLinkAsync(default!, default));
+
+        server.Answer<IPushDeviceService, PushSetup>(service => service.GetAsync(default), new PushSetup("the-public-key", false, []));
+        server.Answer<IPushDeviceService>(service => service.TurnOnAsync(default!, default));
+        server.Answer<IPushDeviceService, bool>(service => service.RenewAsync(default!, default), true);
+        server.Answer<IPushDeviceService>(service => service.RemoveAsync(default, default));
 
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default), new SignInProviderSettings(null, true, false));
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.ConnectAsync(default!, default), new SignInProviderSettings(null, true, false));
@@ -403,6 +424,10 @@ internal static class DefaultServerAnswers
         server.Answer<IGoalService>(service => service.DescribeAsync(default!, default));
         server.Answer<IGoalService>(service => service.SetOwnerAsync(default!, default));
         server.Answer<IGoalService>(service => service.SetPeriodAsync(default!, default));
+        server.Answer<IGoalProgressService, GoalProgress>(service => service.GetProgressAsync(0, default), NO_PROGRESS);
+        server.Answer<IGoalProgressService>(service => service.SetMeasureAsync(default!, default));
+        server.Answer<IGoalProgressService>(service => service.SetValueAsync(default!, default));
+        server.Answer<IGoalProgressService>(service => service.RemoveValueAsync(0, 0, default));
         server.Answer<IGoalConnectionService, GoalConnections>(service => service.GetConnectionsAsync(0, default), new GoalConnections([], [], [], false));
         server.Answer<IGoalConnectionService, IReadOnlyList<GoalItemChoice>>(service => service.GetChoicesAsync(0, default, default), Array.Empty<GoalItemChoice>());
         server.Answer<IGoalConnectionService>(service => service.ConnectAsync(default!, default));
@@ -496,6 +521,8 @@ internal static class DefaultServerAnswers
         server.Answer<IMyWorkService, long>(service => service.AddSectionAsync(default!, default), 1);
         server.Answer<IMyWorkService>(service => service.RenameSectionAsync(default!, default));
         server.Answer<IMyWorkService>(service => service.RemoveSectionAsync(default, default));
+        server.Answer<IMyWorkService>(service => service.MoveSectionAsync(default!, default));
+        server.Answer<IMyWorkService>(service => service.RestoreSectionAsync(default, default));
         server.Answer<ITaskService, long, TaskDetail>(service => service.GetTaskAsync(0, default), taskId => taskId switch
         {
             SETUP_TASK => SETUP_TASK_DETAIL,
@@ -561,6 +588,8 @@ internal static class DefaultServerAnswers
         server.Answer<ICommentService, long>(service => service.AddCommentAsync(default!, default), 101L);
         server.Answer<ICommentService>(service => service.DeleteCommentAsync(0, default));
         server.Answer<ICommentService>(service => service.RestoreCommentAsync(0, default));
+
+        server.Answer<ILikeService>(service => service.SetLikeAsync(default!, default));
 
         server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), ACTIVITY);
         server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default), Array.Empty<AgentActionView>());

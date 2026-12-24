@@ -176,7 +176,7 @@ else
             else if (IsCalendar)
             {
                 <CalendarView Detail="detail" IsFiltered="@(IsFiltered || detail.Filter != TaskFilter.All)" Messages="ListMessages" OnListOpen="isOpen => _isDayListed = isOpen" Span="_calendarSpan" Day="_calendarDay" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnMove="MoveCalendar" OnOpen="id => Open(id, false)" OnOpenName="id => Open(id, true)"
-                              OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))"/>
+                              OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else if (IsBoard)
             {
@@ -324,7 +324,7 @@ else
             Where = Filter,
             IsHeaderOnly = IsHeaderOnly,
             Layout = layout,
-            ShouldReadDateRights = isTimeline,
+            ShouldReadDateRights = isByDate,
             ShouldReadDependencies = isByDate,
             ShouldReadSubtasks = isTimeline,
             ShouldReadParentNames = layout == ViewLayout.Calendar,

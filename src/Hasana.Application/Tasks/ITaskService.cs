@@ -14,8 +14,9 @@ public interface ITaskService
     Task<IReadOnlyList<TaskRowRights>> GetRowRightsAsync(TaskRowRightsQuery query, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Adds a To do task named in one step after the last task of the section and answers its id. Whoever works on the
-    ///     owning team's projects may; anyone else is refused with <see cref="Refusal.ProjectChangeNotAllowed" />.
+    ///     Adds a To do task named in one step after the last task of the section, the caller's own when it has an <see cref="QuickAddForm.OwnDueDate" />, and answers its id. Refuses with
+    ///     <see cref="Refusal.ProjectChangeNotAllowed" /> whoever does not work on the owning team's projects, and an own task with <see cref="Refusal.AssignmentNotAllowed" />,
+    ///     <see cref="Refusal.AssigneeNotInTeam" /> or <see cref="Refusal.GuestCannotBeAssigned" /> when they may not assign themselves in that team.
     /// </summary>
     Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken);
 

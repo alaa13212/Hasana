@@ -11,6 +11,12 @@ public interface IBrowserDocument
     /// <summary>Runs <paramref name="hidden" /> whenever the page is hidden or left, until the returned handle is disposed.</summary>
     Task<IAsyncDisposable> WatchHiddenAsync(Func<Task> hidden);
 
+    /// <summary>
+    ///     Runs <paramref name="changed" /> before it returns and then whenever it changes with whether the screen is narrower than 40rem,
+    ///     where nothing is dragged and menus open as sheets from the bottom, until the returned handle is disposed.
+    /// </summary>
+    Task<IAsyncDisposable> WatchPhoneAsync(Func<bool, Task> changed);
+
     /// <summary>Whether the screen is narrower than 64rem, where panes show over the page instead of beside it.</summary>
     Task<bool> IsNarrowAsync();
 }

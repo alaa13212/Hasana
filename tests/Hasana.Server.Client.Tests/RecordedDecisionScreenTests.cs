@@ -185,7 +185,7 @@ public sealed class RecordedDecisionScreenTests : LocalisedContextBase
         page.Find("#record-decision-open").Click();
 
         Assert.Equal(title, page.Find("#record-decision-title").TextContent.Trim());
-        Assert.Equal(mention, page.Find("#record-decision-fields-why-field .editor-bar #record-decision-fields-why-mention-open").TextContent.Trim());
+        Assert.Equal(mention, page.Find("#record-decision-fields-why-field .editor-bar #record-decision-fields-why-mention-open").GetAttribute("aria-label"));
         page.WaitForElement("#record-decision-fields-date");
         page.Find("#record-decision-fields-what").Change("Print on recycled paper");
         page.Find("#record-decision-form").Submit();

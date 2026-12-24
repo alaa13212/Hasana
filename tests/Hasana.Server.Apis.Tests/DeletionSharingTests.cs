@@ -9,7 +9,6 @@ using Hasana.Infrastructure.Deletion;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Apis.Tests;
@@ -498,30 +497,6 @@ public sealed class DeletionSharingTests(PostgresContainer postgres) : IAsyncLif
         }
         catch (RefusedException)
         {
-        }
-    }
-
-    private sealed class ListLogger<T> : ILogger<T>
-    {
-        private readonly List<string> _messages = [];
-
-        public IReadOnlyList<string> Messages
-        {
-            get
-            {
-                lock (_messages)
-                    return _messages.ToList();
-            }
-        }
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            lock (_messages)
-                _messages.Add(formatter(state, exception));
         }
     }
 

@@ -53,8 +53,14 @@ internal sealed class SaveReach
     /// <summary>The items reached on their own, whose Workloads, portfolios and people the save leaves as they were.</summary>
     public HashSet<LiveItem> LoneItems { get; } = new();
 
+    /// <summary>The tasks whose Likes changed, which reach the projects listing them and nothing else around them.</summary>
+    public HashSet<long> LikedTaskIds { get; } = new();
+
     /// <summary>The deliverable kinds whose name or icon changed, which reach the tasks with a deliverable of theirs.</summary>
     public HashSet<long> RestyledKindIds { get; } = new();
+
+    /// <summary>The comments on Status updates that were deleted or brought back, which reach the Inboxes holding an item about them.</summary>
+    public HashSet<long> HiddenOrShownCommentIds { get; } = new();
 
     /// <summary>Whether the save changed the capacity every Intake shows.</summary>
     public bool IsEveryIntakeReached { get; set; }

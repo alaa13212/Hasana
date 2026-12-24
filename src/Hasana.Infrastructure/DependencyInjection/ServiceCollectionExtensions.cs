@@ -20,12 +20,15 @@ using Hasana.Application.Intake;
 using Hasana.Application.Invites;
 using Hasana.Application.Jobs;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.Mentions;
 using Hasana.Application.Settings;
+using Hasana.Application.Likes;
 using Hasana.Application.Localisation;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
+using Hasana.Application.Push;
 using Hasana.Application.Reports;
 using Hasana.Application.Reviews;
 using Hasana.Application.Visibility;
@@ -74,7 +77,9 @@ using Hasana.Infrastructure.MyWork;
 using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.Invites;
 using Hasana.Infrastructure.Jobs;
+using Hasana.Infrastructure.Likes;
 using Hasana.Infrastructure.LiveUpdates;
+using Hasana.Infrastructure.Mentions;
 using Hasana.Infrastructure.Organisations;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Settings;
@@ -85,6 +90,7 @@ using Hasana.Infrastructure.AccessRequests;
 using Hasana.Infrastructure.Portfolios;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.ProjectTemplates;
+using Hasana.Infrastructure.Push;
 using Hasana.Infrastructure.Repeats;
 using Hasana.Infrastructure.Reports;
 using Hasana.Infrastructure.Reviews;
@@ -149,6 +155,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFormTasks, FormTasks>();
         services.AddScoped<IRuleService, RuleService>();
         services.AddScoped<IRuleTriggers, RuleTriggers>();
+        services.AddScoped<IRuleRuns, RuleRuns>();
+        services.AddScoped<IRuleDates, RuleDates>();
         services.AddJob<RunRules, RunRulesHandler>();
         services.AddScoped<ISetupService, SetupService>();
         services.AddScoped<IOrganisationBrandingService, OrganisationBrandingService>();
@@ -189,6 +197,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IWorkloadMoveService, WorkloadMoveService>();
         services.AddScoped<IWorkloadAccess, WorkloadAccess>();
         services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<IReportListService, ReportListService>();
+        services.AddScoped<IOpenedReports, OpenedReports>();
         services.AddScoped<ICycleTimeReader, CycleTimeReader>();
         services.AddScoped<ITaskHands, TaskHands>();
         services.AddScoped<INewTasks, NewTasks>();
@@ -209,10 +219,17 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectTemplateService, ProjectTemplateService>();
         services.AddScoped<ITemplateProjects, TemplateProjects>();
         services.AddScoped<ITaskTemplateService, TaskTemplateService>();
+        services.AddScoped<ITaskTemplateAccess, TaskTemplateAccess>();
+        services.AddScoped<ITemplateOffers, TemplateOffers>();
+        services.AddScoped<ITemplateReading, TemplateReading>();
+        services.AddScoped<ITemplateSaving, TemplateSaving>();
         services.AddScoped<ITemplateTasks, TemplateTasks>();
+        services.AddScoped<ITemplateCopies, TemplateCopies>();
+        services.AddScoped<ITasksAsTemplates, TasksAsTemplates>();
         services.AddScoped<IProjectHeadlines, ProjectHeadlines>();
         services.AddScoped<IGoalService, GoalService>();
         services.AddScoped<IGoalConnectionService, GoalConnectionService>();
+        services.AddScoped<IGoalProgressService, GoalProgressService>();
         services.AddScoped<IGoalAccess, GoalAccess>();
         services.AddScoped<IGoalActivityReader, GoalActivityReader>();
         services.AddScoped<IGoalActivityLog, GoalActivityLog>();
@@ -291,14 +308,18 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRelatedTaskViews, RelatedTaskViews>();
         services.AddScoped<IMentionFollowing, MentionFollowing>();
         services.AddScoped<IMentionRelating, MentionRelating>();
+        services.AddScoped<IMentionService, MentionService>();
         services.AddScoped<ICommentService, CommentService>();
+        services.AddScoped<ILikeService, LikeService>();
+        services.AddScoped<IGivenLikes, GivenLikes>();
         services.AddScoped<IQuestionAnswers, QuestionAnswers>();
         services.AddScoped<ITaskActivityService, TaskActivityService>();
         services.AddScoped<INoticeWriter, NoticeWriter>();
-        services.AddScoped<INoticeChannel, InAppNoticeChannel>();
+        AddPush(services, configuration);
         services.AddScoped<IGatheredNotices, GatheredNotices>();
         services.AddScoped<INoticeProducer, NoticeProducer>();
         services.AddScoped<IInboxStandingReader, InboxStandingReader>();
+        services.AddScoped<IInboxItemReader, InboxItemReader>();
         services.AddScoped<IInboxService, InboxService>();
         services.AddSingleton<IMarkdownText, MarkdownText>();
         services.AddJob<SnoozeEnd, SnoozeEndHandler>();
@@ -307,6 +328,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMyTaskWaits, MyTaskWaits>();
         services.AddScoped<IOwedAnswers, OwedAnswers>();
         services.AddScoped<IMyWorkService, MyWorkService>();
+        services.AddJob<MyTaskSectionExpiry, MyTaskSectionExpiryHandler>();
         services.AddScoped<IHomePageService, HomePageService>();
         services.AddScoped<IComputedFilters, ComputedFilters>();
         services.AddScoped<IFieldFilters, FieldFilters>();
@@ -349,11 +371,13 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<IJobLeases, JobLeases>();
         services.AddHostedService<JobWorker>();
+        services.AddHostedService<NoticeDeliveryWorker>();
         services.AddHostedService<TriageReminderWorker>();
         services.AddHostedService<ReviewReminderWorker>();
         services.AddHostedService<StatusCadenceWorker>();
         services.AddHostedService<PastTargetFinishWorker>();
         services.AddHostedService<LateMilestoneWorker>();
+        services.AddHostedService<RuleDateWorker>();
         services.AddHostedService<PurgeWorker>();
         services.AddHostedService<PullRequestPollWorker>();
         return services;
@@ -378,6 +402,21 @@ public static class ServiceCollectionExtensions
                 services.AddSingleton<IAttachmentStorage, LocalAttachmentStorage>();
                 return;
         }
+    }
+
+    private static void AddPush(IServiceCollection services, IConfiguration configuration)
+    {
+        services.TryAddScoped<ICurrentBrowser, NoBrowser>();
+        services.AddSingleton<IConfiguredAddress, ConfiguredAddress>();
+        services.AddSingleton(PushHosts.Read(configuration));
+        services.AddHttpClient(PushSender.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
+        services.AddScoped<IPushKeys, PushKeys>();
+        services.AddScoped<IPushHere, PushHere>();
+        services.AddScoped<IPushDeviceService, PushDeviceService>();
+        services.AddScoped<IPushMessages, PushMessages>();
+        services.AddScoped<IPushSender, PushSender>();
+        services.AddScoped<INoticeDeliveries, NoticeDeliveries>();
+        services.AddScoped<INoticeChannel, PushNoticeChannel>();
     }
 
     private static void AddGitHub(IServiceCollection services)
