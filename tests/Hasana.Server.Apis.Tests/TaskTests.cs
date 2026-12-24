@@ -1,3 +1,4 @@
+using AngleSharp.Html.Parser;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -108,12 +109,14 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
 
         await _mona.DescribeAsync(id, markdown);
 
-        TaskDetail task = await _mona.Tasks.GetTaskAsync(id, Ct);
+        TaskDetail task = null!;
+        await CodeWaits.UntilAsync(async () => (task = await _mona.Tasks.GetTaskAsync(id, Ct)).DescriptionHtml.Contains("code-keyword", StringComparison.Ordinal));
         Assert.Equal(markdown, task.Description);
+        Assert.Equal("int a = 1;\n", new HtmlParser().ParseDocument(task.DescriptionHtml).QuerySelector("pre code")!.TextContent);
         Assert.All(
             [
                 "One</h1>", "Two</h2>", "Three</h3>", "<strong>bold</strong> <em>italic</em> <del>gone</del>", ">code</code>", "href=\"https://example.com/a_b\"",
-                "Typed **stars** ~~waves~~ &lt;b&gt; [x](y)", "<li>[ ] first</li>", "<ol", "third</li>", "<blockquote", "int a = 1;", "<hr", "<td",
+                "Typed **stars** ~~waves~~ &lt;b&gt; [x](y)", "<li>[ ] first</li>", "<ol", "third</li>", "<blockquote", "<hr", "<td",
             ],
             shown => Assert.Contains(shown, task.DescriptionHtml));
     }
