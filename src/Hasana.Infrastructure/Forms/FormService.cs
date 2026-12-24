@@ -14,6 +14,7 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
+using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Forms;
@@ -24,6 +25,7 @@ internal sealed class FormService(
     IProjectAccess projects,
     IProjectActivityLog activity,
     IFormTasks formTasks,
+    INewTaskMentions mentions,
     IRichText richText,
     IMarkdownText markdownText,
     IWorkingCalendarService calendar,
@@ -127,7 +129,7 @@ internal sealed class FormService(
 
                 sent = new SentForm(await formTasks.MakeAsync(form, filling, cancellationToken), form.AfterSending);
             }, cancellationToken);
-            await formTasks.SettleMentionsAsync(sent!.TaskId, cancellationToken);
+            await mentions.SettleAsync([sent!.TaskId], cancellationToken);
         }, cancellationToken);
         return sent!;
     }

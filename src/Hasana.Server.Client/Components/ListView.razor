@@ -128,7 +128,7 @@
         }
         @if (Detail.CanEdit)
         {
-            <QuickAdd ProjectId="Detail.Id" SectionId="section.Id" OnAdded="OnChanged"/>
+            <QuickAdd ProjectId="Detail.Id" SectionId="section.Id" SectionName="@section.Name" OnAdded="OnChanged" OnOpen="OnOpen"/>
         }
     };
 

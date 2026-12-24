@@ -1195,4 +1195,31 @@ public enum Refusal
 
     /// <summary>A Report's own dates are missing, out of order, out of range or too far apart.</summary>
     InvalidReportPeriod,
+
+    /// <summary>A Task template has no name or a name longer than the limit.</summary>
+    MissingTaskTemplateName,
+
+    /// <summary>No Task template has this id, or the caller may not read its project.</summary>
+    UnknownTaskTemplate,
+
+    /// <summary>An agent asked to make, change or delete a Task template, which only people do.</summary>
+    TaskTemplateChangeNotForAgents,
+
+    /// <summary>Someone saved the Task template after the caller read it.</summary>
+    TaskTemplateSavedMeanwhile,
+
+    /// <summary>The project holds as many Task templates as it may.</summary>
+    TooManyTaskTemplates,
+
+    /// <summary>The Task template holds more subtasks than it may.</summary>
+    TooManyTemplateSubtasks,
+
+    /// <summary>The tasks of a Task template are not one task followed by its subtasks, each under one before it.</summary>
+    InvalidTemplateTasks,
+
+    /// <summary>A date of a Task template is not a whole number of Working days from 0 to the limit.</summary>
+    InvalidTemplateDays,
+
+    /// <summary>The assignee of a task in a Task template is not a person with their team, a team alone, whoever uses the template or nobody.</summary>
+    InvalidTemplateAssignee,
 }

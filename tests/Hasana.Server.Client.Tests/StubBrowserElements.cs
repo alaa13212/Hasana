@@ -48,15 +48,15 @@ internal sealed class StubBrowserElements : IBrowserElements
 
     public Task FocusIfLostAsync(string elementId) => FocusAsync(elementId);
 
-    public Task CloseDialogAsync(string elementId)
-    {
-        ClosedDialogs.Add(elementId);
-        return Task.CompletedTask;
-    }
-
     public Task ShowDialogAsync(string elementId)
     {
         OpenedDialogs.Add(elementId);
+        return Task.CompletedTask;
+    }
+
+    public Task CloseDialogAsync(string elementId)
+    {
+        ClosedDialogs.Add(elementId);
         return Task.CompletedTask;
     }
 

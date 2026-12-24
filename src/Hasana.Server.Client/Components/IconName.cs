@@ -133,4 +133,6 @@ public enum IconName
     Goal,
     Download,
     Keyboard,
+    IndentIncrease,
+    IndentDecrease,
 }

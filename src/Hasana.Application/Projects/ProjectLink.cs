@@ -57,6 +57,9 @@ public static class ProjectLink
     /// <summary>The segment of the path of a project's Forms page, which the page that edits a Form extends with its id.</summary>
     public const string FORMS_SEGMENT = "forms";
 
+    /// <summary>The segment of the path of a project's Task templates page, which the page of one template extends with its id.</summary>
+    public const string TASK_TEMPLATES_SEGMENT = "task-templates";
+
     /// <summary>The path of a project's page.</summary>
     public static string PathOf(long projectId) => $"{ROOT}/{projectId}";
 
@@ -68,6 +71,12 @@ public static class ProjectLink
 
     /// <summary>The path of the page that edits a Form of a project.</summary>
     public static string FormPathOf(long projectId, long formId) => $"{FormsPathOf(projectId)}/{formId}";
+
+    /// <summary>The path of a project's Task templates page.</summary>
+    public static string TaskTemplatesPathOf(long projectId) => $"{PathOf(projectId)}/{TASK_TEMPLATES_SEGMENT}";
+
+    /// <summary>The path of the page of a Task template of a project.</summary>
+    public static string TaskTemplatePathOf(long projectId, long templateId) => $"{TaskTemplatesPathOf(projectId)}/{templateId}";
 
     /// <summary>The path of a project's page with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string TaskPathOf(long projectId, long taskId) => $"{PathOf(projectId)}?{TASK_QUERY}={taskId}";

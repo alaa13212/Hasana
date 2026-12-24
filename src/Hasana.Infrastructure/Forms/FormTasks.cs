@@ -2,7 +2,6 @@ using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
-using Hasana.Domain.Comments;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
@@ -22,8 +21,6 @@ internal sealed class FormTasks(
     IWorkChanges changes,
     INewTasks newTasks,
     ITaskHands hands,
-    IMentionFollowing following,
-    IMentionRelating relating,
     INoticeProducer notices,
     IMarkdownText markdownText,
     IChangeActor actor,
@@ -45,27 +42,11 @@ internal sealed class FormTasks(
             (file.Task, file.FormId, file.IsDraft) = (task, null, false);
 
         await changes.SaveSoFarAsync(cancellationToken);
-        await hands.LandAsync(task, form.Project.TeamId, cancellationToken);
+        await hands.GiveNewAsync([new PlacedTask(task, new AssignmentPlacement(form.Project.TeamId))], cancellationToken);
         foreach (Attachment infected in uploads.Where(file => file.Scan == ScanState.Infected))
             await notices.ProduceFileInfectedAsync(infected, cancellationToken);
 
         return task.Id;
-    }
-
-    public async Task SettleMentionsAsync(long taskId, CancellationToken cancellationToken)
-    {
-        string description = await db.Tasks.Where(task => task.Id == taskId).Select(task => task.Description).SingleAsync(cancellationToken);
-        IReadOnlyList<MentionLink> mentions = description.Mentions();
-        if (mentions.Count == 0)
-            return;
-
-        await changes.ChangeTasksAsync([taskId, .. mentions.IdsOf(MentionKind.Task)], async () =>
-        {
-            TaskItem task = await db.Tasks.SingleAsync(item => item.Id == taskId, cancellationToken);
-            await following.FollowMentionedPeopleAsync(taskId, mentions, cancellationToken);
-            await notices.ProduceDescriptionMentionsAsync(task, string.Empty, cancellationToken);
-            await relating.RelateMentionedTasksAsync(taskId, mentions, cancellationToken);
-        }, cancellationToken);
     }
 
     /// <summary>

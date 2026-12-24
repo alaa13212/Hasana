@@ -23,6 +23,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.SavedSearches;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
 using Hasana.Infrastructure.Filtering;
@@ -117,6 +118,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<ProjectTemplateMember> ProjectTemplateMembers => Set<ProjectTemplateMember>();
 
     public DbSet<ProjectTemplatePortfolio> ProjectTemplatePortfolios => Set<ProjectTemplatePortfolio>();
+
+    public DbSet<TaskTemplate> TaskTemplates => Set<TaskTemplate>();
+
+    public DbSet<TaskTemplateTask> TaskTemplateTasks => Set<TaskTemplateTask>();
 
     public DbSet<Goal> Goals => Set<Goal>();
 

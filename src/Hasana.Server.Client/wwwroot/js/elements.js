@@ -167,16 +167,16 @@ export function scrollToOpening(elementId) {
     open();
 }
 
-/** Closes the dialog with this id. */
-export function closeDialog(elementId) {
-    document.getElementById(elementId)?.close();
-}
-
-/** Opens the dialog with this id over the page, unless it is open. */
+/** Opens the dialog with this id over the page. */
 export function showDialog(elementId) {
     const dialog = document.getElementById(elementId);
     if (dialog && !dialog.open)
         dialog.showModal();
+}
+
+/** Closes the dialog with this id. */
+export function closeDialog(elementId) {
+    document.getElementById(elementId)?.close();
 }
 
 const PANE_WIDTH = "--task-pane-width";

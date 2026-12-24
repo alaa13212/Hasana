@@ -8,6 +8,7 @@ using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
+using Hasana.Application.Templates;
 using Hasana.Application.Views;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
@@ -431,11 +432,11 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
         Workspace.Server.Clock.Advance(TimeSpan.FromHours(2));
         await Templates(Sami).CreateProjectAsync(Using(id, (Sami, _cast.ArtId)), Ct);
 
-        Assert.Equal(new ProjectTemplateChange("Mona Al-Saud", madeAt, true), (await Templates(Sami).GetTemplateAsync(id, Ct)).LastChange);
+        Assert.Equal(new TemplateChange("Mona Al-Saud", madeAt, true), (await Templates(Sami).GetTemplateAsync(id, Ct)).LastChange);
 
         await Templates(Sami).ChangeTemplateAsync(await FormAsync(Sami, id), Ct);
 
-        Assert.Equal(new ProjectTemplateChange("Sami Nasser", Workspace.Server.Clock.GetUtcNow(), false), (await Templates(Mona).GetTemplateAsync(id, Ct)).LastChange);
+        Assert.Equal(new TemplateChange("Sami Nasser", Workspace.Server.Clock.GetUtcNow(), false), (await Templates(Mona).GetTemplateAsync(id, Ct)).LastChange);
         Assert.Null((await Templates(Omar).GetTemplateAsync(id, Ct)).LastChange);
     }
 

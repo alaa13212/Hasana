@@ -68,7 +68,7 @@ internal sealed class RelatedTaskLinks(HasanaDbContext db, IWorkChanges changes,
         }
     }
 
-    public async Task RelateAllAsync(IReadOnlyCollection<TaskPair> pairs, CancellationToken cancellationToken)
+    public async Task RelateAllAsync(IReadOnlyCollection<TaskPair> pairs, bool isRecorded, CancellationToken cancellationToken)
     {
         List<TaskPair> asked = pairs.Where(pair => pair.TaskId != pair.OtherId).Select(pair => pair.Unordered()).Distinct().ToList();
         if (asked.Count == 0)
@@ -81,6 +81,7 @@ internal sealed class RelatedTaskLinks(HasanaDbContext db, IWorkChanges changes,
             .Select(link => new TaskPair(link.TaskId, link.RelatedId)).ToListAsync(cancellationToken)).Select(pair => pair.Unordered()).ToHashSet();
         Dictionary<long, int> counts = await db.RelatedTasks.Where(link => involved.Contains(link.TaskId)).GroupBy(link => link.TaskId)
             .Select(links => new { TaskId = links.Key, Count = links.Count() }).ToDictionaryAsync(links => links.TaskId, links => links.Count, cancellationToken);
+        Dictionary<long, string> names = isRecorded ? await NamesAsync(involved, cancellationToken) : [];
         foreach (TaskPair pair in asked.Where(pair => !kin.Contains(pair) && !related.Contains(pair)))
         {
             if (counts.GetValueOrDefault(pair.TaskId) >= RelatedTask.MAX_PER_TASK || counts.GetValueOrDefault(pair.OtherId) >= RelatedTask.MAX_PER_TASK)
@@ -89,6 +90,8 @@ internal sealed class RelatedTaskLinks(HasanaDbContext db, IWorkChanges changes,
             db.RelatedTasks.AddRange(new RelatedTask { TaskId = pair.TaskId, RelatedId = pair.OtherId }, new RelatedTask { TaskId = pair.OtherId, RelatedId = pair.TaskId });
             counts[pair.TaskId] = counts.GetValueOrDefault(pair.TaskId) + 1;
             counts[pair.OtherId] = counts.GetValueOrDefault(pair.OtherId) + 1;
+            if (isRecorded)
+                Record(new LinkChange(ActivityKind.RelatedTaskAdded, pair.TaskId, pair.OtherId), names);
         }
     }
 

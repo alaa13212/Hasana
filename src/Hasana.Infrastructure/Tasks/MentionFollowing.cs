@@ -8,17 +8,20 @@ namespace Hasana.Infrastructure.Tasks;
 
 internal sealed class MentionFollowing(HasanaDbContext db) : IMentionFollowing
 {
-    public async Task FollowMentionedPeopleAsync(long taskId, IReadOnlyList<MentionLink> mentions, CancellationToken cancellationToken)
+    public async Task FollowMentionedPeopleAsync(IReadOnlyCollection<MentioningTask> mentioning, CancellationToken cancellationToken)
     {
-        long[] people = mentions.IdsOf(MentionKind.Person);
+        long[] people = mentioning.SelectMany(task => task.Mentions).IdsOf(MentionKind.Person);
         if (people.Length == 0)
             return;
 
-        List<long> active = await db.People.Where(person => people.Contains(person.Id) && person.DeactivatedAt == null).Select(person => person.Id).ToListAsync(cancellationToken);
-        foreach (long personId in active)
+        HashSet<long> active = (await db.People.Where(person => people.Contains(person.Id) && person.DeactivatedAt == null).Select(person => person.Id).ToListAsync(cancellationToken)).ToHashSet();
+        long[] taskIds = mentioning.Select(task => task.TaskId).ToArray();
+        await db.TaskFollowers.Where(follower => taskIds.Contains(follower.TaskId) && people.Contains(follower.PersonId)).LoadAsync(cancellationToken);
+        HashSet<(long, long)> following = db.TaskFollowers.Local.Select(follower => (follower.TaskId, follower.PersonId)).ToHashSet();
+        foreach (MentioningTask task in mentioning)
         {
-            if (await db.TaskFollowers.FindAsync([taskId, personId], cancellationToken) is null)
-                db.TaskFollowers.Add(new TaskFollower { TaskId = taskId, PersonId = personId });
+            foreach (long personId in task.Mentions.IdsOf(MentionKind.Person).Where(personId => active.Contains(personId) && following.Add((task.TaskId, personId))))
+                db.TaskFollowers.Add(new TaskFollower { TaskId = task.TaskId, PersonId = personId });
         }
     }
 }

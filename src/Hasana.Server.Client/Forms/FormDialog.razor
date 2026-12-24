@@ -3,18 +3,21 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@OpenId" type="button" class="@($"btn {(IsIconOnly ? "btn-square" : null)} {ButtonClass}")" commandfor="@Id" command="show-modal"
-        aria-label="@(IsIconOnly || ButtonContent is not null ? Title : null)" title="@(IsIconOnly || ButtonContent is not null ? Title : null)" @onclick="OnOpening">
-    @if (ButtonContent is not null)
-    {
-        @ButtonContent
-    }
-    else
-    {
-        <Icon Name="ButtonIcon" Class="size-4"/>
-        <span class="@(IsIconOnly ? "sr-only" : null)">@Title</span>
-    }
-</button>
+@if (!IsOpenedElsewhere)
+{
+    <button id="@OpenId" type="button" class="@($"btn {(IsIconOnly ? "btn-square" : null)} {ButtonClass}")" commandfor="@Id" command="show-modal"
+            aria-label="@(IsIconOnly || ButtonContent is not null ? Title : null)" title="@(IsIconOnly || ButtonContent is not null ? Title : null)" @onclick="OnOpening">
+        @if (ButtonContent is not null)
+        {
+            @ButtonContent
+        }
+        else
+        {
+            <Icon Name="ButtonIcon" Class="size-4"/>
+            <span class="@(IsIconOnly ? "sr-only" : null)">@Title</span>
+        }
+    </button>
+}
 <DialogPlace Section="@DialogSection">
     <dialog id="@Id" class="modal" aria-labelledby="@TitleId" @onclose="OnClosed">
         <div class="modal-box dialog-box">
@@ -63,6 +66,10 @@
     /// <summary>Whether the button that opens the dialog shows its icon alone, the title naming it for a screen reader and on hover.</summary>
     [Parameter]
     public bool IsIconOnly { get; set; }
+
+    /// <summary>Whether something other than a button of its own opens the dialog.</summary>
+    [Parameter]
+    public bool IsOpenedElsewhere { get; set; }
 
     /// <summary>The classes of the button that opens the dialog, such as <c>btn-primary</c> for what a page is mostly for.</summary>
     [Parameter]

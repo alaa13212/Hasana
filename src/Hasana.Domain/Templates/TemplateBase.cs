@@ -1,0 +1,38 @@
+using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Names;
+using Hasana.Domain.People;
+
+namespace Hasana.Domain.Templates;
+
+/// <summary>What every template has: a name, who made it and when, and who changed it last and when.</summary>
+public abstract class TemplateBase : INamed
+{
+    public long Id { get; set; }
+
+    [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public long CreatedById { get; set; }
+
+    /// <summary>When the template was last changed; null for one never changed.</summary>
+    public DateTimeOffset? ChangedAt { get; private set; }
+
+    /// <summary>The id of the person who changed the template last; null for one never changed.</summary>
+    public long? ChangedById { get; private set; }
+
+    /// <summary>How many times the template was changed.</summary>
+    public int Version { get; private set; }
+
+    public Person CreatedBy { get; set; } = null!;
+
+    public Person? ChangedBy { get; set; }
+
+    /// <summary>Records that the person with <paramref name="personId" /> changed the template at <paramref name="at" />.</summary>
+    public void MarkChanged(long personId, DateTimeOffset at)
+    {
+        ChangedById = personId;
+        ChangedAt = at;
+        Version++;
+    }
+}

@@ -103,7 +103,7 @@ internal sealed class ImportLinks(HasanaDbContext db, IImportedWork imported, IR
             mentioned.AddRange(added.Select(link => new TaskPair(comment.TaskId, link.Id)));
         }
 
-        await links.RelateAllAsync(await LiveAsync(mentioned, cancellationToken), cancellationToken);
+        await links.RelateAllAsync(await LiveAsync(mentioned, cancellationToken), isRecorded: false, cancellationToken);
     }
 
     /// <summary>The ids of the Hasana tasks, trashed ones too, that the Asana tasks linked in <paramref name="texts" /> became, by Asana id.</summary>

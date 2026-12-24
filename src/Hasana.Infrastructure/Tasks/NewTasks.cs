@@ -1,3 +1,4 @@
+using Hasana.Domain.Activity;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
@@ -18,5 +19,23 @@ internal sealed class NewTasks(HasanaDbContext db, IActivityLog activity, TimePr
         db.Tasks.Add(task);
         activity.Record(task, wanted.Made);
         return task;
+    }
+
+    public TaskItem AddSubtask(NewSubtask wanted)
+    {
+        TaskItem parent = wanted.Parent;
+        TaskItem subtask = new()
+        {
+            ProjectId = parent.ProjectId,
+            Parent = parent,
+            SectionId = wanted.SectionId,
+            Name = wanted.Name,
+            Position = wanted.Position,
+            CreatedAt = clock.GetUtcNow(),
+            Ancestors = parent.Ancestors.Select(above => new TaskAncestor { AncestorId = above.AncestorId, Ancestor = above.Ancestor }).Append(new TaskAncestor { Ancestor = parent }).ToList(),
+        };
+        db.Tasks.Add(subtask);
+        activity.Record(subtask, new ActivityChange(ActivityKind.Created));
+        return subtask;
     }
 }

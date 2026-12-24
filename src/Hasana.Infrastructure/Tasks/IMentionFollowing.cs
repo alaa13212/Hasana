@@ -1,10 +1,8 @@
-using Hasana.Domain.Comments;
-
 namespace Hasana.Infrastructure.Tasks;
 
-/// <summary>Makes the people a save newly mentions followers of the task.</summary>
+/// <summary>Makes the people a save newly mentions followers of its task.</summary>
 internal interface IMentionFollowing
 {
-    /// <summary>Makes each active person among <paramref name="mentions" /> a follower of the task with <paramref name="taskId" />, unless they follow it already.</summary>
-    Task FollowMentionedPeopleAsync(long taskId, IReadOnlyList<MentionLink> mentions, CancellationToken cancellationToken);
+    /// <summary>Makes each active person that one of <paramref name="mentioning" /> mentions a follower of it, unless they follow it already, in the same queries however many tasks there are.</summary>
+    Task FollowMentionedPeopleAsync(IReadOnlyCollection<MentioningTask> mentioning, CancellationToken cancellationToken);
 }

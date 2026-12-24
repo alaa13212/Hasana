@@ -1,4 +1,5 @@
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.Extensions;
 using Markdig.Syntax.Inlines;
 
@@ -19,4 +20,7 @@ internal sealed record ReaderMentions(IReadOnlyDictionary<MentionLink, LinkedIte
 
         return kind == MentionKind.Person ? target.TextFor(item.Text) : item.Text;
     }
+
+    /// <summary>As <see cref="TextOf" />, written to stand between the brackets of a link in Markdown.</summary>
+    public string EditedTextOf(MentionKind kind, LinkInline link) => TextOf(kind, link).EscapeMarkdownLinkText();
 }

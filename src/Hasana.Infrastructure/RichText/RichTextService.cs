@@ -11,7 +11,6 @@ using Hasana.Application.Visibility;
 using Hasana.Domain;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
@@ -44,14 +43,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
     public async Task<string> RenderAsync(string markdown, CancellationToken cancellationToken)
     {
         MarkdownDocument document = markdown.ParseMarkdown();
-        IReadOnlyList<FencedCodeBlock> blocks = document.CodeWithLanguage();
-        if (blocks.Count > 0)
-        {
-            long started = Stopwatch.GetTimestamp();
-            Colour(blocks, await colours.FindAsync(TextsOf(blocks), _colourWaitLeft, cancellationToken));
-            _colourWaitLeft -= Stopwatch.GetElapsedTime(started);
-        }
-
+        await ColourAsync([document], cancellationToken);
         return document.ToHtml(await FindItemsAsync(LinkedItems.Of(document), cancellationToken));
     }
 
@@ -89,7 +81,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
     {
         MarkdownDocument document = markdown.ParseMarkdown();
         ReaderMentions mentions = await ReadReaderMentionsAsync([document], cancellationToken);
-        return document.RewriteMentions(markdown, (kind, link) => mentions.TextOf(kind, link).EscapeMarkdownLinkText());
+        return document.RewriteMentions(markdown, mentions.EditedTextOf);
     }
 
     public async Task<string> NameForAgentAsync(string markdown, bool isAddressKept, CancellationToken cancellationToken)
@@ -108,6 +100,18 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         return documents.Select(document => document.PlainTextNamed(mentions.TextOf).Trim().CutTo(length)).ToList();
     }
 
+    public async Task<IReadOnlyList<ShownText>> ShowAllAsync(IReadOnlyList<string> texts, bool canEdit, CancellationToken cancellationToken)
+    {
+        MarkdownDocument[] documents = texts.Select(text => text.ParseMarkdown()).ToArray();
+        await ColourAsync(documents, cancellationToken);
+        ReaderMentions mentions = await ReadReaderMentionsAsync(documents, cancellationToken);
+        return documents.Zip(texts, (document, text) =>
+        {
+            string markdown = canEdit ? document.RewriteMentions(text, mentions.EditedTextOf) : string.Empty;
+            return new ShownText(markdown, document.ToHtml(mentions.Items));
+        }).ToList();
+    }
+
     private static List<CodeText> TextsOf(IReadOnlyList<FencedCodeBlock> blocks) => blocks.Select(block => new CodeText(block.Info!, block.Lines.ToString())).ToList();
 
     /// <summary>Has each of <paramref name="blocks" /> written as its HTML in <paramref name="htmls" />; one without any stays plain.</summary>
@@ -118,6 +122,18 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
             if (html is not null)
                 ColouredCodeExtension.Colour(block, html);
         }
+    }
+
+    /// <summary>Gives the code blocks of <paramref name="documents" /> their colours, as far as those are ready in the time the request has left to wait.</summary>
+    private async Task ColourAsync(MarkdownDocument[] documents, CancellationToken cancellationToken)
+    {
+        List<FencedCodeBlock> blocks = documents.SelectMany(document => document.CodeWithLanguage()).ToList();
+        if (blocks.Count == 0)
+            return;
+
+        long started = Stopwatch.GetTimestamp();
+        Colour(blocks, await colours.FindAsync(TextsOf(blocks), _colourWaitLeft, cancellationToken));
+        _colourWaitLeft -= Stopwatch.GetElapsedTime(started);
     }
 
     /// <summary>Gives the code blocks of a file their colours, or none of them when that fails or takes longer than <paramref name="limit" />.</summary>

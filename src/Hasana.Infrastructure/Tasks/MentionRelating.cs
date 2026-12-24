@@ -1,5 +1,4 @@
 using Hasana.Domain.Comments;
-using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Extensions;
 
@@ -7,21 +6,13 @@ namespace Hasana.Infrastructure.Tasks;
 
 internal sealed class MentionRelating(IWorkChanges changes, ITaskAccess tasks, IRelatedTaskLinks links) : IMentionRelating
 {
-    public async Task RelateMentionedTasksAsync(long taskId, IReadOnlyList<MentionLink> mentions, CancellationToken cancellationToken)
+    public async Task RelateMentionedTasksAsync(IReadOnlyCollection<MentioningTask> mentioning, CancellationToken cancellationToken)
     {
-        long[] mentioned = mentions.IdsOf(MentionKind.Task);
-        if (mentioned.Length == 0)
+        List<TaskPair> mentioned = mentioning.SelectMany(task => task.Mentions.IdsOf(MentionKind.Task), (task, otherId) => new TaskPair(task.TaskId, otherId)).ToList();
+        if (mentioned.Count == 0)
             return;
 
-        TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
-        IReadOnlySet<long> linkable = await tasks.FindLinkableAsync(task, mentioned, cancellationToken);
-        foreach (long otherId in mentioned.Where(linkable.Contains))
-        {
-            if (await links.CheckAsync(taskId, otherId, cancellationToken) is not null)
-                continue;
-
-            await links.RelateAsync(taskId, otherId, cancellationToken);
-            await changes.SaveSoFarAsync(cancellationToken);
-        }
+        await links.RelateAllAsync(await tasks.FindLinkableAsync(mentioned, cancellationToken), isRecorded: true, cancellationToken);
+        await changes.SaveSoFarAsync(cancellationToken);
     }
 }
