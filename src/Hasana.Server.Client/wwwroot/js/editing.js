@@ -1,5 +1,5 @@
 import { takeOpening } from "./page.js";
-import { TypedBoxes } from "./typed.js";
+import { runsIntoWord, TypedBoxes } from "./typed.js";
 
 /** How long the editor's script may take before the person writes in the plain text box. */
 const LOAD_LIMIT_MS = 10000;
@@ -141,12 +141,17 @@ class Editing {
 
     /** Types sign at the cursor, which opens its menu, or closes the menu that is open. */
     typeSign(sign) {
-        if (this.#boxes.typed !== null) {
+        if (this.#boxes.isMenuOpen) {
             this.#boxes.dismiss();
             return this.#textArea.value;
         }
 
         this.#textArea.focus();
+        if (this.#boxes.typed === sign) {
+            this.#boxes.askAgain();
+            return this.#textArea.value;
+        }
+
         this.#source.typeSign(sign);
         if (this.isShown)
             return this.flush();
@@ -231,6 +236,7 @@ class Editing {
                 onSelect: () => this.#select(),
                 onLink: link => this.#boxes.pressLink(link),
                 onMention: address => this.#openMention(address),
+                runsIntoWord,
                 findItem: address => this.#listener.invokeMethodAsync("AddressPastedAsync", address),
             })), late => late.destroy());
             if (signal.aborted) {
@@ -365,7 +371,7 @@ function plainSource(textArea) {
         },
         typeSign(sign) {
             const end = textArea.selectionEnd;
-            textArea.setRangeText((/\S$/.test(textArea.value.slice(0, end)) ? " " : "") + sign, end, end, "end");
+            textArea.setRangeText((runsIntoWord(textArea.value.slice(0, end)) ? " " : "") + sign, end, end, "end");
         },
     };
 }

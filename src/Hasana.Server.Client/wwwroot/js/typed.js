@@ -5,11 +5,25 @@ const EDGE_PX = 8;
 /** The least height a box takes where the line leaves it no room. */
 const LEAST_PX = 96;
 
-/** An @ at the start of a word or a / after a space, up to the cursor, with what follows it. */
-const TYPED = /(?:(?<=^|[\s\p{Ps}\p{Pi}"'،؛\ufffc])@(?:[^\s@\ufffc][^@\n\ufffc]{0,49})?|(?<=^|\s)\/(?:[^\s\/\ufffc][^\/\n\ufffc]{0,29})?)$/u;
+/** What an @ may follow beside a space, without a space between them: an opening bracket, a quote or an Arabic comma. */
+const OPENING = String.raw`\p{Ps}\p{Pi}"'،؛`;
+/** The most letters after a sign that still search its menu. */
+const LONGEST_NAME = 50;
+const LONGEST_TOOL = 30;
+
+/** The last @ at the start of a word or / after a space, up to the cursor, with what follows it, and all before it. */
+const TYPED = new RegExp(String.raw`^(?<before>.*)(?<typed>`
+    + String.raw`(?<=^|[\s${OPENING}\ufffc])@(?:[^\s@\ufffc][^@\n\ufffc]{0,${LONGEST_NAME - 1}})?`
+    + String.raw`|(?<=^|\s)\/(?:[^\s\/\ufffc][^\/\n\ufffc]{0,${LONGEST_TOOL - 1}})?)$`, "su");
+const WORD_END = new RegExp(String.raw`[^\s${OPENING}]$`, "u");
 
 /** The keys that move through or pick from a menu. */
 const MENU_KEYS = ["ArrowDown", "ArrowUp", "Enter", "Tab"];
+
+/** Whether a sign or a mention put after the text before would run into its last word. */
+export function runsIntoWord(before) {
+    return WORD_END.test(before);
+}
 
 /**
  * Tells listener what is typed after an @ or a / in a text, and shows the page's boxes where it is typed. source answers what the text is written
@@ -38,6 +52,11 @@ export class TypedBoxes {
         return this.#typed;
     }
 
+    /** Whether the page shows a menu for what is typed. */
+    get isMenuOpen() {
+        return this.#typed !== null && Boolean(this.#shown?.listId);
+    }
+
     listen(signal) {
         this.#box.addEventListener("keydown", event => this.#press(event), { capture: true, signal });
         this.#box.addEventListener("beforeinput", event => {
@@ -56,14 +75,15 @@ export class TypedBoxes {
         if (this.#link !== null && (isChanged || this.#source().linkAddress() !== this.#link))
             this.#leaveLink();
 
-        const before = this.#source().beforeCursor();
-        const typed = before === null ? null : TYPED.exec(before);
-        if (!typed) {
+        const text = this.#source().beforeCursor();
+        const { before, typed } = (text === null ? null : TYPED.exec(text))?.groups ?? {};
+        if (typed === undefined) {
             this.#dismissed = null;
             this.#tell(null);
-        } else if (this.#dismissed !== before.slice(0, typed.index) && (isChanged || this.#typed !== null)) {
-            this.#dismissed = null;
-            this.#tell(typed[0]);
+        } else if (this.#dismissed === before) {
+            this.#tell(null);
+        } else if (isChanged || this.#typed !== null) {
+            this.#tell(typed);
         }
     }
 
@@ -72,6 +92,13 @@ export class TypedBoxes {
         const before = this.#source().beforeCursor();
         this.#dismissed = before?.slice(0, before.length - this.#typed.length) ?? null;
         this.#tell(null);
+    }
+
+    /** Asks again for the menu of what is typed. */
+    askAgain() {
+        const typed = this.#typed;
+        this.#typed = null;
+        this.#tell(typed);
     }
 
     /** Shows the box of a link the person pressed. */

@@ -5,6 +5,7 @@ using Hasana.Application.Refusals;
 using Hasana.Domain.Comments;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Forms;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -198,6 +199,48 @@ public sealed class EditorMenuTests : LocalisedContextBase
         Assert.Empty(pane.FindAll($"{MENU} .picker-none"));
     }
 
+    [Fact]
+    public async Task A_failed_search_closes_the_menu_and_both_menus_work_afterwards()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+        await TypeAsync("@");
+        Server.Answer<IMentionService, IReadOnlyList<MentionSuggestion>>(service => service.SuggestAsync(default!, default), () => throw new HttpRequestException("No connection"));
+
+        await SearchAsync("@des");
+
+        await AssertMenusWorkAfterwardsAsync(pane);
+    }
+
+    [Fact]
+    public async Task A_search_that_never_answers_ends_after_its_limit_and_both_menus_work_afterwards()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+        await TypeAsync("@");
+        Server.Hold<IMentionService, IReadOnlyList<MentionSuggestion>>(service => service.SuggestAsync(default!, default));
+        Task typing = TypeAsync("@");
+        Task pressing = PressAsync("Enter");
+        Assert.True(_textArea.Boxes[^1]!.IsBusy);
+
+        _clock.Advance(EditorMenu.SEARCH_LIMIT);
+        await Task.WhenAll(typing, pressing);
+
+        await AssertMenusWorkAfterwardsAsync(pane);
+    }
+
+    [Fact]
+    public async Task A_slash_opens_its_menu_while_a_search_never_answers()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+        Server.Hold<IMentionService, IReadOnlyList<MentionSuggestion>>(service => service.SuggestAsync(default!, default));
+        Task searching = TypeAsync("@");
+
+        await TypeAsync("/quote");
+        await PressAsync("Enter");
+        await searching;
+
+        Assert.Equal(EditorFormat.Quote, Assert.Single(_textArea.Formats));
+    }
+
     [Theory]
     [InlineData("en", "/", 14, "Heading 1")]
     [InlineData("en", "/li", 4, "Link")]
@@ -366,6 +409,23 @@ public sealed class EditorMenuTests : LocalisedContextBase
         Task typing = TypeAsync(typed);
         _clock.Advance(TimeSpan.FromSeconds(1));
         await typing;
+    }
+
+    /// <summary>Checks that no menu shows and Enter picks nothing, and then that each sign opens its menu again.</summary>
+    private async Task AssertMenusWorkAfterwardsAsync(IRenderedComponent<TaskPane> pane)
+    {
+        Assert.Empty(pane.FindAll(MENU));
+        Assert.Null(_textArea.Boxes[^1]);
+        await PressAsync("Enter");
+        Assert.Empty(_textArea.Replaced);
+
+        await TypeAsync("/quote");
+        await PressAsync("Enter");
+        Assert.Equal(EditorFormat.Quote, Assert.Single(_textArea.Formats));
+
+        AnswerSuggestions(FOUND);
+        await SearchAsync("@desi");
+        Assert.Equal(FOUND.Count, pane.FindAll($"{MENU} [role=option]").Count);
     }
 
     private IReadOnlyList<MentionSuggestForm> Sent() => Server.Sent<IMentionService, MentionSuggestForm>(service => service.SuggestAsync(default!, default));

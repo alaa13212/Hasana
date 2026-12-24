@@ -11,7 +11,7 @@ public sealed record ProjectSummary(long Id, string Name, ProjectKind Kind, Item
 
     /// <summary>
     ///     Whether the project is archived, which keeps it out of the side navigation, the default project list, the team page's project list and project pickers,
-    ///     the filter builder's and the mention picker's among them.
+    ///     the filter builder's and the @ menu among them.
     /// </summary>
     public bool IsArchived { get; init; }
 

@@ -25,6 +25,10 @@ pre-commit:
       priority: 5
       glob: "scripts/check-duplicates*.sh"
       run: sh scripts/check-duplicates.test.sh
+    editor-menus-test:
+      priority: 6
+      glob: "{src/Hasana.Server.Client/wwwroot/js/{typed,editing,page}.js,src/Hasana.Server.Client/Editor/test/*.js}"
+      run: node --test src/Hasana.Server.Client/Editor/test/*.test.js
     no-ponytail-comments:
       priority: 7
       run: sh scripts/no-ponytail.sh

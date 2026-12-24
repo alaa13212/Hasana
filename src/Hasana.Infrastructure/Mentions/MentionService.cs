@@ -8,7 +8,6 @@ using Hasana.Application.Visibility;
 using Hasana.Domain;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
-using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
@@ -27,8 +26,6 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility)
     /// <summary>How many of the caller's last mentioned items are looked through for some they may still read.</summary>
     private const int RECENT_COUNT = 4 * MentionSuggestForm.MAX_COUNT;
 
-    private static readonly WorkStatus[] CLOSED = Enum.GetValues<WorkStatus>().Where(status => status.IsClosed()).ToArray();
-
     /// <summary>What everybody in the workspace may read, whatever their teams.</summary>
     private static readonly ReadScope ANYBODY = new(ReadScope.NOBODY_ID, new ReadReach(false, [], []));
 
@@ -39,9 +36,10 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility)
         TaskItem? task = form.TaskId is { } taskId
             ? await db.Tasks.AsNoTracking().Where(scope.Tasks).Include(item => item.Followers).ThenInclude(follower => follower.Person).AsSplitQuery().SingleOrDefaultAsync(item => item.Id == taskId, cancellationToken)
             : null;
-        IReadOnlyList<MentionLink> links = string.IsNullOrWhiteSpace(form.Text) ? await FindNearAsync(task, scope, cancellationToken) : await SearchAsync(form, scope, cancellationToken);
-        List<MentionSuggestion> suggestions = await DescribeAsync(links, scope, cancellationToken);
-        return task is null ? suggestions : await MarkLetInAsync(suggestions, task.Id, cancellationToken);
+        MentionableItems items = new(db, scope, form.ProjectId);
+        Writing writing = new(scope, task);
+        IReadOnlyList<MentionCandidate> found = string.IsNullOrWhiteSpace(form.Text) ? await FindNearAsync(items, writing, cancellationToken) : await SearchAsync(form.Text, items, cancellationToken);
+        return await DescribeAsync(found, writing, cancellationToken);
     }
 
     public async Task<FoundMention> FindAsync(MentionQuery query, CancellationToken cancellationToken)
@@ -75,138 +73,99 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility)
     /// <summary>Whether <paramref name="text" /> asks for a task by its number, as #118 does.</summary>
     private static bool IsNumbered(string text) => text.AsSpan().TrimStart().StartsWith([NUMBER_SIGN]);
 
-    private static IQueryable<MentionCandidate> CandidatesOf<T>(IQueryable<T> items) where T : class, INamed, ISearchable =>
-        items.Select(item => new MentionCandidate { Id = item.Id, Name = item.Name, SearchText = item.SearchText, IsClosed = false, IsHere = false });
-
-    /// <summary>The people on <paramref name="task" /> and then what the caller's comments mentioned last, each once and without the caller.</summary>
-    private async Task<IReadOnlyList<MentionLink>> FindNearAsync(TaskItem? task, ReadScope scope, CancellationToken cancellationToken)
-    {
-        long?[] onTask = task is null ? [] : [task.AssigneeId, task.RequesterId, .. task.Followers.OrderBy(follower => follower.Person.Name).Select(follower => (long?)follower.PersonId)];
-        var recent = await db.Mentions.Where(mention => mention.Comment.AuthorId == scope.PersonId && mention.Comment.DeletedAt == null)
-            .GroupBy(mention => new { mention.Kind, mention.TargetId })
-            .Select(group => new { group.Key.Kind, group.Key.TargetId, Last = group.Max(mention => mention.CommentId) })
-            .OrderByDescending(mention => mention.Last).Take(RECENT_COUNT).ToListAsync(cancellationToken);
-        return onTask.OfType<long>().Select(id => new MentionLink(MentionKind.Person, id))
-            .Concat(recent.Select(mention => new MentionLink(mention.Kind, mention.TargetId)))
-            .Where(link => link != new MentionLink(MentionKind.Person, scope.PersonId)).Distinct().ToList();
-    }
-
-    /// <summary>What the words of <paramref name="form" /> may mean, in the order the menu lists it.</summary>
-    private async Task<IReadOnlyList<MentionLink>> SearchAsync(MentionSuggestForm form, ReadScope scope, CancellationToken cancellationToken)
-    {
-        IQueryable<TaskItem> tasks = db.Tasks.Where(scope.Tasks);
-        List<RankedMention> found = new();
-        if (NumberIn(form.Text) is { } number)
-            found.AddRange(await tasks.Where(task => task.Id == number).Select(task => new RankedMention { Link = new MentionLink(MentionKind.Task, task.Id), Name = task.Name, Match = MentionMatch.Number }).ToListAsync(cancellationToken));
-
-        if (SearchFolding.Terms(form.Text) is { Count: > 0 } terms)
-        {
-            MentionWords words = new(form.Text.Trim(), terms);
-            if (!IsNumbered(form.Text))
-                found.AddRange(await RankNamedAsync(scope, words, cancellationToken));
-
-            found.AddRange(await RankAsync(new MentionPool(MentionKind.Task, tasks.Select(task => new MentionCandidate
-            {
-                Id = task.Id,
-                Name = task.Name,
-                SearchText = task.NameSearchText,
-                IsClosed = CLOSED.Contains(task.Status),
-                IsHere = task.ProjectId == form.ProjectId || task.Homes.Any(home => home.ProjectId == form.ProjectId),
-            })), words, cancellationToken));
-        }
-
-        return RankedMention.InOrder(found).Select(item => item.Link).Distinct().Take(MentionSuggestForm.MAX_COUNT).ToList();
-    }
-
-    /// <summary>The people, teams, projects and portfolios <paramref name="words" /> may name.</summary>
-    private async Task<List<RankedMention>> RankNamedAsync(ReadScope scope, MentionWords words, CancellationToken cancellationToken) =>
-    [
-        .. await RankAsync(new MentionPool(MentionKind.Person, CandidatesOf(db.People.Where(person => person.DeactivatedAt == null))), words, cancellationToken),
-        .. await RankAsync(new MentionPool(MentionKind.Team, CandidatesOf(db.Teams)), words, cancellationToken),
-        .. await RankAsync(new MentionPool(MentionKind.Project, CandidatesOf(db.Projects.Where(scope.Projects).Where(Project.IsActive))), words, cancellationToken),
-        .. await RankAsync(new MentionPool(MentionKind.Portfolio, CandidatesOf(db.Portfolios.Where(scope.Portfolios))), words, cancellationToken),
-    ];
-
-    /// <summary>The best of <paramref name="pool" /> that have every one of <paramref name="words" />.</summary>
-    private static async Task<List<RankedMention>> RankAsync(MentionPool pool, MentionWords words, CancellationToken cancellationToken)
+    /// <summary>Those of <paramref name="items" /> that have every one of <paramref name="words" />, with how well they match.</summary>
+    private static IQueryable<RankedMention> Rank(IQueryable<MentionCandidate> items, MentionWords words)
     {
         string typed = words.Typed;
         string start = string.Join(' ', words.Terms.Select(term => term.Variants[0])) + ANY_TEXT;
         string laterStart = $"{ANY_TEXT} {start}";
-        return await pool.Candidates.MatchingAll(item => item.SearchText, words.Terms)
-            .Select(item => new
-            {
-                Item = item,
-                Match = SearchFunctions.Unaccent(item.Name).ToLower() == SearchFunctions.Unaccent(typed).ToLower() ? MentionMatch.Whole
-                    : EF.Functions.ILike(SearchFunctions.Unaccent(item.SearchText), SearchFunctions.Unaccent(start)) ? MentionMatch.Start
-                    : EF.Functions.ILike(SearchFunctions.Unaccent(item.SearchText), SearchFunctions.Unaccent(laterStart)) ? MentionMatch.Word
-                    : MentionMatch.Other,
-            })
-            .OrderBy(ranked => ranked.Item.IsClosed).ThenBy(ranked => ranked.Match).ThenByDescending(ranked => ranked.Item.IsHere).ThenBy(ranked => ranked.Item.Name).ThenBy(ranked => ranked.Item.Id)
-            .Take(MentionSuggestForm.MAX_COUNT)
-            .Select(ranked => new RankedMention
-            {
-                Link = new MentionLink(pool.Kind, ranked.Item.Id),
-                Name = ranked.Item.Name,
-                Match = ranked.Match,
-                IsClosed = ranked.Item.IsClosed,
-                IsHere = ranked.Item.IsHere,
-            })
-            .ToListAsync(cancellationToken);
+        return items.MatchingAll(item => item.SearchText, words.Terms).Select(item => new RankedMention
+        {
+            Item = item,
+            Match = SearchFunctions.Unaccent(item.Name).ToLower() == SearchFunctions.Unaccent(typed).ToLower() ? MentionMatch.Whole
+                : EF.Functions.ILike(SearchFunctions.Unaccent(item.SearchText), SearchFunctions.Unaccent(start)) ? MentionMatch.Start
+                : EF.Functions.ILike(SearchFunctions.Unaccent(item.SearchText), SearchFunctions.Unaccent(laterStart)) ? MentionMatch.Word
+                : MentionMatch.Other,
+        });
     }
 
-    /// <summary>The first of <paramref name="links" /> the caller may mention, in the same order, with their names and what tells them apart.</summary>
-    private async Task<List<MentionSuggestion>> DescribeAsync(IReadOnlyList<MentionLink> links, ReadScope scope, CancellationToken cancellationToken)
+    /// <summary>What <paramref name="text" /> may mean among <paramref name="items" />, in the order the menu lists it.</summary>
+    private static async Task<IReadOnlyList<MentionCandidate>> SearchAsync(string text, MentionableItems items, CancellationToken cancellationToken)
     {
-        List<MentionSuggestion> found = new();
-        long[] personIds = links.IdsOf(MentionKind.Person);
-        found.AddRange(await db.People.Where(person => personIds.Contains(person.Id) && person.DeactivatedAt == null).Select(person => new MentionSuggestion
-        {
-            Link = new MentionLink(MentionKind.Person, person.Id),
-            Name = person.Name,
-            Places = db.TeamMemberships.Where(membership => membership.PersonId == person.Id).OrderBy(membership => membership.Team.Name).Select(membership => membership.Team.Name).ToList(),
-        }).ToListAsync(cancellationToken));
-        found.AddRange(await DescribeNamedAsync(db.Teams, (MentionKind.Team, links.IdsOf(MentionKind.Team)), cancellationToken));
-        found.AddRange(await DescribeNamedAsync(db.Projects.Where(scope.Projects).Where(Project.IsActive), (MentionKind.Project, links.IdsOf(MentionKind.Project)), cancellationToken));
-        found.AddRange(await DescribeNamedAsync(db.Portfolios.Where(scope.Portfolios), (MentionKind.Portfolio, links.IdsOf(MentionKind.Portfolio)), cancellationToken));
-        long[] taskIds = links.IdsOf(MentionKind.Task);
-        HashSet<long> closed = (await db.Tasks.Where(task => taskIds.Contains(task.Id) && CLOSED.Contains(task.Status)).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
-        found.AddRange((await db.ReadTaskPagesAsync(scope, taskIds, cancellationToken)).Select(page => new MentionSuggestion
-        {
-            Link = new MentionLink(MentionKind.Task, page.Id),
-            Name = page.Name,
-            Places = page.PageProjectName is { } project ? [project] : [],
-            IsClosed = closed.Contains(page.Id),
-        }));
-        Dictionary<MentionLink, MentionSuggestion> byLink = found.ToDictionary(item => item.Link);
-        return links.Where(byLink.ContainsKey).Take(MentionSuggestForm.MAX_COUNT).Select(link => byLink[link]).ToList();
-    }
+        long? number = NumberIn(text);
+        List<IQueryable<RankedMention>> found = new();
+        if (number is not null)
+            found.Add(items.Tasks.Where(task => task.Id == number).Select(task => new RankedMention { Item = task, Match = MentionMatch.Number }));
 
-    private static async Task<List<MentionSuggestion>> DescribeNamedAsync<T>(IQueryable<T> items, (MentionKind Kind, long[] Ids) named, CancellationToken cancellationToken) where T : class, INamed =>
-        named.Ids.Length == 0
-            ? []
-            : await items.Where(item => named.Ids.Contains(item.Id)).Select(item => new MentionSuggestion { Link = new MentionLink(named.Kind, item.Id), Name = item.Name }).ToListAsync(cancellationToken);
-
-    /// <summary><paramref name="suggestions" /> with the people marked who cannot read the task <paramref name="taskId" /> yet.</summary>
-    private async Task<IReadOnlyList<MentionSuggestion>> MarkLetInAsync(List<MentionSuggestion> suggestions, long taskId, CancellationToken cancellationToken)
-    {
-        IQueryable<TaskItem> task = db.Tasks.Where(item => item.Id == taskId);
-        if (suggestions.TrueForAll(item => item.Link.Kind != MentionKind.Person) || await task.AnyAsync(ANYBODY.Tasks, cancellationToken))
-            return suggestions;
-
-        List<MentionSuggestion> marked = new();
-        foreach (MentionSuggestion item in suggestions)
+        if (SearchFolding.Terms(text) is { Count: > 0 } terms)
         {
-            bool isLetIn = item.Link.Kind == MentionKind.Person && !await task.AnyAsync((await visibility.GetScopeOfAsync(item.Link.Id, cancellationToken)).Tasks, cancellationToken);
-            marked.Add(isLetIn ? item with { IsLetIn = true } : item);
+            MentionWords words = new(text.Trim(), terms);
+            found.Add(Rank(items.Tasks.Where(task => number == null || task.Id != number), words));
+            if (!IsNumbered(text))
+                found.AddRange(items.Others.Select(others => Rank(others, words)));
         }
 
-        return marked;
+        if (found.Count == 0)
+            return [];
+
+        return await found.Aggregate(Queryable.Concat)
+            .OrderBy(ranked => ranked.Match != MentionMatch.Number)
+            .ThenBy(ranked => ranked.Item.IsClosed)
+            .ThenBy(ranked => ranked.Match)
+            .ThenBy(ranked => ranked.Item.Kind != MentionKind.Person)
+            .ThenByDescending(ranked => ranked.Item.IsHere)
+            .ThenBy(ranked => ranked.Item.Name)
+            .ThenBy(ranked => ranked.Item.Id)
+            .Take(MentionSuggestForm.MAX_COUNT).Select(ranked => ranked.Item).ToListAsync(cancellationToken);
     }
 
-    /// <summary>The rows of one kind that a Mention may name.</summary>
-    private sealed record MentionPool(MentionKind Kind, IQueryable<MentionCandidate> Candidates);
+    /// <summary>The people on the task written on and then what the writer's comments mentioned last, each once and without the writer.</summary>
+    private async Task<IReadOnlyList<MentionCandidate>> FindNearAsync(MentionableItems items, Writing writing, CancellationToken cancellationToken)
+    {
+        long?[] onTask = writing.Task is not { } task ? [] : [task.AssigneeId, task.RequesterId, .. task.Followers.OrderBy(follower => follower.Person.Name).Select(follower => (long?)follower.PersonId)];
+        var recent = await db.Mentions.Where(mention => mention.Comment.AuthorId == writing.Scope.PersonId && mention.Comment.DeletedAt == null)
+            .GroupBy(mention => new { mention.Kind, mention.TargetId })
+            .Select(group => new { group.Key.Kind, group.Key.TargetId, Last = group.Max(mention => mention.CommentId) })
+            .OrderByDescending(mention => mention.Last).Take(RECENT_COUNT).ToListAsync(cancellationToken);
+        List<MentionLink> near = onTask.OfType<long>().Select(id => new MentionLink(MentionKind.Person, id))
+            .Concat(recent.Select(mention => new MentionLink(mention.Kind, mention.TargetId)))
+            .Where(link => link != new MentionLink(MentionKind.Person, writing.Scope.PersonId)).Distinct().ToList();
+        return await items.FirstOfAsync(near, cancellationToken);
+    }
+
+    /// <summary><paramref name="found" /> with what tells each apart, and whether a Mention lets a person read the task written on.</summary>
+    private async Task<IReadOnlyList<MentionSuggestion>> DescribeAsync(IReadOnlyList<MentionCandidate> found, Writing writing, CancellationToken cancellationToken)
+    {
+        long[] personIds = found.Select(item => item.Link).IdsOf(MentionKind.Person);
+        ILookup<long, string> teams = personIds.Length == 0
+            ? Enumerable.Empty<long>().ToLookup(id => id, _ => string.Empty)
+            : (await db.TeamMemberships.Where(membership => personIds.Contains(membership.PersonId)).OrderBy(membership => membership.Team.Name)
+                .Select(membership => new { membership.PersonId, membership.Team.Name }).ToListAsync(cancellationToken)).ToLookup(membership => membership.PersonId, membership => membership.Name);
+        Dictionary<long, string?> projects = (await db.ReadTaskPagesAsync(writing.Scope, found.Select(item => item.Link).IdsOf(MentionKind.Task), cancellationToken)).ToDictionary(page => page.Id, page => page.PageProjectName);
+        IReadOnlySet<long> letIn = writing.Task is { } task ? await FindLetInAsync(personIds, task.Id, cancellationToken) : new HashSet<long>();
+        return found.Select(item => item.Kind switch
+        {
+            MentionKind.Person => MentionSuggestion.OfPerson(new MentionablePerson(item.Id, item.Name, teams[item.Id].ToList(), letIn.Contains(item.Id))),
+            MentionKind.Task => MentionSuggestion.OfTask(new MentionableTask(item.Id, item.Name, projects.GetValueOrDefault(item.Id), item.IsClosed)),
+            _ => MentionSuggestion.Of(item.Link, item.Name),
+        }).ToList();
+    }
+
+    /// <summary>Those of <paramref name="personIds" /> who cannot read the task with <paramref name="taskId" /> yet.</summary>
+    private async Task<IReadOnlySet<long>> FindLetInAsync(long[] personIds, long taskId, CancellationToken cancellationToken)
+    {
+        IQueryable<TaskItem> task = db.Tasks.Where(item => item.Id == taskId);
+        if (personIds.Length == 0 || await task.AnyAsync(ANYBODY.Tasks, cancellationToken))
+            return new HashSet<long>();
+
+        IReadOnlyList<ReadScope> scopes = await visibility.GetScopesOfAsync(personIds, cancellationToken);
+        List<long> readers = await scopes.Select(scope => task.Where(scope.Tasks).Select(_ => scope.PersonId)).Aggregate(Queryable.Concat).ToListAsync(cancellationToken);
+        return personIds.Except(readers).ToHashSet();
+    }
 
     /// <summary>The words typed, as written and as search looks for them.</summary>
     private sealed record MentionWords(string Typed, IReadOnlyList<SearchTerm> Terms);
+
+    /// <summary>What the writer may read and the task they write on; null for a text on no task.</summary>
+    private readonly record struct Writing(ReadScope Scope, TaskItem? Task);
 }

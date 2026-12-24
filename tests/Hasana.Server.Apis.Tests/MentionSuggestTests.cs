@@ -9,13 +9,17 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
 public sealed class MentionSuggestTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private readonly QueryCount _queries = new();
 
     private TestWorkspace _workspace = null!;
     private TestWorkspace.Member _mona = null!;
@@ -26,7 +30,11 @@ public sealed class MentionSuggestTests(PostgresContainer postgres) : IAsyncLife
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
+        {
+            HasanaServer.WebOnly(builder);
+            builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(_queries)));
+        });
         _omar = await _workspace.AddPersonToAsync("Omar Haddad", (await _workspace.CreateTeamAsync("Engineering"), TeamRole.Member));
         _art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Saud", (_art, TeamRole.Lead));
@@ -166,6 +174,22 @@ public sealed class MentionSuggestTests(PostgresContainer postgres) : IAsyncLife
 
         Assert.Equal(secret, (await _omar.Tasks.GetTaskAsync(secret, Ct)).Id);
         Assert.All(await LetInAsync(secret), item => Assert.False(item.IsLetIn));
+    }
+
+    [Fact]
+    public async Task Suggesting_many_people_on_a_private_task_reads_as_often_as_suggesting_one()
+    {
+        long secret = await _mona.QuickAddAsync(_private, "Hidden");
+        await LetInAsync(secret);
+
+        int one = await _queries.OfAsync(() => LetInAsync(secret));
+        for (int number = 0; number < 5; number++)
+            await _workspace.AddPersonToAsync($"Sara Haddad {number}", (_art, number % 2 == 0 ? TeamRole.Member : TeamRole.Guest));
+
+        int many = await _queries.OfAsync(() => LetInAsync(secret));
+
+        Assert.Equal(one, many);
+        Assert.Equal(["Omar Haddad", "Sara Haddad 1", "Sara Haddad 3"], (await LetInAsync(secret)).Where(item => item.IsLetIn).Select(item => item.Name));
     }
 
     [Fact]

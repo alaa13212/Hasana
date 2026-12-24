@@ -30,9 +30,10 @@ const KIT = [
  * Writes Rich text in root, which shows formatted what the Markdown says. settings hold the attributes of its text box, what an empty one shows,
  * whether it can be typed in, and what EditorSettings has; onChange runs after each change of the text and onSelect after
  * each move of the cursor, onLink with the words and address of a link that was pressed, and onMention with the address of a mention. findItem
- * answers the words and address of a mention of the item at an address of this site, or nothing.
+ * answers the words and address of a mention of the item at an address of this site, or nothing, and runsIntoWord whether a word put after a text
+ * needs a space.
  */
-export async function createEditor(root, { attributes, placeholder, isEditable, codeLanguage, onChange, onSelect, onLink, ...settings }) {
+export async function createEditor(root, { attributes, placeholder, isEditable, codeLanguage, onChange, onSelect, onLink, runsIntoWord, ...settings }) {
     const addresses = addressesOf(settings);
     const behaviour = $prose(() => new Plugin({
         appendTransaction: (changes, _, state) => changes.some(change => change.docChanged) ? unwrapPieces(state) : null,
@@ -94,7 +95,7 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         const isLine = content.childCount === 1 && content.firstChild.type.name === "paragraph";
         const before = $from.parent.textBetween(0, $from.parentOffset, null, "￼");
         const change = state.tr.replaceSelection(isLine ? new Slice(content, 1, 1) : new Slice(content, 0, 0));
-        if (isLine && /\S$/.test(before))
+        if (isLine && runsIntoWord(before))
             change.insertText(" ", state.selection.from);
 
         const isSpaced = /^\s/.test($to.parent.textBetween($to.parentOffset, $to.parent.content.size, null, "\ufffc"));
@@ -147,7 +148,7 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
     /** Types sign after what is selected, and after a space when it would run into a word. */
     function typeSign(sign) {
         const { tr, selection: { $to } } = view.state;
-        const isInWord = /\S$/.test($to.parent.textBetween(0, $to.parentOffset, null, "\ufffc"));
+        const isInWord = runsIntoWord($to.parent.textBetween(0, $to.parentOffset, null, "\ufffc"));
         view.dispatch(tr.setSelection(TextSelection.create(tr.doc, $to.pos)).insertText(isInWord ? ` ${sign}` : sign).scrollIntoView());
     }
 

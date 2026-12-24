@@ -9,6 +9,7 @@
 @inject IMentionService Mentions
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
+@inject ILogger<EditorMenu> Logger
 
 <p id="@($"{Id}-count")" class="sr-only" role="status">@Status</p>
 @if (_kind is { } kind)
@@ -72,6 +73,9 @@
 
     /// <summary>What a person types to find what they can insert.</summary>
     public const char TOOL_SIGN = '/';
+
+    /// <summary>How long a search may take before the menu closes without its answer.</summary>
+    public static readonly TimeSpan SEARCH_LIMIT = TimeSpan.FromSeconds(5);
 
     private readonly TypingPause _pause = new();
     private CancellationTokenSource _searching = new();
@@ -238,17 +242,25 @@
 
         IReadOnlyList<MentionSuggestion> found = [];
         Refusal? refusal = null;
+        bool isAnswered = true;
+        using CancellationTokenSource limit = new(SEARCH_LIMIT, Clock);
+        using CancellationTokenSource either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
         try
         {
-            found = await Mentions.SuggestAsync(new MentionSuggestForm { Text = words, TaskId = TaskId, ProjectId = ProjectId }, cancellationToken);
+            found = await Mentions.SuggestAsync(new MentionSuggestForm { Text = words, TaskId = TaskId, ProjectId = ProjectId }, either.Token).WaitAsync(either.Token);
         }
         catch (RefusedException refused)
         {
             refusal = refused.Reason;
         }
-        catch (OperationCanceledException)
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
             return;
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Editor menu: searching what to mention failed or timed out for TaskId={TaskId} ProjectId={ProjectId}.", TaskId, ProjectId);
+            isAnswered = false;
         }
 
         if (cancellationToken.IsCancellationRequested)
@@ -259,9 +271,10 @@
         _found = words;
         _refusal = refusal;
         _suggestions = found;
-        if (found.Count == 0 && name.Any(char.IsWhiteSpace) && refusal is null)
+        bool isNothingFound = isAnswered && refusal is null && found.Count == 0;
+        if (isNothingFound && name.Any(char.IsWhiteSpace))
             _nothingAfter = name;
-        else
+        else if (isAnswered)
             _kind = MENTION_SIGN;
 
         StateHasChanged();
