@@ -90,8 +90,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     public async Task<AttachmentContent?> OpenAsync(long attachmentId, bool isDownload, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        Attachment? found = await db.ReadableAttachments(scope).AsNoTracking()
-            .SingleOrDefaultAsync(attachment => attachment.Id == attachmentId && attachment.StorageKey != null && attachment.Scan == ScanState.Ready, cancellationToken);
+        Attachment? found = await db.FindOpenableFileAsync(scope, attachmentId, cancellationToken);
         if (found is null)
             return null;
 

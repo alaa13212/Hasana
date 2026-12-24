@@ -419,7 +419,7 @@ The tasks, at most 100, that a person has picked on a List, a Board, My Tasks, a
 _Avoid_: Multi-select, bulk edit, batch
 
 **Rich text**:
-Text with formatting, such as a task's description, written in an editor that shows it formatted, stored as CommonMark Markdown with tables and strikethrough and shown as HTML the server renders; raw HTML in it is shown as text, a checklist becomes a plain list, and only https, http, mailto and Hasana links stay links (ADR 0012). Each part of it runs right to left when at least 40 percent of its words do, whichever language it starts with. A picture in it is small, medium (unless said otherwise) or full, and an audio file shows as a small player.
+Text with formatting, such as a task's description, written in an editor that shows it formatted, stored as CommonMark Markdown with tables and strikethrough and shown as HTML the server renders; raw HTML in it is shown as text, a checklist becomes a plain list, a code block that names its language shows in colours, and only https, http, mailto and Hasana links stay links (ADR 0012). Each part of it runs right to left when at least 40 percent of its words do, whichever language it starts with. A picture in it is small, medium (unless said otherwise) or full, and an audio file shows as a small player.
 _Avoid_: HTML description, Formatted text
 
 **Mention**:
@@ -541,7 +541,7 @@ A file or a link to an outside service (such as Google Drive) on a task, comment
 _Avoid_: File (a link attachment has no file), Version (a same-named upload is a separate attachment)
 
 **Attachment viewer**:
-The layer over the whole window that shows an Attachment inside Hasana: pictures, video, audio, CSV as a table, code and text with highlighting, and Markdown. A file it cannot show, one over its limits, and one waiting for or blocked by a Malware scan show there as a card with their details; a PDF opens in a new tab instead. It moves through every file on the task, its Comments and its rounds, oldest first; a project's Key resources and a Recorded decision's files each make a run of their own. The open file has a link that only the people who can read what it is on can use. A Wizard round opens there to be answered, and its answers files as readable answers.
+The layer over the whole window that shows an Attachment inside Hasana: pictures, video, audio, CSV and TSV as tables, code and text with line numbers and colours, and Markdown formatted or as its source. A file it cannot show, one over its limits, and one waiting for or blocked by a Malware scan show there as a card with their details; a PDF opens in a new tab instead. It moves through every file on the task, its Comments and its rounds, oldest first; a project's Key resources and a Recorded decision's files each make a run of their own. The open file has a link that only the people who can read what it is on can use. A Wizard round opens there to be answered, and its answers files as readable answers.
 _Avoid_: Lightbox, Preview, Gallery
 
 **Wizard round**:

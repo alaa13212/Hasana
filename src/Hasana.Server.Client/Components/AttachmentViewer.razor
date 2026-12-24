@@ -54,7 +54,7 @@
                     </a>
                     @if (!_run!.IsUnposted)
                     {
-                        <CopyButton @key="offered.Id" Id="viewer-copy-link" Class="btn-ghost btn-square" Icon="IconName.Link" Text="@Localizer["CopyFileLink"]" Link="@LinkOf(offered)"/>
+                        <CopyButton @key="offered.Id" Id="viewer-copy-link" Class="btn-ghost btn-square" Icon="IconName.Link" Text="@Localizer["CopyFileLink"]" Content="@LinkOf(offered)"/>
                     }
                 }
                 <button id="viewer-close" type="button" class="btn btn-ghost btn-square" aria-label="@Localizer["Close"]"
@@ -177,7 +177,7 @@
     private static LiveItem HolderOf(AttachmentRun run) =>
         run.TaskId is { } taskId ? new LiveItem(LiveItemKind.Task, taskId) : new LiveItem(LiveItemKind.Project, run.ProjectId!.Value);
 
-    /// <summary>The file itself in the browser's own picture, video or audio element, or a card for a kind without one.</summary>
+    /// <summary>The file itself in the browser's own picture, video or audio element, its text, or a card for a kind without one.</summary>
     private RenderFragment ContentOf(AttachmentView file)
     {
         AttachmentMedia media = MediaOf(file);
@@ -195,6 +195,9 @@
 
         if (media.IsAudio)
             return @<audio @key="file.Id" class="viewer-audio" src="@file.Address" aria-label="@file.Name" controls preload="metadata" data-file="@id"></audio>;
+
+        if (media.Text is not null)
+            return @<ViewerText @key="file.Id" File="file" OnRefused="() => FailAsync(file.Id)"/>;
 
         return @<ViewerCard File="file">
             @if (media.IsPdf)
@@ -243,7 +246,7 @@
         if (_openId != attachmentId)
             return;
 
-        _isFailed = Available is not null && !_isUnreached;
+        _isFailed = Available is { } known && MediaOf(known).Text is null && !_isUnreached;
         StateHasChanged();
     }
 

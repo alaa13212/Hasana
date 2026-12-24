@@ -569,6 +569,7 @@ internal static class DefaultServerAnswers
         server.Answer<IAttachmentService, long>(service => service.AddLinkAsync(default!, default), 1L);
         server.Answer<IAttachmentService>(service => service.RemoveAsync(0, default));
         server.Refuse<IAttachmentService>(service => service.GetRunAsync(0, default), Refusal.UnknownAttachment);
+        server.Refuse<IAttachmentTextService>(service => service.GetTextAsync(0, default), Refusal.UnknownAttachment);
         server.Answer<IAttachmentService, IReadOnlyDictionary<long, ScanState>>(service => service.GetBlockedAsync(default!, default), new Dictionary<long, ScanState>());
 
         server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default), new ReviewRequestOptions([OMAR, SARA], []));

@@ -24,10 +24,13 @@ internal static class MarkdownExtensions
         .UsePreciseSourceLocation()
         .Use<MentionExtension>()
         .Use<IsolationExtension>()
+        .Use<ColouredCodeExtension>()
+        .Use<StopExtension>()
         .Build();
 
     /// <summary>The syntax tree of <paramref name="markdown" /> as CommonMark with tables and strikethrough, with raw HTML read as text.</summary>
-    public static MarkdownDocument ParseMarkdown(this string markdown) => Markdown.Parse(markdown, PIPELINE);
+    public static MarkdownDocument ParseMarkdown(this string markdown, CancellationToken cancellationToken = default) =>
+        Markdown.Parse(markdown, PIPELINE, StopExtension.ContextOf(cancellationToken));
 
     /// <summary>The person, task, team, project and portfolio links of <paramref name="markdown" />, each once, in the order they first appear.</summary>
     public static IReadOnlyList<MentionLink> Mentions(this string markdown) => markdown.ParseMarkdown().Mentions();
@@ -35,10 +38,11 @@ internal static class MarkdownExtensions
     /// <summary>The person, task, team, project and portfolio links of the document, each once, in the order they first appear.</summary>
     public static IReadOnlyList<MentionLink> Mentions(this MarkdownDocument document)
     {
+        HashSet<MentionLink> seen = new();
         List<MentionLink> mentions = new();
         foreach (LinkInline link in document.Descendants<LinkInline>().Where(link => !link.IsImage))
         {
-            if (MentionLink.TryParse(link.Url, out MentionLink mention) && mention.Kind != MentionKind.Attachment && !mentions.Contains(mention))
+            if (MentionLink.TryParse(link.Url, out MentionLink mention) && mention.Kind != MentionKind.Attachment && seen.Add(mention))
                 mentions.Add(mention);
         }
 
@@ -107,22 +111,31 @@ internal static class MarkdownExtensions
         .Distinct()
         .ToArray();
 
+    /// <summary>The code blocks of the document that name their language.</summary>
+    public static IReadOnlyList<FencedCodeBlock> CodeWithLanguage(this MarkdownDocument document) =>
+        document.Descendants<FencedCodeBlock>().Where(block => !string.IsNullOrEmpty(block.Info)).ToList();
+
     /// <summary>
     ///     The document as HTML. A mention in <paramref name="items" /> shows that item, any other shows an empty private element of its
     ///     kind, never its bracket text. A link with another address that is not https, http or mailto
     ///     shows only its bracket text. An image from another site shows as a link. Every block has the direction <see cref="DocumentDirections" /> gives it.
     /// </summary>
-    public static string ToHtml(this MarkdownDocument document, IReadOnlyDictionary<MentionLink, LinkedItem> items)
+    public static string ToHtml(this MarkdownDocument document, IReadOnlyDictionary<MentionLink, LinkedItem> items, CancellationToken cancellationToken = default)
     {
         Mentioned mentioned = new(items);
         foreach (LinkInline link in document.Descendants<LinkInline>().ToList())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             Settle(link, mentioned);
+        }
 
         foreach (AutolinkInline autolink in document.Descendants<AutolinkInline>().Where(autolink => !autolink.IsEmail && !HasAllowedScheme(autolink.Url)).ToList())
             autolink.ReplaceBy(new LiteralInline(autolink.Url));
 
-        DocumentDirections.Write(document);
-        return Markdown.ToHtml(document, PIPELINE);
+        DocumentDirections.Write(document, cancellationToken);
+        using StoppableWriter html = new(cancellationToken);
+        document.ToHtml(html, PIPELINE);
+        return html.ToString();
     }
 
     /// <summary>

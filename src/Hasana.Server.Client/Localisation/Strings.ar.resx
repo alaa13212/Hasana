@@ -3486,6 +3486,30 @@
   <data name="FileNotReached" xml:space="preserve">
     <value>تعذّر تحميل هذا الملف. أغلقه وحاول مرة أخرى.</value>
   </data>
+  <data name="CopyAll" xml:space="preserve">
+    <value>نسخ الكل</value>
+  </data>
+  <data name="TextView" xml:space="preserve">
+    <value>طريقة العرض</value>
+  </data>
+  <data name="TextViewFormatted" xml:space="preserve">
+    <value>منسّق</value>
+  </data>
+  <data name="TextViewSource" xml:space="preserve">
+    <value>المصدر</value>
+  </data>
+  <data name="TextTooLarge" xml:space="preserve">
+    <value>هذا الملف أطول من أن يُعرض هنا. نزّله لتقرأه.</value>
+  </data>
+  <data name="TableTooLarge" xml:space="preserve">
+    <value>هذا الجدول أكبر من أن يُعرض هنا. نزّله لتراه.</value>
+  </data>
+  <data name="FileEmpty" xml:space="preserve">
+    <value>هذا الملف فارغ.</value>
+  </data>
+  <data name="FileWithoutText" xml:space="preserve">
+    <value>لا يحتوي هذا الملف على نص يمكن عرضه. نزّله لتفتحه.</value>
+  </data>
   <data name="RefusalInvalidBrandColour" xml:space="preserve">
     <value>اكتب اللون على صورة # تتبعها ستة أرقام، مثل ‎#1f6feb.</value>
   </data>
