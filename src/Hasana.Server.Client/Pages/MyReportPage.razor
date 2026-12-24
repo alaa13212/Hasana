@@ -13,6 +13,9 @@
                 @if (Report!.HasReviews)
                 {
                     <ReviewFigureStrip Figures="Report.Reviews" Before="Report.ReviewsBefore"/>
+                    <div class="report-charts">
+                        <ReviewsAskedChart Points="Report.Points"/>
+                    </div>
                 }
                 else
                 {

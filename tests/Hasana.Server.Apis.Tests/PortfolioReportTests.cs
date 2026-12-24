@@ -43,7 +43,7 @@ public sealed class PortfolioReportTests(PostgresContainer postgres) : IAsyncLif
 
         WorkReport report = await ReadAsync(_omar, _launches);
 
-        Assert.Equal(("Launches", 2, TimeSpan.FromDays(1), 1), (report.Name, report.Tasks.Completed, report.Tasks.Typical, report.Reviews.Asked));
+        Assert.Equal((2, TimeSpan.FromDays(1), 1), (report.Tasks.Completed, report.Tasks.Typical, report.Reviews.Asked));
     }
 
     [Fact]

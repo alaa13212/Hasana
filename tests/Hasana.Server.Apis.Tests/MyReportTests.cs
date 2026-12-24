@@ -269,6 +269,21 @@ public sealed class MyReportTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_completed_task_given_to_someone_else_stays_in_the_Report_of_whoever_completed_it()
+    {
+        long task = await _cast.Mona.QuickAddOwnAsync(_cast.ProjectId, "Sketch the hero");
+        GoTo(9);
+        await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct);
+        GoTo(10);
+        await _cast.Mona.AssignAsync(task, _cast.Huda.Id);
+
+        CycleFigures mona = (await ReadAsync(_cast.Mona)).Tasks;
+
+        Assert.Equal((1, TimeSpan.FromDays(1)), (mona.Completed, mona.Typical));
+        Assert.Equal(new CycleFigures(), (await ReadAsync(_cast.Huda)).Tasks);
+    }
+
+    [Fact]
     public async Task Dates_missing_out_of_order_or_out_of_range_are_refused()
     {
         ReportPeriodQuery[] refused =

@@ -23,6 +23,7 @@ internal sealed class ReportListService(HasanaDbContext db, ICurrentSession sess
         OpenableWork openable = await ReadOpenableAsync(cancellationToken);
         long callerId = session.RequirePersonId();
         IReadOnlyCollection<long> workedTeamIds = openable.WorkedTeamIds;
+        IReadOnlyCollection<long> ownTeamIds = openable.OwnTeamIds;
         IQueryable<Project> pinned = openable.Projects.Where(project => db.ProjectPins.Any(pin => pin.PersonId == callerId && pin.ProjectId == project.Id));
         IQueryable<OpenedReport> opened = db.OpenedReports.Where(report => report.PersonId == callerId
                                                                            && (openable.Teams.Any(team => team.Id == report.TeamId)
@@ -31,7 +32,7 @@ internal sealed class ReportListService(HasanaDbContext db, ICurrentSession sess
         return new ReportList(
             await db.Teams.Where(team => workedTeamIds.Contains(team.Id)).OrderBy(team => team.Name).ThenBy(team => team.Id).Select(ReportLink.FROM_TEAM).ToListAsync(cancellationToken),
             await pinned.OrderBy(project => project.Name).ThenBy(project => project.Id).Select(ReportLink.FROM_PROJECT).ToListAsync(cancellationToken),
-            await openable.Portfolios.Where(portfolio => workedTeamIds.Contains(portfolio.TeamId)).OrderBy(portfolio => portfolio.Name).ThenBy(portfolio => portfolio.Id)
+            await openable.Portfolios.Where(portfolio => ownTeamIds.Contains(portfolio.TeamId)).OrderBy(portfolio => portfolio.Name).ThenBy(portfolio => portfolio.Id)
                 .Select(ReportLink.FROM_PORTFOLIO).ToListAsync(cancellationToken),
             await opened.OrderByDescending(report => report.OpenedAt).ThenByDescending(report => report.Id).Take(ReportList.MAX_OPENED).Select(ReportLink.FROM_OPENED).ToListAsync(cancellationToken));
     }
@@ -49,7 +50,7 @@ internal sealed class ReportListService(HasanaDbContext db, ICurrentSession sess
         ];
 
         Task<List<ReportLink>> FirstAsync<T>(IQueryable<T> rows, Expression<Func<T, ReportLink>> link) where T : class, INamed, ISearchable =>
-            (terms.Count == 0 ? rows : rows.MatchingAll(row => row.SearchText, terms)).OrderBy(row => row.Name).Take(FindReportForm.MAX_COUNT).Select(link).ToListAsync(cancellationToken);
+            rows.NamedWith(terms).Take(FindReportForm.MAX_COUNT).Select(link).ToListAsync(cancellationToken);
     }
 
     /// <summary>What has a Report the caller may open.</summary>
@@ -59,12 +60,17 @@ internal sealed class ReportListService(HasanaDbContext db, ICurrentSession sess
         WorkspaceStanding standing = await db.ReadStandingAsync(session.RequirePersonId(), cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         long[] openTeamIds = TeamsWith(TeamRight.SeeWorkload);
+        long[] workedTeamIds = TeamsWith(TeamRight.WorkOnProjects);
         return new OpenableWork(db.Teams.Where(team => openTeamIds.Contains(team.Id)), db.Projects.Where(scope.Projects), db.Portfolios.Where(scope.Portfolios),
-            TeamsWith(TeamRight.WorkOnProjects));
+            workedTeamIds, workedTeamIds.Union(standing.Roles.Keys).ToList());
 
         long[] TeamsWith(TeamRight right) => tree.TeamIds.Where(id => tree.RightsIn(id, standing).Has(right)).ToArray();
     }
 
-    /// <summary>The teams, projects and portfolios whose Report a person may open, and the ids of the teams they are a member of, lead or dispatch for, from above too.</summary>
-    private sealed record OpenableWork(IQueryable<Team> Teams, IQueryable<Project> Projects, IQueryable<Portfolio> Portfolios, IReadOnlyCollection<long> WorkedTeamIds);
+    /// <summary>
+    ///     The teams, projects and portfolios whose Report a person may open, the ids of the teams they are a member of, lead or dispatch for, from above
+    ///     too, and those ids with the ones of the teams they are a guest of.
+    /// </summary>
+    private sealed record OpenableWork(
+        IQueryable<Team> Teams, IQueryable<Project> Projects, IQueryable<Portfolio> Portfolios, IReadOnlyCollection<long> WorkedTeamIds, IReadOnlyCollection<long> OwnTeamIds);
 }

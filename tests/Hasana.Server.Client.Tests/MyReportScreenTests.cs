@@ -142,7 +142,7 @@ public sealed class MyReportScreenTests : LocalisedContextBase
     public void A_period_in_an_earlier_year_says_its_year(string code, string dates)
     {
         UseLanguage(code);
-        Answer(new WorkReport(new ReportDates(new DateOnly(2024, 6, 1), new DateOnly(2024, 6, 30)), new CycleFigures(), new CycleFigures(), NOW, BEFORE));
+        Answer(new WorkReport(new ReportDates(new DateOnly(2024, 6, 1), new DateOnly(2024, 6, 30)), new CycleFigures(), new CycleFigures(), NOW, BEFORE) { Points = [new ReportPoint(DATES, new CycleFigures(), NOW)] });
 
         IRenderedComponent<MyReportPage> page = RenderPage("?period=own&from=2024-06-01&to=2024-06-30");
 
@@ -261,12 +261,26 @@ public sealed class MyReportScreenTests : LocalisedContextBase
         AssertFitsAPhone(page);
     }
 
+    [Theory]
+    [InlineData("en", "Reviews asked", "15", "3 (20%)")]
+    [InlineData("ar", "المراجعات المطلوبة", "15", "3 (20%)")]
+    public void The_reviews_asked_over_the_period_are_drawn_below_their_figures(string code, string heading, string asked, string late)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<MyReportPage> page = RenderPage();
+
+        Assert.Equal(heading, page.Find("#report-reviews .report-figures ~ .report-charts h2").TextContent);
+        Assert.Equal([asked, late], page.FindAll("#report-reviews-chart tbody td").Select(cell => Plain(cell.TextContent)));
+        AssertFitsAPhone(page);
+    }
+
     private static string Plain(string text) => text.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty).Replace("\u200e", string.Empty).Replace("\u200f", string.Empty).Replace("\u061c", string.Empty).Replace('\u00a0', ' ').Trim();
 
     /// <summary>The change lines of the figures with <paramref name="ids" />.</summary>
     private static IEnumerable<string> ChangesOf(IRenderedComponent<MyReportPage> page, params string[] ids) => ids.Select(id => Plain(page.Find($"#{id} .report-change").TextContent));
 
-    private void Answer(ReviewFigures now, ReviewFigures before) => Answer(new WorkReport(DATES, new CycleFigures(), new CycleFigures(), now, before));
+    private void Answer(ReviewFigures now, ReviewFigures before) => Answer(new WorkReport(DATES, new CycleFigures(), new CycleFigures(), now, before) { Points = [new ReportPoint(DATES, new CycleFigures(), now)] });
 
     private void Answer(WorkReport report) =>
         Server.Answer<IReportService, ReportPeriodQuery, WorkReport>(service => service.GetMineAsync(default!, default), query =>

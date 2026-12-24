@@ -4,10 +4,10 @@ using Hasana.Application.Reports;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Domain.Calendar;
-using Hasana.Domain.Portfolios;
-using Hasana.Domain.Projects;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Reports;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -35,7 +35,7 @@ internal sealed class ReportService(
         ReportWindow window = await ReadWindowAsync(query, cancellationToken);
         long callerId = session.RequirePersonId();
         CountedAsks asks = new(db.RoundAsks.Where(ask => ask.PersonId == callerId), AskTimes.FROM_ASK);
-        return await ReadAsync(new ReportedWork(db.Tasks.Where(task => task.AssigneeId == callerId), asks), window, cancellationToken);
+        return await ReadAsync(new ReportedWork(EverWith(callerId), asks) { AssigneeId = callerId }, window, cancellationToken);
     }
 
     public async Task<WorkReport> GetTeamAsync(long teamId, ReportPeriodQuery query, CancellationToken cancellationToken)
@@ -45,7 +45,7 @@ internal sealed class ReportService(
         if (!shown.Tree.RightsIn(teamId, await db.ReadStandingAsync(session.RequirePersonId(), cancellationToken)).Has(TeamRight.SeeWorkload))
             throw new RefusedException(Refusal.ReportNotAllowed);
 
-        WorkReport report = await ReadAsync(HeldBy(shown.Ids) with { Name = shown.Top.Name }, window, cancellationToken);
+        WorkReport report = await ReadAsync(HeldBy(shown.Ids), window, cancellationToken);
         await openedReports.RememberAsync(new ReportSubject(ReportSubjectKind.Team, teamId), cancellationToken);
         return report;
     }
@@ -53,8 +53,8 @@ internal sealed class ReportService(
     public async Task<WorkReport> GetProjectAsync(long projectId, ReportPeriodQuery query, CancellationToken cancellationToken)
     {
         ReportWindow window = await ReadWindowAsync(query, cancellationToken);
-        Project project = await projects.RequireReadAsync(projectId, cancellationToken);
-        WorkReport report = await ReadAsync(ListedAs(db.TaskIdsReadThrough(projectId)) with { Name = project.Name }, window, cancellationToken);
+        await projects.RequireReadAsync(projectId, cancellationToken);
+        WorkReport report = await ReadAsync(ListedAs(db.TaskIdsReadThrough(projectId)), window, cancellationToken);
         await openedReports.RememberAsync(new ReportSubject(ReportSubjectKind.Project, projectId), cancellationToken);
         return report;
     }
@@ -62,10 +62,10 @@ internal sealed class ReportService(
     public async Task<WorkReport> GetPortfolioAsync(long portfolioId, ReportPeriodQuery query, CancellationToken cancellationToken)
     {
         ReportWindow window = await ReadWindowAsync(query, cancellationToken);
-        Portfolio portfolio = await portfolios.RequireReadAsync(portfolioId, cancellationToken);
+        await portfolios.RequireReadAsync(portfolioId, cancellationToken);
         IQueryable<long> projectIds = (await portfolioTree.ReadReadableProjectsUnderAsync(portfolioId, cancellationToken)).Select(project => project.Id);
         IQueryable<long> taskIds = db.TaskIdsReadThrough(db.TaskHomes.Where(home => projectIds.Contains(home.ProjectId)));
-        WorkReport report = await ReadAsync(ListedAs(taskIds) with { Name = portfolio.Name }, window, cancellationToken);
+        WorkReport report = await ReadAsync(ListedAs(taskIds), window, cancellationToken);
         await openedReports.RememberAsync(new ReportSubject(ReportSubjectKind.Portfolio, portfolioId), cancellationToken);
         return report;
     }
@@ -87,6 +87,10 @@ internal sealed class ReportService(
             after = page[^1].Id;
         }
     }
+
+    /// <summary>The tasks the person with <paramref name="personId" /> had at any time.</summary>
+    private IQueryable<TaskItem> EverWith(long personId) => db.Tasks.Where(task => db.TaskActivities
+        .Any(entry => entry.TaskId == task.Id && (entry.AssigneeId == personId || (ActivityKindExtensions.GIVING_KINDS.Contains(entry.Kind) && entry.TargetId == personId))));
 
     /// <summary>The tasks with <paramref name="taskIds" />, whole, and the reviews and decisions asked on them.</summary>
     private ReportedWork ListedAs(IQueryable<long> taskIds) =>
@@ -114,12 +118,11 @@ internal sealed class ReportService(
     private async Task<WorkReport> ReadAsync(ReportedWork work, ReportWindow window, CancellationToken cancellationToken)
     {
         ILookup<bool, AskTimes> asks = await ReadAsksAsync(work.Asks, window, cancellationToken);
-        CycleTimeReading completed = await cycleTimes.ReadAsync(new CompletedWork(work.Tasks, window.StartBefore, window.End) { TeamIds = work.TeamIds }, window.Calendar, cancellationToken);
+        CycleTimeReading completed = await cycleTimes.ReadAsync(new CompletedWork(work.Tasks, window.StartBefore, window.End) { AssigneeId = work.AssigneeId, TeamIds = work.TeamIds }, window.Calendar, cancellationToken);
         ILookup<bool, CycleTime> tasks = completed.Times.ToLookup(task => window.Holds(task.CompletedAt));
         return new WorkReport(window.Dates, CycleFigures.From(tasks[true].ToList()), CycleFigures.From(tasks[false].ToList()),
             ReviewFigures.From(asks[true].ToList(), window.Moment), ReviewFigures.From(asks[false].ToList(), window.MomentBefore))
         {
-            Name = work.Name,
             LeftOut = completed.LeftOut.Count(window.Holds),
             Points = window.Parts().Select(part => new ReportPoint(part.Dates, CycleFigures.From(tasks[true].Where(task => part.Holds(task.CompletedAt)).ToList()),
                 ReviewFigures.From(asks[true].Where(ask => part.Holds(ask.AskedAt)).ToList(), window.Moment))).ToList(),

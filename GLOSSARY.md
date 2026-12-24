@@ -770,7 +770,7 @@ _Avoid_: Hotkey, accelerator
 ## Reports
 
 **Report**:
-A page of durations and Late review figures over a period, for a team with the teams below it, a project, a portfolio, or oneself (Me). A team's opens for members of the team and of the teams above and for workspace admins, and counts private tasks without detail; a project's or portfolio's opens for whoever may read it and leaves out what they may not read. It opens from the team, portfolio or project itself and from the Reports page, which lists only those the reader may open: their own, their teams' and those below teams they lead or dispatch for, their pinned projects', their teams' portfolios' and the ones they opened lately, remembered for each person. It stays as it was until opened again, and its numbers open Search on the tasks counted.
+A page of durations and Late review figures over a period, for a team with the teams below it, a project, a portfolio, or oneself (Me). A team's opens for members of the team and of the teams above and for workspace admins, and counts private tasks without detail; a project's or portfolio's opens for whoever may read it and leaves out what they may not read. It opens from the team, portfolio or project itself and from the Reports page, which lists only those the reader may open: their own, their teams' and those below teams they lead or dispatch for, their pinned projects', the portfolios' of their teams and of teams they are a guest of, and the ones they opened lately, remembered for each person. It stays as it was until opened again, and its numbers open Search on the tasks counted.
 _Avoid_: Dashboard (charts people build), Status update, Import report
 
 **My report**:

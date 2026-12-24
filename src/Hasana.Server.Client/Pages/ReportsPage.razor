@@ -10,17 +10,15 @@
     <div class="max-w-xl">
         <ReportPicker Id="find-report" Label="@Localizer["FindReport"]" Placeholder="@Localizer["FindReportPlaceholder"]" Find="FindAsync" OnPick="Open"/>
     </div>
-    <div class="item-table report-list">
-        <ul class="list list-plain">
-            <li class="list-row row-linked">
-                <span class="item-name">
-                    <span class="name-tile name-tile-sm" data-tone="0" aria-hidden="true"><Icon Name="IconName.Person" Class="size-4"/></span>
-                    <a id="my-report" class="row-link font-medium" href="@MyReportPage.ROUTE">@Localizer["MyReport"]</a>
-                </span>
-                <span class="item-cell report-list-detail text-muted"><span class="truncate">@Localizer["MyReportHint"]</span></span>
-            </li>
-        </ul>
-    </div>
+    <ItemTable TItem="string" Class="report-list" Label="@Localizer["MyReport"]" Columns="[]" Items="@([MyReportPage.ROUTE])" EmptyText="@string.Empty">
+        <ItemTemplate Context="address">
+            <span class="item-name">
+                <span class="name-tile name-tile-sm" data-tone="0" aria-hidden="true"><Icon Name="IconName.Person" Class="size-4"/></span>
+                <a id="my-report" class="row-link font-medium" href="@address">@Localizer["MyReport"]</a>
+            </span>
+            <span class="item-cell report-list-detail text-muted"><span class="truncate">@Localizer["MyReportHint"]</span></span>
+        </ItemTemplate>
+    </ItemTable>
     @if (_list is not { } list)
     {
         <Loading Shape="LoadingShape.Rows" RowCount="6"/>

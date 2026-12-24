@@ -53,7 +53,6 @@ public sealed class TeamReportTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((1, TimeSpan.FromDays(1), 0, TimeSpan.FromDays(2)), (engineering.Tasks.Completed, engineering.Tasks.Typical, engineering.Tasks.ReviewShare, engineering.Tasks.TypicalIntakeWait));
         Assert.Equal((1, TimeSpan.FromDays(3), TimeSpan.FromDays(2)), (project.Tasks.Completed, project.Tasks.Typical, project.Tasks.TypicalIntakeWait));
         Assert.Equal((1, 0), (art.Reviews.Asked, engineering.Reviews.Asked));
-        Assert.Equal(("Art", "Engineering", "Spring release"), (art.Name, engineering.Name, project.Name));
     }
 
     [Fact]
@@ -165,11 +164,24 @@ public sealed class TeamReportTests(PostgresContainer postgres) : IAsyncLifetime
         await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
         await db.Database.ExecuteSqlAsync($"SELECT id FROM opened_reports FOR UPDATE", Ct);
 
-        Assert.Equal("Art", (await ReadAsync(Cast.Mona, Cast.ArtId)).Name);
+        Assert.Equal(0, (await ReadAsync(Cast.Mona, Cast.ArtId)).Tasks.Completed);
         await held.RollbackAsync(Ct);
 
         Assert.Equal([new ReportSubject(ReportSubjectKind.Team, Cast.ArtId)],
             (await Cast.Workspace.Server.Api<IReportListService>(Cast.Mona.Browser).GetAsync(Ct)).Opened.Select(report => report.Subject));
+    }
+
+    [Fact]
+    public async Task The_Report_is_answered_when_the_database_fails_to_remember_that_it_was_opened()
+    {
+        await CompleteAsync(Cast.Mona, await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Sketch the hero"));
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        await db.Database.ExecuteSqlAsync($"ALTER TABLE opened_reports RENAME TO opened_reports_gone", Ct);
+
+        Assert.Equal(1, (await ReadAsync(Cast.Mona, Cast.ArtId)).Tasks.Completed);
+        await db.Database.ExecuteSqlAsync($"ALTER TABLE opened_reports_gone RENAME TO opened_reports", Ct);
+
+        Assert.Empty((await Cast.Workspace.Server.Api<IReportListService>(Cast.Mona.Browser).GetAsync(Ct)).Opened);
     }
 
     private static Task CompleteAsync(TestWorkspace.Member by, long task) => by.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct);

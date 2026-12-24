@@ -23,8 +23,17 @@ public sealed record ReportLink(ReportSubject Subject, string Name, string? Team
         new ReportLink(new ReportSubject(ReportSubjectKind.Portfolio, portfolio.Id), portfolio.Name, portfolio.Team.Name);
 
     /// <summary>The link to a Report a person opened, as the database reads it.</summary>
-    public static readonly Expression<Func<OpenedReport, ReportLink>> FROM_OPENED = opened =>
-        opened.Team != null ? new ReportLink(new ReportSubject(ReportSubjectKind.Team, opened.Team.Id), opened.Team.Name, opened.Team.Parent == null ? null : opened.Team.Parent.Name)
-        : opened.Project != null ? new ReportLink(new ReportSubject(ReportSubjectKind.Project, opened.Project.Id), opened.Project.Name, opened.Project.Team.Name)
-        : new ReportLink(new ReportSubject(ReportSubjectKind.Portfolio, opened.Portfolio!.Id), opened.Portfolio.Name, opened.Portfolio.Team.Name);
+    public static readonly Expression<Func<OpenedReport, ReportLink>> FROM_OPENED = FromOpened();
+
+    private static Expression<Func<OpenedReport, ReportLink>> FromOpened()
+    {
+        ParameterExpression opened = Expression.Parameter(typeof(OpenedReport), "opened");
+        MemberExpression team = Expression.Property(opened, nameof(OpenedReport.Team));
+        MemberExpression project = Expression.Property(opened, nameof(OpenedReport.Project));
+        Expression onProjectOrPortfolio = Expression.Condition(IsSet(project), Expression.Invoke(FROM_PROJECT, project),
+            Expression.Invoke(FROM_PORTFOLIO, Expression.Property(opened, nameof(OpenedReport.Portfolio))));
+        return Expression.Lambda<Func<OpenedReport, ReportLink>>(Expression.Condition(IsSet(team), Expression.Invoke(FROM_TEAM, team), onProjectOrPortfolio), opened);
+    }
+
+    private static BinaryExpression IsSet(MemberExpression item) => Expression.NotEqual(item, Expression.Constant(null, item.Type));
 }

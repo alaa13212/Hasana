@@ -6,9 +6,6 @@ namespace Hasana.Application.Reports;
 /// </summary>
 public sealed record WorkReport(ReportDates Dates, CycleFigures Tasks, CycleFigures TasksBefore, ReviewFigures Reviews, ReviewFigures ReviewsBefore)
 {
-    /// <summary>The name of the team, project or portfolio; null for a person's own.</summary>
-    public string? Name { get; init; }
-
     /// <summary>How many tasks completed in the period are left out: those Hasana did not see given to a person first.</summary>
     public int LeftOut { get; init; }
 

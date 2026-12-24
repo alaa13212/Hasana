@@ -18,7 +18,7 @@ internal sealed class CycleTimeReader(HasanaDbContext db) : ICycleTimeReader
         for (long after = 0; ;)
         {
             List<CompletedTask> page = await PageAsync(work, after, cancellationToken);
-            foreach (TaskCourse course in (await CoursesAsync(page, cancellationToken)).Where(course => course.IsOwnWork && (work.TeamIds is null || course.WasWithAny(work.TeamIds))))
+            foreach (TaskCourse course in (await CoursesAsync(page, cancellationToken)).Where(course => course.IsOwnWork && work.Holds(course)))
             {
                 if (course.Measure(calendar, work.TeamIds) is { } time)
                     times.Add(time);

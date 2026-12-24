@@ -158,9 +158,9 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         if (!request.Includes(source.Kind))
             return SearchGroup<TResult>.Empty;
 
-        IQueryable<TRow> found = request.Terms.Count == 0 ? source.Rows : source.Rows.MatchingAll(row => row.SearchText, request.Terms);
+        IQueryable<TRow> found = source.Rows.NamedWith(request.Terms);
         int total = await found.CountAsync(cancellationToken);
-        List<TRow> shown = await found.AsNoTracking().OrderBy(row => row.Name).ThenBy(row => row.Id).Skip(request.Skip).Take(request.Take).ToListAsync(cancellationToken);
+        List<TRow> shown = await found.AsNoTracking().Skip(request.Skip).Take(request.Take).ToListAsync(cancellationToken);
         return new SearchGroup<TResult>(shown.Select(source.Show).ToList(), total);
     }
 }

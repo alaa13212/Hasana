@@ -11,8 +11,11 @@ public sealed record TaskCourse(CompletedTask Task, IReadOnlyList<TaskStep> Step
     /// <summary>The entries of the parent task's Activity history, oldest first; empty for a task with none.</summary>
     public IReadOnlyList<TaskStep> ParentSteps { get; init; } = [];
 
+    /// <summary>The id of the person who had the task when it was last completed; null for nobody.</summary>
+    public long? AssigneeId => AssigneeIn(Steps);
+
     /// <summary>Whether the task counts beside its parent: when completed, someone had it who did not have the parent, or nobody had the parent.</summary>
-    public bool IsOwnWork => AssigneeIn(ParentSteps) is not { } parentAssigneeId || (AssigneeIn(Steps) is { } assigneeId && assigneeId != parentAssigneeId);
+    public bool IsOwnWork => AssigneeIn(ParentSteps) is not { } parentAssigneeId || (AssigneeId is { } assigneeId && assigneeId != parentAssigneeId);
 
     /// <summary>
     ///     The task's Cycle time and Intake wait in <paramref name="calendar" />, only the parts in which it was with one of the teams with

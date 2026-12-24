@@ -48,7 +48,35 @@ public sealed class ReportListTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([new ReportLink(Project(_cast.ProjectId), "Spring release", "Art")], mona.PinnedProjects);
         Assert.Equal([new ReportLink(Portfolio(launches), "Launches", "Art")], mona.Portfolios);
         Assert.Empty(lina.PinnedProjects);
-        Assert.Equal((0, 0, 0, 0), (guest.Teams.Count, guest.PinnedProjects.Count, guest.Portfolios.Count, guest.Opened.Count));
+        Assert.Equal((0, 0, 0), (guest.Teams.Count, guest.PinnedProjects.Count, guest.Opened.Count));
+    }
+
+    [Fact]
+    public async Task A_guest_s_list_has_the_portfolios_they_may_read_of_the_teams_they_are_a_guest_of()
+    {
+        long launches = await PortfolioAsync(_cast.Lina, ("Launches", _cast.ArtId, ItemVisibility.Public));
+        await PortfolioAsync(_cast.Lina, ("Hidden", _cast.ArtId, ItemVisibility.Private));
+        await PortfolioAsync(_cast.Lina, ("Faces", _characters, ItemVisibility.Public));
+        await PortfolioAsync(_omar, ("Engines", _engineering, ItemVisibility.Public));
+
+        ReportList guest = await ListAsync(_guest);
+
+        Assert.Equal([new ReportLink(Portfolio(launches), "Launches", "Art")], guest.Portfolios);
+        Assert.Empty(guest.Teams);
+        await OpenAsync(_guest, Portfolio(launches));
+        Assert.Equal([Portfolio(launches)], (await ListAsync(_guest)).Opened.Select(report => report.Subject));
+    }
+
+    [Fact]
+    public async Task Of_more_items_with_one_name_than_the_box_answers_the_first_made_are_found()
+    {
+        List<long> projects = new();
+        for (int count = 0; count <= FindReportForm.MAX_COUNT; count++)
+            projects.Add(await _cast.Mona.CreateProjectAsync("Trailer", _cast.ArtId));
+
+        IReadOnlyList<ReportLink> found = await Lists(_cast.Mona).FindAsync(new FindReportForm { Text = "trailer" }, Ct);
+
+        Assert.Equal(projects.Take(FindReportForm.MAX_COUNT).Select(Project), found.Select(report => report.Subject));
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using Bunit;
+using Hasana.Application.Portfolios;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reports;
 using Hasana.Application.Teams;
@@ -22,7 +23,7 @@ public sealed class ReportPageTests : LocalisedContextBase
 
     private static readonly ReviewFigures REVIEWS = new() { Asked = 4, Late = 1 };
 
-    private static readonly WorkReport REPORT = new(DATES, TASKS, new CycleFigures(), REVIEWS, new ReviewFigures()) { Name = "Art", Points = [new ReportPoint(DATES, TASKS, REVIEWS)] };
+    private static readonly WorkReport REPORT = new(DATES, TASKS, new CycleFigures(), REVIEWS, new ReviewFigures()) { Points = [new ReportPoint(DATES, TASKS, REVIEWS)] };
 
     private readonly StubChangeFeed _feed = new();
 
@@ -111,6 +112,18 @@ public sealed class ReportPageTests : LocalisedContextBase
 
         page.WaitForAssertion(() => Assert.Equal(3, SentToTeams().Count));
         page.WaitForAssertion(() => Assert.Equal("الشخصيات", page.Find("h1").TextContent.Trim()));
+    }
+
+    [Fact]
+    public void Another_period_of_a_portfolio_s_Report_reads_the_portfolio_s_name_no_second_time()
+    {
+        UseLanguage("en");
+        IRenderedComponent<PortfolioReportPage> page = ShowPortfolio();
+
+        page.Find("#report-period").Change("0");
+
+        page.WaitForAssertion(() => Assert.Equal(2, Server.Sent<IReportService, ReportPeriodQuery>(service => service.GetPortfolioAsync(0, default!, default), 1).Count()));
+        Assert.Equal([DefaultServerAnswers.ROADMAP], Server.Sent<IPortfolioService, long>(service => service.GetPortfolioSummaryAsync(0, default)));
     }
 
     private IReadOnlyList<ReportPeriodQuery> SentToTeams() => Server.Sent<IReportService, ReportPeriodQuery>(service => service.GetTeamAsync(0, default!, default), 1).ToList();

@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Hasana.Domain;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
@@ -20,6 +21,10 @@ internal static class SearchExtensions
 
     /// <summary>The rows whose <paramref name="text" /> has every one of <paramref name="terms" />.</summary>
     public static IQueryable<T> MatchingAll<T>(this IQueryable<T> rows, Expression<Func<T, string>> text, IReadOnlyList<SearchTerm> terms) => rows.Where(MatchesAll(text, terms));
+
+    /// <summary>The rows whose search text has every one of <paramref name="terms" />, by name; with no terms, all of them.</summary>
+    public static IQueryable<T> NamedWith<T>(this IQueryable<T> rows, IReadOnlyList<SearchTerm> terms) where T : class, INamed, ISearchable =>
+        (terms.Count == 0 ? rows : rows.MatchingAll(row => row.SearchText, terms)).OrderBy(row => row.Name).ThenBy(row => row.Id);
 
     /// <summary>The tasks the <paramref name="scope" /> may read whose name has every word of <paramref name="text" />; with no words, all of them.</summary>
     public static IQueryable<TaskItem> ReadableNamed(this IQueryable<TaskItem> tasks, ReadScope scope, string text)

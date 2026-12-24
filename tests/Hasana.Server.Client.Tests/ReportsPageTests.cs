@@ -43,6 +43,7 @@ public sealed class ReportsPageTests : LocalisedContextBase
 
         Assert.Equal(title, page.Find("h1").TextContent.Trim());
         Assert.Equal((mine, "/reports/me", "my-report"), (page.Find("#my-report").TextContent, page.Find("#my-report").GetAttribute("href"), page.FindAll(".row-link")[0].Id));
+        Assert.Equal(mine, page.FindAll("ul.list")[0].GetAttribute("aria-label"));
         Assert.Equal(sections, page.FindAll("section").Select(section => string.Join('|',
         [
             section.QuerySelector("h2")!.TextContent,

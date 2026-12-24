@@ -46,7 +46,8 @@ else
 
     protected override async Task<WorkReport> ReadReportAsync(ReportPeriodQuery query, CancellationToken cancellationToken)
     {
-        _portfolio = await PortfolioService.GetPortfolioSummaryAsync(PortfolioId, cancellationToken);
+        if (_portfolio?.Id != PortfolioId)
+            _portfolio = await PortfolioService.GetPortfolioSummaryAsync(PortfolioId, cancellationToken);
         return await Reports.GetPortfolioAsync(PortfolioId, query, cancellationToken);
     }
 }
