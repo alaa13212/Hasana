@@ -1,11 +1,19 @@
+using System.Text.Json.Serialization;
+
 namespace Hasana.Application.MyWork;
 
-/// <summary>
-///     A person's My Tasks: what is their move, in the order they keep it, split into the tasks outside their own sections and those
-///     sections in order; what waits on others; and what they completed this week.
-/// </summary>
-public sealed record MyTasks(
-    IReadOnlyList<MyTaskRow> YourMove,
-    IReadOnlyList<MyTaskRow> WaitingOnOthers,
-    IReadOnlyList<MyTaskRow> CompletedThisWeek,
-    IReadOnlyList<MyTaskSectionView>? Sections = null);
+/// <summary>A person's My Tasks in the order they keep them: Recently assigned first, then their own sections.</summary>
+public sealed record MyTasks(IReadOnlyList<MyTaskGroup> Groups)
+{
+    /// <summary>The tasks of every group that are the person's move, in order.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<MyTaskRow> YourMove => Groups.SelectMany(group => group.YourMove).ToList();
+
+    /// <summary>The tasks of every group that wait on others, in order.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<MyTaskRow> WaitingOnOthers => Groups.SelectMany(group => group.WaitingOnOthers).ToList();
+
+    /// <summary>The tasks of every group completed in the last 7 days, in order.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<MyTaskRow> CompletedThisWeek => Groups.SelectMany(group => group.CompletedThisWeek).ToList();
+}

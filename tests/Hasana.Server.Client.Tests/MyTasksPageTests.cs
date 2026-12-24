@@ -1,11 +1,14 @@
+using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
+using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -21,14 +24,19 @@ public sealed class MyTasksPageTests : LocalisedContextBase
 
     private static readonly DateOnly DUE = new(2026, 12, 10);
 
-    private static readonly MyTasks MINE = new(
+    private static readonly MyTaskGroup RECENT = new(null, null,
         [
             new MyTaskRow(new TaskRow(11, "Rig the cape", WorkStatus.ToDo, 0), null, true, true),
             new MyTaskRow(new TaskRow(12, "Judge the walk", WorkStatus.InProgress, 0), null, false) { Owed = [new OwedOfKind(OwedKind.Review, 1, DUE), new OwedOfKind(OwedKind.Decision, 2, DUE.AddDays(4))] },
             new MyTaskRow(new TaskRow(13, "Pick a palette", WorkStatus.ToDo, 0), null, true),
         ],
-        [new MyTaskRow(new TaskRow(21, "Wait for sound", WorkStatus.InProgress, 0), null, true)],
-        [new MyTaskRow(new TaskRow(31, "Block the shot", WorkStatus.Done, 0), null, true)]);
+        [new MyTaskRow(new TaskRow(21, "Wait for sound", WorkStatus.InProgress, 0), null, true) { WaitsOn = [new WaitedOn("Sara Nasser"), new WaitedOn(null)] }],
+        [new MyTaskRow(new TaskRow(31, "Block the shot", WorkStatus.Done, 0), null, true)],
+        []);
+
+    private static readonly MyTaskGroup LATER = MyTaskLists.Group(new MyTaskRow(new TaskRow(14, "Light the set", WorkStatus.ToDo, 0), null, true)) with { SectionId = 5, Name = "Later" };
+
+    private static readonly MyTasks MINE = new([RECENT]);
 
     private readonly StubBrowserDragging _dragging = new();
     private readonly StubBrowserStorage _storage = new();
@@ -45,28 +53,50 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "My tasks", "Your move", "Waiting on others", "Completed this week", "Back to you")]
-    [InlineData("ar", "مهامي", "دورك", "بانتظار الآخرين", "المكتمل هذا الأسبوع", "عادت إليك")]
-    public void My_tasks_groups_by_who_must_act_with_waiting_folded(string code, string title, string yourMove, string waiting, string completed, string back)
+    [InlineData("en", "Recently assigned", "Waiting on others", "Completed this week", "Back to you", "Waiting on Sara Nasser, Private task")]
+    [InlineData("ar", "المسندة حديثًا", "بانتظار الآخرين", "المكتمل هذا الأسبوع", "عادت إليك", "بانتظار Sara Nasser، مهمة خاصة")]
+    public void Each_group_shows_what_is_ones_move_and_folds_away_what_waits_and_what_is_completed(string code, string recent, string waiting, string completed, string back, string waitsOn)
     {
         UseLanguage(code);
+        AnswerMine(RECENT, LATER);
 
         IRenderedComponent<MyTasksPage> page = Show();
 
-        Assert.Equal(title, page.Find("h1").TextContent.Trim());
-        Assert.Equal(yourMove, page.Find("#your-move h2").TextContent.Trim());
-        Assert.Equal(waiting, page.Find("#waiting-on-others h2").TextContent.Trim());
-        Assert.Equal("1", page.Find("#waiting-on-others .section-count").TextContent);
-        Assert.Equal("false", page.Find("#waiting-on-others-fold").GetAttribute("aria-expanded"));
-        Assert.True(page.Find("div:has(> #waiting-tasks)").HasAttribute("hidden"));
-        Assert.Equal(completed, page.Find("#completed-this-week h2").TextContent.Trim());
-        Assert.Equal(["my-task-11", "my-task-12", "my-task-13"], page.FindAll("#your-move-tasks > li").Select(item => item.Id));
-        Assert.Equal(["my-task-21"], page.FindAll("#waiting-tasks > li").Select(item => item.Id));
-        Assert.Equal(["my-task-31"], page.FindAll("#completed-tasks > li").Select(item => item.Id));
+        Assert.Equal(["my-recently-assigned", "my-section-5"], page.FindAll(".task-section").Select(section => section.Id));
+        Assert.Equal((recent, "3"), (page.Find("#my-recently-assigned h2").TextContent.Trim(), page.Find("#my-recently-assigned .section-heading .section-count").TextContent));
+        Assert.Equal(["my-task-11", "my-task-12", "my-task-13"], page.FindAll("#my-recently-assigned-tasks > li").Select(item => item.Id));
+        Assert.Equal(["my-task-14"], page.FindAll("#my-section-5-tasks > li").Select(item => item.Id));
+        Assert.Equal([(waiting, "1"), (completed, "1")], page.FindAll(".my-task-fold-button").Select(fold => (fold.Children[1].TextContent, fold.Children[2].TextContent)));
+        Assert.All(page.FindAll(".my-task-fold-button"), fold => Assert.Equal("false", fold.GetAttribute("aria-expanded")));
+        Assert.Empty(page.FindAll("#my-task-21, #my-task-31"));
         Assert.Equal(back, page.Find("#my-task-11 .back-mark").TextContent);
         Assert.Single(page.FindAll(".back-mark"));
+
+        AnswerMine(RECENT with { OpenFolds = [MyTaskFoldKind.WaitingOnOthers, MyTaskFoldKind.CompletedThisWeek] }, LATER);
+        page.Find("#waiting-recently-assigned-fold").Click();
+
+        Assert.Equal(["my-task-21"], page.FindAll("#waiting-recently-assigned-tasks > li").Select(item => item.Id));
+        Assert.Equal(["my-task-31"], page.FindAll("#completed-recently-assigned-tasks > li").Select(item => item.Id));
+        Assert.Equal(waitsOn, PlainText(page.Find("#my-task-21 .waits-on")));
+        Assert.Empty(page.FindAll("#my-task-21 [data-drag-handle], #my-task-31 [data-drag-handle]"));
         AssertFitsAPhone(page);
     }
+
+    [Fact]
+    public void A_fold_opened_is_kept_by_the_server_and_opens_the_next_time()
+    {
+        UseLanguage("en");
+        AnswerMine(RECENT with { OpenFolds = [MyTaskFoldKind.CompletedThisWeek] }, LATER with { WaitingOnOthers = RECENT.WaitingOnOthers });
+
+        IRenderedComponent<MyTasksPage> page = Show();
+        Assert.Equal("true", page.Find("#completed-recently-assigned-fold").GetAttribute("aria-expanded"));
+        page.Find("#completed-recently-assigned-fold").Click();
+        page.Find("#waiting-section-5-fold").Click();
+
+        Assert.Equal([(null, MyTaskFoldKind.CompletedThisWeek, false), ((long?)5, MyTaskFoldKind.WaitingOnOthers, true)],
+            Server.Sent<IMyWorkService, FoldMyTasksForm>(service => service.SetFoldAsync(default!, default)).Select(form => (form.SectionId, form.Fold, form.IsOpen)));
+    }
+
 
     [Theory]
     [InlineData("en", "", "#my-task-12", "Review due 10 Dec", "2 · Answer by 14 Dec", "2 decisions you owe")]
@@ -94,7 +124,7 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default),
-            MINE with { YourMove = [MINE.YourMove[0] with { ProjectId = 1, ProjectName = "Spring release" }, MINE.YourMove[1]] });
+            new MyTasks([RECENT with { YourMove = [RECENT.YourMove[0] with { ProjectId = 1, ProjectName = "Spring release" }, RECENT.YourMove[1]] }]));
 
         IRenderedComponent<MyTasksPage> page = Show();
 
@@ -103,48 +133,79 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         Assert.Empty(page.Find("#my-task-12 .task-cell-lead").TextContent.Trim());
     }
 
-    [Fact]
-    public void A_group_unfolded_or_folded_stays_so_the_next_time_the_page_opens()
+    [Theory]
+    [InlineData("en", "Back to you")]
+    [InlineData("ar", "عادت إليك")]
+    public void A_folded_group_stays_so_and_its_heading_still_tells_of_a_task_that_came_back(string code, string back)
     {
-        UseLanguage("en");
+        UseLanguage(code);
+        AnswerMine(RECENT, LATER);
         IRenderedComponent<MyTasksPage> page = Show();
+        Assert.Empty(page.FindAll(".section-heading .back-mark"));
 
-        page.Find("#waiting-on-others-fold").Click();
-        page.Find("#your-move-fold").Click();
+        page.Find("#my-recently-assigned-fold").Click();
+        page.Find("#my-section-5-fold").Click();
 
         Assert.All([page, Show()], shown =>
         {
-            Assert.False(shown.Find("div:has(> #waiting-tasks)").HasAttribute("hidden"));
-            Assert.True(shown.Find("div:has(> #your-move-tasks)").HasAttribute("hidden"));
+            Assert.True(shown.Find("div:has(> #my-recently-assigned-tasks)").HasAttribute("hidden"));
+            Assert.Equal(back, shown.Find("#my-recently-assigned .section-heading .back-mark").TextContent);
+            Assert.Empty(shown.FindAll("#my-section-5 .section-heading .back-mark"));
         });
     }
 
+
     [Theory]
-    [MemberData(nameof(LANGUAGES))]
-    public void Empty_groups_say_so(string code)
+    [InlineData("en", "Nothing is your move.", "Drag tasks here to keep them in this section")]
+    [InlineData("ar", "لا شيء بانتظارك.", "اسحب المهام إلى هنا لتبقى في هذا القسم")]
+    public void A_group_with_no_move_says_so_and_shows_no_empty_fold(string code, string nothing, string dropHere)
     {
         UseLanguage(code);
-        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([], [], []));
+        AnswerMine(MyTaskLists.Group(), LATER with { YourMove = [] });
 
         IRenderedComponent<MyTasksPage> page = Show();
 
-        Assert.Equal(2, page.FindAll("p.text-muted").Count);
-        Assert.Single(page.FindAll("#your-move-tasks > li.list-empty"));
+        Assert.Equal(nothing, page.Find("#my-recently-assigned-tasks > li.list-empty").TextContent.Trim());
+        Assert.Equal(dropHere, page.Find("#my-section-5-tasks > li.list-empty").TextContent.Trim());
+        Assert.Empty(page.FindAll(".my-task-fold"));
         Assert.True(_dragging.IsDragging);
+    }
+
+
+    [Theory]
+    [InlineData("en", "Nothing here is your move.")]
+    [InlineData("ar", "لا شيء هنا بانتظارك.")]
+    public void An_empty_Recently_assigned_does_not_say_that_nothing_is_ones_move_while_a_section_holds_some(string code, string nothingHere)
+    {
+        UseLanguage(code);
+        AnswerMine(MyTaskLists.Group(), LATER);
+
+        Assert.Equal(nothingHere, Show().Find("#my-recently-assigned-tasks > li.list-empty").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("en", true, "No task here that is your move matches the filter.")]
+    [InlineData("ar", true, "لا مهمة هنا بانتظارك تطابق عامل التصفية.")]
+    [InlineData("en", false, "No task that is your move matches the filter.")]
+    [InlineData("ar", false, "لا مهمة بانتظارك تطابق عامل التصفية.")]
+    public void A_filtered_group_with_only_folds_tells_whether_a_task_elsewhere_matches(string code, bool isElsewhere, string empty)
+    {
+        UseLanguage(code);
+        AnswerMine(RECENT with { YourMove = [] }, isElsewhere ? LATER : LATER with { YourMove = [] });
+        Navigation.NavigateTo(MyTasksPage.ROUTE.WithFilter(FilterAddress.Write(ReadyFilters.Of(ReadyFilter.Late))));
+
+        Assert.Equal(empty, Show().Find("#my-recently-assigned-tasks").TextContent.Trim());
     }
 
     [Fact]
     public async Task Dragging_a_task_into_a_section_of_ones_own_sends_the_section_and_the_task_it_goes_before()
     {
         UseLanguage("en");
-        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MINE with
-        {
-            Sections = [new MyTaskSectionView(5, "Later", [new MyTaskRow(new TaskRow(14, "Light the set", WorkStatus.ToDo, 0), null, true)])],
-        });
+        AnswerMine(RECENT, LATER);
         IRenderedComponent<MyTasksPage> page = Show();
 
         Assert.Equal("Later", page.Find("#my-section-5 h2").TextContent.Trim());
-        Assert.Equal("5", page.Find("#my-section-tasks-5").GetAttribute("data-section-id"));
+        Assert.Equal("5", page.Find("#my-section-5-tasks").GetAttribute("data-section-id"));
         await page.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(11, 5, 1)));
         await page.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(13, 5, 2)));
 
@@ -156,10 +217,10 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     public void An_empty_section_of_ones_own_still_takes_dropped_tasks_and_can_be_removed()
     {
         UseLanguage("en");
-        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MINE with { Sections = [new MyTaskSectionView(5, "Later", [])] });
+        AnswerMine(RECENT, LATER with { YourMove = [] });
         IRenderedComponent<MyTasksPage> page = Show();
 
-        Assert.Equal("Drag tasks here to keep them in this section", page.Find("#my-section-tasks-5 > li.list-empty").TextContent.Trim());
+        Assert.Equal("5", page.Find("#my-section-5-tasks").GetAttribute("data-section-id"));
         page.Find("#my-section-remove-5").Click();
 
         Assert.Equal([5L], Server.Sent<IMyWorkService, long>(service => service.RemoveSectionAsync(default, default)));
@@ -177,18 +238,27 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         Assert.Equal(["Next sprint"], Server.Sent<IMyWorkService, NewMyTaskSectionForm>(service => service.AddSectionAsync(default!, default)).Select(form => form.Name));
     }
 
-    [Fact]
-    public void The_board_shows_a_column_per_group_and_only_ones_own_groups_take_drops()
+    [Theory]
+    [InlineData("en", "Recently assigned", "Waiting on Sara Nasser, Private task")]
+    [InlineData("ar", "المسندة حديثًا", "بانتظار Sara Nasser، مهمة خاصة")]
+    public void The_board_shows_a_column_per_group_that_takes_drops_above_its_folds(string code, string recent, string waitsOn)
     {
-        UseLanguage("en");
-        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MINE with { Sections = [new MyTaskSectionView(5, "Later", [])] });
+        UseLanguage(code);
+        AnswerMine(RECENT with { OpenFolds = [MyTaskFoldKind.WaitingOnOthers] }, LATER with { YourMove = [] });
         Navigation.NavigateTo("/my-tasks?view=board");
         IRenderedComponent<MyTasksPage> page = Show();
 
-        Assert.Equal(["my-column-your-move", "my-column-section-5", "my-column-waiting", "my-column-completed"], page.FindAll(".board-column").Select(column => column.Id));
-        Assert.Equal(["my-column-cards-your-move", "my-column-cards-section-5"], page.FindAll("[data-drop-list]").Select(list => list.Id));
-        Assert.Equal(["my-card-11", "my-card-12", "my-card-13"], page.FindAll("#my-column-cards-your-move > article").Select(card => card.Id));
+        Assert.Equal(["my-column-recently-assigned", "my-column-section-5"], page.FindAll(".board-column").Select(column => column.Id));
+        Assert.Equal([$"{recent}3", "Later0"], page.FindAll(".board-column .section-title").Select(PlainText));
+        Assert.Equal(["my-column-cards-recently-assigned", "my-column-cards-section-5"], page.FindAll("[data-drop-list]").Select(list => list.Id));
+        Assert.Equal(["my-card-11", "my-card-12", "my-card-13"], page.FindAll("#my-column-cards-recently-assigned > article").Select(card => card.Id));
+        Assert.Single(page.FindAll("#my-card-11 .back-mark"));
+        Assert.Equal(waitsOn, PlainText(page.Find("#my-column-waiting-recently-assigned #my-card-21 .waits-on")));
+        Assert.False(page.Find("#my-card-21").HasAttribute("data-drag-id"));
+        Assert.Equal("false", page.Find("#my-column-completed-recently-assigned-fold").GetAttribute("aria-expanded"));
+        AssertFitsAPhone(page);
     }
+
 
     [Fact]
     public void Opening_a_card_keeps_the_board()
@@ -258,12 +328,16 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<MyTasksPage> page = Show();
-        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([], [], []));
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MyTaskLists.Of());
 
         await page.InvokeAsync(() => ((StubChangeFeed)Services.GetRequiredService<IChangeFeed>()).RaiseAsync(new LiveItem(LiveItemKind.MyWork, ME)));
 
-        page.WaitForAssertion(() => Assert.Empty(page.FindAll("#your-move-tasks > li[data-drag-id]")));
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll("#my-recently-assigned-tasks > li[data-drag-id]")));
     }
+
+    private static string PlainText(IElement element) => element.TextContent.Replace("\u2068", string.Empty, StringComparison.Ordinal).Replace("\u2069", string.Empty, StringComparison.Ordinal).Trim();
+
+    private void AnswerMine(params MyTaskGroup[] groups) => Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks(groups));
 
     private IRenderedComponent<MyTasksPage> Show() => RenderSignedIn<MyTasksPage>(new SignedInPerson(ME, "Huda", IsWorkspaceAdmin: false));
 }

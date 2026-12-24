@@ -35,7 +35,7 @@ internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workl
     public Task<AgentPage<AgentTaskRow>> ListTasksAsync(AgentTaskListRequest list, CancellationToken cancellationToken) => reader.ListTasksAsync(list, cancellationToken);
 
     [McpServerTool(Name = "list_my_tasks", Title = "List my tasks", ReadOnly = true, UseStructuredContent = true)]
-    [Description("The tasks of the person you act for: those that are their move, those waiting on others and those they completed this week, as the group of each row. " +
+    [Description("The tasks of the person you act for: those that are their move, those waiting on others and those they completed this week, as the part of each row, whose section is the person's own My Tasks section it sits in or Recently assigned; no tool moves a task between them. " +
                  "An optional query of typed operators narrows them. 50 at a time, with a cursor for the next page.")]
     public Task<AgentPage<AgentTaskRow>> ListMyTasksAsync(AgentMyTasksRequest mine, CancellationToken cancellationToken) => reader.ListMyTasksAsync(mine, cancellationToken);
 

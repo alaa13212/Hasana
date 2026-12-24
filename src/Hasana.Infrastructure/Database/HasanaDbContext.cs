@@ -145,6 +145,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<MyTaskSection> MyTaskSections => Set<MyTaskSection>();
 
+    public DbSet<MyTaskFold> MyTaskFolds => Set<MyTaskFold>();
+
     public DbSet<SavedSearch> SavedSearches => Set<SavedSearch>();
 
     public DbSet<SubtaskSection> SubtaskSections => Set<SubtaskSection>();

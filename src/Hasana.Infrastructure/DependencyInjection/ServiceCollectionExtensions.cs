@@ -113,7 +113,8 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<HasanaDbContext>((provider, options) => HasanaDatabase.Configure(options,
                 configuration.GetConnectionString(CONNECTION_STRING_NAME)
                 ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}."))
-            .AddInterceptors(DepartureInterceptor.Create(provider), ChangePublishingInterceptor.Create(provider), AccessRequestSettlingInterceptor.Create(provider)));
+            .AddInterceptors(DepartureInterceptor.Create(provider), ChangePublishingInterceptor.Create(provider), AccessRequestSettlingInterceptor.Create(provider),
+                MyTaskLeavingInterceptor.Create(provider)));
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IJobQueue, JobQueue>();
@@ -263,6 +264,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IMarkdownText, MarkdownText>();
         services.AddJob<SnoozeEnd, SnoozeEndHandler>();
         services.AddScoped<IMyTaskPlaces, MyTaskPlaces>();
+        services.AddScoped<IMyTaskLeavings, MyTaskLeavings>();
+        services.AddScoped<IMyTaskWaits, MyTaskWaits>();
         services.AddScoped<IOwedAnswers, OwedAnswers>();
         services.AddScoped<IMyWorkService, MyWorkService>();
         services.AddScoped<IComputedFilters, ComputedFilters>();

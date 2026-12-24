@@ -3765,11 +3765,8 @@
   <data name="NothingYourMove" xml:space="preserve">
     <value>Nothing is your move.</value>
   </data>
-  <data name="NothingWaiting" xml:space="preserve">
-    <value>Nothing waits on others.</value>
-  </data>
-  <data name="NothingCompletedThisWeek" xml:space="preserve">
-    <value>Nothing completed in the last 7 days.</value>
+  <data name="NothingYourMoveHere" xml:space="preserve">
+    <value>Nothing here is your move.</value>
   </data>
   <data name="BackToYou" xml:space="preserve">
     <value>Back to you</value>
@@ -6665,5 +6662,17 @@
   </data>
   <data name="ShowOnTimeline" xml:space="preserve">
     <value>Show {0} on the timeline</value>
+  </data>
+  <data name="RecentlyAssigned" xml:space="preserve">
+    <value>Recently assigned</value>
+  </data>
+  <data name="WaitingOnNames" xml:space="preserve">
+    <value>Waiting on {0}</value>
+  </data>
+  <data name="NoMoveMatchesFilter" xml:space="preserve">
+    <value>No task that is your move matches the filter.</value>
+  </data>
+  <data name="NoMoveHereMatchesFilter" xml:space="preserve">
+    <value>No task here that is your move matches the filter.</value>
   </data>
 </root>

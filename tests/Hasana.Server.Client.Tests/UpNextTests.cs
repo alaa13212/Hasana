@@ -56,6 +56,19 @@ public sealed class UpNextTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Tasks_with_no_date_follow_the_order_of_My_Tasks_across_its_groups()
+    {
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks(
+        [
+            MyTaskLists.Group(Assigned(14, null), Assigned(11, null)),
+            MyTaskLists.Group(Assigned(13, null)) with { SectionId = 5, Name = "Later" },
+            MyTaskLists.Group(Assigned(12, null)) with { SectionId = 6, Name = "Someday" },
+        ]));
+
+        Assert.Equal(["next-task-14", "next-task-11", "next-task-13", "next-task-12"], RowIds(Render<Home>()));
+    }
+
+    [Fact]
     public void A_task_s_range_is_written_as_in_other_rows_and_a_paused_one_shows_no_dates()
     {
         MyTaskRow ranged = Assigned(13, TODAY.AddDays(20));
@@ -261,5 +274,5 @@ public sealed class UpNextTests : LocalisedContextBase
         new TodayView([], owed.Select(ofKind => new TodayAnswer(new OwedOnTask(id, $"Task {id}", ofKind), false)).ToList(), [], []));
 
     private void AnswerMine(params MyTaskRow[] rows) =>
-        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks(rows, [], []));
+        Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MyTaskLists.Of(rows));
 }

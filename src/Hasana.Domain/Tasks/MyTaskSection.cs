@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Tasks;
 
-/// <summary>A section a person adds to Your move on their own My Tasks to sort their work; nobody else sees it.</summary>
+/// <summary>A group a person makes on their own My Tasks to sort their work; nobody else sees it.</summary>
 [Index(nameof(PersonId), nameof(Position))]
 public sealed class MyTaskSection : IPositioned
 {

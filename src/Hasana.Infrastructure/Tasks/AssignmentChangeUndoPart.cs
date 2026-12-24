@@ -4,6 +4,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.MyWork;
 using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,6 +14,7 @@ internal sealed class AssignmentChangeUndoPart(
     HasanaDbContext db,
     ITaskAccess tasks,
     INoticeProducer notices,
+    IMyTaskPlaces places,
     IChangeActor actor) : ITaskUndoPart
 {
     private static readonly ActivityKind[] ASSIGNMENT_ACTIVITIES =
@@ -55,6 +57,7 @@ internal sealed class AssignmentChangeUndoPart(
         if (change.ActivityIds.Length > 0)
             db.TaskActivities.RemoveRange(await db.TaskActivities.Where(entry => change.ActivityIds.Contains(entry.Id)).ToListAsync(cancellationToken));
 
+        await places.GiveSectionsBackAsync(change, cancellationToken);
         db.AssignmentChanges.Remove(change);
     }
 
