@@ -132,6 +132,17 @@ public sealed class InboxItem
     /// <summary>The Decision rounds the item is about.</summary>
     public List<InboxItemDecisionRound> DecisionRounds { get; set; } = new();
 
+    /// <summary>What the recipient chooses for a Notice channel to send it by.</summary>
+    public NoticeTopic Topic => NoticeFacts.Of(Kind).IsMention ? NoticeTopic.Mentions : Queue switch
+    {
+        InboxQueue.AssignedToMe => NoticeTopic.AssignedToMe,
+        InboxQueue.TeamIntake => NoticeTopic.TeamIntake,
+        InboxQueue.ReviewsForMe => NoticeTopic.ReviewsForMe,
+        InboxQueue.WaitingOnOthers => NoticeTopic.WaitingOnOthers,
+        InboxQueue.Activity => NoticeTopic.RestOfActivity,
+        _ => throw new InvalidOperationException($"No notice topic for the queue {Queue}."),
+    };
+
     /// <summary>Whether the recipient has not yet seen the item.</summary>
     public bool IsNew => SeenAt is null;
 

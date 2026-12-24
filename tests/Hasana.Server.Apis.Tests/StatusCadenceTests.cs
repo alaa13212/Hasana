@@ -218,18 +218,22 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
-    public async Task The_reminder_waits_for_eight_in_the_morning_of_the_due_day_in_the_organisation_s_time_zone_while_the_late_mark_does_not()
+    public async Task The_reminder_comes_as_the_due_day_starts_in_the_organisation_s_time_zone_and_no_longer_waits_once_an_update_is_posted()
     {
-        await CheckAtAsync(FIRST_DUE.AddDays(-1), new TimeOnly(21, 0));
-        await CheckAtAsync(FIRST_DUE, new TimeOnly(4, 59));
+        await CheckAtAsync(FIRST_DUE.AddDays(-1), new TimeOnly(20, 59));
         Assert.Empty(await RemindersAsync(_cast.Mona));
 
-        await CheckAtAsync(FIRST_DUE, new TimeOnly(5, 0));
-        Assert.Equal(_cast.ProjectId, Assert.Single(await RemindersAsync(_cast.Mona)).ProjectId);
+        await CheckAtAsync(FIRST_DUE.AddDays(-1), new TimeOnly(21, 0));
+        InboxItemView reminder = Assert.Single(await RemindersAsync(_cast.Mona));
+        Assert.Equal((_cast.ProjectId, false), (reminder.ProjectId, reminder.Standing.IsSettled));
 
-        await CheckAtAsync(FIRST_DUE.AddDays(1), new TimeOnly(0, 0));
+        await CheckAtAsync(FIRST_DUE, new TimeOnly(21, 0));
         Assert.Single(await ActivityAsync(_cast.Sami));
         Assert.True((await Updates(_cast.Mona).GetStatusUpdatesAsync(_cast.ProjectId, Ct)).IsStatusLate);
+        Assert.False(Assert.Single(await RemindersAsync(_cast.Mona)).Standing.IsSettled);
+
+        await PostAsync(StatusUpdateValue.OnTrack);
+        Assert.True(Assert.Single(await RemindersAsync(_cast.Mona)).Standing.IsSettled);
     }
 
     [Fact]

@@ -38,6 +38,9 @@ internal sealed class OrganisationSettingsService(
         db.OrganisationSettingChanges.AddRange(changes);
 
         await db.SaveChangesAsync(cancellationToken);
+        if (!organisation.IsPushOn)
+            await db.NoticeDeliveries.ExecuteDeleteAsync(cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
     }
 

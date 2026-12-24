@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Push;
 
-/// <summary>A notice on its way to one Push device, gone once it is sent or dropped.</summary>
+/// <summary>A notice on its way to one Push device, alone or in one message with others about its task; gone once it is sent or dropped.</summary>
 [Index(nameof(DueAt))]
 [Index(nameof(PushDeviceId))]
 public sealed class NoticeDelivery
@@ -25,6 +25,12 @@ public sealed class NoticeDelivery
 
     /// <summary>When the delivery is next tried.</summary>
     public DateTimeOffset DueAt { get; set; }
+
+    /// <summary>Until when a process that is sending the delivery keeps it from others; null while none is.</summary>
+    public DateTimeOffset? TakenUntil { get; set; }
+
+    /// <summary>Whether it also waits for the Reminder hour of the day its item was made.</summary>
+    public bool ShouldWaitForReminderHour { get; set; }
 
     /// <summary>How many times the push service had trouble with the delivery.</summary>
     public int Failures { get; set; }

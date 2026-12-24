@@ -1,5 +1,6 @@
 using Hasana.Domain.Push;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -10,77 +11,144 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, IPushMessages message
     /// <summary>How many deliveries are read at a time.</summary>
     private const int BATCH_SIZE = 64;
 
+    /// <summary>The most deliveries one message stands for, whose ids its address carries within what a push service takes.</summary>
+    private const int MAX_JOINED = 50;
+
     /// <summary>How long a delivery being sent is kept from other processes.</summary>
     private static readonly TimeSpan LEASE = TimeSpan.FromMinutes(2);
 
     public async Task<IReadOnlyList<long>> ReadDueAsync(CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();
-        return await db.NoticeDeliveries.Where(delivery => delivery.DueAt <= now).OrderBy(delivery => delivery.DueAt).ThenBy(delivery => delivery.Id)
+        return await (await ReadyAsync(cancellationToken)).Where(delivery => delivery.DueAt <= now).OrderBy(delivery => delivery.DueAt).ThenBy(delivery => delivery.Id)
             .Take(BATCH_SIZE).Select(delivery => delivery.Id).ToListAsync(cancellationToken);
     }
 
     public async Task SendAsync(long deliveryId, CancellationToken cancellationToken)
     {
-        DateTimeOffset now = clock.GetUtcNow();
-        DateTimeOffset leasedUntil = now + LEASE;
-        if (await db.NoticeDeliveries.Where(due => due.Id == deliveryId && due.DueAt <= now).ExecuteUpdateAsync(set => set.SetProperty(due => due.DueAt, leasedUntil), cancellationToken) == 0)
+        IReadOnlyList<NoticeDelivery> taken = await TakeAsync(deliveryId, cancellationToken);
+        if (taken.Count == 0)
             return;
 
-        NoticeDelivery? delivery = await db.NoticeDeliveries.AsNoTracking().SingleOrDefaultAsync(taken => taken.Id == deliveryId, cancellationToken);
-        if (delivery is null)
+        long deviceId = taken[0].PushDeviceId;
+        PushDevice? device = await db.PushDevices.AsNoTracking()
+            .SingleOrDefaultAsync(target => target.Id == deviceId && target.Address != null && db.Organisations.Any(organisation => organisation.IsPushOn), cancellationToken);
+        PushOutcome outcome = device is null ? new PushOutcome(PushResult.Refused) : await TrySendAsync(taken, device, cancellationToken);
+        if (outcome.Result == PushResult.Trouble)
+        {
+            await PostponeAsync(taken, outcome, cancellationToken);
             return;
-
-        PushDevice? device = await db.PushDevices.AsNoTracking().SingleOrDefaultAsync(target => target.Id == delivery.PushDeviceId && target.Address != null, cancellationToken);
-        PushOutcome outcome = device is null ? new PushOutcome(PushResult.Refused) : await TrySendAsync(delivery, device, cancellationToken);
-        if (outcome.Result == PushResult.Trouble && await TryPostponeAsync(delivery, outcome, cancellationToken))
-            return;
+        }
 
         if (outcome.Result == PushResult.Gone)
             await ForgetAddressAsync(device!, cancellationToken);
 
-        await db.NoticeDeliveries.Where(done => done.Id == deliveryId).ExecuteDeleteAsync(cancellationToken);
+        await DeleteAsync(taken, cancellationToken);
     }
 
-    private async Task<PushOutcome> TrySendAsync(NoticeDelivery delivery, PushDevice device, CancellationToken cancellationToken)
+    /// <summary>The deliveries no process is sending that wait for no Reminder hour, due or not.</summary>
+    private async Task<IQueryable<NoticeDelivery>> ReadyAsync(CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        DateTimeOffset? heldFrom = await FindHeldFromAsync(cancellationToken);
+        return db.NoticeDeliveries.Where(delivery => (delivery.TakenUntil == null || delivery.TakenUntil <= now)
+                                                     && (!delivery.ShouldWaitForReminderHour || heldFrom == null || delivery.InboxItem.CreatedAt < heldFrom));
+    }
+
+    /// <summary>The start of today while its Reminder hour is still to come; null once it came.</summary>
+    private async Task<DateTimeOffset?> FindHeldFromAsync(CancellationToken cancellationToken)
+    {
+        if (await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar)
+            return null;
+
+        int hour = await db.Organisations.Select(organisation => organisation.ReminderHour).SingleAsync(cancellationToken);
+        return calendar.TimeOfDay.Hour < hour ? calendar.StartOf(calendar.Today) : null;
+    }
+
+    /// <summary>Keeps the delivery with <paramref name="deliveryId" />, first, and those to its device about its task that are ready beside it from other processes; none when it is no longer due.</summary>
+    private async Task<IReadOnlyList<NoticeDelivery>> TakeAsync(long deliveryId, CancellationToken cancellationToken)
+    {
+        var due = await db.NoticeDeliveries.Where(delivery => delivery.Id == deliveryId).Select(delivery => new { delivery.PushDeviceId, delivery.InboxItem.TaskId }).SingleOrDefaultAsync(cancellationToken);
+        if (due is null)
+            return [];
+
+        List<NoticeDelivery> taken = [];
+        await db.ChangeHoldingAsync($"SELECT 1 FROM push_devices WHERE id = {due.PushDeviceId} FOR NO KEY UPDATE", async () =>
+        {
+            DateTimeOffset now = clock.GetUtcNow();
+            IQueryable<NoticeDelivery> ready = await ReadyAsync(cancellationToken);
+            taken = await ready.AsNoTracking()
+                .Where(delivery => delivery.Id == deliveryId && delivery.DueAt <= now
+                                   || delivery.Id != deliveryId && due.TaskId != null && delivery.PushDeviceId == due.PushDeviceId && delivery.InboxItem.TaskId == due.TaskId)
+                .OrderBy(delivery => delivery.Id != deliveryId).ThenBy(delivery => delivery.Id).Take(MAX_JOINED).ToListAsync(cancellationToken);
+            if (taken.FirstOrDefault()?.Id != deliveryId)
+            {
+                taken = [];
+                return;
+            }
+
+            DateTimeOffset takenUntil = now + LEASE;
+            await Among(taken).ExecuteUpdateAsync(set => set.SetProperty(delivery => delivery.TakenUntil, takenUntil), cancellationToken);
+        });
+        return taken;
+    }
+
+    private async Task<PushOutcome> TrySendAsync(IReadOnlyList<NoticeDelivery> taken, PushDevice device, CancellationToken cancellationToken)
     {
         try
         {
-            PushMessage? message = await messages.TryComposeAsync(delivery.InboxItemId, cancellationToken);
+            PushMessage? message = await messages.TryComposeAsync(taken.Select(delivery => delivery.InboxItemId).ToList(), cancellationToken);
             return message is null ? new PushOutcome(PushResult.Refused) : await sender.SendAsync(device, message, cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            logger.LogError(exception, "Notice delivery {DeliveryId} failed", delivery.Id);
+            logger.LogError(exception, "Notice delivery {DeliveryId} failed", taken[0].Id);
             return new PushOutcome(PushResult.Trouble, Reason: exception.Message);
         }
     }
 
     /// <summary>
-    ///     Saves when <paramref name="delivery" /> is next tried, false when no try is left, and keeps the device's others waiting as long when its push service
+    ///     Saves when each of <paramref name="taken" /> is next tried, drops those with no try left, and keeps the device's others waiting as long when its push service
     ///     asked for a pause.
     /// </summary>
-    private async Task<bool> TryPostponeAsync(NoticeDelivery delivery, PushOutcome outcome, CancellationToken cancellationToken)
+    private async Task PostponeAsync(IReadOnlyList<NoticeDelivery> taken, PushOutcome outcome, CancellationToken cancellationToken)
     {
-        bool hasTryLeft = delivery.TryPostpone(clock.GetUtcNow(), outcome.RetryAfter);
-        if (outcome.RetryAfter is not null)
+        DateTimeOffset now = clock.GetUtcNow();
+        if (outcome.RetryAfter is { } pause)
         {
-            await db.NoticeDeliveries.Where(waiting => waiting.PushDeviceId == delivery.PushDeviceId && waiting.DueAt < delivery.DueAt)
-                .ExecuteUpdateAsync(set => set.SetProperty(waiting => waiting.DueAt, delivery.DueAt), cancellationToken);
+            long deviceId = taken[0].PushDeviceId;
+            DateTimeOffset pausedUntil = now + pause;
+            await db.NoticeDeliveries.Where(waiting => waiting.PushDeviceId == deviceId && waiting.DueAt < pausedUntil)
+                .ExecuteUpdateAsync(set => set.SetProperty(waiting => waiting.DueAt, pausedUntil), cancellationToken);
         }
 
-        if (!hasTryLeft)
+        List<NoticeDelivery> dropped = [];
+        foreach (NoticeDelivery delivery in taken)
         {
-            logger.LogWarning("Notice delivery {DeliveryId} to Push device {DeviceId} dropped after {Failures} failures since {FailingSince:O}. Reason={Reason}",
-                delivery.Id, delivery.PushDeviceId, delivery.Failures, delivery.FailingSince, outcome.Reason);
-            return false;
+            if (!delivery.TryPostpone(now, outcome.RetryAfter))
+            {
+                logger.LogWarning("Notice delivery {DeliveryId} to Push device {DeviceId} dropped after {Failures} failures since {FailingSince:O}. Reason={Reason}",
+                    delivery.Id, delivery.PushDeviceId, delivery.Failures, delivery.FailingSince, outcome.Reason);
+                dropped.Add(delivery);
+                continue;
+            }
+
+            await db.NoticeDeliveries.Where(waiting => waiting.Id == delivery.Id).ExecuteUpdateAsync(set => set
+                .SetProperty(waiting => waiting.DueAt, delivery.DueAt)
+                .SetProperty(waiting => waiting.TakenUntil, (DateTimeOffset?)null)
+                .SetProperty(waiting => waiting.Failures, delivery.Failures)
+                .SetProperty(waiting => waiting.FailingSince, delivery.FailingSince), cancellationToken);
         }
 
-        await db.NoticeDeliveries.Where(waiting => waiting.Id == delivery.Id).ExecuteUpdateAsync(set => set
-            .SetProperty(waiting => waiting.DueAt, delivery.DueAt)
-            .SetProperty(waiting => waiting.Failures, delivery.Failures)
-            .SetProperty(waiting => waiting.FailingSince, delivery.FailingSince), cancellationToken);
-        return true;
+        await DeleteAsync(dropped, cancellationToken);
+    }
+
+    private Task DeleteAsync(IReadOnlyList<NoticeDelivery> done, CancellationToken cancellationToken) => Among(done).ExecuteDeleteAsync(cancellationToken);
+
+    private IQueryable<NoticeDelivery> Among(IReadOnlyList<NoticeDelivery> deliveries)
+    {
+        long[] ids = deliveries.Select(delivery => delivery.Id).ToArray();
+        return db.NoticeDeliveries.Where(delivery => ids.Contains(delivery.Id));
     }
 
     /// <summary>Drops the address its push service no longer knows, unless the device gave another meanwhile.</summary>

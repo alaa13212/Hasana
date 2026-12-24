@@ -4,6 +4,8 @@ namespace Hasana.Server.Client.Extensions;
 
 public static class ClientDateExtensions
 {
+    private const string HOUR_FORMAT = "HH:mm";
+
     private const string DAY_AND_MONTH_FORMAT = "d MMM";
     private const string WHOLE_DATE_FORMAT = "d";
     private const string WEEKDAY_DAY_AND_MONTH_FORMAT = "dddd d MMMM";
@@ -24,4 +26,7 @@ public static class ClientDateExtensions
 
     /// <summary>The name of the month numbered <paramref name="month" />, from 1, in the current culture.</summary>
     public static string MonthName(this int month) => CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(month);
+
+    /// <summary>The start of the hour <paramref name="hour" /> of a day, from 0, such as "08:00".</summary>
+    public static string HourOfDay(this int hour) => new TimeOnly(hour, 0).ToString(HOUR_FORMAT, CultureInfo.InvariantCulture);
 }

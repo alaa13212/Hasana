@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224094229_AddRuleTriggersAndDates";
+    public override string LastMigrationId => "20261224124052_AddPushChoicesAndReminderHour";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2739,6 +2739,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_authenticator_code_required");
 
+                b.Property<bool>("IsPushOn")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_push_on");
+
                 b.Property<long?>("LogoId")
                     .HasColumnType("bigint")
                     .HasColumnName("logo_id");
@@ -2752,6 +2756,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)")
                     .HasColumnName("name");
+
+                b.Property<int>("ReminderHour")
+                    .HasColumnType("integer")
+                    .HasColumnName("reminder_hour");
 
                 b.Property<DateOnly?>("RuleDatesCheckedFor")
                     .HasColumnType("date")
@@ -4240,6 +4248,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("push_device_id");
 
+                b.Property<bool>("ShouldWaitForReminderHour")
+                    .HasColumnType("boolean")
+                    .HasColumnName("should_wait_for_reminder_hour");
+
+                b.Property<DateTimeOffset?>("TakenUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("taken_until");
+
                 b.HasKey("Id")
                     .HasName("pk_notice_deliveries");
 
@@ -4253,6 +4269,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_notice_deliveries_push_device_id");
 
                 b.ToTable("notice_deliveries");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Push.PushChoice", b =>
+            {
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<string>("Topic")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("topic");
+
+                b.Property<bool>("IsOn")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_on");
+
+                b.HasKey("PersonId", "Topic")
+                    .HasName("pk_push_choices");
+
+                b.ToTable("push_choices");
             });
 
         modelBuilder.Entity("Hasana.Domain.Push.PushDevice", b =>
@@ -9130,6 +9167,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_notice_deliveries_inbox_items_inbox_item_id");
 
                 b.Navigation("InboxItem");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Push.PushChoice", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_push_choices_people_person_id");
+
+                b.Navigation("Person");
             });
 
         modelBuilder.Entity("Hasana.Domain.Push.PushDevice", b =>

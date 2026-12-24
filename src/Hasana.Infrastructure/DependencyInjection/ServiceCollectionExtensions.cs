@@ -413,6 +413,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPushKeys, PushKeys>();
         services.AddScoped<IPushHere, PushHere>();
         services.AddScoped<IPushDeviceService, PushDeviceService>();
+        services.AddScoped<IPushChoiceService, PushChoiceService>();
         services.AddScoped<IPushMessages, PushMessages>();
         services.AddScoped<IPushSender, PushSender>();
         services.AddScoped<INoticeDeliveries, NoticeDeliveries>();

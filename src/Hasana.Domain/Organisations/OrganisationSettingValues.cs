@@ -20,4 +20,10 @@ public sealed record OrganisationSettingValues
 
     /// <summary>Whether every password account must have an authenticator code.</summary>
     public bool IsAuthenticatorCodeRequired { get; init; }
+
+    /// <summary>Whether Hasana sends push messages to anyone.</summary>
+    public bool IsPushOn { get; init; }
+
+    /// <summary>The Reminder hour, from 0 to 23.</summary>
+    public int ReminderHour { get; init; }
 }

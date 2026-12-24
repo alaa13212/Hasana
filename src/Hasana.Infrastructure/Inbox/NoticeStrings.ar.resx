@@ -276,4 +276,19 @@
   <data name="ARule" xml:space="preserve">
     <value>إحدى القواعد</value>
   </data>
+  <data name="MoreAboutTaskOne" xml:space="preserve">
+    <value>وإشعار آخر عن هذه المهمة</value>
+  </data>
+  <data name="MoreAboutTaskTwo" xml:space="preserve">
+    <value>وإشعاران آخران عن هذه المهمة</value>
+  </data>
+  <data name="MoreAboutTaskFew" xml:space="preserve">
+    <value>و{0} إشعارات أخرى عن هذه المهمة</value>
+  </data>
+  <data name="MoreAboutTaskMany" xml:space="preserve">
+    <value>و{0} إشعارًا آخر عن هذه المهمة</value>
+  </data>
+  <data name="MoreAboutTaskOther" xml:space="preserve">
+    <value>و{0} إشعار آخر عن هذه المهمة</value>
+  </data>
 </root>

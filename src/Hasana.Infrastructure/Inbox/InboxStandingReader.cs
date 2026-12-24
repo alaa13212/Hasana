@@ -5,11 +5,12 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class InboxStandingReader(HasanaDbContext db) : IInboxStandingReader
+internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owings, TimeProvider clock) : IInboxStandingReader
 {
     private static readonly InboxItemStanding SETTLED = new(IsSettled: true);
 
@@ -25,7 +26,8 @@ internal sealed class InboxStandingReader(HasanaDbContext db) : IInboxStandingRe
             personId,
             rounds.ToLookup(round => round.InboxItemId),
             await ReadPausedAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.Assignment).Select(entry => entry.Item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken),
-            facts.Any(entry => entry.Facts.Answerer == InboxAnswerer.Team) ? await ReadDispatchedTeamsAsync(personId, cancellationToken) : []);
+            facts.Any(entry => entry.Facts.Answerer == InboxAnswerer.Team) ? await ReadDispatchedTeamsAsync(personId, cancellationToken) : [],
+            await ReadOwingAsync(facts.Where(entry => entry.Facts.Subject == InboxSubject.StatusUpdate).Select(entry => entry.Item.ProjectId).OfType<long>().Distinct().ToArray(), cancellationToken));
         return facts.ToDictionary(entry => entry.Item.Id, entry => StandingOf(entry, context));
     }
 
@@ -37,6 +39,7 @@ internal sealed class InboxStandingReader(HasanaDbContext db) : IInboxStandingRe
         InboxSubject.Review or InboxSubject.Decision => StandingOfRounds(entry, context),
         InboxSubject.Assignment => new AskedStanding(null, StandingOfAssignment(entry.Item.Task, context)),
         InboxSubject.Intake => new AskedStanding(null, StandingInIntake(entry.Item.Task, context)),
+        InboxSubject.StatusUpdate => new AskedStanding(null, entry.Item.ProjectId is { } projectId && context.OwingProjects.Contains(projectId) ? default : SETTLED),
         _ => default,
     };
 
@@ -110,6 +113,15 @@ internal sealed class InboxStandingReader(HasanaDbContext db) : IInboxStandingRe
     private async Task<HashSet<long>> ReadPausedAsync(long[] taskIds, CancellationToken cancellationToken) =>
         taskIds.Length == 0 ? [] : await db.OpenDueDatePauses.Where(pause => taskIds.Contains(pause.TaskId)).Select(pause => pause.TaskId).ToHashSetAsync(cancellationToken);
 
+    /// <summary>The ids of those of the projects that owe a Status update due today or late.</summary>
+    private async Task<HashSet<long>> ReadOwingAsync(long[] projectIds, CancellationToken cancellationToken)
+    {
+        if (projectIds.Length == 0 || await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar)
+            return [];
+
+        return (await owings.ReadAsync(db.Projects.AsNoTracking().Where(project => projectIds.Contains(project.Id)), calendar, cancellationToken)).Select(owing => owing.Project.Id).ToHashSet();
+    }
+
     /// <summary>The ids of the teams whose Intake the person triages and whose requests they route.</summary>
     private async Task<HashSet<long>> ReadDispatchedTeamsAsync(long personId, CancellationToken cancellationToken)
     {
@@ -123,7 +135,7 @@ internal sealed class InboxStandingReader(HasanaDbContext db) : IInboxStandingRe
     /// <summary>A Review or Decision round an item is about: whether it waits for an answer, and whether for the reader's own.</summary>
     private sealed record LinkedRound(long InboxItemId, long RoundId, string Label, DateOnly DueDate, long? TeamId, bool IsWaiting, bool IsWantedFromReader);
 
-    private sealed record StandingContext(long PersonId, ILookup<long, LinkedRound> Rounds, HashSet<long> PausedTasks, HashSet<long> DispatchedTeams)
+    private sealed record StandingContext(long PersonId, ILookup<long, LinkedRound> Rounds, HashSet<long> PausedTasks, HashSet<long> DispatchedTeams, HashSet<long> OwingProjects)
     {
         /// <summary>Whether <paramref name="round" /> still waits for <paramref name="answerer" />.</summary>
         public bool IsWaiting(LinkedRound round, InboxAnswerer answerer) => answerer switch

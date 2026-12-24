@@ -279,6 +279,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
 
+    public DbSet<PushChoice> PushChoices => Set<PushChoice>();
+
     public DbSet<PushKeyPair> PushKeyPairs => Set<PushKeyPair>();
 
     public DbSet<NoticeDelivery> NoticeDeliveries => Set<NoticeDelivery>();

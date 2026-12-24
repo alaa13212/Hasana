@@ -60,7 +60,7 @@ else if (_publicKey is { } publicKey && _ability != PushAbility.Unsupported)
         PushSetup setup = await Devices.GetAsync(cancellationToken);
         _ability = await Push.ReadAbilityAsync();
         _isTurnedOn = _publicKey is not null && setup.IsOnHere;
-        _publicKey = setup.IsOnHere ? null : setup.PublicKey;
+        _publicKey = setup.IsOnHere || setup.IsOffForEveryone ? null : setup.PublicKey;
     }
 
     private async Task DismissAsync()

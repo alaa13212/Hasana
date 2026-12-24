@@ -8740,7 +8740,7 @@
     <value>الإشعارات الفورية</value>
   </data>
   <data name="PushIntro" xml:space="preserve">
-    <value>يمكن أن يرسل Hasana إشعارًا إلى هاتفك أو حاسوبك عندما تُسند إليك مهمة، أو يصل طلب إلى فريقك، أو تُطلب مراجعتك، أو يأتي رد على ما تنتظره، أو يذكرك أحد.</value>
+    <value>يمكن أن يرسل Hasana ما يصل إلى الوارد إشعارًا إلى هاتفك أو حاسوبك. شغّله على كل جهاز، واختر ما يُرسَل.</value>
   </data>
   <data name="PushOnThisDevice" xml:space="preserve">
     <value>هذا الجهاز</value>
@@ -9140,5 +9140,53 @@
   </data>
   <data name="RuleTheField" xml:space="preserve">
     <value>الحقل «{0}»</value>
+  </data>
+  <data name="PushChoices" xml:space="preserve">
+    <value>ما يُرسَل</value>
+  </data>
+  <data name="PushChoicesHint" xml:space="preserve">
+    <value>تسري اختياراتك على كل أجهزتك، ولا يراها سواك. ويصل كل شيء إلى الوارد في كل الأحوال.</value>
+  </data>
+  <data name="PushOffForEveryone" xml:space="preserve">
+    <value>أوقف مسؤول مساحة العمل الإشعارات الفورية للجميع. وتبقى أجهزتك واختياراتك محفوظة.</value>
+  </data>
+  <data name="NoticeTopicAssignedToMe" xml:space="preserve">
+    <value>المسندة إليّ</value>
+  </data>
+  <data name="NoticeTopicTeamIntake" xml:space="preserve">
+    <value>طلبات الفريق</value>
+  </data>
+  <data name="NoticeTopicReviewsForMe" xml:space="preserve">
+    <value>مراجعات بانتظاري</value>
+  </data>
+  <data name="NoticeTopicWaitingOnOthers" xml:space="preserve">
+    <value>بانتظار الآخرين</value>
+  </data>
+  <data name="NoticeTopicMentions" xml:space="preserve">
+    <value>ذكرك، أو ذكر فريق تقوده أو توزّع طلباته</value>
+  </data>
+  <data name="NoticeTopicRestOfActivity" xml:space="preserve">
+    <value>بقية النشاط</value>
+  </data>
+  <data name="OrganisationSettingPushMessages" xml:space="preserve">
+    <value>الإشعارات الفورية</value>
+  </data>
+  <data name="PushMessagesHint" xml:space="preserve">
+    <value>إيقافها يوقف الإشعارات الفورية للجميع ويُسقط ما ينتظر الإرسال منها. وتبقى أجهزة الجميع واختياراتهم محفوظة.</value>
+  </data>
+  <data name="OrganisationSettingReminderHour" xml:space="preserve">
+    <value>ساعة التذكير</value>
+  </data>
+  <data name="ReminderHourHint" xml:space="preserve">
+    <value>تصل تذكيرات المواعيد إلى الوارد من بداية اليوم، وتُرسل إشعارات فورية ابتداءً من هذه الساعة بتوقيت المنظمة.</value>
+  </data>
+  <data name="RefusalPushTurnedOff" xml:space="preserve">
+    <value>أوقف مسؤول مساحة العمل الإشعارات الفورية للجميع.</value>
+  </data>
+  <data name="RefusalUnknownNoticeTopic" xml:space="preserve">
+    <value>لا يعرف Hasana هذا الاختيار. أعد تحميل الصفحة وحاول مرة أخرى.</value>
+  </data>
+  <data name="RefusalInvalidReminderHour" xml:space="preserve">
+    <value>اختر ساعة من ساعات اليوم.</value>
   </data>
 </root>

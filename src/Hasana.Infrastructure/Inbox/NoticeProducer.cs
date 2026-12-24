@@ -222,7 +222,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         if (recipients.Length == 0)
             return;
 
-        Notice notice = new() { Kind = NoticeKind.TriageTargetPassed, ActorId = null, TaskId = task.Id, At = clock.GetUtcNow(), TeamId = teamId };
+        Notice notice = new() { Kind = NoticeKind.TriageTargetPassed, ActorId = null, ShouldWaitForReminderHour = true, TaskId = task.Id, At = clock.GetUtcNow(), TeamId = teamId };
         await DeliverAsync([new Delivery(notice, recipients, ShouldIncludeActor: true)], cancellationToken);
     }
 
@@ -257,7 +257,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         if (recipients.Length == 0)
             return;
 
-        Notice notice = new() { Kind = NoticeKind.MilestoneLate, ActorId = maker.PersonId, TaskId = milestone.Id, ProjectId = project.Id, At = clock.GetUtcNow() };
+        Notice notice = new() { Kind = NoticeKind.MilestoneLate, ActorId = maker.PersonId, ShouldWaitForReminderHour = maker == Maker.HASANA, TaskId = milestone.Id, ProjectId = project.Id, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, recipients, ShouldIncludeActor: maker.PersonId is null) { MakerKind = maker.Kind }], cancellationToken);
     }
 
@@ -328,6 +328,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
                 TaskId = task.Id,
                 At = now,
                 IsReminder = true,
+                ShouldWaitForReminderHour = true,
                 TeamId = reminder.TeamId,
                 ReviewRounds = reminder.ReviewRound is { } reviewRound ? [reviewRound] : [],
                 DecisionRounds = reminder.DecisionRound is { } decisionRound ? [decisionRound] : [],
@@ -500,13 +501,13 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     private Task ProduceForAsync(Notice notice, long personId, CancellationToken cancellationToken) =>
         DeliverAsync([new Delivery(notice, [personId])], cancellationToken);
 
-    /// <summary>Delivers a notice no person's change produced, about a project.</summary>
+    /// <summary>Delivers a notice about a project that Hasana makes as a day starts.</summary>
     private async Task ProduceAboutProjectAsync(ProjectNotice told, CancellationToken cancellationToken)
     {
         if (told.PersonIds.Length == 0)
             return;
 
-        Notice notice = new() { Kind = told.Kind, ActorId = null, ProjectId = told.Project.Id, At = clock.GetUtcNow() };
+        Notice notice = new() { Kind = told.Kind, ActorId = null, ShouldWaitForReminderHour = true, ProjectId = told.Project.Id, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, told.PersonIds, ShouldIncludeActor: true)], cancellationToken);
     }
 
@@ -527,7 +528,13 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
             if (recipients.Count == 0)
                 continue;
 
-            gathered.Add(delivery.Notice with { ActorKind = KindOf(delivery), RequesterId = task?.RequesterId, AssigneeId = task?.AssigneeId }, recipients);
+            gathered.Add(delivery.Notice with
+            {
+                ActorKind = KindOf(delivery),
+                RequesterId = task?.RequesterId,
+                AssigneeId = task?.AssigneeId,
+                ShouldWaitForReminderHour = delivery.Notice.ShouldWaitForReminderHour || actor.Rule is { IsStartedByDay: true },
+            }, recipients);
         }
     }
 
