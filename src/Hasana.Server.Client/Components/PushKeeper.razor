@@ -1,0 +1,57 @@
+@using Hasana.Application.Push
+@using Hasana.Application.Refusals
+@using Hasana.Server.Client.Browser
+@implements IAsyncDisposable
+@inject IPushDeviceService Devices
+@inject IBrowserPush Push
+@inject NavigationManager Navigation
+
+@code {
+    private IAsyncDisposable? _watch;
+    private bool _isDisposed;
+
+    public async ValueTask DisposeAsync()
+    {
+        _isDisposed = true;
+        if (_watch is not null)
+            await _watch.DisposeAsync();
+    }
+
+    /// <summary>Opens what a message is about in this page, and keeps Hasana's push device and the browser's registration in step.</summary>
+    protected override async Task OnInitializedAsync()
+    {
+        IAsyncDisposable watch = await Push.WatchOpenedAsync(OpenAsync);
+        if (_isDisposed)
+        {
+            await watch.DisposeAsync();
+            return;
+        }
+
+        _watch = watch;
+        if (await Push.ReadAbilityAsync() == PushAbility.Allowed)
+            await RenewAsync();
+    }
+
+    private Task OpenAsync(string address) => InvokeAsync(() => Navigation.NavigateTo(address));
+
+    /// <summary>Hands Hasana the browser's registration, made afresh when it expired, and drops one Hasana does not have the person's push on for.</summary>
+    private async Task RenewAsync()
+    {
+        PushSetup setup = await Devices.GetAsync(CancellationToken.None);
+        PushDeviceForm? registration = setup is { IsOnHere: true, PublicKey: { } key } ? await Push.RegisterAsync(key) : await Push.FindAsync();
+        if (registration is not null && !await IsRenewedAsync(registration))
+            await Push.EndAsync();
+    }
+
+    private async Task<bool> IsRenewedAsync(PushDeviceForm registration)
+    {
+        try
+        {
+            return await Devices.RenewAsync(registration, CancellationToken.None);
+        }
+        catch (RefusedException)
+        {
+            return false;
+        }
+    }
+}

@@ -20,6 +20,7 @@ using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
+using Hasana.Domain.Push;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.SavedSearches;
@@ -252,6 +253,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<DescriptionRevision> DescriptionRevisions => Set<DescriptionRevision>();
 
     public DbSet<InboxItem> InboxItems => Set<InboxItem>();
+
+    public DbSet<PushDevice> PushDevices => Set<PushDevice>();
+
+    public DbSet<PushKeyPair> PushKeyPairs => Set<PushKeyPair>();
+
+    public DbSet<NoticeDelivery> NoticeDeliveries => Set<NoticeDelivery>();
 
     public DbSet<InboxItemReviewRound> InboxItemReviewRounds => Set<InboxItemReviewRound>();
 

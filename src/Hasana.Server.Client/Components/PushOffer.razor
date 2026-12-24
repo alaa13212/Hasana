@@ -1,0 +1,71 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Push
+@using Hasana.Server.Client.Browser
+@inject IPushDeviceService Devices
+@inject IBrowserPush Push
+@inject IBrowserStorage Storage
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_isTurnedOn)
+{
+    <p id="push-offer" class="push-offer" role="status"><Icon Name="IconName.Check" Class="size-4"/>@Localizer["PushIsOn"]</p>
+}
+else if (_publicKey is { } publicKey && _ability != PushAbility.Unsupported)
+{
+    <div id="push-offer" class="push-offer">
+        <Icon Name="IconName.Bell" Class="size-4"/>
+        <div class="push-offer-body">
+            @switch (_ability)
+            {
+                case PushAbility.NeedsHomeScreen:
+                    <p>@Localizer["PushOfferHomeScreen"]</p>
+                    <a id="push-steps" class="btn btn-sm" href="@PushPage.ROUTE">@Localizer["PushOfferSteps"]</a>
+                    break;
+                case PushAbility.Blocked:
+                    <p>@Localizer["PushBlocked"]</p>
+                    break;
+                default:
+                    <p>@Localizer["PushOffer"]</p>
+                    <TurnOnPush PublicKey="@publicKey" OnChanged="ReloadAsync"/>
+                    break;
+            }
+        </div>
+        <ActionButton Id="push-dismiss" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["PushOfferDismiss"]" AriaLabel="@Localizer["PushOfferDismiss"]" OnClick="DismissAsync"/>
+    </div>
+}
+
+@code {
+    /// <summary>What this browser's storage keeps once the person dismissed the offer.</summary>
+    public const string DISMISSED_KEY = "hasana.push-offer-dismissed";
+
+    private PushAbility _ability;
+
+    /// <summary>Hasana's public key; null while there is nothing to offer.</summary>
+    private string? _publicKey;
+
+    /// <summary>Whether the person took the offer just now.</summary>
+    private bool _isTurnedOn;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _ability = await Push.ReadAbilityAsync();
+        if (_ability is PushAbility.Unsupported or PushAbility.Blocked || await Storage.GetAsync(DISMISSED_KEY) is not null)
+            return;
+
+        await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        PushSetup setup = await Devices.GetAsync(cancellationToken);
+        _ability = await Push.ReadAbilityAsync();
+        _isTurnedOn = _publicKey is not null && setup.IsOnHere;
+        _publicKey = setup.IsOnHere ? null : setup.PublicKey;
+    }
+
+    private async Task DismissAsync()
+    {
+        _publicKey = null;
+        await Storage.SetAsync(DISMISSED_KEY, bool.TrueString);
+    }
+}

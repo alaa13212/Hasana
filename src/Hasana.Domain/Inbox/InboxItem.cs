@@ -8,6 +8,7 @@ using Hasana.Domain.Import;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
@@ -44,6 +45,12 @@ public sealed class InboxItem
 
     /// <summary>The id of the comment that mentions the recipient or their team, or asks the recipient a question; null when no comment does.</summary>
     public long? CommentId { get; set; }
+
+    /// <summary>The id of the comment on a Status update the item is about; null when it is about none.</summary>
+    public long? StatusUpdateCommentId { get; set; }
+
+    /// <summary>The id of the verdict the item tells of; null for any other kind.</summary>
+    public long? VerdictId { get; set; }
 
     /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, or that was left; null for any other kind.</summary>
     public long? TeamId { get; set; }
@@ -93,6 +100,14 @@ public sealed class InboxItem
 
     public Comment? Comment { get; set; }
 
+    /// <summary>The comment on a Status update the item is about, whose deletion for good takes the item with it.</summary>
+    [DeleteBehavior(DeleteBehavior.Cascade)]
+    public StatusUpdateComment? StatusUpdateComment { get; set; }
+
+    /// <summary>The verdict the item tells of, whose deletion takes the item with it.</summary>
+    [DeleteBehavior(DeleteBehavior.Cascade)]
+    public ReviewVerdict? Verdict { get; set; }
+
     public Team? Team { get; set; }
 
     public AsanaProject? AsanaProject { get; set; }
@@ -122,6 +137,37 @@ public sealed class InboxItem
 
     /// <summary>Whether the item is about a mention in the task's description.</summary>
     public bool IsInDescription => Kind is NoticeKind.MentionedYou or NoticeKind.MentionedYourTeam && CommentId is null;
+
+    /// <summary>The item that records <paramref name="notice" /> in the Inbox of the person with <paramref name="recipientId" />.</summary>
+    public static InboxItem Of(Notice notice, long recipientId) => new()
+    {
+        RecipientId = recipientId,
+        Queue = QueueOf(notice.Kind, notice.StakeOf(recipientId)),
+        Kind = notice.Kind,
+        ActorId = notice.ActorId,
+        ActorKind = notice.ActorKind,
+        TaskId = notice.TaskId,
+        AgentConnection = notice.AgentConnection is { Id: 0 } connected ? connected : null,
+        AgentConnectionId = notice.AgentConnection is { Id: not 0 } known ? known.Id : null,
+        Comment = notice.Comment is { Id: 0 } written ? written : null,
+        CommentId = notice.Comment is { Id: not 0 } saved ? saved.Id : null,
+        StatusUpdateComment = notice.StatusUpdateComment is { Id: 0 } added ? added : null,
+        StatusUpdateCommentId = notice.StatusUpdateComment is { Id: not 0 } kept ? kept.Id : null,
+        Verdict = notice.Verdict is { Id: 0 } given ? given : null,
+        VerdictId = notice.Verdict is { Id: not 0 } stored ? stored.Id : null,
+        TeamId = notice.TeamId,
+        FileName = notice.FileName,
+        RefusedItems = notice.RefusedItems,
+        MappingRows = notice.MappingRows,
+        AsanaProjectId = notice.AsanaProjectId,
+        ProjectId = notice.ProjectId,
+        PortfolioId = notice.PortfolioId,
+        GoalId = notice.GoalId,
+        AccessRequestId = notice.AccessRequestId,
+        ReviewRounds = notice.ReviewRounds.Select(LinkOf).ToList(),
+        DecisionRounds = notice.DecisionRounds.Select(LinkOf).ToList(),
+        CreatedAt = notice.At,
+    };
 
     /// <summary>The queue a notice of <paramref name="kind" /> lands in for a recipient with <paramref name="stake" /> in its task.</summary>
     public static InboxQueue QueueOf(NoticeKind kind, NoticeStake stake)
@@ -157,6 +203,12 @@ public sealed class InboxItem
         SnoozedUntil = null;
         ArchivedAt = null;
     }
+
+    private static InboxItemReviewRound LinkOf(ReviewRound round) =>
+        round.Id == 0 ? new InboxItemReviewRound { ReviewRound = round } : new InboxItemReviewRound { ReviewRoundId = round.Id };
+
+    private static InboxItemDecisionRound LinkOf(DecisionRound round) =>
+        round.Id == 0 ? new InboxItemDecisionRound { DecisionRound = round } : new InboxItemDecisionRound { DecisionRoundId = round.Id };
 
     private static TimeSpan DurationOf(SnoozePeriod period) => period switch
     {

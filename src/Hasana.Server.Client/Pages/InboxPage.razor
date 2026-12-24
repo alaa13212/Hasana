@@ -72,6 +72,10 @@
             </div>
 
             <RefusalAlert Refusal="Refusal"/>
+            @if (IsFeed)
+            {
+                <PushOffer/>
+            }
 
             @if (Shown == InboxView.Intake)
             {
@@ -166,10 +170,8 @@
 
 @code {
     /// <summary>Where the Inbox lives.</summary>
-    public const string ROUTE = "/inbox";
+    public const string ROUTE = InboxLink.ROUTE;
 
-    private const string VIEW_QUERY = "view";
-    private const string ITEM_QUERY = "item";
     private const string TASK_QUERY = "task";
     private const string NEXT_ID = "next-item";
 
@@ -195,11 +197,11 @@
     private string? _toFocus;
 
     /// <summary>The view the address names; none for the first queue.</summary>
-    [Parameter, SupplyParameterFromQuery(Name = VIEW_QUERY)]
+    [Parameter, SupplyParameterFromQuery(Name = InboxLink.VIEW_QUERY)]
     public string? View { get; set; }
 
     /// <summary>The id of the item whose task the address opens beside the list; null for none.</summary>
-    [Parameter, SupplyParameterFromQuery(Name = ITEM_QUERY)]
+    [Parameter, SupplyParameterFromQuery(Name = InboxLink.ITEM_QUERY)]
     public long? Item { get; set; }
 
     /// <summary>The id of the Intake task the address opens beside the Intake view; null for none.</summary>
@@ -268,10 +270,10 @@
     };
 
     /// <summary>The address of a view of the Inbox.</summary>
-    public static string PathOf(InboxView view) => $"{ROUTE}?{VIEW_QUERY}={view.ToString().ToLowerInvariant()}";
+    public static string PathOf(InboxView view) => $"{ROUTE}?{InboxLink.VIEW_QUERY}={view.ToString().ToLowerInvariant()}";
 
     /// <summary>The address of a view of the Inbox with the task of the item <paramref name="itemId" /> open beside it.</summary>
-    public static string PathOf(InboxView view, long itemId) => $"{PathOf(view)}&{ITEM_QUERY}={itemId}";
+    public static string PathOf(InboxView view, long itemId) => $"{PathOf(view)}&{InboxLink.ITEM_QUERY}={itemId}";
 
     /// <summary>The address of the Intake view with a task open beside it.</summary>
     public static string IntakeTaskPath(long taskId) => $"{PathOf(InboxView.Intake)}&{TASK_QUERY}={taskId}";

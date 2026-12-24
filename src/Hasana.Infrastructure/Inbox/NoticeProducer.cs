@@ -280,7 +280,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
             Verdict.Comment => NoticeKind.ReviewCommented,
             _ => throw new ArgumentOutOfRangeException(nameof(verdict)),
         };
-        Notice notice = new() { Kind = kind, ActorId = verdict.ReviewerId, TaskId = task.Id, At = verdict.At };
+        Notice notice = new() { Kind = kind, ActorId = verdict.ReviewerId, TaskId = task.Id, At = verdict.At, Verdict = verdict };
         await DeliverAsync([new Delivery(notice, [task.AssigneeId ?? verdict.Round.AuthorId])], cancellationToken);
     }
 
@@ -440,7 +440,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public async Task ProduceStatusUpdateCommentAsync(StatusUpdateComment comment, CancellationToken cancellationToken)
     {
         long[] author = comment.StatusUpdate.AuthorId is { } authorId ? [authorId] : [];
-        Notice commented = new() { Kind = NoticeKind.CommentedOnStatusUpdate, ActorId = comment.AuthorId, ProjectId = comment.StatusUpdate.ProjectId, At = comment.CreatedAt };
+        Notice commented = new() { Kind = NoticeKind.CommentedOnStatusUpdate, ActorId = comment.AuthorId, ProjectId = comment.StatusUpdate.ProjectId, At = comment.CreatedAt, StatusUpdateComment = comment };
         List<Delivery> mentioned = await MentionDeliveriesAsync(new Mentioning(commented with { Kind = NoticeKind.MentionedInStatusUpdateComment }, comment.Body.Mentions(), author), cancellationToken);
         await DeliverAsync([new Delivery(commented, author), .. mentioned], cancellationToken);
     }

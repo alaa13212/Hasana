@@ -1249,4 +1249,13 @@ public enum Refusal
 
     /// <summary>The Rule has more actions than a Rule may.</summary>
     TooManyRuleActions,
+
+    /// <summary>No Push device of the caller has this id.</summary>
+    UnknownPushDevice,
+
+    /// <summary>The address is not an https address of a push service this install sends to.</summary>
+    UnknownPushService,
+
+    /// <summary>The keys a browser gave are not ones a message can be encrypted for.</summary>
+    InvalidPushKeys,
 }

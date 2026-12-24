@@ -1,0 +1,97 @@
+@attribute [Route(PushPage.ROUTE)]
+@inherits ActingComponentBase
+@using Hasana.Application.Push
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IPushDeviceService Devices
+@inject IBrowserPush Push
+@inject IStringLocalizer<Strings> Localizer
+
+<SettingsLayout Heading="@Localizer["PushMessages"]" Intro="@Localizer["PushIntro"]">
+    <RefusalAlert Refusal="Refusal"/>
+
+    @if (_setup is not { } setup)
+    {
+        <Loading Shape="LoadingShape.Rows" RowCount="2"/>
+    }
+    else
+    {
+        <PageSection Id="push-here" Heading="@Localizer["PushOnThisDevice"]">
+            @if (setup.PublicKey is not { } publicKey)
+            {
+                <p>@Localizer["PushNotSetUp"]</p>
+            }
+            else if (_ability == PushAbility.NeedsHomeScreen)
+            {
+                <p>@Localizer["PushNeedsHomeScreen"]</p>
+                <ol id="push-steps" class="push-steps">
+                    <li>@Localizer["PushHomeScreenShare"]</li>
+                    <li>@Localizer["PushHomeScreenAdd"]</li>
+                    <li>@Localizer["PushHomeScreenOpen"]</li>
+                </ol>
+            }
+            else if (_ability is PushAbility.Unsupported or PushAbility.Blocked)
+            {
+                <p>@Localizer[_ability == PushAbility.Blocked ? "PushBlocked" : "PushUnsupported"]</p>
+            }
+            else if (setup.Devices.FirstOrDefault(device => device.IsHere) is { } here)
+            {
+                <div class="push-switch">
+                    <p role="status">@Localizer["PushIsOn"]</p>
+                    <ActionButton Id="push-turn-off" Class="btn-sm" Text="@Localizer["PushTurnOff"]" OnClick="() => RemoveAsync(here)"/>
+                </div>
+            }
+            else
+            {
+                <div class="push-switch">
+                    <p role="status">@Localizer["PushIsOff"]</p>
+                    <TurnOnPush PublicKey="@publicKey" OnChanged="ReloadAsync"/>
+                </div>
+            }
+        </PageSection>
+
+        <PageSection Id="push-devices" Heading="@Localizer["PushDevices"]" Hint="@Localizer["PushDevicesHint"]">
+            <ItemList TItem="PushDeviceView" Id="push-device-list" Items="setup.Devices" EmptyText="@Localizer["NoPushDevices"]" IsPlain="true" ItemKey="device => device.Id" ItemId="@(device => $"push-device-{device.Id}")">
+                <ItemTemplate Context="device">
+                    <div class="list-col-grow flex min-w-0 flex-col gap-1">
+                        <p class="flex flex-wrap items-center gap-2">
+                            <span class="font-medium">@NameOf(device)</span>
+                            @if (device.IsHere)
+                            {
+                                <span class="badge badge-ghost badge-sm">@Localizer["PushDeviceHere"]</span>
+                            }
+                        </p>
+                        <p class="text-muted text-sm">@Localizer["PushDeviceLastUsed"] <RelativeTime At="device.LastUsedAt"/></p>
+                    </div>
+                    <ActionButton Id="@($"remove-push-device-{device.Id}")" Class="btn-ghost btn-sm text-error" Text="@Localizer["Remove"]" AriaLabel="@Localizer["PushDeviceRemove", NameOf(device).Isolated()]" OnClick="() => RemoveAsync(device)"/>
+                </ItemTemplate>
+            </ItemList>
+        </PageSection>
+    }
+</SettingsLayout>
+
+@code {
+    /// <summary>Where a person turns push on and off and sees their devices.</summary>
+    public const string ROUTE = "/push";
+
+    private PushSetup? _setup;
+    private PushAbility _ability;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _ability = await Push.ReadAbilityAsync();
+        _setup = await Devices.GetAsync(cancellationToken);
+    }
+
+    private string NameOf(PushDeviceView device) => Localizer["PushDeviceName", Localizer.Name(device.Browser), Localizer.Name(device.System)];
+
+    private Task RemoveAsync(PushDeviceView device) => ActAsync(async () =>
+    {
+        await Devices.RemoveAsync(device.Id, CancellationToken.None);
+        if (device.IsHere)
+            await Push.EndAsync();
+    });
+}

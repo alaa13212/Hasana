@@ -1,0 +1,40 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Push
+@using Hasana.Server.Client.Browser
+@inject IPushDeviceService Devices
+@inject IBrowserPush Push
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="flex flex-wrap items-center gap-2">
+    <ActionButton Id="push-turn-on" Class="btn-primary btn-sm" Text="@Localizer["PushTurnOn"]" OnClick="TurnOnAsync"/>
+    <RefusalAlert Refusal="Refusal" IsSmall="true"/>
+    @if (_hasFailed)
+    {
+        <p class="text-sm text-error" role="alert">@Localizer["PushFailed"]</p>
+    }
+</div>
+
+@code {
+    private bool _hasFailed;
+
+    /// <summary>Hasana's public key.</summary>
+    [Parameter, EditorRequired]
+    public string PublicKey { get; set; } = string.Empty;
+
+    /// <summary>Turns push on in this browser once the person allows it, leaving nothing in the browser when Hasana refuses.</summary>
+    private async Task TurnOnAsync()
+    {
+        _hasFailed = false;
+        PushDeviceForm? registration = await Push.AskAsync(PublicKey);
+        if (registration is null)
+        {
+            _hasFailed = await Push.ReadAbilityAsync() == PushAbility.Allowed;
+            await OnChanged.InvokeAsync();
+            return;
+        }
+
+        await ActAsync(() => Devices.TurnOnAsync(registration, CancellationToken.None));
+        if (Refusal is not null)
+            await Push.EndAsync();
+    }
+}

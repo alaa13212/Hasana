@@ -1,0 +1,102 @@
+using System.Buffers.Text;
+using Hasana.Application.Push;
+using Hasana.Application.Refusals;
+using Hasana.Application.Validation;
+using Hasana.Domain.Push;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.People;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.Push;
+
+internal sealed class PushDeviceService(HasanaDbContext db, IChangeActor actor, ICurrentBrowser browser, IPushKeys keys, PushHosts hosts, TimeProvider clock) : IPushDeviceService
+{
+    private const int SECRET_BYTES = 16;
+
+    public async Task<PushSetup> GetAsync(CancellationToken cancellationToken)
+    {
+        long me = actor.RequirePersonId();
+        Guid? here = browser.Key;
+        List<PushDevice> devices = await db.PushDevices.AsNoTracking().Where(device => device.PersonId == me)
+            .OrderByDescending(device => device.LastUsedAt).ThenByDescending(device => device.Id).ToListAsync(cancellationToken);
+        return new PushSetup(await keys.ReadPublicKeyAsync(cancellationToken), devices.Any(device => device.BrowserKey == here),
+            devices.Where(device => device.Address is not null).Select(device => PushDeviceView.From(device, here)).ToList());
+    }
+
+    public async Task TurnOnAsync(PushDeviceForm form, CancellationToken cancellationToken)
+    {
+        Check(form);
+        if (await keys.ReadPublicKeyAsync(cancellationToken) is null)
+            throw new RefusedException(Refusal.SecretKeyNotSet);
+
+        await keys.KeepContactAsync(cancellationToken);
+        await ChangeHereAsync(form, (device, me) =>
+        {
+            if (device is not null)
+                return device;
+
+            PushDevice added = new() { PersonId = me, TurnedOnAt = clock.GetUtcNow() };
+            db.PushDevices.Add(added);
+            return added;
+        }, cancellationToken);
+    }
+
+    public async Task<bool> RenewAsync(PushDeviceForm form, CancellationToken cancellationToken)
+    {
+        Check(form);
+        return await ChangeHereAsync(form, (device, _) => device, cancellationToken);
+    }
+
+    public async Task RemoveAsync(long deviceId, CancellationToken cancellationToken)
+    {
+        long me = actor.RequirePersonId();
+        if (await db.PushDevices.Where(device => device.Id == deviceId && device.PersonId == me).ExecuteDeleteAsync(cancellationToken) == 0)
+            throw new RefusedException(Refusal.UnknownPushDevice);
+    }
+
+    /// <summary>
+    ///     Writes <paramref name="form" /> to the device <paramref name="choose" /> gives for the caller's own in the calling browser, null when they have none, and
+    ///     ends push there for anyone else; answers whether a device was chosen.
+    /// </summary>
+    private async Task<bool> ChangeHereAsync(PushDeviceForm form, Func<PushDevice?, long, PushDevice?> choose, CancellationToken cancellationToken)
+    {
+        long me = actor.RequirePersonId();
+        Guid? key = browser.Key;
+        PushDevice? kept = null;
+        await db.ChangeHoldingPersonAsync(me, async () =>
+        {
+            if (!await db.People.AnyAsync(person => person.Id == me && person.DeactivatedAt == null, cancellationToken))
+                throw new RefusedException(Refusal.UnknownPerson);
+
+            List<PushDevice> here = await db.PushDevices.Where(device => device.BrowserKey == key || device.Address == form.Address).ToListAsync(cancellationToken);
+            kept = choose(here.Where(device => device.PersonId == me).MaxBy(device => device.BrowserKey == key), me);
+            db.PushDevices.RemoveRange(here.Where(device => device != kept));
+            if (kept is not null)
+                Write(kept, form);
+
+            await db.SaveChangesAsync(cancellationToken);
+        });
+        return kept is not null;
+    }
+
+    private void Write(PushDevice device, PushDeviceForm form)
+    {
+        device.BrowserKey = browser.KeepKey();
+        device.Address = form.Address;
+        device.PublicKey = form.PublicKey;
+        device.Secret = form.Secret;
+        device.Browser = UserAgents.BrowserOf(browser.UserAgent);
+        device.System = UserAgents.SystemOf(browser.UserAgent, form.HasTouch);
+        device.LastUsedAt = clock.GetUtcNow();
+    }
+
+    private void Check(PushDeviceForm form)
+    {
+        RefusalRules.Enforce(form);
+        if (!hosts.Allows(form.Address))
+            throw new RefusedException(Refusal.UnknownPushService);
+        if (!PushPoint.IsValid(form.PublicKey) || !Base64Url.IsValid(form.Secret) || Base64Url.DecodeFromChars(form.Secret).Length != SECRET_BYTES)
+            throw new RefusedException(Refusal.InvalidPushKeys);
+    }
+}

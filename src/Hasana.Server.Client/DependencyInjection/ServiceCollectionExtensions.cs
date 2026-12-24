@@ -34,6 +34,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBrowserElements, BrowserElements>();
         services.AddSingleton<IBrowserDragging, BrowserDragging>();
         services.AddSingleton<IBrowserClipboard, BrowserClipboard>();
+        services.AddSingleton<IBrowserPush, BrowserPush>();
         services.AddScoped<IBrowserFiles, BrowserFiles>();
         services.AddSingleton<IBrowserViewer, BrowserViewer>();
         services.AddScoped<IViewerRequests, ViewerRequests>();

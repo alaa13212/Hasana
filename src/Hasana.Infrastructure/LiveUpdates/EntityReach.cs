@@ -20,6 +20,7 @@ using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
+using Hasana.Domain.Push;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.SavedSearches;
@@ -101,7 +102,7 @@ internal static class EntityReach
     ]);
 
     /// <summary>
-    ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, the histories of settings and team policies, the
+    ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, Push devices and what is on its way to them, the histories of settings and team policies, the
     ///     workings of an import, Project templates, Task templates, and what only the choices of a form being filled in show.
     /// </summary>
     private static readonly HashSet<Type> UNSEEN =
@@ -119,6 +120,7 @@ internal static class EntityReach
         typeof(Invite),
         typeof(Job),
         typeof(RuleProgress),
+        typeof(NoticeDelivery),
         typeof(OrganisationSettingChange),
         typeof(PasswordReset),
         typeof(ProjectTemplate),
@@ -128,6 +130,8 @@ internal static class EntityReach
         typeof(ProjectTemplateSection),
         typeof(ProjectTemplateTag),
         typeof(ProviderTokenTrade),
+        typeof(PushDevice),
+        typeof(PushKeyPair),
         typeof(ReviewType),
         typeof(SeenGroup),
         typeof(SignInProvider),

@@ -26,6 +26,7 @@ using Hasana.Application.PasswordResets;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
+using Hasana.Application.Push;
 using Hasana.Application.Reports;
 using Hasana.Application.Reviews;
 using Hasana.Application.Visibility;
@@ -85,6 +86,7 @@ using Hasana.Infrastructure.AccessRequests;
 using Hasana.Infrastructure.Portfolios;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.ProjectTemplates;
+using Hasana.Infrastructure.Push;
 using Hasana.Infrastructure.Repeats;
 using Hasana.Infrastructure.Reports;
 using Hasana.Infrastructure.Reviews;
@@ -295,10 +297,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IQuestionAnswers, QuestionAnswers>();
         services.AddScoped<ITaskActivityService, TaskActivityService>();
         services.AddScoped<INoticeWriter, NoticeWriter>();
-        services.AddScoped<INoticeChannel, InAppNoticeChannel>();
+        AddPush(services, configuration);
         services.AddScoped<IGatheredNotices, GatheredNotices>();
         services.AddScoped<INoticeProducer, NoticeProducer>();
         services.AddScoped<IInboxStandingReader, InboxStandingReader>();
+        services.AddScoped<IInboxItemReader, InboxItemReader>();
         services.AddScoped<IInboxService, InboxService>();
         services.AddSingleton<IMarkdownText, MarkdownText>();
         services.AddJob<SnoozeEnd, SnoozeEndHandler>();
@@ -349,6 +352,7 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<IJobLeases, JobLeases>();
         services.AddHostedService<JobWorker>();
+        services.AddHostedService<NoticeDeliveryWorker>();
         services.AddHostedService<TriageReminderWorker>();
         services.AddHostedService<ReviewReminderWorker>();
         services.AddHostedService<StatusCadenceWorker>();
@@ -378,6 +382,20 @@ public static class ServiceCollectionExtensions
                 services.AddSingleton<IAttachmentStorage, LocalAttachmentStorage>();
                 return;
         }
+    }
+
+    private static void AddPush(IServiceCollection services, IConfiguration configuration)
+    {
+        services.TryAddScoped<ICurrentBrowser, NoBrowser>();
+        services.AddSingleton(PushHosts.Read(configuration));
+        services.AddHttpClient(PushSender.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
+        services.AddScoped<IPushKeys, PushKeys>();
+        services.AddScoped<IPushHere, PushHere>();
+        services.AddScoped<IPushDeviceService, PushDeviceService>();
+        services.AddScoped<IPushMessages, PushMessages>();
+        services.AddScoped<IPushSender, PushSender>();
+        services.AddScoped<INoticeDeliveries, NoticeDeliveries>();
+        services.AddScoped<INoticeChannel, PushNoticeChannel>();
     }
 
     private static void AddGitHub(IServiceCollection services)

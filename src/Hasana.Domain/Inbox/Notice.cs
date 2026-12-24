@@ -1,6 +1,7 @@
 using Hasana.Domain.Agents;
 using Hasana.Domain.Comments;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Domain.Inbox;
@@ -31,6 +32,12 @@ public sealed record Notice
 
     /// <summary>The comment that mentions the recipients or their team, which may not be saved yet; null for an assignment or a mention in the task's description.</summary>
     public Comment? Comment { get; init; }
+
+    /// <summary>The comment on a Status update the notice is about, which may not be saved yet; null when it is about none.</summary>
+    public StatusUpdateComment? StatusUpdateComment { get; init; }
+
+    /// <summary>The verdict the notice tells of, which may not be saved yet; null for any other kind.</summary>
+    public ReviewVerdict? Verdict { get; init; }
 
     /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, or that was left; null for any other kind.</summary>
     public long? TeamId { get; init; }
