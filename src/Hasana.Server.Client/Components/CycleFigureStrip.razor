@@ -1,0 +1,44 @@
+@using Hasana.Application.Reports
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Reports
+@inject IStringLocalizer<Strings> Localizer
+
+<dl class="report-figures">
+    <ReportFigure Id="report-cycle" Name="@Localizer["ReportTypicalCycle"]" Now="Report.Tasks.Typical?.ToShownHours()" Before="Report.TasksBefore.Typical?.ToShownHours()"
+                  TextOf="Localizer.Duration" PhraseOf="Localizer.DurationInPhrase" LeastExact="ReportText.LEAST_EXACT_HOURS" IsLessBetter="true" Detail="@SlowestDetail"/>
+    <ReportFigure Id="report-review-wait" Name="@Localizer["ReportWaitingForReviews"]" Now="ReviewShare" Before="Report.TasksBefore.ReviewShare?.ToShownShare()"
+                  TextOf="ReportText.ToShareText" DifferenceOf="Localizer.PercentagePoints" IsLessBetter="true">
+        @if (ReviewShare is { } share)
+        {
+            <span class="report-split" aria-hidden="true">
+                <span class="report-split-review" style="@ChartScale.ShareStyle(share * ChartScale.WHOLE)"></span>
+            </span>
+            <span class="report-legend">
+                <span class="report-key is-working">@Localizer["ReportWorkingTime"]</span>
+                <span class="report-key is-review">@Localizer["ReportReviewWait"]</span>
+            </span>
+        }
+    </ReportFigure>
+    <ReportFigure Id="report-late" Name="@Localizer["ReportLateReviews"]" Now="Report.Reviews.LateShare?.ToShownShare()" Before="Report.ReviewsBefore.LateShare?.ToShownShare()"
+                  TextOf="ReportText.ToShareText" DifferenceOf="Localizer.PercentagePoints" IsLessBetter="true"
+                  Detail="@(Report.Reviews.Asked == 0 ? null : Localizer["ReportLateOf", Report.Reviews.Late, Report.Reviews.Asked].Value)"/>
+    <ReportFigure Id="report-intake" Name="@Localizer["ReportIntakeWait"]" Now="Report.Tasks.TypicalIntakeWait?.ToShownHours()" Before="Report.TasksBefore.TypicalIntakeWait?.ToShownHours()"
+                  TextOf="Localizer.Duration" PhraseOf="Localizer.DurationInPhrase" LeastExact="ReportText.LEAST_EXACT_HOURS" IsLessBetter="true" Detail="@Localizer["ReportIntakeWaitHint"]"/>
+</dl>
+
+@code {
+    /// <summary>The Report whose figures stand here.</summary>
+    [Parameter, EditorRequired]
+    public ProjectReport Report { get; set; } = null!;
+
+    private double? ReviewShare => Report.Tasks.ReviewShare?.ToShownShare();
+
+    /// <summary>What one in ten tasks took more than, or how long the longest took when they are few; null when none was completed.</summary>
+    private string? SlowestDetail => Report.Tasks switch
+    {
+        { SlowestTenth: { } tenth } => Localizer["ReportOneInTen", Localizer.DurationInPhrase(tenth.ToShownHours()).Isolated()].Value,
+        { Longest: { } longest } => Localizer["ReportLongest", Localizer.DurationInPhrase(longest.ToShownHours()).Isolated()].Value,
+        _ => null,
+    };
+}

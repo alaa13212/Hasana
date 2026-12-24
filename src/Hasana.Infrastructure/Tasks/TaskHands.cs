@@ -335,8 +335,8 @@ internal sealed class TaskHands(
         else if (!isHandOff && task.AssigneeTeamId is { } fromTeamId && fromTeamId != placement.TeamId)
         {
             TaskActivity entry = actor.PersonId == assigneeId
-                ? await RecordHandedOffActivityAsync(task, placement.TeamId, cancellationToken)
-                : activity.Record(task, new ActivityChange(ActivityKind.AssignedToTeam, null, await TeamNameAsync(placement.TeamId, cancellationToken), placement.TeamId));
+                ? await RecordHandedOffActivityAsync(task, placement, cancellationToken)
+                : activity.Record(task, new ActivityChange(ActivityKind.AssignedToTeam, null, await TeamNameAsync(placement.TeamId, cancellationToken), placement.TeamId) { AssigneeId = assigneeId });
             trace?.Entries.Add(entry);
         }
 
@@ -500,17 +500,18 @@ internal sealed class TaskHands(
         if (arrival.Trace is not null)
             arrival.Trace.AddedHandOff = handOff;
 
-        TaskActivity entry = await RecordHandedOffActivityAsync(task, arrival.Placement.TeamId, cancellationToken);
+        TaskActivity entry = await RecordHandedOffActivityAsync(task, arrival.Placement, cancellationToken);
         arrival.Trace?.Entries.Add(entry);
         return true;
     }
 
-    private async Task<TaskActivity> RecordHandedOffActivityAsync(TaskItem task, long toTeamId, CancellationToken cancellationToken)
+    private async Task<TaskActivity> RecordHandedOffActivityAsync(TaskItem task, AssignmentPlacement to, CancellationToken cancellationToken)
     {
+        long toTeamId = to.TeamId;
         long fromId = task.AssigneeTeamId!.Value;
         Dictionary<long, string> names = await db.Teams.Where(team => team.Id == fromId || team.Id == toTeamId)
             .ToDictionaryAsync(team => team.Id, team => team.Name, cancellationToken);
-        return activity.Record(task, new ActivityChange(ActivityKind.HandedOff, names[fromId], names[toTeamId], toTeamId));
+        return activity.Record(task, new ActivityChange(ActivityKind.HandedOff, names[fromId], names[toTeamId], toTeamId) { AssigneeId = to.AssigneeId });
     }
 
     /// <summary>Adds <paramref name="personId" /> as a follower of <paramref name="task" /> when not already following; answers whether they were added.</summary>

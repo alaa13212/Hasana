@@ -1,0 +1,66 @@
+@using Hasana.Application.Reports
+@using Hasana.Domain.Calendar
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Reports
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="view-toolbar report-tools">
+    <OptionPicker TValue="ReportPeriod" Id="report-period" Label="@Localizer["ReportPeriod"]" Items="ReportAddress.PERIODS" ItemText="PeriodText" Value="Picked.Period"
+                  ValueChanged="PickPeriod"/>
+    @if (Picked.Period == ReportPeriod.OwnDates)
+    {
+        <div class="report-day">
+            <DatePicker Id="report-from" Label="@Localizer["ReportFrom"]" Value="Picked.From" ValueChanged="day => PickDates(new DateRange(day, Picked.To))"/>
+        </div>
+        <div class="report-day">
+            <DatePicker Id="report-to" Label="@Localizer["ReportTo"]" Value="Picked.To" ValueChanged="day => PickDates(new DateRange(Picked.From, day))"/>
+        </div>
+    }
+</div>
+<RefusalAlert Refusal="Refusal"/>
+@if (Dates is { } dates)
+{
+    <p id="report-dates" class="text-muted">@Localizer["ReportDates", DatesText(dates).Isolated(), DatesText(dates.Before()).Isolated()]</p>
+    @ChildContent
+}
+else if (Refusal is null)
+{
+    <Loading Shape="LoadingShape.Rows" RowCount="3"/>
+}
+
+@code {
+    /// <summary>The period picked.</summary>
+    [Parameter, EditorRequired]
+    public ReportPeriodQuery Picked { get; set; } = null!;
+
+    /// <summary>The dates of the Report shown; null while there is none.</summary>
+    [Parameter, EditorRequired]
+    public ReportDates? Dates { get; set; }
+
+    /// <summary>What the Report was refused for; null when it was not.</summary>
+    [Parameter]
+    public Refusal? Refusal { get; set; }
+
+    /// <summary>The figures of the Report, shown once there is one.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    /// <summary>Opens the Report on <paramref name="period" />; the reader's own dates start as those shown.</summary>
+    private void PickPeriod(ReportPeriod period) => Open(period, period == ReportPeriod.OwnDates ? new DateRange(Dates?.From, Dates?.To) : default);
+
+    private void PickDates(DateRange dates) => Open(ReportPeriod.OwnDates, dates);
+
+    private void Open(ReportPeriod period, DateRange dates) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(ReportAddress.Write(period, dates)));
+
+    private string PeriodText(ReportPeriod period) => Localizer[$"ReportPeriod{period}"];
+
+    /// <summary><paramref name="dates" /> as days and months, with the year where the day alone is not clear.</summary>
+    private string DatesText(ReportDates dates) => Localizer.ShortDates(new DateRange(dates.From, dates.To), Calendar);
+}

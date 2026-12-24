@@ -1,0 +1,95 @@
+@using System.Globalization
+@using Hasana.Server.Client.Reports
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="@Id" Heading="@Heading" Class="report-chart">
+    <p class="report-legend">@Legend</p>
+    <div class="chart" dir="ltr" role="group" aria-label="@Heading">
+        <div class="chart-plot">
+            @foreach (double mark in Scale.Marks)
+            {
+                <span @key="mark" class="chart-line" style="@At(mark)" aria-hidden="true"><span class="chart-mark">@mark.ToString(MARK_FORMAT, CultureInfo.CurrentCulture)</span></span>
+            }
+            @Behind
+            <div class="chart-columns">
+                @for (int index = 0; index < Columns.Count; index++)
+                {
+                    int column = index;
+                    <div @key="column" class="@($"chart-column {SideOf(column)}")" tabindex="-1">
+                        @Mark(column)
+                        <span class="chart-tip">
+                            <span dir="@Language.Current.HtmlDirection">
+                                @foreach (string fact in Columns[column].Facts)
+                                {
+                                    <span @key="fact" class="chart-fact">@fact</span>
+                                }
+                            </span>
+                        </span>
+                        @if ((Columns.Count - 1 - column) % LabelEvery == 0)
+                        {
+                            <span class="chart-label" aria-hidden="true"><span dir="@Language.Current.HtmlDirection">@Columns[column].AxisText</span></span>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    <FoldedSection Id="@($"{Id}-table")" Heading="@Localizer["ReportShowTable"]" Class="report-fold">
+        <ReportTable Label="@Heading" Headings="Headings" Rows="Rows"/>
+    </FoldedSection>
+</PageSection>
+
+@code {
+    private const int MOST_LABELS = 6;
+    private const int SIDE_PARTS = 3;
+    private const string MARK_FORMAT = "0.#";
+
+    /// <summary>The chart's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the chart shows.</summary>
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>What its marks stand for.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment Legend { get; set; } = null!;
+
+    /// <summary>The weeks or months across, first to last.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ChartColumn> Columns { get; set; } = [];
+
+    /// <summary>The marks up the side.</summary>
+    [Parameter, EditorRequired]
+    public ChartScale Scale { get; set; } = null!;
+
+    /// <summary>What is drawn in the column with an index.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<int> Mark { get; set; } = null!;
+
+    /// <summary>What is drawn across the columns, behind their marks; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Behind { get; set; }
+
+    /// <summary>The headings of the table that tells the same.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> Headings { get; set; } = [];
+
+    /// <summary>The rows of that table, one cell for each heading.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<IReadOnlyList<string>> Rows { get; set; } = [];
+
+    /// <summary>Every how many columns one is named, counted from the last.</summary>
+    private int LabelEvery => (Columns.Count + MOST_LABELS - 1) / MOST_LABELS;
+
+    private string At(double value) => ChartScale.ShareStyle(Scale.PercentOf(value));
+
+    /// <summary>Which way the column's facts open to stay on the screen; null for the middle ones.</summary>
+    private string? SideOf(int column) => (column * SIDE_PARTS / Columns.Count) switch
+    {
+        0 => "is-first",
+        SIDE_PARTS - 1 => "is-last",
+        _ => null,
+    };
+}

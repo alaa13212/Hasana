@@ -7389,6 +7389,72 @@
   <data name="ReportDownFromBefore" xml:space="preserve">
     <value>انخفض من {0} سابقًا</value>
   </data>
+  <data name="ViewReport" xml:space="preserve">
+    <value>التقرير</value>
+  </data>
+  <data name="ReportTypicalCycle" xml:space="preserve">
+    <value>زمن الإنجاز المعتاد</value>
+  </data>
+  <data name="ReportOneInTen" xml:space="preserve">
+    <value>واحدة من كل عشر استغرقت أكثر من {0}</value>
+  </data>
+  <data name="ReportLongest" xml:space="preserve">
+    <value>أطولها استغرقت {0}</value>
+  </data>
+  <data name="ReportWaitingForReviews" xml:space="preserve">
+    <value>بانتظار المراجعة</value>
+  </data>
+  <data name="ReportWorkingTime" xml:space="preserve">
+    <value>وقت العمل</value>
+  </data>
+  <data name="ReportReviewWait" xml:space="preserve">
+    <value>انتظار المراجعة</value>
+  </data>
+  <data name="ReportLateReviews" xml:space="preserve">
+    <value>مراجعات متأخرة</value>
+  </data>
+  <data name="ReportIntakeWait" xml:space="preserve">
+    <value>الانتظار المعتاد في طلبات الفريق</value>
+  </data>
+  <data name="ReportIntakeWaitHint" xml:space="preserve">
+    <value>ليس جزءًا من زمن الإنجاز</value>
+  </data>
+  <data name="ReportNothingCompleted" xml:space="preserve">
+    <value>لا توجد مهام مكتملة محسوبة في هذه الفترة. قد تُظهر فترة أطول بعضها.</value>
+  </data>
+  <data name="ReportLeftOut" xml:space="preserve">
+    <value>مهام مكتملة مستبعدة: {0}. لا يعرف Hasana متى بدأت: لم تُسند لأحد، أو جاءت من Asana مُسندة.</value>
+  </data>
+  <data name="ReportCycleChartDays" xml:space="preserve">
+    <value>زمن الإنجاز بالأيام</value>
+  </data>
+  <data name="ReportCycleChartHours" xml:space="preserve">
+    <value>زمن الإنجاز بالساعات</value>
+  </data>
+  <data name="ReportReviewsChart" xml:space="preserve">
+    <value>المراجعات المطلوبة</value>
+  </data>
+  <data name="ReportOnTime" xml:space="preserve">
+    <value>في موعدها أو لم يحن موعدها بعد</value>
+  </data>
+  <data name="ReportFewTasks" xml:space="preserve">
+    <value>أقل من {0} مهام</value>
+  </data>
+  <data name="ReportCompleted" xml:space="preserve">
+    <value>المهام المكتملة</value>
+  </data>
+  <data name="ReportTypical" xml:space="preserve">
+    <value>المعتاد</value>
+  </data>
+  <data name="ReportOneInTenOver" xml:space="preserve">
+    <value>واحدة من عشر فوق</value>
+  </data>
+  <data name="ReportFact" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="ReportShowTable" xml:space="preserve">
+    <value>عرض كجدول</value>
+  </data>
   <data name="DurationUnderHour" xml:space="preserve">
     <value>أقل من ساعة</value>
   </data>

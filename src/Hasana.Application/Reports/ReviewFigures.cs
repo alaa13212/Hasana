@@ -13,6 +13,9 @@ public sealed record ReviewFigures
     /// <summary>How many of them were answered late or are late without an answer.</summary>
     public int Late { get; init; }
 
+    /// <summary>The share of those asked that was late; null when none was asked.</summary>
+    public double? LateShare => Asked == 0 ? null : (double)Late / Asked;
+
     /// <summary>The median time to an answer without the days outside the work week; null when none was answered.</summary>
     public TimeSpan? TypicalAnswer { get; init; }
 

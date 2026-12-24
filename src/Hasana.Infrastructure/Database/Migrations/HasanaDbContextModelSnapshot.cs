@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224013427_AddProjectTemplates";
+    public override string LastMigrationId => "20261224034435_AddTaskActivityAssignees";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -153,6 +153,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("ActorKind")
                     .HasColumnType("integer")
                     .HasColumnName("actor_kind");
+
+                b.Property<long?>("AssigneeId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("assignee_id");
+
+                b.Property<long?>("AssigneeTeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("assignee_team_id");
 
                 b.Property<DateTimeOffset>("At")
                     .HasColumnType("timestamp with time zone")

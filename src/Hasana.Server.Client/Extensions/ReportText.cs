@@ -22,6 +22,9 @@ public static class ReportText
         : Math.Round(time.TotalHours) < HOURS_IN_DAY ? Math.Round(time.TotalHours)
         : Math.Round(time.TotalDays, 1) * HOURS_IN_DAY;
 
+    /// <summary><paramref name="share" /> as a Report shows it, in whole percentages.</summary>
+    public static double ToShownShare(this double share) => Math.Round(share, 2, MidpointRounding.AwayFromZero);
+
     /// <summary><paramref name="hours" /> as hours, or from a day on as days of 24 hours, such as "Less than 1 h", "4 h" or "1.5 days".</summary>
     public static string Duration(this IStringLocalizer<Strings> localizer, double hours) =>
         hours < LEAST_EXACT_HOURS ? localizer["DurationUnderHour"]

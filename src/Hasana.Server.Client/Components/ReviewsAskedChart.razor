@@ -1,0 +1,57 @@
+@using Hasana.Application.Reports
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Reports
+@inject IStringLocalizer<Strings> Localizer
+
+<ReportChart Id="report-reviews-chart" Heading="@Localizer["ReportReviewsChart"]" Columns="Columns" Scale="Scale"
+             Headings="@([Localizer["ReportPeriod"], Localizer["ReportAsked"], Localizer["ReportLate"]])" Rows="Rows">
+    <Legend>
+        <span class="report-key is-on-time">@Localizer["ReportOnTime"]</span>
+        <span class="report-key is-late">@Localizer["ReportLate"]</span>
+    </Legend>
+    <Mark Context="index">
+        @if (Points[index].Reviews is { Asked: > 0 } reviews)
+        {
+            <span class="chart-bar" style="@HeightOf(reviews.Asked, Scale.Top)">
+                @if (reviews.Late < reviews.Asked)
+                {
+                    <span class="chart-part is-on-time" style="@HeightOf(reviews.Asked - reviews.Late, reviews.Asked)"></span>
+                }
+                @if (reviews.Late > 0)
+                {
+                    <span class="chart-part is-late" style="@HeightOf(reviews.Late, reviews.Asked)"></span>
+                }
+            </span>
+        }
+    </Mark>
+</ReportChart>
+
+@code {
+    /// <summary>The weeks or months shown, first to last.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ReportPoint> Points { get; set; } = [];
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    private ChartScale Scale => ChartScale.UpTo(Points.Max(point => point.Reviews.Asked), 1);
+
+    private IReadOnlyList<ChartColumn> Columns => ChartColumn.ListOf(Points, point =>
+    [
+        DatesText(point), Localizer["ReportFact", Localizer["ReportAsked"], point.Reviews.Asked], Localizer["ReportFact", Localizer["ReportLate"], LateText(point.Reviews).Isolated()],
+    ]);
+
+    private IReadOnlyList<IReadOnlyList<string>> Rows =>
+        Points.Select(point => (IReadOnlyList<string>)[DatesText(point), ((double)point.Reviews.Asked).ToCountText(), LateText(point.Reviews).Isolated()]).ToList();
+
+    private string DatesText(ReportPoint point) => Localizer.ShortDates(new DateRange(point.Dates.From, point.Dates.To), Calendar);
+
+    /// <summary>How many were late, with their share when anything was asked.</summary>
+    private static string LateText(ReviewFigures reviews) =>
+        reviews.LateShare is { } share ? $"{((double)reviews.Late).ToCountText()} ({share.ToShownShare().ToShareText()})" : ((double)reviews.Late).ToCountText();
+
+    private static string HeightOf(double part, double whole) => ChartScale.ShareStyle(part / whole * ChartScale.WHOLE);
+}

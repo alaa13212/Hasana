@@ -1347,6 +1347,269 @@
         flex-wrap: wrap;
     }
 
+    .report {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .report-note {
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.875rem;
+        text-wrap: pretty;
+    }
+
+    /* Working time, then Review wait, as shares of the whole. */
+    .report-split {
+        display: flex;
+        gap: 2px;
+        block-size: 0.375rem;
+        margin-block: 0.25rem 0.5rem;
+        max-inline-size: 14rem;
+        overflow: hidden;
+        border-radius: 999px;
+    }
+
+    .report-split::before {
+        flex: 1;
+        background: var(--color-primary);
+        content: "";
+    }
+
+    .report-split-review {
+        flex: none;
+        inline-size: var(--share);
+        background: var(--color-secondary);
+    }
+
+    .report-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1rem;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.8125rem;
+    }
+
+    .report-key {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    .report-key::before {
+        flex: none;
+        inline-size: 0.625rem;
+        block-size: 0.625rem;
+        border-radius: 2px;
+        background: var(--report-mark);
+        content: "";
+    }
+
+    .report-key.is-line::before {
+        inline-size: 1rem;
+        block-size: 2px;
+    }
+
+    .report-key.is-hollow::before {
+        border: 2px solid var(--color-primary);
+        border-radius: 999px;
+    }
+
+    .is-working {
+        --report-mark: var(--color-primary);
+    }
+
+    .is-review {
+        --report-mark: var(--color-secondary);
+    }
+
+    .is-on-time {
+        --report-mark: color-mix(in oklab, var(--color-base-content) 38%, var(--color-base-100));
+    }
+
+    .is-late {
+        --report-mark: var(--color-error);
+    }
+
+    .report-charts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 2rem;
+        padding-block: 0.5rem;
+    }
+
+    /* A chart over time: marks up the side, one column for each week or month, and what a column tells when pointed at. */
+    .chart {
+        padding-block: 0.75rem 1.75rem;
+        padding-inline-start: 2.25rem;
+    }
+
+    .chart-plot {
+        position: relative;
+        block-size: 12rem;
+    }
+
+    .chart-line {
+        position: absolute;
+        inset-block-end: var(--share);
+        inset-inline: 0;
+        border-block-end: 1px solid var(--color-base-300);
+    }
+
+    .chart-mark {
+        position: absolute;
+        inset-inline-end: calc(100% + 0.5rem);
+        inset-block-end: -0.55rem;
+    }
+
+    .chart-mark,
+    .chart-label {
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.75rem;
+        line-height: 1.1rem;
+        white-space: nowrap;
+    }
+
+    .chart-trend {
+        position: absolute;
+        inset: 0;
+        inline-size: 100%;
+        block-size: 100%;
+        overflow: visible;
+    }
+
+    .chart-trend > polyline {
+        fill: none;
+        stroke: var(--color-primary);
+        stroke-width: 2;
+        stroke-linejoin: round;
+    }
+
+    .chart-columns {
+        position: absolute;
+        inset: 0;
+        display: flex;
+    }
+
+    .chart-column {
+        position: relative;
+        flex: 1 1 0;
+        min-inline-size: 0;
+        outline: none;
+    }
+
+    .chart-column:is(:hover, :focus) {
+        background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
+    }
+
+    .chart-dot {
+        position: absolute;
+        inset-block-end: var(--share);
+        inset-inline-start: calc(50% - 5px);
+        inline-size: 10px;
+        block-size: 10px;
+        margin-block-end: -5px;
+        border: 2px solid var(--color-base-100);
+        border-radius: 999px;
+        background: var(--color-primary);
+    }
+
+    .chart-dot.is-hollow {
+        border-color: var(--color-primary);
+        background: var(--color-base-100);
+    }
+
+    .chart-bar {
+        position: absolute;
+        inset-block-end: 0;
+        inset-inline: max(1px, calc(50% - 0.7rem));
+        block-size: var(--share);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        overflow: hidden;
+        border-start-start-radius: 4px;
+        border-start-end-radius: 4px;
+    }
+
+    .chart-part {
+        flex-shrink: 1;
+        block-size: var(--share);
+        background: var(--report-mark);
+    }
+
+    .chart-label {
+        position: absolute;
+        inset-block-start: calc(100% + 0.4rem);
+        inset-inline-start: 50%;
+        inline-size: max-content;
+        translate: -50% 0;
+    }
+
+    .chart-tip {
+        position: absolute;
+        inset-block-end: calc(100% + 0.25rem);
+        inset-inline-start: 50%;
+        z-index: 20;
+        display: none;
+        inline-size: max-content;
+        max-inline-size: 15rem;
+        padding: 0.5rem 0.7rem;
+        translate: -50% 0;
+        border: 1px solid var(--color-base-300);
+        border-radius: 0.5rem;
+        background: var(--color-base-100);
+        box-shadow: 0 6px 20px rgb(0 0 0 / 0.14);
+        font-size: 0.8125rem;
+        pointer-events: none;
+    }
+
+    .chart-column.is-first > .chart-tip {
+        inset-inline-start: 0;
+        translate: none;
+    }
+
+    .chart-column.is-last > .chart-tip {
+        inset-inline: auto 0;
+        translate: none;
+    }
+
+    .chart-column:is(:hover, :focus) > .chart-tip {
+        display: block;
+    }
+
+    .chart-fact {
+        display: block;
+    }
+
+    .chart-fact:first-child {
+        font-weight: 600;
+    }
+
+    .report-fold > summary {
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+
+    .report-table {
+        inline-size: 100%;
+        font-size: 0.875rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .report-table :is(th, td) {
+        padding-block: 0.4rem;
+        padding-inline-end: 0.75rem;
+        border-block-end: 1px solid var(--color-base-300);
+        font-weight: 400;
+        text-align: start;
+        vertical-align: top;
+    }
+
+    .report-table thead th {
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+    }
+
     .report-day {
         display: flex;
         align-items: center;
@@ -1360,6 +1623,10 @@
 
         .report-figure + .report-figure {
             border-block-start: 1px solid var(--color-base-300);
+        }
+
+        .report-charts {
+            grid-template-columns: minmax(0, 1fr);
         }
     }
 
@@ -1976,6 +2243,11 @@
 
     .view-bar > .tabs > .tab {
         flex: none;
+    }
+
+    /* A page opened on a tab past the edge shows that tab. */
+    .view-bar > .tabs > .tab-active {
+        scroll-initial-target: nearest;
     }
 
     #view-gone {

@@ -36,6 +36,12 @@ public sealed class TaskActivity : ITaskScoped, IDescriptionEntry
     /// <summary>The reason given for the change, when the kind records one.</summary>
     [StringLength(MAX_VALUE_LENGTH)] public string? Reason { get; set; }
 
+    /// <summary>The id of the person the task is with once the change brought it to Hasana or moved it to a team; null for nobody, and for a kind that names the person as its target.</summary>
+    public long? AssigneeId { get; set; }
+
+    /// <summary>The id of the team the task was with when the change brought it to Hasana; null for none and for any other kind.</summary>
+    public long? AssigneeTeamId { get; set; }
+
     public TaskItem Task { get; set; } = null!;
 
     public Person? Actor { get; set; }

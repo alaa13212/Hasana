@@ -7,6 +7,18 @@ public static class ActivityKindExtensions
     /// <summary>The kinds of entry that say a task was made, and by whom.</summary>
     public static readonly IReadOnlyList<ActivityKind> CREATION_KINDS = [ActivityKind.Created, ActivityKind.CreatedByRepeat, ActivityKind.CreatedThroughForm];
 
+    /// <summary>The kinds of entry that give a task to the person who is their target.</summary>
+    public static readonly IReadOnlyList<ActivityKind> GIVING_KINDS = [ActivityKind.Assigned, ActivityKind.ReturnedOnApproval];
+
+    /// <summary>The kinds of entry that brought a task to Hasana with the assignee and team it already had.</summary>
+    public static readonly IReadOnlyList<ActivityKind> ARRIVAL_KINDS = [ActivityKind.CreatedByRepeat, ActivityKind.ImportedFromAsana];
+
+    /// <summary>The kinds of entry after which a task may be with another person, or with nobody.</summary>
+    public static readonly IReadOnlyList<ActivityKind> PLACING_KINDS =
+    [
+        .. GIVING_KINDS, .. ARRIVAL_KINDS, ActivityKind.AssignedToTeam, ActivityKind.HandedOff, ActivityKind.ReturnedToIntake, ActivityKind.ReturnedOnApprovalToIntake,
+    ];
+
     /// <summary>What item an activity entry of this kind names.</summary>
     public static ActivityTarget Target(this ActivityKind kind) => kind switch
     {
