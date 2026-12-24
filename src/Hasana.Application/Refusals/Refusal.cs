@@ -1145,6 +1145,18 @@ public enum Refusal
     /// <summary>The month a goal year starts is not one of the twelve.</summary>
     InvalidGoalYearStartMonth,
 
+    /// <summary>What is to be connected to a goal is no goal, project or portfolio.</summary>
+    UnknownGoalItemKind,
+
+    /// <summary>A goal would sit under itself, directly or through the goals under it.</summary>
+    GoalCycle,
+
+    /// <summary>The item to reweight is not connected to the goal.</summary>
+    GoalItemNotConnected,
+
+    /// <summary>The weight of a connected item is not a whole number from 1 to 100.</summary>
+    InvalidGoalWeight,
+
     /// <summary>A Report's own dates are missing, out of order, out of range or too far apart.</summary>
     InvalidReportPeriod,
 }

@@ -1,12 +1,15 @@
 using Bunit;
+using Hasana.Application.AccessRequests;
 using Hasana.Application.Goals;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
+using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Goals;
 using Hasana.Domain.People;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Localisation;
@@ -47,6 +50,30 @@ public sealed class GoalScreenTests : LocalisedContextBase
         { new DateOnly(2026, 10, 1), new DateOnly(2026, 12, 29), "1 Oct – 29 Dec", "1 أكتوبر – 29 ديسمبر" },
         { new DateOnly(2026, 12, 20), new DateOnly(2027, 4, 10), "20 Dec – 10 Apr 2027", "20 ديسمبر – 10 أبريل 2027" },
         { new DateOnly(2028, 3, 5), new DateOnly(2028, 3, 9), "5 – 9 Mar 2028", "5 – 9 مارس 2028" },
+    };
+
+    /// <summary>What a goal may be connected to: a sub-goal, an archived project and a Private portfolio, under one parent.</summary>
+    private static readonly GoalConnections CONNECTED = new(
+        [new ConnectedGoalRow(DefaultServerAnswers.GOALS[1] with { Id = 2, IsOverdue = true }, 1)],
+        [
+            new ConnectedWorkRow(new GoalItem(GoalItemKind.Project, 7), "Launch", "Art", ItemVisibility.Public, IsArchived: true, 30),
+            new ConnectedWorkRow(new GoalItem(GoalItemKind.Portfolio, 8), "خريطة الطريق", "Art", ItemVisibility.Private, IsArchived: false, 1),
+        ],
+        [DefaultServerAnswers.GOALS[0] with { Id = 9 }],
+        HasHiddenItems: false);
+
+    /// <summary>A change to a connected item, then its sentence with and without the item's name in English and in Arabic.</summary>
+    public static readonly TheoryData<(GoalActivityKind Kind, GoalItemKind Item), string, string, string, string> ITEM_CHANGES = new()
+    {
+        { (GoalActivityKind.ItemConnected, GoalItemKind.Goal), "added the sub-goal “Launch”", "added a sub-goal", "أضاف الهدف الفرعي «Launch»", "أضاف هدفًا فرعيًا" },
+        { (GoalActivityKind.ItemConnected, GoalItemKind.Project), "connected the project “Launch”", "connected a project", "ربط المشروع «Launch»", "ربط مشروعًا" },
+        { (GoalActivityKind.ItemConnected, GoalItemKind.Portfolio), "connected the portfolio “Launch”", "connected a portfolio", "ربط المحفظة «Launch»", "ربط محفظة" },
+        { (GoalActivityKind.ItemDisconnected, GoalItemKind.Goal), "removed the sub-goal “Launch”", "removed a sub-goal", "أزال الهدف الفرعي «Launch»", "أزال هدفًا فرعيًا" },
+        { (GoalActivityKind.ItemDisconnected, GoalItemKind.Project), "disconnected the project “Launch”", "disconnected a project", "ألغى ربط المشروع «Launch»", "ألغى ربط مشروع" },
+        { (GoalActivityKind.ItemDisconnected, GoalItemKind.Portfolio), "disconnected the portfolio “Launch”", "disconnected a portfolio", "ألغى ربط المحفظة «Launch»", "ألغى ربط محفظة" },
+        { (GoalActivityKind.ItemReweighted, GoalItemKind.Goal), "changed the weight of the sub-goal “Launch” from 1 to 30", "changed the weight of a sub-goal from 1 to 30", "غيّر وزن الهدف الفرعي «Launch» من 1 إلى 30", "غيّر وزن هدف فرعي من 1 إلى 30" },
+        { (GoalActivityKind.ItemReweighted, GoalItemKind.Project), "changed the weight of the project “Launch” from 1 to 30", "changed the weight of a project from 1 to 30", "غيّر وزن المشروع «Launch» من 1 إلى 30", "غيّر وزن مشروع من 1 إلى 30" },
+        { (GoalActivityKind.ItemReweighted, GoalItemKind.Portfolio), "changed the weight of the portfolio “Launch” from 1 to 30", "changed the weight of a portfolio from 1 to 30", "غيّر وزن المحفظة «Launch» من 1 إلى 30", "غيّر وزن محفظة من 1 إلى 30" },
     };
 
     private readonly StubChangeFeed _feed = new();
@@ -345,6 +372,174 @@ public sealed class GoalScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Sub-goals", "Connected work", "Parent goals", "Weight", "Archived", "Private", "Overdue")]
+    [InlineData("ar", "الأهداف الفرعية", "العمل المرتبط", "الأهداف الأعلى", "الوزن", "مؤرشف", "خاص", "انتهت فترته")]
+    public void A_goals_page_lists_its_sub_goals_its_work_and_its_parents(string code, string subgoals, string work, string parents, string weight, string archived, string restricted, string overdue)
+    {
+        UseLanguage(code);
+        AnswerConnections(CONNECTED);
+
+        IRenderedComponent<GoalPage> page = Show();
+
+        Assert.Equal(subgoals, page.Find("#sub-goals h2").TextContent);
+        Assert.Equal(work, page.Find("#connected-work h2").TextContent);
+        Assert.Equal(parents, page.Find("#parent-goals h2").TextContent);
+        Assert.Equal("/goals/2", page.Find("#goal-item-goal-2 a").GetAttribute("href"));
+        Assert.Equal(overdue, page.Find("#goal-item-goal-2 .goal-overdue").TextContent);
+        Assert.Equal(["/projects/7", "/portfolios/8"], page.FindAll("#connected-work-list a").Select(link => link.GetAttribute("href")));
+        Assert.Equal(archived, page.Find("#goal-item-project-7 .badge").TextContent.Trim());
+        Assert.Contains(restricted, page.Find("#goal-item-portfolio-8 .badge").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Art", page.Find("#goal-item-project-7").TextContent, StringComparison.Ordinal);
+        Assert.Equal(weight, page.Find("#goal-item-project-7 .cell-words").TextContent);
+        Assert.Equal("30", page.Find("#goal-weight-project-7").GetAttribute("value"));
+        Assert.Equal([GoalLink.PathOf(9)], page.FindAll("#parent-goals a").Select(link => link.GetAttribute("href")));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "No sub-goals yet.", "No projects or portfolios are connected yet.")]
+    [InlineData("ar", "لا أهداف فرعية بعد.", "لا مشاريع ولا محافظ مرتبطة بعد.")]
+    public void Only_whoever_may_change_the_goal_sees_empty_lists(string code, string noSubgoals, string noWork)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<GoalPage> page = Show();
+        Assert.Contains(noSubgoals, page.Find("#sub-goals").TextContent, StringComparison.Ordinal);
+        Assert.Contains(noWork, page.Find("#connected-work").TextContent, StringComparison.Ordinal);
+        AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { CanEdit = false });
+        Assert.Empty(Show().FindAll("#sub-goals, #connected-work, #parent-goals"));
+    }
+
+    [Fact]
+    public void A_reader_who_may_not_change_the_goal_sees_weights_but_changes_nothing()
+    {
+        AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { CanEdit = false });
+        AnswerConnections(CONNECTED);
+
+        IRenderedComponent<GoalPage> page = Show();
+
+        Assert.Equal("30", page.Find("#goal-item-project-7 .goal-weight").TextContent);
+        Assert.Empty(page.FindAll("#sub-goals :is(button, input), #connected-work :is(button, input)"));
+    }
+
+    [Theory]
+    [InlineData("en", "Add sub-goal", "Connect project", "Connect portfolio", "Organisation goal")]
+    [InlineData("ar", "إضافة هدف فرعي", "ربط مشروع", "ربط محفظة", "هدف المنظمة")]
+    public void Whoever_may_change_the_goal_picks_what_to_connect_by_team(string code, string goal, string project, string portfolio, string organisation)
+    {
+        UseLanguage(code);
+        Server.Answer<IGoalConnectionService, IReadOnlyList<GoalItemChoice>>(service => service.GetChoicesAsync(0, default, default), [new GoalItemChoice(5, "Installs", null), new GoalItemChoice(6, "الخليج", "Art")]);
+        IRenderedComponent<GoalPage> page = Show();
+
+        Assert.Equal([goal, project, portfolio], page.FindAll("#connect-goal, #connect-project, #connect-portfolio").Select(button => button.TextContent.Trim()));
+        page.Find("#connect-goal").Click();
+        Assert.Equal([organisation, "Art"], page.FindAll("#connect-goal-options .picker-group").Select(group => group.TextContent));
+        page.Find("#connect-goal-option-1").Click();
+        page.Find("#connect-portfolio").Click();
+        page.Find("#connect-portfolio-option-0").Click();
+
+        Assert.Equal([(DefaultServerAnswers.GROWTH, GoalItemKind.Goal, 6L), (DefaultServerAnswers.GROWTH, GoalItemKind.Portfolio, 5L)],
+            Server.Sent<IGoalConnectionService, GoalItemForm>(service => service.ConnectAsync(default!, default)).Select(form => (form.GoalId, form.Kind, form.ItemId)));
+        Assert.Equal(goal, page.Find("#connect-goal").TextContent.Trim());
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "A weight is a whole number from 1 to 100.", "Remove \u2068Launch\u2069 from the goal")]
+    [InlineData("ar", "الوزن عدد صحيح من 1 إلى 100.", "إزالة \u2068Launch\u2069 من الهدف")]
+    public void A_weight_is_changed_in_place_and_an_item_is_removed_from_its_row(string code, string invalid, string remove)
+    {
+        UseLanguage(code);
+        AnswerConnections(CONNECTED);
+        IRenderedComponent<GoalPage> page = Show();
+
+        foreach (string typed in new[] { "0", "101", "2.5", "many", "" })
+        {
+            page.Find("#goal-weight-project-7").Change(typed);
+            Assert.Equal(invalid, page.Find("#goal-weight-project-7-refusal").TextContent);
+        }
+
+        Assert.Empty(Server.CallsTo<IGoalConnectionService>(service => service.SetWeightAsync(default!, default)));
+        AnswerConnections(CONNECTED with { Work = [CONNECTED.Work[0] with { Weight = 100 }] });
+        page.Find("#goal-weight-project-7").Change("100");
+        Assert.Empty(page.FindAll("#goal-weight-project-7-refusal"));
+        Assert.Equal("100", page.Find("#goal-weight-project-7").GetAttribute("value"));
+        Assert.Equal(remove, page.Find("#disconnect-project-7").GetAttribute("aria-label"));
+        page.Find("#disconnect-project-7").Click();
+
+        GoalItemWeightForm weighed = Assert.Single(Server.Sent<IGoalConnectionService, GoalItemWeightForm>(service => service.SetWeightAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.GROWTH, GoalItemKind.Project, 7L, 100), (weighed.GoalId, weighed.Kind, weighed.ItemId, weighed.Weight));
+        GoalItemForm removed = Assert.Single(Server.Sent<IGoalConnectionService, GoalItemForm>(service => service.DisconnectAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.GROWTH, GoalItemKind.Project, 7L), (removed.GoalId, removed.Kind, removed.ItemId));
+    }
+
+    [Theory]
+    [InlineData("en", "A goal cannot sit under itself, directly or through the goals under it.", "This is no longer connected to the goal.")]
+    [InlineData("ar", "لا يمكن أن يندرج الهدف تحت نفسه، مباشرة أو عبر الأهداف التي تحته.", "لم يعد هذا مرتبطًا بالهدف.")]
+    public void A_refused_connection_or_weight_says_why_and_the_saved_weight_shows_again(string code, string cycle, string gone)
+    {
+        UseLanguage(code);
+        AnswerConnections(CONNECTED);
+        Server.Answer<IGoalConnectionService, IReadOnlyList<GoalItemChoice>>(service => service.GetChoicesAsync(0, default, default), [new GoalItemChoice(5, "Installs", null)]);
+        Server.Refuse<IGoalConnectionService>(service => service.ConnectAsync(default!, default), Refusal.GoalCycle);
+        Server.Refuse<IGoalConnectionService>(service => service.SetWeightAsync(default!, default), Refusal.GoalItemNotConnected);
+        IRenderedComponent<GoalPage> page = Show();
+
+        page.Find("#connect-goal").Click();
+        page.Find("#connect-goal-option-0").Click();
+        page.Find("#goal-weight-project-7").Input("4");
+        page.Find("#goal-weight-project-7").Change("4");
+
+        Assert.Contains(cycle, page.Find("#sub-goals [role=alert]").TextContent, StringComparison.Ordinal);
+        Assert.Contains(gone, page.Find("#connected-work [role=alert]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("30", page.Find("#goal-weight-project-7").GetAttribute("value"));
+    }
+
+    [Theory]
+    [InlineData("en", "Private project", "Owned by Art")]
+    [InlineData("ar", "مشروع", "Art")]
+    public void Work_the_reader_may_not_read_is_one_folded_line_with_a_way_to_ask_for_it(string code, string kind, string team)
+    {
+        UseLanguage(code);
+        AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { CanEdit = false });
+        AnswerConnections(new GoalConnections([], [], [], HasHiddenItems: true));
+        Server.Answer<IAccessRequestService, IReadOnlyList<HiddenItemRow>>(service => service.GetHiddenGoalItemsAsync(0, default), [new HiddenItemRow(AccessItem.OfProject(7), "Art", IsRequested: false)]);
+
+        IRenderedComponent<GoalPage> page = Show();
+        Assert.Empty(page.FindAll("#private-items-list"));
+        page.Find("#private-items-toggle").Click();
+        Assert.Contains(kind, page.Find("#private-items-list").TextContent, StringComparison.Ordinal);
+        Assert.Contains(team, Flat(page.Find("#private-items-list").TextContent), StringComparison.Ordinal);
+        page.Find("#request-access-Project-7").Click();
+
+        AccessRequestForm asked = Assert.Single(Server.Sent<IAccessRequestService, AccessRequestForm>(service => service.RequestAsync(default!, default)));
+        Assert.Equal((AccessItemKind.Project, 7L), (asked.Kind, asked.ItemId));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [MemberData(nameof(ITEM_CHANGES))]
+    public void The_activity_tells_what_was_connected_and_leaves_out_a_name_the_reader_may_not_know((GoalActivityKind Kind, GoalItemKind Item) change, string named, string unnamed, string arabicNamed, string arabicUnnamed)
+    {
+        bool isReweighted = change.Kind == GoalActivityKind.ItemReweighted;
+        GoalActivityView entry = new(DefaultServerAnswers.HUDA.AsActor(), DefaultServerAnswers.POSTED, change.Kind)
+        {
+            ItemKind = change.Item,
+            ItemName = "Launch",
+            FromWeight = isReweighted ? 1 : null,
+            ToWeight = isReweighted ? 30 : null,
+        };
+        AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { LatestActivity = [entry, entry with { ItemName = null }] });
+
+        foreach ((string code, string[] sentences) in new[] { ("en", new[] { named, unnamed }), ("ar", [arabicNamed, arabicUnnamed]) })
+        {
+            UseLanguage(code);
+            Assert.Equal(sentences.Select(sentence => $"{DefaultServerAnswers.HUDA.Name} {sentence}"),
+                Show().FindAll("#goal-activity .activity-text").Select(sentence => Flat(sentence.TextContent).Trim()));
+        }
+    }
+
+    [Theory]
     [InlineData("en", "This goal does not exist.")]
     [InlineData("ar", "هذا الهدف غير موجود.")]
     public void A_goal_that_does_not_exist_says_so(string code, string words)
@@ -377,6 +572,8 @@ public sealed class GoalScreenTests : LocalisedContextBase
     private IRenderedComponent<GoalsPage> ShowList(string? list) => Render<GoalsPage>(parameters => parameters.Add(page => page.List, list));
 
     private void AnswerGoal(GoalDetail goal) => Server.Answer<IGoalService, GoalDetail>(service => service.GetGoalAsync(0, default), goal);
+
+    private void AnswerConnections(GoalConnections connections) => Server.Answer<IGoalConnectionService, GoalConnections>(service => service.GetConnectionsAsync(0, default), connections);
 
     private IReadOnlyList<RecordedCall> CandidateReads() => Server.CallsTo<IGoalService>(service => service.GetOwnerCandidatesAsync(0, default));
 

@@ -13,15 +13,15 @@ internal interface ILiveReach
     /// <summary>Resolves the live-update items reached by <paramref name="changes" /> once the save has populated database-generated keys.</summary>
     Task<IReadOnlyList<LiveItem>> ResolveSaveAsync(HasanaDbContext db, IReadOnlyList<PendingChange> changes, CancellationToken cancellationToken);
 
-    /// <summary>The items reached when access to <paramref name="projectId" /> changes: the project list, the project and the portfolios listing it.</summary>
+    /// <summary>The items reached when access to <paramref name="projectId" /> changes: the project list, the project, the portfolios listing it and the goals it is connected to.</summary>
     Task<IReadOnlyList<LiveItem>> ProjectAccessAsync(HasanaDbContext db, long projectId, CancellationToken cancellationToken);
 
     /// <summary>The items reached when a task and its descendants are handed over to another owning project.</summary>
     IReadOnlyList<LiveItem> HandOver(HandOver handOver);
 
     /// <summary>
-    ///     Records what a membership or tree change on <paramref name="teamId" /> reaches: the project list, private project and portfolio items, the portfolios and
-    ///     Overviews that list or show those, the Workloads of the team and of those above it, and those of the portfolios showing those portfolios or work
+    ///     Records what a membership or tree change on <paramref name="teamId" /> reaches: the project list, private project and portfolio items, the portfolios, goals
+    ///     and Overviews that list or show those, the Workloads of the team and of those above it, and those of the portfolios showing those portfolios or work
     ///     assigned in the team.
     /// </summary>
     Task RecordTeamAsync(HasanaDbContext db, long teamId, CancellationToken cancellationToken);
@@ -39,8 +39,8 @@ internal interface ILiveReach
     Task<IReadOnlyList<LiveItem>> ReachOfTasksAsync(HasanaDbContext db, TaskReach tasks, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     The items reached when the projects, portfolios and tasks of <paramref name="imported" /> go: the import, the lists, each project and portfolio, the
-    ///     Intakes, Workloads and My Tasks that show the tasks, and the Inboxes with items about them; only the import when nothing goes.
+    ///     The items reached when the projects, portfolios and tasks of <paramref name="imported" /> go: the import, the lists, each project and portfolio, the goals
+    ///     they are connected to, the Intakes, Workloads and My Tasks that show the tasks, and the Inboxes with items about them; only the import when nothing goes.
     /// </summary>
     Task<IReadOnlyList<LiveItem>> ReachOfImportedAsync(HasanaDbContext db, ImportedReach imported, CancellationToken cancellationToken);
 

@@ -195,7 +195,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITemplateProjects, TemplateProjects>();
         services.AddScoped<IProjectHeadlines, ProjectHeadlines>();
         services.AddScoped<IGoalService, GoalService>();
+        services.AddScoped<IGoalConnectionService, GoalConnectionService>();
         services.AddScoped<IGoalAccess, GoalAccess>();
+        services.AddScoped<IGoalActivityReader, GoalActivityReader>();
         services.AddScoped<IGoalActivityLog, GoalActivityLog>();
         services.AddScoped<IDepartedGoalOwners, DepartedGoalOwners>();
         services.AddScoped<IPortfolioService, PortfolioService>();

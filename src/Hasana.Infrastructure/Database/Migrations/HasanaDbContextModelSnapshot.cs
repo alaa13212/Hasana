@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224013427_AddProjectTemplates";
+    public override string LastMigrationId => "20261224034445_AddGoalConnections";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1179,15 +1179,36 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("from_owner_id");
 
+                b.Property<int?>("FromWeight")
+                    .HasColumnType("integer")
+                    .HasColumnName("from_weight");
+
                 b.Property<long>("GoalId")
                     .HasColumnType("bigint")
                     .HasColumnName("goal_id");
+
+                b.Property<string>("ItemKind")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("item_kind");
 
                 b.Property<string>("Kind")
                     .IsRequired()
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)")
                     .HasColumnName("kind");
+
+                b.Property<long?>("PortfolioId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("portfolio_id");
+
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<long?>("SubgoalId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("subgoal_id");
 
                 b.Property<string>("ToName")
                     .HasMaxLength(200)
@@ -1197,6 +1218,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("ToOwnerId")
                     .HasColumnType("bigint")
                     .HasColumnName("to_owner_id");
+
+                b.Property<int?>("ToWeight")
+                    .HasColumnType("integer")
+                    .HasColumnName("to_weight");
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "FromPeriod", "Hasana.Domain.Goals.GoalActivity.FromPeriod#GoalPeriod", b1 =>
                     {
@@ -1249,6 +1274,15 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("FromOwnerId")
                     .HasDatabaseName("ix_goal_activities_from_owner_id");
 
+                b.HasIndex("PortfolioId")
+                    .HasDatabaseName("ix_goal_activities_portfolio_id");
+
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_goal_activities_project_id");
+
+                b.HasIndex("SubgoalId")
+                    .HasDatabaseName("ix_goal_activities_subgoal_id");
+
                 b.HasIndex("ToOwnerId")
                     .HasDatabaseName("ix_goal_activities_to_owner_id");
 
@@ -1256,6 +1290,65 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_goal_activities_goal_id_at");
 
                 b.ToTable("goal_activities");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Goals.GoalConnection", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<long>("GoalId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("goal_id");
+
+                b.Property<long?>("PortfolioId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("portfolio_id");
+
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<long?>("SubgoalId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("subgoal_id");
+
+                b.Property<int>("Weight")
+                    .HasColumnType("integer")
+                    .HasColumnName("weight");
+
+                b.HasKey("Id")
+                    .HasName("pk_goal_connections");
+
+                b.HasIndex("PortfolioId")
+                    .HasDatabaseName("ix_goal_connections_portfolio_id");
+
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_goal_connections_project_id");
+
+                b.HasIndex("SubgoalId")
+                    .HasDatabaseName("ix_goal_connections_subgoal_id");
+
+                b.HasIndex("GoalId", "PortfolioId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_goal_connections_goal_id_portfolio_id");
+
+                b.HasIndex("GoalId", "ProjectId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_goal_connections_goal_id_project_id");
+
+                b.HasIndex("GoalId", "SubgoalId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_goal_connections_goal_id_subgoal_id");
+
+                b.ToTable("goal_connections", t =>
+                    {
+                        t.HasCheckConstraint("ck_goal_connections_one_item", "num_nonnulls(subgoal_id, project_id, portfolio_id) = 1");
+                    });
             });
 
         modelBuilder.Entity("Hasana.Domain.Goals.GoalDescriptionRevision", b =>
@@ -6642,6 +6735,24 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_goal_activities_goals_goal_id");
 
+                b.HasOne("Hasana.Domain.Portfolios.Portfolio", "Portfolio")
+                    .WithMany()
+                    .HasForeignKey("PortfolioId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_goal_activities_portfolios_portfolio_id");
+
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_goal_activities_projects_project_id");
+
+                b.HasOne("Hasana.Domain.Goals.Goal", "Subgoal")
+                    .WithMany()
+                    .HasForeignKey("SubgoalId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_goal_activities_goals_subgoal_id");
+
                 b.HasOne("Hasana.Domain.People.Person", "ToOwner")
                     .WithMany()
                     .HasForeignKey("ToOwnerId")
@@ -6654,7 +6765,49 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.Navigation("Goal");
 
+                b.Navigation("Portfolio");
+
+                b.Navigation("Project");
+
+                b.Navigation("Subgoal");
+
                 b.Navigation("ToOwner");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Goals.GoalConnection", b =>
+            {
+                b.HasOne("Hasana.Domain.Goals.Goal", "Goal")
+                    .WithMany()
+                    .HasForeignKey("GoalId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_goal_connections_goals_goal_id");
+
+                b.HasOne("Hasana.Domain.Portfolios.Portfolio", "Portfolio")
+                    .WithMany()
+                    .HasForeignKey("PortfolioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_goal_connections_portfolios_portfolio_id");
+
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_goal_connections_projects_project_id");
+
+                b.HasOne("Hasana.Domain.Goals.Goal", "Subgoal")
+                    .WithMany()
+                    .HasForeignKey("SubgoalId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_goal_connections_goals_subgoal_id");
+
+                b.Navigation("Goal");
+
+                b.Navigation("Portfolio");
+
+                b.Navigation("Project");
+
+                b.Navigation("Subgoal");
             });
 
         modelBuilder.Entity("Hasana.Domain.Goals.GoalDescriptionRevision", b =>

@@ -1,0 +1,144 @@
+using Hasana.Application.Calendar;
+using Hasana.Application.Goals;
+using Hasana.Application.Refusals;
+using Hasana.Application.Validation;
+using Hasana.Application.Visibility;
+using Hasana.Domain.Goals;
+using Hasana.Domain.Portfolios;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.Goals;
+
+internal sealed class GoalConnectionService(HasanaDbContext db, IGoalAccess access, IGoalActivityLog activity, IVisibility visibility, IWorkingCalendarService calendars, TimeProvider clock) : IGoalConnectionService
+{
+    public async Task<GoalConnections> GetConnectionsAsync(long goalId, CancellationToken cancellationToken)
+    {
+        await access.RequireReadAsync(goalId, cancellationToken);
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
+        IQueryable<GoalConnection> connected = db.GoalConnections.Where(connection => connection.GoalId == goalId);
+        List<GoalConnection> connections = await connected.AsNoTracking().OrderBy(connection => connection.Id).ToListAsync(cancellationToken);
+        List<GoalSummary> goals = await db.Goals.Where(goal => connected.Any(connection => connection.SubgoalId == goal.Id)).Select(GoalSummary.ReadOn(today)).ToListAsync(cancellationToken);
+        List<Project> projects = await db.Projects.AsNoTracking().Include(project => project.Team).Where(scope.Projects)
+            .Where(project => connected.Any(connection => connection.ProjectId == project.Id)).ToListAsync(cancellationToken);
+        List<Portfolio> portfolios = await db.Portfolios.AsNoTracking().Include(portfolio => portfolio.Team).Where(scope.Portfolios)
+            .Where(portfolio => connected.Any(connection => connection.PortfolioId == portfolio.Id)).ToListAsync(cancellationToken);
+        List<ConnectedGoalRow> subgoals = connections.Join(goals, connection => connection.SubgoalId, goal => goal.Id, ConnectedGoalRow.From).ToList();
+        List<ConnectedWorkRow> work = connections
+            .SelectMany(connection => projects.Where(project => project.Id == connection.ProjectId).Select(project => ConnectedWorkRow.From(connection, project))
+                .Concat(portfolios.Where(portfolio => portfolio.Id == connection.PortfolioId).Select(portfolio => ConnectedWorkRow.From(connection, portfolio))))
+            .ToList();
+        List<GoalSummary> parents = await db.Goals.Where(goal => db.GoalConnections.Any(connection => connection.GoalId == goal.Id && connection.SubgoalId == goalId))
+            .OrderBy(goal => goal.Name).ThenBy(goal => goal.Id).Select(GoalSummary.ReadOn(today)).ToListAsync(cancellationToken);
+        return new GoalConnections(subgoals, work, parents, connections.Count > subgoals.Count + work.Count);
+    }
+
+    public async Task<IReadOnlyList<GoalItemChoice>> GetChoicesAsync(long goalId, GoalItemKind kind, CancellationToken cancellationToken)
+    {
+        Goal goal = await access.RequireReadAsync(goalId, cancellationToken);
+        if (!await access.CanChangeAsync(goal.TeamId, cancellationToken))
+            throw new RefusedException(Refusal.GoalChangeNotAllowed);
+
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IQueryable<GoalConnection> connected = db.GoalConnections.Where(connection => connection.GoalId == goalId);
+        IQueryable<long> above = SelfAndAbove(goalId);
+        IQueryable<GoalItemChoice> choices = kind switch
+        {
+            GoalItemKind.Goal => db.Goals.Where(candidate => !above.Contains(candidate.Id) && !connected.Any(connection => connection.SubgoalId == candidate.Id))
+                .OrderBy(candidate => candidate.Team == null ? 0 : 1).ThenBy(candidate => candidate.Team!.Name).ThenBy(candidate => candidate.Name).ThenBy(candidate => candidate.Id).Select(GoalItemChoice.FROM_GOAL),
+            GoalItemKind.Project => db.Projects.Where(scope.Projects).Where(Project.IsActive).Where(project => !connected.Any(connection => connection.ProjectId == project.Id))
+                .OrderBy(project => project.Team.Name).ThenBy(project => project.Name).ThenBy(project => project.Id).Select(GoalItemChoice.FROM_PROJECT),
+            GoalItemKind.Portfolio => db.Portfolios.Where(scope.Portfolios).Where(portfolio => !connected.Any(connection => connection.PortfolioId == portfolio.Id))
+                .OrderBy(portfolio => portfolio.Team.Name).ThenBy(portfolio => portfolio.Name).ThenBy(portfolio => portfolio.Id).Select(GoalItemChoice.FROM_PORTFOLIO),
+            _ => throw new RefusedException(Refusal.UnknownGoalItemKind),
+        };
+        return await choices.ToListAsync(cancellationToken);
+    }
+
+    public Task ConnectAsync(GoalItemForm form, CancellationToken cancellationToken) =>
+        ChangeItemAsync(form, async (goal, connection) =>
+        {
+            if (connection is not null)
+                return;
+
+            if (form.Item.SubgoalId is { } subgoalId)
+            {
+                await db.HoldGoalNestingAsync(cancellationToken);
+                if (await SelfAndAbove(goal.Id).ContainsAsync(subgoalId, cancellationToken))
+                    throw new RefusedException(Refusal.GoalCycle);
+            }
+
+            GoalConnection added = GoalConnection.Of(goal.Id, form.Item);
+            db.GoalConnections.Add(added);
+            activity.Record(GoalActivity.About(added, GoalActivityKind.ItemConnected));
+        }, cancellationToken);
+
+    public Task DisconnectAsync(GoalItemForm form, CancellationToken cancellationToken) =>
+        ChangeItemAsync(form, (_, connection) =>
+        {
+            if (connection is null)
+                return Task.CompletedTask;
+
+            db.GoalConnections.Remove(connection);
+            activity.Record(GoalActivity.About(connection, GoalActivityKind.ItemDisconnected));
+            return Task.CompletedTask;
+        }, cancellationToken);
+
+    public Task SetWeightAsync(GoalItemWeightForm form, CancellationToken cancellationToken) =>
+        ChangeItemAsync(form, (_, connection) =>
+        {
+            if (connection is null)
+                throw new RefusedException(Refusal.GoalItemNotConnected);
+
+            if (connection.Weight == form.Weight)
+                return Task.CompletedTask;
+
+            GoalActivity reweighted = GoalActivity.About(connection, GoalActivityKind.ItemReweighted);
+            (reweighted.FromWeight, reweighted.ToWeight) = (connection.Weight, form.Weight);
+            activity.Record(reweighted);
+            connection.Weight = form.Weight;
+            return Task.CompletedTask;
+        }, cancellationToken);
+
+    /// <summary>
+    ///     Runs <paramref name="change" /> on the goal <paramref name="form" /> names and its connection to the item, null for none, while holding the goal; refuses
+    ///     unless the caller may change the goal and read the item.
+    /// </summary>
+    private async Task ChangeItemAsync(GoalItemForm form, Func<Goal, GoalConnection?, Task> change, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await access.ChangeAsync(form.GoalId, async goal =>
+        {
+            await RequireReadableAsync(form.Item, cancellationToken);
+            await change(goal, await db.GoalConnections.SingleOrDefaultAsync(GoalConnection.Connects(goal.Id, form.Item), cancellationToken));
+        }, cancellationToken);
+    }
+
+    /// <summary>Refuses unless the caller may read <paramref name="item" />.</summary>
+    private async Task RequireReadableAsync(GoalItem item, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        (bool isReadable, Refusal refusal) = item.Kind switch
+        {
+            GoalItemKind.Project => (await db.Projects.Where(scope.Projects).AnyAsync(project => project.Id == item.Id, cancellationToken), Refusal.UnknownProject),
+            GoalItemKind.Portfolio => (await db.Portfolios.Where(scope.Portfolios).AnyAsync(portfolio => portfolio.Id == item.Id, cancellationToken), Refusal.UnknownPortfolio),
+            _ => (await db.Goals.AnyAsync(goal => goal.Id == item.Id, cancellationToken), Refusal.UnknownGoal),
+        };
+        if (!isReadable)
+            throw new RefusedException(refusal);
+    }
+
+    /// <summary>The ids of the goal with <paramref name="goalId" /> and of every goal it sits under at any depth, each once.</summary>
+    private IQueryable<long> SelfAndAbove(long goalId) =>
+        db.Database.SqlQuery<long>($"""
+            WITH RECURSIVE above(id) AS (
+                SELECT {goalId}
+                UNION
+                SELECT connection.goal_id FROM goal_connections connection JOIN above ON connection.subgoal_id = above.id)
+            SELECT id AS "Value" FROM above
+            """);
+}

@@ -399,6 +399,11 @@ internal static class DefaultServerAnswers
         server.Answer<IGoalService>(service => service.DescribeAsync(default!, default));
         server.Answer<IGoalService>(service => service.SetOwnerAsync(default!, default));
         server.Answer<IGoalService>(service => service.SetPeriodAsync(default!, default));
+        server.Answer<IGoalConnectionService, GoalConnections>(service => service.GetConnectionsAsync(0, default), new GoalConnections([], [], [], false));
+        server.Answer<IGoalConnectionService, IReadOnlyList<GoalItemChoice>>(service => service.GetChoicesAsync(0, default, default), Array.Empty<GoalItemChoice>());
+        server.Answer<IGoalConnectionService>(service => service.ConnectAsync(default!, default));
+        server.Answer<IGoalConnectionService>(service => service.DisconnectAsync(default!, default));
+        server.Answer<IGoalConnectionService>(service => service.SetWeightAsync(default!, default));
         server.Answer<IPortfolioService, IReadOnlyList<PortfolioSummary>>(service => service.GetPortfoliosAsync(default), PORTFOLIOS);
         server.Answer<IProjectTemplateService, IReadOnlyList<ProjectTemplateSummary>>(service => service.GetTemplatesAsync(default), Array.Empty<ProjectTemplateSummary>());
         server.Answer<IProjectTemplateService, IReadOnlyList<ProjectTemplateSummary>>(service => service.GetTeamTemplatesAsync(0, default), Array.Empty<ProjectTemplateSummary>());
@@ -418,6 +423,7 @@ internal static class DefaultServerAnswers
         server.Answer<IPortfolioService>(service => service.RemoveMemberAsync(default!, default));
         server.Answer<IPortfolioService>(service => service.DeletePortfolioAsync(0, default));
         server.Answer<IAccessRequestService, IReadOnlyList<HiddenItemRow>>(service => service.GetHiddenItemsAsync(0, default), Array.Empty<HiddenItemRow>());
+        server.Answer<IAccessRequestService, IReadOnlyList<HiddenItemRow>>(service => service.GetHiddenGoalItemsAsync(0, default), Array.Empty<HiddenItemRow>());
         server.Answer<IAccessRequestService>(service => service.RequestAsync(default!, default));
         server.Answer<IAccessRequestService>(service => service.GrantAsync(0, default));
         server.Answer<IAccessRequestService>(service => service.DeclineAsync(default!, default));

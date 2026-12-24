@@ -15,6 +15,9 @@ internal static class DbContextExtensions
     /// <summary>The advisory lock that keeps the changes that nest portfolios apart.</summary>
     private const long PORTFOLIO_NESTING_LOCK_KEY = 0x48_41_53_41_4E_50;
 
+    /// <summary>The advisory lock that keeps the changes that put goals under goals apart.</summary>
+    private const long GOAL_NESTING_LOCK_KEY = 0x48_41_53_41_4E_4F;
+
     /// <summary>How many times a change is made again before a conflict is given up on.</summary>
     private const int MAX_ATTEMPTS = 50;
 
@@ -150,6 +153,10 @@ internal static class DbContextExtensions
     /// <summary>Keeps the changes that nest portfolios apart until the open transaction ends.</summary>
     public static Task HoldPortfolioNestingAsync(this DbContext db, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({PORTFOLIO_NESTING_LOCK_KEY})", cancellationToken);
+
+    /// <summary>Keeps the changes that put goals under goals apart until the open transaction ends.</summary>
+    public static Task HoldGoalNestingAsync(this DbContext db, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({GOAL_NESTING_LOCK_KEY})", cancellationToken);
 
     /// <summary>Keeps any other trade of the provider refresh token with <paramref name="tokenHash" /> waiting until the open transaction ends.</summary>
     public static Task HoldProviderTokenAsync(this DbContext db, string tokenHash, CancellationToken cancellationToken) =>

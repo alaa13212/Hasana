@@ -19,7 +19,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Goals;
 
-internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalActivityLog activity, ICurrentSession session, IWorkingCalendarService calendars, IRichText richText, IMarkdownText markdownText, INoticeProducer notices, TimeProvider clock) : IGoalService
+internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalActivityLog activity, IGoalActivityReader activityReader, ICurrentSession session, IWorkingCalendarService calendars, IRichText richText, IMarkdownText markdownText, INoticeProducer notices, TimeProvider clock) : IGoalService
 {
     private const int LATEST_ACTIVITY = 10;
 
@@ -74,7 +74,7 @@ internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalA
         Goal goal = await access.RequireReadAsync(goalId, cancellationToken);
         bool canEdit = await access.CanChangeAsync(goal.TeamId, cancellationToken);
         (string description, string descriptionHtml) = await richText.ShowAsync(goal.Description, canEdit, cancellationToken);
-        IReadOnlyList<GoalActivityView> latest = await ReadActivityAsync(goalId, LATEST_ACTIVITY + 1, cancellationToken);
+        IReadOnlyList<GoalActivityView> latest = await activityReader.ReadAsync(goalId, LATEST_ACTIVITY + 1, cancellationToken);
         return GoalDetail.From(goal, new GoalReadout(canEdit, description, descriptionHtml, latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY,
             await ReadCalendarAsync(cancellationToken)));
     }
@@ -82,7 +82,7 @@ internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalA
     public async Task<IReadOnlyList<GoalActivityView>> GetActivityAsync(long goalId, CancellationToken cancellationToken)
     {
         await access.RequireReadAsync(goalId, cancellationToken);
-        return await ReadActivityAsync(goalId, null, cancellationToken);
+        return await activityReader.ReadAsync(goalId, null, cancellationToken);
     }
 
     public async Task<DescriptionDiff> GetDescriptionChangesAsync(long goalId, long revisionId, CancellationToken cancellationToken)
@@ -205,16 +205,4 @@ internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalA
 
     private async Task<GoalCalendar> ReadCalendarAsync(CancellationToken cancellationToken) =>
         new((await calendars.ReadCalendarAsync(clock, cancellationToken)).Today, await db.ReadGoalYearStartMonthAsync(cancellationToken));
-
-    private async Task<IReadOnlyList<GoalActivityView>> ReadActivityAsync(long goalId, int? count, CancellationToken cancellationToken)
-    {
-        IQueryable<GoalActivity> newestFirst = db.GoalActivities.AsNoTracking().Include(entry => entry.Actor).Include(entry => entry.FromOwner).Include(entry => entry.ToOwner)
-            .Where(entry => entry.GoalId == goalId)
-            .OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id);
-        List<GoalActivity> entries = await (count is { } take ? newestFirst.Take(take) : newestFirst).ToListAsync(cancellationToken);
-        long[] ids = entries.Select(entry => entry.Id).ToArray();
-        Dictionary<long, long> revisions = await db.GoalDescriptionRevisions.Where(revision => ids.Contains(revision.ActivityId))
-            .ToDictionaryAsync(revision => revision.ActivityId, revision => revision.Id, cancellationToken);
-        return entries.Select(entry => GoalActivityView.From(entry, revisions.TryGetValue(entry.Id, out long revisionId) ? revisionId : null)).ToList();
-    }
 }

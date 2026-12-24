@@ -1,12 +1,18 @@
 @inherits ActingComponentBase
 @attribute [Route(GoalPage.ROUTE)]
+@using Hasana.Application.AccessRequests
 @using Hasana.Application.Goals
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
+@using Hasana.Application.Portfolios
+@using Hasana.Application.Projects
+@using Hasana.Domain.Goals
 @using Hasana.Domain.Names
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @inject IGoalService GoalService
+@inject IGoalConnectionService ConnectionService
+@inject IAccessRequestService AccessRequests
 @inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
 
@@ -14,7 +20,7 @@
 {
     <PageHeading Text="@Localizer["GoalNotFound"]"/>
 }
-else if (_goal is not { } goal)
+else if (_goal is not { } goal || _connections is not { } connections)
 {
     <Loading Shape="LoadingShape.Rows" HasHeading="true"/>
 }
@@ -43,8 +49,39 @@ else
 
         <div @key="goal.Id" id="goal" class="overview">
             <div class="overview-main">
-                <GoalDescription Goal="goal" OnChanged="ReloadAsync" Class="order-2"/>
-                <GoalActivityList GoalId="goal.Id" Latest="goal.LatestActivity" HasMore="goal.HasMoreActivity" Today="goal.Calendar.Today" Class="order-3"/>
+                @if (goal.CanEdit || connections.Subgoals.Count > 0)
+                {
+                    <GoalItemSection TRow="ConnectedGoalRow" Id="sub-goals" Heading="@Localizer["SubGoals"]" GoalId="goal.Id" Rows="connections.Subgoals" LineOf="LineOf" FactName="@Localizer["GoalPeriod"]"
+                                     Kinds="[GoalItemKind.Goal]" EmptyText="@Localizer["NoSubGoals"]" CanEdit="goal.CanEdit" OnChanged="ReloadAsync" Class="order-2">
+                        <Badges Context="row">
+                            @if (row.Goal.IsOverdue)
+                            {
+                                <LateBadge Class="goal-overdue" Text="@Localizer["GoalOverdue"]"/>
+                            }
+                        </Badges>
+                        <Fact Context="row">@Localizer.PeriodName(row.Goal.Period, goal.Calendar.Today)</Fact>
+                    </GoalItemSection>
+                }
+                <GoalDescription Goal="goal" OnChanged="ReloadAsync" Class="order-3"/>
+                @if (goal.CanEdit || connections.Work.Count > 0 || connections.HasHiddenItems)
+                {
+                    <GoalItemSection TRow="ConnectedWorkRow" Id="connected-work" Heading="@Localizer["ConnectedWork"]" GoalId="goal.Id" Rows="connections.Work" LineOf="LineOf" FactName="@Localizer["Team"]"
+                                     Kinds="[GoalItemKind.Project, GoalItemKind.Portfolio]" EmptyText="@(connections.HasHiddenItems ? null : Localizer["NoConnectedWork"].Value)" CanEdit="goal.CanEdit"
+                                     OnChanged="ReloadAsync" Class="order-4">
+                        <Notice>
+                            <PrivateItemsBanner Read="ReadHiddenItemsAsync" Source="connections"/>
+                        </Notice>
+                        <Badges Context="row">
+                            @if (row.IsArchived)
+                            {
+                                <span class="badge badge-ghost badge-sm">@Localizer["Archived"]</span>
+                            }
+                            <VisibilityBadge Visibility="row.Visibility" Class="badge-sm"/>
+                        </Badges>
+                        <Fact Context="row"><span class="truncate" title="@row.TeamName"><UserText Text="@row.TeamName"/></span></Fact>
+                    </GoalItemSection>
+                }
+                <GoalActivityList GoalId="goal.Id" Latest="goal.LatestActivity" HasMore="goal.HasMoreActivity" Today="goal.Calendar.Today" Class="order-6"/>
             </div>
             <div class="overview-side">
                 <OwnerSection Id="goal-owner" Label="@Localizer["GoalOwner"]" NoneText="@Localizer["NoGoalOwner"]" Owner="goal.Owner" CanEdit="goal.CanEdit"
@@ -74,6 +111,18 @@ else
                         }
                     </div>
                 </PageSection>
+                @if (connections.Parents.Count > 0)
+                {
+                    <PageSection Id="parent-goals" Heading="@Localizer["ParentGoals"]" Class="is-tabled order-5">
+                        <ItemTable TItem="GoalSummary" Id="parent-goals-list" Class="side-table" Columns="[]" Items="connections.Parents" ItemKey="parent => parent.Id" EmptyText="@string.Empty">
+                            <ItemTemplate Context="parent">
+                                <span class="item-name">
+                                    <a class="row-link truncate font-medium" href="@GoalLink.PathOf(parent.Id)" title="@parent.Name"><UserText Text="@parent.Name"/></a>
+                                </span>
+                            </ItemTemplate>
+                        </ItemTable>
+                    </PageSection>
+                }
             </div>
         </div>
     </PaneLayout>
@@ -86,6 +135,7 @@ else
     private readonly GoalNameForm _rename = new();
     private readonly GoalPeriodForm _period = new();
     private GoalDetail? _goal;
+    private GoalConnections? _connections;
 
     /// <summary>The id of the goal the page shows.</summary>
     [Parameter]
@@ -106,9 +156,17 @@ else
     {
         await OrganisationCalendar.ReadAsync(cancellationToken);
         GoalDetail goal = await GoalService.GetGoalAsync(GoalId, cancellationToken);
+        GoalConnections connections = await ConnectionService.GetConnectionsAsync(GoalId, cancellationToken);
         _period.Period ??= goal.Period;
-        _goal = goal;
+        (_goal, _connections) = (goal, connections);
     }
+
+    private static GoalItemLine LineOf(ConnectedGoalRow row) => new(new GoalItem(GoalItemKind.Goal, row.Goal.Id), row.Goal.Name, GoalLink.PathOf(row.Goal.Id), row.Weight);
+
+    private static GoalItemLine LineOf(ConnectedWorkRow row) =>
+        new(row.Item, row.Name, row.Item.Kind == GoalItemKind.Project ? ProjectLink.PathOf(row.Item.Id) : PortfolioLink.PathOf(row.Item.Id), row.Weight);
+
+    private Task<IReadOnlyList<HiddenItemRow>> ReadHiddenItemsAsync(CancellationToken cancellationToken) => AccessRequests.GetHiddenGoalItemsAsync(GoalId, cancellationToken);
 
     /// <summary>The Goals page, then the list of the goal's team when it has one.</summary>
     private IReadOnlyList<Crumb> CrumbsOf(GoalDetail goal)
