@@ -431,7 +431,7 @@ A link in Rich text that names a person, task, team or project by id (`hasana:pe
 _Avoid_: Tag, @-name
 
 **Comment**:
-Rich text a person writes on a task that anyone who can read the task may add, with Attachments, which may stand in place of words; its Mentions are recorded when it is saved, and make the people they name Followers; its author can delete and restore it, a workspace admin restores anyone's from the deleted list, and a deleted comment shows only to its author. A comment on a Status update is Rich text that whoever may read the project adds and reads; its author deletes and restores it, a workspace admin restores anyone's from the deleted list, and a deleted one shows only to its author. It takes no Attachments, its Mentions are not recorded and make no Followers, and it tells only the update's author and those it mentions who may read the project. Deleting the update deletes its comments.
+Rich text a person writes on a task that anyone who can read the task may add, with Attachments, which may stand in place of words; its Mentions are recorded when it is saved, and make the people they name Followers, as Follower says; its author can delete and restore it, a workspace admin restores anyone's from the deleted list, and a deleted comment shows only to its author. A comment on a Status update is Rich text that whoever may read the project adds and reads; its author deletes and restores it, a workspace admin restores anyone's from the deleted list, and a deleted one shows only to its author. It takes no Attachments, its Mentions are not recorded and make no Followers, and it tells only the update's author and those it mentions who may read the project. Deleting the update deletes its comments.
 _Avoid_: Reply, Note
 
 **Like**:
