@@ -11,7 +11,15 @@ internal sealed class HeldTextPlace(TextPlace place, Action release, ILogger log
     /// <summary>Ends when the thread of the last step does, whatever it ends with.</summary>
     private Task _lastStep = Task.CompletedTask;
 
-    public void Dispose() => _lastStep.ContinueWith(_ => release(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    private bool _isDisposed;
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _isDisposed, true))
+            return;
+
+        _lastStep.ContinueWith(_ => release(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
 
     public async Task<T?> TryRunAsync<T>(TimeSpan limit, Func<CancellationToken, T?> work, CancellationToken cancellationToken) where T : class
     {

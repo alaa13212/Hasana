@@ -25,6 +25,9 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
     /// <summary>The key a request for whose content is taken and not answered until it is cancelled; null for none.</summary>
     public string? SilentKey { get; set; }
 
+    /// <summary>The key whose content opens and then never answers a read, cancelled or not; null for none.</summary>
+    public string? SilentReadKey { get; set; }
+
     /// <summary>Whether a request for content fails.</summary>
     public bool IsFailing { get; set; }
 
@@ -45,6 +48,7 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
         IsFailingSaves = false;
         IsSilent = false;
         SilentKey = null;
+        SilentReadKey = null;
         IsFailing = false;
         _opens = 0;
         _longestBuffer = 0;
@@ -70,7 +74,7 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
         if (key == SilentKey)
             return new TaskCompletionSource<Stream?>().Task.WaitAsync(cancellationToken);
 
-        return Task.FromResult<Stream?>(_files.TryGetValue(key, out byte[]? content) ? new WatchedStream(content, this) : null);
+        return Task.FromResult<Stream?>(_files.TryGetValue(key, out byte[]? content) ? new WatchedStream(content, this) { IsSilent = key == SilentReadKey } : null);
     }
 
     public async Task<AttachmentSourceBase?> FindAsync(AttachmentDownload download, CancellationToken cancellationToken) =>
@@ -91,10 +95,12 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
     /// <summary>Kept content that notes the buffers it is read into.</summary>
     private sealed class WatchedStream(byte[] content, InMemoryAttachmentStorage storage) : MemoryStream(content, false)
     {
+        public bool IsSilent { get; init; }
+
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
             storage._longestBuffer = Math.Max(storage._longestBuffer, buffer.Length);
-            return base.ReadAsync(buffer, cancellationToken);
+            return IsSilent ? new ValueTask<int>(new TaskCompletionSource<int>().Task) : base.ReadAsync(buffer, cancellationToken);
         }
     }
 }

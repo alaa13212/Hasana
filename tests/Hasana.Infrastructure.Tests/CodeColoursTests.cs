@@ -89,6 +89,7 @@ public sealed class CodeColoursTests : IDisposable
         CodeText unreached = new("cs", "2");
         CodeText behind = new("cs", "3");
         StoppedWorkshop workshop = new();
+        _highlighter.EndlessBegun = workshop.Stop;
         using CodeColours colours = new(workshop, new CodeHighlighters(() => _highlighter), _clock, NullLogger<CodeColours>.Instance);
         CodeRequest page = new([[new CodeText("cs", StubHighlighter.ENDLESS), unreached], [behind]], null, LONG);
 
@@ -97,7 +98,8 @@ public sealed class CodeColoursTests : IDisposable
         Assert.Equal((2, 1), (workshop.Steps, _highlighter.Endless));
 
         _clock.Advance(TimeSpan.FromMinutes(1));
-        await colours.FindAsync(page, Ct);
+        CodeRequest grown = page with { Texts = [.. page.Texts, [new CodeText("cs", "4")]] };
+        Assert.Equal([[null, null], ["<span class=code-number>3</span>\n"], ["<span class=code-number>4</span>\n"]], await colours.FindAsync(grown, Ct));
         Assert.Equal(2, _highlighter.Endless);
     }
 
@@ -144,10 +146,14 @@ public sealed class CodeColoursTests : IDisposable
         }
     }
 
-    /// <summary>Stops all work shortly after it starts.</summary>
+    /// <summary>Has a place for everyone, whose work a test stops.</summary>
     private sealed class StoppedWorkshop : ITextWorkshop, IHeldTextPlace
     {
+        private CancellationTokenSource? _stop;
+
         public int Steps { get; private set; }
+
+        public void Stop() => _stop?.Cancel();
 
         public Task<T?> TryRunAsync<T>(TextWork<T> work, CancellationToken cancellationToken) where T : class => throw new NotSupportedException();
 
@@ -156,7 +162,8 @@ public sealed class CodeColoursTests : IDisposable
         public async Task<T?> TryRunAsync<T>(TimeSpan limit, Func<CancellationToken, T?> work, CancellationToken cancellationToken) where T : class
         {
             Steps++;
-            using CancellationTokenSource stop = new(TimeSpan.FromMilliseconds(200));
+            using CancellationTokenSource stop = new();
+            _stop = stop;
             try
             {
                 return await Task.Run(() => work(stop.Token), CancellationToken.None);
@@ -181,6 +188,9 @@ public sealed class CodeColoursTests : IDisposable
 
         public Exception? LoadFailure { get; set; }
 
+        /// <summary>Runs when a read that never ends by itself has begun.</summary>
+        public Action? EndlessBegun { get; set; }
+
         public int Reads { get; private set; }
 
         public int Endless { get; private set; }
@@ -199,6 +209,7 @@ public sealed class CodeColoursTests : IDisposable
             if (lines[0] == ENDLESS)
             {
                 Endless++;
+                EndlessBegun?.Invoke();
                 cancellationToken.WaitHandle.WaitOne();
                 cancellationToken.ThrowIfCancellationRequested();
             }

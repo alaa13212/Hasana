@@ -104,18 +104,20 @@ public sealed class TextWorkshopTests : IDisposable
     [Fact]
     public async Task Work_that_gives_up_waiting_leaves_its_persons_share_free()
     {
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < 3; i++)
         {
             Task<string?>[] running = [_workshop.TryRunAsync(Waiting(MONA), Ct), _workshop.TryRunAsync(Waiting(MONA), Ct)];
             string?[] waiting = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => _workshop.TryRunAsync(new TextWork<string>(MONA, SHORT, _ => "done"), Ct)));
             Assert.All(waiting, Assert.Null);
 
             _release.Set();
-            await Task.WhenAll(running);
+            Assert.All(await Task.WhenAll(running), answer => Assert.Equal("released", answer));
             _release.Reset();
         }
 
-        Assert.Equal("done", await _workshop.TryRunAsync(new TextWork<string>(MONA, LONG, _ => "done"), Ct));
+        Task<string?>[] later = Enumerable.Range(0, 5).Select(_ => _workshop.TryRunAsync(Waiting(MONA), Ct)).ToArray();
+        _release.Set();
+        Assert.All(await Task.WhenAll(later), answer => Assert.Equal("released", answer));
     }
 
     [Fact]
@@ -133,6 +135,21 @@ public sealed class TextWorkshopTests : IDisposable
         Assert.Equal("done", await freed.TryRunAsync(LONG, _ => "done", Ct));
         held[1].Dispose();
         held[2].Dispose();
+    }
+
+    [Fact]
+    public async Task A_place_disposed_twice_is_freed_once()
+    {
+        IHeldTextPlace freed = await TakeAsync(MONA);
+        using IHeldTextPlace kept = await TakeAsync(MONA);
+        freed.Dispose();
+        freed.Dispose();
+
+        using IHeldTextPlace again = await TakeAsync(MONA);
+        Assert.Null(await _workshop.TryTakeAsync(MONA, SHORT, Ct));
+
+        using IHeldTextPlace last = await TakeAsync(OMAR);
+        Assert.Null(await _workshop.TryTakeAsync(FILE, SHORT, Ct));
     }
 
     private async Task<IHeldTextPlace> TakeAsync(TextAsker asker) => await _workshop.TryTakeAsync(asker, LONG, Ct) ?? throw new InvalidOperationException("No place is free.");

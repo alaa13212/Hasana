@@ -19,8 +19,8 @@ internal sealed class CodeColours(ITextWorkshop workshop, ICodeHighlighters high
     /// <summary>How long the texts of one request may wait for a place in the workshop.</summary>
     private static readonly TimeSpan PLACE_LIMIT = TimeSpan.FromSeconds(15);
 
-    /// <summary>How long colouring the texts of one request may take, however many readers wait for them.</summary>
-    private static readonly TimeSpan TEXT_LIMIT = TimeSpan.FromSeconds(15);
+    /// <summary>How long colouring all the missing texts of one request may take together.</summary>
+    private static readonly TimeSpan TEXTS_LIMIT = TimeSpan.FromSeconds(15);
 
     /// <summary>How long a block that could not be coloured stays plain before it is tried again.</summary>
     private static readonly TimeSpan RETRY_AFTER = TimeSpan.FromMinutes(1);
@@ -62,15 +62,15 @@ internal sealed class CodeColours(ITextWorkshop workshop, ICodeHighlighters high
     private Task<string?>[] FindText(IReadOnlyList<CodeText> codes, List<MissingText> missing)
     {
         MissingText text = new(new List<CodeText>());
-        Task<string?>[] found = codes.Select((code, i) => i < MAX_BLOCKS ? Find(code, text.Codes) : Task.FromResult<string?>(null)).ToArray();
+        Task<string?>[] found = codes.Select((code, i) => i < MAX_BLOCKS ? Find(code, text) : Task.FromResult<string?>(null)).ToArray();
         if (text.Codes.Count > 0)
             missing.Add(text);
 
         return found;
     }
 
-    /// <summary>The HTML of <paramref name="code" />, kept or on its way; adds it to <paramref name="missing" /> when it is neither.</summary>
-    private Task<string?> Find(CodeText code, List<CodeText> missing)
+    /// <summary>The HTML of <paramref name="code" />, kept or on its way; adds it to <paramref name="text" /> when it is neither.</summary>
+    private Task<string?> Find(CodeText code, MissingText text)
     {
         if (_kept.TryGetValue(code, out Coloured? kept) && kept is not null && !(kept.RetryAt <= clock.GetUtcNow()))
             return Task.FromResult(kept.Html);
@@ -78,7 +78,10 @@ internal sealed class CodeColours(ITextWorkshop workshop, ICodeHighlighters high
         TaskCompletionSource<string?> started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource<string?> awaited = _awaited.GetOrAdd(code, started);
         if (awaited == started)
-            missing.Add(code);
+        {
+            text.Codes.Add(code);
+            text.HasFailed |= kept is not null;
+        }
 
         return awaited.Task;
     }
@@ -88,16 +91,17 @@ internal sealed class CodeColours(ITextWorkshop workshop, ICodeHighlighters high
         using (IHeldTextPlace? held = await workshop.TryTakeAsync(new TextAsker(TextPlace.RichText, personId), PLACE_LIMIT, CancellationToken.None))
         {
             if (held is not null)
-                await held.TryRunAsync(TEXT_LIMIT, stop => ReadAll(texts, stop), CancellationToken.None);
+                await held.TryRunAsync(TEXTS_LIMIT, stop => ReadAll(texts, stop), CancellationToken.None);
         }
 
         foreach (MissingText text in texts)
             GiveUp(text);
     }
 
+    /// <summary>Colours <paramref name="texts" />, those that failed before after the others.</summary>
     private object? ReadAll(List<MissingText> texts, CancellationToken cancellationToken)
     {
-        foreach (MissingText text in texts)
+        foreach (MissingText text in texts.OrderBy(text => text.HasFailed))
         {
             cancellationToken.ThrowIfCancellationRequested();
             text.IsBegun = true;
@@ -159,6 +163,9 @@ internal sealed class CodeColours(ITextWorkshop workshop, ICodeHighlighters high
     private sealed record MissingText(List<CodeText> Codes)
     {
         private volatile bool _isBegun;
+
+        /// <summary>Whether one of the blocks was left plain by an earlier try.</summary>
+        public bool HasFailed { get; set; }
 
         public bool IsBegun
         {
