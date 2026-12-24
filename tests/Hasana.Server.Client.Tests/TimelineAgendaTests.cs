@@ -85,7 +85,7 @@ public sealed class TimelineAgendaTests : ProjectPageContextBase
 
         IRenderedComponent<ProjectPage> page = ShowWith(LAUNCH);
 
-        string dates = $"{new DateOnly(2026, 12, 8):d MMM} – {new DateOnly(2026, 12, 22):d MMM}";
+        string dates = $"8 – {Written(new DateOnly(2026, 12, 22))}";
         foreach ((string week, string place) in new[] { ("2026-12-06", "--day: 2; --days: 5"), ("2026-12-13", "--day: 0; --days: 7"), ("2026-12-20", "--day: 0; --days: 3") })
         {
             Assert.Equal(dates, page.Find($"#agenda-week-{week}-task-20 .agenda-dates").TextContent);

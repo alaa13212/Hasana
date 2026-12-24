@@ -1,0 +1,140 @@
+@inherits ActingComponentBase
+@attribute [Route(GoalPage.ROUTE)]
+@using Hasana.Application.Goals
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.People
+@using Hasana.Domain.Names
+@using Hasana.Server.Client.Calendar
+@using Hasana.Server.Client.Extensions
+@inject IGoalService GoalService
+@inject IOrganisationCalendar OrganisationCalendar
+@inject IStringLocalizer<Strings> Localizer
+
+@if (IsMissing)
+{
+    <PageHeading Text="@Localizer["GoalNotFound"]"/>
+}
+else if (_goal is not { } goal)
+{
+    <Loading Shape="LoadingShape.Rows" HasHeading="true"/>
+}
+else
+{
+    <PaneLayout>
+        <PageHeading Text="@goal.Name" IsTyped="true" Crumbs="CrumbsOf(goal)">
+            <Beside>
+                @if (goal.CanEdit)
+                {
+                    <FormDialog Id="rename-goal" Title="@Localizer["RenameGoal"]" ButtonIcon="IconName.Pencil" IsIconOnly="true" Model="_rename" Send="RenameAsync" OnOpening="FillName" OnAccepted="ReloadAsync">
+                        <TextField Id="goal-new-name" Label="@Localizer["GoalName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_rename.Name"/>
+                    </FormDialog>
+                }
+            </Beside>
+            <Facts>
+                <span id="goal-of">@(goal.TeamName is { } team ? Localizer.WithUserText("GoalOfTeam", team) : Localizer.WithUserText("OrganisationGoal"))</span>
+                @if (goal.IsOverdue)
+                {
+                    <LateBadge Id="goal-overdue" Text="@Localizer["GoalOverdue"]"/>
+                }
+            </Facts>
+        </PageHeading>
+
+        <RefusalAlert Refusal="Refusal"/>
+
+        <div @key="goal.Id" id="goal" class="overview">
+            <div class="overview-main">
+                <GoalDescription Goal="goal" OnChanged="ReloadAsync" Class="order-2"/>
+                <GoalActivityList GoalId="goal.Id" Latest="goal.LatestActivity" HasMore="goal.HasMoreActivity" Today="goal.Calendar.Today" Class="order-3"/>
+            </div>
+            <div class="overview-side">
+                <OwnerSection Id="goal-owner" Label="@Localizer["GoalOwner"]" NoneText="@Localizer["NoGoalOwner"]" Owner="goal.Owner" CanEdit="goal.CanEdit"
+                              ReadCandidates="ReadCandidatesAsync" Send="SetOwnerAsync" OnChanged="ReloadAsync" Class="order-1"/>
+                <PageSection Id="goal-period-card" Heading="@Localizer["GoalPeriod"]" Class="order-1">
+                    <div class="flex flex-wrap items-center gap-x-2">
+                        @if (goal.CanEdit)
+                        {
+                            <FormDialog Id="change-goal-period" Title="@Localizer["ChangeGoalPeriod"]" ButtonClass="btn-ghost btn-sm property-button" Model="_period" Send="SetPeriodAsync" OnOpening="FillPeriod"
+                                        OnAccepted="ReloadAsync">
+                                <ButtonContent>
+                                    <span id="goal-period">@Localizer.PeriodName(goal.Period, goal.Calendar.Today)</span>
+                                    <Icon Name="IconName.ChevronDown" Class="size-3.5 shrink-0 opacity-60"/>
+                                </ButtonContent>
+                                <ChildContent>
+                                    <GoalPeriodFields Id="goal-new-period" Calendar="goal.Calendar" Value="_period.Period!" ValueChanged="period => _period.Period = period" ValueExpression="() => _period.Period!"/>
+                                </ChildContent>
+                            </FormDialog>
+                        }
+                        else
+                        {
+                            <span id="goal-period">@Localizer.PeriodName(goal.Period, goal.Calendar.Today)</span>
+                        }
+                        @if (goal.Period.Months() is { } months)
+                        {
+                            <span id="goal-months" class="text-muted text-sm">@months</span>
+                        }
+                    </div>
+                </PageSection>
+            </div>
+        </div>
+    </PaneLayout>
+}
+
+@code {
+    /// <summary>Where a goal's page lives.</summary>
+    public const string ROUTE = GoalLink.ROOT + "/{GoalId:long}";
+
+    private readonly GoalNameForm _rename = new();
+    private readonly GoalPeriodForm _period = new();
+    private GoalDetail? _goal;
+
+    /// <summary>The id of the goal the page shows.</summary>
+    [Parameter]
+    public long GoalId { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => _goal is null || IsMissing ? [] : [new LiveItem(LiveItemKind.Goal, GoalId)];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_goal?.Id != GoalId)
+            _goal = null;
+
+        await base.OnParametersSetAsync();
+        await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        await OrganisationCalendar.ReadAsync(cancellationToken);
+        GoalDetail goal = await GoalService.GetGoalAsync(GoalId, cancellationToken);
+        _period.Period ??= goal.Period;
+        _goal = goal;
+    }
+
+    /// <summary>The Goals page, then the list of the goal's team when it has one.</summary>
+    private IReadOnlyList<Crumb> CrumbsOf(GoalDetail goal)
+    {
+        Crumb goals = new(GoalLink.ROOT, Localizer["Goals"], IsTyped: false);
+        return goal is { TeamId: { } teamId, TeamName: { } team } ? [goals, new Crumb(GoalLink.TeamPathOf(teamId), team, IsTyped: true)] : [goals];
+    }
+
+    private void FillName()
+    {
+        _rename.GoalId = GoalId;
+        _rename.Name = _goal!.Name;
+    }
+
+    private Task RenameAsync(GoalNameForm form) => GoalService.RenameAsync(form, CancellationToken.None);
+
+    /// <summary>Starts the change on the goal's own period, which the server may have changed since the dialog last opened.</summary>
+    private void FillPeriod()
+    {
+        _period.GoalId = GoalId;
+        _period.Period = _goal!.Period;
+    }
+
+    private Task SetPeriodAsync(GoalPeriodForm form) => GoalService.SetPeriodAsync(form, CancellationToken.None);
+
+    private Task<IReadOnlyList<PersonSummary>> ReadCandidatesAsync(CancellationToken cancellationToken) => GoalService.GetOwnerCandidatesAsync(GoalId, cancellationToken);
+
+    private Task SetOwnerAsync(long? personId) => GoalService.SetOwnerAsync(new GoalOwnerForm { GoalId = GoalId, PersonId = personId }, CancellationToken.None);
+}

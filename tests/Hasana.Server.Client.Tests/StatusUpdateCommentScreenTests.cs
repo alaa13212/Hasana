@@ -11,6 +11,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -24,9 +25,9 @@ public sealed class StatusUpdateCommentScreenTests : LocalisedContextBase
 
     private static readonly IReadOnlyList<CommentView> COMMENTS =
     [
-        new CommentView(1, HUDA, "<p>Looks <strong>good</strong></p>", DefaultServerAnswers.POSTED, false, false),
-        new CommentView(2, MONA, "<p>Mine</p>", DefaultServerAnswers.POSTED.AddHours(1), false, true),
-        new CommentView(3, MONA, "<p>Gone</p>", DefaultServerAnswers.POSTED.AddHours(2), true, true),
+        new CommentView(1, HUDA.AsActor(), "<p>Looks <strong>good</strong></p>", DefaultServerAnswers.POSTED, false, false),
+        new CommentView(2, MONA.AsActor(), "<p>Mine</p>", DefaultServerAnswers.POSTED.AddHours(1), false, true),
+        new CommentView(3, MONA.AsActor(), "<p>Gone</p>", DefaultServerAnswers.POSTED.AddHours(2), true, true),
     ];
 
     private readonly StubChangeFeed _feed = new();
@@ -156,7 +157,7 @@ public sealed class StatusUpdateCommentScreenTests : LocalisedContextBase
         page.Find($"#status-update-open-{EARLIER}").Click();
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll($"#status-update-comments-{EARLIER}")));
         Server.Answer<IStatusUpdateCommentService, IReadOnlyDictionary<long, IReadOnlyList<CommentView>>>(service => service.GetCommentsAsync(default!, default),
-            new Dictionary<long, IReadOnlyList<CommentView>> { [UPDATE] = [new CommentView(4, HUDA, "<p>Added elsewhere</p>", DefaultServerAnswers.POSTED, false, false)], [EARLIER] = [] });
+            new Dictionary<long, IReadOnlyList<CommentView>> { [UPDATE] = [new CommentView(4, HUDA.AsActor(), "<p>Added elsewhere</p>", DefaultServerAnswers.POSTED, false, false)], [EARLIER] = [] });
         Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), () => DefaultServerAnswers.LAUNCH_OVERVIEW with { });
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
 

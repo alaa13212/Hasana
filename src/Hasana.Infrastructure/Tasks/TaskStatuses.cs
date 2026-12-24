@@ -3,6 +3,7 @@ using Hasana.Application.Jobs;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
@@ -54,24 +55,23 @@ internal sealed class TaskStatuses(
         await changes.SaveSoFarAsync(cancellationToken);
         record.ActivityIds = db.TaskActivities.Local.Where(entry => entry.TaskId == task.Id).Select(entry => entry.Id).ToArray();
         record.MilestoneActivityId = db.ProjectActivities.Local.FirstOrDefault(entry => entry.Kind == ProjectActivityKind.MilestoneReached && entry.MilestoneId == task.Id)?.Id;
-        db.StatusChanges.Add(record);
         await jobs.EnqueueAtAsync(new TaskUndoExpiry(record.Token), record.ExpiresAt, cancellationToken);
         return new StatusChangeResult { UndoToken = record.Token, UndoExpiresAt = record.ExpiresAt, Status = task.Status };
     }
 
-    /// <summary>The record of <paramref name="change" /> as the task stands before it; null when it offers no Undo.</summary>
+    /// <summary>The record of <paramref name="change" /> as the task stands before it, added to be saved with it; null when it offers no Undo.</summary>
     private StatusChange? StartRecord(StatusByHand change)
     {
-        if (actor.IsAgent || !change.CanUndo)
+        if (actor.Kind != ActorKind.Person || !change.CanUndo || shifts.IssueTicket(change.IsNoticeHeld) is not { } ticket)
             return null;
 
-        DateChangeTicket ticket = shifts.IssueTicket(change.IsNoticeHeld);
         StatusChange record = StatusChange.Before(change.Task);
         record.Token = ticket.Token;
         record.ActorId = ticket.ActorId;
         record.ExpiresAt = ticket.ExpiresAt;
         record.IsNoticeHeld = ticket.IsNoticeHeld;
         record.IsDecline = change.DeclineReason is not null;
+        db.StatusChanges.Add(record);
         return record;
     }
 

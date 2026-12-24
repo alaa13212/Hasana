@@ -1,9 +1,11 @@
 using System.ComponentModel;
 using Hasana.Application.Comments;
 using Hasana.Application.Forms;
+using Hasana.Application.Goals;
 using Hasana.Application.SavedSearches;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Goals;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,7 +18,7 @@ namespace Hasana.Server.Apis.Tests;
 ///     tool call passes.
 /// </summary>
 [McpServerToolType]
-internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments, ISavedSearchService savedSearches, IFormService forms)
+internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments, ISavedSearchService savedSearches, IFormService forms, IGoalService goals)
 {
     /// <summary>Configuration for a server that serves HTTP without running the background workers and has these tools.</summary>
     public static void ConfigureWebOnly(IWebHostBuilder builder)
@@ -68,4 +70,14 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
     [Description("Opens or closes a Form.")]
     public Task SetFormOpenAsync(long formId, bool isOpen, CancellationToken cancellationToken) =>
         forms.SetOpenAsync(new FormOpenForm { FormId = formId, IsOpen = isOpen }, cancellationToken);
+
+    [McpServerTool(Name = "test_make_goal", ReadOnly = false)]
+    [Description("Makes an Organisation goal.")]
+    public Task<long> MakeGoalAsync(string name, CancellationToken cancellationToken) =>
+        goals.CreateGoalAsync(new NewGoalForm { Name = name, Period = GoalPeriod.Between(new DateOnly(2027, 1, 1), new DateOnly(2027, 3, 31)) }, cancellationToken);
+
+    [McpServerTool(Name = "test_rename_goal", ReadOnly = false)]
+    [Description("Renames a goal.")]
+    public Task RenameGoalAsync(long goalId, string name, CancellationToken cancellationToken) =>
+        goals.RenameAsync(new GoalNameForm { GoalId = goalId, Name = name }, cancellationToken);
 }

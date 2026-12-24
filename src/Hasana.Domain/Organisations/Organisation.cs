@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Names;
 using Hasana.Domain.Teams;
@@ -48,6 +49,9 @@ public sealed class Organisation
 
     /// <summary>The attachment size limit in megabytes, as a workspace admin set it.</summary>
     public int AttachmentSizeLimitMegabytes { get; set; } = DEFAULT_ATTACHMENT_SIZE_LIMIT_MEGABYTES;
+
+    /// <summary>The month goal years start, from 1.</summary>
+    public int GoalYearStartMonth { get; set; } = GoalYear.DEFAULT_START_MONTH;
 
     /// <summary>Whether every password account must have an authenticator code.</summary>
     public bool IsAuthenticatorCodeRequired { get; set; }
@@ -110,12 +114,14 @@ public sealed class Organisation
             (OrganisationSetting.BacklogCompletionWindow, [BacklogCompletionWindowDays.ToInvariantString()], [settings.BacklogCompletionWindowDays.ToInvariantString()]),
             (OrganisationSetting.DueDateReasonPresets, DueDateReasonPresets, presets),
             (OrganisationSetting.AttachmentSizeLimit, [AttachmentSizeLimitWithin(uploadCeilingMegabytes).ToInvariantString()], [settings.AttachmentSizeLimitMegabytes.ToInvariantString()]),
+            (OrganisationSetting.GoalYearStart, [GoalYearStartMonth.ToInvariantString()], [settings.GoalYearStartMonth.ToInvariantString()]),
             (OrganisationSetting.AuthenticatorCodeRequirement, [IsAuthenticatorCodeRequired.ToString()], [settings.IsAuthenticatorCodeRequired.ToString()]),
         ];
         MemberCapacity = settings.MemberCapacity;
         BacklogCompletionWindowDays = settings.BacklogCompletionWindowDays;
         DueDateReasonPresets = presets;
         AttachmentSizeLimitMegabytes = settings.AttachmentSizeLimitMegabytes;
+        GoalYearStartMonth = settings.GoalYearStartMonth;
         IsAuthenticatorCodeRequired = settings.IsAuthenticatorCodeRequired;
         return Changes(values);
     }

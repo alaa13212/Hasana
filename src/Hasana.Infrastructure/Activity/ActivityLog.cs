@@ -1,4 +1,5 @@
 using Hasana.Domain.Activity;
+using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.People;
@@ -19,11 +20,11 @@ internal sealed class ActivityLog(HasanaDbContext db, IChangeActor actor, TimePr
 
     private TaskActivity Entry(ActivityChange change, Action<TaskActivity> place)
     {
+        Maker maker = actor.RequireMaker();
         TaskActivity entry = new()
         {
-            ActorId = actor.RequirePersonId(),
-            IsByAgent = actor.IsAgent,
-            IsByGitHub = actor.IsGitHub,
+            ActorId = maker.PersonId,
+            ActorKind = maker.Kind,
             At = clock.GetUtcNow(),
             Kind = change.Kind,
             From = change.From,

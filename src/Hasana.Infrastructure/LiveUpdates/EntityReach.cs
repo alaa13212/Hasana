@@ -8,6 +8,7 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Forms;
 using Hasana.Domain.GitHub;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Invites;
@@ -55,6 +56,8 @@ internal static class EntityReach
         On<PortfolioFieldOption>((option, reach) => AddPortfolio(option.PortfolioField, reach)),
         On<PortfolioFieldValue>((value, reach) => AddPortfolio(value.PortfolioField, reach)),
         On<PortfolioItem>(AddPortfolioItem),
+        On<Goal>(AddGoal),
+        On<GoalActivity>((entry, reach) => reach.Add(LiveItemKind.Goal, entry.GoalId)),
         On<AccessRequest>(AddAccessRequest),
         On<RecordedDecision>(AddRecordedDecision),
         On<RecordedDecisionChange>((change, reach) => AddDecisionProject(change.Decision, reach)),
@@ -75,6 +78,7 @@ internal static class EntityReach
         On<TaskFollower>((follower, reach) => AddTaskAndBelow(follower.TaskId, reach)),
         On<SubtaskSection>((section, reach) => AddListedTask(section.TaskId, reach)),
         On<DueDatePause>((pause, reach) => AddListedTask(pause.TaskId, reach)),
+        On<MyTaskFold>((fold, reach) => reach.PersonIds.Add(fold.PersonId)),
         On<MyTaskPlace>((place, reach) => reach.PersonIds.Add(place.PersonId)),
         On<MyTaskSection>((section, reach) => reach.PersonIds.Add(section.PersonId)),
         On<ReviewReviewer>(AddReviewReviewer),
@@ -125,6 +129,7 @@ internal static class EntityReach
         [typeof(Form)] = typeof(ProjectActivity),
         [typeof(FormQuestion)] = typeof(ProjectActivity),
         [typeof(GitHubReview)] = typeof(WorkReview),
+        [typeof(GoalDescriptionRevision)] = typeof(GoalActivity),
         [typeof(ImportLoadPortfolio)] = typeof(ImportLoad),
         [typeof(ImportLoadProject)] = typeof(ImportLoad),
         [typeof(ImportReportEntry)] = typeof(ImportLoad),
@@ -211,6 +216,12 @@ internal static class EntityReach
     {
         reach.ShownPortfolioIds.Add(listing.PortfolioId);
         AddProject(listing.ProjectId, reach);
+    }
+
+    private static void AddGoal(Goal goal, SaveReach reach)
+    {
+        reach.Items.Add(LiveItem.GoalList);
+        reach.Add(LiveItemKind.Goal, goal.Id);
     }
 
     private static void AddAccessRequest(AccessRequest request, SaveReach reach)
@@ -307,6 +318,9 @@ internal static class EntityReach
         reach.Add(LiveItemKind.Project, task.ProjectId);
         if (change.HasChanged(nameof(TaskItem.ClosedAt)))
             reach.ClosedAtChangedTaskIds.Add(task.Id);
+
+        if (change.HasChanged(nameof(TaskItem.Name)))
+            reach.RenamedTaskIds.Add(task.Id);
 
         if (change.OriginalPersonId is { } oldAssigneeId)
         {

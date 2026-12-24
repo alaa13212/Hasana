@@ -8,4 +8,10 @@ internal interface IOwedAnswers
     ///     the unrouted teams they route among them; a task may have several.
     /// </summary>
     Task<IQueryable<OwedAnswer>> QueryAsync(long personId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Every verdict and decision waited for on the open tasks among <paramref name="taskIds" />, and on those with one that a team among
+    ///     <paramref name="teamIds" /> waits to route.
+    /// </summary>
+    Task<IReadOnlyList<WaitingAnswer>> ReadWaitingAsync(IReadOnlyCollection<long> taskIds, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken);
 }

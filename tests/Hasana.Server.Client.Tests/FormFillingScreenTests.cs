@@ -11,6 +11,7 @@ using Hasana.Domain.Projects;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -221,7 +222,7 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
 
         string Sentence(string? form) =>
             Flat(Render<ActivitySentence>(parameters => parameters.Add(sentence => sentence.Entry,
-                new ActivityView(MONA, DefaultServerAnswers.POSTED, ActivityKind.CreatedThroughForm, null, form, null))).Find("*").ParentElement!.TextContent);
+                new ActivityView(MONA.AsActor(), DefaultServerAnswers.POSTED, ActivityKind.CreatedThroughForm, null, form, null))).Find("*").ParentElement!.TextContent);
     }
 
     [Theory]
@@ -232,7 +233,7 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
         UseLanguage(code);
         ProjectActivityKind[] kinds = [ProjectActivityKind.FormMade, ProjectActivityKind.FormChanged, ProjectActivityKind.FormOpened, ProjectActivityKind.FormClosed];
         ProjectActivityView[] latest = kinds
-            .Select((kind, index) => new ProjectActivityView(MONA, DefaultServerAnswers.POSTED.AddMinutes(-index), kind, null, null) { ToLabelOrName = "Banner" }).ToArray();
+            .Select((kind, index) => new ProjectActivityView(MONA.AsActor(), DefaultServerAnswers.POSTED.AddMinutes(-index), kind, null, null) { ToLabelOrName = "Banner" }).ToArray();
 
         IRenderedComponent<ProjectActivityList> list = Render<ProjectActivityList>(parameters => parameters.Add(shown => shown.ProjectId, 1).Add(shown => shown.Latest, latest));
 

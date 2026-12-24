@@ -8,6 +8,7 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
 using Hasana.Server.Client.LiveUpdates;
 
@@ -298,6 +299,46 @@ public sealed class TimelineSubtaskTests(PostgresContainer postgres) : IAsyncLif
             await change();
             await signal.WaitAsync();
         }
+    }
+
+    [Fact]
+    public async Task A_Calendar_names_the_parent_of_a_subtask_the_project_lists_only_to_who_may_read_it_and_leaves_expanded_subtasks_out()
+    {
+        long other = await _cast.Mona.CreateProjectAsync("Winter release", _cast.ArtId);
+        await _cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _sketch, ProjectId = other }, Ct);
+        await ExpandAsync(_cast.Mona, _hero);
+        ProjectQuery query = new() { ProjectId = other, Layout = ViewLayout.Calendar, ShouldReadParentNames = true };
+        Assert.Equal((_sketch, "Hero"), await NamedAsync(_cast.Omar));
+
+        await _cast.Mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = _cast.ProjectId, Visibility = ItemVisibility.Private }, Ct);
+
+        ProjectDetail hidden = await _cast.Omar.Projects.GetProjectAsync(query, Ct);
+        Assert.Equal("Sketch", Assert.Single(Assert.Single(hidden.Sections).Tasks).Name);
+        Assert.Empty(hidden.ParentNames);
+        Assert.Equal((_sketch, "Hero"), await NamedAsync(_cast.Mona));
+        query.ProjectId = _cast.ProjectId;
+        ProjectDetail own = await _cast.Mona.Projects.GetProjectAsync(query, Ct);
+        Assert.Equal("Hero", Assert.Single(Assert.Single(own.Sections).Tasks).Name);
+        Assert.Empty(own.Parents);
+
+        async Task<(long, string)> NamedAsync(TestWorkspace.Member reader)
+        {
+            (long id, string name) = Assert.Single((await reader.Projects.GetProjectAsync(query, Ct)).ParentNames);
+            return (id, name);
+        }
+    }
+
+    [Fact]
+    public async Task Renaming_a_task_reaches_the_projects_that_list_a_subtask_of_it()
+    {
+        long other = await _cast.Mona.CreateProjectAsync("Winter release", _cast.ArtId);
+        await _cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _sketch, ProjectId = other }, Ct);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _cast.Workspace.Server.ChangeFeed(_cast.Omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, other), signal.SignalAsync);
+
+        await _cast.Mona.Tasks.RenameTaskAsync(new TaskRenameForm { TaskId = _hero, Name = "Heroine" }, Ct);
+
+        await signal.WaitAsync();
     }
 
     private Task ExpandAsync(TestWorkspace.Member person, long taskId) => SetAsync(person, new ExpandSubtasksForm { TaskId = taskId, IsExpanded = true });

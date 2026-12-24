@@ -7,6 +7,7 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Forms;
 using Hasana.Domain.GitHub;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Invites;
@@ -104,6 +105,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
 
+    public DbSet<Goal> Goals => Set<Goal>();
+
+    public DbSet<GoalActivity> GoalActivities => Set<GoalActivity>();
+
+    public DbSet<GoalDescriptionRevision> GoalDescriptionRevisions => Set<GoalDescriptionRevision>();
+
     public DbSet<Portfolio> Portfolios => Set<Portfolio>();
 
     public DbSet<PortfolioMember> PortfolioMembers => Set<PortfolioMember>();
@@ -151,6 +158,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<MyTaskPlace> MyTaskPlaces => Set<MyTaskPlace>();
 
     public DbSet<MyTaskSection> MyTaskSections => Set<MyTaskSection>();
+
+    public DbSet<MyTaskFold> MyTaskFolds => Set<MyTaskFold>();
 
     public DbSet<SavedSearch> SavedSearches => Set<SavedSearch>();
 
@@ -229,6 +238,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<ReviewVerdict> ReviewVerdicts => Set<ReviewVerdict>();
 
     public DbSet<DecisionRequest> DecisionRequests => Set<DecisionRequest>();
+
+    public DbSet<RoundAsk> RoundAsks => Set<RoundAsk>();
 
     public DbSet<DecisionRound> DecisionRounds => Set<DecisionRound>();
 

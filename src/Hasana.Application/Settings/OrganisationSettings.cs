@@ -1,3 +1,4 @@
+using Hasana.Domain.Goals;
 using Hasana.Domain.Organisations;
 
 namespace Hasana.Application.Settings;
@@ -26,6 +27,9 @@ public sealed record OrganisationSettings
     /// <summary>The largest file a member attaches, in megabytes; never more than <see cref="UploadCeilingMegabytes" />.</summary>
     public int AttachmentSizeLimitMegabytes { get; init; } = Organisation.DEFAULT_ATTACHMENT_SIZE_LIMIT_MEGABYTES;
 
+    /// <summary>The month goal years start, from 1.</summary>
+    public int GoalYearStartMonth { get; init; } = GoalYear.DEFAULT_START_MONTH;
+
     /// <summary>Whether every password account must have an authenticator code.</summary>
     public bool IsAuthenticatorCodeRequired { get; init; }
 
@@ -39,6 +43,7 @@ public sealed record OrganisationSettings
         BacklogCompletionWindowDays = organisation.BacklogCompletionWindowDays,
         DueDateReasonPresets = organisation.DueDateReasonPresets,
         AttachmentSizeLimitMegabytes = organisation.AttachmentSizeLimitWithin(uploadCeilingMegabytes),
+        GoalYearStartMonth = organisation.GoalYearStartMonth,
         IsAuthenticatorCodeRequired = organisation.IsAuthenticatorCodeRequired,
         UploadCeilingMegabytes = uploadCeilingMegabytes,
     };
@@ -50,6 +55,7 @@ public sealed record OrganisationSettings
         BacklogCompletionWindowDays = BacklogCompletionWindowDays,
         DueDateReasonPresets = DueDateReasonPresets,
         AttachmentSizeLimitMegabytes = AttachmentSizeLimitMegabytes,
+        GoalYearStartMonth = GoalYearStartMonth,
         IsAuthenticatorCodeRequired = IsAuthenticatorCodeRequired,
     };
 }

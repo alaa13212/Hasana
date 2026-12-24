@@ -25,6 +25,7 @@ using Hasana.Application.Localisation;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
+using Hasana.Application.Reports;
 using Hasana.Application.Reviews;
 using Hasana.Application.Visibility;
 using Hasana.Application.People;
@@ -56,7 +57,9 @@ using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Email;
 using Hasana.Infrastructure.Forms;
 using Hasana.Infrastructure.GitHub;
+using Hasana.Application.Goals;
 using Hasana.Application.Import;
+using Hasana.Infrastructure.Goals;
 using Hasana.Infrastructure.Import;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Application.MyWork;
@@ -76,6 +79,7 @@ using Hasana.Infrastructure.AccessRequests;
 using Hasana.Infrastructure.Portfolios;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Repeats;
+using Hasana.Infrastructure.Reports;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Visibility;
 using Hasana.Infrastructure.RichText;
@@ -115,7 +119,8 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<HasanaDbContext>((provider, options) => HasanaDatabase.Configure(options,
                 configuration.GetConnectionString(CONNECTION_STRING_NAME)
                 ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}."))
-            .AddInterceptors(DepartureInterceptor.Create(provider), ChangePublishingInterceptor.Create(provider), AccessRequestSettlingInterceptor.Create(provider)));
+            .AddInterceptors(DepartureInterceptor.Create(provider), ChangePublishingInterceptor.Create(provider), AccessRequestSettlingInterceptor.Create(provider),
+                MyTaskLeavingInterceptor.Create(provider)));
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IJobQueue, JobQueue>();
@@ -168,6 +173,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IWorkloadService, WorkloadService>();
         services.AddScoped<IWorkloadMoveService, WorkloadMoveService>();
         services.AddScoped<IWorkloadAccess, WorkloadAccess>();
+        services.AddScoped<IReportService, ReportService>();
         services.AddScoped<ITaskHands, TaskHands>();
         services.AddScoped<INewTasks, NewTasks>();
         services.AddScoped<ITaskStatuses, TaskStatuses>();
@@ -183,6 +189,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectSubtasks, ProjectSubtasks>();
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<IProjectHeadlines, ProjectHeadlines>();
+        services.AddScoped<IGoalService, GoalService>();
+        services.AddScoped<IGoalAccess, GoalAccess>();
+        services.AddScoped<IGoalActivityLog, GoalActivityLog>();
+        services.AddScoped<IDepartedGoalOwners, DepartedGoalOwners>();
         services.AddScoped<IPortfolioService, PortfolioService>();
         services.AddScoped<IPortfolioAccess, PortfolioAccess>();
         services.AddScoped<IAccessRequestService, AccessRequestService>();
@@ -268,6 +278,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IMarkdownText, MarkdownText>();
         services.AddJob<SnoozeEnd, SnoozeEndHandler>();
         services.AddScoped<IMyTaskPlaces, MyTaskPlaces>();
+        services.AddScoped<IMyTaskLeavings, MyTaskLeavings>();
+        services.AddScoped<IMyTaskWaits, MyTaskWaits>();
         services.AddScoped<IOwedAnswers, OwedAnswers>();
         services.AddScoped<IMyWorkService, MyWorkService>();
         services.AddScoped<IComputedFilters, ComputedFilters>();

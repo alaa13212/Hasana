@@ -1,11 +1,12 @@
 @using Hasana.Application.Projects
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Timelines
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)} {(Moved is null ? null : "is-moving")} {(Task.IsOutside ? "is-outside" : null)} {(Task.Parent is null ? null : "has-subtasks")}")" style="@Place" title="@($"{Task.Row.Name.Isolated()} · {Task.Dates}")"
+<button id="@($"timeline-task-{Task.Row.Id}")" type="button" class="@($"timeline-task {Task.Class} {(IsBeyond ? "is-beyond" : null)} {(Moved is null ? null : "is-moving")} {(Task.IsOutside ? "is-outside" : null)} {(Task.Parent is null ? null : "has-subtasks")}")" style="@Place" title="@($"{Task.Row.Name.Isolated()} · {Localizer.ShortDates(Task.Dates, Calendar).Isolated()}")"
         aria-current="@(IsOpen ? "true" : null)" data-timeline-task="@Task.Row.Id" data-changeable="@CanChange" data-timeline-fixed="@(!CanMove)"
         @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
     <span class="timeline-bar" aria-hidden="true">
@@ -20,11 +21,11 @@
     </span>
     @if (Moved is { } moved)
     {
-        <span class="timeline-moving" aria-hidden="true"><bdi class="timeline-moving-dates">@moved.Dates</bdi></span>
+        <span class="timeline-moving" aria-hidden="true"><span class="timeline-moving-dates"><WrittenDates Range="moved.Dates"/></span></span>
     }
     <span class="timeline-label">
         <span class="timeline-task-name" @onclick="() => OnOpenName.InvokeAsync(Task.Row.Id)" @onclick:stopPropagation><UserText Text="@Task.Row.Name"/></span>
-        <bdi class="@(IsBeyond ? "text-muted" : "sr-only")">@Task.Dates</bdi>
+        <span class="@(IsBeyond ? "text-muted" : "sr-only")"><WrittenDates Range="Task.Dates"/></span>
         @if (Task.Row.Assignee is { } assignee)
         {
             <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
@@ -58,6 +59,10 @@
 
 @code {
     private TimelineTask? _held;
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The dated task the bar, or the diamond of a milestone, stands for.</summary>
     [Parameter, EditorRequired]

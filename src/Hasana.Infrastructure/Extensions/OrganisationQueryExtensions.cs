@@ -1,3 +1,4 @@
+using Hasana.Domain.Goals;
 using Hasana.Domain.Organisations;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
@@ -10,4 +11,9 @@ internal static class OrganisationQueryExtensions
     public static async Task<int> ReadBacklogWindowDaysAsync(this HasanaDbContext db, CancellationToken cancellationToken) =>
         await db.Organisations.Select(organisation => (int?)organisation.BacklogCompletionWindowDays).FirstOrDefaultAsync(cancellationToken)
         ?? Organisation.DEFAULT_BACKLOG_COMPLETION_WINDOW_DAYS;
+
+    /// <summary>The month goal years start, from 1, the default one before the organisation is set up.</summary>
+    public static async Task<int> ReadGoalYearStartMonthAsync(this HasanaDbContext db, CancellationToken cancellationToken) =>
+        await db.Organisations.Select(organisation => (int?)organisation.GoalYearStartMonth).FirstOrDefaultAsync(cancellationToken)
+        ?? GoalYear.DEFAULT_START_MONTH;
 }

@@ -11,9 +11,6 @@ namespace Hasana.Server.Apis.Extensions;
 
 public static class BrandingEndpointExtensions
 {
-    /// <summary>What a logo may do when a browser opens its address: load nothing outside itself and run nothing.</summary>
-    private const string LOGO_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox";
-
     private const string LASTING_CACHE = "public, max-age=31536000, immutable";
     private const string PRIVATE_CACHE = "private, no-store";
     private const string PAGE_CACHE = "no-cache";
@@ -59,7 +56,7 @@ public static class BrandingEndpointExtensions
         IHeaderDictionary headers = http.Response.Headers;
         headers.CacheControl = logo.IsPublic ? LASTING_CACHE : PRIVATE_CACHE;
         headers.XContentTypeOptions = SecurityHeaderValues.NO_SNIFF;
-        headers.ContentSecurityPolicy = LOGO_POLICY;
+        headers.ContentSecurityPolicy = SecurityHeaderValues.SANDBOXED_PICTURE;
         return Results.Stream(logo.Content, logo.ContentType);
     }
 

@@ -1,12 +1,11 @@
 using System.Linq.Expressions;
 using Hasana.Domain.Projects;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class UnreadableRoles(HasanaDbContext db, IProjectReaders readers, IProjectActivityLog activity, IChangeActor actor) : IUnreadableRoles
+internal sealed class UnreadableRoles(HasanaDbContext db, IProjectReaders readers, IProjectActivityLog activity) : IUnreadableRoles
 {
     public async Task DropAsync(Expression<Func<ProjectRole, bool>> among, CancellationToken cancellationToken)
     {
@@ -21,7 +20,6 @@ internal sealed class UnreadableRoles(HasanaDbContext db, IProjectReaders reader
                 {
                     RolePersonId = role.PersonId,
                     FromLabelOrName = role.Label,
-                    FallbackActorId = actor.PersonId ?? role.PersonId,
                 });
             }
         }

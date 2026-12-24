@@ -44,11 +44,11 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
         DateTimeOffset since = query.Since ?? DateTimeOffset.MinValue;
         IQueryable<long> readable = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
         List<TaskActivity> entries = await db.TaskActivities.AsNoTracking().Include(activity => activity.Actor)
-            .Where(activity => activity.ActorId == personId && activity.IsByAgent && activity.At >= since && readable.Contains(activity.TaskId))
+            .Where(activity => activity.ActorId == personId && activity.ActorKind == ActorKind.Agent && activity.At >= since && readable.Contains(activity.TaskId))
             .OrderByDescending(activity => activity.At).ThenByDescending(activity => activity.Id).Take(MAX_AGENT_ACTIONS)
             .ToListAsync(cancellationToken);
         List<Comment> comments = await db.Comments.AsNoTracking().Include(comment => comment.Author)
-            .Where(comment => comment.AuthorId == personId && comment.IsByAgent && comment.CreatedAt >= since && comment.DeletedAt == null && readable.Contains(comment.TaskId))
+            .Where(comment => comment.AuthorId == personId && comment.AuthorKind == ActorKind.Agent && comment.CreatedAt >= since && comment.DeletedAt == null && readable.Contains(comment.TaskId))
             .OrderByDescending(comment => comment.CreatedAt).ThenByDescending(comment => comment.Id).Take(MAX_AGENT_ACTIONS)
             .ToListAsync(cancellationToken);
         long[] taskIds = entries.Select(entry => entry.TaskId).Concat(comments.Select(comment => comment.TaskId)).Distinct().ToArray();

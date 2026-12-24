@@ -10,6 +10,7 @@ using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
+using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
 
 namespace Hasana.Domain.Projects;
@@ -142,9 +143,6 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>The people every Work review of the project's tasks takes an Approve from.</summary>
     public List<ProjectRequiredReviewer> RequiredReviewers { get; set; } = new();
 
-    /// <summary>The filter the project's List view starts with.</summary>
-    public TaskFilter DefaultFilter => Kind == ProjectKind.Backlog ? TaskFilter.OpenAndRecentlyClosed : TaskFilter.All;
-
     /// <summary>Whether the project is completed.</summary>
     public bool IsCompleted => IS_COMPLETED(this);
 
@@ -207,6 +205,14 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 
     /// <summary>The projects late on <paramref name="today" /> whose Target finish nobody was told of passing yet.</summary>
     public static Expression<Func<Project, bool>> PastTargetFinishNewsOn(DateOnly today) => LATE.With(today).And(PAST_TARGET_FINISH_UNTOLD);
+
+    /// <summary>The completion filter a project of <paramref name="kind" /> starts with in <paramref name="layout" />.</summary>
+    public static TaskFilter DefaultFilterOf(ProjectKind kind, ViewLayout layout) => (kind, layout) switch
+    {
+        (ProjectKind.Backlog, ViewLayout.Calendar) => TaskFilter.Incomplete,
+        (ProjectKind.Backlog, _) => TaskFilter.OpenAndRecentlyClosed,
+        _ => TaskFilter.All,
+    };
 
     /// <summary>The Shift mode a new project of <paramref name="kind" /> starts with: Consume buffer for a Delivery project, None for a Backlog.</summary>
     public static ShiftMode DefaultShiftModeOf(ProjectKind kind) => kind == ProjectKind.Delivery ? ShiftMode.ConsumeBuffer : ShiftMode.None;

@@ -20,6 +20,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
             .Include(review => review.Deliverables.OrderBy(deliverable => deliverable.Id)).ThenInclude(deliverable => deliverable.Reviewers)
             .Include(review => review.Deliverables).ThenInclude(deliverable => deliverable.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Verdicts)
             .Include(review => review.Deliverables).ThenInclude(deliverable => deliverable.Rounds).ThenInclude(round => round.Attachments)
+            .Include(review => review.Deliverables).ThenInclude(deliverable => deliverable.Rounds).ThenInclude(round => round.Asks)
             .AsSplitQuery()
             .SingleOrDefaultAsync(review => review.TaskId == taskId, cancellationToken);
 
@@ -28,6 +29,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         WorkReview? review = await FindAsync(task.Id, cancellationToken);
         List<DecisionRequest> decisions = await db.DecisionRequests
             .Include(decision => decision.Rounds.OrderBy(round => round.Number)).ThenInclude(round => round.Options.OrderBy(option => option.Position))
+            .Include(decision => decision.Rounds).ThenInclude(round => round.Asks)
             .Where(decision => decision.TaskId == task.Id)
             .OrderBy(decision => decision.Id)
             .AsSplitQuery()

@@ -1,0 +1,23 @@
+@using Hasana.Application.People
+@using Hasana.Domain.People
+
+@if (Actor.Id is { } personId)
+{
+    <PersonAvatar PersonId="personId" Name="@Actor.Name" IsSmall="IsSmall"/>
+}
+else
+{
+    <span class="@(IsSmall ? "avatar-initials avatar-initials-sm" : "avatar-initials")" aria-hidden="true"><Icon Name="Mark" Class="@(IsSmall ? "size-3.5" : "size-4")"/></span>
+}
+
+@code {
+    /// <summary>Who the avatar stands for, a person by their first letters and an Actor that is no person by an icon.</summary>
+    [Parameter, EditorRequired]
+    public ActorSummary Actor { get; set; } = null!;
+
+    /// <summary>Whether the avatar sits in a row or on a card.</summary>
+    [Parameter]
+    public bool IsSmall { get; set; }
+
+    private IconName Mark => Actor.Kind == ActorKind.GitHub ? IconName.PullRequest : IconName.Clock;
+}

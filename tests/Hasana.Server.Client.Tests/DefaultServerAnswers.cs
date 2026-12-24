@@ -13,6 +13,7 @@ using Hasana.Application.Capacity;
 using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Drafts;
+using Hasana.Application.Goals;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.Invites;
@@ -39,12 +40,14 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Capacity;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -57,6 +60,8 @@ internal static class DefaultServerAnswers
     public const long REVIEW_TASK = 22;
     private const long SHIPPED_TASK = 23;
     private const long DROPPED_TASK = 24;
+    public const long GROWTH = 81;
+    public const long RENDERS = 82;
     public const long SECTION = 31;
     private const long SKELETON_TASK = 41;
 
@@ -119,6 +124,20 @@ internal static class DefaultServerAnswers
         new PortfolioSummary(ROADMAP, "خارطة الطريق", ItemVisibility.Public, ART, "Art"),
         new PortfolioSummary(52, "Hiring", ItemVisibility.Private, ENGINEERING, "Engineering"),
     ];
+
+    public static readonly GoalCalendar GOAL_CALENDAR = new(new DateOnly(2026, 12, 8), 1);
+
+    public static readonly GoalPeriod THIRD_QUARTER = GOAL_CALENDAR.Year.PeriodOf(GoalPeriodKind.Quarter, 3);
+    public static readonly GoalPeriod NEXT_YEAR = GOAL_CALENDAR.Year.Plus(1).PeriodOf(GoalPeriodKind.Year, 1);
+
+    public static readonly IReadOnlyList<GoalSummary> GOALS =
+    [
+        new GoalSummary(GROWTH, "النمو في الخليج", null, null, HUDA, THIRD_QUARTER, true),
+        new GoalSummary(RENDERS, "Faster renders", ART, "Art", null, NEXT_YEAR, false),
+    ];
+
+    public static readonly GoalDetail GROWTH_DETAIL = new(GROWTH, "النمو في الخليج", null, null, HUDA, THIRD_QUARTER, true, true, "Open in *Dubai*", "<p>Open in <em>Dubai</em></p>",
+        [new GoalActivityView(HUDA.AsActor(), POSTED, GoalActivityKind.Made)], false, GOAL_CALENDAR);
 
     public static readonly PortfolioProjectFacts LAUNCH_FACTS = new(SAAD, new MilestoneProgress(3, 1, new MilestoneView(41, "Beta", new DateOnly(2027, 2, 1), false, false)), 2,
         new DateTimeOffset(2026, 7, 1, 9, 0, 0, TimeSpan.Zero), new DateOnly(2026, 6, 1), 4);
@@ -208,15 +227,15 @@ internal static class DefaultServerAnswers
 
     public static readonly IReadOnlyList<CommentView> COMMENTS =
     [
-        new CommentView(1, HUDA_AL_HARBI, "<p>Looks <strong>good</strong></p>", POSTED, false, false),
-        new CommentView(2, MONA_AL_SAUD, "<p>Mine</p>", POSTED.AddHours(1), false, true),
+        new CommentView(1, HUDA_AL_HARBI.AsActor(), "<p>Looks <strong>good</strong></p>", POSTED, false, false),
+        new CommentView(2, MONA_AL_SAUD.AsActor(), "<p>Mine</p>", POSTED.AddHours(1), false, true),
     ];
 
     public static readonly IReadOnlyList<InboxItemView> INBOX_ITEMS =
     [
-        new InboxItemView(1, NoticeKind.Assigned, MONA_AL_SAUD, 21, 1, "\u2068Mona Al-Saud\u2069 assigned you \u2068Set up the rig\u2069", POSTED.AddHours(2), true),
-        new InboxItemView(2, NoticeKind.Assigned, MONA_AL_SAUD, 22, 1, "\u2068Mona Al-Saud\u2069 assigned you \u2068Review shots\u2069", POSTED.AddHours(1), false),
-        new InboxItemView(3, NoticeKind.MentionedYou, MONA_AL_SAUD, 21, 1, "\u2068Mona Al-Saud\u2069 mentioned you in a comment on \u2068Set up the rig\u2069", POSTED, true),
+        new InboxItemView(1, NoticeKind.Assigned, MONA_AL_SAUD.AsActor(), 21, 1, "\u2068Mona Al-Saud\u2069 assigned you \u2068Set up the rig\u2069", POSTED.AddHours(2), true),
+        new InboxItemView(2, NoticeKind.Assigned, MONA_AL_SAUD.AsActor(), 22, 1, "\u2068Mona Al-Saud\u2069 assigned you \u2068Review shots\u2069", POSTED.AddHours(1), false),
+        new InboxItemView(3, NoticeKind.MentionedYou, MONA_AL_SAUD.AsActor(), 21, 1, "\u2068Mona Al-Saud\u2069 mentioned you in a comment on \u2068Set up the rig\u2069", POSTED, true),
     ];
 
     public static readonly IReadOnlyList<IntakeGroup> INTAKE_GROUPS =
@@ -233,13 +252,13 @@ internal static class DefaultServerAnswers
 
     public static readonly IReadOnlyList<ActivityView> ACTIVITY =
     [
-        new ActivityView(MONA_AL_SAUD, POSTED.AddHours(6), ActivityKind.SubtaskMoved, null, "Outline", null),
-        new ActivityView(HUDA_AL_HARBI, POSTED.AddHours(5), ActivityKind.Assigned, null, null, MONA_AL_SAUD),
-        new ActivityView(HUDA_AL_HARBI, POSTED.AddHours(4), ActivityKind.SubtaskAdded, null, "Outline", null),
-        new ActivityView(MONA_AL_SAUD, POSTED.AddHours(3), ActivityKind.StatusChanged, "ToDo", "InProgress", null),
-        new ActivityView(MONA_AL_SAUD, POSTED.AddHours(2), ActivityKind.DescriptionChanged, null, null, null),
-        new ActivityView(MONA_AL_SAUD, POSTED.AddHours(1), ActivityKind.Renamed, "Sketch", "Sketch the hero", null),
-        new ActivityView(MONA_AL_SAUD, POSTED, ActivityKind.Created, null, null, null),
+        new ActivityView(MONA_AL_SAUD.AsActor(), POSTED.AddHours(6), ActivityKind.SubtaskMoved, null, "Outline", null),
+        new ActivityView(HUDA_AL_HARBI.AsActor(), POSTED.AddHours(5), ActivityKind.Assigned, null, null, MONA_AL_SAUD),
+        new ActivityView(HUDA_AL_HARBI.AsActor(), POSTED.AddHours(4), ActivityKind.SubtaskAdded, null, "Outline", null),
+        new ActivityView(MONA_AL_SAUD.AsActor(), POSTED.AddHours(3), ActivityKind.StatusChanged, "ToDo", "InProgress", null),
+        new ActivityView(MONA_AL_SAUD.AsActor(), POSTED.AddHours(2), ActivityKind.DescriptionChanged, null, null, null),
+        new ActivityView(MONA_AL_SAUD.AsActor(), POSTED.AddHours(1), ActivityKind.Renamed, "Sketch", "Sketch the hero", null),
+        new ActivityView(MONA_AL_SAUD.AsActor(), POSTED, ActivityKind.Created, null, null, null),
     ];
 
     /// <summary>Configures <paramref name="server" /> with default answers for the shared remote services.</summary>
@@ -370,6 +389,15 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), PROJECTS);
         AnswerProject(server, LAUNCH_DETAIL);
         server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default), LAUNCH_SETTINGS);
+        server.Answer<IGoalService, IReadOnlyList<GoalSummary>>(service => service.GetGoalsAsync(default!, default), GOALS);
+        server.Answer<IGoalService, GoalChoices>(service => service.GetChoicesAsync(default), new GoalChoices(false, GOAL_CALENDAR));
+        server.Answer<IGoalService, long>(service => service.CreateGoalAsync(default!, default), GROWTH);
+        server.Answer<IGoalService, GoalDetail>(service => service.GetGoalAsync(0, default), GROWTH_DETAIL);
+        server.Answer<IGoalService, IReadOnlyList<PersonSummary>>(service => service.GetOwnerCandidatesAsync(0, default), new[] { HUDA, SAAD });
+        server.Answer<IGoalService>(service => service.RenameAsync(default!, default));
+        server.Answer<IGoalService>(service => service.DescribeAsync(default!, default));
+        server.Answer<IGoalService>(service => service.SetOwnerAsync(default!, default));
+        server.Answer<IGoalService>(service => service.SetPeriodAsync(default!, default));
         server.Answer<IPortfolioService, IReadOnlyList<PortfolioSummary>>(service => service.GetPortfoliosAsync(default), PORTFOLIOS);
         server.Answer<IPortfolioService, PortfolioDetail>(service => service.GetPortfolioAsync(0, default), ROADMAP_DETAIL);
         server.Answer<IPortfolioService, long, PortfolioSummary>(service => service.GetPortfolioSummaryAsync(0, default), id => PORTFOLIOS.First(portfolio => portfolio.Id == id));
@@ -448,9 +476,10 @@ internal static class DefaultServerAnswers
         server.Answer<ISavedSearchService>(service => service.RenameSavedSearchAsync(default!, default));
         server.Answer<ISavedSearchService>(service => service.MoveSavedSearchAsync(default!, default));
         server.Answer<ISavedSearchService>(service => service.DeleteSavedSearchAsync(default, default));
-        server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), new MyTasks([], [], []));
+        server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MyTaskLists.Of());
         server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([], [], [], []));
         server.Answer<IMyWorkService>(service => service.MoveAsync(default!, default));
+        server.Answer<IMyWorkService>(service => service.SetFoldAsync(default!, default));
         server.Answer<IMyWorkService, long>(service => service.AddSectionAsync(default!, default), 1);
         server.Answer<IMyWorkService>(service => service.RenameSectionAsync(default!, default));
         server.Answer<IMyWorkService>(service => service.RemoveSectionAsync(default, default));
@@ -528,6 +557,7 @@ internal static class DefaultServerAnswers
         server.Answer<IAttachmentService, long>(service => service.GetSizeLimitAsync(default), SIZE_LIMIT);
         server.Answer<IAttachmentService, long>(service => service.AddLinkAsync(default!, default), 1L);
         server.Answer<IAttachmentService>(service => service.RemoveAsync(0, default));
+        server.Refuse<IAttachmentService>(service => service.GetRunAsync(0, default), Refusal.UnknownAttachment);
         server.Answer<IAttachmentService, IReadOnlyDictionary<long, ScanState>>(service => service.GetBlockedAsync(default!, default), new Dictionary<long, ScanState>());
 
         server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default), new ReviewRequestOptions([OMAR, SARA], []));

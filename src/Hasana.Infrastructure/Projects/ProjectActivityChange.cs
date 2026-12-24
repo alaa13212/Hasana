@@ -31,9 +31,6 @@ internal readonly record struct ProjectActivityChange(ProjectActivityKind Kind, 
 
     public long? MilestoneId { get; init; }
 
-    /// <summary>Who the change is recorded as, when the request has no actor of its own.</summary>
-    public long? FallbackActorId { get; init; }
-
     /// <summary>A milestone entry of <paramref name="kind" /> for <paramref name="milestone" />.</summary>
     public static ProjectActivityChange OfMilestone(ProjectActivityKind kind, TaskItem milestone) => new(kind) { MilestoneId = milestone.Id, ToLabelOrName = milestone.Name };
 

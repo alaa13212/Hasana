@@ -1,28 +1,25 @@
 using Hasana.Application.Refusals;
-using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IVisibility visibility, ITeamRights rights, ICurrentSession session) : ITaskAccess
+internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IVisibility visibility, IChangeActor actor) : ITaskAccess
 {
     public async Task RequireMayChangeDatesAsync(TaskItem task, CancellationToken cancellationToken)
     {
         if (task.IsClosed)
             throw new RefusedException(Refusal.ClosedTaskDatesNotChanged);
 
-        long callerId = session.RequirePersonId();
-        TeamRights teamRights = await rights.GetAsync(callerId, task.AssigningTeamId, cancellationToken);
-        if (!task.MayChangeDates(new TaskChanger(callerId, task.IsMilestone && await CanChangeAsync(task, cancellationToken)), teamRights))
+        TeamRights teamRights = await actor.RightsInAsync(task.AssigningTeamId, cancellationToken);
+        if (!task.MayChangeDates(new TaskChanger(actor.PersonId, task.IsMilestone && await CanChangeAsync(task, cancellationToken)), teamRights))
             throw new RefusedException(Refusal.DueDateNotAllowed);
     }
 
@@ -34,12 +31,11 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
             new OpenTask(task.Id, new TaskDateStanding(task.AssigneeId, false, task.IsMilestone, waiting.Any(item => item.Id == task.Id), task.DueDate != null),
                 task.AssigneeTeamId ?? task.Project.TeamId, task.AssigneeTeam != null ? task.AssigneeTeam.Name : task.ProjectId == projectId ? task.Project.Team.Name : null),
             task.Project.TeamId)).ToListAsync(cancellationToken);
-        long callerId = session.RequirePersonId();
-        IReadOnlyDictionary<long, TeamRights> teamRights = await rights.GetEachAsync(callerId, owned.SelectMany(task => new[] { task.Task.TeamId, task.OwningTeamId }), cancellationToken);
+        IReadOnlyDictionary<long, TeamRights> teamRights = await actor.RightsInEachAsync(owned.SelectMany(task => new[] { task.Task.TeamId, task.OwningTeamId }), cancellationToken);
         IReadOnlySet<long> changeable = owned.Exists(task => task.Task.Standing.IsMilestone)
             ? await FindChangeableAsync(open.Where(task => task.IsMilestone), teamRights, cancellationToken)
             : new HashSet<long>();
-        return owned.Select(task => TaskDateRights.From(task.Task, new TaskDateReadout(new TaskChanger(callerId, changeable.Contains(task.Task.Id)), teamRights[task.Task.TeamId]))).ToList();
+        return owned.Select(task => TaskDateRights.From(task.Task, new TaskDateReadout(new TaskChanger(actor.PersonId, changeable.Contains(task.Task.Id)), teamRights[task.Task.TeamId]))).ToList();
     }
 
     public async Task<TaskItem> RequireReadAsync(long taskId, CancellationToken cancellationToken)
@@ -67,7 +63,7 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
     public async Task<IReadOnlySet<long>> FindChangeableAsync(IQueryable<TaskItem> tasks, CancellationToken cancellationToken)
     {
         List<long> owningTeams = await tasks.Select(task => task.Project.TeamId).Distinct().ToListAsync(cancellationToken);
-        return await FindChangeableAsync(tasks, await rights.GetEachAsync(session.RequirePersonId(), owningTeams, cancellationToken), cancellationToken);
+        return await FindChangeableAsync(tasks, await actor.RightsInEachAsync(owningTeams, cancellationToken), cancellationToken);
     }
 
     public async Task<IReadOnlySet<long>> FindLinkableAsync(TaskItem task, IReadOnlyList<long> otherIds, CancellationToken cancellationToken)

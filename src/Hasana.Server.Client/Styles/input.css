@@ -186,11 +186,6 @@
         list-style: decimal;
     }
 
-    .rich-text ul.contains-task-list {
-        list-style: none;
-        padding-inline-start: 0;
-    }
-
     .rich-text a {
         color: var(--color-primary);
         text-decoration: underline;
@@ -278,8 +273,186 @@
         background: var(--color-base-200);
     }
 
+    /* A picture as pale or as dark as the page still shows where it ends. */
+    img.attachment-thumb {
+        outline: 1px solid var(--color-base-300);
+        outline-offset: -1px;
+    }
+
     .attachment-name {
         overflow-wrap: anywhere;
+    }
+
+    .attachment.is-openable {
+        position: relative;
+        border-radius: var(--radius-field);
+    }
+
+    .attachment.is-openable:hover {
+        background: color-mix(in oklab, var(--color-base-content) 4%, transparent);
+    }
+
+    .attachment.is-openable .attachment-name::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+    }
+
+    .attachment.is-openable .btn {
+        position: relative;
+        z-index: 1;
+    }
+
+    .attachment-viewer {
+        position: fixed;
+        inset: 0;
+        inline-size: 100%;
+        max-inline-size: none;
+        block-size: 100dvh;
+        max-block-size: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        outline: none;
+        background: var(--color-base-200);
+        color: var(--color-base-content);
+    }
+
+    .attachment-viewer[open] {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .viewer-bar {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.5rem 0.75rem;
+        border-block-end: 1px solid var(--color-base-300);
+        background: var(--color-base-100);
+    }
+
+    .viewer-facts {
+        min-inline-size: 0;
+    }
+
+    .viewer-name {
+        display: -webkit-box;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        font-weight: 600;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
+    .viewer-tools {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 0.25rem;
+    }
+
+    .viewer-place {
+        padding-inline: 0.25rem;
+        font-size: 0.875rem;
+        white-space: nowrap;
+    }
+
+    .viewer-stage {
+        position: relative;
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        min-block-size: 0;
+        overflow: hidden;
+        touch-action: pan-y;
+    }
+
+    .viewer-stage:has(.viewer-picture) {
+        touch-action: none;
+    }
+
+    .viewer-picture {
+        max-inline-size: 100%;
+        max-block-size: 100%;
+        object-fit: contain;
+        background: oklch(100% 0 0);
+        cursor: zoom-in;
+        user-select: none;
+    }
+
+    .viewer-picture.is-drawing {
+        inline-size: 100%;
+        block-size: 100%;
+    }
+
+    .viewer-picture[data-zoomed] {
+        cursor: zoom-out;
+    }
+
+    .viewer-picture:not([data-loaded]) {
+        opacity: 0;
+    }
+
+    .viewer-waiting {
+        position: absolute;
+        pointer-events: none;
+    }
+
+    .viewer-picture[data-loaded] ~ .viewer-waiting {
+        display: none;
+    }
+
+    .viewer-video {
+        max-inline-size: 100%;
+        max-block-size: 100%;
+    }
+
+    .viewer-audio {
+        inline-size: min(36rem, 100% - 7.5rem);
+    }
+
+    .viewer-step {
+        position: absolute;
+        inset-block-start: calc(50% - 1.25rem);
+        z-index: 1;
+        --btn-color: var(--color-base-100);
+    }
+
+    .viewer-previous {
+        inset-inline-start: 0.5rem;
+    }
+
+    .viewer-next {
+        inset-inline-end: 0.5rem;
+    }
+
+    .viewer-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5rem;
+        inline-size: min(26rem, 100% - 7.5rem);
+        max-block-size: 100%;
+        overflow-y: auto;
+        padding: 1.5rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+        text-align: center;
+    }
+
+    .viewer-card-name {
+        max-inline-size: 100%;
+        overflow-wrap: anywhere;
+        font-weight: 600;
+    }
+
+    .viewer-card .scan-state {
+        align-self: center;
     }
 
     .attachment-chip {
@@ -309,8 +482,40 @@
     }
 
     .rich-text img {
-        max-inline-size: 100%;
+        display: inline-block;
+        inline-size: auto;
         block-size: auto;
+        max-inline-size: 50%;
+        max-block-size: 32rem;
+    }
+
+    .rich-text img[data-size=small] {
+        max-inline-size: 25%;
+    }
+
+    .rich-text img[data-size=full] {
+        max-inline-size: 100%;
+    }
+
+    @media (width < 40rem) {
+        .rich-text img[data-size=medium] {
+            max-inline-size: 100%;
+        }
+    }
+
+    .rich-text .audio-file {
+        display: inline-flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.25rem;
+        inline-size: 20rem;
+        max-inline-size: 100%;
+        vertical-align: top;
+    }
+
+    .rich-text audio {
+        inline-size: 100%;
+        block-size: 2.5rem;
     }
 
     .valid.modified:not([type=checkbox]) {
@@ -386,6 +591,21 @@
 /* Hasana's own surfaces: one quiet neutral canvas, one teal accent, colour kept for state.
    A layer declared after Tailwind's and daisyUI's, so these win over both without !important. */
 @layer hasana {
+    /* The warning colour marks the box; its words read in the page's own. */
+    .alert-warning.alert-soft {
+        color: var(--color-base-content);
+    }
+
+    .viewer-tools .icon {
+        inline-size: 1.25rem;
+        block-size: 1.25rem;
+    }
+
+    /* The buttons over a picture keep an edge where the picture has their colour. */
+    .viewer-step {
+        border-color: color-mix(in oklab, var(--color-base-content) 22%, var(--color-base-100));
+    }
+
     .text-muted {
         color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
     }
@@ -1079,6 +1299,70 @@
         font-size: 1.125rem;
     }
 
+    /* The figures of a Report side by side, and under each other on a phone. */
+    .report-figures {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+        border-block: 1px solid var(--color-base-300);
+    }
+
+    .report-figure {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding-block: 1rem;
+        padding-inline-end: 1.25rem;
+    }
+
+    .report-figure > :is(dt, .report-detail, .report-change) {
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.875rem;
+    }
+
+    .report-value {
+        font-size: 1.5rem;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+
+    .report-change {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.25rem;
+    }
+
+    .report-change > .icon {
+        margin-block-start: 0.15rem;
+    }
+
+    .report-figure > .report-change.is-better {
+        color: color-mix(in oklab, var(--color-success) 80%, var(--color-base-content));
+    }
+
+    .report-figure > .report-change.is-worse {
+        color: var(--color-error);
+    }
+
+    .report-tools {
+        flex-wrap: wrap;
+    }
+
+    .report-day {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    @media (width < 40rem) {
+        .report-figures {
+            grid-template-columns: 1fr;
+        }
+
+        .report-figure + .report-figure {
+            border-block-start: 1px solid var(--color-base-300);
+        }
+    }
+
     /* How much of a whole is done, drawn and counted the same wherever it stands. */
     .progress-figure {
         display: inline-flex;
@@ -1722,6 +2006,19 @@
         padding-inline: 0.65rem 0.85rem;
     }
 
+    .view-toolbar > .select {
+        inline-size: 14rem;
+        min-inline-size: 0;
+        block-size: 2.15rem;
+        font-size: 0.875rem;
+    }
+
+    @media (pointer: coarse) {
+        .view-toolbar > .select {
+            block-size: 2.95rem;
+        }
+    }
+
     /* On a phone each tool is its icon, named for a screen reader. */
     @media (width < 40rem) {
         :is(.view-tools, #view-menu) > .dropdown > .btn > .btn-words,
@@ -2124,6 +2421,17 @@
 
     .placeholder.is-timeline > .placeholder-row:nth-child(3n + 1) {
         padding-inline-start: 38%;
+    }
+
+    /* The weeks of a Calendar view. */
+    .placeholder.is-calendar > .placeholder-columns-head {
+        block-size: 2rem;
+    }
+
+    .placeholder.is-calendar > .placeholder-row {
+        align-items: start;
+        min-block-size: 8.5rem;
+        padding-block-start: 0.6rem;
     }
 
     .placeholder .placeholder-tile {
@@ -4148,7 +4456,7 @@
      * first, which the tick still tells, and on a phone a row is two lines.
      */
     .task-table {
-        --task-columns: minmax(0, 1fr) 11.5rem 9.5rem 10rem;
+        --task-columns: minmax(0, 1fr) 11.5rem 13.5rem 10rem;
         --task-fold-lane: 1.5rem;
         --task-check-lane: 1.75rem;
         --task-name-start: calc(var(--task-fold-lane) + var(--task-check-lane));
@@ -4346,6 +4654,53 @@
         color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
     }
 
+    /* What waits on others or is completed folds at the foot of its group, under the names of its tasks. */
+    .expand-button.my-task-fold-button {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        inline-size: auto;
+        block-size: auto;
+        min-block-size: 2.5rem;
+        padding-inline: 0.25rem 0.5rem;
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        font-size: 0.875rem;
+    }
+
+    .my-task-fold-button .section-count {
+        margin-inline-start: 0.25rem;
+    }
+
+    .task-table .my-task-fold-button {
+        margin-inline-start: calc(var(--task-name-start) - 0.25rem);
+    }
+
+    .task-table .my-task-fold-button::after {
+        content: none;
+    }
+
+    .task-section > .section-heading > .back-mark {
+        margin-inline-start: 0.5rem;
+    }
+
+    .my-task-waiting :is(.task-name, .card-link, .task-cell, .card-facts) {
+        opacity: 0.72;
+    }
+
+    .waits-on {
+        min-inline-size: 0;
+        overflow: hidden;
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        font-size: 0.8125rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .task-name-line > .waits-on {
+        flex: none;
+        max-inline-size: 50%;
+    }
+
     .task-table .badge.status-badge {
         font-weight: 400;
     }
@@ -4444,14 +4799,14 @@
     @container task-table (width < 64rem) {
         .my-task-table > .task-table-head,
         .my-task-table .list-row {
-            --task-columns: minmax(0, 1fr) 9rem 8.5rem 9.5rem;
+            --task-columns: minmax(0, 1fr) 9rem 12.75rem 9.5rem;
         }
     }
 
     @container task-table (width < 50rem) {
         .task-table > .task-table-head,
         .task-table .list-row {
-            --task-columns: minmax(0, 1fr) 9.5rem 8.5rem;
+            --task-columns: minmax(0, 1fr) 9rem 12.75rem;
         }
 
         .task-cell-status,
@@ -4490,27 +4845,28 @@
             padding-inline-start: var(--task-fold-lane);
         }
 
-        /* What a person owes keeps its date in sight, on a line of its own under the name. */
-        .task-name-line:has(> .owed-marks) {
+        /* What a person owes keeps its date in sight, and what waits its names, on a line of its own under the name. */
+        .task-name-line:has(> :is(.owed-marks, .waits-on)) {
             flex-wrap: wrap;
             row-gap: 0.15rem;
         }
 
-        .task-table .list-row > .task-cell-name:has(.owed-marks) {
+        .task-table .list-row > .task-cell-name:has(:is(.owed-marks, .waits-on)) {
             align-items: flex-start;
         }
 
-        .task-cell-name:has(.owed-marks) > .check-circle {
+        .task-cell-name:has(:is(.owed-marks, .waits-on)) > .check-circle {
             margin-block-start: 0.2rem;
         }
 
-        .task-name-line:has(> .owed-marks) > .task-name {
+        .task-name-line:has(> :is(.owed-marks, .waits-on)) > .task-name {
             max-inline-size: calc(100% - 2.1rem);
         }
 
-        .task-name-line > .owed-marks {
+        .task-name-line > :is(.owed-marks, .waits-on) {
             flex: 1 0 100%;
             order: 1;
+            max-inline-size: 100%;
         }
 
         .task-table .list-row > .task-cell {
@@ -4733,36 +5089,37 @@
         }
     }
 
-    .project-table { --item-columns: minmax(0, 1fr) 11rem 8.5rem 8.5rem 9.5rem 2.75rem; }
-    .project-table.has-one-kind { --item-columns: minmax(0, 1fr) 11rem 8.5rem 9.5rem 2.75rem; }
-    .home-table { --item-columns: minmax(0, 1fr) 11rem 7rem; }
+    .project-table { --item-columns: minmax(0, 1fr) 11rem 8.5rem 8.5rem 13.5rem 2.75rem; }
+    .project-table.has-one-kind { --item-columns: minmax(0, 1fr) 11rem 8.5rem 13.5rem 2.75rem; }
+    .home-table { --item-columns: minmax(0, 1fr) 11rem 12.5rem; }
     .side-table { --item-columns: minmax(0, 1fr) auto; }
-    .found-task-table { --item-columns: minmax(0, 1fr) 11rem 11rem 8rem 9rem; }
-    .found-project-table { --item-columns: minmax(0, 1fr) 11rem 8rem 9rem; }
+    .found-task-table { --item-columns: minmax(0, 1fr) 11rem 11rem 13.5rem 9rem; }
+    .found-project-table { --item-columns: minmax(0, 1fr) 11rem 8rem 13.5rem; }
     .found-person-table { --item-columns: minmax(0, 1fr) 20rem; }
     .found-name-table { --item-columns: minmax(0, 1fr); }
     .found-decision-table { --item-columns: 1.8rem minmax(0, 1fr); }
     .portfolio-list { --item-columns: minmax(0, 1fr) 14rem 9rem; }
+    .goal-list { --item-columns: minmax(0, 1fr) 14rem 13rem; }
     .team-table { --item-columns: minmax(0, 1fr) 15rem 8rem 9rem; }
     .member-table { --item-columns: minmax(0, 1fr) 8.5rem; }
     .member-table.has-tools { --item-columns: minmax(0, 1fr) 8.5rem 2.75rem; }
     .member-table.has-capacity { --item-columns: minmax(0, 1fr) 8.5rem 9rem; }
     .member-table.has-capacity.has-tools { --item-columns: minmax(0, 1fr) 8.5rem 9rem 2.75rem; }
-    .team-project-table { --item-columns: minmax(0, 1fr) 8rem 9.5rem; }
+    .team-project-table { --item-columns: minmax(0, 1fr) 8rem 11.5rem; }
 
     @container item-table (width < 56rem) {
         .project-table > .item-table-head,
         .project-table .list-row {
-            --item-columns: minmax(0, 1fr) 8.5rem 8.5rem 9.5rem 2.75rem;
+            --item-columns: minmax(0, 1fr) 8rem 8rem 11.5rem 2.75rem;
         }
 
         .found-task-table > .item-table-head,
         .found-task-table .list-row {
-            --item-columns: minmax(0, 1fr) 10rem 8rem 8.5rem;
+            --item-columns: minmax(0, 1fr) 9rem 12.75rem 8.5rem;
         }
 
         .found-project-table .list-row {
-            --item-columns: minmax(0, 1fr) 10rem 8rem 8.5rem;
+            --item-columns: minmax(0, 1fr) 9rem 8rem 11.5rem;
         }
 
         :is(.project-table, .found-task-table) .is-wide {
@@ -4870,7 +5227,7 @@
     /* A team's projects keep to one line each beside its members, and to rows of one height where there is no room for that. */
     @container item-table (24rem <= width < 38rem) {
         .item-table.team-project-table .list-row {
-            --item-columns: minmax(0, 1fr) fit-content(6.5rem) fit-content(8rem);
+            --item-columns: minmax(0, 1fr) fit-content(6.5rem) fit-content(11.5rem);
             display: grid;
             align-items: center;
             gap: 0;
@@ -5062,11 +5419,33 @@
         scrollbar-width: thin;
     }
 
+    /* A column of My Tasks scrolls its cards and its folds together. */
+    .my-column-body {
+        flex: 0 1 auto;
+        min-block-size: 3rem;
+        margin-inline: -0.5rem;
+        padding-inline: 0.5rem;
+        overflow-y: auto;
+        scrollbar-width: thin;
+    }
+
+    .my-column-body .board-cards {
+        overflow: visible;
+    }
+
+    .my-column-body .my-task-fold {
+        margin-block-start: 0.25rem;
+    }
+
+    .my-task-fold > .board-cards {
+        min-block-size: 0;
+    }
+
     .board-cards > .board-card {
         flex: none;
     }
 
-    /* Every card is built the same: the tick and the name, then one line of facts that ends with who has the task. */
+    /* Every card is built the same: the tick and the name, then its facts, on a second line when they are long, ending with who has the task. */
     .board-card {
         display: flex;
         flex-direction: column;
@@ -5102,10 +5481,17 @@
         overflow-wrap: anywhere;
     }
 
+    .card-note {
+        display: flex;
+        min-inline-size: 0;
+        padding-inline-start: 1.65rem;
+    }
+
     .card-facts {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 0.625rem;
+        gap: 0.25rem 0.625rem;
         min-inline-size: 0;
         min-block-size: 1.6rem;
         padding-inline-start: 1.65rem;
@@ -6265,15 +6651,17 @@
 
     /* Each of the project's dates draws its line and its name in one colour. */
     .timeline-line,
-    .timeline-flag {
+    .timeline-flag,
+    .calendar-flag,
+    .calendar-dot {
         --timeline-mark: var(--color-base-content);
     }
 
-    :is(.timeline-line, .timeline-flag):is(.is-start, .is-first) {
+    :is(.timeline-line, .timeline-flag, .calendar-flag, .calendar-dot):is(.is-start, .is-first) {
         --timeline-mark: color-mix(in oklab, var(--color-base-content) 50%, transparent);
     }
 
-    :is(.timeline-line, .timeline-flag).is-late {
+    :is(.timeline-line, .timeline-flag, .calendar-flag, .calendar-dot).is-late {
         --timeline-mark: var(--color-error);
     }
 
@@ -6350,7 +6738,8 @@
     }
 
     .timeline-task,
-    .agenda-task {
+    .agenda-task,
+    .calendar-task {
         --timeline-fill: color-mix(in oklab, var(--color-primary) 72%, var(--color-base-100));
     }
 
@@ -6435,8 +6824,9 @@
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
     }
 
-    :is(.timeline-task, .timeline-row, .agenda-task).is-completed .timeline-task-name,
-    :is(.timeline-task, .timeline-row, .agenda-task).is-completed .timeline-task-name:hover {
+    :is(.timeline-task, .timeline-row, .agenda-task, .calendar-task).is-completed .timeline-task-name,
+    :is(.timeline-task, .timeline-row, .agenda-task, .calendar-task).is-completed .timeline-task-name:hover,
+    :is(.timeline-task, .timeline-row, .agenda-task, .calendar-task).is-completed .timeline-task-name > bdi {
         text-decoration-line: line-through;
     }
 
@@ -6449,15 +6839,15 @@
         margin-inline-start: calc(var(--timeline-diamond) / -2);
     }
 
-    :is(.timeline-task, .agenda-task).is-milestone {
+    :is(.timeline-task, .agenda-task, .calendar-task).is-milestone {
         --timeline-fill: var(--color-base-content);
     }
 
-    :is(.timeline-task, .agenda-task).is-milestone.is-reached {
+    :is(.timeline-task, .agenda-task, .calendar-task).is-milestone.is-reached {
         --timeline-fill: var(--color-success);
     }
 
-    :is(.timeline-task, .agenda-task).is-milestone.is-late {
+    :is(.timeline-task, .agenda-task, .calendar-task).is-milestone.is-late {
         --timeline-fill: var(--color-error);
     }
 
@@ -6951,6 +7341,449 @@
         inline-size: 0.75rem;
     }
 
+    /* A Calendar view: weeks under each other, each a grid of seven days that runs the way the language does. */
+    .calendar-tools {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .calendar-turn {
+        display: flex;
+    }
+
+    .calendar-heading {
+        min-inline-size: 9.5rem;
+        font-size: 1rem;
+        font-weight: 600;
+    }
+
+    .calendar {
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        overflow: clip;
+    }
+
+    .calendar-names,
+    .calendar-week,
+    .calendar-days {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+
+    .calendar-day-name {
+        padding: 0.4rem 0.6rem;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+    }
+
+    .calendar-names {
+        background: var(--color-base-100);
+    }
+
+    .calendar-week {
+        --lane-rows: max(1, var(--lanes));
+        position: relative;
+        grid-template-rows: auto repeat(var(--lane-rows), auto) auto 1fr;
+        row-gap: 0.2rem;
+        min-block-size: 8.5rem;
+        padding-block-end: 0.4rem;
+        border-block-start: 1px solid var(--color-base-300);
+    }
+
+    .calendar-cell {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: calc(100% / 7 * var(--day));
+        inline-size: calc(100% / 7);
+    }
+
+    .calendar-cell + .calendar-date + .calendar-cell {
+        border-inline-start: 1px solid var(--color-base-300);
+    }
+
+    :is(.calendar-cell, .calendar-day-name, .calendar-day).is-off {
+        background: color-mix(in oklab, var(--color-base-content) 4%, transparent);
+    }
+
+    .calendar-date {
+        position: relative;
+        grid-row: 1;
+        grid-column: calc(var(--day) + 1);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        align-self: start;
+        gap: 0.1rem 0.35rem;
+        min-inline-size: 0;
+        padding: 0.3rem 0.35rem 0;
+    }
+
+    .calendar-number {
+        display: grid;
+        place-items: center;
+        min-inline-size: 1.6rem;
+        block-size: 1.6rem;
+        border-radius: 9999px;
+        font-size: 0.8125rem;
+        font-weight: 600;
+    }
+
+    .calendar-date.is-outside > .calendar-number {
+        font-weight: 400;
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+    }
+
+    .calendar-date.is-today > .calendar-number {
+        background: var(--color-primary);
+        color: var(--color-primary-content);
+    }
+
+    .calendar-flag {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.2rem;
+        min-inline-size: 0;
+        max-inline-size: 100%;
+        font-size: 0.6875rem;
+        font-weight: 600;
+        color: color-mix(in oklab, var(--timeline-mark), var(--color-base-content) 25%);
+    }
+
+    .calendar-flag > :last-child {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .calendar-runs {
+        display: contents;
+    }
+
+    .calendar-run {
+        position: relative;
+        grid-row: calc(var(--lane) + 2);
+        grid-column: calc(var(--day) + 1) / span var(--days);
+        min-inline-size: 0;
+        padding-inline: 0.3rem;
+    }
+
+    .calendar-run:has(> .has-begun) {
+        padding-inline-start: 0;
+    }
+
+    .calendar-run:has(> .is-going-on) {
+        padding-inline-end: 0;
+    }
+
+    /* A task is its check, its name and what the Timeline tells of it; one with a start date is filled as a bar. */
+    .calendar-task {
+        --calendar-fill: color-mix(in oklab, var(--timeline-fill) 26%, var(--color-base-100));
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        min-inline-size: 0;
+        min-block-size: 1.6rem;
+        padding-inline: 0.35rem;
+        border-radius: 0.3rem;
+        font-size: 0.8125rem;
+    }
+
+    .calendar-task:hover {
+        background: color-mix(in oklab, var(--color-base-content) 7%, transparent);
+    }
+
+    .calendar-task.is-bar {
+        background: var(--calendar-fill);
+    }
+
+    .calendar-task.is-bar:hover {
+        background: color-mix(in oklab, var(--timeline-fill) 38%, var(--color-base-100));
+    }
+
+    .calendar-task.has-begun {
+        border-start-start-radius: 0;
+        border-end-start-radius: 0;
+    }
+
+    .calendar-task.is-going-on {
+        border-start-end-radius: 0;
+        border-end-end-radius: 0;
+    }
+
+    .calendar-task.is-paused,
+    .calendar-task.is-paused:hover {
+        background: repeating-linear-gradient(135deg, var(--calendar-fill) 0 6px, color-mix(in oklab, var(--timeline-fill) 9%, var(--color-base-100)) 6px 12px);
+    }
+
+    .calendar-task.is-late:not(.is-milestone) {
+        --timeline-fill: var(--color-error);
+        --calendar-fill: color-mix(in oklab, var(--color-error) 14%, var(--color-base-100));
+    }
+
+    .calendar-task.is-late.is-bar:hover {
+        background: color-mix(in oklab, var(--color-error) 22%, var(--color-base-100));
+    }
+
+    .calendar-task.is-late .timeline-task-name {
+        color: color-mix(in oklab, var(--color-error), var(--color-base-content) 25%);
+    }
+
+    .calendar-task.is-completed {
+        opacity: 0.6;
+    }
+
+    .calendar-task.is-open {
+        outline: 2px solid var(--color-base-content);
+        outline-offset: -1px;
+    }
+
+    .calendar-task > .check-circle {
+        background-color: var(--color-base-100);
+    }
+
+    .calendar-task > .check-circle:is([data-status=Done], [data-status=Approved], [data-status=Rejected]) {
+        background-color: var(--check-colour);
+    }
+
+    /* A milestone's diamond is its check, filled with what it has come to. */
+    .calendar-task.is-milestone > .check-circle {
+        border-color: var(--timeline-fill);
+        background-color: var(--timeline-fill);
+        color: transparent;
+        opacity: 1;
+    }
+
+    .calendar-task.is-milestone > .check-circle:is(:hover:enabled, [data-status=Done], [data-status=Approved], [data-status=Rejected]) {
+        color: var(--color-base-100);
+    }
+
+    .calendar-task-open {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: 0.3rem;
+        min-inline-size: 0;
+        min-block-size: 1.6rem;
+        cursor: pointer;
+        text-align: start;
+    }
+
+    .calendar-task-text {
+        display: flex;
+        flex: 0 1 auto;
+        flex-direction: column;
+        align-items: flex-start;
+        min-inline-size: 0;
+    }
+
+    .calendar-task-text:has(> .calendar-parent) {
+        padding-block: 0.1rem 0.3rem;
+    }
+
+    .calendar-parent {
+        font-size: 0.6875rem;
+        line-height: 1.2;
+    }
+
+    .calendar-task-text > * {
+        max-inline-size: 100%;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .calendar-task-open:hover .timeline-task-name {
+        text-decoration-line: underline;
+    }
+
+    .calendar-task-open > .avatar-initials {
+        margin-inline-start: auto;
+    }
+
+    .calendar-conflict {
+        color: var(--color-error);
+    }
+
+    .calendar-more {
+        position: relative;
+        grid-row: calc(var(--lane-rows) + 2);
+        grid-column: calc(var(--day) + 1);
+        justify-self: start;
+        min-block-size: 1.6rem;
+        margin-inline: 0.3rem;
+        padding-inline: 0.35rem;
+        border-radius: 0.3rem;
+        cursor: pointer;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+    }
+
+    .calendar-more:hover {
+        background: color-mix(in oklab, var(--color-base-content) 7%, transparent);
+        color: var(--color-base-content);
+    }
+
+    .calendar-day-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    :is(.calendar-day-list, .calendar.is-week) .calendar-task-text > * {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    /* What a check in the list came to stays in sight over the tasks. */
+    .calendar-list-messages {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 1;
+        background: var(--color-base-100);
+    }
+
+    .calendar-list-messages > :last-child {
+        margin-block: 0 0.75rem;
+    }
+
+    /* A week on its own is tall and scrolls under the names of its days. */
+    .calendar.is-week {
+        max-block-size: max(24rem, calc(100dvh - 14rem));
+        overflow-y: auto;
+    }
+
+    .calendar.is-week > .calendar-names {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 2;
+    }
+
+    .calendar.is-week > .calendar-week {
+        min-block-size: max(22rem, calc(100dvh - 16rem - 2px));
+    }
+
+    .calendar.is-week .calendar-task-open {
+        flex-wrap: wrap;
+        padding-block: 0.2rem;
+    }
+
+    /* On a phone a small month, or a row of days, stands over the tasks of the day chosen. */
+    .calendar-phone {
+        display: none;
+    }
+
+    @media (width < 40rem) {
+        .calendar {
+            display: none;
+        }
+
+        .calendar-phone {
+            display: block;
+        }
+
+        /* The month and the filter share the first line, Today and the choice of month or week the second. */
+        .calendar-heading {
+            flex: 1 1 50%;
+            min-inline-size: 0;
+        }
+
+        #calendar-today,
+        #calendar-span {
+            order: 1;
+        }
+
+        #calendar-span {
+            margin-inline-start: auto;
+        }
+    }
+
+    .calendar-days > .calendar-day-name {
+        padding-inline: 0;
+        text-align: center;
+    }
+
+    .calendar-day {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.15rem;
+        min-block-size: 2.85rem;
+        padding-block-start: 0.3rem;
+        cursor: pointer;
+        font-size: 0.9375rem;
+    }
+
+    .calendar-day > :first-child {
+        display: grid;
+        place-items: center;
+        inline-size: 1.75rem;
+        block-size: 1.75rem;
+        border-radius: 9999px;
+    }
+
+    .calendar-day.is-outside > :first-child {
+        color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+    }
+
+    .calendar-day.is-today > :first-child {
+        font-weight: 600;
+        color: var(--color-primary);
+    }
+
+    .calendar-day[aria-pressed=true] > :first-child {
+        background: var(--color-primary);
+        font-weight: 600;
+        color: var(--color-primary-content);
+    }
+
+    .calendar-dots {
+        display: flex;
+        gap: 0.15rem;
+    }
+
+    .calendar-dot {
+        inline-size: 0.3rem;
+        block-size: 0.3rem;
+        border-radius: 9999px;
+        background: var(--color-primary);
+    }
+
+    .calendar-dot.is-flag {
+        border-radius: 0;
+        background: var(--timeline-mark);
+    }
+
+    .calendar-list {
+        margin-block-start: 0.75rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        overflow: clip;
+    }
+
+    .calendar-key {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1rem;
+        padding: 0.6rem 0.25rem 0;
+        font-size: 0.75rem;
+    }
+
+    .calendar-key > li {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    .calendar-key .calendar-dot {
+        inline-size: 0.45rem;
+        block-size: 0.45rem;
+    }
+
     /* The grid stands beside the canvas only where the screen is extra wide, and then names the sections in its place. */
     .timeline-grid {
         display: none;
@@ -6981,7 +7814,7 @@
     .timeline-grid-head,
     .timeline-grid .timeline-row:not(.is-section) {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 9rem 6.5rem 6.5rem;
+        grid-template-columns: minmax(0, 1fr) 9rem 13rem;
         align-items: center;
     }
 

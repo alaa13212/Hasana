@@ -1,17 +1,15 @@
 using Hasana.Application.Refusals;
-using Hasana.Application.SignIn;
-using Hasana.Application.Teams;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
-using Hasana.Infrastructure.Extensions;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectAccess(HasanaDbContext db, ITeamRights rights, IVisibility visibility, ICurrentSession session) : IProjectAccess
+internal sealed class ProjectAccess(HasanaDbContext db, IVisibility visibility, IChangeActor actor) : IProjectAccess
 {
     public Task<bool> CanWorkAsync(long teamId, CancellationToken cancellationToken) => HasAsync(TeamRight.WorkOnProjects, teamId, cancellationToken);
 
@@ -41,5 +39,5 @@ internal sealed class ProjectAccess(HasanaDbContext db, ITeamRights rights, IVis
     }
 
     private async Task<bool> HasAsync(TeamRight right, long teamId, CancellationToken cancellationToken) =>
-        (await rights.GetAsync(session.RequirePersonId(), teamId, cancellationToken)).Has(right);
+        (await actor.RightsInAsync(teamId, cancellationToken)).Has(right);
 }

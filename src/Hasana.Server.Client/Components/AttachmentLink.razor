@@ -1,0 +1,24 @@
+@using Hasana.Application.Attachments
+@using Hasana.Domain.Extensions
+
+<a class="link attachment-name" href="@Address" target="_blank" rel="noopener" @attributes="Mark"><UserText Text="@Name"/></a>
+
+@code {
+    /// <summary>The attachment's id.</summary>
+    [Parameter, EditorRequired]
+    public long Id { get; set; }
+
+    /// <summary>The file's name or the link's title.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Where the file is read from, or where the link leads.</summary>
+    [Parameter, EditorRequired]
+    public string Address { get; set; } = string.Empty;
+
+    /// <summary>Whether a click opens it in the Attachment viewer; otherwise in a new tab.</summary>
+    [Parameter, EditorRequired]
+    public bool IsViewable { get; set; }
+
+    private Dictionary<string, object>? Mark => IsViewable ? new() { [ViewerLinkMarkup.ATTRIBUTE] = Id.ToInvariantString() } : null;
+}

@@ -1,0 +1,41 @@
+@using System.Globalization
+@using Hasana.Domain.Tasks
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="my-task-fold">
+    <button id="@($"{Id}-fold")" type="button" class="expand-button my-task-fold-button" aria-expanded="@(IsOpen ? "true" : "false")" @onclick="OnTurn">
+        <Icon Name="IconName.ChevronRight" Class="size-4"/>
+        <span>@Localizer[Kind == MyTaskFoldKind.WaitingOnOthers ? "WaitingOnOthers" : "CompletedThisWeek"]</span>
+        <span class="section-count">@Count.ToString(CultureInfo.CurrentCulture)</span>
+    </button>
+    @if (IsOpen)
+    {
+        @ChildContent
+    }
+</div>
+
+@code {
+    /// <summary>The fold's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the fold holds.</summary>
+    [Parameter, EditorRequired]
+    public MyTaskFoldKind Kind { get; set; }
+
+    /// <summary>How many tasks the fold holds.</summary>
+    [Parameter, EditorRequired]
+    public int Count { get; set; }
+
+    /// <summary>Whether the fold's tasks show.</summary>
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary>Runs when the person opens or closes the fold.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnTurn { get; set; }
+
+    /// <summary>The fold's tasks.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+}

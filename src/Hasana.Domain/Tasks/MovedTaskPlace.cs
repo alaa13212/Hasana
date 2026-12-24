@@ -1,6 +1,6 @@
 namespace Hasana.Domain.Tasks;
 
-/// <summary>A place in a person's Your move that a task's completing or reopening moved or marked, with how it stood before.</summary>
+/// <summary>A place on a person's My Tasks that a task's completing or reopening moved or marked, with how it stood before.</summary>
 public sealed class MovedTaskPlace
 {
     public long PersonId { get; set; }

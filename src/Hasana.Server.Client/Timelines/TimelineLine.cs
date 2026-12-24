@@ -3,8 +3,8 @@ using Hasana.Server.Client.Browser;
 
 namespace Hasana.Server.Client.Timelines;
 
-/// <summary>One of a project's dates as a line across its Timeline: its element id, the key of its name, and the class that draws it.</summary>
-/// <param name="IsAtDayEnd">Whether the line stands at the end of its day rather than at the start.</param>
+/// <summary>One of a project's dates as its Timeline draws it, a line, or its Calendar view, a flag on its day: its element id, the key of its name, and the class that colours it.</summary>
+/// <param name="IsAtDayEnd">Whether the Timeline's line stands at the end of its day rather than at the start.</param>
 /// <param name="IsNamedBefore">Whether its name stands to its left rather than to its right while the chart reaches its date.</param>
 public sealed record TimelineLine(string Id, DateOnly Date, string TextKey, string Class, bool IsAtDayEnd, bool IsNamedBefore)
 {

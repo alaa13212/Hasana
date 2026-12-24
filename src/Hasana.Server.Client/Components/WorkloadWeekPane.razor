@@ -12,7 +12,7 @@
     <Bar>
         <div class="min-w-0">
             <h2 class="font-semibold wrap-anywhere"><UserText Text="@(Member?.Person.Name ?? string.Empty)"/></h2>
-            <p class="text-muted text-sm">@Localizer["WorkloadWeekOf", Pick.Week.ToDayAndMonth(Workload.CurrentWeek)]</p>
+            <p class="text-muted text-sm">@Localizer["WorkloadWeekOf", Localizer.ShortDate(Pick.Week, Calendar)]</p>
         </div>
     </Bar>
     <ChildContent>
@@ -24,7 +24,7 @@
             }
             @foreach (WorkloadTask task in Tasks)
             {
-                <WorkloadTaskCard @key="@KeyOf(task)" Id="@(task.TaskId is { } id ? $"workload-week-task-{id}" : null)" Task="task" Today="Workload.CurrentWeek">
+                <WorkloadTaskCard @key="@KeyOf(task)" Id="@(task.TaskId is { } id ? $"workload-week-task-{id}" : null)" Task="task">
                     @if (task.Kind == WorkloadTaskKind.Other)
                     {
                         <p class="text-muted text-xs">
@@ -65,6 +65,10 @@
     private Dictionary<long, Refusal> _refusals = new();
     private long? _reassigning;
     private string _loaded = string.Empty;
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The Workload the week is on.</summary>
     [Parameter, EditorRequired]

@@ -1,0 +1,44 @@
+@inherits ActivityListBase<GoalActivityView>
+@using Hasana.Application.Activity
+@using Hasana.Application.Goals
+@using Hasana.Domain.Goals
+@using Hasana.Server.Client.Extensions
+@inject IGoalService Goals
+@inject IStringLocalizer<Strings> Localizer
+
+<ActivitySection TEntry="GoalActivityView" Id="goal-activity" Heading="@Localizer["GoalActivity"]" Class="@Class" Latest="Latest" HasMore="HasMore" ReadAll="ReadAllAsync" At="entry => entry.At"
+                 RevisionId="entry => entry.RevisionId" ReadChanges="ReadChangesAsync">
+    <Sentence Context="entry"><UserText Text="@entry.Actor.Name"/> @Change(entry)</Sentence>
+</ActivitySection>
+
+@code {
+    /// <summary>The id of the goal whose activity is shown.</summary>
+    [Parameter, EditorRequired]
+    public long GoalId { get; set; }
+
+    /// <summary>The organisation's today, which own dates are read on.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    private Task<IReadOnlyList<GoalActivityView>> ReadAllAsync(CancellationToken cancellationToken) => Goals.GetActivityAsync(GoalId, cancellationToken);
+
+    private Task<DescriptionDiff> ReadChangesAsync(long revisionId, CancellationToken cancellationToken) => Goals.GetDescriptionChangesAsync(GoalId, revisionId, cancellationToken);
+
+    /// <summary>What the change was, without who made it.</summary>
+    private RenderFragment Change(GoalActivityView entry) => entry.Kind switch
+    {
+        GoalActivityKind.Made => Localizer.WithUserText("GoalActivityMade"),
+        GoalActivityKind.NameChanged => Localizer.WithUserText("GoalActivityNameChanged", entry.FromName!, entry.ToName!),
+        GoalActivityKind.DescriptionChanged => Localizer.WithUserText("ActivityDescriptionChanged"),
+        GoalActivityKind.OwnerChanged => OwnerChange(entry),
+        GoalActivityKind.PeriodChanged => Localizer.WithUserText("GoalActivityPeriodChanged", Localizer.PeriodName(entry.FromPeriod!, Today), Localizer.PeriodName(entry.ToPeriod!, Today)),
+        _ => throw new ArgumentOutOfRangeException(nameof(entry), entry.Kind, "No words write this change."),
+    };
+
+    private RenderFragment OwnerChange(GoalActivityView entry) => entry switch
+    {
+        { FromOwner: { } from, ToOwner: { } to } => Localizer.WithUserText("GoalActivityOwnerChanged", from.Name, to.Name),
+        { ToOwner: { } to } => Localizer.WithUserText("GoalActivityOwnerNamed", to.Name),
+        _ => Localizer.WithUserText("GoalActivityOwnerCleared", entry.FromOwner!.Name),
+    };
+}

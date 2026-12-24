@@ -1,11 +1,10 @@
 using Hasana.Application.Jobs;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
-using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Domain.Activity;
+using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Activity;
@@ -23,7 +22,6 @@ namespace Hasana.Infrastructure.Tasks;
 internal sealed class TaskHands(
     HasanaDbContext db,
     IWorkChanges changes,
-    ITeamRights rights,
     ITriageGate triage,
     IActivityLog activity,
     INoticeProducer notices,
@@ -31,7 +29,6 @@ internal sealed class TaskHands(
     IDueDateMoves moves,
     IJobQueue jobs,
     ITaskAccess tasks,
-    ICurrentSession session,
     IChangeActor actor,
     TimeProvider clock) : ITaskHands
 {
@@ -44,7 +41,7 @@ internal sealed class TaskHands(
     }
 
     public async Task<IReadOnlySet<long>> ListAssigningTeamsAsync(CancellationToken cancellationToken) =>
-        (await ReadAssigningTeamsAsync(session.RequirePersonId(), cancellationToken)).ToHashSet();
+        (await ReadAssigningTeamsAsync(cancellationToken)).ToHashSet();
 
     public async Task<IReadOnlyList<PersonSummary>> ListAssignableAsync(long teamId, CancellationToken cancellationToken)
     {
@@ -76,8 +73,8 @@ internal sealed class TaskHands(
         if (!await MayAssignAsync(teamId, cancellationToken))
             return [];
 
-        long callerId = session.RequirePersonId();
-        long[] teamIds = isTeamOnly ? [teamId] : await ReadAssigningTeamsAsync(callerId, cancellationToken);
+        long callerId = actor.RequirePersonId();
+        long[] teamIds = isTeamOnly ? [teamId] : await ReadAssigningTeamsAsync(cancellationToken);
         IQueryable<TeamMembership> seats = db.TeamMemberships.AsNoTracking()
             .Where(seat => teamIds.Contains(seat.TeamId) && seat.Role != TeamRole.Guest && seat.PersonId != callerId && seat.Person.DeactivatedAt == null);
         List<long> recent = await db.TaskActivities
@@ -112,9 +109,7 @@ internal sealed class TaskHands(
         {
             bool isInIntake = task.IsInIntake;
             AssignmentPlacement placement = await PlaceAsync(task, form, cancellationToken);
-            bool isTracked = !actor.IsAgent;
-            DateChangeTicket ticket = sharedTicket ?? shifts.IssueTicket(isTracked && form.IsNoticeHeld);
-            AssignmentTrace? trace = isTracked ? StartTrace(task, ticket) : null;
+            AssignmentTrace? trace = actor.Kind == ActorKind.Person && (sharedTicket ?? shifts.IssueTicket(form.IsNoticeHeld)) is { } ticket ? StartTrace(task, ticket) : null;
 
             DateChangeResult? dateResult = null;
             if (placement.AssigneeId is not null)
@@ -144,17 +139,19 @@ internal sealed class TaskHands(
     private static IQueryable<TeamMembership> InPlacingOrder(IQueryable<TeamMembership> memberships, long taskTeamId) =>
         memberships.OrderByDescending(membership => membership.TeamId == taskTeamId).ThenBy(membership => membership.Team.Name).ThenBy(membership => membership.TeamId);
 
-    /// <summary>The ids of the teams the person assigns in.</summary>
-    private async Task<long[]> ReadAssigningTeamsAsync(long personId, CancellationToken cancellationToken)
+    /// <summary>The ids of the teams the Actor assigns in.</summary>
+    private async Task<long[]> ReadAssigningTeamsAsync(CancellationToken cancellationToken)
     {
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        WorkspaceStanding standing = await db.ReadStandingAsync(personId, cancellationToken);
+        WorkspaceStanding standing = await actor.ReadStandingAsync(cancellationToken);
         List<long> leadOnly = await db.Teams.Where(team => team.IsLeadOnly).Select(team => team.Id).ToListAsync(cancellationToken);
         return tree.TeamIds.Where(id => AssignmentRule.MayAssign(tree.RightsIn(id, standing), leadOnly.Contains(id))).ToArray();
     }
 
-    private static AssignmentTrace StartTrace(TaskItem task, DateChangeTicket ticket) => new(
-        new AssignmentChange
+    /// <summary>The trace of an assignment of <paramref name="task" />, whose record holds how it stands before and is added to be saved with it.</summary>
+    private AssignmentTrace StartTrace(TaskItem task, DateChangeTicket ticket)
+    {
+        AssignmentChange record = new()
         {
             Token = ticket.Token,
             TaskId = task.Id,
@@ -172,8 +169,10 @@ internal sealed class TaskHands(
             IsClosed = task.IsClosed,
             IsMilestone = task.IsMilestone,
             IsNoticeHeld = ticket.IsNoticeHeld,
-        },
-        ticket);
+        };
+        db.AssignmentChanges.Add(record);
+        return new AssignmentTrace(record, ticket);
+    }
 
     private async Task<AssignmentChangeResult> FinishAssignmentAsync(AssignmentOutcome outcome, CancellationToken cancellationToken)
     {
@@ -187,6 +186,9 @@ internal sealed class TaskHands(
                                     || task.SuggestedAssigneeId != record.SuggestedAssigneeIdBefore
                                     || task.IntakeEnteredAt != record.IntakeEnteredAtBefore
                                     || task.RequesterId != record.RequesterIdBefore;
+        if (!hasAssignmentChanged)
+            db.AssignmentChanges.Remove(record);
+
         if (!hasAssignmentChanged && outcome.Dates is null)
             return new AssignmentChangeResult();
 
@@ -201,7 +203,6 @@ internal sealed class TaskHands(
             await changes.SaveSoFarAsync(cancellationToken);
             record.ActivityIds = trace.Entries.Select(entry => entry.Id).ToArray();
             record.AddedHandOffId = trace.AddedHandOff?.Id;
-            db.AssignmentChanges.Add(record);
             if (!outcome.HasSharedTicket && outcome.Dates is null)
                 await jobs.EnqueueAtAsync(new TaskUndoExpiry(trace.Ticket.Token), trace.Ticket.ExpiresAt, cancellationToken);
         }
@@ -237,7 +238,7 @@ internal sealed class TaskHands(
         long teamId = form.TeamId!.Value;
         await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
-            if (!AssignmentRule.MayPassOn(task.AssigneeId, session.RequirePersonId()))
+            if (!AssignmentRule.MayPassOn(task.AssigneeId, actor.PersonId))
                 throw new RefusedException(Refusal.NotTheAssignee);
 
             if (task.IsClosed)
@@ -256,7 +257,7 @@ internal sealed class TaskHands(
         RefusalRules.Enforce(form);
         await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
-            if (!AssignmentRule.MayPassOn(task.AssigneeId, session.RequirePersonId()))
+            if (!AssignmentRule.MayPassOn(task.AssigneeId, actor.PersonId))
                 throw new RefusedException(Refusal.NotTheAssignee);
 
             if (task.IsClosed)
@@ -299,7 +300,9 @@ internal sealed class TaskHands(
     {
         await changes.ChangeTaskAsReaderAsync(taskId, async task =>
         {
-            long claimerId = session.RequirePersonId();
+            if (actor.PersonId is not { } claimerId)
+                throw new RefusedException(Refusal.ClaimNotAllowed);
+
             await db.HoldPersonSharedAsync(claimerId, cancellationToken);
             if (!task.IsInIntake)
                 throw new RefusedException(Refusal.NotInIntake);
@@ -316,7 +319,6 @@ internal sealed class TaskHands(
         AssignmentPlacement placement = assignment.Placement;
         AssignmentTrace? trace = assignment.Trace;
         long assigneeId = placement.AssigneeId!.Value;
-        long actorId = session.RequirePersonId();
         bool isHandOff = await RecordHandOffAsync(task, new IntakeArrival(placement, trace), cancellationToken);
         if (assigneeId != task.AssigneeId)
         {
@@ -332,7 +334,7 @@ internal sealed class TaskHands(
         }
         else if (!isHandOff && task.AssigneeTeamId is { } fromTeamId && fromTeamId != placement.TeamId)
         {
-            TaskActivity entry = actorId == assigneeId
+            TaskActivity entry = actor.PersonId == assigneeId
                 ? await RecordHandedOffActivityAsync(task, placement.TeamId, cancellationToken)
                 : activity.Record(task, new ActivityChange(ActivityKind.AssignedToTeam, null, await TeamNameAsync(placement.TeamId, cancellationToken), placement.TeamId));
             trace?.Entries.Add(entry);
@@ -394,12 +396,11 @@ internal sealed class TaskHands(
             return;
         }
 
-        long actorId = session.RequirePersonId();
-        if (task.RequesterId is null)
+        if (task.RequesterId is null && (actor.PersonId ?? await db.CreatorIdsOf(task.Id).FirstOrDefaultAsync(cancellationToken)) is { } requesterId)
         {
-            task.RequesterId = actorId;
-            if (await FollowAsync(task, actorId, cancellationToken))
-                trace?.AddedFollowerIds.Add(actorId);
+            task.RequesterId = requesterId;
+            if (await FollowAsync(task, requesterId, cancellationToken))
+                trace?.AddedFollowerIds.Add(requesterId);
         }
 
         if (!await RecordHandOffAsync(task, new IntakeArrival(placement, trace), cancellationToken))
@@ -487,8 +488,7 @@ internal sealed class TaskHands(
 
     private async Task<bool> RecordHandOffAsync(TaskItem task, IntakeArrival arrival, CancellationToken cancellationToken)
     {
-        long personId = session.RequirePersonId();
-        if (!task.IsHandOff(personId, arrival.Placement))
+        if (actor.PersonId is not { } personId || !task.IsHandOff(personId, arrival.Placement))
             return false;
 
         long fromId = task.AssigneeTeamId!.Value;
@@ -531,7 +531,7 @@ internal sealed class TaskHands(
 
     private async Task<AssignmentAttempt> AttemptAsync(long teamId, TeamRole? assigneeRole, CancellationToken cancellationToken)
     {
-        TeamRights assigner = await rights.GetAsync(session.RequirePersonId(), teamId, cancellationToken);
+        TeamRights assigner = await actor.RightsInAsync(teamId, cancellationToken);
         bool isLeadOnly = await db.Teams.Where(team => team.Id == teamId).Select(team => team.IsLeadOnly).SingleAsync(cancellationToken);
         return new AssignmentAttempt(assigner, isLeadOnly, assigneeRole);
     }

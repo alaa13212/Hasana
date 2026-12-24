@@ -1,4 +1,6 @@
 using Hasana.Application.Import;
+using Hasana.Application.Reports;
+using Hasana.Application.Reviews;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
@@ -21,6 +23,7 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private TestWorkspace _workspace = null!;
+    private TestWorkspace.Member _lead = null!;
     private AsanaCrawlDriver _crawl = null!;
 
     public async ValueTask InitializeAsync()
@@ -28,7 +31,7 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
         _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkersWithScanner);
         _crawl = new AsanaCrawlDriver(_workspace);
         long team = await _workspace.CreateTeamAsync("Art");
-        await _workspace.AddPersonToAsync("Lina Haddad", (team, TeamRole.Lead));
+        _lead = await _workspace.AddPersonToAsync("Lina Haddad", (team, TeamRole.Lead));
         _crawl.Offer(("1001", "Spring release", "Art"));
         _crawl.Staff([("600", "Lina Haddad", "lina@example.com"), ("601", "Nour Aziz", "nour@example.com")]);
     }
@@ -191,6 +194,27 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
         List<NoticeKind> kinds = await db.InboxItems.Select(item => item.Kind).ToListAsync(Ct);
         Assert.DoesNotContain(kinds, kind => kind.ToString().StartsWith("Review", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task An_imported_approval_counts_in_My_report_only_once_someone_is_asked_in_Hasana()
+    {
+        await LoadAsync(PENDING_SUBTASK);
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        TaskItem task = await db.Tasks.SingleAsync(item => item.AsanaGid == "2001", Ct);
+        Deliverable deliverable = (await ReviewOfAsync(db, task)).Deliverables.Single();
+        long nour = deliverable.Reviewers.Single().PersonId;
+        Assert.Equal(0, await AskedAsync(nour));
+
+        await _workspace.Server.Api<IReviewService>(_workspace.Server.CreateSessionBrowser(nour)).GiveVerdictAsync(
+            new VerdictForm { TaskId = task.Id, DeliverableId = deliverable.Id, Round = 1, Verdict = Verdict.RequestChanges, Comment = "Bigger logo" }, Ct);
+        Assert.Equal(0, await AskedAsync(nour));
+
+        await _lead.Reviews.ResubmitAsync(new ResubmitForm { TaskId = task.Id, DeliverableId = deliverable.Id }, Ct);
+        Assert.Equal(1, await AskedAsync(nour));
+    }
+
+    private async Task<int> AskedAsync(long personId) =>
+        (await _workspace.Server.Api<IReportService>(_workspace.Server.CreateSessionBrowser(personId)).GetMineAsync(new ReportPeriodQuery(), Ct)).Reviews.Asked;
 
     private async Task LoadAsync(params string[] subtasks)
     {

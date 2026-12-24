@@ -1,6 +1,7 @@
 using Hasana.Application.Projects;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +26,10 @@ internal sealed class ProjectSubtasks(HasanaDbContext db, ITaskRows taskRows) : 
         ILookup<long?, TaskRow> rows = await ReadRowsAsync(ExpandedOf(request), request.Reader, cancellationToken);
         return counts.Select(count => ParentOf(count, rows[count.ParentId].Where(row => !request.ListedIds.Contains(row.Id)).ToList())).Where(parent => parent.SubtaskCount > 0).ToList();
     }
+
+    public async Task<IReadOnlyDictionary<long, string>> ReadParentNamesAsync(IQueryable<TaskHome> shown, ReadScope scope, CancellationToken cancellationToken) =>
+        await shown.Join(db.Tasks.Where(scope.Tasks), home => home.Task.ParentId, parent => parent.Id, (home, parent) => new { home.TaskId, parent.Name })
+            .ToDictionaryAsync(subtask => subtask.TaskId, subtask => subtask.Name, cancellationToken);
 
     /// <summary>The task of <paramref name="count" /> with <paramref name="shown" />, the subtasks that show under it, which say how many there are while it is expanded.</summary>
     private static ParentTask ParentOf(Count count, List<TaskRow> shown) => new(count.ParentId, count.IsExpanded ? shown.Count : count.Subtasks, count.IsExpanded, shown);
