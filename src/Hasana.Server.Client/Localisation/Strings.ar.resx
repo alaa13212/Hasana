@@ -9483,4 +9483,250 @@
   <data name="FinishedWorkPrivateOther" xml:space="preserve">
     <value>{0} عنصر خاص</value>
   </data>
+  <data name="RefusalNotWizardRound" xml:space="preserve">
+    <value>هذا الملف ليس مجموعة أسئلة للإجابة.</value>
+  </data>
+  <data name="RefusalInvalidWizardAnswer" xml:space="preserve">
+    <value>لا يقبل هذا السؤال تلك الإجابة.</value>
+  </data>
+  <data name="RefusalWizardAnswerTooLong" xml:space="preserve">
+    <value>لا يمكن أن تتجاوز الإجابة أو الملاحظة 10,000 حرف.</value>
+  </data>
+  <data name="RefusalWizardAnswersRemovalNotAllowed" xml:space="preserve">
+    <value>لا يمكن إزالة هذه الإجابات إلا لمن أجاب بها أو لمشرف مساحة العمل.</value>
+  </data>
+  <data name="WizardViewReadable" xml:space="preserve">
+    <value>الإجابات</value>
+  </data>
+  <data name="WizardViewCode" xml:space="preserve">
+    <value>الشيفرة</value>
+  </data>
+  <data name="WizardQuestions" xml:space="preserve">
+    <value>الأسئلة</value>
+  </data>
+  <data name="WizardAnswered" xml:space="preserve">
+    <value>{0} من {1}</value>
+  </data>
+  <data name="WizardFinish" xml:space="preserve">
+    <value>إنهاء</value>
+  </data>
+  <data name="WizardFinishAgain" xml:space="preserve">
+    <value>إنهاء من جديد</value>
+  </data>
+  <data name="WizardNotSaved" xml:space="preserve">
+    <value>لم تُحفظ إجابتك الأخيرة بعد.</value>
+  </data>
+  <data name="WizardNotFinished" xml:space="preserve">
+    <value>تعذّر إنهاء إجاباتك.</value>
+  </data>
+  <data name="WizardPlace" xml:space="preserve">
+    <value>السؤال {0} من {1}</value>
+  </data>
+  <data name="WizardReview" xml:space="preserve">
+    <value>المراجعة والإنهاء</value>
+  </data>
+  <data name="WizardMarkAnswered" xml:space="preserve">
+    <value>تمت الإجابة</value>
+  </data>
+  <data name="WizardMarkOpen" xml:space="preserve">
+    <value>بلا إجابة</value>
+  </data>
+  <data name="WizardBack" xml:space="preserve">
+    <value>السابق</value>
+  </data>
+  <data name="WizardNext" xml:space="preserve">
+    <value>التالي</value>
+  </data>
+  <data name="WizardSkip" xml:space="preserve">
+    <value>تخطٍّ</value>
+  </data>
+  <data name="WizardFinished" xml:space="preserve">
+    <value>أنهيت إجاباتك</value>
+  </data>
+  <data name="WizardFinishedHint" xml:space="preserve">
+    <value>إجاباتك على المهمة ليراها كل من يقرؤها. يمكنك تعديلها وإنهاؤها من جديد.</value>
+  </data>
+  <data name="WizardChangedHint" xml:space="preserve">
+    <value>عدّلت إجاباتك. تبقى الإجابات السابقة على المهمة إلى أن تنهيها من جديد.</value>
+  </data>
+  <data name="WizardFinishHint" xml:space="preserve">
+    <value>عند الإنهاء تُضاف إجاباتك ملفًا إلى المهمة. وحتى ذلك الحين لا يرى الآخرون إلا عدد ما أجبت عنه.</value>
+  </data>
+  <data name="WizardAllAnswered" xml:space="preserve">
+    <value>أجبت عن كل الأسئلة</value>
+  </data>
+  <data name="WizardSomeOpen" xml:space="preserve">
+    <value>هذه الأسئلة ما زالت بلا إجابة</value>
+  </data>
+  <data name="WizardOpenAnswers" xml:space="preserve">
+    <value>فتح ملف الإجابات</value>
+  </data>
+  <data name="WizardRecommended" xml:space="preserve">
+    <value>موصى به</value>
+  </data>
+  <data name="WizardUseRecommended" xml:space="preserve">
+    <value>استخدام القيمة الموصى بها {0}</value>
+  </data>
+  <data name="WizardBecause" xml:space="preserve">
+    <value>السبب: {0}</value>
+  </data>
+  <data name="WizardOwnAnswer" xml:space="preserve">
+    <value>إجابتك الخاصة</value>
+  </data>
+  <data name="WizardClear" xml:space="preserve">
+    <value>مسح الإجابة</value>
+  </data>
+  <data name="WizardNote" xml:space="preserve">
+    <value>ملاحظة</value>
+  </data>
+  <data name="WizardAddNote" xml:space="preserve">
+    <value>إضافة ملاحظة</value>
+  </data>
+  <data name="WizardRange" xml:space="preserve">
+    <value>من {0} إلى {1}</value>
+  </data>
+  <data name="WizardRangeStep" xml:space="preserve">
+    <value>من {0} إلى {1}، بخطوات من {2}</value>
+  </data>
+  <data name="WizardAnswersFrom" xml:space="preserve">
+    <value>إجابات {0}</value>
+  </data>
+  <data name="WizardAnswersFromUnknown" xml:space="preserve">
+    <value>إجابات من شخص غير معروف</value>
+  </data>
+  <data name="WizardAnswer" xml:space="preserve">
+    <value>الإجابة</value>
+  </data>
+  <data name="WizardContinue" xml:space="preserve">
+    <value>متابعة</value>
+  </data>
+  <data name="WizardChange" xml:space="preserve">
+    <value>تعديل الإجابات</value>
+  </data>
+  <data name="WizardActionOn" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="WizardFinishedMark" xml:space="preserve">
+    <value>انتهى</value>
+  </data>
+  <data name="WizardFinishedBy" xml:space="preserve">
+    <value>فتح الإجابات المنتهية لـ{0}</value>
+  </data>
+  <data name="WizardProblemAt" xml:space="preserve">
+    <value>السؤال {0}: {1}</value>
+  </data>
+  <data name="WizardProblemKindNotOnTask" xml:space="preserve">
+    <value>لا يمكن الإجابة عن الأسئلة إلا إذا كان ملفها على المهمة نفسها، لذا يُعرض هذا الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindBackup" xml:space="preserve">
+    <value>هذه نسخة احتياطية من عدة جولات، لذا تُعرض شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindBrainstorm" xml:space="preserve">
+    <value>هذه جلسة عصف ذهني لا تعرضها حسنة، لذا تُعرض شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindBareList" xml:space="preserve">
+    <value>هذه قائمة أسئلة بلا عنوان، لذا تُعرض شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindMissingTitle" xml:space="preserve">
+    <value>لا عنوان لهذه الأسئلة، لذا تُعرض شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindWrongVersion" xml:space="preserve">
+    <value>تعذّرت قراءة إصدار المعالج الذي يطلبه هذا الملف، لذا يُعرض شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindNoQuestions" xml:space="preserve">
+    <value>لا أسئلة في هذا الملف، لذا يُعرض شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindMissingWords" xml:space="preserve">
+    <value>المعرّف أو القسم أو العنوان مفقود أو أطول من اللازم، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindRepeatedId" xml:space="preserve">
+    <value>تكرّر معرّف مرتين، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindUnknownType" xml:space="preserve">
+    <value>نوعه غير معروف، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindRanking" xml:space="preserve">
+    <value>لا تعرض حسنة أسئلة الترتيب، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindBracket" xml:space="preserve">
+    <value>لا تعرض حسنة أسئلة التصفيات، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindEvidence" xml:space="preserve">
+    <value>لا تعرض حسنة الأدلة المرفقة بالأسئلة، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindPopup" xml:space="preserve">
+    <value>لا تعرض حسنة التفاصيل المنبثقة، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindMissingOptions" xml:space="preserve">
+    <value>لا خيارات فيه، أو في أحدها اسم مفقود، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindRepeatedOption" xml:space="preserve">
+    <value>فيه خياران بالاسم نفسه، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindTooManyCards" xml:space="preserve">
+    <value>فيه أكثر من ثلاثة خيارات لها وصف، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindWrongRange" xml:space="preserve">
+    <value>أصغر عدد أو أكبر عدد أو الخطوة مفقود أو خاطئ، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindWrongRows" xml:space="preserve">
+    <value>صفوفه مفقودة، أو لخياراته أوصاف، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindWrongFollowUp" xml:space="preserve">
+    <value>فيه سؤال متابعة لا يناسبه، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardNotChecked" xml:space="preserve">
+    <value>تعذّر على حسنة التحقق مما إذا كان في هذا الملف أسئلة، لذا يُعرض شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindWrongRecommendation" xml:space="preserve">
+    <value>يوصي بإجابة ليست من إجاباته، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindTooLarge" xml:space="preserve">
+    <value>هذا الملف أكبر من أن يُعرض أسئلةً.</value>
+  </data>
+  <data name="WizardPeopleOf" xml:space="preserve">
+    <value>من أجاب عن {0}</value>
+  </data>
+  <data name="WizardFinishedCountZero" xml:space="preserve">
+    <value>لم ينهِ أحد</value>
+  </data>
+  <data name="WizardFinishedCountOne" xml:space="preserve">
+    <value>أنهى شخص واحد</value>
+  </data>
+  <data name="WizardFinishedCountTwo" xml:space="preserve">
+    <value>أنهى شخصان</value>
+  </data>
+  <data name="WizardFinishedCountFew" xml:space="preserve">
+    <value>أنهى {0} أشخاص</value>
+  </data>
+  <data name="WizardFinishedCountMany" xml:space="preserve">
+    <value>أنهى {0} شخصًا</value>
+  </data>
+  <data name="WizardFinishedCountOther" xml:space="preserve">
+    <value>أنهى {0} شخص</value>
+  </data>
+  <data name="WizardProblemKindWrongPart" xml:space="preserve">
+    <value>فيه جزء ليس من النوع المتوقع، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="TryAgain" xml:space="preserve">
+    <value>حاول مرة أخرى</value>
+  </data>
+  <data name="WizardQuestionCountZero" xml:space="preserve">
+    <value>لا أسئلة</value>
+  </data>
+  <data name="WizardQuestionCountOne" xml:space="preserve">
+    <value>سؤال واحد</value>
+  </data>
+  <data name="WizardQuestionCountTwo" xml:space="preserve">
+    <value>سؤالان</value>
+  </data>
+  <data name="WizardQuestionCountFew" xml:space="preserve">
+    <value>{0} أسئلة</value>
+  </data>
+  <data name="WizardQuestionCountMany" xml:space="preserve">
+    <value>{0} سؤالًا</value>
+  </data>
+  <data name="WizardQuestionCountOther" xml:space="preserve">
+    <value>{0} سؤال</value>
+  </data>
 </root>

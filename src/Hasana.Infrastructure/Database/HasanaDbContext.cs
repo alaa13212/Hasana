@@ -30,6 +30,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
+using Hasana.Domain.WizardRounds;
 using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Search;
 using Hasana.Infrastructure.Sections;
@@ -324,6 +325,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<AgentConnection> AgentConnections => Set<AgentConnection>();
 
     public DbSet<AgentAuthorizationCode> AgentAuthorizationCodes => Set<AgentAuthorizationCode>();
+
+    public DbSet<WizardAnswerSet> WizardAnswerSets => Set<WizardAnswerSet>();
+
+    public DbSet<WizardAnswer> WizardAnswers => Set<WizardAnswer>();
+
+    public DbSet<WizardAnswersFile> WizardAnswersFiles => Set<WizardAnswersFile>();
 
     /// <summary>The keys that seal session cookies.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();

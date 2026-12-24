@@ -67,9 +67,8 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
 
     private async Task CopyAttachmentsAsync(IQueryable<long> treeIds, CancellationToken cancellationToken)
     {
-        List<Attachment> attachments = await db.Attachments.AsNoTracking()
-            .Where(attachment => attachment.TaskId != null && treeIds.Contains(attachment.TaskId.Value) && attachment.CommentId == null && attachment.ReviewRoundId == null
-                                 && attachment.DecisionRoundId == null && !attachment.IsDraft)
+        List<Attachment> attachments = await db.Attachments.AsNoTracking().OnTasksThemselves()
+            .Where(attachment => treeIds.Contains(attachment.TaskId!.Value) && attachment.Answers == null)
             .ToListAsync(cancellationToken);
         db.Attachments.AddRange(attachments.Select(attachment => CopyOf(attachment, _copies[attachment.TaskId!.Value])));
     }

@@ -43,6 +43,7 @@ using Hasana.Application.SavedSearches;
 using Hasana.Application.Views;
 using Hasana.Application.TeamSources;
 using Hasana.Application.Teams;
+using Hasana.Application.WizardRounds;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Agents;
@@ -607,6 +608,10 @@ internal static class DefaultServerAnswers
         server.Answer<IAttachmentService, long>(service => service.AddLinkAsync(default!, default), 1L);
         server.Answer<IAttachmentService>(service => service.RemoveAsync(0, default));
         server.Refuse<IAttachmentService>(service => service.GetRunAsync(0, default), Refusal.UnknownAttachment);
+        server.Answer<IWizardRoundService, WizardFileView>(service => service.GetFileAsync(0, default), new WizardFileView(null, null, null));
+        server.Answer<IWizardRoundService, IReadOnlyList<WizardRoundSummary>>(service => service.GetRoundsAsync(0, default), []);
+        server.Answer<IWizardRoundService>(service => service.AnswerAsync(default!, default));
+        server.Answer<IWizardRoundService, long>(service => service.FinishAsync(0, default), 2L);
         server.Refuse<IAttachmentTextService>(service => service.GetTextAsync(0, default), Refusal.UnknownAttachment);
         server.Answer<IAttachmentService, IReadOnlyDictionary<long, ScanState>>(service => service.GetBlockedAsync(default!, default), new Dictionary<long, ScanState>());
 

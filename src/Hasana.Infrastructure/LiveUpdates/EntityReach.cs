@@ -30,6 +30,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
+using Hasana.Domain.WizardRounds;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -90,6 +91,7 @@ internal static class EntityReach
         On<Dependency>(AddDependency),
         On<TaskLike>(AddTaskLike),
         On<CommentLike>(AddCommentLike),
+        On<WizardAnswerSet>((set, reach) => reach.LoneItems.Add(new LiveItem(LiveItemKind.Task, set.TaskId))),
         On<TaskFollower>((follower, reach) => AddTaskAndBelow(follower.TaskId, reach)),
         On<SubtaskSection>((section, reach) => AddListedTask(section.TaskId, reach)),
         On<DueDatePause>((pause, reach) => AddListedTask(pause.TaskId, reach)),
@@ -184,6 +186,8 @@ internal static class EntityReach
         [typeof(ReviewVerdict)] = typeof(WorkReview),
         [typeof(RuleAction)] = typeof(ProjectActivity),
         [typeof(TaskAncestor)] = typeof(TaskItem),
+        [typeof(WizardAnswer)] = typeof(WizardAnswerSet),
+        [typeof(WizardAnswersFile)] = typeof(Attachment),
     };
 
     /// <summary>The entities whose services write them past the change tracker and record what they reach.</summary>

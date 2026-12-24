@@ -7,6 +7,7 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class InMemoryAttachmentStorage : IAttachmentStorage
 {
     private readonly ConcurrentDictionary<string, byte[]> _files = new();
+    private int _opens;
 
     /// <summary>The keys something is kept under.</summary>
     public IReadOnlyCollection<string> Keys => _files.Keys.ToList();
@@ -27,7 +28,7 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
     public bool IsFailing { get; set; }
 
     /// <summary>How many times content was asked for.</summary>
-    public int Opens { get; private set; }
+    public int Opens => _opens;
 
     /// <summary>Whether content is kept under <paramref name="key" />.</summary>
     public bool Contains(string key) => _files.ContainsKey(key);
@@ -41,7 +42,7 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
         IsSilent = false;
         SilentKey = null;
         IsFailing = false;
-        Opens = 0;
+        _opens = 0;
     }
 
     public async Task SaveAsync(string key, Stream content, CancellationToken cancellationToken)
@@ -56,7 +57,7 @@ public sealed class InMemoryAttachmentStorage : IAttachmentStorage
 
     public Task<Stream?> OpenAsync(string key, CancellationToken cancellationToken)
     {
-        Opens++;
+        Interlocked.Increment(ref _opens);
         if (IsFailing)
             throw new IOException("Open failed.");
         if (IsSilent)

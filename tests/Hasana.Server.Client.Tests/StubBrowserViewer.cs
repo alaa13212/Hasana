@@ -24,6 +24,9 @@ internal sealed class StubBrowserViewer : IBrowserViewer, IViewerDialog
 
     public Task KeepFocusAsync() => Task.CompletedTask;
 
+    /// <summary>Presses Escape in the dialog, which leaves an open file that holds what is not saved by way of the page.</summary>
+    public Task PressEscapeAsync(bool isHeld) => isHeld ? Actions.Leave() : LeaveAsync();
+
     public Task LeaveAsync() => CloseAsync();
 
     public Task CloseAsync()

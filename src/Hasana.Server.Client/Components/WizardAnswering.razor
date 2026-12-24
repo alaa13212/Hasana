@@ -1,0 +1,207 @@
+@using Hasana.Application.Refusals
+@using Hasana.Application.WizardRounds
+@using Hasana.Domain.WizardRounds
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Viewing
+@using Microsoft.Extensions.Logging
+@inject IWizardRoundService Rounds
+@inject IViewerRequests Viewer
+@inject IBrowserElements Elements
+@inject TimeProvider Clock
+@inject ILogger<WizardAnswering> Logger
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="wizard-round" class="viewer-text wizard" data-viewer-form>
+    <div class="viewer-text-tools">
+        @Lead
+        <span id="wizard-count" class="wizard-count" role="status">@Localizer["WizardAnswered", Answered, Round.Questions.Count]</span>
+        @if (!IsFinished && Current is not null)
+        {
+            <ActionButton Id="wizard-finish" Class="btn-primary btn-sm" Text="@FinishWords" OnClick="FinishAsync"/>
+        }
+    </div>
+    @if (Sheet.IsNotSaved || _isNotFinished)
+    {
+        <div id="wizard-not-saved" class="viewer-notice is-warning" role="alert">
+            <span>@Localizer[_isNotFinished ? "WizardNotFinished" : "WizardNotSaved"]</span>
+            <ActionButton Id="wizard-try-again" Class="btn-sm" Text="@Localizer["TryAgain"]" OnClick="TryAgainAsync"/>
+        </div>
+    }
+    <RefusalAlert Refusal="_refusal ?? Sheet.Refused"/>
+    <div class="wizard-body">
+        <nav id="wizard-list" class="@($"wizard-list {(_isListOpen ? "is-open" : null)}".TrimEnd())" aria-label="@Localizer["WizardQuestions"]">
+            <button id="wizard-list-toggle" type="button" class="wizard-list-toggle" aria-expanded="@(_isListOpen ? "true" : "false")" aria-controls="wizard-list-items" @onclick="() => _isListOpen = !_isListOpen">
+                <span>@(Current is null ? Localizer["WizardReview"] : Localizer["WizardPlace", _place + 1, Round.Questions.Count])</span>
+                <Icon Name="IconName.ChevronDown" Class="size-4"/>
+            </button>
+            <div id="wizard-list-items" class="wizard-list-items">
+                @foreach ((int index, WizardQuestion question) in Round.Questions.Index())
+                {
+                    bool isAnswered = Sheet.Replies.IsAnswered(question);
+                    @if (index == 0 || Round.Questions[index - 1].Section != question.Section)
+                    {
+                        <p class="wizard-list-section"><UserText Text="@question.Section"/></p>
+                    }
+                    <button id="@($"wizard-go-{index + 1}")" type="button" class="@($"wizard-list-item {(isAnswered ? "is-answered" : null)}".TrimEnd())" aria-current="@(index == _place ? "step" : null)" @onclick="() => GoAsync(index)">
+                        <span class="wizard-mark" aria-hidden="true">
+                            @if (isAnswered)
+                            {
+                                <Icon Name="IconName.Check" Class="size-3"/>
+                            }
+                        </span>
+                        <span class="wizard-list-name"><UserText Text="@question.Title"/></span>
+                        <span class="sr-only">@Localizer[isAnswered ? "WizardMarkAnswered" : "WizardMarkOpen"]</span>
+                    </button>
+                }
+                <button id="wizard-go-review" type="button" class="wizard-list-item" aria-current="@(Current is null ? "step" : null)" @onclick="() => GoAsync(Round.Questions.Count)">
+                    <span class="wizard-mark is-flag" aria-hidden="true"><Icon Name="IconName.Flag" Class="size-3"/></span>
+                    <span class="wizard-list-name">@Localizer["WizardReview"]</span>
+                </button>
+            </div>
+        </nav>
+        <div id="wizard-stage" class="wizard-stage" @key="_place">
+            <div class="wizard-page">
+                @if (Current is { } current)
+                {
+                    <p class="wizard-section"><UserText Text="@current.Section"/></p>
+                    <WizardQuestionFields Question="current" Sheet="Sheet" HeadingId="@HEADING_ID" OnPicked="MoveOnIfWholeAsync"/>
+                    <div class="wizard-moves">
+                        <ActionButton Id="wizard-back" Class="btn-ghost" Text="@Localizer["WizardBack"]" IsDisabled="_place == 0" OnClick="() => GoAsync(_place - 1)"/>
+                        <ActionButton Id="wizard-next" Text="@Localizer[current.IsSkippable && !Sheet.Replies.IsAnswered(current) ? "WizardSkip" : "WizardNext"]" OnClick="() => GoAsync(_place + 1)"/>
+                    </div>
+                }
+                else
+                {
+                    <h3 id="@HEADING_ID" class="wizard-title" tabindex="-1">@Localizer[IsFinished ? "WizardFinished" : Open.Count == 0 ? "WizardAllAnswered" : "WizardSomeOpen"]</h3>
+                    <p>@Localizer[IsFinished ? "WizardFinishedHint" : Mine?.FinishedAt is not null ? "WizardChangedHint" : "WizardFinishHint"]</p>
+                    @if (Open is [_, ..] open)
+                    {
+                        <ul id="wizard-open" class="wizard-open">
+                            @foreach ((int index, WizardQuestion question) in open)
+                            {
+                                <li><button type="button" class="wizard-list-item" @onclick="() => GoAsync(index)"><span class="wizard-mark" aria-hidden="true"></span><span class="wizard-list-name"><UserText Text="@question.Title"/></span></button></li>
+                            }
+                        </ul>
+                    }
+                    <div class="wizard-moves">
+                        <ActionButton Id="wizard-back" Class="btn-ghost" Text="@Localizer["WizardBack"]" OnClick="() => GoAsync(_place - 1)"/>
+                        @if (!IsFinished)
+                        {
+                            <ActionButton Id="wizard-finish-here" Class="btn-primary" Text="@FinishWords" OnClick="FinishAsync"/>
+                        }
+                        else if (Mine?.FileId is { } fileId)
+                        {
+                            <ActionButton Id="wizard-open-answers" Class="btn-primary" Text="@Localizer["WizardOpenAnswers"]" OnClick="() => Viewer.Open(fileId)"/>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private const string HEADING_ID = "wizard-title";
+
+    private int _place;
+    private bool _isListOpen;
+    private bool _isFocusOwed;
+    private bool _isNotFinished;
+    private Refusal? _refusal;
+
+    /// <summary>The id of the attachment that is the round.</summary>
+    [Parameter, EditorRequired]
+    public long AttachmentId { get; set; }
+
+    [Parameter, EditorRequired]
+    public WizardRound Round { get; set; } = null!;
+
+    /// <summary>The reader's answers.</summary>
+    [Parameter, EditorRequired]
+    public WizardSheet Sheet { get; set; } = null!;
+
+    /// <summary>How far the reader is as the server last said; null before they begin.</summary>
+    [Parameter]
+    public WizardProgress? Mine { get; set; }
+
+    /// <summary>What stands at the start of the tools.</summary>
+    [Parameter]
+    public RenderFragment? Lead { get; set; }
+
+    /// <summary>The question to open at, from 0, one past the last for the end; null for the first open one.</summary>
+    [Parameter]
+    public int? Place { get; set; }
+
+    [Parameter]
+    public EventCallback<int> PlaceChanged { get; set; }
+
+    /// <summary>Called once the answers are finished.</summary>
+    [Parameter]
+    public EventCallback OnFinished { get; set; }
+
+    /// <summary>The question that shows; null at the end.</summary>
+    private WizardQuestion? Current => _place < Round.Questions.Count ? Round.Questions[_place] : null;
+
+    private int Answered => Sheet.Replies.CountIn(Round);
+
+    /// <summary>Whether the answers file holds the answers as they are.</summary>
+    private bool IsFinished => Mine is { FinishedAt: not null, IsChangedSince: false } && Sheet.IsSaved && !Sheet.IsChangedSinceShown;
+
+    /// <summary>The questions still open, each with its place.</summary>
+    private IReadOnlyList<(int Index, WizardQuestion Question)> Open => Round.Questions.Index().Where(entry => !Sheet.Replies.IsAnswered(entry.Item)).ToList();
+
+    private string FinishWords => Localizer[Mine?.FinishedAt is null ? "WizardFinish" : "WizardFinishAgain"];
+
+    protected override void OnInitialized() =>
+        _place = Place ?? (Mine?.FinishedAt is not null ? Round.Questions.Count : Open is [(int first, _), ..] ? first : Round.Questions.Count);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isFocusOwed)
+            return;
+
+        _isFocusOwed = false;
+        await Elements.FocusAsync(HEADING_ID);
+    }
+
+    private Task MoveOnIfWholeAsync() => Current is { } current && Sheet.Replies.IsAnswered(current) ? GoAsync(_place + 1) : Task.CompletedTask;
+
+    private Task GoAsync(int place)
+    {
+        _place = place;
+        _isListOpen = false;
+        _isFocusOwed = true;
+        return PlaceChanged.InvokeAsync(place);
+    }
+
+    private Task TryAgainAsync() => _isNotFinished ? FinishAsync() : Sheet.SaveAsync();
+
+    private async Task FinishAsync()
+    {
+        _refusal = null;
+        _isNotFinished = false;
+        if (!await Sheet.SaveAsync())
+            return;
+
+        using CancellationTokenSource limit = new(WizardSheet.SAVE_LIMIT, Clock);
+        try
+        {
+            await Rounds.FinishAsync(AttachmentId, limit.Token).WaitAsync(limit.Token);
+        }
+        catch (RefusedException refused)
+        {
+            _refusal = refused.Reason;
+            return;
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Wizard rounds: finishing AttachmentId={AttachmentId} failed or timed out.", AttachmentId);
+            _isNotFinished = true;
+            return;
+        }
+
+        await OnFinished.InvokeAsync();
+        await GoAsync(Round.Questions.Count);
+    }
+}

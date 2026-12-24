@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224132814_AddFormTargets";
+    public override string LastMigrationId => "20261224135344_AddWizardRounds";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -7514,6 +7514,122 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("saved_views");
             });
 
+        modelBuilder.Entity("Hasana.Domain.WizardRounds.WizardAnswer", b =>
+            {
+                b.Property<long>("SetId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("set_id");
+
+                b.Property<string>("QuestionId")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("question_id");
+
+                b.Property<string>("LineId")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("line_id");
+
+                b.Property<string>("Choice")
+                    .HasColumnType("text")
+                    .HasColumnName("choice");
+
+                b.Property<string>("Note")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("note");
+
+                b.Property<decimal?>("Number")
+                    .HasColumnType("numeric")
+                    .HasColumnName("number");
+
+                b.Property<string>("Typed")
+                    .HasColumnType("text")
+                    .HasColumnName("typed");
+
+                b.HasKey("SetId", "QuestionId", "LineId")
+                    .HasName("pk_wizard_answers");
+
+                b.ToTable("wizard_answers");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.WizardRounds.WizardAnswerSet", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("Answered")
+                    .HasColumnType("integer")
+                    .HasColumnName("answered");
+
+                b.Property<int?>("FinishedRevision")
+                    .HasColumnType("integer")
+                    .HasColumnName("finished_revision");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<int>("Revision")
+                    .HasColumnType("integer")
+                    .HasColumnName("revision");
+
+                b.Property<long>("RoundId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("round_id");
+
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_wizard_answer_sets");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_wizard_answer_sets_person_id");
+
+                b.HasIndex("TaskId")
+                    .HasDatabaseName("ix_wizard_answer_sets_task_id");
+
+                b.HasIndex("RoundId", "PersonId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_wizard_answer_sets_round_id_person_id");
+
+                b.ToTable("wizard_answer_sets");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.WizardRounds.WizardAnswersFile", b =>
+            {
+                b.Property<long>("AttachmentId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("attachment_id");
+
+                b.Property<int>("Answered")
+                    .HasColumnType("integer")
+                    .HasColumnName("answered");
+
+                b.Property<string>("Replies")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("replies");
+
+                b.Property<long?>("RoundId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("round_id");
+
+                b.HasKey("AttachmentId")
+                    .HasName("pk_wizard_answers_files");
+
+                b.HasIndex("RoundId")
+                    .HasDatabaseName("ix_wizard_answers_files_round_id");
+
+                b.ToTable("wizard_answers_files");
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
             {
                 var id = b.Property<int>("Id")
@@ -10517,9 +10633,76 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Team");
             });
 
+        modelBuilder.Entity("Hasana.Domain.WizardRounds.WizardAnswer", b =>
+            {
+                b.HasOne("Hasana.Domain.WizardRounds.WizardAnswerSet", "Set")
+                    .WithMany("Answers")
+                    .HasForeignKey("SetId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_wizard_answers_wizard_answer_sets_set_id");
+
+                b.Navigation("Set");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.WizardRounds.WizardAnswerSet", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_wizard_answer_sets_people_person_id");
+
+                b.HasOne("Hasana.Domain.Attachments.Attachment", "Round")
+                    .WithMany()
+                    .HasForeignKey("RoundId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_wizard_answer_sets_attachments_round_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_wizard_answer_sets_tasks_task_id");
+
+                b.Navigation("Person");
+
+                b.Navigation("Round");
+
+                b.Navigation("Task");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.WizardRounds.WizardAnswersFile", b =>
+            {
+                b.HasOne("Hasana.Domain.Attachments.Attachment", "Attachment")
+                    .WithOne("Answers")
+                    .HasForeignKey("Hasana.Domain.WizardRounds.WizardAnswersFile", "AttachmentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_wizard_answers_files_attachments_attachment_id");
+
+                b.HasOne("Hasana.Domain.Attachments.Attachment", "Round")
+                    .WithMany()
+                    .HasForeignKey("RoundId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_wizard_answers_files_attachments_round_id");
+
+                b.Navigation("Attachment");
+
+                b.Navigation("Round");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Activity.TaskActivity", b =>
             {
                 b.Navigation("Revision");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Attachments.Attachment", b =>
+            {
+                b.Navigation("Answers");
             });
 
         modelBuilder.Entity("Hasana.Domain.Comments.Comment", b =>
@@ -10749,6 +10932,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("LinksToBlockingTasks");
 
                 b.Navigation("Review");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.WizardRounds.WizardAnswerSet", b =>
+            {
+                b.Navigation("Answers");
             });
 #pragma warning restore 612, 618
     }
