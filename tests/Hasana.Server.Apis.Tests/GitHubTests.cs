@@ -21,6 +21,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.GitHub;
+using Hasana.Server.Apis.Extensions;
 using Microsoft.EntityFrameworkCore;
 using ActivityKind = Hasana.Domain.Activity.ActivityKind;
 
@@ -571,6 +572,25 @@ public sealed class GitHubTests(PostgresContainer postgres) : IAsyncLifetime
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => delivery);
 
         await WaitForAsync(async () => (await OnlyRowStatusAsync()) == WorkStatus.Approved, TimeSpan.Zero);
+    }
+
+    [Fact]
+    public async Task Deliveries_waiting_for_GitHub_to_answer_keep_no_other_from_being_taken()
+    {
+        await ConnectAsync();
+        FakePullRequest pull = GitHub.Pull(7);
+        await RequestAsync(Linked(pull));
+        int queries = GitHub.Queries;
+        TaskCompletionSource[] answers = Enumerable.Range(0, GitHubEndpointExtensions.MAX_DELIVERIES).Select(_ => GitHub.Hold()).ToArray();
+
+        Task[] waiting = answers.Select(_ => DeliverAsync("pull_request_review.submitted", pull)).ToArray();
+        await WaitForAsync(() => Task.FromResult(GitHub.Queries == queries + waiting.Length), TimeSpan.Zero);
+        await DeliverAsync("pull_request.closed", GitHub.Pull(8)).WaitAsync(TimeSpan.FromSeconds(20), Ct);
+
+        foreach (TaskCompletionSource answer in answers)
+            answer.SetResult();
+
+        await Task.WhenAll(waiting);
     }
 
     [Theory]
