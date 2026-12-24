@@ -10137,4 +10137,7 @@
   <data name="RefusalTooMuchSent" xml:space="preserve">
     <value>هذا أكثر مما يمكن إرساله دفعة واحدة. اختصره وحاول مرة أخرى.</value>
   </data>
+  <data name="RefusalAgentListTooLong" xml:space="preserve">
+    <value>أرسل الوكيل عناصر كثيرة في طلب واحد. يمكنه إرسال عدد أقل في كل مرة.</value>
+  </data>
 </root>

@@ -17,7 +17,7 @@ internal static class AgentToolGuard
         {
             bool canChange = context.User?.FindFirstValue(AgentClaims.ACCESS) == nameof(AgentAccess.ReadAndChange);
             if (!canChange && context.MatchedPrimitive is not McpServerTool { ProtocolTool.Annotations.ReadOnlyHint: true })
-                return Refused(Refusal.AgentIsReadOnly);
+                return Refused(new RefusedException(Refusal.AgentIsReadOnly));
 
             try
             {
@@ -25,10 +25,10 @@ internal static class AgentToolGuard
             }
             catch (RefusedException refused)
             {
-                return Refused(refused.Reason);
+                return Refused(refused);
             }
         };
 
-    private static CallToolResult Refused(Refusal reason) =>
-        new() { IsError = true, Content = [new TextContentBlock { Text = new RefusedException(reason).Message }] };
+    private static CallToolResult Refused(RefusedException refused) =>
+        new() { IsError = true, Content = [new TextContentBlock { Text = refused.Message }] };
 }

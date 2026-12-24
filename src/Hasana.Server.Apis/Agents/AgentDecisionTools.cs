@@ -18,7 +18,7 @@ internal sealed class AgentDecisionTools(IProjectDecisionsService decisions, IRe
     [Description("Records on a project a decision made outside Hasana, such as in a meeting: what was decided in one line, why as Markdown (Mentions are links such as [Huda](hasana:person/12), and those mentioned are told; nobody else is), " +
                  "the ids of the people who decided (none when no one in Hasana did), the date decided (yyyy-MM-dd, not after today) and the ids of the tasks it is about, each one you may read. " +
                  "It may supersede earlier decisions of the same project that stand (neither withdrawn nor superseded): Recorded decisions by their id in supersededDecisionIds, and task Decisions by their requestId in supersededRequestIds, " +
-                 "as list_decisions gives them; the decider, asker and assignee of a superseded task Decision are told. " +
+                 "as list_decisions gives them. It names at most 50 people, 100 tasks and 50 superseded decisions of both kinds together. The decider, asker and assignee of a superseded task Decision are told. " +
                  "It is never a task, and needs the right to change the project. " +
                  AgentToolText.WRITTEN_MARKDOWN)]
     public async Task<CreatedItem> RecordDecisionAsync(RecordDecisionForm decision, CancellationToken cancellationToken) => new(await recorded.RecordAsync(decision, cancellationToken));
