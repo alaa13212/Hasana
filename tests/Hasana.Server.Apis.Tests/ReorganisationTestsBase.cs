@@ -1,0 +1,13 @@
+namespace Hasana.Server.Apis.Tests;
+
+/// <summary>Tests that each start on a <see cref="ReorganisationCast" /> of their own.</summary>
+public abstract class ReorganisationTestsBase(PostgresContainer postgres) : IAsyncLifetime
+{
+    private protected static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private protected ReorganisationCast Cast { get; private set; } = null!;
+
+    public async ValueTask InitializeAsync() => Cast = await ReorganisationCast.StartAsync(postgres);
+
+    public async ValueTask DisposeAsync() => await Cast.DisposeAsync();
+}

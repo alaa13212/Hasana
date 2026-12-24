@@ -114,6 +114,19 @@ internal static class DbContextExtensions
         db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = ANY({personIds}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
 
     /// <summary>
+    ///     As <see cref="HoldPeopleAsync" />, also holding the person with <paramref name="callerId" />, unless one of them, as <see cref="HoldPersonSharedAsync" /> does,
+    ///     all in the order of their ids.
+    /// </summary>
+    public static Task HoldPeopleForAsync(this DbContext db, long callerId, long[] personIds, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+             SELECT 1 FROM people WHERE id = ANY({personIds}) AND id <= {callerId} ORDER BY id FOR NO KEY UPDATE;
+             SELECT 1 FROM people WHERE id = {callerId} FOR SHARE;
+             SELECT 1 FROM people WHERE id = ANY({personIds}) AND id > {callerId} ORDER BY id FOR NO KEY UPDATE
+             """,
+            cancellationToken);
+
+    /// <summary>
     ///     Keeps any team from moving until the open transaction ends, waiting for a move that is being made; others may hold the tree
     ///     the same way meanwhile.
     /// </summary>
@@ -126,6 +139,13 @@ internal static class DbContextExtensions
     /// </summary>
     public static Task HoldPersonSharedAsync(this DbContext db, long personId, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {personId} FOR SHARE", cancellationToken);
+
+    /// <summary>
+    ///     Keeps the Team source from switching until the open transaction ends, waiting for a switch that is being made; others may
+    ///     hold it the same way meanwhile.
+    /// </summary>
+    public static Task HoldTeamSourceAsync(this DbContext db, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlRawAsync("SELECT 1 FROM organisations FOR KEY SHARE", cancellationToken);
 
     /// <summary>
     ///     As <see cref="ChangeHoldingAsync" />, holding the row of the authorization code with <paramref name="hash" />

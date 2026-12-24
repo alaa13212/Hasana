@@ -3,8 +3,11 @@ namespace Hasana.Application.SignIn;
 /// <summary>The outcome of re-checking a session: it goes on, with the refresh token it now holds, or it ends.</summary>
 public readonly record struct SessionRecheck
 {
-    /// <summary>How long a session goes between re-checks.</summary>
+    /// <summary>The longest a session in use goes between re-checks.</summary>
     public static readonly TimeSpan INTERVAL = TimeSpan.FromMinutes(30);
+
+    /// <summary>The end of <see cref="INTERVAL" /> in which a request that opens a live-update connection re-checks its session early.</summary>
+    public static readonly TimeSpan EARLY_WINDOW = TimeSpan.FromMinutes(5);
 
     /// <summary>The session ends.</summary>
     public static readonly SessionRecheck ENDED = default;

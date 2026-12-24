@@ -61,7 +61,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
             import.TokenEnding = token[^Math.Min(AsanaImport.TOKEN_ENDING_LENGTH, token.Length)..];
             import.TokenSavedById = admin.Id;
             import.TokenSavedAt = clock.GetUtcNow();
-            await db.SaveChangesAsync(cancellationToken);
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         });
         return await ViewAsync(cancellationToken);
     }
@@ -95,7 +95,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
             }
 
             await items.MergeProjectsAsync(projects, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         });
         return await ViewAsync(cancellationToken);
     }
@@ -110,7 +110,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
             AsanaProject project = await db.AsanaProjects.SingleOrDefaultAsync(candidate => candidate.Id == choice.ProjectId, cancellationToken)
                                    ?? throw new RefusedException(Refusal.UnknownAsanaProject);
             project.IsExcluded = !choice.IsIncluded;
-            await db.SaveChangesAsync(cancellationToken);
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
             AsanaImport import = await db.AsanaImports.SingleAsync(cancellationToken);
             if (!choice.IsIncluded && import.State != CrawlState.Running)
                 await items.RemoveUnusedSharedAsync(cancellationToken);
@@ -165,7 +165,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
 
             import.Close(clock.GetUtcNow());
             db.InboxItems.RemoveRange(await db.InboxItems.Where(item => item.Kind == NoticeKind.MappingAwaitsSignOff || item.Kind == NoticeKind.MappingSentBack).ToListAsync(cancellationToken));
-            await db.SaveChangesAsync(cancellationToken);
+            await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         });
         return await ViewAsync(cancellationToken);
     }

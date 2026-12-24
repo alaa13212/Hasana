@@ -2275,7 +2275,7 @@
     <value>لا يمكن لصاحب السؤال أن يكون صاحب القرار.</value>
   </data>
   <data name="RefusalGuestCannotDecide" xml:space="preserve">
-    <value>لا يمكن طلب القرار من ضيف.</value>
+    <value>ضيوف فريق المهمة لا يتخذون القرارات فيها.</value>
   </data>
   <data name="RefusalUnknownDecision" xml:space="preserve">
     <value>طلب القرار هذا ليس على هذه المهمة.</value>
@@ -3512,6 +3512,9 @@
   </data>
   <data name="RefusalGitHubUnreachable" xml:space="preserve">
     <value>لم يستجب GitHub. حاول مرة أخرى.</value>
+  </data>
+  <data name="RefusalGitHubConnectionChanged" xml:space="preserve">
+    <value>تغيّر اتصال GitHub في هذه الأثناء. أعد تحميل الصفحة، ثم اربط التطبيق من جديد إن كان لا يزال مطلوبًا.</value>
   </data>
   <data name="RefusalGitHubKeysRefused" xml:space="preserve">
     <value>لم يقبل GitHub مفاتيح التطبيق.</value>

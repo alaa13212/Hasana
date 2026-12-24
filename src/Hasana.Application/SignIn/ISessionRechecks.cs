@@ -1,6 +1,6 @@
 namespace Hasana.Application.SignIn;
 
-/// <summary>Re-checks sessions every <see cref="SessionRecheck.INTERVAL" />; on the server only, never called over HTTP.</summary>
+/// <summary>Re-checks sessions, each at its first use <see cref="SessionRecheck.INTERVAL" /> after its last re-check or up to <see cref="SessionRecheck.EARLY_WINDOW" /> sooner; on the server only, never called over HTTP.</summary>
 public interface ISessionRechecks
 {
     /// <summary>

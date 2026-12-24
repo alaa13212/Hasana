@@ -66,15 +66,18 @@ internal sealed class HasanaSession : IAsyncDisposable
     /// <summary>An HTTP client that sends this session's clock header on every request.</summary>
     public HttpClient CreateClient() => _server.CreateDefaultClient(new TestClockHandler(Clock));
 
-    /// <summary>A client whose requests send no clock, so the server reads the time as it passes during a request, as for GitHub.</summary>
-    public HttpClient CreateOutsideClient() => _server.CreateDefaultClient();
+    /// <summary>A client whose requests pass <paramref name="handlers" /> and send no clock, so the server reads the time as it passes during a request, as for GitHub.</summary>
+    public HttpClient CreateOutsideClient(params DelegatingHandler[] handlers) => _server.CreateDefaultClient(handlers);
 
     /// <summary>An HTTP client wrapped with this session's clock handler and <paramref name="handlers" />.</summary>
     public HttpClient CreateDefaultClient(params DelegatingHandler[] handlers) =>
         _server.CreateDefaultClient([new TestClockHandler(Clock), .. handlers]);
 
-    /// <summary>The live updates a browser holding <paramref name="cookies" /> receives from this server.</summary>
-    public IChangeFeed ChangeFeed(CookieContainer cookies) => _server.ChangeFeed(cookies);
+    /// <summary>The live updates a browser holding <paramref name="cookies" /> receives from this server, which runs <paramref name="onSessionEnded" /> when its session has ended.</summary>
+    public IChangeFeed ChangeFeed(CookieContainer cookies, Action? onSessionEnded = null) => _server.ChangeFeed(cookies, onSessionEnded);
+
+    /// <summary>The live updates of a browser holding <paramref name="cookies" /> that reach this server through <paramref name="network" />.</summary>
+    public IChangeFeed ChangeFeedThrough(CookieContainer cookies, BreakableNetwork network) => _server.ChangeFeedThrough(cookies, network);
 
     /// <summary>The live updates of a browser holding <paramref name="cookies" /> behind a proxy that lets no transport through.</summary>
     public IChangeFeed ChangeFeedWithoutTransport(CookieContainer cookies) => _server.ChangeFeedWithoutTransport(cookies);

@@ -1,4 +1,5 @@
 using Hasana.Application.LiveUpdates;
+using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Formatting;
 using Hasana.Server.Client.Branding;
 using Hasana.Server.Client.Browser;
@@ -57,12 +58,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUndoableAssignments, UndoableAssignments>();
         services.AddSingleton<IChangeFeed>(provider =>
         {
-            Uri hubUrl = provider.GetRequiredService<NavigationManager>().ToAbsoluteUri(LiveUpdateMessages.PATH);
-            return new ChangeFeed(hubUrl, () => ConnectToLiveUpdates(hubUrl), provider.GetRequiredService<ILogger<ChangeFeed>>());
+            NavigationManager navigation = provider.GetRequiredService<NavigationManager>();
+            Uri hubUrl = navigation.ToAbsoluteUri(LiveUpdateMessages.PATH);
+            return new ChangeFeed(hubUrl, () => ConnectToLiveUpdates(hubUrl), navigation.GoToSignIn, provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<ChangeFeed>>());
         });
         return services;
     }
 
     private static HubConnection ConnectToLiveUpdates(Uri hubUrl) =>
-        new HubConnectionBuilder().WithUrl(hubUrl).WithAutomaticReconnect().Build();
+        new HubConnectionBuilder().WithUrl(hubUrl).Build();
 }
