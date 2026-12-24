@@ -72,7 +72,7 @@ A person's way to sign in with their email and a Hasana password of at least 14 
 _Avoid_: Local account, credentials
 
 **Authenticator code**:
-The six-digit code an authenticator app (TOTP) shows, which a member adds to their password account so that sign-in asks for it after the password; it works once, adding it takes the current password, and removing it takes a current code.
+The six-digit code an authenticator app (TOTP) shows, which a member adds to their password account so that sign-in asks for it after the password; it works once, adding it takes the current password in a session started with one, and removing it takes a current code.
 _Avoid_: 2FA code, MFA token, one-time password
 
 **Authenticator code requirement**:

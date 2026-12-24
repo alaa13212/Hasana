@@ -49,6 +49,7 @@ public sealed class AuthenticatorCodePageTests : LocalisedContextBase
         IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
         page.Find("#start-setup").Click();
 
+        page.Find("#add-password").Change("correct horse battery staple");
         page.Find("#add-code").Change("000000");
         page.Find("form").Submit();
 
@@ -75,6 +76,41 @@ public sealed class AuthenticatorCodePageTests : LocalisedContextBase
         page.Find("form").Submit();
 
         Assert.Equal(said, page.Find("[role=alert]").TextContent);
+        Assert.Equal(refusal == Refusal.WrongPassword, page.Find("[role=alert]").Id == page.Find("#add-password").GetAttribute("aria-describedby"));
+    }
+
+    [Fact]
+    public void A_blank_password_is_said_beside_its_field_and_nothing_is_sent()
+    {
+        UseLanguage("en");
+        IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
+        page.Find("#start-setup").Click();
+
+        page.Find("#add-code").Change("123456");
+        page.Find("form").Submit();
+
+        Assert.Equal("That is not your current password.", page.Find($"#{page.Find("#add-password").GetAttribute("aria-describedby")}").TextContent);
+        Assert.Empty(Server.CallsTo<IAuthenticatorCodeService>(service => service.AddAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("en", "Add this secret to your authenticator app, then type the code it shows.")]
+    [InlineData("ar", "أضف هذا السر إلى تطبيق المصادقة، ثم اكتب الرمز الذي يعرضه.")]
+    public void A_session_started_without_a_password_is_asked_only_for_the_code(string code, string steps)
+    {
+        UseLanguage(code);
+        Server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default),
+            new AuthenticatorCodeStatus(true, false, true, false));
+        IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
+        page.Find("#start-setup").Click();
+
+        Assert.Equal(steps, page.Find("#setup-steps").TextContent);
+        Assert.Empty(page.FindAll("#add-password"));
+        AssertFitsAPhone(page);
+        page.Find("#add-code").Change("123456");
+        page.Find("form").Submit();
+
+        Assert.Equal("123456", Assert.Single(Server.Sent<IAuthenticatorCodeService, AddAuthenticatorCodeForm>(service => service.AddAsync(default!, default))).Code);
     }
 
     [Fact]
@@ -82,7 +118,7 @@ public sealed class AuthenticatorCodePageTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default),
-            new AuthenticatorCodeStatus(true, true, false));
+            new AuthenticatorCodeStatus(true, true, false, true));
         IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
 
         Assert.Equal("Sign-in asks for a code from your authenticator app.", page.Find("#authenticator-status").TextContent);
@@ -98,11 +134,12 @@ public sealed class AuthenticatorCodePageTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default),
-            new AuthenticatorCodeStatus(true, false, true));
+            new AuthenticatorCodeStatus(true, false, true, true));
         IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
 
         Assert.Equal("Your workspace admin requires an authenticator code. Add one to continue.", page.Find("#authenticator-required").TextContent);
         page.Find("#start-setup").Click();
+        page.Find("#add-password").Change("correct horse battery staple");
         page.Find("#add-code").Change("123456");
         page.Find("form").Submit();
 
@@ -115,7 +152,7 @@ public sealed class AuthenticatorCodePageTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default),
-            new AuthenticatorCodeStatus(false, false, false));
+            new AuthenticatorCodeStatus(false, false, false, false));
 
         IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
 

@@ -39,12 +39,15 @@
             }
             else
             {
-                <p>@Localizer["AuthenticatorSetupSteps"]</p>
+                <p id="setup-steps">@Localizer[_status.IsPasswordAsked ? "AuthenticatorSetupStepsWithPassword" : "AuthenticatorSetupSteps"]</p>
                 <code id="setup-secret" class="code-line" dir="ltr">@_setup.Secret</code>
                 <a id="setup-address" class="link" href="@_setup.Address">@Localizer["OpenInAuthenticatorApp"]</a>
                 <RefusalForm Model="_add" Send="AddAsync" SubmitText="@Localizer["AddAuthenticatorCode"]" OnAccepted="AddedAsync">
                     <FormSection>
-                        <PasswordField Id="add-password" @bind-Value="_add.Password"/>
+                        @if (_status.IsPasswordAsked)
+                        {
+                            <PasswordField Id="add-password" @bind-Value="_add.Password"/>
+                        }
                         <TextField Id="add-code" Label="@Localizer["AuthenticatorCodeFromApp"]" Direction="TextDirection.Ltr"
                                    AutoComplete="one-time-code" @bind-Value="_add.Code"/>
                     </FormSection>
@@ -69,6 +72,7 @@
     {
         _setup = await Codes.StartSetupAsync(CancellationToken.None);
         _add.Secret = _setup.Secret;
+        _add.IsPasswordAsked = _status!.IsPasswordAsked;
     }
 
     private Task AddAsync(AddAuthenticatorCodeForm form) => Codes.AddAsync(form, CancellationToken.None);

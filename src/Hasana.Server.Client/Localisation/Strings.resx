@@ -715,6 +715,9 @@
     <value>Set up an authenticator code</value>
   </data>
   <data name="AuthenticatorSetupSteps" xml:space="preserve">
+    <value>Add this secret to your authenticator app, then type the code it shows.</value>
+  </data>
+  <data name="AuthenticatorSetupStepsWithPassword" xml:space="preserve">
     <value>Add this secret to your authenticator app, then enter your password and the code the app shows.</value>
   </data>
   <data name="OpenInAuthenticatorApp" xml:space="preserve">

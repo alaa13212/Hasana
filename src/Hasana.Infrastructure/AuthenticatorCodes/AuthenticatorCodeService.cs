@@ -1,9 +1,11 @@
 using Hasana.Application.AuthenticatorCodes;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Application.Validation;
 using Hasana.Domain.AuthenticatorCodes;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
+using Hasana.Domain.SignIn;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Secrets;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +22,7 @@ internal sealed class AuthenticatorCodeService(
     public async Task<AuthenticatorCodeStatus> GetStatusAsync(CancellationToken cancellationToken)
     {
         Person person = await GetPersonAsync(cancellationToken);
-        return new AuthenticatorCodeStatus(person.HasPasswordAccount, person.HasAuthenticatorCode, await checks.ShouldAddAsync(person, cancellationToken));
+        return new AuthenticatorCodeStatus(person.HasPasswordAccount, person.HasAuthenticatorCode, await checks.ShouldAddAsync(person, cancellationToken), await IsPasswordAskedAsync());
     }
 
     public async Task<AuthenticatorSetup> StartSetupAsync(CancellationToken cancellationToken)
@@ -36,6 +38,8 @@ internal sealed class AuthenticatorCodeService(
     {
         Person person = await GetPersonAsync(cancellationToken);
         RequirePasswordAccount(person);
+        form.IsPasswordAsked = await IsPasswordAskedAsync();
+        RefusalRules.Enforce(form);
         if (person.HasAuthenticatorCode)
             throw new RefusedException(Refusal.AuthenticatorCodeAlreadySet);
 
@@ -43,17 +47,10 @@ internal sealed class AuthenticatorCodeService(
         if (!AuthenticatorSecret.IsValid(text) || new AuthenticatorSecret(text).MatchingStep(form.Code.Trim(), clock.GetUtcNow()) is not { } step)
             throw new RefusedException(Refusal.WrongAuthenticatorCode);
 
-        await checks.AcceptPasswordAsync(person, form.Password, cancellationToken);
-        string sealedSecret = secrets.Encrypt(text);
-        int added = await db.People
-            .Where(candidate => candidate.Id == person.Id && candidate.EncryptedAuthenticatorSecret == null)
-            .ExecuteUpdateAsync(update => update
-                .SetProperty(candidate => candidate.EncryptedAuthenticatorSecret, sealedSecret)
-                .SetProperty(candidate => candidate.AuthenticatorLastStep, step)
-                .SetProperty(candidate => candidate.AuthenticatorFailedAttempts, 0)
-                .SetProperty(candidate => candidate.AuthenticatorLockedUntil, (DateTimeOffset?)null), cancellationToken);
-        if (added == 0)
-            throw new RefusedException(Refusal.AuthenticatorCodeAlreadySet);
+        if (form.IsPasswordAsked)
+            await checks.AcceptPasswordAsync(person, form.Password, cancellationToken);
+
+        await checks.AddAsync(person, new CheckedAuthenticator(secrets.Encrypt(text), step, form.IsPasswordAsked), cancellationToken);
     }
 
     public async Task RemoveAsync(RemoveAuthenticatorCodeForm form, CancellationToken cancellationToken)
@@ -64,6 +61,9 @@ internal sealed class AuthenticatorCodeService(
         person.AuthenticatorLastStep = null;
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    /// <summary>Whether the session was started with a password, which adding a code then asks for again.</summary>
+    private async Task<bool> IsPasswordAskedAsync() => (await session.GetSignInAsync()).Method == SignInMethod.Password;
 
     private static void RequirePasswordAccount(Person person)
     {

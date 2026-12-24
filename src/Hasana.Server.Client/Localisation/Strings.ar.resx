@@ -715,6 +715,9 @@
     <value>إعداد رمز مصادقة</value>
   </data>
   <data name="AuthenticatorSetupSteps" xml:space="preserve">
+    <value>أضف هذا السر إلى تطبيق المصادقة، ثم اكتب الرمز الذي يعرضه.</value>
+  </data>
+  <data name="AuthenticatorSetupStepsWithPassword" xml:space="preserve">
     <value>أضف هذا السر إلى تطبيق المصادقة، ثم أدخل كلمة مرورك والرمز الذي يعرضه التطبيق.</value>
   </data>
   <data name="OpenInAuthenticatorApp" xml:space="preserve">
