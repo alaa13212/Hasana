@@ -124,20 +124,21 @@ internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalA
     {
         RefusalRules.Enforce(form);
         await access.RequireChangeAsync(form.GoalId, cancellationToken);
-        StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText);
-        string seen = StoredText.Of(form.PreviousDescription, markdownText).Value;
+        StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
+        StoredText seen = TextLimit.OF_DESCRIPTION.Read(form.PreviousDescription, markdownText, cancellationToken);
+        IReadOnlyList<MentionLink> mentioned = description.NewMentions(seen, cancellationToken);
         await access.ChangeAsync(form.GoalId, async goal =>
         {
             string previous = goal.Description;
             if (description.Value == previous)
                 return;
 
-            if (seen != previous)
+            if (seen.Value != previous)
                 throw new RefusedException(Refusal.DescriptionChanged);
 
             goal.Describe(description);
             await activity.RecordDescriptionAsync(new GoalDescriptionEdit(goal.Id, previous, description.Value), cancellationToken);
-            await notices.ProduceGoalDescriptionMentionsAsync(goal, previous, cancellationToken);
+            await notices.ProduceGoalDescriptionMentionsAsync(goal, mentioned, cancellationToken);
         }, cancellationToken);
     }
 

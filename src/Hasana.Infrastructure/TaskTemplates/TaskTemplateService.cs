@@ -72,12 +72,13 @@ internal sealed class TaskTemplateService(
     {
         RefusalRules.Enforce(form);
         RequireMakesTasks(form);
+        WrittenTemplate written = saving.Read(form, cancellationToken);
         await ChangeTemplateAsync(form.TemplateId, async template =>
         {
             if (template.Version != form.Version)
                 throw new RefusedException(Refusal.TaskTemplateSavedMeanwhile);
 
-            await saving.SaveAsync(template, form, cancellationToken);
+            await saving.SaveAsync(template, written, cancellationToken);
             template.Name = form.Name.Trim();
             template.MarkChanged(session.RequirePersonId(), clock.GetUtcNow());
         }, cancellationToken);

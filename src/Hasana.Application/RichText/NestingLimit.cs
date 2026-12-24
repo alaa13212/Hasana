@@ -10,11 +10,12 @@ internal static class NestingLimit
     private const int MAX_DEPTH = 100;
 
     /// <summary>Whether a part of <paramref name="document" /> stands deeper than <see cref="MAX_DEPTH" />.</summary>
-    public static bool IsOver(MarkdownDocument document)
+    public static bool IsOver(MarkdownDocument document, ParseWork work)
     {
         Stack<Level> levels = new([new Level(document, 0)]);
         while (levels.TryPop(out Level level))
         {
+            work.Check();
             if (level.Depth > MAX_DEPTH)
                 return true;
 
@@ -23,6 +24,16 @@ internal static class NestingLimit
         }
 
         return false;
+    }
+
+    /// <summary>Whether <paramref name="container" /> stands deeper than <see cref="MAX_DEPTH" /> in the document it is read into.</summary>
+    public static bool IsOver(ContainerBlock? container)
+    {
+        int depth = 0;
+        for (ContainerBlock? outer = container?.Parent; outer is not null; outer = outer.Parent)
+            depth++;
+
+        return depth > MAX_DEPTH;
     }
 
     /// <summary>The parts directly in <paramref name="container" /> that hold parts of their own.</summary>

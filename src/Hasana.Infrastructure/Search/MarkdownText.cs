@@ -9,7 +9,7 @@ internal sealed class MarkdownText : IMarkdownText
 {
     public string TextOf(string? markdown) => string.IsNullOrEmpty(markdown) ? string.Empty : markdown.ParseMarkdown().PlainText();
 
-    public string ToStoredMarkdown(string markdown) => markdown.ToStoredMarkdown();
+    public string ToStoredMarkdown(string markdown, CancellationToken cancellationToken) => markdown.ToStoredMarkdown(cancellationToken);
 
     public string ReplaceAttachments(string markdown, IReadOnlyDictionary<long, long?> replacements) => markdown.ReplaceAttachments(replacements);
 }

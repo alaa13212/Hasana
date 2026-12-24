@@ -34,10 +34,10 @@ public sealed class NestedMarkdownTests
         Assert.StartsWith("<p dir=\"ltr\">", html);
         Assert.Equal(markdown, WebUtility.HtmlDecode(html[(html.IndexOf('>') + 1)..^"</p>\n".Length]).Replace("<bdi dir=\"ltr\">", string.Empty).Replace("</bdi>", string.Empty));
         Assert.Equal(html, markdown.ParseMarkdown(Ct).ToHtml(new Dictionary<MentionLink, LinkedItem>(), Ct));
-        Assert.Equal(markdown, markdown.ToStoredMarkdown());
-        Assert.Equal(markdown, markdown.ParseMarkdown().PlainText().Trim());
+        Assert.Equal(markdown, markdown.ToStoredMarkdown(Ct));
+        Assert.Equal(markdown, markdown.ParseMarkdown(Ct).PlainText().Trim());
         Assert.Equal(markdown.Length, markdown.VisibleLength());
-        Assert.Empty(markdown.Mentions());
+        Assert.Empty(markdown.Mentions(Ct));
     }
 
     [Theory]
@@ -75,9 +75,9 @@ public sealed class NestedMarkdownTests
 
         Assert.Contains("<span class=\"mention\" dir=\"auto\">Sara</span> after", html);
         Assert.DoesNotContain("Secret", html);
-        Assert.Equal([SARA], markdown.Mentions());
-        Assert.EndsWith("[](hasana:person/1) after", markdown.ToStoredMarkdown());
-        Assert.DoesNotContain("Secret", markdown.ToStoredMarkdown());
+        Assert.Equal([SARA], markdown.Mentions(Ct));
+        Assert.EndsWith("[](hasana:person/1) after", markdown.ToStoredMarkdown(Ct));
+        Assert.DoesNotContain("Secret", markdown.ToStoredMarkdown(Ct));
     }
 
     [Theory]
@@ -88,8 +88,8 @@ public sealed class NestedMarkdownTests
     {
         string markdown = $"{Deep()} {link}";
 
-        Assert.Empty(markdown.ParseMarkdown().Descendants<LinkInline>());
-        Assert.Equal(markdown, markdown.ToStoredMarkdown());
+        Assert.Empty(markdown.ParseMarkdown(Ct).Descendants<LinkInline>());
+        Assert.Equal(markdown, markdown.ToStoredMarkdown(Ct));
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class NestedMarkdownTests
     {
         string markdown = $"{Deep()} ![](hasana:attachment/4?size=small) [](hasana:attachment/5)";
 
-        Assert.Equal([4, 5], markdown.ParseMarkdown().AttachmentIds());
+        Assert.Equal([4, 5], markdown.ParseMarkdown(Ct).AttachmentIds());
         Assert.Equal($"{Deep()} ![](hasana:attachment/9?size=small) ", markdown.ReplaceAttachments(new Dictionary<long, long?> { [4] = 9, [5] = null }));
         Assert.Equal($"{Deep()}  ", markdown.WithoutAttachments());
     }
@@ -105,10 +105,10 @@ public sealed class NestedMarkdownTests
     [Fact]
     public void Storing_a_text_again_changes_nothing_once_its_nesting_goes_with_the_name_of_a_mention()
     {
-        string stored = $"- [ ] One\n- [{Deep()}](hasana:person/1)".ToStoredMarkdown();
+        string stored = $"- [ ] One\n- [{Deep()}](hasana:person/1)".ToStoredMarkdown(Ct);
 
         Assert.Equal("- One\n- [](hasana:person/1)", stored);
-        Assert.Equal(stored, stored.ToStoredMarkdown());
+        Assert.Equal(stored, stored.ToStoredMarkdown(Ct));
     }
 
     public static TheoryData<string> NestedTexts(int levels) => new(

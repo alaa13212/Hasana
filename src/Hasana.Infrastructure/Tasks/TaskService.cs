@@ -191,9 +191,10 @@ internal sealed class TaskService(
     {
         RefusalRules.Enforce(form);
         await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
-        StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText);
-        string seen = StoredText.Of(form.PreviousDescription, markdownText).Value;
-        long[] held = [form.TaskId, .. description.Value.Mentions().Except(seen.Mentions()).IdsOf(MentionKind.Task)];
+        StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
+        StoredText seen = TextLimit.OF_DESCRIPTION.Read(form.PreviousDescription, markdownText, cancellationToken);
+        IReadOnlyList<MentionLink> mentioned = description.NewMentions(seen, cancellationToken);
+        long[] held = [form.TaskId, .. mentioned.IdsOf(MentionKind.Task)];
         await changes.ChangeTasksAsync(held, async () =>
         {
             TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
@@ -202,14 +203,14 @@ internal sealed class TaskService(
             if (description.Value == previous)
                 return;
 
-            if (seen != previous)
+            if (seen.Value != previous)
                 throw new RefusedException(Refusal.DescriptionChanged);
 
             task.Describe(description);
             await descriptions.RecordAsync(new DescriptionEdit(task, previous, description.Value), cancellationToken);
-            MentioningTask mentioning = new(task.Id, description.Value.Mentions().Except(previous.Mentions()).ToList());
+            MentioningTask mentioning = new(task.Id, mentioned);
             await following.FollowMentionedPeopleAsync([mentioning], cancellationToken);
-            await notices.ProduceDescriptionMentionsAsync(task, previous, cancellationToken);
+            await notices.ProduceDescriptionMentionsAsync(task, mentioned, cancellationToken);
             await relating.RelateMentionedTasksAsync([mentioning], cancellationToken);
         }, cancellationToken);
     }

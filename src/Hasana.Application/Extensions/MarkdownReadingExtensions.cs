@@ -19,29 +19,33 @@ public static class MarkdownReadingExtensions
         .UsePipeTables()
         .Use<TableLimitExtension>()
         .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)
+        .Use<WorkLimitExtension>()
         .UsePreciseSourceLocation();
 
     /// <summary>
-    ///     The syntax tree of <paramref name="markdown" /> as CommonMark with tables and strikethrough, with raw HTML read as text. One nested too deep is
-    ///     read as plain text, with only the Hasana links in it as links.
+    ///     The syntax tree of <paramref name="markdown" /> as CommonMark with tables and strikethrough, with raw HTML read as text. One nested too deep, or
+    ///     that takes more work than a text of a person may, is read as plain text, with only the Hasana links in it as links.
     /// </summary>
-    public static MarkdownDocument ParseMarkdown(this string markdown) => PIPELINE.Read(markdown);
+    public static MarkdownDocument ParseMarkdown(this string markdown, CancellationToken cancellationToken = default) => markdown.ParseMarkdown(ParseWork.Limited(cancellationToken));
 
-    /// <summary>As <see cref="ParseMarkdown" />, read by <paramref name="pipeline" />, which has <see cref="UseStoredSyntax" />.</summary>
-    public static MarkdownDocument Read(this MarkdownPipeline pipeline, string markdown, MarkdownParserContext? context = null)
+    /// <summary>As <see cref="ParseMarkdown(string, CancellationToken)" />, with <paramref name="work" /> as the limit.</summary>
+    public static MarkdownDocument ParseMarkdown(this string markdown, ParseWork work)
     {
         try
         {
-            MarkdownDocument document = Markdown.Parse(markdown, pipeline, context);
-            return NestingLimit.IsOver(document) ? PlainDocument.Of(markdown) : document;
+            work.Check();
+            MarkdownDocument document = Markdown.Parse(markdown, PIPELINE, work.CreateContext());
+            if (!NestingLimit.IsOver(document, work))
+                return document;
         }
-        catch (ArgumentException)
+        catch (Exception failure) when (failure is ArgumentException or TextTooTangledException)
         {
-            return PlainDocument.Of(markdown);
         }
+
+        return PlainDocument.Of(markdown, work);
     }
 
-    /// <summary>Whether <paramref name="document" /> was nested too deep and so read as plain text.</summary>
+    /// <summary>Whether <paramref name="document" /> was nested too deep or took too much work and so was read as plain text.</summary>
     public static bool IsReadAsPlainText(this MarkdownDocument document) => PlainDocument.Is(document);
 
     /// <summary>
@@ -55,35 +59,25 @@ public static class MarkdownReadingExtensions
 
         StringBuilder text = new();
         foreach (MarkdownObject node in document.Descendants())
-        {
-            switch (node)
-            {
-                case LeafBlock { Inline: null } block:
-                    text.Append(' ').Append(block.Lines.ToString()).Append(' ');
-                    break;
-                case LeafBlock:
-                    text.Append(' ');
-                    break;
-                case LiteralInline literal:
-                    text.Append(literal.Content.ToString());
-                    break;
-                case CodeInline code:
-                    text.Append(code.Content);
-                    break;
-                case AutolinkInline autolink when !MentionLink.TryParse(autolink.Url, out _):
-                    text.Append(autolink.Url);
-                    break;
-                case HtmlEntityInline entity:
-                    text.Append(entity.Transcoded.ToString());
-                    break;
-                case LineBreakInline:
-                    text.Append(' ');
-                    break;
-            }
-        }
+            text.Append(node.OwnText());
 
         return text.ToString();
     }
+
+    /// <summary>The text a reader sees of <paramref name="node" /> itself, without that of the parts in it.</summary>
+    public static string OwnText(this MarkdownObject node) => node switch
+    {
+        LeafBlock { Inline: null } block => $" {block.Lines} ",
+        LeafBlock or LineBreakInline => " ",
+        LiteralInline literal => literal.Content.ToString(),
+        CodeInline code => code.Content,
+        AutolinkInline autolink when !MentionLink.TryParse(autolink.Url, out _) => autolink.Url,
+        HtmlEntityInline entity => entity.Transcoded.ToString(),
+        _ => string.Empty,
+    };
+
+    /// <summary>How many characters <paramref name="markdown" />, as a person sends it, has besides the names in its Mentions.</summary>
+    public static int LengthWithoutNames(this string markdown) => PlainDocument.LengthWithoutNames(markdown);
 
     /// <summary>How many characters a reader sees in <paramref name="markdown" />, those in Mentions included; white space in a row, line breaks among it, counts as one.</summary>
     public static int VisibleLength(this string markdown) =>

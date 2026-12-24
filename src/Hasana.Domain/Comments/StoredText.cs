@@ -10,7 +10,7 @@ public sealed record StoredText
     private StoredText(string value) => Value = value;
 
     /// <summary>What is stored of <paramref name="typed" />.</summary>
-    public static StoredText Of(string typed, IMarkdownText markdown) => new(markdown.ToStoredMarkdown(typed));
+    public static StoredText Of(string typed, IMarkdownText markdown, CancellationToken cancellationToken = default) => new(markdown.ToStoredMarkdown(typed, cancellationToken));
 
     /// <summary>The text with its attachments replaced or left out as <see cref="IMarkdownText.ReplaceAttachments" /> says.</summary>
     public StoredText WithAttachments(IReadOnlyDictionary<long, long?> replacements, IMarkdownText markdown) => new(markdown.ReplaceAttachments(Value, replacements));

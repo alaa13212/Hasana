@@ -77,19 +77,19 @@ internal interface INoticeProducer
     Task ProduceMentionsAsync(Comment comment, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Tells whoever the description of <paramref name="task" /> mentions that <paramref name="previous" /> did not, as
+    ///     Tells whoever is among <paramref name="mentioned" />, new to the description of <paramref name="task" />, as
     ///     <see cref="ProduceMentionsAsync" /> does for a comment, apart from the caller, who wrote it.
     /// </summary>
-    Task ProduceDescriptionMentionsAsync(TaskItem task, string previous, CancellationToken cancellationToken);
+    Task ProduceDescriptionMentionsAsync(TaskItem task, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Tells whoever the description of each of <paramref name="tasks" /> mentions, as <see cref="ProduceMentionsAsync" /> does for a comment, apart from the caller,
     ///     who made it with that description, in the same queries however many there are.
     /// </summary>
-    Task ProduceNewTaskMentionsAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken);
+    Task ProduceNewTaskMentionsAsync(IReadOnlyCollection<MentioningTask> tasks, CancellationToken cancellationToken);
 
-    /// <summary>Tells the people the Project description of <paramref name="project" /> mentions that <paramref name="previous" /> did not, apart from the caller, who wrote it.</summary>
-    Task ProduceProjectDescriptionMentionsAsync(Project project, string previous, CancellationToken cancellationToken);
+    /// <summary>Tells the people among <paramref name="mentioned" />, new to the Project description of <paramref name="project" />, apart from the caller, who wrote it.</summary>
+    Task ProduceProjectDescriptionMentionsAsync(Project project, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Tells each person <paramref name="made" /> concerns, apart from the caller, the first of these that holds for them: they own the project, they are a member of it,
@@ -97,14 +97,14 @@ internal interface INoticeProducer
     /// </summary>
     Task ProduceMadeFromTemplateAsync(MadeFromTemplate made, CancellationToken cancellationToken);
 
-    /// <summary>Tells the people <paramref name="update" /> mentions that <paramref name="previous" />, its text before, did not, apart from the caller.</summary>
-    Task ProduceStatusUpdateMentionsAsync(StatusUpdate update, string previous, CancellationToken cancellationToken);
+    /// <summary>Tells the people among <paramref name="mentioned" />, new to the text of <paramref name="update" />, apart from the caller.</summary>
+    Task ProduceStatusUpdateMentionsAsync(StatusUpdate update, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken);
 
-    /// <summary>Tells the author of the Status update <paramref name="comment" /> is on, and those it mentions, of it, apart from the caller.</summary>
-    Task ProduceStatusUpdateCommentAsync(StatusUpdateComment comment, CancellationToken cancellationToken);
+    /// <summary>Tells the author of the Status update <paramref name="comment" /> is on, and those among <paramref name="mentioned" />, whom it mentions, of it, apart from the caller.</summary>
+    Task ProduceStatusUpdateCommentAsync(StatusUpdateComment comment, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken);
 
-    /// <summary>Tells the people and teams the why of <paramref name="decision" /> mentions that <paramref name="previous" /> did not; Followers of its linked tasks are not told.</summary>
-    Task ProduceRecordedDecisionMentionsAsync(RecordedDecision decision, string previous, CancellationToken cancellationToken);
+    /// <summary>Tells the people and teams among <paramref name="mentioned" />, new to the why of <paramref name="decision" />; Followers of its linked tasks are not told.</summary>
+    Task ProduceRecordedDecisionMentionsAsync(RecordedDecision decision, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken);
 
     /// <summary>Tells the decider, the asker and the assignee of each Decision <paramref name="notice" /> names that it was superseded or stands again, apart from the caller.</summary>
     Task ProduceSupersedingAsync(SupersedingNotice notice, CancellationToken cancellationToken);
@@ -207,8 +207,8 @@ internal interface INoticeProducer
     /// <summary>Tells each person among <paramref name="personIds" />, apart from the caller, that they were added as a Goal member of the goal with <paramref name="goalId" />.</summary>
     Task ProduceAddedToGoalAsync(long goalId, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken);
 
-    /// <summary>Tells the people <paramref name="goal" />'s description mentions, and the leads and Dispatchers of the teams it mentions, where <paramref name="previous" /> did not.</summary>
-    Task ProduceGoalDescriptionMentionsAsync(Goal goal, string previous, CancellationToken cancellationToken);
+    /// <summary>Tells the people among <paramref name="mentioned" />, new to <paramref name="goal" />'s description, and the leads and Dispatchers of the teams among them.</summary>
+    Task ProduceGoalDescriptionMentionsAsync(Goal goal, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken);
 
     /// <summary>Tells the people who answer for the team with <paramref name="teamId" />, or the workspace admins when it is null, apart from the requester, of the saved <paramref name="request" />.</summary>
     Task ProduceAccessRequestedAsync(AccessRequest request, long? teamId, CancellationToken cancellationToken);

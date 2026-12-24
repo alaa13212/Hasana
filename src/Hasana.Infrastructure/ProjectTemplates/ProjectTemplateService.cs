@@ -103,7 +103,7 @@ internal sealed class ProjectTemplateService(HasanaDbContext db, IWorkChanges ch
         foreach (TemplateFieldForm field in form.Fields)
             field.Kind.RequireOptionsFit(field.OptionNames.Count);
 
-        StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText);
+        StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
         await ChangeHoldingAsync(form.TemplateId, async template =>
         {
             if (template.Version != form.Version)

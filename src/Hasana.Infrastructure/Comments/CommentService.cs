@@ -37,10 +37,11 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
     {
         RefusalRules.Enforce(form);
         Comment? added = null;
-        await changes.ChangeTasksAsync(writer.TasksToHold(form), async () =>
+        WrittenComment written = await writer.ReadAsync(form, cancellationToken);
+        await changes.ChangeTasksAsync(written.TasksToHold, async () =>
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-            added = await writer.AddAsync(form, cancellationToken);
+            added = await writer.AddAsync(written, cancellationToken);
             await AnswerAsync(task, added, cancellationToken);
             await drafts.ClearAsync(form.TaskId, DraftKind.Comment, cancellationToken);
         }, cancellationToken);

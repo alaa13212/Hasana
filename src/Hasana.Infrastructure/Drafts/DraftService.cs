@@ -40,10 +40,11 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
     public async Task<long> SaveDraftAsync(SaveDraftForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        StoredText text = LimitOf(form.Kind).Store(form.Text, markdown);
         if (session.IsAgent)
             throw new RefusedException(Refusal.UnknownTask);
 
+        await RequireTaskAsync(form.TaskId, form.Kind, cancellationToken);
+        StoredText text = LimitOf(form.Kind).Store(form.Text, markdown, cancellationToken);
         long version = 0;
         await changes.ChangeTasksAsync([form.TaskId], async () => version = await KeepAsync(form, text, cancellationToken), cancellationToken);
         return version;
@@ -84,7 +85,7 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
             listed.Add(draft);
         }
 
-        IReadOnlyList<string> excerpts = await richText.ExcerptAsync(listed.Select(draft => draft.Text).ToList(), EXCERPT_LENGTH, cancellationToken);
+        IReadOnlyList<string> excerpts = await richText.ExcerptAsync(listed.Select(draft => draft.Text), EXCERPT_LENGTH, cancellationToken);
         return listed.Zip(excerpts, (draft, excerpt) => DraftSummary.From(new ListedDraft(draft, readable[draft.TaskId], excerpt))).ToList();
     }
 

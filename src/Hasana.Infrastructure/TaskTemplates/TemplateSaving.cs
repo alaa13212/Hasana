@@ -18,8 +18,12 @@ namespace Hasana.Infrastructure.TaskTemplates;
 
 internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers, IMarkdownText markdownText, IJobQueue jobs, ICurrentSession session, TimeProvider clock) : ITemplateSaving
 {
-    public async Task SaveAsync(TaskTemplate template, TaskTemplateForm form, CancellationToken cancellationToken)
+    public WrittenTemplate Read(TaskTemplateForm form, CancellationToken cancellationToken) =>
+        new(form, form.Tasks.Select(task => TextLimit.OF_DESCRIPTION.Store(task.Description, markdownText, cancellationToken)).ToList());
+
+    public async Task SaveAsync(TaskTemplate template, WrittenTemplate written, CancellationToken cancellationToken)
     {
+        TaskTemplateForm form = written.Form;
         Dictionary<long, TaskTemplateTask> held = await db.TaskTemplateTasks.WithParts().Where(task => task.TaskTemplateId == template.Id).ToDictionaryAsync(task => task.Id, cancellationToken);
         if (form.Tasks.Any(task => task.Key > 0 && !held.ContainsKey(task.Key)))
             throw new RefusedException(Refusal.InvalidTemplateTasks);
@@ -35,6 +39,7 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
         {
             TaskSave save = new(form.Tasks[index], saved[index], offer, projects[index]);
             Describe(save);
+            save.Task.Describe(written.Descriptions[index]);
             SaveProjects(save);
             SaveFields(save);
             SaveTags(save);
@@ -146,7 +151,7 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
             throw new TemplateAssigneesRefusedException(new TemplateAssigneesRefusal(reason, named));
     }
 
-    private void Describe(TaskSave save)
+    private static void Describe(TaskSave save)
     {
         (TemplateTaskForm wanted, TaskTemplateTask task, _, _) = save;
         if (wanted.IsMilestone && !task.IsMilestone && task.TaskTemplate.Project.Kind != ProjectKind.Delivery)
@@ -161,7 +166,6 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
         task.AssigneeTeamId = wanted.Assignee.TeamId;
         task.IsMilestone = wanted.IsMilestone;
         task.Repeat = TemplateRepeat.Of(wanted.Repeat.Pattern);
-        task.Describe(TextLimit.OF_DESCRIPTION.Store(wanted.Description, markdownText));
     }
 
     /// <summary>The files the caller uploaded for the template of <paramref name="form" /> and names in it, by id.</summary>

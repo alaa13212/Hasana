@@ -61,8 +61,9 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
     {
         RefusalRules.Enforce(form);
         await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
-        StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText);
-        string seen = StoredText.Of(form.PreviousDescription, markdownText).Value;
+        StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
+        StoredText seen = TextLimit.OF_DESCRIPTION.Read(form.PreviousDescription, markdownText, cancellationToken);
+        IReadOnlyList<MentionLink> mentioned = description.NewMentions(seen, cancellationToken);
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
             Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
@@ -70,12 +71,12 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
             if (description.Value == previous)
                 return;
 
-            if (seen != previous)
+            if (seen.Value != previous)
                 throw new RefusedException(Refusal.DescriptionChanged);
 
             project.Describe(description);
             await history.RecordAsync(new ProjectDescriptionEdit(project.Id, previous, description.Value), cancellationToken);
-            await notices.ProduceProjectDescriptionMentionsAsync(project, previous, cancellationToken);
+            await notices.ProduceProjectDescriptionMentionsAsync(project, mentioned, cancellationToken);
         }, cancellationToken);
     }
 

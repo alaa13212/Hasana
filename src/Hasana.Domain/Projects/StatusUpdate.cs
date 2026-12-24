@@ -24,9 +24,6 @@ public sealed class StatusUpdate : IWorkRecord
     /// <summary>What is next, stored as <see cref="CurrentProgress" /> is.</summary>
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string NextSteps { get; set; } = string.Empty;
 
-    /// <summary>Both written parts together, as they are read for mentions.</summary>
-    public string WrittenText => $"{CurrentProgress}\n\n{NextSteps}";
-
     /// <summary>The id of the person who posted the update; null for an imported update by a Former Asana user.</summary>
     public long? AuthorId { get; set; }
 

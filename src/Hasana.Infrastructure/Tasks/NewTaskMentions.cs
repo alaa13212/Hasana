@@ -1,5 +1,4 @@
 using Hasana.Domain.Comments;
-using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -14,7 +13,7 @@ internal sealed class NewTaskMentions(HasanaDbContext db, IWorkChanges changes, 
     {
         var described = await db.Tasks.Where(task => taskIds.Contains(task.Id) && task.Description != string.Empty)
             .OrderBy(task => task.Id).Select(task => new { task.Id, task.Description }).ToListAsync(cancellationToken);
-        List<MentioningTask> mentioning = described.Select(task => new MentioningTask(task.Id, task.Description.Mentions())).Where(task => task.Mentions.Count > 0).ToList();
+        List<MentioningTask> mentioning = described.Select(task => new MentioningTask(task.Id, task.Description.Mentions(cancellationToken))).Where(task => task.Mentions.Count > 0).ToList();
         if (mentioning.Count == 0)
             return;
 
@@ -22,9 +21,9 @@ internal sealed class NewTaskMentions(HasanaDbContext db, IWorkChanges changes, 
         long[] held = mentioning.SelectMany(task => task.Mentions).IdsOf(MentionKind.Task).Union(mentioningIds).ToArray();
         await changes.ChangeTasksAsync(held, async () =>
         {
-            List<TaskItem> tasks = await db.Tasks.Where(task => mentioningIds.Contains(task.Id)).OrderBy(task => task.Id).ToListAsync(cancellationToken);
+            List<long> standing = await db.Tasks.Where(task => mentioningIds.Contains(task.Id)).Select(task => task.Id).ToListAsync(cancellationToken);
             await following.FollowMentionedPeopleAsync(mentioning, cancellationToken);
-            await notices.ProduceNewTaskMentionsAsync(tasks, cancellationToken);
+            await notices.ProduceNewTaskMentionsAsync(mentioning.Where(task => standing.Contains(task.TaskId)).ToList(), cancellationToken);
             await relating.RelateMentionedTasksAsync(mentioning, cancellationToken);
         }, cancellationToken);
     }

@@ -118,7 +118,7 @@ internal sealed class RecordedDecisionService(
             activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.DecisionRecorded) { ToLabelOrName = recorded.What });
             await superseding.ApplyAsync(recorded, plan, cancellationToken);
             RecordLinked(recorded, recorded.Tasks.Select(link => link.TaskId));
-            await notices.ProduceRecordedDecisionMentionsAsync(recorded, string.Empty, cancellationToken);
+            await notices.ProduceRecordedDecisionMentionsAsync(recorded, content.Mentions, cancellationToken);
         }, cancellationToken);
         return recorded.Id;
     }
@@ -126,6 +126,8 @@ internal sealed class RecordedDecisionService(
     public async Task EditAsync(RecordedDecisionEditForm form, CancellationToken cancellationToken)
     {
         Content content = await CheckAsync(form, cancellationToken);
+        string? seen = await db.RecordedDecisions.Where(decision => decision.Id == form.RecordedDecisionId).Select(decision => decision.Why).SingleOrDefaultAsync(cancellationToken);
+        IReadOnlyList<MentionLink> seenMentions = seen?.Mentions(cancellationToken) ?? [];
         await ChangeAsync(form.RecordedDecisionId, async decision =>
         {
             List<long> deciderIds = await RequireDecidersAsync(form.DeciderIds, decision.Deciders.Select(decider => decider.PersonId).ToList(), cancellationToken);
@@ -169,7 +171,7 @@ internal sealed class RecordedDecisionService(
             decision.Tasks.AddRange(linked.Select(taskId => new RecordedDecisionTask { TaskId = taskId }));
             RecordLinked(decision, linked);
             await superseding.ApplyAsync(decision, plan, cancellationToken);
-            await notices.ProduceRecordedDecisionMentionsAsync(decision, previous, cancellationToken);
+            await notices.ProduceRecordedDecisionMentionsAsync(decision, content.Mentions.Except(previous == seen ? seenMentions : previous.Mentions(cancellationToken)).ToList(), cancellationToken);
         }, cancellationToken);
     }
 
@@ -235,12 +237,12 @@ internal sealed class RecordedDecisionService(
             || form.SupersededDecisionIds.Distinct().Count() + form.SupersededRequestIds.Distinct().Count() > RecordedDecisionContentBase.MAX_SUPERSEDED)
             throw new RefusedException(Refusal.TooManyRecordedDecisionLinks);
 
-        StoredText why = TextLimit.OF_RECORDED_DECISION_WHY.Store(form.Why, markdownText);
+        StoredText why = TextLimit.OF_RECORDED_DECISION_WHY.Store(form.Why, markdownText, cancellationToken);
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         if (form.DecidedOn > calendar.Today)
             throw new RefusedException(Refusal.DecidedOnInFuture);
 
-        return new Content(form.What.Trim(), why, calendar);
+        return new Content(form.What.Trim(), why, calendar) { Mentions = why.Value.Mentions(cancellationToken) };
     }
 
     /// <summary>The distinct <paramref name="personIds" />, refused unless each is an active person or among <paramref name="kept" />.</summary>
@@ -279,5 +281,9 @@ internal sealed class RecordedDecisionService(
     }
 
     /// <summary>What a form says, ready to store, with the calendar it is stored by.</summary>
-    private readonly record struct Content(string What, StoredText Why, WorkingCalendar Calendar);
+    private readonly record struct Content(string What, StoredText Why, WorkingCalendar Calendar)
+    {
+        /// <summary>What the why mentions.</summary>
+        public required IReadOnlyList<MentionLink> Mentions { get; init; }
+    }
 }

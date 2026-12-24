@@ -15,12 +15,13 @@ internal static partial class PlainDocument
     private const string ADDRESS = "address";
 
     /// <summary>The document of <paramref name="markdown" />.</summary>
-    public static MarkdownDocument Of(string markdown)
+    public static MarkdownDocument Of(string markdown, ParseWork work)
     {
         ContainerInline line = new();
         int position = 0;
         foreach (Match match in EscapesAndHasanaLinks().Matches(markdown))
         {
+            work.Check();
             string address = match.Groups[ADDRESS].Value;
             if (!match.Groups[LINK].Success || !MentionLink.TryParseKind(address, out _))
                 continue;
@@ -35,6 +36,20 @@ internal static partial class PlainDocument
         MarkdownDocument document = [new ParagraphBlock { Inline = line, Span = new SourceSpan(0, markdown.Length - 1) }];
         document.SetData(typeof(PlainDocument), true);
         return document;
+    }
+
+    /// <summary>How many characters <paramref name="markdown" /> has besides the names in its Mentions, each on one line.</summary>
+    public static int LengthWithoutNames(string markdown)
+    {
+        int length = markdown.Length;
+        foreach (Match match in EscapesAndHasanaLinks().Matches(markdown))
+        {
+            Group name = match.Groups[TEXT];
+            if (name.Success && MentionLink.TryParseKind(match.Groups[ADDRESS].Value, out _) && !name.ValueSpan.ContainsAny('\r', '\n'))
+                length -= name.Length;
+        }
+
+        return length;
     }
 
     /// <summary>Whether <paramref name="document" /> was made by <see cref="Of" />.</summary>

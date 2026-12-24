@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Hasana.Application.Extensions;
+using Hasana.Application.RichText;
 using Hasana.Domain.Comments;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
@@ -49,7 +50,7 @@ public sealed class HostileMarkdownTests
         CancellationToken stop = time.Token;
         Stopwatch watch = Stopwatch.StartNew();
 
-        Exception? stopped = Record.Exception(() => markdown.ParseMarkdown(stop).ToHtml(new Dictionary<MentionLink, LinkedItem>(), stop));
+        Exception? stopped = Record.Exception(() => markdown.ParseMarkdown(ParseWork.Unlimited(stop)).ToHtml(new Dictionary<MentionLink, LinkedItem>(), stop));
 
         Assert.True(stopped is null or OperationCanceledException, $"Stopped by {stopped}.");
         Assert.True(watch.Elapsed < LIMIT + GRACE, $"Took {watch.Elapsed}.");
@@ -58,7 +59,7 @@ public sealed class HostileMarkdownTests
     [Fact]
     public void The_mentions_of_a_full_file_are_found_in_time()
     {
-        MarkdownDocument document = string.Join("\n\n", Enumerable.Range(1, 45_000).Select(id => $"[](hasana:task/{id})")).ParseMarkdown(Ct);
+        MarkdownDocument document = string.Join("\n\n", Enumerable.Range(1, 45_000).Select(id => $"[](hasana:task/{id})")).ParseMarkdown(ParseWork.Unlimited(Ct));
         Stopwatch watch = Stopwatch.StartNew();
 
         Assert.Equal(45_000, document.Mentions().Count);
@@ -79,7 +80,7 @@ public sealed class HostileMarkdownTests
     [MemberData(nameof(UnevenTables))]
     public void A_text_whose_uneven_tables_need_too_many_cells_gets_few_of_them(string markdown)
     {
-        Assert.InRange(markdown.ParseMarkdown().Descendants<TableCell>().Count(), 0, MAX_CELLS);
+        Assert.InRange(markdown.ParseMarkdown(Ct).Descendants<TableCell>().Count(), 0, MAX_CELLS);
         Assert.InRange(markdown.ParseMarkdown(Ct).Descendants<TableCell>().Count(), 0, MAX_CELLS);
     }
 
@@ -88,12 +89,12 @@ public sealed class HostileMarkdownTests
     {
         string markdown = $"**Before**\n\n{Uneven(300, 400)}\n\n| a | b |\n|---|---|\n| 1 | 2 |";
 
-        string html = markdown.ParseMarkdown().ToHtml(new Dictionary<MentionLink, LinkedItem>(), Ct);
+        string html = markdown.ParseMarkdown(Ct).ToHtml(new Dictionary<MentionLink, LinkedItem>(), Ct);
 
-        Assert.Equal(markdown, markdown.ToStoredMarkdown());
+        Assert.Equal(markdown, markdown.ToStoredMarkdown(Ct));
         Assert.Contains("<strong>Before</strong>", html);
         Assert.Contains(new string('|', 400), html);
-        Assert.Equal(4, markdown.ParseMarkdown().Descendants<TableCell>().Count());
+        Assert.Equal(4, markdown.ParseMarkdown(Ct).Descendants<TableCell>().Count());
     }
 
     [Theory]
@@ -107,7 +108,7 @@ public sealed class HostileMarkdownTests
         const int ROWS = 3_000;
         string markdown = $"{string.Concat(Enumerable.Repeat("Words before it\n", 200))}\n| a | b |\n|---|---|\n| 1 | 2 |\n{string.Concat(Enumerable.Repeat(row + "\n", ROWS))}";
 
-        Table table = Assert.Single(markdown.ParseMarkdown().Descendants<Table>());
+        Table table = Assert.Single(markdown.ParseMarkdown(Ct).Descendants<Table>());
 
         Assert.Equal(ROWS + 2, table.Count);
     }
@@ -117,7 +118,7 @@ public sealed class HostileMarkdownTests
     {
         string markdown = $"{string.Concat(Enumerable.Repeat("Words before it\n", 5_000))}| {string.Join(" | ", Enumerable.Repeat("a", 20))} |\n{string.Concat(Enumerable.Repeat("|---", 20))}|\n| 1 |";
 
-        Assert.Single(markdown.ParseMarkdown().Descendants<Table>());
+        Assert.Single(markdown.ParseMarkdown(Ct).Descendants<Table>());
     }
 
     public static TheoryData<string> UnevenTables() => new(

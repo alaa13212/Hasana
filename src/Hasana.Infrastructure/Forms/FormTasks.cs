@@ -32,7 +32,7 @@ internal sealed class FormTasks(
         ActivityChange made = new(ActivityKind.CreatedThroughForm, To: form.Name, TargetId: form.Id);
         TaskItem task = await newTasks.AddAsync(new NewTask(form.ProjectId, outcome.Name, made) { SectionId = outcome.SectionId }, cancellationToken);
         task.RequestedDate = filling.AnswerFor(FormAnswerPlace.RequestedDate)?.Date;
-        task.Describe(TextLimit.OF_FORM_ANSWERS.Store(outcome.ToDescription(), markdownText));
+        task.Describe(TextLimit.OF_FORM_ANSWERS.Store(outcome.ToDescription(), markdownText, cancellationToken));
         foreach ((long fieldId, FieldAnswer answer) in outcome.Fields)
         {
             TaskFieldValue value = TaskFieldValue.From(fieldId, answer);
