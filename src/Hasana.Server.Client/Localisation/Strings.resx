@@ -8376,6 +8376,9 @@
   <data name="PushDeviceName" xml:space="preserve">
     <value>{0} on {1}</value>
   </data>
+  <data name="PushDeviceNumbered" xml:space="preserve">
+    <value>{0} on {1} ({2})</value>
+  </data>
   <data name="PushDeviceHere" xml:space="preserve">
     <value>This device</value>
   </data>
@@ -8383,7 +8386,10 @@
     <value>Last used</value>
   </data>
   <data name="PushDeviceRemove" xml:space="preserve">
-    <value>Remove {0}</value>
+    <value>Remove {0}, last used {1}</value>
+  </data>
+  <data name="PushDeviceExpired" xml:space="preserve">
+    <value>Gets no messages until Hasana is next opened there.</value>
   </data>
   <data name="PushBrowserOther" xml:space="preserve">
     <value>A browser</value>

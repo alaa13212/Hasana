@@ -9,14 +9,19 @@ using Hasana.Application.Projects;
 using Hasana.Application.Push;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Agents;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Push;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -140,6 +145,65 @@ public sealed class PushTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(0, Service.Asked);
     }
 
+    [Theory]
+    [InlineData("reassigned")]
+    [InlineData("review withdrawn")]
+    public async Task A_request_that_no_longer_waits_after_the_minute_sends_nothing(string settled)
+    {
+        if (settled == "review withdrawn")
+        {
+            await _mona.AssignAsync(_task, _mona.Id);
+            await _mona.RequestApprovalAsync(_task, _huda);
+            Assert.Single(await HudaInbox.GetItemsAsync(InboxQueue.ReviewsForMe, Ct));
+            await _mona.Reviews.CancelRequestAsync(_task, Ct);
+        }
+        else
+        {
+            await _mona.AssignAsync(_task, _huda.Id);
+            await _mona.AssignAsync(_task, _mona.Id);
+        }
+
+        await PassAsync(MINUTE);
+
+        Assert.Equal(0, Service.Asked);
+    }
+
+    [Fact]
+    public async Task An_Intake_item_triaged_within_the_minute_sends_nothing()
+    {
+        long studio = await _workspace.CreateTeamAsync("Studio");
+        await _workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = studio, PersonId = _huda.Id, Role = TeamRole.Lead }, Ct);
+        await _mona.AssignTeamAsync(_task, studio);
+        Assert.Single(await HudaInbox.GetItemsAsync(InboxQueue.TeamIntake, Ct));
+        await _huda.AssignAsync(_task, _huda.Id);
+
+        await PassAsync(MINUTE);
+
+        Assert.Equal(0, Service.Asked);
+    }
+
+    [Theory]
+    [InlineData(null, PushSender.PROJECT_CONTACT)]
+    [InlineData("http://localhost:8080", PushSender.PROJECT_CONTACT)]
+    [InlineData("https://hasana.alnoor.example/", "https://hasana.alnoor.example")]
+    public async Task A_message_names_the_address_set_when_it_is_sent_else_the_projects_page(string? address, string contact)
+    {
+        await _mona.AssignAsync(_task, _huda.Id);
+        IConfiguration configuration = _workspace.Server.Services.GetRequiredService<IConfiguration>();
+        string? before = configuration[ConfiguredAddress.PUBLIC_URL_KEY];
+        try
+        {
+            configuration[ConfiguredAddress.PUBLIC_URL_KEY] = address;
+            await PassAsync(MINUTE);
+        }
+        finally
+        {
+            configuration[ConfiguredAddress.PUBLIC_URL_KEY] = before;
+        }
+
+        Assert.Equal(contact, Assert.Single(Service.Signers).Contact);
+    }
+
     [Fact]
     public async Task A_notice_held_for_an_Undo_offer_starts_its_minute_when_the_offer_closes_and_an_undone_one_sends_nothing()
     {
@@ -246,6 +310,48 @@ public sealed class PushTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_pause_past_the_hour_drops_the_message_and_holds_the_devices_others()
+    {
+        await _mona.AssignAsync(_task, _huda.Id);
+        await PassAsync(TimeSpan.FromSeconds(30));
+        await MentionHudaAsync("later", await _mona.QuickAddAsync(_project, "Ink the hero"));
+        Service.Refusal = HttpStatusCode.TooManyRequests;
+        Service.RetryAfter = TimeSpan.FromHours(2);
+        await PassAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(1, Service.Asked);
+        Service.Refusal = null;
+
+        await PassAsync(TimeSpan.FromHours(2) - SECOND);
+        Assert.Equal(1, Service.Asked);
+        await PassAsync(SECOND);
+
+        Assert.StartsWith("later", Of(Assert.Single(Service.MessagesOf(_phone)), "body"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.RequestTimeout)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    public async Task A_message_dropped_after_an_hour_of_trouble_is_logged_with_the_reason(HttpStatusCode status)
+    {
+        Service.Refusal = status;
+        await _mona.AssignAsync(_task, _huda.Id);
+        ListLogger<NoticeDeliveries> logger = new();
+        for (int minute = 0; minute < 65; minute++)
+        {
+            _workspace.Server.Clock.Advance(MINUTE);
+            await using AsyncServiceScope scope = _workspace.Server.Services.CreateAsyncScope();
+            NoticeDeliveries deliveries = ActivatorUtilities.CreateInstance<NoticeDeliveries>(scope.ServiceProvider, _workspace.Server.Clock, logger);
+            foreach (long delivery in await deliveries.ReadDueAsync(Ct))
+                await deliveries.SendAsync(delivery, Ct);
+        }
+
+        string dropped = Assert.Single(logger.Messages);
+        Assert.Contains("dropped", dropped, StringComparison.Ordinal);
+        Assert.Contains($"status {(int)status}", dropped, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_push_service_that_never_answers_is_given_up_on_and_tried_again()
     {
         Service.IsSilent = true;
@@ -267,7 +373,7 @@ public sealed class PushTests(PostgresContainer postgres) : IAsyncLifetime
     [Theory]
     [InlineData(HttpStatusCode.Gone)]
     [InlineData(HttpStatusCode.NotFound)]
-    public async Task A_device_its_service_no_longer_knows_is_dropped_until_Hasana_is_opened_there(HttpStatusCode status)
+    public async Task A_device_its_service_no_longer_knows_gets_nothing_until_Hasana_is_opened_there(HttpStatusCode status)
     {
         Service.Refusal = status;
         await _mona.AssignAsync(_task, _huda.Id);
@@ -275,13 +381,17 @@ public sealed class PushTests(PostgresContainer postgres) : IAsyncLifetime
         PushSetup dropped = await PushOf(_huda).GetAsync(Ct);
         Service.Refusal = null;
 
+        await MentionHudaAsync("missed", await _mona.QuickAddAsync(_project, "Ink the hero"));
+        await PassAsync(MINUTE);
+        Assert.Equal(1, Service.Asked);
         _phone.Address += "-renewed";
         Assert.True(await PushOf(_huda).RenewAsync(_phone.Form, Ct));
         await MentionHudaAsync("one");
         await PassAsync(MINUTE);
 
-        Assert.Equal((true, 0), (dropped.IsOnHere, dropped.Devices.Count));
-        Assert.Single((await PushOf(_huda).GetAsync(Ct)).Devices);
+        Assert.True(dropped.IsOnHere);
+        Assert.True(Assert.Single(dropped.Devices).IsExpired);
+        Assert.False(Assert.Single((await PushOf(_huda).GetAsync(Ct)).Devices).IsExpired);
         Assert.Single(Service.MessagesOf(_phone));
     }
 

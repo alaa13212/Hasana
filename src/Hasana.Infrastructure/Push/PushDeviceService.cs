@@ -21,7 +21,7 @@ internal sealed class PushDeviceService(HasanaDbContext db, IChangeActor actor, 
         List<PushDevice> devices = await db.PushDevices.AsNoTracking().Where(device => device.PersonId == me)
             .OrderByDescending(device => device.LastUsedAt).ThenByDescending(device => device.Id).ToListAsync(cancellationToken);
         return new PushSetup(await keys.ReadPublicKeyAsync(cancellationToken), devices.Any(device => device.BrowserKey == here),
-            devices.Where(device => device.Address is not null).Select(device => PushDeviceView.From(device, here)).ToList());
+            devices.Select(device => PushDeviceView.From(device, here)).ToList());
     }
 
     public async Task TurnOnAsync(PushDeviceForm form, CancellationToken cancellationToken)
@@ -30,13 +30,12 @@ internal sealed class PushDeviceService(HasanaDbContext db, IChangeActor actor, 
         if (await keys.ReadPublicKeyAsync(cancellationToken) is null)
             throw new RefusedException(Refusal.SecretKeyNotSet);
 
-        await keys.KeepContactAsync(cancellationToken);
         await ChangeHereAsync(form, (device, me) =>
         {
             if (device is not null)
                 return device;
 
-            PushDevice added = new() { PersonId = me, TurnedOnAt = clock.GetUtcNow() };
+            PushDevice added = new() { PersonId = me };
             db.PushDevices.Add(added);
             return added;
         }, cancellationToken);

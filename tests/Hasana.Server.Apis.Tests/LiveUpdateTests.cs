@@ -10,6 +10,7 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.LiveUpdates;
@@ -70,6 +71,21 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
 
         await onTask.WaitAsync();
         await onProject.WaitAsync();
+    }
+
+    [Fact]
+    public async Task Deleting_and_restoring_a_comment_on_a_Status_update_reaches_the_Inbox_that_holds_it()
+    {
+        IStatusUpdateCommentService comments = _workspace.Server.Api<IStatusUpdateCommentService>(_mona.Browser);
+        long update = await _workspace.Server.Api<IStatusUpdateService>(_mona.Browser).PostAsync(new NewStatusUpdateForm { ProjectId = _project, Value = StatusUpdateValue.OnTrack, Title = "Week one" }, Ct);
+        long comment = await comments.AddCommentAsync(new NewStatusUpdateCommentForm { StatusUpdateId = update, Body = $"See this [@x](hasana:person/{_omar.Id})" }, Ct);
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(new LiveItem(LiveItemKind.Inbox, _omar.Id), signal.SignalAsync);
+
+        await comments.DeleteCommentAsync(comment, Ct);
+        await signal.WaitAsync();
+        await comments.RestoreCommentAsync(comment, Ct);
+        await signal.WaitAsync();
     }
 
     [Fact]

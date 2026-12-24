@@ -4,6 +4,7 @@ using Bunit.TestDoubles;
 using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Push;
+using Hasana.RemoteService;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Layout;
@@ -16,8 +17,11 @@ public sealed class PushScreenTests : LocalisedContextBase
 {
     private const string KEY = "the-public-key";
 
-    private static readonly PushDeviceView HERE = new(7, PushBrowser.Edge, PushSystem.Windows, DefaultServerAnswers.POSTED, true);
-    private static readonly PushDeviceView PHONE = new(8, PushBrowser.Chrome, PushSystem.Android, DefaultServerAnswers.POSTED, false);
+    private static readonly PushDeviceView HERE = new(7, PushBrowser.Edge, PushSystem.Windows, DefaultServerAnswers.POSTED, true, false);
+    private static readonly PushDeviceView PHONE = new(8, PushBrowser.Chrome, PushSystem.Android, DefaultServerAnswers.POSTED, false, false);
+
+    public static readonly TheoryData<Exception> FAILURES =
+        new((IEnumerable<Exception>)[new HttpRequestException("offline"), new RemoteServiceException("broken", 500), new RefusedException(Refusal.UnknownPerson)]);
 
     private readonly StubBrowserStorage _storage = new();
 
@@ -195,6 +199,51 @@ public sealed class PushScreenTests : LocalisedContextBase
 
         Assert.Null(Push.Held);
         Assert.Null(Push.RegisteredKey);
+    }
+
+    [Theory]
+    [MemberData(nameof(FAILURES))]
+    public void A_renewal_that_cannot_be_made_leaves_the_page_and_the_registration_alone(Exception failure)
+    {
+        Push.Ability = PushAbility.Allowed;
+        Push.Held = StubBrowserPush.REGISTRATION;
+        Server.Fault<IPushDeviceService, PushSetup>(service => service.GetAsync(default), failure);
+
+        Render<PushKeeper>();
+
+        Assert.NotNull(Push.Held);
+        Assert.Empty(Server.CallsTo<IPushDeviceService>(service => service.RenewAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("en", "Push messages are on for this device.", "Gets no messages until Hasana is next opened there.")]
+    [InlineData("ar", "الإشعارات الفورية تعمل على هذا الجهاز.", "لن تصل إليه الإشعارات حتى يُفتح Hasana عليه من جديد.")]
+    public void An_expired_device_is_still_on_and_listed(string code, string on, string expired)
+    {
+        UseLanguage(code);
+        Push.Ability = PushAbility.Allowed;
+        AnswerWith(new PushSetup(KEY, true, [HERE with { IsExpired = true }, PHONE with { IsExpired = true }]));
+
+        IRenderedComponent<PushPage> page = Render<PushPage>();
+
+        Assert.Equal(on, page.Find("#push-here [role=status]").TextContent);
+        Assert.Equal(2, page.FindAll("#push-device-list li").Count);
+        Assert.DoesNotContain(expired, page.Find("#push-device-7").TextContent, StringComparison.Ordinal);
+        Assert.Contains(expired, page.Find("#push-device-8").TextContent, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Two_devices_alike_last_used_at_once_are_told_apart(string code)
+    {
+        UseLanguage(code);
+        Push.Ability = PushAbility.Allowed;
+        AnswerWith(new PushSetup(KEY, false, [PHONE, PHONE with { Id = 9 }]));
+
+        IRenderedComponent<PushPage> page = Render<PushPage>();
+
+        Assert.Equal(2, page.FindAll("#push-device-list .font-medium").Select(name => name.TextContent).Distinct().Count());
+        Assert.NotEqual(page.Find("#remove-push-device-8").GetAttribute("aria-label"), page.Find("#remove-push-device-9").GetAttribute("aria-label"));
     }
 
     [Fact]

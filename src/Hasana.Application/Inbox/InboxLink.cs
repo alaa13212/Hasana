@@ -11,9 +11,9 @@ public static class InboxLink
 
     public const string ITEM_QUERY = "item";
 
-    /// <summary>The name of the view of every queue at once.</summary>
-    public const string ALL_VIEW = "all";
+    /// <summary>The address of a view of the Inbox.</summary>
+    public static string PathOf(InboxView view) => $"{ROUTE}?{VIEW_QUERY}={view.ToString().ToLowerInvariant()}";
 
-    /// <summary>The address that opens the item with <paramref name="itemId" /> among every queue's.</summary>
-    public static string PathOf(long itemId) => $"{ROUTE}?{VIEW_QUERY}={ALL_VIEW}&{ITEM_QUERY}={itemId.ToInvariantString()}";
+    /// <summary>The address of a view of the Inbox with what the item <paramref name="itemId" /> is about open.</summary>
+    public static string PathOf(InboxView view, long itemId) => $"{PathOf(view)}&{ITEM_QUERY}={itemId.ToInvariantString()}";
 }

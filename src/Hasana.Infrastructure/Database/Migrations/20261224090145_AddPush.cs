@@ -60,7 +60,6 @@ internal partial class AddPush : Migration
                 secret = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                 browser = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                 system = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                turned_on_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 last_used_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
             constraints: table =>
@@ -80,8 +79,7 @@ internal partial class AddPush : Migration
             {
                 id = table.Column<int>(type: "integer", nullable: false),
                 public_key = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                encrypted_private_key = table.Column<string>(type: "text", nullable: false),
-                contact = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true)
+                encrypted_private_key = table.Column<string>(type: "text", nullable: false)
             },
             constraints: table =>
             {

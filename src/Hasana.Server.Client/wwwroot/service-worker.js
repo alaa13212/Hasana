@@ -1,7 +1,7 @@
 /** Shows the push messages Hasana sends to this device and opens what they are about; it keeps nothing for use offline. */
 
 /** How long an open page has to say it goes to the address itself. */
-const ANSWER_MS = 1000;
+const ANSWER_MS = 500;
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -27,15 +27,21 @@ self.addEventListener("notificationclick", event => {
     event.waitUntil(open(new URL(event.notification.data.url, self.registration.scope).href));
 });
 
-/** Goes to the address in the Hasana page used last, else in a new one. */
+/** Goes to the address in the Hasana page used last, else in a new one; a tap allows one focus or one new page, not both. */
 async function open(url) {
     const [page] = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     if (!page)
         return self.clients.openWindow(url);
 
+    const controlled = await self.clients.matchAll({ type: "window" });
+    const canNavigate = controlled.some(client => client.id === page.id);
+    const taken = await isTaken(page, url);
+    if (!taken && !canNavigate)
+        return self.clients.openWindow(url);
+
     await page.focus().catch(() => null);
-    if (!await isTaken(page, url))
-        await page.navigate(url).catch(() => self.clients.openWindow(url));
+    if (!taken)
+        await page.navigate(url);
 }
 
 /** Whether the page answers that it goes to the address without loading anew. */

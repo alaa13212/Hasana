@@ -35,8 +35,6 @@ public sealed class PushDevice
 
     public PushSystem System { get; set; }
 
-    public DateTimeOffset TurnedOnAt { get; set; }
-
     /// <summary>When Hasana was last opened on the device.</summary>
     public DateTimeOffset LastUsedAt { get; set; }
 

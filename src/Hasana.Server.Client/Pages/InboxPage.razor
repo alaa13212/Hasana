@@ -50,7 +50,7 @@
                             @foreach (InboxView view in FEED_VIEWS)
                             {
                                 int newCount = NewIn(view);
-                                <a @key="view" id="@($"inbox-{view}")" class="@($"picker-option {(view == Shown ? "is-current" : null)}")" href="@PathOf(view)"
+                                <a @key="view" id="@($"inbox-{view}")" class="@($"picker-option {(view == Shown ? "is-current" : null)}")" href="@InboxLink.PathOf(view)"
                                    aria-current="@(view == Shown ? "page" : null)" @onclick="() => _isQueueMenuOpen = false">
                                     <span class="flex-1">@Localizer.Name(view)</span>
                                     @if (newCount > 0)
@@ -64,8 +64,8 @@
                     else if (Shown is InboxView.Archived or InboxView.Snoozed)
                     {
                         <SegmentedTabs Id="put-away-views">
-                            <SegmentedTab Id="inbox-Archived-list" IsActive="Shown == InboxView.Archived" Href="@PathOf(InboxView.Archived)">@Localizer["ArchivedItems"]</SegmentedTab>
-                            <SegmentedTab Id="inbox-Snoozed" IsActive="Shown == InboxView.Snoozed" Href="@PathOf(InboxView.Snoozed)">@Localizer["SnoozedItems"]</SegmentedTab>
+                            <SegmentedTab Id="inbox-Archived-list" IsActive="Shown == InboxView.Archived" Href="@InboxLink.PathOf(InboxView.Archived)">@Localizer["ArchivedItems"]</SegmentedTab>
+                            <SegmentedTab Id="inbox-Snoozed" IsActive="Shown == InboxView.Snoozed" Href="@InboxLink.PathOf(InboxView.Snoozed)">@Localizer["SnoozedItems"]</SegmentedTab>
                         </SegmentedTabs>
                     }
                 </div>
@@ -100,7 +100,7 @@
                             <ActorAvatar Actor="item.Actor" IsSmall="true"/>
                         }
                         <div class="inbox-words">
-                            <a id="@LinkIdOf(item.Id)" class="row-link inbox-sentence" href="@PathOf(Shown, item.Id)" title="@item.Text" aria-current="@(item.Id == Item ? "true" : null)"><InboxSentence Item="item"/></a>
+                            <a id="@LinkIdOf(item.Id)" class="row-link inbox-sentence" href="@InboxLink.PathOf(Shown, item.Id)" title="@item.Text" aria-current="@(item.Id == Item ? "true" : null)"><InboxSentence Item="item"/></a>
                             @if (!string.IsNullOrEmpty(item.Asked))
                             {
                                 <p class="item-asked text-muted" dir="auto" title="@item.Asked">@item.Asked</p>
@@ -175,6 +175,9 @@
     private const string TASK_QUERY = "task";
     private const string NEXT_ID = "next-item";
 
+    /// <summary>How many times the Inbox is read again to find an item.</summary>
+    private const int MAX_READS_TO_OPEN = 2;
+
     private static readonly InboxView[] FEED_VIEWS =
         [InboxView.All, InboxView.AssignedToMe, InboxView.ReviewsForMe, InboxView.TeamIntake, InboxView.WaitingOnOthers, InboxView.Activity];
 
@@ -185,6 +188,9 @@
 
     /// <summary>The view whose items show; null until they are read.</summary>
     private InboxView? _itemsView;
+
+    /// <summary>The item the address named when the items shown were read; null for none.</summary>
+    private long? _itemsReadFor;
     private long? _openItemId;
     private long? _openTaskId;
     private long? _openProjectId;
@@ -225,7 +231,7 @@
 
     /// <summary>The items listed, as Shortcuts act on them.</summary>
     private List<ShortcutTarget> Rows => _items!
-        .Select(item => new ShortcutTarget(ItemElementId(item), item.Id, () => InvokeAsync(() => Navigation.NavigateTo(PathOf(Shown, item.Id)))) { IsOpen = item.Id == Item, IsOpenedBeside = item.TaskId is not null })
+        .Select(item => new ShortcutTarget(ItemElementId(item), item.Id, () => InvokeAsync(() => Navigation.NavigateTo(InboxLink.PathOf(Shown, item.Id)))) { IsOpen = item.Id == Item, IsOpenedBeside = item.TaskId is not null })
         .ToList();
 
     /// <summary>What the address opens, by its id in <see cref="StepIds" />; null for none.</summary>
@@ -245,6 +251,9 @@
     private bool IsOpenedSettled => Shown == InboxView.Intake
         ? IntakeTask is { } taskId && !StepIds.Contains(taskId)
         : _items!.FirstOrDefault(item => item.Id == Item) is { Standing.IsSettled: true };
+
+    /// <summary>Whether the address names an item that is not listed and that the list was not read for.</summary>
+    private bool IsReadOwed => Item is { } asked && _itemsReadFor != asked && _items!.All(item => item.Id != asked);
 
     private string StepFocusId => NextId is null ? TaskPane.CLOSE_ID : NEXT_ID;
 
@@ -269,14 +278,8 @@
         _ => Localizer["NoInboxItems"],
     };
 
-    /// <summary>The address of a view of the Inbox.</summary>
-    public static string PathOf(InboxView view) => $"{ROUTE}?{InboxLink.VIEW_QUERY}={view.ToString().ToLowerInvariant()}";
-
-    /// <summary>The address of a view of the Inbox with the task of the item <paramref name="itemId" /> open beside it.</summary>
-    public static string PathOf(InboxView view, long itemId) => $"{PathOf(view)}&{InboxLink.ITEM_QUERY}={itemId}";
-
     /// <summary>The address of the Intake view with a task open beside it.</summary>
-    public static string IntakeTaskPath(long taskId) => $"{PathOf(InboxView.Intake)}&{TASK_QUERY}={taskId}";
+    public static string IntakeTaskPath(long taskId) => $"{InboxLink.PathOf(InboxView.Intake)}&{TASK_QUERY}={taskId}";
 
     /// <summary>The queue a view shows; null for every queue at once, the Intakes, or a view of items put away.</summary>
     public static InboxQueue? QueueOf(InboxView view) => view switch
@@ -361,6 +364,7 @@
             _listedAsNew.Clear();
         }
 
+        long? asked = Item;
         Task<IReadOnlyList<InboxQueueSummary>> queues = Inbox.GetQueuesAsync(cancellationToken);
         Task<IReadOnlyList<IntakeGroup>?> intake = IntakeService.GetTriagedAsync(Teams, cancellationToken);
         await Task.WhenAll(queues, intake);
@@ -375,6 +379,7 @@
             _ => NewFirst(await Inbox.GetItemsAsync(Queue!.Value, cancellationToken)),
         };
         _itemsView = _listedView;
+        _itemsReadFor = asked;
     }
 
     /// <summary>Every queue's items in one feed.</summary>
@@ -394,12 +399,12 @@
         return items.DistinctBy(item => item.Id).OrderByDescending(item => _listedAsNew.Contains(item.Id)).ThenByDescending(item => item.At).ToList();
     }
 
-    protected override string AddressOf(SavedViewSettings settings) => PathOf(settings.Queue is { } queue ? ViewOf(queue) : InboxView.All);
+    protected override string AddressOf(SavedViewSettings settings) => InboxLink.PathOf(settings.Queue is { } queue ? ViewOf(queue) : InboxView.All);
 
     private static string LinkIdOf(long itemId) => $"inbox-open-{itemId}";
 
     /// <summary>The address that opens what <see cref="StepIds" /> names by <paramref name="id" />.</summary>
-    private string StepPath(long id) => Shown == InboxView.Intake ? IntakeTaskPath(id) : PathOf(Shown, id);
+    private string StepPath(long id) => Shown == InboxView.Intake ? IntakeTaskPath(id) : InboxLink.PathOf(Shown, id);
 
     /// <summary>Keeps the order the open item was opened in, and focus in the pane when it was reached from the item before.</summary>
     private void FollowOpening()
@@ -437,10 +442,17 @@
     private string GroupOf(InboxItemView item, WorkingCalendar calendar) =>
         _listedAsNew.Contains(item.Id) ? Localizer["New"] : Localizer.DayHeading(calendar.DayOf(item.At), calendar);
 
-    /// <summary>Opens the task of the item the address names beside the list and marks the item seen; an item that is not listed opens nothing.</summary>
+    /// <summary>Opens the task of the item the address names beside the list and marks the item seen, reading the Inbox again for one that is not listed; one not listed then opens nothing.</summary>
     private async Task OpenAsync()
     {
-        _openItemId = Item;
+        long? asked = Item;
+        _openItemId = asked;
+        for (int read = 0; read < MAX_READS_TO_OPEN && IsReadOwed; read++)
+            await ReloadAsync();
+
+        if (Item != asked)
+            return;
+
         InboxItemView? opened = _items!.FirstOrDefault(item => item.Id == Item);
         _openTaskId = opened?.TaskId;
         _openProjectId = opened?.ProjectId;
@@ -470,7 +482,7 @@
             _toFocus = Shown == InboxView.Intake ? IntakeTriage.LinkIdOf(id) : LinkIdOf(id);
 
         _openTaskId = null;
-        Navigation.NavigateTo(PathOf(Shown));
+        Navigation.NavigateTo(InboxLink.PathOf(Shown));
     }
 
     /// <summary>Marks the queue shown seen, or every queue with something new when all show.</summary>

@@ -64,6 +64,8 @@ Each person can have Hasana send the notices of their Inbox to a phone or a comp
   Hasana sends to no other host. For a browser that uses another service, add its host to `Hasana__Push__Hosts`, with commas between several; `*.` at the start stands for every name below it.
 - **The key pair.** Hasana makes its own the first time someone opens Hasana, and keeps it in the database encrypted with `Hasana__SecretKey`. There is nothing to create, but [keep both](backups.md): a device takes messages only from the key pair it was turned on with.
 
+Set `Hasana__PublicUrl` as well, on the worker containers too: each message tells the push service whom to contact about it, which is that address (without it, `Hasana__Email__PublicUrl`). Hasana reads it as it sends, so setting it later needs nothing turned on again. While neither is an `https` address, messages name the Hasana project's page, `https://github.com/alaa13212/Hasana`, instead.
+
 When a push service cannot be reached, Hasana retries a message for up to an hour and then drops it; the notice stays in the Inbox.
 
 ## Upgrade

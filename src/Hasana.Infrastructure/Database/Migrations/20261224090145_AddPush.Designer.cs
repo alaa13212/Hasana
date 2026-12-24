@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261224082259_AddPush")]
+[Migration("20261224090145_AddPush")]
 partial class AddPush
 {
     /// <inheritdoc />
@@ -4065,10 +4065,6 @@ partial class AddPush
                     .HasColumnType("character varying(20)")
                     .HasColumnName("system");
 
-                b.Property<DateTimeOffset>("TurnedOnAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("turned_on_at");
-
                 b.HasKey("Id")
                     .HasName("pk_push_devices");
 
@@ -4091,11 +4087,6 @@ partial class AddPush
                 b.Property<int>("Id")
                     .HasColumnType("integer")
                     .HasColumnName("id");
-
-                b.Property<string>("Contact")
-                    .HasMaxLength(500)
-                    .HasColumnType("character varying(500)")
-                    .HasColumnName("contact");
 
                 b.Property<string>("EncryptedPrivateKey")
                     .IsConcurrencyToken()

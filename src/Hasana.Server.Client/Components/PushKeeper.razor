@@ -1,10 +1,12 @@
 @using Hasana.Application.Push
 @using Hasana.Application.Refusals
+@using Hasana.RemoteService
 @using Hasana.Server.Client.Browser
 @implements IAsyncDisposable
 @inject IPushDeviceService Devices
 @inject IBrowserPush Push
 @inject NavigationManager Navigation
+@inject ILogger<PushKeeper> Logger
 
 @code {
     private IAsyncDisposable? _watch;
@@ -29,10 +31,23 @@
 
         _watch = watch;
         if (await Push.ReadAbilityAsync() == PushAbility.Allowed)
-            await RenewAsync();
+            await TryRenewAsync();
     }
 
     private Task OpenAsync(string address) => InvokeAsync(() => Navigation.NavigateTo(address));
+
+    /// <summary>Renews the registration, leaving it as it is when Hasana cannot be asked.</summary>
+    private async Task TryRenewAsync()
+    {
+        try
+        {
+            await RenewAsync();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException or RefusedException)
+        {
+            Logger.LogWarning(exception, "Push: renewing this browser's registration failed.");
+        }
+    }
 
     /// <summary>Hands Hasana the browser's registration, made afresh when it expired, and drops one Hasana does not have the person's push on for.</summary>
     private async Task RenewAsync()

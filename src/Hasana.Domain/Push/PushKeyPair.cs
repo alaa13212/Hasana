@@ -9,9 +9,6 @@ public sealed class PushKeyPair
     /// <summary>The id of the one row.</summary>
     public const int ID = 1;
 
-    /// <summary>The longest address of Hasana kept.</summary>
-    public const int MAX_CONTACT_LENGTH = 500;
-
     [DatabaseGenerated(DatabaseGeneratedOption.None)]
     public int Id { get; set; } = ID;
 
@@ -21,7 +18,4 @@ public sealed class PushKeyPair
     /// <summary>The private key as Base64URL text, encrypted at rest.</summary>
     [ConcurrencyCheck]
     public string EncryptedPrivateKey { get; set; } = string.Empty;
-
-    /// <summary>The https address of Hasana that push services are told; null while Hasana was only opened over plain HTTP.</summary>
-    [StringLength(MAX_CONTACT_LENGTH)] public string? Contact { get; set; }
 }

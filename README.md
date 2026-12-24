@@ -32,7 +32,7 @@ Install configuration is set in the environment:
 | `Hasana__Email__SmtpUsername`, `Hasana__Email__SmtpPassword` | none | The SMTP sign-in, when the server needs one. |
 | `Hasana__Email__From` | none | The address emails come from; needed with an SMTP host. |
 | `Hasana__Email__PublicUrl` | none | The address people open Hasana at, such as `https://hasana.example.com/`, which links in emails start with; needed with an SMTP host. |
-| `Hasana__PublicUrl` | `Hasana__Email__PublicUrl`, else the address of each request | The address people and agents open Hasana at, such as `https://hasana.example.com`. Agents' tokens are bound to it. Set it behind a reverse proxy that terminates TLS, where requests would otherwise read as `http`. |
+| `Hasana__PublicUrl` | `Hasana__Email__PublicUrl`, else the address of each request | The address people and agents open Hasana at, such as `https://hasana.example.com`. Agents' tokens are bound to it, and push messages name it to the push services. Set it behind a reverse proxy that terminates TLS, where requests would otherwise read as `http`. |
 | `Hasana__SecretKey` | none | At least 32 random characters, such as the output of `openssl rand -base64 32`. It encrypts organisation secrets such as the sign-in provider's client secret, and the key pair that signs push messages, so a sign-in provider can be connected and push turned on only once it is set. Keep it with your database backups: without it, a stored secret cannot be read. |
 | `Hasana__Push__Hosts` | none | Hosts of further push services Hasana may send push messages to, separated by commas, such as `push.example.com, *.push.example.org`; those of Chrome, Edge, Firefox and Safari are always allowed. See [Push messages](docs/install.md#push-messages). |
 

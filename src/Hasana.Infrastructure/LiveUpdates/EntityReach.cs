@@ -55,7 +55,7 @@ internal static class EntityReach
         On<Section>((section, reach) => reach.Add(LiveItemKind.Project, section.ProjectId)),
         On<Rule>((rule, reach) => reach.Add(LiveItemKind.Project, rule.ProjectId)),
         On<StatusUpdate>(AddStatusUpdate),
-        On<StatusUpdateComment>(AddStatusUpdateComment),
+        OnChange<StatusUpdateComment>(AddStatusUpdateComment),
         On<Portfolio>((portfolio, reach) => AddPortfolioAccess(portfolio.Id, reach)),
         On<PortfolioMember>((member, reach) => AddPortfolioAccess(member.PortfolioId, reach)),
         On<PortfolioField>((field, reach) => reach.Add(LiveItemKind.Portfolio, field.PortfolioId)),
@@ -217,8 +217,12 @@ internal static class EntityReach
         reach.ListedProjectIds.Add(update.ProjectId);
     }
 
-    private static void AddStatusUpdateComment(StatusUpdateComment comment, SaveReach reach)
+    private static void AddStatusUpdateComment(PendingChange change, SaveReach reach)
     {
+        StatusUpdateComment comment = (StatusUpdateComment)change.Entity;
+        if (change.HasChanged(nameof(StatusUpdateComment.DeletedAt)))
+            reach.HiddenOrShownCommentIds.Add(comment.Id);
+
         if (comment.StatusUpdate is { } update)
             reach.Add(LiveItemKind.Project, update.ProjectId);
     }

@@ -1,6 +1,5 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
-using Hasana.Application.Agents;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Push;
 using Hasana.Infrastructure.Database;
@@ -11,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Push;
 
-internal sealed class PushKeys(HasanaDbContext db, IOrganisationSecrets secrets, IHasanaAddress address, ILogger<PushKeys> logger) : IPushKeys
+internal sealed class PushKeys(HasanaDbContext db, IOrganisationSecrets secrets, ILogger<PushKeys> logger) : IPushKeys
 {
     public async Task<string?> ReadPublicKeyAsync(CancellationToken cancellationToken)
     {
@@ -27,17 +26,10 @@ internal sealed class PushKeys(HasanaDbContext db, IOrganisationSecrets secrets,
         return publicKey;
     }
 
-    public async Task KeepContactAsync(CancellationToken cancellationToken)
-    {
-        string root = address.Root;
-        if (root.Length <= PushKeyPair.MAX_CONTACT_LENGTH && root.StartsWith($"{Uri.UriSchemeHttps}://", StringComparison.OrdinalIgnoreCase))
-            await db.PushKeyPairs.Where(pair => pair.Contact != root).ExecuteUpdateAsync(set => set.SetProperty(pair => pair.Contact, root), cancellationToken);
-    }
-
     public async Task<PushSigningKeys?> FindSigningKeysAsync(CancellationToken cancellationToken)
     {
         PushKeyPair? pair = await db.PushKeyPairs.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-        return pair is not null && TryDecrypt(pair) is { } privateKey ? new PushSigningKeys(pair.PublicKey, privateKey, pair.Contact) : null;
+        return pair is not null && TryDecrypt(pair) is { } privateKey ? new PushSigningKeys(pair.PublicKey, privateKey) : null;
     }
 
     /// <summary>Saves a new pair in place of <paramref name="replaced" />, if any; null when the install has no secret key.</summary>

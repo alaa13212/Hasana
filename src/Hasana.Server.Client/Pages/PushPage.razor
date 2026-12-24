@@ -4,8 +4,10 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Formatting
 @inject IPushDeviceService Devices
 @inject IBrowserPush Push
+@inject IFormatter Formatter
 @inject IStringLocalizer<Strings> Localizer
 
 <SettingsLayout Heading="@Localizer["PushMessages"]" Intro="@Localizer["PushIntro"]">
@@ -24,12 +26,7 @@
             }
             else if (_ability == PushAbility.NeedsHomeScreen)
             {
-                <p>@Localizer["PushNeedsHomeScreen"]</p>
-                <ol id="push-steps" class="push-steps">
-                    <li>@Localizer["PushHomeScreenShare"]</li>
-                    <li>@Localizer["PushHomeScreenAdd"]</li>
-                    <li>@Localizer["PushHomeScreenOpen"]</li>
-                </ol>
+                <PushHomeScreenSteps/>
             }
             else if (_ability is PushAbility.Unsupported or PushAbility.Blocked)
             {
@@ -63,8 +60,12 @@
                             }
                         </p>
                         <p class="text-muted text-sm">@Localizer["PushDeviceLastUsed"] <RelativeTime At="device.LastUsedAt"/></p>
+                        @if (device is { IsExpired: true, IsHere: false })
+                        {
+                            <p class="text-muted text-sm">@Localizer["PushDeviceExpired"]</p>
+                        }
                     </div>
-                    <ActionButton Id="@($"remove-push-device-{device.Id}")" Class="btn-ghost btn-sm text-error" Text="@Localizer["Remove"]" AriaLabel="@Localizer["PushDeviceRemove", NameOf(device).Isolated()]" OnClick="() => RemoveAsync(device)"/>
+                    <ActionButton Id="@($"remove-push-device-{device.Id}")" Class="btn-ghost btn-sm text-error" Text="@Localizer["Remove"]" AriaLabel="@Localizer["PushDeviceRemove", NameOf(device).Isolated(), Formatter.BrowserTime(device.LastUsedAt)]" OnClick="() => RemoveAsync(device)"/>
                 </ItemTemplate>
             </ItemList>
         </PageSection>
@@ -86,7 +87,14 @@
         _setup = await Devices.GetAsync(cancellationToken);
     }
 
-    private string NameOf(PushDeviceView device) => Localizer["PushDeviceName", Localizer.Name(device.Browser), Localizer.Name(device.System)];
+    /// <summary>The browser and system of <paramref name="device" />, numbered in the order push was turned on when the person has several alike.</summary>
+    private string NameOf(PushDeviceView device)
+    {
+        List<long> alike = _setup!.Devices.Where(other => (other.Browser, other.System) == (device.Browser, device.System)).Select(other => other.Id).Order().ToList();
+        return alike.Count == 1
+            ? Localizer["PushDeviceName", Localizer.Name(device.Browser), Localizer.Name(device.System)]
+            : Localizer["PushDeviceNumbered", Localizer.Name(device.Browser), Localizer.Name(device.System), alike.IndexOf(device.Id) + 1];
+    }
 
     private Task RemoveAsync(PushDeviceView device) => ActAsync(async () =>
     {

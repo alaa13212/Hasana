@@ -387,6 +387,7 @@ public static class ServiceCollectionExtensions
     private static void AddPush(IServiceCollection services, IConfiguration configuration)
     {
         services.TryAddScoped<ICurrentBrowser, NoBrowser>();
+        services.AddSingleton<IConfiguredAddress, ConfiguredAddress>();
         services.AddSingleton(PushHosts.Read(configuration));
         services.AddHttpClient(PushSender.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
         services.AddScoped<IPushKeys, PushKeys>();

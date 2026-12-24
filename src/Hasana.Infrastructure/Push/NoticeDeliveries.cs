@@ -33,11 +33,8 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, IPushMessages message
 
         PushDevice? device = await db.PushDevices.AsNoTracking().SingleOrDefaultAsync(target => target.Id == delivery.PushDeviceId && target.Address != null, cancellationToken);
         PushOutcome outcome = device is null ? new PushOutcome(PushResult.Refused) : await TrySendAsync(delivery, device, cancellationToken);
-        if (outcome.Result == PushResult.Trouble && delivery.TryPostpone(clock.GetUtcNow(), outcome.RetryAfter))
-        {
-            await PostponeAsync(delivery, outcome, cancellationToken);
+        if (outcome.Result == PushResult.Trouble && await TryPostponeAsync(delivery, outcome, cancellationToken))
             return;
-        }
 
         if (outcome.Result == PushResult.Gone)
             await ForgetAddressAsync(device!, cancellationToken);
@@ -55,22 +52,35 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, IPushMessages message
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogError(exception, "Notice delivery {DeliveryId} failed", delivery.Id);
-            return new PushOutcome(PushResult.Trouble);
+            return new PushOutcome(PushResult.Trouble, Reason: exception.Message);
         }
     }
 
-    /// <summary>Saves when <paramref name="delivery" /> is next tried, and keeps the device's others waiting as long when its push service asked for a pause.</summary>
-    private async Task PostponeAsync(NoticeDelivery delivery, PushOutcome outcome, CancellationToken cancellationToken)
+    /// <summary>
+    ///     Saves when <paramref name="delivery" /> is next tried, false when no try is left, and keeps the device's others waiting as long when its push service
+    ///     asked for a pause.
+    /// </summary>
+    private async Task<bool> TryPostponeAsync(NoticeDelivery delivery, PushOutcome outcome, CancellationToken cancellationToken)
     {
+        bool hasTryLeft = delivery.TryPostpone(clock.GetUtcNow(), outcome.RetryAfter);
+        if (outcome.RetryAfter is not null)
+        {
+            await db.NoticeDeliveries.Where(waiting => waiting.PushDeviceId == delivery.PushDeviceId && waiting.DueAt < delivery.DueAt)
+                .ExecuteUpdateAsync(set => set.SetProperty(waiting => waiting.DueAt, delivery.DueAt), cancellationToken);
+        }
+
+        if (!hasTryLeft)
+        {
+            logger.LogWarning("Notice delivery {DeliveryId} to Push device {DeviceId} dropped after {Failures} failures since {FailingSince:O}. Reason={Reason}",
+                delivery.Id, delivery.PushDeviceId, delivery.Failures, delivery.FailingSince, outcome.Reason);
+            return false;
+        }
+
         await db.NoticeDeliveries.Where(waiting => waiting.Id == delivery.Id).ExecuteUpdateAsync(set => set
             .SetProperty(waiting => waiting.DueAt, delivery.DueAt)
             .SetProperty(waiting => waiting.Failures, delivery.Failures)
             .SetProperty(waiting => waiting.FailingSince, delivery.FailingSince), cancellationToken);
-        if (outcome.RetryAfter is null)
-            return;
-
-        await db.NoticeDeliveries.Where(waiting => waiting.PushDeviceId == delivery.PushDeviceId && waiting.DueAt < delivery.DueAt)
-            .ExecuteUpdateAsync(set => set.SetProperty(waiting => waiting.DueAt, delivery.DueAt), cancellationToken);
+        return true;
     }
 
     /// <summary>Drops the address its push service no longer knows, unless the device gave another meanwhile.</summary>

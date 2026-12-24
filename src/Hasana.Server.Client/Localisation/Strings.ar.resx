@@ -8376,6 +8376,9 @@
   <data name="PushDeviceName" xml:space="preserve">
     <value>{0} على {1}</value>
   </data>
+  <data name="PushDeviceNumbered" xml:space="preserve">
+    <value>{0} على {1} ({2})</value>
+  </data>
   <data name="PushDeviceHere" xml:space="preserve">
     <value>هذا الجهاز</value>
   </data>
@@ -8383,7 +8386,10 @@
     <value>آخر استخدام</value>
   </data>
   <data name="PushDeviceRemove" xml:space="preserve">
-    <value>إزالة {0}</value>
+    <value>إزالة {0}، آخر استخدام {1}</value>
+  </data>
+  <data name="PushDeviceExpired" xml:space="preserve">
+    <value>لن تصل إليه الإشعارات حتى يُفتح Hasana عليه من جديد.</value>
   </data>
   <data name="PushBrowserOther" xml:space="preserve">
     <value>متصفح</value>

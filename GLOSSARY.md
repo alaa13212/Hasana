@@ -567,7 +567,7 @@ What Hasana tells people when something happens that concerns them, such as bein
 _Avoid_: Notification, alert
 
 **Notice channel**:
-A way a notice leaves Hasana for its recipient besides the Inbox: Slack or push. Each person chooses, for each Inbox queue and for Mentions apart from the rest of Activity, what each channel sends, except that Appreciations stay in the Inbox; a workspace admin may turn a channel off for everyone. A notice waits a minute, or until the Reminder hour, and is not sent if its Inbox item was seen, archived or snoozed by then; notices that form an Inbox group, or tell of Due dates one change moved on many tasks, go as one message, once a minute passes without another or after 5 minutes at most, which gives their count and names no task.
+A way a notice leaves Hasana for its recipient besides the Inbox: Slack or push. Each person chooses, for each Inbox queue and for Mentions apart from the rest of Activity, what each channel sends, except that Appreciations stay in the Inbox; a workspace admin may turn a channel off for everyone. A notice waits a minute, or until the Reminder hour, and is not sent if its Inbox item was seen, archived or snoozed by then or what it asks no longer waits; notices that form an Inbox group, or tell of Due dates one change moved on many tasks, go as one message, once a minute passes without another or after 5 minutes at most, which gives their count and names no task.
 _Avoid_: Integration, notification settings
 
 **Slack link**:

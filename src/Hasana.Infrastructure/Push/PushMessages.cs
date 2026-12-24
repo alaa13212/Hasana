@@ -17,7 +17,7 @@ internal sealed class PushMessages(HasanaDbContext db, IChangeActor actor, IVisi
 {
     private const int EXCERPT_LENGTH = 150;
 
-    /// <summary>The most characters of a title, which keep a message within what push services take.</summary>
+    /// <summary>The most characters of a title.</summary>
     private const int MAX_TITLE_LENGTH = 500;
 
     public async Task<PushMessage?> TryComposeAsync(long itemId, CancellationToken cancellationToken)
@@ -32,11 +32,11 @@ internal sealed class PushMessages(HasanaDbContext db, IChangeActor actor, IVisi
         actor.RecordAs(item.RecipientId);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         InboxItemView? view = (await items.ReadAsync(scope, items.ReadableBy(scope).Where(candidate => candidate.Id == itemId), cancellationToken)).SingleOrDefault();
-        if (view is null)
+        if (view is null or { Standing.IsSettled: true })
             return null;
 
         Language language = item.Recipient.Language;
-        return new PushMessage(view.Text.CutTo(MAX_TITLE_LENGTH), await ExcerptOfAsync(item, cancellationToken), InboxLink.PathOf(itemId), language.Code, language.HtmlDirection, $"inbox-{itemId.ToInvariantString()}");
+        return new PushMessage(view.Text.CutTo(MAX_TITLE_LENGTH), await ExcerptOfAsync(item, cancellationToken), InboxLink.PathOf(InboxView.All, itemId), language.Code, language.HtmlDirection, $"inbox-{itemId.ToInvariantString()}");
     }
 
     /// <summary>The start of the comment, the verdict's note or the question behind <paramref name="item" />; empty for none.</summary>

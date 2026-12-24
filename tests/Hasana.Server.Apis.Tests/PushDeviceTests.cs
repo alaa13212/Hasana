@@ -1,4 +1,5 @@
 using System.Net;
+using Hasana.Application.People;
 using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
@@ -8,11 +9,13 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Push;
 using Hasana.Infrastructure.Secrets;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
 public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
 {
+    private const int RACES = 5;
     private const string ANDROID_CHROME = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
     private const string MAC_SAFARI = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
     private const string IPHONE_APP = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
@@ -211,6 +214,55 @@ public sealed class PushDeviceTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.NotNull(replaced);
         Assert.NotEqual(pair.PublicKey, replaced);
         Assert.Equal(replaced, (await push.GetAsync(Ct)).PublicKey);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Turning_push_on_as_the_person_is_deactivated_leaves_no_device(bool isDeactivatedFirst)
+    {
+        await using TestWorkspace workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        TestWorkspace.Member nora = await workspace.AddPersonToAsync("Nora Aziz", (await workspace.CreateTeamAsync("Ink"), TeamRole.Member));
+        IPushDeviceService push = workspace.Server.Api<IPushDeviceService>(nora.Browser);
+        await push.GetAsync(Ct);
+        await using HasanaDbContext db = workspace.OpenDatabase();
+        await using IDbContextTransaction stall = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {nora.Id} FOR NO KEY UPDATE", Ct);
+
+        Func<Task> turnOn = () => push.TurnOnAsync(_phone.Form, Ct);
+        Func<Task> deactivate = () => workspace.Server.Api<IPersonService>(workspace.Admin.Browser).DeactivateAsync(nora.Id, Ct);
+        Task<Refusal?> first = TestWorkspace.OutcomeAsync(isDeactivatedFirst ? deactivate : turnOn);
+        await workspace.WaitForBlockedAsync(1);
+        Task<Refusal?> second = TestWorkspace.OutcomeAsync(isDeactivatedFirst ? turnOn : deactivate);
+        await workspace.WaitForBlockedAsync(2);
+        await stall.CommitAsync(Ct);
+
+        Assert.Null(await first);
+        Assert.Equal(isDeactivatedFirst ? Refusal.UnknownPerson : null, await second);
+        Assert.False(await db.PushDevices.AnyAsync(device => device.PersonId == nora.Id, Ct));
+    }
+
+    [Fact]
+    public async Task Turning_push_on_twice_at_once_leaves_one_device()
+    {
+        for (int race = 0; race < RACES; race++)
+        {
+            CookieContainer browser = _workspace.Server.CreateSessionBrowser(_huda.Id);
+            await Task.WhenAll(PushOn(browser).TurnOnAsync(_phone.Form, Ct), PushOn(browser).TurnOnAsync(_phone.Form, Ct));
+
+            Assert.Single((await PushOn(_huda.Browser).GetAsync(Ct)).Devices);
+        }
+    }
+
+    [Fact]
+    public async Task Two_people_turning_push_on_in_one_browser_at_once_leave_it_on_for_one()
+    {
+        for (int race = 0; race < RACES; race++)
+        {
+            await Task.WhenAll(PushOn(_huda.Browser).TurnOnAsync(_phone.Form, Ct), PushOn(_mona.Browser).TurnOnAsync(_phone.Form, Ct));
+
+            Assert.Equal(1, (await StandingAsync(_huda.Browser)).Devices + (await StandingAsync(_mona.Browser)).Devices);
+        }
     }
 
     private IPushDeviceService PushOn(CookieContainer browser) => _workspace.Server.Api<IPushDeviceService>(browser);
