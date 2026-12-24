@@ -11,6 +11,7 @@ internal sealed class StubBrowserDragging : IBrowserDragging
     private Func<SlotDrop, Task>? _onSlotDropped;
     private Func<WidgetDrop, Task>? _onWidgetDropped;
     private TimelineGestures? _gestures;
+    private CalendarGestures? _calendar;
 
     /// <summary>How many times dragging was switched on.</summary>
     public int Enabled { get; private set; }
@@ -54,6 +55,18 @@ internal sealed class StubBrowserDragging : IBrowserDragging
         _gestures = gestures;
         return Task.FromResult<IAsyncDisposable>(new StopWatching(() => _gestures = _gestures == gestures ? null : _gestures));
     }
+
+    public Task<IAsyncDisposable> EnableCalendarAsync(ElementReference calendar, CalendarGestures gestures)
+    {
+        _calendar = gestures;
+        return Task.FromResult<IAsyncDisposable>(new StopWatching(() => _calendar = null));
+    }
+
+    /// <summary>Drags a task on a Calendar view as the browser would.</summary>
+    public Task DragOnCalendarAsync(CalendarDrag drag) => _calendar!.OnDragged(drag);
+
+    /// <summary>Turns the page of a Calendar view as the browser would while a task is held at its edge.</summary>
+    public Task TurnCalendarAsync(int count) => _calendar!.OnTurned(count);
 
     /// <summary>Drags a bar on the Timeline as the browser would.</summary>
     public Task DragOnTimelineAsync(TimelineDrag drag) => _gestures!.OnDragged(drag);

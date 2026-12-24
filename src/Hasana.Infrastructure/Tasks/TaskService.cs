@@ -144,7 +144,11 @@ internal sealed class TaskService(
         RefusalRules.Enforce(form);
         TaskItem? added = null;
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
-            added = await newTasks.AddAsync(new NewTask(form.ProjectId, form.Name.Trim(), new ActivityChange(ActivityKind.Created)) { SectionId = form.SectionId }, cancellationToken), cancellationToken);
+        {
+            added = await newTasks.AddAsync(new NewTask(form.ProjectId, form.Name.Trim(), new ActivityChange(ActivityKind.Created)) { SectionId = form.SectionId }, cancellationToken);
+            if (form.OwnDueDate is { } due)
+                await GiveToCallerAsync(added, due, cancellationToken);
+        }, cancellationToken);
         return added!.Id;
     }
 
@@ -363,6 +367,16 @@ internal sealed class TaskService(
             activity.RecordStartMoved(task, dropped);
             projectActivity.Record(task.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneMarked, task));
         }, cancellationToken);
+
+    /// <summary>Assigns <paramref name="task" />, just added to its project, to the caller, due on <paramref name="due" />.</summary>
+    private async Task GiveToCallerAsync(TaskItem task, DateOnly due, CancellationToken cancellationToken)
+    {
+        long teamId = await db.Projects.Where(project => project.Id == task.ProjectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
+        AssignmentPlacement placement = await hands.PlaceNewOnCallerAsync(teamId, cancellationToken);
+        task.AcceptDueDate(due);
+        await changes.SaveSoFarAsync(cancellationToken);
+        await hands.GiveNewAsync([new PlacedTask(task, placement)], cancellationToken);
+    }
 
     /// <summary>The attachments on the task and on its comments, as the caller, who may change the task when <paramref name="canChange" />, sees them.</summary>
     private async Task<IReadOnlyList<AttachmentView>> ReadAttachmentsAsync(long taskId, bool canChange, CancellationToken cancellationToken)

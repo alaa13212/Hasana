@@ -1,0 +1,21 @@
+@using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="timeline-carried" dir="ltr" aria-hidden="true">
+    <p dir="@Language.Current.HtmlDirection"><UserText Text="@Name"/><bdi class="timeline-carried-day">@(Dates is { } dates ? Localizer.ShortDates(dates, Calendar) : null)</bdi></p>
+</div>
+
+@code {
+    /// <summary>The name of the task the pointer carries.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The dates the task would have if it were let go now; null while it is over no day.</summary>
+    [Parameter]
+    public DateRange? Dates { get; set; }
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+}

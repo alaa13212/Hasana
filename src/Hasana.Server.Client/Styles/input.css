@@ -7545,7 +7545,7 @@
             align-items: flex-start;
         }
 
-        .timeline-main > .timeline-scroll {
+        .timeline-main > :is(.timeline-scroll, .calendar) {
             flex: 1 1 26rem;
             min-inline-size: 0;
         }
@@ -8500,6 +8500,16 @@
         overflow: clip;
     }
 
+    .calendar-names {
+        border-start-start-radius: inherit;
+        border-start-end-radius: inherit;
+    }
+
+    /* The card that adds a task on a day may reach below the last week. */
+    .calendar:not(.is-week):has(> .calendar-week > .calendar-adding) {
+        overflow: visible;
+    }
+
     .calendar-names,
     .calendar-week,
     .calendar-days {
@@ -8546,6 +8556,26 @@
         background: color-mix(in oklab, var(--color-base-content) 4%, transparent);
     }
 
+    /* The days a dragged task lands on when it is let go. */
+    .calendar-cell.is-landing {
+        background: color-mix(in oklab, var(--color-primary) 16%, transparent);
+        box-shadow: inset 0 0 0 2px var(--color-primary);
+    }
+
+    .calendar-run.is-held {
+        opacity: 0.45;
+    }
+
+    .calendar-main[data-dragging] .calendar-add {
+        visibility: hidden;
+    }
+
+    .calendar-main[data-dragging],
+    .calendar-main[data-dragging] * {
+        cursor: grabbing;
+        user-select: none;
+    }
+
     .calendar-date {
         position: relative;
         grid-row: 1;
@@ -8577,6 +8607,48 @@
     .calendar-date.is-today > .calendar-number {
         background: var(--color-primary);
         color: var(--color-primary-content);
+    }
+
+    /* A day's add button waits at the end of its line until the day is pointed at or tabbed to; a touch screen shows it always. */
+    .calendar-add {
+        position: absolute;
+        inset-block-start: 0.35rem;
+        inset-inline-end: 0.3rem;
+        background: var(--color-base-100);
+        opacity: 0;
+    }
+
+    .calendar-cell:hover + .calendar-date > .calendar-add,
+    .calendar-date:hover > .calendar-add,
+    .calendar-add:is(:focus-visible, [aria-expanded=true]) {
+        opacity: 1;
+    }
+
+    @media (hover: none) {
+        .calendar-add {
+            opacity: 1;
+        }
+    }
+
+    .calendar-adding {
+        position: absolute;
+        inset-block-start: 2.2rem;
+        inset-inline-start: calc(100% / 7 * var(--day));
+        inline-size: calc(100% / 7);
+        z-index: 3;
+    }
+
+    .calendar-add-card {
+        inline-size: 20rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+        padding: 0.6rem;
+        box-shadow: 0 4px 14px color-mix(in oklab, var(--color-base-content) 18%, transparent);
+    }
+
+    .calendar-add-card.is-at-end {
+        margin-inline-start: calc(100% - 20rem);
     }
 
     .calendar-flag {
@@ -8627,6 +8699,17 @@
         padding-inline: 0.35rem;
         border-radius: 0.3rem;
         font-size: 0.8125rem;
+    }
+
+    .calendar-task {
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+
+    @media (width >= 64rem) {
+        .calendar-week .calendar-task:not([data-timeline-fixed]) .calendar-task-open {
+            cursor: grab;
+        }
     }
 
     .calendar-task:hover {
@@ -8815,7 +8898,8 @@
     }
 
     @media (width < 40rem) {
-        .calendar {
+        .calendar-main,
+        .calendar-tools > .timeline-unscheduled-toggle {
             display: none;
         }
 

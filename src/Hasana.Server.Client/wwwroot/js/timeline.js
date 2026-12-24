@@ -1,5 +1,5 @@
-import { EDGE_PX, followPointer, LEAST_MOVE_PX, pointOf, pullOf, TOP_SCROLL_PX_PER_MS } from "./gestures.js";
-import { DRAG_THRESHOLD_PX, NARROW, TOUCH_HOLD_MS } from "./page.js";
+import { carryTo, enableDateDrags } from "./dates.js";
+import { EDGE_PX, pullOf, TOP_SCROLL_PX_PER_MS } from "./gestures.js";
 
 const CHART = ".timeline-scroll";
 const CANVAS = "[data-first-day]";
@@ -15,15 +15,10 @@ const LEAST_NAME_IN_SIGHT = 0.65;
 const LINE = "[data-line]";
 const DRAWING = ".timeline-drawing path";
 const WHOLE_BAR = "Bar";
-const FIXED = "data-timeline-fixed";
 const DRAG_CALLBACK = "OnDragged";
 const FLAG_CALLBACK = "OnFlagDragged";
 const SCHEDULED_CALLBACK = "OnScheduled";
 const LINE_DRAWN_CALLBACK = "OnLineDrawn";
-const MOVED = "Moved";
-const DROPPED = "Dropped";
-const CANCELLED = "Cancelled";
-const REFUSED = "Refused";
 /** How long a task carried in from beside the chart rests at an edge of it before the chart scrolls. */
 const EDGE_REST_MS = 400;
 
@@ -39,76 +34,18 @@ export function dayAt(canvas, clientX) {
  */
 export function enableTimeline(timeline, receiver) {
     const chart = timeline.querySelector(CHART);
-    const narrow = matchMedia(NARROW);
-    const saving = new Set();
-    let press = null;
-    let isClickSpent = false;
-
-    function start(event) {
-        if (press || !event.isPrimary || event.button !== 0)
-            return;
-
-        const gesture = drawingFrom(event) ?? barDragFrom(event) ?? flagDragFrom(event) ?? schedulingFrom(event);
-        if (!gesture)
-            return;
-
-        const stopFollowing = followPointer(event, { move, release, cancel, blur: giveUp, escape: giveUpOnEscape });
-        press = { gesture, stopFollowing, pointerId: event.pointerId, isMouse: event.pointerType === "mouse", first: pointOf(event), point: pointOf(event), isUnderWay: false, isOver: false };
-        if (gesture.isImmediate) {
-            event.preventDefault();
-            begin();
-        } else if (!press.isMouse) {
-            press.hold = setTimeout(begin, TOUCH_HOLD_MS);
-        }
-    }
-
-    function begin() {
-        press.isUnderWay = true;
-        press.gesture.begin();
-        press.frame = requestAnimationFrame(step);
-    }
-
-    function move(event) {
-        if (press.isOver)
-            return;
-
-        press.point = pointOf(event);
-        if (!press.isUnderWay) {
-            if (Math.hypot(press.point.x - press.first.x, press.point.y - press.first.y) < DRAG_THRESHOLD_PX)
-                return;
-
-            if (!press.isMouse) {
-                end();
-                return;
-            }
-
-            begin();
-        }
-
-        follow();
-    }
-
-    /** Scrolls the chart for the time since the last frame and has the gesture follow what came under the pointer. */
-    function step(now) {
-        scrollAtEdges(now - (press.steppedAt ?? now));
-        press.steppedAt = now;
-        follow();
-        if (press && !press.isOver)
-            press.frame = requestAnimationFrame(step);
-    }
-
-    function follow() {
-        if (press.gesture.element?.isConnected)
-            press.gesture.follow();
-        else
-            giveUp();
-    }
+    const drags = enableDateDrags(timeline, {
+        holder: chart,
+        receiver,
+        gestureFrom: event => drawingFrom(event) ?? barDragFrom(event) ?? flagDragFrom(event) ?? schedulingFrom(event),
+        onFrame: scrollAtEdges,
+    });
 
     /** Scrolls the chart while the pointer is held at or past an edge it moved towards, faster the further it is. */
     function scrollAtEdges(elapsed) {
-        const { point, gesture } = press;
+        const { first, point, gesture } = drags.press;
         const { left, top, right, bottom } = areaOf(chart);
-        const from = gesture.scrollsFrom ? gesture.scrollsFrom({ left, right }) : press.first;
+        const from = gesture.scrollsFrom ? gesture.scrollsFrom({ left, right }) : first;
         if (!from)
             return;
 
@@ -118,59 +55,6 @@ export function enableTimeline(timeline, receiver) {
             top: gesture.isSideways ? 0 : reach * pullOf(point.y, from.y, top, bottom),
             behavior: "instant",
         });
-    }
-
-    function release(event) {
-        const { gesture } = press;
-        if (press.isUnderWay && !press.isOver) {
-            press.point = pointOf(event);
-            follow();
-        }
-
-        const { isOver, isUnderWay } = press;
-        spendClick(isOver || gesture.hasMoved);
-        if (isUnderWay && !isOver)
-            gesture.drop();
-
-        end();
-    }
-
-    function cancel() {
-        giveUp();
-        end();
-    }
-
-    function giveUpOnEscape(event) {
-        if (!press.isUnderWay || press.isOver)
-            return;
-
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        giveUp();
-    }
-
-    function giveUp() {
-        if (!press.isOver && press.isUnderWay)
-            press.gesture.cancel();
-
-        stop();
-    }
-
-    /** Leaves the rest of the press without effect until the pointer is let go. */
-    function stop() {
-        press.isOver = true;
-        clearTimeout(press.hold);
-        cancelAnimationFrame(press.frame);
-        press.gesture.clear();
-    }
-
-    function end() {
-        stop();
-        if (chart.hasPointerCapture(press.pointerId))
-            chart.releasePointerCapture(press.pointerId);
-
-        press.stopFollowing();
-        press = null;
     }
 
     /** The drag of the dates of the bar pressed, by one of its edges or as a whole; null when the press is on no bar or on one whose dates are being saved. */
@@ -197,7 +81,7 @@ export function enableTimeline(timeline, receiver) {
     function dayDragFrom(event, drag) {
         const canvas = chart.querySelector(CANVAS);
         const fromDay = dayAt(canvas, event.clientX);
-        return dateDragOf({
+        return drags.dragOf({
             ...drag,
             unit: "days",
             place: 0,
@@ -217,7 +101,7 @@ export function enableTimeline(timeline, receiver) {
         let edge = 0;
         let atEdgeSince = 0;
 
-        return dateDragOf({
+        return drags.dragOf({
             key: id,
             find: () => task,
             kind: "Task",
@@ -227,15 +111,13 @@ export function enableTimeline(timeline, receiver) {
             distance: (from, to) => Math.hypot(to.x - from.x, to.y - from.y),
             /** Carries the task to a point of the window and gives the day there, or null off the calendar. */
             placeAt(point) {
-                const { x, y } = wholePointOf(point);
-                document.documentElement.style.setProperty("--timeline-carried-x", `${x}px`);
-                document.documentElement.style.setProperty("--timeline-carried-y", `${y}px`);
+                carryTo(point);
                 return isOverCalendar(point) ? Math.floor(dayAt(canvas, point.x)) : null;
             },
             /** Where the pointer counts as having moved to an edge from: the middle of the chart, once it has rested at that edge; null before. */
             scrollsFrom({ left, right }) {
                 const from = { x: (left + right) / 2 };
-                const now = this.hasMoved && isOverCalendar(press.point) ? Math.sign(pullOf(press.point.x, from.x, left, right)) : 0;
+                const now = this.hasMoved && isOverCalendar(drags.press.point) ? Math.sign(pullOf(drags.press.point.x, from.x, left, right)) : 0;
                 if (now !== edge) {
                     edge = now;
                     atEdgeSince = performance.now();
@@ -244,72 +126,6 @@ export function enableTimeline(timeline, receiver) {
                 return edge !== 0 && performance.now() - atEdgeSince >= EDGE_REST_MS ? from : null;
             },
         });
-    }
-
-    /**
-     * A drag of dates, of the element find gives, that tells the page of what through callback each time placeAt takes the pointer to another place in unit than the last,
-     * once it is far enough by distance; null while the screen is narrow or what has this key is being saved.
-     */
-    function dateDragOf({ key, find, kind, callback, what, unit, place, placeAt, distance, scrollsFrom }) {
-        if (narrow.matches || saving.has(key))
-            return null;
-
-        return {
-            get element() {
-                return find();
-            },
-            isSideways: true,
-            hasMoved: false,
-            scrollsFrom,
-            begin() {
-                if (!isFixed(find()))
-                    chart.dataset.dragging = kind;
-            },
-            follow() {
-                if (!this.hasMoved && distance(press.first, press.point) < LEAST_MOVE_PX)
-                    return;
-
-                const now = placeAt(press.point);
-                if (now === place)
-                    return;
-
-                place = now;
-                if (isFixed(find())) {
-                    report(REFUSED);
-                    stop();
-                    return;
-                }
-
-                if (!this.hasMoved) {
-                    this.hasMoved = true;
-                    chart.setPointerCapture(press.pointerId);
-                }
-
-                report(MOVED);
-            },
-            async drop() {
-                if (!this.hasMoved)
-                    return;
-
-                saving.add(key);
-                try {
-                    await report(DROPPED);
-                } finally {
-                    saving.delete(key);
-                }
-            },
-            cancel() {
-                if (this.hasMoved)
-                    report(CANCELLED);
-            },
-            clear() {
-                delete chart.dataset.dragging;
-            },
-        };
-
-        function report(stage) {
-            return receiver.invokeMethodAsync(callback, { ...what, stage, [unit]: place, point: wholePointOf(press.point) });
-        }
     }
 
     /** Whether a point of the window is over the chart's days, with nothing before them. */
@@ -332,18 +148,18 @@ export function enableTimeline(timeline, receiver) {
             hasMoved: true,
             begin() {
                 chart.dataset.drawing = "";
-                chart.setPointerCapture(press.pointerId);
+                chart.setPointerCapture(drags.press.pointerId);
             },
             /** Draws the line from the dot to the pointer and marks the bar under it. */
             follow() {
-                const { point } = press;
+                const { point } = drags.press;
                 const { left, top } = chart.querySelector(DRAWING).parentElement.getBoundingClientRect();
                 const box = dot.getBoundingClientRect();
                 chart.querySelector(DRAWING).setAttribute("d", `M${box.left + box.width / 2 - left} ${box.top + box.height / 2 - top} L${point.x - left} ${point.y - top}`);
                 mark(targetAt(point));
             },
             drop() {
-                const { point } = press;
+                const { point } = drags.press;
                 const onto = targetAt(point);
                 if (onto)
                     receiver.invokeMethodAsync(LINE_DRAWN_CALLBACK, { fromTaskId: Number(from.dataset.timelineTask), toTaskId: Number(onto.dataset.timelineTask), x: point.x, y: point.y });
@@ -371,30 +187,6 @@ export function enableTimeline(timeline, receiver) {
             marked?.removeAttribute("data-draw-target");
             bar?.setAttribute("data-draw-target", "");
         }
-    }
-
-    /** Keeps the click that ends a gesture from opening the task. */
-    function spendClick(isSpent) {
-        isClickSpent = isSpent;
-        setTimeout(() => isClickSpent = false);
-    }
-
-    function swallowClick(event) {
-        if (!isClickSpent)
-            return;
-
-        event.preventDefault();
-        event.stopImmediatePropagation();
-    }
-
-    /** Keeps a touch that drags from scrolling the page or opening the browser's own menu. */
-    function keepStill(event) {
-        if (press?.isUnderWay && !press.isMouse)
-            event.preventDefault();
-    }
-
-    function preventDefault(event) {
-        event.preventDefault();
     }
 
     /** Marks each row whose task lies out of sight with the side it lies on. */
@@ -426,40 +218,18 @@ export function enableTimeline(timeline, receiver) {
     changed.observe(chart, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
     chart.addEventListener("scroll", pointAwaySoon, { passive: true });
 
-    timeline.addEventListener("pointerdown", start);
-    timeline.addEventListener("dragstart", preventDefault);
-    timeline.addEventListener("contextmenu", keepStill);
-    timeline.addEventListener("touchmove", keepStill, { passive: false });
     chart.addEventListener("keydown", clickLine);
-    window.addEventListener("click", swallowClick, true);
 
     function remove() {
-        if (press)
-            end();
-
+        drags.remove();
         cancelAnimationFrame(away);
         resized.disconnect();
         changed.disconnect();
         chart.removeEventListener("scroll", pointAwaySoon);
-        timeline.removeEventListener("pointerdown", start);
-        timeline.removeEventListener("dragstart", preventDefault);
-        timeline.removeEventListener("contextmenu", keepStill);
-        timeline.removeEventListener("touchmove", keepStill);
         chart.removeEventListener("keydown", clickLine);
-        window.removeEventListener("click", swallowClick, true);
     }
 
     return { remove };
-}
-
-/** A point in whole pixels. */
-function wholePointOf({ x, y }) {
-    return { x: Math.round(x), y: Math.round(y) };
-}
-
-/** Whether what is pressed stays still, or is gone. */
-function isFixed(element) {
-    return element?.hasAttribute(FIXED) ?? true;
 }
 
 /** The part of the window where the chart shows its days, under its header and beside its grid. */

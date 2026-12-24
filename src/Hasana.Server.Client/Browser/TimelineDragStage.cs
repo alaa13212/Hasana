@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary>How far a drag on a Timeline has come.</summary>
+/// <summary>How far a drag on a Timeline or a Calendar view has come.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<TimelineDragStage>))]
 public enum TimelineDragStage
 {

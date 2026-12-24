@@ -1249,4 +1249,7 @@ public enum Refusal
 
     /// <summary>The Rule has more actions than a Rule may.</summary>
     TooManyRuleActions,
+
+    /// <summary>The task's dates are no longer the ones the caller moved it from.</summary>
+    DatesChanged,
 }

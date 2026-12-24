@@ -110,7 +110,7 @@ public sealed class TimelineDragTests(PostgresContainer postgres) : IAsyncLifeti
         await _cast.Dina.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(cape, THURSDAY), Ct);
         await _cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = cape, ProjectId = _cast.ProjectId }, Ct);
 
-        Assert.Equal(new TaskDateRights(cape, false, false, null), await RightAsync(_cast.Omar, cape));
+        Assert.Equal(new TaskDateRights(cape, false, false, null) { IsOfAnotherProject = true }, await RightAsync(_cast.Omar, cape));
     }
 
     [Fact]

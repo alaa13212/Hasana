@@ -4,7 +4,7 @@ using Hasana.Server.Client.Browser;
 
 namespace Hasana.Server.Client.Extensions;
 
-/// <summary>Where drops and arrow keys put tasks and sections, among sections as they show.</summary>
+/// <summary>Where drops, arrow keys and new tasks go, among sections as they show.</summary>
 internal static class SectionViewExtensions
 {
     /// <summary>The task shown that a drop lands before, or else the one it lands after.</summary>
@@ -41,6 +41,9 @@ internal static class SectionViewExtensions
         int place = ids.IndexOf(sectionId) + places;
         return place >= 0 && place < ids.Count;
     }
+
+    /// <summary>The first of <paramref name="sections" /> a page shows, where a task goes that is added beside them all: no section only while it holds tasks; null for none.</summary>
+    public static SectionView? FirstShown(this IEnumerable<SectionView> sections) => sections.FirstOrDefault(section => section.Id is not null || section.Tasks.Count > 0);
 
     private static List<long> NamedIds(this IEnumerable<SectionView> sections) => sections.Where(section => section.Id is not null).Select(section => section.Id!.Value).ToList();
 }

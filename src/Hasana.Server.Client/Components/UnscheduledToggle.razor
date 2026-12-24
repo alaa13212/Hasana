@@ -1,0 +1,26 @@
+@using System.Globalization
+@inject IStringLocalizer<Strings> Localizer
+
+<ActionButton Id="@($"{PanelId}-toggle")" Class="btn-ghost btn-sm timeline-unscheduled-toggle" Text="@Localizer["Unscheduled"]" OnClick="() => IsOpenChanged.InvokeAsync(!IsOpen)"
+              aria-expanded="@(IsOpen ? "true" : "false")" aria-controls="@PanelId">
+    @Localizer["Unscheduled"]
+    <span class="badge badge-sm">@Count.ToString(CultureInfo.CurrentCulture)</span>
+</ActionButton>
+
+@code {
+    /// <summary>The element id of the Unscheduled panel the button opens and closes.</summary>
+    [Parameter, EditorRequired]
+    public string PanelId { get; set; } = string.Empty;
+
+    /// <summary>How many tasks wait in the panel.</summary>
+    [Parameter, EditorRequired]
+    public int Count { get; set; }
+
+    /// <summary>Whether the panel is open.</summary>
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary>Runs with whether the panel is to be open.</summary>
+    [Parameter]
+    public EventCallback<bool> IsOpenChanged { get; set; }
+}

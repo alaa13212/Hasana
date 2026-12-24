@@ -1,5 +1,4 @@
-@inherits ActingComponentBase
-@using System.Globalization
+@inherits DroppingComponentBase
 @using Hasana.Application.Projects
 @using Hasana.Application.Sections
 @using Hasana.Application.Tasks
@@ -17,7 +16,6 @@
 @inject IProjectService Projects
 @inject IBrowserElements Elements
 @inject IBrowserDragging Dragging
-@inject ILogger<Timeline> Logger
 @inject IStringLocalizer<Strings> Localizer
 
 @if (_scale is { } scale)
@@ -31,11 +29,7 @@
         <ActionButton Id="timeline-today" Class="btn-ghost btn-sm" Text="@Localizer["Today"]" OnClick="ShowTodayAsync"/>
         @if (_unscheduled.Count > 0)
         {
-            <ActionButton Id="timeline-unscheduled-toggle" Class="btn-ghost btn-sm timeline-unscheduled-toggle" Text="@Localizer["Unscheduled"]" OnClick="() => _isUnscheduledOpen = !_isUnscheduledOpen"
-                          aria-expanded="@(_isUnscheduledOpen ? "true" : "false")" aria-controls="@UNSCHEDULED_ID">
-                @Localizer["Unscheduled"]
-                <span class="badge badge-sm">@_unscheduled.Count.ToString(CultureInfo.CurrentCulture)</span>
-            </ActionButton>
+            <UnscheduledToggle PanelId="@UNSCHEDULED_ID" Count="_unscheduled.Count" @bind-IsOpen="_isUnscheduledOpen"/>
         }
         @Tools
     </div>
@@ -97,7 +91,7 @@
             </div>
             @if (_unscheduled.Count > 0 && _isUnscheduledOpen)
             {
-                <TimelineUnscheduled Id="@UNSCHEDULED_ID" Tasks="_unscheduled" Landing="_landing" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnOpenName="OnOpenName" OnToggle="ToggleAsync"/>
+                <TimelineUnscheduled Id="@UNSCHEDULED_ID" Tasks="_unscheduled" LandingId="_landing?.Task.Row.Id" OpenTaskId="OpenTaskId" OnOpen="OnOpen" OnOpenName="OnOpenName" OnToggle="ToggleAsync"/>
             }
         </div>
         <TimelineScheduler @ref="_scheduler" Tasks="_unscheduled" Scale="scale" @bind-Landing="_landing" Save="SaveAsync" OnRefused="landing => _note?.ShowWhyStill(landing.Task, landing.At)"/>
@@ -180,7 +174,7 @@ else
     private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The section a new task goes in: the first shown; null for no section.</summary>
-    private SectionView? AddSection => Detail.Sections.FirstOrDefault(section => section.Id is not null || section.Tasks.Count > 0);
+    private SectionView? AddSection => Detail.Sections.FirstShown();
 
     protected override async Task OnParametersSetAsync()
     {
@@ -261,20 +255,8 @@ else
     /// <summary>Runs <paramref name="save" />, which saves what was dropped <paramref name="at" /> a place, saying there when it could not be saved.</summary>
     private async Task SaveAsync(Func<Task> save, TimelinePoint at)
     {
-        bool isSaved = false;
-        try
-        {
-            await ActAsync(async () =>
-            {
-                await save();
-                isSaved = true;
-            });
-        }
-        catch (Exception exception) when (!isSaved)
-        {
-            Logger.LogWarning(exception, "Timeline: saving the dates something was dropped on failed for ProjectId={ProjectId}.", Detail.Id);
+        if (!await TrySaveAsync(Detail.Id, save))
             _note?.ShowNotSaved(at);
-        }
     }
 
     /// <summary>Draws one of the project's dates on the day it is dragged to, saves it once it is dropped, and says why it stays still.</summary>

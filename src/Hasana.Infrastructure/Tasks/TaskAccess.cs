@@ -29,7 +29,8 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
         IQueryable<TaskItem> waiting = db.Tasks.Where(TaskItem.IS_IN_INTAKE);
         List<OwnedTask> owned = await open.Select(task => new OwnedTask(
             new OpenTask(task.Id, new TaskDateStanding(task.AssigneeId, false, task.IsMilestone, waiting.Any(item => item.Id == task.Id), task.DueDate != null),
-                task.AssigneeTeamId ?? task.Project.TeamId, task.AssigneeTeam != null ? task.AssigneeTeam.Name : task.ProjectId == projectId ? task.Project.Team.Name : null),
+                task.AssigneeTeamId ?? task.Project.TeamId, task.AssigneeTeam != null ? task.AssigneeTeam.Name : task.ProjectId == projectId ? task.Project.Team.Name : null,
+                projectId != null && task.ProjectId != projectId),
             task.Project.TeamId)).ToListAsync(cancellationToken);
         IReadOnlyDictionary<long, TeamRights> teamRights = await actor.RightsInEachAsync(owned.SelectMany(task => new[] { task.Task.TeamId, task.OwningTeamId }), cancellationToken);
         IReadOnlySet<long> changeable = owned.Exists(task => task.Task.Standing.IsMilestone)

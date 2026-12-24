@@ -18,6 +18,9 @@ public sealed class ChangeDatesForm
     /// <summary>The new Start date; left out, it stays unless the Due date takes it along.</summary>
     public DateUpdate? Start { get; set; }
 
+    /// <summary>The dates the caller moves the task from, which it must still have; left out, whatever it has is changed.</summary>
+    public SeenDates? Seen { get; set; }
+
     /// <summary>An optional preset reason from Organisation settings, or Other, for a change of the Due date.</summary>
     public string? ReasonPreset { get; set; }
 
