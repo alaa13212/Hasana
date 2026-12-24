@@ -80,7 +80,10 @@ else
                 </Actions>
             </PageHeading>
 
-            <RefusalAlert Refusal="Refusal"/>
+            @if (!_isDayListed)
+            {
+                <RefusalAlert Refusal="Refusal"/>
+            }
 
             @if (detail.IsArchived)
             {
@@ -129,7 +132,10 @@ else
                 </div>
             }
 
-            <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
+            @if (!_isDayListed)
+            {
+                @Guard
+            }
             @if (IsOverview)
             {
                 @if (_overview is { } overview)
@@ -151,7 +157,7 @@ else
             }
             else if (IsCalendar)
             {
-                <CalendarView Detail="detail" Span="_calendarSpan" Day="_calendarDay" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnMove="MoveCalendar" OnOpen="id => Open(id, false)" OnOpenName="id => Open(id, true)"
+                <CalendarView Detail="detail" IsFiltered="@(IsFiltered || detail.Filter != TaskFilter.All)" Messages="ListMessages" OnListOpen="isOpen => _isDayListed = isOpen" Span="_calendarSpan" Day="_calendarDay" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnMove="MoveCalendar" OnOpen="id => Open(id, false)" OnOpenName="id => Open(id, true)"
                               OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))"/>
             }
             else if (IsBoard)
@@ -195,6 +201,7 @@ else
     private TaskFilter? _filter;
     private CalendarSpan _calendarSpan;
     private DateOnly? _calendarDay;
+    private bool _isDayListed;
     private int? _windowDays;
     private int? _ownWindowDays;
     private DateOnly? _since;
@@ -245,6 +252,8 @@ else
             _calendarSpan = LayoutAddress.ReadSpan(CalendarSpanText);
             _calendarDay = CalendarDayText.TryParseIsoDate(out DateOnly day) ? day : null;
         }
+        else
+            _isDayListed = false;
 
         if (!IsTimeline)
             ForgetExpandedHere();
@@ -291,20 +300,21 @@ else
             IsSortDescending = !isByDate && IsSortDescending,
             Where = Filter,
             IsHeaderOnly = IsOverview || IsDecisions,
-            IsCalendar = layout == ViewLayout.Calendar,
+            Layout = layout,
             ShouldReadDateRights = isTimeline,
             ShouldReadDependencies = isByDate,
             ShouldReadSubtasks = isTimeline,
+            ShouldReadParentNames = layout == ViewLayout.Calendar,
             ExpandedTaskIds = _expandedHere.ToList(),
             FoldedTaskIds = _foldedHere.ToList(),
         };
     }
 
     /// <summary>The completion filter the layout shown starts with; null while the project is read.</summary>
-    private TaskFilter? OwnFilter => _detail is not { } detail ? null : IsCalendar ? Project.CalendarFilterOf(detail.Kind) : Project.DefaultFilterOf(detail.Kind);
+    private TaskFilter? OwnFilter => _detail is { } detail ? Project.DefaultFilterOf(detail.Kind, Layout) : null;
 
     /// <summary>The layout named by the address that is read from the server otherwise than the List and the Board are; null for one of those.</summary>
-    private ViewLayout? NamedByDate => LayoutAddress.Read(View) is var named and (ViewLayout.Timeline or ViewLayout.Calendar) ? named : null;
+    private ViewLayout? NamedDateLayout => LayoutAddress.Read(View) is var named and (ViewLayout.Timeline or ViewLayout.Calendar) ? named : null;
 
     /// <summary>Leaves behind the pane and filters of the project shown before this one.</summary>
     protected override void ShowAfresh()
@@ -317,6 +327,7 @@ else
         _filter = null;
         _calendarSpan = CalendarSpan.Month;
         _calendarDay = null;
+        _isDayListed = false;
         _windowDays = null;
         _ownWindowDays = null;
         _since = null;
@@ -346,7 +357,7 @@ else
         IsDoneGrouped = _isDoneGrouped,
     };
 
-    protected override object AskedBesides => (_filter, _windowDays, _since, IsOverview, IsDecisions, NamedByDate);
+    protected override object AskedBesides => (_filter, _windowDays, _since, IsOverview, IsDecisions, NamedDateLayout);
 
     protected override bool IsAddressNaming => View is not null || base.IsAddressNaming;
 
@@ -464,6 +475,15 @@ else
 
         return Task.CompletedTask;
     }
+
+    private RenderFragment Guard => @<StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>;
+
+    /// <summary>What the page says of a check in the Calendar view's list of a day, in place of saying it behind the list.</summary>
+    private RenderFragment ListMessages =>
+        @<text>
+            <RefusalAlert Refusal="Refusal"/>
+            @Guard
+        </text>;
 
     private RenderFragment FilterTools(ProjectDetail detail) => @<div class="view-tools">@FilterOf(detail)</div>;
 

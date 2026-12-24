@@ -52,7 +52,7 @@
     {
         TimelineTasks tasks = new(Detail);
         _weeks = AgendaWeek.ListOf(tasks.Dated, Calendar);
-        _unscheduled = tasks.Unscheduled.Select(task => new AgendaEntry(task, null)).ToList();
+        _unscheduled = AgendaEntry.ListOf(tasks.Unscheduled);
         _taskIdsInConflict = Detail.Dependencies.FindTaskIdsInConflict();
     }
 

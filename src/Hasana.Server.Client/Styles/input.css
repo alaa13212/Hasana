@@ -6876,7 +6876,7 @@
         border-inline-start: 1px solid var(--color-base-300);
     }
 
-    :is(.calendar-cell, .calendar-day-name).is-off {
+    :is(.calendar-cell, .calendar-day-name, .calendar-day).is-off {
         background: color-mix(in oklab, var(--color-base-content) 4%, transparent);
     }
 
@@ -6952,6 +6952,7 @@
 
     /* A task is its check, its name and what the Timeline tells of it; one with a start date is filled as a bar. */
     .calendar-task {
+        --calendar-fill: color-mix(in oklab, var(--timeline-fill) 26%, var(--color-base-100));
         display: flex;
         align-items: center;
         gap: 0.35rem;
@@ -6967,7 +6968,6 @@
     }
 
     .calendar-task.is-bar {
-        --calendar-fill: color-mix(in oklab, var(--timeline-fill) 26%, var(--color-base-100));
         background: var(--calendar-fill);
     }
 
@@ -6987,8 +6987,7 @@
 
     .calendar-task.is-paused,
     .calendar-task.is-paused:hover {
-        --calendar-stripe: color-mix(in oklab, var(--timeline-fill) 26%, var(--color-base-100));
-        background: repeating-linear-gradient(135deg, var(--calendar-stripe) 0 6px, color-mix(in oklab, var(--timeline-fill) 9%, var(--color-base-100)) 6px 12px);
+        background: repeating-linear-gradient(135deg, var(--calendar-fill) 0 6px, color-mix(in oklab, var(--timeline-fill) 9%, var(--color-base-100)) 6px 12px);
     }
 
     .calendar-task.is-late:not(.is-milestone) {
@@ -7035,15 +7034,31 @@
         text-align: start;
     }
 
-    .calendar-task-open > .timeline-task-name {
+    .calendar-task-text {
+        display: flex;
         flex: 0 1 auto;
+        flex-direction: column;
+        align-items: flex-start;
         min-inline-size: 0;
+    }
+
+    .calendar-task-text:has(> .calendar-parent) {
+        padding-block: 0.1rem 0.3rem;
+    }
+
+    .calendar-parent {
+        font-size: 0.6875rem;
+        line-height: 1.2;
+    }
+
+    .calendar-task-text > * {
+        max-inline-size: 100%;
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
     }
 
-    .calendar-task-open:hover > .timeline-task-name {
+    .calendar-task-open:hover .timeline-task-name {
         text-decoration-line: underline;
     }
 
@@ -7081,9 +7096,21 @@
         gap: 0.25rem;
     }
 
-    .calendar-day-list .timeline-task-name {
+    :is(.calendar-day-list, .calendar.is-week) .calendar-task-text > * {
         white-space: normal;
         overflow-wrap: anywhere;
+    }
+
+    /* What a check in the list came to stays in sight over the tasks. */
+    .calendar-list-messages {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 1;
+        background: var(--color-base-100);
+    }
+
+    .calendar-list-messages > :last-child {
+        margin-block: 0 0.75rem;
     }
 
     /* A week on its own is tall and scrolls under the names of its days. */
@@ -7105,11 +7132,6 @@
     .calendar.is-week .calendar-task-open {
         flex-wrap: wrap;
         padding-block: 0.2rem;
-    }
-
-    .calendar.is-week .timeline-task-name {
-        white-space: normal;
-        overflow-wrap: anywhere;
     }
 
     /* On a phone a small month, or a row of days, stands over the tasks of the day chosen. */
@@ -7145,10 +7167,6 @@
         padding-block-start: 0.3rem;
         cursor: pointer;
         font-size: 0.9375rem;
-    }
-
-    .calendar-day.is-off {
-        background: color-mix(in oklab, var(--color-base-content) 4%, transparent);
     }
 
     .calendar-day > :first-child {
@@ -7198,11 +7216,23 @@
         overflow: clip;
     }
 
-    .calendar-list-flags {
+    .calendar-key {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.25rem 0.75rem;
-        padding: 0.6rem 0.75rem;
+        gap: 0.25rem 1rem;
+        padding: 0.6rem 0.25rem 0;
+        font-size: 0.75rem;
+    }
+
+    .calendar-key > li {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    .calendar-key .calendar-dot {
+        inline-size: 0.45rem;
+        block-size: 0.45rem;
     }
 
     /* The grid stands beside the canvas only where the screen is extra wide, and then names the sections in its place. */

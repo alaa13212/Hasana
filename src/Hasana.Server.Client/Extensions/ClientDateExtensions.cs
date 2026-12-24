@@ -9,6 +9,7 @@ public static class ClientDateExtensions
     private const string DAY_AND_MONTH_FORMAT = "d MMM";
     private const string DAY_MONTH_AND_YEAR_FORMAT = "d MMM yyyy";
     private const string WEEKDAY_DAY_AND_MONTH_FORMAT = "dddd d MMMM";
+    private const string MONTH_AND_YEAR_FORMAT = "MMMM yyyy";
     private const string RANGE_MARK = " – ";
 
     /// <summary>How many days from today a day in another year is still written without its year.</summary>
@@ -29,6 +30,9 @@ public static class ClientDateExtensions
 
     /// <summary>The day of the week, day and month of <paramref name="date" />, such as "Thursday 24 December".</summary>
     public static string ToWeekdayDayAndMonth(this DateOnly date) => date.ToString(WEEKDAY_DAY_AND_MONTH_FORMAT, CultureInfo.CurrentCulture);
+
+    /// <summary>The month and year of <paramref name="date" />, such as "December 2026".</summary>
+    public static string ToMonthAndYear(this DateOnly date) => date.ToString(MONTH_AND_YEAR_FORMAT, CultureInfo.CurrentCulture);
 
     /// <summary>The ends of <paramref name="range" /> in the words <paramref name="textOf" /> gives each, or the one it has; empty for none.</summary>
     public static string Join(this DateRange range, Func<DateOnly, string> textOf) =>

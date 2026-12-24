@@ -6681,6 +6681,12 @@
   <data name="CalendarDayTasksOther" xml:space="preserve">
     <value>{1}, {0} tasks</value>
   </data>
+  <data name="CalendarDayFiltered" xml:space="preserve">
+    <value>{0}, no tasks match the filter</value>
+  </data>
+  <data name="PhraseSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
   <data name="CalendarDayEmpty" xml:space="preserve">
     <value>No tasks on this day.</value>
   </data>

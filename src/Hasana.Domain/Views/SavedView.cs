@@ -42,7 +42,7 @@ public sealed class SavedView
     /// <summary>What a <see cref="ViewLayout.Calendar" /> layout shows at a time; null for any other layout.</summary>
     public CalendarSpan? CalendarSpan { get; set; }
 
-    /// <summary>Which tasks a project page shows by whether they are completed; null for the project's own default.</summary>
+    /// <summary>Which tasks a project page shows by whether they are completed; null for the default of the project's kind in <see cref="Layout" />.</summary>
     public TaskFilter? CompletionFilter { get; set; }
 
     public int? WindowDays { get; set; }

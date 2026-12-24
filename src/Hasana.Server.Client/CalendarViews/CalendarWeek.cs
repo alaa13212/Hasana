@@ -12,9 +12,6 @@ public sealed record CalendarWeek(DateOnly First, IReadOnlyList<CalendarDay> Day
     /// <summary>The most lanes a week of a month shows; a week on its own shows every one.</summary>
     public const int MONTH_LANES = 4;
 
-    /// <summary>Whether any of the days has tasks there is no room for.</summary>
-    public bool IsFull => Days.Any(day => day.HiddenCount > 0);
-
     /// <summary>The week that starts on <paramref name="first" />, of <paramref name="contents" />.</summary>
     public static CalendarWeek From(DateOnly first, CalendarContents contents)
     {

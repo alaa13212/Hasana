@@ -17,7 +17,7 @@ public sealed class SavedViewSettings
     [DefinedValue(Refusal.InvalidSavedViewSettings)]
     public CalendarSpan? CalendarSpan { get; set; }
 
-    /// <summary>Which tasks a project page shows by whether they are completed; null for the project's own default.</summary>
+    /// <summary>Which tasks a project page shows by whether they are completed; null for the default of the project's kind in <see cref="Layout" />.</summary>
     public TaskFilter? CompletionFilter { get; set; }
 
     /// <summary>The days back from now that count as recently completed; null for the Backlog completion window. At least 1.</summary>

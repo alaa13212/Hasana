@@ -6681,6 +6681,12 @@
   <data name="CalendarDayTasksOther" xml:space="preserve">
     <value>{1}، {0} مهمة</value>
   </data>
+  <data name="CalendarDayFiltered" xml:space="preserve">
+    <value>{0}، لا مهام تطابق عامل التصفية</value>
+  </data>
+  <data name="PhraseSeparator" xml:space="preserve">
+    <value>، </value>
+  </data>
   <data name="CalendarDayEmpty" xml:space="preserve">
     <value>لا توجد مهام في هذا اليوم.</value>
   </data>

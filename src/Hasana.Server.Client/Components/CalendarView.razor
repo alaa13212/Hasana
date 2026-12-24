@@ -58,20 +58,21 @@
                     </li>
                 }
             </ul>
-            @if (week.IsFull)
+            @foreach ((int index, CalendarDay day) in week.Days.Index().Where(day => day.Item.HiddenCount > 0))
             {
-                @foreach ((int index, CalendarDay day) in week.Days.Index().Where(day => day.Item.HiddenCount > 0))
-                {
-                    <button @key="@($"more-{index}")" id="@($"calendar-more-{day.Date.ToIsoDate()}")" type="button" class="calendar-more" style="@($"--day: {index.ToInvariantString()}")" commandfor="@DAY_DIALOG_ID" command="show-modal" @onclick="() => _listed = day.Date">
-                        @Localizer["CalendarMore".PluralKey(day.HiddenCount), day.HiddenCount]
-                        <span class="sr-only">@day.Date.ToWeekdayDayAndMonth()</span>
-                    </button>
-                }
+                <button @key="@($"more-{index}")" id="@($"calendar-more-{day.Date.ToIsoDate()}")" type="button" class="calendar-more" style="@($"--day: {index.ToInvariantString()}")" commandfor="@DAY_DIALOG_ID" command="show-modal" @onclick="() => ListDayAsync(day.Date)">
+                    @Localizer["CalendarMore".PluralKey(day.HiddenCount), day.HiddenCount]
+                    <span class="sr-only">@day.Date.ToWeekdayDayAndMonth()</span>
+                </button>
             }
         </section>
     }
 </div>
-<Modal Id="@DAY_DIALOG_ID" Title="@(_listed?.ToWeekdayDayAndMonth() ?? string.Empty)">
+<Modal Id="@DAY_DIALOG_ID" Title="@(_listed?.ToWeekdayDayAndMonth() ?? string.Empty)" HoldsUndo="_isListOpen" OnClosed="CloseListAsync">
+    @if (_isListOpen)
+    {
+        <div class="calendar-list-messages">@Messages</div>
+    }
     @if (ListedDay is { Tasks.Count: > 0 } listed)
     {
         <ul class="calendar-day-list">
@@ -83,14 +84,13 @@
     }
     else
     {
-        <EmptyLine Text="@Localizer["CalendarDayEmpty"]"/>
+        <EmptyLine Text="@Localizer[IsFiltered ? "NothingMatchesFilter" : "CalendarDayEmpty"]"/>
     }
 </Modal>
-<CalendarPhone Weeks="_weeks" Day="_place.Day" Unscheduled="_unscheduled" TaskIdsInConflict="_taskIdsInConflict" OpenTaskId="OpenTaskId" OnPick="day => MoveAsync(new CalendarPlace(Span, day))" OnOpen="OnOpen"/>
+<CalendarPhone IsFiltered="IsFiltered" Weeks="_weeks" Day="_place.Day" Unscheduled="_unscheduled" TaskIdsInConflict="_taskIdsInConflict" OpenTaskId="OpenTaskId" OnPick="day => MoveAsync(new CalendarPlace(Span, day))" OnOpen="OnOpen"/>
 
 @code {
     private const string DAY_DIALOG_ID = "calendar-day-list";
-    private const string MONTH_FORMAT = "MMMM yyyy";
 
     private static readonly IReadOnlyList<CalendarSpan> SPANS = Enum.GetValues<CalendarSpan>();
 
@@ -99,6 +99,7 @@
     private IReadOnlyList<AgendaEntry> _unscheduled = [];
     private IReadOnlySet<long> _taskIdsInConflict = new HashSet<long>();
     private DateOnly? _listed;
+    private bool _isListOpen;
 
     /// <summary>The project whose dated tasks the calendar shows.</summary>
     [Parameter, EditorRequired]
@@ -115,6 +116,18 @@
     /// <summary>What picks the tasks shown, at the end of the toolbar; null for nothing.</summary>
     [Parameter]
     public RenderFragment? Tools { get; set; }
+
+    /// <summary>Whether a filter hides some of the project's tasks.</summary>
+    [Parameter]
+    public bool IsFiltered { get; set; }
+
+    /// <summary>What the page says of a check in the list of a day, shown there while the list is open.</summary>
+    [Parameter]
+    public RenderFragment? Messages { get; set; }
+
+    /// <summary>Runs with whether the list of a day is now open.</summary>
+    [Parameter]
+    public EventCallback<bool> OnListOpen { get; set; }
 
     /// <summary>The id of the task whose pane is open; null for none.</summary>
     [Parameter]
@@ -151,16 +164,30 @@
 
         _place = new CalendarPlace(Span, Day ?? calendar.Today);
         _weeks = new CalendarContents(_place, calendar).Of(Detail).LayOut();
-        _unscheduled = new TimelineTasks(Detail).Unscheduled.Select(task => new AgendaEntry(task, null)).ToList();
+        _unscheduled = AgendaEntry.ListOf(new TimelineTasks(Detail).Unscheduled);
         _taskIdsInConflict = Detail.Dependencies.FindTaskIdsInConflict();
     }
 
     private Task MoveAsync(CalendarPlace place) => OnMove.InvokeAsync(place);
 
+    private Task ListDayAsync(DateOnly day)
+    {
+        _listed = day;
+        return SetListOpenAsync(true);
+    }
+
+    private Task CloseListAsync() => SetListOpenAsync(false);
+
+    private Task SetListOpenAsync(bool isOpen)
+    {
+        _isListOpen = isOpen;
+        return OnListOpen.InvokeAsync(isOpen);
+    }
+
     /// <summary>The name of the month shown, or the first and last days of the week.</summary>
     private string Heading(WorkingCalendar calendar) => IsWeek
         ? new DateRange(_weeks[0].First, WorkingCalendar.EndOfWeek(_weeks[0].First)).Join(day => day.ToDayAndMonth(calendar.Today))
-        : _place.Day.ToString(MONTH_FORMAT, CultureInfo.CurrentCulture);
+        : _place.Day.ToMonthAndYear();
 
     private RenderFragment TaskIn(TaskPlace place) =>
         @<CalendarTask Task="place.Task" IdPrefix="@place.IdPrefix" Class="@place.Class" DialogId="@place.DialogId" CanEdit="Detail.CanEdit" IsInConflict="_taskIdsInConflict.Contains(place.Task.Row.Id)"

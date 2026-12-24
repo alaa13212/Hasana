@@ -1,15 +1,19 @@
 using System.Globalization;
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Calendar;
 using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Application.Views;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
 
 namespace Hasana.Server.Client.Tests;
@@ -18,6 +22,7 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
 {
     private const long PROJECT = DefaultServerAnswers.LAUNCH;
     private const string CALENDAR = "#calendar";
+    private const string LIST = "dialog#calendar-day-list";
     private const string FIRST_WEEK = "calendar-2026-11-29";
     private const string THIS_WEEK = "calendar-2026-12-06";
     private const string NEXT_WEEK = "calendar-2026-12-13";
@@ -195,10 +200,10 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
     {
         UseLanguage("en");
         Server.Answer<IProjectService, ProjectQuery, ProjectDetail>(service => service.GetProjectAsync(default!, default),
-            query => LAUNCH with { Kind = kind, Filter = query.Filter ?? (query.IsCalendar ? own : Project.DefaultFilterOf(kind)) });
+            query => LAUNCH with { Kind = kind, Filter = query.Filter ?? Project.DefaultFilterOf(kind, query.Layout) });
         IRenderedComponent<ProjectPage> page = ShowCalendar("&sort=DueDate");
         ProjectQuery first = ProjectLoads()[^1];
-        Assert.Equal((true, null, TaskSort.Position, true), (first.IsCalendar, first.Filter, first.Sort, first.ShouldReadDependencies));
+        Assert.Equal((ViewLayout.Calendar, null, TaskSort.Position, true), (first.Layout, first.Filter, first.Sort, first.ShouldReadDependencies));
 
         page.Find("#filter-menu").Click();
         Assert.Equal(["All tasks", "Incomplete tasks"], page.FindAll("#task-filter input").Select(choice => choice.GetAttribute("aria-label")));
@@ -212,7 +217,7 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
         Navigation.NavigateTo($"{ProjectLink.PathOf(PROJECT)}?sort=DueDate");
 
         ProjectQuery list = ProjectLoads()[^1];
-        Assert.Equal((false, null, TaskSort.DueDate), (list.IsCalendar, list.Filter, list.Sort));
+        Assert.Equal((ViewLayout.List, null, TaskSort.DueDate), (list.Layout, list.Filter, list.Sort));
     }
 
     [Fact]
@@ -288,19 +293,164 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
     }
 
     [Theory]
-    [InlineData("en", "No tasks on this day.")]
-    [InlineData("ar", "لا توجد مهام في هذا اليوم.")]
-    public void On_a_phone_a_day_with_no_tasks_says_so_and_names_the_projects_date(string code, string empty)
+    [InlineData("en", "No tasks on this day.", "Sunday 6 December, no tasks, Start date, Target finish", "Start date 6 Dec", "Target finish 6 Dec")]
+    [InlineData("ar", "لا توجد مهام في هذا اليوم.", "الأحد 6 ديسمبر، بلا مهام، تاريخ البدء، موعد الانتهاء المستهدف", "تاريخ البدء 6 ديسمبر", "موعد الانتهاء المستهدف 6 ديسمبر")]
+    public void On_a_phone_a_day_with_no_tasks_says_so_and_the_projects_dates_are_named(string code, string empty, string label, params string[] key)
     {
         UseLanguage(code);
-        DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Sections = [] });
+        DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Sections = [], Dates = LAUNCH.Dates with { Start = new DateOnly(2026, 12, 6) } });
 
         IRenderedComponent<ProjectPage> page = ShowCalendar("&day=2026-12-06&span=week");
 
         Assert.Equal(7, page.FindAll("#calendar-phone .calendar-day").Count);
         Assert.Equal(empty, page.Find("#calendar-day-empty").TextContent.Trim());
-        Assert.Single(page.FindAll(".calendar-list-flags .calendar-flag.is-late"));
-        Assert.Single(page.FindAll("#calendar-day-2026-12-06 .calendar-dot.is-flag"));
+        Assert.Equal(label, page.Find("#calendar-day-2026-12-06").GetAttribute("aria-label"));
+        Assert.Equal(key, page.FindAll(".calendar-key > li").Select(item => item.TextContent.Trim()));
+        Assert.Equal(2, page.FindAll("#calendar-day-2026-12-06 .calendar-dot.is-flag").Count);
+        Assert.Single(page.FindAll(".calendar-key .is-late"));
+    }
+
+    [Theory]
+    [InlineData("en", ProjectKind.Backlog, "", "Nothing here matches the filter.", "Thursday 17 December, no tasks match the filter")]
+    [InlineData("ar", ProjectKind.Backlog, "", "لا شيء هنا يطابق عامل التصفية.", "الخميس 17 ديسمبر، لا مهام تطابق عامل التصفية")]
+    [InlineData("en", ProjectKind.Delivery, "late", "Nothing here matches the filter.", "Thursday 17 December, no tasks match the filter")]
+    [InlineData("en", ProjectKind.Delivery, "", "No tasks on this day.", "Thursday 17 December, no tasks")]
+    public void On_a_phone_a_day_whose_tasks_may_be_hidden_says_so(string code, ProjectKind kind, string filter, string empty, string label)
+    {
+        UseLanguage(code);
+        DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Kind = kind, Filter = Project.DefaultFilterOf(kind, ViewLayout.Calendar) });
+        string where = filter == "late" ? $"&filter={Uri.EscapeDataString(FilterAddress.Write(ReadyFilters.Of(ReadyFilter.Late))!)}" : string.Empty;
+
+        IRenderedComponent<ProjectPage> page = ShowCalendar($"&day=2026-12-17{where}");
+
+        Assert.Equal(empty, page.Find("#calendar-day-empty").TextContent.Trim());
+        Assert.Equal(label, page.Find("#calendar-day-2026-12-17").GetAttribute("aria-label"));
+    }
+
+    [Theory]
+    [InlineData("en", "Subtask of Hero")]
+    [InlineData("ar", "مهمة فرعية من Hero")]
+    public void A_subtask_names_its_parent_in_the_month_the_week_the_list_of_a_day_and_on_a_phone(string code, string parent)
+    {
+        UseLanguage(code);
+        DefaultServerAnswers.AnswerProject(Server, FullDay() with { ParentNames = new Dictionary<long, string> { [40] = "Hero" } });
+        IRenderedComponent<ProjectPage> page = ShowCalendar("&day=2026-12-09");
+        Assert.True(ProjectLoads()[^1].ShouldReadParentNames);
+        page.Find(".calendar-more").Click();
+
+        Assert.Equal(parent, Assert.Single(page.FindAll($"{CALENDAR} .calendar-parent")).TextContent);
+        Assert.Contains("Hero", page.Find($"#{THIS_WEEK}-task-40").GetAttribute("title"));
+        Assert.Equal(parent, Assert.Single(page.FindAll(".calendar-day-list .calendar-parent")).TextContent);
+        Assert.Equal(parent, Assert.Single(page.FindAll("#calendar-phone .agenda-parent")).TextContent);
+        page.Find("#calendar-span-Week").Change(true);
+        Assert.Equal(parent, Assert.Single(page.FindAll($"{CALENDAR} .calendar-parent")).TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Complete anyway", "Marked complete")]
+    [InlineData("ar", "أكمل على أي حال", "حُدّدت المهمة كمكتملة")]
+    public void What_a_check_in_the_list_of_a_day_asks_and_offers_stands_in_the_list(string code, string anyway, string completed)
+    {
+        UseLanguage(code);
+        DefaultServerAnswers.AnswerProject(Server, FullDay());
+        Server.Answer<ITaskService, TaskStatusForm, StatusChangeResult>(service => service.SetStatusAsync(default!, default),
+            form => new StatusChangeResult { UndoToken = Guid.NewGuid(), Status = form.Status });
+        IRenderedComponent<UndoMessage> message = Render<UndoMessage>();
+        IRenderedComponent<ProjectPage> page = ShowCalendar();
+        page.Find(".calendar-more").Click();
+
+        page.Find("#calendar-list-check-45").Click();
+        Assert.Equal(anyway, Assert.Single(page.FindAll("#status-anyway")).TextContent.Trim());
+        page.Find($"{LIST} #status-anyway").Click();
+
+        page.WaitForAssertion(() => Assert.Contains(completed, page.Find($"{LIST} #undo-message").TextContent));
+        Assert.Empty(message.FindAll("#undo-message"));
+        Assert.Empty(page.FindAll("#status-anyway"));
+        page.Find(LIST).TriggerEvent("onclose", EventArgs.Empty);
+        message.WaitForAssertion(() => Assert.Single(message.FindAll("#undo-message")));
+        Assert.Empty(page.FindAll("#undo-message"));
+        message.Find("#undo-button").Click();
+        message.WaitForAssertion(() => Assert.Empty(message.FindAll("#undo-message")));
+    }
+
+    [Fact]
+    public void A_refused_check_in_the_list_of_a_day_says_so_there_and_a_question_left_open_goes_with_the_list()
+    {
+        UseLanguage("en");
+        DefaultServerAnswers.AnswerProject(Server, FullDay());
+        Server.Fault<ITaskService, StatusChangeResult>(service => service.SetStatusAsync(default!, default), new RefusedException(Refusal.UnknownTask));
+        IRenderedComponent<ProjectPage> page = ShowCalendar();
+        page.Find(".calendar-more").Click();
+
+        page.Find("#calendar-list-check-44").Click();
+        page.WaitForAssertion(() => Assert.Single(page.FindAll($"{LIST} .alert-error")));
+        Assert.Single(page.FindAll(".alert-error"));
+        page.Find("#calendar-list-check-45").Click();
+        Assert.Single(page.FindAll($"{LIST} #task-status-warning"));
+        page.Find(LIST).TriggerEvent("onclose", EventArgs.Empty);
+
+        Assert.Empty(page.FindAll("#task-status-warning"));
+        Navigation.NavigateTo(ProjectLink.PathOf(PROJECT));
+        page.Find("#task-45 .check-circle").Click();
+        Assert.Single(page.FindAll("#task-status-warning"));
+    }
+
+    [Fact]
+    public async Task A_live_change_shows_in_the_open_list_of_a_day()
+    {
+        UseLanguage("en");
+        ProjectDetail full = FullDay();
+        DefaultServerAnswers.AnswerProject(Server, full);
+        IRenderedComponent<ProjectPage> page = ShowCalendar();
+        page.Find(".calendar-more").Click();
+
+        await ShowLiveAsync(full with { Sections = [new SectionView(null, null, full.Sections[0].Tasks.Take(1).ToList())] });
+        page.WaitForAssertion(() => Assert.Equal("Task 40", Assert.Single(page.FindAll($"{LIST} .timeline-task-name")).TextContent.Trim()));
+        Assert.Empty(page.FindAll(".calendar-more"));
+
+        await ShowLiveAsync(full with { Sections = [], Filter = TaskFilter.Incomplete });
+        page.WaitForAssertion(() => Assert.Equal("Nothing here matches the filter.", page.Find($"{LIST} .empty-line").TextContent.Trim()));
+        Assert.Contains("9 December", page.Find($"{LIST} h2").TextContent);
+
+        Task ShowLiveAsync(ProjectDetail detail)
+        {
+            DefaultServerAnswers.AnswerProject(Server, detail);
+            return page.InvokeAsync(() => Feed.RaiseAsync(new LiveItem(LiveItemKind.Project, PROJECT)));
+        }
+    }
+
+    [Fact]
+    public void The_weeks_of_a_work_week_from_Monday_start_on_Monday()
+    {
+        UseLanguage("en");
+        DayOfWeek[] weekdays = [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday];
+        Server.Answer<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default), new CalendarSettings(weekdays, "Europe/Berlin"));
+
+        IRenderedComponent<ProjectPage> page = ShowCalendar();
+
+        Assert.Equal(["calendar-2026-11-30", "calendar-2026-12-07", "calendar-2026-12-14", "calendar-2026-12-21", "calendar-2026-12-28"], page.FindAll($"{CALENDAR} section").Select(week => week.Id));
+        Assert.Equal("Monday", page.Find(".calendar-names > :first-child").TextContent);
+        Assert.Equal(["--day: 5", "--day: 6"], page.FindAll("#calendar-2026-12-07 .calendar-cell.is-off").Select(cell => cell.GetAttribute("style")));
+        Assert.Equal("--day: 0; --days: 7; --lane: 0", PlaceOf(page, $"calendar-2026-12-07-task-{SKETCH}"));
+        page.Find("#calendar-span-Week").Change(true);
+        Assert.Equal("7 Dec – 13 Dec", page.Find("#calendar-heading").TextContent);
+    }
+
+    [Fact]
+    public void Subtasks_expanded_on_the_Timeline_stay_off_the_Calendar()
+    {
+        UseLanguage("en");
+        TaskRow ink = new(41, "Ink", WorkStatus.ToDo, 0, DueDate: new DateOnly(2026, 12, 9));
+        Server.Answer<IProjectService, ProjectQuery, ProjectDetail>(service => service.GetProjectAsync(default!, default),
+            query => LAUNCH with { Parents = query.ShouldReadSubtasks ? [new ParentTask(SKETCH, 1, true, [ink])] : [] });
+        Navigation.NavigateTo(ProjectLink.TimelinePathOf(PROJECT));
+        IRenderedComponent<ProjectPage> page = Show();
+        Assert.Single(page.FindAll("#timeline-task-41"));
+
+        Navigation.NavigateTo(ProjectLink.CalendarPathOf(PROJECT));
+
+        page.WaitForAssertion(() => Assert.Single(page.FindAll($"#{THIS_WEEK}-task-{SKETCH}")));
+        Assert.DoesNotContain("Ink", page.Find(".calendar").TextContent + page.Find("#calendar-phone").TextContent);
     }
 
     [Fact]
@@ -344,6 +494,12 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
         Assert.Equal(selections, Elements.Selections);
         Assert.Equal("true", page.Find($"#{THIS_WEEK}-task-21").GetAttribute("aria-current"));
     }
+
+    /// <summary>The project with six tasks due on Wednesday 9 December, more than its day has room for, the last of which waits on another.</summary>
+    private static ProjectDetail FullDay() => LAUNCH with
+    {
+        Sections = [new SectionView(null, null, Enumerable.Range(40, 6).Select(id => new TaskRow(id, $"Task {id}", WorkStatus.ToDo, 0, DueDate: new DateOnly(2026, 12, 9), OpenBlockingCount: id == 45 ? 1 : 0)).ToList())],
+    };
 
     /// <summary>The names of the tasks a phone lists for the chosen day, or among the undated ones, in order.</summary>
     private static IEnumerable<string> Names(IRenderedComponent<ProjectPage> page, string sectionId) =>

@@ -39,6 +39,9 @@ public sealed record ProjectDetail(
     /// <summary>The tasks shown that have subtasks to expand, with the subtasks of those expanded; empty unless the query asks.</summary>
     public IReadOnlyList<ParentTask> Parents { get; init; } = [];
 
+    /// <summary>By the id of each task the project lists that is a subtask, the name of its parent; one whose parent the caller may not read is left out, and all are unless the query asks.</summary>
+    public IReadOnlyDictionary<long, string> ParentNames { get; init; } = new Dictionary<long, string>();
+
     /// <summary>What the tasks shown wait on; none unless the query asks for it.</summary>
     public ProjectDependencies Dependencies { get; init; } = ProjectDependencies.None;
 
@@ -52,6 +55,7 @@ public sealed record ProjectDetail(
             Dates = ProjectDates.From(project, facts.Today),
             DateRights = facts.DateRights,
             Parents = facts.Parents,
+            ParentNames = facts.ParentNames,
             Dependencies = facts.Dependencies,
         };
 }

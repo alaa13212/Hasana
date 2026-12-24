@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Components;
 
-/// <summary>A dated task shown among others, which opens beside them when it is clicked.</summary>
+/// <summary>A task shown among others by its dates, or among those with none, which opens beside them when it is clicked.</summary>
 public abstract class TimelineTaskBase : ComponentBase
 {
     /// <summary>The task shown.</summary>

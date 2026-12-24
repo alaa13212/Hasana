@@ -7,7 +7,7 @@
     <div class="timeline-marks">
         @foreach (TimelineSpan span in Scale.Upper)
         {
-            <span class="timeline-upper" style="@Place(span)"><span class="timeline-name"><bdi>@span.First.ToString(Scale.Zoom == TimelineZoom.Months ? YEAR_FORMAT : MONTH_AND_YEAR_FORMAT, CultureInfo.CurrentCulture)</bdi></span></span>
+            <span class="timeline-upper" style="@Place(span)"><span class="timeline-name"><bdi>@(Scale.Zoom == TimelineZoom.Months ? span.First.ToString(YEAR_FORMAT, CultureInfo.CurrentCulture) : span.First.ToMonthAndYear())</bdi></span></span>
         }
     </div>
     <div class="timeline-marks">
@@ -52,7 +52,6 @@
 @code {
     private const string YEAR_FORMAT = "yyyy";
     private const string MONTH_FORMAT = "MMMM";
-    private const string MONTH_AND_YEAR_FORMAT = "MMMM yyyy";
 
     /// <summary>The days the chart shows and where they stand.</summary>
     [Parameter, EditorRequired]

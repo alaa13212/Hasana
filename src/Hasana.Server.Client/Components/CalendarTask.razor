@@ -1,14 +1,21 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
 @inherits TimelineTaskBase
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="@($"calendar-task {Task.Class} {(Task.StartDate is null ? null : "is-bar")} {(IsOpen ? "is-open" : null)} {Class}")">
     <CompletionCheck Task="Task.Row" IdPrefix="@IdPrefix" CanEdit="CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((Task.Row, CompletionCheck.StatusOf(isDone)))"/>
-    <button id="@($"{IdPrefix}task-{Task.Row.Id.ToInvariantString()}")" type="button" class="calendar-task-open" title="@($"{Task.Row.Name.Isolated()} · {Task.Dates}")" aria-current="@(IsOpen ? "true" : null)"
+    <button id="@($"{IdPrefix}task-{Task.Row.Id.ToInvariantString()}")" type="button" class="calendar-task-open" title="@Title" aria-current="@(IsOpen ? "true" : null)"
             commandfor="@DialogId" command="@(DialogId is null ? null : "close")" @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
-        <span class="timeline-task-name" @onclick="OpenNameAsync" @onclick:stopPropagation><UserText Text="@Task.Row.Name"/></span>
+        <span class="calendar-task-text">
+            <span class="timeline-task-name" @onclick="OpenNameAsync" @onclick:stopPropagation><UserText Text="@Task.Row.Name"/></span>
+            @if (Task.ParentName is { } parent)
+            {
+                <span class="calendar-parent text-muted">@Localizer.WithUserText("SubtaskOf", parent)</span>
+            }
+        </span>
         <bdi class="sr-only">@Task.Dates</bdi>
         @if (Task.Row.IsMilestone)
         {
@@ -27,6 +34,8 @@
 </div>
 
 @code {
+    private const string TITLE_MARK = " · ";
+
     /// <summary>What the element ids start with: a task stands in each week it runs, and in the list of its day.</summary>
     [Parameter, EditorRequired]
     public string IdPrefix { get; set; } = string.Empty;
@@ -42,6 +51,9 @@
     /// <summary>The element id of the dialog the task is listed in, which closes as the task opens; null for none.</summary>
     [Parameter]
     public string? DialogId { get; set; }
+
+    /// <summary>The task's whole name, the name of its parent and its dates.</summary>
+    private string Title => string.Join(TITLE_MARK, new[] { Task.Row.Name.Isolated(), Task.ParentName is { } parent ? Localizer["SubtaskOf", parent.Isolated()].Value : null, Task.Dates }.OfType<string>());
 
     /// <summary>Runs with the task and the status its check moves it to.</summary>
     [Parameter]

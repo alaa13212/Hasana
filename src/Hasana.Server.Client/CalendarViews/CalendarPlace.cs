@@ -1,5 +1,6 @@
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Views;
+using Hasana.Server.Client.Extensions;
 
 namespace Hasana.Server.Client.CalendarViews;
 
@@ -38,11 +39,12 @@ public readonly record struct CalendarPlace
     /// <summary>The first day of each week shown, in the weeks of <paramref name="calendar" />.</summary>
     public IEnumerable<DateOnly> WeeksIn(WorkingCalendar calendar)
     {
-        bool isWeek = Span == CalendarSpan.Week;
-        DateOnly first = isWeek ? Day : new DateOnly(Day.Year, Day.Month, 1);
-        DateOnly last = isWeek ? Day : first.AddMonths(1).AddDays(-1);
-        for (DateOnly week = calendar.StartOfWeek(first); week <= last; week = week.AddDays(WorkingCalendar.DAYS_IN_WEEK))
-            yield return week;
+        DateOnly week = calendar.StartOfWeek(Day);
+        if (Span == CalendarSpan.Week)
+            return [week];
+
+        DateOnly next = new DateOnly(Day.Year, Day.Month, 1).AddMonths(1);
+        return week.DayOfWeek.WeeksOfMonth(Day).Select(days => days[0]).Where(first => first < next);
     }
 
     private static bool IsSameMonth(DateOnly day, DateOnly other) => (day.Year, day.Month) == (other.Year, other.Month);
