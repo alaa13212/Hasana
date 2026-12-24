@@ -39,7 +39,11 @@ During first-run setup, switch on **Connect a sign-in provider**. Later, a works
 
 Save. Hasana reads Google's configuration; if it cannot, it says so and you check the issuer address.
 
-Then press **Sign in with it now**, sign in as yourself, and only after that turn Password account sign-in off, if you want everyone to use Google. Hasana will not turn it off before a workspace admin has signed in with the provider. Sessions that people started with a password then end at their next re-check, within 30 minutes, and so do the agents they allowed from one. Keep `admin-link` in mind ([Install](install.md#when-nobody-can-sign-in)) in case the provider fails.
+If you chose **I sign in with the provider, not a password** during setup, Hasana sends you to Google as soon as setup is done, and you are signed in once Google sends you back. If that fails, setup is still done: try again from the sign-in page, or, when a setting such as the client secret is wrong, sign in with [`admin-link`](install.md#when-nobody-can-sign-in) and correct it under **Sign-in provider**. Choose the Google account whose email you gave as the admin's during setup: any other account joins as an ordinary member.
+
+Otherwise press **Sign in with it now** and sign in as yourself.
+
+Only after you have signed in with Google, turn Password account sign-in off, if you want everyone to use Google. Hasana will not turn it off before a workspace admin has signed in with the provider. Sessions that people started with a password then end at their next re-check, within 30 minutes, and so do the agents they allowed from one. Keep `admin-link` in mind ([Install](install.md#when-nobody-can-sign-in)) in case the provider fails.
 
 ## How people join
 

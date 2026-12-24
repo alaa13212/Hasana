@@ -29,7 +29,8 @@ public sealed class RemoteServiceInvoker(HttpClient http, IEnumerable<IRemoteExc
         return envelope;
     }
 
-    private static async Task<RemoteEnvelope> ReadEnvelopeAsync(string route, HttpResponseMessage response,
+    /// <summary>The envelope in <paramref name="response" />; a too large call that something before Hasana refused without one reads as Hasana's own refusal.</summary>
+    private async Task<RemoteEnvelope> ReadEnvelopeAsync(string route, HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
         int status = (int)response.StatusCode;
@@ -40,6 +41,9 @@ public sealed class RemoteServiceInvoker(HttpClient http, IEnumerable<IRemoteExc
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
+            if (response.StatusCode == HttpStatusCode.RequestEntityTooLarge && FindTooLargeError() is { } error)
+                return new RemoteEnvelope { Status = RemoteStatus.Error, Error = error };
+
             throw new RemoteServiceException(response.StatusCode switch
             {
                 HttpStatusCode.Unauthorized => "Your session has ended. Sign in again.",
@@ -47,6 +51,18 @@ public sealed class RemoteServiceInvoker(HttpClient http, IEnumerable<IRemoteExc
                 _ => $"Remote call '{route}' returned HTTP {status} without an envelope."
             }, status, innerException: ex);
         }
+    }
+
+    private RemoteError? FindTooLargeError()
+    {
+        RemoteCallTooLargeException tooLarge = new();
+        foreach (IRemoteExceptionConverter converter in _converters)
+        {
+            if (converter.TryToError(tooLarge, out RemoteError? error))
+                return error;
+        }
+
+        return null;
     }
 
     private void ThrowIfFailed(RemoteEnvelope envelope, int status)

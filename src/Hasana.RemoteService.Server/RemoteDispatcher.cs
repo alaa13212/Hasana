@@ -35,15 +35,17 @@ public sealed class RemoteDispatcher(
         };
     }
 
-    public Task<IResult> DispatchAsync(HttpContext http, Func<RemoteArguments, Task> invoke) =>
-        DispatchCoreAsync(http, async arguments =>
+    /// <summary>Runs <paramref name="call" /> of a method that returns nothing.</summary>
+    public Task<IResult> DispatchAsync(RemoteCall call, Func<RemoteArguments, Task> invoke) =>
+        DispatchCoreAsync(call, async arguments =>
         {
             await invoke(arguments);
             return Envelope(new RemoteEnvelope { Status = RemoteStatus.Ok });
         });
 
-    public Task<IResult> DispatchAsync<TResult>(HttpContext http, Func<RemoteArguments, Task<TResult>> invoke) =>
-        DispatchCoreAsync(http, async arguments =>
+    /// <summary>Runs <paramref name="call" /> of a method that returns a value.</summary>
+    public Task<IResult> DispatchAsync<TResult>(RemoteCall call, Func<RemoteArguments, Task<TResult>> invoke) =>
+        DispatchCoreAsync(call, async arguments =>
         {
             TResult result = await invoke(arguments);
             return Envelope(new RemoteEnvelope { Status = RemoteStatus.Ok, Result = RemoteJson.ToElement(result) });
@@ -61,14 +63,15 @@ public sealed class RemoteDispatcher(
         Envelope(new RemoteEnvelope { Status = RemoteStatus.Fault, Message = INVALID_ARGUMENTS_MESSAGE },
             StatusCodes.Status400BadRequest);
 
-    private async Task<IResult> DispatchCoreAsync(HttpContext http, Func<RemoteArguments, Task<IResult>> invoke)
+    private async Task<IResult> DispatchCoreAsync(RemoteCall call, Func<RemoteArguments, Task<IResult>> invoke)
     {
+        HttpContext http = call.Http;
         if (!http.Request.HasJsonContentType())
             return NotJson();
 
         try
         {
-            RemoteArguments arguments = await RemoteArguments.ReadAsync(http.Request.Body, http.RequestAborted);
+            RemoteArguments arguments = await RemoteArguments.ReadAsync(call);
             return await invoke(arguments);
         }
         catch (OperationCanceledException) when (http.RequestAborted.IsCancellationRequested)
@@ -79,18 +82,30 @@ public sealed class RemoteDispatcher(
         {
             return InvalidArguments();
         }
+        catch (Exception ex) when (ex is RemoteCallTooLargeException or BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge })
+        {
+            return TooLarge();
+        }
         catch (Exception ex)
         {
             return ToError(ex) ?? Fault(http, ex);
         }
     }
 
-    private IResult? ToError(Exception exception)
+    /// <summary>The answer to a call whose body is over its method's limit, or over the host's.</summary>
+    private IResult TooLarge()
+    {
+        RemoteCallTooLargeException tooLarge = new();
+        return ToError(tooLarge, StatusCodes.Status413PayloadTooLarge)
+               ?? Envelope(new RemoteEnvelope { Status = RemoteStatus.Fault, Message = tooLarge.Message }, StatusCodes.Status413PayloadTooLarge);
+    }
+
+    private IResult? ToError(Exception exception, int statusCode = StatusCodes.Status400BadRequest)
     {
         foreach (IRemoteExceptionConverter converter in _converters)
         {
             if (converter.TryToError(exception, out RemoteError? error))
-                return Envelope(new RemoteEnvelope { Status = RemoteStatus.Error, Error = error }, StatusCodes.Status400BadRequest);
+                return Envelope(new RemoteEnvelope { Status = RemoteStatus.Error, Error = error }, statusCode);
         }
 
         return null;

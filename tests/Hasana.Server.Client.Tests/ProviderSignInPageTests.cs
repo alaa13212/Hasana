@@ -44,6 +44,33 @@ public sealed class ProviderSignInPageTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Opening_sign_in_never_starts_the_provider_by_itself()
+    {
+        UseLanguage("en");
+
+        Render<SignInPage>();
+
+        Assert.Empty(Server.CallsTo<ISignInService>(service => service.StartProviderSignInAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("en", "Hasana could not read the provider's settings at that issuer address. Check the address and try again.")]
+    [InlineData("ar", "تعذّر على Hasana قراءة إعدادات المزوّد على عنوان المُصدِر هذا. تحقّق من العنوان وحاول مجددًا.")]
+    public void A_provider_that_setup_goes_on_to_and_that_fails_leaves_the_sign_in_page_with_its_message_to_try_again(string code, string refusal)
+    {
+        UseLanguage(code);
+        Server.Refuse<ISignInService>(service => service.StartProviderSignInAsync(default!, default), Refusal.ProviderUnreachable);
+        SignInPage.GoToProvider(Navigation);
+
+        IRenderedComponent<SignInPage> page = Render<SignInPage>();
+
+        Assert.Equal(refusal, page.Find("[role=alert]").TextContent);
+        Server.Answer<ISignInService, string>(service => service.StartProviderSignInAsync(default!, default), DefaultServerAnswers.PROVIDER_ADDRESS);
+        page.Find("#provider-sign-in").Click();
+        Assert.Equal(DefaultServerAnswers.PROVIDER_ADDRESS, Navigation.History.First().Uri);
+    }
+
+    [Fact]
     public void With_password_sign_in_off_only_the_provider_is_offered()
     {
         UseLanguage("en");

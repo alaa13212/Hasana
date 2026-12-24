@@ -10134,6 +10134,9 @@
   <data name="RefusalRuleActionNotReached" xml:space="preserve">
     <value>The rule did not get to this action.</value>
   </data>
+  <data name="RefusalTooMuchSent" xml:space="preserve">
+    <value>That is too much to send at once. Shorten it and try again.</value>
+  </data>
   <data name="RefusalAgentListTooLong" xml:space="preserve">
     <value>An agent sent too many items in one call. It can send fewer at a time.</value>
   </data>

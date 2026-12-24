@@ -23,7 +23,7 @@
     @if (state.IsProviderConnected)
     {
         <ProviderSignInButton Id="provider-sign-in" Text="@Localizer["SignInWithProvider"]"
-                              CssClass="@(state.IsPasswordSignInOn ? "btn-outline" : "btn-primary")"/>
+                              CssClass="@(state.IsPasswordSignInOn ? "btn-outline" : "btn-primary")" ShouldStartAtOnce="_shouldStartAtProvider"/>
     }
 
     @if (state.IsPasswordSignInOn)
@@ -51,10 +51,25 @@
     /// <summary>Where the sign-in page lives.</summary>
     public const string ROUTE = "/sign-in";
 
+    /// <summary>The history state of a visit that goes on to the sign-in provider.</summary>
+    private const string TO_PROVIDER = "to-provider";
+
     private readonly PasswordSignIn _signIn = new();
     private bool _isCodeAsked;
+    private bool _shouldStartAtProvider;
 
-    protected override Task OnInitializedAsync() => Branding.LoadAsync();
+    /// <summary>Opens the sign-in page, which sends the browser on to the sign-in provider and shows its message when that fails.</summary>
+    public static void GoToProvider(NavigationManager navigation) =>
+        navigation.NavigateTo(ROUTE, new NavigationOptions { HistoryEntryState = TO_PROVIDER });
+
+    protected override Task OnInitializedAsync()
+    {
+        _shouldStartAtProvider = Navigation.HistoryEntryState == TO_PROVIDER;
+        if (_shouldStartAtProvider)
+            Navigation.NavigateTo(ROUTE, replace: true);
+
+        return Branding.LoadAsync();
+    }
 
     private Task SignInAsync(PasswordSignIn signIn) => SignInService.SignInAsync(signIn, CancellationToken.None);
 

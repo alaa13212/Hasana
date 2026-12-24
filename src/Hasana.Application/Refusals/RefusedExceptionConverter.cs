@@ -9,7 +9,7 @@ namespace Hasana.Application.Refusals;
 
 /// <summary>
 ///     Carries a <see cref="RefusedException" /> across the HTTP API as its <see cref="Refusal" /> code, an <see cref="AnswersRefusedException" /> as its refused answers, a
-///     <see cref="TemplateAssigneesRefusedException" /> as its refused assignees and a <see cref="SelectionRefusedException" /> as the tasks in the way.
+///     <see cref="TemplateAssigneesRefusedException" /> as its refused assignees and a <see cref="SelectionRefusedException" /> as the tasks in the way. A <see cref="RemoteCallTooLargeException" /> goes as <see cref="Refusal.TooMuchSent" />.
 /// </summary>
 internal sealed class RefusedExceptionConverter : IRemoteExceptionConverter
 {
@@ -25,6 +25,7 @@ internal sealed class RefusedExceptionConverter : IRemoteExceptionConverter
             AnswersRefusedException answers => new RemoteError(ANSWERS_TYPE, RemoteJson.ToElement(answers.Answers)),
             TemplateAssigneesRefusedException assignees => new RemoteError(TEMPLATE_ASSIGNEES_TYPE, RemoteJson.ToElement(assignees.Refusal)),
             SelectionRefusedException selection => new RemoteError(SELECTION_TYPE, RemoteJson.ToElement(selection.Tasks)),
+            RemoteCallTooLargeException => new RemoteError(TYPE, RemoteJson.ToElement(Refusal.TooMuchSent)),
             RefusedException refused => new RemoteError(TYPE, RemoteJson.ToElement(refused.Reason)),
             _ => null,
         };

@@ -39,7 +39,7 @@ Point your reverse proxy at the published port. Then:
 
 - Set `Hasana__PublicUrl` to the address people open, such as `https://hasana.example.com`. Behind a proxy that ends TLS, requests reach Hasana as `http`, and AI agents' tokens are bound to this address.
 - Once `Hasana__PublicUrl` (without it, `Hasana__Email__PublicUrl`) is an `https` address, people can sign in only through that address: every cookie is `Secure`, and a browser drops such a cookie on plain `http`. Have the proxy send HSTS (`Strict-Transport-Security`), so browsers never try plain `http`.
-- A proxy must pass `/mcp`, `/oauth/` and `/.well-known/` along with everything else, keep the `Authorization` header and not buffer responses on `/mcp`.
+- A proxy must pass `/mcp`, `/oauth/` and `/.well-known/` along with everything else, keep the `Authorization` header and not buffer responses on `/mcp`. It must also let large requests through: up to 25 MB, and more for attachments when your attachment size limit is higher (nginx: `client_max_body_size`, 1 MB unless set).
 - Add the variable under `environment:` of the `hasana` service in `compose.yaml`.
 
 ## Configure it

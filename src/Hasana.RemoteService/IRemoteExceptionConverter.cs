@@ -3,8 +3,9 @@ using System.Diagnostics.CodeAnalysis;
 namespace Hasana.RemoteService;
 
 /// <summary>
-///     Carries one family of domain exceptions across the wire. The transport knows no domain exception; anything no
-///     converter claims becomes a logged fault that never reaches the caller.
+///     Carries one family of domain exceptions across the wire. The transport knows no domain exception; one that no
+///     converter claims becomes a logged fault that never reaches the caller. A converter may also claim the transport's own
+///     <see cref="RemoteCallTooLargeException" />, which is otherwise a fault that says so.
 /// </summary>
 public interface IRemoteExceptionConverter
 {

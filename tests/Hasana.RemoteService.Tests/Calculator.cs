@@ -9,5 +9,7 @@ internal sealed class Calculator : ICalculator
 
     public Task RefuseAsync(string reason, CancellationToken cancellationToken) => throw new RefusedException(reason);
 
+    public Task<int> CountLettersAsync(string text, CancellationToken cancellationToken) => Task.FromResult(text.Length);
+
     public Task<int> SecretAsync(CancellationToken cancellationToken) => Task.FromResult(42);
 }
