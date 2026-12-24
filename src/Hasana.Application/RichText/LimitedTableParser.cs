@@ -20,7 +20,7 @@ internal sealed class LimitedTableParser(LineBreakInlineParser lineBreaks) : Pip
 
     bool IPostInlineProcessor.PostProcess(InlineProcessor state, Inline? root, Inline? lastChild, int postInlineProcessorIndex, bool isFinalProcessing)
     {
-        if (!isFinalProcessing || root is not ContainerInline container || state.ParserStates[Index] is null)
+        if (!isFinalProcessing || root is not ContainerInline container)
             return PostProcess(state, root, lastChild, postInlineProcessorIndex, isFinalProcessing);
 
         MarkdownDocument document = state.Document;

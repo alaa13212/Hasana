@@ -46,8 +46,8 @@ public sealed class NestedMarkdownTests
     [InlineData("- ")]
     public void A_text_nested_less_deep_keeps_its_formatting(string mark)
     {
-        const int LEVELS = 40;
-        string marks = string.Concat(Enumerable.Repeat(mark, LEVELS));
+        const int levels = 40;
+        string marks = string.Concat(Enumerable.Repeat(mark, levels));
 
         string html = Render(mark == "*" ? $"{marks}a{marks}" : $"{marks}a");
 

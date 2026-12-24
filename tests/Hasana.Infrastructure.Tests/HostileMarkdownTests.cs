@@ -108,12 +108,12 @@ public sealed class HostileMarkdownTests
     [InlineData("a | [b](https://example.com) | `c`")]
     public void A_long_ordinary_table_stays_a_table(string row)
     {
-        const int ROWS = 3_000;
-        string markdown = $"{string.Concat(Enumerable.Repeat("Words before it\n", 200))}\n| a | b |\n|---|---|\n| 1 | 2 |\n{string.Concat(Enumerable.Repeat(row + "\n", ROWS))}";
+        const int rows = 3_000;
+        string markdown = $"{string.Concat(Enumerable.Repeat("Words before it\n", 200))}\n| a | b |\n|---|---|\n| 1 | 2 |\n{string.Concat(Enumerable.Repeat(row + "\n", rows))}";
 
         Table table = Assert.Single(markdown.ParseMarkdown(Ct).Descendants<Table>());
 
-        Assert.Equal(ROWS + 2, table.Count);
+        Assert.Equal(rows + 2, table.Count);
     }
 
     [Fact]

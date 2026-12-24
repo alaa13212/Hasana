@@ -60,7 +60,7 @@ internal static partial class PlainDocument
     {
         ReadOnlySpan<char> all = text.AsSpan();
         int start = 0;
-        while (all[start..].IndexOfAny('\r', '\n') is >= 0 and int length)
+        for (int length; (length = all[start..].IndexOfAny('\r', '\n')) >= 0;)
         {
             AppendText(line, new StringSlice(text.Text, text.Start + start, text.Start + start + length - 1));
             line.AppendChild(new LineBreakInline { IsHard = true });
