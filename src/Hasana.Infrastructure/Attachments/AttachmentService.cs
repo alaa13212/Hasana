@@ -333,11 +333,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     /// <summary>Refuses unless the Form with <paramref name="formId" /> takes answers and asks for files.</summary>
     private async Task RequireFormAsync(long formId, CancellationToken cancellationToken)
     {
-        Form form = await db.Forms.AsNoTracking().Include(item => item.Project).Include(item => item.Questions).SingleOrDefaultAsync(item => item.Id == formId, cancellationToken)
-                    ?? throw new RefusedException(Refusal.UnknownForm);
-        if (!form.IsTakingAnswers)
-            throw new RefusedException(Refusal.FormClosed);
-
+        Form form = await db.Forms.FindOpenAsync(formId, cancellationToken);
         if (form.Questions.All(question => question.Kind != FormQuestionKind.Files))
             throw new RefusedException(Refusal.UnknownAttachment);
     }

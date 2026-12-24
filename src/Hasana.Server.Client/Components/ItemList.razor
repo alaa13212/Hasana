@@ -22,7 +22,7 @@ else
             {
                 <li @key="@($"heading-{heading}")" class="list-heading"><h2>@heading</h2></li>
             }
-            <li @key="KeyOf(item)" id="@ItemId?.Invoke(item)" data-drag-id="@(DragId is null ? null : DragId(item))" class="list-row items-center @(OnItemClick.HasDelegate ? "cursor-pointer" : null) @ItemClass?.Invoke(item)" @onclick="() => OnItemClick.InvokeAsync(item)">@ItemTemplate(item)</li>
+            <li @key="KeyOf(item)" id="@ItemId?.Invoke(item)" data-drag-id="@(DragId is null ? null : DragId(item))" class="list-row items-center @(OnItemClick.HasDelegate ? "cursor-pointer" : null) @ItemClass?.Invoke(item)" style="@ItemStyle?.Invoke(item)" @onclick="() => OnItemClick.InvokeAsync(item)">@ItemTemplate(item)</li>
         }
     </ul>
 }
@@ -65,6 +65,10 @@ else
     /// <summary>Classes added to an item's row; null for none.</summary>
     [Parameter]
     public Func<TItem, string?>? ItemClass { get; set; }
+
+    /// <summary>The inline style of an item's row; null for none.</summary>
+    [Parameter]
+    public Func<TItem, string?>? ItemStyle { get; set; }
 
     /// <summary>The words that open a group of rows, told for the first item of each group and null for the others; null for a list in one piece.</summary>
     [Parameter]

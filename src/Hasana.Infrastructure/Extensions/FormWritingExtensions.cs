@@ -1,4 +1,5 @@
 using Hasana.Application.Forms;
+using Hasana.Application.Refusals;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Positions;
@@ -16,28 +17,27 @@ internal static class FormWritingExtensions
         .Include(form => form.Questions).ThenInclude(question => question.Conditions)
         .AsSplitQuery();
 
+    /// <summary>The Form of <paramref name="forms" /> with <paramref name="formId" />, its project and its questions, not tracked; refuses unless it takes answers.</summary>
+    public static async Task<Form> FindOpenAsync(this IQueryable<Form> forms, long formId, CancellationToken cancellationToken)
+    {
+        Form form = await forms.AsNoTracking().WithQuestions().Include(item => item.Project).SingleOrDefaultAsync(item => item.Id == formId, cancellationToken)
+                    ?? throw new RefusedException(Refusal.UnknownForm);
+        return form.IsTakingAnswers ? form : throw new RefusedException(Refusal.FormClosed);
+    }
+
     /// <summary>
     ///     Gives <paramref name="form" />, read as <see cref="WithQuestions" /> does, the questions <paramref name="wanted" /> in their order and no others; one whose
     ///     id the Form does not have is a new one.
     /// </summary>
     public static IReadOnlyList<WrittenQuestion> WriteQuestions(this Form form, IReadOnlyList<FormQuestionForm> wanted)
     {
-        Dictionary<long, FormQuestion> left = form.Questions.ToDictionary(question => question.Id);
         List<WrittenQuestion> written = new();
-        foreach (FormQuestionForm content in wanted)
+        foreach ((FormQuestion question, FormQuestionForm content) in form.Questions.Arrange(wanted.Select(content => content.Id), question => question.Id).Zip(wanted))
         {
-            if (content.Id is not { } id || !left.Remove(id, out FormQuestion? question))
-            {
-                question = new FormQuestion();
-                form.Questions.Add(question);
-            }
-
             question.Write(content);
             written.Add(new WrittenQuestion(question, question.WriteOptions(content.Options)));
         }
 
-        form.Questions.RemoveAll(left.ContainsValue);
-        PositionedList.Number(written.Select(item => item.Question));
         Dictionary<Guid, FormOption> options = written.SelectMany(item => item.Options).ToDictionary();
         foreach ((WrittenQuestion item, FormQuestionForm content) in written.Zip(wanted))
             item.Question.WriteConditions(content.ShownFor.Select(key => options[key]).ToHashSet());
@@ -61,26 +61,39 @@ internal static class FormWritingExtensions
     /// <summary>Gives <paramref name="question" /> the options <paramref name="wanted" /> in their order and no others, and answers them by their keys.</summary>
     private static Dictionary<Guid, FormOption> WriteOptions(this FormQuestion question, IReadOnlyList<FormOptionForm> wanted)
     {
-        Dictionary<long, FormOption> left = question.Options.ToDictionary(option => option.Id);
         Dictionary<Guid, FormOption> written = new();
-        List<FormOption> ordered = new();
-        foreach (FormOptionForm content in wanted)
+        foreach ((FormOption option, FormOptionForm content) in question.Options.Arrange(wanted.Select(content => content.Id), option => option.Id).Zip(wanted))
         {
-            if (content.Id is not { } id || !left.Remove(id, out FormOption? option))
-            {
-                option = new FormOption();
-                question.Options.Add(option);
-            }
-
             option.Name = question.Kind.HasWordedOptions() ? content.Name.Trim() : string.Empty;
             option.IsYes = content.IsYes;
             written.Add(content.Key, option);
-            ordered.Add(option);
         }
 
-        question.Options.RemoveAll(left.ContainsValue);
-        PositionedList.Number(ordered);
         return written;
+    }
+
+    /// <summary>
+    ///     Leaves <paramref name="held" /> only the items with <paramref name="wantedIds" />, numbered in that order, with a new item for each id it does not hold; answers them
+    ///     in that order.
+    /// </summary>
+    private static List<TItem> Arrange<TItem>(this List<TItem> held, IEnumerable<long?> wantedIds, Func<TItem, long> idOf) where TItem : class, IPositioned, new()
+    {
+        Dictionary<long, TItem> left = held.ToDictionary(idOf);
+        List<TItem> arranged = new();
+        foreach (long? wantedId in wantedIds)
+        {
+            if (wantedId is not { } id || !left.Remove(id, out TItem? item))
+            {
+                item = new TItem();
+                held.Add(item);
+            }
+
+            arranged.Add(item);
+        }
+
+        held.RemoveAll(left.ContainsValue);
+        PositionedList.Number(arranged);
+        return arranged;
     }
 
     /// <summary>Has <paramref name="question" /> show for <paramref name="options" /> alone, or always when there are none.</summary>

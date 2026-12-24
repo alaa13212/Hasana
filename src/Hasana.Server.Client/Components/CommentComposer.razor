@@ -5,11 +5,9 @@
 @using Hasana.Application.Drafts
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.SignIn
-@using Hasana.Domain.Attachments
 @using Hasana.Domain.Drafts
 @using Hasana.Server.Client.Drafts
 @using Hasana.Domain.Comments
-@using Hasana.Application.Refusals
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.LiveUpdates
 @inject ICommentService Comments
@@ -39,7 +37,7 @@
                 <ul id="comment-files" class="flex flex-wrap gap-2">
                     @foreach (SentFile file in _files)
                     {
-                        <AttachmentChip @key="file.Id" Id="@($"comment-file-{file.Id}")" Name="@file.Name" AttachmentId="file.Id" Blocked="@(_blocked.TryGetValue(file.Id!.Value, out ScanState scan) ? scan : null)" OnRemove="() => DropAsync(file)"/>
+                        <AttachmentChip @key="file.Id" Id="@($"comment-file-{file.Id}")" Name="@file.Name" AttachmentId="file.Id" Blocked="_uploads.BlockOf(file.Id!.Value)" OnRemove="() => DropAsync(file)"/>
                     }
                     @foreach (NewLinkForm link in _form.Links)
                     {
@@ -62,7 +60,7 @@
     private LiveWatches _watches = null!;
     private DraftKeeper _keeper = null!;
     private RichTextField? _editor;
-    private IReadOnlyDictionary<long, ScanState> _blocked = new Dictionary<long, ScanState>();
+    private UnsentFiles _uploads = null!;
 
     /// <summary>The id of the task the comment is written on.</summary>
     [Parameter, EditorRequired]
@@ -93,6 +91,7 @@
         DraftQuery query = new() { TaskId = TaskId, Kind = DraftKind.Comment };
         _keeper = new DraftKeeper(new DraftEditor(query, Snapshot, Show, Clear, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
         _watches = new LiveWatches(LiveFeed);
+        _uploads = new UnsentFiles(Attachments);
         await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshPreviewAsync));
         if (Me is not null)
             await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), EventCallback.Factory.Create(this, DraftChangedAsync));
@@ -159,11 +158,7 @@
 
     private Task RefreshPreviewAsync() => _editor?.RefreshPreviewAsync() ?? Task.CompletedTask;
 
-    private async Task ReadScansAsync()
-    {
-        if (_files.Count > 0)
-            _blocked = await Attachments.GetBlockedAsync([.. _form.AttachmentIds], CancellationToken.None);
-    }
+    private Task ReadScansAsync() => _uploads.ReadScansAsync(_form.AttachmentIds);
 
     private Task KeepImageAsync(SentFile file)
     {
@@ -186,18 +181,12 @@
     }
 
     /// <summary>Takes a file off the comment being written, and forgets it.</summary>
-    private async Task DropAsync(SentFile file)
+    private Task DropAsync(SentFile file)
     {
         _files.Remove(file);
         _form.AttachmentIds.Remove(file.Id!.Value);
         string address = Regex.Escape(new MentionLink(MentionKind.Attachment, file.Id.Value).ToAddress());
         _form.Body = Regex.Replace(_form.Body, $@"!?\[(?:\\.|[^\[\]\\])*\]\({address}(?:\?[^()\s]*)?\)", string.Empty);
-        try
-        {
-            await Attachments.RemoveAsync(file.Id.Value, CancellationToken.None);
-        }
-        catch (RefusedException)
-        {
-        }
+        return _uploads.ForgetAsync(file.Id.Value);
     }
 }

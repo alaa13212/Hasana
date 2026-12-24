@@ -2,11 +2,13 @@ using Bunit;
 using Hasana.Application.Attachments;
 using Hasana.Application.Forms;
 using Hasana.Application.LiveUpdates;
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Forms;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -176,6 +178,54 @@ public sealed class FormChoiceFillingScreenTests : LocalisedContextBase
 
         page.WaitForAssertion(() => Assert.Equal([new AnswerFile("hero.png", 81), new AnswerFile("", Url: "https://example.com/brief")], Assert.Single(Sent()).Answers[^1].Files));
         AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("hero.png", "img.viewer-picture")]
+    [InlineData("take.mp4", "video.viewer-video")]
+    [InlineData("theme.mp3", "audio.viewer-audio")]
+    public async Task An_attached_file_opens_in_the_viewer_before_sending_and_the_answers_stay(string name, string selector)
+    {
+        StubBrowserViewer browser = new();
+        Services.AddSingleton<IBrowserViewer>(browser);
+        AttachmentView file = new(81, name, null, 2048, false, new PersonSummary(OMAR.Id, OMAR.Name, "omar@alnoor.example"), DefaultServerAnswers.POSTED);
+        Server.Answer<IAttachmentService, AttachmentRun>(service => service.GetRunAsync(0, default), new AttachmentRun([file], null, null, null, true));
+        _files.Answer.Add(new SentFile(name, 2048, 81));
+        IRenderedComponent<FormPage> page = Show();
+        page.Find("#question-1").Change("A banner");
+        page.Find("#question-6-attach-file").Change(name);
+        IRenderedComponent<AttachmentViewer> viewer = Render<AttachmentViewer>();
+
+        await viewer.InvokeAsync(() => browser.Actions.Open(81));
+
+        Assert.Equal("/api/v1/attachments/81", viewer.Find(selector).GetAttribute("src"));
+        Assert.Empty(viewer.FindAll("#viewer-copy-link"));
+        await viewer.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Drafts, OMAR.Id)));
+        Assert.Equal(2, Server.Sent<IAttachmentService, long>(service => service.GetRunAsync(0, default)).Count);
+        viewer.Find("#viewer-close").Click();
+        page.Find("#fill-form").Submit();
+        page.WaitForAssertion(() => Assert.Equal([new AnswerFile(name, 81)], Assert.Single(Sent()).Answers[^1].Files));
+    }
+
+    [Fact]
+    public void The_same_link_added_twice_stands_twice_and_is_taken_off_one_at_a_time()
+    {
+        IRenderedComponent<FormPage> page = Show();
+        page.Find("#question-1").Change("A banner");
+        AddLink();
+        AddLink();
+        Assert.Equal(2, page.FindAll("#question-6-files > li").Count);
+
+        page.Find("#question-6-files > li button").Click();
+        page.Find("#fill-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal([new AnswerFile("", Url: "https://example.com/brief")], Assert.Single(Sent()).Answers[^1].Files));
+
+        void AddLink()
+        {
+            page.Find("#question-6-attach-link-url").Change("https://example.com/brief");
+            page.Find("#question-6-attach-link-form").Submit();
+        }
     }
 
     [Theory]

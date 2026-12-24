@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Resources;
 using Hasana.Application.Attachments;
+using Hasana.Application.Extensions;
 using Hasana.Application.Portfolios;
 using Hasana.Application.SignIn;
 using Hasana.Application.Projects;

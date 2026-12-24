@@ -196,13 +196,13 @@
     private void ChangeKind(FormQuestionKind kind)
     {
         Question.TurnInto(kind);
-        _lost = Content.DropLostConditions();
+        _lost = _lost.Then(Content.DropLostConditions());
     }
 
     private void ChangeOptions(IReadOnlyList<FormOptionForm> options)
     {
         Question.Options = options;
-        _lost = Content.DropLostConditions();
+        _lost = _lost.Then(Content.DropLostConditions());
     }
 
     /// <summary>Has the question show for the first option of the one with <paramref name="key" />, or always for null.</summary>

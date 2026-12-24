@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Hasana.Application.Extensions;
 using Hasana.Domain.Comments;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;

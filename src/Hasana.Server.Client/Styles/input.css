@@ -1671,25 +1671,13 @@
         cursor: pointer;
     }
 
-    /* A question that shows only for some answers stands in from the one it depends on. */
+    /* A question that shows only for some answers stands in from the one it depends on, by smaller steps the longer the longest chain is. */
     .question-rows {
         --question-step: 1.5rem;
     }
 
-    .question-rows .list .list-row.is-depth-1 {
-        padding-inline-start: calc(0.8rem + var(--question-step));
-    }
-
-    .question-rows .list .list-row.is-depth-2 {
-        padding-inline-start: calc(0.8rem + 2 * var(--question-step));
-    }
-
-    .question-rows .list .list-row.is-depth-3 {
-        padding-inline-start: calc(0.8rem + 3 * var(--question-step));
-    }
-
-    .question-rows .list .list-row.is-depth-4 {
-        padding-inline-start: calc(0.8rem + 4 * var(--question-step));
+    .question-rows .list .list-row {
+        padding-inline-start: calc(0.8rem + var(--depth) * min(var(--question-step), 40% / var(--deepest)));
     }
 
     @media (width < 40rem) {

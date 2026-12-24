@@ -36,6 +36,8 @@ public sealed class FormFileTests(PostgresContainer postgres) : FormTestsBase(po
         long form = await Forms.OpenAsync(AskForFiles);
         long file = await UploadAsync(Cast.Omar, form);
 
+        AttachmentRun run = await Files(Cast.Omar).Service.GetRunAsync(file, Ct);
+        Assert.Equal((file, null, null, true), (Assert.Single(run.Files).Id, run.TaskId, run.ProjectId, run.IsUnposted));
         Assert.Equal(HttpStatusCode.OK, await Files(Cast.Omar).DownloadStatusAsync(file));
         Assert.Equal(HttpStatusCode.NotFound, await Files(Cast.Mona).DownloadStatusAsync(file));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAttachment, () => Files(Cast.Mona).Service.RemoveAsync(file, Ct));

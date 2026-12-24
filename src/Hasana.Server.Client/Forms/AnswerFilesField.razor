@@ -2,11 +2,10 @@
 @using Hasana.Application.Attachments
 @using Hasana.Application.Forms
 @using Hasana.Application.LiveUpdates
-@using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
-@using Hasana.Domain.Attachments
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Drafts
 @using Hasana.Server.Client.LiveUpdates
 @inject IAttachmentService Attachments
 @inject IChangeFeed LiveFeed
@@ -16,8 +15,8 @@
     <ul id="@($"{Id}-files")" class="flex flex-wrap gap-2">
         @foreach (AnswerFile file in Answer.Files)
         {
-            <AttachmentChip @key="file" Id="@(file.AttachmentId is { } id ? $"{Id}-file-{id.ToInvariantString()}" : null)" Name="@(file.Name.Length > 0 ? file.Name : file.Url!)" AttachmentId="file.AttachmentId"
-                            Blocked="BlockOf(file)" OnRemove="() => DropAsync(file)"/>
+            <AttachmentChip Id="@(file.AttachmentId is { } id ? $"{Id}-file-{id.ToInvariantString()}" : null)" Name="@(file.Name.Length > 0 ? file.Name : file.Url!)" AttachmentId="file.AttachmentId"
+                            Blocked="@(file.AttachmentId is { } uploadedId ? _uploads.BlockOf(uploadedId) : null)" OnRemove="() => DropAsync(file)"/>
         }
     </ul>
 }
@@ -25,7 +24,7 @@
 
 @code {
     private LiveWatches _watches = null!;
-    private IReadOnlyDictionary<long, ScanState> _blocked = new Dictionary<long, ScanState>();
+    private UnsentFiles _uploads = null!;
 
     /// <summary>The id the parts of the field start with, which also names the section outlet its dialog stands in.</summary>
     [Parameter, EditorRequired]
@@ -52,21 +51,14 @@
     protected override async Task OnInitializedAsync()
     {
         _watches = new LiveWatches(LiveFeed);
+        _uploads = new UnsentFiles(Attachments);
         if (Me is not null)
             await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), EventCallback.Factory.Create(this, ReadScansAsync));
 
         await ReadScansAsync();
     }
 
-    private ScanState? BlockOf(AnswerFile file) => file.AttachmentId is { } id && _blocked.TryGetValue(id, out ScanState scan) ? scan : null;
-
-    /// <summary>Reads which of the files are not scanned yet or found infected.</summary>
-    private async Task ReadScansAsync()
-    {
-        long[] ids = Answer.Files.Select(file => file.AttachmentId).OfType<long>().ToArray();
-        if (ids.Length > 0)
-            _blocked = await Attachments.GetBlockedAsync(ids, CancellationToken.None);
-    }
+    private Task ReadScansAsync() => _uploads.ReadScansAsync(Answer.Files.Select(file => file.AttachmentId).OfType<long>());
 
     private void ShowSending(bool isSending)
     {
@@ -82,20 +74,11 @@
         return Task.CompletedTask;
     }
 
-    /// <summary>Takes a file or link off the answer, and forgets an uploaded file.</summary>
-    private async Task DropAsync(AnswerFile file)
+    /// <summary>Takes a file or link off the answer, leaving an equal one, and forgets an uploaded file.</summary>
+    private Task DropAsync(AnswerFile file)
     {
-        Change(Answer.Files.Where(other => other != file).ToList());
-        if (file.AttachmentId is not { } id)
-            return;
-
-        try
-        {
-            await Attachments.RemoveAsync(id, CancellationToken.None);
-        }
-        catch (RefusedException)
-        {
-        }
+        Change(Answer.Files.Where(other => !ReferenceEquals(other, file)).ToList());
+        return file.AttachmentId is { } id ? _uploads.ForgetAsync(id) : Task.CompletedTask;
     }
 
     private void Change(IReadOnlyList<AnswerFile> files)

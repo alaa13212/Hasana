@@ -52,9 +52,27 @@ public sealed class FormChoiceMakingScreenTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<FormBuilderPage> page = ShowBuilder();
 
-        Assert.Equal(["is-depth-0", "is-depth-0", "is-depth-1", "is-depth-0", "is-depth-2"], page.FindAll("#form-questions > li").Select(row => row.ClassList.Single(name => name.StartsWith("is-depth"))));
+        Assert.Equal(["--depth: 0", "--depth: 0", "--depth: 1", "--depth: 0", "--depth: 2"], Depths(page));
         Assert.Equal([any, one], page.FindAll("#form-questions .shown-for").Select(line => Flat(line.TextContent).Trim()));
         AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void Every_question_of_a_long_chain_stands_further_in_than_the_one_it_depends_on()
+    {
+        Server.Answer<IFormService, FormBuilderView>(service => service.GetFormAsync(0, default), BANNER_FORM with
+        {
+            Questions = Enumerable.Range(0, 8).Select(place => new FormQuestionView(place + 1, FormQuestionKind.YesNo, FormAnswerPlace.Description, $"Question {place}", string.Empty, IsRequired: false)
+            {
+                Options = [new FormOptionView(10 * place + 1, string.Empty, true), new FormOptionView(10 * place + 2, string.Empty, false)],
+                ShownFor = place == 0 ? [] : [10 * (place - 1) + 1],
+            }).ToList(),
+        });
+
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+
+        Assert.Equal(Enumerable.Range(0, 8).Select(depth => $"--depth: {depth}"), Depths(page));
+        Assert.Equal("--deepest: 7", page.Find(".question-rows").GetAttribute("style"));
     }
 
     [Theory]
@@ -239,6 +257,39 @@ public sealed class FormChoiceMakingScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Every_lost_condition_stays_listed_through_later_changes_until_the_question_is_closed()
+    {
+        Server.Answer<IFormService, FormBuilderView>(service => service.GetFormAsync(0, default), BANNER_FORM with
+        {
+            Questions =
+            [
+                BANNER_FORM.Questions[0],
+                BANNER_FORM.Questions[1],
+                BANNER_FORM.Questions[2] with { ShownFor = [21] },
+                BANNER_FORM.Questions[3] with { ShownFor = [22, 23] },
+            ],
+        });
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#form-question-1").Click();
+
+        page.Find("#question-options-0-remove").Click();
+        page.Find("#question-options-0").Change("Mobile");
+        Assert.EndsWith(": New screen?", Told("#conditions-gone"));
+        page.Find("#question-options-0-remove").Click();
+        Assert.EndsWith(": New screen?", Told("#conditions-gone"));
+        Assert.EndsWith(": Sizes", Told("#conditions-narrowed"));
+        page.Find("#question-options-0-remove").Click();
+
+        Assert.EndsWith(": New screen?, Sizes", Told("#conditions-gone").Replace(" and ", ", "));
+        Assert.Empty(page.FindAll("#conditions-narrowed"));
+        page.Find("#close-question").Click();
+        page.Find("#form-question-1").Click();
+        Assert.Empty(page.FindAll("#conditions-gone, #conditions-narrowed"));
+
+        string Told(string selector) => Flat(page.Find(selector).TextContent).Trim();
+    }
+
+    [Fact]
     public void Turning_a_choice_into_another_kind_keeps_its_options_or_says_who_loses_them()
     {
         IRenderedComponent<FormBuilderPage> page = ShowBuilder();
@@ -272,6 +323,8 @@ public sealed class FormChoiceMakingScreenTests : LocalisedContextBase
         page.Find("#form-builder").Submit();
         Assert.Equal((FormQuestionKind.Files, FormAnswerPlace.Attachments), (Saved()[0].Questions[5].Kind, Saved()[0].Questions[5].Fills));
     }
+
+    private static IEnumerable<string?> Depths(IRenderedComponent<FormBuilderPage> page) => page.FindAll("#form-questions > li").Select(row => row.GetAttribute("style"));
 
     private static void Add(IRenderedComponent<FormBuilderPage> page, FormQuestionKind kind)
     {

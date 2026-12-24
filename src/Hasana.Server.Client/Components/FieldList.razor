@@ -1,6 +1,5 @@
 @typeparam TField where TField : IFieldSummary
 @typeparam TEdit where TEdit : EditFieldFormBase, new()
-@implements IAsyncDisposable
 @using System.Text.Json
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
@@ -8,11 +7,10 @@
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
-@inject IBrowserDragging Dragging
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="field-drag" @ref="_root" data-drag-by-handle>
+<DragByHandle Id="field-drag" OnDropped="DropAsync">
     <ul id="@Id" class="list list-plain" data-drop-list>
         @foreach (TField field in Fields)
         {
@@ -44,7 +42,7 @@
             </li>
         }
     </ul>
-</div>
+</DragByHandle>
 @if (Fields.Count == 0)
 {
     <EmptyLine Text="@EmptyText"/>
@@ -53,8 +51,6 @@
 @code {
     private readonly Dictionary<long, TEdit> _edits = new();
     private readonly LiveGuards<string> _guards = new();
-    private ElementReference _root;
-    private IAsyncDisposable? _dragging;
 
     /// <summary>The list's element id.</summary>
     [Parameter, EditorRequired]
@@ -92,24 +88,10 @@
     [Parameter, EditorRequired]
     public RenderFragment<TField> RowAction { get; set; } = null!;
 
-    public async ValueTask DisposeAsync()
-    {
-        if (_dragging is not null)
-            await _dragging.DisposeAsync();
-
-        GC.SuppressFinalize(this);
-    }
-
     protected override void OnParametersSet()
     {
         foreach (TField field in Fields)
             FillEdit(field);
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-            _dragging = await Dragging.EnableAsync(_root, DropAsync);
     }
 
     private static string HandleId(long fieldId) => $"field-handle-{fieldId}";
@@ -153,7 +135,7 @@
 
     private int IndexOf(long fieldId) => Fields.ToList().FindIndex(field => field.Id == fieldId);
 
-    private Task DropAsync(ItemDrop drop) => InvokeAsync(() => OnMove.InvokeAsync(new FieldMove(drop.ItemId, drop.Position - 1 - IndexOf(drop.ItemId))));
+    private Task DropAsync(ItemDrop drop) => OnMove.InvokeAsync(new FieldMove(drop.ItemId, drop.Position - 1 - IndexOf(drop.ItemId)));
 
     /// <summary>Moves a field one place up or down with the arrow keys on its handle and keeps the handle focused.</summary>
     private async Task NudgeAsync(long fieldId, KeyboardEventArgs args)

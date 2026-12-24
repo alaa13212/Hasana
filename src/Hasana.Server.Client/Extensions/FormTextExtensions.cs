@@ -10,9 +10,6 @@ namespace Hasana.Server.Client.Extensions;
 /// <summary>The words that name the questions and options of a Form, and tell what an answer is held to.</summary>
 internal static class FormTextExtensions
 {
-    /// <summary>A number with a comma between thousands and as many decimals as it has.</summary>
-    private const string NUMBER_FORMAT = "#,##0.############################";
-
     /// <summary>The words of <paramref name="question" />, or that it has none yet.</summary>
     public static string QuestionName(this IStringLocalizer<Strings> localizer, FormQuestionForm question)
     {
@@ -66,5 +63,5 @@ internal static class FormTextExtensions
 
     private static string YesOrNo(this IStringLocalizer<Strings> localizer, bool isYes) => localizer[isYes ? "AnswerYes" : "AnswerNo"];
 
-    private static string Written(decimal number) => number.ToString(NUMBER_FORMAT, CultureInfo.CurrentCulture);
+    private static string Written(decimal number) => number.ToGroupedString(CultureInfo.CurrentCulture);
 }

@@ -104,7 +104,7 @@ internal sealed class FormService(
 
     public async Task<OpenFormView> GetOpenFormAsync(long formId, CancellationToken cancellationToken)
     {
-        Form form = await FindOpenAsync(formId, cancellationToken);
+        Form form = await db.Forms.FindOpenAsync(formId, cancellationToken);
         return OpenFormView.From(form, await richText.RenderAsync(form.Introduction, cancellationToken));
     }
 
@@ -117,7 +117,7 @@ internal sealed class FormService(
         {
             await changes.ChangeOnProjectAsync(projectId, async () =>
             {
-                Form form = await FindOpenAsync(submission.FormId, cancellationToken);
+                Form form = await db.Forms.FindOpenAsync(submission.FormId, cancellationToken);
                 if (form.Version != submission.Version)
                     throw new RefusedException(Refusal.FormChanged);
 
@@ -165,14 +165,6 @@ internal sealed class FormService(
             await RequireChangeAsync(await ReadProjectAsync(projectId, cancellationToken), cancellationToken);
             change(await db.Forms.WithQuestions().SingleOrDefaultAsync(form => form.Id == formId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownForm));
         }, cancellationToken);
-    }
-
-    /// <summary>The Form with <paramref name="formId" />, its project and its questions, while it takes answers.</summary>
-    private async Task<Form> FindOpenAsync(long formId, CancellationToken cancellationToken)
-    {
-        Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project).SingleOrDefaultAsync(item => item.Id == formId, cancellationToken)
-                    ?? throw new RefusedException(Refusal.UnknownForm);
-        return form.IsTakingAnswers ? form : throw new RefusedException(Refusal.FormClosed);
     }
 
     private async Task<long> FindProjectIdAsync(long formId, CancellationToken cancellationToken) =>

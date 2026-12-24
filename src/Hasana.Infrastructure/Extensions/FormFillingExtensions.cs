@@ -1,4 +1,5 @@
 using System.Globalization;
+using Hasana.Application.Extensions;
 using Hasana.Application.Forms;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
@@ -17,9 +18,6 @@ internal static class FormFillingExtensions
     private const string YES_KEY = "Yes";
     private const string NO_KEY = "No";
 
-    /// <summary>A number with a comma between thousands and as many decimals as it has.</summary>
-    private const string NUMBER_FORMAT = "#,##0.############################";
-
     /// <summary>The Markdown of the answers that fill the description, each under its question in bold; empty when there is none.</summary>
     public static string ToDescription(this FormFilling filling) => string.Join(PARAGRAPH_BREAK, filling.Answers
         .Where(answer => answer.Question.Fills == FormAnswerPlace.Description && answer.IsGiven)
@@ -29,7 +27,7 @@ internal static class FormFillingExtensions
     {
         FormQuestionKind.ShortText => answer.Line.ToMarkdownLine(),
         FormQuestionKind.LongText => answer.Text.ReplaceLineEndings("\n").Trim('\n').TrimEnd().WithClosedCode(),
-        FormQuestionKind.Number => answer.Number!.Value.ToString(NUMBER_FORMAT, CultureInfo.InvariantCulture).ToMarkdownLine(),
+        FormQuestionKind.Number => answer.Number!.Value.ToGroupedString(CultureInfo.InvariantCulture).ToMarkdownLine(),
         FormQuestionKind.Date => answer.Date!.Value.ToIsoDate(),
         FormQuestionKind.SingleChoice => answer.PickedOptions.Single().Name.ToMarkdownLine(),
         FormQuestionKind.MultipleChoice => string.Join('\n', answer.PickedOptions.Select(option => $"- {option.Name.ToMarkdownLine()}")),

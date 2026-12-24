@@ -172,8 +172,12 @@
     private static AttachmentMedia MediaOf(AttachmentView file) => AttachmentMedia.Of(file.Name);
 
     /// <summary>What to watch to learn of changes to the files of <paramref name="run" />.</summary>
-    private static LiveItem HolderOf(AttachmentRun run) =>
-        run.TaskId is { } taskId ? new LiveItem(LiveItemKind.Task, taskId) : new LiveItem(LiveItemKind.Project, run.ProjectId!.Value);
+    private static LiveItem HolderOf(AttachmentRun run) => run switch
+    {
+        { TaskId: { } taskId } => new LiveItem(LiveItemKind.Task, taskId),
+        { ProjectId: { } projectId } => new LiveItem(LiveItemKind.Project, projectId),
+        _ => new LiveItem(LiveItemKind.Drafts, run.Files[0].AddedBy.Id),
+    };
 
     /// <summary>The file itself in the browser's own picture, video or audio element, or a card for a kind without one.</summary>
     private RenderFragment ContentOf(AttachmentView file)

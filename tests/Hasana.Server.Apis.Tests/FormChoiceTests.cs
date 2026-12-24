@@ -97,14 +97,14 @@ public sealed class FormChoiceTests(PostgresContainer postgres) : FormTestsBase(
 
         AnswersRefusedException refused = await Assert.ThrowsAsync<AnswersRefusedException>(() => Forms.SendAsync((Cast.Omar, form, "A banner so"), filling =>
         {
-            filling.Answers[2].Text = "123456";
+            filling.Answers[2].Text = "**123456**";
             filling.Answers[3].Number = 0.4m;
             filling.Answers[4].Number = 100.01m;
             filling.Answers[5].Number = 2.5m;
         }));
         await Forms.SendAsync((Cast.Omar, form, "Ten chars."), filling =>
         {
-            filling.Answers[2].Text = "12345";
+            filling.Answers[2].Text = "[**12345**](https://example.com/brief)";
             filling.Answers[3].Number = 0.5m;
             filling.Answers[4].Number = 100;
             filling.Answers[5].Number = -2.0m;

@@ -1,13 +1,14 @@
 @using Hasana.Application.Forms
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Forms
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<DragByHandle Class="question-rows" OnDropped="DropAsync">
-    <ItemList TItem="FormQuestionForm" Id="form-questions" Label="@Localizer["FormQuestions"]" Items="Content.Questions" EmptyText="@string.Empty" ItemKey="question => question" ItemClass="RowClass"
-              DragId="question => Content.Questions.IndexOf(question)">
+<DragByHandle Class="question-rows" Style="@($"--deepest: {Deepest.ToInvariantString()}")" OnDropped="DropAsync">
+    <ItemList TItem="FormQuestionForm" Id="form-questions" Label="@Localizer["FormQuestions"]" Items="Content.Questions" EmptyText="@string.Empty" ItemKey="question => question" ItemClass="@(question => question == Selected ? "row-linked is-selected" : "row-linked")"
+              ItemStyle="@(question => $"--depth: {Content.DepthOf(question).ToInvariantString()}")" DragId="question => Content.Questions.IndexOf(question)">
         <ItemTemplate Context="question">
             <DragHandle Id="@HandleIdOf(question)" Name="@Localizer.QuestionName(question)" OnKeyDown="args => NudgeAsync(question, args)"/>
             <span class="list-col-grow flex flex-col">
@@ -51,9 +52,6 @@
 @code {
     private const string MENU_ID = "add-question-menu";
 
-    /// <summary>The most steps a question is indented by, however long the chain it depends on.</summary>
-    private const int MAX_INDENT = 4;
-
     private static readonly IReadOnlyList<FormQuestionKind> KINDS = Enum.GetValues<FormQuestionKind>();
 
     private bool _isMoveBlocked;
@@ -80,6 +78,9 @@
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
+    /// <summary>The steps the question furthest in stands in, at least 1.</summary>
+    private int Deepest => Content.Questions.Select(Content.DepthOf).Append(1).Max();
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!_shouldShowMenu)
@@ -96,8 +97,6 @@
         _shouldShowMenu = isOpen;
     }
 
-    private string RowClass(FormQuestionForm question) => $"row-linked is-depth-{Math.Min(Content.DepthOf(question), MAX_INDENT)} {(question == Selected ? "is-selected" : null)}".TrimEnd();
-
     private string HandleIdOf(FormQuestionForm question) => $"form-question-{Content.Questions.IndexOf(question)}-handle";
 
     private Task DropAsync(ItemDrop drop)
@@ -109,10 +108,10 @@
     /// <summary>Moves a question one place up or down with the arrow keys on its handle, which keeps focus.</summary>
     private async Task NudgeAsync(FormQuestionForm question, KeyboardEventArgs args)
     {
-        if (args.Key is not ("ArrowUp" or "ArrowDown"))
+        if (args.Key is not (KeyNames.ARROW_UP or KeyNames.ARROW_DOWN))
             return;
 
-        await MoveAsync(question, args.Key == "ArrowUp" ? -1 : 1);
+        await MoveAsync(question, args.Key == KeyNames.ARROW_UP ? -1 : 1);
         await Elements.FocusAsync(HandleIdOf(question));
     }
 
