@@ -84,7 +84,7 @@ public enum ProjectActivityKind
     /// <summary>A Form was made, with its name.</summary>
     FormMade,
 
-    /// <summary>A Form's texts or questions changed, with its name.</summary>
+    /// <summary>A Form's texts, questions or the section its tasks go to changed, with its name.</summary>
     FormChanged,
 
     /// <summary>Where a Form sends its tasks changed, from the Form's name to the name of the team whose Intake it sends to now, or to nobody.</summary>

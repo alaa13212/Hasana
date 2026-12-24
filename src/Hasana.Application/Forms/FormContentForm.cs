@@ -112,9 +112,21 @@ public sealed class FormContentForm : ICompositeForm
             other.IsSectionPicker = other == question;
     }
 
-    /// <summary>Lets go of every section named that is not among <paramref name="sections" />.</summary>
+    /// <summary>Takes where <paramref name="saved" /> sends its tasks now, unless it was changed here since <paramref name="before" /> was read.</summary>
+    public void FollowDestination(FormBuilderView before, FormBuilderView saved)
+    {
+        if (Target == before.Target)
+            Target = saved.Target;
+        if (SectionId == before.SectionId)
+            SectionId = saved.SectionId;
+    }
+
+    /// <summary>Lets go of every section named that is not among <paramref name="sections" />, and of the question that picks one when none is left.</summary>
     public void DropLostSections(IReadOnlyList<FilterChoice> sections)
     {
+        if (sections.Count == 0)
+            PickSectionBy(null);
+
         HashSet<long> ids = sections.Select(section => section.Id).ToHashSet();
         if (SectionId is { } own && !ids.Contains(own))
             SectionId = null;

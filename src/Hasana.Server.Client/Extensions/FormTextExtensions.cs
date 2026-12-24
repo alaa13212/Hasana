@@ -23,7 +23,7 @@ internal static class FormTextExtensions
     /// <summary>Whom the tasks of <paramref name="form" /> are assigned to when it sends them to <paramref name="target" />.</summary>
     public static string TargetName(this IStringLocalizer<Strings> localizer, FormTarget target, FormBuilderView form) => target.IsNobody
         ? localizer["NobodyYet"]
-        : localizer.OptionText(new OptionWords("IntakeOf", form.Teams.NameOf(target.TeamId) ?? form.Project.TeamName));
+        : localizer.OptionText(new OptionWords("IntakeOf", form.TeamNameOf(target)));
 
     /// <summary>What <paramref name="part" /> of the name puts into it: the answer to a question of <paramref name="content" />, or the name of the sender or the Form.</summary>
     public static string NamePart(this IStringLocalizer<Strings> localizer, FormContentForm content, FormNamePartForm part) => part.Kind switch

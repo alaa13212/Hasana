@@ -112,6 +112,8 @@ else
             throw new RefusedException(Application.Refusals.Refusal.UnknownForm);
 
         _content ??= FormContentForm.From(form);
+        if (_form is not null)
+            _content.FollowDestination(_form, form);
         _content.Follow(form.Places.Fields);
         _content.DropLostConditions();
         _content.DropLostSections(form.Places.Sections);

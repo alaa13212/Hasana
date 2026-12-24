@@ -104,7 +104,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
     public async Task ProduceFormTaskUnassignedAsync(TaskItem task, long teamId, CancellationToken cancellationToken)
     {
-        Notice notice = new() { Kind = NoticeKind.FormTaskUnassigned, ActorId = MakerId(), TaskId = task.Id, At = clock.GetUtcNow() };
+        Notice notice = new() { Kind = NoticeKind.FormTaskUnassigned, ActorId = MakerId(), TaskId = task.Id, TeamId = teamId, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, await TeamLeadersOrAncestorLeadsAsync(teamId, exceptPersonId: null, cancellationToken))], cancellationToken);
     }
 

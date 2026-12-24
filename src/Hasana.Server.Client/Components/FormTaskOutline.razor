@@ -36,7 +36,14 @@
     </dd>
     <dt>@Localizer["Assignee"]</dt>
     <dd id="form-task-assignee">
-        <span><UserText Text="@Localizer.TargetName(Content.Target, Form)"/></span>
+        @if (Content.Target.IsNobody)
+        {
+            <span>@Localizer["NobodyYet"]</span>
+        }
+        else
+        {
+            <span>@Localizer.WithUserText("IntakeOf", Form.TeamNameOf(Content.Target))</span>
+        }
         <ActionButton Id="change-task-target" Class="btn-ghost btn-sm ask-for" LeadingIcon="IconName.Pencil" Text="@Localizer["ChangeTaskTarget"]"
                       OnClick="() => OnSettingsOpened.InvokeAsync(FormDestination.TARGET_ID)"/>
     </dd>
@@ -129,7 +136,7 @@
     [Parameter, EditorRequired]
     public FormBuilderView Form { get; set; } = null!;
 
-    /// <summary>The Form's texts and questions.</summary>
+    /// <summary>The Form's texts and questions, and where its tasks go.</summary>
     [Parameter, EditorRequired]
     public FormContentForm Content { get; set; } = null!;
 

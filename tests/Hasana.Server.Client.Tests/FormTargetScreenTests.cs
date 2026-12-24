@@ -105,7 +105,7 @@ public sealed class FormTargetScreenTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<FormBuilderPage> page = ShowBuilder();
         page.Find("#form-settings").Click();
-        Assert.Equal([no, "\u2068Which channel?\u2069", "\u2068New screen?\u2069"], page.FindAll("#form-section-question option").Select(option => option.TextContent));
+        Assert.Equal([no, "Which channel?", "New screen?"], page.FindAll("#form-section-question option").Select(option => option.TextContent));
 
         page.Find("#form-section-question").Change("1");
 
@@ -145,6 +145,39 @@ public sealed class FormTargetScreenTests : LocalisedContextBase
         FormContentForm saved = Save(page);
         Assert.Null(saved.SectionId);
         Assert.Equal([null, PRINT], saved.Questions[1].Options.Select(option => option.SectionId));
+    }
+
+    [Fact]
+    public async Task A_target_someone_else_saved_meanwhile_is_kept_unless_it_was_changed_here()
+    {
+        UseLanguage("en");
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        Answer(BANNER_FORM with { Target = FormTarget.NOBODY });
+        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+        Assert.Equal(FormTarget.NOBODY, Save(page).Target);
+
+        page.Find("#change-task-target").Click();
+        page.Find("#form-target").Click();
+        page.Find("#form-target-option-2").Click();
+        Answer(BANNER_FORM);
+        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+
+        Assert.Equal(new FormTarget(FILM), Save(page).Target);
+    }
+
+    [Fact]
+    public async Task Deleting_the_last_section_ends_an_answer_picking_one()
+    {
+        UseLanguage("en");
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#form-settings").Click();
+        page.Find("#form-section-question").Change("1");
+        Answer(BANNER_FORM with { Places = BANNER_FORM.Places with { Sections = [] } });
+
+        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+
+        Assert.DoesNotContain("Chooses the section", page.Find("#form-questions").TextContent);
+        Assert.DoesNotContain(Save(page).Questions, question => question.IsSectionPicker);
     }
 
     [Fact]

@@ -74,7 +74,7 @@
         return OnChanged.InvokeAsync();
     }
 
-    private string PickerName(Guid? key) => Pickers.FirstOrDefault(question => question.Key == key) is { } picker ? Localizer.QuestionName(picker).Isolated() : Localizer["SectionFromNoAnswer"];
+    private string PickerName(Guid? key) => Pickers.FirstOrDefault(question => question.Key == key) is { } picker ? Localizer.QuestionName(picker) : Localizer["SectionFromNoAnswer"];
 
     private Task PickByAsync(Guid? key)
     {

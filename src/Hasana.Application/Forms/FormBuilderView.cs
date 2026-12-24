@@ -1,3 +1,4 @@
+using Hasana.Application.Extensions;
 using Hasana.Application.Filtering;
 using Hasana.Domain.Forms;
 
@@ -30,6 +31,9 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
 
     /// <summary>The teams whose Intake the Form can send to, by name.</summary>
     public IReadOnlyList<FilterChoice> Teams { get; init; } = [];
+
+    /// <summary>The name of the team whose Intake <paramref name="target" /> sends to.</summary>
+    public string TeamNameOf(FormTarget target) => Teams.NameOf(target.TeamId) ?? Project.TeamName;
 
     /// <summary>The Form of <paramref name="readout" />, read with its project and team.</summary>
     public static FormBuilderView From(FormBuilderReadout readout)
