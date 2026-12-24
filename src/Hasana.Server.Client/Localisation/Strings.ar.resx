@@ -2325,6 +2325,30 @@
   <data name="Uploading" xml:space="preserve">
     <value>جارٍ الرفع…</value>
   </data>
+  <data name="PictureOrFile" xml:space="preserve">
+    <value>صورة أو ملف</value>
+  </data>
+  <data name="PictureSizes" xml:space="preserve">
+    <value>حجم الصورة</value>
+  </data>
+  <data name="PictureSizeSmall" xml:space="preserve">
+    <value>صغيرة</value>
+  </data>
+  <data name="PictureSizeMedium" xml:space="preserve">
+    <value>متوسطة</value>
+  </data>
+  <data name="PictureSizeFull" xml:space="preserve">
+    <value>بعرض النص</value>
+  </data>
+  <data name="UploadingNamed" xml:space="preserve">
+    <value>جارٍ رفع {0}</value>
+  </data>
+  <data name="PictureNotPasted" xml:space="preserve">
+    <value>تعذّر لصق صورة. انسخها وحدها، أو أرفقها ملفًا.</value>
+  </data>
+  <data name="TextTakesNoFiles" xml:space="preserve">
+    <value>لا يقبل هذا النص صورًا أو ملفات.</value>
+  </data>
   <data name="UploadFailed" xml:space="preserve">
     <value>تعذّر إرساله. تحقق من الاتصال ثم أعد المحاولة.</value>
   </data>
@@ -3001,7 +3025,7 @@
     <value>التعليق</value>
   </data>
   <data name="DiscardDescriptionDraftIntro" xml:space="preserve">
-    <value>تُحذف المسودة، وتبقى الصور التي ألصقتها في المهمة. لا يمكن التراجع عن ذلك.</value>
+    <value>تُحذف المسودة، وتبقى الصور والملفات التي أضفتها في المهمة. لا يمكن التراجع عن ذلك.</value>
   </data>
   <data name="DraftNotKept" xml:space="preserve">
     <value>لا تُحفظ هذه المسودة. {0}</value>

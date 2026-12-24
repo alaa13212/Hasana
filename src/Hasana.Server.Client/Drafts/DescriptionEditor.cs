@@ -1,6 +1,8 @@
 using Hasana.Application.Drafts;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Drafts;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Forms;
 
 namespace Hasana.Server.Client.Drafts;
@@ -12,6 +14,7 @@ public sealed class DescriptionEditor : IAsyncDisposable
     private readonly LiveGuard<string> _guard = new();
     private TaskDetail? _task;
     private string _stored = string.Empty;
+    private string _sent = string.Empty;
     private bool _isOpened;
 
     /// <summary>What the editor holds and the description it replaces.</summary>
@@ -92,23 +95,43 @@ public sealed class DescriptionEditor : IAsyncDisposable
     public Task FollowAsync() => _task is { CanEdit: true } ? Draft.FollowAsync() : Task.CompletedTask;
 
     /// <summary>Saves the description; one that was only looked at is left as it is.</summary>
-    public Task SaveAsync() => IsSentOnLeave && Form.Description == Form.PreviousDescription
-        ? Task.CompletedTask
-        : Draft.PostAsync(() => _tasks.DescribeTaskAsync(Form, CancellationToken.None));
+    public Task SaveAsync()
+    {
+        _sent = Form.Description;
+        return IsSentOnLeave && Form.Description == Form.PreviousDescription
+            ? Task.CompletedTask
+            : Draft.PostAsync(() => _tasks.DescribeTaskAsync(Form, CancellationToken.None));
+    }
 
-    /// <summary>Closes the editor after a save, once <paramref name="reload" /> has brought in what the server kept.</summary>
+    /// <summary>Puts a picture or audio file at the end of the draft, for a text that left the page before the file was sent.</summary>
+    public Task KeepLateAsync(SentFile file) => file.Markdown is { } markdown ? Draft.ChangeLateAsync(() => Form.Description = Form.Description.AppendWord(markdown)) : Task.CompletedTask;
+
+    /// <summary>
+    ///     Closes the editor after a save, once <paramref name="reload" /> has brought in what the server kept. What was typed since the save
+    ///     was sent stays, in the open editor.
+    /// </summary>
     public async Task FinishAsync(Func<Task> reload)
     {
         try
         {
             await reload();
-            Reset();
-            _isOpened = false;
         }
-        finally
+        catch
         {
             Draft.Finish();
+            throw;
         }
+
+        string typed = Form.Description;
+        bool isTypedOn = _task is { CanEdit: true } task && typed != _sent && typed != task.Description;
+        Reset();
+        _isOpened = isTypedOn;
+        Draft.Finish();
+        if (!isTypedOn)
+            return;
+
+        Form.Description = typed;
+        Draft.Notice();
     }
 
     /// <summary>Fills the editor with the task's description, or empties it when the task is out of sight.</summary>

@@ -530,7 +530,7 @@
             ResetName();
 
         if (_task is not null && _descriptionView is not null)
-            await _descriptionView.RefreshPicturesAsync();
+            await _descriptionView.RefreshFilesAsync();
 
         await _description.ReadAsync(_task);
     }

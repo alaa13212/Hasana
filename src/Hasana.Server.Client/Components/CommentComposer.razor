@@ -1,6 +1,5 @@
 @implements IAsyncDisposable
 @using Hasana.Application.Attachments
-@using System.Text.RegularExpressions
 @using Hasana.Application.Comments
 @using Hasana.Application.Drafts
 @using Hasana.Application.LiveUpdates
@@ -9,6 +8,7 @@
 @using Hasana.Server.Client.Drafts
 @using Hasana.Domain.Comments
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.LiveUpdates
 @inject ICommentService Comments
 @inject IAttachmentService Attachments
@@ -28,7 +28,7 @@
         <RefusalForm Id="comment-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
             <FormSection>
                 <RichTextField @ref="_editor" Id="comment-body" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]"
-                               IsSentByKeys="true" ImagePlace="Place" OnImageSent="KeepImageAsync" CanMention="true" MentionTaskId="TaskId" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
+                               IsSentByKeys="true" FilePlace="Place" HasFileButtonBeside="true" OnFileSent="KeepFileAsync" OnFileLate="KeepLateAsync" CanMention="true" MentionTaskId="TaskId" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
             </FormSection>
         </RefusalForm>
         <div class="composer-files" @onmousedown:preventDefault>
@@ -45,7 +45,7 @@
                     }
                 </ul>
             }
-            <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendLink="KeepLinkAsync" OnSent="Keep" OnChanged="ReadScansAsync"/>
+            <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendFiles="source => _editor!.OfferFilesAsync(source)" SendLink="KeepLinkAsync"/>
             @if (_keeper.IsKeptOrRefused)
             {
                 <DraftBar Id="comment-draft" Kind="DraftKind.Comment" HasDraft="_keeper.Version > 0" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
@@ -61,6 +61,7 @@
     private DraftKeeper _keeper = null!;
     private RichTextField? _editor;
     private UnsentFiles _uploads = null!;
+    private NewCommentForm _sent = new();
 
     /// <summary>The id of the task the comment is written on.</summary>
     [Parameter, EditorRequired]
@@ -92,7 +93,7 @@
         _keeper = new DraftKeeper(new DraftEditor(query, Snapshot, Show, Clear, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
         _watches = new LiveWatches(LiveFeed);
         _uploads = new UnsentFiles(Attachments);
-        await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshPicturesAsync));
+        await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshFilesAsync));
         if (Me is not null)
             await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), EventCallback.Factory.Create(this, DraftChangedAsync));
 
@@ -109,13 +110,27 @@
 
     protected override void OnParametersSet() => _form.TaskId = TaskId;
 
-    private Task AddAsync(NewCommentForm form) => _keeper.PostAsync(() => Comments.AddCommentAsync(form, CancellationToken.None));
-
-    private Task AddedAsync()
+    private Task AddAsync(NewCommentForm form)
     {
+        _sent = new NewCommentForm { Body = form.Body, AttachmentIds = [.. form.AttachmentIds], Links = [.. form.Links] };
+        return _keeper.PostAsync(() => Comments.AddCommentAsync(form, CancellationToken.None));
+    }
+
+    /// <summary>Empties the composer of the comment that was added, and keeps what was typed and attached since it was sent.</summary>
+    private async Task AddedAsync()
+    {
+        if (_editor is not null)
+            await _editor.FlushAsync();
+
+        string typed = _form.Body == _sent.Body ? string.Empty : _form.Body.StartsWith(_sent.Body, StringComparison.Ordinal) ? _form.Body[_sent.Body.Length..].TrimStart() : _form.Body;
+        List<SentFile> files = _files.Where(file => !_sent.AttachmentIds.Contains(file.Id!.Value)).ToList();
+        List<NewLinkForm> links = _form.Links.Except(_sent.Links).ToList();
         Clear();
         _keeper.Finish();
-        return OnAdded.InvokeAsync();
+        _form.Body = typed;
+        files.ForEach(Keep);
+        _form.Links.AddRange(links);
+        await OnAdded.InvokeAsync();
     }
 
     private void Clear()
@@ -151,18 +166,26 @@
     {
         await _keeper.FollowAsync();
         await ReadScansAsync();
-        await RefreshPicturesAsync();
+        await RefreshFilesAsync();
     }
 
-    private Task RefreshPicturesAsync() => _editor?.RefreshPicturesAsync() ?? Task.CompletedTask;
+    private Task RefreshFilesAsync() => _editor?.RefreshFilesAsync() ?? Task.CompletedTask;
 
     private Task ReadScansAsync() => _uploads.ReadScansAsync(_form.AttachmentIds);
 
-    private Task KeepImageAsync(SentFile file)
+    private Task KeepFileAsync(SentFile file)
     {
         Keep(file);
         return ReadScansAsync();
     }
+
+    /// <summary>Keeps a file in the draft, with a picture or audio file at the end of its text, once the composer left the page.</summary>
+    private Task KeepLateAsync(SentFile file) => _keeper.ChangeLateAsync(() =>
+    {
+        Keep(file);
+        if (file.Markdown is { } markdown)
+            _form.Body = _form.Body.AppendWord(markdown);
+    });
 
     private void RemoveLink(NewLinkForm link) => _form.Links.Remove(link);
 
@@ -179,12 +202,13 @@
     }
 
     /// <summary>Takes a file off the comment being written, and forgets it.</summary>
-    private Task DropAsync(SentFile file)
+    private async Task DropAsync(SentFile file)
     {
         _files.Remove(file);
         _form.AttachmentIds.Remove(file.Id!.Value);
-        string address = Regex.Escape(new MentionLink(MentionKind.Attachment, file.Id.Value).ToAddress());
-        _form.Body = Regex.Replace(_form.Body, $@"!?\[(?:\\.|[^\[\]\\])*\]\({address}(?:\?[^()\s]*)?\)", string.Empty);
-        return _uploads.ForgetAsync(file.Id.Value);
+        if (_editor is not null)
+            await _editor.RemoveFileAsync(file.Id.Value);
+
+        await _uploads.ForgetAsync(file.Id.Value);
     }
 }

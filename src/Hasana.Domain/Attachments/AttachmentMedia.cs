@@ -68,6 +68,9 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
     /// <summary>The extensions, each with its dot, of the files that show as pictures.</summary>
     public static IReadOnlyCollection<string> PictureExtensions { get; } = KNOWN.Where(known => known.Value.IsPicture).Select(known => known.Key).ToList();
 
+    /// <summary>The extensions, each with its dot, of the files that play as audio.</summary>
+    public static IReadOnlyCollection<string> AudioExtensions { get; } = KNOWN.Where(known => known.Value.IsAudio).Select(known => known.Key).ToList();
+
     /// <summary>Whether it is a PDF.</summary>
     public bool IsPdf => ContentType == KNOWN[PDF_EXTENSION].ContentType;
 
@@ -82,6 +85,9 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
     public bool IsFilm => ContentType is FILM_TYPE or PHONE_FILM_TYPE;
 
     public bool IsAudio => ContentType.StartsWith(AUDIO_PREFIX, StringComparison.Ordinal);
+
+    /// <summary>Whether it shows within Rich text, as a picture or a player, not as a link.</summary>
+    public bool IsShownInText => IsPicture || IsAudio;
 
     /// <summary>The media of the file called <paramref name="name" />; a download of unknown content for text and any other extension.</summary>
     public static AttachmentMedia Of(string name)

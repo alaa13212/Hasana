@@ -22,7 +22,7 @@
                 </div>
             }
             <RichTextField @ref="_field" Id="@FIELD_ID" Label="@Localizer["Description"]" Placeholder="@Localizer["DescriptionPlaceholder"]"
-                           ImagePlace="@(new AttachmentPlace { TaskId = Detail.Id })" OnImageSent="() => OnChanged.InvokeAsync()"
+                           FilePlace="@(new AttachmentPlace { TaskId = Detail.Id })" OnFileSent="() => OnChanged.InvokeAsync()" OnFileLate="Editor.KeepLateAsync"
                            CanMention="true" MentionTaskId="Detail.Id" MentionProjectId="ProjectId" @bind-Value="Editor.Form.Description"/>
         </FormSection>
     </RefusalForm>
@@ -78,8 +78,8 @@ else
     [Parameter]
     public EventCallback OnOutdated { get; set; }
 
-    /// <summary>Asks again for each picture in the text being written that did not show.</summary>
-    public Task RefreshPicturesAsync() => _field?.RefreshPicturesAsync() ?? Task.CompletedTask;
+    /// <summary>Asks again for each file in the text being written that did not show.</summary>
+    public Task RefreshFilesAsync() => _field?.RefreshFilesAsync() ?? Task.CompletedTask;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -97,12 +97,19 @@ else
         _isToFocus = true;
     }
 
-    /// <summary>Goes back to reading after the description was saved, showing what the server kept.</summary>
+    /// <summary>Goes back to reading after the description was saved, showing what the server kept, unless the person typed on meanwhile.</summary>
     private async Task FinishAsync()
     {
-        await Editor.FinishAsync(() => OnChanged.InvokeAsync());
+        await Editor.FinishAsync(ReloadAsync);
         StateHasChanged();
         await Elements.FocusIfLostAsync(EDIT_ID);
+    }
+
+    private async Task ReloadAsync()
+    {
+        await OnChanged.InvokeAsync();
+        if (_field is not null)
+            await _field.FlushAsync();
     }
 
     private Task ReadOutdatedAsync(Refusal refusal) => refusal == Refusal.DescriptionChanged ? OnOutdated.InvokeAsync() : Task.CompletedTask;

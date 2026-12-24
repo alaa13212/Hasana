@@ -1,3 +1,4 @@
+using Hasana.Domain.Comments;
 using Microsoft.JSInterop;
 
 namespace Hasana.Server.Client.Browser;
@@ -16,6 +17,18 @@ internal sealed class EditorListener(EditorSettings settings)
 
     [JSInvokable]
     public Task LinkPressedAsync(LinkText? link) => settings.LinkPressed(link);
+
+    [JSInvokable]
+    public Task FilesOfferedAsync(IReadOnlyList<OfferedFile> files) => settings.FilesOffered(files);
+
+    [JSInvokable]
+    public Task FilesLeftOutAsync() => settings.FilesLeftOut();
+
+    [JSInvokable]
+    public Task PictureSelectedAsync(string? size) => settings.PictureSelected(size is null ? null : Enum.Parse<PictureSize>(size, ignoreCase: true));
+
+    [JSInvokable]
+    public Task<IReadOnlyDictionary<long, FileState>> FileStatesAsync(IReadOnlyList<long> ids) => settings.FindFileStates(ids);
 
     [JSInvokable]
     public Task<string?> MentionPressedAsync(string address) => settings.MentionPressed(address);

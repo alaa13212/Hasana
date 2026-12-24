@@ -1,0 +1,441 @@
+using Bunit;
+using Hasana.Application.Attachments;
+using Hasana.Application.Comments;
+using Hasana.Application.Drafts;
+using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Attachments;
+using Hasana.Domain.Comments;
+using Hasana.Domain.Drafts;
+using Hasana.Domain.Projects;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Forms;
+using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Hasana.Server.Client.Tests;
+
+/// <summary>Pictures and files that a person pastes, drops or chooses while writing a text.</summary>
+public sealed class TextFilesTests : LocalisedContextBase
+{
+    private const string COMMENT = "#comment-body";
+    private const string DESCRIPTION = "#task-description";
+
+    private static readonly OfferedFile HERO = new("a", "hero[1].png", 5);
+    private static readonly OfferedFile SONG = new("b", "song.mp3", 6);
+    private static readonly OfferedFile PLAN = new("c", "plan.pdf", 7);
+
+    private readonly StubBrowserTextArea _textArea = new();
+    private readonly StubBrowserFiles _files = new();
+
+    private EditorSettings DescriptionEditor => _textArea.Started.Single(settings => settings.ToolbarId == $"{DESCRIPTION[1..]}-toolbar");
+
+    private IReadOnlyList<SaveDraftForm> Saves => Server.Sent<IDraftService, SaveDraftForm>(service => service.SaveDraftAsync(default!, default));
+
+    private IReadOnlyList<RecordedCall> Added => Server.CallsTo<ICommentService>(service => service.AddCommentAsync(default!, default));
+
+    private IReadOnlyList<TaskDescriptionForm> Described => Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default));
+
+    public TextFilesTests()
+    {
+        Services.AddSingleton<IBrowserTextArea>(_textArea);
+        Services.AddSingleton<IBrowserFiles>(_files);
+        _files.Answer.AddRange([new SentFile(HERO.Name, HERO.Size, 31), new SentFile(SONG.Name, SONG.Size, 32), new SentFile(PLAN.Name, PLAN.Size, 33)]);
+    }
+
+    [Fact]
+    public async Task Pictures_and_audio_go_into_a_comment_and_every_file_joins_its_attachments()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+
+        await _textArea.Started[0].FilesOffered([HERO, SONG, PLAN]);
+
+        Assert.Equal([new FileInText("a", "![hero1.png](hasana:attachment/31)"), new FileInText("b", "![song.mp3](hasana:attachment/32)"), new FileInText("c", null)], _textArea.Files);
+        Assert.Equal("![hero1.png](hasana:attachment/31)![song.mp3](hasana:attachment/32)", pane.Find(COMMENT).GetAttribute("value"));
+        Assert.Equal(["comment-file-31", "comment-file-32", "comment-file-33"], pane.FindAll("#comment-files li").Select(file => file.Id));
+        Assert.All(_files.Sent, destination => Assert.True(destination.Place.IsForComment));
+    }
+
+    [Fact]
+    public async Task A_picture_goes_into_a_description_and_to_the_attachments_of_its_task()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.EditDescription();
+
+        await DescriptionEditor.FilesOffered([HERO]);
+
+        Assert.Equal("![hero1.png](hasana:attachment/31)", pane.Find(DESCRIPTION).GetAttribute("value"));
+        FileDestination destination = Assert.Single(_files.Sent);
+        Assert.Equal((DefaultServerAnswers.SETUP_TASK, false, DefaultServerAnswers.SIZE_LIMIT), (destination.Place.TaskId, destination.Place.IsForComment, destination.SizeLimit));
+    }
+
+    [Theory]
+    [InlineData("en", "Uploading hero[1].png")]
+    [InlineData("ar", "جارٍ رفع hero[1].png")]
+    public void Each_file_shows_how_much_of_it_is_sent_and_posting_waits_for_it(string code, string words)
+    {
+        UseLanguage(code);
+        TaskCompletionSource gate = new();
+        _files.Gate = gate.Task;
+        _files.Percent = 40;
+        IRenderedComponent<TaskPane> pane = Show();
+        Task sending = _textArea.Started[0].FilesOffered([HERO, PLAN]);
+
+        pane.WaitForAssertion(() => Assert.Equal(["40", "0"], pane.FindAll($"{COMMENT}-uploads progress").Select(progress => progress.GetAttribute("value"))));
+        Assert.Equal(words, pane.Find($"{COMMENT}-uploads progress").GetAttribute("aria-label")!.Replace("⁨", string.Empty).Replace("⁩", string.Empty));
+        AssertFitsAPhone(pane);
+        pane.Find("#comment-form").Submit();
+        Assert.True(pane.Find("#comment-form button[type=submit]").HasAttribute("disabled"));
+        Assert.Empty(Server.CallsTo<ICommentService>(service => service.AddCommentAsync(default!, default)));
+
+        gate.SetResult();
+
+        pane.WaitForAssertion(() =>
+        {
+            NewCommentForm added = Assert.Single(Server.Sent<ICommentService, NewCommentForm>(service => service.AddCommentAsync(default!, default)));
+            Assert.Equal("![hero1.png](hasana:attachment/31)", added.Body);
+            Assert.Equal([31, 33], added.AttachmentIds);
+        });
+        Assert.True(sending.IsCompletedSuccessfully);
+        Assert.Empty(pane.FindAll($"{COMMENT}-uploads"));
+    }
+
+    [Theory]
+    [InlineData("en", "huge.mov is 20 MB, over the limit of 10 MB.")]
+    [InlineData("ar", "حجم huge.mov هو 20 MB، وهو أكبر من الحد 10 MB.")]
+    public void A_file_over_the_limit_says_so_and_holds_back_a_post_that_waited_for_it(string code, string words)
+    {
+        UseLanguage(code);
+        TaskCompletionSource gate = new();
+        _files.Gate = gate.Task;
+        _files.Answer.Add(new SentFile("huge.mov", 20 * 1024 * 1024, Refusal: Refusal.AttachmentTooLarge));
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find(COMMENT).Input("Look");
+        _ = _textArea.Started[0].FilesOffered([new OfferedFile("d", "huge.mov", 20 * 1024 * 1024)]);
+        pane.Find("#comment-form").Submit();
+
+        gate.SetResult();
+
+        pane.WaitForAssertion(() => Assert.Equal(words, pane.Find($"{COMMENT}-field [role=alert]").TextContent.Trim()));
+        Assert.Equal([new FileInText("d", null)], _textArea.Files);
+        Assert.Empty(Server.CallsTo<ICommentService>(service => service.AddCommentAsync(default!, default)));
+
+        pane.Find("#comment-form").Submit();
+
+        pane.WaitForAssertion(() => Assert.Single(Server.CallsTo<ICommentService>(service => service.AddCommentAsync(default!, default))));
+    }
+
+    [Fact]
+    public async Task Taking_a_picture_out_of_the_text_keeps_it_with_the_comment()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+        await _textArea.Started[0].FilesOffered([HERO]);
+
+        pane.Find(COMMENT).Input("Only words");
+
+        Assert.Single(pane.FindAll("#comment-files li"));
+        Assert.Empty(Server.CallsTo<IAttachmentService>(service => service.RemoveAsync(0, default)));
+    }
+
+    [Theory]
+    [InlineData("en", "This text takes no pictures or files.")]
+    [InlineData("ar", "لا يقبل هذا النص صورًا أو ملفات.")]
+    public async Task A_text_without_attachments_refuses_files_until_something_is_typed(string code, string words)
+    {
+        UseLanguage(code);
+        Server.Answer<IStatusUpdateService, StatusUpdateList>(service => service.GetStatusUpdatesAsync(0, default), DefaultServerAnswers.NO_STATUS_UPDATES);
+        Server.Answer<IStatusUpdateService, ProgressSnapshot>(service => service.GetProgressAsync(0, default), new ProgressSnapshot(2, 1, 0, 0, 0));
+        IRenderedComponent<StatusUpdateComposerPage> page = WaitUntilEditable(Render<StatusUpdateComposerPage>(parameters => parameters.Add(composer => composer.ProjectId, DefaultServerAnswers.LAUNCH)));
+        Assert.False(_textArea.Started[0].CanTakeFiles);
+        Assert.Empty(page.FindAll("#status-update-current-file-pick"));
+
+        await _textArea.Started[0].FilesOffered([HERO]);
+
+        Assert.Equal(words, page.Find("#status-update-current-uploads-refused").TextContent);
+        Assert.Empty(_files.Sent);
+
+        page.Find("#status-update-current").Input("On track");
+
+        Assert.Empty(page.FindAll("#status-update-current-uploads-refused"));
+    }
+
+    [Theory]
+    [InlineData("en", "Picture or file")]
+    [InlineData("ar", "صورة أو ملف")]
+    public void The_bar_of_a_description_chooses_files_and_a_comment_has_its_paperclip(string code, string name)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.EditDescription();
+        Assert.Equal(name, pane.Find($"{DESCRIPTION}-file-pick").GetAttribute("aria-label"));
+        Assert.Empty(pane.FindAll($"{COMMENT}-file-pick"));
+
+        pane.Find($"{DESCRIPTION}-file-pick").Click();
+
+        Assert.Equal(1, _textArea.PickCount);
+    }
+
+    [Theory]
+    [InlineData("en", "Small", "Medium", "Full width")]
+    [InlineData("ar", "صغيرة", "متوسطة", "بعرض النص")]
+    public async Task A_selected_picture_offers_its_sizes_at_the_cursor(string code, string small, string medium, string full)
+    {
+        UseLanguage(code);
+        _textArea.Answer = "![hero.png](hasana:attachment/31?size=full)";
+        IRenderedComponent<TaskPane> pane = Show();
+
+        await _textArea.Started[0].PictureSelected(PictureSize.Medium);
+
+        Assert.Equal([small, medium, full], pane.FindAll($"{COMMENT}-picture-sizes button").Select(button => button.TextContent));
+        Assert.Equal(["false", "true", "false"], pane.FindAll($"{COMMENT}-picture-sizes button").Select(button => button.GetAttribute("aria-pressed")));
+        Assert.Equal($"{COMMENT[1..]}-picture-sizes", _textArea.Boxes[^1]!.Id);
+
+        pane.Find($"{COMMENT}-picture-sizes-full").Click();
+
+        Assert.Equal([PictureSize.Full], _textArea.Sizes);
+        Assert.Equal("true", pane.Find($"{COMMENT}-picture-sizes-full").GetAttribute("aria-pressed"));
+        Assert.Equal(_textArea.Answer, pane.Find(COMMENT).GetAttribute("value"));
+
+        await _textArea.Started[0].PictureSelected(null);
+
+        Assert.Empty(pane.FindAll($"{COMMENT}-picture-sizes"));
+        Assert.Null(_textArea.Boxes[^1]);
+    }
+
+    [Theory]
+    [InlineData("en", ScanState.Scanning, "Scanning for malware")]
+    [InlineData("ar", ScanState.Scanning, "جارٍ الفحص من البرامج الضارة")]
+    public async Task A_file_that_is_not_ready_says_where_it_stands(string code, ScanState scan, string words)
+    {
+        UseLanguage(code);
+        Server.Answer<IAttachmentService, IReadOnlyDictionary<long, ScanState>>(service => service.GetBlockedAsync(default!, default), new Dictionary<long, ScanState> { [31] = scan });
+        Show();
+
+        IReadOnlyDictionary<long, FileState> states = await _textArea.Started[0].FindFileStates([31, 32]);
+
+        Assert.Equal(words, Assert.Single(states).Value.Words);
+        Assert.Equal([31, 32], Assert.Single(Server.Sent<IAttachmentService, long[]>(service => service.GetBlockedAsync(default!, default))));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Files_are_marked_as_not_sent_when_the_size_limit_cannot_be_read_or_never_comes(bool isFailing)
+    {
+        UseLanguage("en");
+        FakeTimeProvider clock = UseClock();
+        if (isFailing)
+            Server.Fault<IAttachmentService, long>(service => service.GetSizeLimitAsync(default), new HttpRequestException());
+        else
+            Server.Hold<IAttachmentService, long>(service => service.GetSizeLimitAsync(default));
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find(COMMENT).Input("Look");
+
+        Task sending = _textArea.Started[0].FilesOffered([HERO, PLAN]);
+        if (!isFailing)
+            pane.Find("#comment-form").Submit();
+
+        clock.Advance(EditorFiles.ANSWER_LIMIT);
+        await sending;
+
+        pane.WaitForAssertion(() => Assert.Equal(2, pane.FindAll($"{COMMENT}-field [role=alert]").Count));
+        Assert.Equal([new FileInText("a", null), new FileInText("c", null)], _textArea.Files);
+        Assert.Empty(pane.FindAll($"{COMMENT}-uploads"));
+        Assert.Empty(_files.Sent);
+        Assert.Empty(Added);
+        Assert.False(pane.Find("#comment-form button[type=submit]").HasAttribute("disabled"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Every_file_goes_into_a_comment_when_their_scans_cannot_be_read_or_never_come(bool isFailing)
+    {
+        FakeTimeProvider clock = UseClock();
+        IRenderedComponent<TaskPane> pane = Show();
+        if (isFailing)
+            Server.Fault<IAttachmentService, IReadOnlyDictionary<long, ScanState>>(service => service.GetBlockedAsync(default!, default), new HttpRequestException());
+        else
+            Server.Hold<IAttachmentService, IReadOnlyDictionary<long, ScanState>>(service => service.GetBlockedAsync(default!, default));
+
+        Task sending = _textArea.Started[0].FilesOffered([HERO, PLAN]);
+        for (int file = 0; file < 2; file++)
+        {
+            int least = file + 1;
+            pane.WaitForAssertion(() => Assert.True(pane.FindAll("#comment-files li").Count >= least));
+            clock.Advance(EditorFiles.ANSWER_LIMIT);
+        }
+
+        await sending.WaitAsync(TimeSpan.FromSeconds(5), Xunit.TestContext.Current.CancellationToken);
+
+        Assert.Equal(["comment-file-31", "comment-file-33"], pane.FindAll("#comment-files li").Select(file => file.Id));
+    }
+
+    [Theory]
+    [InlineData("en", "A picture could not be pasted. Copy it on its own, or attach it as a file.")]
+    [InlineData("ar", "تعذّر لصق صورة. انسخها وحدها، أو أرفقها ملفًا.")]
+    public async Task A_paste_whose_picture_cannot_be_read_says_so_until_something_is_typed(string code, string words)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = Show();
+
+        await _textArea.Started[0].FilesLeftOut();
+        await _textArea.Started[0].FilesOffered([PLAN]);
+        await _textArea.Started[0].FilesLeftOut();
+
+        Assert.Equal(words, pane.Find($"{COMMENT}-uploads-unreadable").TextContent);
+        AssertFitsAPhone(pane);
+
+        pane.Find(COMMENT).Input("Look");
+
+        Assert.Empty(pane.FindAll($"{COMMENT}-uploads-unreadable"));
+    }
+
+    [Fact]
+    public async Task A_picture_that_arrives_after_the_pane_closed_is_kept_with_its_file_in_the_draft_of_the_comment()
+    {
+        TaskCompletionSource gate = new();
+        _files.Gate = gate.Task;
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find(COMMENT).Input("Look");
+        Task sending = _textArea.Started[0].FilesOffered([HERO]);
+        await CloseAsync();
+
+        gate.SetResult();
+        await sending;
+
+        SaveDraftForm kept = Saves[^1];
+        Assert.Equal((DraftKind.Comment, "Look ![hero1.png](hasana:attachment/31) "), (kept.Kind, kept.Text));
+        Assert.Equal([31], kept.AttachmentIds);
+    }
+
+    [Fact]
+    public async Task A_picture_that_arrives_after_the_pane_closed_joins_what_was_typed_in_the_draft_since()
+    {
+        TaskCompletionSource gate = new();
+        _files.Gate = gate.Task;
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find(COMMENT).Input("Look");
+        Task sending = _textArea.Started[0].FilesOffered([HERO]);
+        await CloseAsync();
+        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default), new FoundDraft(new DraftView(DraftKind.Comment, "Look again", 7, false, false, [], [])));
+
+        gate.SetResult();
+        await sending;
+
+        Assert.Equal(("Look again ![hero1.png](hasana:attachment/31) ", 7), (Saves[^1].Text, Saves[^1].BaseVersion));
+    }
+
+    [Fact]
+    public async Task A_picture_that_arrives_after_the_pane_closed_is_kept_in_the_draft_of_the_description()
+    {
+        TaskCompletionSource gate = new();
+        _files.Gate = gate.Task;
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.EditDescription();
+        pane.Find(DESCRIPTION).Input("Rig it");
+        Task sending = DescriptionEditor.FilesOffered([HERO]);
+        await CloseAsync();
+
+        gate.SetResult();
+        await sending;
+
+        Assert.Equal((DraftKind.Description, "Rig it ![hero1.png](hasana:attachment/31) "), (Saves[^1].Kind, Saves[^1].Text));
+    }
+
+    [Fact]
+    public async Task Returning_to_the_text_stops_the_save_that_waited_for_a_file()
+    {
+        TaskCompletionSource gate = new();
+        _files.Gate = gate.Task;
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.EditDescription();
+        Task sending = DescriptionEditor.FilesOffered([HERO]);
+        pane.Find("#task-form").Submit();
+        Assert.True(pane.Find("#task-form button[type=submit]").HasAttribute("disabled"));
+
+        pane.Find("#task-form").TriggerEvent("onreset", EventArgs.Empty);
+        pane.WaitForAssertion(() => Assert.False(pane.Find("#task-form button[type=submit]").HasAttribute("disabled")));
+        gate.SetResult();
+        await sending;
+
+        Assert.Empty(Described);
+        pane.Find("#task-form").Submit();
+        pane.WaitForAssertion(() => Assert.Single(Described));
+    }
+
+    [Fact]
+    public void What_is_typed_while_a_description_is_saved_stays_in_the_open_editor()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.EditDescription();
+        pane.Find(DESCRIPTION).Input("Rig it");
+        TaskCompletionSource<object?> saving = Server.Hold<ITaskService>(service => service.DescribeTaskAsync(default!, default));
+        pane.Find("#task-form").Submit();
+        pane.Find(DESCRIPTION).Input("Rig it today");
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig it", StoredDescription = "Rig it" });
+
+        saving.SetResult(null);
+
+        pane.WaitForAssertion(() => Assert.False(pane.Find("#task-form button[type=submit]").HasAttribute("disabled")));
+        Assert.Equal("Rig it today", pane.Find(DESCRIPTION).GetAttribute("value"));
+        Assert.Empty(pane.FindAll("#task-description-changed"));
+        pane.Find("#task-form").Submit();
+        pane.WaitForAssertion(() => Assert.Equal(("Rig it", "Rig it today"), (Described[^1].PreviousDescription, Described[^1].Description)));
+    }
+
+    [Theory]
+    [InlineData("Look there", "there")]
+    [InlineData("Something else", "Something else")]
+    public void What_is_typed_while_a_comment_is_added_stays_in_the_composer(string typed, string left)
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find(COMMENT).Input("Look");
+        TaskCompletionSource<long> adding = Server.Hold<ICommentService, long>(service => service.AddCommentAsync(default!, default));
+        pane.Find("#comment-form").Submit();
+        pane.Find(COMMENT).Input(typed);
+        adding.SetResult(101);
+
+        pane.WaitForAssertion(() => Assert.Equal(left, pane.Find(COMMENT).GetAttribute("value")));
+    }
+
+    [Fact]
+    public async Task Removing_a_file_of_a_comment_takes_it_out_of_the_text_where_it_stands()
+    {
+        IRenderedComponent<TaskPane> pane = Show();
+        await _textArea.Started[0].FilesOffered([HERO]);
+        int shown = _textArea.ShownCount;
+        _textArea.Answer = "Look";
+
+        pane.Find("#comment-file-31 button").Click();
+
+        Assert.Equal(["hasana:attachment/31"], _textArea.Removed);
+        Assert.Equal("Look", pane.Find(COMMENT).GetAttribute("value"));
+        Assert.Equal(shown, _textArea.ShownCount);
+        Assert.Empty(pane.FindAll("#comment-files li"));
+    }
+
+    private FakeTimeProvider UseClock()
+    {
+        FakeTimeProvider clock = new(DefaultServerAnswers.POSTED);
+        Services.AddSingleton<TimeProvider>(clock);
+        return clock;
+    }
+
+    /// <summary>Takes the task pane off the page, with the draft it saves kept as version 1.</summary>
+    private async Task CloseAsync()
+    {
+        _textArea.IsGone = true;
+        await DisposeComponentsAsync();
+        SaveDraftForm saved = Saves[^1];
+        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default), new FoundDraft(new DraftView(saved.Kind, saved.Text, 1, false, false, [], [])));
+    }
+
+    private IRenderedComponent<TaskPane> Show() => WaitUntilEditable(Render<TaskPane>(parameters => parameters
+        .Add(pane => pane.TaskId, DefaultServerAnswers.SETUP_TASK)
+        .AddCascadingValue(DefaultServerAnswers.ADMIN)));
+}

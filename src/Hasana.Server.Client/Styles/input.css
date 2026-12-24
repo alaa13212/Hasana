@@ -10650,11 +10650,11 @@
         font-size: 0.75rem;
     }
 
-    .editor-link-actions {
+    .editor-actions {
         min-inline-size: 0;
     }
 
-    .editor-link-actions:popover-open {
+    .editor-actions:popover-open {
         display: flex;
         flex-wrap: wrap;
         gap: 0.125rem;
@@ -10731,14 +10731,68 @@
         text-align: end;
     }
 
-    .editor-text img.is-missing {
-        min-inline-size: 6rem;
+    /* A picture or an audio file in the text. Its name is drawn, not written. */
+    .editor-file-name::before,
+    .editor-file-name > .badge::before {
+        content: attr(data-name);
+        unicode-bidi: isolate;
+    }
+
+    .editor-file:has(audio) {
+        display: inline-flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        inline-size: 20rem;
+        max-inline-size: 100%;
+        vertical-align: top;
+    }
+
+    .editor-file.is-missing {
+        display: inline-flex;
+        align-items: center;
+        max-inline-size: 100%;
         border: 1px dashed var(--color-base-300);
         border-radius: var(--radius-field);
         padding: 1rem;
     }
 
-    .editor-text :is(img, .mention, hr).ProseMirror-selectednode {
+    .editor-file-name > .badge {
+        margin-inline-start: 0.5rem;
+    }
+
+    /* Where a file on its way will stand. */
+    .editor-upload {
+        margin-inline: 0.25rem;
+        vertical-align: middle;
+    }
+
+    .editor-box.is-dropping {
+        border-radius: var(--radius-field);
+        outline: 2px dashed var(--color-primary);
+        outline-offset: 2px;
+    }
+
+    .editor-uploads {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        font-size: 0.875rem;
+    }
+
+    .editor-uploads > li {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(4rem, 10rem);
+        align-items: center;
+        gap: 0.75rem;
+        overflow-wrap: anywhere;
+    }
+
+    .composer .editor-uploads {
+        padding: 0.25rem 0.75rem;
+    }
+
+    .editor-text .ProseMirror-selectednode > :is(img, .editor-file-name),
+    .editor-text :is(.mention, hr).ProseMirror-selectednode {
         border-radius: var(--radius-field);
         outline: 2px solid var(--color-primary);
     }
@@ -10978,7 +11032,7 @@
     }
 
     /* Until the person writes or attaches something, the box is one line with its two icons at the end. */
-    .composer-box:not(:focus-within, :has(#comment-files, #comment-draft)):has(textarea:placeholder-shown) {
+    .composer-box:not(:focus-within, :has(#comment-files, #comment-draft, .editor-uploads, [role=alert])):has(textarea:placeholder-shown) {
         flex-direction: row;
         align-items: center;
 
