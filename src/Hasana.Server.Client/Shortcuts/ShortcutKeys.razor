@@ -25,7 +25,7 @@
     private string? _words;
     private bool _isDisposed;
 
-    /// <summary>The person signed in, whose account says whether plain letters and signs work when the page opens.</summary>
+    /// <summary>The person signed in, whose account says whether plain letters, signs and Shift pressed twice work when the page opens.</summary>
     [Parameter, EditorRequired]
     public SignedInPerson Me { get; set; } = null!;
 

@@ -201,6 +201,50 @@ public sealed class CommandPaletteTests : LocalisedContextBase
         Assert.Equal("palette-search", shell.Find(FIELD).GetAttribute("aria-activedescendant"));
     }
 
+    [Fact]
+    public async Task Intakes_and_saved_searches_that_fail_to_arrive_are_said()
+    {
+        const string FAILED = "Couldn't look up names just now. Search may still find what you need.";
+        Server.Fault<IPaletteService, IReadOnlyList<PaletteItem>>(service => service.FindAsync(default!, default), new HttpRequestException("Offline"));
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        Assert.Equal(FAILED, shell.Find("#palette-status").TextContent);
+        AnswerFound([]);
+
+        await SearchAsync(shell, "zzz");
+
+        Assert.Equal(FAILED, shell.Find(".palette-none").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task Names_found_show_before_the_opening_read_answers()
+    {
+        TaskCompletionSource<IReadOnlyList<PaletteItem>> held = Server.Hold<IPaletteService, IReadOnlyList<PaletteItem>>(service => service.FindAsync(default!, default));
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        Task opening = shell.InvokeAsync(() => _keyboard.PressAsync(Shortcut.OpenPalette));
+        AnswerFound([COVER]);
+
+        await SearchAsync(shell, "cover");
+        Assert.Equal(["Design the cover"], Names(shell).SkipLast(1));
+
+        held.SetResult([new PaletteItem { Kind = PaletteKind.SavedSearch, Id = 7, Name = "Cover late" }]);
+        await opening;
+        Assert.Equal(["Tasks", "Saved searches"], Headings(shell));
+    }
+
+    [Fact]
+    public async Task Signing_out_stands_below_the_names_found_and_waits_for_them()
+    {
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        AnswerFound([new PaletteItem { Kind = PaletteKind.Project, Id = 4, Name = "Signage" }]);
+        Task typing = shell.Find(FIELD).InputAsync("sign out");
+
+        await PressAsync(shell, KeyNames.ENTER);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await typing;
+
+        Assert.Equal("projects/4", Address);
+    }
+
     [Theory]
     [InlineData("en", "Nothing here has zzz in its name.")]
     [InlineData("ar", "لا يوجد هنا ما يحمل zzz في اسمه.")]

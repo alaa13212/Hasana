@@ -54,7 +54,7 @@
                 {
                     @Lines(WAITING_LINES)
                 }
-                else if (IsTyped && (_didFail || entries.Count == 1))
+                else if (_didFail || (IsTyped && entries.Count == 1))
                 {
                     <p class="palette-none text-muted" aria-hidden="true">
                         @if (_didFail)
@@ -121,6 +121,7 @@
     private bool _isOpen;
     private bool _isFinding;
     private bool _didFail;
+    private bool _didOwnFail;
     private bool _shouldPick;
 
     /// <summary>The person signed in, whose rights and opened items the palette lists by.</summary>
@@ -165,6 +166,7 @@
 
         Forget();
         _own = [];
+        _didOwnFail = false;
         _isOpen = true;
         _isFinding = true;
         StateHasChanged();
@@ -218,11 +220,10 @@
         new("PalettePages", Pages.Where(page => page.Shortcut is not null).ToList()),
     ];
 
-    /// <summary>What the browser knows by itself, then what the server found once it has answered.</summary>
+    /// <summary>The pages, then what the server found once it has answered, with what is done to the account last.</summary>
     private IEnumerable<PaletteGroup> MatchingGroups()
     {
         yield return new PaletteGroup("PalettePages", PaletteMatch.Matching(Pages, _text));
-        yield return new PaletteGroup("PaletteAccount", PaletteMatch.Matching(AccountEntries, _text));
         if (_isFinding)
             yield break;
 
@@ -232,6 +233,8 @@
                 ? PaletteMatch.Matching(EntriesOf(_own, kind), _text)
                 : EntriesOf(_found, kind).ToList());
         }
+
+        yield return new PaletteGroup("PaletteAccount", PaletteMatch.Matching(AccountEntries, _text));
     }
 
     private IEnumerable<PaletteEntry> EntriesOf(IEnumerable<PaletteItem> items, PaletteKind kind) => items.Where(item => item.Kind == kind).Select(item => PaletteEntry.OfItem(Localizer, item));
@@ -251,7 +254,7 @@
 
     private string StatusOf(IReadOnlyList<PaletteEntry> entries)
     {
-        if (!_isOpen || !IsTyped || _isFinding)
+        if (!_isOpen || _isFinding || (!IsTyped && !_didFail))
             return string.Empty;
 
         int count = entries.Count - 1;
@@ -274,10 +277,16 @@
             return;
 
         _own = own ?? [];
+        _didOwnFail = own is null;
         _awaitedCount = 0;
         if (IsTyped)
+        {
+            _didFail |= _didOwnFail;
+            StateHasChanged();
             return;
+        }
 
+        _didFail = _didOwnFail;
         await SettleAsync();
     }
 
@@ -291,18 +300,19 @@
         _text = args.Value?.ToString() ?? string.Empty;
         _highlightedKey = null;
         _shouldPick = false;
-        _didFail = false;
+        _didFail = !IsTyped && _didOwnFail;
         _found = [];
         _isFinding = IsTyped || !_opening.IsCompleted;
         if (!IsTyped || !await _pause.WaitAsync(Clock))
             return;
 
         IReadOnlyList<PaletteItem>? found = await FindAsync(new PaletteForm { Text = _text.Trim() }, cancellation);
-        await _opening;
+        if (found is { Count: 0 })
+            await _opening;
         if (cancellation.IsCancellationRequested)
             return;
 
-        _didFail = found is null;
+        _didFail = found is null || _didOwnFail;
         _found = found ?? [];
         await SettleAsync();
     }

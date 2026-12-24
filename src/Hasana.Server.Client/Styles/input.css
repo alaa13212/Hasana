@@ -6255,7 +6255,7 @@
         outline-offset: -1px;
     }
 
-    /* The Command palette: a box near the top that keeps its height, so nothing moves as names are found. */
+    /* The Command palette: a box near the top that keeps its height. */
     .modal.palette {
         place-items: start center;
     }
@@ -6322,7 +6322,7 @@
         background: color-mix(in oklab, var(--color-primary) 14%, transparent);
     }
 
-    /* As wide as a project's tile and a person's avatar, so names line up. */
+    /* As wide as a project's tile and a person's avatar. */
     .palette-mark {
         display: grid;
         flex: none;

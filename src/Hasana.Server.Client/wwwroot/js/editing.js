@@ -1,3 +1,4 @@
+import { INTERLUDE } from "./elements.js";
 import { takeOpening } from "./page.js";
 import { runsIntoWord, TypedBoxes } from "./typed.js";
 
@@ -258,7 +259,7 @@ class Editing {
 
         const editor = this.#editor;
         editor.dom.textArea = textArea;
-        editor.dom.addEventListener("blur", () => this.#leave(), { signal });
+        editor.dom.addEventListener("blur", event => event.relatedTarget?.closest(INTERLUDE) ? this.flush() : this.#leave(), { signal });
         const focus = textArea.focus;
         textArea.focus = options => this.isShown ? editor.focus() : focus.call(textArea, options);
         this.#present();

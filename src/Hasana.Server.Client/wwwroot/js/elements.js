@@ -4,7 +4,7 @@ import { keepOpening } from "./page.js";
 const INTERACTIVE = "a, button, input, summary, audio, video";
 
 /** A dialog that stands over what is being written and gives focus back to it. */
-const INTERLUDE = "[data-interlude]";
+export const INTERLUDE = "[data-interlude]";
 
 /** Moves focus to the text input with this id and selects all its text. */
 export function selectText(elementId) {
