@@ -163,9 +163,9 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         await using IDbContextTransaction rival = await db.Database.BeginTransactionAsync(Ct);
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE email = {install.OmarEmail} FOR NO KEY UPDATE", Ct);
 
-        Task<Refusal?>[] adding = secrets
-            .Select(secret => TestWorkspace.OutcomeAsync(() => install.OmarCodes.AddAsync(install.AddForm(secret, install.CodeFor(secret)), Ct)))
-            .ToArray();
+        IAuthenticatorCodeService codes = install.OmarCodes;
+        AddAuthenticatorCodeForm[] forms = secrets.Select(secret => install.AddForm(secret, install.CodeFor(secret))).ToArray();
+        Task<Refusal?>[] adding = forms.Select(form => TestWorkspace.OutcomeAsync(() => codes.AddAsync(form, Ct))).ToArray();
         await install.Server.WaitForBlockedAsync(2);
         await rival.CommitAsync(Ct);
         Refusal?[] outcomes = await Task.WhenAll(adding);
@@ -187,7 +187,9 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         string newHash = new PasswordHasher<Person>().HashPassword(new Person(), "a brand new passphrase");
         await db.People.Where(person => person.Email == email).ExecuteUpdateAsync(person => person.SetProperty(omar => omar.PasswordHash, newHash), Ct);
 
-        Task<Refusal?> adding = TestWorkspace.OutcomeAsync(() => install.OmarCodes.AddAsync(install.AddForm(secret, install.CodeFor(secret)), Ct));
+        IAuthenticatorCodeService codes = install.OmarCodes;
+        AddAuthenticatorCodeForm form = install.AddForm(secret, install.CodeFor(secret));
+        Task<Refusal?> adding = TestWorkspace.OutcomeAsync(() => codes.AddAsync(form, Ct));
         await install.Server.WaitForBlockedAsync(1);
         await reset.CommitAsync(Ct);
 
