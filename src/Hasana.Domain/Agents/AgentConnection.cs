@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
+using Hasana.Domain.SignIn;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Agents;
@@ -50,6 +51,9 @@ public sealed class AgentConnection
 
     /// <summary>The hash of the part of the one refresh token that is still unused.</summary>
     [StringLength(TokenHashes.LENGTH)] public string RefreshSecretHash { get; set; } = string.Empty;
+
+    /// <summary>How the person signed in to the session they approved the client in.</summary>
+    public SignInMethod SignInMethod { get; set; }
 
     /// <summary>The sign-in provider's refresh token the connection is re-checked with, encrypted; null when it holds none.</summary>
     public string? EncryptedProviderToken { get; set; }

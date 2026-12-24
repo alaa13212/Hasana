@@ -18,7 +18,8 @@ public interface ISignInProviderService
 
     /// <summary>
     ///     Turns password sign-in on or off; turning it off refuses with <see cref="Refusal.ProviderSignInNotTried" />
-    ///     until the admin asking has signed in through the connected provider.
+    ///     until the admin asking has signed in through the connected provider. While it is off, a session or agent
+    ///     connection that came from a password ends at its next re-check.
     /// </summary>
     Task<SignInProviderSettings> SwitchPasswordSignInAsync(PasswordSignInSwitch change, CancellationToken cancellationToken);
 }

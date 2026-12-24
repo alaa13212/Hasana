@@ -356,6 +356,13 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
     internal static Task<SignInProviderSettings> ConnectAsync(HasanaSession server, CookieContainer admin) =>
         server.Api<ISignInProviderService>(admin).ConnectAsync(Form(), Ct);
 
+    /// <summary>Signs the workspace admin in <paramref name="admin" /> in through the connected provider and turns password sign-in off.</summary>
+    internal static async Task TurnPasswordSignInOffAsync(HasanaSession server, CookieContainer admin)
+    {
+        await server.SignInThroughProviderAsync(admin, HUDA);
+        await server.Api<ISignInProviderService>(admin).SwitchPasswordSignInAsync(new PasswordSignInSwitch { IsOn = false }, Ct);
+    }
+
     private static PasswordSignIn AdminPassword() => new() { Email = SetupTests.ADMIN_EMAIL, Password = SetupTests.PASSWORD };
 
     internal static SignInProviderForm Form(Action<SignInProviderForm>? change = null)

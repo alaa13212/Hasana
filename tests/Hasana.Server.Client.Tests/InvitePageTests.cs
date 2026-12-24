@@ -2,6 +2,7 @@ using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Invites;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Domain.Localisation;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
@@ -70,6 +71,25 @@ public sealed class InvitePageTests : LocalisedContextBase
 
         Assert.Equal(expected, page.Find("[role=alert]").TextContent);
         Assert.Empty(page.FindAll("form"));
+    }
+
+    [Theory]
+    [InlineData("en", "Password sign-in is off. Sign in with your organisation account.")]
+    [InlineData("ar", "تسجيل الدخول بكلمة المرور متوقف. سجّل الدخول بحساب منظمتك.")]
+    public void With_password_sign_in_off_an_invite_offers_the_provider_instead_of_a_password(string code, string notice)
+    {
+        UseLanguage(code);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
+            new SignInState(true, null, true, IsPasswordSignInOn: false, IsProviderConnected: true));
+        Server.Refuse<IInviteService>(service => service.OpenAsync(default!, default), Refusal.InviteExpired);
+
+        IRenderedComponent<InvitePage> page = Open();
+
+        Assert.Equal(notice, page.Find("#password-sign-in-off").TextContent);
+        Assert.Single(page.FindAll("#provider-sign-in"));
+        Assert.Empty(page.FindAll("form"));
+        Assert.Empty(page.FindAll("[role=alert]"));
+        AssertFitsAPhone(page);
     }
 
     [Theory]

@@ -1,6 +1,7 @@
 using System.Buffers.Text;
 using Hasana.Application.Agents;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.Database;
@@ -33,7 +34,7 @@ internal sealed class AgentApprovals(
         return new AuthorizationCheck(client, returnAddress, resource, fault is null ? null : FaultAddress(new ClientReturn(returnAddress, request.State), fault));
     }
 
-    public async Task<string> IssueAsync(AgentApproval approval, string? providerRefreshToken, CancellationToken cancellationToken)
+    public async Task<string> IssueAsync(AgentApproval approval, SessionSignIn signIn, CancellationToken cancellationToken)
     {
         AuthorizationCheck check = await CheckAsync(approval.Request, cancellationToken);
         if (check.FaultAddress is { } fault)
@@ -53,7 +54,8 @@ internal sealed class AgentApprovals(
             CodeChallenge = approval.Request.CodeChallenge!,
             Access = approval.Access,
             Resource = check.Resource,
-            EncryptedProviderToken = providerRefreshToken is null ? null : secrets.Encrypt(providerRefreshToken),
+            SignInMethod = signIn.Method,
+            EncryptedProviderToken = signIn.ProviderRefreshToken is { } token ? secrets.Encrypt(token) : null,
             ExpiresAt = now + AgentAuthorizationCode.LIFETIME,
         });
         await db.SaveChangesAsync(cancellationToken);

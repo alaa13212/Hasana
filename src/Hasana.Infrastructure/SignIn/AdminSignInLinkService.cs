@@ -48,6 +48,6 @@ internal sealed class AdminSignInLinkService(HasanaDbContext db, ICurrentSession
             throw new RefusedException(Refusal.InvalidAdminSignInLink);
 
         Person admin = await db.AdminSignInLinks.Where(link => link.TokenHash == hash).Select(link => link.Person).SingleAsync(cancellationToken);
-        await session.StartAsync(SignedInPerson.From(admin));
+        await session.StartAsync(SignedInPerson.From(admin), new SessionSignIn(SignInMethod.AdminSignInLink));
     }
 }

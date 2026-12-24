@@ -1,6 +1,7 @@
 using Bunit;
 using Hasana.Application.Invites;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -122,6 +123,26 @@ public sealed class InvitesPageTests : LocalisedContextBase
 
         Assert.Equal("Only a workspace admin can do this.", page.Find("[role=alert]").TextContent);
         Assert.Empty(page.FindAll("form"));
+    }
+
+    [Theory]
+    [InlineData("en", "Password sign-in is off, so people join by signing in with their organisation account.")]
+    [InlineData("ar", "تسجيل الدخول بكلمة المرور متوقف، لذا ينضم الأشخاص بتسجيل الدخول بحساب منظمتهم.")]
+    public void With_password_sign_in_off_invites_say_how_people_join_and_only_list_the_waiting(string code, string intro)
+    {
+        UseLanguage(code);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
+            new SignInState(true, DefaultServerAnswers.ADMIN, false, IsPasswordSignInOn: false, IsProviderConnected: true));
+        Server.Answer<IInviteService, IReadOnlyList<WaitingInvite>>(service => service.ListAsync(default),
+            [new WaitingInvite(7, "Sara", "sara@alnoor.example", EXPIRES, false)]);
+
+        IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
+
+        Assert.StartsWith(intro, page.Find(".settings-intro").TextContent);
+        Assert.Contains("Sara", page.Find("#invite-7").TextContent);
+        Assert.Empty(page.FindAll("#invite-7 button"));
+        Assert.Empty(page.FindAll("form"));
+        AssertFitsAPhone(page);
     }
 
     [Theory]

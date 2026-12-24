@@ -82,8 +82,12 @@ An organisation setting that makes every password account add an authenticator c
 A browser's signed-in state for one person; a password session ends after 30 days without use, and every session is re-checked every 30 minutes.
 _Avoid_: Login (for the state; "sign in" is the act)
 
+**Sign-in method**:
+How a session's person signed in: with a password, through the sign-in provider or with an Admin sign-in link. The session keeps it, and so does an Agent connection allowed from that session. A session with no record of it counts as a password one.
+_Avoid_: Authentication type
+
 **Re-check**:
-The silent check every 30 minutes that a session's person is still active and, for a provider session, that the sign-in provider still honours it; a failed re-check ends the session and sends the member to sign-in. There is no idle sign-out.
+The silent check every 30 minutes that a session's person is still active, that password sign-in is not off when the session came from a password and, for a provider session, that the sign-in provider still honours it; a failed re-check ends the session and sends the member to sign-in. There is no idle sign-out.
 
 **Deactivated person**:
 A person a workspace admin turned off: they can no longer sign in or act as a workspace admin from that moment, and their sessions end at the next re-check, within 30 minutes; their work and history stay.
@@ -94,10 +98,10 @@ The one outside service an organisation may connect so its people sign in to Has
 _Avoid_: SSO, identity provider, IdP
 
 **Admin sign-in link**:
-A one-time link that whoever runs an install prints on the server to sign a workspace admin in when the sign-in provider has failed; it expires unused after an hour.
+A one-time link that whoever runs an install prints on the server to sign a workspace admin in when the sign-in provider has failed; it expires unused after an hour, and the session it starts goes on while password sign-in is off.
 
 **Invite**:
-A workspace admin's email or link that lets one named person create a password account; it expires unused after 7 days.
+A workspace admin's email or link that lets one named person create a password account; it expires unused after 7 days, and none is sent or accepted while password sign-in is off.
 
 ## Teams
 
@@ -533,7 +537,7 @@ The program that connects as a person's Agent, known by the address of its metad
 _Avoid_: App, integration
 
 **Agent connection**:
-One person's consent for one Agent client to act as them, either Read only or Read and change. It is re-checked like a session, ends after 30 days without a call, ends with its person's deactivation, and its person or a workspace admin revokes it at once; its person is told of every new one in the Inbox.
+One person's consent for one Agent client to act as them, either Read only or Read and change. It keeps the Sign-in method of the session it was allowed from and is re-checked like that session, so turning password sign-in off ends one that came from a password; it ends after 30 days without a call, ends with its person's deactivation, and its person or a workspace admin revokes it at once; its person is told of every new one in the Inbox.
 _Avoid_: Grant, token
 
 **Attachment**:

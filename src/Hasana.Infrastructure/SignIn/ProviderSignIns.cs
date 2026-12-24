@@ -3,6 +3,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
+using Hasana.Domain.SignIn;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Agents;
 using Hasana.Infrastructure.Database;
@@ -69,16 +70,17 @@ internal sealed class ProviderSignIns(
         else if (identity.Groups is { } seen)
             await groupMemberships.RecordSeenAsync(seen, cancellationToken);
 
+        SessionSignIn signIn = new(SignInMethod.Provider, identity.RefreshToken);
         if (ticket.Approval is not { } approval)
         {
-            await session.StartAsync(SignedInPerson.From(person), identity.RefreshToken);
+            await session.StartAsync(SignedInPerson.From(person), signIn);
             return new FinishedProviderSignIn(null);
         }
 
         if (approval.PersonId != person.Id || session.PersonId != person.Id)
             throw new RefusedException(Refusal.AgentSignInMismatch);
 
-        return new FinishedProviderSignIn(await approvals.IssueAsync(approval, identity.RefreshToken, cancellationToken));
+        return new FinishedProviderSignIn(await approvals.IssueAsync(approval, signIn, cancellationToken));
     }
 
     /// <summary>The ticket this browser kept, when <paramref name="finish" /> answers it in time with a code.</summary>
