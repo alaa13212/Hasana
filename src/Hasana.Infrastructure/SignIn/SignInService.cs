@@ -39,8 +39,7 @@ internal sealed class SignInService(
 
     public async Task SignInAsync(PasswordSignIn signIn, CancellationToken cancellationToken)
     {
-        if (await db.IsPasswordSignInOffAsync(cancellationToken))
-            throw new RefusedException(Refusal.PasswordSignInOff);
+        await db.RequirePasswordSignInOnAsync(cancellationToken);
 
         string email = EmailAddress.Normalise(signIn.Email);
         Person? person = await db.People.SingleOrDefaultAsync(

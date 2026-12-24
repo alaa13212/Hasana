@@ -8,32 +8,34 @@
 
 <PageHeading Text="@Localizer["AcceptInviteTitle"]"/>
 
-@if (_refusal is not null)
-{
-    <RefusalAlert Refusal="_refusal"/>
-}
-else if (_details is null)
-{
-    <Loading/>
-}
-else
-{
-    <dl class="fact-list">
-        <dt>@Localizer["InviteOrganisation"]</dt>
-        <dd id="invite-organisation"><UserText Text="@_details.OrganisationName"/></dd>
-        <dt>@Localizer["Name"]</dt>
-        <dd id="invite-name"><UserText Text="@_details.Name"/></dd>
-        <dt>@Localizer["Email"]</dt>
-        <dd id="invite-email"><UserText Text="@_details.Email"/></dd>
-    </dl>
-    <p>@Localizer["AcceptInviteIntro"]</p>
+<PasswordSignInGate>
+    @if (_refusal is not null)
+    {
+        <RefusalAlert Refusal="_refusal"/>
+    }
+    else if (_details is null)
+    {
+        <Loading/>
+    }
+    else
+    {
+        <dl class="fact-list">
+            <dt>@Localizer["InviteOrganisation"]</dt>
+            <dd id="invite-organisation"><UserText Text="@_details.OrganisationName"/></dd>
+            <dt>@Localizer["Name"]</dt>
+            <dd id="invite-name"><UserText Text="@_details.Name"/></dd>
+            <dt>@Localizer["Email"]</dt>
+            <dd id="invite-email"><UserText Text="@_details.Email"/></dd>
+        </dl>
+        <p>@Localizer["AcceptInviteIntro"]</p>
 
-    <RefusalForm Model="_form" Send="AcceptAsync" SubmitText="@Localizer["AcceptInvite"]" OnAccepted="GoHome">
-        <FormSection>
-            <PasswordField Id="password" IsNewPassword="true" @bind-Value="_form.Password"/>
-        </FormSection>
-    </RefusalForm>
-}
+        <RefusalForm Model="_form" Send="AcceptAsync" SubmitText="@Localizer["AcceptInvite"]" OnAccepted="GoHome">
+            <FormSection>
+                <PasswordField Id="password" IsNewPassword="true" @bind-Value="_form.Password"/>
+            </FormSection>
+        </RefusalForm>
+    }
+</PasswordSignInGate>
 
 @code {
     private readonly AcceptInviteForm _form = new();

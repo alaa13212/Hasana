@@ -87,7 +87,7 @@ How a session's person signed in: with a password, through the sign-in provider 
 _Avoid_: Authentication type
 
 **Re-check**:
-The silent check every 30 minutes that a session's person is still active that password sign-in is not off when the session came from a password and, for a provider session, that the sign-in provider still honours it; a failed re-check ends the session and sends the member to sign-in. There is no idle sign-out.
+The silent check every 30 minutes that a session's person is still active, that password sign-in is not off when the session came from a password and, for a provider session, that the sign-in provider still honours it; a failed re-check ends the session and sends the member to sign-in. There is no idle sign-out.
 
 **Deactivated person**:
 A person a workspace admin turned off: they cannot sign in at once and their sessions end at the next re-check, within 30 minutes; their work and history stay.
@@ -101,7 +101,7 @@ _Avoid_: SSO, identity provider, IdP
 A one-time link that whoever runs an install prints on the server to sign a workspace admin in when the sign-in provider has failed; it expires unused after an hour, and the session it starts goes on while password sign-in is off.
 
 **Invite**:
-A workspace admin's email or link that lets one named person create a password account; it expires unused after 7 days.
+A workspace admin's email or link that lets one named person create a password account; it expires unused after 7 days, and none is sent or accepted while password sign-in is off.
 
 ## Teams
 

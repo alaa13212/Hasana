@@ -1,3 +1,4 @@
+using Hasana.Application.Refusals;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Organisations;
 using Hasana.Infrastructure.Database;
@@ -20,4 +21,11 @@ internal static class OrganisationQueryExtensions
     /// <summary>Whether a sign-in provider is connected and password sign-in is off.</summary>
     public static Task<bool> IsPasswordSignInOffAsync(this HasanaDbContext db, CancellationToken cancellationToken) =>
         db.SignInProviders.AnyAsync(provider => provider.IsPasswordSignInOff, cancellationToken);
+
+    /// <summary>Refuses with <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off.</summary>
+    public static async Task RequirePasswordSignInOnAsync(this HasanaDbContext db, CancellationToken cancellationToken)
+    {
+        if (await db.IsPasswordSignInOffAsync(cancellationToken))
+            throw new RefusedException(Refusal.PasswordSignInOff);
+    }
 }
