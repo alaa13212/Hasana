@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Resources;
 using Hasana.Application.Attachments;
@@ -18,19 +19,41 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Highlighting;
 using Markdig.Syntax;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.RichText;
 
-internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility, ICurrentSession session) : IRichText
+internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility, ICurrentSession session, ITextWorkshop workshop) : IRichText
 {
+    /// <summary>The longest part of a file without an empty line that is read as Markdown.</summary>
+    private const int MAX_FILE_PART_LENGTH = 64 * 1024;
+
+    /// <summary>How long colouring the code of all the texts of one request may take.</summary>
+    private static readonly TimeSpan COLOUR_LIMIT = TimeSpan.FromSeconds(2);
+
     private static readonly ResourceManager STRINGS = new(typeof(MentionStrings));
+
+    private TimeSpan _colourTimeLeft = COLOUR_LIMIT;
 
     public async Task<string> RenderAsync(string markdown, CancellationToken cancellationToken)
     {
         MarkdownDocument document = markdown.ParseMarkdown();
+        long started = Stopwatch.GetTimestamp();
+        await ColourCodeAsync(document, _colourTimeLeft, cancellationToken);
+        _colourTimeLeft -= Stopwatch.GetElapsedTime(started);
         return document.ToHtml(await FindItemsAsync([document], cancellationToken));
+    }
+
+    public async Task<string?> RenderFileAsync(string markdown, TimeSpan limit, CancellationToken cancellationToken)
+    {
+        if (markdown.LongestPart() > MAX_FILE_PART_LENGTH || await workshop.TryRunAsync(new TextWork<MarkdownDocument>((_, _) => markdown.ParseMarkdown(), limit), cancellationToken) is not { } document)
+            return null;
+
+        await ColourCodeAsync(document, limit, cancellationToken);
+        Dictionary<MentionLink, LinkedItem> items = await FindItemsAsync([document], cancellationToken);
+        return await workshop.TryRunAsync(new TextWork<string>((_, _) => document.ToHtml(items), limit), cancellationToken);
     }
 
     public async Task<NamedDescriptions> NameMentionsAsync(string before, string after, CancellationToken cancellationToken)
@@ -64,6 +87,23 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         MarkdownDocument[] documents = texts.Select(text => text.ParseMarkdown()).ToArray();
         ReaderMentions mentions = await ReadReaderMentionsAsync(documents, cancellationToken);
         return documents.Select(document => document.PlainTextNamed(mentions.TextOf).Trim().CutTo(length)).ToList();
+    }
+
+    /// <summary>Gives the code blocks of <paramref name="document" /> their colours, or none of them when that takes longer than <paramref name="limit" />.</summary>
+    private async Task ColourCodeAsync(MarkdownDocument document, TimeSpan limit, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<FencedCodeBlock> blocks = document.ColourableCode();
+        if (blocks.Count == 0 || limit <= TimeSpan.Zero)
+            return;
+
+        string[] languages = blocks.Select(block => block.Info!).Distinct().ToArray();
+        TextWork<IReadOnlyList<string?>> reading = new(blocks.ReadColours, limit, languages);
+        IReadOnlyList<string?>? colours = await workshop.TryRunAsync(reading, cancellationToken);
+        foreach ((FencedCodeBlock block, string? html) in blocks.Zip(colours ?? []))
+        {
+            if (html is not null)
+                ColouredCodeExtension.Colour(block, html);
+        }
     }
 
     private async Task<ReaderMentions> ReadReaderMentionsAsync(MarkdownDocument[] documents, CancellationToken cancellationToken) =>

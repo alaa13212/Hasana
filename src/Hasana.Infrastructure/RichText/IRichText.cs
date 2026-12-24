@@ -7,6 +7,12 @@ internal interface IRichText
     Task<string> RenderAsync(string markdown, CancellationToken cancellationToken);
 
     /// <summary>
+    ///     The HTML of a Markdown file as <see cref="RenderAsync" /> writes it, each step of it within <paramref name="limit" />; null when it is
+    ///     too tangled to be formatted in time.
+    /// </summary>
+    Task<string?> RenderFileAsync(string markdown, TimeSpan limit, CancellationToken cancellationToken);
+
+    /// <summary>
     ///     <paramref name="before" /> and <paramref name="after" /> as written, with every <c>hasana:</c> link replaced by the current name of
     ///     its item, or by the <see cref="MentionMarks" /> of its kind when the reader may not read it or it no longer exists.
     /// </summary>

@@ -2,6 +2,7 @@ using System.Text;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
+using Hasana.Infrastructure.Highlighting;
 using Hasana.Infrastructure.RichText;
 using Markdig;
 using Markdig.Extensions.EmphasisExtras;
@@ -24,6 +25,7 @@ internal static class MarkdownExtensions
         .UsePreciseSourceLocation()
         .Use<MentionExtension>()
         .Use<IsolationExtension>()
+        .Use<ColouredCodeExtension>()
         .Build();
 
     /// <summary>The syntax tree of <paramref name="markdown" /> as CommonMark with tables and strikethrough, with raw HTML read as text.</summary>
@@ -106,6 +108,17 @@ internal static class MarkdownExtensions
         .Where(id => id > 0)
         .Distinct()
         .ToArray();
+
+    /// <summary>The code blocks of the document whose language has colours.</summary>
+    public static IReadOnlyList<FencedCodeBlock> ColourableCode(this MarkdownDocument document) =>
+        document.Descendants<FencedCodeBlock>().Where(block => !string.IsNullOrEmpty(block.Info) && CodeLanguages.ScopeOf(block.Info) is not null).ToList();
+
+    /// <summary>The HTML of each of <paramref name="blocks" /> with the colours <paramref name="highlighter" /> finds in it; null for one without any.</summary>
+    public static IReadOnlyList<string?> ReadColours(this IReadOnlyList<FencedCodeBlock> blocks, CodeHighlighter highlighter, CancellationToken cancellationToken) => blocks.Select(block =>
+    {
+        IReadOnlyList<string> lines = CodeMarkup.LinesOf(block.Lines.ToString());
+        return highlighter.Read(lines, block.Info!, cancellationToken) is { } spans ? CodeMarkup.BlockOf(lines, spans) : null;
+    }).ToList();
 
     /// <summary>
     ///     The document as HTML. A mention in <paramref name="items" /> shows that item, any other shows an empty private element of its

@@ -36,4 +36,18 @@ internal static class TextExtensions
     public static bool IsSameResource(this string resource, string other) =>
         Uri.TryCreate(resource.TrimEnd('/'), UriKind.Absolute, out Uri? expected) && Uri.TryCreate(other.TrimEnd('/'), UriKind.Absolute, out Uri? actual)
         && Uri.Compare(expected, actual, UriComponents.AbsoluteUri, UriFormat.UriEscaped, StringComparison.Ordinal) == 0;
+
+    /// <summary>The length of the longest part of <paramref name="text" /> between two empty lines.</summary>
+    public static int LongestPart(this string text)
+    {
+        int longest = 0;
+        int part = 0;
+        foreach (ReadOnlySpan<char> line in text.AsSpan().EnumerateLines())
+        {
+            part = line.IsWhiteSpace() ? 0 : part + line.Length + 1;
+            longest = Math.Max(longest, part);
+        }
+
+        return longest;
+    }
 }

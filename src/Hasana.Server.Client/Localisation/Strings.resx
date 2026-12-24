@@ -3486,6 +3486,30 @@
   <data name="FileNotReached" xml:space="preserve">
     <value>This file could not be loaded. Close it and try again.</value>
   </data>
+  <data name="CopyAll" xml:space="preserve">
+    <value>Copy all</value>
+  </data>
+  <data name="TextView" xml:space="preserve">
+    <value>View</value>
+  </data>
+  <data name="TextViewFormatted" xml:space="preserve">
+    <value>Formatted</value>
+  </data>
+  <data name="TextViewSource" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="TextTooLarge" xml:space="preserve">
+    <value>This file is too long to show here. Download it to read it.</value>
+  </data>
+  <data name="TableTooLarge" xml:space="preserve">
+    <value>This table is too large to show here. Download it to see it.</value>
+  </data>
+  <data name="FileEmpty" xml:space="preserve">
+    <value>This file is empty.</value>
+  </data>
+  <data name="FileWithoutText" xml:space="preserve">
+    <value>This file does not hold text that can be shown. Download it to open it.</value>
+  </data>
   <data name="RefusalInvalidBrandColour" xml:space="preserve">
     <value>Write the colour as # and six digits, such as #1f6feb.</value>
   </data>
