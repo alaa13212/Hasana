@@ -8907,4 +8907,235 @@
   <data name="EveryGroup" xml:space="preserve">
     <value>All</value>
   </data>
+  <data name="RuleGroupPeople" xml:space="preserve">
+    <value>People</value>
+  </data>
+  <data name="RuleGroupFields" xml:space="preserve">
+    <value>Fields and tags</value>
+  </data>
+  <data name="RuleGroupDates" xml:space="preserve">
+    <value>Dates</value>
+  </data>
+  <data name="RulePerson" xml:space="preserve">
+    <value>Person</value>
+  </data>
+  <data name="RuleTeam" xml:space="preserve">
+    <value>Team</value>
+  </data>
+  <data name="RuleTag" xml:space="preserve">
+    <value>Tag</value>
+  </data>
+  <data name="RuleField" xml:space="preserve">
+    <value>Field</value>
+  </data>
+  <data name="RuleFieldValue" xml:space="preserve">
+    <value>What happens to it</value>
+  </data>
+  <data name="RuleDate" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="RuleDateChange" xml:space="preserve">
+    <value>What happens to it</value>
+  </data>
+  <data name="RuleDay" xml:space="preserve">
+    <value>When</value>
+  </data>
+  <data name="RuleDayCount" xml:space="preserve">
+    <value>How many days</value>
+  </data>
+  <data name="RuleDayUnit" xml:space="preserve">
+    <value>Which days to count</value>
+  </data>
+  <data name="RuleDayHint" xml:space="preserve">
+    <value>Runs early in the morning, once for each task and date, while the task is open.</value>
+  </data>
+  <data name="RuleChoosePerson" xml:space="preserve">
+    <value>Choose a person</value>
+  </data>
+  <data name="RuleChooseTeam" xml:space="preserve">
+    <value>Choose a team</value>
+  </data>
+  <data name="RuleChooseTag" xml:space="preserve">
+    <value>Choose a tag</value>
+  </data>
+  <data name="RuleChooseField" xml:space="preserve">
+    <value>Choose a field</value>
+  </data>
+  <data name="FindTag" xml:space="preserve">
+    <value>Find a tag</value>
+  </data>
+  <data name="FindField" xml:space="preserve">
+    <value>Find a field</value>
+  </data>
+  <data name="RuleNoTags" xml:space="preserve">
+    <value>This project lists no tags yet.</value>
+  </data>
+  <data name="RuleNoFields" xml:space="preserve">
+    <value>This project lists no custom fields.</value>
+  </data>
+  <data name="RulePickerNamed" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="RulePrivateChoice" xml:space="preserve">
+    <value>Something private</value>
+  </data>
+  <data name="RuleSomethingPrivate" xml:space="preserve">
+    <value>something private</value>
+  </data>
+  <data name="RuleTagOffList" xml:space="preserve">
+    <value>a tag that is off the project's list</value>
+  </data>
+  <data name="RuleTagOffListChoice" xml:space="preserve">
+    <value>A tag off the project's list</value>
+  </data>
+  <data name="RuleSomethingRemoved" xml:space="preserve">
+    <value>something that was removed</value>
+  </data>
+  <data name="RuleDateDue" xml:space="preserve">
+    <value>Due date</value>
+  </data>
+  <data name="RuleDateStart" xml:space="preserve">
+    <value>Start date</value>
+  </data>
+  <data name="RuleDateRequested" xml:space="preserve">
+    <value>Requested date</value>
+  </data>
+  <data name="RuleDateDueInPhrase" xml:space="preserve">
+    <value>due date</value>
+  </data>
+  <data name="RuleDateStartInPhrase" xml:space="preserve">
+    <value>start date</value>
+  </data>
+  <data name="RuleDateRequestedInPhrase" xml:space="preserve">
+    <value>requested date</value>
+  </data>
+  <data name="RuleDayUnitDays" xml:space="preserve">
+    <value>Days</value>
+  </data>
+  <data name="RuleDayUnitWorkingDays" xml:space="preserve">
+    <value>Working days</value>
+  </data>
+  <data name="RuleDayBefore" xml:space="preserve">
+    <value>Before the date</value>
+  </data>
+  <data name="RuleDayOn" xml:space="preserve">
+    <value>On the date</value>
+  </data>
+  <data name="RuleDayAfter" xml:space="preserve">
+    <value>After the date</value>
+  </data>
+  <data name="RuleChangeAny" xml:space="preserve">
+    <value>It is set, changed or cleared</value>
+  </data>
+  <data name="RuleChangeSet" xml:space="preserve">
+    <value>It is set</value>
+  </data>
+  <data name="RuleChangeChanged" xml:space="preserve">
+    <value>It is changed</value>
+  </data>
+  <data name="RuleChangeCleared" xml:space="preserve">
+    <value>It is cleared</value>
+  </data>
+  <data name="RuleSetToOption" xml:space="preserve">
+    <value>It is set to {0}</value>
+  </data>
+  <data name="RuleTriggerKindAssignedToPersonAny" xml:space="preserve">
+    <value>A task is assigned to anyone</value>
+  </data>
+  <data name="RuleTriggerKindAssignedToPersonChosen" xml:space="preserve">
+    <value>A task is assigned to a person you choose</value>
+  </data>
+  <data name="RuleTriggerKindAssignedToTeamAny" xml:space="preserve">
+    <value>A task is assigned to any team</value>
+  </data>
+  <data name="RuleTriggerKindAssignedToTeamChosen" xml:space="preserve">
+    <value>A task is assigned to a team you choose</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeAny" xml:space="preserve">
+    <value>A task lands in any team's Intake</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeChosen" xml:space="preserve">
+    <value>A task lands in the Intake of a team you choose</value>
+  </data>
+  <data name="RuleTriggerKindFieldChangedAny" xml:space="preserve">
+    <value>A custom field you choose changes</value>
+  </data>
+  <data name="RuleTriggerKindTagAddedAny" xml:space="preserve">
+    <value>Any tag is added to a task</value>
+  </data>
+  <data name="RuleTriggerKindTagAddedChosen" xml:space="preserve">
+    <value>A tag you choose is added to a task</value>
+  </data>
+  <data name="RuleTriggerKindTagRemovedAny" xml:space="preserve">
+    <value>Any tag is removed from a task</value>
+  </data>
+  <data name="RuleTriggerKindTagRemovedChosen" xml:space="preserve">
+    <value>A tag you choose is removed from a task</value>
+  </data>
+  <data name="RuleTriggerKindDateChangedAny" xml:space="preserve">
+    <value>A date you choose changes</value>
+  </data>
+  <data name="RuleTriggerKindDateComingAny" xml:space="preserve">
+    <value>A day before, on or after a date comes</value>
+  </data>
+  <data name="RuleTriggerAssignedTo" xml:space="preserve">
+    <value>A task is assigned to {0}</value>
+  </data>
+  <data name="RuleTriggerLandedInIntake" xml:space="preserve">
+    <value>A task lands in the Intake of {0}</value>
+  </data>
+  <data name="RuleTriggerTagAdded" xml:space="preserve">
+    <value>A task gets {0}</value>
+  </data>
+  <data name="RuleTriggerTagRemoved" xml:space="preserve">
+    <value>A task loses {0}</value>
+  </data>
+  <data name="RuleTriggerFieldAny" xml:space="preserve">
+    <value>A task has {0} set, changed or cleared</value>
+  </data>
+  <data name="RuleTriggerFieldSet" xml:space="preserve">
+    <value>A task has {0} set</value>
+  </data>
+  <data name="RuleTriggerFieldChanged" xml:space="preserve">
+    <value>A task has {0} changed</value>
+  </data>
+  <data name="RuleTriggerFieldCleared" xml:space="preserve">
+    <value>A task has {0} cleared</value>
+  </data>
+  <data name="RuleTriggerFieldChosen" xml:space="preserve">
+    <value>A task has {0} set to {1}</value>
+  </data>
+  <data name="RuleTriggerDateAny" xml:space="preserve">
+    <value>A task's {0} is set, changed or cleared</value>
+  </data>
+  <data name="RuleTriggerDateSet" xml:space="preserve">
+    <value>A task's {0} is set</value>
+  </data>
+  <data name="RuleTriggerDateChanged" xml:space="preserve">
+    <value>A task's {0} is changed</value>
+  </data>
+  <data name="RuleTriggerDateCleared" xml:space="preserve">
+    <value>A task's {0} is cleared</value>
+  </data>
+  <data name="RuleTriggerDateComes" xml:space="preserve">
+    <value>A task's {0} comes</value>
+  </data>
+  <data name="RuleTriggerBeforeDate" xml:space="preserve">
+    <value>It is {0} before a task's {1}</value>
+  </data>
+  <data name="RuleTriggerAfterDate" xml:space="preserve">
+    <value>It is {0} after a task's {1}</value>
+  </data>
+  <data name="RuleStartedByDate" xml:space="preserve">
+    <value>Started because its day came</value>
+  </data>
+  <data name="RuleTheTeam" xml:space="preserve">
+    <value>the team “{0}”</value>
+  </data>
+  <data name="RuleTheTag" xml:space="preserve">
+    <value>the tag “{0}”</value>
+  </data>
+  <data name="RuleTheField" xml:space="preserve">
+    <value>the field “{0}”</value>
+  </data>
 </root>

@@ -1,0 +1,61 @@
+@using Hasana.Application.Extensions
+@using Hasana.Application.Rules
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Rules
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Fields.Count == 0)
+{
+    <p id="rule-trigger-field-none" class="field-hint">@Localizer["RuleNoFields"]</p>
+}
+else
+{
+    <RuleNamePicker Id="rule-trigger-field" Label="@Localizer["RuleField"]" SearchLabel="@Localizer["FindField"]" ChooseText="@Localizer["RuleChooseField"]" Names="Fields" Value="Trigger.FieldId"
+                    ValueChanged="PickFieldAsync"/>
+    @if (Field is { } field)
+    {
+        <OptionPicker TValue="FieldValueChoice" Id="rule-trigger-value" Label="@Localizer["RuleFieldValue"]" Items="ValuesOf(field)" ItemText="choice => TextOf(field, choice)"
+                      Value="new FieldValueChoice(Trigger.Choice, Trigger.OptionId)" ValueChanged="PickValueAsync"/>
+    }
+}
+
+@code {
+    /// <summary>The trigger about a Custom field, which the choices change.</summary>
+    [Parameter, EditorRequired]
+    public RuleTriggerForm Trigger { get; set; } = null!;
+
+    /// <summary>The project's Custom fields, in their order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CustomFieldSummary> Fields { get; set; } = [];
+
+    /// <summary>Runs once the trigger is changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private CustomFieldSummary? Field => Fields.FirstOrDefault(item => item.Id == Trigger.FieldId);
+
+    private static IReadOnlyList<FieldValueChoice> ValuesOf(CustomFieldSummary field) =>
+        [.. RuleTrigger.CHANGES.Select(change => new FieldValueChoice(change, null)), .. field.Options.Select(option => new FieldValueChoice(RuleTriggerChoice.Chosen, option.Id))];
+
+    private string TextOf(CustomFieldSummary field, FieldValueChoice choice) =>
+        choice.OptionId is null
+            ? Localizer[RuleText.ChangeKeyOf(choice.Change)]
+            : Localizer["RuleSetToOption", (field.Options.NameOf(choice.OptionId) ?? string.Empty).Isolated()];
+
+    private Task PickFieldAsync(long? fieldId)
+    {
+        Trigger.FieldId = fieldId;
+        return PickValueAsync(new FieldValueChoice(Trigger.OptionId is null ? Trigger.Choice : RuleTriggerChoice.Any, null));
+    }
+
+    private Task PickValueAsync(FieldValueChoice choice)
+    {
+        (Trigger.Choice, Trigger.OptionId) = (choice.Change, choice.OptionId);
+        return OnChanged.InvokeAsync();
+    }
+
+    /// <summary>A change of the field's value, or the option it must get.</summary>
+    private readonly record struct FieldValueChoice(RuleTriggerChoice Change, long? OptionId);
+}

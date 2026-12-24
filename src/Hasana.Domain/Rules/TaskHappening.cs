@@ -2,6 +2,28 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Rules;
 
-/// <summary>Something that happened to a task and may start Rules: the project it was added to, the section it moved to or the status it got.</summary>
-/// <param name="ProjectId">The project the task was added to or moved in; null for a status.</param>
-public readonly record struct TaskHappening(RuleTriggerKind Kind, long? ProjectId = null, long? SectionId = null, WorkStatus? Status = null);
+/// <summary>Something that happened to a task and may start Rules, with what it was about.</summary>
+/// <param name="ProjectId">The project the task was added to or moved in; null for what happens to the task itself.</param>
+public readonly record struct TaskHappening(RuleTriggerKind Kind, long? ProjectId = null, long? SectionId = null, WorkStatus? Status = null)
+{
+    /// <summary>The id of the person the task was assigned to.</summary>
+    public long? PersonId { get; init; }
+
+    /// <summary>The id of the team the task was assigned to, or in whose Intake it landed.</summary>
+    public long? TeamId { get; init; }
+
+    /// <summary>The id of the Custom field whose value changed.</summary>
+    public long? FieldId { get; init; }
+
+    /// <summary>The id of the option the field got; null for none.</summary>
+    public long? OptionId { get; init; }
+
+    /// <summary>The id of the Tag the task got or lost.</summary>
+    public long? TagId { get; init; }
+
+    /// <summary>The date that changed.</summary>
+    public RuleDate? Date { get; init; }
+
+    /// <summary>Whether the value of the field or date was <see cref="RuleTriggerChoice.Set" />, <see cref="RuleTriggerChoice.Changed" /> or <see cref="RuleTriggerChoice.Cleared" />.</summary>
+    public RuleTriggerChoice? Change { get; init; }
+}

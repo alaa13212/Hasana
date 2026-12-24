@@ -1,11 +1,12 @@
 @using Hasana.Application.People
+@using Hasana.Domain.People
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <button id="@Id" type="button" class="btn btn-ghost btn-xs rule-starter-open" aria-labelledby="@Id @EntryId" aria-expanded="@(_isOpen ? "true" : "false")" @onclick="() => _isOpen = !_isOpen">@Localizer["RuleWhoStarted"]</button>
 @if (_isOpen)
 {
-    <span class="rule-starter text-muted text-sm">@Localizer.WithUserText("RuleStartedBy", Starter)</span>
+    <span class="rule-starter text-muted text-sm">@(Actor.Kind == ActorKind.Hasana ? Localizer.WithUserText("RuleStartedByDate") : Localizer.WithUserText("RuleStartedBy", Starter))</span>
 }
 
 @code {
@@ -19,7 +20,7 @@
     [Parameter, EditorRequired]
     public string EntryId { get; set; } = string.Empty;
 
-    /// <summary>Whose change started the Rule, which shows once the person asks.</summary>
+    /// <summary>Whose change started the Rule, Hasana for a day that came, which shows once the person asks.</summary>
     [Parameter, EditorRequired]
     public ActorSummary Actor { get; set; } = null!;
 

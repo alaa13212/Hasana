@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224093921_HoldTemplateParts";
+    public override string LastMigrationId => "20261224094229_AddRuleTriggersAndDates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2753,6 +2753,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(200)")
                     .HasColumnName("name");
 
+                b.Property<DateOnly?>("RuleDatesCheckedFor")
+                    .HasColumnType("date")
+                    .HasColumnName("rule_dates_checked_for");
+
                 b.Property<DateTimeOffset>("SetUpAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("set_up_at");
@@ -5246,11 +5250,37 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)")
                     .HasColumnName("trigger_choice");
 
+                b.Property<string>("TriggerDate")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("trigger_date");
+
+                b.Property<int?>("TriggerDayOffset")
+                    .HasColumnType("integer")
+                    .HasColumnName("trigger_day_offset");
+
+                b.Property<string>("TriggerDayUnit")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("trigger_day_unit");
+
+                b.Property<long?>("TriggerFieldId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("trigger_field_id");
+
                 b.Property<string>("TriggerKind")
                     .IsRequired()
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
                     .HasColumnName("trigger_kind");
+
+                b.Property<long?>("TriggerOptionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("trigger_option_id");
+
+                b.Property<long?>("TriggerPersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("trigger_person_id");
 
                 b.Property<long?>("TriggerSectionId")
                     .HasColumnType("bigint")
@@ -5261,11 +5291,38 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)")
                     .HasColumnName("trigger_status");
 
+                b.Property<long?>("TriggerTagId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("trigger_tag_id");
+
+                b.Property<long?>("TriggerTeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("trigger_team_id");
+
+                b.Property<DateTimeOffset>("WaitsSince")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("waits_since");
+
                 b.HasKey("Id")
                     .HasName("pk_rules");
 
+                b.HasIndex("TriggerFieldId")
+                    .HasDatabaseName("ix_rules_trigger_field_id");
+
+                b.HasIndex("TriggerOptionId")
+                    .HasDatabaseName("ix_rules_trigger_option_id");
+
+                b.HasIndex("TriggerPersonId")
+                    .HasDatabaseName("ix_rules_trigger_person_id");
+
                 b.HasIndex("TriggerSectionId")
                     .HasDatabaseName("ix_rules_trigger_section_id");
+
+                b.HasIndex("TriggerTagId")
+                    .HasDatabaseName("ix_rules_trigger_tag_id");
+
+                b.HasIndex("TriggerTeamId")
+                    .HasDatabaseName("ix_rules_trigger_team_id");
 
                 b.HasIndex("ProjectId", "Position")
                     .HasDatabaseName("ix_rules_project_id_position");
@@ -5315,6 +5372,43 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_rule_actions_rule_id_position");
 
                 b.ToTable("rule_actions");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleDateRun", b =>
+            {
+                b.Property<long>("RuleId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("rule_id");
+
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<string>("Date")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("date");
+
+                b.Property<DateOnly>("On")
+                    .HasColumnType("date")
+                    .HasColumnName("on");
+
+                b.Property<int>("Offset")
+                    .HasColumnType("integer")
+                    .HasColumnName("offset");
+
+                b.Property<string>("Unit")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("unit");
+
+                b.HasKey("RuleId", "TaskId", "Date", "On", "Offset", "Unit")
+                    .HasName("pk_rule_date_runs");
+
+                b.HasIndex("TaskId")
+                    .HasDatabaseName("ix_rule_date_runs_task_id");
+
+                b.ToTable("rule_date_runs");
             });
 
         modelBuilder.Entity("Hasana.Domain.Rules.RuleProgress", b =>
@@ -9350,15 +9444,55 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_rules_projects_project_id");
 
+                b.HasOne("Hasana.Domain.Tasks.CustomField", "TriggerField")
+                    .WithMany()
+                    .HasForeignKey("TriggerFieldId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_rules_custom_fields_trigger_field_id");
+
+                b.HasOne("Hasana.Domain.Tasks.CustomFieldOption", "TriggerOption")
+                    .WithMany()
+                    .HasForeignKey("TriggerOptionId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_rules_custom_field_options_trigger_option_id");
+
+                b.HasOne("Hasana.Domain.People.Person", "TriggerPerson")
+                    .WithMany()
+                    .HasForeignKey("TriggerPersonId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_rules_people_trigger_person_id");
+
                 b.HasOne("Hasana.Domain.Projects.Section", "TriggerSection")
                     .WithMany()
                     .HasForeignKey("TriggerSectionId")
                     .OnDelete(DeleteBehavior.SetNull)
                     .HasConstraintName("fk_rules_sections_trigger_section_id");
 
+                b.HasOne("Hasana.Domain.Tasks.Tag", "TriggerTag")
+                    .WithMany()
+                    .HasForeignKey("TriggerTagId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_rules_tags_trigger_tag_id");
+
+                b.HasOne("Hasana.Domain.Teams.Team", "TriggerTeam")
+                    .WithMany()
+                    .HasForeignKey("TriggerTeamId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_rules_teams_trigger_team_id");
+
                 b.Navigation("Project");
 
+                b.Navigation("TriggerField");
+
+                b.Navigation("TriggerOption");
+
+                b.Navigation("TriggerPerson");
+
                 b.Navigation("TriggerSection");
+
+                b.Navigation("TriggerTag");
+
+                b.Navigation("TriggerTeam");
             });
 
         modelBuilder.Entity("Hasana.Domain.Rules.RuleAction", b =>
@@ -9379,6 +9513,23 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Rule");
 
                 b.Navigation("Section");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleDateRun", b =>
+            {
+                b.HasOne("Hasana.Domain.Rules.Rule", null)
+                    .WithMany()
+                    .HasForeignKey("RuleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_rule_date_runs_rules_rule_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", null)
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_rule_date_runs_tasks_task_id");
             });
 
         modelBuilder.Entity("Hasana.Domain.SavedSearches.SavedSearch", b =>

@@ -10,7 +10,7 @@
 @code {
     private static readonly IReadOnlyList<WorkStatus> STATUSES = Enum.GetValues<WorkStatus>();
 
-    /// <summary>Every trigger, naming no section or status yet.</summary>
+    /// <summary>Every trigger, naming nothing yet.</summary>
     private static readonly IReadOnlyList<RuleTrigger?> CHOICES =
     [
         Of(RuleTriggerKind.AddedToProject, RuleTriggerChoice.Any),
@@ -19,15 +19,28 @@
         Of(RuleTriggerKind.StatusSet, RuleTriggerChoice.Any),
         Of(RuleTriggerKind.StatusSet, RuleTriggerChoice.Chosen),
         Of(RuleTriggerKind.StatusSet, RuleTriggerChoice.AnyCompleted),
+        Of(RuleTriggerKind.AssignedToPerson, RuleTriggerChoice.Any),
+        Of(RuleTriggerKind.AssignedToPerson, RuleTriggerChoice.Chosen),
+        Of(RuleTriggerKind.AssignedToTeam, RuleTriggerChoice.Any),
+        Of(RuleTriggerKind.AssignedToTeam, RuleTriggerChoice.Chosen),
+        Of(RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Any),
+        Of(RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Chosen),
+        Of(RuleTriggerKind.FieldChanged, RuleTriggerChoice.Any),
+        Of(RuleTriggerKind.TagAdded, RuleTriggerChoice.Any),
+        Of(RuleTriggerKind.TagAdded, RuleTriggerChoice.Chosen),
+        Of(RuleTriggerKind.TagRemoved, RuleTriggerChoice.Any),
+        Of(RuleTriggerKind.TagRemoved, RuleTriggerChoice.Chosen),
+        Of(RuleTriggerKind.DateChanged, RuleTriggerChoice.Any),
+        Of(RuleTriggerKind.DateComing, RuleTriggerChoice.Any),
     ];
 
     /// <summary>What starts the Rule, which the pane changes.</summary>
     [Parameter, EditorRequired]
     public RuleTriggerForm Trigger { get; set; } = null!;
 
-    /// <summary>The sections the trigger may name.</summary>
+    /// <summary>What the trigger may name.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<RuleSection> Sections { get; set; } = [];
+    public RuleChoices Offered { get; set; } = RuleChoices.NONE;
 
     /// <summary>Closes the pane.</summary>
     [Parameter, EditorRequired]
@@ -40,12 +53,20 @@
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;
 
-    private RuleTrigger? Picked => Trigger.Kind is { } kind ? Of(kind, Trigger.Choice) : null;
+    private RuleTrigger? Picked => Trigger.Kind is { } kind ? Of(kind, kind.HasOneEntry() ? RuleTriggerChoice.Any : Trigger.Choice) : null;
 
     private RenderFragment? Details => (Trigger.Kind, Trigger.Choice) switch
     {
-        (RuleTriggerKind.MovedToSection, RuleTriggerChoice.Chosen) => @<RuleSectionPicker Id="rule-trigger-section" Sections="Sections" Value="Trigger.SectionId" ValueChanged="PickSectionAsync"/>,
+        (RuleTriggerKind.MovedToSection, RuleTriggerChoice.Chosen) => @<RuleSectionPicker Id="rule-trigger-section" Sections="Offered.Sections" Value="Trigger.SectionId" ValueChanged="PickSectionAsync"/>,
         (RuleTriggerKind.StatusSet, RuleTriggerChoice.Chosen) => @<RuleStatusPicker Id="rule-trigger-status" Statuses="STATUSES" Value="Trigger.Status" ValueChanged="PickStatusAsync"/>,
+        (RuleTriggerKind.AssignedToPerson, RuleTriggerChoice.Chosen) => @<RuleNamePicker Id="rule-trigger-person" Label="@Localizer["RulePerson"]" SearchLabel="@Localizer["FindPerson"]" ChooseText="@Localizer["RuleChoosePerson"]"
+                                                                                       Names="Offered.People" Value="Trigger.PersonId" ValueChanged="PickPersonAsync"/>,
+        (RuleTriggerKind.AssignedToTeam or RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Chosen) => @<RuleNamePicker Id="rule-trigger-team" Label="@Localizer["RuleTeam"]" SearchLabel="@Localizer["FindTeam"]"
+                                                                                                                       ChooseText="@Localizer["RuleChooseTeam"]" Names="Offered.Teams" Value="Trigger.TeamId" ValueChanged="PickTeamAsync"/>,
+        (RuleTriggerKind.TagAdded or RuleTriggerKind.TagRemoved, RuleTriggerChoice.Chosen) => @<RuleNamePicker Id="rule-trigger-tag" Label="@Localizer["RuleTag"]" SearchLabel="@Localizer["FindTag"]"
+                                                                                                             ChooseText="@Localizer["RuleChooseTag"]" EmptyText="@Localizer["RuleNoTags"]" UnnamedText="@Localizer["RuleTagOffListChoice"]" Names="Offered.Tags" Value="Trigger.TagId" ValueChanged="PickTagAsync"/>,
+        (RuleTriggerKind.FieldChanged, _) => @<RuleFieldDetails Trigger="Trigger" Fields="Offered.Fields" OnChanged="TellAsync"/>,
+        (RuleTriggerKind.DateChanged or RuleTriggerKind.DateComing, _) => @<RuleDateDetails Trigger="Trigger" OnChanged="TellAsync"/>,
         _ => null,
     };
 
@@ -56,6 +77,9 @@
         RuleTriggerKind.AddedToProject => "RuleGroupProject",
         RuleTriggerKind.MovedToSection => "RuleGroupSections",
         RuleTriggerKind.StatusSet => "RuleGroupStatus",
+        RuleTriggerKind.AssignedToPerson or RuleTriggerKind.AssignedToTeam or RuleTriggerKind.LandedInIntake => "RuleGroupPeople",
+        RuleTriggerKind.FieldChanged or RuleTriggerKind.TagAdded or RuleTriggerKind.TagRemoved => "RuleGroupFields",
+        RuleTriggerKind.DateChanged or RuleTriggerKind.DateComing => "RuleGroupDates",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -64,16 +88,31 @@
         if (choice == Picked)
             return Task.CompletedTask;
 
-        Trigger.Kind = choice!.Value.Kind;
-        Trigger.Choice = choice.Value.Choice;
-        Trigger.SectionId = null;
-        Trigger.Status = null;
+        Trigger.Start(choice!.Value.Kind, choice.Value.Choice);
         return TellAsync();
     }
 
     private Task PickSectionAsync(long? sectionId)
     {
         Trigger.SectionId = sectionId;
+        return TellAsync();
+    }
+
+    private Task PickPersonAsync(long? personId)
+    {
+        Trigger.PersonId = personId;
+        return TellAsync();
+    }
+
+    private Task PickTeamAsync(long? teamId)
+    {
+        Trigger.TeamId = teamId;
+        return TellAsync();
+    }
+
+    private Task PickTagAsync(long? tagId)
+    {
+        Trigger.TagId = tagId;
         return TellAsync();
     }
 
