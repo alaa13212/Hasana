@@ -46,8 +46,11 @@ internal static class ServerEmitter
         string dispatch = method.ResultFqn is null ? "DispatchAsync" : $"DispatchAsync<{method.ResultFqn}>";
 
         code.AppendLine($"            group.MapPost(\"/{method.Route}\", RemoteDispatcher.Endpoint<{service.Fqn}>((__http, __service, __dispatcher) =>");
-        code.AppendLine($"                __dispatcher.{dispatch}(__http, __arguments => __service.{method.Name}({arguments})))){Authorization(method.Auth)};");
+        code.AppendLine($"                __dispatcher.{dispatch}(new RemoteCall(__http, {index}, RemoteBodyLimits.{BodyLimit(method.Auth)}), __arguments => __service.{method.Name}({arguments})))){Authorization(method.Auth)};");
     }
+
+    /// <summary>The name of the limit in <c>RemoteBodyLimits</c>.</summary>
+    private static string BodyLimit(AuthModel auth) => auth.IsAnonymous ? "OPEN_TO_ANYONE" : "SIGNED_IN";
 
     private static string Authorization(AuthModel auth)
     {

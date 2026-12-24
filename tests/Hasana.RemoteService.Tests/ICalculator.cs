@@ -11,6 +11,9 @@ public interface ICalculator
 
     Task RefuseAsync(string reason, CancellationToken cancellationToken);
 
+    [AllowAnonymous]
+    Task<int> CountLettersAsync(string text, CancellationToken cancellationToken);
+
     [Authorize(Policy = "Admins")]
     Task<int> SecretAsync(CancellationToken cancellationToken);
 }

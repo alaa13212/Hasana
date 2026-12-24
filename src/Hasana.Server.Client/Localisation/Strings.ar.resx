@@ -10134,4 +10134,7 @@
   <data name="RefusalRuleActionNotReached" xml:space="preserve">
     <value>لم تصل القاعدة إلى هذا الإجراء.</value>
   </data>
+  <data name="RefusalTooMuchSent" xml:space="preserve">
+    <value>هذا أكثر مما يمكن إرساله دفعة واحدة. اختصره وحاول مرة أخرى.</value>
+  </data>
 </root>

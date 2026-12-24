@@ -1,3 +1,7 @@
+using System.Net;
+using System.Text;
+using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.RemoteService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
@@ -38,6 +42,32 @@ public sealed class ApiAccessTests(PostgresContainer postgres)
         Assert.NotEmpty(calls);
         Assert.Equal(OPEN_TO_ANYONE, calls.Where(IsOpenToAnyone).Select(Route).Order());
         Assert.All(calls.Where(call => !IsOpenToAnyone(call)), call => Assert.NotEmpty(call.Metadata.GetOrderedMetadata<IAuthorizeData>()));
+    }
+
+    [Fact]
+    public async Task Every_remote_call_open_to_anyone_refuses_more_than_64_kilobytes()
+    {
+        await using HasanaSession server = postgres.SharedSession();
+        using HttpClient anyone = server.CreateClient();
+        string body = $"[\"{new string('a', 64 * 1024)}\"]";
+
+        foreach (string route in OPEN_TO_ANYONE.Where(route => route.Contains("Service/", StringComparison.Ordinal)))
+        {
+            using StringContent content = new(body, Encoding.UTF8, "application/json");
+            using HttpResponseMessage response = await anyone.PostAsync($"/{RemoteRoutes.PREFIX}/{route}", content, TestContext.Current.CancellationToken);
+
+            Assert.True(response.StatusCode == HttpStatusCode.RequestEntityTooLarge, $"{route} answered {response.StatusCode}.");
+        }
+    }
+
+    [Fact]
+    public async Task A_call_too_large_to_take_is_refused_in_words()
+    {
+        await using HasanaSession server = postgres.SharedSession();
+        PasswordSignIn signIn = new() { Email = "layla@alnoor.example", Password = new string('a', 64 * 1024) };
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooMuchSent,
+            () => server.Api<ISignInService>().SignInAsync(signIn, TestContext.Current.CancellationToken));
     }
 
     private static bool IsOpenToAnyone(RouteEndpoint call) => call.Metadata.GetMetadata<IAllowAnonymous>() is not null;
