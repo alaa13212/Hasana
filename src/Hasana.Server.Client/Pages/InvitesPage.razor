@@ -1,27 +1,32 @@
 @attribute [Route(InvitesPage.ROUTE)]
 @inherits ActingComponentBase
 @using Hasana.Application.Invites
+@using Hasana.Application.SignIn
 @using Hasana.Domain.Names
 @using Hasana.Server.Client.Formatting
 @inject IInviteService InviteService
+@inject ISignInService SignInService
 @inject NavigationManager Navigation
 @inject IFormatter Formatter
 @inject IStringLocalizer<Strings> Localizer
 
-<SettingsLayout Heading="@Localizer["InvitePeople"]" Intro="@(IsAllowed ? Localizer["InviteIntro", InviteLink.LIFETIME.Days].Value : null)" IsWide="true">
+<SettingsLayout Heading="@Localizer["InvitePeople"]" Intro="@Intro" IsWide="true">
     <ChildContent>
         <RefusalAlert Refusal="Refusal"/>
 
         @if (IsAllowed)
         {
-            <div class="view-toolbar">
-                <FormDialog Id="invite" Title="@Localizer["SendInvite"]" Model="_form" Send="InviteAsync" ButtonClass="btn-primary btn-sm" OnAccepted="ShowSentAsync">
-                    <TextField Id="invite-name" Label="@Localizer["Name"]" AutoComplete="off" MaxLength="DisplayName.MAX_LENGTH"
-                               @bind-Value="_form.Name"/>
-                    <EmailField Id="invite-email" IsOwnEmail="false" @bind-Value="_form.Email"/>
-                </FormDialog>
-            </div>
-            @if (_sent is not null)
+            @if (_isPasswordSignInOn == true)
+            {
+                <div class="view-toolbar">
+                    <FormDialog Id="invite" Title="@Localizer["SendInvite"]" Model="_form" Send="InviteAsync" ButtonClass="btn-primary btn-sm" OnAccepted="ShowSentAsync">
+                        <TextField Id="invite-name" Label="@Localizer["Name"]" AutoComplete="off" MaxLength="DisplayName.MAX_LENGTH"
+                                   @bind-Value="_form.Name"/>
+                        <EmailField Id="invite-email" IsOwnEmail="false" @bind-Value="_form.Email"/>
+                    </FormDialog>
+                </div>
+            }
+            @if (_sent is not null && _isPasswordSignInOn == true)
             {
                 <div id="sent-invite" class="notice-block" role="status">
                     <p><strong><UserText Text="@_sentTo"/></strong> @(_sent.IsEmailed ? Localizer["InviteEmailed"] : Localizer["InviteNotEmailed"])</p>
@@ -37,7 +42,10 @@
                         <span class="item-cell person-email"><span class="truncate" title="@invite.Email"><UserText Text="@invite.Email"/></span></span>
                         <span class="item-cell @(invite.IsExpired ? "text-error" : null)">@ExpiryOf(invite)</span>
                         <span class="item-cell invite-resend">
-                            <ActionButton Class="btn-ghost btn-sm" Text="@Localizer["Resend"]" OnClick="() => ResendAsync(invite)"/>
+                            @if (_isPasswordSignInOn == true)
+                            {
+                                <ActionButton Class="btn-ghost btn-sm" Text="@Localizer["Resend"]" OnClick="() => ResendAsync(invite)"/>
+                            }
                         </span>
                     </ItemTemplate>
                 </ItemTable>
@@ -54,15 +62,28 @@
     private IReadOnlyList<WaitingInvite>? _invites;
     private SentInvite? _sent;
     private string _sentTo = string.Empty;
+    private bool? _isPasswordSignInOn;
 
     private bool IsAllowed => Refusal != Application.Refusals.Refusal.NotWorkspaceAdmin;
+
+    private string? Intro => (IsAllowed, _isPasswordSignInOn) switch
+    {
+        (false, _) or (true, null) => null,
+        (true, false) => Localizer["InvitesOff"].Value,
+        (true, true) => Localizer["InviteIntro", InviteLink.LIFETIME.Days].Value,
+    };
 
     private IReadOnlyList<ItemColumn> Columns => [new(Localizer["Name"]), new(Localizer["Email"], "person-email"), new(Localizer["InviteLink"]), new(string.Empty)];
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _invites = await InviteService.ListAsync(cancellationToken);
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<WaitingInvite> invites = await InviteService.ListAsync(cancellationToken);
+        SignInState state = await SignInService.GetStateAsync(cancellationToken);
+        _isPasswordSignInOn = state.IsPasswordSignInOn;
+        _invites = invites;
+    }
 
     private async Task InviteAsync(InviteForm form)
     {

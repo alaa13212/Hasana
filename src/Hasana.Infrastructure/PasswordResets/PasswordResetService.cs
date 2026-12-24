@@ -6,6 +6,7 @@ using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Email;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.SignIn;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -23,6 +24,7 @@ internal sealed class PasswordResetService(
 {
     public async Task RequestAsync(PasswordResetRequest request, CancellationToken cancellationToken)
     {
+        await db.RequirePasswordSignInOnAsync(cancellationToken);
         if (!sender.CanSend)
             throw new RefusedException(Refusal.EmailNotSetUp);
 

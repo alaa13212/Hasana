@@ -7,9 +7,9 @@ namespace Hasana.Infrastructure.SignIn;
 internal interface IPasswordLinkCompletion
 {
     /// <summary>
-    ///     Saves <paramref name="password" /> as the link's person's password with the link removed, then starts their session
-    ///     unless they have an authenticator code; false, with nothing saved, when another request used the link first;
-    ///     refuses with <see cref="Refusal.PersonDeactivated" /> for a deactivated person.
+    ///     Sets <paramref name="password" />, removes the link and starts the session, unless the person has an authenticator code; false, with
+    ///     nothing saved, when another request used the link first. Refuses with <see cref="Refusal.PasswordSignInOff" /> while password sign-in
+    ///     is off, and with <see cref="Refusal.PersonDeactivated" /> for a deactivated person.
     /// </summary>
     Task<bool> TryCompleteAsync(IPasswordLink link, string password, CancellationToken cancellationToken);
 }

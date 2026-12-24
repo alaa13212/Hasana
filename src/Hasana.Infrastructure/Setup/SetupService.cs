@@ -61,7 +61,7 @@ internal sealed class SetupService(
             throw new RefusedException(Refusal.AlreadySetUp);
         }
 
-        await session.StartAsync(SignedInPerson.From(admin));
+        await session.StartAsync(SignedInPerson.From(admin), new SessionSignIn(SignInMethod.Password));
         return new SetupOutcome(provider is { HasRefreshTokens: false });
     }
 }
