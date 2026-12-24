@@ -145,6 +145,7 @@
                         }
                     </ItemTemplate>
                 </ItemList>
+                <RowHighlight Rows="Rows" IsPaneOpen="_openTaskId is not null"/>
             }
         }
     </ChildContent>
@@ -216,6 +217,11 @@
     private IReadOnlyList<long> StepIds => Shown == InboxView.Intake
         ? (_intake ?? []).SelectMany(group => group.Tasks).Select(row => row.Id).ToList()
         : (_items ?? []).Where(item => item.TaskId is not null).Select(item => item.Id).ToList();
+
+    /// <summary>The items listed, as Shortcuts act on them.</summary>
+    private List<ShortcutTarget> Rows => _items!
+        .Select(item => new ShortcutTarget(ItemElementId(item), item.Id, () => InvokeAsync(() => Navigation.NavigateTo(PathOf(Shown, item.Id)))) { IsOpen = item.Id == Item, IsOpenedBeside = item.TaskId is not null })
+        .ToList();
 
     /// <summary>What the address opens, by its id in <see cref="StepIds" />; null for none.</summary>
     private long? OpenedId => Shown == InboxView.Intake ? IntakeTask : Item;

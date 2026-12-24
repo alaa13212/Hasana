@@ -97,7 +97,8 @@ public abstract class SectionArrangementBase : ActingComponentBase
     /// <summary>The element id of the handle that drags <paramref name="item" />.</summary>
     protected string HandleIdOf(TaskRow item) => $"{ItemHandlePrefix}{item.Id}";
 
-    private Task DropAsync(ItemDrop drop) => InvokeAsync(() => drop.IsSection ? MoveSectionAsync(drop.ItemId, Sections.PlacesMoved(drop)) : DropItemAsync(drop));
+    /// <summary>Moves an item to the place <paramref name="drop" /> names.</summary>
+    protected Task DropItemAsync(ItemDrop drop) => MoveItemAsync(drop, DropSections.NeighbourOf(drop));
 
-    private Task DropItemAsync(ItemDrop drop) => MoveItemAsync(drop, DropSections.NeighbourOf(drop));
+    private Task DropAsync(ItemDrop drop) => InvokeAsync(() => drop.IsSection ? MoveSectionAsync(drop.ItemId, Sections.PlacesMoved(drop)) : DropItemAsync(drop));
 }

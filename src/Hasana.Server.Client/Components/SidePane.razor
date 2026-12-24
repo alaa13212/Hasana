@@ -1,3 +1,7 @@
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
 <aside id="@Id" class="@($"{PANE} {(IsSheet ? SHEET : COVER)}")" aria-label="@Label">
     @Edge
     <header class="task-pane-head">
@@ -6,7 +10,8 @@
             @Bar
             <div class="flex shrink-0 items-center gap-1">
                 @Tools
-                <ActionButton Id="@CloseId" Class="btn-ghost btn-sm btn-square" Text="@CloseText" Icon="IconName.Close" AriaLabel="@CloseText" OnClick="OnClose"/>
+                <ActionButton Id="@CloseId" Class="btn-ghost btn-sm btn-square" Text="@CloseText" Icon="IconName.Close" AriaLabel="@CloseText"
+                              title="@Localizer["NameWithKey", CloseText.Isolated(), ShortcutText.CapOf(KeyNames.ESCAPE)]" aria-keyshortcuts="@KeyNames.ESCAPE" data-pane-close="true" OnClick="OnClose"/>
             </div>
         </div>
         @Head

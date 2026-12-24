@@ -1,10 +1,14 @@
 using Hasana.Application.Projects;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Extensions;
+using Hasana.Server.Client.Localisation;
+using Hasana.Server.Client.Shortcuts;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Localization;
 
 namespace Hasana.Server.Client.Components;
 
@@ -44,6 +48,12 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     protected DoneSplit Shown => DoneSplit.Of(Detail.Sections, IsDoneGrouped);
 
     [Inject]
+    protected IStringLocalizer<Strings> Localizer { get; set; } = null!;
+
+    /// <summary>Whether Shortcuts move a task on into the section above or below its own.</summary>
+    protected abstract bool CanMovePastSection { get; }
+
+    [Inject]
     private ITaskHomeService HomeService { get; set; } = null!;
 
     [Inject]
@@ -78,6 +88,33 @@ public abstract class TaskArrangementBase : SectionArrangementBase
 
     /// <summary>Brings the add-task row of <paramref name="section" /> into view where the layout can hide it.</summary>
     protected virtual Task ShowSectionAsync(SectionView section) => Task.CompletedTask;
+
+    /// <summary>The row or card of <paramref name="task" /> as Shortcuts act on it, which stays in its place.</summary>
+    protected ShortcutTarget RowOf(string elementId, TaskRow task) => new(elementId, task.Id, () => OnOpen.InvokeAsync(task.Id)) { IsOpen = task.Id == OpenTaskId };
+
+    /// <summary><paramref name="row" /> as one that editors move while the tasks stand in the order of their sections.</summary>
+    protected ShortcutTarget Movable(ShortcutTarget row) =>
+        !CanArrange ? row
+        : Detail.Sort == TaskSort.Position ? row with { CanMove = true }
+        : row with { WhyFixed = Localizer["SortToReorder"].Value };
+
+    /// <summary>Moves a task one place up or down among those shown, and shows the section it goes into.</summary>
+    protected async Task MoveRowAsync(RowMove move)
+    {
+        if (ShownSections.PlaceBeside(move.Id, move.IsUp) is not { } place)
+            return;
+
+        SectionView into = ShownSections.First(section => section.Id == place.SectionId);
+        if (into.Tasks.All(task => task.Id != move.Id))
+        {
+            if (!CanMovePastSection)
+                return;
+
+            await ShowSectionAsync(into);
+        }
+
+        await DropItemAsync(place);
+    }
 
     protected override string DropListName(SectionView section) => section is { Id: null, Tasks.Count: 0 } ? "empty" : base.DropListName(section);
 

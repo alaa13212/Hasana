@@ -7,11 +7,13 @@
 @using Hasana.Application.Search
 @using Hasana.Application.Teams
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @inject ISearchService Search
 @inject ISavedSearchService SavedSearches
 @inject NavigationManager Navigation
+@inject IBrowserElements Elements
 @inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
 
@@ -151,6 +153,8 @@
                                              OnOpen="decisionId => _openDecisionId = decisionId"/>
                     </ItemTemplate>
                 </SearchSection>
+
+                <RowHighlight Rows="RowsOf(_results)" IsPaneOpen="_openTaskId is not null"/>
             }
         }
 
@@ -314,6 +318,24 @@
     }
 
     private void SavedAsync(long savedId) => Navigation.NavigateTo(SearchAddress.Write(Query, savedId));
+
+    /// <summary>The results of <paramref name="results" /> that open something, in the order they stand on the page.</summary>
+    private List<ShortcutTarget> RowsOf(SearchResults results) =>
+    [
+        .. results.Tasks.Items.Select(task => LinkRow($"search-task-{task.Id}", task.Id, TaskAddress(task.Id)) with { IsOpen = task.Id == _openTaskId, IsOpenedBeside = true }),
+        .. results.Projects.Items.Select(project => LinkRow($"search-project-{project.Id}", project.Id, ProjectLink.PathOf(project.Id))),
+        .. results.Teams.Items.Select(team => LinkRow($"search-team-{team.Id}", team.Id, TeamLink.PathOf(team.Id))),
+        .. results.RecordedDecisions.Items.Select(result => new ShortcutTarget($"search-recorded-decision-{result.Decision.Id}", result.Decision.Id, () => ShowDecisionAsync(result.Decision.Id)) { IsOpenedBeside = false }),
+    ];
+
+    private ShortcutTarget LinkRow(string elementId, long id, string address) => new(elementId, id, () => InvokeAsync(() => Navigation.NavigateTo(address))) { IsOpenedBeside = false };
+
+    private async Task ShowDecisionAsync(long decisionId)
+    {
+        _openDecisionId = decisionId;
+        StateHasChanged();
+        await Elements.ShowDialogAsync(DECISION_DETAILS_ID);
+    }
 
     private string? SeeAllOf(SearchKind kind) => ShownKind is null ? AddressOf(Query with { Kind = kind }) : null;
 

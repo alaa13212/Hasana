@@ -1,6 +1,8 @@
 @using Hasana.Application.SignIn
+@using Hasana.Server.Client.Extensions
 @inject ISignInService SignInService
 @inject NavigationManager Navigation
+@inject IShortcuts Shortcuts
 @inject IStringLocalizer<Strings> Localizer
 @implements IDisposable
 
@@ -35,6 +37,11 @@
             <button type="button" class="btn btn-ghost btn-sm justify-start" commandfor="@LanguageDialog.ID" command="show-modal">
                 <Icon Name="IconName.Language" Class="size-4"/>
                 @Localizer["Language"]
+            </button>
+            <button id="account-shortcuts" type="button" class="btn btn-ghost btn-sm justify-start" commandfor="@ShortcutList.ID" command="show-modal" title="@Localizer.HintOf(Shortcuts, Shortcut.ShowList)"
+                    aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut.ShowList)">
+                <Icon Name="IconName.Keyboard" Class="size-4"/>
+                @Localizer["KeyboardShortcuts"]
             </button>
             <button id="sign-out" type="button" class="btn btn-ghost btn-sm justify-start menu-last" @onclick="SignOutAsync">
                 <Icon Name="IconName.Logout" Class="size-4"/>

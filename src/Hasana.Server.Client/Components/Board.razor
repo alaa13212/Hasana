@@ -3,7 +3,6 @@
 @using Hasana.Application.Tasks
 @using Hasana.Server.Client.Extensions
 @using Hasana.Domain.Extensions
-@inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
 <div id="board" @ref="Root" class="board flex snap-x gap-3 overflow-x-auto pb-3">
@@ -31,9 +30,12 @@
         </div>
     }
 </div>
+<RowHighlight Rows="Cards()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync"/>
 
 @code {
     private const string SECTIONS_KEY = "sections";
+
+    protected override bool CanMovePastSection => false;
 
     /// <summary>The columns in order: the sections, then Done when it holds tasks.</summary>
     private IEnumerable<BoardColumn> Columns
@@ -46,6 +48,12 @@
             return split.Done.Count == 0 ? sections : sections.Append(new BoardColumn(DONE_KEY, null, Localizer["DoneGroup"], split.Done, null, false));
         }
     }
+
+    /// <summary>The cards, column by column.</summary>
+    private List<ShortcutTarget> Cards() =>
+        Columns.SelectMany(column => column.Tasks.Select(task => CardOf(task) with { Column = column.Key }).Select(card => column.CanDrop ? Movable(card) : card)).ToList();
+
+    private ShortcutTarget CardOf(TaskRow task) => RowOf($"board-task-{task.Id}", task);
 
     /// <summary>A column with its heading, its cards and, for an editor, its add-task row.</summary>
     private RenderFragment Column(BoardColumn column) => __builder =>

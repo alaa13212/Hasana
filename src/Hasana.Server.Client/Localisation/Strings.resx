@@ -7494,4 +7494,85 @@
   <data name="NoMoveHereMatchesFilter" xml:space="preserve">
     <value>No task here that is your move matches the filter.</value>
   </data>
+  <data name="KeyboardShortcuts" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+  </data>
+  <data name="LetterShortcuts" xml:space="preserve">
+    <value>Use letter shortcuts</value>
+  </data>
+  <data name="LetterShortcutsHint" xml:space="preserve">
+    <value>Turn this off if single letters, G keys, / or ? get in the way of another tool. Ctrl keys, Esc, Enter and the arrows keep working.</value>
+  </data>
+  <data name="ShortcutHint" xml:space="preserve">
+    <value>Shortcut: {0}</value>
+  </data>
+  <data name="ShortcutThen" xml:space="preserve">
+    <value>{0} then {1}</value>
+  </data>
+  <data name="ShortcutOr" xml:space="preserve">
+    <value>or</value>
+  </data>
+  <data name="NameWithKey" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="ShortcutsAnywhere" xml:space="preserve">
+    <value>Anywhere</value>
+  </data>
+  <data name="ShortcutsToPages" xml:space="preserve">
+    <value>Go to a page</value>
+  </data>
+  <data name="ShortcutsInLists" xml:space="preserve">
+    <value>In lists and boards</value>
+  </data>
+  <data name="ShortcutGoToSearch" xml:space="preserve">
+    <value>Go to the search box</value>
+  </data>
+  <data name="ShortcutShowList" xml:space="preserve">
+    <value>Show this list</value>
+  </data>
+  <data name="ShortcutClose" xml:space="preserve">
+    <value>Close the menu, dialog or pane on top</value>
+  </data>
+  <data name="ShortcutGoHome" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="ShortcutGoToMyTasks" xml:space="preserve">
+    <value>My tasks</value>
+  </data>
+  <data name="ShortcutGoToInbox" xml:space="preserve">
+    <value>Inbox</value>
+  </data>
+  <data name="ShortcutGoToProjects" xml:space="preserve">
+    <value>Projects</value>
+  </data>
+  <data name="ShortcutGoToTeams" xml:space="preserve">
+    <value>Teams</value>
+  </data>
+  <data name="ShortcutNextRow" xml:space="preserve">
+    <value>Next row</value>
+  </data>
+  <data name="ShortcutPreviousRow" xml:space="preserve">
+    <value>Previous row</value>
+  </data>
+  <data name="ShortcutColumnToTheLeft" xml:space="preserve">
+    <value>Column to the left on a board</value>
+  </data>
+  <data name="ShortcutColumnToTheRight" xml:space="preserve">
+    <value>Column to the right on a board</value>
+  </data>
+  <data name="ShortcutOpenRow" xml:space="preserve">
+    <value>Open the highlighted row</value>
+  </data>
+  <data name="ShortcutMoveRowUp" xml:space="preserve">
+    <value>Move the task up</value>
+  </data>
+  <data name="ShortcutMoveRowDown" xml:space="preserve">
+    <value>Move the task down</value>
+  </data>
+  <data name="RowsStayInPlace" xml:space="preserve">
+    <value>You can't change the order here.</value>
+  </data>
+  <data name="SortToReorder" xml:space="preserve">
+    <value>Sort by section order to move tasks.</value>
+  </data>
 </root>

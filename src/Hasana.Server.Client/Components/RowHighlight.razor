@@ -1,0 +1,125 @@
+@implements IShortcutRows
+@implements IDisposable
+@using Hasana.Server.Client.Browser
+@inject IShortcuts Shortcuts
+@inject IBrowserShortcuts Browser
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Rows.Count > 0)
+{
+    <span hidden data-shortcut-rows="@(Rows.Any(row => row.Column is not null) ? "columns" : "rows")"></span>
+}
+
+@code {
+    private const int NOWHERE = -1;
+
+    private string? _elementId;
+    private string? _openElementId;
+    private int _place = NOWHERE;
+    private bool _isShown;
+    private Task _lastMove = Task.CompletedTask;
+
+    /// <summary>The rows that can be seen, in the order they stand on the page.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ShortcutTarget> Rows { get; set; } = [];
+
+    /// <summary>Whether a task is open in the pane, whose place the highlight then takes and whose task it changes.</summary>
+    [Parameter]
+    public bool IsPaneOpen { get; set; }
+
+    /// <summary>Moves a row that may move one place up or down.</summary>
+    [Parameter]
+    public EventCallback<RowMove> OnMove { get; set; }
+
+    public void Dispose() => Shortcuts.Leave(this);
+
+    public Task StepAsync(bool isUp)
+    {
+        int place = PlaceNow();
+        bool isGone = place == NOWHERE && _place != NOWHERE;
+        int next = place != NOWHERE ? place + (isUp ? -1 : 1)
+            : isGone ? _place - (isUp ? 1 : 0)
+            : 0;
+        return ReachAsync(next);
+    }
+
+    public Task StepColumnAsync(bool isForward)
+    {
+        int place = PlaceNow();
+        if (place == NOWHERE)
+            return ReachAsync(0);
+
+        List<IGrouping<string?, ShortcutTarget>> columns = Rows.GroupBy(row => row.Column).ToList();
+        int column = columns.FindIndex(each => each.Key == Rows[place].Column);
+        int next = column + (isForward ? 1 : -1);
+        if (next < 0 || next == columns.Count)
+            return Task.CompletedTask;
+
+        int height = columns[column].ToList().IndexOf(Rows[place]);
+        ShortcutTarget target = columns[next].ElementAt(Math.Min(height, columns[next].Count() - 1));
+        return ReachAsync(PlaceOf(target.ElementId));
+    }
+
+    public Task OpenAsync()
+    {
+        int place = PlaceNow();
+        return place == NOWHERE ? Task.CompletedTask : Rows[place].OpenAsync();
+    }
+
+    public Task MoveAsync(bool isUp) => _lastMove = MoveAfterAsync(_lastMove, isUp);
+
+    protected override void OnInitialized() => Shortcuts.Follow(this);
+
+    protected override void OnParametersSet()
+    {
+        string? open = Rows.FirstOrDefault(row => row.IsOpen)?.ElementId;
+        if (open is not null && open != _openElementId)
+            _elementId = open;
+
+        _openElementId = open;
+        int place = PlaceNow();
+        if (place != NOWHERE)
+            _place = place;
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _isShown ? Browser.HighlightAsync(_elementId, false) : Task.CompletedTask;
+
+    /// <summary>Moves the highlighted row once the move <paramref name="before" /> it has ended, however it ended.</summary>
+    private async Task MoveAfterAsync(Task before, bool isUp)
+    {
+        await before.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        int place = PlaceNow();
+        if (place == NOWHERE)
+            return;
+
+        ShortcutTarget row = Rows[place];
+        if (!row.CanMove)
+        {
+            Shortcuts.Say(row.WhyFixed ?? Localizer["RowsStayInPlace"]);
+            return;
+        }
+
+        await OnMove.InvokeAsync(new RowMove(row.Id, isUp));
+        _isShown = true;
+        await Browser.HighlightAsync(_elementId, true);
+    }
+
+    private int PlaceNow() => PlaceOf(_elementId);
+
+    private int PlaceOf(string? elementId) => Rows.ToList().FindIndex(row => row.ElementId == elementId);
+
+    /// <summary>Highlights the row at <paramref name="place" />, or at the nearest end, and has the pane show it when the pane is open.</summary>
+    private async Task ReachAsync(int place)
+    {
+        if (Rows.Count == 0)
+            return;
+
+        _place = Math.Clamp(place, 0, Rows.Count - 1);
+        ShortcutTarget row = Rows[_place];
+        _elementId = row.ElementId;
+        _isShown = true;
+        await Browser.HighlightAsync(_elementId, true);
+        if (IsPaneOpen && row is { IsOpen: false, IsOpenedBeside: true })
+            await row.OpenAsync();
+    }
+}

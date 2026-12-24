@@ -1,0 +1,107 @@
+@implements IAsyncDisposable
+@using Hasana.Server.Client.Browser
+@inject IShortcuts Shortcuts
+@inject IBrowserShortcuts Browser
+@inject IBrowserElements Elements
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+<ShortcutList/>
+<div id="shortcut-message" class="shortcut-message" role="status">
+    @if (_words is not null)
+    {
+        <p>@_words</p>
+    }
+</div>
+
+@code {
+    private static readonly TimeSpan SHOWN_FOR = TimeSpan.FromSeconds(5);
+
+    private IShortcutListener? _listener;
+    private Countdown _countdown = null!;
+    private string? _words;
+    private bool _isDisposed;
+
+    /// <summary>Whether the person's account has Shortcuts that are plain letters or signs on when the page opens.</summary>
+    [Parameter, EditorRequired]
+    public bool HasLetters { get; set; }
+
+    public async ValueTask DisposeAsync()
+    {
+        _isDisposed = true;
+        Shortcuts.Said -= Show;
+        Shortcuts.Changed -= TurnLetters;
+        _countdown.Dispose();
+        if (_listener is not null)
+            await _listener.DisposeAsync();
+    }
+
+    protected override void OnInitialized()
+    {
+        _countdown = new Countdown(Clock, SHOWN_FOR, () => InvokeAsync(Forget));
+        Shortcuts.TurnLetters(HasLetters);
+        Shortcuts.Said += Show;
+        Shortcuts.Changed += TurnLetters;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || await Browser.ListenAsync(ShortcutKey.ALL, shortcut => InvokeAsync(() => RunAsync(shortcut))) is not { } listener)
+            return;
+
+        if (_isDisposed)
+        {
+            await listener.DisposeAsync();
+            return;
+        }
+
+        _listener = listener;
+        Shortcuts.Recognise(listener.IsMac);
+    }
+
+    private Task RunAsync(Shortcut shortcut)
+    {
+        bool isLeftToRight = Language.Current.Direction == TextDirection.Ltr;
+        return shortcut switch
+        {
+            Shortcut.GoToSearch => Elements.FocusAsync(SearchBox.ID),
+            Shortcut.ShowList => Elements.ShowDialogAsync(ShortcutList.ID),
+            Shortcut.GoHome => GoTo(Home.ROUTE),
+            Shortcut.GoToMyTasks => GoTo(MyTasksPage.ROUTE),
+            Shortcut.GoToInbox => GoTo(InboxPage.ROUTE),
+            Shortcut.GoToProjects => GoTo(ProjectsPage.ROUTE),
+            Shortcut.GoToTeams => GoTo(TeamsPage.ROUTE),
+            _ when Shortcuts.Rows is not { } => Task.CompletedTask,
+            Shortcut.NextRow => Shortcuts.Rows.StepAsync(false),
+            Shortcut.PreviousRow => Shortcuts.Rows.StepAsync(true),
+            Shortcut.ColumnToTheLeft => Shortcuts.Rows.StepColumnAsync(!isLeftToRight),
+            Shortcut.ColumnToTheRight => Shortcuts.Rows.StepColumnAsync(isLeftToRight),
+            Shortcut.OpenRow => Shortcuts.Rows.OpenAsync(),
+            Shortcut.MoveRowUp => Shortcuts.Rows.MoveAsync(true),
+            Shortcut.MoveRowDown => Shortcuts.Rows.MoveAsync(false),
+            _ => Task.CompletedTask,
+        };
+    }
+
+    private Task GoTo(string route)
+    {
+        Navigation.NavigateTo(route);
+        return Task.CompletedTask;
+    }
+
+    private void TurnLetters(object? sender, EventArgs args) => _ = _listener?.TurnLettersAsync(Shortcuts.HasLetters);
+
+    private void Show(object? sender, string words) => _ = InvokeAsync(() =>
+    {
+        _words = words;
+        _countdown.Restart();
+        StateHasChanged();
+    });
+
+    private Task Forget()
+    {
+        _words = null;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+}

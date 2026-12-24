@@ -29,6 +29,9 @@ public sealed class Person : INamed, ISearchable
     /// <summary>The language the person reads Hasana in, which their emails and notices use.</summary>
     public Language Language { get; set; } = Language.WORKSPACE_DEFAULT;
 
+    /// <summary>Whether the Shortcuts that are plain letters or signs work for the person.</summary>
+    public bool HasLetterShortcuts { get; set; } = true;
+
     /// <summary>
     ///     The subject of the person's account at the sign-in provider, set on their first provider sign-in; null until
     ///     then.

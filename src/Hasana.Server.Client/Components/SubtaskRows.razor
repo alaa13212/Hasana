@@ -51,6 +51,10 @@
     [Parameter]
     public EventCallback<(TaskRow Task, WorkStatus Status)> OnStatus { get; set; }
 
+    /// <summary>Runs with the subtasks each time they are read.</summary>
+    [Parameter]
+    public EventCallback<IReadOnlyList<TaskRow>> OnRead { get; set; }
+
     protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.Task, TaskId)];
 
     protected override ReadSource LoadsFor => new(Project, TaskId);
@@ -69,6 +73,8 @@
         {
             _subtasks = [];
         }
+
+        await OnRead.InvokeAsync(_subtasks);
     }
 
     /// <summary>Has the list around the subtasks read again after one of them changed.</summary>

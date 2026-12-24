@@ -30,6 +30,7 @@ using Hasana.Application.Search;
 using Hasana.Application.Sections;
 using Hasana.Application.Settings;
 using Hasana.Application.Setup;
+using Hasana.Application.Shortcuts;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.SavedSearches;
@@ -319,6 +320,7 @@ internal static class DefaultServerAnswers
         server.Answer<IAuthenticatorCodeService>(service => service.RemoveAsync(default!, default));
 
         server.Answer<IPersonLanguageService>(service => service.SaveAsync(default, default));
+        server.Answer<ILetterShortcutService>(service => service.SaveAsync(default, default));
 
         server.Answer<IDeletionService>(service => service.DeleteTaskAsync(0, default));
         server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default), new FoundDraft(null));

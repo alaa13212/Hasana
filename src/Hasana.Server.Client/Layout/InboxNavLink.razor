@@ -5,7 +5,7 @@
 @inject IInboxService Inbox
 @inject IStringLocalizer<Strings> Localizer
 
-<SideNavLink Href="@InboxPage.ROUTE.TrimStart('/')" Text="@Localizer["Inbox"]" Icon="IconName.Inbox" Count="_newCount" CountText="@Localizer["InboxNewCount", _newCount]"/>
+<SideNavLink Href="@InboxPage.ROUTE.TrimStart('/')" Text="@Localizer["Inbox"]" Icon="IconName.Inbox" Shortcut="Shortcut.GoToInbox" Count="_newCount" CountText="@Localizer["InboxNewCount", _newCount]"/>
 
 @code {
     private int _newCount;

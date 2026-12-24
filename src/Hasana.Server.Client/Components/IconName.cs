@@ -132,4 +132,5 @@ public enum IconName
     PersonOff,
     Goal,
     Download,
+    Keyboard,
 }
