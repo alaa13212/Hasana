@@ -22,6 +22,7 @@ WebApplication app = builder.Build();
 if (role.ShouldServePages)
 {
     app.UseFramingProtection();
+    app.UseCookiePolicy();
     app.MapStaticAssets();
     app.UseAuthentication();
     app.UseAuthorization();

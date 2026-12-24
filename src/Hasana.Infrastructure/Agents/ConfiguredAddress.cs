@@ -11,4 +11,6 @@ internal sealed class ConfiguredAddress(IConfiguration configuration) : IConfigu
     private static readonly string[] SETTINGS = [PUBLIC_URL_KEY, "Hasana:Email:PublicUrl"];
 
     public string? Root => SETTINGS.Select(key => configuration[key]).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.TrimEnd('/');
+
+    public bool IsHttps => Uri.TryCreate(Root, UriKind.Absolute, out Uri? root) && root.Scheme == Uri.UriSchemeHttps;
 }

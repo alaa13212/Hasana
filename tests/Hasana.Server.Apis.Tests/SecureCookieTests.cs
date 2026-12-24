@@ -1,0 +1,78 @@
+using System.Net;
+using Hasana.Application.Push;
+using Hasana.Application.SignIn;
+using Hasana.Infrastructure.Agents;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Apis.Tests;
+
+public sealed class SecureCookieTests(PostgresContainer postgres)
+{
+    private const string BROWSER_COOKIE = "hasana.browser";
+    private const string PROVIDER_COOKIE = "hasana.provider-sign-in";
+    private const string SESSION_COOKIE = "hasana.session";
+    private const string EMAIL_URL_KEY = "Hasana:Email:PublicUrl";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(ConfiguredAddress.PUBLIC_URL_KEY)]
+    [InlineData(EMAIL_URL_KEY)]
+    public async Task Behind_a_proxy_that_ends_TLS_every_cookie_is_Secure_once_the_address_set_is_https(string setting)
+    {
+        await using TestWorkspace workspace = await StartAsync(setting, "https://hasana.alnoor.example");
+        CookieContainer browser = workspace.Admin.Browser;
+        await StartProviderSignInAsync(workspace, browser);
+        using FakePushDevice phone = new();
+        await workspace.Server.Api<IPushDeviceService>(browser).TurnOnAsync(phone.Form, Ct);
+
+        Assert.Equal([(BROWSER_COOKIE, true), (PROVIDER_COOKIE, true), (SESSION_COOKIE, true)], CookiesOf(browser));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("http://localhost:8080")]
+    public async Task On_plain_http_without_an_https_address_set_the_cookies_are_not_Secure_and_the_session_goes_on(string address)
+    {
+        await using TestWorkspace workspace = await StartAsync(ConfiguredAddress.PUBLIC_URL_KEY, address);
+        CookieContainer browser = workspace.Admin.Browser;
+        await StartProviderSignInAsync(workspace, browser);
+
+        Assert.Equal([(PROVIDER_COOKIE, false), (SESSION_COOKIE, false)], CookiesOf(browser));
+        Assert.NotNull((await workspace.Server.Api<ISignInService>(browser).GetStateAsync(Ct)).Person);
+    }
+
+    [Fact]
+    public async Task A_request_that_arrives_over_https_gets_Secure_cookies_without_an_address_set()
+    {
+        await using TestWorkspace workspace = await StartAsync(ConfiguredAddress.PUBLIC_URL_KEY, string.Empty);
+        await SignInProviderTests.ConnectAsync(workspace.Server, workspace.Admin.Browser);
+        CookieContainer browser = new();
+        HttpClient client = workspace.Server.CreateDefaultClient(new CookieContainerHandler(browser));
+        client.BaseAddress = TlsProxyHandler.ADDRESS;
+        using IServiceScope scope = TestApiClientFactory.CreateScope(client);
+        ISignInService signIn = scope.ServiceProvider.GetRequiredService<ISignInService>();
+        await signIn.SignInAsync(new PasswordSignIn { Email = SetupTests.ADMIN_EMAIL, Password = SetupTests.PASSWORD }, Ct);
+        await HasanaServer.StartProviderSignInAsync(signIn);
+
+        Assert.Equal([(PROVIDER_COOKIE, true), (SESSION_COOKIE, true)], CookiesOf(browser));
+    }
+
+    private Task<TestWorkspace> StartAsync(string setting, string address) => TestWorkspace.StartIsolatedAsync(postgres, builder =>
+    {
+        HasanaServer.WebOnly(builder);
+        builder.UseSetting(setting, address);
+    });
+
+    /// <summary>Connects the provider as the workspace admin and starts a sign-in through it in <paramref name="browser" />.</summary>
+    private static async Task StartProviderSignInAsync(TestWorkspace workspace, CookieContainer browser)
+    {
+        await SignInProviderTests.ConnectAsync(workspace.Server, workspace.Admin.Browser);
+        await HasanaServer.StartProviderSignInAsync(workspace.Server.Api<ISignInService>(browser));
+    }
+
+    /// <summary>The name of each cookie <paramref name="browser" /> holds and whether it is Secure.</summary>
+    private static IEnumerable<(string Name, bool IsSecure)> CookiesOf(CookieContainer browser) =>
+        browser.GetAllCookies().Select(cookie => (cookie.Name, cookie.Secure)).Order();
+}
