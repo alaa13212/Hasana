@@ -3,13 +3,15 @@
 <button id="@Id" type="button" class="btn @Class" commandfor="@DialogId" command="show-modal" aria-label="@AriaLabel" title="@(Icon is null ? null : AriaLabel)">
     <ButtonFace Text="@Text" Icon="Icon" LeadingIcon="LeadingIcon"/>
 </button>
-<Modal Id="@DialogId" Title="@Title">
-    <p>@Message</p>
-    <div class="dialog-actions">
-        <button type="button" class="btn btn-ghost" commandfor="@DialogId" command="close">@Localizer["Cancel"]</button>
-        <button id="@($"{Id}-confirm")" type="button" class="btn btn-error" commandfor="@DialogId" command="close" @onclick="OnConfirm">@Text</button>
-    </div>
-</Modal>
+<DialogPlace Section="@DialogSection">
+    <Modal Id="@DialogId" Title="@Title">
+        <p>@Message</p>
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-ghost" commandfor="@DialogId" command="close">@Localizer["Cancel"]</button>
+            <button id="@($"{Id}-confirm")" type="button" class="btn btn-error" commandfor="@DialogId" command="close" @onclick="OnConfirm">@Text</button>
+        </div>
+    </Modal>
+</DialogPlace>
 
 @code {
     /// <summary>The element id of the button, which the ids in its dialog start with.</summary>
@@ -43,6 +45,10 @@
     /// <summary>The words a screen reader says for the button instead of <see cref="Text" />; null to read the text.</summary>
     [Parameter]
     public string? AriaLabel { get; set; }
+
+    /// <summary>The section outlet the dialog stands in, as <see cref="DialogPlace.Section" /> tells; null to stand beside its button.</summary>
+    [Parameter]
+    public string? DialogSection { get; set; }
 
     /// <summary>Runs once the person confirms.</summary>
     [Parameter, EditorRequired]

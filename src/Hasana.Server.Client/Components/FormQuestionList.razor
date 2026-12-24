@@ -5,26 +5,42 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<ItemList TItem="FormQuestionForm" Id="form-questions" Label="@Localizer["FormQuestions"]" Items="Content.Questions" EmptyText="@string.Empty" ItemKey="question => question" ItemClass="RowClass">
-    <ItemTemplate Context="question">
-        <span class="list-col-grow flex flex-col">
-            <button id="@($"form-question-{Content.Questions.IndexOf(question)}")" type="button" class="row-link text-start font-medium wrap-anywhere" aria-pressed="@(question == Selected ? "true" : "false")"
-                    @onclick="() => OnOpened.InvokeAsync(question)"><QuestionWords Question="question"/></button>
-            <span class="text-muted text-sm">@Localizer.ListOfWords(FactsOf(question))</span>
-            @if (question != Selected)
-            {
-                <FieldMessages Field="new FieldIdentifier(question, nameof(FormQuestionForm.Label))"/>
-                <FieldMessages Field="new FieldIdentifier(question, nameof(FormQuestionForm.HelpText))"/>
-            }
-        </span>
-    </ItemTemplate>
-</ItemList>
+<DragByHandle Class="question-rows" OnDropped="DropAsync">
+    <ItemList TItem="FormQuestionForm" Id="form-questions" Label="@Localizer["FormQuestions"]" Items="Content.Questions" EmptyText="@string.Empty" ItemKey="question => question" ItemClass="RowClass"
+              DragId="question => Content.Questions.IndexOf(question)">
+        <ItemTemplate Context="question">
+            <DragHandle Id="@HandleIdOf(question)" Name="@Localizer.QuestionName(question)" OnKeyDown="args => NudgeAsync(question, args)"/>
+            <span class="list-col-grow flex flex-col">
+                <button id="@($"form-question-{Content.Questions.IndexOf(question)}")" type="button" class="row-link text-start font-medium wrap-anywhere" aria-pressed="@(question == Selected ? "true" : "false")"
+                        @onclick="() => OnOpened.InvokeAsync(question)"><QuestionWords Question="question"/></button>
+                <span class="text-muted text-sm">@Localizer.ListOfWords(FactsOf(question))</span>
+                @if (Content.EarlierOf(question) is { } earlier)
+                {
+                    <span class="shown-for text-muted text-sm">
+                        @Localizer.WithUserText(question.ShownFor.Count > 1 ? "QuestionShownForAny" : "QuestionShownFor", Localizer.QuestionName(earlier), new ListedText(Localizer.OptionNames(earlier, question.ShownFor)))
+                    </span>
+                }
+                @if (question != Selected)
+                {
+                    @foreach (string field in FormQuestionSettings.FIELDS)
+                    {
+                        <FieldMessages @key="field" Field="new FieldIdentifier(question, field)"/>
+                    }
+                }
+            </span>
+        </ItemTemplate>
+    </ItemList>
+</DragByHandle>
+@if (_isMoveBlocked)
+{
+    <p id="question-move-blocked" class="text-warning text-sm" role="alert">@Localizer["DependentStaysBelow"]</p>
+}
 <FieldMessages Field="new FieldIdentifier(Content, nameof(FormContentForm.Questions))"/>
 <DropdownMenu ButtonId="add-question" ContentId="@MENU_ID" ButtonIcon="IconName.Plus" ButtonText="@Localizer["AddQuestion"]" AriaLabel="@Localizer["AddQuestion"]" IsTextShown="true"
               IsStartAligned="true" ContentClass="action-menu question-menu" IsOpen="_isAdding" IsOpenChanged="ShowMenu">
     @foreach (FormQuestionKind kind in KINDS)
     {
-        <ActionButton Id="@($"add-question-{kind}")" Class="btn-ghost btn-sm justify-start" Text="@Localizer.Name(kind)" OnClick="() => AddAsync(new FormQuestionForm { Kind = kind })"/>
+        <ActionButton Id="@($"add-question-{kind}")" Class="btn-ghost btn-sm justify-start" Text="@Localizer.Name(kind)" OnClick="() => AddAsync(FormQuestionForm.New(kind))"/>
     }
     @if (!Content.Questions.Any(question => question.Fills == FormAnswerPlace.RequestedDate))
     {
@@ -35,8 +51,12 @@
 @code {
     private const string MENU_ID = "add-question-menu";
 
+    /// <summary>The most steps a question is indented by, however long the chain it depends on.</summary>
+    private const int MAX_INDENT = 4;
+
     private static readonly IReadOnlyList<FormQuestionKind> KINDS = Enum.GetValues<FormQuestionKind>();
 
+    private bool _isMoveBlocked;
     private bool _isAdding;
     private bool _shouldShowMenu;
 
@@ -56,7 +76,7 @@
     [Parameter]
     public EventCallback<FormQuestionForm> OnOpened { get; set; }
 
-    /// <summary>Runs once a question is added.</summary>
+    /// <summary>Runs once a question is added or moved.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
@@ -76,7 +96,33 @@
         _shouldShowMenu = isOpen;
     }
 
-    private string RowClass(FormQuestionForm question) => question == Selected ? "row-linked is-selected" : "row-linked";
+    private string RowClass(FormQuestionForm question) => $"row-linked is-depth-{Math.Min(Content.DepthOf(question), MAX_INDENT)} {(question == Selected ? "is-selected" : null)}".TrimEnd();
+
+    private string HandleIdOf(FormQuestionForm question) => $"form-question-{Content.Questions.IndexOf(question)}-handle";
+
+    private Task DropAsync(ItemDrop drop)
+    {
+        int from = (int)drop.ItemId;
+        return MoveAsync(Content.Questions[from], drop.Position - 1 - from);
+    }
+
+    /// <summary>Moves a question one place up or down with the arrow keys on its handle, which keeps focus.</summary>
+    private async Task NudgeAsync(FormQuestionForm question, KeyboardEventArgs args)
+    {
+        if (args.Key is not ("ArrowUp" or "ArrowDown"))
+            return;
+
+        await MoveAsync(question, args.Key == "ArrowUp" ? -1 : 1);
+        await Elements.FocusAsync(HandleIdOf(question));
+    }
+
+    /// <summary>Moves a question, or says why it stays where it is.</summary>
+    private async Task MoveAsync(FormQuestionForm question, int places)
+    {
+        _isMoveBlocked = Content.IsBlockedByDependence(question, places);
+        if (Content.Move(question, places))
+            await OnChanged.InvokeAsync();
+    }
 
     /// <summary>What a question asks for, whether it must be answered, and what it fills besides the description.</summary>
     private IEnumerable<string> FactsOf(FormQuestionForm question)
@@ -95,6 +141,7 @@
     private async Task AddAsync(FormQuestionForm question)
     {
         _isAdding = false;
+        _isMoveBlocked = false;
         Content.Questions.Add(question);
         await OnChanged.InvokeAsync();
         await OnOpened.InvokeAsync(question);

@@ -11,4 +11,7 @@ public enum FormAnswerPlace
 
     /// <summary>The Requested date.</summary>
     RequestedDate,
+
+    /// <summary>The task's Attachments.</summary>
+    Attachments,
 }

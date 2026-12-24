@@ -10,6 +10,8 @@ public sealed class FormQuestion : IWorkRecord, IPositioned
 {
     public const int MAX_LABEL_LENGTH = 500;
     public const int MAX_HELP_LENGTH = 1000;
+    public const int MAX_OPTIONS = 100;
+    public const int MAX_FILES = 20;
 
     public long Id { get; set; }
 
@@ -28,8 +30,28 @@ public sealed class FormQuestion : IWorkRecord, IPositioned
 
     public bool IsRequired { get; set; }
 
+    /// <summary>The smallest number the answer may be; null for any.</summary>
+    public decimal? MinNumber { get; set; }
+
+    /// <summary>The largest number the answer may be; null for any.</summary>
+    public decimal? MaxNumber { get; set; }
+
+    /// <summary>Whether the answer may be a whole number only.</summary>
+    public bool IsWholeNumber { get; set; }
+
+    /// <summary>The most characters of a text answer; null for as many as its kind has room for.</summary>
+    public int? MaxCharacters { get; set; }
+
     /// <summary>Where the question stands in its form, counting from 1.</summary>
     public int Position { get; set; }
 
     public Form Form { get; set; } = null!;
+
+    /// <summary>The options of a choice or yes or no question, by <see cref="FormOption.Position" />.</summary>
+    public List<FormOption> Options { get; set; } = new();
+
+    /// <summary>The options of one earlier question that show this one; none when it always shows.</summary>
+    public List<FormCondition> Conditions { get; set; } = new();
+
+    public FormAnswerLimits Limits => new(MinNumber, MaxNumber, IsWholeNumber, MaxCharacters);
 }

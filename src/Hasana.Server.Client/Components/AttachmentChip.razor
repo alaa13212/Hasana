@@ -1,0 +1,43 @@
+@using Hasana.Application.Attachments
+@using Hasana.Domain.Attachments
+@using Hasana.Domain.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<li id="@Id" class="attachment-chip">
+    @if (AttachmentId is { } fileId && Blocked is null)
+    {
+        <AttachmentLink Id="fileId" Name="@Name" Address="@AttachmentRoutes.ContentPathOf(fileId)" IsViewable="AttachmentMedia.IsViewable(Name)"/>
+    }
+    else
+    {
+        <UserText Text="@Name"/>
+    }
+    @if (Blocked is { } scan)
+    {
+        <ScanBadge Scan="scan"/>
+    }
+    <ActionButton Id="@(Id is null ? null : $"drop-{Id}")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["RemoveAttachment", Name.Isolated()]"
+                  AriaLabel="@Localizer["RemoveAttachment", Name.Isolated()]" OnClick="OnRemove"/>
+</li>
+
+@code {
+    /// <summary>The element id of the chip, which that of its button ends with; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>The name of the file, or the title or address of the link.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The id of the uploaded file, which the chip opens; null for a link not attached yet.</summary>
+    [Parameter]
+    public long? AttachmentId { get; set; }
+
+    /// <summary>Why the file cannot be opened; null when it can.</summary>
+    [Parameter]
+    public ScanState? Blocked { get; set; }
+
+    /// <summary>Runs when the person takes it off.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnRemove { get; set; }
+}

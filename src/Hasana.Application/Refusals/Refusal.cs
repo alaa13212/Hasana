@@ -1094,8 +1094,29 @@ public enum Refusal
     /// <summary>The Form has more questions than a Form may.</summary>
     TooManyFormQuestions,
 
-    /// <summary>A Form's questions are not one required short text for the task's name, at most one date for the Requested date and others of a known kind.</summary>
+    /// <summary>
+    ///     A Form's questions are not one required short text for the task's name, at most one date for the Requested date and others of a known kind, or one has
+    ///     limits or options its kind does not.
+    /// </summary>
     InvalidFormQuestions,
+
+    /// <summary>A choice question of a Form has no options, one without words or with too many, or two with the same words.</summary>
+    InvalidFormOptions,
+
+    /// <summary>A choice question of a Form has more options than a question may.</summary>
+    TooManyFormOptions,
+
+    /// <summary>A question's smallest number is over its largest, or no whole number lies between them.</summary>
+    InvalidNumberLimits,
+
+    /// <summary>The most characters a question takes is under one or more than its kind has room for.</summary>
+    InvalidCharacterLimit,
+
+    /// <summary>A question that depends on an earlier one names no answer to show for.</summary>
+    MissingCondition,
+
+    /// <summary>A question depends on answers that are not all options of one question asked before it.</summary>
+    InvalidCondition,
 
     /// <summary>A Form's question or heading has no words, or more than the limit.</summary>
     MissingQuestionLabel,
@@ -1112,8 +1133,23 @@ public enum Refusal
     /// <summary>The answers to a Form are longer together than a task's description may be.</summary>
     AnswersTooLong,
 
-    /// <summary>An answer is of another kind than its question, is one of two to the same question, or answers a question the Form does not have.</summary>
+    /// <summary>An answer is of another kind than its question, picks an option the question does not offer or more than it takes, is one of two to the same question, or answers a question the Form does not have.</summary>
     UnreadableAnswer,
+
+    /// <summary>The number answering a question of a Form is under its smallest or over its largest.</summary>
+    AnswerOutOfRange,
+
+    /// <summary>The number answering a question of a Form that takes whole numbers only has a fraction.</summary>
+    AnswerNotWhole,
+
+    /// <summary>An answer to a Form has more files and links than an answer may.</summary>
+    TooManyAnswerFiles,
+
+    /// <summary>Files for an answer to a Form are still being uploaded.</summary>
+    FilesStillUploading,
+
+    /// <summary>A file in an answer to a Form is not one the sender uploaded for it, or was dropped after waiting too long.</summary>
+    AnswerFileGone,
 
     /// <summary>A Form's answer asks for the task before today.</summary>
     RequestedDateInPast,

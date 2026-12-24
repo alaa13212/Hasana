@@ -1,5 +1,6 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Tasks;
 
@@ -14,22 +15,43 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
     /// <summary>The question answered.</summary>
     public FormQuestionView Question { get; } = question;
 
+    /// <summary>The answer the question shows for only some options of; null when it always shows.</summary>
+    public QuestionAnswer? Earlier { get; init; }
+
     /// <summary>The answer to a short text question.</summary>
     [NotBlank(Refusal.MissingAnswer, When = nameof(IsLineNeeded))]
     [MaxTextLength(Refusal.AnswerTooLong, MAX_LINE_LENGTH)]
+    [LeftOut(Refusal.AnswerTooLong, When = nameof(IsOverCharacterLimit))]
     public string Line { get; set; } = string.Empty;
 
     /// <summary>The Rich text answering a long text question.</summary>
     [NotBlank(Refusal.MissingAnswer, When = nameof(IsTextNeeded))]
     [MaxTextLength(Refusal.AnswerTooLong, TaskItem.MAX_DESCRIPTION_LENGTH)]
+    [LeftOut(Refusal.AnswerTooLong, When = nameof(IsOverCharacterLimit))]
     public string Text { get; set; } = string.Empty;
 
     [Chosen(Refusal.MissingAnswer, When = nameof(IsNumberNeeded))]
+    [LeftOut(Refusal.AnswerOutOfRange, When = nameof(IsOutOfRange))]
+    [LeftOut(Refusal.AnswerNotWhole, When = nameof(IsFractionRefused))]
     public decimal? Number { get; set; }
+
+    /// <summary>The ids of the options picked.</summary>
+    [NotEmpty(Refusal.MissingAnswer, When = nameof(IsPickNeeded))]
+    public IReadOnlyList<long> Picked { get; set; } = [];
 
     [Chosen(Refusal.MissingAnswer, When = nameof(IsDateNeeded))]
     [LeftOut(Refusal.RequestedDateInPast, When = nameof(IsRequestedInPast))]
     public DateOnly? Date { get; set; }
+
+    /// <summary>The files and links that answer a question for files.</summary>
+    [LeftOut(Refusal.FilesStillUploading, When = nameof(IsUploading))]
+    [NotEmpty(Refusal.MissingAnswer, When = nameof(IsFileNeeded))]
+    [MaxCount(Refusal.TooManyAnswerFiles, FormQuestion.MAX_FILES)]
+    [LeftOut(Refusal.InvalidLink, When = nameof(HasWrongFile))]
+    public IReadOnlyList<AnswerFile> Files { get; set; } = [];
+
+    /// <summary>Whether files for the answer are on their way.</summary>
+    public bool IsUploading { get; set; }
 
     /// <summary>The name of the property that holds the answer; a heading's is that of a line, which stays empty.</summary>
     public string FieldName => Question.Kind switch
@@ -37,9 +59,14 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
         FormQuestionKind.ShortText or FormQuestionKind.Heading => nameof(Line),
         FormQuestionKind.LongText => nameof(Text),
         FormQuestionKind.Number => nameof(Number),
+        _ when Question.Kind.HasOptions() => nameof(Picked),
         FormQuestionKind.Date => nameof(Date),
+        FormQuestionKind.Files => nameof(Files),
         _ => throw new ArgumentOutOfRangeException(nameof(Question), Question.Kind, null),
     };
+
+    /// <summary>Whether the question is asked, given the answers before it.</summary>
+    public bool IsShown => Question.ShownFor.Count == 0 || (Earlier is { IsShown: true } earlier && earlier.Picked.Any(Question.ShownFor.Contains));
 
     public bool IsLineNeeded => IsNeeded(FormQuestionKind.ShortText);
 
@@ -47,38 +74,71 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
 
     public bool IsNumberNeeded => IsNeeded(FormQuestionKind.Number);
 
+    public bool IsPickNeeded => Question.IsRequired && Question.Kind.HasOptions();
+
     public bool IsDateNeeded => IsNeeded(FormQuestionKind.Date);
+
+    public bool IsFileNeeded => IsNeeded(FormQuestionKind.Files);
+
+    /// <summary>Whether the text is longer than the question's own limit.</summary>
+    public bool IsOverCharacterLimit => Math.Max(Line.Length, Text.Length) > Question.Limits.MaxCharacters;
+
+    /// <summary>Whether the number is under the question's smallest or over its largest.</summary>
+    public bool IsOutOfRange => Number is { } number && !Question.Limits.Hold(number);
+
+    /// <summary>Whether the number has a fraction where only a whole number will do.</summary>
+    public bool IsFractionRefused => Question.Limits.IsWholeNumber && Number is { } number && !decimal.IsInteger(number);
 
     /// <summary>Whether the date asks for the task before today.</summary>
     public bool IsRequestedInPast => Question.Fills == FormAnswerPlace.RequestedDate && Date < today;
 
-    /// <summary>Whether the question is answered.</summary>
-    public bool IsGiven => Question.Kind switch
+    /// <summary>Whether one of the files is neither an uploaded file nor a link that can be attached.</summary>
+    public bool HasWrongFile => Files.Any(file => !file.IsValid);
+
+    /// <summary>The options picked, in the order they are offered.</summary>
+    public IEnumerable<FormOptionView> PickedOptions => Question.Options.Where(option => Picked.Contains(option.Id));
+
+    /// <summary>Whether the question shows and is answered.</summary>
+    public bool IsGiven => IsShown && Question.Kind switch
     {
         FormQuestionKind.ShortText => !string.IsNullOrWhiteSpace(Line),
         FormQuestionKind.LongText => !string.IsNullOrWhiteSpace(Text),
         FormQuestionKind.Number => Number is not null,
+        _ when Question.Kind.HasOptions() => Picked.Count > 0,
         FormQuestionKind.Date => Date is not null,
+        FormQuestionKind.Files => Files.Count > 0,
         FormQuestionKind.Heading => false,
         _ => throw new ArgumentOutOfRangeException(nameof(Question), Question.Kind, null),
     };
 
-    /// <summary>Takes the answer sent; false, taking nothing, when it holds a part the question's kind does not.</summary>
+    /// <summary>Takes the answer sent; false, taking nothing, when it holds a part the question's kind does not, or picks an option the question does not have or more than it takes.</summary>
     public bool Take(SubmittedAnswer answer)
     {
-        bool isText = Question.Kind is FormQuestionKind.ShortText or FormQuestionKind.LongText;
-        if ((answer.Text is not null && !isText) || (answer.Number is not null && Question.Kind != FormQuestionKind.Number) || (answer.Date is not null && Question.Kind != FormQuestionKind.Date))
+        FormQuestionKind kind = Question.Kind;
+        List<long> picked = answer.OptionIds?.Distinct().ToList() ?? [];
+        bool isOfKind = (answer.Text is null || kind.TextRoom() > 0)
+                        && (answer.Number is null || kind == FormQuestionKind.Number)
+                        && (answer.Date is null || kind == FormQuestionKind.Date)
+                        && (answer.OptionIds is null || kind.HasOptions())
+                        && (answer.Files is null || kind == FormQuestionKind.Files);
+        if (!isOfKind || !picked.All(IsOffered) || (picked.Count > 1 && kind != FormQuestionKind.MultipleChoice))
             return false;
 
-        if (Question.Kind == FormQuestionKind.LongText)
+        if (kind == FormQuestionKind.LongText)
             Text = answer.Text ?? string.Empty;
         else
             Line = answer.Text ?? string.Empty;
 
         Number = answer.Number;
         Date = answer.Date;
+        Picked = picked;
+        Files = answer.Files ?? [];
         return true;
     }
+
+    /// <summary>Takes over the answer <paramref name="earlier" /> to the same question as it was, less options it no longer has.</summary>
+    public void Keep(QuestionAnswer earlier) => (Line, Text, Number, Date, Files, Picked) =
+        (earlier.Line, earlier.Text, earlier.Number, earlier.Date, earlier.Files, earlier.Picked.Where(IsOffered).ToList());
 
     /// <summary>The answer, to be sent.</summary>
     public SubmittedAnswer ToSubmitted() => new()
@@ -92,7 +152,11 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
         },
         Number = Number,
         Date = Date,
+        OptionIds = Question.Kind.HasOptions() ? Picked.ToList() : null,
+        Files = Question.Kind == FormQuestionKind.Files ? Files.ToList() : null,
     };
 
     private bool IsNeeded(FormQuestionKind kind) => Question.IsRequired && Question.Kind == kind;
+
+    private bool IsOffered(long optionId) => Question.Options.Any(option => option.Id == optionId);
 }

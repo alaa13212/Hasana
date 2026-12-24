@@ -7,7 +7,6 @@
 @using Hasana.Application.SignIn
 @using Hasana.Domain.Attachments
 @using Hasana.Domain.Drafts
-@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Drafts
 @using Hasana.Domain.Comments
 @using Hasana.Application.Refusals
@@ -40,27 +39,11 @@
                 <ul id="comment-files" class="flex flex-wrap gap-2">
                     @foreach (SentFile file in _files)
                     {
-                        <li @key="file.Id" id="comment-file-@file.Id" class="attachment-chip">
-                            @if (_blocked.TryGetValue(file.Id!.Value, out ScanState scan))
-                            {
-                                <UserText Text="@file.Name"/>
-                                <ScanBadge Scan="scan"/>
-                            }
-                            else
-                            {
-                                <AttachmentLink Id="file.Id.Value" Name="@file.Name" Address="@AttachmentRoutes.ContentPathOf(file.Id.Value)" IsViewable="AttachmentMedia.IsViewable(file.Name)"/>
-                            }
-                            <ActionButton Id="@($"drop-comment-file-{file.Id}")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["RemoveAttachment", file.Name.Isolated()]"
-                                          AriaLabel="@Localizer["RemoveAttachment", file.Name.Isolated()]" OnClick="() => DropAsync(file)"/>
-                        </li>
+                        <AttachmentChip @key="file.Id" Id="@($"comment-file-{file.Id}")" Name="@file.Name" AttachmentId="file.Id" Blocked="@(_blocked.TryGetValue(file.Id!.Value, out ScanState scan) ? scan : null)" OnRemove="() => DropAsync(file)"/>
                     }
                     @foreach (NewLinkForm link in _form.Links)
                     {
-                        <li @key="link" class="attachment-chip">
-                            <UserText Text="@(link.Name.Length > 0 ? link.Name : link.Url)"/>
-                            <ActionButton Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@Localizer["RemoveAttachment", link.Url.Isolated()]"
-                                          AriaLabel="@Localizer["RemoveAttachment", link.Url.Isolated()]" OnClick="() => RemoveLink(link)"/>
-                        </li>
+                        <AttachmentChip @key="link" Name="@(link.Name.Length > 0 ? link.Name : link.Url)" OnRemove="() => RemoveLink(link)"/>
                     }
                 </ul>
             }

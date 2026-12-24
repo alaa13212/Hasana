@@ -1,0 +1,70 @@
+using System.Globalization;
+using Hasana.Application.Forms;
+using Hasana.Domain.Extensions;
+using Hasana.Domain.Forms;
+using Hasana.Server.Client.Localisation;
+using Microsoft.Extensions.Localization;
+
+namespace Hasana.Server.Client.Extensions;
+
+/// <summary>The words that name the questions and options of a Form, and tell what an answer is held to.</summary>
+internal static class FormTextExtensions
+{
+    /// <summary>A number with a comma between thousands and as many decimals as it has.</summary>
+    private const string NUMBER_FORMAT = "#,##0.############################";
+
+    /// <summary>The words of <paramref name="question" />, or that it has none yet.</summary>
+    public static string QuestionName(this IStringLocalizer<Strings> localizer, FormQuestionForm question)
+    {
+        if (!string.IsNullOrWhiteSpace(question.Label))
+            return question.Label;
+
+        return localizer[question.Kind == FormQuestionKind.Heading ? "HeadingWithoutWords" : "QuestionWithoutWords"];
+    }
+
+    /// <summary>The words of <paramref name="option" />, in the language of the page for yes and no.</summary>
+    public static string OptionName(this IStringLocalizer<Strings> localizer, FormOptionView option) => option.IsYes is { } isYes ? localizer.YesOrNo(isYes) : option.Name;
+
+    /// <summary>The names of the options of <paramref name="question" /> with the keys <paramref name="keys" />, one without words told by its number.</summary>
+    public static IReadOnlyList<string> OptionNames(this IStringLocalizer<Strings> localizer, FormQuestionForm question, IReadOnlyList<Guid> keys) => question.Options
+        .Select((option, place) => (option.Key, Name: localizer.OptionName(option, place + 1)))
+        .Where(option => keys.Contains(option.Key))
+        .Select(option => option.Name)
+        .ToList();
+
+    /// <summary>What the answer to <paramref name="question" /> is held to, as one line; empty for nothing.</summary>
+    public static string LimitsOf(this IStringLocalizer<Strings> localizer, FormQuestionView question)
+    {
+        FormAnswerLimits limits = question.Limits;
+        List<string> words = new();
+        if (limits is { MinNumber: { } from, MaxNumber: { } to })
+            words.Add(localizer["AnswerBetween", Written(from).Isolated(), Written(to).Isolated()]);
+        else if (limits.MinNumber is { } min)
+            words.Add(localizer["AnswerAtLeast", Written(min).Isolated()]);
+        else if (limits.MaxNumber is { } max)
+            words.Add(localizer["AnswerAtMost", Written(max).Isolated()]);
+
+        if (limits.IsWholeNumber)
+            words.Add(localizer["WholeNumbersOnly"]);
+
+        if (limits.MaxCharacters is { } characters)
+            words.Add(localizer["AnswerMostCharacters", Written(characters).Isolated()]);
+
+        if (question.Kind == FormQuestionKind.Files)
+            words.Add(localizer["AnswerMostFiles", Written(FormQuestion.MAX_FILES).Isolated()]);
+
+        return localizer.ListOfWords(words);
+    }
+
+    private static string OptionName(this IStringLocalizer<Strings> localizer, FormOptionForm option, int number)
+    {
+        if (option.IsYes is { } isYes)
+            return localizer.YesOrNo(isYes);
+
+        return string.IsNullOrWhiteSpace(option.Name) ? localizer["FieldOptionNumber", number] : option.Name;
+    }
+
+    private static string YesOrNo(this IStringLocalizer<Strings> localizer, bool isYes) => localizer[isYes ? "AnswerYes" : "AnswerNo"];
+
+    private static string Written(decimal number) => number.ToString(NUMBER_FORMAT, CultureInfo.CurrentCulture);
+}

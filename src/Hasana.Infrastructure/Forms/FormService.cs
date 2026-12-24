@@ -1,4 +1,3 @@
-using System.Resources;
 using Hasana.Application.Calendar;
 using Hasana.Application.Forms;
 using Hasana.Application.Localisation;
@@ -35,8 +34,6 @@ internal sealed class FormService(
     private const string NAME_QUESTION_KEY = "WhatDoYouNeed";
     private const string DATE_QUESTION_KEY = "WhenDoYouNeedIt";
 
-    private static readonly ResourceManager STRINGS = new(typeof(FormStrings));
-
     public async Task<ProjectForms> GetFormsAsync(long projectId, CancellationToken cancellationToken)
     {
         Project project = await projects.RequireReadAsync(projectId, cancellationToken);
@@ -68,27 +65,31 @@ internal sealed class FormService(
     public async Task<FormBuilderView> GetFormAsync(long formId, CancellationToken cancellationToken)
     {
         await RequireChangeAsync(await ReadProjectAsync(await FindProjectIdAsync(formId, cancellationToken), cancellationToken), cancellationToken);
-        Form form = await db.Forms.AsNoTracking().Include(item => item.Questions).Include(item => item.Project.Team).SingleAsync(item => item.Id == formId, cancellationToken);
+        Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project.Team).SingleAsync(item => item.Id == formId, cancellationToken);
         return FormBuilderView.From(new FormBuilderReadout(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken), InPageLanguage(DATE_QUESTION_KEY)));
     }
 
-    public async Task<IReadOnlyList<long>> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<SavedFormQuestion>> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        if (!Form.AreQuestionsValid(form.Questions.Select(question => question.ToShape()).ToList()))
+        List<FormQuestionShape> shapes = form.Questions.Select(question => question.ToShape()).ToList();
+        if (!Form.AreQuestionsValid(shapes))
             throw new RefusedException(Refusal.InvalidFormQuestions);
 
-        IReadOnlyList<FormQuestion> asked = [];
+        if (!Form.AreConditionsValid(shapes))
+            throw new RefusedException(Refusal.InvalidCondition);
+
+        IReadOnlyList<WrittenQuestion> written = [];
         await ChangeFormAsync(form.FormId, saved =>
         {
-            asked = Write(form, saved);
+            written = Write(form, saved);
             if (!db.ChangeTracker.HasChanges())
                 return;
 
             saved.Version++;
             Record(saved, ProjectActivityKind.FormChanged);
         }, cancellationToken);
-        return asked.Select(question => question.Id).ToList();
+        return written.Select(question => question.ToSaved()).ToList();
     }
 
     public Task SetOpenAsync(FormOpenForm form, CancellationToken cancellationToken) =>
@@ -144,35 +145,15 @@ internal sealed class FormService(
     }
 
     /// <summary>The words <paramref name="key" /> names, in the language of the page.</summary>
-    private string InPageLanguage(string key) => STRINGS.GetString(key, (pageLanguage.Current ?? Language.WORKSPACE_DEFAULT).CreateCulture())!;
+    private string InPageLanguage(string key) => FormStrings.Get(key, pageLanguage.Current ?? Language.WORKSPACE_DEFAULT);
 
-    /// <summary>Gives <paramref name="form" /> the texts and questions of <paramref name="content" />; a question whose id the Form does not have is a new one.</summary>
-    private IReadOnlyList<FormQuestion> Write(FormContentForm content, Form form)
+    /// <summary>Gives <paramref name="form" /> the texts and questions of <paramref name="content" />.</summary>
+    private IReadOnlyList<WrittenQuestion> Write(FormContentForm content, Form form)
     {
         form.Name = content.Name.Trim();
         form.AfterSending = content.AfterSending.Trim();
         form.Introduce(TextLimit.OF_FORM_INTRODUCTION.Store(content.Introduction, markdownText));
-        Dictionary<long, FormQuestion> left = form.Questions.ToDictionary(question => question.Id);
-        List<FormQuestion> asked = new();
-        foreach (FormQuestionForm wanted in content.Questions)
-        {
-            if (wanted.Id is not { } id || !left.Remove(id, out FormQuestion? question))
-            {
-                question = new FormQuestion();
-                form.Questions.Add(question);
-            }
-
-            question.Kind = wanted.Kind;
-            question.Fills = wanted.Fills;
-            question.Label = wanted.Label.ReplaceLineEndings(" ").Trim();
-            question.HelpText = wanted.HelpText.Trim();
-            question.IsRequired = wanted.IsRequired;
-            asked.Add(question);
-        }
-
-        db.FormQuestions.RemoveRange(left.Values);
-        PositionedList.Number(asked);
-        return asked;
+        return form.WriteQuestions(content.Questions);
     }
 
     /// <summary>Changes a Form the caller may change, holding its project.</summary>
@@ -182,16 +163,16 @@ internal sealed class FormService(
         await changes.ChangeOnProjectAsync(projectId, async () =>
         {
             await RequireChangeAsync(await ReadProjectAsync(projectId, cancellationToken), cancellationToken);
-            change(await db.Forms.Include(form => form.Questions).SingleOrDefaultAsync(form => form.Id == formId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownForm));
+            change(await db.Forms.WithQuestions().SingleOrDefaultAsync(form => form.Id == formId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownForm));
         }, cancellationToken);
     }
 
     /// <summary>The Form with <paramref name="formId" />, its project and its questions, while it takes answers.</summary>
     private async Task<Form> FindOpenAsync(long formId, CancellationToken cancellationToken)
     {
-        Form form = await db.Forms.AsNoTracking().Include(item => item.Project).Include(item => item.Questions).SingleOrDefaultAsync(item => item.Id == formId, cancellationToken)
+        Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project).SingleOrDefaultAsync(item => item.Id == formId, cancellationToken)
                     ?? throw new RefusedException(Refusal.UnknownForm);
-        return form.IsOpen && form.Project.IsTakingFormAnswers ? form : throw new RefusedException(Refusal.FormClosed);
+        return form.IsTakingAnswers ? form : throw new RefusedException(Refusal.FormClosed);
     }
 
     private async Task<long> FindProjectIdAsync(long formId, CancellationToken cancellationToken) =>

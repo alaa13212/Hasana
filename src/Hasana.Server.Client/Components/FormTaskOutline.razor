@@ -27,6 +27,11 @@
         <span class="text-muted">@Localizer["OnlyOtherAnswers"]</span>
         @FillersOf(FormAnswerPlace.Description)
     </dd>
+    @if (Content.Questions.Any(question => question.Fills == FormAnswerPlace.Attachments))
+    {
+        <dt>@Localizer["Attachments"]</dt>
+        <dd id="form-task-attachments">@FillersOf(FormAnswerPlace.Attachments)</dd>
+    }
 </dl>
 
 @code {

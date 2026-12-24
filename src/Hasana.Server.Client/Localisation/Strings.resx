@@ -7494,4 +7494,124 @@
   <data name="NoMoveHereMatchesFilter" xml:space="preserve">
     <value>No task here that is your move matches the filter.</value>
   </data>
+  <data name="FormAnswerPlaceAttachments" xml:space="preserve">
+    <value>Attachments</value>
+  </data>
+  <data name="FormQuestionKindSingleChoice" xml:space="preserve">
+    <value>Single choice</value>
+  </data>
+  <data name="FormQuestionKindMultipleChoice" xml:space="preserve">
+    <value>Multiple choice</value>
+  </data>
+  <data name="FormQuestionKindYesNo" xml:space="preserve">
+    <value>Yes or no</value>
+  </data>
+  <data name="FormQuestionKindFiles" xml:space="preserve">
+    <value>Files and links</value>
+  </data>
+  <data name="AnswerYes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="AnswerNo" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="SmallestNumber" xml:space="preserve">
+    <value>Smallest number (optional)</value>
+  </data>
+  <data name="LargestNumber" xml:space="preserve">
+    <value>Largest number (optional)</value>
+  </data>
+  <data name="WholeNumbersOnly" xml:space="preserve">
+    <value>Whole numbers only</value>
+  </data>
+  <data name="MostCharacters" xml:space="preserve">
+    <value>Most characters (optional)</value>
+  </data>
+  <data name="WhenToShow" xml:space="preserve">
+    <value>When to show it</value>
+  </data>
+  <data name="AlwaysShown" xml:space="preserve">
+    <value>Always</value>
+  </data>
+  <data name="ShownForSomeAnswersTo" xml:space="preserve">
+    <value>For some answers to: {0}</value>
+  </data>
+  <data name="ShownWhenAnswerIs" xml:space="preserve">
+    <value>Show it when the answer is any of</value>
+  </data>
+  <data name="NoQuestionToDependOn" xml:space="preserve">
+    <value>To show it only for some answers, put a choice or yes or no question above it.</value>
+  </data>
+  <data name="QuestionShownFor" xml:space="preserve">
+    <value>Only when “{0}” is {1}</value>
+  </data>
+  <data name="QuestionShownForAny" xml:space="preserve">
+    <value>Only when “{0}” is any of: {1}</value>
+  </data>
+  <data name="DependentStaysBelow" xml:space="preserve">
+    <value>A question that depends on an answer stays below the question it depends on.</value>
+  </data>
+  <data name="RemoveQuestionTitle" xml:space="preserve">
+    <value>Remove this question?</value>
+  </data>
+  <data name="DependentsAlwaysShow" xml:space="preserve">
+    <value>These depend on its answer and will always show: {0}</value>
+  </data>
+  <data name="ConditionsGone" xml:space="preserve">
+    <value>These now always show, because every option they depended on is gone: {0}</value>
+  </data>
+  <data name="ConditionsNarrowed" xml:space="preserve">
+    <value>These no longer show for the option that is gone: {0}</value>
+  </data>
+  <data name="ClearAnswer" xml:space="preserve">
+    <value>Clear answer</value>
+  </data>
+  <data name="AnswerBetween" xml:space="preserve">
+    <value>From {0} to {1}</value>
+  </data>
+  <data name="AnswerAtLeast" xml:space="preserve">
+    <value>{0} or more</value>
+  </data>
+  <data name="AnswerAtMost" xml:space="preserve">
+    <value>{0} or less</value>
+  </data>
+  <data name="AnswerMostCharacters" xml:space="preserve">
+    <value>Up to {0} characters</value>
+  </data>
+  <data name="AnswerMostFiles" xml:space="preserve">
+    <value>Up to {0} files and links</value>
+  </data>
+  <data name="RefusalInvalidFormOptions" xml:space="preserve">
+    <value>A choice needs at least one option, each with words of its own, up to 200 characters.</value>
+  </data>
+  <data name="RefusalTooManyFormOptions" xml:space="preserve">
+    <value>A question can have at most 100 options.</value>
+  </data>
+  <data name="RefusalInvalidNumberLimits" xml:space="preserve">
+    <value>No number fits between these limits.</value>
+  </data>
+  <data name="RefusalInvalidCharacterLimit" xml:space="preserve">
+    <value>Use a number of characters that this kind of answer has room for.</value>
+  </data>
+  <data name="RefusalMissingCondition" xml:space="preserve">
+    <value>Pick at least one answer.</value>
+  </data>
+  <data name="RefusalInvalidCondition" xml:space="preserve">
+    <value>A question can depend only on the options of one question above it.</value>
+  </data>
+  <data name="RefusalAnswerOutOfRange" xml:space="preserve">
+    <value>That number is outside the limits of this question.</value>
+  </data>
+  <data name="RefusalAnswerNotWhole" xml:space="preserve">
+    <value>Use a whole number.</value>
+  </data>
+  <data name="RefusalTooManyAnswerFiles" xml:space="preserve">
+    <value>Attach at most 20 files and links.</value>
+  </data>
+  <data name="RefusalFilesStillUploading" xml:space="preserve">
+    <value>Wait until the files are uploaded.</value>
+  </data>
+  <data name="RefusalAnswerFileGone" xml:space="preserve">
+    <value>One of these files is no longer here. Remove it and attach it again.</value>
+  </data>
 </root>

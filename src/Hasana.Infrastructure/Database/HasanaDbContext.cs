@@ -160,6 +160,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<FormQuestion> FormQuestions => Set<FormQuestion>();
 
+    public DbSet<FormOption> FormOptions => Set<FormOption>();
+
+    public DbSet<FormCondition> FormConditions => Set<FormCondition>();
+
     public DbSet<FormMadeTask> FormMadeTasks => Set<FormMadeTask>();
 
     public DbSet<SavedView> SavedViews => Set<SavedView>();

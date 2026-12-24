@@ -7494,4 +7494,124 @@
   <data name="NoMoveHereMatchesFilter" xml:space="preserve">
     <value>لا مهمة هنا بانتظارك تطابق عامل التصفية.</value>
   </data>
+  <data name="FormAnswerPlaceAttachments" xml:space="preserve">
+    <value>المرفقات</value>
+  </data>
+  <data name="FormQuestionKindSingleChoice" xml:space="preserve">
+    <value>اختيار واحد</value>
+  </data>
+  <data name="FormQuestionKindMultipleChoice" xml:space="preserve">
+    <value>اختيار متعدد</value>
+  </data>
+  <data name="FormQuestionKindYesNo" xml:space="preserve">
+    <value>نعم أو لا</value>
+  </data>
+  <data name="FormQuestionKindFiles" xml:space="preserve">
+    <value>ملفات وروابط</value>
+  </data>
+  <data name="AnswerYes" xml:space="preserve">
+    <value>نعم</value>
+  </data>
+  <data name="AnswerNo" xml:space="preserve">
+    <value>لا</value>
+  </data>
+  <data name="SmallestNumber" xml:space="preserve">
+    <value>أصغر رقم (اختياري)</value>
+  </data>
+  <data name="LargestNumber" xml:space="preserve">
+    <value>أكبر رقم (اختياري)</value>
+  </data>
+  <data name="WholeNumbersOnly" xml:space="preserve">
+    <value>أعداد صحيحة فقط</value>
+  </data>
+  <data name="MostCharacters" xml:space="preserve">
+    <value>أقصى عدد للأحرف (اختياري)</value>
+  </data>
+  <data name="WhenToShow" xml:space="preserve">
+    <value>متى يظهر</value>
+  </data>
+  <data name="AlwaysShown" xml:space="preserve">
+    <value>دائمًا</value>
+  </data>
+  <data name="ShownForSomeAnswersTo" xml:space="preserve">
+    <value>لبعض إجابات: {0}</value>
+  </data>
+  <data name="ShownWhenAnswerIs" xml:space="preserve">
+    <value>يظهر إذا كانت الإجابة أيًّا من</value>
+  </data>
+  <data name="NoQuestionToDependOn" xml:space="preserve">
+    <value>ليظهر لبعض الإجابات فقط، ضع فوقه سؤال اختيار أو سؤال نعم أو لا.</value>
+  </data>
+  <data name="QuestionShownFor" xml:space="preserve">
+    <value>فقط إذا كانت إجابة «{0}» هي {1}</value>
+  </data>
+  <data name="QuestionShownForAny" xml:space="preserve">
+    <value>فقط إذا كانت إجابة «{0}» أيًّا من: {1}</value>
+  </data>
+  <data name="DependentStaysBelow" xml:space="preserve">
+    <value>السؤال الذي يعتمد على إجابة يبقى أسفل السؤال الذي يعتمد عليه.</value>
+  </data>
+  <data name="RemoveQuestionTitle" xml:space="preserve">
+    <value>إزالة هذا السؤال؟</value>
+  </data>
+  <data name="DependentsAlwaysShow" xml:space="preserve">
+    <value>تعتمد هذه على إجابته وستظهر دائمًا: {0}</value>
+  </data>
+  <data name="ConditionsGone" xml:space="preserve">
+    <value>تظهر هذه الآن دائمًا، لأن كل الخيارات التي اعتمدت عليها أُزيلت: {0}</value>
+  </data>
+  <data name="ConditionsNarrowed" xml:space="preserve">
+    <value>لم تعد هذه تظهر للخيار الذي أُزيل: {0}</value>
+  </data>
+  <data name="ClearAnswer" xml:space="preserve">
+    <value>مسح الإجابة</value>
+  </data>
+  <data name="AnswerBetween" xml:space="preserve">
+    <value>من {0} إلى {1}</value>
+  </data>
+  <data name="AnswerAtLeast" xml:space="preserve">
+    <value>{0} أو أكثر</value>
+  </data>
+  <data name="AnswerAtMost" xml:space="preserve">
+    <value>{0} أو أقل</value>
+  </data>
+  <data name="AnswerMostCharacters" xml:space="preserve">
+    <value>بحد أقصى {0} من الأحرف</value>
+  </data>
+  <data name="AnswerMostFiles" xml:space="preserve">
+    <value>بحد أقصى {0} من الملفات والروابط</value>
+  </data>
+  <data name="RefusalInvalidFormOptions" xml:space="preserve">
+    <value>يحتاج سؤال الاختيار إلى خيار واحد على الأقل، ولكل خيار نص غير مكرر في حدود 200 حرف.</value>
+  </data>
+  <data name="RefusalTooManyFormOptions" xml:space="preserve">
+    <value>لا يزيد السؤال على 100 خيار.</value>
+  </data>
+  <data name="RefusalInvalidNumberLimits" xml:space="preserve">
+    <value>لا يوجد رقم بين هذين الحدين.</value>
+  </data>
+  <data name="RefusalInvalidCharacterLimit" xml:space="preserve">
+    <value>استخدم عدد أحرف يتسع له هذا النوع من الإجابات.</value>
+  </data>
+  <data name="RefusalMissingCondition" xml:space="preserve">
+    <value>اختر إجابة واحدة على الأقل.</value>
+  </data>
+  <data name="RefusalInvalidCondition" xml:space="preserve">
+    <value>لا يعتمد السؤال إلا على خيارات سؤال واحد فوقه.</value>
+  </data>
+  <data name="RefusalAnswerOutOfRange" xml:space="preserve">
+    <value>هذا الرقم خارج حدود السؤال.</value>
+  </data>
+  <data name="RefusalAnswerNotWhole" xml:space="preserve">
+    <value>استخدم عددًا صحيحًا.</value>
+  </data>
+  <data name="RefusalTooManyAnswerFiles" xml:space="preserve">
+    <value>لا يزيد عدد الملفات والروابط على 20.</value>
+  </data>
+  <data name="RefusalFilesStillUploading" xml:space="preserve">
+    <value>انتظر حتى يكتمل رفع الملفات.</value>
+  </data>
+  <data name="RefusalAnswerFileGone" xml:space="preserve">
+    <value>أحد هذه الملفات لم يعد موجودًا. أزله ثم أرفقه من جديد.</value>
+  </data>
 </root>

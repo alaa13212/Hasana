@@ -1,0 +1,20 @@
+@using Microsoft.AspNetCore.Components.Sections
+
+@if (Section is null)
+{
+    @ChildContent
+}
+else
+{
+    <SectionContent SectionName="@Section">@ChildContent</SectionContent>
+}
+
+@code {
+    /// <summary>The name of the section outlet the dialog stands in, for one opened from inside a form, which can hold no other form; null to stand beside its button.</summary>
+    [Parameter, EditorRequired]
+    public string? Section { get; set; }
+
+    /// <summary>The dialog.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+}

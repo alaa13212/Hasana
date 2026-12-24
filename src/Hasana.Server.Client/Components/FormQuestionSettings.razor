@@ -1,5 +1,7 @@
 @using Hasana.Application.Forms
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Forms
+@using Hasana.Domain.Names
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -11,10 +13,34 @@
         <div @key="Question" class="task-pane-body flex flex-1 flex-col gap-6 overflow-y-auto p-5">
             <div class="field-form">
                 <TextField Id="@LABEL_ID" Label="@Localizer[IsHeading ? "HeadingLabel" : "QuestionLabel"]" IsWrapping="true" InputClass="min-h-10" @bind-Value="Question.Label"/>
-                <TextField Id="question-help" Label="@Localizer[IsHeading ? "HeadingText" : "QuestionHelp"]" IsMultiline="true" @bind-Value="Question.HelpText"/>
-                @if (Question.Fills == FormAnswerPlace.Description)
+                <TextField Id="@HELP_ID" Label="@Localizer[IsHeading ? "HeadingText" : "QuestionHelp"]" IsMultiline="true" @bind-Value="Question.HelpText"/>
+                @if (Question.Fills is FormAnswerPlace.Description or FormAnswerPlace.Attachments)
                 {
                     <EnumField TEnum="FormQuestionKind" Id="question-kind" Label="@Localizer["QuestionKindLabel"]" Value="Question.Kind" ValueChanged="ChangeKind" ValueExpression="() => Question.Kind"/>
+                }
+                @if (Question.HasWordedOptions)
+                {
+                    <NameListField TItem="FormOptionForm" @key="Question.Kind" Id="@OPTIONS_ID" Legend="@Localizer["FieldOptions"]" AddText="@Localizer["AddFieldOption"]" RowLabel="OptionLabel"
+                                   MaxLength="DisplayName.MAX_LENGTH" NameOf="option => option.Name" Rename="(option, name) => option with { Name = name }" NewItem="() => FormOptionForm.New()"
+                                   Value="Question.Options" ValueChanged="ChangeOptions" ValueExpression="() => Question.Options"/>
+                }
+                @if (Question.Kind == FormQuestionKind.Number)
+                {
+                    <NumberField TValue="decimal?" Id="@MIN_ID" Label="@Localizer["SmallestNumber"]" IsWhole="false" @bind-Value="Question.MinNumber"/>
+                    <NumberField TValue="decimal?" Id="@MAX_ID" Label="@Localizer["LargestNumber"]" IsWhole="false" @bind-Value="Question.MaxNumber"/>
+                    <ToggleField Id="question-whole" Label="@Localizer["WholeNumbersOnly"]" @bind-Value="Question.IsWholeNumber"/>
+                }
+                @if (Question.Kind.TextRoom() > 0)
+                {
+                    <NumberField TValue="int?" Id="@CHARACTERS_ID" Label="@Localizer["MostCharacters"]" @bind-Value="Question.MaxCharacters"/>
+                }
+                @if (_lost.AlwaysShown.Count > 0)
+                {
+                    <p id="conditions-gone" class="alert alert-soft" role="status"><span>@Localizer.WithUserText("ConditionsGone", NamesOf(_lost.AlwaysShown))</span></p>
+                }
+                @if (_lost.Narrowed.Count > 0)
+                {
+                    <p id="conditions-narrowed" class="alert alert-soft" role="status"><span>@Localizer.WithUserText("ConditionsNarrowed", NamesOf(_lost.Narrowed))</span></p>
                 }
             </div>
             @if (!IsHeading)
@@ -32,14 +58,49 @@
                     <ToggleField Id="question-required" Label="@Localizer["QuestionRequired"]" @bind-Value="Question.IsRequired"/>
                 }
             }
+            @if (Question.Fills != FormAnswerPlace.Name)
+            {
+                <div class="field-form">
+                    @if (Offers.Count == 0)
+                    {
+                        <p id="question-always-shown" class="field-hint">@Localizer["NoQuestionToDependOn"]</p>
+                    }
+                    else
+                    {
+                        <OptionField TValue="Guid?" Id="@DEPENDS_ID" Label="@Localizer["WhenToShow"]" Items="[null, .. Offers.Select(offer => (Guid?)offer.Key)]" ItemText="OfferText"
+                                     Value="Question.DependsOn" ValueChanged="DependOn" ValueExpression="() => Question.DependsOn"/>
+                    }
+                    @if (Content.EarlierOf(Question) is { } earlier)
+                    {
+                        <fieldset id="@SHOWN_FOR_ID" class="fieldset" tabindex="-1" aria-describedby="@($"{SHOWN_FOR_ID}-refusal")">
+                            <legend class="fieldset-legend">@Localizer["ShownWhenAnswerIs"]</legend>
+                            <Checkboxes TValue="FormOptionForm" Id="@SHOWN_FOR_ID" Items="earlier.Options" ItemKey="option => PlaceOf(earlier, option)"
+                                        IsPicked="option => Question.ShownFor.Contains(option.Key)" OnToggle="ToggleShownFor" LabelClass="choice-row">
+                                <ItemTemplate Context="option"><UserText Text="@Localizer.OptionNames(earlier, [option.Key])[0]"/></ItemTemplate>
+                            </Checkboxes>
+                            <FieldMessages Id="@($"{SHOWN_FOR_ID}-refusal")" Field="ShownForField"/>
+                        </fieldset>
+                    }
+                </div>
+            }
             <div class="flex flex-wrap gap-2">
-                <ActionButton Id="question-up" Class="btn-sm" LeadingIcon="IconName.ChevronUp" Text="@Localizer["MoveUp"]" IsDisabled="Place == 0" OnClick="() => MoveAsync(-1)"/>
-                <ActionButton Id="question-down" Class="btn-sm" LeadingIcon="IconName.ChevronDown" Text="@Localizer["MoveDown"]" IsDisabled="Place == Content.Questions.Count - 1" OnClick="() => MoveAsync(1)"/>
-                @if (Question.Fills != FormAnswerPlace.Name)
+                <ActionButton Id="question-up" Class="btn-sm" LeadingIcon="IconName.ChevronUp" Text="@Localizer["MoveUp"]" IsDisabled="!Content.CanMove(Question, -1)" OnClick="() => MoveAsync(-1)"/>
+                <ActionButton Id="question-down" Class="btn-sm" LeadingIcon="IconName.ChevronDown" Text="@Localizer["MoveDown"]" IsDisabled="!Content.CanMove(Question, 1)" OnClick="() => MoveAsync(1)"/>
+                @if (Content.DependentsOf(Question) is { Count: > 0 } dependents)
+                {
+                    <ConfirmButton Id="question-remove" Class="btn-ghost btn-sm" LeadingIcon="IconName.Trash" Text="@Localizer["RemoveQuestion"]" Title="@Localizer["RemoveQuestionTitle"]" DialogSection="@DIALOG_SECTION" OnConfirm="RemoveAsync">
+                        <Message>@Localizer.WithUserText("DependentsAlwaysShow", NamesOf(dependents))</Message>
+                    </ConfirmButton>
+                }
+                else if (Question.Fills != FormAnswerPlace.Name)
                 {
                     <ActionButton Id="question-remove" Class="btn-ghost btn-sm" LeadingIcon="IconName.Trash" Text="@Localizer["RemoveQuestion"]" OnClick="RemoveAsync"/>
                 }
             </div>
+            @if (Content.IsBlockedByDependence(Question, -1) || Content.IsBlockedByDependence(Question, 1))
+            {
+                <p id="question-stays-below" class="field-hint">@Localizer["DependentStaysBelow"]</p>
+            }
         </div>
     </ChildContent>
 </SidePane>
@@ -47,6 +108,32 @@
 @code {
     /// <summary>The element id of the box that holds the question's words.</summary>
     public const string LABEL_ID = "question-label";
+
+    /// <summary>The name of the section outlet, outside the form, that the dialog of the settings stands in.</summary>
+    public const string DIALOG_SECTION = "question-dialog";
+
+    private const string HELP_ID = "question-help";
+    private const string OPTIONS_ID = "question-options";
+    private const string MIN_ID = "question-min";
+    private const string MAX_ID = "question-max";
+    private const string CHARACTERS_ID = "question-characters";
+    private const string DEPENDS_ID = "question-depends";
+    private const string SHOWN_FOR_ID = "question-shown-for";
+
+    /// <summary>The answers of a question that can be refused, in the order the settings show them.</summary>
+    public static readonly IReadOnlyList<string> FIELDS =
+    [
+        nameof(FormQuestionForm.Label),
+        nameof(FormQuestionForm.HelpText),
+        nameof(FormQuestionForm.Options),
+        nameof(FormQuestionForm.MinNumber),
+        nameof(FormQuestionForm.MaxNumber),
+        nameof(FormQuestionForm.MaxCharacters),
+        nameof(FormQuestionForm.ShownFor),
+    ];
+
+    private LostConditions _lost = LostConditions.NONE;
+    private FormQuestionForm? _shown;
 
     /// <summary>The Form's texts and questions, among which the question moves.</summary>
     [Parameter, EditorRequired]
@@ -66,25 +153,81 @@
 
     private bool IsHeading => Question.Kind == FormQuestionKind.Heading;
 
-    private int Place => Content.Questions.IndexOf(Question);
+    /// <summary>The questions this one may depend on.</summary>
+    private IReadOnlyList<FormQuestionForm> Offers => Content.OffersFor(Question);
+
+    private FieldIdentifier ShownForField => new(Question, nameof(FormQuestionForm.ShownFor));
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    /// <summary>The element id of what takes the answer <paramref name="field" /> of a question.</summary>
+    public static string ElementIdOf(string field) => field switch
+    {
+        nameof(FormQuestionForm.HelpText) => HELP_ID,
+        nameof(FormQuestionForm.Options) => $"{OPTIONS_ID}-0",
+        nameof(FormQuestionForm.MinNumber) => MIN_ID,
+        nameof(FormQuestionForm.MaxNumber) => MAX_ID,
+        nameof(FormQuestionForm.MaxCharacters) => CHARACTERS_ID,
+        nameof(FormQuestionForm.ShownFor) => SHOWN_FOR_ID,
+        _ => LABEL_ID,
+    };
+
+    protected override void OnParametersSet()
+    {
+        if (_shown == Question)
+            return;
+
+        _shown = Question;
+        _lost = LostConditions.NONE;
+    }
+
+    /// <summary>What ends the element id of an option of <paramref name="question" />: its place, counting from 0.</summary>
+    private static string PlaceOf(FormQuestionForm question, FormOptionForm option) => question.Options.ToList().IndexOf(option).ToInvariantString();
+
+    private string OptionLabel(int number) => Localizer["FieldOptionNumber", number];
+
+    private ListedText NamesOf(IReadOnlyList<FormQuestionForm> questions) => new(questions.Select(Localizer.QuestionName).ToList());
+
+    private string OfferText(Guid? key) => Offers.FirstOrDefault(offer => offer.Key == key) is { } earlier
+        ? Localizer.OptionText(new OptionWords("ShownForSomeAnswersTo", Localizer.QuestionName(earlier)))
+        : Localizer["AlwaysShown"];
 
     private void ChangeKind(FormQuestionKind kind)
     {
-        Question.Kind = kind;
-        Question.IsRequired &= kind != FormQuestionKind.Heading;
+        Question.TurnInto(kind);
+        _lost = Content.DropLostConditions();
     }
 
-    private Task MoveAsync(int step)
+    private void ChangeOptions(IReadOnlyList<FormOptionForm> options)
     {
-        int place = Place;
-        Content.Questions.RemoveAt(place);
-        Content.Questions.Insert(place + step, Question);
-        return OnChanged.InvokeAsync();
+        Question.Options = options;
+        _lost = Content.DropLostConditions();
+    }
+
+    /// <summary>Has the question show for the first option of the one with <paramref name="key" />, or always for null.</summary>
+    private void DependOn(Guid? key)
+    {
+        Question.DependsOn = key;
+        Question.ShownFor = Content.EarlierOf(Question)?.Options.Take(1).Select(option => option.Key).ToList() ?? [];
+        EditContext.NotifyFieldChanged(ShownForField);
+    }
+
+    private void ToggleShownFor(FormOptionForm option)
+    {
+        Question.ShownFor = Question.ShownFor.Contains(option.Key) ? Question.ShownFor.Where(key => key != option.Key).ToList() : [.. Question.ShownFor, option.Key];
+        EditContext.NotifyFieldChanged(ShownForField);
+    }
+
+    private async Task MoveAsync(int step)
+    {
+        if (Content.Move(Question, step))
+            await OnChanged.InvokeAsync();
     }
 
     private async Task RemoveAsync()
     {
-        Content.Questions.Remove(Question);
+        Content.Remove(Question);
         await OnChanged.InvokeAsync();
         await OnClose.InvokeAsync();
     }
