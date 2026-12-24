@@ -7,7 +7,7 @@ namespace Hasana.Server.Client.ActivityGrids;
 /// <summary>A column of an Activity grid: the days of one week it shows, how many of the week come before them, and the month named above it, if any.</summary>
 public sealed record ActivityGridWeek(IReadOnlyList<DateOnly> Days, int DaysBefore, string? MonthName)
 {
-    /// <summary>The fewest columns a month's name takes, so that names beside each other never meet or run past the grid.</summary>
+    /// <summary>The fewest columns a month's name takes.</summary>
     private const int NAME_WIDTH = 3;
 
     /// <summary>The weeks <paramref name="grid" /> shows, each starting on the first working day of <paramref name="calendar" />.</summary>

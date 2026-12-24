@@ -75,13 +75,14 @@ internal sealed class FinishedWorkReader(HasanaDbContext db, IVisibility visibil
     {
         (HeldWork work, FinishedWorkSpan span) = query;
         string zone = span.TimeZone;
-        var closings = db.TaskActivities.Where(IS_CLOSING)
+        IQueryable<TaskActivity> entries = db.TaskActivities.Where(entry => entry.At >= span.From && entry.At < span.Until);
+        var closings = entries.Where(IS_CLOSING)
             .Where(entry => entry.ActorKind == ActorKind.GitHub || ((entry.ActorKind == ActorKind.Person || entry.ActorKind == ActorKind.Agent) && !GuestIds.Contains(entry.ActorId)))
             .Select(entry => new { Entry = entry, Day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(entry.At.UtcDateTime, zone)) });
-        var reopenings = db.TaskActivities.Where(IS_REOPENING)
+        var reopenings = entries.Where(IS_REOPENING)
             .Select(entry => new { Entry = entry, Day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(entry.At.UtcDateTime, zone)) });
         IQueryable<long> readableIds = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
-        return closings.Where(closing => closing.Entry.At >= span.From && closing.Entry.At < span.Until)
+        return closings
             .Where(closing => !closings.Any(later => later.Entry.TaskId == closing.Entry.TaskId && later.Day == closing.Day && later.Entry.Id > closing.Entry.Id)
                               && !reopenings.Any(later => later.Entry.TaskId == closing.Entry.TaskId && later.Day == closing.Day && later.Entry.Id > closing.Entry.Id))
             .Join(db.Tasks.Where(task => work.TaskIds.Contains(task.Id)), closing => closing.Entry.TaskId, task => task.Id,
@@ -103,10 +104,10 @@ internal sealed class FinishedWorkReader(HasanaDbContext db, IVisibility visibil
     {
         (HeldWork work, FinishedWorkSpan span) = query;
         string zone = span.TimeZone;
-        var changes = db.ProjectActivities.Where(entry => entry.Kind == ProjectActivityKind.Completed || entry.Kind == ProjectActivityKind.Reopened)
+        var changes = db.ProjectActivities.Where(entry => entry.At >= span.From && entry.At < span.Until && (entry.Kind == ProjectActivityKind.Completed || entry.Kind == ProjectActivityKind.Reopened))
             .Where(entry => (entry.ActorKind == ActorKind.Person || entry.ActorKind == ActorKind.Agent) && !GuestIds.Contains(entry.ActorId))
             .Select(entry => new { Entry = entry, Day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(entry.At.UtcDateTime, zone)) });
-        return changes.Where(change => change.Entry.At >= span.From && change.Entry.At < span.Until && work.ProjectIds.Contains(change.Entry.ProjectId))
+        return changes.Where(change => work.ProjectIds.Contains(change.Entry.ProjectId))
             .Where(change => !changes.Any(later => later.Entry.ProjectId == change.Entry.ProjectId && later.Entry.Kind == change.Entry.Kind && later.Day == change.Day && later.Entry.Id > change.Entry.Id))
             .Select(change => new FinishedEntry
             {
@@ -124,9 +125,9 @@ internal sealed class FinishedWorkReader(HasanaDbContext db, IVisibility visibil
     {
         (HeldWork work, FinishedWorkSpan span) = query;
         string zone = span.TimeZone;
-        var updates = db.StatusUpdates.Where(update => !update.IsImported && !GuestIds.Contains(update.AuthorId))
+        var updates = db.StatusUpdates.Where(update => update.PostedAt >= span.From && update.PostedAt < span.Until && !update.IsImported && !GuestIds.Contains(update.AuthorId))
             .Select(update => new { Update = update, Day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(update.PostedAt.UtcDateTime, zone)) });
-        return updates.Where(posted => posted.Update.PostedAt >= span.From && posted.Update.PostedAt < span.Until && work.ProjectIds.Contains(posted.Update.ProjectId))
+        return updates.Where(posted => work.ProjectIds.Contains(posted.Update.ProjectId))
             .Where(posted => !updates.Any(later => later.Update.ProjectId == posted.Update.ProjectId && later.Day == posted.Day && later.Update.Id > posted.Update.Id))
             .Select(posted => new FinishedEntry
             {

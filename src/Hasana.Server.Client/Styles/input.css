@@ -1717,7 +1717,7 @@
         background: var(--color-secondary);
     }
 
-    /* An Activity grid: a column for each week, read left to right in every language. Its scroller runs right to left, so it opens on the latest week. */
+    /* An Activity grid: a column for each week, read left to right in every language. Its scroller runs right to left and opens on the latest week. */
     .activity-scroll {
         overflow-x: auto;
         padding: 0.25rem;

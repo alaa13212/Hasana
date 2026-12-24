@@ -32,7 +32,7 @@
             }
             @if (day.HasMore)
             {
-                <button id="activity-grid-day-all" type="button" class="btn btn-ghost btn-sm self-start" @onclick="ShowAllAsync">@Localizer["ShowAllActivity"]</button>
+                <ActionButton Id="activity-grid-day-all" Class="btn-ghost btn-sm self-start" Text="@Localizer["ShowAllActivity"]" OnClick="ShowAllAsync"/>
             }
             @if (day.PrivateCount > 0)
             {
