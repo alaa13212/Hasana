@@ -104,6 +104,7 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
             ? await ShownTagIdsAsync(batch.TaskId, batch.Scope, cancellationToken)
             : [];
         HashSet<long> readableTasks = await ReadableTaskIdsAsync(byTarget[ActivityTarget.RelatedTask].Concat(byTarget[ActivityTarget.ReasonTask]), batch.Scope, cancellationToken);
+        HashSet<long> shownSubtasks = await ShownSubtaskIdsAsync(byTarget[ActivityTarget.Subtask], batch, cancellationToken);
         HashSet<long> readableForms = await ReadableFormIdsAsync(byTarget[ActivityTarget.Form], batch.Scope, cancellationToken);
         long readerId = session.RequirePersonId();
 
@@ -133,6 +134,10 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
                     if (!readableTasks.Contains(entry.TargetId!.Value))
                         entry.To = null;
                     visible.Add(entry);
+                    break;
+                case ActivityTarget.Subtask:
+                    if (shownSubtasks.Contains(entry.TargetId!.Value))
+                        visible.Add(entry);
                     break;
                 case ActivityTarget.ReasonTask:
                     if (!readableTasks.Contains(entry.TargetId!.Value))
@@ -203,6 +208,17 @@ internal sealed class TaskActivityService(HasanaDbContext db, ITaskAccess tasks,
 
         return (await db.Tasks.Where(scope.Tasks).Where(task => taskIds.Contains(task.Id))
             .Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
+    }
+
+    /// <summary>The subtasks the entries name to the caller: every one, deleted ones too, when they read the task in another way than by following below it, else those they may read now.</summary>
+    private async Task<HashSet<long>> ShownSubtaskIdsAsync(IEnumerable<TaskActivity> entries, ActivityBatch batch, CancellationToken cancellationToken)
+    {
+        long[] subtaskIds = TargetIds(entries);
+        if (subtaskIds.Length == 0)
+            return [];
+
+        bool isReadInOwnRight = await db.Tasks.Where(batch.Scope.Tasks).Where(batch.Scope.TasksOnlyFromBelow.Not()).AnyAsync(task => task.Id == batch.TaskId, cancellationToken);
+        return isReadInOwnRight ? subtaskIds.ToHashSet() : await ReadableTaskIdsAsync(entries, batch.Scope, cancellationToken);
     }
 
     private readonly record struct ActivityBatch(long TaskId, List<TaskActivity> Entries, ReadScope Scope);
