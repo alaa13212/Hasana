@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using TextMateSharp.Grammars;
 using TextMateSharp.Registry;
 
@@ -14,6 +15,7 @@ internal sealed class CodeHighlighter : ICodeHighlighter
     /// <summary>How many coloured parts a text may have before it stays without colours.</summary>
     private const int MAX_SPANS = 200_000;
 
+    /// <summary>How long one read of a line may take. A line that takes longer is read once more: the first use of a grammar is slow.</summary>
     private static readonly TimeSpan LINE_LIMIT = TimeSpan.FromMilliseconds(200);
 
     private readonly Registry _registry = new(new RegistryOptions(ThemeName.LightPlus));
@@ -44,7 +46,11 @@ internal sealed class CodeHighlighter : ICodeHighlighter
                 continue;
             }
 
-            ITokenizeLineResult result = ReadLine(grammar, line, state);
+            long started = Stopwatch.GetTimestamp();
+            ITokenizeLineResult result = grammar.TokenizeLine(line, state, LINE_LIMIT);
+            if (Stopwatch.GetElapsedTime(started) >= LINE_LIMIT)
+                result = grammar.TokenizeLine(line, state, LINE_LIMIT);
+
             state = result.RuleStack;
             List<CodeSpan> spans = SpansOf(result.Tokens, line.Length);
             count += spans.Count;
@@ -55,13 +61,6 @@ internal sealed class CodeHighlighter : ICodeHighlighter
         }
 
         return read;
-    }
-
-    /// <summary>The parts of <paramref name="line" />, read a second time when the first ran out of time, as the first use of a grammar can.</summary>
-    private static ITokenizeLineResult ReadLine(IGrammar grammar, string line, IStateStack? state)
-    {
-        ITokenizeLineResult result = grammar.TokenizeLine(line, state, LINE_LIMIT);
-        return result.StoppedEarly ? grammar.TokenizeLine(line, state, LINE_LIMIT) : result;
     }
 
     private IGrammar? GrammarOf(string language) => CodeLanguages.ScopeOf(language) is { } scope ? _registry.LoadGrammar(scope) : null;
