@@ -58,7 +58,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
             MarkdownDocument document = markdown.ParseMarkdown(stop);
             return new MarkdownFile(document, LinkedItems.Of(document));
         });
-        if (await workshop.TryRunAsync(parsing, cancellationToken) is not { } file || file.Links.Count > MAX_FILE_LINKS)
+        if (await workshop.TryRunAsync(parsing, cancellationToken) is not { } file || file.Document.IsReadAsPlainText() || file.Links.Count > MAX_FILE_LINKS)
             return null;
 
         await ColourFileAsync(file.Document, time.Left / 2, cancellationToken);

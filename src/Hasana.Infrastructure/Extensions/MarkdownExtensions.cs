@@ -25,7 +25,7 @@ internal static class MarkdownExtensions
 
     /// <summary>As <see cref="MarkdownReadingExtensions.ParseMarkdown" />, until <paramref name="cancellationToken" /> is cancelled.</summary>
     public static MarkdownDocument ParseMarkdown(this string markdown, CancellationToken cancellationToken) =>
-        Markdown.Parse(markdown, PIPELINE, StopExtension.ContextOf(cancellationToken));
+        PIPELINE.Read(markdown, StopExtension.ContextOf(cancellationToken));
 
     /// <summary>The person, task, team, project and portfolio links of <paramref name="markdown" />, each once, in the order they first appear.</summary>
     public static IReadOnlyList<MentionLink> Mentions(this string markdown) => markdown.ParseMarkdown().Mentions();
@@ -127,7 +127,8 @@ internal static class MarkdownExtensions
     public static string ToStoredMarkdown(this string markdown)
     {
         MarkdownDocument document = markdown.ParseMarkdown();
-        return ReplaceSpans(markdown, [.. document.PlainListItems(markdown), .. document.RewrittenMentions((_, _) => string.Empty)]);
+        string stored = ReplaceSpans(markdown, [.. document.PlainListItems(markdown), .. document.RewrittenMentions((_, _) => string.Empty)]);
+        return document.IsReadAsPlainText() && stored != markdown ? stored.ToStoredMarkdown() : stored;
     }
 
     /// <summary><paramref name="markdown" />, as it is stored, without the attachments it links to or shows.</summary>

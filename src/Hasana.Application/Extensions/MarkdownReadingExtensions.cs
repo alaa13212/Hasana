@@ -21,8 +21,28 @@ public static class MarkdownReadingExtensions
         .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)
         .UsePreciseSourceLocation();
 
-    /// <summary>The syntax tree of <paramref name="markdown" /> as CommonMark with tables and strikethrough, with raw HTML read as text.</summary>
-    public static MarkdownDocument ParseMarkdown(this string markdown) => Markdown.Parse(markdown, PIPELINE);
+    /// <summary>
+    ///     The syntax tree of <paramref name="markdown" /> as CommonMark with tables and strikethrough, with raw HTML read as text. One nested too deep is
+    ///     read as plain text, with only the Hasana links in it as links.
+    /// </summary>
+    public static MarkdownDocument ParseMarkdown(this string markdown) => PIPELINE.Read(markdown);
+
+    /// <summary>As <see cref="ParseMarkdown" />, read by <paramref name="pipeline" />, which has <see cref="UseStoredSyntax" />.</summary>
+    public static MarkdownDocument Read(this MarkdownPipeline pipeline, string markdown, MarkdownParserContext? context = null)
+    {
+        try
+        {
+            MarkdownDocument document = Markdown.Parse(markdown, pipeline, context);
+            return NestingLimit.IsOver(document) ? PlainDocument.Of(markdown) : document;
+        }
+        catch (ArgumentException)
+        {
+            return PlainDocument.Of(markdown);
+        }
+    }
+
+    /// <summary>Whether <paramref name="document" /> was nested too deep and so read as plain text.</summary>
+    public static bool IsReadAsPlainText(this MarkdownDocument document) => PlainDocument.Is(document);
 
     /// <summary>
     ///     The text a reader sees in the document: its words, code and link labels, without a mention or an inline attachment unless
