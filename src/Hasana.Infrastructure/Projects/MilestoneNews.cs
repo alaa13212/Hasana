@@ -1,3 +1,4 @@
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
@@ -19,7 +20,7 @@ internal sealed class MilestoneNews(HasanaDbContext db, IProjectActivityLog acti
 
         long[] undone = db.ChangeTracker.Entries<StatusChange>().Where(entry => entry.State == EntityState.Deleted).Select(entry => entry.Entity.TaskId).ToArray();
         foreach (EntityEntry<TaskItem> entry in milestones.Where(entry => IsReached(entry) && !undone.Contains(entry.Entity.Id)))
-            RecordReached(entry.Entity);
+            activity.Record(entry.Entity.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneReached, entry.Entity));
 
         if (await db.FindCalendarAsync(clock, cancellationToken) is not { } calendar)
             return;
@@ -35,19 +36,11 @@ internal sealed class MilestoneNews(HasanaDbContext db, IProjectActivityLog acti
     private static bool IsChangedPast(EntityEntry<TaskItem> entry) =>
         entry.State == EntityState.Added || entry.Property(task => task.DueDate).IsModified || entry.Property(task => task.IsMilestone).IsModified || entry.Property(task => task.ClosedAt).IsModified;
 
-    private void RecordReached(TaskItem milestone)
-    {
-        if (actor.PersonId is null && milestone.AssigneeId is null)
-            return;
-
-        activity.Record(milestone.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneReached, milestone) with { FallbackActorId = milestone.AssigneeId });
-    }
-
     private async Task TellLateAsync(EntityEntry<TaskItem> entry, CancellationToken cancellationToken)
     {
         TaskItem milestone = entry.Entity;
         milestone.MilestoneLateToldFor = milestone.DueDate;
         await entry.Reference(task => task.Project).LoadAsync(cancellationToken);
-        await notices.ProduceMilestoneLateAsync(milestone, IsChangedPast(entry) ? actor.PersonId : null, cancellationToken);
+        await notices.ProduceMilestoneLateAsync(milestone, IsChangedPast(entry) ? actor.Maker : Maker.HASANA, cancellationToken);
     }
 }

@@ -8,6 +8,9 @@ public enum AttachmentDisplay
     /// <summary>A picture shown in the page.</summary>
     Image,
 
-    /// <summary>A PDF, audio or video the browser opens itself.</summary>
+    /// <summary>Audio played in the page.</summary>
+    Audio,
+
+    /// <summary>A PDF or video the browser opens itself.</summary>
     Browser,
 }

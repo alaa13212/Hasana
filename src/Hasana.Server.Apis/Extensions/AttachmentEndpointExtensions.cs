@@ -61,7 +61,8 @@ public static class AttachmentEndpointExtensions
     private static async Task<IResult> DownloadAsync(long id, HttpContext http)
     {
         IAttachmentContentService attachments = http.RequestServices.GetRequiredService<IAttachmentContentService>();
-        if (await attachments.OpenAsync(id, http.RequestAborted) is not { } file)
+        bool isDownload = bool.TryParse(http.Request.Query[AttachmentRoutes.DOWNLOAD_PARAMETER], out bool shouldSave) && shouldSave;
+        if (await attachments.OpenAsync(id, isDownload, http.RequestAborted) is not { } file)
             return Results.NotFound();
 
         IHeaderDictionary headers = http.Response.Headers;
@@ -69,13 +70,24 @@ public static class AttachmentEndpointExtensions
         if (file.Source is AttachmentSignedLink link)
             return Results.Redirect(link.Address.AbsoluteUri);
 
-        bool isDownloaded = file.Media.Display == AttachmentDisplay.Download;
         headers.ContentDisposition = file.Disposition;
         headers.XContentTypeOptions = SecurityHeaderValues.NO_SNIFF;
-        if (!file.Media.IsPdf)
-            headers.ContentSecurityPolicy = isDownloaded ? DOWNLOAD_POLICY : SHOWN_POLICY;
+        if (PolicyOf(file.Media) is { } policy)
+            headers.ContentSecurityPolicy = policy;
 
         return Results.Stream(((AttachmentStream)file.Source).Content, file.Media.ContentType, enableRangeProcessing: true);
+    }
+
+    /// <summary>What a file of <paramref name="media" /> may do in the browser; null for a PDF.</summary>
+    private static string? PolicyOf(AttachmentMedia media)
+    {
+        if (media.Display == AttachmentDisplay.Download)
+            return DOWNLOAD_POLICY;
+
+        if (media.IsPdf)
+            return null;
+
+        return media.IsSvg ? SecurityHeaderValues.SANDBOXED_PICTURE : SHOWN_POLICY;
     }
 
     /// <summary>The place the query names; null when it names no task and no project.</summary>
@@ -89,6 +101,7 @@ public static class AttachmentEndpointExtensions
         {
             TaskId = taskId,
             ProjectId = projectId,
+            RecordedDecisionId = long.TryParse(query[AttachmentRoutes.RECORDED_DECISION_PARAMETER], out long recordedDecisionId) ? recordedDecisionId : null,
             IsForComment = bool.TryParse(query[AttachmentRoutes.COMMENT_PARAMETER], out bool isForComment) && isForComment,
             DeliverableId = long.TryParse(query[AttachmentRoutes.DELIVERABLE_PARAMETER], out long deliverableId) ? deliverableId : null,
             DecisionRequestId = long.TryParse(query[AttachmentRoutes.DECISION_PARAMETER], out long decisionId) ? decisionId : null,

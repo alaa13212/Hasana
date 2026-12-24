@@ -1,0 +1,28 @@
+@using Hasana.Application.ProjectTemplates
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="not-added" role="status" class="alert alert-warning alert-soft text-base-content flex flex-wrap items-center gap-3">
+    <div class="flex min-w-0 flex-1 basis-64 flex-col gap-1">
+        <p class="font-medium">@Localizer["ProjectMadeInPart"]</p>
+        @if (Made.LeftOutMembers.Count > 0)
+        {
+            <p id="not-added-members">@Localizer.WithUserText("LeftOutMembers", new ListedText(Made.LeftOutMembers))</p>
+        }
+        @if (Made.LeftOutPortfolios.Count > 0)
+        {
+            <p id="not-added-portfolios">@Localizer.WithUserText("LeftOutPortfolios", new ListedText(Made.LeftOutPortfolios))</p>
+        }
+        @if (Made.PrivatePortfolioCount > 0)
+        {
+            <p id="not-added-private-portfolios">@Localizer["PrivatePortfoliosLeftOut".PluralKey(Made.PrivatePortfolioCount), Made.PrivatePortfolioCount]</p>
+        }
+    </div>
+    <a id="open-made-project" class="btn btn-sm btn-primary" href="@ProjectPage.RouteOf(Made.ProjectId)">@Localizer["OpenProject"]</a>
+</div>
+
+@code {
+    /// <summary>The project just made, with what its template names that it does not have.</summary>
+    [Parameter, EditorRequired]
+    public ProjectFromTemplate Made { get; set; } = null!;
+}

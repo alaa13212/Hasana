@@ -121,7 +121,7 @@ public sealed class TimelineDragScreenTests : ProjectPageContextBase
         await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Bar, TimelineDragStage.Moved, 3, default));
 
         Assert.Equal((left + 3 * 34, width), PlaceOf(page, SPAN));
-        Assert.Equal($"{new DateOnly(2026, 12, 9):d} – {new DateOnly(2026, 12, 13):d}", page.Find("#timeline-task-20 .timeline-moving").TextContent.Trim());
+        Assert.Equal($"9 – {Written(new DateOnly(2026, 12, 13))}", page.Find("#timeline-task-20 .timeline-moving").TextContent.Trim());
 
         await DragAsync(page, new TimelineDrag(SPAN, TimelineGrip.Start, TimelineDragStage.Moved, -1, default));
         Assert.Equal((left - 34, width + 34), PlaceOf(page, SPAN));

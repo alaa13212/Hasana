@@ -1,87 +1,32 @@
-@inherits ActingComponentBase
+@inherits ActivityListBase<ProjectActivityView>
 @using Hasana.Application.Activity
 @using Hasana.Application.Projects
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
 @inject IProjectOverviewService Overviews
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="project-activity-section" Heading="@Localizer["ProjectActivity"]" Class="@Class">
-    <RefusalAlert Refusal="Refusal"/>
-    <ItemList TItem="ProjectActivityView" Id="project-activity" Items="Shown" IsPlain="true" EmptyText="@Localizer["NoProjectActivity"]" ItemKey="@(entry => entry)">
-        <ItemTemplate Context="entry">
-            <span class="list-col-grow">
-                <span class="activity-text"><UserText Text="@entry.Actor.Name"/> @Sentence(entry)</span>
-                <RelativeTime At="entry.At"/>
-                @if (entry.RevisionId is not null)
-                {
-                    <DescriptionDiffDialog RevisionId="entry.RevisionId" At="entry.At" Read="ReadChangesAsync">
-                        <Sentence><UserText Text="@entry.Actor.Name"/> @Sentence(entry)</Sentence>
-                    </DescriptionDiffDialog>
-                }
-            </span>
-        </ItemTemplate>
-    </ItemList>
-    @if (_isAll)
-    {
-        <button id="project-activity-latest" type="button" class="btn btn-ghost btn-sm self-start" @onclick="ShowLatest">@Localizer["ShowLatestActivity"]</button>
-    }
-    else if (HasMore)
-    {
-        <button id="project-activity-all" type="button" class="btn btn-ghost btn-sm self-start" @onclick="ShowAllAsync">@Localizer["ShowAllActivity"]</button>
-    }
-</PageSection>
+<ActivitySection TEntry="ProjectActivityView" Id="project-activity" Heading="@Localizer["ProjectActivity"]" EmptyText="@Localizer["NoProjectActivity"]" Class="@Class" Latest="Latest" HasMore="HasMore"
+                 ReadAll="ReadAllAsync" At="entry => entry.At" RevisionId="entry => entry.RevisionId" ReadChanges="ReadChangesAsync">
+    <Sentence Context="entry"><UserText Text="@entry.Actor.Name"/> @Change(entry)</Sentence>
+</ActivitySection>
 
 @code {
-    private IReadOnlyList<ProjectActivityView>? _all;
-    private bool _isAll;
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The id of the project whose activity is shown.</summary>
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
-    /// <summary>The latest entries, newest first.</summary>
-    [Parameter, EditorRequired]
-    public IReadOnlyList<ProjectActivityView> Latest { get; set; } = [];
-
-    /// <summary>Whether the activity holds more than <see cref="Latest" />.</summary>
-    [Parameter]
-    public bool HasMore { get; set; }
-
-    /// <summary>Classes added to the section.</summary>
-    [Parameter]
-    public string? Class { get; set; }
-
-    private IReadOnlyList<ProjectActivityView>? Shown => _isAll ? _all : Latest;
-
-    protected override async Task OnParametersSetAsync()
-    {
-        await base.OnParametersSetAsync();
-        if (_isAll)
-            await LoadAsync();
-    }
-
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
-    {
-        if (_isAll)
-            _all = await Overviews.GetActivityAsync(ProjectId, cancellationToken);
-    }
-
-    private Task ShowAllAsync()
-    {
-        _isAll = true;
-        return LoadAsync();
-    }
-
-    private void ShowLatest()
-    {
-        _isAll = false;
-        _all = null;
-    }
+    private Task<IReadOnlyList<ProjectActivityView>> ReadAllAsync(CancellationToken cancellationToken) => Overviews.GetActivityAsync(ProjectId, cancellationToken);
 
     private Task<DescriptionDiff> ReadChangesAsync(long revisionId, CancellationToken cancellationToken) => Overviews.GetDescriptionChangesAsync(ProjectId, revisionId, cancellationToken);
 
-    private RenderFragment Sentence(ProjectActivityView entry) => entry.Kind switch
+    /// <summary>What the change was, without the person who made it.</summary>
+    private RenderFragment Change(ProjectActivityView entry) => entry.Kind switch
     {
         ProjectActivityKind.DescriptionChanged => Localizer.WithUserText("ActivityDescriptionChanged"),
         ProjectActivityKind.VisibilityChanged => Localizer.WithUserText("ProjectActivityVisibilityChanged", Localizer.Name(entry.FromVisibility!.Value), Localizer.Name(entry.ToVisibility!.Value)),
@@ -111,6 +56,10 @@
         ProjectActivityKind.MilestoneUnmarked => Localizer.WithUserText("ProjectActivityMilestoneUnmarked", entry.ToLabelOrName!),
         ProjectActivityKind.MilestoneReached => Localizer.WithUserText("ProjectActivityMilestoneReached", entry.ToLabelOrName!),
         ProjectActivityKind.MilestoneMoved => MilestoneSentence(entry),
+        ProjectActivityKind.FormMade => Localizer.WithUserText("ProjectActivityFormMade", entry.ToLabelOrName!),
+        ProjectActivityKind.FormChanged => Localizer.WithUserText("ProjectActivityFormChanged", entry.ToLabelOrName!),
+        ProjectActivityKind.FormOpened => Localizer.WithUserText("ProjectActivityFormOpened", entry.ToLabelOrName!),
+        ProjectActivityKind.FormClosed => Localizer.WithUserText("ProjectActivityFormClosed", entry.ToLabelOrName!),
         _ => throw new ArgumentOutOfRangeException(nameof(entry)),
     };
 
@@ -124,17 +73,17 @@
     /// <summary>The sentence for a date set, moved or cleared, its key starting <paramref name="keyStart" />.</summary>
     private RenderFragment DateSentence(ProjectActivityView entry, string keyStart) => entry switch
     {
-        { FromDate: { } from, ToDate: { } to } => Localizer.WithUserText($"{keyStart}Moved", from.ToShortDate(), to.ToShortDate()),
-        { ToDate: { } to } => Localizer.WithUserText($"{keyStart}Set", to.ToShortDate()),
-        _ => Localizer.WithUserText($"{keyStart}Cleared", entry.FromDate!.Value.ToShortDate()),
+        { FromDate: { } from, ToDate: { } to } => Localizer.WithUserText($"{keyStart}Moved", Localizer.ShortDate(from, Calendar), Localizer.ShortDate(to, Calendar)),
+        { ToDate: { } to } => Localizer.WithUserText($"{keyStart}Set", Localizer.ShortDate(to, Calendar)),
+        _ => Localizer.WithUserText($"{keyStart}Cleared", Localizer.ShortDate(entry.FromDate!.Value, Calendar)),
     };
 
     /// <summary>The sentence for a Milestone's date set, moved or cleared.</summary>
     private RenderFragment MilestoneSentence(ProjectActivityView entry) => entry switch
     {
-        { FromDate: { } from, ToDate: { } to } => Localizer.WithUserText("ProjectActivityMilestoneMoved", entry.ToLabelOrName!, from.ToShortDate(), to.ToShortDate()),
-        { ToDate: { } to } => Localizer.WithUserText("ProjectActivityMilestoneDateSet", entry.ToLabelOrName!, to.ToShortDate()),
-        _ => Localizer.WithUserText("ProjectActivityMilestoneDateCleared", entry.ToLabelOrName!, entry.FromDate!.Value.ToShortDate()),
+        { FromDate: { } from, ToDate: { } to } => Localizer.WithUserText("ProjectActivityMilestoneMoved", entry.ToLabelOrName!, Localizer.ShortDate(from, Calendar), Localizer.ShortDate(to, Calendar)),
+        { ToDate: { } to } => Localizer.WithUserText("ProjectActivityMilestoneDateSet", entry.ToLabelOrName!, Localizer.ShortDate(to, Calendar)),
+        _ => Localizer.WithUserText("ProjectActivityMilestoneDateCleared", entry.ToLabelOrName!, Localizer.ShortDate(entry.FromDate!.Value, Calendar)),
     };
 
     private RenderFragment OwnerSentence(ProjectActivityView entry) => entry switch

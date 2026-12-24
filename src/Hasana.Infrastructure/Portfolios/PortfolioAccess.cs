@@ -44,6 +44,8 @@ internal sealed class PortfolioAccess(HasanaDbContext db, IVisibility visibility
 
     public Task<bool> CanChangeAsync(long teamId, CancellationToken cancellationToken) => projects.CanWorkAsync(teamId, cancellationToken);
 
+    public Task<IReadOnlySet<long>> ChangeableAmongAsync(IEnumerable<long> teamIds, CancellationToken cancellationToken) => projects.WorkedAmongAsync(teamIds, cancellationToken);
+
     public Task<bool> CanDeleteAsync(long teamId, CancellationToken cancellationToken) => deletionRights.MayDeleteOwnedByAsync(teamId, cancellationToken);
 
     public async Task<IReadOnlyList<PortfolioSummary>> ReadListingAsync(long projectId, CancellationToken cancellationToken)

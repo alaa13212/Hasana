@@ -37,6 +37,7 @@ internal sealed class ImportedReview(BuildScope scope)
 
         TaskReviewState state = new(review, [], false);
         state.NoteAwaited();
+        state.NoteAsks(new AskMoment(task, scope.Now, IsFromImport: true));
         task.IsWithReviewers = state.IsWithReviewers && isOpen;
         if (!hasPending)
             return [review];

@@ -1,0 +1,40 @@
+using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Comments;
+using Hasana.Domain.Names;
+using Hasana.Domain.People;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Domain.Goals;
+
+/// <summary>A result aimed for in a period, belonging to one team, or to none as an Organisation goal.</summary>
+[Index(nameof(TeamId))]
+[Index(nameof(OwnerId))]
+public sealed class Goal : INamed
+{
+    public long Id { get; set; }
+
+    [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
+
+    /// <summary>The id of the team the goal belongs to; null for an Organisation goal.</summary>
+    public long? TeamId { get; set; }
+
+    /// <summary>The id of the Goal owner; null for none.</summary>
+    public long? OwnerId { get; set; }
+
+    /// <summary>The Goal period.</summary>
+    public GoalPeriod Period { get; set; } = null!;
+
+    /// <summary>The goal's description as stored: Rich text whose mentions name their items by id.</summary>
+    [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public Team? Team { get; set; }
+
+    [DeleteBehavior(DeleteBehavior.Restrict)] public Person? Owner { get; set; }
+
+    /// <summary>Replaces the description.</summary>
+    public void Describe(StoredText description) => Description = description.Value;
+}

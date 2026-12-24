@@ -29,6 +29,9 @@ internal interface IPortfolioAccess
     /// <summary>Whether the caller may change a portfolio the team with <paramref name="teamId" /> owns: they work on that team's projects.</summary>
     Task<bool> CanChangeAsync(long teamId, CancellationToken cancellationToken);
 
+    /// <summary>Those of <paramref name="teamIds" /> whose portfolios the caller may change, as <see cref="CanChangeAsync" /> says.</summary>
+    Task<IReadOnlySet<long>> ChangeableAmongAsync(IEnumerable<long> teamIds, CancellationToken cancellationToken);
+
     /// <summary>Whether the caller may delete a portfolio the team with <paramref name="teamId" /> owns, as they may delete one of its projects.</summary>
     Task<bool> CanDeleteAsync(long teamId, CancellationToken cancellationToken);
 

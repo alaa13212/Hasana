@@ -1,0 +1,53 @@
+@using Hasana.Application.Forms
+@using Hasana.Domain.Forms
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<h2 class="section-title">@Localizer["FormTaskHeading"]</h2>
+<dl id="form-task" class="fact-list form-task">
+    <dt>@Localizer["Name"]</dt>
+    <dd>@FillersOf(FormAnswerPlace.Name)</dd>
+    <dt>@Localizer["Assignee"]</dt>
+    <dd id="form-task-assignee">@Localizer.WithUserText("IntakeOf", TeamName)</dd>
+    <dt>@Localizer["Requester"]</dt>
+    <dd>@Localizer["WhoeverSendsForm"]</dd>
+    <dt>@Localizer["RequestedDate"]</dt>
+    <dd>
+        @if (Content.Questions.Any(question => question.Fills == FormAnswerPlace.RequestedDate))
+        {
+            @FillersOf(FormAnswerPlace.RequestedDate)
+        }
+        else
+        {
+            <span class="text-muted">@Localizer["NotAsked"]</span>
+        }
+    </dd>
+    <dt>@Localizer["Description"]</dt>
+    <dd>
+        <span class="text-muted">@Localizer["OnlyOtherAnswers"]</span>
+        @FillersOf(FormAnswerPlace.Description)
+    </dd>
+</dl>
+
+@code {
+    /// <summary>The Form's texts and questions.</summary>
+    [Parameter, EditorRequired]
+    public FormContentForm Content { get; set; } = null!;
+
+    /// <summary>The name of the team whose Intake the task goes to.</summary>
+    [Parameter, EditorRequired]
+    public string TeamName { get; set; } = string.Empty;
+
+    /// <summary>Runs with the question whose settings the person opens.</summary>
+    [Parameter]
+    public EventCallback<FormQuestionForm> OnOpened { get; set; }
+
+    /// <summary>The questions whose answers go to <paramref name="place" />, in the order they are asked, each opening its settings.</summary>
+    private RenderFragment FillersOf(FormAnswerPlace place) =>
+        @<text>
+            @foreach (FormQuestionForm question in Content.Questions.Where(item => item.Fills == place && item.Kind != FormQuestionKind.Heading))
+            {
+                <button @key="question" type="button" class="form-filler" @onclick="() => OnOpened.InvokeAsync(question)"><QuestionWords Question="question"/></button>
+            }
+        </text>;
+}

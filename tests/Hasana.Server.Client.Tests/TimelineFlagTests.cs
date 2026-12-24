@@ -41,7 +41,7 @@ public sealed class TimelineFlagTests : ProjectPageContextBase
         await DragAsync(page, new TimelineFlagDrag(TimelineFlag.Start, TimelineDragStage.Moved, 3, default));
 
         Assert.Equal(start + 3 * 34, LeftOf(page, "timeline-start"));
-        Assert.Contains(START.AddDays(3).ToString("d", CultureInfo.CurrentCulture), page.Find(".timeline-flag.is-moving").TextContent);
+        Assert.Contains(Written(START.AddDays(3)), page.Find(".timeline-flag.is-moving").TextContent);
         Assert.Equal(width, page.Find("#timeline-scroll").GetAttribute("style"));
         Assert.Empty(Sent());
 
@@ -159,12 +159,12 @@ public sealed class TimelineFlagTests : ProjectPageContextBase
         DefaultServerAnswers.AnswerProject(Server, LAUNCH with { Dates = LAUNCH.Dates with { Start = START.AddDays(9) } });
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
 
-        Assert.Contains(START.AddDays(3).ToString("d", CultureInfo.CurrentCulture), page.Find(".timeline-flag.is-moving").TextContent);
+        Assert.Contains(Written(START.AddDays(3)), page.Find(".timeline-flag.is-moving").TextContent);
         await DragAsync(page, new TimelineFlagDrag(TimelineFlag.Start, TimelineDragStage.Moved, days, default));
         await DragAsync(page, new TimelineFlagDrag(TimelineFlag.Start, TimelineDragStage.Dropped, days, default));
 
         Assert.Equal(saved is null ? [] : [DateOnly.Parse(saved, CultureInfo.InvariantCulture)], Sent().Select(form => form.Start!.Date!.Value));
-        Assert.Equal(START.AddDays(9).ToString("d", CultureInfo.CurrentCulture), page.Find("[data-timeline-flag=Start]").GetAttribute("title"));
+        Assert.Equal(Written(START.AddDays(9)), page.Find("[data-timeline-flag=Start]").GetAttribute("title"));
         Assert.Empty(page.FindAll(".is-moving"));
     }
 

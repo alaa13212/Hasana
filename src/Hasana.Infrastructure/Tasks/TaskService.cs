@@ -33,6 +33,7 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
+using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.RichText;
@@ -55,8 +56,10 @@ internal sealed class TaskService(
     IMentionFollowing following,
     IMentionRelating relating,
     ICurrentSession session,
+    IChangeActor actor,
     IVisibility visibility,
     ITaskHands hands,
+    INewTasks newTasks,
     ITriageGate triage,
     ITaskReviews reviews,
     IPullRequests pullRequests,
@@ -141,15 +144,7 @@ internal sealed class TaskService(
         RefusalRules.Enforce(form);
         TaskItem? added = null;
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
-        {
-            OrderedSections<Section, TaskHome> sections = db.SectionsOfProject(form.ProjectId);
-            await sections.RequireAsync(form.SectionId, cancellationToken);
-            int position = await sections.NextPlaceAsync(form.SectionId, cancellationToken);
-            added = new() { ProjectId = form.ProjectId, Name = form.Name.Trim(), CreatedAt = clock.GetUtcNow() };
-            added.Homes.Add(new TaskHome { ProjectId = form.ProjectId, SectionId = form.SectionId, Position = position });
-            db.Tasks.Add(added);
-            activity.Record(added, new ActivityChange(ActivityKind.Created));
-        }, cancellationToken);
+            added = await newTasks.AddAsync(new NewTask(form.ProjectId, form.Name.Trim(), new ActivityChange(ActivityKind.Created)) { SectionId = form.SectionId }, cancellationToken), cancellationToken);
         return added!.Id;
     }
 
@@ -318,7 +313,7 @@ internal sealed class TaskService(
                 throw new RefusedException(Refusal.ClosedTaskDatesNotChanged);
 
             bool canChange = await tasks.CanChangeAsync(task, cancellationToken);
-            if (!task.MayChangeRequestedDate(new TaskChanger(session.RequirePersonId(), canChange)))
+            if (!task.MayChangeRequestedDate(new TaskChanger(actor.PersonId, canChange)))
                 throw new RefusedException(Refusal.RequestedDateNotAllowed);
 
             if (form.Date == task.RequestedDate)

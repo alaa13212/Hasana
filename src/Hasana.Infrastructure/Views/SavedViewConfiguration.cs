@@ -13,10 +13,11 @@ internal sealed class SavedViewConfiguration : IEntityTypeConfiguration<SavedVie
     {
         builder.Property(view => view.Page).HasConversion<string>().HasMaxLength(MAX_ENUM_NAME_LENGTH);
         builder.Property(view => view.Layout).HasConversion<string>().HasMaxLength(MAX_ENUM_NAME_LENGTH);
+        builder.Property(view => view.CalendarSpan).HasConversion<string>().HasMaxLength(MAX_ENUM_NAME_LENGTH);
         builder.Property(view => view.CompletionFilter).HasConversion<string>().HasMaxLength(MAX_ENUM_NAME_LENGTH);
         builder.Property(view => view.Sort).HasConversion<string>().HasMaxLength(MAX_ENUM_NAME_LENGTH);
         builder.Property(view => view.Queue).HasConversion<string>().HasMaxLength(MAX_ENUM_NAME_LENGTH);
-        builder.HasIndex(view => new { view.Page, view.ProjectId, view.TeamId, view.OwnerId }).IsUnique().HasFilter("is_default").AreNullsDistinct(false);
+        builder.HasIndex(view => new { view.Page, view.ProjectId, view.ProjectTemplateId, view.TeamId, view.OwnerId }).IsUnique().HasFilter("is_default").AreNullsDistinct(false);
         builder.HasOne(view => view.Project).WithMany().OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(view => view.Team).WithMany().OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(view => view.Owner).WithMany().OnDelete(DeleteBehavior.Cascade);

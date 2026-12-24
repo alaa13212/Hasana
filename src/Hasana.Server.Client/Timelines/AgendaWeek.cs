@@ -25,7 +25,7 @@ public sealed record AgendaWeek(DateOnly First, int FromThisWeek, IReadOnlyList<
 
     /// <summary>The week of <paramref name="tasks" />, which starts on the day numbered <paramref name="start" />.</summary>
     private static AgendaWeek From(IGrouping<int, TimelineTask> tasks, int start) =>
-        new(DateOnly.FromDayNumber(Math.Max(start, DateOnly.MinValue.DayNumber)), tasks.Key, tasks.Select(task => new AgendaEntry(task, SpanIn(task, start))).ToList());
+        new(DateOnly.FromDayNumber(Math.Max(start, DateOnly.MinValue.DayNumber)), tasks.Key, tasks.Select(task => new AgendaEntry(task, AgendaSpan.Of(task, start))).ToList());
 
     /// <summary>The weeks <paramref name="task" /> is listed in, counted from this week.</summary>
     private static IEnumerable<int> WeeksOf(TimelineTask task, WorkingCalendar calendar)
@@ -47,12 +47,4 @@ public sealed record AgendaWeek(DateOnly First, int FromThisWeek, IReadOnlyList<
 
     /// <summary>The week <paramref name="day" /> falls in, counted from the one that starts on the day numbered <paramref name="thisWeek" />.</summary>
     private static int WeekOf(DateOnly day, int thisWeek) => (int)Math.Floor((day.DayNumber - thisWeek) / (double)WorkingCalendar.DAYS_IN_WEEK);
-
-    /// <summary>The days of <paramref name="task" /> in the week that starts on the day numbered <paramref name="start" />.</summary>
-    private static AgendaSpan SpanIn(TimelineTask task, int start)
-    {
-        int first = Math.Max(task.Start.DayNumber - start, 0);
-        int last = Math.Min(task.Due.DayNumber - start, WorkingCalendar.DAYS_IN_WEEK - 1);
-        return new AgendaSpan(first, last - first + 1);
-    }
 }

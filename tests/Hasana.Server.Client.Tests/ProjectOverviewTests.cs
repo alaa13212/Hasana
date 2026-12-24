@@ -14,6 +14,7 @@ using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -77,7 +78,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     {
         IRenderedComponent<ProjectPage> page = Show();
 
-        Assert.Equal(["view-overview", "view-list", "view-board", "view-timeline", "view-decisions"], page.FindAll("#view-tabs a").Select(tab => tab.Id));
+        Assert.Equal(["view-overview", "view-list", "view-board", "view-calendar", "view-timeline", "view-decisions"], page.FindAll("#view-tabs a").Select(tab => tab.Id));
         Assert.Equal("false", page.Find("#view-list").GetAttribute("aria-selected"));
         Assert.Empty(page.FindAll("#task-list, #filter-menu"));
     }
@@ -139,7 +140,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         {
             Activity =
             [
-                new ProjectActivityView(MONA, DefaultServerAnswers.POSTED.AddMinutes(-5), ProjectActivityKind.ShiftModeChanged, null, null)
+                new ProjectActivityView(MONA.AsActor(), DefaultServerAnswers.POSTED.AddMinutes(-5), ProjectActivityKind.ShiftModeChanged, null, null)
                 {
                     FromShiftMode = ShiftMode.ConsumeBuffer,
                     ToShiftMode = ShiftMode.None,
@@ -162,9 +163,9 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         {
             Activity =
             [
-                new ProjectActivityView(MONA, DefaultServerAnswers.POSTED.AddMinutes(-5), ProjectActivityKind.ReviewRulesChanged, null, null),
-                new ProjectActivityView(MONA, DefaultServerAnswers.POSTED.AddHours(-2), ProjectActivityKind.VisibilityChanged, ItemVisibility.Public, ItemVisibility.Private),
-                new ProjectActivityView(new PersonSummary(9, "Huda Nasser[bot]", "h@alnoor.example"), DefaultServerAnswers.POSTED.AddDays(-1), ProjectActivityKind.DescriptionChanged, null, null),
+                new ProjectActivityView(MONA.AsActor(), DefaultServerAnswers.POSTED.AddMinutes(-5), ProjectActivityKind.ReviewRulesChanged, null, null),
+                new ProjectActivityView(MONA.AsActor(), DefaultServerAnswers.POSTED.AddHours(-2), ProjectActivityKind.VisibilityChanged, ItemVisibility.Public, ItemVisibility.Private),
+                new ProjectActivityView(new PersonSummary(9, "Huda Nasser[bot]", "h@alnoor.example").AsActor(), DefaultServerAnswers.POSTED.AddDays(-1), ProjectActivityKind.DescriptionChanged, null, null),
             ],
         });
 
@@ -211,7 +212,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     public void Posting_and_deleting_a_Status_update_read_as_sentences(string code, string posted, string deleted)
     {
         UseLanguage(code);
-        ProjectActivityView entry = new(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.StatusUpdatePosted, null, null) { ToLabelOrName = "Week one" };
+        ProjectActivityView entry = new(MONA.AsActor(), DefaultServerAnswers.POSTED, ProjectActivityKind.StatusUpdatePosted, null, null) { ToLabelOrName = "Week one" };
         Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with
         {
             Activity = [entry, entry with { Kind = ProjectActivityKind.StatusUpdateDeleted, ToLabelOrName = null, FromLabelOrName = "Week one" }],
@@ -234,7 +235,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
         UseLanguage(code);
         Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with
         {
-            Activity = [new ProjectActivityView(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.StatusCadenceChanged, null, null) { FromCadence = StatusCadence.EveryTwoWeeks, ToCadence = StatusCadence.Monthly }],
+            Activity = [new ProjectActivityView(MONA.AsActor(), DefaultServerAnswers.POSTED, ProjectActivityKind.StatusCadenceChanged, null, null) { FromCadence = StatusCadence.EveryTwoWeeks, ToCadence = StatusCadence.Monthly }],
         });
 
         IRenderedComponent<ProjectPage> page = Show();
@@ -249,8 +250,8 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     {
         UseLanguage(code);
         PersonSummary huda = new(9, "Huda Nasser", "h@alnoor.example");
-        ProjectActivityView role = new(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.RoleChanged, null, null) { RolePerson = huda };
-        ProjectActivityView resource = new(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.KeyResourceAdded, null, null);
+        ProjectActivityView role = new(MONA.AsActor(), DefaultServerAnswers.POSTED, ProjectActivityKind.RoleChanged, null, null) { RolePerson = huda };
+        ProjectActivityView resource = new(MONA.AsActor(), DefaultServerAnswers.POSTED, ProjectActivityKind.KeyResourceAdded, null, null);
         Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with
         {
             Activity =
@@ -286,6 +287,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
 
         Assert.Equal(heading, page.Find("#project-owner-card h2").TextContent.Trim());
         Assert.Equal(MONA.Name, page.Find("#project-owner").TextContent.Trim());
+        Assert.Empty(Server.CallsTo<IProjectService>(service => service.GetOwnerCandidatesAsync(0, default)));
         page.Find("#project-owner").Click();
         Assert.Equal([none, huda.Name, MONA.Name], page.FindAll("#project-owner-options button").Select(option => option.TextContent.Trim()));
         page.Find("#project-owner-option-1").Click();
@@ -360,7 +362,7 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     {
         Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with
         {
-            Activity = [new ProjectActivityView(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.DescriptionChanged, null, null, 77)],
+            Activity = [new ProjectActivityView(MONA.AsActor(), DefaultServerAnswers.POSTED, ProjectActivityKind.DescriptionChanged, null, null, 77)],
         });
         Server.Answer<IProjectOverviewService, DescriptionDiff>(service => service.GetDescriptionChangesAsync(0, 0, default), new DescriptionDiff([new DiffLine(DiffKind.Added, [new DiffPart(DiffKind.Added, "Brand new")])]));
         IRenderedComponent<ProjectPage> page = Show();
@@ -453,10 +455,10 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     private static string FilterOf(string href) => Uri.UnescapeDataString(href[(href.IndexOf("filter=", StringComparison.Ordinal) + "filter=".Length)..]);
 
     private static ProjectActivityView Entry(int index) =>
-        new(MONA, DefaultServerAnswers.POSTED.AddMinutes(-index), ProjectActivityKind.ReviewRulesChanged, null, null);
+        new(MONA.AsActor(), DefaultServerAnswers.POSTED.AddMinutes(-index), ProjectActivityKind.ReviewRulesChanged, null, null);
 
     private static ProjectActivityView OwnerEntry(PersonSummary? from, PersonSummary? to) =>
-        new(MONA, DefaultServerAnswers.POSTED, ProjectActivityKind.OwnerChanged, null, null, FromOwner: from, ToOwner: to);
+        new(MONA.AsActor(), DefaultServerAnswers.POSTED, ProjectActivityKind.OwnerChanged, null, null, FromOwner: from, ToOwner: to);
 
     private void ShowBacklog(BacklogHealth health)
     {

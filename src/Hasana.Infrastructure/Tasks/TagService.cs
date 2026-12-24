@@ -150,13 +150,7 @@ internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITask
     /// <summary>Puts the tag named <paramref name="name" /> on the project's list, making the tag when there is none.</summary>
     private async Task<Tag> ListAsync(long projectId, string name, CancellationToken cancellationToken)
     {
-        Tag? tag = await db.Tags.Include(item => item.Listings).WhereNameIs(item => item.Name, name).SingleOrDefaultAsync(cancellationToken);
-        if (tag is null)
-        {
-            List<TagColour> taken = await db.TagsListedBy([projectId]).Select(item => item.Colour).ToListAsync(cancellationToken);
-            tag = new Tag { Name = name, Colour = Tag.LeastUsedColour(taken) };
-        }
-
+        Tag tag = await db.Tags.Include(item => item.Listings).FindOrMakeAsync(name, () => db.TagsListedBy([projectId]).Select(item => item.Colour).ToListAsync(cancellationToken), cancellationToken);
         if (tag.Listings.All(listing => listing.ProjectId != projectId))
             db.ProjectTags.Add(new ProjectTag { ProjectId = projectId, Tag = tag });
 

@@ -1,16 +1,11 @@
 @inherits ActingComponentBase
 @attribute [Route(ProjectsPage.ROUTE)]
 @using Hasana.Application.LiveUpdates
-@using Hasana.Application.People
 @using Hasana.Application.Projects
-@using Hasana.Application.Teams
-@using Hasana.Domain.Names
-@using Hasana.Domain.Projects
+@using Hasana.Application.ProjectTemplates
 @using Hasana.Server.Client.Extensions
-@using Hasana.Domain.Visibility
+@using Hasana.Server.Client.ProjectTemplates
 @inject IProjectService ProjectService
-@inject ITeamService TeamService
-@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
@@ -20,13 +15,7 @@
         <RefusalAlert Refusal="Refusal"/>
 
         <div class="view-toolbar">
-            <FormDialog Id="create-project" Title="@Localizer["CreateProject"]" Model="_newProject" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnAccepted="OpenCreated">
-                <TextField Id="project-name" Label="@Localizer["ProjectName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newProject.Name"/>
-                <OptionField TValue="long?" Id="project-team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText"
-                             @bind-Value="_newProject.TeamId"/>
-                <EnumField TEnum="ProjectKind" Id="project-kind" Label="@Localizer["ProjectKind"]" @bind-Value="_newProject.Kind"/>
-                <VisibilityFields Kind="project" Label="@Localizer["ProjectVisibility"]" TeamHint="@Localizer["SharedWithTeam"]" Form="_newProject" People="_people"/>
-            </FormDialog>
+            <NewProjectDialog Id="create-project" Title="@Localizer["CreateProject"]" OnMadeInPart="made => _made = made"/>
             <div class="view-tools">
                 <SegmentedTabs Id="project-list-views">
                     <SegmentedTab Id="projects-active" IsActive="!IsArchivedShown" Href="@ROUTE">@Localizer["ActiveProjects"]</SegmentedTab>
@@ -34,6 +23,11 @@
                 </SegmentedTabs>
             </div>
         </div>
+
+        @if (_made is not null)
+        {
+            <LeftOutNotice Made="_made"/>
+        }
 
         <ItemTable TItem="ProjectSummary" Id="projects" Class="@($"project-table {(IsKindShown ? null : "has-one-kind")}".TrimEnd())" Columns="Columns" Items="Shown" ItemKey="project => project.Id"
                    EmptyText="@Localizer[IsArchivedShown ? "NoArchivedProjects" : "NoProjects"]" EmptyAction="@(IsArchivedShown ? null : CreateLink)">
@@ -65,11 +59,8 @@
 
     private const string ARCHIVED_ROUTE = $"{ROUTE}?{ARCHIVED_QUERY}=true";
 
-    private readonly NewProjectForm _newProject = new();
     private IReadOnlyList<ProjectSummary>? _projects;
-    private IReadOnlyList<PersonSummary> _people = [];
-    private TeamList? _teams;
-    private long _createdId;
+    private ProjectFromTemplate? _made;
 
     /// <summary>Whether the address asks for the archived projects.</summary>
     [Parameter, SupplyParameterFromQuery(Name = ARCHIVED_QUERY)]
@@ -81,9 +72,6 @@
 
     /// <summary>Whether the projects listed are of more than one kind.</summary>
     private bool IsKindShown => Shown?.DistinctBy(project => project.Kind).Skip(1).Any() == true;
-
-    /// <summary>No team yet, then every team in the workspace.</summary>
-    private IReadOnlyList<long?> Teams => [null, .. _teams?.Teams.Select(team => (long?)team.Id) ?? []];
 
     private IReadOnlyList<ItemColumn> Columns =>
     [
@@ -99,25 +87,8 @@
 
     protected override IEnumerable<LiveItem> Watching => [LiveItem.ProjectList];
 
-    protected override async Task OnInitializedAsync()
-    {
-        await LoadAsync();
-        _teams = await TeamService.GetTeamsAsync(CancellationToken.None);
-        _people = await TeamService.GetPeopleAsync(CancellationToken.None);
-    }
+    protected override Task OnInitializedAsync() => LoadAsync();
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
         _projects = await ProjectService.GetProjectsAsync(cancellationToken);
-
-    private async Task CreateAsync(NewProjectForm form)
-    {
-        if (form.Visibility == ItemVisibility.Public)
-            form.MemberIds = [];
-
-        _createdId = await ProjectService.CreateProjectAsync(form, CancellationToken.None);
-    }
-
-    private void OpenCreated() => Navigation.NavigateTo(ProjectPage.RouteOf(_createdId));
-
-    private string TeamText(long? teamId) => _teams?.Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["ChooseTeam"];
 }

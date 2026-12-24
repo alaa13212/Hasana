@@ -16,25 +16,29 @@ internal sealed class DateChangeRecorder(HasanaDbContext db, IWorkChanges change
         if (made.Count == 0)
             return;
 
-        Dictionary<MadeDateChange, ProjectActivity?> moved = made.ToDictionary(item => item, item => RecordMilestoneMoved(item.Task, item.Change.Due));
-        await changes.SaveSoFarAsync(cancellationToken);
+        Dictionary<MadeDateChange, ProjectActivity?> moved = made.ToDictionary(item => item, item => RecordMilestoneMoved(item.Task, new DateMove(item.Due.From, item.Due.To)));
+        DateChange? first = made[0].Change;
+        if (first is not null)
+            await changes.SaveSoFarAsync(cancellationToken);
+
         foreach (MadeDateChange item in made)
         {
-            item.Change.ActivityIds = item.Entries.Select(entry => entry.Id).ToArray();
-            item.Change.MilestoneActivityId = moved[item]?.Id;
-            db.DateChanges.Add(item.Change);
-            if (!item.Change.IsNoticeHeld)
-                await notices.ProduceDueDateChangeAsync(item.Task, DueDateNotice.From(item.Change), cancellationToken);
+            if (item.Change is { } change)
+            {
+                change.ActivityIds = item.Entries.Select(entry => entry.Id).ToArray();
+                change.MilestoneActivityId = moved[item]?.Id;
+                db.DateChanges.Add(change);
+            }
+
+            if (item.Change is not { IsNoticeHeld: true })
+                await notices.ProduceDueDateChangeAsync(item.Task, DueDateNotice.From(item.Due), cancellationToken);
         }
 
-        await changes.SaveSoFarAsync(cancellationToken);
-        await jobs.EnqueueAtAsync(new TaskUndoExpiry(made[0].Change.Token), made[0].Change.ExpiresAt, cancellationToken);
-    }
+        if (first is null)
+            return;
 
-    public async Task RecordWithoutUndoAsync(TaskItem task, DueDateChange change, CancellationToken cancellationToken)
-    {
-        RecordMilestoneMoved(task, new DateMove(change.From, change.To));
-        await notices.ProduceDueDateChangeAsync(task, DueDateNotice.From(change), cancellationToken);
+        await changes.SaveSoFarAsync(cancellationToken);
+        await jobs.EnqueueAtAsync(new TaskUndoExpiry(first.Token), first.ExpiresAt, cancellationToken);
     }
 
     /// <summary>Records in the project's activity that <paramref name="task" />, a Milestone, moved by <paramref name="due" />, and answers the entry; null for any other task or no move.</summary>

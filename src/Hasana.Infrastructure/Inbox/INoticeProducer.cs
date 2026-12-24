@@ -2,7 +2,9 @@ using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
@@ -68,8 +70,20 @@ internal interface INoticeProducer
     /// </summary>
     Task ProduceDescriptionMentionsAsync(TaskItem task, string previous, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Tells whoever the description of <paramref name="task" /> mentions, as <see cref="ProduceMentionsAsync" /> does for a comment, apart from the caller,
+    ///     who sent the Form that made it, and those told that it landed in its team's Intake.
+    /// </summary>
+    Task ProduceFormMentionsAsync(TaskItem task, CancellationToken cancellationToken);
+
     /// <summary>Tells the people the Project description of <paramref name="project" /> mentions that <paramref name="previous" /> did not, apart from the caller, who wrote it.</summary>
     Task ProduceProjectDescriptionMentionsAsync(Project project, string previous, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Tells each person <paramref name="made" /> concerns, apart from the caller, the first of these that holds for them: they own the project, they are a member of it,
+    ///     its description mentions them, or it is past its Target finish and they are who <see cref="ProducePastTargetFinishAsync" /> tells.
+    /// </summary>
+    Task ProduceMadeFromTemplateAsync(MadeFromTemplate made, CancellationToken cancellationToken);
 
     /// <summary>Tells the people <paramref name="update" /> mentions that <paramref name="previous" />, its text before, did not, apart from the caller.</summary>
     Task ProduceStatusUpdateMentionsAsync(StatusUpdate update, string previous, CancellationToken cancellationToken);
@@ -148,10 +162,10 @@ internal interface INoticeProducer
 
     /// <summary>
     ///     Tells the Project owner of the Milestone's owning project, which <paramref name="milestone" /> has loaded, or with none the owning team's own lead
-    ///     and Dispatchers or the nearest ancestor lead, that the Milestone passed its date, all but the person with <paramref name="changedById" /> whose
-    ///     change made it passed; null when time did.
+    ///     and Dispatchers or the nearest ancestor lead, that the Milestone passed its date by a change of
+    ///     <paramref name="maker" />, who is not told, or by Hasana when time did.
     /// </summary>
-    Task ProduceMilestoneLateAsync(TaskItem milestone, long? changedById, CancellationToken cancellationToken);
+    Task ProduceMilestoneLateAsync(TaskItem milestone, Maker maker, CancellationToken cancellationToken);
 
     /// <summary>Tells the leads and Dispatchers of the team named by <paramref name="ask" />, or the nearest ancestor leads if it has none, that Work review rounds await routing.</summary>
     Task ProduceTeamReviewRequestedAsync(TaskItem task, TeamReviewAsk ask, CancellationToken cancellationToken);
@@ -173,6 +187,12 @@ internal interface INoticeProducer
 
     /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were added as a Portfolio member of the portfolio with <paramref name="portfolioId" />.</summary>
     Task ProduceAddedToPortfolioAsync(long portfolioId, long personId, CancellationToken cancellationToken);
+
+    /// <summary>Tells the person with <paramref name="personId" />, apart from the caller, that they were named owner of the goal with <paramref name="goalId" />.</summary>
+    Task ProduceNamedGoalOwnerAsync(long goalId, long personId, CancellationToken cancellationToken);
+
+    /// <summary>Tells the people <paramref name="goal" />'s description mentions, and the leads and Dispatchers of the teams it mentions, where <paramref name="previous" /> did not.</summary>
+    Task ProduceGoalDescriptionMentionsAsync(Goal goal, string previous, CancellationToken cancellationToken);
 
     /// <summary>Tells the people asked to act for the team with <paramref name="teamId" />, apart from the requester, of the saved <paramref name="request" />.</summary>
     Task ProduceAccessRequestedAsync(AccessRequest request, long teamId, CancellationToken cancellationToken);

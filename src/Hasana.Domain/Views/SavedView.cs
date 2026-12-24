@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
+using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,6 +11,7 @@ namespace Hasana.Domain.Views;
 /// <summary>A named record of a page's layout, filter, sort and grouping; the page's default is the one with <see cref="IsDefault" />.</summary>
 [Index(nameof(ProjectId))]
 [Index(nameof(TeamId))]
+[Index(nameof(ProjectTemplateId))]
 [Index(nameof(OwnerId))]
 public sealed class SavedView
 {
@@ -23,13 +25,16 @@ public sealed class SavedView
 
     [StringLength(MAX_NAME_LENGTH)] public string Name { get; set; } = DEFAULT_NAME;
 
-    /// <summary>Whether this is the default of its page, of which a page has one for its project, team or owner.</summary>
+    /// <summary>Whether this is the default of its page, of which a page has one for its project, project template, team or owner.</summary>
     public bool IsDefault { get; set; }
 
     public SavedViewPage Page { get; set; }
 
-    /// <summary>The project of a <see cref="SavedViewPage.Project" /> page.</summary>
+    /// <summary>The project of a <see cref="SavedViewPage.Project" /> page; null for a view of a project template.</summary>
     public long? ProjectId { get; set; }
+
+    /// <summary>The project template that gives the view to the projects made from it; null for a view of a page.</summary>
+    public long? ProjectTemplateId { get; set; }
 
     /// <summary>The team of an <see cref="SavedViewPage.Intake" /> page.</summary>
     public long? TeamId { get; set; }
@@ -39,7 +44,10 @@ public sealed class SavedView
 
     public ViewLayout Layout { get; set; }
 
-    /// <summary>Which tasks a project page shows by whether they are completed; null for the project's own default.</summary>
+    /// <summary>What a <see cref="ViewLayout.Calendar" /> layout shows at a time; null for any other layout.</summary>
+    public CalendarSpan? CalendarSpan { get; set; }
+
+    /// <summary>Which tasks a project page shows by whether they are completed; null for the default of the project's kind in <see cref="Layout" />.</summary>
     public TaskFilter? CompletionFilter { get; set; }
 
     public int? WindowDays { get; set; }
@@ -62,6 +70,8 @@ public sealed class SavedView
     public DateTimeOffset SavedAt { get; set; }
 
     public Project? Project { get; set; }
+
+    public ProjectTemplate? ProjectTemplate { get; set; }
 
     public Team? Team { get; set; }
 

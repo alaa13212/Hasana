@@ -1,0 +1,110 @@
+@using System.Globalization
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.CalendarViews
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Timelines
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="calendar-phone" class="calendar-phone">
+    <div class="calendar-days">
+        @foreach (CalendarDay day in Weeks[0].Days)
+        {
+            <span @key="day.Date.DayOfWeek" class="calendar-day-name" aria-hidden="true">@CultureInfo.CurrentCulture.DateTimeFormat.GetShortestDayName(day.Date.DayOfWeek)</span>
+        }
+        @foreach (CalendarDay day in Days)
+        {
+            <button @key="day.Date" id="@($"calendar-day-{day.Date.ToIsoDate()}")" type="button" class="@($"calendar-day {day.Class}")" aria-pressed="@(day.Date == Day ? "true" : "false")" aria-current="@(day.IsToday ? "date" : null)"
+                    aria-label="@LabelOf(day)" @onclick="() => OnPick.InvokeAsync(day.Date)">
+                <span>@day.Date.Day.ToString(CultureInfo.CurrentCulture)</span>
+                <span class="calendar-dots">
+                    @if (day.Tasks.Count > 0)
+                    {
+                        <i class="calendar-dot"></i>
+                    }
+                    @foreach (TimelineLine flag in day.Flags)
+                    {
+                        <i @key="flag.Id" class="@($"calendar-dot is-flag {flag.Class}")"></i>
+                    }
+                </span>
+            </button>
+        }
+    </div>
+    @if (Flags.Count > 0)
+    {
+        <ul class="calendar-key">
+            @foreach (TimelineLine flag in Flags)
+            {
+                <li @key="flag.Id"><i class="@($"calendar-dot is-flag {flag.Class}")"></i>@Localizer[flag.TextKey] <bdi class="text-muted">@flag.Date.ToDayAndMonth(Calendar.Today)</bdi></li>
+            }
+        </ul>
+    }
+    <div class="calendar-list">
+        @if (Chosen is { } chosen)
+        {
+            <TimelineAgendaSection Id="calendar-chosen" Heading="@chosen.Date.ToWeekdayDayAndMonth()" Entries="AgendaEntry.ListOf(chosen.Tasks)" TaskIdsInConflict="TaskIdsInConflict" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
+            @if (chosen.Tasks.Count == 0)
+            {
+                <EmptyLine Id="calendar-day-empty" Class="agenda-empty" Text="@Localizer[IsFiltered ? "NothingMatchesFilter" : "CalendarDayEmpty"]"/>
+            }
+        }
+        @if (Unscheduled.Count > 0)
+        {
+            <TimelineAgendaSection Id="calendar-undated" Heading="@Localizer["Unscheduled"]" Entries="Unscheduled" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>The weeks shown, in order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CalendarWeek> Weeks { get; set; } = [];
+
+    /// <summary>The day whose tasks are listed.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Day { get; set; }
+
+    /// <summary>Whether a filter hides some of the project's tasks.</summary>
+    [Parameter]
+    public bool IsFiltered { get; set; }
+
+    /// <summary>The tasks with no Due date, in the project's order.</summary>
+    [Parameter]
+    public IReadOnlyList<AgendaEntry> Unscheduled { get; set; } = [];
+
+    /// <summary>The ids of the tasks whose dates break a dependency.</summary>
+    [Parameter]
+    public IReadOnlySet<long> TaskIdsInConflict { get; set; } = new HashSet<long>();
+
+    /// <summary>The id of the task whose pane is open; null for none.</summary>
+    [Parameter]
+    public long? OpenTaskId { get; set; }
+
+    /// <summary>Runs with the day that is tapped.</summary>
+    [Parameter]
+    public EventCallback<DateOnly> OnPick { get; set; }
+
+    /// <summary>Runs with the id of the task that is tapped.</summary>
+    [Parameter]
+    public EventCallback<long> OnOpen { get; set; }
+
+    /// <summary>The organisation's working calendar.</summary>
+    [CascadingParameter]
+    private WorkingCalendar Calendar { get; set; } = null!;
+
+    private IEnumerable<CalendarDay> Days => Weeks.SelectMany(week => week.Days);
+
+    private CalendarDay? Chosen => Days.FirstOrDefault(day => day.Date == Day);
+
+    /// <summary>The project's dates that fall on the days shown.</summary>
+    private IReadOnlyList<TimelineLine> Flags => Days.SelectMany(day => day.Flags).ToList();
+
+    /// <summary>The day, how many tasks it has or that the filter leaves none, and the project's dates on it.</summary>
+    private string LabelOf(CalendarDay day)
+    {
+        string tasks = IsFiltered && day.Tasks.Count == 0
+            ? Localizer["CalendarDayFiltered", day.Date.ToWeekdayDayAndMonth()]
+            : Localizer["CalendarDayTasks".PluralKey(day.Tasks.Count), day.Tasks.Count, day.Date.ToWeekdayDayAndMonth()];
+        return string.Join(Localizer["PhraseSeparator"], day.Flags.Select(flag => Localizer[flag.TextKey].Value).Prepend(tasks));
+    }
+}

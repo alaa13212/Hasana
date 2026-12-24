@@ -1,0 +1,187 @@
+@using Hasana.Application.People
+@using Hasana.Application.Projects
+@using Hasana.Application.ProjectTemplates
+@using Hasana.Application.SignIn
+@using Hasana.Application.Teams
+@using Hasana.Domain.Names
+@using Hasana.Domain.Projects
+@using Hasana.Domain.Teams
+@using Hasana.Domain.Visibility
+@using Hasana.Server.Client.Calendar
+@using Hasana.Server.Client.Extensions
+@inject IProjectService Projects
+@inject IProjectTemplateService Templates
+@inject ITeamService TeamService
+@inject IOrganisationCalendar OrganisationCalendar
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+@if (TemplateId is null || Picked is not null)
+{
+    <FormDialog TModel="object" Id="@Id" Title="@Title" SubmitText="@Localizer["CreateProject"]" ButtonClass="btn-primary btn-sm" Model="Model" Send="CreateAsync" OnOpening="ReadTemplatesAsync"
+                OnAccepted="OpenAsync">
+        <Header>
+            @if (TemplateId is null && Usable.Count > 0)
+            {
+                <div class="dialog-choice">
+                    <OptionPicker TValue="long?" Id="project-template" Label="@Localizer["StartFrom"]" Items="Starts" ItemText="StartText" Value="_templateId" ValueChanged="StartFromAsync" Class="w-full"/>
+                </div>
+            }
+        </Header>
+        <ChildContent>
+            @if (Picked is { } template)
+            {
+                <TextField Id="project-name" Label="@Localizer["ProjectName"]" MaxLength="DisplayName.MAX_LENGTH" IsFocused="true" @bind-Value="_fromTemplate.Name"/>
+                <OptionField TValue="long?" Id="project-team" Label="@Localizer["OwningTeam"]" Items="WorkedTeams" ItemText="TeamText" @bind-Value="_fromTemplate.TeamId"
+                             @bind-Value:after="ReadOwnersAsync"/>
+                <OptionField TValue="long?" Id="project-owner" Label="@Localizer["ProjectOwner"]" Items="Owners" ItemText="OwnerText" @bind-Value="_fromTemplate.OwnerId"/>
+                @if (template.Kind == ProjectKind.Delivery)
+                {
+                    <DatePicker Id="project-start" Label="@Localizer["StartDate"]" IsClearable="true" @bind-Value="_fromTemplate.StartDate"/>
+                    <DatePicker Id="project-target-finish" Label="@Localizer["TargetFinish"]" IsClearable="true" @bind-Value="_fromTemplate.TargetFinish"/>
+                }
+            }
+            else
+            {
+                <TextField Id="project-name" Label="@Localizer["ProjectName"]" MaxLength="DisplayName.MAX_LENGTH" IsFocused="true" @bind-Value="_blank.Name"/>
+                <OptionField TValue="long?" Id="project-team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText" @bind-Value="_blank.TeamId"/>
+                <EnumField TEnum="ProjectKind" Id="project-kind" Label="@Localizer["ProjectKind"]" @bind-Value="_blank.Kind"/>
+                <VisibilityFields Kind="project" Label="@Localizer["ProjectVisibility"]" TeamHint="@Localizer["SharedWithTeam"]" Form="_blank" People="_people"/>
+            }
+        </ChildContent>
+    </FormDialog>
+}
+
+@code {
+    private readonly NewProjectForm _blank = new();
+    private readonly ProjectFromTemplateForm _fromTemplate = new();
+    private IReadOnlyList<ProjectTemplateSummary> _templates = [];
+    private IReadOnlyList<PersonSummary> _people = [];
+    private IReadOnlyList<PersonSummary> _owners = [];
+    private TeamList? _teams;
+    private long? _templateId;
+    private long _createdId;
+    private ProjectFromTemplate? _made;
+
+    /// <summary>The dialog's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words on the dialog's button and heading.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>The id of the one project template the dialog uses; null to offer an empty project and every template the person may use.</summary>
+    [Parameter]
+    public long? TemplateId { get; set; }
+
+    /// <summary>Runs, in place of opening the project, once one is made without everything its template names.</summary>
+    [Parameter]
+    public EventCallback<ProjectFromTemplate> OnMadeInPart { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    private object Model => Picked is null ? _blank : _fromTemplate;
+
+    /// <summary>The template the project starts from; null for an empty project.</summary>
+    private ProjectTemplateSummary? Picked => Usable.FirstOrDefault(template => template.Id == _templateId);
+
+    /// <summary>The templates to offer, none to a person who works on no team's projects.</summary>
+    private IReadOnlyList<ProjectTemplateSummary> Usable => WorkedTeams.Count > 1 ? _templates : [];
+
+    /// <summary>An empty project, then every template.</summary>
+    private IReadOnlyList<long?> Starts => [null, .. Usable.Select(template => (long?)template.Id)];
+
+    /// <summary>No team yet, then every team in the workspace.</summary>
+    private IReadOnlyList<long?> Teams => [null, .. _teams?.Teams.Select(team => (long?)team.Id) ?? []];
+
+    /// <summary>No team yet, then every team whose projects the person works on.</summary>
+    private IReadOnlyList<long?> WorkedTeams => [null, .. _teams?.Teams.Where(team => team.Rights.Has(TeamRight.WorkOnProjects)).Select(team => (long?)team.Id) ?? []];
+
+    /// <summary>No owner yet, then everyone who may be it.</summary>
+    private IReadOnlyList<long?> Owners => [null, .. _owners.Select(person => (long?)person.Id)];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _teams = await TeamService.GetTeamsAsync(CancellationToken.None);
+        await ReadTemplatesAsync();
+        if (TemplateId is not null)
+            await StartFromAsync(TemplateId);
+        else
+            _people = await TeamService.GetPeopleAsync(CancellationToken.None);
+
+        await OrganisationCalendar.ReadAsync(CancellationToken.None);
+    }
+
+    private async Task ReadTemplatesAsync() => _templates = await Templates.GetTemplatesAsync(CancellationToken.None);
+
+    /// <summary>Starts the project from another template, or from none, keeping the name and team typed so far.</summary>
+    private async Task StartFromAsync(long? templateId)
+    {
+        (string name, long? teamId) = Picked is null ? (_blank.Name, _blank.TeamId) : (_fromTemplate.Name, _fromTemplate.TeamId);
+        _templateId = templateId;
+        if (Picked is not { } template)
+        {
+            (_blank.Name, _blank.TeamId) = (name, teamId);
+            return;
+        }
+
+        _fromTemplate.TemplateId = template.Id;
+        _fromTemplate.Name = name;
+        _fromTemplate.TeamId = teamId is not null && WorkedTeams.Contains(teamId) ? teamId : WorkedTeams.FirstOrDefault(id => id == template.TeamId);
+        if (template.Kind != ProjectKind.Delivery)
+            (_fromTemplate.StartDate, _fromTemplate.TargetFinish) = (null, null);
+
+        await ReadOwnersAsync();
+    }
+
+    /// <summary>Reads who may own a project of the picked team, keeping the owner picked when they may, else picking the person where they may.</summary>
+    private async Task ReadOwnersAsync()
+    {
+        long? teamId = _fromTemplate.TeamId;
+        IReadOnlyList<PersonSummary> owners = teamId is { } id ? await Templates.GetOwnerCandidatesAsync(id, CancellationToken.None) : [];
+        if (teamId != _fromTemplate.TeamId)
+            return;
+
+        _owners = owners;
+        if (!Owners.Contains(_fromTemplate.OwnerId) || _fromTemplate.OwnerId is null)
+            _fromTemplate.OwnerId = Owners.FirstOrDefault(ownerId => ownerId == Me?.Id);
+    }
+
+    private async Task CreateAsync(object form)
+    {
+        if (form is ProjectFromTemplateForm fromTemplate)
+        {
+            _made = await Templates.CreateProjectAsync(fromTemplate, CancellationToken.None);
+            _createdId = _made.ProjectId;
+            return;
+        }
+
+        if (_blank.Visibility == ItemVisibility.Public)
+            _blank.MemberIds = [];
+
+        _made = null;
+        _createdId = await Projects.CreateProjectAsync(_blank, CancellationToken.None);
+    }
+
+    private async Task OpenAsync()
+    {
+        if (_made is { IsWhole: false } made)
+        {
+            _fromTemplate.Name = string.Empty;
+            await OnMadeInPart.InvokeAsync(made);
+            return;
+        }
+
+        Navigation.NavigateTo(ProjectPage.RouteOf(_createdId));
+    }
+
+    private string StartText(long? templateId) => _templates.FirstOrDefault(template => template.Id == templateId) is { } found
+        ? Localizer.OptionText(new OptionWords("TemplateOfTeam", found.Name), found.TeamName)
+        : Localizer["BlankProject"];
+
+    private string TeamText(long? teamId) => _teams?.Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["ChooseTeam"];
+
+    private string OwnerText(long? personId) => Localizer.PersonChoice(new PersonAmong(_owners, personId), "ChoosePerson");
+}

@@ -1,0 +1,82 @@
+@using Hasana.Application.Portfolios
+@using Hasana.Application.ProjectTemplates
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Projects
+@using Hasana.Domain.Visibility
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Heading="@Localizer["Description"]">
+    <RichTextView Html="@Template.DescriptionHtml" EmptyText="@Localizer["NoDescription"]" id="template-description-text" class="rich-text"/>
+</PageSection>
+<PageSection Heading="@Localizer["TemplateSections"]">
+    <ItemList TItem="TemplateSectionAnswer" Id="template-section-list" Items="Template.Sections" IsPlain="true" EmptyText="@Localizer["NoTemplateSections"]">
+        <ItemTemplate Context="section"><UserText Text="@section.Name"/></ItemTemplate>
+    </ItemList>
+</PageSection>
+<PageSection Heading="@Localizer["CustomFields"]">
+    <ItemList TItem="TemplateFieldForm" Id="template-field-list" Items="Template.Fields" IsPlain="true" EmptyText="@Localizer["NoTemplateFields"]">
+        <ItemTemplate Context="field">
+            <span class="list-col-grow flex min-w-0 flex-wrap items-baseline gap-x-2">
+                <UserText Text="@field.Name"/>
+                <span class="text-muted text-sm">@Localizer.Name(field.Kind)</span>
+                @if (field.OptionNames.Count > 0)
+                {
+                    <span class="text-muted text-sm"><UserTextList Texts="field.OptionNames"/></span>
+                }
+            </span>
+        </ItemTemplate>
+    </ItemList>
+</PageSection>
+<PageSection Heading="@Localizer["Tags"]">
+    @if (Template.Tags.Count == 0)
+    {
+        <EmptyLine Text="@Localizer["NoTemplateTags"]"/>
+    }
+    else
+    {
+        <div id="template-tag-list" class="flex flex-wrap gap-2">
+            @foreach (TagSummary tag in Template.Tags)
+            {
+                <TagChip @key="tag.Id" Name="@tag.Name" Colour="tag.Colour"/>
+            }
+        </div>
+    }
+</PageSection>
+<PageSection Heading="@Localizer["Views"]">
+    <ItemList TItem="TemplateViewForm" Id="template-view-list" Items="Template.Views" IsPlain="true" EmptyText="@Localizer["NoTemplateViews"]">
+        <ItemTemplate Context="view"><TemplateViewLine View="view"/></ItemTemplate>
+    </ItemList>
+</PageSection>
+<PageSection Heading="@Localizer["TemplateSettings"]">
+    <p id="template-project-visibility-text">@Localizer["SettingValue", Localizer["NewProjectVisibility"], Localizer.Name(Template.ProjectVisibility)]</p>
+    <p>@Localizer["SettingValue", Localizer["ShiftMode"], Localizer.Name(Template.ShiftMode)]</p>
+    @if (Template.Kind == ProjectKind.Delivery)
+    {
+        <p id="template-cadence-text">@Localizer["SettingValue", Localizer["StatusCadence"], Localizer.Name(Template.StatusCadence)]</p>
+    }
+</PageSection>
+@if (Template.ProjectVisibility == ItemVisibility.Private || Template.Members.Count > 0)
+{
+    <PageSection Heading="@Localizer["ProjectMembers"]">
+        <ItemList TItem="TemplateMemberSummary" Id="template-member-list" Items="Template.Members" IsPlain="true" EmptyText="@Localizer["NoTemplateMembers"]">
+            <ItemTemplate Context="member"><UserText Text="@member.Name"/></ItemTemplate>
+        </ItemList>
+        <DeactivatedMembers Members="Template.Members"/>
+    </PageSection>
+}
+<PageSection Heading="@Localizer["PortfoliosToJoin"]">
+    @if (Template.Portfolios.Count > 0 || Template.PrivatePortfolioCount == 0)
+    {
+        <ItemList TItem="PortfolioSummary" Id="template-portfolio-list" Items="Template.Portfolios" IsPlain="true" EmptyText="@Localizer["NoTemplatePortfolios"]">
+            <ItemTemplate Context="portfolio"><UserText Text="@portfolio.Name"/></ItemTemplate>
+        </ItemList>
+    }
+    <PrivatePortfolioCount Id="private-portfolio-count" Count="Template.PrivatePortfolioCount"/>
+</PageSection>
+
+@code {
+    /// <summary>The project template whose contents a person who may not change it reads.</summary>
+    [Parameter, EditorRequired]
+    public ProjectTemplateDetail Template { get; set; } = null!;
+}

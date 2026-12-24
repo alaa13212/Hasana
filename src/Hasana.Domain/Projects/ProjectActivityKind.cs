@@ -80,4 +80,16 @@ public enum ProjectActivityKind
 
     /// <summary>A Milestone was reached by completing it, with its name and id.</summary>
     MilestoneReached,
+
+    /// <summary>A Form was made, with its name.</summary>
+    FormMade,
+
+    /// <summary>A Form's texts or questions changed, with its name.</summary>
+    FormChanged,
+
+    /// <summary>A Form was opened, with its name.</summary>
+    FormOpened,
+
+    /// <summary>A Form was closed, with its name.</summary>
+    FormClosed,
 }

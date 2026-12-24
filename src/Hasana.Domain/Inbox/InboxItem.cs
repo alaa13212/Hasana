@@ -3,6 +3,7 @@ using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
@@ -30,11 +31,10 @@ public sealed class InboxItem
 
     public NoticeKind Kind { get; set; }
 
-    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for a passed triage target the task's requester or first recipient, for an infected file whoever uploaded it, for an ended crawl or a mapping that awaits sign-off whoever started it, for a row sent back the signer, or for a reminder of a date the round's Author.</summary>
-    public long ActorId { get; set; }
+    /// <summary>The id of the person whose change produced the notice, for a departure the one who left, for an infected file whoever uploaded it, for an ended crawl or a mapping that awaits sign-off whoever started it, or for a row sent back the signer; null when no person did, as for a date that passed.</summary>
+    public long? ActorId { get; set; }
 
-    /// <summary>Whether the actor's agent made the change for them.</summary>
-    public bool IsByAgent { get; set; }
+    public ActorKind ActorKind { get; set; }
 
     /// <summary>The task the notice is about; null for a notice about a new connection, a departure or a crawl.</summary>
     public long? TaskId { get; set; }
@@ -66,6 +66,9 @@ public sealed class InboxItem
     /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>
     public long? PortfolioId { get; set; }
 
+    /// <summary>The id of the goal the recipient was named owner of or whose description mentions the recipient; null for any other kind.</summary>
+    public long? GoalId { get; set; }
+
     /// <summary>The id of the Access request the item is about; null for any other kind.</summary>
     public long? AccessRequestId { get; set; }
 
@@ -82,7 +85,7 @@ public sealed class InboxItem
 
     public Person Recipient { get; set; } = null!;
 
-    public Person Actor { get; set; } = null!;
+    public Person? Actor { get; set; }
 
     public TaskItem? Task { get; set; }
 
@@ -99,6 +102,10 @@ public sealed class InboxItem
     /// <summary>The portfolio the notice is about, whose deletion takes the item with it.</summary>
     [DeleteBehavior(DeleteBehavior.Cascade)]
     public Portfolio? Portfolio { get; set; }
+
+    /// <summary>The goal the notice is about, whose deletion takes the item with it.</summary>
+    [DeleteBehavior(DeleteBehavior.Cascade)]
+    public Goal? Goal { get; set; }
 
     /// <summary>The Access request the notice is about, whose deletion takes the item with it.</summary>
     [DeleteBehavior(DeleteBehavior.Cascade)]

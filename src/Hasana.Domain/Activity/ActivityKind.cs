@@ -212,4 +212,7 @@ public enum ActivityKind
 
     /// <summary>The Milestone's plain date was set, moved or cleared, from and to ISO dates.</summary>
     MilestoneDateChanged,
+
+    /// <summary>The task was made through a Form, with the Form's name as the to value and its id as the target id.</summary>
+    CreatedThroughForm,
 }

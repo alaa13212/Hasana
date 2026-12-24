@@ -1,0 +1,59 @@
+@using Hasana.Application.ProjectTemplates
+@using Hasana.Application.Refusals
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Names
+@using Hasana.Domain.Tasks
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="template-tags-section" Heading="@Localizer["Tags"]">
+    <Actions>
+        <FormDialog Id="new-template-tag" Title="@Localizer["NewTag"]" SubmitText="@Localizer["AddTag"]" Model="_new" Send="AddAsync" OnAccepted="() => _new = new NewTemplateTagForm()">
+            <TextField Id="new-template-tag-name" Label="@Localizer["TagNameLabel"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_new.Name"/>
+        </FormDialog>
+    </Actions>
+    <ChildContent>
+        @if (Tags.Count == 0)
+        {
+            <EmptyLine Text="@Localizer["NoTemplateTags"]"/>
+        }
+        else
+        {
+            <div id="template-tags" class="flex flex-wrap gap-2">
+                @foreach (TemplateTagAnswer tag in Tags)
+                {
+                    <TagChip @key="tag" Name="@tag.Name" Colour="ColourOf(tag)">
+                        <ActionButton Class="btn-ghost btn-xs btn-circle" Icon="IconName.Close" Text="@Localizer["Remove"]" AriaLabel="@Localizer["RemoveMember", tag.Name.Isolated()]"
+                                      OnClick="() => TagsChanged.InvokeAsync(Tags.Where(other => other != tag).ToList())"/>
+                    </TagChip>
+                }
+            </div>
+        }
+    </ChildContent>
+</PageSection>
+
+@code {
+    private NewTemplateTagForm _new = new();
+
+    /// <summary>The template's tags as the person leaves them.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TemplateTagAnswer> Tags { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<IReadOnlyList<TemplateTagAnswer>> TagsChanged { get; set; }
+
+    /// <summary>The tags the template has, with their colours.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TagSummary> Saved { get; set; } = [];
+
+    private TagColour ColourOf(TemplateTagAnswer tag) => Saved.FirstOrDefault(saved => saved.Id == tag.Id)?.Colour ?? default;
+
+    private Task AddAsync(NewTemplateTagForm form)
+    {
+        string name = form.Name.Trim();
+        if (Tags.Any(tag => string.Equals(tag.Name, name, StringComparison.OrdinalIgnoreCase)))
+            throw new RefusedException(Refusal.DuplicateTagName);
+
+        return TagsChanged.InvokeAsync([.. Tags, new TemplateTagAnswer(null, name)]);
+    }
+}

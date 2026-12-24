@@ -19,7 +19,7 @@ public sealed class StatusUpdateComment : DeletableBase, IWrittenComment, IWorkR
     /// <summary>Whether the author's agent wrote the comment for them.</summary>
     public bool IsByAgent { get; set; }
 
-    /// <summary>The comment as Markdown, kept as written but for the names in its mentions.</summary>
+    /// <summary>The comment as Markdown, kept as written but for the names in its mentions, the boxes of its checklists and unknown picture sizes.</summary>
     [StringLength(Comment.MAX_BODY_LENGTH)] public string Body { get; private set; } = string.Empty;
 
     public DateTimeOffset CreatedAt { get; set; }
@@ -27,6 +27,12 @@ public sealed class StatusUpdateComment : DeletableBase, IWrittenComment, IWorkR
     public StatusUpdate StatusUpdate { get; set; } = null!;
 
     public Person Author { get; set; } = null!;
+
+    long? IWrittenComment.AuthorId => AuthorId;
+
+    ActorKind IWrittenComment.AuthorKind => IsByAgent ? ActorKind.Agent : ActorKind.Person;
+
+    Person IWrittenComment.Author => Author;
 
     public void Write(StoredText body) => Body = body.Value;
 }

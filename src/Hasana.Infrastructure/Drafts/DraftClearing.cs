@@ -1,23 +1,24 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.Drafts;
 using Hasana.Application.Jobs;
-using Hasana.Application.SignIn;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Drafts;
+using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Drafts;
 
-internal sealed class DraftClearing(HasanaDbContext db, IJobQueue jobs, ICurrentSession session) : IDraftClearing
+internal sealed class DraftClearing(HasanaDbContext db, IJobQueue jobs, IChangeActor actor) : IDraftClearing
 {
     public async Task ClearAsync(long taskId, DraftKind kind, CancellationToken cancellationToken)
     {
-        if (session.IsAgent)
+        if (actor.Kind != ActorKind.Person)
             return;
 
-        long me = session.RequirePersonId();
+        long me = actor.RequirePersonId();
         Draft? draft = await db.Drafts.Of(me, new DraftQuery { TaskId = taskId, Kind = kind }).SingleOrDefaultAsync(cancellationToken);
         if (draft is not null)
             await RemoveAsync(draft, cancellationToken);

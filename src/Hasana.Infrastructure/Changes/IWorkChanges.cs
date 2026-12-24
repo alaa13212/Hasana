@@ -36,7 +36,7 @@ internal interface IWorkChanges
     Task ChangeProjectsAsync(long[] projectIds, Func<Task> decide, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Changes a project's own columns or what hangs off it but none of its tasks, holding only the project. The decision reads the project and,
+    ///     Changes a project's own columns or what hangs off it, a new task included but none of the tasks it has, holding only the project. The decision reads the project and,
     ///     when a person makes it, checks the caller's rights.
     /// </summary>
     Task ChangeOnProjectAsync(long projectId, Func<Task> decide, CancellationToken cancellationToken);

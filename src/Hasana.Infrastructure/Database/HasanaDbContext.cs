@@ -5,7 +5,9 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Capacity;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
+using Hasana.Domain.Forms;
 using Hasana.Domain.GitHub;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Invites;
@@ -16,6 +18,7 @@ using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
+using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.SavedSearches;
 using Hasana.Domain.SignIn;
@@ -103,6 +106,24 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
 
+    public DbSet<ProjectTemplate> ProjectTemplates => Set<ProjectTemplate>();
+
+    public DbSet<ProjectTemplateSection> ProjectTemplateSections => Set<ProjectTemplateSection>();
+
+    public DbSet<ProjectTemplateField> ProjectTemplateFields => Set<ProjectTemplateField>();
+
+    public DbSet<ProjectTemplateTag> ProjectTemplateTags => Set<ProjectTemplateTag>();
+
+    public DbSet<ProjectTemplateMember> ProjectTemplateMembers => Set<ProjectTemplateMember>();
+
+    public DbSet<ProjectTemplatePortfolio> ProjectTemplatePortfolios => Set<ProjectTemplatePortfolio>();
+
+    public DbSet<Goal> Goals => Set<Goal>();
+
+    public DbSet<GoalActivity> GoalActivities => Set<GoalActivity>();
+
+    public DbSet<GoalDescriptionRevision> GoalDescriptionRevisions => Set<GoalDescriptionRevision>();
+
     public DbSet<Portfolio> Portfolios => Set<Portfolio>();
 
     public DbSet<PortfolioMember> PortfolioMembers => Set<PortfolioMember>();
@@ -135,6 +156,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectDescriptionRevision> ProjectDescriptionRevisions => Set<ProjectDescriptionRevision>();
 
+    public DbSet<Form> Forms => Set<Form>();
+
+    public DbSet<FormQuestion> FormQuestions => Set<FormQuestion>();
+
+    public DbSet<FormMadeTask> FormMadeTasks => Set<FormMadeTask>();
+
     public DbSet<SavedView> SavedViews => Set<SavedView>();
 
     public DbSet<Section> Sections => Set<Section>();
@@ -144,6 +171,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<MyTaskPlace> MyTaskPlaces => Set<MyTaskPlace>();
 
     public DbSet<MyTaskSection> MyTaskSections => Set<MyTaskSection>();
+
+    public DbSet<MyTaskFold> MyTaskFolds => Set<MyTaskFold>();
 
     public DbSet<SavedSearch> SavedSearches => Set<SavedSearch>();
 
@@ -222,6 +251,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<ReviewVerdict> ReviewVerdicts => Set<ReviewVerdict>();
 
     public DbSet<DecisionRequest> DecisionRequests => Set<DecisionRequest>();
+
+    public DbSet<RoundAsk> RoundAsks => Set<RoundAsk>();
 
     public DbSet<DecisionRound> DecisionRounds => Set<DecisionRound>();
 

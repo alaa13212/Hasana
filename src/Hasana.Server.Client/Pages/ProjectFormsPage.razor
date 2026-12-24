@@ -1,0 +1,98 @@
+@attribute [Route(ProjectFormsPage.ROUTE)]
+@inherits ActingComponentBase
+@using Hasana.Application.Forms
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Projects
+@using Hasana.Domain.Names
+@using Hasana.Server.Client.Extensions
+@inject IFormService FormService
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+@if (IsMissing)
+{
+    <PageHeading Text="@Localizer["ProjectNotFound"]"/>
+}
+else if (_forms is not { } forms)
+{
+    <Loading HasHeading="true"/>
+}
+else
+{
+    <div class="update-page">
+        <PageHeading Text="@Localizer["Forms"]" Crumbs="Crumbs(forms.Project)">
+            <Facts>
+                <p id="forms-send-to">@Localizer.WithUserText("FormsSendTo", forms.Project.TeamName)</p>
+            </Facts>
+        </PageHeading>
+
+        <RefusalAlert Refusal="Refusal"/>
+
+        @if (forms is { CanChange: true, Project.IsTakingAnswers: false })
+        {
+            <div id="forms-take-nothing" role="status" class="alert alert-soft">@Localizer["FormsTakeNothing"]</div>
+        }
+
+        @if (forms.CanChange)
+        {
+            <div class="view-toolbar">
+                <FormDialog Id="create-form" Title="@Localizer["CreateForm"]" Model="_newForm" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnAccepted="OpenCreated">
+                    <TextField Id="new-form-name" Label="@Localizer["FormName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newForm.Name"/>
+                </FormDialog>
+            </div>
+        }
+
+        <ItemList TItem="FormSummary" Id="forms" Label="@Localizer["Forms"]" Items="forms.Forms" ItemKey="form => form.Id" ItemClass="@(_ => "row-linked")"
+                  EmptyText="@Localizer[forms.CanChange ? "NoForms" : "NoOpenForms"]">
+            <ItemTemplate Context="form">
+                <FormRow Form="form" ProjectId="ProjectId" CanChange="forms.CanChange" OnToggled="isOpen => SetOpenAsync(form.Id, isOpen)"/>
+            </ItemTemplate>
+        </ItemList>
+    </div>
+}
+
+@code {
+    /// <summary>Where a project's Forms are listed.</summary>
+    public const string ROUTE = "/projects/{ProjectId:long}/" + ProjectLink.FORMS_SEGMENT;
+
+    private ProjectForms? _forms;
+    private NewFormForm _newForm = new();
+    private long _createdId;
+    private long _shownProjectId;
+
+    /// <summary>The id of the project whose Forms the page lists.</summary>
+    [Parameter]
+    public long ProjectId { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching =>
+        IsMissing ? [LiveItem.ProjectList]
+        : _forms is not null ? [new(LiveItemKind.Project, ProjectId)]
+        : [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_shownProjectId != ProjectId)
+        {
+            _shownProjectId = ProjectId;
+            _forms = null;
+            _newForm = new NewFormForm { ProjectId = ProjectId };
+        }
+
+        await base.OnParametersSetAsync();
+        await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _forms = await FormService.GetFormsAsync(ProjectId, cancellationToken);
+
+    private IReadOnlyList<Crumb> Crumbs(FormProject project) =>
+    [
+        new(ProjectsPage.ROUTE, Localizer["Projects"], IsTyped: false),
+        new(ProjectLink.PathOf(project.Id), project.Name, IsTyped: true),
+    ];
+
+    private async Task CreateAsync(NewFormForm form) => _createdId = await FormService.CreateFormAsync(form, CancellationToken.None);
+
+    private void OpenCreated() => Navigation.NavigateTo(ProjectLink.FormPathOf(ProjectId, _createdId));
+
+    private Task SetOpenAsync(long formId, bool isOpen) => ActAsync(() => FormService.SetOpenAsync(new FormOpenForm { FormId = formId, IsOpen = isOpen }, CancellationToken.None));
+}

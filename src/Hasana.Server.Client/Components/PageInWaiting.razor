@@ -1,0 +1,18 @@
+@using Hasana.Application.Refusals
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Refusal is { } refusal)
+{
+    <PageHeading Text="@Localizer.Name(refusal)"/>
+}
+else
+{
+    <Loading HasHeading="true"/>
+}
+
+@code {
+    /// <summary>What reading the page's data was refused for; null while it is read.</summary>
+    [Parameter, EditorRequired]
+    public Refusal? Refusal { get; set; }
+}

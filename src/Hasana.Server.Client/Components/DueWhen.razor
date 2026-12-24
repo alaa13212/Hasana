@@ -3,7 +3,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<span class="@($"due-when text-sm {Tone}")" title="@Day.ToShortDate()">@Localizer.WithUserText(IsRequested ? "NeedsItBy" : "DueWhen", When)</span>
+<span class="@($"due-when text-sm {Tone}")" title="@Localizer.ShortDate(Day, Calendar)">@Localizer.WithUserText(IsRequested ? "NeedsItBy" : "DueWhen", When)</span>
 
 @code {
     /// <summary>The day it is wanted by.</summary>
@@ -19,7 +19,7 @@
     public bool IsRequested { get; set; }
 
     /// <summary>The day in words that read on from the ones before them, such as "tomorrow", or its date when it is far off or a Requester's.</summary>
-    private string When => (Calendar?.Today is { } today && !IsRequested ? Localizer.NearDay(Day, today) : null)?.ToLower(CultureInfo.CurrentCulture) ?? Day.ToShortDate();
+    private string When => (Calendar?.Today is { } today && !IsRequested ? Localizer.NearDay(Day, today) : null)?.ToLower(CultureInfo.CurrentCulture) ?? Localizer.ShortDate(Day, Calendar);
 
     private string Tone => Calendar?.Today is not { } today ? "text-muted"
         : Day < today && !IsRequested ? "text-error"

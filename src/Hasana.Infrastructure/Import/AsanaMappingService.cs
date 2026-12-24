@@ -37,7 +37,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         {
             await db.RequireOpenImportAsync(cancellationToken);
             ProjectMapping row = await FindAsync(choice.ProjectId, cancellationToken);
-            await RequireTeamAsync(teamId, cancellationToken);
+            await db.RequireTeamAsync(teamId, cancellationToken);
             if (row.TeamId == teamId)
                 return;
 
@@ -58,7 +58,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
             await db.RefuseWhileLoadingAsync(cancellationToken);
             AsanaPortfolio portfolio = await db.AsanaPortfolios.SingleOrDefaultAsync(row => row.Id == choice.PortfolioId && !row.IsArchived, cancellationToken)
                                        ?? throw new RefusedException(Refusal.UnknownPortfolio);
-            await RequireTeamAsync(teamId, cancellationToken);
+            await db.RequireTeamAsync(teamId, cancellationToken);
             portfolio.TeamId = teamId;
             await db.SaveChangesAsync(cancellationToken);
         });
@@ -158,12 +158,6 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         long personId = session.RequirePersonId();
         return await db.People.AsNoTracking().SingleOrDefaultAsync(person => person.Id == personId && person.DeactivatedAt == null, cancellationToken)
                ?? throw new RefusedException(Refusal.NotWorkspaceAdmin);
-    }
-
-    private async Task RequireTeamAsync(long teamId, CancellationToken cancellationToken)
-    {
-        if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
-            throw new RefusedException(Refusal.UnknownTeam);
     }
 
     private async Task<ProjectMapping> FindAsync(long projectId, CancellationToken cancellationToken) =>

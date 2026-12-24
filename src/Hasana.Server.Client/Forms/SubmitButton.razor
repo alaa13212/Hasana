@@ -1,0 +1,23 @@
+<button id="@Id" type="submit" form="@FormId" class="btn @Class" disabled="@IsSending">@Text</button>
+
+@code {
+    /// <summary>The button's element id; null for none.</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>The id of the form a button outside it submits; null for the form the button stands in.</summary>
+    [Parameter]
+    public string? FormId { get; set; }
+
+    /// <summary>The words on the button.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>The daisyUI button classes beside <c>btn</c>.</summary>
+    [Parameter]
+    public string Class { get; set; } = "btn-primary";
+
+    /// <summary>Whether the form is being sent, when the button is off.</summary>
+    [Parameter]
+    public bool IsSending { get; set; }
+}

@@ -1,0 +1,59 @@
+@using Hasana.Application.ProjectTemplates
+@using Hasana.Domain.Names
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
+@inject IProjectTemplateService Templates
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+@if (CanMake || _templates is { Count: > 0 })
+{
+    <PageSection Heading="@Localizer["ProjectTemplates"]" Class="is-tabled">
+        <Actions>
+            @if (CanMake)
+            {
+                <FormDialog Id="new-template" Title="@Localizer["NewTemplate"]" SubmitText="@Localizer["CreateTemplate"]" Model="_new" Send="CreateAsync" OnAccepted="OpenCreated">
+                    <TextField Id="new-template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_new.Name"/>
+                    <EnumField TEnum="ProjectKind" Id="new-template-kind" Label="@Localizer["ProjectKind"]" @bind-Value="_new.Kind"/>
+                    <TemplateVisibilityField Id="new-template-visibility" @bind-Value="_new.Visibility"/>
+                </FormDialog>
+            }
+        </Actions>
+        <ChildContent>
+            <ItemTable TItem="ProjectTemplateSummary" Id="team-templates" Class="side-table is-headless" Columns="[]" Items="_templates" ItemKey="template => template.Id"
+                       EmptyText="@Localizer["NoTeamTemplates"]">
+                <ItemTemplate Context="template">
+                    <span class="item-name">
+                        <a class="row-link font-medium" href="@ProjectTemplateLink.PathOf(template.Id)" title="@template.Name"><UserText Text="@template.Name"/></a>
+                        <VisibilityBadge Visibility="template.Visibility" Class="badge-sm"/>
+                    </span>
+                    <span class="item-cell">@Localizer.Name(template.Kind)</span>
+                </ItemTemplate>
+            </ItemTable>
+        </ChildContent>
+    </PageSection>
+}
+
+@code {
+    private readonly NewProjectTemplateForm _new = new();
+    private IReadOnlyList<ProjectTemplateSummary>? _templates;
+    private long _createdId;
+
+    /// <summary>The id of the team whose templates are listed; one team for the component's life.</summary>
+    [Parameter, EditorRequired]
+    public long TeamId { get; set; }
+
+    /// <summary>Whether the person works on the team's projects, and so makes templates for it.</summary>
+    [Parameter]
+    public bool CanMake { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _new.TeamId = TeamId;
+        _templates = await Templates.GetTeamTemplatesAsync(TeamId, CancellationToken.None);
+    }
+
+    private async Task CreateAsync(NewProjectTemplateForm form) => _createdId = await Templates.CreateTemplateAsync(form, CancellationToken.None);
+
+    private void OpenCreated() => Navigation.NavigateTo(ProjectTemplateLink.PathOf(_createdId));
+}

@@ -2,7 +2,6 @@ using System.Text;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Localisation;
 using Markdig.Extensions.Tables;
-using Markdig.Extensions.TaskLists;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -84,7 +83,7 @@ internal static class DocumentDirections
 
     private static void Mark(MarkdownObject part, TextDirection direction) => part.GetAttributes().AddProperty(DIRECTION_ATTRIBUTE, direction.ToHtmlDirection());
 
-    /// <summary>Isolates the text of a list item, without its check box and the space after it, in <paramref name="direction" />.</summary>
+    /// <summary>Isolates the text of a list item in <paramref name="direction" />.</summary>
     private static void IsolateItem(ContainerInline line, TextDirection direction)
     {
         IsolatedInline isolated = new(direction);
@@ -93,13 +92,7 @@ internal static class DocumentDirections
             part.Remove();
 
         foreach (Inline part in parts)
-            (part is TaskList ? line : isolated).AppendChild(part);
-
-        if (line.LastChild is TaskList && isolated.FirstChild is LiteralInline start)
-        {
-            start.Content.TrimStart();
-            line.AppendChild(new LiteralInline(" "));
-        }
+            isolated.AppendChild(part);
 
         line.AppendChild(isolated);
     }

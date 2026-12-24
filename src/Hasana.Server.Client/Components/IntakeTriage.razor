@@ -71,7 +71,7 @@
                     <span class="item-cell">
                         @if (row.RequestedDate is { } requested)
                         {
-                            <span class="intake-requested" title="@Localizer["NeedsItBy", requested.ToShortDate()]"><span class="cell-words">@Localizer["NeedsItByWords"]&nbsp;</span>@Localizer.ShortDate(requested, Calendar)</span>
+                            <span class="intake-requested" title="@Localizer["NeedsItBy", Localizer.ShortDate(requested, Calendar)]"><span class="cell-words">@Localizer["NeedsItByWords"]&nbsp;</span>@Localizer.ShortDate(requested, Calendar)</span>
                         }
                     </span>
                     <span class="item-cell">

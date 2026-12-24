@@ -1,0 +1,51 @@
+@typeparam TItem where TItem : INamed
+@using Hasana.Domain
+@using Hasana.Domain.Extensions
+@inherits PickedFieldBase
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="picked-field">
+    <OptionPicker TValue="long?" @key="Value.Count" Id="@Id" Label="@Label" Items="Candidates" ItemText="ItemText" ValueChanged="AddAsync" IsFocused="IsFocused" Class="w-full"/>
+    @if (Value.Count > 0)
+    {
+        <ul id="@($"{Id}-picked")" class="picked-chips">
+            @foreach (TItem item in Items.Where(item => Value.Contains(item.Id)))
+            {
+                <li @key="item.Id" class="picked-chip">
+                    @ItemIcon?.Invoke(item)
+                    <UserText Text="@item.Name"/>
+                    @if (Locked.Contains(item.Id))
+                    {
+                        <span class="badge badge-ghost badge-sm">@LockedText</span>
+                    }
+                    else
+                    {
+                        <ActionButton Id="@($"{Id}-remove-{item.Id}")" Class="btn-ghost btn-xs btn-circle" Text="@Localizer["Remove"]" AriaLabel="@Localizer["RemoveMember", item.Name.Isolated()]"
+                                      OnClick="() => ValueChanged.InvokeAsync(Value.Where(id => id != item.Id).ToList())">
+                            <Icon Name="IconName.Close" Class="size-3"/>
+                        </ActionButton>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    /// <summary>Everything that can be picked, in the order it is listed.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TItem> Items { get; set; } = [];
+
+    /// <summary>The words of the option for the item with an id; for null, those that ask to pick one.</summary>
+    [Parameter, EditorRequired]
+    public Func<long?, string> ItemText { get; set; } = null!;
+
+    /// <summary>What stands before the name of a picked item; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment<TItem>? ItemIcon { get; set; }
+
+    /// <summary>None, then everything not picked yet.</summary>
+    private IReadOnlyList<long?> Candidates => [null, .. Items.Where(item => !Value.Contains(item.Id)).Select(item => (long?)item.Id)];
+
+    private Task AddAsync(long? itemId) => itemId is { } id ? ValueChanged.InvokeAsync([.. Value, id]) : Task.CompletedTask;
+}

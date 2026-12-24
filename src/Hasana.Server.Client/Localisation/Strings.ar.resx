@@ -283,10 +283,10 @@
     <value>لا توجد دعوات منتظرة.</value>
   </data>
   <data name="InviteExpiresOn" xml:space="preserve">
-    <value>تنتهي في {0:d}</value>
+    <value>تنتهي في {0}</value>
   </data>
   <data name="InviteExpiredOn" xml:space="preserve">
-    <value>انتهت في {0:d}</value>
+    <value>انتهت في {0}</value>
   </data>
   <data name="Resend" xml:space="preserve">
     <value>إعادة الإرسال</value>
@@ -2827,7 +2827,7 @@
     <value>يُمحى {0} وما يتبعه نهائيًا. لا يمكن التراجع عن ذلك.</value>
   </data>
   <data name="DeletedOnBy" xml:space="preserve">
-    <value>حُذف في {0:d} بواسطة {1}، ويُمحى في {2:d}</value>
+    <value>حُذف في {0} بواسطة {1}، ويُمحى في {2}</value>
   </data>
   <data name="DeletedIn" xml:space="preserve">
     <value>في {0}</value>
@@ -3453,6 +3453,39 @@
   <data name="ScanStateUnscannable" xml:space="preserve">
     <value>تعذّر فحصه</value>
   </data>
+  <data name="FilePlace" xml:space="preserve">
+    <value>{0} من {1}</value>
+  </data>
+  <data name="NextFile" xml:space="preserve">
+    <value>الملف التالي</value>
+  </data>
+  <data name="PreviousFile" xml:space="preserve">
+    <value>الملف السابق</value>
+  </data>
+  <data name="CopyFileLink" xml:space="preserve">
+    <value>نسخ رابط هذا الملف</value>
+  </data>
+  <data name="OpenInNewTab" xml:space="preserve">
+    <value>فتح في علامة تبويب جديدة</value>
+  </data>
+  <data name="ShowAnyway" xml:space="preserve">
+    <value>عرض على أي حال</value>
+  </data>
+  <data name="LargePicture" xml:space="preserve">
+    <value>حجم هذه الصورة {0}، وقد يستغرق عرضها بعض الوقت.</value>
+  </data>
+  <data name="FileGone" xml:space="preserve">
+    <value>لم يعد هذا الملف متاحًا.</value>
+  </data>
+  <data name="PictureNotShown" xml:space="preserve">
+    <value>تعذّر على متصفحك عرض هذه الصورة. نزّلها لتراها.</value>
+  </data>
+  <data name="FileNotPlayed" xml:space="preserve">
+    <value>تعذّر على متصفحك تشغيل هذا الملف. نزّله لتشغّله.</value>
+  </data>
+  <data name="FileNotReached" xml:space="preserve">
+    <value>تعذّر تحميل هذا الملف. أغلقه وحاول مرة أخرى.</value>
+  </data>
   <data name="RefusalInvalidBrandColour" xml:space="preserve">
     <value>اكتب اللون على صورة # تتبعها ستة أرقام، مثل ‎#1f6feb.</value>
   </data>
@@ -3547,7 +3580,7 @@
     <value>رمز وصول شخصي من لوحة مطوّري Asana. يُحفظ مشفّرًا.</value>
   </data>
   <data name="AsanaTokenSaved" xml:space="preserve">
-    <value>حفظ {1} الرمز المنتهي بـ {0} في {2:g}.</value>
+    <value>حفظ {1} الرمز المنتهي بـ {0} في {2}.</value>
   </data>
   <data name="AsanaReplaceToken" xml:space="preserve">
     <value>استبدال الرمز</value>
@@ -3732,11 +3765,8 @@
   <data name="NothingYourMove" xml:space="preserve">
     <value>لا شيء بانتظارك.</value>
   </data>
-  <data name="NothingWaiting" xml:space="preserve">
-    <value>لا شيء بانتظار الآخرين.</value>
-  </data>
-  <data name="NothingCompletedThisWeek" xml:space="preserve">
-    <value>لم يكتمل شيء خلال الأيام السبعة الماضية.</value>
+  <data name="NothingYourMoveHere" xml:space="preserve">
+    <value>لا شيء هنا بانتظارك.</value>
   </data>
   <data name="BackToYou" xml:space="preserve">
     <value>عادت إليك</value>
@@ -6612,9 +6642,6 @@
   <data name="NoStatusYet" xml:space="preserve">
     <value>لا حالة بعد</value>
   </data>
-  <data name="EditProjectDescription" xml:space="preserve">
-    <value>عدّل الوصف</value>
-  </data>
   <data name="DecisionsOutcome" xml:space="preserve">
     <value>النتيجة</value>
   </data>
@@ -6632,5 +6659,839 @@
   </data>
   <data name="ShowOnTimeline" xml:space="preserve">
     <value>أظهِر {0} على المخطط الزمني</value>
+  </data>
+  <data name="StartFrom" xml:space="preserve">
+    <value>ابدأ من</value>
+  </data>
+  <data name="BlankProject" xml:space="preserve">
+    <value>مشروع فارغ</value>
+  </data>
+  <data name="TemplateOfTeam" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="OpenProject" xml:space="preserve">
+    <value>فتح المشروع</value>
+  </data>
+  <data name="ProjectMadeInPart" xml:space="preserve">
+    <value>أُنشئ المشروع دون كل ما يذكره قالبه.</value>
+  </data>
+  <data name="LeftOutMembers" xml:space="preserve">
+    <value>لم يُضافوا لأن حساباتهم معطّلة: {0}</value>
+  </data>
+  <data name="LeftOutPortfolios" xml:space="preserve">
+    <value>لم يُضف إلى محافظ لا يمكنك تعديلها: {0}</value>
+  </data>
+  <data name="PrivatePortfoliosZero" xml:space="preserve">
+    <value>لا محافظ خاصة</value>
+  </data>
+  <data name="PrivatePortfoliosOne" xml:space="preserve">
+    <value>محفظة خاصة واحدة</value>
+  </data>
+  <data name="PrivatePortfoliosTwo" xml:space="preserve">
+    <value>محفظتان خاصتان</value>
+  </data>
+  <data name="PrivatePortfoliosFew" xml:space="preserve">
+    <value>{0} محافظ خاصة</value>
+  </data>
+  <data name="PrivatePortfoliosMany" xml:space="preserve">
+    <value>{0} محفظة خاصة</value>
+  </data>
+  <data name="PrivatePortfoliosOther" xml:space="preserve">
+    <value>{0} محفظة خاصة</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutZero" xml:space="preserve">
+    <value>لم تُستبعد أي محفظة خاصة</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutOne" xml:space="preserve">
+    <value>استُبعدت محفظة خاصة واحدة</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutTwo" xml:space="preserve">
+    <value>استُبعدت محفظتان خاصتان</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutFew" xml:space="preserve">
+    <value>استُبعدت {0} محافظ خاصة</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutMany" xml:space="preserve">
+    <value>استُبعدت {0} محفظة خاصة</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutOther" xml:space="preserve">
+    <value>استُبعدت {0} محفظة خاصة</value>
+  </data>
+  <data name="ProjectTemplates" xml:space="preserve">
+    <value>قوالب المشاريع</value>
+  </data>
+  <data name="NewTemplate" xml:space="preserve">
+    <value>قالب جديد</value>
+  </data>
+  <data name="CreateTemplate" xml:space="preserve">
+    <value>إنشاء قالب</value>
+  </data>
+  <data name="TemplateName" xml:space="preserve">
+    <value>اسم القالب</value>
+  </data>
+  <data name="NoTeamTemplates" xml:space="preserve">
+    <value>لا قوالب مشاريع لهذا الفريق بعد.</value>
+  </data>
+  <data name="TemplateVisibility" xml:space="preserve">
+    <value>من يمكنه استخدام هذا القالب</value>
+  </data>
+  <data name="PublicTemplateHint" xml:space="preserve">
+    <value>يمكن لكل من في مساحة العمل رؤيته واستخدامه.</value>
+  </data>
+  <data name="PrivateTemplateHint" xml:space="preserve">
+    <value>لا يراه ولا يستخدمه إلا من يعملون على مشاريع الفريق المالك.</value>
+  </data>
+  <data name="SaveAsTemplate" xml:space="preserve">
+    <value>حفظ كقالب</value>
+  </data>
+  <data name="SaveTemplate" xml:space="preserve">
+    <value>حفظ القالب</value>
+  </data>
+  <data name="SaveAsTemplateIntro" xml:space="preserve">
+    <value>يأخذ القالب إعداد المشروع. أما مهامه وتواريخه وموارده الأساسية وملفاته المرفقة وسجله فلا تنتقل.</value>
+  </data>
+  <data name="PrivateTemplateMadePublic" xml:space="preserve">
+    <value>هذا القالب خاص. إذا أصبح عامًا يستطيع كل من في مساحة العمل قراءة وصفه وأقسامه وحقوله ووسومه وعروضه وأصحاب الوصول إليه.</value>
+  </data>
+  <data name="PrivateProjectInPublicTemplate" xml:space="preserve">
+    <value>هذا المشروع خاص. في القالب العام يستطيع كل من في مساحة العمل قراءة وصفه وأقسامه وحقوله ووسومه وعروضه وأصحاب الوصول إليه.</value>
+  </data>
+  <data name="TemplateNotFound" xml:space="preserve">
+    <value>هذا القالب غير موجود.</value>
+  </data>
+  <data name="TemplateFor" xml:space="preserve">
+    <value>قالب لـ: {0}</value>
+  </data>
+  <data name="TemplateMadeBy" xml:space="preserve">
+    <value>أُنشئ بواسطة {0}،</value>
+  </data>
+  <data name="TemplateChangedBy" xml:space="preserve">
+    <value>آخر تعديل بواسطة {0}،</value>
+  </data>
+  <data name="UseTemplate" xml:space="preserve">
+    <value>استخدام القالب</value>
+  </data>
+  <data name="DeleteTemplate" xml:space="preserve">
+    <value>حذف القالب</value>
+  </data>
+  <data name="DeleteTemplateIntro" xml:space="preserve">
+    <value>يُحذف القالب {0} نهائيًا. وتبقى المشاريع المُنشأة منه كما هي.</value>
+  </data>
+  <data name="TemplateSections" xml:space="preserve">
+    <value>الأقسام</value>
+  </data>
+  <data name="SectionNumber" xml:space="preserve">
+    <value>القسم {0}</value>
+  </data>
+  <data name="NoTemplateSections" xml:space="preserve">
+    <value>لا أقسام في هذا القالب.</value>
+  </data>
+  <data name="NewProjectVisibility" xml:space="preserve">
+    <value>من يمكنه رؤية المشاريع الجديدة</value>
+  </data>
+  <data name="DeactivatedTemplateMembers" xml:space="preserve">
+    <value>حساباتهم معطّلة، لذا لا يُضافون إلى المشاريع الجديدة: {0}</value>
+  </data>
+  <data name="NoTemplateMembers" xml:space="preserve">
+    <value>لا يضيف هذا القالب أحدًا.</value>
+  </data>
+  <data name="PortfoliosToJoin" xml:space="preserve">
+    <value>المحافظ التي تنضم إليها المشاريع الجديدة</value>
+  </data>
+  <data name="NoTemplatePortfolios" xml:space="preserve">
+    <value>لا تنضم المشاريع الجديدة إلى أي محفظة.</value>
+  </data>
+  <data name="NoTemplateFields" xml:space="preserve">
+    <value>لا حقول في هذا القالب.</value>
+  </data>
+  <data name="NoTemplateTags" xml:space="preserve">
+    <value>لا وسوم في هذا القالب.</value>
+  </data>
+  <data name="NoTemplateViews" xml:space="preserve">
+    <value>لا عروض في هذا القالب.</value>
+  </data>
+  <data name="TemplateViewsHint" xml:space="preserve">
+    <value>يفتح المشروع الجديد على تبويب العرض الافتراضي.</value>
+  </data>
+  <data name="NewView" xml:space="preserve">
+    <value>عرض جديد</value>
+  </data>
+  <data name="ViewTab" xml:space="preserve">
+    <value>يفتح على</value>
+  </data>
+  <data name="ProjectsOwnFilter" xml:space="preserve">
+    <value>ما يعرضه المشروع افتراضيًا</value>
+  </data>
+  <data name="TemplateSettings" xml:space="preserve">
+    <value>الإعدادات</value>
+  </data>
+  <data name="SettingValue" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="TemplateSavedBy" xml:space="preserve">
+    <value>حُفظ هذا القالب بواسطة {0}</value>
+  </data>
+  <data name="SaveMineOverTheirs" xml:space="preserve">
+    <value>حفظ نسختي فوقه</value>
+  </data>
+  <data name="DropMineSeeTheirs" xml:space="preserve">
+    <value>ترك نسختي وعرض المحفوظ</value>
+  </data>
+  <data name="SaveTemplateHint" xml:space="preserve">
+    <value>تبقى المشاريع المُنشأة منه كما هي.</value>
+  </data>
+  <data name="RefusalMissingProjectTemplateName" xml:space="preserve">
+    <value>أعطِ القالب اسمًا.</value>
+  </data>
+  <data name="RefusalUnknownProjectTemplate" xml:space="preserve">
+    <value>حُذف هذا القالب أو لا يمكنك رؤيته. لم يُحفظ شيء.</value>
+  </data>
+  <data name="RefusalProjectTemplateChangeNotAllowed" xml:space="preserve">
+    <value>لا يعدّل هذا القالب إلا من يعملون على مشاريع الفريق المالك.</value>
+  </data>
+  <data name="RefusalProjectTemplateSavedMeanwhile" xml:space="preserve">
+    <value>حُفظ هذا القالب بعد أن فتحته.</value>
+  </data>
+  <data name="Forms" xml:space="preserve">
+    <value>النماذج</value>
+  </data>
+  <data name="FormsSendTo" xml:space="preserve">
+    <value>كل نموذج يُرسل يصبح مهمة في طلبات فريق {0}</value>
+  </data>
+  <data name="CreateForm" xml:space="preserve">
+    <value>إنشاء نموذج</value>
+  </data>
+  <data name="FormName" xml:space="preserve">
+    <value>اسم النموذج</value>
+  </data>
+  <data name="NoForms" xml:space="preserve">
+    <value>لا توجد نماذج بعد.</value>
+  </data>
+  <data name="NoOpenForms" xml:space="preserve">
+    <value>لا توجد نماذج مفتوحة.</value>
+  </data>
+  <data name="FormsTakeNothing" xml:space="preserve">
+    <value>هذا المشروع مكتمل أو مؤرشف، لذا لا تستقبل نماذجه إجابات.</value>
+  </data>
+  <data name="FormIsOpen" xml:space="preserve">
+    <value>مفتوح لكل من في المنظمة</value>
+  </data>
+  <data name="FormIsClosed" xml:space="preserve">
+    <value>مغلق</value>
+  </data>
+  <data name="VisitForm" xml:space="preserve">
+    <value>فتح النموذج</value>
+  </data>
+  <data name="OpenFormForAnswers" xml:space="preserve">
+    <value>بدء استقبال الإجابات</value>
+  </data>
+  <data name="CloseFormForAnswers" xml:space="preserve">
+    <value>إيقاف استقبال الإجابات</value>
+  </data>
+  <data name="FormSettings" xml:space="preserve">
+    <value>إعدادات النموذج</value>
+  </data>
+  <data name="FormIntroduction" xml:space="preserve">
+    <value>النص أعلى الأسئلة (اختياري)</value>
+  </data>
+  <data name="AfterSending" xml:space="preserve">
+    <value>بعد الإرسال (اختياري)</value>
+  </data>
+  <data name="AfterSendingHint" xml:space="preserve">
+    <value>ما يقرؤه الناس بعد إرسال النموذج، فوق رابط مهمتهم.</value>
+  </data>
+  <data name="FormQuestions" xml:space="preserve">
+    <value>الأسئلة</value>
+  </data>
+  <data name="FormTask" xml:space="preserve">
+    <value>المهمة</value>
+  </data>
+  <data name="FormTaskHeading" xml:space="preserve">
+    <value>المهمة التي ينشئها</value>
+  </data>
+  <data name="AddQuestion" xml:space="preserve">
+    <value>إضافة سؤال</value>
+  </data>
+  <data name="QuestionWithoutWords" xml:space="preserve">
+    <value>سؤال بلا نص بعد</value>
+  </data>
+  <data name="HeadingWithoutWords" xml:space="preserve">
+    <value>عنوان بلا نص بعد</value>
+  </data>
+  <data name="WhoeverSendsForm" xml:space="preserve">
+    <value>من يرسله</value>
+  </data>
+  <data name="NotAsked" xml:space="preserve">
+    <value>لا يُسأل عنه</value>
+  </data>
+  <data name="OnlyOtherAnswers" xml:space="preserve">
+    <value>تأتي هنا الإجابات الأخرى، كل منها تحت سؤالها.</value>
+  </data>
+  <data name="QuestionLabel" xml:space="preserve">
+    <value>السؤال</value>
+  </data>
+  <data name="HeadingLabel" xml:space="preserve">
+    <value>العنوان</value>
+  </data>
+  <data name="QuestionHelp" xml:space="preserve">
+    <value>نص مساعد (اختياري)</value>
+  </data>
+  <data name="HeadingText" xml:space="preserve">
+    <value>النص (اختياري)</value>
+  </data>
+  <data name="QuestionKindLabel" xml:space="preserve">
+    <value>النوع</value>
+  </data>
+  <data name="QuestionFills" xml:space="preserve">
+    <value>يملأ</value>
+  </data>
+  <data name="FormAnswerPlaceDescription" xml:space="preserve">
+    <value>الوصف</value>
+  </data>
+  <data name="FormAnswerPlaceName" xml:space="preserve">
+    <value>اسم المهمة</value>
+  </data>
+  <data name="FormAnswerPlaceRequestedDate" xml:space="preserve">
+    <value>التاريخ المطلوب</value>
+  </data>
+  <data name="FormQuestionKindShortText" xml:space="preserve">
+    <value>نص قصير</value>
+  </data>
+  <data name="FormQuestionKindLongText" xml:space="preserve">
+    <value>نص طويل</value>
+  </data>
+  <data name="FormQuestionKindNumber" xml:space="preserve">
+    <value>رقم</value>
+  </data>
+  <data name="FormQuestionKindDate" xml:space="preserve">
+    <value>تاريخ</value>
+  </data>
+  <data name="FormQuestionKindHeading" xml:space="preserve">
+    <value>عنوان ونص</value>
+  </data>
+  <data name="QuestionRequired" xml:space="preserve">
+    <value>مطلوب</value>
+  </data>
+  <data name="NameQuestionRequired" xml:space="preserve">
+    <value>مطلوب دائمًا، لأنه يسمّي المهمة.</value>
+  </data>
+  <data name="MoveUp" xml:space="preserve">
+    <value>نقل لأعلى</value>
+  </data>
+  <data name="MoveDown" xml:space="preserve">
+    <value>نقل لأسفل</value>
+  </data>
+  <data name="RemoveQuestion" xml:space="preserve">
+    <value>إزالة السؤال</value>
+  </data>
+  <data name="FormSentAs" xml:space="preserve">
+    <value>ترسل هذا باسم {0}</value>
+  </data>
+  <data name="OptionalQuestion" xml:space="preserve">
+    <value>(اختياري)</value>
+  </data>
+  <data name="SendForm" xml:space="preserve">
+    <value>إرسال</value>
+  </data>
+  <data name="FormChangedNotice" xml:space="preserve">
+    <value>تغيّر هذا النموذج أثناء تعبئته، وإجاباتك محفوظة. راجعها ثم أرسلها من جديد.</value>
+  </data>
+  <data name="FormSent" xml:space="preserve">
+    <value>أُرسل</value>
+  </data>
+  <data name="SendAnother" xml:space="preserve">
+    <value>إرسال آخر</value>
+  </data>
+  <data name="OpenSentTask" xml:space="preserve">
+    <value>فتح المهمة</value>
+  </data>
+  <data name="ActivityCreatedThroughForm" xml:space="preserve">
+    <value>أنشأ المهمة عبر النموذج «{0}»</value>
+  </data>
+  <data name="ActivityCreatedThroughHiddenForm" xml:space="preserve">
+    <value>أنشأ المهمة عبر نموذج</value>
+  </data>
+  <data name="ProjectActivityFormMade" xml:space="preserve">
+    <value>أنشأ النموذج «{0}»</value>
+  </data>
+  <data name="ProjectActivityFormChanged" xml:space="preserve">
+    <value>غيّر النموذج «{0}»</value>
+  </data>
+  <data name="ProjectActivityFormOpened" xml:space="preserve">
+    <value>فتح النموذج «{0}»</value>
+  </data>
+  <data name="ProjectActivityFormClosed" xml:space="preserve">
+    <value>أغلق النموذج «{0}»</value>
+  </data>
+  <data name="RefusalUnknownForm" xml:space="preserve">
+    <value>هذا النموذج غير موجود.</value>
+  </data>
+  <data name="RefusalFormChangeNotAllowed" xml:space="preserve">
+    <value>لا ينشئ نماذج الفريق المالك ولا يغيّرها إلا قائده وموزّعوه، أو قائد فريق أعلى منه وموزّعوه. ولا يستطيع ذلك أي وكيل.</value>
+  </data>
+  <data name="RefusalFormClosed" xml:space="preserve">
+    <value>هذا النموذج مغلق ولا يستقبل إجابات الآن.</value>
+  </data>
+  <data name="RefusalFormChanged" xml:space="preserve">
+    <value>تغيّر هذا النموذج. افتحه من جديد وراجع إجاباتك.</value>
+  </data>
+  <data name="RefusalMissingFormName" xml:space="preserve">
+    <value>أدخل اسم النموذج.</value>
+  </data>
+  <data name="RefusalFormIntroductionTooLong" xml:space="preserve">
+    <value>النص أعلى الأسئلة طويل جدًا. اختصره.</value>
+  </data>
+  <data name="RefusalAfterSendingTooLong" xml:space="preserve">
+    <value>النص طويل جدًا. لا تتجاوز 2000 حرف.</value>
+  </data>
+  <data name="RefusalTooManyForms" xml:space="preserve">
+    <value>لا يزيد المشروع على 20 نموذجًا.</value>
+  </data>
+  <data name="RefusalTooManyFormQuestions" xml:space="preserve">
+    <value>لا يزيد النموذج على 100 سؤال وعنوان.</value>
+  </data>
+  <data name="RefusalInvalidFormQuestions" xml:space="preserve">
+    <value>يحتاج النموذج إلى سؤال قصير مطلوب واحد يسمّي المهمة، وسؤال واحد على الأكثر يحدد التاريخ المطلوب.</value>
+  </data>
+  <data name="RefusalMissingQuestionLabel" xml:space="preserve">
+    <value>اكتب النص في حدود 500 حرف.</value>
+  </data>
+  <data name="RefusalQuestionHelpTooLong" xml:space="preserve">
+    <value>النص طويل جدًا. لا تتجاوز 1000 حرف.</value>
+  </data>
+  <data name="RefusalMissingAnswer" xml:space="preserve">
+    <value>هذا السؤال يحتاج إلى إجابة.</value>
+  </data>
+  <data name="RefusalAnswerTooLong" xml:space="preserve">
+    <value>الإجابة طويلة جدًا.</value>
+  </data>
+  <data name="RefusalAnswersTooLong" xml:space="preserve">
+    <value>الإجابات معًا أطول مما تتسع له مهمة واحدة. اختصرها.</value>
+  </data>
+  <data name="RefusalUnreadableAnswer" xml:space="preserve">
+    <value>هذه الإجابة لا تناسب سؤالها.</value>
+  </data>
+  <data name="RefusalRequestedDateInPast" xml:space="preserve">
+    <value>اختر اليوم أو يومًا بعده.</value>
+  </data>
+  <data name="FormLinkLabel" xml:space="preserve">
+    <value>رابط النموذج</value>
+  </data>
+  <data name="Goals" xml:space="preserve">
+    <value>الأهداف</value>
+  </data>
+  <data name="Organisation" xml:space="preserve">
+    <value>المنظمة</value>
+  </data>
+  <data name="MyGoals" xml:space="preserve">
+    <value>أهدافي</value>
+  </data>
+  <data name="CreateGoal" xml:space="preserve">
+    <value>إنشاء هدف</value>
+  </data>
+  <data name="GoalName" xml:space="preserve">
+    <value>اسم الهدف</value>
+  </data>
+  <data name="GoalTeamHint" xml:space="preserve">
+    <value>يمكنك اختيار فريق تقوده أو فريق تحته. ويستطيع كل من يعمل على مشاريعه تغيير الهدف.</value>
+  </data>
+  <data name="OrganisationGoal" xml:space="preserve">
+    <value>هدف المنظمة</value>
+  </data>
+  <data name="GoalOfTeam" xml:space="preserve">
+    <value>هدف فريق {0}</value>
+  </data>
+  <data name="GoalOwner" xml:space="preserve">
+    <value>مالك الهدف</value>
+  </data>
+  <data name="NoGoalOwner" xml:space="preserve">
+    <value>بلا مالك</value>
+  </data>
+  <data name="GoalPeriod" xml:space="preserve">
+    <value>فترة الهدف</value>
+  </data>
+  <data name="ChangeGoalPeriod" xml:space="preserve">
+    <value>تغيير فترة الهدف</value>
+  </data>
+  <data name="GoalPeriodKindLabel" xml:space="preserve">
+    <value>مدة الهدف</value>
+  </data>
+  <data name="GoalPeriodKindYear" xml:space="preserve">
+    <value>سنة</value>
+  </data>
+  <data name="GoalPeriodKindHalf" xml:space="preserve">
+    <value>نصف سنة</value>
+  </data>
+  <data name="GoalPeriodKindQuarter" xml:space="preserve">
+    <value>ربع سنة</value>
+  </data>
+  <data name="GoalPeriodKindCustom" xml:space="preserve">
+    <value>تواريخ خاصة</value>
+  </data>
+  <data name="GoalPeriodHalf1" xml:space="preserve">
+    <value>النصف الأول {0}</value>
+  </data>
+  <data name="GoalPeriodHalf2" xml:space="preserve">
+    <value>النصف الثاني {0}</value>
+  </data>
+  <data name="GoalPeriodQuarter1" xml:space="preserve">
+    <value>الربع الأول {0}</value>
+  </data>
+  <data name="GoalPeriodQuarter2" xml:space="preserve">
+    <value>الربع الثاني {0}</value>
+  </data>
+  <data name="GoalPeriodQuarter3" xml:space="preserve">
+    <value>الربع الثالث {0}</value>
+  </data>
+  <data name="GoalPeriodQuarter4" xml:space="preserve">
+    <value>الربع الرابع {0}</value>
+  </data>
+  <data name="GoalPeriodStartsOn" xml:space="preserve">
+    <value>أول يوم</value>
+  </data>
+  <data name="GoalPeriodEndsOn" xml:space="preserve">
+    <value>آخر يوم</value>
+  </data>
+  <data name="GoalOverdue" xml:space="preserve">
+    <value>انتهت فترته</value>
+  </data>
+  <data name="NoOrganisationGoals" xml:space="preserve">
+    <value>لا أهداف للمنظمة بعد.</value>
+  </data>
+  <data name="NoTeamGoals" xml:space="preserve">
+    <value>لا أهداف لهذا الفريق بعد.</value>
+  </data>
+  <data name="NoGoalsOfMine" xml:space="preserve">
+    <value>لا تملك أي هدف بعد.</value>
+  </data>
+  <data name="GoalNotFound" xml:space="preserve">
+    <value>هذا الهدف غير موجود.</value>
+  </data>
+  <data name="RenameGoal" xml:space="preserve">
+    <value>إعادة تسمية الهدف</value>
+  </data>
+  <data name="GoalDescriptionPlaceholder" xml:space="preserve">
+    <value>ما الذي ينبغي أن يحققه هذا الهدف؟</value>
+  </data>
+  <data name="GoalActivity" xml:space="preserve">
+    <value>نشاط الهدف</value>
+  </data>
+  <data name="GoalActivityMade" xml:space="preserve">
+    <value>أنشأ الهدف</value>
+  </data>
+  <data name="GoalActivityNameChanged" xml:space="preserve">
+    <value>غيّر اسم الهدف من «{0}» إلى «{1}»</value>
+  </data>
+  <data name="GoalActivityOwnerChanged" xml:space="preserve">
+    <value>غيّر مالك الهدف من {0} إلى {1}</value>
+  </data>
+  <data name="GoalActivityOwnerNamed" xml:space="preserve">
+    <value>عيّن {0} مالكًا للهدف</value>
+  </data>
+  <data name="GoalActivityOwnerCleared" xml:space="preserve">
+    <value>أزال {0} من ملكية الهدف</value>
+  </data>
+  <data name="GoalActivityPeriodChanged" xml:space="preserve">
+    <value>غيّر فترة الهدف من {0} إلى {1}</value>
+  </data>
+  <data name="FindPerson" xml:space="preserve">
+    <value>ابحث عن شخص</value>
+  </data>
+  <data name="OrganisationSettingGoalYearStart" xml:space="preserve">
+    <value>بداية سنة الأهداف</value>
+  </data>
+  <data name="GoalYearStartHint" xml:space="preserve">
+    <value>الشهر الذي تبدأ منه سنوات الأهداف وأنصافها وأرباعها. وتحتفظ الأهداف القائمة بفترتها.</value>
+  </data>
+  <data name="RefusalMissingGoalName" xml:space="preserve">
+    <value>أعطِ الهدف اسمًا.</value>
+  </data>
+  <data name="RefusalUnknownGoal" xml:space="preserve">
+    <value>هذا الهدف لم يعد موجودًا. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalGoalCreationNotAllowed" xml:space="preserve">
+    <value>لا يستطيع إنشاء هدف لفريق إلا قادته أو قادة فريق أعلى منه، ولا إنشاء هدف للمنظمة إلا مديرو مساحة العمل وقادة الفرق التي لا فريق فوقها.</value>
+  </data>
+  <data name="RefusalGoalChangeNotAllowed" xml:space="preserve">
+    <value>لا يستطيع تغيير هدف الفريق إلا من يعملون على مشاريعه، ولا تغيير هدف المنظمة إلا مديرو مساحة العمل وقادة الفرق التي لا فريق فوقها.</value>
+  </data>
+  <data name="RefusalGoalOwnerNotEligible" xml:space="preserve">
+    <value>لا يستطيع هذا الشخص امتلاك الهدف. فمالك هدف الفريق يعمل على مشاريعه، ومالك هدف المنظمة عضو في فريق وليس ضيفًا، أو مدير لمساحة العمل.</value>
+  </data>
+  <data name="RefusalInvalidGoalPeriod" xml:space="preserve">
+    <value>اختر سنة أهداف أو نصفها أو ربعها بحسب بدايتها الآن، أو تواريخ خاصة لا تنتهي قبل أن تبدأ.</value>
+  </data>
+  <data name="RefusalGoalChangeNotForAgents" xml:space="preserve">
+    <value>لا يستطيع الوكيل إنشاء الأهداف أو تغييرها. الأشخاص وحدهم يفعلون ذلك.</value>
+  </data>
+  <data name="RefusalUnknownGoalScope" xml:space="preserve">
+    <value>تُعرض الأهداف للمنظمة أو لفريق أو لك.</value>
+  </data>
+  <data name="RefusalInvalidGoalYearStartMonth" xml:space="preserve">
+    <value>اختر شهرًا من الأشهر الاثني عشر.</value>
+  </data>
+  <data name="GoalYearName" xml:space="preserve">
+    <value>{0:yyyy}</value>
+  </data>
+  <data name="GoalYearSpan" xml:space="preserve">
+    <value>{0:yyyy}/{1:yy}</value>
+  </data>
+  <data name="ViewCalendar" xml:space="preserve">
+    <value>تقويم</value>
+  </data>
+  <data name="CalendarSpan" xml:space="preserve">
+    <value>الأيام المعروضة</value>
+  </data>
+  <data name="CalendarSpanMonth" xml:space="preserve">
+    <value>شهر</value>
+  </data>
+  <data name="CalendarSpanWeek" xml:space="preserve">
+    <value>أسبوع</value>
+  </data>
+  <data name="CalendarMoreZero" xml:space="preserve">
+    <value>{0} مهمة أخرى</value>
+  </data>
+  <data name="CalendarMoreOne" xml:space="preserve">
+    <value>مهمة أخرى</value>
+  </data>
+  <data name="CalendarMoreTwo" xml:space="preserve">
+    <value>مهمتان أخريان</value>
+  </data>
+  <data name="CalendarMoreFew" xml:space="preserve">
+    <value>{0} مهام أخرى</value>
+  </data>
+  <data name="CalendarMoreMany" xml:space="preserve">
+    <value>{0} مهمة أخرى</value>
+  </data>
+  <data name="CalendarMoreOther" xml:space="preserve">
+    <value>{0} مهمة أخرى</value>
+  </data>
+  <data name="CalendarDayTasksZero" xml:space="preserve">
+    <value>{1}، بلا مهام</value>
+  </data>
+  <data name="CalendarDayTasksOne" xml:space="preserve">
+    <value>{1}، مهمة واحدة</value>
+  </data>
+  <data name="CalendarDayTasksTwo" xml:space="preserve">
+    <value>{1}، مهمتان</value>
+  </data>
+  <data name="CalendarDayTasksFew" xml:space="preserve">
+    <value>{1}، {0} مهام</value>
+  </data>
+  <data name="CalendarDayTasksMany" xml:space="preserve">
+    <value>{1}، {0} مهمة</value>
+  </data>
+  <data name="CalendarDayTasksOther" xml:space="preserve">
+    <value>{1}، {0} مهمة</value>
+  </data>
+  <data name="CalendarDayFiltered" xml:space="preserve">
+    <value>{0}، لا مهام تطابق عامل التصفية</value>
+  </data>
+  <data name="PhraseSeparator" xml:space="preserve">
+    <value>، </value>
+  </data>
+  <data name="CalendarDayEmpty" xml:space="preserve">
+    <value>لا توجد مهام في هذا اليوم.</value>
+  </data>
+  <data name="Reports" xml:space="preserve">
+    <value>التقارير</value>
+  </data>
+  <data name="MyReport" xml:space="preserve">
+    <value>تقريري</value>
+  </data>
+  <data name="RefusalInvalidReportPeriod" xml:space="preserve">
+    <value>اختر يومًا أول ويومًا أخيرًا، على ألا يأتي الأول بعد الأخير وألا يفصل بينهما أكثر من عشر سنوات.</value>
+  </data>
+  <data name="ReportPeriod" xml:space="preserve">
+    <value>الفترة</value>
+  </data>
+  <data name="ReportPeriodFourWeeks" xml:space="preserve">
+    <value>آخر 4 أسابيع</value>
+  </data>
+  <data name="ReportPeriodThreeMonths" xml:space="preserve">
+    <value>آخر 3 أشهر</value>
+  </data>
+  <data name="ReportPeriodSixMonths" xml:space="preserve">
+    <value>آخر 6 أشهر</value>
+  </data>
+  <data name="ReportPeriodTwelveMonths" xml:space="preserve">
+    <value>آخر 12 شهرًا</value>
+  </data>
+  <data name="ReportPeriodOwnDates" xml:space="preserve">
+    <value>تواريخ محددة</value>
+  </data>
+  <data name="ReportFrom" xml:space="preserve">
+    <value>من</value>
+  </data>
+  <data name="ReportTo" xml:space="preserve">
+    <value>إلى</value>
+  </data>
+  <data name="ReportDates" xml:space="preserve">
+    <value>{0}، مقارنةً بـ {1}</value>
+  </data>
+  <data name="ReviewsAskedOfMe" xml:space="preserve">
+    <value>مراجعات طُلبت مني</value>
+  </data>
+  <data name="ReviewsAskedOfMeHint" xml:space="preserve">
+    <value>المراجعات والقرارات التي وصلتك في هذه الفترة.</value>
+  </data>
+  <data name="ReviewsAskedOfMeEmpty" xml:space="preserve">
+    <value>لم تصلك أي مراجعة أو قرار في هذه الفترة ولا في التي قبلها. قد تُظهر فترة أطول بعضها.</value>
+  </data>
+  <data name="ReportAsked" xml:space="preserve">
+    <value>طُلبت</value>
+  </data>
+  <data name="ReportLate" xml:space="preserve">
+    <value>متأخرة</value>
+  </data>
+  <data name="ReportLateOf" xml:space="preserve">
+    <value>{0} من {1}</value>
+  </data>
+  <data name="ReportTypicalAnswer" xml:space="preserve">
+    <value>الوقت المعتاد للرد</value>
+  </data>
+  <data name="ReportTypicalAnswerHint" xml:space="preserve">
+    <value>نصفها أسرع من ذلك، دون أيام العطلة</value>
+  </data>
+  <data name="ReportTypicalLate" xml:space="preserve">
+    <value>التأخر المعتاد</value>
+  </data>
+  <data name="ReportWaiting" xml:space="preserve">
+    <value>بالانتظار الآن</value>
+  </data>
+  <data name="ReportWaitingLateSame" xml:space="preserve">
+    <value>المتأخر منها: {0}، كالفترة السابقة</value>
+  </data>
+  <data name="ReportWaitingLateMore" xml:space="preserve">
+    <value>المتأخر منها: {0}، أكثر بمقدار {1} عن {2} سابقًا</value>
+  </data>
+  <data name="ReportWaitingLateLess" xml:space="preserve">
+    <value>المتأخر منها: {0}، أقل بمقدار {1} عن {2} سابقًا</value>
+  </data>
+  <data name="ReportNoFigure" xml:space="preserve">
+    <value>لا يوجد</value>
+  </data>
+  <data name="ReportNothingBefore" xml:space="preserve">
+    <value>لا شيء للمقارنة قبلها</value>
+  </data>
+  <data name="ReportSameAsBefore" xml:space="preserve">
+    <value>كالفترة السابقة</value>
+  </data>
+  <data name="ReportMoreThanBefore" xml:space="preserve">
+    <value>أكثر بمقدار {0} عن {1} سابقًا</value>
+  </data>
+  <data name="ReportLessThanBefore" xml:space="preserve">
+    <value>أقل بمقدار {0} عن {1} سابقًا</value>
+  </data>
+  <data name="ReportUpFromBefore" xml:space="preserve">
+    <value>ارتفع من {0} سابقًا</value>
+  </data>
+  <data name="ReportDownFromBefore" xml:space="preserve">
+    <value>انخفض من {0} سابقًا</value>
+  </data>
+  <data name="DurationUnderHour" xml:space="preserve">
+    <value>أقل من ساعة</value>
+  </data>
+  <data name="DurationUnderHourInPhrase" xml:space="preserve">
+    <value>أقل من ساعة</value>
+  </data>
+  <data name="DurationHoursZero" xml:space="preserve">
+    <value>{0} ساعة</value>
+  </data>
+  <data name="DurationHoursOne" xml:space="preserve">
+    <value>ساعة واحدة</value>
+  </data>
+  <data name="DurationHoursTwo" xml:space="preserve">
+    <value>ساعتان</value>
+  </data>
+  <data name="DurationHoursTwoInPhrase" xml:space="preserve">
+    <value>ساعتين</value>
+  </data>
+  <data name="DurationHoursFew" xml:space="preserve">
+    <value>{0} ساعات</value>
+  </data>
+  <data name="DurationHoursMany" xml:space="preserve">
+    <value>{0} ساعة</value>
+  </data>
+  <data name="DurationHoursOther" xml:space="preserve">
+    <value>{0} ساعة</value>
+  </data>
+  <data name="DurationDaysZero" xml:space="preserve">
+    <value>{0} يوم</value>
+  </data>
+  <data name="DurationDaysOne" xml:space="preserve">
+    <value>يوم واحد</value>
+  </data>
+  <data name="DurationDaysTwo" xml:space="preserve">
+    <value>يومان</value>
+  </data>
+  <data name="DurationDaysTwoInPhrase" xml:space="preserve">
+    <value>يومين</value>
+  </data>
+  <data name="DurationDaysFew" xml:space="preserve">
+    <value>{0} أيام</value>
+  </data>
+  <data name="DurationDaysMany" xml:space="preserve">
+    <value>{0} يومًا</value>
+  </data>
+  <data name="DurationDaysOther" xml:space="preserve">
+    <value>{0} يوم</value>
+  </data>
+  <data name="DurationWorkingDaysZero" xml:space="preserve">
+    <value>{0} يوم عمل</value>
+  </data>
+  <data name="DurationWorkingDaysOne" xml:space="preserve">
+    <value>يوم عمل واحد</value>
+  </data>
+  <data name="DurationWorkingDaysTwo" xml:space="preserve">
+    <value>يوما عمل</value>
+  </data>
+  <data name="DurationWorkingDaysTwoInPhrase" xml:space="preserve">
+    <value>يومي عمل</value>
+  </data>
+  <data name="DurationWorkingDaysFew" xml:space="preserve">
+    <value>{0} أيام عمل</value>
+  </data>
+  <data name="DurationWorkingDaysMany" xml:space="preserve">
+    <value>{0} يوم عمل</value>
+  </data>
+  <data name="DurationWorkingDaysOther" xml:space="preserve">
+    <value>{0} يوم عمل</value>
+  </data>
+  <data name="PercentagePointsZero" xml:space="preserve">
+    <value>{0} نقطة</value>
+  </data>
+  <data name="PercentagePointsOne" xml:space="preserve">
+    <value>نقطة واحدة</value>
+  </data>
+  <data name="PercentagePointsTwo" xml:space="preserve">
+    <value>نقطتان</value>
+  </data>
+  <data name="PercentagePointsTwoInPhrase" xml:space="preserve">
+    <value>نقطتين</value>
+  </data>
+  <data name="PercentagePointsFew" xml:space="preserve">
+    <value>{0} نقاط</value>
+  </data>
+  <data name="PercentagePointsMany" xml:space="preserve">
+    <value>{0} نقطة</value>
+  </data>
+  <data name="PercentagePointsOther" xml:space="preserve">
+    <value>{0} نقطة</value>
+  </data>
+  <data name="ReportWasBefore" xml:space="preserve">
+    <value>{0} سابقًا</value>
+  </data>
+  <data name="RecentlyAssigned" xml:space="preserve">
+    <value>المسندة حديثًا</value>
+  </data>
+  <data name="WaitingOnNames" xml:space="preserve">
+    <value>بانتظار {0}</value>
+  </data>
+  <data name="NoMoveMatchesFilter" xml:space="preserve">
+    <value>لا مهمة بانتظارك تطابق عامل التصفية.</value>
+  </data>
+  <data name="NoMoveHereMatchesFilter" xml:space="preserve">
+    <value>لا مهمة هنا بانتظارك تطابق عامل التصفية.</value>
   </data>
 </root>

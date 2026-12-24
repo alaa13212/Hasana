@@ -7,6 +7,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Navigation;
 using Hasana.Server.Client.Undo;
+using Hasana.Server.Client.Viewing;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -31,6 +32,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBrowserDragging, BrowserDragging>();
         services.AddSingleton<IBrowserClipboard, BrowserClipboard>();
         services.AddScoped<IBrowserFiles, BrowserFiles>();
+        services.AddSingleton<IBrowserViewer, BrowserViewer>();
+        services.AddScoped<IViewerRequests, ViewerRequests>();
         services.AddSingleton<IFormatter, Formatter>();
         services.AddScoped<IPinnedProjects, PinnedProjects>();
         services.AddSingleton<IBrowserBranding, BrowserBranding>();

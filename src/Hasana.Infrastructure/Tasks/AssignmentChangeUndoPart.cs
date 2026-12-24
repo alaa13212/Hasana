@@ -1,12 +1,11 @@
 using Hasana.Application.Refusals;
-using Hasana.Application.SignIn;
-using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.MyWork;
+using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
@@ -14,9 +13,9 @@ namespace Hasana.Infrastructure.Tasks;
 internal sealed class AssignmentChangeUndoPart(
     HasanaDbContext db,
     ITaskAccess tasks,
-    ITeamRights rights,
     INoticeProducer notices,
-    ICurrentSession session) : ITaskUndoPart
+    IMyTaskPlaces places,
+    IChangeActor actor) : ITaskUndoPart
 {
     private static readonly ActivityKind[] ASSIGNMENT_ACTIVITIES =
     [
@@ -58,6 +57,7 @@ internal sealed class AssignmentChangeUndoPart(
         if (change.ActivityIds.Length > 0)
             db.TaskActivities.RemoveRange(await db.TaskActivities.Where(entry => change.ActivityIds.Contains(entry.Id)).ToListAsync(cancellationToken));
 
+        await places.GiveSectionsBackAsync(change, cancellationToken);
         db.AssignmentChanges.Remove(change);
     }
 
@@ -82,7 +82,7 @@ internal sealed class AssignmentChangeUndoPart(
     private async Task RequireMayAssignBeforeTeamAsync(TaskItem task, AssignmentChange change, CancellationToken cancellationToken)
     {
         long beforeTeamId = change.AssigneeTeamIdBefore ?? task.Project.TeamId;
-        TeamRights assigner = await rights.GetAsync(session.RequirePersonId(), beforeTeamId, cancellationToken);
+        TeamRights assigner = await actor.RightsInAsync(beforeTeamId, cancellationToken);
         bool isLeadOnly = await db.Teams.Where(team => team.Id == beforeTeamId).Select(team => team.IsLeadOnly).SingleAsync(cancellationToken);
         if (!AssignmentRule.MayAssign(assigner, isLeadOnly))
             throw new RefusedException(Refusal.AssignmentNotAllowed);

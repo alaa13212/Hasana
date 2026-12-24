@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Search;
@@ -154,6 +155,11 @@ public sealed class Deliverable : IWorkRecord, ISearchable
     /// <summary>Whether anyone gave a verdict or a comment on any round, or an approval or change request on GitHub.</summary>
     public bool HasVerdicts => Rounds.Any(round => round.Verdicts.Count > 0 || round.GitHubReviews.Count > 0);
 
+    /// <summary>Whoever is asked while the deliverable is awaited: the reviewers waited for and the unrouted team, or GitHub.</summary>
+    private IReadOnlyList<Askee> Askees => IsMirrored
+        ? [Askee.GIT_HUB]
+        : [.. WaitingOn.Select(Askee.OfPerson), .. TeamId is { } teamId ? [Askee.OfTeam(teamId)] : Array.Empty<Askee>()];
+
     private int RuleNeeds =>
         Rule == ApprovalRule.AtLeast && TeamId is null && ApprovalsAsked is { } asked && asked > Reviewers.Count
             ? asked
@@ -166,6 +172,17 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         HashSet<long> waiting = IsAwaited ? WaitingOn.ToHashSet() : [];
         foreach (ReviewReviewer reviewer in Reviewers)
             reviewer.IsAwaited = waiting.Contains(reviewer.PersonId);
+    }
+
+    /// <summary>Keeps the record of who was asked on each round as the deliverable stands, as <see cref="NoteAwaited" /> last noted.</summary>
+    public void NoteAsks(AskMoment moment)
+    {
+        ReviewRound current = CurrentRound;
+        AskEnd takenBack = new(AskEnding.TakenBack, moment.At);
+        foreach (ReviewRound round in Rounds.Where(round => round != current))
+            round.EndAsks(takenBack);
+
+        current.FollowAsks(new AskStanding(IsAwaited && !moment.Task.IsClosed ? Askees : [], moment, askee => EndOf(askee, moment.At)));
     }
 
     /// <summary>Whether the Review due date passed while the current round waits for someone.</summary>
@@ -183,14 +200,14 @@ public sealed class Deliverable : IWorkRecord, ISearchable
         foreach (ReviewReviewer reviewer in Reviewers.Where(reviewer => waiting.Contains(reviewer.PersonId)))
         {
             if (window.Take(reviewer))
-                reminders.Add(new Reminder(window.IsLate ? NoticeKind.ReviewLate : NoticeKind.ReviewDueSoon, round.AuthorId, reviewer.PersonId, ReviewRound: round));
+                reminders.Add(new Reminder(window.IsLate ? NoticeKind.ReviewLate : NoticeKind.ReviewDueSoon, reviewer.PersonId, ReviewRound: round));
         }
 
         if (TeamId is { } teamId && window.Take(round))
-            reminders.Add(new Reminder(window.IsLate ? NoticeKind.TeamReviewLate : NoticeKind.TeamReviewDueSoon, round.AuthorId, TeamId: teamId, ReviewRound: round));
+            reminders.Add(new Reminder(window.IsLate ? NoticeKind.TeamReviewLate : NoticeKind.TeamReviewDueSoon, TeamId: teamId, ReviewRound: round));
 
         if (window.TakeForAuthor(round))
-            reminders.Add(new Reminder(NoticeKind.ReviewLateForAuthor, round.AuthorId, round.AuthorId, ReviewRound: round));
+            reminders.Add(new Reminder(NoticeKind.ReviewLateForAuthor, round.AuthorId, ReviewRound: round));
 
         return reminders;
     }
@@ -425,6 +442,22 @@ public sealed class Deliverable : IWorkRecord, ISearchable
 
         ReviewVerdict? last = Rounds.OrderByDescending(round => round.Number).Select(round => LastGivenIn(round, personId)).FirstOrDefault(given => given is not null);
         return last is { IsBeforeReturn: true } && !current.Verdicts.Contains(last) ? null : last?.Kind;
+    }
+
+    /// <summary>How the ask of <paramref name="askee" />, who is not waited for at <paramref name="now" />, ended on the current round.</summary>
+    private AskEnd EndOf(Askee askee, DateTimeOffset now)
+    {
+        if (CurrentRound.EndedAt is { } cancelledAt)
+            return new AskEnd(AskEnding.Cancelled, cancelledAt);
+
+        if (askee == Askee.GIT_HUB)
+            return new AskEnd(IsMirrored && Outcome != ReviewOutcome.Pending ? AskEnding.Answered : AskEnding.TakenBack, now);
+
+        if (askee.PersonId is { } personId && HasAnswered(personId))
+            return new AskEnd(AskEnding.Answered, LastGivenIn(CurrentRound, personId)!.At);
+
+        bool isStillAsked = askee.PersonId is { } reviewerId ? IsReviewer(reviewerId) : askee.TeamId == TeamId;
+        return new AskEnd(isStillAsked ? AskEnding.Settled : AskEnding.TakenBack, now);
     }
 
     private bool HasApproved(long personId) => StandingOf(personId) == Verdict.Approve;

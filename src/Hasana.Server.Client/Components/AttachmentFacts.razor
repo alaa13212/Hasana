@@ -1,0 +1,18 @@
+@using Hasana.Application.Attachments
+@using Hasana.Server.Client.Formatting
+@inject IFormatter Formatter
+
+<span class="text-muted flex flex-wrap gap-x-2 text-sm">
+    @if (Attachment.Url is null)
+    {
+        <span dir="ltr">@Formatter.FileSize(Attachment.Size)</span>
+    }
+    <UserText Text="@Attachment.AddedBy.Name"/>
+    <RelativeTime At="Attachment.AddedAt"/>
+</span>
+
+@code {
+    /// <summary>The attachment whose size, adder and time are shown; a link has no size.</summary>
+    [Parameter, EditorRequired]
+    public AttachmentView Attachment { get; set; } = null!;
+}

@@ -10,6 +10,7 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -22,7 +23,7 @@ public sealed class DescriptionChangesTests : LocalisedContextBase
 
     private static readonly PersonSummary HUDA = new(9, "Huda Nasser", "huda@alnoor.example");
 
-    private static readonly ActivityView CHANGE = new(MONA, DefaultServerAnswers.POSTED.AddHours(2), ActivityKind.DescriptionChanged, null, null, null, RevisionId: REVISION);
+    private static readonly ActivityView CHANGE = new(MONA.AsActor(), DefaultServerAnswers.POSTED.AddHours(2), ActivityKind.DescriptionChanged, null, null, null, RevisionId: REVISION);
 
     private static readonly DescriptionDiff DIFF = new(
     [
@@ -194,7 +195,7 @@ public sealed class DescriptionChangesTests : LocalisedContextBase
     public async Task An_open_dialog_goes_with_its_own_entry_when_the_feed_drops_the_entry_before_it()
     {
         UseLanguage("en");
-        ActivityView later = CHANGE with { Actor = HUDA, At = CHANGE.At.AddMinutes(10), RevisionId = REVISION + 1 };
+        ActivityView later = CHANGE with { Actor = HUDA.AsActor(), At = CHANGE.At.AddMinutes(10), RevisionId = REVISION + 1 };
         Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), [CHANGE, later, .. DefaultServerAnswers.ACTIVITY]);
         IRenderedComponent<TaskFeed> feed = ShowActivity();
         feed.Find($"#description-changes-{REVISION}").Click();
@@ -248,7 +249,7 @@ public sealed class DescriptionChangesTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default),
-            [new AgentActionView(21, "Set up the rig", 3, new PersonSummary(7, "Sara[bot]", "sara@alnoor.example"), DefaultServerAnswers.CONNECTED, CHANGE with { Actor = new PersonSummary(7, "Sara[bot]", "sara@alnoor.example") })]);
+            [new AgentActionView(21, "Set up the rig", 3, new PersonSummary(7, "Sara[bot]", "sara@alnoor.example").AsActor(), DefaultServerAnswers.CONNECTED, CHANGE with { Actor = new PersonSummary(7, "Sara[bot]", "sara@alnoor.example").AsActor() })]);
 
         IRenderedComponent<AgentActivityPage> page = Render<AgentActivityPage>();
         IElement button = page.Find($"#description-changes-{REVISION}");
@@ -263,7 +264,7 @@ public sealed class DescriptionChangesTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default),
-            [new AgentActionView(21, "Set up the rig", 3, MONA, DefaultServerAnswers.CONNECTED, DefaultServerAnswers.ACTIVITY[^1])]);
+            [new AgentActionView(21, "Set up the rig", 3, MONA.AsActor(), DefaultServerAnswers.CONNECTED, DefaultServerAnswers.ACTIVITY[^1])]);
 
         IRenderedComponent<AgentActivityPage> page = Render<AgentActivityPage>();
 

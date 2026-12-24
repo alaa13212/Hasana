@@ -1,3 +1,4 @@
+@using Hasana.Domain.Calendar
 @using System.Globalization
 @using Hasana.Application.Filtering
 @using Hasana.Application.Search
@@ -58,7 +59,10 @@
 
 @code {
     private const string UNKNOWN_NAME = "\u2026";
-    private const string DATE_FORMAT = "d MMM yyyy";
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
 
     /// <summary>The place the search is limited to; null for none.</summary>
     [Parameter]
@@ -130,7 +134,7 @@
     private string DateText(FilterDate date, string? typed) => date.Kind switch
     {
         RelativeDay.DaysAgo or RelativeDay.DaysAhead => $"{Localizer.Name(date.Kind)} {typed ?? date.Count.ToString(CultureInfo.InvariantCulture)}",
-        RelativeDay.On => date.On?.ToString(DATE_FORMAT, CultureInfo.CurrentCulture) ?? string.Empty,
+        RelativeDay.On => date.On is { } day ? Localizer.ShortDate(day, Calendar) : string.Empty,
         _ => Localizer.Name(date.Kind),
     };
 

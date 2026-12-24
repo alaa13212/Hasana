@@ -1,3 +1,4 @@
+@inherits LabelledFieldBase
 @using System.Globalization
 @using Hasana.Domain.Calendar
 @using Hasana.Server.Client.Browser
@@ -12,7 +13,7 @@
     return;
 }
 
-<label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@Label</label>
+<label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@ShownLabel</label>
 <div class="date-picker flex items-center gap-1">
     <div class="dropdown @(_isOpen ? "dropdown-open" : null)">
         <button id="@Id" type="button" class="@(Face is null ? $"input cursor-pointer {TriggerClass}" : "cell-button")" aria-label="@ButtonLabel" aria-haspopup="dialog" aria-expanded="@(_isOpen ? "true" : "false")"
@@ -29,7 +30,7 @@
                 <div class="date-ends">
                     <button id="@($"{Id}-start")" type="button" class="date-end" aria-pressed="@(_isPickingStart ? "true" : "false")" @onclick="() => TurnTo(true)">
                         <span class="text-muted">@Localizer["StartDate"]</span>
-                        <span>@(ShownStart?.ToShortDate() ?? Localizer["AddProperty"].Value)</span>
+                        <span>@(TextOf(ShownStart))</span>
                     </button>
                     @if (Start is not null)
                     {
@@ -38,7 +39,7 @@
                     }
                     <button id="@($"{Id}-end")" type="button" class="date-end" aria-pressed="@(_isPickingStart ? "false" : "true")" @onclick="() => TurnTo(false)">
                         <span class="text-muted">@Label</span>
-                        <span>@(ShownEnd?.ToShortDate() ?? Localizer["AddProperty"].Value)</span>
+                        <span>@(TextOf(ShownEnd))</span>
                     </button>
                 </div>
             }
@@ -47,13 +48,13 @@
                 <div class="date-shortcuts">
                     @foreach ((string key, DateOnly day) in Shortcuts)
                     {
-                        <button @key="key" type="button" class="btn btn-sm" title="@day.ToShortDate()" @onclick="() => PickAsync(day)">@Localizer[key]</button>
+                        <button @key="key" type="button" class="btn btn-sm" title="@Localizer.ShortDate(day, Calendar)" @onclick="() => PickAsync(day)">@Localizer[key]</button>
                     }
                 </div>
             }
             <div class="date-month">
                 <ChevronButton AriaLabel="@Localizer["PreviousMonth"]" OnClick="ShowPreviousMonth"/>
-                <span aria-live="polite">@_focused.ToString(MONTH_FORMAT, CultureInfo.CurrentCulture)</span>
+                <span aria-live="polite">@_focused.ToMonthAndYear()</span>
                 <ChevronButton IsForward="true" AriaLabel="@Localizer["NextMonth"]" OnClick="ShowNextMonth"/>
             </div>
             <table role="grid">
@@ -75,7 +76,7 @@
                             <td @key="day" role="gridcell" class="@CellClass(day, isWorkingDay)" aria-selected="@(IsPicked(day) ? "true" : "false")">
                                 <button type="button" class="@DayClass(day)" tabindex="@(day == _focused ? REACHABLE_TAB_INDEX : UNREACHABLE_TAB_INDEX)"
                                         data-date="@day.ToString(DATA_DATE_FORMAT, CultureInfo.InvariantCulture)"
-                                        aria-label="@(IsInMonth(day) ? null : day.ToString(DAY_NAME_FORMAT, CultureInfo.CurrentCulture))"
+                                        aria-label="@(IsInMonth(day) ? null : NameOf(day))"
                                         aria-current="@(day == Today ? CURRENT_DATE : null)"
                                         title="@(isWorkingDay ? null : Localizer["NonWorkingDay"].Value)"
                                         @ref="_days[day]" @onclick="() => PickAsync(day)">
@@ -97,14 +98,14 @@
 </div>
 
 @code {
-    private const string MONTH_FORMAT = "MMMM yyyy";
     private const string DATA_DATE_FORMAT = "yyyy-MM-dd";
     private const string CURRENT_DATE = "date";
     private const int REACHABLE_TAB_INDEX = 0;
     private const int UNREACHABLE_TAB_INDEX = -1;
     private const int FORWARD = 1;
     private const int BACKWARD = -1;
-    private const string DAY_NAME_FORMAT = "M";
+    private const string DAY_NAME_FORMAT = "d MMMM";
+    private const string DAY_NAME_WITH_YEAR_FORMAT = "d MMMM yyyy";
     private const string DAY_CLASS = "btn btn-ghost date-day";
     private const string NON_WORKING_DAY_CLASS = "non-working-day";
     private const string OUTSIDE_DAY_CLASS = "outside-day";
@@ -140,14 +141,6 @@
     private bool _isPickingStart;
     private DateOnly? _newStart;
     private DateOnly _focused;
-
-    /// <summary>The trigger button's element id, which its label points at.</summary>
-    [Parameter, EditorRequired]
-    public string Id { get; set; } = string.Empty;
-
-    /// <summary>The words that name the date asked for.</summary>
-    [Parameter, EditorRequired]
-    public string Label { get; set; } = string.Empty;
 
     /// <summary>Whether the label is kept only for screen readers.</summary>
     [Parameter]
@@ -188,9 +181,9 @@
     [Parameter]
     public bool IsIconShown { get; set; }
 
-    /// <summary>Whether the trigger tells the date as read today, such as "Tomorrow" or "24 Dec", with the whole date on hover.</summary>
+    /// <summary>Whether the date picked has passed, which the trigger shows red.</summary>
     [Parameter]
-    public bool IsShort { get; set; }
+    public bool IsLate { get; set; }
 
     /// <summary>The words the trigger shows while no date is picked; "Pick a date" when null.</summary>
     [Parameter]
@@ -219,17 +212,13 @@
             {
                 <Icon Name="IconName.Calendar" Class="size-4 shrink-0 opacity-70"/>
             }
-            @if (IsShort && Value is not null)
+            @if (Value is null)
             {
-                <span title="@(new DateRange(Start, Value).ToShortDates())">@Localizer.ShortDates(new DateRange(Start, Value), Calendar)</span>
+                <span class="text-muted">@(Placeholder ?? Localizer["PickDate"].Value)</span>
             }
             else
             {
-                @if (Start is { } from && Value is not null)
-                {
-                    <span id="@($"{Id}-from")">@from.ToShortDate() –</span>
-                }
-                <span class="@(Value is null ? "text-muted" : null)">@(Value?.ToShortDate() ?? Placeholder ?? Localizer["PickDate"].Value)</span>
+                <WrittenDates Range="new DateRange(Start, Value)" IsLate="IsLate"/>
             }
         </text>;
 
@@ -298,6 +287,12 @@
         _shouldFocusDay = false;
         await day.FocusAsync();
     }
+
+    /// <summary><paramref name="day" /> in words, or the words that offer to add one.</summary>
+    private string TextOf(DateOnly? day) => day is { } known ? Localizer.ShortDate(known, Calendar) : Localizer["AddProperty"];
+
+    /// <summary><paramref name="day" /> as a screen reader says it, with its year when that is not the current one.</summary>
+    private string NameOf(DateOnly day) => day.ToString(day.Year == Today.Year ? DAY_NAME_FORMAT : DAY_NAME_WITH_YEAR_FORMAT, CultureInfo.CurrentCulture);
 
     /// <summary>What shades the cell of <paramref name="day" />: a day off, and its place in the range.</summary>
     private string CellClass(DateOnly day, bool isWorkingDay) => string.Join(' ', new[]

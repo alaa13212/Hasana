@@ -1,0 +1,72 @@
+@using Hasana.Application.ProjectTemplates
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Projects
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="template-views-section" Heading="@Localizer["Views"]" Hint="@Localizer["TemplateViewsHint"]">
+    <Actions>
+        <TemplateViewDialog Id="new-template-view" Title="@Localizer["NewView"]" Kind="Kind" Setup="Setup" Send="AddAsync"/>
+    </Actions>
+    <ChildContent>
+        <ItemList TItem="TemplateViewForm" Id="template-views" Items="Views" IsPlain="true" EmptyText="@Localizer["NoTemplateViews"]" ItemKey="view => view">
+            <ItemTemplate Context="view">
+                @{ int index = IndexOf(view); }
+                <TemplateViewLine View="view"/>
+                <TemplateViewDialog Id="@($"template-view-{index}")" Title="@Localizer["EditNamed", view.Name.Isolated()]" View="view" Kind="Kind" Setup="Setup" Send="changed => ReplaceAsync(view, changed)"/>
+                <ActionButton Id="@($"remove-view-{index}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Close" Text="@Localizer["Remove"]"
+                              AriaLabel="@Localizer["RemoveMember", view.Name.Isolated()]" OnClick="() => ViewsChanged.InvokeAsync(Views.Where(other => other != view).ToList())"/>
+            </ItemTemplate>
+        </ItemList>
+    </ChildContent>
+</PageSection>
+
+@code {
+    /// <summary>The template's Named views as the person leaves them.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TemplateViewForm> Views { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<IReadOnlyList<TemplateViewForm>> ViewsChanged { get; set; }
+
+    /// <summary>The kind of project the template is for.</summary>
+    [Parameter, EditorRequired]
+    public ProjectKind Kind { get; set; }
+
+    /// <summary>What the conditions of a view's filter offer.</summary>
+    [Parameter, EditorRequired]
+    public FilterEditorSetup Setup { get; set; } = null!;
+
+    private int IndexOf(TemplateViewForm view) => Views.Index().First(item => item.Item == view).Index;
+
+    private Task AddAsync(TemplateViewForm added)
+    {
+        RequireFreeName(added, null);
+        return ChangeAsync([.. Views, added], added);
+    }
+
+    private Task ReplaceAsync(TemplateViewForm view, TemplateViewForm changed)
+    {
+        RequireFreeName(changed, view);
+        return ChangeAsync(Views.Select(other => other == view ? changed : other).ToList(), changed);
+    }
+
+    /// <summary>Refuses the name of <paramref name="view" /> when another view than <paramref name="replaced" /> has it.</summary>
+    private void RequireFreeName(TemplateViewForm view, TemplateViewForm? replaced)
+    {
+        if (Views.Any(other => other != replaced && string.Equals(other.Name, view.Name, StringComparison.OrdinalIgnoreCase)))
+            throw new RefusedException(Refusal.ViewNameTaken);
+    }
+
+    /// <summary>Makes the views <paramref name="views" />, of which <paramref name="changed" /> alone is the default once it is marked so.</summary>
+    private Task ChangeAsync(IReadOnlyList<TemplateViewForm> views, TemplateViewForm changed)
+    {
+        if (changed.IsDefault)
+        {
+            foreach (TemplateViewForm other in views.Where(view => view != changed))
+                other.IsDefault = false;
+        }
+
+        return ViewsChanged.InvokeAsync(views);
+    }
+}

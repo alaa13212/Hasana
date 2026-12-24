@@ -1,6 +1,7 @@
+@inherits LabelledFieldBase
 @using System.Linq.Expressions
 
-<label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@Label</label>
+<label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@ShownLabel</label>
 @if (IsMultiline)
 {
     <InputTextArea id="@Id" class="@($"textarea w-full {InputClass}")" rows="3" placeholder="@Placeholder" dir="auto" maxlength="@MaxLength" aria-describedby="@DescribedBy"
@@ -14,7 +15,7 @@ else if (IsWrapping)
 else
 {
     <InputText id="@Id" type="@Kind.ToString().ToLowerInvariant()" class="@($"input w-full {InputClass}")" placeholder="@Placeholder" dir="@Direction?.ToString().ToLowerInvariant()"
-               autocomplete="@AutoComplete" maxlength="@MaxLength" list="@SuggestionsId" aria-describedby="@DescribedBy"
+               autocomplete="@AutoComplete" maxlength="@MaxLength" list="@SuggestionsId" aria-describedby="@DescribedBy" autofocus="@IsFocused"
                Value="@Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
 }
 @if (Suggestions is not null)
@@ -33,14 +34,6 @@ else
 <FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
 
 @code {
-    /// <summary>The input's element id, which its hint and refusal ids start with.</summary>
-    [Parameter, EditorRequired]
-    public string Id { get; set; } = string.Empty;
-
-    /// <summary>The words that name the answer.</summary>
-    [Parameter, EditorRequired]
-    public string Label { get; set; } = string.Empty;
-
     [Parameter]
     public string? Value { get; set; }
 
@@ -76,6 +69,10 @@ else
     /// <summary>Whether a long answer wraps onto more lines instead of running out of the box; it stays one line of text.</summary>
     [Parameter]
     public bool IsWrapping { get; set; }
+
+    /// <summary>Whether a dialog that holds the field opens with it in focus.</summary>
+    [Parameter]
+    public bool IsFocused { get; set; }
 
     /// <summary>Whether the answer is text of several lines.</summary>
     [Parameter]

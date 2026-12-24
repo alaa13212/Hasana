@@ -15,4 +15,5 @@ public enum OrganisationSetting
     DarkLogo,
     BrandColour,
     DarkBrandColour,
+    GoalYearStart,
 }

@@ -289,7 +289,7 @@ public sealed class IntakePageTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, 21));
         IRenderedComponent<ActivitySentence> entry = Render<ActivitySentence>(parameters => parameters
-            .Add(sentence => sentence.Entry, new ActivityView(mona, default, Domain.Activity.ActivityKind.HandedOff, "Art", "Engineering", null)));
+            .Add(sentence => sentence.Entry, new ActivityView(mona.AsActor(), default, Domain.Activity.ActivityKind.HandedOff, "Art", "Engineering", null)));
 
         Assert.StartsWith(heading, pane.Find("#task-chain").TextContent.Trim());
         Assert.Equal(["Mona Al-Saud", "Omar Salem"], pane.FindAll("#task-chain li").Select(person => person.TextContent.Trim()));
@@ -331,9 +331,9 @@ public sealed class IntakePageTests : LocalisedContextBase
         PersonSummary mona = new(8, "Mona Al-Saud", "mona@alnoor.example");
 
         IRenderedComponent<ActivitySentence> first = Render<ActivitySentence>(parameters => parameters
-            .Add(sentence => sentence.Entry, new ActivityView(mona, default, Domain.Activity.ActivityKind.AssignedToTeam, null, "Engineering", null)));
+            .Add(sentence => sentence.Entry, new ActivityView(mona.AsActor(), default, Domain.Activity.ActivityKind.AssignedToTeam, null, "Engineering", null)));
         IRenderedComponent<ActivitySentence> second = Render<ActivitySentence>(parameters => parameters
-            .Add(sentence => sentence.Entry, new ActivityView(mona, default, Domain.Activity.ActivityKind.ReturnedToIntake, null, "Away", null)));
+            .Add(sentence => sentence.Entry, new ActivityView(mona.AsActor(), default, Domain.Activity.ActivityKind.ReturnedToIntake, null, "Away", null)));
 
         Assert.EndsWith(sent, first.Nodes.Aggregate(string.Empty, (text, node) => text + node.TextContent).Trim());
         Assert.EndsWith(returned, second.Nodes.Aggregate(string.Empty, (text, node) => text + node.TextContent).Trim());
@@ -426,9 +426,9 @@ public sealed class IntakePageTests : LocalisedContextBase
 
         IEnumerable<string> sentences = new[]
         {
-            new ActivityView(mona, default, Domain.Activity.ActivityKind.Forwarded, "Art", "Engineering", null),
-            new ActivityView(mona, default, Domain.Activity.ActivityKind.Declined, null, "Out of scope", null),
-            new ActivityView(mona, default, Domain.Activity.ActivityKind.MergedInto, null, null, null),
+            new ActivityView(mona.AsActor(), default, Domain.Activity.ActivityKind.Forwarded, "Art", "Engineering", null),
+            new ActivityView(mona.AsActor(), default, Domain.Activity.ActivityKind.Declined, null, "Out of scope", null),
+            new ActivityView(mona.AsActor(), default, Domain.Activity.ActivityKind.MergedInto, null, null, null),
         }.Select(entry => Render<ActivitySentence>(parameters => parameters.Add(sentence => sentence.Entry, entry))
             .Nodes.Aggregate(string.Empty, (text, node) => text + node.TextContent).Trim()).ToList();
 

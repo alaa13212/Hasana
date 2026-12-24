@@ -1,0 +1,156 @@
+@attribute [Route(FormPage.ROUTE)]
+@inherits FormPageBase
+@using Hasana.Application.Forms
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Extensions
+
+@if (IsMissing || _form is not { } form || _filling is not { } filling)
+{
+    <PageInWaiting Refusal="Refusal"/>
+}
+else
+{
+    <div class="update-page">
+        <PageHeading Text="@form.Name" IsTyped="true"/>
+
+        @if (_sent is { } sent)
+        {
+            <div id="@SENT_ID" class="form-sent" tabindex="-1" role="status">
+                <h2 class="section-title flex items-center gap-2">
+                    <Icon Name="IconName.Check" Class="size-5"/>
+                    @Localizer["FormSent"]
+                </h2>
+                @if (sent.AfterSending.Length > 0)
+                {
+                    <UserText Text="@sent.AfterSending" IsBlock="true"/>
+                }
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <a id="open-sent-task" class="btn btn-primary" href="@Home.PathOf(sent.TaskId)">@Localizer["OpenSentTask"]</a>
+                <ActionButton Id="send-another" Text="@Localizer["SendAnother"]" OnClick="StartAgainAsync"/>
+            </div>
+        }
+        else
+        {
+            @if (form.IntroductionHtml.Length > 0)
+            {
+                <RichTextView Html="@form.IntroductionHtml" EmptyText="@string.Empty" id="form-introduction" class="rich-text"/>
+            }
+
+            @if (_isChanged)
+            {
+                <div id="@CHANGED_ID" class="alert alert-soft" tabindex="-1" role="status">@Localizer["FormChangedNotice"]</div>
+            }
+
+            <RefusalAlert Refusal="Refusal"/>
+
+            <RefusalForm @key="filling" Id="fill-form" Model="filling" Send="SendAsync" SubmitText="@Localizer["SendForm"]" Class="field-form update-form" IsMarkedOnSend="true"
+                         FindRefusedAnswers="RefusedAnswersOf" OnMarked="GoToFirstMarkAsync" OnAccepted="ShowSent" OnRefused="ReadChangedAsync">
+                <p id="form-sent-as" class="text-muted text-sm">@Localizer.WithUserText("FormSentAs", Person.Name)</p>
+                <FormSection>
+                    @foreach (QuestionAnswer answer in filling.Answers)
+                    {
+                        <div @key="answer" class="field-block form-question">
+                            <QuestionField Answer="answer" Preview="PreviewAsync"/>
+                        </div>
+                    }
+                </FormSection>
+            </RefusalForm>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Where a Form is filled in.</summary>
+    public const string ROUTE = FormLink.ROOT + "/{FormId:long}";
+
+    private const string SENT_ID = "form-sent";
+    private const string CHANGED_ID = "form-changed";
+
+    private OpenFormView? _form;
+    private FormFilling? _filling;
+    private SentForm? _sent;
+    private bool _isChanged;
+
+    [CascadingParameter]
+    private SignedInPerson Person { get; set; } = null!;
+
+    /// <summary>The organisation's working calendar; null while it is read.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        StartFilling();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _form = await FormService.GetOpenFormAsync(FormId, cancellationToken);
+
+    protected override void Forget()
+    {
+        _form = null;
+        _filling = null;
+        _sent = null;
+        _isChanged = false;
+    }
+
+    /// <summary>Starts the answers once both the Form and today's date are known.</summary>
+    private void StartFilling()
+    {
+        if (_form is not null && Calendar is not null)
+            _filling ??= new FormFilling(_form, Calendar.Today);
+    }
+
+    private async Task SendAsync(FormFilling filling) => _sent = await FormService.SendAsync(filling.ToSubmission(), CancellationToken.None);
+
+    private void ShowSent() => FocusOnceShown(SENT_ID);
+
+    private async Task StartAgainAsync()
+    {
+        Forget();
+        await LoadAsync();
+        StartFilling();
+    }
+
+    /// <summary>The answers <paramref name="refused" /> names, each with its reason.</summary>
+    private IEnumerable<(FieldIdentifier Answer, Refusal Reason)> RefusedAnswersOf(RefusedException refused) =>
+        from named in (refused as AnswersRefusedException)?.Answers ?? []
+        join answer in _filling!.Answers on named.QuestionId equals answer.Question.Id
+        select (new FieldIdentifier(answer, answer.FieldName), named.Reason);
+
+    /// <summary>Goes to the first answer <paramref name="marks" /> hold, unless the Form has other questions by now.</summary>
+    private async Task GoToFirstMarkAsync(EditContext marks)
+    {
+        if (await TakeChangesAsync())
+            return;
+
+        QuestionAnswer first = _filling!.Answers.First(answer => !marks.IsValid(new FieldIdentifier(answer, answer.FieldName)));
+        FocusOnceShown(QuestionField.IdOf(first));
+    }
+
+    private async Task ReadChangedAsync(Refusal refusal)
+    {
+        if (refusal == Application.Refusals.Refusal.FormChanged)
+            await TakeChangesAsync();
+    }
+
+    /// <summary>Reads the Form again and moves the answers to its questions of now; whether it was changed meanwhile.</summary>
+    private async Task<bool> TakeChangesAsync()
+    {
+        OpenFormView? latest = null;
+        await ActAsync(async () => latest = await FormService.GetOpenFormAsync(FormId, CancellationToken.None), shouldReload: false);
+        if (latest is null || latest.Version == _form!.Version)
+            return false;
+
+        FormFilling filling = new(latest, Calendar!.Today);
+        filling.KeepAnswersOf(_filling!);
+        _form = latest;
+        _filling = filling;
+        _isChanged = true;
+        FocusOnceShown(CHANGED_ID);
+        return true;
+    }
+}

@@ -39,6 +39,10 @@
 {
     <LiveWatch @key="item" Item="item" OnChanged="RefreshAsync"/>
 }
+@if (_task is not null || _isMissing)
+{
+    <LinkedFile CanOpen="_task is not null"/>
+}
 <SidePane Id="@PANE_ID" Label="@Localizer["TaskPane"]" CloseId="@CLOSE_ID" CloseText="@Localizer["CloseTask"]" OnClose="OnClose">
     <Edge>
         <div id="@RESIZER_ID" class="pane-resizer hidden lg:block" role="separator" aria-orientation="vertical" tabindex="0" aria-label="@Localizer["ResizePane"]" title="@Localizer["ResizePaneHint"]"></div>

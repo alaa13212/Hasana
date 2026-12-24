@@ -134,6 +134,23 @@ public sealed class NamedViewTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_view_and_the_default_keep_Calendar_with_a_month_or_a_week_which_no_other_layout_holds()
+    {
+        long week = await Views(_mona).CreateViewAsync(On(Project(_project), New("This week", new SavedViewSettings { Layout = ViewLayout.Calendar, CalendarSpan = CalendarSpan.Week })), Ct);
+        long month = await Views(_mona).CreateViewAsync(On(Project(_project), New("This month", Of(ViewLayout.Calendar))), Ct);
+        long board = await Views(_mona).CreateViewAsync(On(Project(_project), New("Board", new SavedViewSettings { Layout = ViewLayout.Board, CalendarSpan = CalendarSpan.Week })), Ct);
+        await Views(_mona).SetDefaultViewAsync(Ref(Project(_project), week), Ct);
+
+        SavedViewSettings opened = (await Views(_reader).GetDefaultAsync(Project(_project), Ct)).View!.Settings;
+        Assert.Equal((ViewLayout.Calendar, CalendarSpan.Week), (opened.Layout, opened.CalendarSpan));
+        Assert.Equal(CalendarSpan.Month, (await Views(_reader).GetViewAsync(Ref(Project(_project), month), Ct)).View!.Settings.CalendarSpan);
+        Assert.Null((await Views(_reader).GetViewAsync(Ref(Project(_project), board), Ct)).View!.Settings.CalendarSpan);
+
+        SavedViewSettings unknown = new() { Layout = ViewLayout.Calendar, CalendarSpan = (CalendarSpan)99 };
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidSavedViewSettings, () => Views(_mona).ChangeViewAsync(new ChangeViewForm { Target = Project(_project), ViewId = week, Settings = unknown }, Ct));
+    }
+
+    [Fact]
     public async Task Deleting_the_default_leaves_the_page_without_one_and_saving_a_default_again_avoids_a_taken_name()
     {
         await Views(_mona).SaveDefaultAsync(new SaveDefaultForm { Target = Project(_project), Settings = new SavedViewSettings { Layout = ViewLayout.Board } }, Ct);

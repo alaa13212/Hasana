@@ -1,0 +1,104 @@
+@typeparam TEntry
+@inherits ActingComponentBase
+@using Hasana.Application.Activity
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="@($"{Id}-section")" Heading="@Heading" Class="@Class">
+    <RefusalAlert Refusal="Refusal"/>
+    <ItemList TItem="TEntry" Id="@Id" Items="Shown" IsPlain="true" EmptyText="@EmptyText" ItemKey="@(entry => entry!)">
+        <ItemTemplate Context="entry">
+            <span class="list-col-grow">
+                <span class="activity-text">@Sentence(entry)</span>
+                <RelativeTime At="At(entry)"/>
+                @if (RevisionId(entry) is { } revisionId)
+                {
+                    <DescriptionDiffDialog RevisionId="revisionId" At="At(entry)" Read="ReadChanges" Sentence="Sentence(entry)"/>
+                }
+            </span>
+        </ItemTemplate>
+    </ItemList>
+    @if (_isAll)
+    {
+        <button id="@($"{Id}-latest")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="ShowLatest">@Localizer["ShowLatestActivity"]</button>
+    }
+    else if (HasMore)
+    {
+        <button id="@($"{Id}-all")" type="button" class="btn btn-ghost btn-sm self-start" @onclick="ShowAllAsync">@Localizer["ShowAllActivity"]</button>
+    }
+</PageSection>
+
+@code {
+    private IReadOnlyList<TEntry>? _all;
+    private bool _isAll;
+
+    /// <summary>The element id of the list, which the section's and its buttons' ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the section.</summary>
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>The latest entries, newest first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TEntry> Latest { get; set; } = [];
+
+    /// <summary>Whether the activity holds more than <see cref="Latest" />.</summary>
+    [Parameter]
+    public bool HasMore { get; set; }
+
+    /// <summary>Reads every entry, newest first.</summary>
+    [Parameter, EditorRequired]
+    public Func<CancellationToken, Task<IReadOnlyList<TEntry>>> ReadAll { get; set; } = null!;
+
+    /// <summary>When an entry's change was made.</summary>
+    [Parameter, EditorRequired]
+    public Func<TEntry, DateTimeOffset> At { get; set; } = null!;
+
+    /// <summary>The id <see cref="ReadChanges" /> takes for an entry that changed the description; null for any other.</summary>
+    [Parameter, EditorRequired]
+    public Func<TEntry, long?> RevisionId { get; set; } = null!;
+
+    /// <summary>Reads what a description change added and removed.</summary>
+    [Parameter, EditorRequired]
+    public Func<long, CancellationToken, Task<DescriptionDiff>> ReadChanges { get; set; } = null!;
+
+    /// <summary>Who made an entry's change and what it was.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<TEntry> Sentence { get; set; } = null!;
+
+    /// <summary>The words shown while there are no entries.</summary>
+    [Parameter]
+    public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    private IReadOnlyList<TEntry>? Shown => _isAll ? _all : Latest;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+        if (_isAll)
+            await LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        if (_isAll)
+            _all = await ReadAll(cancellationToken);
+    }
+
+    private Task ShowAllAsync()
+    {
+        _isAll = true;
+        return LoadAsync();
+    }
+
+    private void ShowLatest()
+    {
+        _isAll = false;
+        _all = null;
+    }
+}
