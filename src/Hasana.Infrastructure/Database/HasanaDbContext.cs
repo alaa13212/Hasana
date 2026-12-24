@@ -20,6 +20,7 @@ using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
+using Hasana.Domain.Reports;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.SavedSearches;
@@ -108,6 +109,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<ProjectRole> ProjectRoles => Set<ProjectRole>();
 
     public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
+
+    public DbSet<OpenedReport> OpenedReports => Set<OpenedReport>();
 
     public DbSet<HomePage> HomePages => Set<HomePage>();
 

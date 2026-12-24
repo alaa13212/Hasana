@@ -24,6 +24,10 @@
                     <Icon Name="IconName.Calendar" Class="size-4"/>
                     @Localizer["Workload"]
                 </a>
+                <a id="portfolio-report" class="btn btn-ghost btn-sm" href="@PortfolioReportPage.PathOf(PortfolioId)">
+                    <Icon Name="IconName.Report" Class="size-4"/>
+                    @Localizer["ViewReport"]
+                </a>
                 <MoreActionsMenu Id="portfolio-actions" @bind-IsOpen="_isMenuOpen">
                     @if (detail.CanEdit)
                     {

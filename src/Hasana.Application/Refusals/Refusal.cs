@@ -1276,4 +1276,7 @@ public enum Refusal
 
     /// <summary>Only tasks, comments on tasks and Status updates are liked.</summary>
     UnknownLikedKind,
+
+    /// <summary>Only members of the team or a team above, guests aside, and workspace admins may open a team's Report.</summary>
+    ReportNotAllowed,
 }

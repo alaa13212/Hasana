@@ -13,10 +13,10 @@ public static class ActivityKindExtensions
     /// <summary>The kinds of entry that brought a task to Hasana with the assignee and team it already had.</summary>
     public static readonly IReadOnlyList<ActivityKind> ARRIVAL_KINDS = [ActivityKind.CreatedByRepeat, ActivityKind.ImportedFromAsana];
 
-    /// <summary>The kinds of entry after which a task may be with another person, or with nobody.</summary>
+    /// <summary>The kinds of entry after which a task may be with another person or team, or with nobody.</summary>
     public static readonly IReadOnlyList<ActivityKind> PLACING_KINDS =
     [
-        .. GIVING_KINDS, .. ARRIVAL_KINDS, ActivityKind.AssignedToTeam, ActivityKind.HandedOff, ActivityKind.ReturnedToIntake, ActivityKind.ReturnedOnApprovalToIntake,
+        .. GIVING_KINDS, .. ARRIVAL_KINDS, ActivityKind.AssignedToTeam, ActivityKind.Forwarded, ActivityKind.HandedOff, ActivityKind.ReturnedToIntake, ActivityKind.ReturnedOnApprovalToIntake,
     ];
 
     /// <summary>What item an activity entry of this kind names.</summary>

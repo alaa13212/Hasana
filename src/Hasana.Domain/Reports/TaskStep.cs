@@ -26,7 +26,7 @@ public readonly record struct TaskStep(long TaskId, ActivityKind Kind, DateTimeO
     /// <summary>The id of the person the task was with after an entry that does not name them as its target.</summary>
     public long? AssigneeId { get; init; }
 
-    /// <summary>The id of the team a task came to Hasana with.</summary>
+    /// <summary>The id of the team the task was with after an entry that may have changed it.</summary>
     public long? AssigneeTeamId { get; init; }
 
     /// <summary>Whether the entry says who the task is with.</summary>
@@ -37,9 +37,6 @@ public readonly record struct TaskStep(long TaskId, ActivityKind Kind, DateTimeO
 
     /// <summary>Whether the entry says the task came from an import.</summary>
     public bool IsImport => Kind == ActivityKind.ImportedFromAsana;
-
-    /// <summary>Whether the entry leaves the task with a team, or a person in one.</summary>
-    public bool IsToTeam => !ActivityKindExtensions.ARRIVAL_KINDS.Contains(Kind) || AssigneeTeamId is not null;
 
     /// <summary>The status the entry says the task left.</summary>
     public WorkStatus StatusBefore => Enum.Parse<WorkStatus>(From!);

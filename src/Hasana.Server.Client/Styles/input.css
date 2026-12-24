@@ -3183,6 +3183,19 @@
         .page-head > :is(.name-tile, .page-actions) {
             margin-block-start: 0.3rem;
         }
+
+        /* Buttons with words stand on a line of their own under the name. */
+        .page-head:has(> .page-actions > a) {
+            flex-wrap: wrap;
+        }
+
+        .page-head:has(> .page-actions > a) > .page-head-text {
+            flex-basis: calc(100% - 4rem);
+        }
+
+        .page-actions:has(> a) {
+            flex-basis: 100%;
+        }
     }
 
     .page-head-text {
@@ -6425,6 +6438,7 @@
     .found-decision-table { --item-columns: 1.8rem minmax(0, 1fr); }
     .portfolio-list { --item-columns: minmax(0, 1fr) 14rem 9rem; }
     .goal-list { --item-columns: minmax(0, 1fr) 14rem 13rem; }
+    .report-list { --item-columns: minmax(0, 1fr) minmax(0, 18rem); }
     .goal-item-table { --item-columns: minmax(0, 1fr) 11rem 6rem; --item-indent: 0rem; }
     .goal-item-table.has-tools { --item-columns: minmax(0, 1fr) 11rem 6rem 2.75rem; }
     .team-table { --item-columns: minmax(0, 1fr) 15rem 8rem 9rem; }

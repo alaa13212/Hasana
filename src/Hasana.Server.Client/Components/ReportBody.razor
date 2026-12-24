@@ -1,0 +1,32 @@
+@using Hasana.Application.Reports
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Report.Tasks.Completed == 0)
+{
+    <EmptyLine Id="report-empty" Text="@Localizer["ReportNothingCompleted"]"/>
+}
+@if (Report.HasTasks || (HasReviews && Report.HasReviews))
+{
+    <CycleFigureStrip Report="Report" HasReviews="HasReviews"/>
+    <div class="report-charts">
+        <CycleTimeChart Points="Report.Points"/>
+        @if (HasReviews)
+        {
+            <ReviewsAskedChart Points="Report.Points"/>
+        }
+    </div>
+}
+@if (Report.LeftOut > 0)
+{
+    <p id="report-left-out" class="report-note">@Localizer["ReportLeftOut", Report.LeftOut]</p>
+}
+
+@code {
+    /// <summary>The Report shown.</summary>
+    [Parameter, EditorRequired]
+    public WorkReport Report { get; set; } = null!;
+
+    /// <summary>Whether its reviews stand beside its tasks.</summary>
+    [Parameter]
+    public bool HasReviews { get; set; } = true;
+}

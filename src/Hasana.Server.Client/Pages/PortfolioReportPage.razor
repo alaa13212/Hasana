@@ -1,0 +1,53 @@
+@attribute [Route(PortfolioReportPage.ROUTE)]
+@inherits ReportScreenBase
+@using Hasana.Application.Portfolios
+@using Hasana.Application.Reports
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Reports
+@using Hasana.Server.Client.Reports
+@inject IReportService Reports
+@inject IPortfolioService PortfolioService
+@inject IStringLocalizer<Strings> Localizer
+
+@if (IsUnreadable)
+{
+    <RefusalAlert Refusal="Refusal"/>
+}
+else if (_portfolio is not { } portfolio || portfolio.Id != PortfolioId)
+{
+    <Loading Shape="LoadingShape.Rows" RowCount="3" HasHeading="true" HasToolbar="true"/>
+}
+else
+{
+    <PaneLayout>
+        <PageHeading Text="@Localizer["ViewReport"]"
+                     Crumbs="@([new Crumb(PortfoliosPage.ROUTE, Localizer["Portfolios"], IsTyped: false), new Crumb(PortfolioLink.PathOf(portfolio.Id), portfolio.Name, IsTyped: true)])"/>
+        <PageTitle>@Localizer["ReportOf", portfolio.Name.Isolated()]</PageTitle>
+        <ReportSheet Picked="Picked" Dates="Report?.Dates" Refusal="Refusal">
+            <ReportBody Report="Report!"/>
+        </ReportSheet>
+    </PaneLayout>
+}
+
+@code {
+    /// <summary>Where a portfolio's Report lives.</summary>
+    public const string ROUTE = PortfolioLink.ROOT + "/{PortfolioId:long}/report";
+
+    private PortfolioSummary? _portfolio;
+
+    /// <summary>The id of the portfolio the Report is on.</summary>
+    [Parameter]
+    public long PortfolioId { get; set; }
+
+    protected override ReportSubject? Subject => new ReportSubject(ReportSubjectKind.Portfolio, PortfolioId);
+
+    /// <summary>The address of a portfolio's Report.</summary>
+    public static string PathOf(long portfolioId) => $"{PortfolioLink.PathOf(portfolioId)}/report";
+
+    protected override async Task<WorkReport> ReadReportAsync(ReportPeriodQuery query, CancellationToken cancellationToken)
+    {
+        if (_portfolio?.Id != PortfolioId)
+            _portfolio = await PortfolioService.GetPortfolioSummaryAsync(PortfolioId, cancellationToken);
+        return await Reports.GetPortfolioAsync(PortfolioId, query, cancellationToken);
+    }
+}
