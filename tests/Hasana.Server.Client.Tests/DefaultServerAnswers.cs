@@ -330,6 +330,8 @@ internal static class DefaultServerAnswers
         server.Answer<IPushDeviceService>(service => service.TurnOnAsync(default!, default));
         server.Answer<IPushDeviceService, bool>(service => service.RenewAsync(default!, default), true);
         server.Answer<IPushDeviceService>(service => service.RemoveAsync(default, default));
+        server.Answer<IPushChoiceService, IReadOnlyList<PushChoiceView>>(service => service.GetAsync(default), PushChoiceView.ListOf([]));
+        server.Answer<IPushChoiceService>(service => service.SetAsync(default!, default));
 
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default), new SignInProviderSettings(null, true, false));
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.ConnectAsync(default!, default), new SignInProviderSettings(null, true, false));
@@ -638,6 +640,7 @@ internal static class DefaultServerAnswers
         server.Answer<IInboxService>(service => service.SnoozeAsync(default!, default));
         server.Answer<IInboxService>(service => service.ArchiveAsync(0, default));
         server.Answer<IInboxService>(service => service.MarkSeenAsync(0, default));
+        server.Answer<IInboxService>(service => service.MarkItemsSeenAsync(default!, default));
         server.Answer<IInboxService>(service => service.RestoreAsync(0, default));
     }
 }

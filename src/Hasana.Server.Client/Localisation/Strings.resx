@@ -8767,7 +8767,7 @@
     <value>Push messages</value>
   </data>
   <data name="PushIntro" xml:space="preserve">
-    <value>Hasana can send a message to your phone or computer when something is assigned to you, lands in your team’s intake, needs your review, answers what you wait on, or mentions you.</value>
+    <value>Hasana can send what arrives in your Inbox to your phone or computer. Turn it on for each device, and choose what is sent.</value>
   </data>
   <data name="PushOnThisDevice" xml:space="preserve">
     <value>This device</value>
@@ -9188,5 +9188,53 @@
   </data>
   <data name="PersonTaskGroupKindNoDueDate" xml:space="preserve">
     <value>No due date</value>
+  </data>
+  <data name="PushChoices" xml:space="preserve">
+    <value>What is sent</value>
+  </data>
+  <data name="PushChoicesHint" xml:space="preserve">
+    <value>Your choices hold on all your devices, and only you see them. Your Inbox gets everything either way.</value>
+  </data>
+  <data name="PushOffForEveryone" xml:space="preserve">
+    <value>A workspace admin turned push messages off for everyone. Your devices and choices are kept.</value>
+  </data>
+  <data name="NoticeTopicAssignedToMe" xml:space="preserve">
+    <value>Assigned to me</value>
+  </data>
+  <data name="NoticeTopicTeamIntake" xml:space="preserve">
+    <value>Team intake</value>
+  </data>
+  <data name="NoticeTopicReviewsForMe" xml:space="preserve">
+    <value>Reviews for me</value>
+  </data>
+  <data name="NoticeTopicWaitingOnOthers" xml:space="preserve">
+    <value>Waiting on others</value>
+  </data>
+  <data name="NoticeTopicMentions" xml:space="preserve">
+    <value>Mentions of you, or of a team you lead or dispatch for</value>
+  </data>
+  <data name="NoticeTopicRestOfActivity" xml:space="preserve">
+    <value>The rest of Activity</value>
+  </data>
+  <data name="OrganisationSettingPushMessages" xml:space="preserve">
+    <value>Push messages</value>
+  </data>
+  <data name="PushMessagesHint" xml:space="preserve">
+    <value>Off stops push messages for everyone and drops those still waiting. Everyone’s devices and choices are kept.</value>
+  </data>
+  <data name="OrganisationSettingReminderHour" xml:space="preserve">
+    <value>Reminder hour</value>
+  </data>
+  <data name="ReminderHourHint" xml:space="preserve">
+    <value>Reminders about dates are in the Inbox from the start of the day. From this hour, in the organisation’s time zone, they are sent as push messages.</value>
+  </data>
+  <data name="RefusalPushTurnedOff" xml:space="preserve">
+    <value>A workspace admin turned push messages off for everyone.</value>
+  </data>
+  <data name="RefusalUnknownNoticeTopic" xml:space="preserve">
+    <value>Hasana does not know this choice. Reload the page and try again.</value>
+  </data>
+  <data name="RefusalInvalidReminderHour" xml:space="preserve">
+    <value>Choose an hour of the day.</value>
   </data>
 </root>

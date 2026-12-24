@@ -29,7 +29,7 @@ internal sealed class RunRulesHandler(HasanaDbContext db, IWorkChanges changes, 
             if (!rules.TryGetValue(ruleId, out Rule? rule))
                 continue;
 
-            actor.ActAs(SystemActor.OfRule(rule, job.SetOffBy));
+            actor.ActAs(SystemActor.OfRule(rule, job));
             foreach (RuleAction action in rule.Actions.OrderBy(action => action.Position))
                 await TryRunAsync(new RuleStep(job, index + 1, rule, action), cancellationToken);
         }

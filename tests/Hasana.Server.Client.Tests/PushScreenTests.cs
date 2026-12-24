@@ -3,6 +3,7 @@ using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Push;
 using Hasana.Application.Refusals;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Push;
 using Hasana.RemoteService;
 using Hasana.Server.Client.Browser;
@@ -244,6 +245,53 @@ public sealed class PushScreenTests : LocalisedContextBase
 
         Assert.Equal(2, page.FindAll("#push-device-list .font-medium").Select(name => name.TextContent).Distinct().Count());
         Assert.NotEqual(page.Find("#remove-push-device-8").GetAttribute("aria-label"), page.Find("#remove-push-device-9").GetAttribute("aria-label"));
+    }
+
+    [Theory]
+    [InlineData("en", "What is sent", "Assigned to me", "The rest of Activity")]
+    [InlineData("ar", "ما يُرسَل", "المسندة إليّ", "بقية النشاط")]
+    public void The_page_has_a_switch_for_each_topic_that_saves_at_once(string code, string heading, string first, string last)
+    {
+        UseLanguage(code);
+        IRenderedComponent<PushPage> page = Render<PushPage>();
+        Assert.Contains(heading, page.Find("#push-choices").TextContent, StringComparison.Ordinal);
+        Assert.Equal((first, last), (page.Find("label[for=push-choice-AssignedToMe]").TextContent.Trim(), page.Find("label[for=push-choice-RestOfActivity]").TextContent.Trim()));
+        Assert.Equal([true, true, true, true, true, false], Enum.GetValues<NoticeTopic>().Select(topic => page.Find($"#push-choice-{topic}").HasAttribute("checked")));
+        AssertFitsAPhone(page);
+        Server.Answer<IPushChoiceService, IReadOnlyList<PushChoiceView>>(service => service.GetAsync(default), PushChoiceView.ListOf([new PushChoice { PersonId = 1, Topic = NoticeTopic.Mentions, IsOn = false }]));
+
+        page.Find("#push-choice-Mentions").Change(false);
+
+        PushChoiceForm sent = Assert.Single(Server.Sent<IPushChoiceService, PushChoiceForm>(service => service.SetAsync(default!, default)));
+        Assert.Equal((NoticeTopic.Mentions, false), (sent.Topic, sent.IsOn));
+        Assert.False(page.Find("#push-choice-Mentions").HasAttribute("checked"));
+    }
+
+    [Theory]
+    [InlineData("en", "A workspace admin turned push messages off for everyone. Your devices and choices are kept.")]
+    [InlineData("ar", "أوقف مسؤول مساحة العمل الإشعارات الفورية للجميع. وتبقى أجهزتك واختياراتك محفوظة.")]
+    public void While_an_admin_has_push_off_the_page_says_so_and_nothing_offers_to_turn_it_on(string code, string text)
+    {
+        UseLanguage(code);
+        Push.Ability = PushAbility.Askable;
+        AnswerWith(new PushSetup(KEY, false, [PHONE]) { IsOffForEveryone = true });
+
+        IRenderedComponent<PushPage> page = Render<PushPage>();
+
+        Assert.Equal(text, page.Find("#push-off-for-everyone").TextContent);
+        Assert.Empty(page.FindAll("#push-turn-on"));
+        Assert.NotNull(page.Find("#push-choice-Mentions"));
+        Assert.NotNull(page.Find("#push-device-8"));
+        Assert.Empty(Render<InboxPage>().FindAll("#push-offer"));
+    }
+
+    [Fact]
+    public void An_install_that_cannot_push_offers_no_choices()
+    {
+        UseLanguage("en");
+        AnswerWith(new PushSetup(null, false, []));
+
+        Assert.Empty(Render<PushPage>().FindAll("#push-choices"));
     }
 
     [Fact]

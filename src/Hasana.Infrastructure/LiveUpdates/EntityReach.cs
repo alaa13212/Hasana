@@ -107,7 +107,7 @@ internal static class EntityReach
     ]);
 
     /// <summary>
-    ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, Push devices and what is on its way to them, the histories of settings and team policies, the
+    ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, Push devices, what is on its way to them and what people choose to have sent there, the histories of settings and team policies, the
     ///     workings of an import, Project templates, Task templates, when a person last opened a Report, the
     ///     dates a Rule started for, and what only the choices of a form being filled in show.
     /// </summary>
@@ -138,6 +138,7 @@ internal static class EntityReach
         typeof(ProjectTemplateSection),
         typeof(ProjectTemplateTag),
         typeof(ProviderTokenTrade),
+        typeof(PushChoice),
         typeof(PushDevice),
         typeof(PushKeyPair),
         typeof(ReviewType),

@@ -75,6 +75,9 @@ public sealed record Notice
     /// <summary>Whether the notice reminds of the date of a review or decision, and then stays beside every other one about its task; false for a passed Triage target and a Milestone that time made late.</summary>
     public bool IsReminder { get; init; }
 
+    /// <summary>Whether Notice channels send it from the Reminder hour on: Hasana made it as a day started, or a Rule did as a day it waited for came.</summary>
+    public bool ShouldWaitForReminderHour { get; init; }
+
     /// <summary>How much the notice asks of the person with <paramref name="personId" />.</summary>
     public NoticeWeight WeightFor(long personId) => NoticeFacts.WeightOf(Kind, InboxItem.QueueOf(Kind, StakeOf(personId)));
 

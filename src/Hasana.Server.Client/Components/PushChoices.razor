@@ -1,0 +1,34 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Push
+@using Hasana.Domain.Inbox
+@using Hasana.Server.Client.Extensions
+@inject IPushChoiceService Choices
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="push-choices" Heading="@Localizer["PushChoices"]" Hint="@Localizer["PushChoicesHint"]">
+    <RefusalAlert Refusal="Refusal"/>
+    @if (_choices is null)
+    {
+        <Loading Shape="LoadingShape.Rows" RowCount="6"/>
+    }
+    else
+    {
+        <div class="flex flex-col items-start">
+            @foreach (PushChoiceView choice in _choices)
+            {
+                <ToggleField @key="choice.Topic" Id="@($"push-choice-{choice.Topic}")" Label="@Localizer.Name(choice.Topic)" Value="choice.IsOn"
+                             ValueChanged="isOn => SetAsync(choice.Topic, isOn)" ValueExpression="() => choice.IsOn"/>
+            }
+        </div>
+    }
+</PageSection>
+
+@code {
+    private IReadOnlyList<PushChoiceView>? _choices;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _choices = await Choices.GetAsync(cancellationToken);
+
+    private Task SetAsync(NoticeTopic topic, bool isOn) => ActAsync(() => Choices.SetAsync(new PushChoiceForm { Topic = topic, IsOn = isOn }, CancellationToken.None));
+}

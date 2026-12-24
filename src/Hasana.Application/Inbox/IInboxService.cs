@@ -28,6 +28,9 @@ public interface IInboxService
     /// <summary>Marks one of the caller's items as seen. Refuses with <see cref="Refusal.UnknownInboxItem" />.</summary>
     Task MarkSeenAsync(long itemId, CancellationToken cancellationToken);
 
+    /// <summary>Marks those of the items with <paramref name="itemIds" /> as seen that are the caller's to read, leaving out any other.</summary>
+    Task MarkItemsSeenAsync(long[] itemIds, CancellationToken cancellationToken);
+
     /// <summary>Puts one of the caller's items away for a while; it comes back as new. Refuses with <see cref="Refusal.UnknownInboxItem" />.</summary>
     Task SnoozeAsync(SnoozeInboxItemForm form, CancellationToken cancellationToken);
 

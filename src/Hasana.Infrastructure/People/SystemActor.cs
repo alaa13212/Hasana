@@ -1,3 +1,4 @@
+using Hasana.Application.Rules;
 using Hasana.Domain.People;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Teams;
@@ -14,7 +15,7 @@ internal sealed record SystemActor(ActorKind Kind, WorkspaceStanding Standing)
     /// <summary>The Rule it is; null for another kind.</summary>
     public RuleMark? Rule { get; private init; }
 
-    /// <summary>The Rule <paramref name="rule" />, read with its project, with the rights of a plain member of the project's team, started by <paramref name="setOffBy" />.</summary>
-    public static SystemActor OfRule(Rule rule, Maker setOffBy) =>
-        new(ActorKind.Rule, new WorkspaceStanding(false, new Dictionary<long, TeamRole> { [rule.Project.TeamId] = TeamRole.Member })) { Rule = new RuleMark(rule.Id, setOffBy) };
+    /// <summary>The Rule <paramref name="rule" />, read with its project, with the rights of a plain member of the project's team, started as <paramref name="job" /> says.</summary>
+    public static SystemActor OfRule(Rule rule, RunRules job) =>
+        new(ActorKind.Rule, new WorkspaceStanding(false, new Dictionary<long, TeamRole> { [rule.Project.TeamId] = TeamRole.Member })) { Rule = new RuleMark(rule.Id, job.SetOffBy, job.DateRuns.Any(run => run.RuleId == rule.Id)) };
 }

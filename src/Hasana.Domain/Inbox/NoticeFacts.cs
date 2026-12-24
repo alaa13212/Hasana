@@ -75,7 +75,7 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.CommentedOnStatusUpdate, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
         { NoticeKind.MentionedInStatusUpdateComment, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview, IsMention: true) },
         { NoticeKind.MentionedYourTeamInStatusUpdateComment, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview, IsMention: true) },
-        { NoticeKind.StatusUpdateDue, new NoticeFacts(InboxQueue.AssignedToMe, InboxPlace.ProjectOverview) },
+        { NoticeKind.StatusUpdateDue, new NoticeFacts(InboxQueue.AssignedToMe, InboxPlace.ProjectOverview, Subject: InboxSubject.StatusUpdate, Answerer: InboxAnswerer.Reader) },
         { NoticeKind.StatusLate, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectOverview) },
         { NoticeKind.MentionedInRecordedDecision, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectDecisions, IsMention: true) },
         { NoticeKind.MentionedYourTeamInRecordedDecision, new NoticeFacts(InboxQueue.Activity, InboxPlace.ProjectDecisions, IsMention: true) },

@@ -15,6 +15,7 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string NAMED_SUFFIX = "Named";
     private const string PRIVATE_SUFFIX = "Private";
     private const string RULE_KEY = "ARule";
+    private const string MORE_KEY = "MoreAboutTask";
 
     private static readonly ResourceManager STRINGS = new(typeof(NoticeStrings));
 
@@ -29,6 +30,12 @@ internal sealed class NoticeWriter : INoticeWriter
             key += PROJECT_SUFFIX;
 
         return string.Format(culture, TemplateOf(key, culture), ActorOf(wording, culture), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture));
+    }
+
+    public string WriteMore(int count, Language language)
+    {
+        CultureInfo culture = language.CreateCulture();
+        return string.Format(culture, TemplateOf(MORE_KEY + count.PluralForm(), culture), count);
     }
 
     /// <summary>The isolated name of who produced a notice, or the words for a Rule.</summary>

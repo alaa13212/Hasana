@@ -97,6 +97,44 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Push messages", "Reminder hour")]
+    [InlineData("ar", "الإشعارات الفورية", "ساعة التذكير")]
+    public void Push_for_everyone_and_the_Reminder_hour_are_settings_the_form_sends(string code, string push, string hour)
+    {
+        UseLanguage(code);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+        Assert.Equal((push, hour), (page.Find("label[for=push-on]").TextContent.Trim(), page.Find("label:has(#reminder-hour) > .label").TextContent));
+        Assert.True(page.Find("#push-on").HasAttribute("checked"));
+        Assert.Equal((24, "8", "08:00"), (page.FindAll("#reminder-hour option").Count, page.Find("#reminder-hour").GetAttribute("value"), page.FindAll("#reminder-hour option")[8].TextContent));
+
+        page.Find("#push-on").Change(false);
+        page.Find("#reminder-hour").Change("10");
+        page.Find("form").Submit();
+
+        OrganisationSettingsForm sent = Assert.Single(Server.Sent<IOrganisationSettingsService, OrganisationSettingsForm>(service => service.ChangeAsync(default!, default)));
+        Assert.Equal((false, 10), (sent.IsPushOn, sent.ReminderHour));
+    }
+
+    [Theory]
+    [InlineData("en", "Push messages", "On", "Off")]
+    [InlineData("ar", "الإشعارات الفورية", "قيد التشغيل", "متوقف")]
+    public void The_change_list_shows_push_as_a_switch_and_the_Reminder_hour_as_a_time(string code, string push, string before, string after)
+    {
+        UseLanguage(code);
+        Server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default),
+        [
+            new SettingChange { Setting = OrganisationSetting.PushMessages, From = ["True"], To = ["False"], ChangedBy = "Huda", ChangedAt = NINE_UTC },
+            new SettingChange { Setting = OrganisationSetting.ReminderHour, From = ["8"], To = ["10"], ChangedBy = "Huda", ChangedAt = NINE_UTC },
+        ]);
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        IReadOnlyList<IElement> changes = page.FindAll("#change-list ol > li");
+        Assert.Equal(push, changes[0].QuerySelector("p")!.TextContent);
+        Assert.Equal([before, after, "08:00", "10:00"], changes.SelectMany(change => change.QuerySelectorAll("dd")).Select(value => value.TextContent));
+    }
+
+    [Theory]
     [InlineData("en", "Require authenticator codes", "Off", "On")]
     [InlineData("ar", "طلب رموز المصادقة", "متوقف", "قيد التشغيل")]
     public void The_change_list_says_whether_authenticator_codes_went_from_off_to_on(string code, string setting, string before, string after)

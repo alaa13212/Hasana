@@ -1295,6 +1295,15 @@ public enum Refusal
     /// <summary>Whoever runs the install has not set its https address or its secret key, both of which push needs.</summary>
     PushNotSetUp,
 
+    /// <summary>A workspace admin turned push off for everyone.</summary>
+    PushTurnedOff,
+
+    /// <summary>There is no such topic to choose for a Notice channel.</summary>
+    UnknownNoticeTopic,
+
+    /// <summary>The Reminder hour is not an hour of the day, from 0 to 23.</summary>
+    InvalidReminderHour,
+
     /// <summary>The person keeps as many My Tasks sections as a person may.</summary>
     TooManyMyTaskSections,
 }

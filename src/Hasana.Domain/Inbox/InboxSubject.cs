@@ -17,4 +17,7 @@ public enum InboxSubject
 
     /// <summary>The task's place in an Intake.</summary>
     Intake,
+
+    /// <summary>The Status update the project owes.</summary>
+    StatusUpdate,
 }
