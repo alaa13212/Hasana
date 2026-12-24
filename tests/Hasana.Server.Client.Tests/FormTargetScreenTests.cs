@@ -1,0 +1,206 @@
+using Bunit;
+using Hasana.Application.Filtering;
+using Hasana.Application.Forms;
+using Hasana.Application.LiveUpdates;
+using Hasana.Domain.Forms;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Pages;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+/// <summary>Choosing on the page a Form is made on where its tasks go: to a team's Intake or nobody, and in which section.</summary>
+public sealed class FormTargetScreenTests : LocalisedContextBase
+{
+    private const long BANNER = 71;
+    private const long ART = 5;
+    private const long FILM = 6;
+    private const long WEB = 31;
+    private const long PRINT = 32;
+
+    private static readonly FormProject LAUNCH = new(DefaultServerAnswers.LAUNCH, "Launch", "Art", IsTakingAnswers: true) { TeamId = ART };
+
+    /// <summary>What names the task, a single choice and yes or no, neither of which picks the section.</summary>
+    private static readonly FormBuilderView BANNER_FORM = new(BANNER, LAUNCH, "Banner request", string.Empty, string.Empty, IsOpen: false,
+    [
+        new FormQuestionView(1, FormQuestionKind.ShortText, FormAnswerPlace.Name, "What do you need?", string.Empty, IsRequired: true),
+        new FormQuestionView(2, FormQuestionKind.SingleChoice, FormAnswerPlace.Unlinked, "Which channel?", string.Empty, IsRequired: false)
+        {
+            Options = [new FormOptionView(21, "Web"), new FormOptionView(22, "Poster")],
+        },
+        new FormQuestionView(3, FormQuestionKind.YesNo, FormAnswerPlace.Unlinked, "New screen?", string.Empty, IsRequired: false)
+        {
+            Options = [new FormOptionView(31, string.Empty, true), new FormOptionView(32, string.Empty, false)],
+        },
+    ], "When do you need it?")
+    {
+        Teams = [new FilterChoice(ART, "Art"), new FilterChoice(FILM, "Film")],
+        Places = new FormTaskPlaces([], [], CanAddFields: true) { Sections = [new FilterChoice(WEB, "Web work"), new FilterChoice(PRINT, "Print work")] },
+    };
+
+    private readonly StubBrowserElements _elements = new();
+    private readonly StubChangeFeed _changes = new();
+
+    public FormTargetScreenTests()
+    {
+        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserElements>(_elements);
+        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
+        Services.AddSingleton<IChangeFeed>(_changes);
+        Answer(BANNER_FORM);
+        Server.Answer<IFormService, FormContentForm, IReadOnlyList<SavedFormQuestion>>(service => service.SaveFormAsync(default!, default),
+            content => content.Questions.Select((question, place) => new SavedFormQuestion(question.Id ?? 100 + place, new Dictionary<Guid, long>())).ToList());
+    }
+
+    [Theory]
+    [InlineData("en", "Art intake", "Nobody yet", "Film intake", "Art's lead and Dispatchers are told of each task in their Inbox.")]
+    [InlineData("ar", "وارد Art", "لا أحد بعد", "وارد Film", "يُبلَّغ قائد فريق Art وموزّعوه بكل مهمة في الوارد.")]
+    public void The_task_goes_to_the_own_teams_Intake_nobody_or_another_teams_and_to_no_person(string code, string own, string nobody, string film, string told)
+    {
+        UseLanguage(code);
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        Assert.Contains(own, Flat(page.Find("#form-task-assignee").TextContent));
+
+        page.Find("#change-task-target").Click();
+        page.Find("#form-target").Click();
+
+        Assert.Equal([own, nobody, film], page.FindAll("#form-target-options .picker-option").Select(option => Flat(option.TextContent).Trim()));
+        page.Find("#form-target-option-1").Click();
+        Assert.Equal(told, Flat(page.Find("#form-target-hint").TextContent).Trim());
+        Assert.Contains(nobody, page.Find("#form-task-assignee").TextContent);
+        AssertFitsAPhone(page);
+        page.Find("#form-target").Click();
+        page.Find("#form-target-option-2").Click();
+        Assert.Empty(page.FindAll("#form-target-hint"));
+        Assert.Contains(film, Flat(page.Find("#form-task-assignee").TextContent));
+        Assert.Equal(new FormTarget(FILM), Save(page).Target);
+    }
+
+    [Theory]
+    [InlineData("en", "No section", "Section")]
+    [InlineData("ar", "بلا قسم", "القسم")]
+    public void The_task_goes_in_the_section_picked(string code, string none, string label)
+    {
+        UseLanguage(code);
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        Assert.Contains(none, page.Find("#form-task-section").TextContent);
+
+        page.Find("#change-task-section").Click();
+
+        Assert.Contains("form-section", _elements.Focused);
+        Assert.Contains(label, page.Find("label:has(#form-section)").TextContent);
+        Assert.Equal([none, "Web work", "Print work"], page.FindAll("#form-section option").Select(option => option.TextContent));
+        page.Find("#form-section").Change("2");
+        Assert.Contains("Print work", page.Find("#form-task-section").TextContent);
+        Assert.Equal(PRINT, Save(page).SectionId);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "No", "The form's own section", "Section, when the answer names none", "Chooses the section", "Yes")]
+    [InlineData("ar", "لا", "قسم النموذج نفسه", "القسم، إن لم تحدده الإجابة", "يختار القسم", "نعم")]
+    public void One_single_choice_or_yes_or_no_question_picks_the_section_instead(string code, string no, string own, string otherwise, string fact, string yes)
+    {
+        UseLanguage(code);
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#form-settings").Click();
+        Assert.Equal([no, "Which channel?", "New screen?"], page.FindAll("#form-section-question option").Select(option => option.TextContent));
+
+        page.Find("#form-section-question").Change("1");
+
+        Assert.Contains(otherwise, page.Find("label:has(#form-section)").TextContent);
+        Assert.Equal([own, "Web work", "Print work"], page.FindAll("#answer-section-0 option").Select(option => option.TextContent));
+        page.Find("#answer-section-0").Change("1");
+        Assert.Contains("Which channel?", page.Find("#form-task-section").TextContent);
+        Assert.Contains(fact, page.Find("#form-questions > li:nth-child(2)").TextContent);
+        AssertFitsAPhone(page);
+
+        page.Find("#form-question-1").Click();
+        page.Find("#answer-section-1").Change("2");
+        FormQuestionForm saved = Save(page).Questions[1];
+        Assert.True(saved.IsSectionPicker);
+        Assert.Equal([WEB, PRINT], saved.Options.Select(option => option.SectionId!.Value));
+
+        page.Find("#form-settings").Click();
+        page.Find("#form-section-question").Change("2");
+        Assert.Contains(yes, page.Find("#form-answer-sections").TextContent);
+        Assert.Equal([false, false, true], Save(page).Questions.Select(question => question.IsSectionPicker));
+    }
+
+    [Fact]
+    public async Task A_section_deleted_meanwhile_leaves_the_form_being_changed()
+    {
+        UseLanguage("en");
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#form-settings").Click();
+        page.Find("#form-section").Change("1");
+        page.Find("#form-section-question").Change("1");
+        page.Find("#answer-section-0").Change("1");
+        page.Find("#answer-section-1").Change("2");
+        Answer(BANNER_FORM with { Places = BANNER_FORM.Places with { Sections = [new FilterChoice(PRINT, "Print work")] } });
+
+        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+
+        FormContentForm saved = Save(page);
+        Assert.Null(saved.SectionId);
+        Assert.Equal([null, PRINT], saved.Questions[1].Options.Select(option => option.SectionId));
+    }
+
+    [Fact]
+    public async Task A_target_someone_else_saved_meanwhile_is_kept_unless_it_was_changed_here()
+    {
+        UseLanguage("en");
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        Answer(BANNER_FORM with { Target = FormTarget.NOBODY });
+        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+        Assert.Equal(FormTarget.NOBODY, Save(page).Target);
+
+        page.Find("#change-task-target").Click();
+        page.Find("#form-target").Click();
+        page.Find("#form-target-option-2").Click();
+        Answer(BANNER_FORM);
+        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+
+        Assert.Equal(new FormTarget(FILM), Save(page).Target);
+    }
+
+    [Fact]
+    public async Task Deleting_the_last_section_ends_an_answer_picking_one()
+    {
+        UseLanguage("en");
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#form-settings").Click();
+        page.Find("#form-section-question").Change("1");
+        Answer(BANNER_FORM with { Places = BANNER_FORM.Places with { Sections = [] } });
+
+        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+
+        Assert.DoesNotContain("Chooses the section", page.Find("#form-questions").TextContent);
+        Assert.DoesNotContain(Save(page).Questions, question => question.IsSectionPicker);
+    }
+
+    [Fact]
+    public void A_project_without_sections_offers_none()
+    {
+        UseLanguage("en");
+        Answer(BANNER_FORM with { Places = new FormTaskPlaces([], [], CanAddFields: true) });
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+
+        page.Find("#form-settings").Click();
+
+        Assert.Empty(page.FindAll("#form-section, #form-section-question, #form-task-section"));
+    }
+
+    private void Answer(FormBuilderView form) => Server.Answer<IFormService, FormBuilderView>(service => service.GetFormAsync(0, default), form);
+
+    /// <summary>Saves the Form on <paramref name="page" /> and answers what was sent last.</summary>
+    private FormContentForm Save(IRenderedComponent<FormBuilderPage> page)
+    {
+        page.Find("#form-builder").Submit();
+        return Server.Sent<IFormService, FormContentForm>(service => service.SaveFormAsync(default!, default))[^1];
+    }
+
+    private IRenderedComponent<FormBuilderPage> ShowBuilder() =>
+        Render<FormBuilderPage>(parameters => parameters.Add(page => page.ProjectId, DefaultServerAnswers.LAUNCH).Add(page => page.FormId, BANNER));
+}

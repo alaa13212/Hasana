@@ -147,6 +147,9 @@
 
         if (Places.AddsTag(question))
             yield return Localizer["AnswerAddsTags"];
+
+        if (question.IsSectionPicker)
+            yield return Localizer["AnswerPicksSection"];
     }
 
     private async Task AddAsync(FormQuestionForm question)

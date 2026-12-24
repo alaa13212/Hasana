@@ -1,3 +1,4 @@
+@using Hasana.Application.Extensions
 @using Hasana.Application.Forms
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
@@ -31,10 +32,21 @@
         {
             @FillersOf(On(FormAnswerPlace.Name))
         }
-        <ActionButton Id="change-task-name" Class="btn-ghost btn-sm ask-for" LeadingIcon="IconName.Pencil" Text="@Localizer["ChangeTaskName"]" OnClick="OnNamingOpened"/>
+        <ActionButton Id="change-task-name" Class="btn-ghost btn-sm ask-for" LeadingIcon="IconName.Pencil" Text="@Localizer["ChangeTaskName"]" OnClick="() => OnSettingsOpened.InvokeAsync(FormNaming.PICKER_ID)"/>
     </dd>
     <dt>@Localizer["Assignee"]</dt>
-    <dd id="form-task-assignee">@Localizer.WithUserText("IntakeOf", TeamName)</dd>
+    <dd id="form-task-assignee">
+        @if (Content.Target.IsNobody)
+        {
+            <span>@Localizer["NobodyYet"]</span>
+        }
+        else
+        {
+            <span>@Localizer.WithUserText("IntakeOf", Form.TeamNameOf(Content.Target))</span>
+        }
+        <ActionButton Id="change-task-target" Class="btn-ghost btn-sm ask-for" LeadingIcon="IconName.Pencil" Text="@Localizer["ChangeTaskTarget"]"
+                      OnClick="() => OnSettingsOpened.InvokeAsync(FormDestination.TARGET_ID)"/>
+    </dd>
     <dt>@Localizer["Requester"]</dt>
     <dd>@Localizer["WhoeverSendsForm"]</dd>
     <dt>@Localizer["RequestedDate"]</dt>
@@ -46,9 +58,34 @@
         else
         {
             <span class="text-muted">@Localizer["NotAsked"]</span>
-            @AskFor("requested-date", Localizer["RequestedDate"], () => FormQuestionForm.ForRequestedDate(RequestedDateQuestion))
+            @AskFor("requested-date", Localizer["RequestedDate"], () => FormQuestionForm.ForRequestedDate(Form.RequestedDateQuestion))
         }
     </dd>
+    @if (Places.Sections.Count > 0)
+    {
+        <dt>@Localizer["FormSection"]</dt>
+        <dd id="form-task-section">
+            @if (Content.SectionPicker is { } picker)
+            {
+                @FillerOf(picker)
+            }
+            else
+            {
+                <span>
+                    @if (Places.Sections.NameOf(Content.SectionId) is { } section)
+                    {
+                        <UserText Text="@section"/>
+                    }
+                    else
+                    {
+                        @Localizer["NoSection"]
+                    }
+                </span>
+            }
+            <ActionButton Id="change-task-section" Class="btn-ghost btn-sm ask-for" LeadingIcon="IconName.Pencil" Text="@Localizer["ChangeTaskSection"]"
+                          OnClick="() => OnSettingsOpened.InvokeAsync(FormDestination.SECTION_ID)"/>
+        </dd>
+    }
     @foreach (CustomFieldSummary field in Places.ListedFields)
     {
         <dt @key="field.Id" class="wrap-anywhere"><UserText Text="@field.Name"/></dt>
@@ -95,21 +132,13 @@
 </dl>
 
 @code {
-    /// <summary>The Form's texts and questions.</summary>
+    /// <summary>The Form as it is saved, with what its project has to fill.</summary>
+    [Parameter, EditorRequired]
+    public FormBuilderView Form { get; set; } = null!;
+
+    /// <summary>The Form's texts and questions, and where its tasks go.</summary>
     [Parameter, EditorRequired]
     public FormContentForm Content { get; set; } = null!;
-
-    /// <summary>What the project has for answers to fill.</summary>
-    [Parameter, EditorRequired]
-    public FormTaskPlaces Places { get; set; } = FormTaskPlaces.NONE;
-
-    /// <summary>The name of the team whose Intake the task goes to.</summary>
-    [Parameter, EditorRequired]
-    public string TeamName { get; set; } = string.Empty;
-
-    /// <summary>The words the question for the Requested date starts with.</summary>
-    [Parameter, EditorRequired]
-    public string RequestedDateQuestion { get; set; } = string.Empty;
 
     /// <summary>Runs with the question whose settings the person opens.</summary>
     [Parameter]
@@ -119,9 +148,11 @@
     [Parameter]
     public EventCallback<FormQuestionForm> OnAsked { get; set; }
 
-    /// <summary>Runs when the person goes to change how the task is named.</summary>
+    /// <summary>Runs with the element id of the setting the person goes to change: how the task is named, or where it goes.</summary>
     [Parameter]
-    public EventCallback OnNamingOpened { get; set; }
+    public EventCallback<string> OnSettingsOpened { get; set; }
+
+    private FormTaskPlaces Places => Form.Places;
 
     private static FormQuestionForm AskedFor(FormQuestionKind kind, FormAnswerPlace place)
     {

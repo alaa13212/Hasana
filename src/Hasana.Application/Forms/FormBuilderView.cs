@@ -1,3 +1,5 @@
+using Hasana.Application.Extensions;
+using Hasana.Application.Filtering;
 using Hasana.Domain.Forms;
 
 namespace Hasana.Application.Forms;
@@ -21,6 +23,18 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
     /// <summary>What the project has for answers to fill.</summary>
     public FormTaskPlaces Places { get; init; } = FormTaskPlaces.NONE;
 
+    /// <summary>Where the tasks are sent.</summary>
+    public FormTarget Target { get; init; }
+
+    /// <summary>The id of the section the tasks go in when no answer picks one; null for none.</summary>
+    public long? SectionId { get; init; }
+
+    /// <summary>The teams whose Intake the Form can send to, by name.</summary>
+    public IReadOnlyList<FilterChoice> Teams { get; init; } = [];
+
+    /// <summary>The name of the team whose Intake <paramref name="target" /> sends to.</summary>
+    public string TeamNameOf(FormTarget target) => Teams.NameOf(target.TeamId) ?? Project.TeamName;
+
     /// <summary>The Form of <paramref name="readout" />, read with its project and team.</summary>
     public static FormBuilderView From(FormBuilderReadout readout)
     {
@@ -32,6 +46,9 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
             IsNamedByPattern = form.IsNamedByPattern,
             NameParts = FormNamePartView.ListOf(form),
             Places = readout.Places,
+            Target = form.Target,
+            SectionId = form.SectionId,
+            Teams = readout.Teams,
         };
     }
 }

@@ -91,6 +91,7 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.MentionedInGoal, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal, IsMention: true) },
         { NoticeKind.MentionedYourTeamInGoal, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal, IsMention: true) },
         { NoticeKind.AddedToGoal, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal) },
+        { NoticeKind.FormTaskUnassigned, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, LeastWeight: NoticeWeight.Intake) },
     }.ToFrozenDictionary();
 
     /// <summary>The facts of <paramref name="kind" />.</summary>

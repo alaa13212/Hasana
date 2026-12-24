@@ -4,8 +4,13 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Hasana.Infrastructure.Forms;
 
-/// <summary>Leaves out the Forms of a deleted project.</summary>
+/// <summary>Leaves out the Forms of a deleted project, and has one send to its own team's Intake, or to no section, once the one it names is gone.</summary>
 internal sealed class FormConfiguration : IEntityTypeConfiguration<Form>
 {
-    public void Configure(EntityTypeBuilder<Form> builder) => builder.HasQueryFilter(form => form.Project != null!);
+    public void Configure(EntityTypeBuilder<Form> builder)
+    {
+        builder.HasQueryFilter(form => form.Project != null!);
+        builder.HasOne(form => form.IntakeTeam).WithMany().OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne(form => form.Section).WithMany().OnDelete(DeleteBehavior.SetNull);
+    }
 }

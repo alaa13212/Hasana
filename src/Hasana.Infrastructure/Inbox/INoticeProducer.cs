@@ -39,6 +39,12 @@ internal interface INoticeProducer
     /// <summary>Tells the leads and Dispatchers of the team with <paramref name="teamId" /> itself, apart from the caller, that <paramref name="task" /> landed in its Intake.</summary>
     Task ProduceLandedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Tells the leads and Dispatchers of the team with <paramref name="teamId" />, and while it has no lead those of the nearest team above with one, apart from the caller,
+    ///     that a Form of the team made <paramref name="task" /> and assigned it to nobody.
+    /// </summary>
+    Task ProduceFormTaskUnassignedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
+
     /// <summary>Tells of each of <paramref name="placed" /> as <see cref="ProduceAssignedAsync" /> does when it goes to a person, else as <see cref="ProduceLandedAsync" /> does, in the same queries however many there are.</summary>
     Task ProducePlacedAsync(IReadOnlyCollection<PlacedTask> placed, CancellationToken cancellationToken);
 

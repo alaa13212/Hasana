@@ -39,7 +39,7 @@ internal static class FormWritingExtensions
         foreach ((FormQuestion question, FormQuestionForm asked) in form.Questions.Arrange(wanted.Select(asked => asked.Id), question => question.Id).Zip(wanted))
         {
             question.Write(asked);
-            written.Add(new WrittenQuestion(question, question.WriteOptions(asked.Options)));
+            written.Add(new WrittenQuestion(question, question.WriteOptions(asked)));
         }
 
         Dictionary<Guid, FormOption> options = written.SelectMany(item => item.Options).ToDictionary();
@@ -88,15 +88,17 @@ internal static class FormWritingExtensions
         question.Label = content.Label.ReplaceLineEndings(" ").Trim();
         question.HelpText = content.HelpText.Trim();
         question.IsRequired = content.IsRequired;
+        question.IsSectionPicker = content.IsSectionPicker;
         question.MinNumber = content.MinNumber;
         question.MaxNumber = content.MaxNumber;
         question.IsWholeNumber = content.IsWholeNumber;
         question.MaxCharacters = content.MaxCharacters;
     }
 
-    /// <summary>Gives <paramref name="question" /> the options <paramref name="wanted" /> in their order and no others, and answers them by their keys.</summary>
-    private static Dictionary<Guid, FormOption> WriteOptions(this FormQuestion question, IReadOnlyList<FormOptionForm> wanted)
+    /// <summary>Gives <paramref name="question" /> the options of <paramref name="asked" /> in their order and no others, and answers them by their keys.</summary>
+    private static Dictionary<Guid, FormOption> WriteOptions(this FormQuestion question, FormQuestionForm asked)
     {
+        IReadOnlyList<FormOptionForm> wanted = asked.Options;
         Dictionary<Guid, FormOption> written = new();
         foreach ((FormOption option, FormOptionForm content) in question.Options.Arrange(wanted.Select(content => content.Id), option => option.Id).Zip(wanted))
         {
@@ -104,6 +106,7 @@ internal static class FormWritingExtensions
             option.IsYes = content.IsYes;
             option.FieldOptionId = content.FieldOptionId;
             option.TagId = content.TagId;
+            option.SectionId = asked.IsSectionPicker ? content.SectionId : null;
             written.Add(content.Key, option);
         }
 

@@ -248,4 +248,7 @@ public enum NoticeKind
 
     /// <summary>The recipient was added as a Goal member.</summary>
     AddedToGoal,
+
+    /// <summary>Someone sent a Form of a team the recipient leads or dispatches that assigns its tasks to nobody.</summary>
+    FormTaskUnassigned,
 }

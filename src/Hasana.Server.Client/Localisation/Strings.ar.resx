@@ -6933,8 +6933,11 @@
   <data name="Forms" xml:space="preserve">
     <value>النماذج</value>
   </data>
-  <data name="FormsSendTo" xml:space="preserve">
-    <value>كل نموذج يُرسل يصبح مهمة في طلبات فريق {0}</value>
+  <data name="FormSendsToIntake" xml:space="preserve">
+    <value>يُرسل إلى طلبات فريق {0}</value>
+  </data>
+  <data name="FormAssignsNobody" xml:space="preserve">
+    <value>لا يُسند إلى أحد</value>
   </data>
   <data name="CreateForm" xml:space="preserve">
     <value>إنشاء نموذج</value>
@@ -6968,6 +6971,45 @@
   </data>
   <data name="FormSettings" xml:space="preserve">
     <value>إعدادات النموذج</value>
+  </data>
+  <data name="WhereTaskGoes" xml:space="preserve">
+    <value>أين تذهب المهمة</value>
+  </data>
+  <data name="FormAssignedTo" xml:space="preserve">
+    <value>تُسنَد إلى</value>
+  </data>
+  <data name="NobodyYet" xml:space="preserve">
+    <value>لا أحد بعد</value>
+  </data>
+  <data name="UnassignedTaskTold" xml:space="preserve">
+    <value>يُبلَّغ قائد فريق {0} وموزّعوه بكل مهمة في الوارد.</value>
+  </data>
+  <data name="FormSection" xml:space="preserve">
+    <value>القسم</value>
+  </data>
+  <data name="FormSectionOtherwise" xml:space="preserve">
+    <value>القسم، إن لم تحدده الإجابة</value>
+  </data>
+  <data name="SectionFromAnswer" xml:space="preserve">
+    <value>اختيار القسم من إجابة</value>
+  </data>
+  <data name="SectionFromNoAnswer" xml:space="preserve">
+    <value>لا</value>
+  </data>
+  <data name="SectionOfEachAnswer" xml:space="preserve">
+    <value>قسم كل إجابة</value>
+  </data>
+  <data name="OwnFormSection" xml:space="preserve">
+    <value>قسم النموذج نفسه</value>
+  </data>
+  <data name="AnswerPicksSection" xml:space="preserve">
+    <value>يختار القسم</value>
+  </data>
+  <data name="ChangeTaskTarget" xml:space="preserve">
+    <value>غيّر وجهتها</value>
+  </data>
+  <data name="ChangeTaskSection" xml:space="preserve">
+    <value>غيّر القسم</value>
   </data>
   <data name="FormIntroduction" xml:space="preserve">
     <value>النص أعلى الأسئلة (اختياري)</value>
@@ -7095,6 +7137,12 @@
   <data name="ProjectActivityFormChanged" xml:space="preserve">
     <value>غيّر النموذج «{0}»</value>
   </data>
+  <data name="ProjectActivityFormSendsTo" xml:space="preserve">
+    <value>جعل النموذج «{0}» يُرسل إلى طلبات فريق {1}</value>
+  </data>
+  <data name="ProjectActivityFormAssignsNobody" xml:space="preserve">
+    <value>جعل النموذج «{0}» لا يُسند إلى أحد</value>
+  </data>
   <data name="ProjectActivityFormOpened" xml:space="preserve">
     <value>فتح النموذج «{0}»</value>
   </data>
@@ -7129,7 +7177,7 @@
     <value>لا يزيد النموذج على 100 سؤال وعنوان.</value>
   </data>
   <data name="RefusalInvalidFormQuestions" xml:space="preserve">
-    <value>يحتاج النموذج إلى سؤال قصير مطلوب واحد يسمّي المهمة، أو اسم مركّب من إجاباته، وسؤال واحد على الأكثر يحدد التاريخ المطلوب.</value>
+    <value>يحتاج النموذج إلى سؤال قصير مطلوب واحد يسمّي المهمة، أو اسم مركّب من إجاباته، وسؤال واحد على الأكثر يحدد التاريخ المطلوب، وسؤال واحد على الأكثر يختار القسم.</value>
   </data>
   <data name="RefusalMissingQuestionLabel" xml:space="preserve">
     <value>اكتب النص في حدود 500 حرف.</value>
