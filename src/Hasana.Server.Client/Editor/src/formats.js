@@ -16,7 +16,6 @@ export function formatsOf(view, ctx) {
         bold: mark(marks.strong),
         italic: mark(marks.emphasis),
         strikethrough: mark(marks.strike_through),
-        link: { isOn: () => linkAt(view.state) !== null },
         bulletList: { run: call(toggleBulletListCommand), isOn: () => isWithin(nodes.bullet_list) },
         orderedList: { run: call(toggleOrderedListCommand), isOn: () => isWithin(nodes.ordered_list) },
         quote: { run: call(toggleBlockquoteCommand), isOn: () => isWithin(nodes.blockquote) },
@@ -66,8 +65,7 @@ export function formatsOf(view, ctx) {
 
         const change = state.tr;
         if ($from.parent.type === nodes.code_block) {
-            const lines = $from.parent.textContent.split("\n").map(line => nodes.paragraph.create(null, line ? state.schema.text(line) : null));
-            change.replaceWith($from.before(), $from.after(), lines).setSelection(Selection.near(change.doc.resolve($from.start())));
+            change.replaceWith($from.before(), $from.after(), paragraphsOf(state.schema, $from.parent.textContent)).setSelection(Selection.near(change.doc.resolve($from.start())));
         } else {
             const text = state.doc.textBetween(range.start, range.end, "\n");
             change.replaceRangeWith(range.start, range.end, nodes.code_block.create(null, text ? state.schema.text(text) : null));
@@ -101,21 +99,7 @@ export function formatsOf(view, ctx) {
     }
 }
 
-/** The link around the cursor or the start of the selection, with where it starts and ends; null when there is none. */
-export function linkAt({ schema, selection }) {
-    const { $from } = selection;
-    const type = schema.marks.link;
-    const link = type.isInSet($from.marks()) ?? type.isInSet($from.nodeAfter?.marks ?? []) ?? type.isInSet($from.nodeBefore?.marks ?? []);
-    if (!link)
-        return null;
-
-    let run = null;
-    let found = null;
-    $from.parent.forEach((node, offset) => {
-        const start = $from.start() + offset;
-        run = link.isInSet(node.marks) ? { from: run?.from ?? start, to: start + node.nodeSize } : null;
-        if (run && run.from <= $from.pos && run.to >= $from.pos)
-            found = run;
-    });
-    return { ...found, address: link.attrs.href };
+/** A paragraph for each line of words, as they are. */
+export function paragraphsOf(schema, words) {
+    return words.split("\n").map(line => schema.nodes.paragraph.create(null, line ? schema.text(line) : null));
 }

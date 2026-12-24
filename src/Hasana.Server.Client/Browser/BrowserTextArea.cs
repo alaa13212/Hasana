@@ -14,8 +14,8 @@ internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
     private const string READ_LINK = "readLink";
     private const string REFRESH_PICTURES = "refreshPictures";
     private const string SET_LINK = "setLink";
-    private const string SHOW = "show";
-    private const string START = "start";
+    private const string SHOW = "showText";
+    private const string START = "startEditing";
     private const string WATCH_PASTED_IMAGES = "watchPastedImages";
     private const string MODULE = "./js/textarea.js";
 

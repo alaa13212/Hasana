@@ -1,0 +1,19 @@
+<button type="button" class="btn btn-ghost btn-sm btn-square" data-format="@Format" aria-label="@Name" title="@Name" @onmousedown:preventDefault @onclick="OnClick">
+    <Icon Name="IconName" Class="size-4"/>
+</button>
+
+@code {
+    /// <summary>What the editor's script calls the format the button shows as on or off.</summary>
+    [Parameter, EditorRequired]
+    public string Format { get; set; } = string.Empty;
+
+    /// <summary>The button's words, for a screen reader and a tooltip.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public IconName IconName { get; set; }
+
+    [Parameter]
+    public EventCallback OnClick { get; set; }
+}

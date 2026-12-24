@@ -18,6 +18,12 @@ export function editorOf(textArea) {
     return editing?.isShown ? editing : undefined;
 }
 
+/** What editorOf answers once an editor that loads for a text the person typed is there or has failed. */
+export async function editorFor(textArea) {
+    await started.get(textArea)?.whenTyped();
+    return editorOf(textArea);
+}
+
 /** Shows the text of textArea in its editor, which loads for the first text; does nothing without a started editor. */
 export function showText(textArea) {
     started.get(textArea)?.show();
@@ -89,6 +95,11 @@ class Editing {
             this.#load();
     }
 
+    /** Waits for the editor unless the text box holds Markdown, which it takes without one. */
+    whenTyped() {
+        return this.#isMarkdown ? undefined : this.#load();
+    }
+
     format(name) {
         this.#editor.focus();
         this.#editor.run(name);
@@ -140,7 +151,7 @@ class Editing {
     }
 
     #load() {
-        this.#loading ??= this.#mount();
+        return this.#loading ??= this.#mount();
     }
 
     async #mount() {
@@ -212,13 +223,12 @@ class Editing {
         this.#isShowing = true;
         this.#editor.show(isLiteral ? "" : text);
         this.#isShowing = false;
-        this.#box.classList.add("is-formatted");
         this.#explain(null);
         if (isFocused)
             this.#editor.focus();
 
         if (isLiteral)
-            this.#editor.type(text);
+            this.#editor.type(text, textArea.selectionStart, textArea.selectionEnd);
 
         this.#press();
     }

@@ -12,26 +12,28 @@
 @inject IAttachmentService Attachments
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="@FieldId" class="@($"editor-field {(IsBarUnderText ? "is-bar-under" : null)}".TrimEnd())" tabindex="-1">
+<div id="@FieldId" class="@($"editor-field {FieldClass}".TrimEnd())" tabindex="-1">
     <div class="editor-head">
-        <span id="@LabelId" class="@(IsLabelHidden ? "sr-only" : "label")">@ShownLabel</span>
-        @if (!IsBarUnderText)
+        @if (!IsLabelHidden)
         {
             @Bar
         }
+        <span id="@LabelId" class="@(IsLabelHidden ? "sr-only" : "label")">@ShownLabel</span>
     </div>
-    <div class="editor-box">
-        <textarea id="@Id" @ref="_textArea" rows="3" dir="auto" class="@TextAreaClass" aria-labelledby="@LabelId" placeholder="@Placeholder"
-                  value="@Value" @oninput="InputAsync"></textarea>
-        <div class="editor-host"></div>
+    <div class="relative">
+        <div class="editor-box">
+            <textarea id="@Id" @ref="_textArea" rows="3" dir="auto" class="@TextAreaClass" aria-labelledby="@LabelId" placeholder="@Placeholder"
+                      value="@Value" @oninput="InputAsync"></textarea>
+            <div class="editor-host"></div>
+        </div>
+        @if (_link is not null)
+        {
+            <LinkBox Id="@LinkId" Link="_link" OnSet="SetLinkAsync" OnClose="CloseLinkAsync"/>
+        }
     </div>
-    @if (IsBarUnderText)
+    @if (IsLabelHidden)
     {
         @Bar
-    }
-    @if (_link is not null)
-    {
-        <LinkBox Id="@LinkId" Link="_link" OnSet="SetLinkAsync" OnClose="CloseLinkAsync"/>
     }
     @if (CanMention)
     {
@@ -70,7 +72,7 @@
     [Parameter]
     public Expression<Func<string>> ValueExpression { get; set; } = null!;
 
-    /// <summary>Whether the label is read by screen readers only, where the placeholder and place make the answer plain.</summary>
+    /// <summary>Whether the label is read by screen readers only, with the bar under the text, as for a comment.</summary>
     [Parameter]
     public bool IsLabelHidden { get; set; }
 
@@ -113,8 +115,8 @@
 
     private string LinkId => $"{Id}-link";
 
-    /// <summary>Whether the bar stands under the text: a comment has no heading, and a question may need its row for its own words.</summary>
-    private bool IsBarUnderText => IsLabelHidden || LabelContent is not null;
+    /// <summary>Where the bar stands: under a text whose label is hidden, or around a label with content of its own, which shows at all times.</summary>
+    private string? FieldClass => IsLabelHidden ? "is-bar-under" : LabelContent is not null ? "has-long-label" : null;
 
     private string TextAreaClass => $"textarea editor-text rich-text {EditContext.FieldCssClass(FieldIdentifier.Create(ValueExpression))}".TrimEnd();
 
@@ -123,10 +125,11 @@
             <div id="@ToolbarId" class="editor-toolbar" role="toolbar" aria-labelledby="@LabelId">
                 @foreach (EditorFormat format in FORMATS)
                 {
-                    <button type="button" class="btn btn-ghost btn-sm btn-square" data-format="@JsonNamingPolicy.CamelCase.ConvertName(format.ToString())" aria-label="@Localizer.Name(format)" title="@Localizer.Name(format)"
-                            @onmousedown:preventDefault @onclick="() => FormatAsync(format)">
-                        <Icon Name="IconOf(format)" Class="size-4"/>
-                    </button>
+                    <EditorButton Format="@JsonNamingPolicy.CamelCase.ConvertName(format.ToString())" Name="@Localizer.Name(format)" IconName="IconOf(format)" OnClick="() => FormatAsync(format)"/>
+                    @if (format == EditorFormat.Strikethrough)
+                    {
+                        <EditorButton Format="link" Name="@Localizer["Link"]" IconName="IconName.Link" OnClick="OpenLinkAsync"/>
+                    }
                 }
             </div>
             @if (CanMention)
@@ -177,7 +180,6 @@
         EditorFormat.Bold => IconName.Bold,
         EditorFormat.Italic => IconName.Italic,
         EditorFormat.Strikethrough => IconName.Strikethrough,
-        EditorFormat.Link => IconName.Link,
         EditorFormat.Heading1 => IconName.Heading1,
         EditorFormat.Heading2 => IconName.Heading2,
         EditorFormat.Heading3 => IconName.Heading3,
@@ -194,10 +196,14 @@
     {
         ToolbarId = ToolbarId,
         IsSentByKeys = IsSentByKeys,
-        Language = Localizer["CodeLanguage"],
+        CodeLanguage = Localizer["CodeLanguage"],
         NoLanguage = Localizer["CodeNoLanguage"],
         FilePath = $"/{AttachmentRoutes.PREFIX}/",
         PictureEndings = AttachmentMedia.PictureExtensions,
+        PictureSizes = MentionLink.SizeNames,
+        DefaultPictureSize = MentionLink.AddressNameOf(MentionLink.DEFAULT_SIZE),
+        MentionKinds = MentionLink.KindNames,
+        LinkSchemes = LinkAddress.Schemes,
         Explain = reason => InvokeAsync(() => Explain(reason)),
     };
 
@@ -209,11 +215,11 @@
 
     private async Task FormatAsync(EditorFormat format)
     {
-        if (format == EditorFormat.Link)
-            _link = await TextArea.ReadLinkAsync(_textArea);
-        else if (await TextArea.FormatAsync(_textArea, format) is { } text)
+        if (await TextArea.FormatAsync(_textArea, format) is { } text)
             await ChangeAsync(text);
     }
+
+    private async Task OpenLinkAsync() => _link = await TextArea.ReadLinkAsync(_textArea);
 
     private async Task SetLinkAsync(LinkText link)
     {

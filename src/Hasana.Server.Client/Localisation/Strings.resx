@@ -910,7 +910,7 @@
     <value>The formatted editor would lose part of this text, so you are writing in Markdown.</value>
   </data>
   <data name="CodeLanguage" xml:space="preserve">
-    <value>Language of the code</value>
+    <value>Language of code block {0}</value>
   </data>
   <data name="CodeNoLanguage" xml:space="preserve">
     <value>No language</value>
@@ -924,7 +924,7 @@
   <data name="EditorFormatStrikethrough" xml:space="preserve">
     <value>Strikethrough</value>
   </data>
-  <data name="EditorFormatLink" xml:space="preserve">
+  <data name="Link" xml:space="preserve">
     <value>Link</value>
   </data>
   <data name="EditorFormatOrderedList" xml:space="preserve">

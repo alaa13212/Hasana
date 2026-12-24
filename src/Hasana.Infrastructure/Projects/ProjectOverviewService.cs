@@ -78,9 +78,6 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         }, cancellationToken);
     }
 
-    public async Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken) =>
-        await richText.RenderAsync(TextLimit.OF_DESCRIPTION.Store(markdown, markdownText).Value, cancellationToken);
-
     public async Task<DescriptionDiff> GetDescriptionChangesAsync(long projectId, long revisionId, CancellationToken cancellationToken)
     {
         await access.RequireReadAsync(projectId, cancellationToken);

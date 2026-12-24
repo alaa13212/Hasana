@@ -148,15 +148,6 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_preview_renders_unsaved_Markdown_the_way_a_description_is_shown()
-    {
-        string html = await _mona.Tasks.PreviewDescriptionAsync($"**hi** [@x](hasana:person/{_mona.Id}) <script>x</script>", Ct);
-
-        Assert.Equal("<p dir=\"ltr\"><strong>hi</strong> <span class=\"mention\" dir=\"auto\">Mona Al-Saud</span> &lt;script&gt;x&lt;/script&gt;</p>\n", html);
-        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionTooLong, () => _mona.Tasks.PreviewDescriptionAsync(new string('x', TaskItem.MAX_DESCRIPTION_LENGTH + 1), Ct));
-    }
-
-    [Fact]
     public async Task Editing_refuses_a_blank_name_an_overlong_description_and_an_unknown_task()
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");

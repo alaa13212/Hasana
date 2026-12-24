@@ -64,12 +64,6 @@ internal sealed class StatusUpdateCommentService(
         return added.Id;
     }
 
-    public async Task<string> PreviewCommentAsync(string markdown, CancellationToken cancellationToken)
-    {
-        RefusalRules.Enforce(new NewStatusUpdateCommentForm { Body = markdown });
-        return await richText.RenderAsync(Store(markdown).Value, cancellationToken);
-    }
-
     public Task DeleteCommentAsync(long commentId, CancellationToken cancellationToken) =>
         ChangeOwnAsync(commentId, comment =>
         {

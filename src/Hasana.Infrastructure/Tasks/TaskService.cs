@@ -215,12 +215,6 @@ internal sealed class TaskService(
         }, cancellationToken);
     }
 
-    public async Task<string> PreviewDescriptionAsync(string markdown, CancellationToken cancellationToken)
-    {
-        StoredText stored = TextLimit.OF_DESCRIPTION.Store(markdown, markdownText);
-        return await richText.RenderAsync(stored.Value, cancellationToken);
-    }
-
     public async Task<StatusChangeResult> SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);

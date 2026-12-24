@@ -15,8 +15,6 @@ public enum EditorFormat
 
     Strikethrough,
 
-    Link,
-
     BulletList,
 
     OrderedList,

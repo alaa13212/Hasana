@@ -5,18 +5,21 @@ import * as commonmark from "@milkdown/kit/preset/commonmark";
 import * as gfm from "@milkdown/kit/preset/gfm";
 import { toggleMark } from "@milkdown/kit/prose/commands";
 import { keydownHandler } from "@milkdown/kit/prose/keymap";
-import { Fragment, Slice } from "@milkdown/kit/prose/model";
+import { Slice } from "@milkdown/kit/prose/model";
 import { Plugin, Selection, TextSelection } from "@milkdown/kit/prose/state";
 import { isInTable } from "@milkdown/kit/prose/tables";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
 import { $prose, replaceAll } from "@milkdown/kit/utils";
 import { directions, isBlank } from "./directions.js";
-import { formatsOf, linkAt } from "./formats.js";
-import { cells, codeView, hasanaMarkdown, heading, link, meansTheSame, mention, mentionView, picture, pictureView } from "./markdown.js";
+import { formatsOf, paragraphsOf } from "./formats.js";
+import { linkAt, linkTarget } from "./links.js";
+import { cells, codeView, hasanaMarkdown, heading, linkView, meansTheSame, mention, mentionView, picture, pictureView } from "./markdown.js";
 
 const PIECES = ["mention", "image"];
+/** The name of the bar's button that opens the link box. */
+const LINK = "link";
 const LEFT_OUT = new Set([
-    commonmark.remarkPreserveEmptyLinePlugin, commonmark.syncHeadingIdPlugin, gfm.remarkGFMPlugin, gfm.extendListItemSchemaForTask, gfm.footnoteDefinitionSchema, gfm.footnoteReferenceSchema,
+    commonmark.remarkPreserveEmptyLinePlugin, commonmark.syncHeadingIdPlugin, commonmark.inlineCodeKeymap, gfm.remarkGFMPlugin, gfm.extendListItemSchemaForTask, gfm.footnoteDefinitionSchema, gfm.footnoteReferenceSchema,
 ].flat());
 const KIT = [
     commonmark.schema, commonmark.commands, commonmark.keymap, commonmark.plugins, gfm.schema, gfm.commands, gfm.keymap, gfm.plugins, gfm.pasteRules,
@@ -24,29 +27,36 @@ const KIT = [
 
 /**
  * Writes Rich text in root, which shows formatted what the Markdown says. settings hold the attributes of its text box, what an empty one shows,
- * whether it can be typed in, where files are read from and the words of the editor; onChange runs after each change of the text and onSelect after
+ * whether it can be typed in, and what EditorSettings has; onChange runs after each change of the text and onSelect after
  * each move of the cursor.
  */
-export async function createEditor(root, { attributes, placeholder, isEditable, onChange, onSelect, ...settings }) {
+export async function createEditor(root, { attributes, placeholder, isEditable, codeLanguage, onChange, onSelect, ...settings }) {
     const behaviour = $prose(() => new Plugin({
+        appendTransaction: (changes, _, state) => changes.some(change => change.docChanged) ? unwrapPieces(state) : null,
         props: {
             decorations: ({ doc }) => isBlank(doc) ? DecorationSet.create(doc, [Decoration.node(0, doc.content.size, { class: "is-empty", "data-placeholder": placeholder })]) : null,
             transformPastedHTML: linkPictures,
             handleKeyDown: keydownHandler({
+                "Mod-e": (state, dispatch) => toggleMark(state.schema.marks.inlineCode)(state, dispatch),
                 "Mod-Shift-x": (state, dispatch) => toggleMark(state.schema.marks.strike_through)(state, dispatch),
                 "Shift-Enter": isInTable,
                 Backspace: deletePiece,
             }),
             handleDOMEvents: { beforeinput: deletePieceBefore },
         },
-        view: () => ({
-            update(view, before) {
-                if (!view.state.doc.eq(before.doc))
-                    onChange();
+        view(view) {
+            nameCodeBlocks(view.dom, codeLanguage);
+            return {
+                update(view, before) {
+                    if (!view.state.doc.eq(before.doc)) {
+                        nameCodeBlocks(view.dom, codeLanguage);
+                        onChange();
+                    }
 
-                onSelect();
-            },
-        }),
+                    onSelect();
+                },
+            };
+        },
     }));
     const editor = await Editor.make()
         .config(ctx => {
@@ -55,7 +65,7 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
             ctx.update(remarkStringifyOptionsCtx, options => ({ ...options, bullet: "-", rule: "-" }));
             ctx.set(editorViewOptionsCtx, { attributes, editable: isEditable });
         })
-        .use(KIT).use([hasanaMarkdown, mention, mentionView, heading, link, picture, cells, pictureView(settings), codeView(settings), directions, history, gapCursorPlugin, behaviour].flat())
+        .use(KIT).use([hasanaMarkdown(settings), mention, mentionView, heading, linkView(settings), picture, cells, pictureView(settings), codeView(settings), directions, history, gapCursorPlugin, behaviour].flat())
         .create();
     const { ctx } = editor;
     const view = ctx.get(editorViewCtx);
@@ -89,41 +99,41 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         view.dispatch(change.scrollIntoView());
     }
 
-    /** Puts words as they are, with no meaning for their marks, in the empty text. */
-    function type(words) {
+    /** Puts words as they are, with no meaning for their marks, in the empty text, and selects those from start to end. */
+    function type(words, start, end) {
         const { schema, tr } = view.state;
-        const lines = words.split("\n").map(line => schema.nodes.paragraph.create(null, line ? schema.text(line) : null));
-        tr.replaceWith(0, tr.doc.content.size, Fragment.from(lines));
-        view.dispatch(tr.setSelection(Selection.atEnd(tr.doc)));
+        const placeOf = index => index + words.slice(0, index).split("\n").length;
+        tr.replaceWith(0, tr.doc.content.size, paragraphsOf(schema, words));
+        view.dispatch(tr.setSelection(TextSelection.create(tr.doc, placeOf(start), placeOf(end))));
     }
 
-    /** The words and address of the link at the cursor, or the selected words and no address. */
+    /** The words and address of the link at the cursor, or the selected words and the address they start with, if any. */
     function readLink() {
-        const { selection, doc } = view.state;
-        const link = selection.empty ? linkAt(view.state) : null;
-        const { from, to } = link ?? selection;
-        return { words: doc.textBetween(from, to, " "), address: link?.address ?? linkAt(view.state)?.address ?? "" };
+        const { words, address } = linkTarget(view.state);
+        return { words, address };
     }
 
-    /** Links the words of readLink, or the words in their place, to address; an empty address takes their link away. */
+    /** Links the words of readLink but not their mentions, or the words in their place, to address; an empty address takes their link away. */
     function setLink({ words, address }) {
         const { selection, doc, schema, tr } = view.state;
-        const link = selection.empty ? linkAt(view.state) : null;
-        const { from, to } = link ?? selection;
+        const { whole, inner, parts, words: linked } = linkTarget(view.state);
         const type = schema.marks.link;
-        const isKept = to > from && words === doc.textBetween(from, to, " ");
-        let end = to;
-        if (isKept)
-            tr.removeMark(from, to, type);
-        else if (words || address) {
-            tr.replaceWith(from, to, schema.text(words || address, selection.$from.marks().filter(mark => mark.type !== type)));
-            end = from + (words || address).length;
+        const isKept = parts.length > 0 && words.trim() === linked.trim();
+        const text = isKept ? "" : words || address;
+        let { to } = inner;
+        let changed = isKept ? parts : [];
+        tr.removeMark(whole.from, whole.to, type);
+        if (text) {
+            const space = parts.length === 0 && doc.resolve(to).nodeBefore?.type.name === "mention" ? " " : "";
+            tr.replaceWith(inner.from, to, schema.text(space + text, selection.$from.marks().filter(mark => mark.type !== type)));
+            to = inner.from + space.length + text.length;
+            changed = [{ from: inner.from + space.length, to }];
         }
 
         if (address)
-            tr.addMark(from, end, type.create({ href: address }));
+            changed.forEach(part => tr.addMark(part.from, part.to, type.create({ href: address })));
 
-        view.dispatch(tr.setSelection(TextSelection.create(tr.doc, end)).removeStoredMark(type).scrollIntoView());
+        view.dispatch(tr.setSelection(TextSelection.create(tr.doc, to)).removeStoredMark(type).scrollIntoView());
     }
 
     /** The text as Markdown: what was not edited as it came, and no new line added after its end. */
@@ -153,9 +163,29 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         focus: () => view.focus(),
         refresh: () => view.updateState(view.state),
         run: name => formats[name].run(),
-        isOn: name => formats[name].isOn(),
+        isOn: name => name === LINK ? linkAt(view.state) !== null : formats[name].isOn(),
         destroy: () => editor.destroy(),
     };
+}
+
+/** Takes inline code off all that is not text, and links off mentions, which Markdown cannot write; null when there is none. */
+function unwrapPieces({ doc, schema, tr }) {
+    const { inlineCode, link } = schema.marks;
+    doc.descendants((node, position) => {
+        if (!node.isInline || node.isText)
+            return;
+
+        for (const type of node.type.name === "mention" ? [inlineCode, link] : [inlineCode]) {
+            if (type.isInSet(node.marks))
+                tr.removeMark(position, position + node.nodeSize, type);
+        }
+    });
+    return tr.docChanged ? tr : null;
+}
+
+/** Names the language choice of each code block in dom by its number; name holds {0} for the number. */
+function nameCodeBlocks(dom, name) {
+    dom.querySelectorAll(".editor-code > select").forEach((choice, index) => choice.ariaLabel = name.replace("{0}", index + 1));
 }
 
 /** Takes out the mention or picture right before the cursor, whole. */
@@ -177,7 +207,7 @@ function deletePieceBefore(view, event) {
     return true;
 }
 
-/** Makes a link of each picture in pasted HTML that is not an attachment, so nothing is read from another site. */
+/** The pasted HTML with a link in place of each picture that is not an attachment. */
 function linkPictures(html) {
     const page = new DOMParser().parseFromString(html, "text/html");
     for (const image of page.querySelectorAll("img:not([data-address])")) {

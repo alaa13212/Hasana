@@ -6,31 +6,29 @@ import { gfmTableFromMarkdown, gfmTableToMarkdown } from "mdast-util-gfm-table";
 import { gfmStrikethrough } from "micromark-extension-gfm-strikethrough";
 import { gfmTable } from "micromark-extension-gfm-table";
 
-const MENTION = /^hasana:(?:person|task|team|project|portfolio|attachment)\/[1-9]\d*(?:\?|$)/i;
 const HASANA = /^hasana:/i;
-const OPENED = /^(?:https?|mailto):/i;
 const PICTURE_ID = /^hasana:attachment\/(\d+)/i;
-const PICTURE_SIZE = /[?&]size=(small|medium|full)(?:&|$)/i;
 const LANGUAGES = {
     bash: "Bash", c: "C", cpp: "C++", csharp: "C#", css: "CSS", dart: "Dart", go: "Go", html: "HTML", java: "Java", javascript: "JavaScript", json: "JSON",
     kotlin: "Kotlin", markdown: "Markdown", php: "PHP", powershell: "PowerShell", python: "Python", ruby: "Ruby", rust: "Rust", sql: "SQL", swift: "Swift",
     typescript: "TypeScript", xml: "XML", yaml: "YAML",
 };
 
-/** The Markdown the server reads: CommonMark with tables and strikethrough, raw HTML read as text, and Hasana links as mentions. */
-export const hasanaMarkdown = $remark("hasanaMarkdown", () => function () {
+/** The Markdown the server reads: CommonMark with tables and strikethrough, raw HTML read as text, and Hasana links to mentionKinds as mentions. */
+export const hasanaMarkdown = ({ mentionKinds }) => $remark("hasanaMarkdown", () => function () {
     const data = this.data();
     (data.micromarkExtensions ??= []).push(gfmTable(), gfmStrikethrough({ singleTilde: false }), { disable: { null: ["htmlFlow", "htmlText"] } });
     (data.fromMarkdownExtensions ??= []).push(gfmTableFromMarkdown(), gfmStrikethroughFromMarkdown());
     (data.toMarkdownExtensions ??= []).push(gfmTableToMarkdown(), gfmStrikethroughToMarkdown());
-    return replaceLinks;
+    const mentioned = new RegExp(`^hasana:(?:${mentionKinds.join("|")})/[1-9]\\d*(?:\\?|$)`, "i");
+    return tree => replaceLinks(tree, mentioned);
 });
 
-/** Makes a mention of each Hasana link and a link of each picture from elsewhere. */
-function replaceLinks(node) {
+/** Makes a mention of each link whose address is mentioned and a link of each picture from elsewhere. */
+function replaceLinks(node, mentioned) {
     node.children?.forEach((child, index) => {
-        replaceLinks(child);
-        if (child.type === "link" && MENTION.test(child.url))
+        replaceLinks(child, mentioned);
+        if (child.type === "link" && mentioned.test(child.url))
             node.children[index] = { type: "mention", url: child.url, name: textOf(child) };
         else if (child.type === "image" && !HASANA.test(child.url))
             node.children[index] = { type: "link", url: child.url, title: child.title, children: [{ type: "text", value: child.alt || child.url }] };
@@ -62,7 +60,7 @@ export const mention = $nodeSchema("mention", () => ({
     },
 }));
 
-/** Shows the name of a mention apart from the text around it, where a phone's keyboard does not select its letters. */
+/** Shows the name of a mention in a shadow tree. */
 export const mentionView = $view(mention.node, () => ({ attrs }) => {
     const dom = document.createElement("span");
     dom.className = "mention";
@@ -76,13 +74,14 @@ export const mentionView = $view(mention.node, () => ({ attrs }) => {
 /** A heading without the id the kit makes from its words, which another element of the page may have. */
 export const heading = headingSchema.extendSchema(base => ctx => ({ ...base(ctx), toDOM: node => [`h${node.attrs.level}`, 0] }));
 
-/** A link that opens only the addresses it opens for readers. */
-export const link = linkSchema.extendSchema(base => ctx => {
+/** A link that opens only addresses of linkSchemes. */
+export const linkView = ({ linkSchemes }) => linkSchema.extendSchema(base => ctx => {
     const kit = base(ctx);
+    const opened = new RegExp(`^(?:${linkSchemes.join("|")}):`, "i");
     return {
         ...kit,
         parseDOM: [...kit.parseDOM, { tag: "a[data-address]", getAttrs: dom => ({ href: dom.dataset.address, title: dom.title || null }) }],
-        toDOM: ({ attrs }) => ["a", OPENED.test(attrs.href) ? { href: attrs.href, title: attrs.title } : { "data-address": attrs.href, title: attrs.title }, 0],
+        toDOM: ({ attrs }) => ["a", opened.test(attrs.href) ? { href: attrs.href, title: attrs.title } : { "data-address": attrs.href, title: attrs.title }, 0],
     };
 });
 
@@ -93,21 +92,22 @@ export const picture = imageSchema.extendSchema(base => ctx => ({
     toDOM: ({ attrs }) => ["img", { "data-address": attrs.src, alt: attrs.alt }],
 }));
 
-/** Cells that carry no alignment unless their column has one, so each follows its own words. */
+/** Cells that carry no alignment unless their column has one. */
 export const cells = [tableCellSchema, tableHeaderSchema].flatMap(schema => schema.extendSchema(base => ctx => {
     const cell = base(ctx);
     const parseDOM = cell.parseDOM.map(rule => ({ ...rule, getAttrs: dom => ({ ...rule.getAttrs?.(dom), alignment: dom.style.textAlign || null }) }));
     return { ...cell, attrs: { ...cell.attrs, alignment: { default: null } }, parseDOM };
 }));
 
-/** Shows each picture of an attachment from filePath, and any other file by its name. */
-export function pictureView({ filePath, pictureEndings }) {
+/** Shows each picture of an attachment from filePath in the size of its address, and any other file by its name. */
+export function pictureView({ filePath, pictureEndings, pictureSizes, defaultPictureSize }) {
+    const sized = new RegExp(`[?&]size=(${pictureSizes.join("|")})(?:&|$)`, "i");
     return $view(imageSchema.node, () => ({ attrs }) => {
         const dom = document.createElement("img");
         const isPicture = pictureEndings.some(ending => attrs.alt.toLowerCase().endsWith(ending));
         dom.alt = attrs.alt;
         dom.draggable = false;
-        dom.dataset.size = PICTURE_SIZE.exec(attrs.src)?.[1].toLowerCase() ?? "medium";
+        dom.dataset.size = sized.exec(attrs.src)?.[1].toLowerCase() ?? defaultPictureSize;
         dom.addEventListener("error", () => dom.classList.add("is-missing"));
         dom.addEventListener("load", () => dom.classList.remove("is-missing"));
         const id = PICTURE_ID.exec(attrs.src)?.[1];
@@ -121,7 +121,7 @@ export function pictureView({ filePath, pictureEndings }) {
 }
 
 /** Shows a code block with a choice of its language. */
-export function codeView({ language, noLanguage }) {
+export function codeView({ noLanguage }) {
     return $view(codeBlockSchema.node, () => (node, view, getPos) => {
         const dom = document.createElement("div");
         const choice = document.createElement("select");
@@ -129,7 +129,6 @@ export function codeView({ language, noLanguage }) {
         const code = document.createElement("code");
         dom.className = "editor-code";
         choice.contentEditable = "false";
-        choice.ariaLabel = language;
         choice.addEventListener("change", () => {
             view.dispatch(view.state.tr.setNodeAttribute(getPos(), "language", choice.value));
             view.focus();

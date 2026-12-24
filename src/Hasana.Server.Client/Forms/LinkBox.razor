@@ -2,7 +2,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<div id="@Id" class="editor-link" role="group" aria-label="@Localizer.Name(EditorFormat.Link)" @onkeydown="PressAsync" @onkeydown:stopPropagation>
+<div id="@Id" class="editor-link" role="group" aria-label="@Localizer["Link"]" @onkeydown="PressAsync" @onkeydown:stopPropagation>
     <label class="label" for="@WordsId">@Localizer["LinkWords"]</label>
     <input id="@WordsId" @ref="_wordsInput" class="input input-sm w-full" dir="auto" form="@NoFormId" autocomplete="off" @bind="_words" @bind:event="oninput"/>
     <label class="label" for="@AddressId">@Localizer["LinkAddress"]</label>

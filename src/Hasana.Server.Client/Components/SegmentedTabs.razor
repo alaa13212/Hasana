@@ -1,7 +1,5 @@
 <div id="@Id" class="segments @Class" @attributes="Attributes">
-    <CascadingValue Value="this" IsFixed="true">
-        @ChildContent
-    </CascadingValue>
+    @ChildContent
 </div>
 
 @code {
@@ -12,10 +10,6 @@
     /// <summary>Classes beside <c>segments</c>, such as spacing.</summary>
     [Parameter]
     public string Class { get; set; } = string.Empty;
-
-    /// <summary>Whether the tabs are extra small, as beside an editor's toolbar, rather than small.</summary>
-    [Parameter]
-    public bool IsCompact { get; set; }
 
     /// <summary>The tabs, one <see cref="SegmentedTab" /> each.</summary>
     [Parameter]

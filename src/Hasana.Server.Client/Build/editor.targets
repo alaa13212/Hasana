@@ -3,6 +3,7 @@
     <EditorDirectory>$(MSBuildProjectDirectory)/Editor/</EditorDirectory>
     <EditorLock>$(EditorDirectory)package-lock.json</EditorLock>
     <EditorPackages>$(EditorDirectory)node_modules/.package-lock.json</EditorPackages>
+    <EditorNodeVersion>22</EditorNodeVersion>
     <EditorOutput>wwwroot/js/editor.js</EditorOutput>
     <DefaultItemExcludes>$(DefaultItemExcludes);Editor/**</DefaultItemExcludes>
   </PropertyGroup>
@@ -25,10 +26,10 @@
           Condition="'$(DesignTimeBuild)' != 'true'"
           Inputs="@(EditorSource);$(MSBuildThisFileFullPath)"
           Outputs="$(EditorOutput)">
-    <Exec Command="node --version" StandardOutputImportance="low" StandardErrorImportance="low" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
+    <Exec Command="node -e &quot;process.exit(parseInt(process.versions.node) &gt;= $(EditorNodeVersion) ? 0 : 1)&quot;" StandardOutputImportance="low" StandardErrorImportance="low" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
       <Output TaskParameter="ExitCode" PropertyName="NodeExitCode" />
     </Exec>
-    <Error Condition="'$(NodeExitCode)' != '0'" Text="Install Node.js 22 or later (https://nodejs.org) to build the rich text editor's script." />
+    <Error Condition="'$(NodeExitCode)' != '0'" Text="Install Node.js $(EditorNodeVersion) or later (https://nodejs.org) to build the rich text editor's script." />
     <CallTarget Targets="InstallEditorPackages" />
     <Exec Command="node build.mjs" WorkingDirectory="$(EditorDirectory)" />
   </Target>

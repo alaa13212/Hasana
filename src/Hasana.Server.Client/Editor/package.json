@@ -4,9 +4,6 @@
   "type": "module",
   "license": "MIT",
   "description": "Hasana's rich text editor, joined into wwwroot/js/editor.js by build.mjs.",
-  "scripts": {
-    "build": "node build.mjs"
-  },
   "dependencies": {
     "@milkdown/kit": "7.26.1",
     "mdast-util-gfm-strikethrough": "2.0.1",

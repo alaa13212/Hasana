@@ -1,4 +1,6 @@
-import { editorOf, showText, startEditing } from "./editing.js";
+import { editorFor, editorOf } from "./editing.js";
+
+export { showText, startEditing } from "./editing.js";
 
 const WRAPS = { bold: "**", italic: "*", strikethrough: "~~", code: "`" };
 const HEADING = /^#{1,6} /;
@@ -12,42 +14,35 @@ const LINE_STARTS = {
 };
 const DIVIDER = "\n\n---\n\n";
 
-/** Shows the Rich text of textArea formatted while it is written, as startEditing does. */
-export function start(textArea, settings, listener) {
-    return startEditing(textArea, settings, listener);
-}
-
-/** Shows the text of textArea again after the page changed it. */
-export function show(textArea) {
-    showText(textArea);
-}
-
 /** Asks again for each picture in the text that did not show. */
 export function refreshPictures(textArea) {
     editorOf(textArea)?.refreshPictures();
 }
 
 /** The words of the link at the cursor of textArea and its address, or the selected words and an empty address. */
-export function readLink(textArea) {
-    const editor = editorOf(textArea);
-    return editor ? editor.readLink() : { words: textArea.value.slice(textArea.selectionStart, textArea.selectionEnd), address: "" };
+export async function readLink(textArea) {
+    const editor = await editorFor(textArea);
+    return editor ? editor.readLink() : { words: textArea.value.slice(textArea.selectionStart, textArea.selectionEnd).trim(), address: "" };
 }
 
 /** Puts a link in place of what readLink answered and returns the text box's new text. */
-export function setLink(textArea, link) {
-    const editor = editorOf(textArea);
+export async function setLink(textArea, link) {
+    const editor = await editorFor(textArea);
     if (editor)
         return editor.setLink(link);
 
     textArea.focus();
+    const { selectionStart: start, selectionEnd: end, value } = textArea;
+    const selected = value.slice(start, end);
+    const from = start + selected.length - selected.trimStart().length;
     const words = (link.words || link.address).replace(/[\\[\]]/g, "\\$&");
-    textArea.setRangeText(link.address ? `[${words}](<${link.address.replace(/[<>]/g, encodeURIComponent)}>)` : link.words, textArea.selectionStart, textArea.selectionEnd, "end");
+    textArea.setRangeText(link.address ? `[${words}](<${link.address.replace(/[<>]/g, encodeURIComponent)}>)` : link.words, from, from + selected.trim().length, "end");
     return textArea.value;
 }
 
 /** Applies the named format to the text selected in textArea and returns the text box's new text. */
-export function format(textArea, name) {
-    const editor = editorOf(textArea);
+export async function format(textArea, name) {
+    const editor = await editorFor(textArea);
     if (editor)
         return editor.format(name);
 
@@ -95,8 +90,8 @@ function startLines(textArea, { marker, prefix }) {
 }
 
 /** Puts Markdown in place of what is selected in textArea, leaving the cursor after it, and returns the text box's new text. */
-export function insert(textArea, markdown) {
-    const editor = editorOf(textArea);
+export async function insert(textArea, markdown) {
+    const editor = await editorFor(textArea);
     if (editor)
         return editor.insert(markdown);
 

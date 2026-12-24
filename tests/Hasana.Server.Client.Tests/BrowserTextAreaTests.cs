@@ -40,10 +40,14 @@ public sealed class BrowserTextAreaTests : BunitContext
     [Fact]
     public void The_settings_reach_the_browser_without_what_only_the_page_can_run()
     {
-        EditorSettings settings = new() { ToolbarId = "bar", IsSentByKeys = true, Language = "Language", NoLanguage = "None", FilePath = "/", PictureEndings = [".png"] };
+        EditorSettings settings = new()
+        {
+            ToolbarId = "bar", IsSentByKeys = true, CodeLanguage = "Language {0}", NoLanguage = "None", FilePath = "/", PictureEndings = [".png"],
+            PictureSizes = ["small"], DefaultPictureSize = "small", MentionKinds = ["task"], LinkSchemes = ["https"],
+        };
 
         string sent = JsonSerializer.Serialize(settings, JsonSerializerOptions.Web);
 
-        Assert.Equal("""{"toolbarId":"bar","isSentByKeys":true,"language":"Language","noLanguage":"None","filePath":"/","pictureEndings":[".png"]}""", sent);
+        Assert.Equal("""{"toolbarId":"bar","isSentByKeys":true,"codeLanguage":"Language {0}","noLanguage":"None","filePath":"/","pictureEndings":[".png"],"pictureSizes":["small"],"defaultPictureSize":"small","mentionKinds":["task"],"linkSchemes":["https"]}""", sent);
     }
 }

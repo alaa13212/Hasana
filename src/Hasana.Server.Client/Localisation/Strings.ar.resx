@@ -910,7 +910,7 @@
     <value>سيُفقد المحرّر المنسّق جزءًا من هذا النص، لذا تكتب الآن بصيغة Markdown.</value>
   </data>
   <data name="CodeLanguage" xml:space="preserve">
-    <value>لغة الشيفرة</value>
+    <value>لغة كتلة الشيفرة {0}</value>
   </data>
   <data name="CodeNoLanguage" xml:space="preserve">
     <value>بلا لغة</value>
@@ -924,7 +924,7 @@
   <data name="EditorFormatStrikethrough" xml:space="preserve">
     <value>مشطوب</value>
   </data>
-  <data name="EditorFormatLink" xml:space="preserve">
+  <data name="Link" xml:space="preserve">
     <value>رابط</value>
   </data>
   <data name="EditorFormatOrderedList" xml:space="preserve">
