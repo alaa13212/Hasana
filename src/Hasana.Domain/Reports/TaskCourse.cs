@@ -14,8 +14,11 @@ public sealed record TaskCourse(CompletedTask Task, IReadOnlyList<TaskStep> Step
     /// <summary>Whether the task counts beside its parent: when completed, someone had it who did not have the parent, or nobody had the parent.</summary>
     public bool IsOwnWork => AssigneeIn(ParentSteps) is not { } parentAssigneeId || (AssigneeIn(Steps) is { } assigneeId && assigneeId != parentAssigneeId);
 
-    /// <summary>The task's Cycle time and Intake wait in <paramref name="calendar" />; null for one never given to a person, or imported with an assignee.</summary>
-    public CycleTime? Measure(WorkingCalendar calendar)
+    /// <summary>
+    ///     The task's Cycle time and Intake wait in <paramref name="calendar" />, only the parts in which it was with one of the teams with
+    ///     <paramref name="teamIds" /> unless those are null; null for a task never given to a person, or imported with an assignee.
+    /// </summary>
+    public CycleTime? Measure(WorkingCalendar calendar, IReadOnlyCollection<long>? teamIds = null)
     {
         if (Steps.Any(step => step is { IsImport: true, PersonId: not null }))
             return null;
@@ -27,7 +30,8 @@ public sealed record TaskCourse(CompletedTask Task, IReadOnlyList<TaskStep> Step
         TimeSpan whole = TimeSpan.Zero;
         TimeSpan review = TimeSpan.Zero;
         TimeSpan intake = TimeSpan.Zero;
-        foreach (TaskStretch stretch in stretches)
+        bool isIntakeOnly = teamIds is not null;
+        foreach (TaskStretch stretch in stretches.Where(stretch => teamIds is null || IsWithAny(stretch, teamIds)))
         {
             if (stretch.Standing.IsInIntake)
                 intake += calendar.TimeOnWorkingDays(stretch.From, stretch.To);
@@ -35,14 +39,24 @@ public sealed record TaskCourse(CompletedTask Task, IReadOnlyList<TaskStep> Step
             if (!stretch.Standing.IsCounted)
                 continue;
 
+            isIntakeOnly &= stretch.To <= start && stretch.From < start;
             DateTimeOffset from = stretch.From.OrLater(start);
             whole += calendar.TimeOnWorkingDays(from, stretch.To);
             foreach (PausedTime pause in Pauses)
                 review += calendar.TimeOnWorkingDays(from.OrLater(pause.From), pause.To is { } resumed && resumed < stretch.To ? resumed : stretch.To);
         }
 
-        return new CycleTime(Task.CompletedAt, whole - review, review, intake);
+        return new CycleTime(Task.CompletedAt, whole - review, review, intake) { IsIntakeOnly = isIntakeOnly };
     }
+
+    /// <summary>Whether the task was with one of the teams with <paramref name="teamIds" /> before it was completed, or with no team at all.</summary>
+    public bool WasWithAny(IReadOnlyCollection<long> teamIds)
+    {
+        List<TaskStretch> stretches = Stretches();
+        return stretches.Any(stretch => IsWithAny(stretch, teamIds)) || stretches.All(stretch => stretch.Standing.TeamId is null);
+    }
+
+    private static bool IsWithAny(TaskStretch stretch, IReadOnlyCollection<long> teamIds) => stretch.Standing.TeamId is { } teamId && teamIds.Contains(teamId);
 
     /// <summary>Who <paramref name="steps" /> say a task was with when this one was completed; an import tells it of any time before.</summary>
     private long? AssigneeIn(IReadOnlyList<TaskStep> steps) =>

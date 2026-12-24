@@ -18,9 +18,9 @@ internal sealed class CycleTimeReader(HasanaDbContext db) : ICycleTimeReader
         for (long after = 0; ;)
         {
             List<CompletedTask> page = await PageAsync(work, after, cancellationToken);
-            foreach (TaskCourse course in (await CoursesAsync(page, cancellationToken)).Where(course => course.IsOwnWork))
+            foreach (TaskCourse course in (await CoursesAsync(page, cancellationToken)).Where(course => course.IsOwnWork && (work.TeamIds is null || course.WasWithAny(work.TeamIds))))
             {
-                if (course.Measure(calendar) is { } time)
+                if (course.Measure(calendar, work.TeamIds) is { } time)
                     times.Add(time);
                 else
                     leftOut.Add(course.Task.CompletedAt);
@@ -36,10 +36,9 @@ internal sealed class CycleTimeReader(HasanaDbContext db) : ICycleTimeReader
     /// <summary>The next completed tasks of <paramref name="work" /> after the one with the id <paramref name="after" />, less Milestones and Rejected ones.</summary>
     private Task<List<CompletedTask>> PageAsync(CompletedWork work, long after, CancellationToken cancellationToken)
     {
-        IQueryable<long> ids = db.TaskIdsReadThrough(work.ProjectId);
         DateTimeOffset from = work.From;
         DateTimeOffset until = work.Until;
-        return db.Tasks.Where(task => ids.Contains(task.Id) && task.Id > after && task.ClosedAt >= from && task.ClosedAt < until && task.Status != WorkStatus.Rejected && !task.IsMilestone)
+        return work.Tasks.Where(task => task.Id > after && task.ClosedAt >= from && task.ClosedAt < until && task.Status != WorkStatus.Rejected && !task.IsMilestone)
             .OrderBy(task => task.Id).Select(CompletedTask.FROM_TASK).Take(TASKS_PER_PAGE).ToListAsync(cancellationToken);
     }
 

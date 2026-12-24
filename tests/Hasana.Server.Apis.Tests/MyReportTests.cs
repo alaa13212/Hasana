@@ -37,7 +37,7 @@ public sealed class MyReportTests(PostgresContainer postgres) : IAsyncLifetime
         await AnswerAsync(_cast.Sara, slow);
         GoTo(14);
 
-        MyReport report = await ReadAsync(_cast.Sara);
+        WorkReport report = await ReadAsync(_cast.Sara);
 
         Assert.Equal(new ReviewFigures { Asked = 3, Late = 2, TypicalAnswer = TimeSpan.FromHours(38), TypicalDaysLate = 1.5, Waiting = 1, WaitingLate = 1 }, report.Reviews);
         Assert.Equal(new ReviewFigures(), (await ReadAsync(_cast.Huda)).Reviews);
@@ -240,13 +240,32 @@ public sealed class MyReportTests(PostgresContainer postgres) : IAsyncLifetime
         GoTo(8 + 28);
         await RequestedAsync(_cast.Sara);
 
-        MyReport report = await ReadAsync(_cast.Sara, new ReportPeriodQuery { Period = ReportPeriod.FourWeeks });
-        MyReport own = await ReadAsync(_cast.Sara, new ReportPeriodQuery { Period = ReportPeriod.OwnDates, From = Day(8), To = Day(8) });
+        WorkReport report = await ReadAsync(_cast.Sara, new ReportPeriodQuery { Period = ReportPeriod.FourWeeks });
+        WorkReport own = await ReadAsync(_cast.Sara, new ReportPeriodQuery { Period = ReportPeriod.OwnDates, From = Day(8), To = Day(8) });
 
         Assert.Equal((1, 0, 1), (report.Reviews.Asked, report.Reviews.Late, report.Reviews.Waiting));
         Assert.Equal((2, 1, 1, 0), (report.ReviewsBefore.Asked, report.ReviewsBefore.Late, report.ReviewsBefore.Waiting, report.ReviewsBefore.WaitingLate));
         Assert.Equal((2, 1, 1), (own.Reviews.Asked, own.Reviews.Waiting, own.Reviews.WaitingLate));
         Assert.Equal(0, own.ReviewsBefore.Asked);
+    }
+
+    [Fact]
+    public async Task It_tells_the_whole_Cycle_time_of_the_tasks_the_reader_had_at_completion_and_of_nobody_else_s()
+    {
+        long handed = await _cast.Mona.QuickAddOwnAsync(_cast.ProjectId, "Sketch the hero");
+        long kept = await _cast.Mona.QuickAddOwnAsync(_cast.ProjectId, "Paint the hero");
+        GoTo(9);
+        await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = kept, Status = WorkStatus.Done }, Ct);
+        await _cast.Mona.AssignAsync(handed, _cast.Huda.Id);
+        GoTo(10);
+        await _cast.Huda.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = handed, Status = WorkStatus.Done }, Ct);
+
+        CycleFigures mona = (await ReadAsync(_cast.Mona)).Tasks;
+        CycleFigures huda = (await ReadAsync(_cast.Huda)).Tasks;
+
+        Assert.Equal((1, TimeSpan.FromDays(1)), (mona.Completed, mona.Typical));
+        Assert.Equal((1, TimeSpan.FromDays(2)), (huda.Completed, huda.Typical));
+        Assert.Equal(new CycleFigures(), (await ReadAsync(_cast.Lina)).Tasks);
     }
 
     [Fact]
@@ -287,7 +306,7 @@ public sealed class MyReportTests(PostgresContainer postgres) : IAsyncLifetime
 
     private void GoTo(int day) => _cast.Workspace.Server.Clock.Advance(At(day) - _cast.Workspace.Server.Clock.GetUtcNow());
 
-    private Task<MyReport> ReadAsync(TestWorkspace.Member reader, ReportPeriodQuery? query = null) =>
+    private Task<WorkReport> ReadAsync(TestWorkspace.Member reader, ReportPeriodQuery? query = null) =>
         _cast.Workspace.Server.Api<IReportService>(_cast.Workspace.Server.CreateSessionBrowser(reader.Id)).GetMineAsync(query ?? new ReportPeriodQuery(), Ct);
 
     private async Task<(int Asked, int Late)> AskedAndLateAsync(TestWorkspace.Member reader)

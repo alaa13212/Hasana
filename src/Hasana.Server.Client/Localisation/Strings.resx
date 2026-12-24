@@ -7698,6 +7698,51 @@
   <data name="PercentagePointsOther" xml:space="preserve">
     <value>{0} points</value>
   </data>
+  <data name="RefusalReportNotAllowed" xml:space="preserve">
+    <value>Only members of the team or a team above it, and workspace admins, can open its report.</value>
+  </data>
+  <data name="ReportOf" xml:space="preserve">
+    <value>Report of {0}</value>
+  </data>
+  <data name="ReportMyTasks" xml:space="preserve">
+    <value>Cycle time of my tasks</value>
+  </data>
+  <data name="ReportMyTasksHint" xml:space="preserve">
+    <value>Tasks that were yours when they were completed in this period. Only you see these numbers.</value>
+  </data>
+  <data name="MyReportHint" xml:space="preserve">
+    <value>Only you see it</value>
+  </data>
+  <data name="ReportMyTeams" xml:space="preserve">
+    <value>My teams</value>
+  </data>
+  <data name="ReportMyTeamsPortfolios" xml:space="preserve">
+    <value>Portfolios of my teams</value>
+  </data>
+  <data name="ReportOpenedLately" xml:space="preserve">
+    <value>Opened lately</value>
+  </data>
+  <data name="FindReport" xml:space="preserve">
+    <value>Find a report</value>
+  </data>
+  <data name="FindReportPlaceholder" xml:space="preserve">
+    <value>Find a team, project or portfolio</value>
+  </data>
+  <data name="ReportPickerNoMatch" xml:space="preserve">
+    <value>No report you can open matches “{0}”.</value>
+  </data>
+  <data name="ReportTeam" xml:space="preserve">
+    <value>Team</value>
+  </data>
+  <data name="ReportTeamIn" xml:space="preserve">
+    <value>Team in {0}</value>
+  </data>
+  <data name="ReportProjectIn" xml:space="preserve">
+    <value>Project in {0}</value>
+  </data>
+  <data name="ReportPortfolioIn" xml:space="preserve">
+    <value>Portfolio in {0}</value>
+  </data>
   <data name="ReportWasBefore" xml:space="preserve">
     <value>{0} before</value>
   </data>

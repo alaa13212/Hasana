@@ -36,7 +36,7 @@ public sealed class ProjectReportReviewTests(PostgresContainer postgres) : IAsyn
         GoTo(14);
         await ApproveAsync(_cast.Huda);
 
-        ProjectReport report = await ReadAsync();
+        WorkReport report = await ReadAsync();
 
         Assert.Equal((1, 1, 1.0, 0), (report.Reviews.Asked, report.Reviews.Late, report.Reviews.LateShare, report.Reviews.Waiting));
         Assert.Equal(1, await AskedOfAsync(_cast.Sara));
@@ -98,8 +98,8 @@ public sealed class ProjectReportReviewTests(PostgresContainer postgres) : IAsyn
         GoTo(15);
         await ApproveAsync(_cast.Huda);
 
-        ProjectReport around = await ReadAsync(8, 17);
-        ProjectReport after = await ReadAsync(13, 17);
+        WorkReport around = await ReadAsync(8, 17);
+        WorkReport after = await ReadAsync(13, 17);
 
         Assert.Equal([(1, 1), (0, 0)], around.Points.Select(point => (point.Reviews.Asked, point.Reviews.Late)));
         Assert.Equal((0, 1, 1), (after.Reviews.Asked, after.ReviewsBefore.Asked, after.ReviewsBefore.Late));
@@ -195,11 +195,11 @@ public sealed class ProjectReportReviewTests(PostgresContainer postgres) : IAsyn
     private async Task ApproveAsync(TestWorkspace.Member reviewer, string? name = null) =>
         await reviewer.Reviews.GiveVerdictAsync(new VerdictForm { TaskId = _task, DeliverableId = await IdOfAsync(name), Round = 1, Verdict = Verdict.Approve }, Ct);
 
-    private Task<ProjectReport> ReadAsync() => ReadAsync(new ReportPeriodQuery());
+    private Task<WorkReport> ReadAsync() => ReadAsync(new ReportPeriodQuery());
 
-    private Task<ProjectReport> ReadAsync(int from, int to) => ReadAsync(new ReportPeriodQuery { Period = ReportPeriod.OwnDates, From = Day(from), To = Day(to) });
+    private Task<WorkReport> ReadAsync(int from, int to) => ReadAsync(new ReportPeriodQuery { Period = ReportPeriod.OwnDates, From = Day(from), To = Day(to) });
 
-    private Task<ProjectReport> ReadAsync(ReportPeriodQuery query) => ReportsOf(_cast.Mona).GetProjectAsync(_cast.ProjectId, query, Ct);
+    private Task<WorkReport> ReadAsync(ReportPeriodQuery query) => ReportsOf(_cast.Mona).GetProjectAsync(_cast.ProjectId, query, Ct);
 
     private IReportService ReportsOf(TestWorkspace.Member reader) => _cast.Workspace.Server.Api<IReportService>(_cast.Workspace.Server.CreateSessionBrowser(reader.Id));
 

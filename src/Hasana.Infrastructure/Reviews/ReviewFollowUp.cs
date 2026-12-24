@@ -84,13 +84,13 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         if (!isThere)
         {
             string teamName = await db.Teams.Where(team => team.Id == back.TeamId).Select(team => team.Name).SingleAsync(cancellationToken);
-            activity.Record(task, new ActivityChange(ActivityKind.ReturnedOnApprovalToIntake, To: teamName, TargetId: back.TeamId));
+            activity.Record(task, new ActivityChange(ActivityKind.ReturnedOnApprovalToIntake, To: teamName, TargetId: back.TeamId) { AssigneeTeamId = back.TeamId });
             await notices.ProduceLandedAsync(task, back.TeamId, cancellationToken);
             activity.RecordStartMoved(task, task.SendToIntake(back.TeamId, clock.GetUtcNow()));
             return;
         }
 
-        activity.Record(task, new ActivityChange(ActivityKind.ReturnedOnApproval, TargetId: back.PersonId));
+        activity.Record(task, new ActivityChange(ActivityKind.ReturnedOnApproval, TargetId: back.PersonId) { AssigneeTeamId = back.TeamId });
         if (back.PersonId != actor.PersonId && await db.TaskFollowers.FindAsync([task.Id, back.PersonId], cancellationToken) is null)
             db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = back.PersonId });
 

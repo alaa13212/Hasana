@@ -142,7 +142,7 @@ public sealed class MyReportScreenTests : LocalisedContextBase
     public void A_period_in_an_earlier_year_says_its_year(string code, string dates)
     {
         UseLanguage(code);
-        Answer(new MyReport(new ReportDates(new DateOnly(2024, 6, 1), new DateOnly(2024, 6, 30)), NOW, BEFORE));
+        Answer(new WorkReport(new ReportDates(new DateOnly(2024, 6, 1), new DateOnly(2024, 6, 30)), new CycleFigures(), new CycleFigures(), NOW, BEFORE));
 
         IRenderedComponent<MyReportPage> page = RenderPage("?period=own&from=2024-06-01&to=2024-06-30");
 
@@ -222,7 +222,7 @@ public sealed class MyReportScreenTests : LocalisedContextBase
 
         IRenderedComponent<MyReportPage> page = RenderPage();
 
-        Assert.Equal(message, page.Find("#report-empty").TextContent.Trim());
+        Assert.Equal(message, page.Find("#report-reviews-empty").TextContent.Trim());
         Assert.Empty(page.FindAll(".report-figure"));
     }
 
@@ -241,15 +241,35 @@ public sealed class MyReportScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll(".report-figure"));
     }
 
+    [Theory]
+    [InlineData("en", "Reports", "Cycle time of my tasks", "Tasks that were yours when they were completed in this period. Only you see these numbers.", "Cycle time, in days", new[] { "Typical cycle time", "Waiting for reviews", "Typical wait in Intake" })]
+    [InlineData("ar", "التقارير", "زمن إنجاز مهامي", "المهام التي كانت لديك عند اكتمالها في هذه الفترة. لا يرى هذه الأرقام أحد سواك.", "زمن الإنجاز بالأيام", new[] { "زمن الإنجاز المعتاد", "بانتظار المراجعة", "الانتظار المعتاد في طلبات الفريق" })]
+    public void The_Cycle_time_of_the_reader_s_own_tasks_stands_below_their_reviews(string code, string crumb, string heading, string hint, string chart, string[] names)
+    {
+        UseLanguage(code);
+        CycleFigures took = new() { Completed = 5, Typical = TimeSpan.FromDays(3), Longest = TimeSpan.FromDays(4), ReviewShare = 0.25 };
+        Answer(new WorkReport(DATES, took, new CycleFigures(), NOW, BEFORE) { LeftOut = 2, Points = [new ReportPoint(DATES, took, NOW)] });
+
+        IRenderedComponent<MyReportPage> page = RenderPage();
+
+        Assert.Equal((crumb, "/reports"), (page.Find(".breadcrumbs a").TextContent.Trim(), page.Find(".breadcrumbs a").GetAttribute("href")));
+        Assert.Equal((heading, hint), (page.Find("#report-reviews ~ #report-tasks h2").TextContent, page.Find("#report-tasks .section-hint").TextContent));
+        Assert.Equal(names, page.FindAll("#report-tasks .report-figure dt").Select(name => name.TextContent.Trim()));
+        Assert.Equal([chart], page.FindAll("#report-tasks .report-chart h2").Select(title => title.TextContent));
+        Assert.NotNull(page.Find("#report-tasks #report-left-out"));
+        Assert.Single(page.FindAll("#report-late"));
+        AssertFitsAPhone(page);
+    }
+
     private static string Plain(string text) => text.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty).Replace("\u200e", string.Empty).Replace("\u200f", string.Empty).Replace("\u061c", string.Empty).Replace('\u00a0', ' ').Trim();
 
     /// <summary>The change lines of the figures with <paramref name="ids" />.</summary>
     private static IEnumerable<string> ChangesOf(IRenderedComponent<MyReportPage> page, params string[] ids) => ids.Select(id => Plain(page.Find($"#{id} .report-change").TextContent));
 
-    private void Answer(ReviewFigures now, ReviewFigures before) => Answer(new MyReport(DATES, now, before));
+    private void Answer(ReviewFigures now, ReviewFigures before) => Answer(new WorkReport(DATES, new CycleFigures(), new CycleFigures(), now, before));
 
-    private void Answer(MyReport report) =>
-        Server.Answer<IReportService, ReportPeriodQuery, MyReport>(service => service.GetMineAsync(default!, default), query =>
+    private void Answer(WorkReport report) =>
+        Server.Answer<IReportService, ReportPeriodQuery, WorkReport>(service => service.GetMineAsync(default!, default), query =>
         {
             _asked.Add(query);
             return report;

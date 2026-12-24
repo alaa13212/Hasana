@@ -49,7 +49,7 @@ public sealed class TaskActivity : ITaskScoped, IActorEntry, IDescriptionEntry
     /// <summary>The id of the person the task is with once the change brought it to Hasana or moved it to a team; null for nobody and for any other kind.</summary>
     public long? AssigneeId { get; set; }
 
-    /// <summary>The id of the team the task was with when the change brought it to Hasana; null for none and for any other kind.</summary>
+    /// <summary>The id of the team the task is with once the change gave it to a person or a team, brought it to Hasana or made it a Milestone; null for none and for any other kind.</summary>
     public long? AssigneeTeamId { get; set; }
 
     public TaskItem Task { get; set; } = null!;

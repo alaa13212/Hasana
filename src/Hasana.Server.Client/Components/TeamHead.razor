@@ -24,13 +24,17 @@
         {
             <ViewTab Id="team-workload" IsSelected="Selected == TeamView.Workload" Href="@WorkloadPage.PathOf(Team.Id)" Icon="IconName.Calendar">@Localizer["Workload"]</ViewTab>
         }
+        @if (Selected == TeamView.Report || Team.Rights.Has(TeamRight.SeeWorkload))
+        {
+            <ViewTab Id="team-report" IsSelected="Selected == TeamView.Report" Href="@TeamReportPage.PathOf(Team.Id)" Icon="IconName.Report">@Localizer["ViewReport"]</ViewTab>
+        }
     </ViewTabs>
     @Tools
 </div>
 
 @code {
     /// <summary>How many tabs a team has for someone who may open all of them.</summary>
-    public const int TAB_COUNT = 3;
+    public const int TAB_COUNT = 4;
 
     /// <summary>The team the page is about.</summary>
     [Parameter, EditorRequired]

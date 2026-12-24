@@ -7698,6 +7698,51 @@
   <data name="PercentagePointsOther" xml:space="preserve">
     <value>{0} نقطة</value>
   </data>
+  <data name="RefusalReportNotAllowed" xml:space="preserve">
+    <value>يستطيع أعضاء الفريق أو فريق أعلى منه ومديرو مساحة العمل فقط فتح تقريره.</value>
+  </data>
+  <data name="ReportOf" xml:space="preserve">
+    <value>تقرير {0}</value>
+  </data>
+  <data name="ReportMyTasks" xml:space="preserve">
+    <value>زمن إنجاز مهامي</value>
+  </data>
+  <data name="ReportMyTasksHint" xml:space="preserve">
+    <value>المهام التي كانت لديك عند اكتمالها في هذه الفترة. لا يرى هذه الأرقام أحد سواك.</value>
+  </data>
+  <data name="MyReportHint" xml:space="preserve">
+    <value>لا يراه أحد سواك</value>
+  </data>
+  <data name="ReportMyTeams" xml:space="preserve">
+    <value>فرقي</value>
+  </data>
+  <data name="ReportMyTeamsPortfolios" xml:space="preserve">
+    <value>محافظ فرقي</value>
+  </data>
+  <data name="ReportOpenedLately" xml:space="preserve">
+    <value>فُتحت مؤخرًا</value>
+  </data>
+  <data name="FindReport" xml:space="preserve">
+    <value>البحث عن تقرير</value>
+  </data>
+  <data name="FindReportPlaceholder" xml:space="preserve">
+    <value>ابحث عن فريق أو مشروع أو محفظة</value>
+  </data>
+  <data name="ReportPickerNoMatch" xml:space="preserve">
+    <value>لا يوجد تقرير يمكنك فتحه يطابق «{0}».</value>
+  </data>
+  <data name="ReportTeam" xml:space="preserve">
+    <value>فريق</value>
+  </data>
+  <data name="ReportTeamIn" xml:space="preserve">
+    <value>فريق في {0}</value>
+  </data>
+  <data name="ReportProjectIn" xml:space="preserve">
+    <value>مشروع في {0}</value>
+  </data>
+  <data name="ReportPortfolioIn" xml:space="preserve">
+    <value>محفظة في {0}</value>
+  </data>
   <data name="ReportWasBefore" xml:space="preserve">
     <value>{0} سابقًا</value>
   </data>

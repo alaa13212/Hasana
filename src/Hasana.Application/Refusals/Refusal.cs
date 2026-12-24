@@ -1249,4 +1249,7 @@ public enum Refusal
 
     /// <summary>The Rule has more actions than a Rule may.</summary>
     TooManyRuleActions,
+
+    /// <summary>Only members of the team or a team above, guests aside, and workspace admins may open a team's Report.</summary>
+    ReportNotAllowed,
 }

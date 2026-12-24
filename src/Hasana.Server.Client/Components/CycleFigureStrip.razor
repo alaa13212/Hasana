@@ -20,9 +20,12 @@
             </span>
         }
     </ReportFigure>
-    <ReportFigure Id="report-late" Name="@Localizer["ReportLateReviews"]" Now="Report.Reviews.LateShare?.ToShownShare()" Before="Report.ReviewsBefore.LateShare?.ToShownShare()"
-                  TextOf="ReportText.ToShareText" DifferenceOf="Localizer.PercentagePoints" IsLessBetter="true"
-                  Detail="@(Report.Reviews.Asked == 0 ? null : Localizer["ReportLateOf", Report.Reviews.Late, Report.Reviews.Asked].Value)"/>
+    @if (HasReviews)
+    {
+        <ReportFigure Id="report-late" Name="@Localizer["ReportLateReviews"]" Now="Report.Reviews.LateShare?.ToShownShare()" Before="Report.ReviewsBefore.LateShare?.ToShownShare()"
+                      TextOf="ReportText.ToShareText" DifferenceOf="Localizer.PercentagePoints" IsLessBetter="true"
+                      Detail="@(Report.Reviews.Asked == 0 ? null : Localizer["ReportLateOf", Report.Reviews.Late, Report.Reviews.Asked].Value)"/>
+    }
     <ReportFigure Id="report-intake" Name="@Localizer["ReportIntakeWait"]" Now="Report.Tasks.TypicalIntakeWait?.ToShownHours()" Before="Report.TasksBefore.TypicalIntakeWait?.ToShownHours()"
                   TextOf="Localizer.Duration" PhraseOf="Localizer.DurationInPhrase" LeastExact="ReportText.LEAST_EXACT_HOURS" IsLessBetter="true" Detail="@Localizer["ReportIntakeWaitHint"]"/>
 </dl>
@@ -30,7 +33,11 @@
 @code {
     /// <summary>The Report whose figures stand here.</summary>
     [Parameter, EditorRequired]
-    public ProjectReport Report { get; set; } = null!;
+    public WorkReport Report { get; set; } = null!;
+
+    /// <summary>Whether the share of late reviews stands among them.</summary>
+    [Parameter]
+    public bool HasReviews { get; set; } = true;
 
     private double? ReviewShare => Report.Tasks.ReviewShare?.ToShownShare();
 

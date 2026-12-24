@@ -1,5 +1,5 @@
 @attribute [Route(MyReportPage.ROUTE)]
-@inherits ReportScreenBase<MyReport>
+@inherits ReportScreenBase
 @using Hasana.Application.Reports
 @using Hasana.Server.Client.Reports
 @inject IReportService Reports
@@ -7,17 +7,20 @@
 
 <PaneLayout>
     <ChildContent>
-        <PageHeading Text="@Localizer["MyReport"]"/>
+        <PageHeading Text="@Localizer["MyReport"]" Crumbs="@([new Crumb(ReportsPage.ROUTE, Localizer["Reports"], IsTyped: false)])"/>
         <ReportSheet Picked="Picked" Dates="Report?.Dates" Refusal="Refusal">
             <PageSection Id="report-reviews" Heading="@Localizer["ReviewsAskedOfMe"]" Hint="@Localizer["ReviewsAskedOfMeHint"]">
-                @if (Report!.Reviews.Asked + Report.ReviewsBefore.Asked == 0)
-                {
-                    <EmptyLine Id="report-empty" Text="@Localizer["ReviewsAskedOfMeEmpty"]"/>
-                }
-                else
+                @if (Report!.HasReviews)
                 {
                     <ReviewFigureStrip Figures="Report.Reviews" Before="Report.ReviewsBefore"/>
                 }
+                else
+                {
+                    <EmptyLine Id="report-reviews-empty" Text="@Localizer["ReviewsAskedOfMeEmpty"]"/>
+                }
+            </PageSection>
+            <PageSection Id="report-tasks" Class="report" Heading="@Localizer["ReportMyTasks"]" Hint="@Localizer["ReportMyTasksHint"]">
+                <ReportBody Report="Report!" HasReviews="false"/>
             </PageSection>
         </ReportSheet>
     </ChildContent>
@@ -25,7 +28,7 @@
 
 @code {
     /// <summary>Where a person's own Report lives.</summary>
-    public const string ROUTE = "/reports/me";
+    public const string ROUTE = ReportsPage.ROUTE + "/me";
 
-    protected override Task<MyReport> ReadReportAsync(ReportPeriodQuery query, CancellationToken cancellationToken) => Reports.GetMineAsync(query, cancellationToken);
+    protected override Task<WorkReport> ReadReportAsync(ReportPeriodQuery query, CancellationToken cancellationToken) => Reports.GetMineAsync(query, cancellationToken);
 }

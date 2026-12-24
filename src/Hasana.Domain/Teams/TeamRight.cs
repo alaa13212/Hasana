@@ -24,6 +24,6 @@ public enum TeamRight
     /// <summary>Create and edit the team's projects and the tasks in them.</summary>
     WorkOnProjects = 32,
 
-    /// <summary>Open the team's Workload.</summary>
+    /// <summary>Open the team's Workload and its Report.</summary>
     SeeWorkload = 64,
 }

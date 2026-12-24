@@ -770,18 +770,18 @@ _Avoid_: Hotkey, accelerator
 ## Reports
 
 **Report**:
-A page of durations and Late review figures over a period, for a team with the teams below it, a project, a portfolio, or oneself (Me). A team's opens for members of the team and of the teams above and for workspace admins, and counts private tasks without detail; a project's or portfolio's opens for whoever may read it and leaves out what they may not read. It opens from the team, portfolio or project itself and from the Reports page, and its numbers open Search on the tasks counted.
+A page of durations and Late review figures over a period, for a team with the teams below it, a project, a portfolio, or oneself (Me). A team's opens for members of the team and of the teams above and for workspace admins, and counts private tasks without detail; a project's or portfolio's opens for whoever may read it and leaves out what they may not read. It opens from the team, portfolio or project itself and from the Reports page, which lists only those the reader may open: their own, their teams' and those below teams they lead or dispatch for, their pinned projects', their teams' portfolios' and the ones they opened lately, remembered for each person. It stays as it was until opened again, and its numbers open Search on the tasks counted.
 _Avoid_: Dashboard (charts people build), Status update, Import report
 
 **My report**:
-A person's own Report (Me): what became of the reviews and decisions asked of them in the period, beside the same number of days before it. Only they open it, and Agents have no tool for it. It never tells how often they approve or send back.
+A person's own Report (Me): what became of the reviews and decisions asked of them in the period, beside the same number of days before it, and the Cycle time of the tasks that were theirs at completion, whole. Only they open it, and Agents have no tool for it. It never tells how often they approve or send back.
 
 **Ask**:
 One asking of a Review round or a round of a Decision request: who was asked (a person, an unrouted team or GitHub), when it reached them, the date they had, and when and how it ended. An answer given after it was settled without one is kept on it and changes nobody's lateness. Routing, handing over, a changed reviewer and a new round each end one ask and start another; Undo opens the same one again. It counts in the period it was asked in, not while its task is deleted, and not when it came pending from Asana.
 _Avoid_: Assignment, review request (that is what the Author sends)
 
 **Cycle time**:
-How long a completed task took, from when it was first given to a person (or its later Start date, or In progress if that came first; a Start date the task was completed before is ignored) to its last completion, made of Working time and Review wait. It leaves out Intake wait, days outside the work week and the time between a completion and a reopening. Each team that held the task has its own part. Milestones, Rejected tasks and tasks whose first assignment Hasana did not see have none, nor does a subtask that at completion was with its parent's assignee, or with nobody while the parent had an assignee; a Report does not tell of those subtasks as left out.
+How long a completed task took, from when it was first given to a person (or its later Start date, or In progress if that came first; a Start date the task was completed before is ignored) to its last completion, made of Working time and Review wait. It leaves out Intake wait, days outside the work week and the time between a completion and a reopening. Each team that held the task has its own part, which is all its Report tells of; a project's, a portfolio's and one's own tell of the whole. Milestones, Rejected tasks and tasks whose first assignment Hasana did not see have none, nor does a subtask that at completion was with its parent's assignee, or with nobody while the parent had an assignee; a Report does not tell of those subtasks as left out.
 _Avoid_: Lead time, turnaround
 
 **Working time**:
@@ -797,7 +797,7 @@ The time a task spent in a team's Intake with no assignee, counted for that team
 _Avoid_: Triage time, queue time
 
 **Late review**:
-A Review round, or an asking of a Decision request, answered after its due date or still unanswered past it. In a Report it belongs to whoever answered it, else to whoever it last waited on: a person, an unrouted team or GitHub. A project's Report counts a review or decision once, however many people it was handed to or routed through, when it was first asked, and as late by the last one's answer and due date; reviewers asked separately count separately. Me counts each asking of oneself. A named person's figures are seen by that person, the leads of their teams and above, and workspace admins, unless an Organisation setting turns figures about named people off.
+A Review round, or an asking of a Decision request, answered after its due date or still unanswered past it. In a Report it belongs to whoever answered it, else to whoever it last waited on: a person, an unrouted team or GitHub. A team's, project's or portfolio's Report counts a review or decision once, however many people it was handed to or routed through, when it was first asked, and as late by the last one's answer and due date, a team's only those first asked while it had the task; reviewers asked separately count separately. Me counts each asking of oneself. A named person's figures are seen by that person, the leads of their teams and above, and workspace admins, unless an Organisation setting turns figures about named people off.
 _Avoid_: Overdue approval
 
 ## Migration

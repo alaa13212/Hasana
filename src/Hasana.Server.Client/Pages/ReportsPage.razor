@@ -1,0 +1,48 @@
+@attribute [Route(ReportsPage.ROUTE)]
+@using Hasana.Application.Reports
+@using Hasana.Server.Client.Reports
+@inject IReportListService ReportLists
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<PaneLayout>
+    <PageHeading Text="@Localizer["Reports"]"/>
+    <div class="max-w-xl">
+        <ReportPicker Id="find-report" Label="@Localizer["FindReport"]" Placeholder="@Localizer["FindReportPlaceholder"]" Find="FindAsync" OnPick="Open"/>
+    </div>
+    <div class="item-table report-list">
+        <ul class="list list-plain">
+            <li class="list-row row-linked">
+                <span class="item-name">
+                    <span class="name-tile name-tile-sm" data-tone="0" aria-hidden="true"><Icon Name="IconName.Person" Class="size-4"/></span>
+                    <a id="my-report" class="row-link font-medium" href="@MyReportPage.ROUTE">@Localizer["MyReport"]</a>
+                </span>
+                <span class="item-cell report-list-detail text-muted"><span class="truncate">@Localizer["MyReportHint"]</span></span>
+            </li>
+        </ul>
+    </div>
+    @if (_list is not { } list)
+    {
+        <Loading Shape="LoadingShape.Rows" RowCount="6"/>
+    }
+    else
+    {
+        <ReportLinkSection Id="report-teams" Heading="@Localizer["ReportMyTeams"]" Reports="list.Teams"/>
+        <ReportLinkSection Id="report-projects" Heading="@Localizer["PinnedProjects"]" Reports="list.PinnedProjects"/>
+        <ReportLinkSection Id="report-portfolios" Heading="@Localizer["ReportMyTeamsPortfolios"]" Reports="list.Portfolios"/>
+        <ReportLinkSection Id="report-opened" Heading="@Localizer["ReportOpenedLately"]" Reports="list.Opened"/>
+    }
+</PaneLayout>
+
+@code {
+    /// <summary>Where the page that leads to every Report lives.</summary>
+    public const string ROUTE = "/reports";
+
+    private ReportList? _list;
+
+    protected override async Task OnInitializedAsync() => _list = await ReportLists.GetAsync(CancellationToken.None);
+
+    private Task<IReadOnlyList<ReportLink>> FindAsync(string text) => ReportLists.FindAsync(new FindReportForm { Text = text }, CancellationToken.None);
+
+    private void Open(ReportLink report) => Navigation.NavigateTo(report.Path);
+}

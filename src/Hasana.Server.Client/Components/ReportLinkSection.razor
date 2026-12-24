@@ -1,0 +1,33 @@
+@using Hasana.Application.Reports
+@using Hasana.Server.Client.Reports
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Reports.Count > 0)
+{
+    <PageSection Id="@Id" Heading="@Heading">
+        <ItemTable TItem="ReportLink" Class="report-list" Label="@Heading" Columns="[]" Items="Reports" EmptyText="@string.Empty" ItemKey="report => report.Subject"
+                   ItemId="@(report => $"{Id}-{report.Key}")">
+            <ItemTemplate Context="report">
+                <span class="item-name">
+                    <NameTile ItemId="report.Subject.Id" Name="@report.Name" IsSmall="true"/>
+                    <a class="row-link font-medium" href="@report.Path" title="@report.Name"><UserText Text="@report.Name"/></a>
+                </span>
+                <span class="item-cell report-list-detail text-muted"><span class="truncate">@report.DetailIn(Localizer)</span></span>
+            </ItemTemplate>
+        </ItemTable>
+    </PageSection>
+}
+
+@code {
+    /// <summary>The section's element id, which its rows' ids start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the section.</summary>
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>The Reports it lists; the section is left out when there are none.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ReportLink> Reports { get; set; } = [];
+}

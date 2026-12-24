@@ -359,7 +359,7 @@ internal sealed class TaskService(
                 throw new RefusedException(Refusal.MilestoneNeedsDeliveryProject);
 
             DateMove dropped = (await db.MarkMilestonesAsync([task], cancellationToken))[task.Id];
-            activity.Record(task, new ActivityChange(ActivityKind.MilestoneMarked));
+            activity.Record(task, new ActivityChange(ActivityKind.MilestoneMarked) { AssigneeTeamId = task.AssigneeTeamId });
             activity.RecordStartMoved(task, dropped);
             projectActivity.Record(task.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneMarked, task));
         }, cancellationToken);

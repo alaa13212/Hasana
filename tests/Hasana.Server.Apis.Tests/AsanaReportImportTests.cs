@@ -33,7 +33,7 @@ public sealed class AsanaReportImportTests(PostgresContainer postgres) : AsanaIm
         foreach (string gid in new[] { "2100", "2101" })
             await Lead.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = tasks[gid], Status = WorkStatus.Done }, Ct);
 
-        ProjectReport report = await Workspace.Server.Api<IReportService>(Lead.Browser).GetProjectAsync(project, new ReportPeriodQuery(), Ct);
+        WorkReport report = await Workspace.Server.Api<IReportService>(Lead.Browser).GetProjectAsync(project, new ReportPeriodQuery(), Ct);
 
         Assert.Equal((1, 3), (report.Tasks.Completed, report.LeftOut));
         Assert.Equal(TimeSpan.FromDays(1), TimeSpan.FromHours(Math.Round(report.Tasks.Typical!.Value.TotalHours)));

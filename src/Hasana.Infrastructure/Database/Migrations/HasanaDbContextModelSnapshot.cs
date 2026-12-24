@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224054148_AddReportHistory";
+    public override string LastMigrationId => "20261224081706_AddOpenedReports";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2770,6 +2770,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(200)")
                     .HasColumnName("name");
 
+                b.Property<string>("SearchText")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("search_text");
+
                 b.Property<long>("TeamId")
                     .HasColumnType("bigint")
                     .HasColumnName("team_id");
@@ -3956,6 +3961,65 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("superseded_decisions", t =>
                     {
                         t.HasCheckConstraint("ck_superseded_decisions_one_earlier", "(earlier_decision_id IS NULL) <> (request_id IS NULL)");
+                    });
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Reports.OpenedReport", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("OpenedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("opened_at");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<long?>("PortfolioId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("portfolio_id");
+
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<long?>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_opened_reports");
+
+                b.HasIndex("PortfolioId")
+                    .HasDatabaseName("ix_opened_reports_portfolio_id");
+
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_opened_reports_project_id");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_opened_reports_team_id");
+
+                b.HasIndex("PersonId", "PortfolioId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_opened_reports_person_id_portfolio_id");
+
+                b.HasIndex("PersonId", "ProjectId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_opened_reports_person_id_project_id");
+
+                b.HasIndex("PersonId", "TeamId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_opened_reports_person_id_team_id");
+
+                b.ToTable("opened_reports", t =>
+                    {
+                        t.HasCheckConstraint("ck_opened_reports_one_subject", "num_nonnulls(team_id, project_id, portfolio_id) = 1");
                     });
             });
 
@@ -8302,6 +8366,42 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("EarlierDecision");
 
                 b.Navigation("Request");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Reports.OpenedReport", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_opened_reports_people_person_id");
+
+                b.HasOne("Hasana.Domain.Portfolios.Portfolio", "Portfolio")
+                    .WithMany()
+                    .HasForeignKey("PortfolioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_opened_reports_portfolios_portfolio_id");
+
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_opened_reports_projects_project_id");
+
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_opened_reports_teams_team_id");
+
+                b.Navigation("Person");
+
+                b.Navigation("Portfolio");
+
+                b.Navigation("Project");
+
+                b.Navigation("Team");
             });
 
         modelBuilder.Entity("Hasana.Domain.Reviews.DecisionOption", b =>

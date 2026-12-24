@@ -36,9 +36,10 @@ public sealed record CycleFigures
     /// <summary>Whether so few tasks were completed that the typical time says little.</summary>
     public bool IsFromFew => Completed < LEAST_FOR_TYPICAL;
 
-    /// <summary>The figures of <paramref name="tasks" />.</summary>
-    public static CycleFigures From(IReadOnlyCollection<CycleTime> tasks)
+    /// <summary>The figures of <paramref name="times" />, those of a task that a team had only in its Intake counting in the Intake wait alone.</summary>
+    public static CycleFigures From(IReadOnlyCollection<CycleTime> times)
     {
+        List<CycleTime> tasks = times.Where(task => !task.IsIntakeOnly).ToList();
         double[] hours = tasks.Select(task => task.Whole.TotalHours).ToArray();
         double all = hours.Sum();
         return new CycleFigures
@@ -48,7 +49,7 @@ public sealed record CycleFigures
             SlowestTenth = hours.Length < LEAST_FOR_SLOWEST_TENTH ? null : hours.Quantile(SLOWEST_TENTH).HoursToTime(),
             Longest = tasks.Count == 0 ? null : tasks.Max(task => task.Whole),
             ReviewShare = all > 0 ? tasks.Sum(task => task.ReviewWait.TotalHours) / all : null,
-            TypicalIntakeWait = tasks.Where(task => task.IntakeWait > TimeSpan.Zero).Select(task => task.IntakeWait.TotalHours).Median().HoursToTime(),
+            TypicalIntakeWait = times.Where(task => task.IntakeWait > TimeSpan.Zero).Select(task => task.IntakeWait.TotalHours).Median().HoursToTime(),
         };
     }
 }
