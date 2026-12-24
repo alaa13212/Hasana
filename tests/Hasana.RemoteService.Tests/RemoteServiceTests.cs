@@ -122,7 +122,8 @@ public sealed class RemoteServiceTests : IAsyncLifetime
     [Fact]
     public async Task A_call_a_proxy_refuses_as_too_large_reads_as_too_large()
     {
-        using HttpClient http = new(new ProxyThatRefuses()) { BaseAddress = new Uri("https://hasana.example/") };
+        using HttpClient http = new(new ProxyThatRefuses());
+        http.BaseAddress = new Uri("https://hasana.example/");
         RemoteServiceInvoker invoker = new(http, [new RefusedExceptionConverter()]);
 
         RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => invoker.InvokeAsync("Calculator/Refuse", [], Ct));
