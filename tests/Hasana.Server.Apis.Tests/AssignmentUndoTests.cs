@@ -309,7 +309,7 @@ public sealed class AssignmentUndoTests(PostgresContainer postgres) : IAsyncLife
     }
 
     [Fact]
-    public async Task Accepting_from_Intake_with_a_Due_date_earlier_than_a_blocking_task_allows_tells_the_new_assignee_of_the_conflict()
+    public async Task Accepting_from_Intake_with_a_Due_date_earlier_than_a_blocking_task_allows_tells_the_new_assignee_only_of_the_task()
     {
         long blocking = await _mona.QuickAddAsync(_project, "Pick the hero");
         await AcceptAsync(blocking, DUE);
@@ -321,7 +321,8 @@ public sealed class AssignmentUndoTests(PostgresContainer postgres) : IAsyncLife
         Assert.True((await _lina.Tasks.GetTaskAsync(_task, Ct)).Triage.CanTriage);
         await _lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _omar.Id, DueDate = DUE.AddDays(-1) }, Ct);
 
-        Assert.Equal(1, await _workspace.ToldAsync(_omar, NoticeKind.LeftInConflict));
+        Assert.Equal(3, await _workspace.ToldAsync(_omar, NoticeKind.Assigned));
+        Assert.Equal(0, await _workspace.ToldAsync(_omar, NoticeKind.LeftInConflict));
     }
 
     [Fact]

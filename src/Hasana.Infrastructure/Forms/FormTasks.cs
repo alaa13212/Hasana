@@ -48,7 +48,7 @@ internal sealed class FormTasks(
         {
             TaskItem task = await db.Tasks.SingleAsync(item => item.Id == taskId, cancellationToken);
             await following.FollowMentionedPeopleAsync(taskId, mentions, cancellationToken);
-            await notices.ProduceFormMentionsAsync(task, cancellationToken);
+            await notices.ProduceDescriptionMentionsAsync(task, string.Empty, cancellationToken);
             await relating.RelateMentionedTasksAsync(taskId, mentions, cancellationToken);
         }, cancellationToken);
     }

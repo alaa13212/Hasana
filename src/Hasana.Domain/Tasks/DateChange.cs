@@ -8,7 +8,7 @@ namespace Hasana.Domain.Tasks;
 /// </summary>
 [Index(nameof(Token), nameof(TaskId), IsUnique = true)]
 [Index(nameof(TaskId))]
-public sealed class DateChange : UndoableChangeBase, IDueDateConcern
+public sealed class DateChange : LateNewsChangeBase, IDueDateConcern
 {
     public DateMove Due { get; set; }
 
@@ -36,4 +36,7 @@ public sealed class DateChange : UndoableChangeBase, IDueDateConcern
     public bool ShouldTellRequester { get; set; }
 
     public bool DidPassRequested { get; set; }
+
+    /// <summary>The id of the blocking task whose new dependency shifted the task, of which the assignee is still to be told; null for none.</summary>
+    public long? HeldBlockingTaskId { get; set; }
 }

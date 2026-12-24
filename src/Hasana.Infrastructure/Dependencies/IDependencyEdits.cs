@@ -14,11 +14,17 @@ internal interface IDependencyEdits
     Task<Dependency?> SetAsync(DependencyForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Tells the assignee of the blocked task of <paramref name="set" />, a dependency <see cref="SetAsync" /> answered, unless they made it, that it now waits
-    ///     on a task that is still open, saying so in conflict when the dates are now; nothing unless it is finish to start with both tasks open. Called once the
-    ///     dependency's shift is done.
+    ///     Tells the assignee of the blocked task of <paramref name="set" />, which <see cref="SetAsync" /> answered and whose shift is done, unless they made it, that
+    ///     it now waits on an open task, or is in conflict with it; nothing unless it is finish to start with both tasks open. A shift of the blocked task under
+    ///     <paramref name="token" /> that holds its notices holds this one too, in place of one an earlier shift still holds for the same two tasks.
     /// </summary>
-    Task TellWaitingAsync(Dependency set, CancellationToken cancellationToken);
+    Task TellWaitingAsync(Dependency set, Guid? token, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Tells what <see cref="TellWaitingAsync" /> left waiting with <paramref name="shift" />, as the dependency and its tasks are now, and takes it off the shift;
+    ///     nothing once the dependency is gone, and while either task is closed it stays with the shift.
+    /// </summary>
+    Task TellHeldWaitingAsync(DateChange shift, CancellationToken cancellationToken);
 
     /// <summary>Removes the dependency the form names, if the two tasks have it, under the same rule as <see cref="SetAsync" />.</summary>
     Task RemoveAsync(DependencyLinkForm form, CancellationToken cancellationToken);

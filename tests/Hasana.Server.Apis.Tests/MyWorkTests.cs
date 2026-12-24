@@ -160,8 +160,8 @@ public sealed class MyWorkTests(PostgresContainer postgres) : IAsyncLifetime
 
         await CommentAsync(_sara, (task, $"A2 [@Art](hasana:team/{_art})"));
 
-        Assert.Equal([NoticeKind.MentionedYourTeam], (await ItemsAsync(_lead, InboxQueue.Activity)).Select(item => item.Kind).Where(kind => kind != NoticeKind.LandedInIntake));
-        Assert.DoesNotContain(await ItemsAsync(_lead, InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.QuestionAnswered);
+        Assert.Single(await ItemsAsync(_lead, InboxQueue.WaitingOnOthers), item => item.Kind == NoticeKind.QuestionAnswered);
+        Assert.DoesNotContain(await ItemsAsync(_lead, InboxQueue.Activity), item => item.Kind == NoticeKind.MentionedYourTeam);
     }
 
     [Fact]

@@ -6,7 +6,7 @@ namespace Hasana.Domain.Tasks;
 /// <summary>A completing, reopening or declining of one task that its maker may still undo, with the state it replaced, what it closed and the notices it still holds.</summary>
 [Index(nameof(Token), IsUnique = true)]
 [Index(nameof(TaskId))]
-public sealed class StatusChange : UndoableChangeBase
+public sealed class StatusChange : LateNewsChangeBase
 {
     public WorkStatus StatusBefore { get; set; }
 
@@ -58,9 +58,6 @@ public sealed class StatusChange : UndoableChangeBase
 
     /// <summary>The ids of the tasks whose assignees to tell that a blocking task was completed.</summary>
     public long[] HeldReleasedTaskIds { get; set; } = [];
-
-    /// <summary>The date of a reopened Milestone whose passing is to be told of; null for none.</summary>
-    public DateOnly? HeldMilestoneLateFor { get; set; }
 
     /// <summary>Whether the change took the task out of an Intake or into one.</summary>
     public bool DidMoveIntake => IntakeEnteredAtBefore is not null || IntakeEnteredAtAfter is not null;

@@ -1,4 +1,3 @@
-using Hasana.Application.Calendar;
 using Hasana.Application.Jobs;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
@@ -10,7 +9,6 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Reviews;
@@ -24,7 +22,6 @@ internal sealed class TaskStatuses(
     IActivityLog activity,
     IReviewFollowUp followUp,
     INoticeProducer notices,
-    IWorkingCalendarService calendars,
     IDateShifts shifts,
     IJobQueue jobs,
     IChangeActor actor,
@@ -39,9 +36,6 @@ internal sealed class TaskStatuses(
             activity.Record(task, new ActivityChange(ActivityKind.Declined, To: reason));
 
         ReviewTransition transition = new ReviewedTask(task, change.Reviews).SetStatusByHand(change.Status, clock.GetUtcNow());
-        if (record is { IsNoticeHeld: true })
-            await HoldMilestoneLateAsync(task, record, cancellationToken);
-
         await followUp.ApplyAsync(new TracedTransition(task, transition, record), cancellationToken);
         if (change.DeclineReason is not null && record is not { IsNoticeHeld: true })
             await notices.ProduceToRequesterAsync(task, NoticeKind.Declined, cancellationToken);
@@ -73,15 +67,5 @@ internal sealed class TaskStatuses(
         record.IsDecline = change.DeclineReason is not null;
         db.StatusChanges.Add(record);
         return record;
-    }
-
-    /// <summary>Holds on <paramref name="record" /> the news that the date of <paramref name="task" />, a Milestone just reopened, has passed.</summary>
-    private async Task HoldMilestoneLateAsync(TaskItem task, StatusChange record, CancellationToken cancellationToken)
-    {
-        if (!task.IsMilestone || !task.HasMilestoneLateNewsOn((await calendars.ReadCalendarAsync(clock, cancellationToken)).Today))
-            return;
-
-        record.HeldMilestoneLateFor = task.DueDate;
-        task.MilestoneLateToldFor = task.DueDate;
     }
 }

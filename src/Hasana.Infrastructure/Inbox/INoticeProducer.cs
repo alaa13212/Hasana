@@ -8,11 +8,13 @@ using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Dependencies;
+using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Teams;
 
 namespace Hasana.Infrastructure.Inbox;
 
-/// <summary>Produces the notices that the caller's changes call for and hands them to every channel.</summary>
+/// <summary>Produces the notices that the caller's changes call for; of those one change produces about a task, each person gets only the one that asks most of them.</summary>
 internal interface INoticeProducer
 {
     /// <summary>Tells every workspace admin how a crawl of Asana ended.</summary>
@@ -70,12 +72,6 @@ internal interface INoticeProducer
     /// </summary>
     Task ProduceDescriptionMentionsAsync(TaskItem task, string previous, CancellationToken cancellationToken);
 
-    /// <summary>
-    ///     Tells whoever the description of <paramref name="task" /> mentions, as <see cref="ProduceMentionsAsync" /> does for a comment, apart from the caller,
-    ///     who sent the Form that made it, and those told that it landed in its team's Intake.
-    /// </summary>
-    Task ProduceFormMentionsAsync(TaskItem task, CancellationToken cancellationToken);
-
     /// <summary>Tells the people the Project description of <paramref name="project" /> mentions that <paramref name="previous" /> did not, apart from the caller, who wrote it.</summary>
     Task ProduceProjectDescriptionMentionsAsync(Project project, string previous, CancellationToken cancellationToken);
 
@@ -113,8 +109,9 @@ internal interface INoticeProducer
     Task ProduceLeftInConflictAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Sends the notices <paramref name="change" /> holds, within an open change holding its task: its own, and those of the tasks its token left in conflict
-    ///     that no other change of the token sent first.
+    ///     Tells of the move of the Due date <paramref name="change" /> holds, and of the tasks its token left in conflict that no other change of the token told
+    ///     of first, within an open change holding its task. Its late Milestone and its new dependency are told of by
+    ///     <see cref="IMilestoneNews.TellHeldAsync" /> and <see cref="IDependencyEdits.TellHeldWaitingAsync" />.
     /// </summary>
     Task ProduceHeldAsync(DateChange change, CancellationToken cancellationToken);
 
@@ -124,12 +121,12 @@ internal interface INoticeProducer
     /// <summary>Tells the Requester of <paramref name="task" />, if it has one other than the caller, what the caller did to it.</summary>
     Task ProduceToRequesterAsync(TaskItem task, NoticeKind kind, CancellationToken cancellationToken);
 
-    /// <summary>Tells the Requester of <paramref name="task" />, unless that is the caller or <paramref name="question" /> mentions them, that it asks them something; the task has a Requester.</summary>
+    /// <summary>Tells the Requester of <paramref name="task" />, unless that is the caller, that it asks them something; the task has a Requester.</summary>
     Task ProduceQuestionAsync(TaskItem task, Comment question, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Tells the assignee of <paramref name="task" /> and whoever asked the Requester a question that <paramref name="answer" />
-    ///     answers it, apart from its author and anyone it mentions.
+    ///     answers it, apart from its author.
     /// </summary>
     Task ProduceAnswerAsync(TaskItem task, Comment answer, CancellationToken cancellationToken);
 
