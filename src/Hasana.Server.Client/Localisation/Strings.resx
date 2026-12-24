@@ -3453,6 +3453,39 @@
   <data name="ScanStateUnscannable" xml:space="preserve">
     <value>Could not be scanned</value>
   </data>
+  <data name="FilePlace" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="NextFile" xml:space="preserve">
+    <value>Next file</value>
+  </data>
+  <data name="PreviousFile" xml:space="preserve">
+    <value>Previous file</value>
+  </data>
+  <data name="CopyFileLink" xml:space="preserve">
+    <value>Copy link to this file</value>
+  </data>
+  <data name="OpenInNewTab" xml:space="preserve">
+    <value>Open in a new tab</value>
+  </data>
+  <data name="ShowAnyway" xml:space="preserve">
+    <value>Show anyway</value>
+  </data>
+  <data name="LargePicture" xml:space="preserve">
+    <value>This picture is {0}, so it may take a while to show.</value>
+  </data>
+  <data name="FileGone" xml:space="preserve">
+    <value>This file is no longer available.</value>
+  </data>
+  <data name="PictureNotShown" xml:space="preserve">
+    <value>Your browser could not show this picture. Download it to see it.</value>
+  </data>
+  <data name="FileNotPlayed" xml:space="preserve">
+    <value>Your browser could not play this file. Download it to play it.</value>
+  </data>
+  <data name="FileNotReached" xml:space="preserve">
+    <value>This file could not be loaded. Close it and try again.</value>
+  </data>
   <data name="RefusalInvalidBrandColour" xml:space="preserve">
     <value>Write the colour as # and six digits, such as #1f6feb.</value>
   </data>

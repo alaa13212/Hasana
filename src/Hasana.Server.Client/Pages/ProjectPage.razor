@@ -160,6 +160,10 @@ else
 
         </ChildContent>
         <Pane>
+            @if (_openTaskId is null)
+            {
+                <LinkedFile/>
+            }
             @if (_openTaskId is { } taskId)
             {
                 <TaskPane @key="_paneKey" TaskId="taskId" ProjectId="ProjectId" SelectName="_isNameSelected" OnClose="CloseAsync" OnOpen="id => Open(id, false)"

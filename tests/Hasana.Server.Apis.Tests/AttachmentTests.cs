@@ -110,7 +110,6 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
 
     [Theory]
     [InlineData("page.html")]
-    [InlineData("drawing.svg")]
     [InlineData("script.js")]
     [InlineData("feed.xml")]
     [InlineData("page.xhtml")]
@@ -125,6 +124,37 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(("application/octet-stream", "attachment", "nosniff"), (response.Content.Headers.ContentType!.MediaType, response.Content.Headers.ContentDisposition!.DispositionType, Header(response, "X-Content-Type-Options")));
         Assert.Contains("sandbox", Header(response, "Content-Security-Policy"));
         Assert.False(Assert.Single((await DetailAsync()).Attachments!).IsImage);
+    }
+
+    [Fact]
+    public async Task An_SVG_is_shown_as_a_picture_and_opened_directly_it_is_sandboxed()
+    {
+        long id = await UploadAsync(_mona, "drawing.svg");
+
+        using HttpResponseMessage response = await Files(_mona).DownloadAsync(id);
+
+        Assert.Equal(("image/svg+xml", "inline", "nosniff"), (response.Content.Headers.ContentType!.MediaType, response.Content.Headers.ContentDisposition!.DispositionType, Header(response, "X-Content-Type-Options")));
+        string policy = Header(response, "Content-Security-Policy");
+        Assert.StartsWith("default-src 'none'", policy);
+        Assert.EndsWith("; sandbox", policy);
+        Assert.DoesNotContain("script-src", policy);
+        Assert.True(Assert.Single((await DetailAsync()).Attachments!).IsImage);
+    }
+
+    [Theory]
+    [InlineData("hero.png")]
+    [InlineData("drawing.svg")]
+    [InlineData("brief.pdf")]
+    [InlineData("take.mp4")]
+    [InlineData("notes.txt")]
+    public async Task Any_file_can_be_saved_instead_of_shown(string name)
+    {
+        long id = await UploadAsync(_mona, name);
+
+        using HttpResponseMessage response = await Files(_mona).Client.GetAsync(AttachmentRoutes.DownloadPathOf(id), Ct);
+
+        Assert.Equal(("attachment", name), (response.Content.Headers.ContentDisposition!.DispositionType, response.Content.Headers.ContentDisposition.FileNameStar));
+        Assert.Contains("sandbox", Header(response, "Content-Security-Policy"));
     }
 
     [Theory]
@@ -385,9 +415,9 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
 
         string source = AttachmentRoutes.ContentPathOf(picture);
         string html = (await DetailAsync()).DescriptionHtml;
-        Assert.Contains($"<a href=\"{source}\" class=\"mention\" dir=\"auto\" target=\"_blank\" rel=\"noopener\"><img src=\"{source}\" loading=\"lazy\" alt=\"hero.png\" data-size=\"medium\"></a>", html);
+        Assert.Contains($"<a href=\"{source}\" class=\"mention\" dir=\"auto\" target=\"_blank\" rel=\"noopener\" data-viewer=\"{picture}\"><img src=\"{source}\" loading=\"lazy\" alt=\"hero.png\" data-size=\"medium\"></a>", html);
         Assert.Contains($"<a href=\"{AttachmentRoutes.ContentPathOf(document)}\" class=\"mention\" dir=\"auto\" target=\"_blank\" rel=\"noopener\">brief.pdf</a>", html);
-        Assert.Contains($"rel=\"noopener\">hero.png</a>", html);
+        Assert.Contains($"rel=\"noopener\" data-viewer=\"{picture}\">hero.png</a>", html);
 
         string elsewhere = await Comments(_omar).PreviewCommentAsync(markdown, Ct);
         Assert.DoesNotContain("<img", elsewhere);
@@ -425,10 +455,10 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
 
         string html = (await DetailAsync()).DescriptionHtml;
         string source = AttachmentRoutes.ContentPathOf(audio);
-        string link = $"<a href=\"{source}\" class=\"mention\" dir=\"auto\" target=\"_blank\" rel=\"noopener\">call.mp3</a>";
+        string link = $"<a href=\"{source}\" class=\"mention\" dir=\"auto\" target=\"_blank\" rel=\"noopener\" data-viewer=\"{audio}\">call.mp3</a>";
         Assert.Contains($"<span class=\"audio-file\">{link}<audio src=\"{source}\" controls preload=\"none\" aria-label=\"call.mp3\"></audio></span>", html);
         Assert.Contains($" {link}</p>", html);
-        Assert.Contains($"href=\"{AttachmentRoutes.ContentPathOf(video)}\" class=\"mention\" dir=\"auto\" target=\"_blank\" rel=\"noopener\">demo.mp4</a>", html);
+        Assert.Contains($"href=\"{AttachmentRoutes.ContentPathOf(video)}\" class=\"mention\" dir=\"auto\" target=\"_blank\" rel=\"noopener\" data-viewer=\"{video}\">demo.mp4</a>", html);
         Assert.DoesNotContain("autoplay", html);
         Assert.DoesNotContain("<video", html);
     }

@@ -72,7 +72,22 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         }
     }
 
-    public async Task<AttachmentContent?> OpenAsync(long attachmentId, CancellationToken cancellationToken)
+    public async Task<AttachmentRun> GetRunAsync(long attachmentId, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IQueryable<Attachment> files = db.ReadableAttachments(scope).AsNoTracking().Include(attachment => attachment.AddedBy).Where(attachment => attachment.Url == null);
+        Attachment opened = await files.SingleOrDefaultAsync(attachment => attachment.Id == attachmentId, cancellationToken)
+                            ?? throw new RefusedException(Refusal.UnknownAttachment);
+        if (opened.IsDraft)
+            return AttachmentRun.From(opened, [opened]);
+
+        IQueryable<Attachment> run = opened.TaskId is { } taskId
+            ? files.Where(attachment => attachment.TaskId == taskId && !attachment.IsDraft)
+            : files.Where(attachment => attachment.ProjectId == opened.ProjectId && attachment.RecordedDecisionId == opened.RecordedDecisionId);
+        return AttachmentRun.From(opened, await run.ToListAsync(cancellationToken));
+    }
+
+    public async Task<AttachmentContent?> OpenAsync(long attachmentId, bool isDownload, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         Attachment? found = await db.ReadableAttachments(scope).AsNoTracking()
@@ -81,8 +96,13 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             return null;
 
         AttachmentMedia media = AttachmentMedia.Of(found.Name);
+        if (isDownload)
+            media = media with { Display = AttachmentDisplay.Download };
+
         string disposition = found.Name.ToContentDisposition(media.Display);
-        AttachmentSourceBase? source = await storage.FindAsync(new AttachmentDownload(found.StorageKey!, media.ContentType, disposition), cancellationToken);
+        AttachmentSourceBase? source = media.IsSvg && !isDownload
+            ? await StreamAsync(found.StorageKey!, cancellationToken)
+            : await storage.FindAsync(new AttachmentDownload(found.StorageKey!, media.ContentType, disposition), cancellationToken);
         return source is null ? null : new AttachmentContent(media, disposition, source);
     }
 
@@ -112,6 +132,10 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         };
         await changes.ChangeAsCallerAsync(holder, holder.ProjectId is null ? removeFromTask : () => RemoveProjectAttachmentAsync(attachmentId, cancellationToken), cancellationToken);
     }
+
+    /// <summary>The file under <paramref name="key" /> read through Hasana, never by a signed link; null when there is none.</summary>
+    private async Task<AttachmentStream?> StreamAsync(string key, CancellationToken cancellationToken) =>
+        await storage.OpenAsync(key, cancellationToken) is { } content ? new AttachmentStream(content) : null;
 
     /// <summary>Deletes what a failed upload stored, logging a failure to do so.</summary>
     private async Task DropContentAsync(string key)

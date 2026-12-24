@@ -19,6 +19,8 @@ public static class AttachmentRoutes
 
     public const string PROJECT_PARAMETER = "projectId";
 
+    public const string RECORDED_DECISION_PARAMETER = "recordedDecisionId";
+
     public const string COMMENT_PARAMETER = "isForComment";
 
     public const string DELIVERABLE_PARAMETER = "deliverableId";
@@ -27,13 +29,22 @@ public static class AttachmentRoutes
 
     public const string ROUND_PARAMETER = "round";
 
+    /// <summary>The query name that, set to true, has a file saved instead of shown.</summary>
+    public const string DOWNLOAD_PARAMETER = "download";
+
     /// <summary>The address the file of the attachment with <paramref name="id" /> is read from.</summary>
     public static string ContentPathOf(long id) => $"/{PREFIX}/{id.ToInvariantString()}";
+
+    /// <summary>The address the file of the attachment with <paramref name="id" /> is saved from, whatever its kind.</summary>
+    public static string DownloadPathOf(long id) => $"{ContentPathOf(id)}?{DOWNLOAD_PARAMETER}=true";
 
     /// <summary>The address a file for <paramref name="place" /> is sent to, its name still to be added as <see cref="NAME_PARAMETER" />.</summary>
     public static string UploadPathOf(AttachmentPlace place)
     {
         List<string> parameters = [place.ProjectId is { } projectId ? $"{PROJECT_PARAMETER}={projectId.ToInvariantString()}" : $"{TASK_PARAMETER}={place.TaskId.ToInvariantString()}"];
+        if (place.RecordedDecisionId is { } recordedDecisionId)
+            parameters.Add($"{RECORDED_DECISION_PARAMETER}={recordedDecisionId.ToInvariantString()}");
+
         if (place.IsForComment)
             parameters.Add($"{COMMENT_PARAMETER}=true");
 
