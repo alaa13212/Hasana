@@ -187,7 +187,9 @@ public sealed class FilterScreenTests : LocalisedContextBase
     {
         IRenderedComponent<SearchPage> page = ShowBuilder(new FilterCondition
         {
-            Field = FilterField.DueDate, Operator = FilterOperator.Is, Date = new FilterDate { Kind = RelativeDay.On, On = new DateOnly(2026, 12, 9) },
+            Field = FilterField.DueDate,
+            Operator = FilterOperator.Is,
+            Date = new FilterDate { Kind = RelativeDay.On, On = new DateOnly(2026, 12, 9) },
         });
         page.Find("#filter-0-date").Click();
 

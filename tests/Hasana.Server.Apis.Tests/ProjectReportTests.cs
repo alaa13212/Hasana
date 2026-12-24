@@ -342,7 +342,13 @@ public sealed class ProjectReportTests(PostgresContainer postgres) : IAsyncLifet
                 DateTimeOffset answered = HasanaServer.START.AddMinutes(minutes - count);
                 db.RoundAsks.Add(new RoundAsk
                 {
-                    TaskId = task, PersonId = _cast.Sara.Id, AskedAt = HasanaServer.START.AddMinutes(-count), DueDate = Day(20), EndedAt = answered, AnsweredAt = answered, Ending = AskEnding.Answered,
+                    TaskId = task,
+                    PersonId = _cast.Sara.Id,
+                    AskedAt = HasanaServer.START.AddMinutes(-count),
+                    DueDate = Day(20),
+                    EndedAt = answered,
+                    AnsweredAt = answered,
+                    Ending = AskEnding.Answered,
                 });
             }
 

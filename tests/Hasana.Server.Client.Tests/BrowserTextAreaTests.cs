@@ -42,8 +42,16 @@ public sealed class BrowserTextAreaTests : BunitContext
     {
         EditorSettings settings = new()
         {
-            ToolbarId = "bar", IsSentByKeys = true, CodeLanguage = "Language {0}", NoLanguage = "None", FilePath = "/", PictureEndings = [".png"],
-            PictureSizes = ["small"], DefaultPictureSize = "small", MentionKinds = ["task"], LinkSchemes = ["https"],
+            ToolbarId = "bar",
+            IsSentByKeys = true,
+            CodeLanguage = "Language {0}",
+            NoLanguage = "None",
+            FilePath = "/",
+            PictureEndings = [".png"],
+            PictureSizes = ["small"],
+            DefaultPictureSize = "small",
+            MentionKinds = ["task"],
+            LinkSchemes = ["https"],
         };
 
         string sent = JsonSerializer.Serialize(settings, JsonSerializerOptions.Web);
