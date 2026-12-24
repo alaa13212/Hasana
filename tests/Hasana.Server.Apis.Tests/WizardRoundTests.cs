@@ -61,7 +61,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
 
         WizardFileView own = await Rounds(_guest).GetFileAsync(round, Ct);
         Assert.Equal([new WizardReply("hero") { Choice = "Red" }, new WizardReply("size") { Number = 4 }, new WizardReply("themes", "intro") { Choice = "Keep", Note = "Short" }],
-            own.Replies.OrderBy(reply => reply.QuestionId));
+            own.Replies.OrderBy(reply => reply.QuestionId, StringComparer.Ordinal));
         Assert.Equal((2, null, true), (own.Mine!.Answered, own.Mine.FinishedAt, own.Mine.IsMine));
 
         Assert.Empty((await Rounds(_sara).GetFileAsync(round, Ct)).Replies);
@@ -265,9 +265,9 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
         await _workspace.DisposeAsync();
         _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
         await SeedAsync();
-        const int FILES = 9;
-        const int AT_A_TIME = 4;
-        for (int count = 0; count < FILES; count++)
+        const int files = 9;
+        const int atATime = 4;
+        for (int count = 0; count < files; count++)
             await UploadAsync(ROUND);
 
         InMemoryAttachmentStorage storage = _workspace.Server.Files;
@@ -278,11 +278,11 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
             await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, Ct);
 
         await Task.Delay(TimeSpan.FromMilliseconds(300), TimeProvider.System, Ct);
-        Assert.Equal(AT_A_TIME, storage.Opens - before);
+        Assert.Equal(atATime, storage.Opens - before);
 
         storage.IsSilent = false;
         storage.IsFailing = true;
-        while (!readings.All(reading => reading.IsCompleted) || storage.Opens - before < FILES)
+        while (!readings.All(reading => reading.IsCompleted) || storage.Opens - before < files)
         {
             _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
             await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, Ct);
@@ -290,11 +290,11 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
 
         await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, Ct);
         Assert.Empty(await Rounds(_sara).GetRoundsAsync(_task, Ct));
-        Assert.Equal(FILES, storage.Opens - before);
+        Assert.Equal(files, storage.Opens - before);
 
         storage.IsFailing = false;
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
-        Assert.Equal(FILES, (await Rounds(_sara).GetRoundsAsync(_task, Ct)).Count);
+        Assert.Equal(files, (await Rounds(_sara).GetRoundsAsync(_task, Ct)).Count);
     }
 
     [Fact]

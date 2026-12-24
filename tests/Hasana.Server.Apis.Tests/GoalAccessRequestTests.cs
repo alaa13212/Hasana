@@ -106,7 +106,7 @@ public sealed class GoalAccessRequestTests(PostgresContainer postgres) : IAsyncL
         Assert.Equal([null, Refusal.AccessRequestClosed], outcomes.OrderBy(outcome => outcome.HasValue));
         InboxItemView told = Assert.Single(await Inbox(_omar).GetItemsAsync(InboxQueue.Activity, Ct));
         Assert.EndsWith("declined your request for access to a private Organisation goal", Plain(told.Text));
-        Assert.Equal((long?)null, told.GoalId);
+        Assert.Null(told.GoalId);
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownGoal, () => Goals(_omar).GetGoalAsync(_cash, Ct));
     }
 

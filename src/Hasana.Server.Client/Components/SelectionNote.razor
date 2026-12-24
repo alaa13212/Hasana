@@ -4,7 +4,7 @@
 @inject ISelection Selection
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Selection.TaskIds.Count is > 1 and int count)
+@if (Selection.TaskIds.Count is > 1 and var count)
 {
     <p id="selection-note" class="selection-note">@Localizer["PaneChangesOnlyThis".PluralKey(count), count]</p>
 }

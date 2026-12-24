@@ -135,13 +135,13 @@ public sealed class WizardFileReaderTests
     [Fact]
     public void The_answers_to_a_round_nested_as_deep_as_a_round_may_be_read_back()
     {
-        const int AROUND = 3;
-        const int MAX_DEPTH = 64;
-        string source = Nested(MAX_DEPTH - AROUND);
+        const int around = 3;
+        const int maxDepth = 64;
+        string source = Nested(maxDepth - around);
         WizardFinish finish = new(WizardFileReader.Read(source).Round!, new WizardReplies([]), source) { PersonId = 42, PersonName = "Mona", At = DateTimeOffset.UnixEpoch };
 
         Assert.Equal(1, WizardFileReader.Read(WizardAnswersWriter.Write(finish)).Answers!.Total);
-        Assert.Null(WizardFileReader.Read(Nested(MAX_DEPTH - AROUND + 1)).Round);
+        Assert.Null(WizardFileReader.Read(Nested(maxDepth - around + 1)).Round);
 
         static string Nested(int depth) => Round($$"""{ "id": "a", "section": "S", "title": "T", "options": ["A"], "unheard": {{new string('[', depth)}}{{new string(']', depth)}} }""");
     }

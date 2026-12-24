@@ -204,15 +204,15 @@ public sealed class CommandPaletteTests : LocalisedContextBase
     [Fact]
     public async Task Intakes_and_saved_searches_that_fail_to_arrive_are_said()
     {
-        const string FAILED = "Couldn't look up names just now. Search may still find what you need.";
+        const string failed = "Couldn't look up names just now. Search may still find what you need.";
         Server.Fault<IPaletteService, IReadOnlyList<PaletteItem>>(service => service.FindAsync(default!, default), new HttpRequestException("Offline"));
         IRenderedComponent<MainLayout> shell = await OpenAsync();
-        Assert.Equal(FAILED, shell.Find("#palette-status").TextContent);
+        Assert.Equal(failed, shell.Find("#palette-status").TextContent);
         AnswerFound([]);
 
         await SearchAsync(shell, "zzz");
 
-        Assert.Equal(FAILED, shell.Find(".palette-none").TextContent.Trim());
+        Assert.Equal(failed, shell.Find(".palette-none").TextContent.Trim());
     }
 
     [Fact]

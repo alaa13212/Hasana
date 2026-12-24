@@ -88,11 +88,9 @@
     {
         string? currentId = CurrentElementId;
         int from = currentId is null ? Math.Max(PlaceNow(), 0) : PlaceOf(currentId);
-        IEnumerable<ShortcutTarget> onward = isUp ? Rows.Take(from + 1).Reverse() : Rows.Skip(from);
-        if (currentId is not null && onward.Skip(1).Any(row => row.IsTask))
-            onward = onward.Skip(1);
-
-        if (onward.FirstOrDefault(row => row.IsTask) is not { } next)
+        List<ShortcutTarget> onward = (isUp ? Rows.Take(from + 1).Reverse() : Rows.Skip(from)).ToList();
+        ShortcutTarget? beyond = currentId is null ? null : onward.Skip(1).FirstOrDefault(row => row.IsTask);
+        if ((beyond ?? onward.FirstOrDefault(row => row.IsTask)) is not { } next)
             return Task.CompletedTask;
 
         Selection.ExtendTo(new RowPick(next.ElementId, currentId));

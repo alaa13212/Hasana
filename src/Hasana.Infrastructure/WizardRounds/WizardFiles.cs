@@ -115,5 +115,6 @@ internal sealed class WizardFiles(IAttachmentStorage storage, TimeProvider clock
     }
 
     /// <summary>What the moment until which a file counts as failed is kept under.</summary>
+    // ReSharper disable once NotAccessedPositionalProperty.Local -- comparing two keys reads it.
     private readonly record struct FailedRead(string StorageKey);
 }

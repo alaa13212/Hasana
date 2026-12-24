@@ -48,7 +48,7 @@
                         <Tools>
                             @if (!isFolded && section.Tasks.Count > 0)
                             {
-                                <SelectTasksMenu Id="@($"select-{key}")" Name="@section.Name" Group="@key"/>
+                                <SelectTasksMenu Id="@($"select-{key}")" Name="@(section.Name!)" Group="@key"/>
                             }
                         </Tools>
                     </SectionHeading>

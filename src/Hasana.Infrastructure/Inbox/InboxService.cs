@@ -75,10 +75,10 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private async Task MarkSeenAsync(IQueryable<InboxItem> items, CancellationToken cancellationToken)
+    private async Task MarkSeenAsync(IQueryable<InboxItem> listed, CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();
-        foreach (InboxItem item in await items.Where(item => item.SeenAt == null).ToListAsync(cancellationToken))
+        foreach (InboxItem item in await listed.Where(item => item.SeenAt == null).ToListAsync(cancellationToken))
             item.MarkSeen(now);
 
         await db.SaveChangesAsync(cancellationToken);

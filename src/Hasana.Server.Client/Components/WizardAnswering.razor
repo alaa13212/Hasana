@@ -2,7 +2,6 @@
 @using Hasana.Application.WizardRounds
 @using Hasana.Domain.WizardRounds
 @using Hasana.Server.Client.Browser
-@using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Viewing
 @using Microsoft.Extensions.Logging
 @inject IWizardRoundService Rounds
@@ -154,7 +153,7 @@
     private string FinishWords => Localizer[Mine?.FinishedAt is null ? "WizardFinish" : "WizardFinishAgain"];
 
     protected override void OnInitialized() =>
-        _place = Place ?? (Mine?.FinishedAt is not null ? Round.Questions.Count : Open is [(int first, _), ..] ? first : Round.Questions.Count);
+        _place = Place ?? (Mine?.FinishedAt is not null ? Round.Questions.Count : Open is [(var first, _), ..] ? first : Round.Questions.Count);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

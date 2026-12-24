@@ -1,3 +1,5 @@
+// ReSharper disable NotAccessedPositionalProperty.Global -- the script reads these, not this code.
+
 using Hasana.Domain.Attachments;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;

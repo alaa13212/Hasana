@@ -15,7 +15,7 @@
             </ItemTemplate>
         </ItemList>
     }
-    @if (Tasks.Count - Seen.Count is > 0 and int unseen)
+    @if (Tasks.Count - Seen.Count is > 0 and var unseen)
     {
         <p id="selection-blocking-unseen">@Localizer["SelectionBlockedUnseen".PluralKey(unseen), unseen]</p>
     }

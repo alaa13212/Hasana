@@ -34,7 +34,7 @@ internal sealed class FormUploads
     public async Task<bool> WhenSentAsync()
     {
         bool isAllSent = true;
-        while (_running.Find(upload => !upload.IsCompleted) is { } upload)
+        while (_running.Find(sending => !sending.IsCompleted) is { } upload)
         {
             await Task.WhenAny(upload);
             isAllSent &= upload is { IsCompletedSuccessfully: true, Result: true };

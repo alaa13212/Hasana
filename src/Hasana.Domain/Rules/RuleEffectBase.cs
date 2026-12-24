@@ -18,6 +18,7 @@ public abstract class RuleEffectBase
     /// <summary>The status to set; null for another kind.</summary>
     public WorkStatus? Status { get; private set; }
 
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global -- Entity Framework sets it.
     public Section? Section { get; set; }
 
     /// <summary>What the action does.</summary>

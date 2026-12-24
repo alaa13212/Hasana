@@ -6,7 +6,6 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Selecting
-@using Hasana.Server.Client.Shortcuts
 @inject ISelectionService Selections
 @inject ISelection Selection
 @inject IBrowserElements Elements
@@ -65,7 +64,7 @@
     </div>
     <ConfirmDialog Id="@DELETE_DIALOG_ID" Title="@Localizer["DeleteTasks".PluralKey(TaskIds.Count), TaskIds.Count]" ConfirmId="@($"{DELETE_ID}-confirm")" ConfirmText="@Localizer["Delete"]" OnConfirm="DeleteAsync">
         <Message>
-            @if (_standing is { SubtaskCount: > 0 and int subtasks })
+            @if (_standing is { SubtaskCount: > 0 and var subtasks })
             {
                 <span id="selection-delete-subtasks">@Localizer["DeleteTasksSubtasks".PluralKey(subtasks), subtasks]</span>@(" ")
             }
@@ -189,7 +188,7 @@
     /// <summary>Sets the status of every task, or, when that starts or completes tasks that still wait on open tasks, asks the person first.</summary>
     private Task SetStatusUnlessBlockedAsync(SelectionAction action, WorkStatus status) => RunUnlessBlockedAsync(() => BlockingOf(action), () =>
     {
-        if (_standing?.WaitingCountOf(status) is not (> 0 and int count))
+        if (_standing?.WaitingCountOf(status) is not (> 0 and var count))
             return SetStatusAsync(status);
 
         _waiting = (status, count);

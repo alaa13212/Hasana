@@ -25,6 +25,7 @@ public sealed record EditorSettings
     public required IReadOnlyCollection<string> PictureEndings { get; init; }
 
     /// <summary>How the names of the files that play as audio end.</summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public required IReadOnlyCollection<string> AudioEndings { get; init; }
 
     /// <summary>Whether pictures and other files may be put in the text.</summary>

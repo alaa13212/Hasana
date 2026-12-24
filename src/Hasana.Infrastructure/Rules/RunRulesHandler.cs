@@ -204,7 +204,7 @@ internal sealed class RunRulesHandler(
             null => Refusal.UnknownRule,
             { IsOn: false } => Refusal.RuleSwitchedOff,
             { Project.CompletedAt: not null } => Refusal.RuleProjectCompleted,
-            { Version: int version } when version != step.Begun.RuleVersion => Refusal.RuleChanged,
+            { Version: var version } when version != step.Begun.RuleVersion => Refusal.RuleChanged,
             _ => await IsStillStartedAsync(step.Turn, cancellationToken) ? null : Refusal.RuleDateMoved,
         };
     }
