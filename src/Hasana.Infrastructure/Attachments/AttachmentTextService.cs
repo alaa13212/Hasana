@@ -8,30 +8,27 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Highlighting;
 using Hasana.Infrastructure.RichText;
-using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Attachments;
 
-internal sealed class AttachmentTextService(HasanaDbContext db, IVisibility visibility, IAttachmentStorage storage, IRichText richText, ITextWorkshop workshop) : IAttachmentTextService
+internal sealed class AttachmentTextService(HasanaDbContext db, IVisibility visibility, IAttachmentStorage storage, IRichText richText, ITextWorkshop workshop, ICodeHighlighters highlighters) : IAttachmentTextService
 {
     private const int MAX_TEXT_BYTES = 1024 * 1024;
     private const int MAX_LINES = 100_000;
     private const int MAX_TABLE_BYTES = 10 * 1024 * 1024;
 
-    /// <summary>How many rows a table may have below its header.</summary>
-    private const int MAX_ROWS = 1_000;
-
-    private const int MAX_CELLS = 200_000;
     private const string MARKDOWN_LANGUAGE = "markdown";
 
-    /// <summary>How long colouring or formatting one file may take.</summary>
-    private static readonly TimeSpan WORK_LIMIT = TimeSpan.FromSeconds(4);
+    /// <summary>How long all the work on one file may take once it is read.</summary>
+    private static readonly TimeSpan WORK_LIMIT = TimeSpan.FromSeconds(8);
+
+    /// <summary>A header with 1,000 rows below it, and 200,000 cells.</summary>
+    private static readonly TableLimits TABLE_LIMITS = new(1_001, 200_000);
 
     public async Task<AttachmentText> GetTextAsync(long attachmentId, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        Attachment? found = await db.ReadableAttachments(scope).AsNoTracking()
-            .SingleOrDefaultAsync(attachment => attachment.Id == attachmentId && attachment.StorageKey != null && attachment.Scan == ScanState.Ready, cancellationToken);
+        Attachment? found = await db.FindOpenableFileAsync(scope, attachmentId, cancellationToken);
         if (found is null || AttachmentMedia.Of(found.Name).Text is not { } kind)
             throw new RefusedException(Refusal.UnknownAttachment);
 
@@ -49,24 +46,24 @@ internal sealed class AttachmentTextService(HasanaDbContext db, IVisibility visi
         if (string.IsNullOrWhiteSpace(text))
             return new AttachmentText(AttachmentTextState.Empty);
 
-        return kind == AttachmentTextKind.Table ? ShowTable(text) : await ShowLinesAsync(new TextFile(found.Name, kind, text), cancellationToken);
+        return kind == AttachmentTextKind.Table ? await ShowTableAsync(text, cancellationToken) : await ShowLinesAsync(new TextFile(found.Name, kind, text), cancellationToken);
     }
 
-    private static AttachmentText ShowTable(string text)
-    {
-        IReadOnlyList<IReadOnlyList<string>> rows = SeparatedValues.Read(text, MAX_ROWS + 2);
-        if (rows.Count == 0)
-            return new AttachmentText(AttachmentTextState.Empty);
+    private async Task<AttachmentText> ShowTableAsync(string text, CancellationToken cancellationToken) =>
+        await workshop.TryRunAsync(new TextWork<AttachmentText>(TextPlace.File, WORK_LIMIT, stop => ShowTable(text, stop)), cancellationToken)
+        ?? new AttachmentText(AttachmentTextState.TimedOut);
 
-        int width = rows.Max(row => row.Count);
-        return rows.Count > MAX_ROWS + 1 || (long)width * rows.Count > MAX_CELLS
-            ? new AttachmentText(AttachmentTextState.TooLarge)
-            : new AttachmentText(AttachmentTextState.Shown, TableMarkup.Of(rows, width));
+    private static AttachmentText ShowTable(string text, CancellationToken cancellationToken)
+    {
+        if (SeparatedValues.Read(text, TABLE_LIMITS, cancellationToken) is not { } rows)
+            return new AttachmentText(AttachmentTextState.TooLarge);
+
+        return rows.Count == 0 ? new AttachmentText(AttachmentTextState.Empty) : new AttachmentText(AttachmentTextState.Shown, TableMarkup.Of(rows, cancellationToken));
     }
 
     private async Task<AttachmentText> ShowLinesAsync(TextFile file, CancellationToken cancellationToken)
     {
-        IReadOnlyList<string> lines = CodeMarkup.LinesOf(file.Text);
+        IReadOnlyList<string> lines = file.Text.ToLines();
         if (lines.Count > MAX_LINES)
             return new AttachmentText(AttachmentTextState.TooLarge);
 
@@ -75,10 +72,11 @@ internal sealed class AttachmentTextService(HasanaDbContext db, IVisibility visi
 
         bool isMarkdown = file.Kind == AttachmentTextKind.Markdown;
         string language = isMarkdown ? MARKDOWN_LANGUAGE : Path.GetExtension(file.Name);
-        TextWork<IReadOnlyList<IReadOnlyList<CodeSpan>>> reading = new((highlighter, stop) => highlighter.Read(lines, language, stop), WORK_LIMIT, language);
+        TimeBudget time = new(WORK_LIMIT);
+        string? richTextHtml = isMarkdown ? await richText.RenderFileAsync(file.Text, time, cancellationToken) : null;
+        TextWork<IReadOnlyList<IReadOnlyList<CodeSpan>>> reading = new(TextPlace.File, time.Left, stop => highlighters.Read(lines, language, stop));
         IReadOnlyList<IReadOnlyList<CodeSpan>>? colours = await workshop.TryRunAsync(reading, cancellationToken);
-        string? formatted = isMarkdown ? await richText.RenderFileAsync(file.Text, WORK_LIMIT, cancellationToken) : null;
-        return new AttachmentText(AttachmentTextState.Shown, isMarkdown ? CodeMarkup.NumberedText(lines, colours) : CodeMarkup.NumberedCode(lines, colours), formatted, file.Text);
+        return new AttachmentText(AttachmentTextState.Shown, isMarkdown ? CodeMarkup.NumberedText(lines, colours) : CodeMarkup.NumberedCode(lines, colours), richTextHtml, file.Text);
     }
 
     private readonly record struct TextFile(string Name, AttachmentTextKind Kind, string Text);

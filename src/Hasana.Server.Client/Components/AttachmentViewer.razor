@@ -53,7 +53,7 @@
                     </a>
                     @if (!_run!.IsUnposted)
                     {
-                        <CopyButton @key="offered.Id" Id="viewer-copy-link" Class="btn-ghost btn-square" Icon="IconName.Link" Text="@Localizer["CopyFileLink"]" Link="@LinkOf(offered)"/>
+                        <CopyButton @key="offered.Id" Id="viewer-copy-link" Class="btn-ghost btn-square" Icon="IconName.Link" Text="@Localizer["CopyFileLink"]" Content="@LinkOf(offered)"/>
                     }
                 }
                 <button id="viewer-close" type="button" class="btn btn-ghost btn-square" aria-label="@Localizer["Close"]" title="@Localizer["Close"]" @onclick="LeaveAsync">

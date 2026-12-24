@@ -1,6 +1,7 @@
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Extensions;
 
@@ -20,4 +21,9 @@ internal static class AttachmentQueryExtensions
                                                   && (attachment.Comment == null || attachment.Comment.DeletedAt == null)
                                                   && (!attachment.IsDraft || attachment.AddedById == personId));
     }
+
+    /// <summary>The attachment with <paramref name="attachmentId" /> when the person of <paramref name="scope" /> may open its content now: a file they may read that is stored and ready.</summary>
+    public static Task<Attachment?> FindOpenableFileAsync(this HasanaDbContext db, ReadScope scope, long attachmentId, CancellationToken cancellationToken) =>
+        db.ReadableAttachments(scope).AsNoTracking()
+            .SingleOrDefaultAsync(attachment => attachment.Id == attachmentId && attachment.StorageKey != null && attachment.Scan == ScanState.Ready, cancellationToken);
 }

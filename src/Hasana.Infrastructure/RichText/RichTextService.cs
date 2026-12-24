@@ -25,42 +25,60 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.RichText;
 
-internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility, ICurrentSession session, ITextWorkshop workshop) : IRichText
+internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility, ICurrentSession session, ITextWorkshop workshop, ICodeColours colours, ICodeHighlighters highlighters) : IRichText
 {
     /// <summary>The longest part of a file without an empty line that is read as Markdown.</summary>
     private const int MAX_FILE_PART_LENGTH = 64 * 1024;
 
-    /// <summary>How long colouring the code of all the texts of one request may take.</summary>
-    private static readonly TimeSpan COLOUR_LIMIT = TimeSpan.FromSeconds(2);
+    /// <summary>How many items and attachments a file that is formatted may link to.</summary>
+    private const int MAX_FILE_LINKS = 2_000;
+
+    /// <summary>How long all the texts of one request together may wait for the colours of their code.</summary>
+    private static readonly TimeSpan COLOUR_WAIT = TimeSpan.FromMilliseconds(200);
 
     private static readonly ResourceManager STRINGS = new(typeof(MentionStrings));
 
-    private TimeSpan _colourTimeLeft = COLOUR_LIMIT;
+    private TimeSpan _colourWaitLeft = COLOUR_WAIT;
 
     public async Task<string> RenderAsync(string markdown, CancellationToken cancellationToken)
     {
         MarkdownDocument document = markdown.ParseMarkdown();
-        long started = Stopwatch.GetTimestamp();
-        await ColourCodeAsync(document, _colourTimeLeft, cancellationToken);
-        _colourTimeLeft -= Stopwatch.GetElapsedTime(started);
-        return document.ToHtml(await FindItemsAsync([document], cancellationToken));
+        IReadOnlyList<FencedCodeBlock> blocks = document.CodeWithLanguage();
+        if (blocks.Count > 0)
+        {
+            long started = Stopwatch.GetTimestamp();
+            Colour(blocks, await colours.FindAsync(TextsOf(blocks), _colourWaitLeft, cancellationToken));
+            _colourWaitLeft -= Stopwatch.GetElapsedTime(started);
+        }
+
+        return document.ToHtml(await FindItemsAsync(LinkedItems.Of(document), cancellationToken));
     }
 
-    public async Task<string?> RenderFileAsync(string markdown, TimeSpan limit, CancellationToken cancellationToken)
+    public async Task<string?> RenderFileAsync(string markdown, TimeBudget time, CancellationToken cancellationToken)
     {
-        if (markdown.LongestPart() > MAX_FILE_PART_LENGTH || await workshop.TryRunAsync(new TextWork<MarkdownDocument>((_, _) => markdown.ParseMarkdown(), limit), cancellationToken) is not { } document)
+        if (markdown.LongestPart() > MAX_FILE_PART_LENGTH)
             return null;
 
-        await ColourCodeAsync(document, limit, cancellationToken);
-        Dictionary<MentionLink, LinkedItem> items = await FindItemsAsync([document], cancellationToken);
-        return await workshop.TryRunAsync(new TextWork<string>((_, _) => document.ToHtml(items), limit), cancellationToken);
+        TextWork<MarkdownFile> parsing = new(TextPlace.File, time.Left, stop =>
+        {
+            MarkdownDocument document = markdown.ParseMarkdown(stop);
+            return new MarkdownFile(document, LinkedItems.Of(document));
+        });
+        if (await workshop.TryRunAsync(parsing, cancellationToken) is not { } file || file.Links.Count > MAX_FILE_LINKS)
+            return null;
+
+        await ColourFileAsync(file.Document, time.Left / 2, cancellationToken);
+        if (await TryFindItemsAsync(file.Links, time, cancellationToken) is not { } items)
+            return null;
+
+        return await workshop.TryRunAsync(new TextWork<string>(TextPlace.File, time.Left, stop => file.Document.ToHtml(items, stop)), cancellationToken);
     }
 
     public async Task<NamedDescriptions> NameMentionsAsync(string before, string after, CancellationToken cancellationToken)
     {
         MarkdownDocument earlier = before.ParseMarkdown();
         MarkdownDocument later = after.ParseMarkdown();
-        Dictionary<MentionLink, LinkedItem> items = await FindItemsAsync([earlier, later], cancellationToken);
+        Dictionary<MentionLink, LinkedItem> items = await FindItemsAsync(LinkedItems.Of(earlier, later), cancellationToken);
         MentionMarks marks = MentionMarks.Avoiding(items.Values.Select(item => item.Text).Append(before).Append(after));
         MentionNames names = new(items, marks);
         return new NamedDescriptions(earlier.NameMentions(before, names), later.NameMentions(after, names), marks);
@@ -89,25 +107,32 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         return documents.Select(document => document.PlainTextNamed(mentions.TextOf).Trim().CutTo(length)).ToList();
     }
 
-    /// <summary>Gives the code blocks of <paramref name="document" /> their colours, or none of them when that takes longer than <paramref name="limit" />.</summary>
-    private async Task ColourCodeAsync(MarkdownDocument document, TimeSpan limit, CancellationToken cancellationToken)
-    {
-        IReadOnlyList<FencedCodeBlock> blocks = document.ColourableCode();
-        if (blocks.Count == 0 || limit <= TimeSpan.Zero)
-            return;
+    private static List<CodeText> TextsOf(IReadOnlyList<FencedCodeBlock> blocks) => blocks.Select(block => new CodeText(block.Info!, block.Lines.ToString())).ToList();
 
-        string[] languages = blocks.Select(block => block.Info!).Distinct().ToArray();
-        TextWork<IReadOnlyList<string?>> reading = new(blocks.ReadColours, limit, languages);
-        IReadOnlyList<string?>? colours = await workshop.TryRunAsync(reading, cancellationToken);
-        foreach ((FencedCodeBlock block, string? html) in blocks.Zip(colours ?? []))
+    /// <summary>Has each of <paramref name="blocks" /> written as its HTML in <paramref name="htmls" />; one without any stays plain.</summary>
+    private static void Colour(IReadOnlyList<FencedCodeBlock> blocks, IReadOnlyList<string?> htmls)
+    {
+        foreach ((FencedCodeBlock block, string? html) in blocks.Zip(htmls))
         {
             if (html is not null)
                 ColouredCodeExtension.Colour(block, html);
         }
     }
 
+    /// <summary>Gives the code blocks of a file their colours, or none of them when that fails or takes longer than <paramref name="limit" />.</summary>
+    private async Task ColourFileAsync(MarkdownDocument document, TimeSpan limit, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<FencedCodeBlock> blocks = document.CodeWithLanguage();
+        if (blocks.Count == 0)
+            return;
+
+        List<CodeText> codes = TextsOf(blocks);
+        TextWork<List<string?>> reading = new(TextPlace.File, limit, stop => codes.Select(code => highlighters.ReadBlock(code, stop)).ToList());
+        Colour(blocks, await workshop.TryRunAsync(reading, cancellationToken) ?? []);
+    }
+
     private async Task<ReaderMentions> ReadReaderMentionsAsync(MarkdownDocument[] documents, CancellationToken cancellationToken) =>
-        new(await FindItemsAsync(documents, cancellationToken), await ReadPrivateWordsByKindAsync(cancellationToken));
+        new(await FindItemsAsync(LinkedItems.Of(documents), cancellationToken), await ReadPrivateWordsByKindAsync(cancellationToken));
 
     /// <summary>The words for a private item of each kind, in the reader's language.</summary>
     private async Task<Func<MentionKind, string>> ReadPrivateWordsByKindAsync(CancellationToken cancellationToken)
@@ -118,22 +143,33 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         return kind => STRINGS.GetString($"Private{kind}", culture) ?? throw new InvalidOperationException($"MentionStrings has no Private{kind}.");
     }
 
-    private async Task<Dictionary<MentionLink, LinkedItem>> FindItemsAsync(MarkdownDocument[] documents, CancellationToken cancellationToken)
+    /// <summary>The items as <see cref="FindItemsAsync" /> finds them; null when that takes longer than <paramref name="time" /> allows.</summary>
+    private async Task<Dictionary<MentionLink, LinkedItem>?> TryFindItemsAsync(LinkedItems links, TimeBudget time, CancellationToken cancellationToken)
     {
-        IReadOnlyList<MentionLink> mentions = documents.SelectMany(document => document.Mentions()).Distinct().ToList();
-        Dictionary<MentionLink, LinkedItem> items = new();
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        await AddNamedAsync(new MentionSource<Person>(db.People, MentionKind.Person, IdsOf(mentions, MentionKind.Person), _ => null), items, cancellationToken);
-        await AddNamedAsync(new MentionSource<Team>(db.Teams, MentionKind.Team, IdsOf(mentions, MentionKind.Team), TeamLink.PathOf), items, cancellationToken);
-        await AddNamedAsync(new MentionSource<Project>(db.Projects.Where(scope.Projects), MentionKind.Project, IdsOf(mentions, MentionKind.Project), ProjectLink.PathOf), items, cancellationToken);
-        await AddNamedAsync(new MentionSource<Portfolio>(db.Portfolios.Where(scope.Portfolios), MentionKind.Portfolio, IdsOf(mentions, MentionKind.Portfolio), PortfolioLink.PathOf), items, cancellationToken);
-        await AddTasksAsync(new TaskMentions(IdsOf(mentions, MentionKind.Task), scope), items, cancellationToken);
-        await AddAttachmentsAsync(new TaskMentions(documents.SelectMany(document => document.AttachmentIds()).Distinct().ToArray(), scope), items, cancellationToken);
-        return items;
+        using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(time.Left);
+        try
+        {
+            return await FindItemsAsync(links, limit.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
     }
 
-    private static long[] IdsOf(IReadOnlyList<MentionLink> mentions, MentionKind kind) =>
-        mentions.Where(mention => mention.Kind == kind).Select(mention => mention.Id).ToArray();
+    private async Task<Dictionary<MentionLink, LinkedItem>> FindItemsAsync(LinkedItems links, CancellationToken cancellationToken)
+    {
+        Dictionary<MentionLink, LinkedItem> items = new();
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        await AddNamedAsync(new MentionSource<Person>(db.People, MentionKind.Person, links.IdsOf(MentionKind.Person), _ => null), items, cancellationToken);
+        await AddNamedAsync(new MentionSource<Team>(db.Teams, MentionKind.Team, links.IdsOf(MentionKind.Team), TeamLink.PathOf), items, cancellationToken);
+        await AddNamedAsync(new MentionSource<Project>(db.Projects.Where(scope.Projects), MentionKind.Project, links.IdsOf(MentionKind.Project), ProjectLink.PathOf), items, cancellationToken);
+        await AddNamedAsync(new MentionSource<Portfolio>(db.Portfolios.Where(scope.Portfolios), MentionKind.Portfolio, links.IdsOf(MentionKind.Portfolio), PortfolioLink.PathOf), items, cancellationToken);
+        await AddTasksAsync(new TaskMentions(links.IdsOf(MentionKind.Task), scope), items, cancellationToken);
+        await AddAttachmentsAsync(new TaskMentions(links.AttachmentIds, scope), items, cancellationToken);
+        return items;
+    }
 
     private static async Task AddNamedAsync<T>(MentionSource<T> source, Dictionary<MentionLink, LinkedItem> items, CancellationToken cancellationToken) where T : class, INamed
     {
@@ -164,6 +200,9 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         foreach (TaskPage task in await db.ReadTaskPagesAsync(mentions.Scope, mentions.Ids, cancellationToken))
             items[new MentionLink(MentionKind.Task, task.Id)] = new LinkedItem($"#{task.Id} {task.Name}", task.PageProjectId is { } projectId ? ProjectLink.PathOf(projectId) : null);
     }
+
+    /// <summary>A Markdown file and what it links to.</summary>
+    private sealed record MarkdownFile(MarkdownDocument Document, LinkedItems Links);
 
     private sealed record Named(long Id, string Name);
 

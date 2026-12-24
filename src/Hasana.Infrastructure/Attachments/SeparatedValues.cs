@@ -17,30 +17,50 @@ internal static class SeparatedValues
     /// <summary>The separators a file may use, the likelier first when two would do.</summary>
     private static readonly char[] SEPARATORS = ['\t', ';', COMMA];
 
-    /// <summary>The first <paramref name="limit" /> rows of <paramref name="text" /> that hold anything, split at the separator it uses.</summary>
-    public static IReadOnlyList<IReadOnlyList<string>> Read(string text, int limit) => Rows(text, SeparatorOf(text)).Take(limit).ToList();
+    /// <summary>The rows of <paramref name="text" /> that hold anything, split at the separator it uses; null when they are over <paramref name="limits" />.</summary>
+    public static IReadOnlyList<IReadOnlyList<string>>? Read(string text, TableLimits limits, CancellationToken cancellationToken)
+    {
+        List<IReadOnlyList<string>> rows = new();
+        int width = 0;
+        foreach (IReadOnlyList<string> row in Rows(new Table(text, SeparatorOf(text)), limits.Cells))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            rows.Add(row);
+            width = Math.Max(width, row.Count);
+            if (rows.Count > limits.Rows || (long)width * rows.Count > limits.Cells)
+                return null;
+        }
 
-    /// <summary>The separator that splits every one of the first rows of <paramref name="text" /> into the most values; the comma when none does.</summary>
+        return rows;
+    }
+
+    /// <summary>
+    ///     The separator that splits the most of the first rows of <paramref name="text" />, and of two that split as many the one that splits them
+    ///     into the most values; the comma when none splits any.
+    /// </summary>
     private static char SeparatorOf(string text)
     {
         string sample = text[..Math.Min(text.Length, SAMPLE_LENGTH)];
         char best = COMMA;
-        int most = 1;
+        (int Rows, int Values) most = (0, 0);
         foreach (char separator in SEPARATORS)
         {
-            int fewest = Rows(sample, separator).Take(SAMPLE_ROWS).Select(row => row.Count).DefaultIfEmpty(0).Min();
-            if (fewest <= most)
+            int[] split = Rows(new Table(sample, separator), SAMPLE_LENGTH).Take(SAMPLE_ROWS).Select(row => row.Count).Where(count => count > 1).ToArray();
+            (int Rows, int Values) found = (split.Length, split.DefaultIfEmpty(0).Min());
+            if (found.CompareTo(most) <= 0)
                 continue;
 
-            most = fewest;
+            most = found;
             best = separator;
         }
 
         return best;
     }
 
-    private static IEnumerable<IReadOnlyList<string>> Rows(string text, char separator)
+    /// <summary>The rows of <paramref name="table" /> that hold anything, up to and with the first of more than <paramref name="maxValues" /> values, which is cut there.</summary>
+    private static IEnumerable<IReadOnlyList<string>> Rows(Table table, int maxValues)
     {
+        string text = table.Text;
         List<string> row = new();
         StringBuilder value = new();
         bool isQuoted = false;
@@ -58,8 +78,15 @@ internal static class SeparatedValues
             }
             else if (character == QUOTE && value.Length == 0)
                 isQuoted = true;
-            else if (character == separator)
+            else if (character == table.Separator)
+            {
                 EndValue(row, value);
+                if (row.Count <= maxValues)
+                    continue;
+
+                yield return row;
+                yield break;
+            }
             else if (character is '\n' or '\r')
             {
                 EndValue(row, value);
@@ -84,4 +111,6 @@ internal static class SeparatedValues
     }
 
     private static bool HoldsAnything(List<string> row) => row.Count > 1 || row[0].Length > 0;
+
+    private readonly record struct Table(string Text, char Separator);
 }

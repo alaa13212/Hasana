@@ -87,6 +87,9 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
         return KNOWN.TryGetValue(extension, out AttachmentMedia known) ? known : KNOWN_TEXTS.GetValueOrDefault(extension, UNKNOWN);
     }
 
+    /// <summary>The endings, such as <c>.cs</c>, of the files that hold text of <paramref name="kind" />.</summary>
+    public static IReadOnlyList<string> ExtensionsOf(AttachmentTextKind kind) => TEXTS.Single(text => text.Kind == kind).Extensions;
+
     /// <summary>Whether the Attachment viewer shows the attachment called <paramref name="name" />: a picture, video, audio or text file, not a link, which has a <paramref name="url" />.</summary>
     public static bool IsViewable(string name, string? url = null) => url is null && Of(name) is { IsPicture: true } or { IsVideo: true } or { IsAudio: true } or { Text: not null };
 

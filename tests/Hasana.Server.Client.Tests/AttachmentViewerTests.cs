@@ -244,7 +244,7 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
         {
             Answer(run);
             await viewer.InvokeAsync(() => _browser.Actions.Open(5));
-            Assert.Equal(address, viewer.FindComponent<CopyButton>().Instance.Link);
+            Assert.Equal(address, viewer.FindComponent<CopyButton>().Instance.Content);
         }
 
         Answer(new AttachmentRun([file], TASK, null, null, true));

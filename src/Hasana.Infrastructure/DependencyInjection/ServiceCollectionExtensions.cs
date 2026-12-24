@@ -295,6 +295,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFilterRuns, FilterRuns>();
         services.AddScoped<ITaskFilterService, TaskFilterService>();
         services.AddSingleton<ITextWorkshop, TextWorkshop>();
+        services.AddSingleton<Func<ICodeHighlighter>>(() => new CodeHighlighter());
+        services.AddSingleton<ICodeHighlighters, CodeHighlighters>();
+        services.AddSingleton<ICodeColours, CodeColours>();
         services.AddScoped<IRichText, RichTextService>();
         AddAttachmentStorage(services, configuration);
         services.AddScoped<IAttachmentService, AttachmentService>();

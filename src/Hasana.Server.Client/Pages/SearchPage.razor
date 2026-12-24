@@ -208,7 +208,7 @@
     private RenderFragment ShareTools =>
         @<text>
             <SavedSearchTools Query="Query" Saved="_saved" OnSaved="SavedAsync" OnChanged="ReloadSavedAsync"/>
-            <CopyButton Id="search-copy-link" Class="btn-ghost btn-sm" Text="@Localizer["CopySearchLink"]" Link="@Navigation.ToAbsoluteUri(ShareAddress).ToString()"/>
+            <CopyButton Id="search-copy-link" Class="btn-ghost btn-sm" Text="@Localizer["CopySearchLink"]" Content="@Navigation.ToAbsoluteUri(ShareAddress).ToString()"/>
         </text>;
 
     private IReadOnlyList<ItemColumn> TaskColumns =>

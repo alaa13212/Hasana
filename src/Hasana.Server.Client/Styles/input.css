@@ -464,7 +464,7 @@
         margin-inline-start: auto;
     }
 
-    /* Room at the end keeps the last lines clear of the buttons that move between files. */
+    /* The text, with room at its end for the buttons that move between files. */
     .viewer-text-pane {
         flex: 1;
         min-block-size: 0;
@@ -507,7 +507,7 @@
         padding-inline-end: 0.75rem;
     }
 
-    /* The number is drawn, not written, which leaves it out of what a person selects and copies. */
+    /* The number of a line, which a person cannot select or copy. */
     .text-lines > [data-line]::before {
         content: attr(data-line);
         position: sticky;

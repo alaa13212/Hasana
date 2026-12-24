@@ -74,7 +74,7 @@
         @Steps
         @if (_task is { } linked)
         {
-            <CopyButton Id="copy-task-link" Class="btn-ghost btn-sm btn-square" Icon="IconName.Link" Text="@Localizer["CopyTaskLink"]" Link="@LinkOf(linked)"/>
+            <CopyButton Id="copy-task-link" Class="btn-ghost btn-sm btn-square" Icon="IconName.Link" Text="@Localizer["CopyTaskLink"]" Content="@LinkOf(linked)"/>
         }
         @if (_task is { } menued && HasMenu(menued))
         {

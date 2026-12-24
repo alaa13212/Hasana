@@ -3,8 +3,7 @@ using TextMateSharp.Registry;
 
 namespace Hasana.Infrastructure.Highlighting;
 
-/// <summary>Finds the coloured parts of code; used by one thread at a time.</summary>
-internal sealed class CodeHighlighter
+internal sealed class CodeHighlighter : ICodeHighlighter
 {
     /// <summary>The longest line that gets colours.</summary>
     private const int MAX_LINE_LENGTH = 2_000;
@@ -19,17 +18,15 @@ internal sealed class CodeHighlighter
 
     private readonly Registry _registry = new(new RegistryOptions(ThemeName.LightPlus));
 
-    /// <summary>Makes ready the colours of <paramref name="languages" />, as far as they have any.</summary>
-    public void Load(IEnumerable<string> languages)
+    public bool Load(string language)
     {
-        foreach (string language in languages)
-            GrammarOf(language)?.TokenizeLine(string.Empty);
+        if (GrammarOf(language) is not { } grammar)
+            return false;
+
+        grammar.TokenizeLine(string.Empty);
+        return true;
     }
 
-    /// <summary>
-    ///     The coloured parts of each of <paramref name="lines" /> of code in <paramref name="language" />; null when that has no colours or the
-    ///     code is too tangled for them.
-    /// </summary>
     public IReadOnlyList<IReadOnlyList<CodeSpan>>? Read(IReadOnlyList<string> lines, string language, CancellationToken cancellationToken)
     {
         if (GrammarOf(language) is not { } grammar)

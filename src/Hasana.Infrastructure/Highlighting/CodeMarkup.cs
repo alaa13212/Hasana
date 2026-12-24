@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Localisation;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
 
 namespace Hasana.Infrastructure.Highlighting;
@@ -12,13 +13,6 @@ internal static class CodeMarkup
     private const string COLOUR_CLASS_PREFIX = "code-";
     private const string LINE_END = "</span></div>";
     private const string LINES_END = "</div>";
-
-    /// <summary>The lines of <paramref name="text" />, whatever ends each; the end of the last starts no further line.</summary>
-    public static IReadOnlyList<string> LinesOf(string text)
-    {
-        string[] lines = text.ReplaceLineEndings("\n").Split('\n');
-        return lines.Length > 1 && lines[^1].Length == 0 ? lines[..^1] : lines;
-    }
 
     /// <summary>The inside of a code block with <paramref name="lines" /> and the coloured parts of each.</summary>
     public static string BlockOf(IReadOnlyList<string> lines, IReadOnlyList<IReadOnlyList<CodeSpan>> spans)
@@ -49,8 +43,8 @@ internal static class CodeMarkup
     /// </summary>
     public static string NumberedText(IReadOnlyList<string> lines, IReadOnlyList<IReadOnlyList<CodeSpan>>? spans = null)
     {
-        TextDirection direction = WordTally.Of(string.Join(' ', lines)).Direction ?? TextDirection.Ltr;
-        StringBuilder html = new($"<div class=\"text-lines\" dir=\"{direction.ToHtmlDirection()}\">");
+        TextDirection direction = lines.Direction();
+        StringBuilder html = new StringBuilder("<div class=text-lines").AppendDirection(direction).Append('>');
         for (int i = 0; i < lines.Count; i++)
         {
             direction = WordTally.Of(lines[i]).Direction ?? direction;
@@ -62,11 +56,7 @@ internal static class CodeMarkup
 
     private static void AppendNumbered(StringBuilder html, Line line)
     {
-        html.Append("<div data-line=").Append(line.Number.ToInvariantString()).Append("><span");
-        if (line.Direction is { } direction)
-            html.Append(" dir=").Append(direction.ToHtmlDirection());
-
-        html.Append('>');
+        html.Append("<div data-line=").Append(line.Number.ToInvariantString()).Append("><span").AppendDirection(line.Direction).Append('>');
         Append(html, line);
         html.Append(LINE_END);
     }

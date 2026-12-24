@@ -1,79 +1,90 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Highlighting;
 
 internal sealed class TextWorkshop(ILogger<TextWorkshop> logger) : ITextWorkshop
 {
-    /// <summary>How many texts are worked on at once.</summary>
+    /// <summary>How many texts are worked on at once in each kind of place.</summary>
     private const int PLACES = 3;
 
     private const int STACK_BYTES = 16 * 1024 * 1024;
     private const string THREAD_NAME = "Hasana text";
 
-    /// <summary>How long loading the languages of a text may take, before the time for the work on it starts.</summary>
-    private static readonly TimeSpan LOAD_LIMIT = TimeSpan.FromSeconds(10);
-
-    private readonly ConcurrentBag<CodeHighlighter> _highlighters = new();
-    private readonly SemaphoreSlim _places = new(PLACES);
+    private readonly Dictionary<TextPlace, SemaphoreSlim> _places = Enum.GetValues<TextPlace>().ToDictionary(place => place, _ => new SemaphoreSlim(PLACES));
 
     public async Task<T?> TryRunAsync<T>(TextWork<T> work, CancellationToken cancellationToken) where T : class
     {
-        CancellationTokenSource time = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        CancellationToken stop = time.Token;
+        using CancellationTokenSource time = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         time.CancelAfter(work.Limit);
+        CancellationToken stop = time.Token;
         try
         {
-            await _places.WaitAsync(stop);
-            time.CancelAfter(LOAD_LIMIT);
-            return await Start(work, time).WaitAsync(stop);
+            SemaphoreSlim places = _places[work.Place];
+            await places.WaitAsync(stop);
+            return await Start(() => work.Do(stop), places).WaitAsync(stop);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            logger.LogWarning("Text workshop: a text was not worked through within {Limit}, so it shows without colours or formatting.", work.Limit);
+            logger.LogWarning("Text workshop: a text was not worked through in time. Place={Place} Limit={Limit}.", work.Place, work.Limit);
+            return null;
+        }
+        catch (Exception failure) when (failure is not OperationCanceledException)
+        {
+            logger.LogWarning(failure, "Text workshop: working through a text failed. Place={Place}.", work.Place);
             return null;
         }
     }
 
-    /// <summary>Starts <paramref name="work" /> on a thread that holds one of the places until it ends.</summary>
-    private Task<T?> Start<T>(TextWork<T> work, CancellationTokenSource time) where T : class
+    /// <summary>Starts <paramref name="work" /> on a thread that holds its place among <paramref name="places" /> until it ends.</summary>
+    private static Task<T?> Start<T>(Func<T?> work, SemaphoreSlim places) where T : class
     {
-        Task<T?> answer = new(() => Work(work, time));
-        Thread thread = new(() => answer.RunSynchronously(TaskScheduler.Default), STACK_BYTES)
+        TaskCompletionSource<T?> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Thread thread = new(() => Work(() => RunIn(places, work), answer), STACK_BYTES)
         {
             IsBackground = true,
             Name = THREAD_NAME,
             Priority = ThreadPriority.BelowNormal,
         };
-        thread.Start();
-        return answer;
-    }
-
-    private T? Work<T>(TextWork<T> work, CancellationTokenSource time) where T : class
-    {
-        CodeHighlighter highlighter = _highlighters.TryTake(out CodeHighlighter? kept) ? kept : new CodeHighlighter();
         try
         {
-            highlighter.Load(work.Languages);
-            time.CancelAfter(work.Limit);
-            T? result = work.Do(highlighter, time.Token);
-            _highlighters.Add(highlighter);
-            return result;
+            thread.Start();
         }
-        catch (OperationCanceledException)
+        catch
         {
-            _highlighters.Add(highlighter);
-            return null;
+            places.Release();
+            throw;
         }
-        catch (Exception failure)
+
+        return answer.Task;
+    }
+
+    private static T? RunIn<T>(SemaphoreSlim places, Func<T?> work) where T : class
+    {
+        try
         {
-            logger.LogWarning(failure, "Text workshop: working through a text failed, so it shows without colours or formatting.");
-            return null;
+            return work();
         }
         finally
         {
-            time.Dispose();
-            _places.Release();
+            places.Release();
+        }
+    }
+
+    /// <summary>Gives <paramref name="answer" /> what <paramref name="work" /> ends with.</summary>
+    private static void Work<T>(Func<T?> work, TaskCompletionSource<T?> answer) where T : class
+    {
+        try
+        {
+            answer.SetResult(work());
+        }
+        catch (OperationCanceledException)
+        {
+            answer.SetCanceled();
+        }
+        catch (Exception failure)
+        {
+            answer.SetException(failure);
+            _ = answer.Task.Exception;
         }
     }
 }

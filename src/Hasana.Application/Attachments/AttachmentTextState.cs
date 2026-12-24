@@ -13,4 +13,7 @@ public enum AttachmentTextState
 
     /// <summary>The file does not hold text.</summary>
     Unreadable,
+
+    /// <summary>The file was not worked through in time.</summary>
+    TimedOut,
 }

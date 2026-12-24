@@ -6,7 +6,7 @@ namespace Hasana.Infrastructure.Highlighting;
 internal static class CodeLanguages
 {
     /// <summary>Names the grammars do not list, each with one they do.</summary>
-    private static readonly (string Name, string Known)[] MORE_NAMES =
+    public static readonly (string Name, string Known)[] EXTRA_NAMES =
     [
         ("shell", "shellscript"),
         ("console", "shellscript"),
@@ -27,7 +27,7 @@ internal static class CodeLanguages
         ("glsl", "hlsl"),
     ];
 
-    private static readonly Lazy<Dictionary<string, string>> SCOPES = new(ReadScopes);
+    private static readonly Lazy<Dictionary<string, string>> SCOPES = new(ReadScopes, LazyThreadSafetyMode.PublicationOnly);
 
     /// <summary>The scope of the grammar for <paramref name="name" />, such as <c>csharp</c>, <c>C#</c> or <c>.cs</c>; null when it has none.</summary>
     public static string? ScopeOf(string name) => SCOPES.Value.GetValueOrDefault(name.TrimStart('.'));
@@ -47,7 +47,7 @@ internal static class CodeLanguages
                 scopes.TryAdd(name, scope);
         }
 
-        foreach ((string name, string known) in MORE_NAMES)
+        foreach ((string name, string known) in EXTRA_NAMES)
             scopes.TryAdd(name, scopes[known]);
 
         return scopes;

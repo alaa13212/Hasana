@@ -18,42 +18,43 @@ public sealed class TextWorkshopTests : IDisposable
     [Fact]
     public async Task Work_that_never_ends_is_given_up_and_holds_only_its_own_place()
     {
-        TextWork<string> stuck = new((_, _) =>
+        TextWork<string> stuck = new(TextPlace.File, SHORT, _ =>
         {
             _release.Wait(CancellationToken.None);
             return "late";
-        }, SHORT);
+        });
 
         Assert.Null(await _workshop.TryRunAsync(stuck, Ct));
-        Assert.Equal("done", await _workshop.TryRunAsync(new TextWork<string>((_, _) => "done", LONG), Ct));
+        Assert.Equal("done", await _workshop.TryRunAsync(new TextWork<string>(TextPlace.File, LONG, _ => "done"), Ct));
 
         Assert.Null(await _workshop.TryRunAsync(stuck, Ct));
         Assert.Null(await _workshop.TryRunAsync(stuck, Ct));
-        Assert.Null(await _workshop.TryRunAsync(new TextWork<string>((_, _) => "no place", SHORT), Ct));
+        Assert.Null(await _workshop.TryRunAsync(new TextWork<string>(TextPlace.File, SHORT, _ => "no place"), Ct));
+        Assert.Equal("done", await _workshop.TryRunAsync(new TextWork<string>(TextPlace.RichText, LONG, _ => "done"), Ct));
 
         _release.Set();
-        Assert.Equal("done", await _workshop.TryRunAsync(new TextWork<string>((_, _) => "done", LONG), Ct));
+        Assert.Equal("done", await _workshop.TryRunAsync(new TextWork<string>(TextPlace.File, LONG, _ => "done"), Ct));
     }
 
     [Fact]
     public async Task Work_that_fails_gives_nothing_and_its_place_is_free_again()
     {
         for (int i = 0; i < 5; i++)
-            Assert.Null(await _workshop.TryRunAsync(new TextWork<string>((_, _) => throw new InvalidOperationException(), LONG), Ct));
+            Assert.Null(await _workshop.TryRunAsync(new TextWork<string>(TextPlace.File, LONG, _ => throw new InvalidOperationException()), Ct));
 
-        Assert.Equal("done", await _workshop.TryRunAsync(new TextWork<string>((_, _) => "done", LONG), Ct));
+        Assert.Equal("done", await _workshop.TryRunAsync(new TextWork<string>(TextPlace.File, LONG, _ => "done"), Ct));
     }
 
     [Fact]
     public async Task A_reader_who_leaves_ends_the_wait()
     {
         using CancellationTokenSource left = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        Task<string?> reading = _workshop.TryRunAsync(new TextWork<string>((_, stop) =>
+        Task<string?> reading = _workshop.TryRunAsync(new TextWork<string>(TextPlace.File, LONG, stop =>
         {
             stop.WaitHandle.WaitOne();
             stop.ThrowIfCancellationRequested();
             return null;
-        }, LONG), left.Token);
+        }), left.Token);
 
         await left.CancelAsync();
 

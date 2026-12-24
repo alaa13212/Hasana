@@ -2,6 +2,7 @@ using System.Text;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using Hasana.Application.Attachments;
+using Hasana.Application.Comments;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Teams;
@@ -38,6 +39,9 @@ public sealed class AttachmentTextTests(PostgresContainer postgres) : IAsyncLife
     [InlineData("prices.csv", "item;price\nLamp;1,5\nRug;20,75", "item|price", "Lamp|1,5", "Rug|20,75")]
     [InlineData("list.tsv", "a\tb, c\n1\t2, 3", "a|b, c", "1|2, 3")]
     [InlineData("tabs.csv", "a\tb\n1\t2;3", "a|b", "1|2;3")]
+    [InlineData("title.csv", "Price list\nitem;price\nLamp;1,5", "Price list|", "item|price", "Lamp|1,5")]
+    [InlineData("gaps.csv", "a;b;c\n1\n2;3", "a|b|c", "1||", "2|3|")]
+    [InlineData("notes.csv", "id,name,notes\n1,Lamp,red;small\n2,Rug,blue;big;old", "id|name|notes", "1|Lamp|red;small", "2|Rug|blue;big;old")]
     [InlineData("ragged.csv", "a,b,c\n1\n\n2,\"two\nlines\"", "a|b|c", "1||", "2|two\nlines|")]
     public async Task A_table_has_a_header_numbered_rows_and_the_separator_it_uses(string name, string content, params string[] rows)
     {
@@ -76,7 +80,7 @@ public sealed class AttachmentTextTests(PostgresContainer postgres) : IAsyncLife
         Assert.All(coloured, part => Assert.Contains(part, found));
         Assert.Equal("ltr", page.QuerySelector(".text-lines.is-code")!.GetAttribute("dir"));
         Assert.Empty(page.QuerySelectorAll("script, b, [dir=rtl]"));
-        Assert.Equal((content, null), (shown.Source, shown.FormattedHtml));
+        Assert.Equal((content, null), (shown.Source, shown.RichTextHtml));
     }
 
     [Fact]
@@ -118,7 +122,7 @@ public sealed class AttachmentTextTests(PostgresContainer postgres) : IAsyncLife
 
         AttachmentText shown = await ReadAsync("README.md", content);
 
-        IElement formatted = Parse(shown.FormattedHtml!);
+        IElement formatted = Parse(shown.RichTextHtml!);
         Assert.Equal("Plan", formatted.QuerySelector("h1")!.TextContent);
         Assert.Empty(formatted.QuerySelectorAll("script, img, a[href^=javascript]"));
         Assert.Equal("logo", formatted.QuerySelector("a[href='https://example.com/logo.png']")!.TextContent);
@@ -156,6 +160,7 @@ public sealed class AttachmentTextTests(PostgresContainer postgres) : IAsyncLife
     public async Task A_table_or_text_that_a_browser_could_not_draw_is_not_shown()
     {
         Assert.Equal(AttachmentTextState.TooLarge, (await ReadAsync("bomb.csv", new string(',', 100_000) + "\na\nb\nc")).State);
+        Assert.Equal(AttachmentTextState.TooLarge, (await ReadAsync("row.csv", string.Concat(Enumerable.Repeat("a,", 5 * MEGABYTE)))).State);
         Assert.Equal(AttachmentTextState.TooLarge, (await ReadAsync("bomb.txt", string.Concat(Enumerable.Repeat("a\n", 200_000)))).State);
     }
 
@@ -183,11 +188,37 @@ public sealed class AttachmentTextTests(PostgresContainer postgres) : IAsyncLife
     {
         await _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = _task, Description = "```c#\nint a = 1; // <b>\n```\n\n```\nint b;\n```\n\n```nonsense\nint c;\n```" }, Ct);
 
-        IElement[] blocks = Parse((await _mona.Tasks.GetTaskAsync(_task, Ct)).DescriptionHtml).QuerySelectorAll("pre code").ToArray();
+        IElement[] blocks = [];
+        await CodeWaits.UntilAsync(async () =>
+        {
+            blocks = Parse((await _mona.Tasks.GetTaskAsync(_task, Ct)).DescriptionHtml).QuerySelectorAll("pre code").ToArray();
+            return blocks[0].Children.Length > 0;
+        });
 
         Assert.Equal(["int", "1", "// <b>"], blocks[0].QuerySelectorAll("[class^=code-]").Select(part => part.TextContent));
         Assert.Equal(["int a = 1; // <b>\n", "int b;\n", "int c;\n"], blocks.Select(block => block.TextContent));
         Assert.All(blocks[1..], block => Assert.Empty(block.Children));
+    }
+
+    [Fact]
+    public async Task Every_comment_of_a_long_talk_has_its_colours_on_a_later_read()
+    {
+        ICommentService comments = _workspace.Server.Api<ICommentService>(_mona.Browser);
+        for (int i = 0; i < 30; i++)
+            await comments.AddCommentAsync(new NewCommentForm { TaskId = _task, Body = $"```cs\nint a = {i};\n```" }, Ct);
+
+        await CodeWaits.UntilAsync(async () => (await comments.GetCommentsAsync(_task, Ct)).All(comment => comment.BodyHtml.Contains("code-keyword", StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData(1_000, true)]
+    [InlineData(3_000, false)]
+    public async Task A_file_with_too_many_mentions_shows_only_its_source(int count, bool isFormatted)
+    {
+        AttachmentText shown = await ReadAsync("links.md", string.Join("\n\n", Enumerable.Range(1, count).Select(id => $"[](hasana:task/{id})")));
+
+        Assert.Equal((AttachmentTextState.Shown, isFormatted), (shown.State, shown.RichTextHtml is not null));
+        Assert.Equal(count * 2 - 1, Parse(shown.Html!).QuerySelectorAll("[data-line]").Length);
     }
 
     private static IElement Parse(string html) => new HtmlParser().ParseDocument(html).Body!;

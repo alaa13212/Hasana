@@ -37,7 +37,7 @@ public sealed class ViewerTextTests : LocalisedContextBase
 
         Assert.Equal("int a;", viewer.Find("#viewer-text [data-line='1']").TextContent);
         Assert.Equal(copy, viewer.Find("#viewer-copy-all").TextContent.Trim());
-        Assert.Equal("int a;", viewer.FindComponents<CopyButton>().Single(button => button.Instance.Id == "viewer-copy-all").Instance.Link);
+        Assert.Equal("int a;", viewer.FindComponents<CopyButton>().Single(button => button.Instance.Id == "viewer-copy-all").Instance.Content);
         Assert.Empty(viewer.FindAll("#viewer-card, #viewer-text-view"));
         AssertFitsAPhone(viewer);
     }
@@ -48,7 +48,7 @@ public sealed class ViewerTextTests : LocalisedContextBase
     public async Task Markdown_shows_formatted_and_switches_to_its_source(string code, string formatted, string source)
     {
         UseLanguage(code);
-        Text(CODE with { FormattedHtml = "<h1>Plan</h1>" });
+        Text(CODE with { RichTextHtml = "<h1>Plan</h1>" });
 
         IRenderedComponent<AttachmentViewer> viewer = await OpenAsync("README.md");
 
@@ -77,6 +77,8 @@ public sealed class ViewerTextTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "slow.csv", AttachmentTextState.TimedOut, "This file could not be loaded. Close it and try again.")]
+    [InlineData("ar", "slow.csv", AttachmentTextState.TimedOut, "تعذّر تحميل هذا الملف. أغلقه وحاول مرة أخرى.")]
     [InlineData("en", "a.txt", AttachmentTextState.TooLarge, "This file is too long to show here. Download it to read it.")]
     [InlineData("ar", "a.md", AttachmentTextState.TooLarge, "هذا الملف أطول من أن يُعرض هنا. نزّله لتقرأه.")]
     [InlineData("en", "a.csv", AttachmentTextState.TooLarge, "This table is too large to show here. Download it to see it.")]

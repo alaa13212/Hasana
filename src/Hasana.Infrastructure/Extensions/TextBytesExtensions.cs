@@ -35,7 +35,7 @@ internal static class TextBytesExtensions
         }
     }
 
-    /// <summary>The text of UTF-16 without a mark, whose spaces and line ends have their empty byte second when it is little-endian.</summary>
+    /// <summary>The text of UTF-16 without a mark, in the byte order its empty bytes tell.</summary>
     private static string ReadUtf16(this byte[] content)
     {
         int second = 0;
