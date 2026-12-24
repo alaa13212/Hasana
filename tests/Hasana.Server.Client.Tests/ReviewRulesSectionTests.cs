@@ -1,9 +1,11 @@
 using Bunit;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -48,6 +50,26 @@ public sealed class ReviewRulesSectionTests : LocalisedContextBase
         Assert.Equal((DefaultServerAnswers.LAUNCH, false, true), (sent.ProjectId, sent.ShouldCompleteOnApproval, sent.ShouldCountStaleApprovals));
         Assert.Empty(sent.RequiredReviewerIds);
         Assert.True(sent.ShouldRequireMerge);
+    }
+
+    [Fact]
+    public async Task Rules_changed_elsewhere_reach_the_open_form_and_answers_already_changed_stay()
+    {
+        StubChangeFeed feed = new();
+        Services.AddSingleton<IChangeFeed>(feed);
+        UseLanguage("en");
+        IRenderedComponent<ReviewRulesSection> section = Show();
+        section.Find("#approval-completes").Change(false);
+        Server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default), new ProjectReviewRules(true, true, [SARA], true, true));
+
+        await section.InvokeAsync(() => feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+        section.Find("#edit-review-rules-form").Submit();
+        section.Find("#edit-review-rules-form").Submit();
+
+        ReviewRulesForm[] sent = Server.Sent<IProjectService, ReviewRulesForm>(service => service.SetReviewRulesAsync(default!, default)).ToArray();
+        Assert.Equal(2, sent.Length);
+        Assert.Equal([(false, true, true), (true, true, true)], sent.Select(form => (form.ShouldCompleteOnApproval, form.ShouldCountStaleApprovals, form.ShouldRequireMerge)));
+        Assert.All(sent, form => Assert.Equal([SARA.Id], form.RequiredReviewerIds));
     }
 
     [Fact]

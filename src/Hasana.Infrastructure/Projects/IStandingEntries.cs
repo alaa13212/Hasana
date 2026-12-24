@@ -10,6 +10,7 @@ internal interface IStandingEntries
 {
     /// <summary>
     ///     Within the open change, drops the entries among those satisfying <paramref name="among" /> whose person may not read the project, all of whom could before the change; the change saves it.
+    ///     Holds those people and the team tree until the change ends.
     /// </summary>
     Task DropUnreadableAsync(Expression<Func<StandingEntry, bool>> among, CancellationToken cancellationToken);
 

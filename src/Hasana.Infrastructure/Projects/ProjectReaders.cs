@@ -30,19 +30,23 @@ internal sealed class ProjectReaders(HasanaDbContext db) : IProjectReaders
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<ProjectReadings> ReadChangedAsync(ReadingRequest request, CancellationToken cancellationToken) => new(
-        await db.ReadChangedTeamTreeAsync(cancellationToken),
-        await ProjectsOf(request).ToListAsync(cancellationToken),
-        await PeopleOf(request).ToListAsync(cancellationToken),
-        await db.ReadMembershipsAsync(request.PersonIds, cancellationToken),
-        await MembersOf(request).ToListAsync(cancellationToken));
+    public async Task<ProjectReadings> ReadChangedAsync(ReadingRequest request, CancellationToken cancellationToken) => new(new ReadingFacts
+    {
+        Tree = await db.ReadChangedTeamTreeAsync(cancellationToken),
+        Projects = await ProjectsOf(request).ToListAsync(cancellationToken),
+        People = await PeopleOf(request).ToListAsync(cancellationToken),
+        Memberships = await db.ReadMembershipsAsync(request.PersonIds, cancellationToken),
+        Members = await MembersOf(request).ToListAsync(cancellationToken),
+    });
 
-    public async Task<ProjectReadings> ReadSavedAsync(ReadingRequest request, CancellationToken cancellationToken) => new(
-        await db.ReadTeamTreeAsync(cancellationToken),
-        await ProjectsOf(request).ToListAsync(cancellationToken),
-        await PeopleOf(request).AsNoTracking().ToListAsync(cancellationToken),
-        await db.TeamMemberships.AsNoTracking().Where(membership => request.PersonIds.Contains(membership.PersonId)).ToListAsync(cancellationToken),
-        await MembersOf(request).ToListAsync(cancellationToken));
+    public async Task<ProjectReadings> ReadSavedAsync(ReadingRequest request, CancellationToken cancellationToken) => new(new ReadingFacts
+    {
+        Tree = await db.ReadTeamTreeAsync(cancellationToken),
+        Projects = await ProjectsOf(request).ToListAsync(cancellationToken),
+        People = await PeopleOf(request).AsNoTracking().ToListAsync(cancellationToken),
+        Memberships = await db.TeamMemberships.AsNoTracking().Where(membership => request.PersonIds.Contains(membership.PersonId)).ToListAsync(cancellationToken),
+        Members = await MembersOf(request).ToListAsync(cancellationToken),
+    });
 
     private IQueryable<Project> ProjectsOf(ReadingRequest request) => db.Projects.AsNoTracking().IgnoreQueryFilters().Where(project => request.ProjectIds.Contains(project.Id));
 

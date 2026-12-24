@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Hasana.Domain.Projects;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
@@ -10,8 +11,12 @@ internal sealed class StandingEntries(HasanaDbContext db, IProjectReaders reader
     public async Task DropUnreadableAsync(Expression<Func<StandingEntry, bool>> among, CancellationToken cancellationToken)
     {
         ReadingRequest named = await ReadNamedAsync(among, cancellationToken);
-        if (named.ProjectIds.Count > 0)
-            await DropAsync(named, new Reading(await readers.ReadChangedAsync(named, cancellationToken)), cancellationToken);
+        if (named.ProjectIds.Count == 0)
+            return;
+
+        await db.HoldPeopleAsync(named.PersonIds.ToArray(), cancellationToken);
+        await db.HoldTeamTreeAsync(cancellationToken);
+        await DropAsync(named, new Reading(await readers.ReadChangedAsync(named, cancellationToken)), cancellationToken);
     }
 
     public async Task DropLostAsync(Expression<Func<StandingEntry, bool>> among, CancellationToken cancellationToken)

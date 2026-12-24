@@ -124,6 +124,38 @@ public sealed class StandingEntryTests(PostgresContainer postgres) : TaskTemplat
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Cast.Omar.Tasks.GetTaskAsync(made.TaskId, Ct));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Leaving_the_team_while_the_other_way_to_read_the_project_goes_drops_the_Required_reviewer(bool isMadePrivate)
+    {
+        await SetVisibilityAsync(isMadePrivate ? ItemVisibility.Public : ItemVisibility.Private);
+        if (!isMadePrivate)
+            await AddMemberAsync(Cast.Omar);
+
+        await Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.ArtId, PersonId = Cast.Omar.Id, Role = TeamRole.Member }, Ct);
+        await RequireAsync(Cast.Omar, Cast.Dina);
+
+        RivalChange leaving = new($"SELECT 1 FROM people WHERE id = {Cast.Omar.Id} FOR NO KEY UPDATE",
+            db => db.TeamMemberships.Where(membership => membership.TeamId == Cast.ArtId && membership.PersonId == Cast.Omar.Id).ExecuteDeleteAsync(Ct));
+        await leaving.GoFirstAsync(Workspace.Server, () => isMadePrivate ? SetVisibilityAsync(ItemVisibility.Private) : RemoveMemberAsync(Cast.Omar));
+
+        Assert.Equal([Cast.Dina.Id], await RequiredAsync());
+    }
+
+    [Fact]
+    public async Task A_team_that_moves_while_its_project_turns_Private_drops_the_Required_reviewer_who_read_it_from_above()
+    {
+        await SetVisibilityAsync(ItemVisibility.Public);
+        await RequireAsync(Cast.Lina, Cast.Dina);
+
+        RivalChange move = new($"LOCK TABLE teams IN EXCLUSIVE MODE",
+            db => db.Teams.Where(team => team.Id == Cast.ArtId).ExecuteUpdateAsync(setters => setters.SetProperty(team => team.ParentId, (long?)null), Ct));
+        await move.GoFirstAsync(Workspace.Server, () => SetVisibilityAsync(ItemVisibility.Private));
+
+        Assert.Equal([Cast.Dina.Id], await RequiredAsync());
+    }
+
     private protected override async Task PrepareAsync()
     {
         _template = await Templates.CreateAsync("Launch");
@@ -140,15 +172,24 @@ public sealed class StandingEntryTests(PostgresContainer postgres) : TaskTemplat
     private async Task NameAsync(params TestWorkspace.Member[] people)
     {
         List<long> ids = people.Select(person => person.Id).ToList();
-        await Sami.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = Cast.ProjectId, RequiredReviewerIds = ids }, Ct);
+        await RequireAsync(people);
         await Templates.SaveAsync((Mona, _template), tasks => tasks.ForEach(task => task.FollowerIds = ids.ToList()));
+    }
+
+    private Task RequireAsync(params TestWorkspace.Member[] people) =>
+        Sami.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = Cast.ProjectId, RequiredReviewerIds = people.Select(person => person.Id).ToList() }, Ct);
+
+    /// <summary>The ids of the project's Required reviewers, in order.</summary>
+    private async Task<long[]> RequiredAsync()
+    {
+        await using HasanaDbContext db = Workspace.OpenDatabase();
+        return await db.ProjectRequiredReviewers.Where(rule => rule.ProjectId == Cast.ProjectId).Select(rule => rule.PersonId).Order().ToArrayAsync(Ct);
     }
 
     private async Task AssertNamedAsync(params TestWorkspace.Member[] people)
     {
         long[] expected = people.Select(person => person.Id).Order().ToArray();
-        await using HasanaDbContext db = Workspace.OpenDatabase();
-        Assert.Equal(expected, await db.ProjectRequiredReviewers.Where(rule => rule.ProjectId == Cast.ProjectId).Select(rule => rule.PersonId).Order().ToArrayAsync(Ct));
+        Assert.Equal(expected, await RequiredAsync());
         TaskTemplateForm form = await Templates.FormAsync(Workspace.Admin, _template);
         Assert.Equal(3, form.Tasks.Count);
         Assert.All(form.Tasks, task => Assert.Equal(expected, task.FollowerIds.Order()));
