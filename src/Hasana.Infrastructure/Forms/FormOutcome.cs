@@ -8,7 +8,7 @@ namespace Hasana.Infrastructure.Forms;
 
 /// <summary>
 ///     What the answers sent through a Form come to on its task: its name, the answer that opens the description, the answers written under their questions, the values of
-///     Custom fields by their ids, and the ids of the Tags.
+///     Custom fields by their ids, the ids of the Tags, and the id of the section.
 /// </summary>
 internal sealed class FormOutcome
 {
@@ -19,6 +19,8 @@ internal sealed class FormOutcome
     private readonly HashSet<long> _tagIds = new();
 
     public string Name { get; }
+
+    public long? SectionId { get; }
 
     public QuestionAnswer? Opening { get; private set; }
 
@@ -33,11 +35,15 @@ internal sealed class FormOutcome
     {
         Dictionary<long, FormQuestion> questions = sending.Form.Questions.ToDictionary(question => question.Id);
         Name = NameOf(sending).CutTo(TaskItem.MAX_NAME_LENGTH);
+        SectionId = sending.Form.SectionId;
         foreach (QuestionAnswer answer in sending.Filling.Answers.Where(answer => answer.IsGiven))
         {
             FormQuestion question = questions[answer.Question.Id];
             GivenAnswer given = new(answer, question, question.Options.Where(option => answer.Picked.Contains(option.Id)).ToList());
             _tagIds.UnionWith(given.Picked.Select(option => option.TagId).OfType<long>().Where(sending.ListedTagIds.Contains));
+            if (question.IsSectionPicker && given.Picked is [{ SectionId: { } picked }])
+                SectionId = picked;
+
             if (!Place(given) || (question.Fills == FormAnswerPlace.CustomField && sending.Form.Project.Visibility == ItemVisibility.Private))
                 _written.Add(answer);
         }

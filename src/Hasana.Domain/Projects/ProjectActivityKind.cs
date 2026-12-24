@@ -87,6 +87,9 @@ public enum ProjectActivityKind
     /// <summary>A Form's texts or questions changed, with its name.</summary>
     FormChanged,
 
+    /// <summary>Where a Form sends its tasks changed, from the Form's name to the name of the team whose Intake it sends to now, or to nobody.</summary>
+    FormTargetChanged,
+
     /// <summary>A Form was opened, with its name.</summary>
     FormOpened,
 

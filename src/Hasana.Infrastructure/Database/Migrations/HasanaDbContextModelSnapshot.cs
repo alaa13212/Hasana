@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224094229_AddRuleTriggersAndDates";
+    public override string LastMigrationId => "20261224124215_AddFormTargets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -848,11 +848,19 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(2000)")
                     .HasColumnName("after_sending");
 
+                b.Property<long?>("IntakeTeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("intake_team_id");
+
                 b.Property<string>("Introduction")
                     .IsRequired()
                     .HasMaxLength(20000)
                     .HasColumnType("character varying(20000)")
                     .HasColumnName("introduction");
+
+                b.Property<bool>("IsAssigningNobody")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_assigning_nobody");
 
                 b.Property<bool>("IsNamedByPattern")
                     .HasColumnType("boolean")
@@ -872,6 +880,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
 
+                b.Property<long?>("SectionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("section_id");
+
                 b.Property<int>("Version")
                     .HasColumnType("integer")
                     .HasColumnName("version");
@@ -879,8 +891,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_forms");
 
+                b.HasIndex("IntakeTeamId")
+                    .HasDatabaseName("ix_forms_intake_team_id");
+
                 b.HasIndex("ProjectId")
                     .HasDatabaseName("ix_forms_project_id");
+
+                b.HasIndex("SectionId")
+                    .HasDatabaseName("ix_forms_section_id");
 
                 b.ToTable("forms");
             });
@@ -993,6 +1011,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("question_id");
 
+                b.Property<long?>("SectionId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("section_id");
+
                 b.Property<long?>("TagId")
                     .HasColumnType("bigint")
                     .HasColumnName("tag_id");
@@ -1005,6 +1027,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("QuestionId")
                     .HasDatabaseName("ix_form_options_question_id");
+
+                b.HasIndex("SectionId")
+                    .HasDatabaseName("ix_form_options_section_id");
 
                 b.HasIndex("TagId")
                     .HasDatabaseName("ix_form_options_tag_id");
@@ -1044,6 +1069,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsRequired")
                     .HasColumnType("boolean")
                     .HasColumnName("is_required");
+
+                b.Property<bool>("IsSectionPicker")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_section_picker");
 
                 b.Property<bool>("IsWholeNumber")
                     .HasColumnType("boolean")
@@ -7785,6 +7814,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Hasana.Domain.Forms.Form", b =>
             {
+                b.HasOne("Hasana.Domain.Teams.Team", "IntakeTeam")
+                    .WithMany()
+                    .HasForeignKey("IntakeTeamId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_forms_teams_intake_team_id");
+
                 b.HasOne("Hasana.Domain.Projects.Project", "Project")
                     .WithMany()
                     .HasForeignKey("ProjectId")
@@ -7792,7 +7827,17 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_forms_projects_project_id");
 
+                b.HasOne("Hasana.Domain.Projects.Section", "Section")
+                    .WithMany()
+                    .HasForeignKey("SectionId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_forms_sections_section_id");
+
+                b.Navigation("IntakeTeam");
+
                 b.Navigation("Project");
+
+                b.Navigation("Section");
             });
 
         modelBuilder.Entity("Hasana.Domain.Forms.FormCondition", b =>
@@ -7872,6 +7917,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_form_options_form_questions_question_id");
 
+                b.HasOne("Hasana.Domain.Projects.Section", "Section")
+                    .WithMany()
+                    .HasForeignKey("SectionId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_form_options_sections_section_id");
+
                 b.HasOne("Hasana.Domain.Tasks.Tag", "Tag")
                     .WithMany()
                     .HasForeignKey("TagId")
@@ -7881,6 +7932,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("FieldOption");
 
                 b.Navigation("Question");
+
+                b.Navigation("Section");
 
                 b.Navigation("Tag");
             });

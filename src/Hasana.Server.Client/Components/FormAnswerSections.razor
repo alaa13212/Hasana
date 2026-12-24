@@ -1,0 +1,38 @@
+@using Hasana.Application.Extensions
+@using Hasana.Application.Filtering
+@using Hasana.Application.Forms
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<fieldset id="form-answer-sections" class="fieldset">
+    <legend class="fieldset-legend">@Localizer["SectionOfEachAnswer"]</legend>
+    <div class="flex flex-col gap-2">
+        @for (int place = 0; place < Question.Options.Count; place++)
+        {
+            int index = place;
+            <OptionPicker TValue="long?" Id="@($"answer-section-{index}")" Label="@Localizer.OptionNames(Question, [Question.Options[index].Key])[0]"
+                          Items="[null, .. Sections.Select(section => (long?)section.Id)]" ItemText="@(id => Sections.NameOf(id) ?? Localizer["OwnFormSection"])"
+                          Value="Question.Options[index].SectionId" ValueChanged="id => PickAsync(index, id)"/>
+        }
+    </div>
+</fieldset>
+
+@code {
+    /// <summary>The question whose answer picks the section.</summary>
+    [Parameter, EditorRequired]
+    public FormQuestionForm Question { get; set; } = null!;
+
+    /// <summary>The project's sections, in their order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<FilterChoice> Sections { get; set; } = [];
+
+    /// <summary>Runs once an answer picks another section.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private Task PickAsync(int place, long? id)
+    {
+        Question.Options = Question.Options.Select((option, index) => index == place ? option with { SectionId = id } : option).ToList();
+        return OnChanged.InvokeAsync();
+    }
+}

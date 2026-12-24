@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
@@ -7,7 +8,7 @@ using Hasana.Domain.Forms;
 
 namespace Hasana.Application.Forms;
 
-/// <summary>The texts and questions of a Form as they are saved, all together.</summary>
+/// <summary>The texts, questions and target of a Form as they are saved, all together.</summary>
 public sealed class FormContentForm : ICompositeForm
 {
     /// <summary>The key of the question that named the task when <see cref="NameByPattern" /> was called; null for none.</summary>
@@ -35,6 +36,16 @@ public sealed class FormContentForm : ICompositeForm
     /// <summary>The parts of the name of a Form named by them, in their order.</summary>
     public List<FormNamePartForm> NameParts { get; set; } = new();
 
+    /// <summary>Where the tasks are sent.</summary>
+    public FormTarget Target { get; set; }
+
+    /// <summary>The id of the section the tasks go in when no answer picks one; null for none.</summary>
+    public long? SectionId { get; set; }
+
+    /// <summary>The question whose answer picks the section; null for none.</summary>
+    [JsonIgnore]
+    public FormQuestionForm? SectionPicker => Questions.Find(question => question.IsSectionPicker);
+
     /// <summary>Whether each part of the name is there once, and each answer among them is one a name can hold.</summary>
     [JsonIgnore]
     public bool HasValidNameParts => NameParts.Distinct().Count() == NameParts.Count && NameParts.All(IsPartValid);
@@ -60,6 +71,8 @@ public sealed class FormContentForm : ICompositeForm
             Questions = questions,
             IsNamedByPattern = form.IsNamedByPattern,
             NameParts = form.NameParts.Select(part => new FormNamePartForm(part.Kind, questions.Find(question => question.Id == part.QuestionId)?.Key)).ToList(),
+            Target = form.Target,
+            SectionId = form.SectionId,
         };
     }
 
@@ -90,6 +103,24 @@ public sealed class FormContentForm : ICompositeForm
 
         naming.Fill(FormAnswerPlace.Name);
         naming.IsRequired = true;
+    }
+
+    /// <summary>Has the answer to <paramref name="question" /> alone pick the section, or no answer for null.</summary>
+    public void PickSectionBy(FormQuestionForm? question)
+    {
+        foreach (FormQuestionForm other in Questions)
+            other.IsSectionPicker = other == question;
+    }
+
+    /// <summary>Lets go of every section named that is not among <paramref name="sections" />.</summary>
+    public void DropLostSections(IReadOnlyList<FilterChoice> sections)
+    {
+        HashSet<long> ids = sections.Select(section => section.Id).ToHashSet();
+        if (SectionId is { } own && !ids.Contains(own))
+            SectionId = null;
+
+        foreach (FormQuestionForm question in Questions.Where(question => question.Options.Any(option => option.SectionId is { } id && !ids.Contains(id))))
+            question.Options = question.Options.Select(option => option.SectionId is { } id && !ids.Contains(id) ? option with { SectionId = null } : option).ToList();
     }
 
     /// <summary>The parts the name does not have yet: an answer each that a name can hold, the sender and the Form's name.</summary>

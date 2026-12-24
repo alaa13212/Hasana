@@ -1095,7 +1095,7 @@ public enum Refusal
     TooManyFormQuestions,
 
     /// <summary>
-    ///     A Form's questions are not one required short text for the task's name, unless the name is built from answers, at most one date for the Requested date and others of a known kind, one has
+    ///     A Form's questions are not one required short text for the task's name, unless the name is built from answers, at most one date for the Requested date, at most one that picks the section and others of a known kind, one has
     ///     limits or options its kind does not or fills what its kind cannot, or a part of the name is no answer a name can hold.
     /// </summary>
     InvalidFormQuestions,

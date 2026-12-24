@@ -58,6 +58,9 @@
         ProjectActivityKind.MilestoneMoved => MilestoneSentence(entry),
         ProjectActivityKind.FormMade => Localizer.WithUserText("ProjectActivityFormMade", entry.ToLabelOrName!),
         ProjectActivityKind.FormChanged => Localizer.WithUserText("ProjectActivityFormChanged", entry.ToLabelOrName!),
+        ProjectActivityKind.FormTargetChanged => entry.ToLabelOrName is { } team
+            ? Localizer.WithUserText("ProjectActivityFormSendsTo", entry.FromLabelOrName!, team)
+            : Localizer.WithUserText("ProjectActivityFormAssignsNobody", entry.FromLabelOrName!),
         ProjectActivityKind.FormOpened => Localizer.WithUserText("ProjectActivityFormOpened", entry.ToLabelOrName!),
         ProjectActivityKind.FormClosed => Localizer.WithUserText("ProjectActivityFormClosed", entry.ToLabelOrName!),
         ProjectActivityKind.RuleMade => Localizer.WithUserText("ProjectActivityRuleMade", entry.ToLabelOrName!),

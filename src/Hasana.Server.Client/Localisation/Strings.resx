@@ -6930,8 +6930,11 @@
   <data name="Forms" xml:space="preserve">
     <value>Forms</value>
   </data>
-  <data name="FormsSendTo" xml:space="preserve">
-    <value>Each form sent becomes a task in the Intake of {0}</value>
+  <data name="FormSendsToIntake" xml:space="preserve">
+    <value>Sends to {0}'s Intake</value>
+  </data>
+  <data name="FormAssignsNobody" xml:space="preserve">
+    <value>Assigns nobody</value>
   </data>
   <data name="CreateForm" xml:space="preserve">
     <value>Create form</value>
@@ -6965,6 +6968,45 @@
   </data>
   <data name="FormSettings" xml:space="preserve">
     <value>Form settings</value>
+  </data>
+  <data name="WhereTaskGoes" xml:space="preserve">
+    <value>Where the task goes</value>
+  </data>
+  <data name="FormAssignedTo" xml:space="preserve">
+    <value>Assigned to</value>
+  </data>
+  <data name="NobodyYet" xml:space="preserve">
+    <value>Nobody yet</value>
+  </data>
+  <data name="UnassignedTaskTold" xml:space="preserve">
+    <value>{0}'s lead and Dispatchers are told of each task in their Inbox.</value>
+  </data>
+  <data name="FormSection" xml:space="preserve">
+    <value>Section</value>
+  </data>
+  <data name="FormSectionOtherwise" xml:space="preserve">
+    <value>Section, when the answer names none</value>
+  </data>
+  <data name="SectionFromAnswer" xml:space="preserve">
+    <value>Let an answer choose the section</value>
+  </data>
+  <data name="SectionFromNoAnswer" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="SectionOfEachAnswer" xml:space="preserve">
+    <value>Section for each answer</value>
+  </data>
+  <data name="OwnFormSection" xml:space="preserve">
+    <value>The form's own section</value>
+  </data>
+  <data name="AnswerPicksSection" xml:space="preserve">
+    <value>Chooses the section</value>
+  </data>
+  <data name="ChangeTaskTarget" xml:space="preserve">
+    <value>Change where it goes</value>
+  </data>
+  <data name="ChangeTaskSection" xml:space="preserve">
+    <value>Change the section</value>
   </data>
   <data name="FormIntroduction" xml:space="preserve">
     <value>Text above the questions (optional)</value>
@@ -7092,6 +7134,12 @@
   <data name="ProjectActivityFormChanged" xml:space="preserve">
     <value>changed the form “{0}”</value>
   </data>
+  <data name="ProjectActivityFormSendsTo" xml:space="preserve">
+    <value>made the form “{0}” send to {1}'s Intake</value>
+  </data>
+  <data name="ProjectActivityFormAssignsNobody" xml:space="preserve">
+    <value>made the form “{0}” assign nobody</value>
+  </data>
   <data name="ProjectActivityFormOpened" xml:space="preserve">
     <value>opened the form “{0}”</value>
   </data>
@@ -7126,7 +7174,7 @@
     <value>A form can have at most 100 questions and headings.</value>
   </data>
   <data name="RefusalInvalidFormQuestions" xml:space="preserve">
-    <value>A form needs one required short question that names the task, or a name put together from its answers, and at most one question that sets the Requested date.</value>
+    <value>A form needs one required short question that names the task, or a name put together from its answers, at most one question that sets the Requested date, and at most one that chooses the section.</value>
   </data>
   <data name="RefusalMissingQuestionLabel" xml:space="preserve">
     <value>Write the words, up to 500 characters.</value>

@@ -11,11 +11,14 @@ public sealed record FormOptionView(long Id, string Name, bool? IsYes = null)
     /// <summary>The id of the Tag picking the option adds; null for none, and for whoever only fills the Form in.</summary>
     public long? TagId { get; init; }
 
+    /// <summary>The id of the section picking the option puts the task in; null for the Form's own, and for whoever only fills the Form in.</summary>
+    public long? SectionId { get; init; }
+
     /// <summary>The options of <paramref name="question" />, in the order they are offered.</summary>
     public static IReadOnlyList<FormOptionView> LinkedListOf(FormQuestion question) => question.Options.OrderBy(option => option.Position)
-        .Select(option => new FormOptionView(option.Id, option.Name, option.IsYes) { FieldOptionId = option.FieldOptionId, TagId = option.TagId })
+        .Select(option => new FormOptionView(option.Id, option.Name, option.IsYes) { FieldOptionId = option.FieldOptionId, TagId = option.TagId, SectionId = option.SectionId })
         .ToList();
 
     /// <summary>The option without what it fills.</summary>
-    public FormOptionView WithoutLinks() => this with { FieldOptionId = null, TagId = null };
+    public FormOptionView WithoutLinks() => this with { FieldOptionId = null, TagId = null, SectionId = null };
 }

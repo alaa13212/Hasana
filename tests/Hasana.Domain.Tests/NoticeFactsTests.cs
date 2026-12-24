@@ -85,6 +85,7 @@ public sealed class NoticeFactsTests
         { NoticeKind.MentionedYourTeamInGoal, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Goal },
         { NoticeKind.AccessGranted, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.GrantedItem },
         { NoticeKind.AccessDeclined, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.FormTaskUnassigned, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
     };
 
     [Theory]

@@ -53,8 +53,7 @@ else
                                 <FormQuestionList Content="content" Places="form.Places" Selected="_selected" RequestedDateQuestion="@form.RequestedDateQuestion" OnOpened="Open" OnChanged="MarkChanged"/>
                             </div>
                             <div id="form-task-side" class="@SideClass(!_isTaskShown)">
-                                <FormTaskOutline Content="content" Places="form.Places" TeamName="@form.Project.TeamName" RequestedDateQuestion="@form.RequestedDateQuestion" OnOpened="Open"
-                                                 OnAsked="Ask" OnNamingOpened="OpenNaming"/>
+                                <FormTaskOutline Form="form" Content="content" OnOpened="Open" OnAsked="Ask" OnSettingsOpened="OpenSettingsAt"/>
                             </div>
                         </div>
                     </div>
@@ -115,6 +114,7 @@ else
         _content ??= FormContentForm.From(form);
         _content.Follow(form.Places.Fields);
         _content.DropLostConditions();
+        _content.DropLostSections(form.Places.Sections);
         _form = form;
     }
 
@@ -185,10 +185,11 @@ else
         _isInSettings = true;
     }
 
-    private void OpenNaming()
+    /// <summary>Opens the settings of the Form at the control with <paramref name="elementId" />.</summary>
+    private void OpenSettingsAt(string elementId)
     {
         OpenSettings();
-        FocusOnceShown(FormNaming.PICKER_ID);
+        FocusOnceShown(elementId);
     }
 
     private void ClosePane()

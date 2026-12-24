@@ -11,6 +11,9 @@ public readonly record struct FormQuestionShape(FormQuestionKind Kind, FormAnswe
     /// <summary>The id of the Custom field the answer fills; null for none.</summary>
     public long? CustomFieldId { get; init; }
 
+    /// <summary>Whether the option picked says which section the task goes in.</summary>
+    public bool IsSectionPicker { get; init; }
+
     /// <summary>The options the answer is picked among; none for a kind without.</summary>
     public IReadOnlyList<FormOptionShape> Options { get; init; } = [];
 
@@ -18,10 +21,10 @@ public readonly record struct FormQuestionShape(FormQuestionKind Kind, FormAnswe
     public IReadOnlyList<Guid> ShownFor { get; init; } = [];
 
     /// <summary>
-    ///     Whether the kind is known, can fill what the question fills, may be required as it is, and has the limits and options it may have; the question
+    ///     Whether the kind is known, can fill what the question fills, may be required and pick the section as it does, and has the limits and options it may have; the question
     ///     for the task's name is always required and always shows.
     /// </summary>
-    public bool IsValid => Limits.Fit(Kind) && HasValidOptions && CustomFieldId is not null == (Fills == FormAnswerPlace.CustomField) && Fills switch
+    public bool IsValid => Limits.Fit(Kind) && HasValidOptions && (!IsSectionPicker || Kind.CanPickSection()) && CustomFieldId is not null == (Fills == FormAnswerPlace.CustomField) && Fills switch
     {
         FormAnswerPlace.Name => Kind == FormQuestionKind.ShortText && IsRequired && ShownFor.Count == 0,
         FormAnswerPlace.RequestedDate => Kind == FormQuestionKind.Date,

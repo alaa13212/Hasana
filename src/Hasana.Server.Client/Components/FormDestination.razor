@@ -1,0 +1,84 @@
+@using Hasana.Application.Extensions
+@using Hasana.Application.Forms
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Forms
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<section class="field-form" aria-labelledby="form-destination">
+    <h3 id="form-destination" class="font-semibold">@Localizer["WhereTaskGoes"]</h3>
+    <div class="assignee-field">
+        <span class="label">@Localizer["FormAssignedTo"]</span>
+        <PropertyPicker TValue="FormTarget" Id="@TARGET_ID" Class="assignee-field-picker" Label="@Localizer["FormAssignedTo"]"
+                        ButtonLabel="@Localizer["SettingValue", Localizer["FormAssignedTo"], TextOf(Content.Target).Isolated()]" Items="Targets" ItemText="TextOf" SearchLabel="@Localizer["FindTeam"]"
+                        Value="Content.Target" ValueChanged="SendToAsync"/>
+        @if (Content.Target.IsNobody)
+        {
+            <p id="form-target-hint" class="field-hint">@Localizer.WithUserText("UnassignedTaskTold", Form.Project.TeamName)</p>
+        }
+    </div>
+    @if (Form.Places.Sections.Count > 0)
+    {
+        <OptionPicker TValue="long?" Id="@SECTION_ID" Label="@Localizer[Content.SectionPicker is null ? "FormSection" : "FormSectionOtherwise"]"
+                      Items="[null, .. Form.Places.Sections.Select(section => (long?)section.Id)]" ItemText="@(id => Form.Places.Sections.NameOf(id) ?? Localizer["NoSection"])"
+                      Value="Content.SectionId" ValueChanged="PlaceAsync"/>
+        @if (Pickers.Count > 0)
+        {
+            <OptionPicker TValue="Guid?" Id="form-section-question" Label="@Localizer["SectionFromAnswer"]" Items="[null, .. Pickers.Select(question => (Guid?)question.Key)]"
+                          ItemText="PickerName" Value="Content.SectionPicker?.Key" ValueChanged="PickByAsync"/>
+        }
+        @if (Content.SectionPicker is { } picker)
+        {
+            <FormAnswerSections Question="picker" Sections="Form.Places.Sections" OnChanged="OnChanged"/>
+        }
+    }
+</section>
+
+@code {
+    /// <summary>The element id of what picks the team, or nobody.</summary>
+    public const string TARGET_ID = "form-target";
+
+    /// <summary>The element id of what picks the Form's own section.</summary>
+    public const string SECTION_ID = "form-section";
+
+    /// <summary>The Form as it is saved, with the teams and sections it can send to.</summary>
+    [Parameter, EditorRequired]
+    public FormBuilderView Form { get; set; } = null!;
+
+    /// <summary>The Form's content, whose target and section are changed.</summary>
+    [Parameter, EditorRequired]
+    public FormContentForm Content { get; set; } = null!;
+
+    /// <summary>Runs once the tasks go elsewhere.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    /// <summary>The own team's Intake, nobody, then the Intake of every other team.</summary>
+    private IReadOnlyList<FormTarget> Targets =>
+        [FormTarget.OWN_INTAKE, FormTarget.NOBODY, .. Form.Teams.Where(team => team.Id != Form.Project.TeamId).Select(team => new FormTarget(team.Id))];
+
+    /// <summary>The questions whose answer can pick the section.</summary>
+    private IReadOnlyList<FormQuestionForm> Pickers => Content.Questions.Where(question => question.Kind.CanPickSection()).ToList();
+
+    private string TextOf(FormTarget target) => Localizer.TargetName(target, Form);
+
+    private Task SendToAsync(FormTarget target)
+    {
+        Content.Target = target;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task PlaceAsync(long? sectionId)
+    {
+        Content.SectionId = sectionId;
+        return OnChanged.InvokeAsync();
+    }
+
+    private string PickerName(Guid? key) => Pickers.FirstOrDefault(question => question.Key == key) is { } picker ? Localizer.QuestionName(picker).Isolated() : Localizer["SectionFromNoAnswer"];
+
+    private Task PickByAsync(Guid? key)
+    {
+        Content.PickSectionBy(Pickers.FirstOrDefault(question => question.Key == key));
+        return OnChanged.InvokeAsync();
+    }
+}

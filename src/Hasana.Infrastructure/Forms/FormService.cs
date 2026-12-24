@@ -1,4 +1,5 @@
 using Hasana.Application.Calendar;
+using Hasana.Application.Filtering;
 using Hasana.Application.Forms;
 using Hasana.Application.Localisation;
 using Hasana.Application.Refusals;
@@ -11,6 +12,7 @@ using Hasana.Domain.Localisation;
 using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
+using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -73,7 +75,8 @@ internal sealed class FormService(
         await RequireChangeAsync(await ReadProjectAsync(await FindProjectIdAsync(formId, cancellationToken), cancellationToken), cancellationToken);
         Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project.Team).SingleAsync(item => item.Id == formId, cancellationToken);
         FormStartingWords words = new(InPageLanguage(NAME_QUESTION_KEY), InPageLanguage(DATE_QUESTION_KEY));
-        return FormBuilderView.From(new FormBuilderReadout(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken), words, await ReadPlacesAsync(form, cancellationToken)));
+        return FormBuilderView.From(new FormBuilderReadout(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken), words, await ReadPlacesAsync(form, cancellationToken),
+            await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(team => new FilterChoice(team.Id, team.Name)).ToListAsync(cancellationToken)));
     }
 
     public async Task<IReadOnlyList<SavedFormQuestion>> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken)
@@ -84,11 +87,14 @@ internal sealed class FormService(
         {
             await RequireValidAsync(form, saved, cancellationToken);
             written = Write(form, saved);
-            if (!db.ChangeTracker.HasChanges())
+            bool isContentChanged = db.ChangeTracker.HasChanges();
+            bool isTargetChanged = await SendToAsync(form.Target, saved, cancellationToken);
+            if (!isContentChanged && !isTargetChanged)
                 return;
 
             saved.Version++;
-            Record(saved, ProjectActivityKind.FormChanged);
+            if (isContentChanged)
+                Record(saved, ProjectActivityKind.FormChanged);
         }, cancellationToken);
         return written.Select(question => question.ToSaved()).ToList();
     }
@@ -149,13 +155,31 @@ internal sealed class FormService(
     /// <summary>The words <paramref name="key" /> names, in the language of the page.</summary>
     private string InPageLanguage(string key) => FormStrings.Get(key, pageLanguage.Current ?? Language.WORKSPACE_DEFAULT);
 
-    /// <summary>Gives <paramref name="form" /> the texts and questions of <paramref name="content" />.</summary>
+    /// <summary>Gives <paramref name="form" /> the texts, questions and section of <paramref name="content" />.</summary>
     private IReadOnlyList<WrittenQuestion> Write(FormContentForm content, Form form)
     {
         form.Name = content.Name.Trim();
         form.AfterSending = content.AfterSending.Trim();
+        form.SectionId = content.SectionId;
         form.Introduce(TextLimit.OF_FORM_INTRODUCTION.Store(content.Introduction, markdownText));
         return form.WriteQuestions(content);
+    }
+
+    /// <summary>Has <paramref name="form" /> send to <paramref name="target" /> and records it; false when it does already. Refuses with <see cref="Refusal.UnknownTeam" />.</summary>
+    private async Task<bool> SendToAsync(FormTarget target, Form form, CancellationToken cancellationToken)
+    {
+        FormTarget before = form.Target;
+        Team owning = await db.Projects.AsNoTracking().Where(project => project.Id == form.ProjectId).Select(project => project.Team).SingleAsync(cancellationToken);
+        form.SendTo(target, owning.Id);
+        if (form.Target == before)
+            return false;
+
+        string? intake = form.IsAssigningNobody ? null : owning.Name;
+        if (form.IntakeTeamId is { } teamId)
+            intake = await db.Teams.Where(team => team.Id == teamId).Select(team => team.Name).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownTeam);
+
+        activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.FormTargetChanged) { FromLabelOrName = form.Name, ToLabelOrName = intake });
+        return true;
     }
 
     /// <summary>
@@ -183,12 +207,21 @@ internal sealed class FormService(
         HashSet<long> tagIds = (await ReadTagsAsync(saved.ProjectId, cancellationToken)).Select(tag => tag.Id).ToHashSet();
         if (content.Questions.SelectMany(question => question.Options).Any(option => option.TagId is { } id && !tagIds.Contains(id)))
             throw new RefusedException(Refusal.UnknownTag);
+
+        long[] sectionIds = content.Questions.Where(question => question.IsSectionPicker).SelectMany(question => question.Options).Select(option => option.SectionId)
+            .Append(content.SectionId).OfType<long>().Distinct().ToArray();
+        if (await db.Sections.CountAsync(section => section.ProjectId == saved.ProjectId && sectionIds.Contains(section.Id), cancellationToken) != sectionIds.Length)
+            throw new RefusedException(Refusal.UnknownSection);
     }
 
     /// <summary>What the project of <paramref name="form" />, read with it, has for answers to fill.</summary>
     private async Task<FormTaskPlaces> ReadPlacesAsync(Form form, CancellationToken cancellationToken) =>
         new(await fields.GetProjectFieldsAsync(form.ProjectId, cancellationToken), await ReadTagsAsync(form.ProjectId, cancellationToken),
-            await projects.CanWorkAsync(form.Project.TeamId, cancellationToken), form.Project.Visibility == ItemVisibility.Private);
+            await projects.CanWorkAsync(form.Project.TeamId, cancellationToken), form.Project.Visibility == ItemVisibility.Private)
+        {
+            Sections = await db.Sections.Where(section => section.ProjectId == form.ProjectId).OrderBy(section => section.Position).ThenBy(section => section.Id)
+                .Select(section => new FilterChoice(section.Id, section.Name)).ToListAsync(cancellationToken),
+        };
 
     /// <summary>The Tags the project with <paramref name="projectId" /> lists, and those it has taken off its list, by name.</summary>
     private async Task<IReadOnlyList<FormTag>> ReadTagsAsync(long projectId, CancellationToken cancellationToken) =>
