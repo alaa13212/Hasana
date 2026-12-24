@@ -10134,4 +10134,7 @@
   <data name="RefusalRuleActionNotReached" xml:space="preserve">
     <value>لم تصل القاعدة إلى هذا الإجراء.</value>
   </data>
+  <data name="RefusalAgentListTooLong" xml:space="preserve">
+    <value>أرسل الوكيل عناصر كثيرة في طلب واحد. يمكنه إرسال عدد أقل في كل مرة.</value>
+  </data>
 </root>

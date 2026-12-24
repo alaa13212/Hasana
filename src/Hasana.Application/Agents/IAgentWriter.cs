@@ -4,6 +4,7 @@ using Hasana.Application.Projects;
 namespace Hasana.Application.Agents;
 
 /// <summary>What an agent does that takes several steps of the Application services; each step is the person's, on the server only.</summary>
+/// <remarks>Refuses a call with a list longer than its limit, before anything is held or changed, with <see cref="AgentListTooLongException" />.</remarks>
 public interface IAgentWriter
 {
     /// <summary>Creates a task as the person could in the app, and answers its id.</summary>
@@ -25,7 +26,7 @@ public interface IAgentWriter
     ///     Changes what a portfolio lists, then sets the values of its fields, as <see cref="IPortfolioService.ChangeItemsAsync" /> and
     ///     <see cref="IPortfolioFieldService.SetValueAsync" /> do; a refusal of any part leaves all of it undone.
     /// </summary>
-    Task UpdatePortfolioAsync(PortfolioItemsForm items, IReadOnlyList<AgentPortfolioFieldChange> values, CancellationToken cancellationToken);
+    Task UpdatePortfolioAsync(PortfolioItemsForm items, IReadOnlyList<AgentPortfolioFieldChange> fieldValues, CancellationToken cancellationToken);
 
     /// <summary>Posts a Status update as <see cref="Projects.IStatusUpdateService.PostAsync" /> does.</summary>
     Task<long> PostStatusUpdateAsync(NewStatusUpdateForm form, CancellationToken cancellationToken);

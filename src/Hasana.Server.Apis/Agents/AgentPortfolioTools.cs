@@ -26,7 +26,7 @@ internal sealed class AgentPortfolioTools(IPortfolioService portfolios, IAgentWr
 
     [McpServerTool(Name = "update_portfolio", Title = "Change a portfolio")]
     [Description("Adds projects and nested portfolios to a portfolio and removes them, each one you may read. Listing one grants nothing on it and changes nothing of it. " +
-                 "A portfolio may sit in many portfolios but never inside itself at any depth. Also sets Portfolio field values. All of it is done or none. " +
+                 "A portfolio may sit in many portfolios but never inside itself at any depth. Also sets Portfolio field values. Each list takes at most 100 entries in one call. All of it is done or none. " +
                  "Needs the right to change the portfolio: working on the owning team's projects.")]
     public Task UpdatePortfolioAsync(
         [Description("The portfolio and the projects and portfolios to add and remove, if any.")] PortfolioItemsForm change,

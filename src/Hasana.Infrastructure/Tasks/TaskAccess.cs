@@ -46,6 +46,13 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
                ?? throw new RefusedException(Refusal.UnknownTask);
     }
 
+    public async Task RequireReadAllAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        if (await db.Tasks.Where(scope.Tasks).CountAsync(task => taskIds.Contains(task.Id), cancellationToken) != taskIds.Count)
+            throw new RefusedException(Refusal.UnknownTask);
+    }
+
     public async Task<TaskItem> FindForChangeAsync(long taskId, CancellationToken cancellationToken)
     {
         TaskItem task = await RequireReadAsync(taskId, cancellationToken);

@@ -13,12 +13,12 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
     [McpServerTool(Name = "create_task", Title = "Create a task", UseStructuredContent = true)]
     [Description("Creates a task in a project, in a section if given, with a Markdown description (Mentions are links such as [Huda](hasana:person/12)). " +
                  AgentToolText.WRITTEN_MARKDOWN +
-                 "Give requestToTeamId to ask a team for the work, as assigning a task to a team does in the app: the task then waits in its Intake, which holds no Start date, so a startDate with requestToTeamId is refused. Give dueDate, and a startDate on or before it, to plan the dates as the app does; give repeat (a kind such as Weekly with weekdays, or Monthly with an interval) to make the task repeat from its dueDate, which a repeat needs. isMilestone marks it a Milestone, which only a Delivery project owns (MilestoneNeedsDeliveryProject otherwise): its dueDate is then a plain date with no Start date. Everything the call does happens, or nothing does. Files (name and Base64 content) and http or https links are attached to it, " +
+                 "Give requestToTeamId to ask a team for the work, as assigning a task to a team does in the app: the task then waits in its Intake, which holds no Start date, so a startDate with requestToTeamId is refused. Give dueDate, and a startDate on or before it, to plan the dates as the app does; give repeat (a kind such as Weekly with weekdays, or Monthly with an interval) to make the task repeat from its dueDate, which a repeat needs. isMilestone marks it a Milestone, which only a Delivery project owns (MilestoneNeedsDeliveryProject otherwise): its dueDate is then a plain date with no Start date. Everything the call does happens, or nothing does. Files (name and Base64 content) and http or https links are attached to it, at most 100 of each, " +
                  "under the size limit and the malware scan of the app.")]
     public async Task<CreatedItem> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken) => new(await writer.CreateTaskAsync(task, cancellationToken));
 
     [McpServerTool(Name = "create_subtasks", Title = "Create subtasks", UseStructuredContent = true)]
-    [Description("Creates subtasks under a task in the order sent, in a section among its subtasks if given: last by default, first with place.isAtStart, or after the subtask place.afterSubtaskId.")]
+    [Description("Creates subtasks, at most 100 in one call, under a task in the order sent, in a section among its subtasks if given: last by default, first with place.isAtStart, or after the subtask place.afterSubtaskId.")]
     public async Task<CreatedSubtasks> CreateSubtasksAsync(NewAgentSubtasks subtasks, CancellationToken cancellationToken) => new(await writer.CreateSubtasksAsync(subtasks, cancellationToken));
 
     [McpServerTool(Name = "move_subtask", Title = "Move a subtask")]
@@ -26,7 +26,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
     public Task MoveSubtaskAsync(AgentSubtaskMove move, CancellationToken cancellationToken) => writer.MoveSubtaskAsync(move, cancellationToken);
 
     [McpServerTool(Name = "update_task", Title = "Update a task")]
-    [Description("Changes a task's name, description, assignee, section, tags, custom field values, Repeat (repeat with no kind stops it), Related tasks and Milestone mark; what you leave out stays. " +
+    [Description("Changes a task's name, description, assignee, section, tags, custom field values, Repeat (repeat with no kind stops it), Related tasks and Milestone mark; what you leave out stays. Each list takes at most 100 entries in one call. " +
                  AgentToolText.WRITTEN_MARKDOWN +
                  "isMilestone true marks the task a Milestone, dropping its Start date and Original due date, which only a Delivery project owns (MilestoneNeedsDeliveryProject otherwise); false makes it an ordinary task again, its date becoming its Due date. " +
                  "addRelatedTaskIds and removeRelatedLinkIds (the linkId of a related task) relate and unrelate tasks as the person could: it never blocks or moves anything, it is refused with a task or its own parent or subtask, and over 100 per task. " +
@@ -74,7 +74,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
     public Task UndoDateChangeAsync(Guid undoToken, CancellationToken cancellationToken) => writer.UndoDateChangeAsync(undoToken, cancellationToken);
 
     [McpServerTool(Name = "change_dependencies", Title = "Change a task's dependencies", UseStructuredContent = true)]
-    [Description("Takes away the dependencies named in remove, then adds those in add, on the task taskId, all or none. Each link names the otherTaskId, a direction (BlockedBy, the default, when the other task blocks this one; Blocking when this task blocks the other) " +
+    [Description("Takes away the dependencies named in remove, then adds those in add, on the task taskId, all or none; each of the two takes at most 30 links in one call, and a link named twice in one is taken once, as named last. Each link names the otherTaskId, a direction (BlockedBy, the default, when the other task blocks this one; Blocking when this task blocks the other) " +
                  "and, in add, a type: FinishToStart by default, StartToStart, FinishToFinish or StartToFinish; adding a link the two tasks already have changes its type. A circle is refused as dependency-cycle and more than 30 dependencies and dependents together as dependency-limit-reached. " +
                  "Both tasks must be readable, and one of them changeable. A blocked task that now overlaps the task it waits on shifts later as its project's Shift mode says, with its dependents: " +
                  "the answer lists shifted and kept tasks as change_dates does, and its undoToken undoes the shifts, not the links, with undo_date_change.")]
@@ -85,11 +85,11 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
     public Task SetCompletedAsync(long taskId, bool isCompleted, CancellationToken cancellationToken) => writer.SetCompletedAsync(taskId, isCompleted, cancellationToken);
 
     [McpServerTool(Name = "add_comment", Title = "Add a comment", UseStructuredContent = true)]
-    [Description("Comments as Markdown (Mentions are links such as [Huda](hasana:person/12)) on a task, with files (name and Base64 content) and http or https links, where a comment may be only attachments; or, with statusUpdateId instead of taskId, on a Status update, in words only. Exactly one of taskId and statusUpdateId is required. " +
+    [Description("Comments as Markdown (Mentions are links such as [Huda](hasana:person/12)) on a task, with files (name and Base64 content) and http or https links, at most 100 of each, where a comment may be only attachments; or, with statusUpdateId instead of taskId, on a Status update, in words only. Exactly one of taskId and statusUpdateId is required. " +
                  AgentToolText.WRITTEN_MARKDOWN)]
     public async Task<CreatedItem> AddCommentAsync(NewAgentComment comment, CancellationToken cancellationToken) => new(await writer.AddCommentAsync(comment, cancellationToken));
 
     [McpServerTool(Name = "add_attachments", Title = "Attach files and links")]
-    [Description("Attaches files (name and Base64 content) and http or https links to a task, or, with deliverableId and round as get_task shows them, to a waiting review round.")]
+    [Description("Attaches files (name and Base64 content) and http or https links, at most 100 of each in one call, to a task, or, with deliverableId and round as get_task shows them, to a waiting review round.")]
     public Task AddAttachmentsAsync(NewAgentAttachments attachments, CancellationToken cancellationToken) => writer.AddAttachmentsAsync(attachments, cancellationToken);
 }

@@ -8,19 +8,22 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.TaskTemplates;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Portfolios;
 using Hasana.Infrastructure.Shifting;
+using Hasana.Infrastructure.Tasks;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyEdits dependencyEdits, IDateShifts shifts, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IStatusUpdateCommentService statusUpdateComments, IPortfolioService portfolios, IPortfolioFieldService portfolioFields, IPortfolioFieldReader portfolioFieldReader, IWorkChanges changes) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyEdits dependencyEdits, IDateShifts shifts, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IStatusUpdateCommentService statusUpdateComments, IPortfolioService portfolios, IPortfolioFieldService portfolioFields, IPortfolioFieldReader portfolioFieldReader, ITaskAccess access, IWorkChanges changes) : IAgentWriter
 {
     /// <summary>Creates the task, sending its Due date and Repeat before any hand-off when the caller may set them then, else after it, and its Start date after, as Intake refuses one.</summary>
     public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
     {
+        AgentList.RequireWithinLimits(new AgentList(nameof(task.Files), task.Files?.Count), new AgentList(nameof(task.Links), task.Links?.Count), WeekdaysOf(task.Repeat));
         IReadOnlyList<DecodedFile> files = await attachments.DecodeAsync(task.Files ?? [], cancellationToken);
         long id = 0;
         await changes.ChangeTogetherAsync(async () =>
@@ -54,6 +57,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
     public async Task<IReadOnlyList<long>> CreateSubtasksAsync(NewAgentSubtasks subtasks, CancellationToken cancellationToken)
     {
+        AgentList.RequireWithinLimits(new AgentList(nameof(subtasks.Names), subtasks.Names.Count) { Max = TaskTemplate.MAX_SUBTASKS });
         IReadOnlyList<TaskRow> siblings = await SectionOfAsync(subtasks.ParentId, subtasks.SectionId, cancellationToken);
         AgentPlace place = subtasks.Place ?? new AgentPlace();
         Neighbour? start = place.IsLast ? null : Locate(siblings, place);
@@ -89,6 +93,13 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
     public async Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken)
     {
+        AgentList.RequireWithinLimits(
+            new AgentList(nameof(update.AddTags), update.AddTags?.Count),
+            new AgentList(nameof(update.RemoveTags), update.RemoveTags?.Count),
+            new AgentList(nameof(update.Fields), update.Fields?.Count),
+            new AgentList(nameof(update.AddRelatedTaskIds), update.AddRelatedTaskIds?.Count) { Max = RelatedTask.MAX_PER_TASK },
+            new AgentList(nameof(update.RemoveRelatedLinkIds), update.RemoveRelatedLinkIds?.Count) { Max = RelatedTask.MAX_PER_TASK },
+            WeekdaysOf(update.Repeat));
         TaskDetail task = await tasks.GetTaskAsync(update.TaskId, cancellationToken);
         if (update.TeamId is { } teamId && teamId != task.AssigneeTeam?.Id)
             throw new RefusedException(Refusal.AgentHandOffNotAllowed);
@@ -169,9 +180,13 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
     public async Task<DateChangeResult> ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken)
     {
-        IReadOnlyList<AgentDependencyLink> removed = change.Remove ?? [];
-        IReadOnlyList<AgentDependencyLink> added = change.Add ?? [];
+        AgentList.RequireWithinLimits(
+            new AgentList(nameof(change.Add), change.Add?.Count) { Max = Dependency.MAX_PER_TASK },
+            new AgentList(nameof(change.Remove), change.Remove?.Count) { Max = Dependency.MAX_PER_TASK });
+        IReadOnlyList<AgentDependencyLink> removed = OncePerLink(change.Remove);
+        IReadOnlyList<AgentDependencyLink> added = OncePerLink(change.Add);
         long[] taskIds = removed.Concat(added).Select(link => link.OtherTaskId).Append(change.TaskId).Distinct().ToArray();
+        await access.RequireReadAllAsync(taskIds, cancellationToken);
         DateChangeResult result = new();
         await shifts.ChangeWithDependentsAsync(new ShiftRoots(taskIds, () => Task.FromResult(added.Count > 0)), async downstream =>
         {
@@ -181,12 +196,17 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
                 await dependencyEdits.RemoveAsync(form, cancellationToken);
             }
 
+            await changes.SaveSoFarAsync(cancellationToken);
+
             List<Dependency> links = [];
             foreach (DependencyForm form in added.Select(link => link.FormFor(change.TaskId)))
             {
                 RefusalRules.Enforce(form);
-                if (await dependencyEdits.SetAsync(form, cancellationToken) is { } set)
-                    links.Add(set);
+                if (await dependencyEdits.SetAsync(form, cancellationToken) is not { } set)
+                    continue;
+
+                links.Add(set);
+                await changes.SaveSoFarAsync(cancellationToken);
             }
 
             ShiftCause cause = new(shifts.IssueTicket(isNoticeHeld: false), downstream) { Links = links };
@@ -202,6 +222,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
     public async Task<long> AddCommentAsync(NewAgentComment comment, CancellationToken cancellationToken)
     {
+        AgentList.RequireWithinLimits(new AgentList(nameof(comment.Files), comment.Files?.Count), new AgentList(nameof(comment.Links), comment.Links?.Count));
         if (comment.StatusUpdateId is { } statusUpdateId)
         {
             if (comment.TaskId is not null || comment.Files is { Count: > 0 } || comment.Links is { Count: > 0 })
@@ -227,15 +248,22 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         return id;
     }
 
-    public Task UpdatePortfolioAsync(PortfolioItemsForm items, IReadOnlyList<AgentPortfolioFieldChange> values, CancellationToken cancellationToken) =>
-        changes.ChangeTogetherAsync(async () =>
+    public Task UpdatePortfolioAsync(PortfolioItemsForm items, IReadOnlyList<AgentPortfolioFieldChange> fieldValues, CancellationToken cancellationToken)
+    {
+        AgentList.RequireWithinLimits(
+            new AgentList(nameof(items.AddedProjectIds), items.AddedProjectIds.Count),
+            new AgentList(nameof(items.RemovedProjectIds), items.RemovedProjectIds.Count),
+            new AgentList(nameof(items.AddedPortfolioIds), items.AddedPortfolioIds.Count),
+            new AgentList(nameof(items.RemovedPortfolioIds), items.RemovedPortfolioIds.Count),
+            new AgentList(nameof(fieldValues), fieldValues.Count));
+        return changes.ChangeTogetherAsync(async () =>
         {
             await portfolios.ChangeItemsAsync(items, cancellationToken);
-            if (values.Count == 0)
+            if (fieldValues.Count == 0)
                 return;
 
             IReadOnlyList<PortfolioFieldSummary> listed = await portfolioFieldReader.ReadAsync(items.PortfolioId, cancellationToken);
-            foreach (AgentPortfolioFieldChange change in values)
+            foreach (AgentPortfolioFieldChange change in fieldValues)
             {
                 PortfolioFieldSummary field = listed.FirstOrDefault(candidate => candidate.Id == change.FieldId) ?? throw new RefusedException(Refusal.UnknownField);
                 PortfolioFieldValueForm form = change.AnswerFor<PortfolioFieldValueForm>(field);
@@ -243,9 +271,11 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
                 await portfolioFields.SetValueAsync(form, cancellationToken);
             }
         }, cancellationToken);
+    }
 
     public async Task AddAttachmentsAsync(NewAgentAttachments added, CancellationToken cancellationToken)
     {
+        AgentList.RequireWithinLimits(new AgentList(nameof(added.Files), added.Files?.Count), new AgentList(nameof(added.Links), added.Links?.Count));
         if ((added.Files?.Count ?? 0) + (added.Links?.Count ?? 0) == 0)
             throw new RefusedException(Refusal.InvalidAgentFile);
 
@@ -266,6 +296,12 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         if (task.Repeat?.Kind is not null)
             await tasks.ChangeRepeatAsync(task.Repeat.ToForm(id), cancellationToken);
     }
+
+    private static AgentList WeekdaysOf(AgentRepeat? repeat) => new(nameof(AgentRepeat.Weekdays), repeat?.Weekdays?.Count);
+
+    /// <summary>Each of <paramref name="links" /> once, as it was last named.</summary>
+    private static List<AgentDependencyLink> OncePerLink(IReadOnlyList<AgentDependencyLink>? links) =>
+        (links ?? []).GroupBy(link => (link.OtherTaskId, link.Direction)).Select(named => named.Last()).ToList();
 
     private static TaskDescriptionForm? DescriptionOf(AgentTaskUpdate update) => update.Description is null
         ? null
