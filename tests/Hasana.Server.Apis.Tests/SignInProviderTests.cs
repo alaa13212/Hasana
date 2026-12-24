@@ -294,11 +294,45 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
         SetupOutcome outcome = await server.Api<ISetupService>(browser).SetUpAsync(SetupWithProvider(), Ct);
 
         Assert.False(outcome.ShouldShowLeaverNotice);
-        Assert.Equal("Huda Al-Harbi", (await server.Api<ISignInService>(browser).GetStateAsync(Ct)).Person?.Name);
-        ISignInService elsewhere = server.Api<ISignInService>(new CookieContainer());
-        RefusedException password = await Assert.ThrowsAsync<RefusedException>(() => elsewhere.SignInAsync(AdminPassword(), Ct));
+        ISignInService signIn = server.Api<ISignInService>(browser);
+        SignInState state = await signIn.GetStateAsync(Ct);
+        Assert.True(state is { IsSetUp: true, IsProviderConnected: true });
+        Assert.Null(state.Person);
+        RefusedException password = await Assert.ThrowsAsync<RefusedException>(() => signIn.SignInAsync(AdminPassword(), Ct));
         Assert.Equal(Refusal.WrongEmailOrPassword, password.Reason);
-        Assert.True((await server.SignInThroughProviderAsync(new CookieContainer(), HUDA))?.IsWorkspaceAdmin);
+        SignedInPerson? admin = await server.SignInThroughProviderAsync(browser, HUDA);
+        Assert.Equal("Huda Al-Harbi", admin?.Name);
+        Assert.True(admin?.IsWorkspaceAdmin);
+    }
+
+    [Fact]
+    public async Task The_admin_setup_put_on_the_provider_is_signed_out_once_the_provider_ends_their_access()
+    {
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        CookieContainer browser = new();
+        await server.Api<ISetupService>(browser).SetUpAsync(SetupWithProvider(), Ct);
+        await server.SignInThroughProviderAsync(browser, HUDA);
+
+        server.Provider.Revoke(HUDA.Subject);
+        server.Clock.Advance(SessionRecheckTests.RECHECK);
+
+        Assert.Null((await server.Api<ISignInService>(browser).GetStateAsync(Ct)).Person);
+    }
+
+    [Fact]
+    public async Task An_admin_whose_first_provider_sign_in_after_setup_fails_can_try_again()
+    {
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        CookieContainer browser = new();
+        await server.Api<ISetupService>(browser).SetUpAsync(SetupWithProvider(), Ct);
+        ISignInService signIn = server.Api<ISignInService>(browser);
+        ProviderSignInFinish answer = server.Provider.SignIn(await HasanaServer.StartProviderSignInAsync(signIn), HUDA);
+
+        RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() =>
+            signIn.FinishProviderSignInAsync(new ProviderSignInFinish { State = answer.State, Error = "access_denied" }, Ct));
+
+        Assert.Equal(Refusal.ProviderSignInFailed, refusal.Reason);
+        Assert.True((await server.SignInThroughProviderAsync(browser, HUDA))?.IsWorkspaceAdmin);
     }
 
     [Fact]
@@ -311,6 +345,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
         SetupOutcome outcome = await server.Api<ISetupService>(browser).SetUpAsync(SetupWithProvider(), Ct);
 
         Assert.True(outcome.ShouldShowLeaverNotice);
+        await server.SignInThroughProviderAsync(browser, HUDA);
         Assert.False((await server.Api<ISignInProviderService>(browser).GetSettingsAsync(Ct)).Provider?.HasRefreshTokens);
     }
 

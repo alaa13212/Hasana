@@ -3,7 +3,7 @@
 @inject ISignInService SignInService
 @inject NavigationManager Navigation
 
-<ActionButton Id="@Id" Class="@CssClass" Text="@Text" OnClick="StartAsync"/>
+<ActionButton Id="@Id" Class="@CssClass" Text="@Text" IsDisabled="_isStarting" OnClick="StartAsync"/>
 @if (_refusal is { } refusal)
 {
     <RefusalAlert Refusal="refusal" IsSmall="true"/>
@@ -11,6 +11,7 @@
 
 @code {
     private Refusal? _refusal;
+    private bool _isStarting;
 
     /// <summary>The button's element id.</summary>
     [Parameter, EditorRequired]
@@ -24,10 +25,17 @@
     [Parameter]
     public string CssClass { get; set; } = string.Empty;
 
+    /// <summary>Whether the sign-in starts as the button first shows, without a click.</summary>
+    [Parameter]
+    public bool ShouldStartAtOnce { get; set; }
+
+    protected override Task OnInitializedAsync() => ShouldStartAtOnce ? StartAsync() : Task.CompletedTask;
+
     /// <summary>Sends the browser to the sign-in provider, which sends it back to the provider callback page.</summary>
     private async Task StartAsync()
     {
         _refusal = null;
+        _isStarting = true;
         try
         {
             string address = await SignInService.StartProviderSignInAsync(new ProviderSignInStart { HasanaAddress = Navigation.BaseUri }, CancellationToken.None);
@@ -36,6 +44,10 @@
         catch (RefusedException refused)
         {
             _refusal = refused.Reason;
+        }
+        finally
+        {
+            _isStarting = false;
         }
     }
 }

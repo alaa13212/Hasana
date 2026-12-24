@@ -15,13 +15,13 @@
     @if (_shouldShowLeaverNotice)
     {
         <LeaverNotice/>
-        <ActionButton Id="continue" Class="btn-primary" Text="@Localizer["Continue"]" OnClick="GoHome"/>
+        <ActionButton Id="continue" Class="btn-primary" Text="@Localizer["Continue"]" OnClick="GoOn"/>
     }
     else
     {
         <p class="entry-long">@Localizer["SetupIntro"]</p>
 
-        <RefusalForm Model="_form" Send="SetUpAsync" SubmitText="@Localizer["SetupTitle"]" OnAccepted="GoHomeUnlessNoticed" OnRefused="LeaveIfSetUp">
+        <RefusalForm Model="_form" Send="SetUpAsync" SubmitText="@Localizer["SetupTitle"]" OnAccepted="GoOnUnlessNoticed" OnRefused="LeaveIfSetUp">
             <FormSection Legend="@Localizer["SetupOrganisation"]">
                 <TextField Id="organisation-name" Label="@Localizer["OrganisationName"]" AutoComplete="organization"
                            MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.OrganisationName"/>
@@ -89,14 +89,21 @@
         _shouldShowLeaverNotice = outcome.ShouldShowLeaverNotice;
     }
 
-    /// <summary>Goes home, unless the leaver notice must be read first.</summary>
-    private void GoHomeUnlessNoticed()
+    /// <summary>Goes on from setup, unless the leaver notice must be read first.</summary>
+    private void GoOnUnlessNoticed()
     {
         if (!_shouldShowLeaverNotice)
-            GoHome();
+            GoOn();
     }
 
-    private void GoHome() => Navigation.NavigateTo(Home.ROUTE);
+    /// <summary>Goes home, or to the provider when the admin signs in through it.</summary>
+    private void GoOn()
+    {
+        if (IsAdminOnProvider)
+            SignInPage.GoToProvider(Navigation);
+        else
+            Navigation.NavigateTo(Home.ROUTE);
+    }
 
     /// <summary>Goes to sign-in when someone else finished setup first.</summary>
     private void LeaveIfSetUp(Refusal refusal)
