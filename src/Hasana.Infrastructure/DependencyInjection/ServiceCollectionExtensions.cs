@@ -154,8 +154,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFormService, FormService>();
         services.AddScoped<IFormTasks, FormTasks>();
         services.AddScoped<IRuleService, RuleService>();
+        services.AddScoped<IRuleConditions, RuleConditions>();
+        services.AddScoped<IRuleRunReader, RuleRunReader>();
         services.AddScoped<IRuleTriggers, RuleTriggers>();
-        services.AddScoped<IRuleRuns, RuleRuns>();
+        services.AddScoped<IRuleQueue, RuleQueue>();
         services.AddScoped<IRuleDates, RuleDates>();
         services.AddJob<RunRules, RunRulesHandler>();
         services.AddScoped<ISetupService, SetupService>();
@@ -378,6 +380,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<PastTargetFinishWorker>();
         services.AddHostedService<LateMilestoneWorker>();
         services.AddHostedService<RuleDateWorker>();
+        services.AddHostedService<OldRuleRunWorker>();
         services.AddHostedService<PurgeWorker>();
         services.AddHostedService<PullRequestPollWorker>();
         return services;

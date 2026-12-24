@@ -49,9 +49,18 @@ else
             </div>
         }
 
+        @if (_isCopied)
+        {
+            <p id="rule-copied" role="status" class="text-muted text-sm">@Localizer["RuleCopied"]</p>
+        }
+
         @if (rules.Rules.Count == 0)
         {
             <EmptyLine Id="no-rules" Text="@Localizer["NoRules"]"/>
+            @if (rules.CanChange)
+            {
+                <RuleExamples ProjectId="ProjectId" Choices="rules.Choices"/>
+            }
         }
         else
         {
@@ -68,7 +77,13 @@ else
                         </div>
                         <div class="item-cell rule-when">
                             <span class="cell-words">@Localizer["RuleWhen"]</span>
-                            <span>@Localizer.Sentence(rule.Trigger, rules.Choices)</span>
+                            <div class="rule-starts">
+                                <p>@Localizer.Sentence(rule.Trigger, rules.Choices)</p>
+                                @if (rule.Conditions is { } conditions)
+                                {
+                                    <p class="rule-only-if"><span class="rule-joiner">@Localizer["RuleOnlyIf"]</span> <RuleConditionList Group="conditions" Names="rules.ConditionNames"/></p>
+                                }
+                            </div>
                         </div>
                         <div class="item-cell rule-then">
                             <span class="cell-words">@Localizer["RuleThen"]</span>
@@ -78,6 +93,9 @@ else
                                     <p>@Localizer.Sentence(action, rules.Choices)</p>
                                 }
                             </div>
+                        </div>
+                        <div class="item-cell rule-ran">
+                            <RuleLastRun RuleId="rule.Id" Recent="rule.Recent"/>
                         </div>
                         <div class="item-cell rule-on">
                             @if (rules.CanChange)
@@ -92,8 +110,8 @@ else
                         @if (rules.CanChange)
                         {
                             <div class="item-cell is-tool">
-                                <RuleActionsMenu Rule="rule" ProjectId="ProjectId" IsFirst="rule == rules.Rules[0]" IsLast="rule == rules.Rules[^1]" OnMoved="places => MoveAsync(rule.Id, places)"
-                                                 OnSwitchedOff="() => SwitchAsync(rule.Id, false)" OnDeleted="() => DeleteAsync(rule.Id)"/>
+                                <RuleActionsMenu Rule="rule" ProjectId="ProjectId" IsFirst="rule == rules.Rules[0]" IsLast="rule == rules.Rules[^1]" IsFull="rules.Rules.Count >= Rule.MAX_PER_PROJECT" OnMoved="places => MoveAsync(rule.Id, places)"
+                                                 OnDuplicated="() => DuplicateAsync(rule)" OnSwitchedOff="() => SwitchAsync(rule.Id, false)" OnDeleted="() => DeleteAsync(rule.Id)"/>
                             </div>
                         }
                     </ItemTemplate>
@@ -111,6 +129,7 @@ else
     private ListDragging? _dragging;
     private ElementReference _root;
     private long _shownProjectId;
+    private bool _isCopied;
 
     /// <summary>The id of the project whose Rules the page lists.</summary>
     [Parameter]
@@ -118,7 +137,7 @@ else
 
     protected override IEnumerable<LiveItem> Watching =>
         IsMissing ? [LiveItem.ProjectList]
-        : _rules is not null ? [new(LiveItemKind.Project, ProjectId)]
+        : _rules is not null ? [new(LiveItemKind.Project, ProjectId), new(LiveItemKind.RuleRuns, ProjectId)]
         : [];
 
     protected override void OnInitialized() => _dragging = DisposeWithComponent(new ListDragging(Dragging, DropAsync));
@@ -129,6 +148,7 @@ else
         {
             _shownProjectId = ProjectId;
             _rules = null;
+            _isCopied = false;
         }
 
         await base.OnParametersSetAsync();
@@ -150,7 +170,7 @@ else
 
     private IReadOnlyList<ItemColumn> Columns(bool canChange)
     {
-        List<ItemColumn> columns = [new(Localizer["RuleColumn"]), new(Localizer["RuleWhen"]), new(Localizer["RuleThen"]), new(Localizer["RuleOn"])];
+        List<ItemColumn> columns = [new(Localizer["RuleColumn"]), new(Localizer["RuleWhen"]), new(Localizer["RuleThen"]), new(Localizer["RuleRuns"]), new(Localizer["RuleOn"])];
         if (canChange)
             columns.Add(new ItemColumn(string.Empty, "is-tool"));
 
@@ -165,9 +185,23 @@ else
     private Task NudgeAsync(long ruleId, int places) =>
         Elements.NudgeAsync(new ListNudge(IndexOf(ruleId), places, _rules!.Rules.Count) { HandleId = HandleId(ruleId) }, () => MoveAsync(ruleId, places));
 
-    private Task MoveAsync(long ruleId, int places) => ActAsync(() => RuleService.MoveRuleAsync(new MoveRuleForm { RuleId = ruleId, Places = places }, CancellationToken.None));
+    /// <summary>Puts a copy of <paramref name="rule" /> below it and says that the copy starts switched off.</summary>
+    private Task DuplicateAsync(RuleView rule) => ChangeAsync(async () =>
+    {
+        await RuleService.DuplicateRuleAsync(new DuplicateRuleForm { RuleId = rule.Id, Name = Localizer.CopyNameOf(rule.Name) }, CancellationToken.None);
+        _isCopied = true;
+    });
 
-    private Task SwitchAsync(long ruleId, bool isOn) => ActAsync(() => RuleService.SetOnAsync(new RuleSwitchForm { RuleId = ruleId, IsOn = isOn }, CancellationToken.None));
+    /// <summary>Makes <paramref name="change" />, no longer telling of an earlier copy.</summary>
+    private Task ChangeAsync(Func<Task> change)
+    {
+        _isCopied = false;
+        return ActAsync(change);
+    }
 
-    private Task DeleteAsync(long ruleId) => ActAsync(() => RuleService.DeleteRuleAsync(ruleId, CancellationToken.None));
+    private Task MoveAsync(long ruleId, int places) => ChangeAsync(() => RuleService.MoveRuleAsync(new MoveRuleForm { RuleId = ruleId, Places = places }, CancellationToken.None));
+
+    private Task SwitchAsync(long ruleId, bool isOn) => ChangeAsync(() => RuleService.SetOnAsync(new RuleSwitchForm { RuleId = ruleId, IsOn = isOn }, CancellationToken.None));
+
+    private Task DeleteAsync(long ruleId) => ChangeAsync(() => RuleService.DeleteRuleAsync(ruleId, CancellationToken.None));
 }

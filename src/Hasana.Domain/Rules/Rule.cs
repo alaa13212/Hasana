@@ -64,10 +64,29 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
     /// <summary>What <see cref="TriggerDayOffset" /> counts; null for a trigger that waits for no day.</summary>
     public RuleDayUnit? TriggerDayUnit { get; private set; }
 
+    /// <summary>The filter a task must pass for the Rule to run, written as a page address keeps one; null for none.</summary>
+    public string? ConditionsText { get; set; }
+
+    /// <summary>Whether the Rule runs on the subtasks of its project's tasks too, and not only on those added to the project themselves.</summary>
+    public bool CanRunOnSubtasks { get; private set; }
+
+    /// <summary>Whether changes made by other Rules start the Rule too.</summary>
+    public bool CanBeSetOffByRules { get; set; }
+
+    /// <summary>How many times what the Rule does was saved; switching and moving it do not count.</summary>
+    public int Version { get; private set; }
+
+    /// <summary>The id of the person who saved what the Rule does last.</summary>
+    public long SavedById { get; private set; }
+
+    public DateTimeOffset SavedAt { get; private set; }
+
     /// <summary>When the Rule was deleted, which leaves only its name for the histories of what it changed; null while it stands.</summary>
     public DateTimeOffset? RemovedAt { get; private set; }
 
     public Project Project { get; set; } = null!;
+
+    public Person SavedBy { get; set; } = null!;
 
     public Section? TriggerSection { get; set; }
 
@@ -81,7 +100,7 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
 
     public Tag? TriggerTag { get; set; }
 
-    /// <summary>What the Rule does, by <see cref="RuleAction.Position" />.</summary>
+    /// <summary>What the Rule does, by <see cref="RuleEffectBase.Position" />.</summary>
     public List<RuleAction> Actions { get; set; } = new();
 
     /// <summary>What starts the Rule.</summary>
@@ -106,6 +125,23 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
         WaitsSince = at;
     }
 
+    /// <summary>Sets whether the Rule runs on subtasks too; one that begins to waits for their days from <paramref name="at" />.</summary>
+    public void RunOnSubtasks(bool canRun, DateTimeOffset at)
+    {
+        if (canRun && !CanRunOnSubtasks)
+            WaitsSince = at;
+
+        CanRunOnSubtasks = canRun;
+    }
+
+    /// <summary>Records that the person with <paramref name="personId" /> saved what the Rule does at <paramref name="at" />.</summary>
+    public void MarkSaved(long personId, DateTimeOffset at)
+    {
+        SavedById = personId;
+        SavedAt = at;
+        Version++;
+    }
+
     /// <summary>Switches the Rule on, to wait for its days from <paramref name="at" />.</summary>
     public void SwitchOn(DateTimeOffset at)
     {
@@ -115,11 +151,23 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
 
     public void SwitchOff() => IsOn = false;
 
+    /// <summary>A Rule called <paramref name="name" /> that does what this one does, switched off and with no place among its project's Rules yet.</summary>
+    public Rule Copy(string name, DateTimeOffset at)
+    {
+        Rule copy = new() { ProjectId = ProjectId, Name = name, ConditionsText = ConditionsText, CanBeSetOffByRules = CanBeSetOffByRules };
+        copy.StartOn(Trigger, at);
+        copy.RunOnSubtasks(CanRunOnSubtasks, at);
+        copy.Actions = Actions.OrderBy(action => action.Position).Select(action => RuleAction.Of(action.Effect)).ToList();
+        PositionedList.Number(copy.Actions);
+        return copy;
+    }
+
     /// <summary>Deletes the Rule for good, keeping its name.</summary>
     public void Remove(DateTimeOffset at)
     {
         RemovedAt = at;
         IsOn = false;
+        ConditionsText = null;
         Actions.Clear();
     }
 }

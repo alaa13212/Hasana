@@ -1,0 +1,358 @@
+using AngleSharp.Dom;
+using Bunit;
+using Hasana.Application.Filtering;
+using Hasana.Application.LiveUpdates;
+using Hasana.Application.People;
+using Hasana.Application.Refusals;
+using Hasana.Application.Rules;
+using Hasana.Application.Search;
+using Hasana.Domain.Names;
+using Hasana.Domain.People;
+using Hasana.Domain.Rules;
+using Hasana.Domain.Tasks;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+/// <summary>The conditions, switches, runs, copies and examples of a project's Rules, and what a Rule someone else saved meanwhile asks.</summary>
+public sealed class RuleHistoryScreenTests : LocalisedContextBase
+{
+    private const long CLOSES = 81;
+    private const long FIRST = 31;
+    private const long LAST = 32;
+    private const long SARA = 41;
+    private const string RUNS_ADDRESS = "/projects/1/rules/81?tab=runs";
+
+    private static readonly DateTimeOffset NOW = new(2026, 7, 6, 9, 0, 0, TimeSpan.Zero);
+
+    private static readonly RuleView CLOSING = new(CLOSES, "Close finished work", IsOn: true, new RuleTrigger(RuleTriggerKind.MovedToSection, RuleTriggerChoice.Chosen, LAST, null),
+        [new RuleEffect(RuleActionKind.SetStatus, null, WorkStatus.Done), new RuleEffect(RuleActionKind.MoveToSection, FIRST, null)])
+    {
+        Conditions = new FilterGroup
+        {
+            Conditions = [Is(FilterField.Status, nameof(WorkStatus.InProgress))],
+            Groups = [new FilterGroup { IsAny = true, Conditions = [Is(FilterField.Assignee, $"{SARA}"), Is(FilterField.Tag, "99")] }],
+        },
+        Version = 4,
+        LastSave = new RuleSave("Sara Haddad", NOW),
+        Recent = new RecentRuns(NOW.AddHours(-3), HasLastSkipped: true, 3),
+    };
+
+    private static readonly ProjectRules RULES = new(DefaultServerAnswers.LAUNCH, "Launch", CanChange: true, IsPaused: false,
+        RuleChoices.NONE with { Sections = [new RuleSection(FIRST, "Doing"), new RuleSection(LAST, "Finished")] }, [CLOSING, CLOSING with { Id = 82, Conditions = null, Recent = null }])
+    {
+        ConditionNames = new SearchNames([new SearchName(FilterValueType.Person, SARA, "Sara Haddad"), new SearchName(FilterValueType.Tag, 99, null)]),
+    };
+
+    private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
+
+    private StubChangeFeed Feed => (StubChangeFeed)Services.GetRequiredService<IChangeFeed>();
+
+    public RuleHistoryScreenTests()
+    {
+        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
+        Answer(RULES);
+        Server.Answer<IRuleService, SavedRule>(service => service.SaveRuleAsync(default!, default), new SavedRule(CLOSES, 5));
+        Server.Answer<IRuleService, long>(service => service.DuplicateRuleAsync(default!, default), 90);
+        Server.Answer<ISearchService, SearchNames>(service => service.NameAsync(default!, default), RULES.ConditionNames);
+    }
+
+    [Theory]
+    [InlineData("en", "Status: In progress", "and", "Assignee: Sara Haddad", "or", "Tags: something private", "Skipped an action", "No runs in 30 days")]
+    [InlineData("ar", "الحالة: قيد التنفيذ", "و", "المكلَّف: Sara Haddad", "أو", "الوسوم: شيء خاص", "تخطّت إجراءً", "لا تشغيل منذ 30 يومًا")]
+    public void The_list_tells_the_conditions_with_their_groups_and_when_each_rule_last_ran(string code, string status, string and, string person, string or, string tag, string skipped, string never)
+    {
+        UseLanguage(code);
+        IRenderedComponent<ProjectRulesPage> page = ShowRules();
+
+        Assert.Equal([status, $"{and} {person} {or} {tag}"], page.FindAll("#rules .rule-only-if > .rule-conditions > .rule-condition").Select(WordsOf));
+        Assert.Contains(skipped, page.Find("#rules li:first-child .rule-ran").TextContent);
+        Assert.NotNull(page.Find("#rules li:first-child .rule-ran time"));
+        Assert.Equal(never, page.Find("#rules li:last-child .rule-ran").TextContent.Trim());
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Close finished work (copy)", "The copy is below its original and starts switched off.")]
+    [InlineData("ar", "Close finished work (نسخة)", "النسخة أسفل الأصل وتبدأ متوقفة.")]
+    public void A_copy_is_named_after_its_original_and_said_to_start_off(string code, string name, string copied)
+    {
+        UseLanguage(code);
+        string longName = new('n', DisplayName.MAX_LENGTH);
+        Answer(RULES with { Rules = [CLOSING, CLOSING with { Id = 82, Name = longName }] });
+        IRenderedComponent<ProjectRulesPage> page = ShowRules();
+        page.Find($"#rule-actions-{CLOSES}-button").Click();
+        Assert.Equal("/projects/1/rules/81?tab=runs", page.Find($"#rule-runs-{CLOSES}").GetAttribute("href"));
+
+        page.Find($"#rule-duplicate-{CLOSES}").Click();
+
+        Assert.Equal(copied, page.Find("#rule-copied").TextContent);
+        page.Find("#rule-actions-82-button").Click();
+        page.Find("#rule-duplicate-82").Click();
+        IReadOnlyList<DuplicateRuleForm> sent = Server.Sent<IRuleService, DuplicateRuleForm>(service => service.DuplicateRuleAsync(default!, default));
+        Assert.Equal((CLOSES, name), (sent[0].RuleId, sent[0].Name));
+        Assert.Equal(DisplayName.MAX_LENGTH, sent[1].Name.Length);
+        Assert.EndsWith(name[^3..], sent[1].Name);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_full_project_offers_no_copy(string code)
+    {
+        UseLanguage(code);
+        Answer(RULES with { Rules = Enumerable.Range(1, Rule.MAX_PER_PROJECT).Select(id => CLOSING with { Id = id }).ToList() });
+        IRenderedComponent<ProjectRulesPage> page = ShowRules();
+
+        page.Find("#rule-actions-1-button").Click();
+
+        Assert.True(page.Find("#rule-duplicate-1").HasAttribute("disabled"));
+    }
+
+    [Theory]
+    [InlineData("en", "Work starts on its Start date", "A task's start date comes → Set the task to In progress")]
+    [InlineData("ar", "يبدأ العمل في تاريخ بدئه", "يحل تاريخ البدء لمهمة ← غيّر حالة المهمة إلى «قيد التنفيذ»")]
+    public void A_project_without_rules_offers_examples_that_open_filled_in_and_save_nothing(string code, string example, string name)
+    {
+        UseLanguage(code);
+        Answer(RULES with { Rules = [] });
+        IRenderedComponent<ProjectRulesPage> page = ShowRules();
+        Assert.Equal(3, page.FindAll("#rule-examples > li").Count);
+        IElement link = page.Find("#rule-example-StartDate");
+        Assert.Contains(example, link.TextContent);
+        AssertFitsAPhone(page);
+
+        Navigation.NavigateTo(link.GetAttribute("href")!);
+        IRenderedComponent<RulePage> rule = ShowRule(null);
+
+        Assert.Equal(name, rule.Find("#rule-name").GetAttribute("value"));
+        Assert.Empty(Saved());
+        Navigation.NavigateTo("/projects/1/rules");
+        Assert.EndsWith("/projects/1/rules", Navigation.Uri);
+        rule.Find("#rule-builder").Submit();
+        RuleForm sent = Assert.Single(Saved());
+        Assert.Equal([nameof(WorkStatus.ToDo)], Assert.Single(sent.Conditions!.Conditions).Values);
+        Assert.Equal(new RuleTrigger(RuleTriggerKind.DateComing, RuleTriggerChoice.Any, null, null) { Date = RuleDate.Start, Day = RuleDay.ON_THE_DATE }, sent.Trigger.ToTrigger());
+
+        Answer(RULES with { Rules = [], CanChange = false });
+        Assert.Empty(ShowRules().FindAll("#rule-examples"));
+    }
+
+    [Theory]
+    [InlineData("en", "A task is added to the project → Set the task to Done")]
+    [InlineData("ar", "تُضاف مهمة إلى المشروع ← غيّر حالة المهمة إلى «تم»")]
+    public void A_new_rule_is_named_after_its_steps_until_someone_names_it(string code, string made)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RulePage> page = ShowRule(null);
+        page.Find("#rule-builder").Submit();
+        page.Find("#rule-choice-RuleTriggerKindAddedToProjectAny").Click();
+        page.Find("#rule-action-0").Click();
+        page.Find("#rule-choice-RuleActionKindSetStatus").Click();
+        page.Find("#rule-pane select").Change($"{RuleStatuses.Settable.ToList().IndexOf(WorkStatus.Done) + 1}");
+        Assert.Equal(made, NameIn(page));
+        Assert.Empty(page.FindAll("#rule-builder [role=alert]"));
+
+        page.Find("#rule-name").Change("Mine");
+        page.Find("#rule-choice-RuleActionKindMoveToSection").Click();
+        Assert.Equal("Mine", NameIn(page));
+
+        page.Find("#rule-name").Change(string.Empty);
+        Assert.StartsWith(made.Split(' ')[0], NameIn(page));
+    }
+
+    [Theory]
+    [InlineData("en", "Always. No conditions.", "2 open tasks match right now. Tasks stay as they are: the rule starts with the next change.", "Choose what is still missing first.")]
+    [InlineData("ar", "دائمًا. لا شروط.", "مهمتان مفتوحتان تطابقان الآن. تبقى المهام كما هي: تبدأ القاعدة مع التغيير التالي.", "اختر ما ينقص أولًا.")]
+    public void Only_if_takes_the_filter_builder_without_me_and_tells_how_many_tasks_match_now(string code, string always, string matches, string missing)
+    {
+        UseLanguage(code);
+        Server.Answer<IRuleService, int>(service => service.CountMatchesAsync(default!, default), 2);
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([new PersonSummary(SARA, "Sara Haddad", string.Empty)], [], [], [], [], []));
+        IRenderedComponent<RulePage> page = ShowRule(82);
+        Assert.Contains(always, page.Find("#rule-conditions").TextContent);
+        page.Find("#rule-conditions").Click();
+        Assert.Equal(matches, page.Find("#rule-matches").TextContent);
+
+        page.Find("#rule-filter-add").Click();
+        page.Find("#rule-filter-add-group").Click();
+        PickAssignee(page);
+        Assert.Empty(page.FindAll("#rule-matches"));
+        page.Find("#rule-filter-0-values-button").Click();
+        Assert.Equal("Sara Haddad", page.Find("#rule-filter-0-values-menu").TextContent.Trim());
+        page.Find("#rule-builder").Submit();
+        Assert.Empty(Saved());
+        Assert.Equal(missing, page.Find("#rule-conditions-refusal").TextContent.Trim());
+
+        page.Find("#rule-filter-0-values-menu input[type=checkbox]").Change(true);
+        page.Find("#rule-filter-g0-remove").Click();
+        page.Find("#rule-subtasks").Change(true);
+        page.Find("#rule-chained").Change(true);
+
+        RuleMatchForm counted = Server.Sent<IRuleService, RuleMatchForm>(service => service.CountMatchesAsync(default!, default))[^1];
+        Assert.Equal((DefaultServerAnswers.LAUNCH, true), (counted.ProjectId, counted.CanRunOnSubtasks));
+        Assert.NotNull(page.Find("#rule-matches"));
+        page.Find("#rule-builder").Submit();
+        RuleForm sent = Assert.Single(Saved());
+        Assert.Equal([$"{SARA}"], Assert.Single(sent.Conditions!.Conditions).Values);
+        Assert.Equal((true, true, 4), (sent.CanRunOnSubtasks, sent.CanBeSetOffByRules, sent.Version));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Moved to a section", "Set the task to Done", "Skipped: The section was removed.", "Private task", "Action 1", "Deleted task", "Its day came")]
+    [InlineData("ar", "نُقلت إلى قسم", "غيّر حالة المهمة إلى «تم»", "تم التخطي: أُزيل القسم.", "مهمة خاصة", "الإجراء 1", "مهمة محذوفة", "حلّ يومها")]
+    public async Task Runs_tell_the_task_what_set_the_rule_off_and_each_action_and_follow_live(string code, string cause, string done, string skipped, string hidden, string numbered, string deleted, string day)
+    {
+        UseLanguage(code);
+        RuleRunView open = new(3, NOW, new RuleRunTask(7, "Draw the poster", DefaultServerAnswers.LAUNCH, false, true), RuleTriggerKind.MovedToSection, new ActorSummary(SARA, "Sara Haddad", ActorKind.Person),
+        [
+            new RuleRunActionView(1, false, new RuleEffect(RuleActionKind.SetStatus, null, WorkStatus.Done), null),
+            new RuleRunActionView(2, true, new RuleEffect(RuleActionKind.MoveToSection, null, null), Refusal.UnknownSection),
+        ]);
+        RuleRunView closed = new(2, NOW, RuleRunTask.PRIVATE, RuleTriggerKind.MovedToSection, null, [new RuleRunActionView(1, false, null, null), new RuleRunActionView(2, true, null, null)]);
+        RuleRunView gone = new(1, NOW, new RuleRunTask(8, null, null, true, true), RuleTriggerKind.DateComing, null, [new RuleRunActionView(1, false, new RuleEffect(RuleActionKind.SetStatus, null, WorkStatus.Done), null)]);
+        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(60, [open, closed]));
+        Navigation.NavigateTo(RUNS_ADDRESS);
+        IRenderedComponent<RulePage> page = ShowRule(CLOSES);
+
+        IElement[] rows = page.FindAll("#rule-runs > li").ToArray();
+        Assert.Equal("/projects/1?task=7", rows[0].QuerySelector(".item-name a")!.GetAttribute("href"));
+        Assert.Equal($"{cause} Sara Haddad", WordsOf(rows[0].QuerySelector(".run-cause")!));
+        Assert.Contains(done, rows[0].QuerySelector(".run-did")!.TextContent);
+        Assert.Equal(skipped, rows[0].QuerySelector(".run-skipped")!.TextContent);
+        Assert.Equal(hidden, rows[1].QuerySelector(".item-name")!.TextContent.Trim());
+        Assert.Contains(numbered, rows[1].QuerySelector(".run-did")!.TextContent);
+        AssertFitsAPhone(page);
+
+        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(3, [open, closed, gone]));
+        page.Find("#more-rule-runs").Click();
+        Assert.Equal([50, 100], Server.Sent<IRuleService, RuleRunsQuery>(service => service.GetRunsAsync(default!, default)).Select(query => query.Take));
+        IElement last = page.Find("#rule-runs > li:last-child");
+        Assert.Equal((deleted, day), (last.QuerySelector(".item-name")!.TextContent.Trim(), WordsOf(last.QuerySelector(".run-cause")!)));
+        Assert.Empty(page.FindAll("#more-rule-runs"));
+
+        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(1, [gone]));
+        await Feed.RaiseAsync(new LiveItem(LiveItemKind.RuleRuns, DefaultServerAnswers.LAUNCH));
+        page.WaitForAssertion(() => Assert.Single(page.FindAll("#rule-runs > li")));
+    }
+
+    [Theory]
+    [InlineData("en", "Runs (3)", "No runs in the last 30 days.", "Another name")]
+    [InlineData("ar", "مرات التشغيل (3)", "لا تشغيل في آخر 30 يومًا.", "اسم آخر")]
+    public void Looking_at_the_runs_keeps_what_was_changed(string code, string tab, string none, string name)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RulePage> page = ShowRule(CLOSES);
+        Navigation.NavigateTo(RUNS_ADDRESS);
+        page.WaitForAssertion(() => Assert.Equal("true", page.Find("#rule-runs-tab").GetAttribute("aria-pressed")));
+        page.Find("#rule-tab").Click();
+        page.Find("#rule-name").Change(name);
+
+        Assert.Equal(tab, page.Find("#rule-runs-tab").TextContent);
+        page.Find("#rule-runs-tab").Click();
+        Assert.Equal(none, page.Find("#no-rule-runs").TextContent);
+        page.Find("#rule-tab").Click();
+
+        Assert.Equal(name, NameIn(page));
+    }
+
+    [Theory]
+    [InlineData("en", "Sara Haddad saved this rule", "Save mine over it", "Drop mine and see theirs")]
+    [InlineData("ar", "حُفظت هذه القاعدة بواسطة Sara Haddad", "حفظ نسختي فوقه", "ترك نسختي وعرض المحفوظ")]
+    public void Saving_over_a_rule_someone_saved_meanwhile_asks_each_time(string code, string saved, string mine, string theirs)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RulePage> page = ShowRule(CLOSES);
+        page.Find("#rule-name").Change("Mine");
+        Refuse(Refusal.RuleSavedMeanwhile);
+        Answer(RULES with { Rules = [CLOSING with { Name = "Theirs", Version = 5 }] });
+
+        page.Find("#rule-builder").Submit();
+        page.WaitForAssertion(() => Assert.Contains(saved, page.Find("#rule-saved-meanwhile").TextContent));
+        Assert.Equal((mine, theirs), (page.Find("#save-mine").TextContent.Trim(), page.Find("#see-theirs").TextContent.Trim()));
+        Answer(RULES with { Rules = [CLOSING with { Name = "Theirs again", Version = 6 }] });
+        page.Find("#save-mine").Click();
+        page.WaitForAssertion(() => Assert.Equal([4, 5], Saved().Select(form => form.Version)));
+        page.WaitForElement("#see-theirs").Click();
+
+        Assert.Equal("Theirs again", NameIn(page));
+        Assert.Empty(page.FindAll("#rule-saved-meanwhile"));
+        page.Find("#rule-name").Change("Mine now");
+        Refuse(Refusal.RuleSavedMeanwhile);
+        page.Find("#rule-builder").Submit();
+        page.WaitForElement("#save-mine");
+        Server.Answer<IRuleService, SavedRule>(service => service.SaveRuleAsync(default!, default), new SavedRule(CLOSES, 7));
+        Answer(RULES with { Rules = [CLOSING with { Name = "Mine now", Version = 7 }] });
+        page.Find("#save-mine").Click();
+        page.WaitForElement("#rule-saved");
+        Assert.Equal(("Mine now", 6), (Saved()[^1].Name, Saved()[^1].Version));
+    }
+
+    [Theory]
+    [InlineData("en", "This rule was deleted, so your changes were not saved.")]
+    [InlineData("ar", "حُذفت هذه القاعدة، لذا لم تُحفظ تغييراتك.")]
+    public void A_rule_deleted_meanwhile_says_so_and_can_be_left(string code, string gone)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RulePage> page = ShowRule(CLOSES);
+        page.Find("#rule-name").Change("Mine");
+        Refuse(Refusal.UnknownRule);
+        Answer(RULES with { Rules = [] });
+
+        page.Find("#rule-builder").Submit();
+
+        page.WaitForAssertion(() => Assert.Contains(gone, page.Find("#rule-gone").TextContent));
+        Assert.Empty(page.FindAll("#rule-builder .form-submit, .toggle[role=switch]"));
+        Navigation.NavigateTo("/projects/1/rules");
+        Assert.EndsWith("/projects/1/rules", Navigation.Uri);
+    }
+
+    [Theory]
+    [InlineData("en", "It leaves subtasks alone, unless they were added to the project themselves.")]
+    [InlineData("ar", "تترك المهام الفرعية، إلا ما أُضيف منها إلى المشروع نفسه.")]
+    public void Whoever_only_reads_sees_the_conditions_the_switches_and_the_runs(string code, string subtasks)
+    {
+        UseLanguage(code);
+        Answer(RULES with { CanChange = false });
+        IRenderedComponent<RulePage> page = ShowRule(CLOSES);
+
+        Assert.Contains("Sara Haddad", page.Find("#rule-conditions").TextContent);
+        Assert.Contains(subtasks, page.Find("#rule-reach").TextContent);
+        page.Find("#rule-runs-tab").Click();
+        Assert.NotNull(page.Find("#no-rule-runs"));
+    }
+
+    private static FilterCondition Is(FilterField field, string value) => new() { Field = field, Operator = FilterOperator.Is, Values = [value] };
+
+    /// <summary>The words of <paramref name="element" /> on one line.</summary>
+    private static string WordsOf(IElement element) => string.Join(' ', element.Descendants<IText>().SelectMany(text => text.Data.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+
+    private static string? NameIn(IRenderedComponent<RulePage> page) => page.Find("#rule-name").GetAttribute("value");
+
+    /// <summary>Makes the first condition one about the assignee, among the fields a project's filter offers, which are without the project itself.</summary>
+    private static void PickAssignee(IRenderedComponent<RulePage> page)
+    {
+        List<FilterField> offered = FilterFields.FieldsOf(FilterOf.Tasks).Where(item => item != FilterField.Project).ToList();
+        page.Find("#rule-filter-0-field").Change($"{offered.IndexOf(FilterField.Assignee)}");
+    }
+
+    private void Answer(ProjectRules rules)
+    {
+        Server.Answer<IRuleService, ProjectRules>(service => service.GetRulesAsync(0, default), rules);
+        Server.Answer<IRuleService, RuleChoices>(service => service.GetRuleChoicesAsync(0, null, default), rules.Choices);
+    }
+
+    private void Refuse(Refusal reason) => Server.Refuse<IRuleService, SavedRule>(service => service.SaveRuleAsync(default!, default), reason);
+
+    private IReadOnlyList<RuleForm> Saved() => Server.Sent<IRuleService, RuleForm>(service => service.SaveRuleAsync(default!, default));
+
+    private IRenderedComponent<ProjectRulesPage> ShowRules() => Render<ProjectRulesPage>(parameters => parameters.Add(page => page.ProjectId, DefaultServerAnswers.LAUNCH));
+
+    private IRenderedComponent<RulePage> ShowRule(long? ruleId) =>
+        Render<RulePage>(parameters => parameters.Add(page => page.ProjectId, DefaultServerAnswers.LAUNCH).Add(page => page.RuleId, ruleId));
+}

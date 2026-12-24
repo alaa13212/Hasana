@@ -40,6 +40,13 @@ internal sealed class RuleCast(ArtTeamCast cast)
 
     public static RuleActionForm Set(WorkStatus status) => new() { Kind = RuleActionKind.SetStatus, Status = status };
 
+    /// <summary>Starts a cast on a server that runs every background worker.</summary>
+    public static async Task<(ArtTeamCast Cast, RuleCast Rules)> StartWithWorkersAsync(PostgresContainer postgres)
+    {
+        ArtTeamCast cast = await ArtTeamCast.StartWithWorkersAsync(postgres);
+        return (cast, new RuleCast(cast));
+    }
+
     /// <summary>The Rules as <paramref name="member" /> calls them.</summary>
     public IRuleService Of(TestWorkspace.Member member) => cast.Workspace.Server.Api<IRuleService>(member.Browser);
 
@@ -48,7 +55,7 @@ internal sealed class RuleCast(ArtTeamCast cast)
         MakeAsync(cast.Mona, new RuleForm { ProjectId = cast.ProjectId, Name = rule.Name, Trigger = rule.Trigger, Actions = [.. actions] });
 
     /// <summary>Has <paramref name="member" /> make <paramref name="form" />.</summary>
-    public Task<long> MakeAsync(TestWorkspace.Member member, RuleForm form) => Of(member).SaveRuleAsync(form, Ct);
+    public async Task<long> MakeAsync(TestWorkspace.Member member, RuleForm form) => (await Of(member).SaveRuleAsync(form, Ct)).Id;
 
     /// <summary>Adds a section to a project, the cast's when null.</summary>
     public async Task<long> AddSectionAsync(string name, long? projectId = null)

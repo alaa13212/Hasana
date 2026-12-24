@@ -1,13 +1,19 @@
 @using Hasana.Application.Rules
+@using Hasana.Application.Search
 @using Hasana.Domain.Rules
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IBrowserElements Elements
+@inject ISearchService Searching
 @inject IStringLocalizer<Strings> Localizer
 
 <DragByHandle Id="rule-steps" Class="rule-steps" OnDropped="DropAsync">
     <RuleStep Id="@TRIGGER_ID" Icon="IconName.Bolt" Order="@Localizer["RuleWhen"]" Sentence="Localizer.Draft(Content.Trigger, Choices)" IsSelected="Selected == Content.Trigger"
               Marks="new FieldIdentifier(Content.Trigger, nameof(RuleTriggerForm.IsComplete))" OnOpened="() => OnOpened.InvokeAsync(Content.Trigger)"/>
+    <div class="rule-link">
+        <RuleStep Id="@CONDITIONS_ID" Icon="IconName.Filter" Order="@Localizer["RuleOnlyIf"]" Sentence="Conditions" IsSelected="Selected == Content"
+                  Marks="new FieldIdentifier(Content, nameof(RuleForm.HasCompleteConditions))" OnOpened="() => OnOpened.InvokeAsync(Content)"/>
+    </div>
     <ol class="rule-chain" data-drop-list>
         @for (int index = 0; index < Content.Actions.Count; index++)
         {
@@ -53,7 +59,11 @@
     /// <summary>The element id of the step that starts the Rule.</summary>
     public const string TRIGGER_ID = "rule-trigger";
 
+    /// <summary>The element id of the step that narrows the tasks the Rule runs on.</summary>
+    public const string CONDITIONS_ID = "rule-conditions";
+
     private RuleActionForm? _openMenu;
+    private SearchNameLookup _names = null!;
 
     /// <summary>The Rule being made or changed, whose actions are added, moved and removed here.</summary>
     [Parameter, EditorRequired]
@@ -63,17 +73,23 @@
     [Parameter, EditorRequired]
     public RuleChoices Choices { get; set; } = RuleChoices.NONE;
 
-    /// <summary>The trigger or action whose choices are open; null for none.</summary>
+    /// <summary>The trigger or action whose choices are open, or <see cref="Content" /> for its conditions; null for none.</summary>
     [Parameter]
     public object? Selected { get; set; }
 
-    /// <summary>Runs with the trigger or action the person presses, a new action included.</summary>
+    /// <summary>Runs with the trigger or action the person presses, a new action included, or <see cref="Content" /> for its conditions.</summary>
     [Parameter]
     public EventCallback<object> OnOpened { get; set; }
 
     /// <summary>Runs once an action is added, moved or removed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
+
+    private RenderFragment Conditions => Content.Conditions is { } conditions ? @<RuleConditionList Group="conditions" Names="_names.Names"/> : @<text>@Localizer["RuleNoConditions"]</text>;
+
+    protected override void OnInitialized() => _names = new SearchNameLookup(Searching);
+
+    protected override Task OnParametersSetAsync() => _names.LoadAsync(Content.Conditions, null);
 
     /// <summary>The element id of the action at <paramref name="place" />, the first at none.</summary>
     public static string ActionId(int place) => $"rule-action-{place}";

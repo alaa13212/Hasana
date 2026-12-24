@@ -1,0 +1,99 @@
+@inherits ActingComponentBase
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Projects
+@using Hasana.Application.Rules
+@using Hasana.Server.Client.Extensions
+@inject IRuleService RuleService
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal"/>
+@if (_runs is { } runs && !IsMissing)
+{
+    @if (runs.Runs.Count == 0)
+    {
+        <EmptyLine Id="no-rule-runs" Text="@Localizer["NoRuleRunsYet"]"/>
+    }
+    else
+    {
+        <p class="section-hint">@Localizer["RuleRunsHint"]</p>
+        <ItemTable TItem="RuleRunView" Id="rule-runs" Label="@Localizer["RuleRuns"]" Class="run-table" Columns="Columns" Items="runs.Runs" ItemKey="run => run.Id" ItemClass="_ => null" EmptyText="@string.Empty">
+            <ItemTemplate Context="run">
+                <div class="item-name">@TaskOf(run.Task)</div>
+                <div class="item-cell run-at"><RelativeTime At="run.At"/></div>
+                <div class="item-cell run-cause">
+                    <span>@Localizer[EnumStringExtensions.KeyOf(run.Trigger) + "Cause"]</span>
+                    @if (run.SetOffBy is { } actor)
+                    {
+                        <span class="text-muted"><ActorName Actor="actor"/></span>
+                    }
+                </div>
+                <div class="item-cell run-did">
+                    @foreach (RuleRunActionView action in run.Actions)
+                    {
+                        <div @key="action.Position" class="run-action">
+                            <Icon Name="@(action.IsSkipped ? IconName.ExclamationMark : IconName.Check)" Class="@(action.IsSkipped ? "size-4 text-warning" : "size-4 text-success")"/>
+                            <span class="run-words">
+                                @if (!action.IsSkipped)
+                                {
+                                    <span class="sr-only">@Localizer["RuleActionDone"]</span>
+                                }
+                                <span>@(action.Effect is { } effect ? Localizer.Sentence(effect, Choices) : Localizer.WithUserText("RuleActionNumber", action.Position))</span>
+                                @if (action.IsSkipped)
+                                {
+                                    <span class="run-skipped">@Localizer.SkippedFor(action.SkippedFor)</span>
+                                }
+                            </span>
+                        </div>
+                    }
+                </div>
+            </ItemTemplate>
+        </ItemTable>
+        @if (runs.Total > runs.Runs.Count)
+        {
+            <ActionButton Id="more-rule-runs" Class="btn-ghost btn-sm self-start" Text="@Localizer["RuleRunsMore"]" OnClick="ShowMoreAsync"/>
+        }
+    }
+}
+else if (!IsMissing)
+{
+    <Loading/>
+}
+
+@code {
+    private RuleRunList? _runs;
+    private int _take = RuleRunsQuery.PAGE_SIZE;
+
+    /// <summary>The project the Rule belongs to.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>The Rule whose runs are listed.</summary>
+    [Parameter, EditorRequired]
+    public long RuleId { get; set; }
+
+    /// <summary>What names the sections the actions used.</summary>
+    [Parameter, EditorRequired]
+    public RuleChoices Choices { get; set; } = RuleChoices.NONE;
+
+    protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.RuleRuns, ProjectId)];
+
+    protected override ReadSource LoadsFor => new(RuleService, RuleId);
+
+    private IReadOnlyList<ItemColumn> Columns => [new(Localizer["RuleRunTask"]), new(Localizer["RuleRunAt"]), new(Localizer["RuleRunCause"]), new(Localizer["RuleRunDid"])];
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _runs = await RuleService.GetRunsAsync(new RuleRunsQuery { RuleId = RuleId, Take = _take }, cancellationToken);
+
+    private RenderFragment TaskOf(RuleRunTask task) => task switch
+    {
+        { IsReadable: false } => @<span class="text-muted">@Localizer["PrivateTask"]</span>,
+        { IsDeleted: true } => @<span class="text-muted">@Localizer["DeletedTask"]</span>,
+        { PageProjectId: { } projectId } => @<a class="link link-hover font-medium" href="@ProjectLink.TaskPathOf(projectId, task.Id)"><UserText Text="@(task.Name!)"/></a>,
+        _ => @<UserText Text="@(task.Name!)"/>,
+    };
+
+    private Task ShowMoreAsync()
+    {
+        _take += RuleRunsQuery.PAGE_SIZE;
+        return ReloadAsync();
+    }
+}

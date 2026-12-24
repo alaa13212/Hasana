@@ -43,7 +43,7 @@ public sealed class RuleScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IBrowserDragging>(_dragging);
         Answer(RULES);
-        Server.Answer<IRuleService, long>(service => service.SaveRuleAsync(default!, default), 83);
+        Server.Answer<IRuleService, SavedRule>(service => service.SaveRuleAsync(default!, default), new SavedRule(83, 1));
         Server.Answer<IRuleService>(service => service.SetOnAsync(default!, default));
         Server.Answer<IRuleService>(service => service.MoveRuleAsync(default!, default));
         Server.Answer<IRuleService>(service => service.DeleteRuleAsync(0, default));
@@ -71,7 +71,7 @@ public sealed class RuleScreenTests : LocalisedContextBase
         IRenderedComponent<ProjectRulesPage> page = ShowRules();
 
         IElement[] rows = page.FindAll("#rules > li").ToArray();
-        Assert.Equal([when, added], rows.Select(row => row.QuerySelector(".rule-when > span:last-child")!.TextContent));
+        Assert.Equal([when, added], rows.Select(row => row.QuerySelector(".rule-starts > p")!.TextContent));
         Assert.Equal([first, second], rows[0].QuerySelectorAll(".rule-does p").Select(line => line.TextContent));
         Assert.Equal(removed, rows[1].QuerySelector(".rule-does")!.TextContent.Trim());
         Assert.Equal([false, true], rows.Select(row => row.ClassList.Contains("is-off")));
@@ -138,9 +138,9 @@ public sealed class RuleScreenTests : LocalisedContextBase
         Assert.False(_dragging.IsDragging);
 
         IRenderedComponent<RulePage> rule = ShowRule(CLOSES);
-        Assert.Equal(3, rule.FindAll(".rule-step").Count);
+        Assert.Equal(4, rule.FindAll(".rule-step").Count);
         Assert.Equal(on, rule.Find($"#rule-state-{CLOSES}").TextContent);
-        Assert.Empty(rule.FindAll("form, button, input"));
+        Assert.Empty(rule.FindAll("form, input, #rule-steps button"));
     }
 
     [Theory]
@@ -255,7 +255,7 @@ public sealed class RuleScreenTests : LocalisedContextBase
     public void A_refused_rule_keeps_what_was_chosen_and_still_asks_before_leaving(string code, string refused)
     {
         UseLanguage(code);
-        Server.Refuse<IRuleService, long>(service => service.SaveRuleAsync(default!, default), Refusal.UnknownSection);
+        Server.Refuse<IRuleService, SavedRule>(service => service.SaveRuleAsync(default!, default), Refusal.UnknownSection);
         IRenderedComponent<RulePage> page = ShowRule(CLOSES);
         page.Find("#rule-name").Change("Another name");
 

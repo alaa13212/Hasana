@@ -1,3 +1,4 @@
+using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Domain.Rules;
@@ -17,6 +18,22 @@ public sealed class RuleForm : ICompositeForm
 
     public RuleTriggerForm Trigger { get; set; } = new();
 
+    /// <summary>The filter a task must pass for the Rule to run; null for none.</summary>
+    public FilterGroup? Conditions { get; set; }
+
+    /// <summary>Whether no condition of a filter that can be run misses what it compares with.</summary>
+    [Complete(Refusal.IncompleteRule)]
+    public bool HasCompleteConditions => Conditions is null || !FilterRules.IsValid(Conditions) || RuleFilter.IsComplete(Conditions);
+
+    /// <summary>Whether the Rule runs on the subtasks of the project's tasks too.</summary>
+    public bool CanRunOnSubtasks { get; set; }
+
+    /// <summary>Whether changes made by other Rules start the Rule too.</summary>
+    public bool CanBeSetOffByRules { get; set; }
+
+    /// <summary>The <see cref="RuleView.Version" /> the answers change; not asked for a new Rule.</summary>
+    public int Version { get; set; }
+
     /// <summary>What the Rule does, in order.</summary>
     [MaxCount(Refusal.TooManyRuleActions, Rule.MAX_ACTIONS)]
     [NotEmpty(Refusal.IncompleteRule)]
@@ -34,10 +51,16 @@ public sealed class RuleForm : ICompositeForm
         RuleId = rule.Id,
         Name = rule.Name,
         Trigger = RuleTriggerForm.From(rule.Trigger),
+        Conditions = rule.Conditions?.Copy(),
+        CanRunOnSubtasks = rule.CanRunOnSubtasks,
+        CanBeSetOffByRules = rule.CanBeSetOffByRules,
+        Version = rule.Version,
         Actions = rule.Actions.Select(RuleActionForm.From).ToList(),
     };
 
-    /// <summary>Whether <paramref name="rule" /> has the name, trigger and actions of the form already.</summary>
+    /// <summary>Whether <paramref name="rule" /> does what the form says already, under its name.</summary>
     public bool IsAsSaved(RuleView rule) =>
-        Name.Trim() == rule.Name && Trigger.ToTrigger() == rule.Trigger && Actions.Select(action => action.ToEffect()).SequenceEqual(rule.Actions.Select(effect => (RuleEffect?)effect));
+        Name.Trim() == rule.Name && Trigger.ToTrigger() == rule.Trigger && FilterAddress.Write(Conditions) == FilterAddress.Write(rule.Conditions)
+        && (CanRunOnSubtasks, CanBeSetOffByRules) == (rule.CanRunOnSubtasks, rule.CanBeSetOffByRules)
+        && Actions.Select(action => action.ToEffect()).SequenceEqual(rule.Actions.Select(effect => (RuleEffect?)effect));
 }

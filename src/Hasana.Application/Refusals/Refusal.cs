@@ -1297,4 +1297,10 @@ public enum Refusal
 
     /// <summary>The person keeps as many My Tasks sections as a person may.</summary>
     TooManyMyTaskSections,
+
+    /// <summary>Someone saved the Rule after the caller opened it.</summary>
+    RuleSavedMeanwhile,
+
+    /// <summary>The date that started the Rule was moved, cleared or paused while the Rule ran, or its task was completed.</summary>
+    RuleDateMoved,
 }

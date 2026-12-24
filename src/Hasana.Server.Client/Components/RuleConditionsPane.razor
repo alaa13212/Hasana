@@ -1,0 +1,66 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Filtering
+@using Hasana.Application.Rules
+@inject ITaskFilterService Filters
+@inject IStringLocalizer<Strings> Localizer
+
+<SidePane Id="rule-pane" IsSheet="true" Label="@Localizer["RuleOnlyIf"]" CloseId="close-rule-pane" CloseText="@Localizer["Close"]" OnClose="OnClose">
+    <Bar>
+        <h2 class="font-semibold">@Localizer["RuleOnlyIf"]</h2>
+    </Bar>
+    <ChildContent>
+        <div class="task-pane-body flex flex-1 flex-col gap-4 overflow-y-auto p-5">
+            <p class="section-hint">@Localizer["RuleConditionsHint"]</p>
+            <RefusalAlert Refusal="Refusal"/>
+            @if (_choices is { } choices)
+            {
+                <FilterGroupEditor Id="rule-filter" Group="_group" Setup="new FilterEditorSetup(choices, IsInProject: true, HasReader: false)" OnChanged="TellAsync"/>
+                <RuleMatchCount Content="Content"/>
+            }
+            else if (!IsMissing)
+            {
+                <Loading/>
+            }
+        </div>
+    </ChildContent>
+</SidePane>
+
+@code {
+    private FilterChoices? _choices;
+    private FilterGroup _group = new();
+
+    /// <summary>The Rule whose conditions the pane changes.</summary>
+    [Parameter, EditorRequired]
+    public RuleForm Content { get; set; } = null!;
+
+    /// <summary>Closes the pane.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Runs once a condition is added, changed or taken out.</summary>
+    [Parameter]
+    public EventCallback OnEdited { get; set; }
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    protected override ReadSource LoadsFor => new(Content);
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (Content.Conditions is { } conditions)
+            _group = conditions;
+
+        return base.OnParametersSetAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _choices = await Filters.GetChoicesAsync(Content.ProjectId, cancellationToken);
+
+    /// <summary>Hands the conditions to the Rule, takes away what they were refused for and tells the page of the change.</summary>
+    private Task TellAsync()
+    {
+        Content.Conditions = _group.IsEmpty ? null : _group;
+        EditContext.NotifyFieldChanged(new FieldIdentifier(Content, nameof(RuleForm.HasCompleteConditions)));
+        return OnEdited.InvokeAsync();
+    }
+}

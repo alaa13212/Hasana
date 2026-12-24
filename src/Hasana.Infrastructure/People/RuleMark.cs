@@ -1,6 +1,6 @@
-using Hasana.Domain.People;
+using Hasana.Application.Rules;
 
 namespace Hasana.Infrastructure.People;
 
-/// <summary>The Rule that makes a change, and who made the change that started it.</summary>
-internal sealed record RuleMark(long RuleId, Maker SetOffBy);
+/// <summary>The Rule that makes a change, and what set it off.</summary>
+internal sealed record RuleMark(long RuleId, RuleCause Cause);

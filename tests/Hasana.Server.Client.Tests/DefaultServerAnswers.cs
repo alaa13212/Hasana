@@ -29,6 +29,7 @@ using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
+using Hasana.Application.Rules;
 using Hasana.Application.Mentions;
 using Hasana.Application.Search;
 using Hasana.Application.Sections;
@@ -494,6 +495,8 @@ internal static class DefaultServerAnswers
 
     private static void ConfigureTasksAndCollaboration(FakeRemoteServer server)
     {
+        server.Answer<IRuleService, int>(service => service.CountMatchesAsync(default!, default), 0);
+        server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(0, []));
         server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], []));
         server.Answer<ITaskFilterService, FilterGroup?, FilterGroup?>(service => service.MarkUnavailableAsync(default, default, default), filter => filter);
         server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default), new PageDefault(null, true));

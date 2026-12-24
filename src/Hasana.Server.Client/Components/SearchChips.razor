@@ -1,11 +1,7 @@
 @using Hasana.Domain.Calendar
-@using System.Globalization
 @using Hasana.Application.Filtering
 @using Hasana.Application.Search
 @using Hasana.Domain.Extensions
-@using Hasana.Domain.Projects
-@using Hasana.Domain.Reviews
-@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -32,19 +28,9 @@
         @for (int index = 0; index < filter.Conditions.Count; index++)
         {
             int at = index;
-            ChipText chip = TextOf(filter.Conditions[at]);
+            ConditionWords chip = Localizer.WordsOf(filter.Conditions[at], new ConditionNaming(NameOf, Calendar));
             <SearchChip Class="badge-neutral badge-soft" RemoveLabel="@Localizer["SearchChipRemove", PlainOf(chip).Isolated()]" OnRemove="() => OnRemoveCondition.InvokeAsync(at)">
-                <span class="search-chip-filter">
-                    @if (chip.IsFieldTyped)
-                    {
-                        <UserText Text="@chip.Field"/>
-                    }
-                    else
-                    {
-                        @chip.Field
-                    }
-                    @chip.Words<UserTextList Texts="chip.Values"/>
-                </span>
+                <span class="search-chip-filter"><ConditionText Words="chip"/></span>
             </SearchChip>
         }
     }
@@ -58,8 +44,6 @@
 }
 
 @code {
-    private const string UNKNOWN_NAME = "\u2026";
-
     /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
@@ -93,77 +77,14 @@
 
     private static bool IsFlat(FilterGroup filter) => filter.Groups.Count == 0 && (!filter.IsAny || filter.Conditions.Count < 2);
 
-    /// <summary>What the chip of <paramref name="condition" /> says.</summary>
-    private ChipText TextOf(FilterCondition condition)
-    {
-        ChipText field = condition.Field == FilterField.CustomField ? new ChipText(condition.CustomName ?? string.Empty, true) : new ChipText(Localizer.Name(condition.Field));
-        TypedValue? typed = TypedConditions.ValueOf(condition);
-        bool isFlag = FilterFields.KindOf(condition) == FilterFieldKind.Flag;
-        if (isFlag && typed is not null)
-            return new ChipText(Localizer.Words(typed));
-
-        if (isFlag && !condition.IsNo)
-            return field;
-
-        if (typed is { Words: SearchValue })
-            return field.Then($": {Localizer.Words(typed)}");
-
-        if (FilterFields.IsUnary(condition.Operator))
-            return field.Then($" {Localizer.Name(condition.Operator)}");
-
-        ChipText start = field.Then(condition.Operator is FilterOperator.Is or FilterOperator.Contains ? ": " : $" {Localizer.Name(condition.Operator)} ");
-        if (condition.Date is { } date)
-            return start.Then(DateText(date, typed?.Text));
-
-        return FilterFields.ShapeOf(condition).ValueType switch
-        {
-            FilterValueType.Status => start.Then(Enums<WorkStatus>(condition)),
-            FilterValueType.ReviewState => start.Then(Enums<ReviewState>(condition)),
-            FilterValueType.DueVersusRequested => start.Then(Enums<DueVersusRequested>(condition)),
-            FilterValueType.ProjectKind => start.Then(Enums<ProjectKind>(condition)),
-            FilterValueType.StatusUpdateValue => start.Then(Enums<StatusUpdateValue>(condition)),
-            FilterValueType.Person or FilterValueType.Team or FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag or FilterValueType.Task => start with { Values = condition.Values.Select(value => NamedValue(condition, value)).ToList() },
-            FilterValueType.Flag => start.Then(Localizer[condition.IsNo ? "FilterNo" : "FilterYes"]),
-            _ => start with { Values = condition.Values },
-        };
-    }
-
     /// <summary>What <paramref name="chip" /> says as plain text.</summary>
-    private string PlainOf(ChipText chip) => $"{(chip.IsFieldTyped ? chip.Field.Isolated() : chip.Field)}{chip.Words}{Localizer.ListOf(chip.Values)}";
-
-    private string DateText(FilterDate date, string? typed) => date.Kind switch
-    {
-        RelativeDay.DaysAgo or RelativeDay.DaysAhead => $"{Localizer.Name(date.Kind)} {typed ?? date.Count.ToString(CultureInfo.InvariantCulture)}",
-        RelativeDay.On => date.On is { } day ? Localizer.ShortDate(day, Calendar) : string.Empty,
-        _ => Localizer.Name(date.Kind),
-    };
-
-    private string Enums<T>(FilterCondition condition) where T : struct, Enum => Localizer.ListOfWords(condition.Named<T>().Select(value => Localizer.Name(value)));
-
-    private string NamedValue(FilterCondition condition, string value)
-    {
-        FilterValueType type = FilterFields.ShapeOf(condition).ValueType;
-        if (value == FilterValues.ME)
-            return Localizer.Me(type);
-
-        return long.TryParse(value, out long id) ? NameOf(type, id) : value;
-    }
+    private string PlainOf(ConditionWords chip) => $"{(chip.IsFieldTyped ? chip.Field.Isolated() : chip.Field)}{chip.Words}{Localizer.ListOf(chip.Values)}";
 
     private string NameOf(FilterValueType type, long id)
     {
         if (Names is null)
-            return UNKNOWN_NAME;
+            return ConditionNaming.NAME_NOT_READ_YET;
 
         return Names.NameOf(type, id) ?? Localizer[type == FilterValueType.Project ? "SearchPrivate" : "FilterUnavailable"];
-    }
-
-    /// <summary>What a chip says: a field, whose name a person may have typed, then words of the interface, then the values people named.</summary>
-    private sealed record ChipText(string Field, bool IsFieldTyped = false)
-    {
-        public string Words { get; private init; } = string.Empty;
-
-        public IReadOnlyList<string> Values { get; init; } = [];
-
-        public ChipText Then(string words) => this with { Words = Words + words };
     }
 }

@@ -66,6 +66,12 @@ public static class ProjectLink
     /// <summary>The segment of the path of a project's Rules page, which the page of a Rule extends with its id.</summary>
     public const string RULES_SEGMENT = "rules";
 
+    /// <summary>The query name that picks the tab of a Rule's page.</summary>
+    public const string TAB_QUERY = "tab";
+
+    /// <summary>The value of <see cref="TAB_QUERY" /> that shows what the Rule did; the Rule itself has none.</summary>
+    public const string RUNS_TAB = "runs";
+
     /// <summary>The path of a project's page.</summary>
     public static string PathOf(long projectId) => $"{ROOT}/{projectId}";
 
@@ -92,6 +98,9 @@ public static class ProjectLink
 
     /// <summary>The path of the page of a project's Rule.</summary>
     public static string RulePathOf(long projectId, long ruleId) => $"{RulesPathOf(projectId)}/{ruleId}";
+
+    /// <summary>The path of the page of a project's Rule showing what it did.</summary>
+    public static string RuleRunsPathOf(long projectId, long ruleId) => $"{RulePathOf(projectId, ruleId)}?{TAB_QUERY}={RUNS_TAB}";
 
     /// <summary>The path of a project's page with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string TaskPathOf(long projectId, long taskId) => $"{PathOf(projectId)}?{TASK_QUERY}={taskId}";

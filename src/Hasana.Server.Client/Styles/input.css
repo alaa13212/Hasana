@@ -2198,7 +2198,7 @@
         max-inline-size: none;
     }
 
-    /* A project's Rules: the name with its handle in the page's margin, when, then, the switch and the menu. */
+    /* A project's Rules: the name with its handle in the page's margin, when, then, its last run, the switch and the menu. */
     .rules-page {
         display: flex;
         flex-direction: column;
@@ -2206,8 +2206,8 @@
         max-inline-size: 72rem;
     }
 
-    .rule-table { --item-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 5fr) 5rem; }
-    .rule-table.has-tools { --item-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 5fr) 5rem 2.75rem; }
+    .rule-table { --item-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 5fr) 9.5rem 5rem; }
+    .rule-table.has-tools { --item-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 5fr) 9.5rem 5rem 2.75rem; }
 
     .rule-table .row-linked .drag-handle {
         position: absolute;
@@ -2231,11 +2231,35 @@
         color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
     }
 
-    .rule-does {
+    .rule-starts,
+    .rule-does,
+    .rule-conditions {
         display: flex;
         flex-direction: column;
         gap: 0.25rem;
         min-inline-size: 0;
+    }
+
+    .rule-only-if {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .rule-joiner {
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.8125rem;
+    }
+
+    .rule-condition.is-group > .rule-conditions {
+        padding-inline-start: 0.65rem;
+        border-inline-start: 2px solid var(--color-base-300);
+    }
+
+    .rule-table .rule-ran {
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 0.25rem;
     }
 
     /* A narrow list stacks each Rule: its name, switch and menu on one line, then when, then. */
@@ -2266,13 +2290,19 @@
             padding: 0;
         }
 
-        .rule-table.item-table.item-table .list-row > :is(.rule-when, .rule-then) {
+        .rule-table.item-table.item-table .list-row > :is(.rule-when, .rule-then, .rule-ran) {
             grid-column: 1 / -1;
             align-items: baseline;
         }
 
         .rule-table.item-table.item-table .list-row > .rule-when { grid-row: 2; }
         .rule-table.item-table.item-table .list-row > .rule-then { grid-row: 3; }
+
+        .rule-table.item-table.item-table .list-row > .rule-ran {
+            grid-row: 4;
+            flex-flow: row wrap;
+            justify-content: flex-start;
+        }
 
         .rule-table :is(.rule-when, .rule-then) > .cell-words {
             flex: none;
@@ -2350,6 +2380,86 @@
     .rule-step-order {
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
         font-size: 0.8125rem;
+    }
+
+    .rule-reach {
+        max-inline-size: 36rem;
+    }
+
+    /* What a Rule did: the task, when, what set it off and each action, ticked or marked as skipped. */
+    .run-table { --item-columns: minmax(0, 4fr) 8rem minmax(0, 4fr) minmax(0, 6fr); --item-indent: 0rem; }
+
+    .run-table :is(.item-name, .item-cell) {
+        padding-block: 0.6rem;
+        overflow-wrap: anywhere;
+    }
+
+    .run-table .item-name > a {
+        white-space: normal;
+    }
+
+    .run-table :is(.run-cause, .run-did) {
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 0.25rem;
+    }
+
+    @container item-table (width < 38rem) {
+        .run-table.item-table.item-table .list-row > :is(.run-cause, .run-did) {
+            flex: 1 0 100%;
+        }
+
+        .run-table.item-table.item-table .list-row > .run-cause {
+            flex-flow: row wrap;
+            justify-content: flex-start;
+        }
+    }
+
+    .run-action {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.4rem;
+    }
+
+    .run-action > svg {
+        flex: none;
+        margin-block-start: 0.2rem;
+    }
+
+    .run-words {
+        display: flex;
+        flex-direction: column;
+        min-inline-size: 0;
+    }
+
+    .run-skipped {
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.8125rem;
+    }
+
+    /* The ready Rules a project without any is offered. */
+    .rule-examples {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+        gap: 0.75rem;
+        margin-block-start: 0.75rem;
+    }
+
+    .rule-example {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+        block-size: 100%;
+        padding: 0.9rem 1rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        overflow-wrap: anywhere;
+    }
+
+    .rule-example:hover {
+        border-color: var(--color-primary);
+        background: color-mix(in oklab, var(--color-base-content) 3%, transparent);
     }
 
     .rule-choices {

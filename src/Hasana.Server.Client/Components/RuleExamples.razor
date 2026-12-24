@@ -1,0 +1,39 @@
+@using Hasana.Application.Rules
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<section aria-labelledby="rule-examples-title">
+    <h2 id="rule-examples-title" class="section-title">@Localizer["RuleExamples"]</h2>
+    <p class="section-hint">@Localizer["RuleExamplesHint"]</p>
+    <ul id="rule-examples" class="rule-examples">
+        @foreach (RuleExample example in Enum.GetValues<RuleExample>())
+        {
+            RuleForm rule = RuleExampleForms.Of(example, new RulePlace(ProjectId, Choices.Sections));
+
+            <li>
+                <a id="@($"rule-example-{example}")" class="rule-example" href="@RulePage.ExamplePathOf(ProjectId, example)">
+                    <span class="font-medium">@Localizer.Name(example)</span>
+                    <span><span class="rule-joiner">@Localizer["RuleWhen"]</span> @Localizer.Draft(rule.Trigger, Choices)</span>
+                    @if (rule.Conditions is { } conditions)
+                    {
+                        <span class="rule-only-if"><span class="rule-joiner">@Localizer["RuleOnlyIf"]</span> <RuleConditionList Group="conditions"/></span>
+                    }
+                    @foreach (RuleActionForm action in rule.Actions)
+                    {
+                        <span><span class="rule-joiner">@Localizer["RuleThen"]</span> @Localizer.Draft(action, Choices)</span>
+                    }
+                </a>
+            </li>
+        }
+    </ul>
+</section>
+
+@code {
+    /// <summary>The project whose first Rule an example becomes.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>What names the sections the examples use.</summary>
+    [Parameter, EditorRequired]
+    public RuleChoices Choices { get; set; } = RuleChoices.NONE;
+}

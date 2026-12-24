@@ -1,9 +1,13 @@
 @using Hasana.Application.Rules
+@using Hasana.Application.Search
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="rule-steps" class="rule-steps">
     <RuleStep Id="@RuleSteps.TRIGGER_ID" Icon="IconName.Bolt" Order="@Localizer["RuleWhen"]" Sentence="Localizer.Sentence(Rule.Trigger, Choices)"/>
+    <div class="rule-link">
+        <RuleStep Id="@RuleSteps.CONDITIONS_ID" Icon="IconName.Filter" Order="@Localizer["RuleOnlyIf"]" Sentence="Conditions"/>
+    </div>
     <ol class="rule-chain">
         @for (int index = 0; index < Rule.Actions.Count; index++)
         {
@@ -14,6 +18,10 @@
         }
     </ol>
 </div>
+<p id="rule-reach" class="text-muted text-sm">
+    @Localizer[Rule.CanRunOnSubtasks ? "RuleRunsOnSubtasks" : "RuleSkipsSubtasks"]
+    @Localizer[Rule.CanBeSetOffByRules ? "RuleSetOffByRules" : "RuleNotSetOffByRules"]
+</p>
 
 @code {
     /// <summary>The Rule whose steps are only read.</summary>
@@ -23,4 +31,10 @@
     /// <summary>What names the things the steps use.</summary>
     [Parameter, EditorRequired]
     public RuleChoices Choices { get; set; } = RuleChoices.NONE;
+
+    /// <summary>What the conditions name, as far as the reader may see it.</summary>
+    [Parameter, EditorRequired]
+    public SearchNames Names { get; set; } = null!;
+
+    private RenderFragment Conditions => Rule.Conditions is { } conditions ? @<RuleConditionList Group="conditions" Names="Names"/> : @<text>@Localizer["RuleNoConditions"]</text>;
 }

@@ -46,6 +46,14 @@ public sealed class FilterCondition
     /// <summary>The values as names of <typeparamref name="T" />.</summary>
     public List<T> Named<T>() where T : struct, Enum => Values.Select(Enum.Parse<T>).ToList();
 
+    /// <summary>A condition like this one that can be changed on its own.</summary>
+    public FilterCondition Copy()
+    {
+        FilterCondition copy = (FilterCondition)MemberwiseClone();
+        copy.Values = [.. Values];
+        return copy;
+    }
+
     /// <summary>This condition compared by <paramref name="filterOperator" /> instead.</summary>
     public FilterCondition With(FilterOperator filterOperator)
     {

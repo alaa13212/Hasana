@@ -1,15 +1,14 @@
 using Hasana.Application.Jobs;
 using Hasana.Application.Rules;
-using Hasana.Domain.People;
 using Hasana.Domain.Rules;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Rules;
 
-internal sealed class RuleRuns(HasanaDbContext db, IJobQueue jobs) : IRuleRuns
+internal sealed class RuleQueue(HasanaDbContext db, IJobQueue jobs) : IRuleQueue
 {
-    public async Task QueueAsync(IReadOnlyCollection<RuleStart> starts, Maker setOffBy, CancellationToken cancellationToken)
+    public async Task AddAsync(IReadOnlyCollection<RuleStart> starts, RuleCause cause, CancellationToken cancellationToken)
     {
         if (starts.Count == 0)
             return;
@@ -24,7 +23,7 @@ internal sealed class RuleRuns(HasanaDbContext db, IJobQueue jobs) : IRuleRuns
             RuleDateRun[] dateRuns = task.Select(start => start.DateRun).OfType<RuleDateRun>().ToArray();
             RuleProgress progress = new() { Id = Guid.NewGuid() };
             db.RuleProgress.Add(progress);
-            await jobs.EnqueueAsync(new RunRules(task.Key, ruleIds, setOffBy, progress.Id) { DateRuns = dateRuns }, cancellationToken);
+            await jobs.EnqueueAsync(new RunRules(task.Key, ruleIds, cause with { Id = cause.Id ?? progress.Id }, progress.Id) { DateRuns = dateRuns }, cancellationToken);
         }
     }
 }

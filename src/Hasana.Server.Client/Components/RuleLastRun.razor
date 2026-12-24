@@ -1,0 +1,28 @@
+@using Hasana.Application.Rules
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Recent is { } recent)
+{
+    <span>@Localizer.WithUserText("RuleLastRan", LastRan(recent))</span>
+    @if (recent.HasLastSkipped)
+    {
+        <span id="@($"rule-skipped-{RuleId}")" class="badge badge-soft badge-warning badge-sm">@Localizer["RuleSkippedAction"]</span>
+    }
+}
+else
+{
+    <span class="text-muted text-sm">@Localizer["NoRuleRuns"]</span>
+}
+
+@code {
+    /// <summary>The Rule the words are about.</summary>
+    [Parameter, EditorRequired]
+    public long RuleId { get; set; }
+
+    /// <summary>What the Rule did lately; null when it did not run in the days its runs are kept.</summary>
+    [Parameter]
+    public RecentRuns? Recent { get; set; }
+
+    private static RenderFragment LastRan(RecentRuns recent) => @<RelativeTime At="recent.LastAt"/>;
+}
