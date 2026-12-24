@@ -15,6 +15,9 @@ namespace Hasana.Infrastructure.Reports;
 internal sealed class ReportService(HasanaDbContext db, ICurrentSession session, IProjectAccess projects, ICycleTimeReader cycleTimes, IWorkingCalendarService calendars, TimeProvider clock)
     : IReportService
 {
+    /// <summary>How many asks are read at once.</summary>
+    private const int ASKS_PER_PAGE = 1000;
+
     public async Task<MyReport> GetMineAsync(ReportPeriodQuery query, CancellationToken cancellationToken)
     {
         ReportWindow window = await ReadWindowAsync(query, cancellationToken);
@@ -29,7 +32,7 @@ internal sealed class ReportService(HasanaDbContext db, ICurrentSession session,
         await projects.RequireReadAsync(projectId, cancellationToken);
         IQueryable<long> taskIds = db.TaskIdsReadThrough(projectId);
         ILookup<bool, AskTimes> asks = await ReadAsksAsync(db.RoundAsks.Where(ask => taskIds.Contains(ask.TaskId)), window, cancellationToken);
-        CountedWork completed = await cycleTimes.ReadAsync(new CompletedWork(projectId, window.StartBefore, window.End), window.Calendar, cancellationToken);
+        CycleTimeReading completed = await cycleTimes.ReadAsync(new CompletedWork(projectId, window.StartBefore, window.End), window.Calendar, cancellationToken);
         ILookup<bool, CycleTime> tasks = completed.Times.ToLookup(task => window.Holds(task.CompletedAt));
         return new ProjectReport(window.Dates, CycleFigures.From(tasks[true].ToList()), CycleFigures.From(tasks[false].ToList()),
             ReviewFigures.From(asks[true].ToList(), window.Moment), ReviewFigures.From(asks[false].ToList(), window.MomentBefore))
@@ -52,9 +55,17 @@ internal sealed class ReportService(HasanaDbContext db, ICurrentSession session,
     {
         DateTimeOffset startBefore = window.StartBefore;
         DateTimeOffset end = window.End;
-        List<AskTimes> times = await asks.Where(ask => !ask.IsFromImport && ask.Task.DeletedAt == null && ask.AskedAt >= startBefore && ask.AskedAt < end)
-            .Select(AskTimes.FROM_ASK)
-            .ToListAsync(cancellationToken);
-        return times.ToLookup(ask => window.Holds(ask.AskedAt));
+        IQueryable<RoundAsk> counted = asks.Where(ask => !ask.IsFromImport && ask.Task.DeletedAt == null && ask.AskedAt >= startBefore && ask.AskedAt < end);
+        List<AskTimes> times = new();
+        for (long after = 0; ;)
+        {
+            long last = after;
+            List<AskTimes> page = await counted.Where(ask => ask.Id > last).OrderBy(ask => ask.Id).Select(AskTimes.FROM_ASK).Take(ASKS_PER_PAGE).ToListAsync(cancellationToken);
+            times.AddRange(page);
+            if (page.Count < ASKS_PER_PAGE)
+                return times.ToLookup(ask => window.Holds(ask.AskedAt));
+
+            after = page[^1].Id;
+        }
     }
 }

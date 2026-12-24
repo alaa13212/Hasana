@@ -35,10 +35,10 @@ public sealed record TaskCourse(CompletedTask Task, IReadOnlyList<TaskStep> Step
             if (!stretch.Standing.IsCounted)
                 continue;
 
-            DateTimeOffset from = Later(stretch.From, start);
+            DateTimeOffset from = stretch.From.OrLater(start);
             whole += calendar.TimeOnWorkingDays(from, stretch.To);
             foreach (PausedTime pause in Pauses)
-                review += calendar.TimeOnWorkingDays(Later(from, pause.From), pause.To is { } resumed && resumed < stretch.To ? resumed : stretch.To);
+                review += calendar.TimeOnWorkingDays(from.OrLater(pause.From), pause.To is { } resumed && resumed < stretch.To ? resumed : stretch.To);
         }
 
         return new CycleTime(Task.CompletedAt, whole - review, review, intake);
@@ -56,13 +56,13 @@ public sealed record TaskCourse(CompletedTask Task, IReadOnlyList<TaskStep> Step
         DateTimeOffset from = Task.CreatedAt;
         foreach (TaskStep step in Steps.TakeWhile(step => step.At <= Task.CompletedAt))
         {
-            DateTimeOffset to = Later(from, step.At);
+            DateTimeOffset to = from.OrLater(step.At);
             stretches.Add(new TaskStretch(from, to, standing));
             standing = standing.After(step);
             from = to;
         }
 
-        stretches.Add(new TaskStretch(from, Later(from, Task.CompletedAt), standing));
+        stretches.Add(new TaskStretch(from, from.OrLater(Task.CompletedAt), standing));
         return stretches;
     }
 
@@ -94,6 +94,4 @@ public sealed record TaskCourse(CompletedTask Task, IReadOnlyList<TaskStep> Step
 
         return Task.StartDate;
     }
-
-    private static DateTimeOffset Later(DateTimeOffset one, DateTimeOffset other) => one > other ? one : other;
 }

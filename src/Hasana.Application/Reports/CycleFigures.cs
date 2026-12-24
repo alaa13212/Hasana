@@ -1,3 +1,4 @@
+using Hasana.Application.Extensions;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Reports;
 
@@ -43,13 +44,11 @@ public sealed record CycleFigures
         return new CycleFigures
         {
             Completed = tasks.Count,
-            Typical = TimeOf(hours.Median()),
-            SlowestTenth = hours.Length < LEAST_FOR_SLOWEST_TENTH ? null : TimeOf(hours.Quantile(SLOWEST_TENTH)),
+            Typical = hours.Median().HoursToTime(),
+            SlowestTenth = hours.Length < LEAST_FOR_SLOWEST_TENTH ? null : hours.Quantile(SLOWEST_TENTH).HoursToTime(),
             Longest = tasks.Count == 0 ? null : tasks.Max(task => task.Whole),
             ReviewShare = all > 0 ? tasks.Sum(task => task.ReviewWait.TotalHours) / all : null,
-            TypicalIntakeWait = TimeOf(tasks.Where(task => task.IntakeWait > TimeSpan.Zero).Select(task => task.IntakeWait.TotalHours).Median()),
+            TypicalIntakeWait = tasks.Where(task => task.IntakeWait > TimeSpan.Zero).Select(task => task.IntakeWait.TotalHours).Median().HoursToTime(),
         };
     }
-
-    private static TimeSpan? TimeOf(double? hours) => hours is { } known ? TimeSpan.FromHours(known) : null;
 }

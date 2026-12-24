@@ -20,20 +20,19 @@ public sealed record ReportDates(DateOnly From, DateOnly To)
     /// <summary>The weeks these days fall in, cut to them, or the months when they are more than <see cref="MOST_DAYS_BY_WEEK" />, first to last.</summary>
     public IReadOnlyList<ReportDates> Split(WorkingCalendar calendar)
     {
-        DayOfWeek firstOfWeek = calendar.StartOfWeek(calendar.Today).DayOfWeek;
         List<ReportDates> parts = new();
         for (DateOnly day = From; ; day = parts[^1].To.AddDays(1))
         {
-            int rest = Days > MOST_DAYS_BY_WEEK
-                ? DateTime.DaysInMonth(day.Year, day.Month) - day.Day
-                : WorkingCalendar.DAYS_IN_WEEK - 1 - ((int)day.DayOfWeek - (int)firstOfWeek + WorkingCalendar.DAYS_IN_WEEK) % WorkingCalendar.DAYS_IN_WEEK;
-            if (rest >= To.DayNumber - day.DayNumber)
+            DateOnly last = Days > MOST_DAYS_BY_WEEK
+                ? new DateOnly(day.Year, day.Month, DateTime.DaysInMonth(day.Year, day.Month))
+                : WorkingCalendar.EndOfWeek(calendar.StartOfWeek(day));
+            if (last >= To)
             {
                 parts.Add(new ReportDates(day, To));
                 return parts;
             }
 
-            parts.Add(new ReportDates(day, day.AddDays(rest)));
+            parts.Add(new ReportDates(day, last));
         }
     }
 

@@ -1,5 +1,5 @@
+@inherits ReportChartBase
 @using Hasana.Application.Reports
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Reports
@@ -15,7 +15,7 @@
         }
     </Legend>
     <Behind>
-        <svg class="chart-trend" viewBox="@($"0 0 {2 * Points.Count} {ChartScale.WHOLE}")" preserveAspectRatio="none" aria-hidden="true">
+        <svg class="chart-trend" viewBox="@($"0 0 {COLUMN_WIDTH * Points.Count} {ChartScale.WHOLE}")" preserveAspectRatio="none" aria-hidden="true">
             @foreach (string line in Lines())
             {
                 <polyline @key="line" points="@line" vector-effect="non-scaling-stroke"/>
@@ -32,41 +32,37 @@
 
 @code {
     private const double LEAST_STEP_IN_DAYS = 0.5;
+    private const double LEAST_STEP_IN_HOURS = 1;
+
+    /// <summary>How wide each week or month is in the units the lines are drawn in.</summary>
+    private const int COLUMN_WIDTH = 2;
+
+    private const int COLUMN_MIDDLE = COLUMN_WIDTH / 2;
     private const string NO_FIGURE = "–";
-
-    /// <summary>The weeks or months shown, first to last.</summary>
-    [Parameter, EditorRequired]
-    public IReadOnlyList<ReportPoint> Points { get; set; } = [];
-
-    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
-    [CascadingParameter]
-    private WorkingCalendar? Calendar { get; set; }
 
     private TimeSpan Longest => Points.Max(point => point.Tasks.Typical) ?? TimeSpan.Zero;
 
     /// <summary>Whether times are marked in days; in hours when every one is shorter than a day.</summary>
     private bool IsInDays => Longest == TimeSpan.Zero || Longest >= TimeSpan.FromDays(1);
 
-    private ChartScale Scale => ChartScale.UpTo(AmountOf(Longest), IsInDays ? LEAST_STEP_IN_DAYS : 1);
+    private ChartScale Scale => ChartScale.UpTo(AmountOf(Longest), IsInDays ? LEAST_STEP_IN_DAYS : LEAST_STEP_IN_HOURS);
 
     private IReadOnlyList<ChartColumn> Columns => ChartColumn.ListOf(Points, FactsOf);
 
     private IReadOnlyList<IReadOnlyList<string>> Rows => Points.Select(point => (IReadOnlyList<string>)
     [
-        DatesText(point), ((double)point.Tasks.Completed).ToCountText(), TimeText(point.Tasks.Typical), TimeText(point.Tasks.SlowestTenth),
+        Localizer.ShortDates(point.Dates, Calendar), ((double)point.Tasks.Completed).ToCountText(), TimeText(point.Tasks.Typical), TimeText(point.Tasks.SlowestTenth),
     ]).ToList();
 
     private double AmountOf(TimeSpan time) => IsInDays ? time.TotalDays : time.TotalHours;
 
     private double HeightOf(TimeSpan time) => Scale.PercentOf(AmountOf(time));
 
-    private string DatesText(ReportPoint point) => Localizer.ShortDates(new DateRange(point.Dates.From, point.Dates.To), Calendar);
-
     private string TimeText(TimeSpan? time) => time is { } known ? Localizer.Duration(known.ToShownHours()) : NO_FIGURE;
 
     private IReadOnlyList<string> FactsOf(ReportPoint point)
     {
-        List<string> facts = [DatesText(point), Localizer["ReportFact", Localizer["ReportCompleted"], point.Tasks.Completed]];
+        List<string> facts = [Localizer.ShortDates(point.Dates, Calendar), Localizer["ReportFact", Localizer["ReportCompleted"], point.Tasks.Completed]];
         if (point.Tasks.Typical is { } typical)
             facts.Add(Localizer["ReportFact", Localizer["ReportTypical"], TimeText(typical).Isolated()]);
 
@@ -76,7 +72,7 @@
         return facts;
     }
 
-    /// <summary>The points of each line, broken where nothing was completed, two across for each week or month.</summary>
+    /// <summary>The points of each line, each in the middle of its week or month, broken where nothing was completed.</summary>
     private IEnumerable<string> Lines()
     {
         List<string> line = new();
@@ -84,7 +80,7 @@
         {
             if (Points[index].Tasks.Typical is { } typical)
             {
-                line.Add(FormattableString.Invariant($"{2 * index + 1},{ChartScale.WHOLE - HeightOf(typical):0.##}"));
+                line.Add(FormattableString.Invariant($"{COLUMN_WIDTH * index + COLUMN_MIDDLE},{ChartScale.WHOLE - HeightOf(typical):0.##}"));
                 continue;
             }
 

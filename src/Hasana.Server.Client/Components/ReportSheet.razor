@@ -23,7 +23,7 @@
 <RefusalAlert Refusal="Refusal"/>
 @if (Dates is { } dates)
 {
-    <p id="report-dates" class="text-muted">@Localizer["ReportDates", DatesText(dates).Isolated(), DatesText(dates.Before()).Isolated()]</p>
+    <p id="report-dates" class="text-muted">@Localizer["ReportDates", Localizer.ShortDates(dates, Calendar).Isolated(), Localizer.ShortDates(dates.Before(), Calendar).Isolated()]</p>
     @ChildContent
 }
 else if (Refusal is null)
@@ -60,7 +60,4 @@ else if (Refusal is null)
     private void Open(ReportPeriod period, DateRange dates) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(ReportAddress.Write(period, dates)));
 
     private string PeriodText(ReportPeriod period) => Localizer[$"ReportPeriod{period}"];
-
-    /// <summary><paramref name="dates" /> as days and months, with the year where the day alone is not clear.</summary>
-    private string DatesText(ReportDates dates) => Localizer.ShortDates(new DateRange(dates.From, dates.To), Calendar);
 }

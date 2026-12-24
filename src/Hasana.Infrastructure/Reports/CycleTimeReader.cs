@@ -11,7 +11,7 @@ internal sealed class CycleTimeReader(HasanaDbContext db) : ICycleTimeReader
     /// <summary>How many tasks' histories are held at once.</summary>
     private const int TASKS_PER_PAGE = 500;
 
-    public async Task<CountedWork> ReadAsync(CompletedWork work, WorkingCalendar calendar, CancellationToken cancellationToken)
+    public async Task<CycleTimeReading> ReadAsync(CompletedWork work, WorkingCalendar calendar, CancellationToken cancellationToken)
     {
         List<CycleTime> times = new();
         List<DateTimeOffset> leftOut = new();
@@ -27,7 +27,7 @@ internal sealed class CycleTimeReader(HasanaDbContext db) : ICycleTimeReader
             }
 
             if (page.Count < TASKS_PER_PAGE)
-                return new CountedWork(times, leftOut);
+                return new CycleTimeReading(times, leftOut);
 
             after = page[^1].Id;
         }

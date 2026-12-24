@@ -1,4 +1,7 @@
 using System.Globalization;
+using Hasana.Application.Reports;
+using Hasana.Domain.Calendar;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Localisation;
 using Microsoft.Extensions.Localization;
 
@@ -15,6 +18,10 @@ public static class ReportText
     private const string IN_PHRASE = "InPhrase";
     private const string AMOUNT_FORMAT = "0.#";
     private const string SHARE_FORMAT = "P0";
+
+    /// <summary>The days a Report counts as days and months, with the year where the day alone is not clear; whole while <paramref name="calendar" /> is null, still being read.</summary>
+    public static string ShortDates(this IStringLocalizer<Strings> localizer, ReportDates dates, WorkingCalendar? calendar) =>
+        localizer.ShortDates(new DateRange(dates.From, dates.To), calendar);
 
     /// <summary>The hours of <paramref name="time" /> as a Report shows them: whole, 0 under <see cref="LEAST_EXACT_HOURS" />, and from a day on in tenths of a day.</summary>
     public static double ToShownHours(this TimeSpan time) =>

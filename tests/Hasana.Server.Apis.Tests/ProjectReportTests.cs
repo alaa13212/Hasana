@@ -1,4 +1,5 @@
 using Hasana.Application.Deletion;
+using Hasana.Application.Intake;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reports;
 using Hasana.Application.Reviews;
@@ -132,6 +133,20 @@ public sealed class ProjectReportTests(PostgresContainer postgres) : IAsyncLifet
 
         Assert.Equal(0, (await ReadAsync(OnDay(9))).Tasks.Completed);
         Assert.Equal((1, TimeSpan.FromDays(2)), await CountAndTimeAsync(OnDay(15)));
+    }
+
+    [Fact]
+    public async Task A_Rejected_task_set_to_Done_counts_when_it_was_set_to_Done()
+    {
+        long task = await _cast.Mona.QuickAddOwnAsync(_cast.ProjectId, "Sketch the hero");
+        GoTo(9);
+        await _cast.Mona.AssignTeamAsync(task, _cast.ArtId);
+        await _cast.Workspace.Server.Api<IIntakeService>(_cast.Workspace.Server.CreateSessionBrowser(_cast.Lina.Id)).DeclineAsync(new DeclineForm { TaskId = task, Reason = "Not this season" }, Ct);
+        GoTo(15);
+        await CompleteAsync(task);
+
+        Assert.Equal(0, (await ReadAsync(OnDay(9))).Tasks.Completed);
+        Assert.Equal((1, TimeSpan.FromDays(1)), await CountAndTimeAsync(OnDay(15)));
     }
 
     [Fact]
@@ -313,6 +328,30 @@ public sealed class ProjectReportTests(PostgresContainer postgres) : IAsyncLifet
 
         Assert.Equal((count, 602, count), (tasks.Completed, Math.Round(tasks.Typical!.Value.TotalMinutes), Math.Round(tasks.Longest!.Value.TotalMinutes)));
         Assert.InRange(tasks.SlowestTenth!.Value.TotalMinutes, 1082, 1084);
+    }
+
+    [Fact]
+    public async Task A_project_with_more_reviews_asked_than_are_read_at_once_counts_them_all()
+    {
+        const int count = 2003;
+        long task = await _cast.Mona.QuickAddOwnAsync(_cast.ProjectId, "Sketch the hero");
+        await using (HasanaDbContext db = _cast.Workspace.OpenDatabase())
+        {
+            foreach (int minutes in Enumerable.Range(1, count))
+            {
+                DateTimeOffset answered = HasanaServer.START.AddMinutes(minutes - count);
+                db.RoundAsks.Add(new RoundAsk
+                {
+                    TaskId = task, PersonId = _cast.Sara.Id, AskedAt = HasanaServer.START.AddMinutes(-count), DueDate = Day(20), EndedAt = answered, AnsweredAt = answered, Ending = AskEnding.Answered,
+                });
+            }
+
+            await db.SaveChangesAsync(Ct);
+        }
+
+        ReviewFigures reviews = (await ReadAsync()).Reviews;
+
+        Assert.Equal((count, 1002), (reviews.Asked, Math.Round(reviews.TypicalAnswer!.Value.TotalMinutes)));
     }
 
     private static DateOnly Day(int day) => new(2026, 12, day);

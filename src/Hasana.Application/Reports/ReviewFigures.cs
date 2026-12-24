@@ -1,3 +1,4 @@
+using Hasana.Application.Extensions;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Reviews;
@@ -33,15 +34,16 @@ public sealed record ReviewFigures
     {
         WorkingCalendar calendar = moment.Calendar;
         double[] daysLate = asks.Select(ask => ask.DaysLateAt(calendar.Now, calendar)).Where(days => days > 0).Select(days => (double)days).ToArray();
-        double? answerHours = asks.Where(ask => ask.AnsweredAt is not null)
+        TimeSpan? typicalAnswer = asks.Where(ask => ask.AnsweredAt is not null)
             .Select(ask => calendar.TimeOnWorkingDays(ask.AskedAt, ask.AnsweredAt!.Value).TotalHours)
-            .Median();
+            .Median()
+            .HoursToTime();
         AskTimes[] waiting = asks.Where(ask => ask.IsWaitingAt(moment.WaitingAt)).ToArray();
         return new ReviewFigures
         {
             Asked = asks.Count,
             Late = daysLate.Length,
-            TypicalAnswer = answerHours is { } hours ? TimeSpan.FromHours(hours) : null,
+            TypicalAnswer = typicalAnswer,
             TypicalDaysLate = daysLate.Median(),
             Waiting = waiting.Length,
             WaitingLate = waiting.Count(ask => ask.DaysLateAt(moment.WaitingAt, calendar) > 0),

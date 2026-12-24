@@ -781,7 +781,7 @@ One asking of a Review round or a round of a Decision request: who was asked (a 
 _Avoid_: Assignment, review request (that is what the Author sends)
 
 **Cycle time**:
-How long a completed task took, from when it was first given to a person (or its later Start date, or In progress if that came first) to its completion, made of Working time and Review wait. It leaves out Intake wait, days outside the work week and the time between a completion and a reopening. Each team that held the task has its own part. Milestones, Rejected tasks and tasks whose first assignment Hasana did not see have none, nor does a subtask completed by its parent's assignee.
+How long a completed task took, from when it was first given to a person (or its later Start date, or In progress if that came first; a Start date the task was completed before is ignored) to its last completion, made of Working time and Review wait. It leaves out Intake wait, days outside the work week and the time between a completion and a reopening. Each team that held the task has its own part. Milestones, Rejected tasks and tasks whose first assignment Hasana did not see have none, nor does a subtask that at completion was with its parent's assignee, or with nobody while the parent had an assignee; a Report does not tell of those subtasks as left out.
 _Avoid_: Lead time, turnaround
 
 **Working time**:

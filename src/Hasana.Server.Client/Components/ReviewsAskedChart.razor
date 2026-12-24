@@ -1,5 +1,5 @@
+@inherits ReportChartBase
 @using Hasana.Application.Reports
-@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Reports
@@ -29,25 +29,17 @@
 </ReportChart>
 
 @code {
-    /// <summary>The weeks or months shown, first to last.</summary>
-    [Parameter, EditorRequired]
-    public IReadOnlyList<ReportPoint> Points { get; set; } = [];
+    private const int LEAST_STEP = 1;
 
-    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
-    [CascadingParameter]
-    private WorkingCalendar? Calendar { get; set; }
-
-    private ChartScale Scale => ChartScale.UpTo(Points.Max(point => point.Reviews.Asked), 1);
+    private ChartScale Scale => ChartScale.UpTo(Points.Max(point => point.Reviews.Asked), LEAST_STEP);
 
     private IReadOnlyList<ChartColumn> Columns => ChartColumn.ListOf(Points, point =>
     [
-        DatesText(point), Localizer["ReportFact", Localizer["ReportAsked"], point.Reviews.Asked], Localizer["ReportFact", Localizer["ReportLate"], LateText(point.Reviews).Isolated()],
+        Localizer.ShortDates(point.Dates, Calendar), Localizer["ReportFact", Localizer["ReportAsked"], point.Reviews.Asked], Localizer["ReportFact", Localizer["ReportLate"], LateText(point.Reviews).Isolated()],
     ]);
 
     private IReadOnlyList<IReadOnlyList<string>> Rows =>
-        Points.Select(point => (IReadOnlyList<string>)[DatesText(point), ((double)point.Reviews.Asked).ToCountText(), LateText(point.Reviews).Isolated()]).ToList();
-
-    private string DatesText(ReportPoint point) => Localizer.ShortDates(new DateRange(point.Dates.From, point.Dates.To), Calendar);
+        Points.Select(point => (IReadOnlyList<string>)[Localizer.ShortDates(point.Dates, Calendar), ((double)point.Reviews.Asked).ToCountText(), LateText(point.Reviews).Isolated()]).ToList();
 
     /// <summary>How many were late, with their share when anything was asked.</summary>
     private static string LateText(ReviewFigures reviews) =>
