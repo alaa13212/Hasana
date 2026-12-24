@@ -169,6 +169,7 @@ internal sealed class TaskService(
             int position = await sections.NextPlaceAsync(form.SectionId, cancellationToken);
             await db.Entry(parent).Collection(task => task.Ancestors).LoadAsync(cancellationToken);
             added = newTasks.AddSubtask(new NewSubtask(parent, form.Name.Trim(), position) { SectionId = form.SectionId });
+            await changes.SaveSoFarAsync(cancellationToken);
             activity.Record(parent, new ActivityChange(ActivityKind.SubtaskAdded, To: added.Name, TargetId: added.Id));
         }, cancellationToken);
         return added!.Id;
