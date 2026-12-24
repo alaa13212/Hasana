@@ -7383,6 +7383,138 @@
   <data name="RefusalInvalidGoalWeight" xml:space="preserve">
     <value>A weight is a whole number from 1 to 100.</value>
   </data>
+  <data name="GoalProgress" xml:space="preserve">
+    <value>Progress</value>
+  </data>
+  <data name="GoalProgressIs" xml:space="preserve">
+    <value>Progress: {0}</value>
+  </data>
+  <data name="GoalAmount" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="GoalPercent" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="GoalMeasureSpan" xml:space="preserve">
+    <value>{0} to {1}</value>
+  </data>
+  <data name="GoalFieldInPercent" xml:space="preserve">
+    <value>{0} (%)</value>
+  </data>
+  <data name="GoalFieldIn" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="GoalMeasureKindLabel" xml:space="preserve">
+    <value>How progress is measured</value>
+  </data>
+  <data name="GoalMeasureKindNone" xml:space="preserve">
+    <value>No measure</value>
+  </data>
+  <data name="GoalMeasureKindPercentage" xml:space="preserve">
+    <value>Percentage</value>
+  </data>
+  <data name="GoalMeasureKindNumber" xml:space="preserve">
+    <value>Number</value>
+  </data>
+  <data name="ChangeGoalMeasure" xml:space="preserve">
+    <value>Change measure</value>
+  </data>
+  <data name="ChooseGoalMeasure" xml:space="preserve">
+    <value>Choose how to measure it</value>
+  </data>
+  <data name="GoalUnmeasured" xml:space="preserve">
+    <value>This goal has no measure.</value>
+  </data>
+  <data name="GoalUnit" xml:space="preserve">
+    <value>Unit</value>
+  </data>
+  <data name="GoalUnitHint" xml:space="preserve">
+    <value>What the number counts, such as SAR or hours.</value>
+  </data>
+  <data name="GoalStartValue" xml:space="preserve">
+    <value>Starting value</value>
+  </data>
+  <data name="GoalTargetValue" xml:space="preserve">
+    <value>Target value</value>
+  </data>
+  <data name="GoalTargetHint" xml:space="preserve">
+    <value>It may be below the starting value.</value>
+  </data>
+  <data name="GoalCurrentValue" xml:space="preserve">
+    <value>Current value</value>
+  </data>
+  <data name="GoalStartIs" xml:space="preserve">
+    <value>Start: {0}</value>
+  </data>
+  <data name="GoalTargetIs" xml:space="preserve">
+    <value>Target: {0}</value>
+  </data>
+  <data name="GoalLineEnding" xml:space="preserve">
+    <value>The goal goes back to its starting value and a new line begins. The values set so far stay under Earlier values.</value>
+  </data>
+  <data name="SetGoalValue" xml:space="preserve">
+    <value>Set current value</value>
+  </data>
+  <data name="GoalValueLegend" xml:space="preserve">
+    <value>Value</value>
+  </data>
+  <data name="GoalLineLabel" xml:space="preserve">
+    <value>Values over time, target {0}</value>
+  </data>
+  <data name="GoalValuePoint" xml:space="preserve">
+    <value>{0} on {1}, set by {2}</value>
+  </data>
+  <data name="GoalStartPoint" xml:space="preserve">
+    <value>Starting value {0}, {1}</value>
+  </data>
+  <data name="GoalValueSetBy" xml:space="preserve">
+    <value>Set by {0}</value>
+  </data>
+  <data name="GoalValues" xml:space="preserve">
+    <value>All values ({0})</value>
+  </data>
+  <data name="GoalEarlierValues" xml:space="preserve">
+    <value>Earlier values ({0})</value>
+  </data>
+  <data name="RemoveGoalValue" xml:space="preserve">
+    <value>Remove this value?</value>
+  </data>
+  <data name="RemoveGoalValueOf" xml:space="preserve">
+    <value>Remove {0}, set on {1}</value>
+  </data>
+  <data name="RemoveGoalValueWarning" xml:space="preserve">
+    <value>{0} leaves the goal for good, and no record of it is kept. If it is the current value, the one before it is current again.</value>
+  </data>
+  <data name="GoalActivityMeasureChanged" xml:space="preserve">
+    <value>changed how the goal is measured from “{0}” to “{1}”</value>
+  </data>
+  <data name="GoalActivityTargetChanged" xml:space="preserve">
+    <value>changed the target from {0} to {1}</value>
+  </data>
+  <data name="GoalActivityStartChanged" xml:space="preserve">
+    <value>changed the starting value from {0} to {1}</value>
+  </data>
+  <data name="RefusalUnknownGoalMeasure" xml:space="preserve">
+    <value>A goal is measured by a percentage or a number, or not at all.</value>
+  </data>
+  <data name="RefusalInvalidGoalUnit" xml:space="preserve">
+    <value>Give the number a unit of at most 30 characters.</value>
+  </data>
+  <data name="RefusalInvalidGoalNumber" xml:space="preserve">
+    <value>Give a number of at most 15 digits, with at most 4 decimals.</value>
+  </data>
+  <data name="RefusalGoalTargetIsStart" xml:space="preserve">
+    <value>The target must differ from the starting value.</value>
+  </data>
+  <data name="RefusalGoalMeasureChanged" xml:space="preserve">
+    <value>Someone changed how this goal is measured meanwhile. Close this and look again.</value>
+  </data>
+  <data name="RefusalGoalValueNotAllowed" xml:space="preserve">
+    <value>Only people who can change the goal, and the owner of an Organisation goal, can set its value.</value>
+  </data>
+  <data name="RefusalUnknownGoalValue" xml:space="preserve">
+    <value>This value was already removed.</value>
+  </data>
   <data name="GoalYearName" xml:space="preserve">
     <value>{0:yyyy}</value>
   </data>

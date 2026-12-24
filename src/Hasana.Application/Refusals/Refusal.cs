@@ -1193,6 +1193,27 @@ public enum Refusal
     /// <summary>The weight of a connected item is not a whole number from 1 to 100.</summary>
     InvalidGoalWeight,
 
+    /// <summary>The way to measure a goal is none of those there are.</summary>
+    UnknownGoalMeasure,
+
+    /// <summary>A goal measured by a number has no unit or one longer than the limit.</summary>
+    InvalidGoalUnit,
+
+    /// <summary>A starting value, target or value of a goal is missing, too large or has too many decimals.</summary>
+    InvalidGoalNumber,
+
+    /// <summary>The target of a goal is its starting value.</summary>
+    GoalTargetIsStart,
+
+    /// <summary>The way a goal is measured, or its unit, has changed since the caller saw it.</summary>
+    GoalMeasureChanged,
+
+    /// <summary>The caller may not change the goal, nor own it as an Organisation goal.</summary>
+    GoalValueNotAllowed,
+
+    /// <summary>The goal has no value with this id.</summary>
+    UnknownGoalValue,
+
     /// <summary>A Report's own dates are missing, out of order, out of range or too far apart.</summary>
     InvalidReportPeriod,
 

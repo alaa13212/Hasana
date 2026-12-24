@@ -4,7 +4,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <label class="label" for="@Id">@ShownLabel</label>
-<InputNumber id="@Id" class="@($"input w-full {InputClass}")" min="@(IsWhole ? Min : null)" step="@(IsWhole ? "1" : "any")"
+<InputTypedNumber id="@Id" type="@(CanTakeArabicDigits ? "text" : "number")" dir="@(CanTakeArabicDigits ? "ltr" : null)" class="@($"input w-full {(CanTakeArabicDigits ? "typed-number" : null)} {InputClass}")" min="@(IsWhole ? Min : null)" step="@(IsWhole ? "1" : "any")"
              inputmode="@(IsWhole ? "numeric" : "decimal")" placeholder="@Placeholder" aria-describedby="@DescribedBy"
              ParsingErrorMessage="@(UnreadableMessage ?? Localizer[IsWhole ? "WholeNumberNeeded" : "NumberNeeded"])" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"/>
 @if (Hint is not null)
@@ -31,6 +31,10 @@
     /// <summary>The smallest whole number the browser's arrows go down to.</summary>
     [Parameter]
     public int Min { get; set; } = 1;
+
+    /// <summary>Whether Arabic digits may be typed too, which a browser's own number box refuses.</summary>
+    [Parameter]
+    public bool CanTakeArabicDigits { get; set; }
 
     /// <summary>Classes added to the input; null for none.</summary>
     [Parameter]

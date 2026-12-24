@@ -50,7 +50,7 @@ public sealed class Language
         Find(picked) ?? FromTag(browser.Name) ?? WORKSPACE_DEFAULT;
 
     /// <summary>
-    /// The culture this language formats with: the Gregorian calendar, short dates with the day first and the month's name, and Western digits with a point for
+    /// The culture this language formats with: the Gregorian calendar, short dates with the day first and the month's name, and Western digits with a hyphen before a negative number, a point for
     /// decimals, a comma between thousands and % right after the number. Platforms' culture data disagree on these, so they are set here.
     /// </summary>
     public CultureInfo CreateCulture()
@@ -59,6 +59,7 @@ public sealed class Language
         culture.DateTimeFormat.Calendar = new GregorianCalendar();
         culture.NumberFormat.NativeDigits = CultureInfo.InvariantCulture.NumberFormat.NativeDigits;
         culture.NumberFormat.DigitSubstitution = DigitShapes.None;
+        culture.NumberFormat.NegativeSign = "-";
         culture.NumberFormat.NumberDecimalSeparator = ".";
         culture.NumberFormat.NumberGroupSeparator = ",";
         culture.NumberFormat.PercentDecimalSeparator = ".";

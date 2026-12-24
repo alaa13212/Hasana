@@ -63,6 +63,7 @@ internal static class EntityReach
         On<PortfolioItem>(AddPortfolioItem),
         On<Goal>(AddGoal),
         On<GoalConnection>(AddGoalConnection),
+        On<GoalValue>((value, reach) => reach.Add(LiveItemKind.Goal, value.GoalId)),
         On<GoalActivity>((entry, reach) => reach.Add(LiveItemKind.Goal, entry.GoalId)),
         On<AccessRequest>(AddAccessRequest),
         On<RecordedDecision>(AddRecordedDecision),

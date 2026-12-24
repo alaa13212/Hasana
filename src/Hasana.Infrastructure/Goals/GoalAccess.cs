@@ -24,19 +24,26 @@ internal sealed class GoalAccess(HasanaDbContext db, ICurrentSession session) : 
     public async Task<bool> CanChangeAsync(long? teamId, CancellationToken cancellationToken) =>
         !session.IsAgent && (await ReadRightsAsync(session.RequirePersonId(), cancellationToken)).CanChange(teamId);
 
-    public async Task ChangeAsync(long goalId, Func<Goal, Task> change, CancellationToken cancellationToken)
-    {
-        RefuseAgents();
-        await db.ChangeHoldingGoalAsync(goalId, async () =>
+    public async Task<bool> CanSetValuesAsync(Goal goal, CancellationToken cancellationToken) =>
+        await CanChangeAsync(goal.TeamId, cancellationToken) || (!session.IsAgent && goal.TeamId is null && goal.OwnerId == session.RequirePersonId());
+
+    public Task ChangeAsync(long goalId, Func<Goal, Task> change, CancellationToken cancellationToken) =>
+        ChangeHoldingAsync(goalId, async goal =>
         {
-            Goal goal = await db.Goals.SingleOrDefaultAsync(candidate => candidate.Id == goalId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownGoal);
             if (!await CanChangeAsync(goal.TeamId, cancellationToken))
                 throw new RefusedException(Refusal.GoalChangeNotAllowed);
 
             await change(goal);
-            await db.SaveChangesAsync(cancellationToken);
-        });
-    }
+        }, cancellationToken);
+
+    public Task ChangeValuesAsync(long goalId, Func<Goal, Task> change, CancellationToken cancellationToken) =>
+        ChangeHoldingAsync(goalId, async goal =>
+        {
+            if (!await CanSetValuesAsync(goal, cancellationToken))
+                throw new RefusedException(Refusal.GoalValueNotAllowed);
+
+            await change(goal);
+        }, cancellationToken);
 
     public void RefuseAgents()
     {
@@ -46,4 +53,15 @@ internal sealed class GoalAccess(HasanaDbContext db, ICurrentSession session) : 
 
     public IQueryable<HiddenListing> HiddenItemsOf(long goalId, ReadScope scope) =>
         db.HiddenAmong(db.GoalConnections.Where(connection => connection.GoalId == goalId).Select(HiddenListing.FROM_GOAL_CONNECTION), scope);
+
+    /// <summary>Runs <paramref name="change" /> on the goal with <paramref name="goalId" />, tracked, while holding its row, then saves; refuses agents and an unknown goal.</summary>
+    private async Task ChangeHoldingAsync(long goalId, Func<Goal, Task> change, CancellationToken cancellationToken)
+    {
+        RefuseAgents();
+        await db.ChangeHoldingGoalAsync(goalId, async () =>
+        {
+            await change(await db.Goals.SingleOrDefaultAsync(goal => goal.Id == goalId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownGoal));
+            await db.SaveChangesAsync(cancellationToken);
+        });
+    }
 }

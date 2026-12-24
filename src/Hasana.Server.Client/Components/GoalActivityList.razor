@@ -33,6 +33,7 @@
         GoalActivityKind.OwnerChanged => OwnerChange(entry),
         GoalActivityKind.PeriodChanged => Localizer.WithUserText("GoalActivityPeriodChanged", Localizer.PeriodName(entry.FromPeriod!, Today), Localizer.PeriodName(entry.ToPeriod!, Today)),
         GoalActivityKind.ItemConnected or GoalActivityKind.ItemDisconnected or GoalActivityKind.ItemReweighted => ItemChange(entry),
+        GoalActivityKind.MeasureChanged => MeasureChange(entry.FromMeasure!, entry.ToMeasure!),
         _ => throw new ArgumentOutOfRangeException(nameof(entry), entry.Kind, "No words write this change."),
     };
 
@@ -42,6 +43,18 @@
         object[] weights = entry is { FromWeight: { } from, ToWeight: { } to } ? [from, to] : [];
         string key = $"GoalActivity{entry.Kind}{entry.ItemKind}";
         return entry.ItemName is { } name ? Localizer.WithUserText(key, [name, .. weights]) : Localizer.WithUserText($"{key}Unnamed", weights);
+    }
+
+    /// <summary>The one number that changed, or the measures whole when more did.</summary>
+    private RenderFragment MeasureChange(GoalMeasure before, GoalMeasure after)
+    {
+        if ((before with { Target = after.Target }) == after)
+            return Localizer.WithUserText("GoalActivityTargetChanged", Localizer.AmountText(before.AmountOf(before.Target)), Localizer.AmountText(after.AmountOf(after.Target)));
+
+        if ((before with { Start = after.Start }) == after)
+            return Localizer.WithUserText("GoalActivityStartChanged", Localizer.AmountText(before.AmountOf(before.Start)), Localizer.AmountText(after.AmountOf(after.Start)));
+
+        return Localizer.WithUserText("GoalActivityMeasureChanged", Localizer.MeasureText(before), Localizer.MeasureText(after));
     }
 
     private RenderFragment OwnerChange(GoalActivityView entry) => entry switch

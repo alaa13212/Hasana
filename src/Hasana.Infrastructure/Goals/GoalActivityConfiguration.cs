@@ -16,6 +16,8 @@ internal sealed class GoalActivityConfiguration : IEntityTypeConfiguration<GoalA
         builder.Property(activity => activity.ItemKind).HasConversion<string>().HasMaxLength(MAX_KIND_LENGTH);
         builder.ComplexProperty(activity => activity.FromPeriod, period => period.HasGoalPeriod());
         builder.ComplexProperty(activity => activity.ToPeriod, period => period.HasGoalPeriod());
+        builder.ComplexProperty(activity => activity.FromMeasure, measure => measure.HasGoalMeasure());
+        builder.ComplexProperty(activity => activity.ToMeasure, measure => measure.HasGoalMeasure());
         builder.HasOne(activity => activity.Goal).WithMany();
         builder.HasOne(activity => activity.Subgoal).WithMany().OnDelete(DeleteBehavior.SetNull);
         builder.HasOne(activity => activity.Project).WithMany().OnDelete(DeleteBehavior.SetNull);

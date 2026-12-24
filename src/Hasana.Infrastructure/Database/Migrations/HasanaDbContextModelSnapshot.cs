@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224054148_AddReportHistory";
+    public override string LastMigrationId => "20261224081602_AddGoalValues";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1204,6 +1204,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100000)")
                     .HasColumnName("description");
 
+                b.Property<int>("Line")
+                    .HasColumnType("integer")
+                    .HasColumnName("line");
+
+                b.Property<DateTimeOffset>("LineStartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("line_started_at");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -1217,6 +1225,31 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("TeamId")
                     .HasColumnType("bigint")
                     .HasColumnName("team_id");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Measure", "Hasana.Domain.Goals.Goal.Measure#GoalMeasure", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Kind")
+                            .IsRequired()
+                            .HasMaxLength(20)
+                            .HasColumnType("character varying(20)")
+                            .HasColumnName("measure_kind");
+
+                        b1.Property<decimal>("Start")
+                            .HasColumnType("numeric")
+                            .HasColumnName("measure_start");
+
+                        b1.Property<decimal>("Target")
+                            .HasColumnType("numeric")
+                            .HasColumnName("measure_target");
+
+                        b1.Property<string>("Unit")
+                            .IsRequired()
+                            .HasMaxLength(30)
+                            .HasColumnType("character varying(30)")
+                            .HasColumnName("measure_unit");
+                    });
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Period", "Hasana.Domain.Goals.Goal.Period#GoalPeriod", b1 =>
                     {
@@ -1327,6 +1360,29 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("to_weight");
 
+                b.ComplexProperty(typeof(Dictionary<string, object>), "FromMeasure", "Hasana.Domain.Goals.GoalActivity.FromMeasure#GoalMeasure", b1 =>
+                    {
+                        b1.Property<string>("Kind")
+                            .IsRequired()
+                            .HasMaxLength(20)
+                            .HasColumnType("character varying(20)")
+                            .HasColumnName("from_measure_kind");
+
+                        b1.Property<decimal>("Start")
+                            .HasColumnType("numeric")
+                            .HasColumnName("from_measure_start");
+
+                        b1.Property<decimal>("Target")
+                            .HasColumnType("numeric")
+                            .HasColumnName("from_measure_target");
+
+                        b1.Property<string>("Unit")
+                            .IsRequired()
+                            .HasMaxLength(30)
+                            .HasColumnType("character varying(30)")
+                            .HasColumnName("from_measure_unit");
+                    });
+
                 b.ComplexProperty(typeof(Dictionary<string, object>), "FromPeriod", "Hasana.Domain.Goals.GoalActivity.FromPeriod#GoalPeriod", b1 =>
                     {
                         b1.Property<DateOnly>("EndsOn")
@@ -1346,6 +1402,29 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                         b1.Property<DateOnly>("StartsOn")
                             .HasColumnType("date")
                             .HasColumnName("from_period_starts_on");
+                    });
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "ToMeasure", "Hasana.Domain.Goals.GoalActivity.ToMeasure#GoalMeasure", b1 =>
+                    {
+                        b1.Property<string>("Kind")
+                            .IsRequired()
+                            .HasMaxLength(20)
+                            .HasColumnType("character varying(20)")
+                            .HasColumnName("to_measure_kind");
+
+                        b1.Property<decimal>("Start")
+                            .HasColumnType("numeric")
+                            .HasColumnName("to_measure_start");
+
+                        b1.Property<decimal>("Target")
+                            .HasColumnType("numeric")
+                            .HasColumnName("to_measure_target");
+
+                        b1.Property<string>("Unit")
+                            .IsRequired()
+                            .HasMaxLength(30)
+                            .HasColumnType("character varying(30)")
+                            .HasColumnName("to_measure_unit");
                     });
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "ToPeriod", "Hasana.Domain.Goals.GoalActivity.ToPeriod#GoalPeriod", b1 =>
@@ -1488,6 +1567,59 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_goal_description_revisions_activity_id");
 
                 b.ToTable("goal_description_revisions");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Goals.GoalValue", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("at");
+
+                b.Property<long>("GoalId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("goal_id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("kind");
+
+                b.Property<int>("Line")
+                    .HasColumnType("integer")
+                    .HasColumnName("line");
+
+                b.Property<decimal>("Number")
+                    .HasColumnType("numeric")
+                    .HasColumnName("number");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<string>("Unit")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasColumnName("unit");
+
+                b.HasKey("Id")
+                    .HasName("pk_goal_values");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_goal_values_person_id");
+
+                b.HasIndex("GoalId", "At")
+                    .HasDatabaseName("ix_goal_values_goal_id_at");
+
+                b.ToTable("goal_values");
             });
 
         modelBuilder.Entity("Hasana.Domain.HomePages.HomePage", b =>
@@ -7296,6 +7428,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_goal_description_revisions_goal_activities_activity_id");
 
                 b.Navigation("Activity");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Goals.GoalValue", b =>
+            {
+                b.HasOne("Hasana.Domain.Goals.Goal", "Goal")
+                    .WithMany()
+                    .HasForeignKey("GoalId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_goal_values_goals_goal_id");
+
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_goal_values_people_person_id");
+
+                b.Navigation("Goal");
+
+                b.Navigation("Person");
             });
 
         modelBuilder.Entity("Hasana.Domain.HomePages.HomePage", b =>

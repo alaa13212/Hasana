@@ -1728,6 +1728,14 @@
         block-size: 2px;
     }
 
+    .report-key.is-target::before {
+        inline-size: 1rem;
+        block-size: 0;
+        border-block-start: 2px dashed var(--color-success);
+        border-radius: 0;
+        background: none;
+    }
+
     .report-key.is-hollow::before {
         border: 2px solid var(--color-primary);
         border-radius: 999px;
@@ -1786,6 +1794,10 @@
         font-size: 0.75rem;
         line-height: 1.1rem;
         white-space: nowrap;
+    }
+
+    .chart-line.is-target {
+        border-block-end: 2px dashed var(--color-success);
     }
 
     .chart-trend {
@@ -1882,17 +1894,17 @@
         pointer-events: none;
     }
 
-    .chart-column.is-first > .chart-tip {
+    :is(.chart-column, .goal-line-point).is-first > .chart-tip {
         inset-inline-start: 0;
         translate: none;
     }
 
-    .chart-column.is-last > .chart-tip {
+    :is(.chart-column, .goal-line-point).is-last > .chart-tip {
         inset-inline: auto 0;
         translate: none;
     }
 
-    .chart-column:is(:hover, :focus) > .chart-tip {
+    :is(.chart-column, .goal-line-point):is(:hover, :focus) > .chart-tip {
         display: block;
     }
 
@@ -1958,6 +1970,103 @@
 
     .progress-figure > .progress {
         inline-size: 5rem;
+    }
+
+    .progress-figure.is-wide {
+        display: flex;
+        font-weight: 600;
+    }
+
+    .progress-figure.is-wide > .progress {
+        flex: 1 1 0;
+        block-size: 0.75rem;
+    }
+
+    /* How far a goal is: its value, the bar towards the target, and the line of its values over time. */
+    .goal-standing {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .goal-standing-head,
+    .goal-standing-ends {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.25rem 1rem;
+    }
+
+    .goal-standing-ends {
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.875rem;
+    }
+
+    .goal-current {
+        font-size: 1.5rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .goal-line {
+        padding-block-start: 0.75rem;
+    }
+
+    .goal-line .chart {
+        padding-inline: calc(var(--marks) + 0.25rem) 0.5rem;
+    }
+
+    .goal-line-point {
+        position: absolute;
+        inset-inline-start: calc(var(--at) - 0.75rem);
+        inset-block-end: calc(var(--share) - 0.75rem);
+        inline-size: 1.5rem;
+        block-size: 1.5rem;
+        list-style: none;
+        outline: none;
+    }
+
+    .goal-line-point:is(:hover, :focus) {
+        z-index: 1;
+    }
+
+    .goal-line-point > .chart-dot {
+        --share: 50%;
+    }
+
+    .goal-line-ends {
+        position: absolute;
+        inset-block-start: calc(100% + 0.4rem);
+        inset-inline: 0;
+        display: flex;
+        justify-content: space-between;
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.75rem;
+    }
+
+    .goal-value {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.75rem;
+    }
+
+    .goal-value-amount {
+        min-inline-size: 6rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .goal-value-by {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        min-inline-size: 0;
+    }
+
+    [dir=rtl] .typed-number:dir(ltr) {
+        text-align: end;
     }
 
     .fact-value .status-badge {

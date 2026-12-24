@@ -61,6 +61,12 @@ public sealed class GoalActivity : IDescriptionEntry
     /// <summary>The weight after, for a <see cref="GoalActivityKind.ItemReweighted" /> entry.</summary>
     public int? ToWeight { get; set; }
 
+    /// <summary>The measure before, for a <see cref="GoalActivityKind.MeasureChanged" /> entry.</summary>
+    public GoalMeasure? FromMeasure { get; set; }
+
+    /// <summary>The measure after, for a <see cref="GoalActivityKind.MeasureChanged" /> entry.</summary>
+    public GoalMeasure? ToMeasure { get; set; }
+
     public Goal Goal { get; set; } = null!;
 
     public Person? Actor { get; set; }

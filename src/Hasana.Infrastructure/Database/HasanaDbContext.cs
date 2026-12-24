@@ -135,6 +135,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<GoalConnection> GoalConnections => Set<GoalConnection>();
 
+    public DbSet<GoalValue> GoalValues => Set<GoalValue>();
+
     public DbSet<GoalDescriptionRevision> GoalDescriptionRevisions => Set<GoalDescriptionRevision>();
 
     public DbSet<Portfolio> Portfolios => Set<Portfolio>();

@@ -22,11 +22,11 @@ public static class NumberExtensions
     public static TNumber ParseInvariant<TNumber>(this string text) where TNumber : IParsable<TNumber> => TNumber.Parse(text, CultureInfo.InvariantCulture);
 
     /// <summary>The number a person typed as <paramref name="text" />, in Western or Arabic digits with no separators between thousands; null when it is no <typeparamref name="TNumber" />.</summary>
-    public static TNumber? ReadTyped<TNumber>(this string text) where TNumber : struct, INumber<TNumber>
-    {
-        string western = string.Concat(text.Select(character => character == ARABIC_DECIMAL_SEPARATOR ? '.' : character.ToWesternDigit()));
-        return TNumber.TryParse(western, NumberStyles.Float, CultureInfo.InvariantCulture, out TNumber number) ? number : null;
-    }
+    public static TNumber? ReadTyped<TNumber>(this string text) where TNumber : struct, INumber<TNumber> =>
+        TNumber.TryParse(text.ToWesternNumber(), NumberStyles.Float, CultureInfo.InvariantCulture, out TNumber number) ? number : null;
+
+    /// <summary><paramref name="text" /> with Western digits and a decimal point in place of Arabic ones.</summary>
+    public static string ToWesternNumber(this string text) => string.Concat(text.Select(character => character == ARABIC_DECIMAL_SEPARATOR ? '.' : character.ToWesternDigit()));
 
     /// <summary>The Western digit an Arabic digit stands for; any other character as it is.</summary>
     public static char ToWesternDigit(this char character) => character switch

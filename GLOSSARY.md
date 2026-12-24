@@ -292,11 +292,11 @@ The year, half, quarter or custom dates a Goal runs for; every goal has one. Yea
 _Avoid_: Time period, cycle
 
 **Goal progress**:
-How far a Goal is, measured one way: by hand as a percentage or a number with a unit, from its sub-goals, or from the Milestones reached in its Delivery projects; or not at all. It is the same for every reader, private items counted, and stands still once the goal is closed.
+How far a Goal is, measured one way: by hand as a percentage or a number with a unit, from its sub-goals, or from the Milestones reached in its Delivery projects; or not at all. It is the same for every reader, private items counted, and stands still once the goal is closed. By hand it runs from a starting value to a target, which may be below it, and may pass the target: 120%. Whoever may change the goal, and an Organisation goal's Goal owner, sets the current value, and each is kept on the progress line with who and when. Changing the way or the unit starts a new line at the starting value, and the values before it stay readable as earlier values; changing only the starting value or the target keeps the line. Whoever may set the value may remove any value, of which no record is kept.
 _Avoid_: Metric, score
 
 **Goal activity**:
-A Goal's record of its own changes, shown on its page newest first, the latest 10 with Show all, to whoever may read the goal: made, closed, reopened, deleted and restored, Status updates posted and deleted, its name, description, Goal owner, Goal period, way of measuring, target, Visibility and Status cadence changed, and items connected, disconnected or reweighted, each with who and when. Values set by hand are kept on its progress line instead.
+A Goal's record of its own changes, shown on its page newest first, the latest 10 with Show all, to whoever may read the goal: made, closed, reopened, deleted and restored, Status updates posted and deleted, its name, description, Goal owner, Goal period, way of measuring, unit, starting value, target, Visibility and Status cadence changed, and items connected, disconnected or reweighted, each with who and when. Values set by hand are kept on its progress line instead.
 _Avoid_: Goal log, goal history
 
 **Goal member**:

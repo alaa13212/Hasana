@@ -1,0 +1,41 @@
+using System.Text.Json.Serialization;
+using Hasana.Application.Refusals;
+using Hasana.Application.Validation;
+using Hasana.Domain.Goals;
+
+namespace Hasana.Application.Goals;
+
+/// <summary>What changing how a goal is measured asks.</summary>
+public sealed class GoalMeasureForm
+{
+    public long GoalId { get; set; }
+
+    /// <summary>The number of the progress line the caller saw.</summary>
+    public int Line { get; set; }
+
+    [DefinedValue(Refusal.UnknownGoalMeasure)]
+    public GoalMeasureKind Kind { get; set; }
+
+    /// <summary>What a number counts; passed over for any other way.</summary>
+    [RequiredText(Refusal.InvalidGoalUnit, GoalMeasure.MAX_UNIT_LENGTH, When = nameof(IsNumber))]
+    public string Unit { get; set; } = string.Empty;
+
+    [GoalNumber(When = nameof(IsMeasured))]
+    public decimal? Start { get; set; }
+
+    [GoalNumber(When = nameof(IsMeasured))]
+    [LeftOut(Refusal.GoalTargetIsStart, When = nameof(IsTargetAtStart))]
+    public decimal? Target { get; set; }
+
+    [JsonIgnore]
+    public bool IsMeasured => Kind != GoalMeasureKind.None;
+
+    [JsonIgnore]
+    public bool IsNumber => Kind == GoalMeasureKind.Number;
+
+    [JsonIgnore]
+    public bool IsTargetAtStart => IsMeasured && Start == Target;
+
+    /// <summary>The measure asked for, once the answers pass their rules.</summary>
+    public GoalMeasure ToMeasure() => IsMeasured ? new GoalMeasure(Kind, IsNumber ? Unit.Trim() : string.Empty, Start!.Value, Target!.Value) : GoalMeasure.NONE;
+}

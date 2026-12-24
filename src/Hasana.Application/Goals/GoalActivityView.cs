@@ -38,6 +38,12 @@ public sealed record GoalActivityView(ActorSummary Actor, DateTimeOffset At, Goa
     /// <summary>The weight after an item was reweighted.</summary>
     public int? ToWeight { get; init; }
 
+    /// <summary>The measure before a change of it.</summary>
+    public GoalMeasure? FromMeasure { get; init; }
+
+    /// <summary>The measure after a change of it.</summary>
+    public GoalMeasure? ToMeasure { get; init; }
+
     /// <summary>The view of an entry, whose people are loaded, with what <paramref name="readout" /> holds.</summary>
     public static GoalActivityView From(GoalActivity entry, GoalActivityReadout readout) =>
         new(ActorSummary.Of(entry.Actor, entry.ActorKind), entry.At, entry.Kind, readout.RevisionId)
@@ -52,6 +58,8 @@ public sealed record GoalActivityView(ActorSummary Actor, DateTimeOffset At, Goa
             ItemName = readout.ItemName,
             FromWeight = entry.FromWeight,
             ToWeight = entry.ToWeight,
+            FromMeasure = entry.FromMeasure,
+            ToMeasure = entry.ToMeasure,
         };
 
     private static PersonSummary? SummaryOf(Domain.People.Person? person) => person is null ? null : PersonSummary.From(person);

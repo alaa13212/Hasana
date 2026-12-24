@@ -7383,6 +7383,138 @@
   <data name="RefusalInvalidGoalWeight" xml:space="preserve">
     <value>الوزن عدد صحيح من 1 إلى 100.</value>
   </data>
+  <data name="GoalProgress" xml:space="preserve">
+    <value>التقدم</value>
+  </data>
+  <data name="GoalProgressIs" xml:space="preserve">
+    <value>التقدم: {0}</value>
+  </data>
+  <data name="GoalAmount" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="GoalPercent" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="GoalMeasureSpan" xml:space="preserve">
+    <value>من {0} إلى {1}</value>
+  </data>
+  <data name="GoalFieldInPercent" xml:space="preserve">
+    <value>{0} (%)</value>
+  </data>
+  <data name="GoalFieldIn" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="GoalMeasureKindLabel" xml:space="preserve">
+    <value>طريقة قياس التقدم</value>
+  </data>
+  <data name="GoalMeasureKindNone" xml:space="preserve">
+    <value>بلا قياس</value>
+  </data>
+  <data name="GoalMeasureKindPercentage" xml:space="preserve">
+    <value>نسبة مئوية</value>
+  </data>
+  <data name="GoalMeasureKindNumber" xml:space="preserve">
+    <value>رقم</value>
+  </data>
+  <data name="ChangeGoalMeasure" xml:space="preserve">
+    <value>تغيير القياس</value>
+  </data>
+  <data name="ChooseGoalMeasure" xml:space="preserve">
+    <value>اختر طريقة قياسه</value>
+  </data>
+  <data name="GoalUnmeasured" xml:space="preserve">
+    <value>لا قياس لهذا الهدف.</value>
+  </data>
+  <data name="GoalUnit" xml:space="preserve">
+    <value>الوحدة</value>
+  </data>
+  <data name="GoalUnitHint" xml:space="preserve">
+    <value>ما يعدّه الرقم، مثل ريال أو ساعة.</value>
+  </data>
+  <data name="GoalStartValue" xml:space="preserve">
+    <value>قيمة البداية</value>
+  </data>
+  <data name="GoalTargetValue" xml:space="preserve">
+    <value>القيمة المستهدفة</value>
+  </data>
+  <data name="GoalTargetHint" xml:space="preserve">
+    <value>يمكن أن تكون أقل من قيمة البداية.</value>
+  </data>
+  <data name="GoalCurrentValue" xml:space="preserve">
+    <value>القيمة الحالية</value>
+  </data>
+  <data name="GoalStartIs" xml:space="preserve">
+    <value>البداية: {0}</value>
+  </data>
+  <data name="GoalTargetIs" xml:space="preserve">
+    <value>المستهدف: {0}</value>
+  </data>
+  <data name="GoalLineEnding" xml:space="preserve">
+    <value>يعود الهدف إلى قيمة البداية ويبدأ خط جديد. وتبقى القيم المسجلة حتى الآن ضمن القيم السابقة.</value>
+  </data>
+  <data name="SetGoalValue" xml:space="preserve">
+    <value>تحديد القيمة الحالية</value>
+  </data>
+  <data name="GoalValueLegend" xml:space="preserve">
+    <value>القيمة</value>
+  </data>
+  <data name="GoalLineLabel" xml:space="preserve">
+    <value>القيم عبر الزمن، المستهدف {0}</value>
+  </data>
+  <data name="GoalValuePoint" xml:space="preserve">
+    <value>{0} في {1}، سجّلها {2}</value>
+  </data>
+  <data name="GoalStartPoint" xml:space="preserve">
+    <value>قيمة البداية {0}، {1}</value>
+  </data>
+  <data name="GoalValueSetBy" xml:space="preserve">
+    <value>سجّلها {0}</value>
+  </data>
+  <data name="GoalValues" xml:space="preserve">
+    <value>كل القيم ({0})</value>
+  </data>
+  <data name="GoalEarlierValues" xml:space="preserve">
+    <value>القيم السابقة ({0})</value>
+  </data>
+  <data name="RemoveGoalValue" xml:space="preserve">
+    <value>إزالة هذه القيمة؟</value>
+  </data>
+  <data name="RemoveGoalValueOf" xml:space="preserve">
+    <value>إزالة {0} المسجلة في {1}</value>
+  </data>
+  <data name="RemoveGoalValueWarning" xml:space="preserve">
+    <value>تُزال القيمة {0} من الهدف نهائيًا ولا يبقى لها سجل. وإذا كانت القيمة الحالية، تعود القيمة التي قبلها حالية.</value>
+  </data>
+  <data name="GoalActivityMeasureChanged" xml:space="preserve">
+    <value>غيّر قياس الهدف من «{0}» إلى «{1}»</value>
+  </data>
+  <data name="GoalActivityTargetChanged" xml:space="preserve">
+    <value>غيّر القيمة المستهدفة من {0} إلى {1}</value>
+  </data>
+  <data name="GoalActivityStartChanged" xml:space="preserve">
+    <value>غيّر قيمة البداية من {0} إلى {1}</value>
+  </data>
+  <data name="RefusalUnknownGoalMeasure" xml:space="preserve">
+    <value>يُقاس الهدف بنسبة مئوية أو برقم، أو لا يُقاس.</value>
+  </data>
+  <data name="RefusalInvalidGoalUnit" xml:space="preserve">
+    <value>أعطِ الرقم وحدة لا تزيد على 30 حرفًا.</value>
+  </data>
+  <data name="RefusalInvalidGoalNumber" xml:space="preserve">
+    <value>أدخل رقمًا لا يزيد على 15 خانة، وبأربع خانات عشرية على الأكثر.</value>
+  </data>
+  <data name="RefusalGoalTargetIsStart" xml:space="preserve">
+    <value>يجب أن تختلف القيمة المستهدفة عن قيمة البداية.</value>
+  </data>
+  <data name="RefusalGoalMeasureChanged" xml:space="preserve">
+    <value>غيّر أحدهم طريقة قياس هذا الهدف في هذه الأثناء. أغلق النافذة وانظر مرة أخرى.</value>
+  </data>
+  <data name="RefusalGoalValueNotAllowed" xml:space="preserve">
+    <value>لا يستطيع تحديد قيمة الهدف إلا من يستطيعون تغييره، ومالك هدف المنظمة.</value>
+  </data>
+  <data name="RefusalUnknownGoalValue" xml:space="preserve">
+    <value>أُزيلت هذه القيمة من قبل.</value>
+  </data>
   <data name="GoalYearName" xml:space="preserve">
     <value>{0:yyyy}</value>
   </data>

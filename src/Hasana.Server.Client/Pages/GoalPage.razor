@@ -11,6 +11,7 @@
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @inject IGoalService GoalService
+@inject IGoalProgressService ProgressService
 @inject IGoalConnectionService ConnectionService
 @inject IAccessRequestService AccessRequests
 @inject IOrganisationCalendar OrganisationCalendar
@@ -20,7 +21,7 @@
 {
     <PageHeading Text="@Localizer["GoalNotFound"]"/>
 }
-else if (_goal is not { } goal || _connections is not { } connections)
+else if (_goal is not { } goal || _connections is not { } connections || _progress is not { } progress)
 {
     <Loading Shape="LoadingShape.Rows" HasHeading="true"/>
 }
@@ -49,6 +50,7 @@ else
 
         <div @key="goal.Id" id="goal" class="overview">
             <div class="overview-main">
+                <GoalProgressSection Goal="goal" Progress="progress" OnChanged="ReloadAsync" Class="order-2"/>
                 @if (goal.CanEdit || connections.Subgoals.Count > 0)
                 {
                     <GoalItemSection TRow="ConnectedGoalRow" Id="sub-goals" Heading="@Localizer["SubGoals"]" GoalId="goal.Id" Rows="connections.Subgoals" LineOf="LineOf" FactName="@Localizer["GoalPeriod"]"
@@ -136,6 +138,7 @@ else
     private readonly GoalPeriodForm _period = new();
     private GoalDetail? _goal;
     private GoalConnections? _connections;
+    private GoalProgress? _progress;
 
     /// <summary>The id of the goal the page shows.</summary>
     [Parameter]
@@ -157,8 +160,9 @@ else
         await OrganisationCalendar.ReadAsync(cancellationToken);
         GoalDetail goal = await GoalService.GetGoalAsync(GoalId, cancellationToken);
         GoalConnections connections = await ConnectionService.GetConnectionsAsync(GoalId, cancellationToken);
+        GoalProgress progress = await ProgressService.GetProgressAsync(GoalId, cancellationToken);
         _period.Period ??= goal.Period;
-        (_goal, _connections) = (goal, connections);
+        (_goal, _connections, _progress) = (goal, connections, progress);
     }
 
     private static GoalItemLine LineOf(ConnectedGoalRow row) => new(new GoalItem(GoalItemKind.Goal, row.Goal.Id), row.Goal.Name, GoalLink.PathOf(row.Goal.Id), row.Weight);
