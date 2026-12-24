@@ -85,9 +85,9 @@ public sealed class RemoteServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Other_calls_take_16_megabytes_and_not_more()
+    public async Task Other_calls_take_25_megabytes_and_not_more()
     {
-        string most = new('a', 16 * 1024 * 1024 - "[\"\"]".Length);
+        string most = new('a', 25 * 1024 * 1024 - "[\"\"]".Length);
 
         using HttpResponseMessage taken = await _server.PostAsync("Refuse", $"[\"{most}\"]");
         RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => _server.Calculator.RefuseAsync(most + "a", Ct));
@@ -114,9 +114,20 @@ public sealed class RemoteServiceTests : IAsyncLifetime
     [InlineData("Refuse")]
     public async Task A_call_far_over_the_limit_still_gets_its_answer(string method)
     {
-        using HttpResponseMessage response = await _server.PostAsync(method, $"[\"{new string('a', 25_000_000)}\"]");
+        using HttpResponseMessage response = await _server.PostAsync(method, $"[\"{new string('a', 28_000_000)}\"]");
 
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_call_a_proxy_refuses_as_too_large_reads_as_too_large()
+    {
+        using HttpClient http = new(new ProxyThatRefuses()) { BaseAddress = new Uri("https://hasana.example/") };
+        RemoteServiceInvoker invoker = new(http, [new RefusedExceptionConverter()]);
+
+        RefusedException refusal = await Assert.ThrowsAsync<RefusedException>(() => invoker.InvokeAsync("Calculator/Refuse", [], Ct));
+
+        Assert.Equal(RefusedExceptionConverter.TOO_LARGE, refusal.Message);
     }
 
     [Fact]
@@ -131,4 +142,11 @@ public sealed class RemoteServiceTests : IAsyncLifetime
 
     private static Task<RemoteEnvelope?> ReadEnvelopeAsync(HttpResponseMessage response) =>
         response.Content.ReadFromJsonAsync<RemoteEnvelope>(RemoteJson.OPTIONS, Ct);
+
+    /// <summary>Answers every request as a proxy does whose body limit is too small.</summary>
+    private sealed class ProxyThatRefuses : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.RequestEntityTooLarge) { Content = new StringContent("<html>413</html>", Encoding.UTF8, "text/html") });
+    }
 }

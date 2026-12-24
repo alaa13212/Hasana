@@ -2,7 +2,7 @@ using System.Net;
 
 namespace Hasana.RemoteService.Tests;
 
-/// <summary>Runs while no other test does, because it measures what the whole process allocates.</summary>
+/// <summary>What a refused call allocates, measured over the whole process while no other test runs.</summary>
 [CollectionDefinition(nameof(RemoteCallMemoryTests), DisableParallelization = true)]
 [Collection(nameof(RemoteCallMemoryTests))]
 public sealed class RemoteCallMemoryTests

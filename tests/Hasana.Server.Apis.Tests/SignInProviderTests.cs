@@ -314,7 +314,7 @@ public sealed class SignInProviderTests(PostgresContainer postgres)
         await server.SignInThroughProviderAsync(browser, HUDA);
 
         server.Provider.Revoke(HUDA.Subject);
-        server.Clock.Advance(SessionRecheckTests.RECHECK);
+        server.Clock.Advance(SessionRecheck.INTERVAL);
 
         Assert.Null((await server.Api<ISignInService>(browser).GetStateAsync(Ct)).Person);
     }

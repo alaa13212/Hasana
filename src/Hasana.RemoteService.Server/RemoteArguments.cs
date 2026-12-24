@@ -61,7 +61,10 @@ public sealed class RemoteArguments
             arguments.Add(JsonElement.ParseValue(ref reader));
         }
 
-        reader.Read();
+        RefuseTrailingContent(ref reader);
         return new RemoteArguments(arguments);
     }
+
+    /// <summary>Throws a <see cref="JsonException" /> when anything but white space follows the array <paramref name="reader" /> has read.</summary>
+    private static void RefuseTrailingContent(ref Utf8JsonReader reader) => reader.Read();
 }

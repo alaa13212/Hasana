@@ -7,5 +7,5 @@ public static class RemoteBodyLimits
     public const int OPEN_TO_ANYONE = 64 * 1024;
 
     /// <summary>For every other method.</summary>
-    public const int SIGNED_IN = 16 * 1024 * 1024;
+    public const int SIGNED_IN = 25 * 1024 * 1024;
 }
