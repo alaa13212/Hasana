@@ -3514,7 +3514,7 @@
     <value>لم يستجب GitHub. حاول مرة أخرى.</value>
   </data>
   <data name="RefusalGitHubConnectionChanged" xml:space="preserve">
-    <value>غيّر شخص آخر اتصال GitHub في هذه الأثناء. أعد تحميل الصفحة، ثم اربط التطبيق من جديد إن كان لا يزال مطلوبًا.</value>
+    <value>تغيّر اتصال GitHub في هذه الأثناء. أعد تحميل الصفحة، ثم اربط التطبيق من جديد إن كان لا يزال مطلوبًا.</value>
   </data>
   <data name="RefusalGitHubKeysRefused" xml:space="preserve">
     <value>لم يقبل GitHub مفاتيح التطبيق.</value>

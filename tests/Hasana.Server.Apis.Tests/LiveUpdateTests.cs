@@ -423,6 +423,21 @@ public sealed class LiveUpdateTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Removing_someone_who_is_no_member_of_a_team_reaches_nobody()
+    {
+        long secret = await _mona.CreateProjectAsync("Secret release", (_art, ItemVisibility.Private));
+        TestWorkspace.Member outsider = await _workspace.AddPersonAsync("Noor Al-Saud");
+        ChangeSignal signal = new();
+        await using IAsyncDisposable watch = await _workspace.Server.ChangeFeed(_mona.Browser).WatchAsync(new LiveItem(LiveItemKind.Project, secret), signal.SignalAsync);
+        await signal.DrainAsync();
+
+        await _workspace.Admin.Teams.RemoveMemberAsync(_art, outsider.Id, Ct);
+        await signal.AssertNoneAsync();
+        await _workspace.Admin.Teams.RemoveMemberAsync(_art, _omar.Id, Ct);
+        await signal.WaitAsync();
+    }
+
+    [Fact]
     public async Task Creating_projects_tasks_and_teams_never_publishes_zero_ids()
     {
         RecordingChangePublisher publisher = new();

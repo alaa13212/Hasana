@@ -1,3 +1,4 @@
+using System.Net;
 using Hasana.Application.AccessRequests;
 using Hasana.Application.GitHub;
 using Hasana.Application.Goals;
@@ -30,6 +31,9 @@ public sealed class LostRightsTests(PostgresContainer postgres) : IAsyncLifetime
     private const long GITHUB_CONNECTION_LOCK_KEY = 0x48_41_53_41_4E_47;
 
     private const string OTHER_WEBHOOK_SECRET = "the-secret-another-admin-typed";
+
+    /// <summary>How long a refusal that waits for no lock may take.</summary>
+    private static readonly TimeSpan REFUSAL_LIMIT = TimeSpan.FromSeconds(20);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -93,32 +97,45 @@ public sealed class LostRightsTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_lead_of_the_team_or_one_above_removed_while_their_change_of_it_waits_changes_nothing(bool isLeadAbove)
     {
         (TestWorkspace.Member lead, long led) = isLeadAbove ? (_sara, _studio) : (_lina, _art);
-        await _lina.Teams.SaveReviewTypeAsync(Type("Rigging check"), Ct);
-        long type = Assert.Single((await _lina.Teams.GetPoliciesAsync(_art, Ct)).ReviewTypes).Id;
+
+        await AssertArtKeptAsync(lead, (Leaving(PersonHeld(lead), (led, lead)),
+            () => _workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = led, PersonId = lead.Id, Role = TeamRole.Lead }, Ct)));
+    }
+
+    [Fact]
+    public async Task A_lead_of_a_team_above_changes_nothing_when_the_team_is_moved_from_below_it_while_their_change_waits() =>
+        await AssertArtKeptAsync(_sara, (new RivalChange($"LOCK TABLE teams IN EXCLUSIVE MODE", db => PutArtBelowAsync(db, null)), async () =>
+        {
+            await using HasanaDbContext db = _workspace.OpenDatabase();
+            await PutArtBelowAsync(db, _studio);
+        }
+    ));
+
+    [Fact]
+    public async Task A_change_of_a_team_by_someone_without_the_right_is_refused_without_waiting_for_a_lock()
+    {
         (Refusal Refusal, Func<Task> Change)[] changes =
         [
-            (Refusal.MembershipChangeNotAllowed, () => lead.Teams.SetMemberAsync(Seat(lead, TeamRole.Lead), Ct)),
-            (Refusal.MembershipChangeNotAllowed, () => lead.Teams.SetMemberAsync(Seat(_omar, TeamRole.Member), Ct)),
-            (Refusal.MembershipChangeNotAllowed, () => lead.Teams.RemoveMemberAsync(_art, _dina.Id, Ct)),
-            (Refusal.TeamPolicyChangeNotAllowed, () => lead.Teams.ChangePoliciesAsync(new TeamPoliciesForm { TeamId = _art, IsLeadOnly = true, DispatcherIds = [_omar.Id] }, Ct)),
-            (Refusal.TeamPolicyChangeNotAllowed, () => lead.Teams.SaveReviewTypeAsync(Type("Own check"), Ct)),
-            (Refusal.TeamPolicyChangeNotAllowed, () => lead.Teams.RemoveReviewTypeAsync(_art, type, Ct)),
-            (Refusal.TeamPolicyChangeNotAllowed, () => lead.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = _art, Name = "Own kind", Carries = DeliverableCarries.File }, Ct)),
-            (Refusal.TeamCreationNotAllowed, () => lead.Teams.CreateTeamAsync(new NewTeamForm { Name = "Own team", ParentId = _art }, Ct)),
+            .. ChangesOfArt(_omar, await AddReviewTypeAsync()),
+            (Refusal.TeamCreationNotAllowed, () => _omar.Teams.CreateTeamAsync(new NewTeamForm { Name = "Own team" }, Ct)),
+            (Refusal.TeamMoveNotAllowed, () => _omar.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = _art }, Ct)),
         ];
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM teams FOR UPDATE", Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM people FOR UPDATE", Ct);
 
         foreach ((Refusal refusal, Func<Task> change) in changes)
-        {
-            Assert.Equal(refusal, await OutcomeAfterAsync(Leaving(PersonHeld(lead), (led, lead)), change));
-            await _workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = led, PersonId = lead.Id, Role = TeamRole.Lead }, Ct);
-        }
+            Assert.Equal(refusal, await TestWorkspace.OutcomeAsync(change).WaitAsync(REFUSAL_LIMIT, Ct));
+    }
 
-        TeamPolicies policies = await _lina.Teams.GetPoliciesAsync(_art, Ct);
-        Assert.Equal([_dina.Id], policies.Dispatchers.Select(member => member.PersonId));
-        Assert.Equal((false, "Rigging check"), (policies.IsLeadOnly, Assert.Single(policies.ReviewTypes).Name));
-        Assert.DoesNotContain(policies.DeliverableKinds, kind => kind.Name == "Own kind");
-        Assert.Equal(new[] { _lina.Id, _dina.Id }.Order(), (await _lina.Teams.GetMembersAsync(_art, Ct)).Select(member => member.PersonId).Order());
-        Assert.DoesNotContain((await _lina.Teams.GetTeamsAsync(Ct)).Teams, team => team.Name == "Own team");
+    [Fact]
+    public async Task An_admin_deactivated_while_their_move_of_a_team_waits_moves_nothing()
+    {
+        Assert.Equal(Refusal.TeamMoveNotAllowed, await OutcomeAfterAsync(Deactivating(PersonHeld(_noor)), () => _noor.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = _art }, Ct)));
+
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.Equal(_studio, (await db.Teams.SingleAsync(team => team.Id == _art, Ct)).ParentId);
     }
 
     [Fact]
@@ -170,6 +187,7 @@ public sealed class LostRightsTests(PostgresContainer postgres) : IAsyncLifetime
         [
             () => GitHub(_noor).SaveKeysAsync(Keys(OTHER_WEBHOOK_SECRET), Ct),
             () => GitHub(_noor).CompleteManifestAsync(answer, Ct),
+            () => GitHub(_noor).SwitchBotReviewsAsync(new BotReviewsSwitch { IsOn = true }, Ct),
             () => GitHub(_noor).DisconnectAsync(Ct),
         ];
 
@@ -205,6 +223,36 @@ public sealed class LostRightsTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Bot_reviews_switched_while_the_GitHub_connection_is_removed_are_refused_as_without_one()
+    {
+        await GitHub(_workspace.Admin).SaveKeysAsync(Keys(FakeGitHub.WEBHOOK_SECRET), Ct);
+        RivalChange disconnecting = new($"SELECT pg_advisory_xact_lock({GITHUB_CONNECTION_LOCK_KEY})", db => db.GitHubConnections.ExecuteDeleteAsync(Ct));
+
+        Assert.Equal(Refusal.GitHubNotConnected, await OutcomeAfterAsync(disconnecting, () => GitHub(_noor).SwitchBotReviewsAsync(new BotReviewsSwitch { IsOn = true }, Ct)));
+    }
+
+    [Fact]
+    public async Task An_admin_whose_groups_add_a_team_as_they_move_one_never_deadlocks()
+    {
+        await SignInProviderTests.ConnectAsync(_workspace.Server, _workspace.Admin.Browser);
+        await using (HasanaDbContext db = _workspace.OpenDatabase())
+        {
+            await SetSourceAsync(db, TeamSource.ProviderGroups);
+            db.GroupMappings.AddRange(new GroupMapping { Group = "admins" }, new GroupMapping { Group = "artists", TeamId = _art, Role = TeamRole.Member });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        ProviderAccount noor = new("noor-at-provider", _noor.Email, Name: "Noor Al-Saud", Groups: ["admins"]);
+        await _workspace.Server.SignInThroughProviderAsync(new CookieContainer(), noor);
+        await QueuedForAsync(_noor,
+            () => _workspace.Server.SignInThroughProviderAsync(new CookieContainer(), noor with { Groups = ["admins", "artists"] }),
+            () => _noor.Teams.MoveTeamAsync(new MoveTeamForm { TeamId = _art }, Ct));
+
+        Assert.Equal(0, _deadlocks.Count);
+        Assert.Contains(await _noor.Teams.GetMembersAsync(_art, Ct), member => member.PersonId == _noor.Id);
+    }
+
+    [Fact]
     public async Task Two_people_changing_each_other_at_once_never_deadlock()
     {
         await QueuedForAsync(_lina,
@@ -225,6 +273,46 @@ public sealed class LostRightsTests(PostgresContainer postgres) : IAsyncLifetime
         form.WebhookSecret = webhookSecret;
         return form;
     }
+
+    /// <summary>The refusal of each change of Art and the change, made by <paramref name="person" />, who has no right to it; one removes the review type with <paramref name="reviewTypeId" />.</summary>
+    private (Refusal Refusal, Func<Task> Change)[] ChangesOfArt(TestWorkspace.Member person, long reviewTypeId) =>
+    [
+        (Refusal.MembershipChangeNotAllowed, () => person.Teams.SetMemberAsync(Seat(person, TeamRole.Lead), Ct)),
+        (Refusal.MembershipChangeNotAllowed, () => person.Teams.SetMemberAsync(Seat(_omar, TeamRole.Member), Ct)),
+        (Refusal.MembershipChangeNotAllowed, () => person.Teams.RemoveMemberAsync(_art, _dina.Id, Ct)),
+        (Refusal.TeamPolicyChangeNotAllowed, () => person.Teams.ChangePoliciesAsync(new TeamPoliciesForm { TeamId = _art, IsLeadOnly = true, DispatcherIds = [_omar.Id] }, Ct)),
+        (Refusal.TeamPolicyChangeNotAllowed, () => person.Teams.SaveReviewTypeAsync(Type("Own check"), Ct)),
+        (Refusal.TeamPolicyChangeNotAllowed, () => person.Teams.RemoveReviewTypeAsync(_art, reviewTypeId, Ct)),
+        (Refusal.TeamPolicyChangeNotAllowed, () => person.Teams.SaveDeliverableKindAsync(new DeliverableKindForm { TeamId = _art, Name = "Own kind", Carries = DeliverableCarries.File }, Ct)),
+        (Refusal.TeamCreationNotAllowed, () => person.Teams.CreateTeamAsync(new NewTeamForm { Name = "Own team", ParentId = _art }, Ct)),
+    ];
+
+    /// <summary>Adds the review type "Rigging check" to Art and answers its id.</summary>
+    private async Task<long> AddReviewTypeAsync()
+    {
+        await _lina.Teams.SaveReviewTypeAsync(Type("Rigging check"), Ct);
+        return Assert.Single((await _lina.Teams.GetPoliciesAsync(_art, Ct)).ReviewTypes).Id;
+    }
+
+    /// <summary>Fails unless each change of Art by <paramref name="lead" /> is refused after the rival change of <paramref name="loss" />, undone each time, and Art stays as it was.</summary>
+    private async Task AssertArtKeptAsync(TestWorkspace.Member lead, (RivalChange Rival, Func<Task> UndoAsync) loss)
+    {
+        foreach ((Refusal refusal, Func<Task> change) in ChangesOfArt(lead, await AddReviewTypeAsync()))
+        {
+            Assert.Equal(refusal, await OutcomeAfterAsync(loss.Rival, change));
+            await loss.UndoAsync();
+        }
+
+        TeamPolicies policies = await _lina.Teams.GetPoliciesAsync(_art, Ct);
+        Assert.Equal([_dina.Id], policies.Dispatchers.Select(member => member.PersonId));
+        Assert.Equal((false, "Rigging check"), (policies.IsLeadOnly, Assert.Single(policies.ReviewTypes).Name));
+        Assert.DoesNotContain(policies.DeliverableKinds, kind => kind.Name == "Own kind");
+        Assert.Equal(new[] { _lina.Id, _dina.Id }.Order(), (await _lina.Teams.GetMembersAsync(_art, Ct)).Select(member => member.PersonId).Order());
+        Assert.DoesNotContain((await _lina.Teams.GetTeamsAsync(Ct)).Teams, team => team.Name == "Own team");
+    }
+
+    private Task PutArtBelowAsync(HasanaDbContext db, long? parentId) =>
+        db.Teams.Where(team => team.Id == _art).ExecuteUpdateAsync(setters => setters.SetProperty(team => team.ParentId, parentId), Ct);
 
     private static Task SetSourceAsync(HasanaDbContext db, TeamSource source) =>
         db.Organisations.ExecuteUpdateAsync(setters => setters.SetProperty(organisation => organisation.TeamSource, source), Ct);

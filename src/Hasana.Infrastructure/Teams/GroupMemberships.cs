@@ -11,8 +11,9 @@ internal sealed class GroupMemberships(HasanaDbContext db, TimeProvider clock) :
     public async Task FollowAsync(Person person, IReadOnlyList<string> groups, CancellationToken cancellationToken)
     {
         long personId = person.Id;
-        await db.ChangeHoldingPersonAsync(personId, async () =>
+        await db.ChangeHoldingAsync($"LOCK TABLE teams IN ROW SHARE MODE", async () =>
         {
+            await db.HoldPersonAsync(personId, cancellationToken);
             await RecordSeenAsync(groups, cancellationToken);
             WorkspaceStanding standing = GroupMapping.StandingFor(await db.GroupMappings.AsNoTracking().ToListAsync(cancellationToken), groups);
             await SetAsync(personId, standing.Roles, cancellationToken);
