@@ -1,6 +1,7 @@
 @typeparam TItem
 @using System.Linq.Expressions
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
@@ -12,7 +13,7 @@
             {
                 int index = row;
                 <li class="flex items-center gap-1" data-drag-id="@index">
-                    <DragHandle Id="@HandleId(index)" Name="@RowLabel(index + 1)" OnKeyDown="args => NudgeAsync(index, args)"/>
+                    <DragHandle Id="@HandleId(index)" Name="@RowLabel(index + 1)" OnNudged="places => NudgeAsync(index, places)"/>
                     <input id="@RowId(index)" class="input min-w-0 flex-1" dir="auto" maxlength="@MaxLength" value="@NameOf(Value[index])"
                            aria-label="@RowLabel(index + 1)" @onchange="change => RenameAsync(index, change)"/>
                     @if (CanRemove?.Invoke(Value[index]) != false)
@@ -114,18 +115,8 @@
     private Task DropAsync(ItemDrop drop) => MoveAsync((int)drop.ItemId, drop.Position - 1);
 
     /// <summary>Moves a row one place up or down with the arrow keys on its handle and keeps the handle of the moved item focused.</summary>
-    private async Task NudgeAsync(int index, KeyboardEventArgs args)
-    {
-        if (args.Key is not ("ArrowUp" or "ArrowDown"))
-            return;
-
-        int to = args.Key == "ArrowUp" ? index - 1 : index + 1;
-        if (to < 0 || to == Value.Count)
-            return;
-
-        await MoveAsync(index, to);
-        await Elements.FocusAsync(HandleId(to));
-    }
+    private Task NudgeAsync(int index, int places) =>
+        Elements.NudgeAsync(new ListNudge(index, places, Value.Count) { HandleId = HandleId(index + places) }, () => MoveAsync(index, index + places));
 
     private Task MoveAsync(int from, int to)
     {

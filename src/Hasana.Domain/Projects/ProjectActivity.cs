@@ -10,7 +10,7 @@ namespace Hasana.Domain.Projects;
 
 /// <summary>One entry in a project's activity history: who changed what, from what, to what and when.</summary>
 [Index(nameof(ProjectId), nameof(At))]
-public sealed class ProjectActivity : IWorkRecord, IDescriptionEntry
+public sealed class ProjectActivity : IWorkRecord, IActorEntry, IDescriptionEntry
 {
     /// <summary>The room for a Project role's label, a Key resource's name, a Status update's title, what a Recorded decision decided or a Form's or Rule's name.</summary>
     public const int MAX_LABEL_OR_NAME_LENGTH = Attachment.MAX_NAME_LENGTH;

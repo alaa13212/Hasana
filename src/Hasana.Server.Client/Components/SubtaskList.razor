@@ -106,7 +106,7 @@
                 <li @key="subtask.Id" class="@($"list-row items-center {(subtask.Status.IsClosed() ? "task-done" : null)}")" data-drag-id="@subtask.Id">
                     @if (Detail.CanEdit)
                     {
-                        <DragHandle Id="@HandleIdOf(subtask)" Name="@subtask.Name" OnKeyDown="args => NudgeItemAsync(subtask, args)"/>
+                        <DragHandle Id="@HandleIdOf(subtask)" Name="@subtask.Name" OnNudged="places => NudgeItemAsync(subtask, places)"/>
                     }
                     <CompletionCheck IdPrefix="subtask-" Task="subtask" CanEdit="Detail.CanEdit" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(subtask, CompletionCheck.StatusOf(isDone)))"/>
                     <button id="@($"subtask-open-{subtask.Id}")" type="button" class="list-col-grow subtask-name link" title="@subtask.Name" @onclick="() => OnOpen.InvokeAsync(subtask.Id)"><UserText Text="@subtask.Name"/></button>

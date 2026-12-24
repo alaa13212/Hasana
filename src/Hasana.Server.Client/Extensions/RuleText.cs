@@ -17,7 +17,7 @@ public static class RuleText
             : localizer.Draft(RuleTriggerForm.From(trigger), sections);
 
     /// <summary>The sentence for <paramref name="action" /> of a saved Rule, its section named from <paramref name="sections" /> or told as removed.</summary>
-    public static RenderFragment Sentence(this IStringLocalizer<Strings> localizer, RuleActionView action, IReadOnlyList<RuleSection> sections) =>
+    public static RenderFragment Sentence(this IStringLocalizer<Strings> localizer, RuleEffect action, IReadOnlyList<RuleSection> sections) =>
         action.Kind == RuleActionKind.MoveToSection && sections.NameOf(action.SectionId) is null
             ? localizer.WithUserText("RuleActionSectionRemoved")
             : localizer.Draft(RuleActionForm.From(action), sections);
@@ -39,6 +39,9 @@ public static class RuleText
         { Status: { } status } => localizer.WithUserText("RuleActionSetTo", localizer.Words(status)),
         _ => localizer.WithUserText(EnumStringExtensions.KeyOf(action.Kind.Value)),
     };
+
+    /// <summary>When the action at <paramref name="place" />, counting from 0, comes among <paramref name="count" />: "Then", numbered when there are several.</summary>
+    public static string OrderOf(this IStringLocalizer<Strings> localizer, int place, int count) => count == 1 ? localizer["RuleThen"] : localizer["RuleThenNumber", place + 1];
 
     /// <summary>The key of the words that offer a trigger to choose.</summary>
     public static string KeyOf(RuleTriggerKind kind, RuleTriggerChoice choice) => EnumStringExtensions.KeyOf(kind) + choice;

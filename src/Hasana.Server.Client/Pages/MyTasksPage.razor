@@ -241,7 +241,7 @@
                 <div class="task-cell-name">
                     @if (rows.IsOrdered && !IsFiltered)
                     {
-                        <DragHandle Id="@HandleId(row)" Name="@row.Task.Name" OnKeyDown="args => NudgeAsync(row, args)"/>
+                        <DragHandle Id="@HandleId(row)" Name="@row.Task.Name" OnNudged="places => NudgeAsync(row, places)"/>
                     }
                     <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))"/>
                     <div class="task-name-line">
@@ -403,20 +403,14 @@
         return MoveAsync(drop.ItemId, drop.SectionId, drop.Position <= others.Count ? others[drop.Position - 1] : null);
     });
 
-    private async Task NudgeAsync(MyTaskRow row, KeyboardEventArgs args)
+    /// <summary>Moves a task one place up or down in its group with the arrow keys on its handle.</summary>
+    private Task NudgeAsync(MyTaskRow row, int places)
     {
-        if (args.Key is not ("ArrowUp" or "ArrowDown"))
-            return;
-
         long? sectionId = SectionOf(row.Task.Id);
         List<long> ids = GroupOf(sectionId);
-        int target = ids.IndexOf(row.Task.Id) + (args.Key == "ArrowUp" ? -1 : 1);
-        if (target < 0 || target >= ids.Count)
-            return;
-
+        ListNudge nudge = new(ids.IndexOf(row.Task.Id), places, ids.Count) { HandleId = HandleId(row) };
         ids.Remove(row.Task.Id);
-        await MoveAsync(row.Task.Id, sectionId, target < ids.Count ? ids[target] : null);
-        await Elements.FocusAsync(HandleId(row));
+        return Elements.NudgeAsync(nudge, () => MoveAsync(row.Task.Id, sectionId, nudge.Target < ids.Count ? ids[nudge.Target] : null));
     }
 
     private Task MoveAsync(long taskId, long? sectionId, long? beforeTaskId) =>

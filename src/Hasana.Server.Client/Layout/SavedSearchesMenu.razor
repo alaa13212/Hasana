@@ -22,7 +22,7 @@
                 RenameSavedSearchForm rename = RenameOf(search);
                 <li @key="search.Id" data-drag-id="@search.Id">
                     <div class="@($"saved-search {(IsOpen(search.Id) ? "menu-active" : null)}")">
-                        <DragHandle Id="@HandleId(search.Id)" Name="@search.Name" OnKeyDown="args => NudgeAsync(search.Id, args)"/>
+                        <DragHandle Id="@HandleId(search.Id)" Name="@search.Name" OnNudged="places => NudgeAsync(search.Id, places)"/>
                         <a id="@($"saved-search-{search.Id}")" class="saved-search-link" href="@SearchAddress.WriteSaved(search.Id).TrimStart('/')" aria-current="@(IsOpen(search.Id) ? "page" : null)">
                             <Icon Name="IconName.Search" Class="nav-icon"/>
                             <span class="truncate"><UserText Text="@search.Name"/></span>
@@ -119,19 +119,8 @@
     private Task DropAsync(ItemDrop drop) => InvokeAsync(() => MoveAsync(drop.ItemId, drop.Position - 1 - IndexOf(drop.ItemId)));
 
     /// <summary>Moves a saved search one place up or down with the arrow keys on its handle and keeps the handle focused.</summary>
-    private async Task NudgeAsync(long searchId, KeyboardEventArgs args)
-    {
-        if (args.Key is not ("ArrowUp" or "ArrowDown"))
-            return;
-
-        int places = args.Key == "ArrowUp" ? -1 : 1;
-        int place = IndexOf(searchId) + places;
-        if (place < 0 || place == _searches.Count)
-            return;
-
-        await MoveAsync(searchId, places);
-        await Elements.FocusAsync(HandleId(searchId));
-    }
+    private Task NudgeAsync(long searchId, int places) =>
+        Elements.NudgeAsync(new ListNudge(IndexOf(searchId), places, _searches.Count) { HandleId = HandleId(searchId) }, () => MoveAsync(searchId, places));
 
     private Task MoveAsync(long searchId, int places) =>
         ActAsync(() => SavedSearches.MoveSavedSearchAsync(new MoveSavedSearchForm { SavedSearchId = searchId, Places = places }, CancellationToken.None));

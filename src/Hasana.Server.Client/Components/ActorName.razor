@@ -3,7 +3,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Actor is { Kind: ActorKind.Rule, Name.Length: 0 })
+@if (Actor is { Kind: ActorKind.Rule, IsNamed: false })
 {
     @Localizer["ARule"]
 }

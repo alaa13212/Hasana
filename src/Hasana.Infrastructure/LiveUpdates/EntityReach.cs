@@ -113,6 +113,7 @@ internal static class EntityReach
         typeof(ImportedDependency),
         typeof(Invite),
         typeof(Job),
+        typeof(RuleProgress),
         typeof(OrganisationSettingChange),
         typeof(PasswordReset),
         typeof(ProjectTemplate),

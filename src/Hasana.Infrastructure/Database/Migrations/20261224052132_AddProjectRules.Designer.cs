@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261224034850_AddProjectRules")]
+[Migration("20261224052132_AddProjectRules")]
 partial class AddProjectRules
 {
     /// <inheritdoc />
@@ -4645,6 +4645,27 @@ partial class AddProjectRules
                     .HasDatabaseName("ix_rule_actions_rule_id_position");
 
                 b.ToTable("rule_actions");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleProgress", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("ActionPosition")
+                    .HasColumnType("integer")
+                    .HasColumnName("action_position");
+
+                b.Property<int>("RulePlace")
+                    .HasColumnType("integer")
+                    .HasColumnName("rule_place");
+
+                b.HasKey("Id")
+                    .HasName("pk_rule_progress");
+
+                b.ToTable("rule_progress");
             });
 
         modelBuilder.Entity("Hasana.Domain.SavedSearches.SavedSearch", b =>

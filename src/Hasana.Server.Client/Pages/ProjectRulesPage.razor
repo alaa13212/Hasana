@@ -73,7 +73,7 @@ else
                         <div class="item-cell rule-then">
                             <span class="cell-words">@Localizer["RuleThen"]</span>
                             <div class="rule-does">
-                                @foreach (RuleActionView action in rule.Actions)
+                                @foreach (RuleEffect action in rule.Actions)
                                 {
                                     <p>@Localizer.Sentence(action, rules.Sections)</p>
                                 }
@@ -162,15 +162,8 @@ else
     private Task DropAsync(ItemDrop drop) => InvokeAsync(() => MoveAsync(drop.ItemId, drop.Position - 1 - IndexOf(drop.ItemId)));
 
     /// <summary>Moves a Rule one place up or down with the arrow keys on its handle and keeps the handle focused.</summary>
-    private async Task NudgeAsync(long ruleId, int places)
-    {
-        int place = IndexOf(ruleId) + places;
-        if (place < 0 || place == _rules!.Rules.Count)
-            return;
-
-        await MoveAsync(ruleId, places);
-        await Elements.FocusAsync(HandleId(ruleId));
-    }
+    private Task NudgeAsync(long ruleId, int places) =>
+        Elements.NudgeAsync(new ListNudge(IndexOf(ruleId), places, _rules!.Rules.Count) { HandleId = HandleId(ruleId) }, () => MoveAsync(ruleId, places));
 
     private Task MoveAsync(long ruleId, int places) => ActAsync(() => RuleService.MoveRuleAsync(new MoveRuleForm { RuleId = ruleId, Places = places }, CancellationToken.None));
 

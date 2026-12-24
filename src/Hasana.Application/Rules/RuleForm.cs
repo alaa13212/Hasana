@@ -36,4 +36,8 @@ public sealed class RuleForm : ICompositeForm
         Trigger = RuleTriggerForm.From(rule.Trigger),
         Actions = rule.Actions.Select(RuleActionForm.From).ToList(),
     };
+
+    /// <summary>Whether <paramref name="rule" /> has the name, trigger and actions of the form already.</summary>
+    public bool IsAsSaved(RuleView rule) =>
+        Name.Trim() == rule.Name && Trigger.ToTrigger() == rule.Trigger && Actions.Select(action => action.ToEffect()).SequenceEqual(rule.Actions.Select(effect => (RuleEffect?)effect));
 }

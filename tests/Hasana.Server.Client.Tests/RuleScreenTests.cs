@@ -23,12 +23,12 @@ public sealed class RuleScreenTests : LocalisedContextBase
 
     private static readonly RuleView CLOSING = new(CLOSES, "Close finished work", IsOn: true, new RuleTrigger(RuleTriggerKind.MovedToSection, RuleTriggerChoice.Chosen, DONE, null),
     [
-        new RuleActionView(RuleActionKind.SetStatus, null, WorkStatus.Done),
-        new RuleActionView(RuleActionKind.MoveToSection, DOING, null),
+        new RuleEffect(RuleActionKind.SetStatus, null, WorkStatus.Done),
+        new RuleEffect(RuleActionKind.MoveToSection, DOING, null),
     ]);
 
     private static readonly RuleView STARTING = new(STARTS, "Start", IsOn: false, new RuleTrigger(RuleTriggerKind.AddedToProject, RuleTriggerChoice.Any, null, null),
-        [new RuleActionView(RuleActionKind.MoveToSection, null, null)]);
+        [new RuleEffect(RuleActionKind.MoveToSection, null, null)]);
 
     private static readonly ProjectRules RULES = new(DefaultServerAnswers.LAUNCH, "Launch", CanChange: true, IsPaused: false, SECTIONS, [CLOSING, STARTING]);
 
@@ -217,6 +217,17 @@ public sealed class RuleScreenTests : LocalisedContextBase
         Assert.Equal("rule-action-handle-0", _elements.Focused[^1]);
         Assert.Equal(saved, page.WaitForElement("#rule-saved").TextContent);
         AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "More actions for \u2068Close finished work\u2069", "More actions for \u2068Then 2\u2069")]
+    [InlineData("ar", "مزيد من الإجراءات على \u2068Close finished work\u2069", "مزيد من الإجراءات على \u2068عندها 2\u2069")]
+    public void Each_menu_is_named_by_its_rule_or_step(string code, string ofRule, string ofStep)
+    {
+        UseLanguage(code);
+
+        Assert.Equal(ofRule, ShowRules().Find($"#rule-actions-{CLOSES}-button").GetAttribute("aria-label"));
+        Assert.Equal(ofStep, ShowRule(CLOSES).Find("#rule-action-menu-1-button").GetAttribute("aria-label"));
     }
 
     [Theory]

@@ -1,7 +1,8 @@
+@using Hasana.Domain.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <DropdownMenu IsOpen="IsOpen" IsOpenChanged="IsOpenChanged" ButtonId="@($"{Id}-button")" ContentId="@($"{Id}-menu")" ButtonIcon="IconName.Dots" ButtonText="@Localizer["MoreActions"]"
-              AriaLabel="@Localizer["MoreActions"]" ContentClass="action-menu">
+              AriaLabel="@(Name is { } name ? Localizer["MoreActionsFor", name.Isolated()] : Localizer["MoreActions"])" ContentClass="action-menu">
     @ChildContent
 </DropdownMenu>
 
@@ -9,6 +10,10 @@
     /// <summary>The element id the ids of the menu's button and content start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the actions are done to, which the button's label names; null to leave it out.</summary>
+    [Parameter]
+    public string? Name { get; set; }
 
     /// <summary>Whether the menu shows its actions.</summary>
     [Parameter]

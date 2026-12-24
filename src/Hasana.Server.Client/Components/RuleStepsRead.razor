@@ -8,7 +8,7 @@
         @for (int index = 0; index < Rule.Actions.Count; index++)
         {
             <li class="rule-link">
-                <RuleStep Id="@RuleSteps.ActionId(index)" Icon="IconName.ChevronRight" Order="@(Rule.Actions.Count == 1 ? Localizer["RuleThen"] : Localizer["RuleThenNumber", index + 1])"
+                <RuleStep Id="@RuleSteps.ActionId(index)" Icon="IconName.ChevronRight" Order="@Localizer.OrderOf(index, Rule.Actions.Count)"
                           Sentence="Localizer.Sentence(Rule.Actions[index], Sections)"/>
             </li>
         }

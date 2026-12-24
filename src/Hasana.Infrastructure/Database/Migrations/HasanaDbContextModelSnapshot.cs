@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224034850_AddProjectRules";
+    public override string LastMigrationId => "20261224052132_AddProjectRules";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -4647,6 +4647,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_rule_actions_rule_id_position");
 
                 b.ToTable("rule_actions");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleProgress", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("ActionPosition")
+                    .HasColumnType("integer")
+                    .HasColumnName("action_position");
+
+                b.Property<int>("RulePlace")
+                    .HasColumnType("integer")
+                    .HasColumnName("rule_place");
+
+                b.HasKey("Id")
+                    .HasName("pk_rule_progress");
+
+                b.ToTable("rule_progress");
             });
 
         modelBuilder.Entity("Hasana.Domain.SavedSearches.SavedSearch", b =>

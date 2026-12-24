@@ -6,7 +6,7 @@
 <div class="section-heading">
     @if (CanEdit)
     {
-        <DragHandle Id="@HandleIdOf(IdPrefix, SectionId)" Name="@Name" OnKeyDown="NudgeAsync"/>
+        <DragHandle Id="@HandleIdOf(IdPrefix, SectionId)" Name="@Name" OnNudged="OnNudge"/>
     }
     @if (OnFold.HasDelegate)
     {
@@ -125,11 +125,4 @@
         _guard.Forget();
         return OnRenamed.InvokeAsync();
     }
-
-    private Task NudgeAsync(KeyboardEventArgs args) => args.Key switch
-    {
-        "ArrowUp" => OnNudge.InvokeAsync(-1),
-        "ArrowDown" => OnNudge.InvokeAsync(1),
-        _ => Task.CompletedTask,
-    };
 }

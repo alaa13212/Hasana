@@ -55,10 +55,10 @@
                 {
                     <span class="feed-mark" aria-hidden="true"></span>
                     <span class="list-col-grow">
-                        <span class="activity-text"><ActivitySentence Entry="change"/></span> <RelativeTime At="entry.At"/> <DescriptionChanges Entry="change" TaskId="TaskId"/>
+                        <span id="@($"activity-{change.Id}")"><span class="activity-text"><ActivitySentence Entry="change"/></span> <RelativeTime At="entry.At"/></span> <DescriptionChanges Entry="change" TaskId="TaskId"/>
                         @if (change.SetOffBy is { } starter)
                         {
-                            <RuleStarter Actor="starter"/>
+                            <RuleStarter Id="@($"rule-starter-{change.Id}")" EntryId="@($"activity-{change.Id}")" Actor="starter"/>
                         }
                     </span>
                 }

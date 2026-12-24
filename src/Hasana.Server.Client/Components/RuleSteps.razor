@@ -24,7 +24,7 @@
                         }
                     </Handle>
                     <Tools>
-                        <MoreActionsMenu Id="@($"rule-action-menu-{place}")" IsOpen="_openMenu == action" IsOpenChanged="isOpen => _openMenu = isOpen ? action : null">
+                        <MoreActionsMenu Id="@($"rule-action-menu-{place}")" Name="@OrderOf(place)" IsOpen="_openMenu == action" IsOpenChanged="isOpen => _openMenu = isOpen ? action : null">
                             <ActionButton Id="@($"rule-action-up-{place}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronUp" Text="@Localizer["MoveUp"]" IsDisabled="place == 0"
                                           OnClick="() => MoveAsync(place, place - 1)"/>
                             <ActionButton Id="@($"rule-action-down-{place}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronDown" Text="@Localizer["MoveDown"]"
@@ -80,20 +80,13 @@
 
     private static string HandleId(int place) => $"rule-action-handle-{place}";
 
-    private string OrderOf(int place) => Content.Actions.Count == 1 ? Localizer["RuleThen"] : Localizer["RuleThenNumber", place + 1];
+    private string OrderOf(int place) => Localizer.OrderOf(place, Content.Actions.Count);
 
     private Task DropAsync(ItemDrop drop) => MoveAsync((int)drop.ItemId, drop.Position - 1);
 
     /// <summary>Moves an action one place up or down with the arrow keys on its handle and keeps the handle of the moved action focused.</summary>
-    private async Task NudgeAsync(int place, int places)
-    {
-        int to = place + places;
-        if (to < 0 || to == Content.Actions.Count)
-            return;
-
-        await MoveAsync(place, to);
-        await Elements.FocusAsync(HandleId(to));
-    }
+    private Task NudgeAsync(int place, int places) =>
+        Elements.NudgeAsync(new ListNudge(place, places, Content.Actions.Count) { HandleId = HandleId(place + places) }, () => MoveAsync(place, place + places));
 
     private Task MoveAsync(int from, int to)
     {

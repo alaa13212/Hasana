@@ -1,5 +1,4 @@
 using Hasana.Application.People;
-using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 
@@ -39,7 +38,7 @@ public sealed record ProjectActivityView(ActorSummary Actor, DateTimeOffset At, 
 
     /// <summary>The view of an entry, whose people and Rule are loaded, with what <paramref name="readout" /> read beside it.</summary>
     public static ProjectActivityView From(ProjectActivity entry, ProjectActivityReadout readout) =>
-        new(entry.ActorKind == ActorKind.Rule ? ActorSummary.OfRule(readout.IsRuleKnown ? entry.Rule : null) : ActorSummary.Of(entry.Actor, entry.ActorKind), entry.At, entry.Kind, entry.FromVisibility, entry.ToVisibility, readout.RevisionId,
+        new(ActorSummary.OfEntry(entry, readout.IsRuleKnown), entry.At, entry.Kind, entry.FromVisibility, entry.ToVisibility, readout.RevisionId,
             entry.FromOwner is null ? null : PersonSummary.From(entry.FromOwner), entry.ToOwner is null ? null : PersonSummary.From(entry.ToOwner))
         {
             RolePerson = entry.RolePerson is null ? null : PersonSummary.From(entry.RolePerson),

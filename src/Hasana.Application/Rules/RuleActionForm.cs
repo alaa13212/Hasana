@@ -17,13 +17,11 @@ public sealed class RuleActionForm
 
     /// <summary>Whether nothing is left to choose.</summary>
     [Complete(Refusal.IncompleteRule)]
-    public bool IsComplete => Kind switch
-    {
-        RuleActionKind.MoveToSection => SectionId is not null && Status is null,
-        RuleActionKind.SetStatus => SectionId is null && Status is { } status && RuleStatuses.Settable.Contains(status),
-        _ => false,
-    };
+    public bool IsComplete => ToEffect() is { IsComplete: true };
 
-    /// <summary>The answers of <paramref name="action" />, to be changed.</summary>
-    public static RuleActionForm From(RuleActionView action) => new() { Kind = action.Kind, SectionId = action.SectionId, Status = action.Status };
+    /// <summary>What the action does, as chosen; null until its kind is.</summary>
+    public RuleEffect? ToEffect() => Kind is { } kind ? new RuleEffect(kind, SectionId, Status) : null;
+
+    /// <summary>The answers of <paramref name="effect" />, to be changed.</summary>
+    public static RuleActionForm From(RuleEffect effect) => new() { Kind = effect.Kind, SectionId = effect.SectionId, Status = effect.Status };
 }

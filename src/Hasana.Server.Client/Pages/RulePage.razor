@@ -1,17 +1,13 @@
 @attribute [Route(RulePage.NEW_ROUTE)]
 @attribute [Route(RulePage.ROUTE)]
-@inherits ActingComponentBase
+@inherits AddressedPageBase<(long ProjectId, long? RuleId)>
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
 @using Hasana.Application.Rules
 @using Hasana.Domain.Names
-@using Hasana.Domain.Rules
-@using Hasana.Server.Client.Browser
 @inject IRuleService RuleService
-@inject IBrowserElements Elements
 @inject NavigationManager Navigation
-@inject IStringLocalizer<Strings> Localizer
 
 @if (IsMissing || _rules is not { } rules)
 {
@@ -76,8 +72,6 @@ else if (Saved is { } rule)
     private ProjectRules? _rules;
     private RuleForm? _content;
     private object? _selected;
-    private (long ProjectId, long? RuleId) _shown;
-    private string? _toFocus;
     private bool _isChanged;
     private bool _isSaved;
 
@@ -89,38 +83,12 @@ else if (Saved is { } rule)
     [Parameter]
     public long? RuleId { get; set; }
 
+    protected override (long ProjectId, long? RuleId) Address => (ProjectId, RuleId);
+
     protected override IEnumerable<LiveItem> Watching => _rules is not null ? [new(LiveItemKind.Project, ProjectId)] : [];
 
     /// <summary>The Rule as it is saved; null for a new one.</summary>
     private RuleView? Saved => _rules?.Rules.FirstOrDefault(rule => rule.Id == RuleId);
-
-    protected override async Task OnParametersSetAsync()
-    {
-        bool isOther = _shown != (ProjectId, RuleId);
-        if (isOther)
-        {
-            _shown = (ProjectId, RuleId);
-            _rules = null;
-            _content = null;
-            _selected = null;
-            _isChanged = false;
-            _isSaved = false;
-        }
-
-        await base.OnParametersSetAsync();
-        if (isOther)
-            await LoadAsync();
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        await base.OnAfterRenderAsync(firstRender);
-        if (_toFocus is not { } elementId)
-            return;
-
-        _toFocus = null;
-        await Elements.FocusAsync(elementId);
-    }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
@@ -137,6 +105,15 @@ else if (Saved is { } rule)
             Fill(saved);
         else
             _content = null;
+    }
+
+    protected override void Forget()
+    {
+        _rules = null;
+        _content = null;
+        _selected = null;
+        _isChanged = false;
+        _isSaved = false;
     }
 
     private RenderFragment Heading(ProjectRules rules) =>
@@ -169,16 +146,12 @@ else if (Saved is { } rule)
     /// <summary>Shows the Rule as <paramref name="saved" /> says, or an empty one for null, leaving what the person has changed.</summary>
     private void Fill(RuleView? saved)
     {
-        if (_content is { } content && (_isChanged || saved is null || IsAsSaved(content, saved)))
+        if (_content is { } content && (_isChanged || saved is null || content.IsAsSaved(saved)))
             return;
 
         _content = saved is null ? RuleForm.ForNew(ProjectId) : RuleForm.From(saved, ProjectId);
         _selected = null;
     }
-
-    private static bool IsAsSaved(RuleForm content, RuleView saved) =>
-        content.Name == saved.Name && content.Trigger.ToTrigger() == saved.Trigger
-        && content.Actions.Select(action => (action.Kind, action.SectionId, action.Status)).SequenceEqual(saved.Actions.Select(action => ((RuleActionKind?)action.Kind, action.SectionId, action.Status)));
 
     /// <summary>Saves the Rule; what the person changes meanwhile stays unsaved, as does everything when it is refused.</summary>
     private async Task SaveAsync(RuleForm content)
@@ -222,7 +195,7 @@ else if (Saved is { } rule)
     {
         RuleForm content = _content!;
         if (!marks.IsValid(() => content.Name))
-            _toFocus = NAME_ID;
+            FocusOnceShown(NAME_ID);
         else if (!marks.IsValid(() => content.Trigger.IsComplete))
             Open(content.Trigger);
         else if (content.Actions.FirstOrDefault(action => !marks.IsValid(() => action.IsComplete)) is { } action)

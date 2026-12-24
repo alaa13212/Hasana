@@ -43,7 +43,7 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([(doing, "Doing"), (done, "Finished")], read.Sections.Select(section => (section.Id, section.Name)));
         Assert.Equal([("Start what arrives", true), ("File it", true)], read.Rules.Select(rule => (rule.Name, rule.IsOn)));
         Assert.Equal(new RuleTrigger(RuleTriggerKind.MovedToSection, RuleTriggerChoice.Chosen, doing, null), read.Rules[0].Trigger);
-        Assert.Equal([new RuleActionView(RuleActionKind.MoveToSection, done, null), new RuleActionView(RuleActionKind.SetStatus, null, WorkStatus.ToDo)], read.Rules[1].Actions);
+        Assert.Equal([new RuleEffect(RuleActionKind.MoveToSection, done, null), new RuleEffect(RuleActionKind.SetStatus, null, WorkStatus.ToDo)], read.Rules[1].Actions);
     }
 
     [Fact]

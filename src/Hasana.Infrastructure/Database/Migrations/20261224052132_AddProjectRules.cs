@@ -37,6 +37,19 @@ internal partial class AddProjectRules : Migration
             nullable: true);
 
         migrationBuilder.CreateTable(
+            name: "rule_progress",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                rule_place = table.Column<int>(type: "integer", nullable: false),
+                action_position = table.Column<int>(type: "integer", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_rule_progress", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
             name: "rules",
             columns: table => new
             {
@@ -175,6 +188,9 @@ internal partial class AddProjectRules : Migration
 
         migrationBuilder.DropTable(
             name: "rule_actions");
+
+        migrationBuilder.DropTable(
+            name: "rule_progress");
 
         migrationBuilder.DropTable(
             name: "rules");

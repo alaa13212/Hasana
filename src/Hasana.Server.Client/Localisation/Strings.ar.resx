@@ -2865,6 +2865,9 @@
   <data name="MoreActions" xml:space="preserve">
     <value>مزيد من الإجراءات</value>
   </data>
+  <data name="MoreActionsFor" xml:space="preserve">
+    <value>مزيد من الإجراءات على {0}</value>
+  </data>
   <data name="ActivityAttachmentRestored" xml:space="preserve">
     <value>استعاد المرفق {0}</value>
   </data>

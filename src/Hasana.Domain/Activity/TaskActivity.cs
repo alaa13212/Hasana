@@ -8,7 +8,7 @@ namespace Hasana.Domain.Activity;
 
 /// <summary>One entry in a task's activity history: who changed what, from what, to what and when.</summary>
 [Index(nameof(TaskId), nameof(At))]
-public sealed class TaskActivity : ITaskScoped, IDescriptionEntry
+public sealed class TaskActivity : ITaskScoped, IActorEntry, IDescriptionEntry
 {
     public const int MAX_VALUE_LENGTH = TaskItem.MAX_NAME_LENGTH;
 

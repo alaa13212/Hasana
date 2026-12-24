@@ -2,7 +2,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<button type="button" class="btn btn-ghost btn-xs rule-starter-open" aria-expanded="@(_isOpen ? "true" : "false")" @onclick="() => _isOpen = !_isOpen">@Localizer["RuleWhoStarted"]</button>
+<button id="@Id" type="button" class="btn btn-ghost btn-xs rule-starter-open" aria-labelledby="@Id @EntryId" aria-expanded="@(_isOpen ? "true" : "false")" @onclick="() => _isOpen = !_isOpen">@Localizer["RuleWhoStarted"]</button>
 @if (_isOpen)
 {
     <span class="rule-starter text-muted text-sm">@Localizer.WithUserText("RuleStartedBy", Starter)</span>
@@ -10,6 +10,14 @@
 
 @code {
     private bool _isOpen;
+
+    /// <summary>The element id of the button.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The element id of the history entry the button belongs to, whose words its name ends with.</summary>
+    [Parameter, EditorRequired]
+    public string EntryId { get; set; } = string.Empty;
 
     /// <summary>Whose change started the Rule, which shows once the person asks.</summary>
     [Parameter, EditorRequired]

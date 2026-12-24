@@ -100,12 +100,12 @@ public sealed class ActorScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         ActorSummary rule = new(null, "Close finished work", ActorKind.Rule) { Path = "/projects/1/rules/81" };
-        ActorSummary unknown = new(null, string.Empty, ActorKind.Rule);
+        ActorSummary unknown = new(null, string.Empty, ActorKind.Rule) { IsNamed = false };
         Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), []);
         Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default),
         [
             new ActivityView(unknown, DefaultServerAnswers.POSTED, ActivityKind.StatusChanged, "ToDo", "InProgress", null),
-            new ActivityView(rule, DefaultServerAnswers.POSTED, ActivityKind.StatusChanged, "InProgress", "Done", null) { SetOffBy = new ActorSummary(3, "Mona Al-Saud", ActorKind.Person) },
+            new ActivityView(rule, DefaultServerAnswers.POSTED, ActivityKind.StatusChanged, "InProgress", "Done", null) { Id = 7, SetOffBy = new ActorSummary(3, "Mona Al-Saud", ActorKind.Person) },
         ]);
         IRenderedComponent<TaskFeed> feed = Render<TaskFeed>(parameters => parameters.Add(component => component.TaskId, 21));
         feed.Find("#feed-mode-All").Change("All");
@@ -114,6 +114,8 @@ public sealed class ActorScreenTests : LocalisedContextBase
         Assert.Contains(feed.FindAll(".activity-text"), text => text.TextContent.Trim().StartsWith(hidden, StringComparison.Ordinal));
         IElement opener = Assert.Single(feed.FindAll(".rule-starter-open"));
         Assert.Equal(ask, opener.TextContent);
+        Assert.Equal(("rule-starter-7", "rule-starter-7 activity-7"), (opener.Id, opener.GetAttribute("aria-labelledby")));
+        Assert.Contains("Close finished work", feed.Find("#activity-7").TextContent);
         Assert.Empty(feed.FindAll(".rule-starter"));
 
         opener.Click();

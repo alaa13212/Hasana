@@ -3,7 +3,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<MoreActionsMenu Id="@($"rule-actions-{Rule.Id}")" @bind-IsOpen="_isOpen">
+<MoreActionsMenu Id="@($"rule-actions-{Rule.Id}")" Name="@Rule.Name" @bind-IsOpen="_isOpen">
     <a id="@($"rule-edit-{Rule.Id}")" class="btn btn-ghost btn-sm justify-start" href="@ProjectLink.RulePathOf(ProjectId, Rule.Id)">
         <Icon Name="IconName.Pencil" Class="size-4"/>
         @Localizer["Edit"]

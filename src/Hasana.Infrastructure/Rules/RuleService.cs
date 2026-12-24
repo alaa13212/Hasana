@@ -41,7 +41,7 @@ internal sealed class RuleService(
             if (form.RuleId is { } ruleId)
             {
                 saved = rules.Find(rule => rule.Id == ruleId) ?? throw new RefusedException(Refusal.UnknownRule);
-                if (IsAsSaved(form, saved))
+                if (form.IsAsSaved(RuleView.From(saved)))
                     return;
 
                 Write(form, saved);
@@ -83,19 +83,13 @@ internal sealed class RuleService(
             Record(rule, ProjectActivityKind.RuleDeleted);
         }, cancellationToken);
 
-    /// <summary>Whether <paramref name="rule" /> holds what <paramref name="form" /> says already.</summary>
-    private static bool IsAsSaved(RuleForm form, Rule rule) =>
-        form.Name.Trim() == rule.Name && form.Trigger.ToTrigger() == rule.Trigger
-                                      && form.Actions.Select(action => (action.Kind, action.SectionId, action.Status))
-                                          .SequenceEqual(rule.Actions.Select(action => ((RuleActionKind?)action.Kind, action.SectionId, action.Status)));
-
     /// <summary>Gives <paramref name="rule" /> the name, trigger and actions of <paramref name="form" />.</summary>
     private void Write(RuleForm form, Rule rule)
     {
         rule.Name = form.Name.Trim();
         rule.StartOn(form.Trigger.ToTrigger()!.Value);
         db.RuleActions.RemoveRange(rule.Actions);
-        rule.Actions = form.Actions.Select(action => new RuleAction { Kind = action.Kind!.Value, SectionId = action.SectionId, Status = action.Status }).ToList();
+        rule.Actions = form.Actions.Select(action => RuleAction.Of(action.ToEffect()!.Value)).ToList();
         PositionedList.Number(rule.Actions);
     }
 
@@ -117,18 +111,11 @@ internal sealed class RuleService(
     private async Task ChangeRuleAsync(long ruleId, Action<List<Rule>, Rule> change, CancellationToken cancellationToken)
     {
         long projectId = await db.Rules.Where(rule => rule.Id == ruleId).Select(rule => (long?)rule.ProjectId).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownRule);
-        try
+        await ChangeRulesAsync(projectId, rules =>
         {
-            await ChangeRulesAsync(projectId, rules =>
-            {
-                change(rules, rules.Find(rule => rule.Id == ruleId) ?? throw new RefusedException(Refusal.UnknownRule));
-                return Task.CompletedTask;
-            }, cancellationToken);
-        }
-        catch (RefusedException refused) when (refused.Reason == Refusal.UnknownProject)
-        {
-            throw new RefusedException(Refusal.UnknownRule);
-        }
+            change(rules, rules.Find(rule => rule.Id == ruleId) ?? throw new RefusedException(Refusal.UnknownRule));
+            return Task.CompletedTask;
+        }, cancellationToken).RefuseUnknownProjectAsAsync(Refusal.UnknownRule);
     }
 
     /// <summary>Refuses with <see cref="Refusal.UnknownSection" /> unless every section <paramref name="form" /> names is one of its project.</summary>
