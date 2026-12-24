@@ -3,7 +3,7 @@ using System.Text.Json;
 using Hasana.Application.Attachments;
 using Hasana.Application.Refusals;
 using Hasana.RemoteService;
-using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
@@ -61,7 +61,7 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
 
         if (response.Status == (int)HttpStatusCode.Unauthorized)
         {
-            navigation.NavigateTo(SignInPage.ROUTE, forceLoad: true);
+            navigation.GoToSignIn();
             return file;
         }
 

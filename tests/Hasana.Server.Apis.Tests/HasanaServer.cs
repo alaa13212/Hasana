@@ -116,22 +116,29 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     }
 
     /// <summary>The live updates a browser holding <paramref name="cookies" /> receives from this server, as the Blazor client receives them.</summary>
-    public IChangeFeed ChangeFeed(CookieContainer cookies) => FeedOf(() => Connect(cookies));
+    public IChangeFeed ChangeFeed(CookieContainer cookies, Action? onSessionEnded = null) => FeedOf(new Listener(cookies, Server.CreateHandler()) { OnSessionEnded = onSessionEnded ?? (() => { }) });
+
+    /// <summary>The live updates of a browser holding <paramref name="cookies" /> that reach this server through <paramref name="network" />.</summary>
+    public IChangeFeed ChangeFeedThrough(CookieContainer cookies, BreakableNetwork network)
+    {
+        network.InnerHandler = Server.CreateHandler();
+        return FeedOf(new Listener(cookies, network) { Logger = network.Log });
+    }
 
     /// <summary>
     ///     The live updates of a browser holding <paramref name="cookies" /> whose connection negotiates with the hub and
     ///     then fails on every transport, as behind a proxy that lets none through.
     /// </summary>
-    public IChangeFeed ChangeFeedWithoutTransport(CookieContainer cookies) => FeedOf(() => Connect(cookies, new BlockedTransportHandler(Server.CreateHandler())));
+    public IChangeFeed ChangeFeedWithoutTransport(CookieContainer cookies) => FeedOf(new Listener(cookies, new BlockedTransportHandler(Server.CreateHandler())));
 
     /// <summary>
     ///     The live updates of a browser holding <paramref name="cookies" /> whose connection starts and then fails on the
     ///     first request it sends to the hub.
     /// </summary>
-    public IChangeFeed ChangeFeedDroppingAfterStart(CookieContainer cookies) => FeedOf(() => Connect(cookies, new DroppingHandler(Server.CreateHandler())));
+    public IChangeFeed ChangeFeedDroppingAfterStart(CookieContainer cookies) => FeedOf(new Listener(cookies, new DroppingHandler(Server.CreateHandler())));
 
-    /// <summary>A connection to this server's live updates hub from a browser holding <paramref name="cookies" />.</summary>
-    public HubConnection Connect(CookieContainer cookies) => Connect(cookies, Server.CreateHandler());
+    /// <summary>A connection to this server's live updates hub from a browser holding <paramref name="cookies" />, which does not return once closed.</summary>
+    public HubConnection Connect(CookieContainer cookies) => HubOf(cookies, Server.CreateHandler()).Build();
 
     /// <summary>Starts a provider sign-in through <paramref name="signIn" />: the address the browser goes to the provider at.</summary>
     public static Task<string> StartProviderSignInAsync(ISignInService signIn) =>
@@ -335,15 +342,15 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         configure?.Invoke(builder);
     }
 
-    private ChangeFeed FeedOf(Func<HubConnection> connect) => new(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), connect, NullLogger<ChangeFeed>.Instance);
+    private ChangeFeed FeedOf(Listener listener) =>
+        new(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), () => HubOf(listener.Cookies, listener.Transport).Build(), listener.OnSessionEnded, _clock, listener.Logger);
 
-    private HubConnection Connect(CookieContainer cookies, HttpMessageHandler transport) => new HubConnectionBuilder()
+    private IHubConnectionBuilder HubOf(CookieContainer cookies, HttpMessageHandler transport) => new HubConnectionBuilder()
         .WithUrl(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), options =>
         {
             options.Transports = HttpTransportType.LongPolling;
             options.HttpMessageHandlerFactory = _ => new CookieContainerHandler(cookies) { InnerHandler = IsBehindTlsProxy ? new TlsProxyHandler { InnerHandler = transport } : transport };
-        })
-        .Build();
+        });
 
     private IServiceScope BuildClientScope(CookieContainer cookies) =>
         TestApiClientFactory.CreateScope(CreateDefaultClient(new CookieContainerHandler(cookies)));
@@ -372,6 +379,14 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             request.Method == HttpMethod.Post && Interlocked.Increment(ref _posts) > REQUESTS_TO_START
                 ? throw new HttpRequestException("The connection dropped.")
                 : base.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>A browser holding <paramref name="Cookies" /> that listens for live updates over <paramref name="Transport" />.</summary>
+    private sealed record Listener(CookieContainer Cookies, HttpMessageHandler Transport)
+    {
+        public Action OnSessionEnded { get; init; } = () => { };
+
+        public ILogger<ChangeFeed> Logger { get; init; } = NullLogger<ChangeFeed>.Instance;
     }
 
     private sealed class UnreachablePublisher : IChangePublisher
