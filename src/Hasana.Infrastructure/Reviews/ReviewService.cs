@@ -249,6 +249,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             if (deliverable.Check(new VerdictAttempt(personId, form.Verdict, form.Round, form.Revision)) is { } denial)
                 throw new RefusedException(RefusalOf(denial));
 
+            await db.HoldPersonSharedAsync(personId, cancellationToken);
             if (await reviewers.FindBarAsync(task, personId, cancellationToken) is { } bar)
                 throw new RefusedException(bar == ReviewerBar.Guest ? Refusal.GuestCannotReview : Refusal.PersonDeactivated);
 
