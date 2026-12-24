@@ -39,6 +39,9 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
         [".mov"] = Opened(PHONE_FILM_TYPE),
     };
 
+    /// <summary>The extensions, each with its dot, of the files that show as pictures.</summary>
+    public static IReadOnlyCollection<string> PictureExtensions { get; } = KNOWN.Where(known => known.Value.IsPicture).Select(known => known.Key).ToList();
+
     /// <summary>Whether it is a PDF.</summary>
     public bool IsPdf => ContentType == KNOWN[PDF_EXTENSION].ContentType;
 

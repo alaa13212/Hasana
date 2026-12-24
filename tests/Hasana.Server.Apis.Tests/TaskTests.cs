@@ -74,6 +74,51 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Text_as_the_editor_writes_it_is_stored_as_written_and_shows_each_format_and_the_typed_marks_as_typed()
+    {
+        long id = await _mona.QuickAddAsync(_project, "Sketch");
+        const string markdown = """
+                                # One
+
+                                ## Two
+
+                                ### Three
+
+                                **bold** *italic* ~~gone~~ `code` [site](https://example.com/a_b)
+
+                                Typed \*\*stars\*\* \~\~waves\~\~ \<b> \[x]\(y) &#x20;
+
+                                - \[ ] first
+                                - second
+
+                                1. third
+
+                                > quoted
+
+                                ```csharp
+                                int a = 1;
+                                ```
+
+                                ---
+
+                                | a |  b  |
+                                | - | :-: |
+                                | 1 |  2  |
+                                """;
+
+        await _mona.DescribeAsync(id, markdown);
+
+        TaskDetail task = await _mona.Tasks.GetTaskAsync(id, Ct);
+        Assert.Equal(markdown, task.Description);
+        Assert.All(
+            [
+                "One</h1>", "Two</h2>", "Three</h3>", "<strong>bold</strong> <em>italic</em> <del>gone</del>", ">code</code>", "href=\"https://example.com/a_b\"",
+                "Typed **stars** ~~waves~~ &lt;b&gt; [x](y)", "<li>[ ] first</li>", "<ol", "third</li>", "<blockquote", "int a = 1;", "<hr", "<td",
+            ],
+            shown => Assert.Contains(shown, task.DescriptionHtml));
+    }
+
+    [Fact]
     public async Task Hasana_links_show_the_current_names_of_people_tasks_and_projects_and_a_missing_one_shows_as_private()
     {
         long id = await _mona.QuickAddAsync(_project, "Sketch");

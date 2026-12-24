@@ -58,6 +58,96 @@ The NuGet packages that `Hasana.Server` ships with, transitive dependencies incl
 | System.Memory.Data                                      | 10.0.9  | Expression                 | MIT                | https://licenses.nuget.org/MIT                           | © Microsoft Corporation. All rights reserved.            | Microsoft                                                                                                                         | https://dot.net/ |
 | System.Security.Cryptography.ProtectedData              | 4.5.0   | Url                        | MIT                | https://github.com/dotnet/corefx/blob/master/LICENSE.TXT | © Microsoft Corporation.  All rights reserved.           | Microsoft                                                                                                                         | https://dot.net/ |
 
+## Packages of the rich text editor
+
+The npm packages joined into `wwwroot/js/editor.js`.
+
+| Package | Version | Licence | Copyright | Source |
+| --- | --- | --- | --- | --- |
+| @milkdown/core | 7.26.1 | MIT | Copyright (c) 2020-present Mirone | https://github.com/Milkdown/milkdown |
+| @milkdown/ctx | 7.26.1 | MIT | Copyright (c) 2020-present Mirone | https://github.com/Milkdown/milkdown |
+| @milkdown/exception | 7.26.1 | MIT | Copyright (c) 2020-present Mirone | https://github.com/Milkdown/milkdown |
+| @milkdown/plugin-cursor | 7.26.1 | MIT | Copyright (c) 2020-present Mirone | https://github.com/Milkdown/milkdown |
+| @milkdown/plugin-history | 7.26.1 | MIT | Copyright (c) 2020-present Mirone | https://github.com/Milkdown/milkdown |
+| @milkdown/preset-commonmark | 7.26.1 | MIT | Copyright (c) 2020-present Mirone | https://github.com/Milkdown/milkdown |
+| @milkdown/preset-gfm | 7.26.1 | MIT | Copyright (c) 2020-present Mirone | https://github.com/Milkdown/milkdown |
+| @milkdown/prose | 7.26.1 | MIT | Copyright (c) 2020-present Mirone | https://github.com/Milkdown/milkdown |
+| @milkdown/transformer | 7.26.1 | MIT | Copyright (c) 2020-present Mirone | https://github.com/Milkdown/milkdown |
+| @milkdown/utils | 7.26.1 | MIT | Copyright (c) 2020-present Mirone | https://github.com/Milkdown/milkdown |
+| bail | 2.0.2 | MIT | Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com> | https://github.com/wooorm/bail |
+| ccount | 2.0.1 | MIT | Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com> | https://github.com/wooorm/ccount |
+| decode-named-character-reference | 1.3.0 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/wooorm/decode-named-character-reference |
+| escape-string-regexp | 5.0.0 | MIT | Copyright (c) Sindre Sorhus | https://github.com/sindresorhus/escape-string-regexp |
+| extend | 3.0.2 | MIT | Copyright (c) 2014 Stefan Thomas | https://github.com/justmoon/node-extend |
+| is-plain-obj | 4.1.0 | MIT | Copyright (c) Sindre Sorhus | https://github.com/sindresorhus/is-plain-obj |
+| longest-streak | 3.1.0 | MIT | Copyright (c) 2015 Titus Wormer <mailto:tituswormer@gmail.com> | https://github.com/wooorm/longest-streak |
+| markdown-table | 3.1.0 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/wooorm/markdown-table |
+| mdast-util-definitions | 6.0.0 | MIT | Copyright (c) 2015-2016 Titus Wormer <tituswormer@gmail.com> | https://github.com/syntax-tree/mdast-util-definitions |
+| mdast-util-find-and-replace | 3.0.5 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/syntax-tree/mdast-util-find-and-replace |
+| mdast-util-from-markdown | 2.1.0 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/syntax-tree/mdast-util-from-markdown |
+| mdast-util-gfm | 3.1.0 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/syntax-tree/mdast-util-gfm |
+| mdast-util-gfm-autolink-literal | 2.1.2 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/syntax-tree/mdast-util-gfm-autolink-literal |
+| mdast-util-gfm-footnote | 2.1.0 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/syntax-tree/mdast-util-gfm-footnote |
+| mdast-util-gfm-strikethrough | 2.0.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/syntax-tree/mdast-util-gfm-strikethrough |
+| mdast-util-gfm-table | 2.0.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/syntax-tree/mdast-util-gfm-table |
+| mdast-util-gfm-task-list-item | 2.0.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/syntax-tree/mdast-util-gfm-task-list-item |
+| mdast-util-phrasing | 4.1.0 | MIT | Copyright (c) 2017 Titus Wormer <tituswormer@gmail.com> | https://github.com/syntax-tree/mdast-util-phrasing |
+| mdast-util-to-markdown | 2.2.6 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/syntax-tree/mdast-util-to-markdown |
+| mdast-util-to-string | 4.0.0 | MIT | Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com> | https://github.com/syntax-tree/mdast-util-to-string |
+| micromark | 4.0.3 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark |
+| micromark-core-commonmark | 2.0.4 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark-core-commonmark |
+| micromark-extension-gfm | 3.0.0 | MIT | Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com> | https://github.com/micromark/micromark-extension-gfm |
+| micromark-extension-gfm-autolink-literal | 2.1.0 | MIT | Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com> | https://github.com/micromark/micromark-extension-gfm-autolink-literal |
+| micromark-extension-gfm-footnote | 2.1.0 | MIT | Copyright (c) 2021 Titus Wormer <tituswormer@gmail.com> | https://github.com/micromark/micromark-extension-gfm-footnote |
+| micromark-extension-gfm-strikethrough | 2.1.0 | MIT | Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com> | https://github.com/micromark/micromark-extension-gfm-strikethrough |
+| micromark-extension-gfm-table | 2.1.2 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark-extension-gfm-table |
+| micromark-extension-gfm-task-list-item | 2.1.0 | MIT | Copyright (c) 2020 Titus Wormer <tituswormer@gmail.com> | https://github.com/micromark/micromark-extension-gfm-task-list-item |
+| micromark-factory-destination | 2.0.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark-factory-destination |
+| micromark-factory-label | 2.0.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark-factory-label |
+| micromark-factory-space | 2.1.0 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark-factory-space |
+| micromark-factory-title | 2.0.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark-factory-title |
+| micromark-factory-whitespace | 2.0.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark-factory-whitespace |
+| micromark-util-character | 2.1.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark-util-character |
+| micromark-util-chunked | 2.0.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark-util-chunked |
+| micromark-util-classify-character | 2.0.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark-util-classify-character |
+| micromark-util-combine-extensions | 2.0.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark-util-combine-extensions |
+| micromark-util-decode-numeric-character-reference | 2.0.2 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark-util-decode-numeric-character-reference |
+| micromark-util-decode-string | 2.0.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark-util-decode-string |
+| micromark-util-edit-map | 1.0.0 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark-util-edit-map |
+| micromark-util-html-tag-name | 2.0.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark-util-html-tag-name |
+| micromark-util-normalize-identifier | 2.0.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark-util-normalize-identifier |
+| micromark-util-resolve-all | 2.0.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark-util-resolve-all |
+| micromark-util-subtokenize | 2.1.0 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/micromark/micromark/tree/main/packages/micromark-util-subtokenize |
+| nanoid | 6.0.2 | MIT | Copyright 2017 Andrey Sitnik <andrey@sitnik.es> | https://github.com/ai/nanoid |
+| orderedmap | 2.1.1 | MIT | Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | https://github.com/marijnh/orderedmap |
+| prosemirror-commands | 1.7.3 | MIT | Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | https://code.haverbeke.berlin/prosemirror/prosemirror-commands |
+| prosemirror-gapcursor | 1.4.1 | MIT | Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | https://github.com/prosemirror/prosemirror-gapcursor |
+| prosemirror-history | 1.5.3 | MIT | Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | https://code.haverbeke.berlin/prosemirror/prosemirror-history |
+| prosemirror-inputrules | 1.7.0 | MIT | Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | https://code.haverbeke.berlin/prosemirror/prosemirror-inputrules |
+| prosemirror-keymap | 1.2.3 | MIT | Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | https://github.com/prosemirror/prosemirror-keymap |
+| prosemirror-model | 1.26.0 | MIT | Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | https://code.haverbeke.berlin/prosemirror/prosemirror-model |
+| prosemirror-safari-ime-span | 1.0.4 | MIT | Copyright (c) 2024 ocavue | https://github.com/ocavue/prosemirror-safari-ime-span |
+| prosemirror-schema-list | 1.6.1 | MIT | Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | https://code.haverbeke.berlin/prosemirror/prosemirror-schema-list |
+| prosemirror-state | 1.4.4 | MIT | Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | https://github.com/prosemirror/prosemirror-state |
+| prosemirror-tables | 1.8.5 | MIT | Copyright (C) 2015-2016 by Marijn Haverbeke <marijnh@gmail.com> and others | https://github.com/ProseMirror/prosemirror-tables |
+| prosemirror-transform | 1.13.1 | MIT | Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | https://code.haverbeke.berlin/prosemirror/prosemirror-transform |
+| prosemirror-view | 1.45.0 | MIT | Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | https://code.haverbeke.berlin/prosemirror/prosemirror-view |
+| remark-gfm | 4.0.1 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/remarkjs/remark-gfm |
+| remark-inline-links | 7.0.0 | MIT | Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com> | https://github.com/remarkjs/remark-inline-links |
+| remark-parse | 11.0.0 | MIT | Copyright (c) 2014 Titus Wormer <tituswormer@gmail.com> | https://github.com/remarkjs/remark/tree/main/packages/remark-parse |
+| remark-stringify | 11.0.0 | MIT | Copyright (c) 2014 Titus Wormer <tituswormer@gmail.com> | https://github.com/remarkjs/remark/tree/main/packages/remark-stringify |
+| rope-sequence | 1.3.4 | MIT | Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> | https://github.com/marijnh/rope-sequence |
+| trough | 2.2.0 | MIT | Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com> | https://github.com/wooorm/trough |
+| unified | 11.0.5 | MIT | Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com> | https://github.com/unifiedjs/unified |
+| unist-util-is | 6.0.1 | MIT | Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com> | https://github.com/syntax-tree/unist-util-is |
+| unist-util-stringify-position | 4.0.0 | MIT | Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com> | https://github.com/syntax-tree/unist-util-stringify-position |
+| unist-util-visit | 5.2.0 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/syntax-tree/unist-util-visit |
+| unist-util-visit-parents | 6.1.0 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/syntax-tree/unist-util-visit-parents |
+| vfile | 6.0.3 | MIT | Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com> | https://github.com/vfile/vfile |
+| vfile-message | 4.0.4 | MIT | Copyright (c) Titus Wormer <tituswormer@gmail.com> (https://wooorm.com) | https://github.com/vfile/vfile-message |
+| w3c-keyname | 2.2.8 | MIT | Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others | https://github.com/marijnh/w3c-keyname |
+| zwitch | 2.0.4 | MIT | Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com> | https://github.com/wooorm/zwitch |
+
 ## Other components
 
 | Component | Version | Licence | Copyright | Licence text |

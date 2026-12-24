@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Mail;
 
 namespace Hasana.Server.Client.Extensions;
 
@@ -10,10 +11,24 @@ public static class TextExtensions
     /// <summary>Keeps two Arabic initials from joining into one word.</summary>
     private const char NON_JOINER = '\u200C';
 
+    private static readonly string[] LINK_SCHEMES = ["https:", "http:", "mailto:"];
 
     /// <summary><paramref name="text" /> followed by <paramref name="word" /> and a space, with a space between them unless the text is empty or already ends in one.</summary>
     public static string AppendWord(this string text, string word) =>
         text.Length == 0 || char.IsWhiteSpace(text[^1]) ? $"{text}{word} " : $"{text} {word} ";
+
+    /// <summary>
+    ///     The address a link typed as <paramref name="text" /> opens: as typed when it starts with https:, http: or mailto:, a mail address when it
+    ///     is one, and a site read over https otherwise; empty for no text.
+    /// </summary>
+    public static string ToLinkAddress(this string text)
+    {
+        string address = text.Trim();
+        if (address.Length == 0 || LINK_SCHEMES.Any(scheme => address.StartsWith(scheme, StringComparison.OrdinalIgnoreCase)))
+            return address;
+
+        return MailAddress.TryCreate(address, out _) ? $"mailto:{address}" : $"https://{address}";
+    }
 
     /// <summary>The first letters of the first two words of <paramref name="name" />, as an avatar shows them.</summary>
     public static string Initials(this string name) =>

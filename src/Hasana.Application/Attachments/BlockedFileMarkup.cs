@@ -27,5 +27,5 @@ public static class BlockedFileMarkup
         $"<span class=\"{(isImage ? $"{CLASS} {IMAGE_CLASS}" : CLASS)}\" {ScanMarkOf(scan)}>{NAME_OPENING_TAG}";
 
     /// <summary>The attribute that says where the file stands.</summary>
-    public static string ScanMarkOf(ScanState scan) => $"{SCAN_ATTRIBUTE}=\"{scan}\"";
+    private static string ScanMarkOf(ScanState scan) => $"{SCAN_ATTRIBUTE}=\"{scan}\"";
 }

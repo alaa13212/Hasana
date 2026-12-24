@@ -5,6 +5,8 @@ public static class KeyNames
 {
     public const string ESCAPE = "Escape";
 
+    public const string ENTER = "Enter";
+
     public const string ARROW_DOWN = "ArrowDown";
 
     public const string ARROW_UP = "ArrowUp";

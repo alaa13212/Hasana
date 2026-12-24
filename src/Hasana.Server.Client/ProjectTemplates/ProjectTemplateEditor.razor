@@ -1,7 +1,6 @@
 @using Hasana.Application.Filtering
 @using Hasana.Application.People
 @using Hasana.Application.Portfolios
-@using Hasana.Application.Projects
 @using Hasana.Application.ProjectTemplates
 @using Hasana.Application.Refusals
 @using Hasana.Application.Teams
@@ -10,7 +9,6 @@
 @using Hasana.Domain.Visibility
 @using Hasana.Server.Client.Extensions
 @inject IProjectTemplateService Templates
-@inject IProjectOverviewService Overviews
 @inject ITeamService TeamService
 @inject IPortfolioService PortfolioService
 @inject IStringLocalizer<Strings> Localizer
@@ -24,7 +22,7 @@
     <ChildContent>
         <TextField Id="template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
         <TemplateVisibilityField Id="template-visibility" Now="Template.Visibility" PublicWarning="@Localizer["PrivateTemplateMadePublic"]" @bind-Value="_form.Visibility"/>
-        <RichTextField Id="template-description" Label="@Localizer["Description"]" Preview="PreviewAsync" CanMention="true" @bind-Value="_form.Description"/>
+        <RichTextField Id="template-description" Label="@Localizer["Description"]" CanMention="true" @bind-Value="_form.Description"/>
         <FieldMessages Field="FieldIdentifier.Create(() => _form.Description)"/>
         <NameListField TItem="TemplateSectionAnswer" Id="template-sections" Legend="@Localizer["TemplateSections"]" AddText="@Localizer["AddSection"]" RowLabel="SectionLabel"
                        MaxLength="DisplayName.MAX_LENGTH" NameOf="section => section.Name" Rename="(section, name) => section with { Name = name }"
@@ -153,7 +151,6 @@
         return _answers.SubmitAsync();
     }
 
-    private Task<string> PreviewAsync(string markdown) => Overviews.PreviewDescriptionAsync(markdown, CancellationToken.None);
 
     private string PortfolioText(long? portfolioId) => Portfolios.FirstOrDefault(portfolio => portfolio.Id == portfolioId) is { } found
         ? Localizer.OptionText(new OptionWords("TemplateOfTeam", found.Name), found.TeamName)

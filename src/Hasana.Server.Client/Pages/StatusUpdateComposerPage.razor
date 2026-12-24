@@ -9,7 +9,6 @@
 @using Hasana.Server.Client.Extensions
 @inject IStatusUpdateService StatusUpdates
 @inject IProjectService ProjectService
-@inject IProjectOverviewService OverviewService
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -43,9 +42,9 @@ else
                             </Control>
                         </OptionField>
                         <TextField Id="status-update-title" Label="@Localizer["StatusUpdateTitle"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Title"/>
-                        <RichTextField Id="status-update-current" Label="@Localizer["CurrentProgress"]" Preview="PreviewAsync" CanMention="true" MentionProjectId="ProjectId"
+                        <RichTextField Id="status-update-current" Label="@Localizer["CurrentProgress"]" CanMention="true" MentionProjectId="ProjectId"
                                        @bind-Value="_form.CurrentProgress"/>
-                        <RichTextField Id="status-update-next" Label="@Localizer["NextSteps"]" Preview="PreviewAsync" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.NextSteps"/>
+                        <RichTextField Id="status-update-next" Label="@Localizer["NextSteps"]" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.NextSteps"/>
                         @if (_progress is { } progress)
                         {
                             <div id="status-update-snapshot" class="update-snapshot">
@@ -180,7 +179,6 @@ else
         new(ProjectLink.OverviewPathOf(project.Id), project.Name, IsTyped: true),
     ];
 
-    private Task<string> PreviewAsync(string markdown) => OverviewService.PreviewDescriptionAsync(markdown, CancellationToken.None);
 
     private Task SendAsync(StatusUpdateContentBase form) => form switch
     {

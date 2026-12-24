@@ -1,5 +1,4 @@
 using Hasana.Application.Forms;
-using Hasana.Application.Projects;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Localisation;
@@ -23,9 +22,6 @@ public abstract class FormPageBase : ActingComponentBase
 
     [Inject]
     protected IStringLocalizer<Strings> Localizer { get; set; } = null!;
-
-    [Inject]
-    private IProjectOverviewService OverviewService { get; set; } = null!;
 
     [Inject]
     private IBrowserElements Elements { get; set; } = null!;
@@ -59,7 +55,4 @@ public abstract class FormPageBase : ActingComponentBase
 
     /// <summary>Gives focus to the element with this id once the page has rendered.</summary>
     protected void FocusOnceShown(string elementId) => _toFocus = elementId;
-
-    /// <summary>Answers the HTML that <paramref name="markdown" /> shows as.</summary>
-    protected Task<string> PreviewAsync(string markdown) => OverviewService.PreviewDescriptionAsync(markdown, CancellationToken.None);
 }

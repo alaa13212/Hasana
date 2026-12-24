@@ -849,9 +849,6 @@
   <data name="Description" xml:space="preserve">
     <value>Description</value>
   </data>
-  <data name="NothingWritten" xml:space="preserve">
-    <value>Nothing written yet.</value>
-  </data>
   <data name="NoDescription" xml:space="preserve">
     <value>No description yet.</value>
   </data>
@@ -891,6 +888,33 @@
   <data name="TaskNotFound" xml:space="preserve">
     <value>This task does not exist.</value>
   </data>
+  <data name="EditorFormatHeading1" xml:space="preserve">
+    <value>Heading 1</value>
+  </data>
+  <data name="EditorFormatHeading2" xml:space="preserve">
+    <value>Heading 2</value>
+  </data>
+  <data name="EditorFormatHeading3" xml:space="preserve">
+    <value>Heading 3</value>
+  </data>
+  <data name="EditorFormatCodeBlock" xml:space="preserve">
+    <value>Code block</value>
+  </data>
+  <data name="EditorFormatDivider" xml:space="preserve">
+    <value>Divider</value>
+  </data>
+  <data name="PlainTextReasonUnavailable" xml:space="preserve">
+    <value>The formatted editor did not load, so you are writing in Markdown.</value>
+  </data>
+  <data name="PlainTextReasonWouldLoseText" xml:space="preserve">
+    <value>The formatted editor would lose part of this text, so you are writing in Markdown.</value>
+  </data>
+  <data name="CodeLanguage" xml:space="preserve">
+    <value>Language of the code</value>
+  </data>
+  <data name="CodeNoLanguage" xml:space="preserve">
+    <value>No language</value>
+  </data>
   <data name="EditorFormatBold" xml:space="preserve">
     <value>Bold</value>
   </data>
@@ -909,20 +933,11 @@
   <data name="EditorFormatBulletList" xml:space="preserve">
     <value>Bulleted list</value>
   </data>
-  <data name="EditorFormatHeading" xml:space="preserve">
-    <value>Heading</value>
-  </data>
   <data name="EditorFormatQuote" xml:space="preserve">
     <value>Quote</value>
   </data>
   <data name="EditorFormatCode" xml:space="preserve">
     <value>Code</value>
-  </data>
-  <data name="EditorWrite" xml:space="preserve">
-    <value>Write</value>
-  </data>
-  <data name="EditorPreview" xml:space="preserve">
-    <value>Preview</value>
   </data>
   <data name="SaveMapping" xml:space="preserve">
     <value>Save mapping</value>
@@ -2258,6 +2273,12 @@
   </data>
   <data name="LinkAddress" xml:space="preserve">
     <value>Address</value>
+  </data>
+  <data name="LinkWords" xml:space="preserve">
+    <value>Words</value>
+  </data>
+  <data name="LinkSet" xml:space="preserve">
+    <value>Set link</value>
   </data>
   <data name="LinkTitle" xml:space="preserve">
     <value>Title (optional)</value>

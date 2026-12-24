@@ -1,8 +1,8 @@
 @inherits LabelledFieldBase
-@implements IDisposable
+@implements IAsyncDisposable
 @using System.Linq.Expressions
+@using System.Text.Json
 @using Hasana.Application.Attachments
-@using Hasana.Application.Refusals
 @using Hasana.Domain.Attachments
 @using Hasana.Domain.Comments
 @using Hasana.Server.Client.Browser
@@ -12,66 +12,50 @@
 @inject IAttachmentService Attachments
 @inject IStringLocalizer<Strings> Localizer
 
-<span id="@LabelId" class="@(IsLabelHidden ? "sr-only" : "label")">@ShownLabel</span>
-<div id="@FieldId" class="@($"editor-field flex flex-col gap-2 {(_isPreview ? "is-preview" : null)}".TrimEnd())" tabindex="-1">
-    <div class="editor-bar flex flex-wrap items-center justify-between gap-2">
-        <div id="@ToolbarId" class="editor-toolbar flex flex-wrap gap-0.5" role="toolbar" aria-labelledby="@LabelId">
-            @foreach (EditorFormat format in FORMATS)
-            {
-                <button type="button" class="btn btn-ghost btn-sm btn-square" disabled="@_isPreview" aria-label="@Localizer.Name(format)" title="@Localizer.Name(format)"
-                        @onmousedown:preventDefault @onclick="() => FormatAsync(format)">
-                    <Icon Name="IconOf(format)" Class="size-4"/>
-                </button>
-            }
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-            @if (CanMention)
-            {
-                <button id="@($"{MentionId}-open")" type="button" class="@($"btn btn-xs {(_isMentioning ? "btn-active" : "btn-ghost")}")" disabled="@_isPreview"
-                        aria-expanded="@(_isMentioning ? "true" : "false")" aria-controls="@MentionId" @onclick="() => _isMentioning = !_isMentioning">
-                    @Localizer["Mention"]
-                </button>
-            }
-            <SegmentedTabs IsCompact="true" role="group" aria-labelledby="@LabelId">
-                <SegmentedTab Id="@WriteId" IsActive="!_isPreview" OnClick="ShowWriting">@Localizer["EditorWrite"]</SegmentedTab>
-                <SegmentedTab Id="@PreviewId" IsActive="_isPreview" OnClick="PreviewAsync">@Localizer["EditorPreview"]</SegmentedTab>
-            </SegmentedTabs>
-        </div>
-    </div>
-    @if (CanMention)
-    {
-        <MentionPicker IdPrefix="@MentionId" ProjectId="MentionProjectId" IsOpen="_isMentioning && !_isPreview" OnPicked="MentionAsync"/>
-    }
-    @if (_isPreview)
-    {
-        <RefusalAlert Refusal="_refusal"/>
-        @if (_refusal is null)
+<div id="@FieldId" class="@($"editor-field {(IsBarUnderText ? "is-bar-under" : null)}".TrimEnd())" tabindex="-1">
+    <div class="editor-head">
+        <span id="@LabelId" class="@(IsLabelHidden ? "sr-only" : "label")">@ShownLabel</span>
+        @if (!IsBarUnderText)
         {
-            <RichTextView Html="@_html" EmptyText="@Localizer["NothingWritten"]" id="@RenderedId" class="rich-text min-h-32 w-full rounded-field border border-base-300 p-3"/>
+            @Bar
         }
-    }
-    else
-    {
+    </div>
+    <div class="editor-box">
         <textarea id="@Id" @ref="_textArea" rows="3" dir="auto" class="@TextAreaClass" aria-labelledby="@LabelId" placeholder="@Placeholder"
                   value="@Value" @oninput="InputAsync"></textarea>
+        <div class="editor-host"></div>
+    </div>
+    @if (IsBarUnderText)
+    {
+        @Bar
+    }
+    @if (_link is not null)
+    {
+        <LinkBox Id="@LinkId" Link="_link" OnSet="SetLinkAsync" OnClose="CloseLinkAsync"/>
+    }
+    @if (CanMention)
+    {
+        <MentionPicker IdPrefix="@MentionId" ProjectId="MentionProjectId" IsOpen="_isMentioning" OnPicked="MentionAsync"/>
+    }
+    @if (_plainReason is { } reason)
+    {
+        <p id="@($"{Id}-plain")" class="field-hint" role="status">@Localizer.Name(reason)</p>
     }
     <FailedFiles Files="_failed" SizeLimit="_sizeLimit"/>
     <FieldMessages Id="@MessageId" Field="FieldIdentifier.Create(ValueExpression)"/>
 </div>
 
 @code {
-    /// <summary>How the server's HTML marks a file that is still being scanned.</summary>
-    private static readonly string SCANNING_MARK = BlockedFileMarkup.ScanMarkOf(ScanState.Scanning);
-
     private static readonly IReadOnlyList<EditorFormat> FORMATS = Enum.GetValues<EditorFormat>();
 
     private ElementReference _textArea;
-    private bool _isPreview;
-    private bool _isMentioning;
-    private string _html = string.Empty;
-    private Refusal? _refusal;
-    private string? _watched;
+    private IAsyncDisposable? _editor;
     private IDisposable? _watching;
+    private bool _isGone;
+    private bool _isMentioning;
+    private LinkText? _link;
+    private PlainTextReason? _plainReason;
+    private string _shown = string.Empty;
     private IReadOnlyList<SentFile> _failed = [];
     private long _sizeLimit;
 
@@ -85,10 +69,6 @@
     /// <summary>The form property the Markdown goes to.</summary>
     [Parameter]
     public Expression<Func<string>> ValueExpression { get; set; } = null!;
-
-    /// <summary>Answers the HTML that Markdown shows as; refuses with a <see cref="RefusedException" />.</summary>
-    [Parameter, EditorRequired]
-    public Func<string, Task<string>> Preview { get; set; } = null!;
 
     /// <summary>Whether the label is read by screen readers only, where the placeholder and place make the answer plain.</summary>
     [Parameter]
@@ -114,6 +94,10 @@
     [Parameter]
     public long? MentionProjectId { get; set; }
 
+    /// <summary>Whether Ctrl+Enter, or Cmd+Enter on a Mac, sends the form, as it does for a comment.</summary>
+    [Parameter]
+    public bool IsSentByKeys { get; set; }
+
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;
 
@@ -123,38 +107,69 @@
 
     private string ToolbarId => $"{Id}-toolbar";
 
-    private string WriteId => $"{Id}-write";
-
-    private string PreviewId => $"{Id}-preview";
-
-    private string RenderedId => $"{Id}-rendered";
-
     private string MessageId => $"{Id}-refusal";
 
     private string MentionId => $"{Id}-mention";
 
-    private string TextAreaClass => $"textarea editor-text w-full leading-relaxed {EditContext.FieldCssClass(FieldIdentifier.Create(ValueExpression))}".TrimEnd();
+    private string LinkId => $"{Id}-link";
 
-    public void Dispose() => _watching?.Dispose();
+    /// <summary>Whether the bar stands under the text: a comment has no heading, and a question may need its row for its own words.</summary>
+    private bool IsBarUnderText => IsLabelHidden || LabelContent is not null;
 
-    /// <summary>Reads an open preview again while a file in it is still being scanned.</summary>
-    public async Task RefreshPreviewAsync()
+    private string TextAreaClass => $"textarea editor-text rich-text {EditContext.FieldCssClass(FieldIdentifier.Create(ValueExpression))}".TrimEnd();
+
+    private RenderFragment Bar =>
+        @<div class="editor-bar">
+            <div id="@ToolbarId" class="editor-toolbar" role="toolbar" aria-labelledby="@LabelId">
+                @foreach (EditorFormat format in FORMATS)
+                {
+                    <button type="button" class="btn btn-ghost btn-sm btn-square" data-format="@JsonNamingPolicy.CamelCase.ConvertName(format.ToString())" aria-label="@Localizer.Name(format)" title="@Localizer.Name(format)"
+                            @onmousedown:preventDefault @onclick="() => FormatAsync(format)">
+                        <Icon Name="IconOf(format)" Class="size-4"/>
+                    </button>
+                }
+            </div>
+            @if (CanMention)
+            {
+                <button id="@($"{MentionId}-open")" type="button" class="@($"btn btn-sm {(_isMentioning ? "btn-active" : "btn-ghost")}")"
+                        aria-expanded="@(_isMentioning ? "true" : "false")" aria-controls="@MentionId" @onmousedown:preventDefault @onclick="() => _isMentioning = !_isMentioning">
+                    @Localizer["Mention"]
+                </button>
+            }
+        </div>;
+
+    public async ValueTask DisposeAsync()
     {
-        if (!_isPreview || !_html.Contains(SCANNING_MARK, StringComparison.Ordinal))
-            return;
-
-        await RenderPreviewAsync();
-        StateHasChanged();
+        _isGone = true;
+        _watching?.Dispose();
+        if (_editor is not null)
+            await _editor.DisposeAsync();
     }
+
+    /// <summary>Asks again for each picture in the text that did not show, such as one that was still being scanned.</summary>
+    public Task RefreshPicturesAsync() => TextArea.RefreshPicturesAsync(_textArea);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (ImagePlace is null || _isPreview || _textArea.Id == _watched)
+        if (firstRender)
+        {
+            _shown = Value;
+            _editor = await TextArea.StartEditorAsync(_textArea, SettingsOf());
+            if (ImagePlace is not null)
+                _watching = await TextArea.WatchPastedImagesAsync(_textArea, () => InvokeAsync(SendPastedAsync));
+        }
+
+        if (_isGone)
+        {
+            await DisposeAsync();
+            return;
+        }
+
+        if (_shown == Value)
             return;
 
-        _watched = _textArea.Id;
-        _watching?.Dispose();
-        _watching = await TextArea.WatchPastedImagesAsync(_textArea, () => InvokeAsync(SendPastedAsync));
+        _shown = Value;
+        await TextArea.ShowAsync(_textArea);
     }
 
     private static IconName IconOf(EditorFormat format) => format switch
@@ -163,27 +178,67 @@
         EditorFormat.Italic => IconName.Italic,
         EditorFormat.Strikethrough => IconName.Strikethrough,
         EditorFormat.Link => IconName.Link,
-        EditorFormat.Heading => IconName.Heading,
+        EditorFormat.Heading1 => IconName.Heading1,
+        EditorFormat.Heading2 => IconName.Heading2,
+        EditorFormat.Heading3 => IconName.Heading3,
         EditorFormat.BulletList => IconName.BulletList,
         EditorFormat.OrderedList => IconName.OrderedList,
         EditorFormat.Quote => IconName.Quote,
         EditorFormat.Code => IconName.Code,
+        EditorFormat.CodeBlock => IconName.CodeBlock,
+        EditorFormat.Divider => IconName.Divider,
         _ => throw new ArgumentOutOfRangeException(nameof(format), format, null),
     };
 
+    private EditorSettings SettingsOf() => new()
+    {
+        ToolbarId = ToolbarId,
+        IsSentByKeys = IsSentByKeys,
+        Language = Localizer["CodeLanguage"],
+        NoLanguage = Localizer["CodeNoLanguage"],
+        FilePath = $"/{AttachmentRoutes.PREFIX}/",
+        PictureEndings = AttachmentMedia.PictureExtensions,
+        Explain = reason => InvokeAsync(() => Explain(reason)),
+    };
+
+    private void Explain(PlainTextReason? reason)
+    {
+        _plainReason = reason;
+        StateHasChanged();
+    }
+
     private async Task FormatAsync(EditorFormat format)
     {
-        string? text = await TextArea.FormatAsync(_textArea, format);
-        if (text is not null)
+        if (format == EditorFormat.Link)
+            _link = await TextArea.ReadLinkAsync(_textArea);
+        else if (await TextArea.FormatAsync(_textArea, format) is { } text)
             await ChangeAsync(text);
     }
 
-    private Task MentionAsync(string link) => ChangeAsync(Value.AppendWord(link));
+    private async Task SetLinkAsync(LinkText link)
+    {
+        _link = null;
+        if (await TextArea.SetLinkAsync(_textArea, link) is { } text)
+            await ChangeAsync(text);
+    }
+
+    private async Task CloseLinkAsync()
+    {
+        _link = null;
+        await _textArea.FocusAsync();
+    }
+
+    private async Task MentionAsync(string link)
+    {
+        await ChangeAsync(await TextArea.InsertAsync(_textArea, $"{link} ") ?? Value.AppendWord(link));
+        await _textArea.FocusAsync();
+    }
 
     private Task InputAsync(ChangeEventArgs change) => ChangeAsync((string?)change.Value ?? string.Empty);
 
     private async Task ChangeAsync(string text)
     {
+        _shown = text;
         await ValueChanged.InvokeAsync(text);
         EditContext.NotifyFieldChanged(FieldIdentifier.Create(ValueExpression));
     }
@@ -203,26 +258,5 @@
         }
 
         StateHasChanged();
-    }
-
-    private void ShowWriting() => _isPreview = false;
-
-    private async Task PreviewAsync()
-    {
-        await RenderPreviewAsync();
-        _isPreview = true;
-    }
-
-    private async Task RenderPreviewAsync()
-    {
-        _refusal = null;
-        try
-        {
-            _html = await Preview(Value);
-        }
-        catch (RefusedException refused)
-        {
-            _refusal = refused.Reason;
-        }
     }
 }

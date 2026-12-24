@@ -14,7 +14,7 @@
         <TextField Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" MaxLength="QuestionAnswer.MAX_LINE_LENGTH" @bind-Value="Answer.Line"/>
         break;
     case FormQuestionKind.LongText:
-        <RichTextField Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" Preview="Preview" CanMention="true" @bind-Value="Answer.Text"/>
+        <RichTextField Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" CanMention="true" @bind-Value="Answer.Text"/>
         break;
     case FormQuestionKind.Number:
         <NumberField TValue="decimal?" Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" IsWhole="false" @bind-Value="Answer.Number"/>
@@ -35,10 +35,6 @@
     /// <summary>The answer the field takes, with its question.</summary>
     [Parameter, EditorRequired]
     public QuestionAnswer Answer { get; set; } = null!;
-
-    /// <summary>Answers the HTML that the Markdown of a long answer shows as.</summary>
-    [Parameter, EditorRequired]
-    public Func<string, Task<string>> Preview { get; set; } = null!;
 
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;

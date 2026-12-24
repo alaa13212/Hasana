@@ -1,0 +1,20 @@
+{
+  "name": "hasana-rich-text-editor",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Hasana's rich text editor, joined into wwwroot/js/editor.js by build.mjs.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@milkdown/kit": "7.26.1",
+    "mdast-util-gfm-strikethrough": "2.0.1",
+    "mdast-util-gfm-table": "2.0.1",
+    "micromark-extension-gfm-strikethrough": "2.1.0",
+    "micromark-extension-gfm-table": "2.1.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

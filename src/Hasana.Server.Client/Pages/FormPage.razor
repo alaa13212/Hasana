@@ -53,7 +53,7 @@ else
                     @foreach (QuestionAnswer answer in filling.Answers)
                     {
                         <div @key="answer" class="field-block form-question">
-                            <QuestionField Answer="answer" Preview="PreviewAsync"/>
+                            <QuestionField Answer="answer"/>
                         </div>
                     }
                 </FormSection>

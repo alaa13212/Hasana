@@ -8,6 +8,14 @@ The NuGet packages that `Hasana.Server` ships with, transitive dependencies incl
 
 @NUGET_TABLE@
 
+## Packages of the rich text editor
+
+The npm packages joined into `wwwroot/js/editor.js`.
+
+| Package | Version | Licence | Copyright | Source |
+| --- | --- | --- | --- | --- |
+@EDITOR_TABLE@
+
 ## Other components
 
 | Component | Version | Licence | Copyright | Licence text |

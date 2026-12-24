@@ -428,7 +428,6 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectOverviewService>(service => service.DescribeProjectAsync(default!, default));
         server.Answer<IStatusUpdateService, StatusUpdateList>(service => service.GetStatusUpdatesAsync(0, default), NO_STATUS_UPDATES);
         server.Answer<IStatusUpdateCommentService, IReadOnlyDictionary<long, IReadOnlyList<CommentView>>>(service => service.GetCommentsAsync(default!, default), new Dictionary<long, IReadOnlyList<CommentView>>());
-        server.Answer<IStatusUpdateCommentService, string>(service => service.PreviewCommentAsync(default!, default), "<p>Preview</p>");
         server.Answer<IStatusUpdateCommentService, long>(service => service.AddCommentAsync(default!, default), 201L);
         server.Answer<IStatusUpdateCommentService>(service => service.DeleteCommentAsync(0, default));
         server.Answer<IStatusUpdateCommentService>(service => service.RestoreCommentAsync(0, default));
@@ -439,7 +438,6 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectRoleService, IReadOnlyList<PersonSummary>>(service => service.GetRoleCandidatesAsync(0, default), Array.Empty<PersonSummary>());
         server.Answer<IProjectRoleService>(service => service.SetRoleAsync(default!, default));
         server.Answer<IProjectRoleService>(service => service.RemoveRoleAsync(0, 0, default));
-        server.Answer<IProjectOverviewService, string>(service => service.PreviewDescriptionAsync(default!, default), "<p>Preview</p>");
         server.Answer<IProjectService, ProjectReviewRules>(service => service.GetReviewRulesAsync(0, default), new ProjectReviewRules(true, false, [], true));
         server.Answer<IProjectService, IReadOnlyList<ProjectMemberSummary>>(service => service.GetMembersAsync(0, default), Array.Empty<ProjectMemberSummary>());
         server.Answer<IProjectService, long>(service => service.CreateProjectAsync(default!, default), 101L);
@@ -500,7 +498,6 @@ internal static class DefaultServerAnswers
         server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default), Array.Empty<TeamChoice>());
         server.Answer<ITaskService, AssigneeLoads>(service => service.GetAssigneeLoadsAsync(0, default), AssigneeLoads.NONE);
         server.Answer<ITaskService, IReadOnlyList<RecentAssignee>>(service => service.GetRecentAssigneesAsync(0, false, default), Array.Empty<RecentAssignee>());
-        server.Answer<ITaskService, string, string>(service => service.PreviewDescriptionAsync(default!, default), markdown => $"<p>preview of {markdown}</p>");
         server.Answer<ITaskService, long>(service => service.AddSubtaskAsync(default!, default), 401L);
         server.Answer<ITaskService, AssignmentChangeResult>(service => service.AssignTaskAsync(default!, default), new AssignmentChangeResult());
         server.Answer<ITaskUndoService>(service => service.UndoAsync(default, default));
@@ -550,7 +547,6 @@ internal static class DefaultServerAnswers
 
         server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), COMMENTS);
         server.Answer<ICommentService, long>(service => service.AddCommentAsync(default!, default), 101L);
-        server.Answer<ICommentService, string, string>(service => service.PreviewCommentAsync(default!, default), markdown => $"<p>preview of {markdown}</p>");
         server.Answer<ICommentService>(service => service.DeleteCommentAsync(0, default));
         server.Answer<ICommentService>(service => service.RestoreCommentAsync(0, default));
 

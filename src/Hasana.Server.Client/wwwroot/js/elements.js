@@ -1,3 +1,5 @@
+import { keepOpening } from "./page.js";
+
 /** What a click acts on itself. */
 const INTERACTIVE = "a, button, input, summary, audio, video";
 
@@ -33,27 +35,46 @@ export function autoSave(elementId) {
     root.dataset.autoSave = "on";
     const started = new WeakMap();
     root.addEventListener("focusin", event => {
-        if (event.target.form?.classList.contains("autosave"))
-            started.set(event.target, event.target.value);
+        const field = fieldOf(event.target);
+        if (field.form?.classList.contains("autosave") && !(field !== event.target && started.has(field)))
+            started.set(field, field.value);
     });
     root.addEventListener("focusout", event => {
-        const form = event.target.form;
+        const field = fieldOf(event.target);
+        const form = field.form;
         if (!form?.classList.contains("autosave") || form.contains(event.relatedTarget))
             return;
 
-        const changed = started.has(event.target) && started.get(event.target) !== event.target.value;
-        started.delete(event.target);
+        const changed = started.has(field) && started.get(field) !== field.value;
+        started.delete(field);
         if (!changed && !("sendOnLeave" in form.dataset && document.hasFocus()))
             return;
 
-        event.target.dispatchEvent(new Event("change", { bubbles: true }));
+        field.dispatchEvent(new Event("change", { bubbles: true }));
         form.requestSubmit();
     });
     root.addEventListener("click", event => {
-        const text = event.target.closest("[data-edit-by]");
-        if (text && !event.target.closest(INTERACTIVE) && getSelection().isCollapsed)
-            document.getElementById(text.dataset.editBy)?.click();
+        const section = event.target.closest("[data-edit-by]");
+        const text = section?.querySelector(".rich-text");
+        if (!text)
+            return;
+
+        const pressed = event.target.closest(INTERACTIVE);
+        const button = document.getElementById(section.dataset.editBy);
+        if (pressed && pressed === button && event.isTrusted)
+            keepOpening(text, null);
+
+        if (pressed || !getSelection().isCollapsed)
+            return;
+
+        keepOpening(text, { x: event.clientX, y: event.clientY });
+        button?.click();
     });
+}
+
+/** What holds the answer that is given in element: the text box of a formatted editor, or the element itself. */
+function fieldOf(element) {
+    return element.closest(".ProseMirror")?.textArea ?? element;
 }
 
 /**
