@@ -2275,7 +2275,7 @@
     <value>The person asking cannot be the decider.</value>
   </data>
   <data name="RefusalGuestCannotDecide" xml:space="preserve">
-    <value>A Guest cannot be asked to decide.</value>
+    <value>Guests of the task's team don't decide on it.</value>
   </data>
   <data name="RefusalUnknownDecision" xml:space="preserve">
     <value>That decision request is not on this task.</value>

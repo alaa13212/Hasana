@@ -9,6 +9,9 @@ internal interface ITaskReviewers
     /// <summary>The active people who may review or decide on <paramref name="task" />, which needs its project loaded, by name.</summary>
     Task<IReadOnlyList<PersonSummary>> ReadEligibleAsync(TaskItem task, CancellationToken cancellationToken);
 
+    /// <summary>What keeps <paramref name="personId" /> out of those <see cref="ReadEligibleAsync" /> gives for <paramref name="task" />, which needs its project loaded; null when they are among them.</summary>
+    Task<ReviewerBar?> FindBarAsync(TaskItem task, long personId, CancellationToken cancellationToken);
+
     /// <summary>The eligible people <paramref name="authorId" /> may name directly on <paramref name="task" /> without routing through a team.</summary>
     Task<IReadOnlyList<PersonSummary>> ReadDirectCandidatesAsync(TaskItem task, long authorId, CancellationToken cancellationToken);
 
