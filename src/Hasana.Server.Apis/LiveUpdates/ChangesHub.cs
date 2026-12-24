@@ -25,14 +25,14 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService 
 {
     private const string WATCH_REFUSED = "This item cannot be watched.";
 
-    /// <summary>The longest time before its session's re-check is due that a connection may close; each closes at a random moment in it.</summary>
-    public static readonly TimeSpan CLOSING_SPREAD = TimeSpan.FromMinutes(5);
-
-    /// <summary>Closes the connection once its time is over, telling the client that it may return.</summary>
+    /// <summary>
+    ///     Closes the connection at a random moment, at most <see cref="SessionRecheck.EARLY_WINDOW" /> before its session is due a
+    ///     re-check, telling the client that it may return.
+    /// </summary>
     public override Task OnConnectedAsync()
     {
         TimeSpan untilRecheck = CookieSession.GetRecheckDue(Context.GetHttpContext()!) - clock.GetUtcNow();
-        TimeSpan life = untilRecheck * (1 - Random.Shared.NextDouble() * (CLOSING_SPREAD / SessionRecheck.INTERVAL));
+        TimeSpan life = untilRecheck * (1 - Random.Shared.NextDouble() * (SessionRecheck.EARLY_WINDOW / SessionRecheck.INTERVAL));
         IConnectionLifetimeNotificationFeature connection = Context.Features.GetRequiredFeature<IConnectionLifetimeNotificationFeature>();
         ITimer closing = clock.CreateTimer(_ => connection.RequestClose(), null, life, Timeout.InfiniteTimeSpan);
         Context.ConnectionAborted.Register(closing.Dispose);

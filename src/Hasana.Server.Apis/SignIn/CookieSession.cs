@@ -6,7 +6,6 @@ using Hasana.Application.SignIn;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.SignIn;
 using Hasana.Server.Apis.Agents;
-using Hasana.Server.Apis.LiveUpdates;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
@@ -15,13 +14,16 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hasana.Server.Apis.SignIn;
 
 /// <summary>
-///     A session kept in a sealed cookie, which ends <see cref="LIFETIME" /> after its last use and is re-checked every
-///     <see cref="SessionRecheck.INTERVAL" />, or up to <see cref="ChangesHub.CLOSING_SPREAD" /> sooner by live updates; an agent's call has its person, and no cookie. Outside a request, such as in
-///     a background job, it is nobody's.
+///     A session kept in a sealed cookie, which ends <see cref="LIFETIME" /> after its last use, live updates aside, and is re-checked
+///     as <see cref="ISessionRechecks" /> says. An agent's call has its person and no cookie; outside a request it is nobody's.
 /// </summary>
 internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere push, TimeProvider clock) : ICurrentSession
 {
     private const string COOKIE_NAME = "hasana.session";
+
+    /// <summary>The query parameter that names an open connection in the live updates' requests.</summary>
+    private const string CONNECTION_PARAMETER = "id";
+
     private const string RECHECKED_AT_ITEM = "hasana.rechecked-at";
     private const string RECHECK_DUE_ITEM = "hasana.recheck-due";
     private const string REFRESH_TOKEN_NAME = "refresh_token";
@@ -31,6 +33,9 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
 
     /// <summary>How old a cookie gets before its next use seals a fresh one.</summary>
     private static readonly TimeSpan RENEW_AFTER = TimeSpan.FromMinutes(1);
+
+    /// <summary>The longest an answer that has started takes to reach the browser.</summary>
+    private static readonly TimeSpan ANSWER_TRAVEL = TimeSpan.FromMinutes(1);
 
     private HttpContext Http => accessor.HttpContext ?? throw new InvalidOperationException("A session exists only inside an HTTP request.");
 
@@ -46,7 +51,8 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Strict;
         options.ExpireTimeSpan = LIFETIME;
-        options.SlidingExpiration = true;
+        options.SlidingExpiration = false;
+        options.CookieManager = new SessionCookies();
         options.Events.OnValidatePrincipal = ValidateAsync;
         options.Events.OnRedirectToLogin = context => RespondAsync(context, StatusCodes.Status401Unauthorized);
         options.Events.OnRedirectToAccessDenied = context => RespondAsync(context, StatusCodes.Status403Forbidden);
@@ -65,6 +71,7 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
         MarkRecheckedAt(properties, clock.GetUtcNow());
         properties.Items[SIGN_IN_METHOD_ITEM] = signIn.Method.ToString();
         HoldRefreshToken(properties, signIn.ProviderRefreshToken);
+        SessionCookies.AllowWriting(Http);
         await Http.SignInAsync(principal, properties);
     }
 
@@ -81,14 +88,41 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
     {
         DateTimeOffset now = context.Options.TimeProvider!.GetUtcNow();
         bool isLiveUpdates = context.Request.Path.StartsWithSegments(LiveUpdateMessages.PATH);
-        DateTimeOffset dueBy = isLiveUpdates ? now + ChangesHub.CLOSING_SPREAD : now;
-        if (RecheckDueOf(context.Properties) <= dueBy && !await RecheckAsync(context, now))
-            return;
+        bool isOpeningConnection = isLiveUpdates && !context.Request.Query.ContainsKey(CONNECTION_PARAMETER);
+        DateTimeOffset due = RecheckDueOf(context.Properties);
+        if (due <= (isOpeningConnection ? now + SessionRecheck.EARLY_WINDOW : now))
+        {
+            if (!await RecheckAsync(context, now))
+                return;
 
-        context.HttpContext.Items[RECHECK_DUE_ITEM] = RecheckDueOf(context.Properties);
+            due = RecheckDueOf(context.Properties);
+            if (isLiveUpdates)
+                await SealKeepingExpiryAsync(context, now);
+            else
+                SealAfresh(context, now);
+        }
+        else if (!isLiveUpdates && context.Properties.IssuedUtc is { } issued && now - issued >= RENEW_AFTER)
+        {
+            SealAfresh(context, now);
+            SessionCookies.RenewOnlyBefore(context.HttpContext, due - SessionRecheck.EARLY_WINDOW - ANSWER_TRAVEL);
+        }
 
-        if (context.Properties.IssuedUtc is { } issued && now - issued >= RENEW_AFTER)
-            context.ShouldRenew = true;
+        context.HttpContext.Items[RECHECK_DUE_ITEM] = due;
+    }
+
+    /// <summary>Seals the session into a fresh cookie that ends <see cref="LIFETIME" /> after <paramref name="now" />.</summary>
+    private static void SealAfresh(CookieValidatePrincipalContext context, DateTimeOffset now)
+    {
+        context.Properties.IssuedUtc = now;
+        context.Properties.ExpiresUtc = now + LIFETIME;
+        context.ShouldRenew = true;
+    }
+
+    /// <summary>Seals the session into a fresh cookie that ends when the one it replaces would have.</summary>
+    private static Task SealKeepingExpiryAsync(CookieValidatePrincipalContext context, DateTimeOffset now)
+    {
+        context.Properties.IssuedUtc = now;
+        return context.HttpContext.SignInAsync(context.Principal!, context.Properties);
     }
 
     /// <summary>The time <see cref="SessionRecheck.INTERVAL" /> after the session's last re-check, or the earliest time when it has none on record.</summary>
@@ -98,7 +132,7 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
             ? checkedAt + SessionRecheck.INTERVAL
             : DateTimeOffset.MinValue;
 
-    /// <summary>Re-checks the session and seals the outcome into its cookie; false when the session has ended.</summary>
+    /// <summary>Re-checks the session and notes the outcome in its properties; false when the session has ended.</summary>
     private static async Task<bool> RecheckAsync(CookieValidatePrincipalContext context, DateTimeOffset now)
     {
         long? personId = long.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), CultureInfo.InvariantCulture, out long id) ? id : null;
@@ -118,7 +152,6 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
 
         MarkRecheckedAt(context.Properties, now);
         HoldRefreshToken(context.Properties, recheck.ProviderRefreshToken);
-        context.ShouldRenew = true;
         return true;
     }
 

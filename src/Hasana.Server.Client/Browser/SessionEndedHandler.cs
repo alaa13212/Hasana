@@ -1,5 +1,5 @@
 using System.Net;
-using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Extensions;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Browser;
@@ -11,7 +11,7 @@ public sealed class SessionEndedHandler(NavigationManager navigation) : Delegati
     {
         HttpResponseMessage response = await base.SendAsync(request, cancellationToken);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
-            navigation.NavigateTo(SignInPage.ROUTE, forceLoad: true);
+            navigation.GoToSignIn();
 
         return response;
     }

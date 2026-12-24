@@ -1,6 +1,6 @@
 using Hasana.Application.SignIn;
 using Hasana.Server.Client.Browser;
-using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Extensions;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Navigation;
@@ -11,6 +11,6 @@ internal sealed class SignOut(ISignInService signIn, IBrowserPush push, Navigati
     {
         await signIn.SignOutAsync(CancellationToken.None);
         await push.EndAsync();
-        navigation.NavigateTo(SignInPage.ROUTE, forceLoad: true);
+        navigation.GoToSignIn();
     }
 }

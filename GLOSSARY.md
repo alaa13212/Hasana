@@ -79,7 +79,7 @@ _Avoid_: 2FA code, MFA token, one-time password
 An organisation setting that makes every password account add an authenticator code before it continues; off by default, and moot while password sign-in is off.
 
 **Session**:
-A browser's signed-in state for one person; a password session ends after 30 days without use, and every session is re-checked every 30 minutes.
+A browser's signed-in state for one person; a session ends after 30 days without use, and is re-checked every 30 minutes of use, or up to 5 minutes sooner while a page is open. An open page's live updates alone are no use of it.
 _Avoid_: Login (for the state; "sign in" is the act)
 
 **Sign-in method**:
@@ -87,7 +87,7 @@ How a session's person signed in: with a password, through the sign-in provider 
 _Avoid_: Authentication type
 
 **Re-check**:
-The silent check every 30 minutes that a session's person is still active, that password sign-in is not off when the session came from a password and, for a provider session, that the sign-in provider still honours it; a failed re-check ends the session and sends the member to sign-in. There is no idle sign-out.
+The silent check, 30 minutes after the last one or, by an open page's live updates, up to 5 minutes sooner, that a session's person is still active, that password sign-in is not off when the session came from a password and, for a provider session, that the sign-in provider still honours it; a failed re-check ends the session and sends the member to sign-in, from an open page also without a click. There is no idle sign-out short of the session's 30 days.
 
 **Deactivated person**:
 A person a workspace admin turned off: they can no longer sign in or act as a workspace admin from that moment, and their sessions end at the next re-check, within 30 minutes; their work and history stay.
