@@ -1,0 +1,17 @@
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Count > 0)
+{
+    <p id="@Id" class="text-sm">@Localizer["PrivatePortfolios".PluralKey(Count), Count]</p>
+}
+
+@code {
+    /// <summary>The line's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>How many of a project template's portfolios the person may not read; 0 shows nothing.</summary>
+    [Parameter, EditorRequired]
+    public int Count { get; set; }
+}

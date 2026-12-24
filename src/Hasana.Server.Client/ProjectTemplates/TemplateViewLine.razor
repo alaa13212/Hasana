@@ -1,0 +1,17 @@
+@using Hasana.Application.ProjectTemplates
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="list-col-grow flex min-w-0 flex-wrap items-baseline gap-x-2">
+    <UserText Text="@View.Name"/>
+    <span class="text-muted text-sm">@Localizer[$"View{View.Settings.Layout}"]</span>
+    @if (View.IsDefault)
+    {
+        <span class="badge badge-sm">@Localizer["DefaultView"]</span>
+    }
+</span>
+
+@code {
+    /// <summary>The Named view shown by its name, the tab it opens on and whether it is the default.</summary>
+    [Parameter, EditorRequired]
+    public TemplateViewForm View { get; set; } = null!;
+}

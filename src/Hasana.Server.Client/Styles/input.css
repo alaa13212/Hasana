@@ -1775,6 +1775,29 @@
         border-block-start: 0;
     }
 
+    /* A project template's answers line up with the sections under them, and Save stays in sight below them all. */
+    .settings-page > .template-form,
+    .template-form .fieldset {
+        max-inline-size: none;
+    }
+
+    .template-form > .form-buttons {
+        margin: 0;
+    }
+
+    .template-save {
+        position: sticky;
+        inset-block-end: 0;
+        z-index: 5;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+        padding-block: 0.75rem;
+        border-block-start: 1px solid var(--color-base-300);
+        background: var(--color-base-100);
+    }
+
     .settings-page > :is(.btn, .link) {
         align-self: flex-start;
     }
@@ -2552,7 +2575,7 @@
     }
 
     /* A choice of which form the dialog holds sits under its title, lined up with the fields. */
-    .dialog-box > .choice-chips {
+    .dialog-box > :is(.choice-chips, .dialog-choice) {
         padding-block: 1rem 0.25rem;
         padding-inline: 1.25rem;
     }
@@ -2740,7 +2763,7 @@
     }
 
     .field-form label.select:first-child,
-    .field-form .people-field > label.select {
+    .field-form .picked-field > label.select {
         margin-block-start: 1.625rem;
     }
 
@@ -2767,13 +2790,13 @@
         margin-block-start: 0.25rem;
     }
 
-    .field-form .people-field {
+    .field-form .picked-field {
         gap: 0.375rem;
         margin-block-start: 0.75rem;
     }
 
-    .field-form > .people-field:first-child,
-    .field-form .fieldset > .people-field:first-child {
+    .field-form > .picked-field:first-child,
+    .field-form .fieldset > .picked-field:first-child {
         margin-block-start: 0;
     }
 
@@ -2888,20 +2911,20 @@
         font-weight: 500;
     }
 
-    .people-field {
+    .picked-field {
         display: flex;
         flex-direction: column;
         gap: 0.5rem;
         margin-block-start: 0.5rem;
     }
 
-    .people-chips {
+    .picked-chips {
         display: flex;
         flex-wrap: wrap;
         gap: 0.4rem;
     }
 
-    .person-chip {
+    .picked-chip {
         display: flex;
         align-items: center;
         gap: 0.4rem;
@@ -2909,6 +2932,10 @@
         border: 1px solid var(--color-base-300);
         border-radius: 9999px;
         font-size: 0.875rem;
+    }
+
+    .picked-chip:has(> bdi:first-child) {
+        padding-inline-start: 0.7rem;
     }
 
     /* In a dialog, open calendars and pickers float over the dialog's edge. */

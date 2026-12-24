@@ -163,6 +163,10 @@ internal static class MarkdownExtensions
         return ReplaceSpans(markdown, [.. document.PlainListItems(markdown), .. document.RewrittenMentions((_, _) => string.Empty)]);
     }
 
+    /// <summary><paramref name="markdown" />, as it is stored, without the attachments it links to or shows.</summary>
+    public static string WithoutAttachments(this string markdown) => markdown.ParseMarkdown().ReplaceMentions(markdown, (kind, link) =>
+        kind == MentionKind.Attachment ? string.Empty : $"[]({AddressOf(kind, link)})");
+
     /// <summary>The plain text of the document, with every Hasana link reading as the text <paramref name="textOf" /> answers.</summary>
     public static string PlainTextNamed(this MarkdownDocument document, MentionText textOf)
     {

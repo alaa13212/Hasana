@@ -79,6 +79,12 @@ internal interface INoticeProducer
     /// <summary>Tells the people the Project description of <paramref name="project" /> mentions that <paramref name="previous" /> did not, apart from the caller, who wrote it.</summary>
     Task ProduceProjectDescriptionMentionsAsync(Project project, string previous, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Tells each person <paramref name="made" /> concerns, apart from the caller, the first of these that holds for them: they own the project, they are a member of it,
+    ///     its description mentions them, or it is past its Target finish and they are who <see cref="ProducePastTargetFinishAsync" /> tells.
+    /// </summary>
+    Task ProduceMadeFromTemplateAsync(MadeFromTemplate made, CancellationToken cancellationToken);
+
     /// <summary>Tells the people <paramref name="update" /> mentions that <paramref name="previous" />, its text before, did not, apart from the caller.</summary>
     Task ProduceStatusUpdateMentionsAsync(StatusUpdate update, string previous, CancellationToken cancellationToken);
 

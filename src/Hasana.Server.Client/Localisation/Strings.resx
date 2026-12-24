@@ -6660,6 +6660,198 @@
   <data name="ShowOnTimeline" xml:space="preserve">
     <value>Show {0} on the timeline</value>
   </data>
+  <data name="StartFrom" xml:space="preserve">
+    <value>Start from</value>
+  </data>
+  <data name="BlankProject" xml:space="preserve">
+    <value>Blank project</value>
+  </data>
+  <data name="TemplateOfTeam" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="OpenProject" xml:space="preserve">
+    <value>Open project</value>
+  </data>
+  <data name="ProjectMadeInPart" xml:space="preserve">
+    <value>The project was created without everything its template names.</value>
+  </data>
+  <data name="LeftOutMembers" xml:space="preserve">
+    <value>Not added because they are deactivated: {0}</value>
+  </data>
+  <data name="LeftOutPortfolios" xml:space="preserve">
+    <value>Not added to portfolios you can't change: {0}</value>
+  </data>
+  <data name="PrivatePortfoliosZero" xml:space="preserve">
+    <value>No private portfolios</value>
+  </data>
+  <data name="PrivatePortfoliosOne" xml:space="preserve">
+    <value>1 private portfolio</value>
+  </data>
+  <data name="PrivatePortfoliosTwo" xml:space="preserve">
+    <value>{0} private portfolios</value>
+  </data>
+  <data name="PrivatePortfoliosFew" xml:space="preserve">
+    <value>{0} private portfolios</value>
+  </data>
+  <data name="PrivatePortfoliosMany" xml:space="preserve">
+    <value>{0} private portfolios</value>
+  </data>
+  <data name="PrivatePortfoliosOther" xml:space="preserve">
+    <value>{0} private portfolios</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutZero" xml:space="preserve">
+    <value>No private portfolios were left out</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutOne" xml:space="preserve">
+    <value>1 private portfolio was left out</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutTwo" xml:space="preserve">
+    <value>{0} private portfolios were left out</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutFew" xml:space="preserve">
+    <value>{0} private portfolios were left out</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutMany" xml:space="preserve">
+    <value>{0} private portfolios were left out</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutOther" xml:space="preserve">
+    <value>{0} private portfolios were left out</value>
+  </data>
+  <data name="ProjectTemplates" xml:space="preserve">
+    <value>Project templates</value>
+  </data>
+  <data name="NewTemplate" xml:space="preserve">
+    <value>New template</value>
+  </data>
+  <data name="CreateTemplate" xml:space="preserve">
+    <value>Create template</value>
+  </data>
+  <data name="TemplateName" xml:space="preserve">
+    <value>Template name</value>
+  </data>
+  <data name="NoTeamTemplates" xml:space="preserve">
+    <value>This team has no project templates yet.</value>
+  </data>
+  <data name="TemplateVisibility" xml:space="preserve">
+    <value>Who can use this template</value>
+  </data>
+  <data name="PublicTemplateHint" xml:space="preserve">
+    <value>Everyone in the workspace can see and use it.</value>
+  </data>
+  <data name="PrivateTemplateHint" xml:space="preserve">
+    <value>Only people who work on the owning team's projects can see and use it.</value>
+  </data>
+  <data name="SaveAsTemplate" xml:space="preserve">
+    <value>Save as template</value>
+  </data>
+  <data name="SaveTemplate" xml:space="preserve">
+    <value>Save template</value>
+  </data>
+  <data name="SaveAsTemplateIntro" xml:space="preserve">
+    <value>The template takes the project's setup. Its tasks, dates, Key resources, attached files and history stay behind.</value>
+  </data>
+  <data name="PrivateTemplateMadePublic" xml:space="preserve">
+    <value>This template is private. Once it is public, everyone in the workspace can read its description, sections, fields, tags, views and people.</value>
+  </data>
+  <data name="PrivateProjectInPublicTemplate" xml:space="preserve">
+    <value>This project is private. In a public template, everyone in the workspace can read its description, sections, fields, tags, views and people.</value>
+  </data>
+  <data name="TemplateNotFound" xml:space="preserve">
+    <value>This template does not exist.</value>
+  </data>
+  <data name="TemplateFor" xml:space="preserve">
+    <value>Template for: {0}</value>
+  </data>
+  <data name="TemplateMadeBy" xml:space="preserve">
+    <value>Made by {0},</value>
+  </data>
+  <data name="TemplateChangedBy" xml:space="preserve">
+    <value>Changed by {0},</value>
+  </data>
+  <data name="UseTemplate" xml:space="preserve">
+    <value>Use template</value>
+  </data>
+  <data name="DeleteTemplate" xml:space="preserve">
+    <value>Delete template</value>
+  </data>
+  <data name="DeleteTemplateIntro" xml:space="preserve">
+    <value>The template {0} is deleted for good. The projects made from it stay as they are.</value>
+  </data>
+  <data name="TemplateSections" xml:space="preserve">
+    <value>Sections</value>
+  </data>
+  <data name="SectionNumber" xml:space="preserve">
+    <value>Section {0}</value>
+  </data>
+  <data name="NoTemplateSections" xml:space="preserve">
+    <value>This template has no sections.</value>
+  </data>
+  <data name="NewProjectVisibility" xml:space="preserve">
+    <value>Who can see new projects</value>
+  </data>
+  <data name="DeactivatedTemplateMembers" xml:space="preserve">
+    <value>Deactivated, so left out of new projects: {0}</value>
+  </data>
+  <data name="NoTemplateMembers" xml:space="preserve">
+    <value>This template adds no one.</value>
+  </data>
+  <data name="PortfoliosToJoin" xml:space="preserve">
+    <value>Portfolios new projects join</value>
+  </data>
+  <data name="NoTemplatePortfolios" xml:space="preserve">
+    <value>New projects join no portfolio.</value>
+  </data>
+  <data name="NoTemplateFields" xml:space="preserve">
+    <value>This template has no fields.</value>
+  </data>
+  <data name="NoTemplateTags" xml:space="preserve">
+    <value>This template has no tags.</value>
+  </data>
+  <data name="NoTemplateViews" xml:space="preserve">
+    <value>This template has no views.</value>
+  </data>
+  <data name="TemplateViewsHint" xml:space="preserve">
+    <value>A new project opens on the default view's tab.</value>
+  </data>
+  <data name="NewView" xml:space="preserve">
+    <value>New view</value>
+  </data>
+  <data name="ViewTab" xml:space="preserve">
+    <value>Opens on</value>
+  </data>
+  <data name="ProjectsOwnFilter" xml:space="preserve">
+    <value>What the project shows by default</value>
+  </data>
+  <data name="TemplateSettings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="SettingValue" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="TemplateSavedBy" xml:space="preserve">
+    <value>{0} saved this template</value>
+  </data>
+  <data name="SaveMineOverTheirs" xml:space="preserve">
+    <value>Save mine over it</value>
+  </data>
+  <data name="DropMineSeeTheirs" xml:space="preserve">
+    <value>Drop mine and see theirs</value>
+  </data>
+  <data name="SaveTemplateHint" xml:space="preserve">
+    <value>Projects already made from it stay as they are.</value>
+  </data>
+  <data name="RefusalMissingProjectTemplateName" xml:space="preserve">
+    <value>Give the template a name.</value>
+  </data>
+  <data name="RefusalUnknownProjectTemplate" xml:space="preserve">
+    <value>This template was deleted, or you can't see it. Nothing was saved.</value>
+  </data>
+  <data name="RefusalProjectTemplateChangeNotAllowed" xml:space="preserve">
+    <value>Only people who work on the owning team's projects can change this template.</value>
+  </data>
+  <data name="RefusalProjectTemplateSavedMeanwhile" xml:space="preserve">
+    <value>This template was saved after you opened it.</value>
+  </data>
   <data name="Forms" xml:space="preserve">
     <value>Forms</value>
   </data>

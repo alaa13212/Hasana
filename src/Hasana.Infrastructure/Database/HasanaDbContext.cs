@@ -18,6 +18,7 @@ using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
+using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.SavedSearches;
 using Hasana.Domain.SignIn;
@@ -104,6 +105,18 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<ProjectRole> ProjectRoles => Set<ProjectRole>();
 
     public DbSet<ProjectPin> ProjectPins => Set<ProjectPin>();
+
+    public DbSet<ProjectTemplate> ProjectTemplates => Set<ProjectTemplate>();
+
+    public DbSet<ProjectTemplateSection> ProjectTemplateSections => Set<ProjectTemplateSection>();
+
+    public DbSet<ProjectTemplateField> ProjectTemplateFields => Set<ProjectTemplateField>();
+
+    public DbSet<ProjectTemplateTag> ProjectTemplateTags => Set<ProjectTemplateTag>();
+
+    public DbSet<ProjectTemplateMember> ProjectTemplateMembers => Set<ProjectTemplateMember>();
+
+    public DbSet<ProjectTemplatePortfolio> ProjectTemplatePortfolios => Set<ProjectTemplatePortfolio>();
 
     public DbSet<Goal> Goals => Set<Goal>();
 

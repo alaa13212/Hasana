@@ -23,6 +23,7 @@ using Hasana.Application.PasswordResets;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
+using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Search;
@@ -399,6 +400,8 @@ internal static class DefaultServerAnswers
         server.Answer<IGoalService>(service => service.SetOwnerAsync(default!, default));
         server.Answer<IGoalService>(service => service.SetPeriodAsync(default!, default));
         server.Answer<IPortfolioService, IReadOnlyList<PortfolioSummary>>(service => service.GetPortfoliosAsync(default), PORTFOLIOS);
+        server.Answer<IProjectTemplateService, IReadOnlyList<ProjectTemplateSummary>>(service => service.GetTemplatesAsync(default), Array.Empty<ProjectTemplateSummary>());
+        server.Answer<IProjectTemplateService, IReadOnlyList<ProjectTemplateSummary>>(service => service.GetTeamTemplatesAsync(0, default), Array.Empty<ProjectTemplateSummary>());
         server.Answer<IPortfolioService, PortfolioDetail>(service => service.GetPortfolioAsync(0, default), ROADMAP_DETAIL);
         server.Answer<IPortfolioService, long, PortfolioSummary>(service => service.GetPortfolioSummaryAsync(0, default), id => PORTFOLIOS.First(portfolio => portfolio.Id == id));
         server.Answer<IPortfolioService, long>(service => service.CreatePortfolioAsync(default!, default), ROADMAP);

@@ -1052,6 +1052,18 @@ public enum Refusal
     /// <summary>The portfolio does not list the item, or the caller may not read it.</summary>
     PortfolioItemNotListed,
 
+    /// <summary>The project template's name is empty, longer than the limit or holds a control character.</summary>
+    MissingProjectTemplateName,
+
+    /// <summary>No project template the caller may use has this id.</summary>
+    UnknownProjectTemplate,
+
+    /// <summary>Only whoever works on the owning team's projects makes, changes and deletes its project templates.</summary>
+    ProjectTemplateChangeNotAllowed,
+
+    /// <summary>The project template was saved since the caller last read it.</summary>
+    ProjectTemplateSavedMeanwhile,
+
     /// <summary>A portfolio the import would load has no Hasana team: teams tie for it or none of its projects goes to one, and no workspace admin chose one.</summary>
     ImportPortfoliosHaveNoTeam,
 

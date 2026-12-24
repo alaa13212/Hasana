@@ -102,6 +102,10 @@
     [Parameter]
     public EventCallback<EditContext> OnMarked { get; set; }
 
+    /// <summary>Runs with true as the answers are sent and with false once the server answered, for a submit button that stands outside the form.</summary>
+    [Parameter]
+    public EventCallback<bool> OnSending { get; set; }
+
     private string FormClass => IsInline ? $"inline-add {Class}".TrimEnd() : $"flex max-w-xl flex-col gap-2 {Class ?? "field-form"}";
 
     /// <summary>The form's further attributes, with what ends a press while one lasts and what tells of typing.</summary>
@@ -123,9 +127,9 @@
         }
     }
 
-    private string ButtonClass => IsInline ? "btn btn-sm btn-primary inline-add-submit mt-1" : "btn btn-primary self-start form-submit";
+    private string ButtonClass => IsInline ? "btn-sm btn-primary inline-add-submit mt-1" : "btn-primary self-start form-submit";
 
-    private RenderFragment Submit => @<button type="submit" class="@ButtonClass" disabled="@_isSending">@SubmitText</button>;
+    private RenderFragment Submit => @<SubmitButton Text="@SubmitText" Class="@ButtonClass" IsSending="_isSending"/>;
 
     /// <summary>What the form was refused for as a whole, then its buttons.</summary>
     private RenderFragment Ending =>
@@ -155,6 +159,45 @@
     {
         _editContext.OnValidationRequested -= CheckAnswers;
         _editContext.OnFieldChanged -= CheckChangedAnswer;
+    }
+
+    /// <summary>Checks the answers and sends them when they pass, as the submit button does; nothing while they are being sent.</summary>
+    public async Task SubmitAsync()
+    {
+        if (_isSending)
+            return;
+
+        _isPressing = false;
+        _changedWhilePressing.Clear();
+        if (!await _editContext.ValidateAsync())
+        {
+            await OnMarked.InvokeAsync(_editContext);
+            return;
+        }
+
+        RefusedException? refused = await SendAsync();
+        if (refused is null)
+        {
+            _editContext.MarkAsUnmodified();
+            await OnAccepted.InvokeAsync();
+            return;
+        }
+
+        List<(FieldIdentifier Answer, Refusal Reason)> named = FindRefusedAnswers?.Invoke(refused).ToList() ?? [];
+        if (named.Count > 0)
+        {
+            foreach ((FieldIdentifier answer, Refusal reason) in named)
+                _messages.Add(answer, Localizer.Name(reason));
+
+            _editContext.NotifyValidationStateChanged();
+            await OnMarked.InvokeAsync(_editContext);
+            return;
+        }
+
+        string? field = RefusalRules.FieldOf(Model.GetType(), refused.Reason);
+        _messages.Add(field is null ? WholeForm : new FieldIdentifier(Model, field), Localizer.Name(refused.Reason));
+        _editContext.NotifyValidationStateChanged();
+        await OnRefused.InvokeAsync(refused.Reason);
     }
 
     protected override void OnInitialized()
@@ -215,45 +258,11 @@
         return OnTyped.InvokeAsync();
     }
 
-    private async Task SubmitAsync()
-    {
-        _isPressing = false;
-        _changedWhilePressing.Clear();
-        if (!await _editContext.ValidateAsync())
-        {
-            await OnMarked.InvokeAsync(_editContext);
-            return;
-        }
-
-        RefusedException? refused = await SendAsync();
-        if (refused is null)
-        {
-            _editContext.MarkAsUnmodified();
-            await OnAccepted.InvokeAsync();
-            return;
-        }
-
-        List<(FieldIdentifier Answer, Refusal Reason)> named = FindRefusedAnswers?.Invoke(refused).ToList() ?? [];
-        if (named.Count > 0)
-        {
-            foreach ((FieldIdentifier answer, Refusal reason) in named)
-                _messages.Add(answer, Localizer.Name(reason));
-
-            _editContext.NotifyValidationStateChanged();
-            await OnMarked.InvokeAsync(_editContext);
-            return;
-        }
-
-        string? field = RefusalRules.FieldOf(Model.GetType(), refused.Reason);
-        _messages.Add(field is null ? WholeForm : new FieldIdentifier(Model, field), Localizer.Name(refused.Reason));
-        _editContext.NotifyValidationStateChanged();
-        await OnRefused.InvokeAsync(refused.Reason);
-    }
-
     /// <summary>Sends the answers; the refusal of the server, or null when it accepted them.</summary>
     private async Task<RefusedException?> SendAsync()
     {
         _isSending = true;
+        await OnSending.InvokeAsync(true);
         try
         {
             await Send(Model);
@@ -266,6 +275,7 @@
         finally
         {
             _isSending = false;
+            await OnSending.InvokeAsync(false);
         }
     }
 }

@@ -11,6 +11,7 @@
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.CalendarViews
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.ProjectTemplates
 @using Hasana.Server.Client.Undo
 @inject IProjectService ProjectService
 @inject ITaskService TaskService
@@ -59,6 +60,7 @@ else
                             <Icon Name="IconName.File" Class="size-4"/>
                             @Localizer["Forms"]
                         </a>
+                        <SaveAsTemplateDialog ProjectId="ProjectId" ProjectName="@detail.Name" TeamId="detail.TeamId" ProjectVisibility="detail.Visibility"/>
                         @if (detail is { CanEdit: true, IsCompleted: true })
                         {
                             <ActionButton Id="project-reopen" Class="btn-ghost btn-sm justify-start" Text="@Localizer["ReopenProject"]" OnClick="ReopenAsync">

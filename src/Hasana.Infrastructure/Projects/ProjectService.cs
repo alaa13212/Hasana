@@ -6,7 +6,6 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Sections;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
-using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.AccessRequests;
@@ -14,7 +13,6 @@ using Hasana.Domain.Extensions;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
-using Hasana.Domain.Teams;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.AccessRequests;
@@ -30,7 +28,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, ITeamRights teamRights, IUnreadableRoles roles, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IUnreadableRoles roles, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IProjectService
 {
     public Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken) => SummariesAsync(db.Projects, cancellationToken);
 
@@ -40,10 +38,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     {
         RefusalRules.Enforce(form);
         long teamId = form.TeamId!.Value;
-        if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
-            throw new RefusedException(Refusal.UnknownTeam);
-
-        await access.RequireWorkAsync(teamId, cancellationToken);
+        await access.RequireCreateAsync(teamId, cancellationToken);
         List<long> memberIds = form.MemberIds.Distinct().ToList();
         if (await db.People.CountAsync(person => memberIds.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != memberIds.Count)
             throw new RefusedException(Refusal.UnknownPerson);
@@ -201,13 +196,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
 
             if (form.PersonId is { } personId)
             {
-                await db.HoldPersonAsync(personId, cancellationToken);
-                if (!await db.People.AnyAsync(person => person.Id == personId && person.DeactivatedAt == null, cancellationToken))
-                    throw new RefusedException(Refusal.UnknownPerson);
-
-                if (!Project.CanBeOwner(await teamRights.GetAsync(personId, project.TeamId, cancellationToken)))
-                    throw new RefusedException(Refusal.ProjectOwnerNotInTeam);
-
+                await owners.RequireAsync(personId, project.TeamId, cancellationToken);
                 await notices.ProduceNamedOwnerAsync(project.Id, personId, cancellationToken);
             }
 
@@ -218,14 +207,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
     public async Task<IReadOnlyList<PersonSummary>> GetOwnerCandidatesAsync(long projectId, CancellationToken cancellationToken)
     {
         Project project = await access.RequireWorkOnProjectAsync(projectId, cancellationToken);
-        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        long[] teamIds = tree.SelfAndAbove(project.TeamId);
-        List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking().Include(membership => membership.Person)
-            .Where(membership => teamIds.Contains(membership.TeamId) && membership.Person.DeactivatedAt == null)
-            .ToListAsync(cancellationToken);
-        return PersonSummary.ByName(memberships.GroupBy(membership => membership.PersonId)
-            .Where(held => Project.CanBeOwner(tree.RightsIn(project.TeamId, held)))
-            .Select(held => held.First().Person));
+        return await owners.ReadCandidatesAsync(project.TeamId, cancellationToken);
     }
 
     public async Task SetVisibilityAsync(ProjectVisibilityForm form, CancellationToken cancellationToken)
@@ -299,14 +281,10 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
         {
             Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
-            if (project.Kind != ProjectKind.Delivery)
-                throw new RefusedException(Refusal.ProjectDatesNeedDeliveryProject);
-
+            project.Kind.RequireDates();
             DateOnly? start = form.Start is { } startUpdate ? startUpdate.Date : project.StartDate;
             DateOnly? targetFinish = form.TargetFinish is { } targetFinishUpdate ? targetFinishUpdate.Date : project.TargetFinish;
-            if (start > targetFinish)
-                throw new RefusedException(Refusal.ProjectStartAfterTargetFinish);
-
+            start.RequireNotAfter(targetFinish);
             if (start != project.StartDate)
                 activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.StartDateMoved) { FromDate = project.StartDate, ToDate = start });
 

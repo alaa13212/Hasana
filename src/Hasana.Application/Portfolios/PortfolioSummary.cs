@@ -1,10 +1,11 @@
+using Hasana.Domain;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Visibility;
 
 namespace Hasana.Application.Portfolios;
 
 /// <summary>A portfolio as a list of portfolios shows it.</summary>
-public sealed record PortfolioSummary(long Id, string Name, ItemVisibility Visibility, long TeamId, string TeamName)
+public sealed record PortfolioSummary(long Id, string Name, ItemVisibility Visibility, long TeamId, string TeamName) : INamed
 {
     /// <summary>How many of the projects it lists itself the caller may read; null where the summary does not count them.</summary>
     public int? ProjectCount { get; init; }

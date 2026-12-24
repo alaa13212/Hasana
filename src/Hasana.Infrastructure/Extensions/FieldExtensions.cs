@@ -11,7 +11,7 @@ internal static class FieldExtensions
     /// <summary>Gives a new field the options named <paramref name="names" />, in that order; refuses with <see cref="Refusal.InvalidFieldOptions" /> unless a Dropdown, and only a Dropdown, gets some.</summary>
     public static void OfferOptions<TOption>(this IValueField<TOption> field, IReadOnlyList<string> names) where TOption : IFieldOption, new()
     {
-        RequireOptionsFit(field.Kind, names.Count);
+        field.Kind.RequireOptionsFit(names.Count);
         for (int index = 0; index < names.Count; index++)
             field.Options.Add(new TOption { Name = names[index].Trim(), Position = index + 1 });
     }
@@ -22,7 +22,7 @@ internal static class FieldExtensions
     /// </summary>
     public static void Edit<TOption>(this IValueField<TOption> field, EditFieldFormBase form) where TOption : class, IFieldOption, new()
     {
-        RequireOptionsFit(field.Kind, form.Options.Count);
+        field.Kind.RequireOptionsFit(form.Options.Count);
         List<long> keptIds = form.Options.Where(answer => answer.Id is not null).Select(answer => answer.Id!.Value).ToList();
         if (keptIds.Count != field.Options.Count || field.Options.Any(option => !keptIds.Contains(option.Id)))
             throw new RefusedException(Refusal.FieldOptionRemoved);
@@ -65,7 +65,8 @@ internal static class FieldExtensions
             throw new RefusedException(Refusal.DuplicateFieldName);
     }
 
-    private static void RequireOptionsFit(CustomFieldKind kind, int optionCount)
+    /// <summary>Refuses with <see cref="Refusal.InvalidFieldOptions" /> unless a Dropdown, and only a Dropdown, has options.</summary>
+    public static void RequireOptionsFit(this CustomFieldKind kind, int optionCount)
     {
         if ((kind == CustomFieldKind.Dropdown) != (optionCount > 0))
             throw new RefusedException(Refusal.InvalidFieldOptions);

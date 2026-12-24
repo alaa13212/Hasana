@@ -6660,6 +6660,198 @@
   <data name="ShowOnTimeline" xml:space="preserve">
     <value>أظهِر {0} على المخطط الزمني</value>
   </data>
+  <data name="StartFrom" xml:space="preserve">
+    <value>ابدأ من</value>
+  </data>
+  <data name="BlankProject" xml:space="preserve">
+    <value>مشروع فارغ</value>
+  </data>
+  <data name="TemplateOfTeam" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="OpenProject" xml:space="preserve">
+    <value>فتح المشروع</value>
+  </data>
+  <data name="ProjectMadeInPart" xml:space="preserve">
+    <value>أُنشئ المشروع دون كل ما يذكره قالبه.</value>
+  </data>
+  <data name="LeftOutMembers" xml:space="preserve">
+    <value>لم يُضافوا لأن حساباتهم معطّلة: {0}</value>
+  </data>
+  <data name="LeftOutPortfolios" xml:space="preserve">
+    <value>لم يُضف إلى محافظ لا يمكنك تعديلها: {0}</value>
+  </data>
+  <data name="PrivatePortfoliosZero" xml:space="preserve">
+    <value>لا محافظ خاصة</value>
+  </data>
+  <data name="PrivatePortfoliosOne" xml:space="preserve">
+    <value>محفظة خاصة واحدة</value>
+  </data>
+  <data name="PrivatePortfoliosTwo" xml:space="preserve">
+    <value>محفظتان خاصتان</value>
+  </data>
+  <data name="PrivatePortfoliosFew" xml:space="preserve">
+    <value>{0} محافظ خاصة</value>
+  </data>
+  <data name="PrivatePortfoliosMany" xml:space="preserve">
+    <value>{0} محفظة خاصة</value>
+  </data>
+  <data name="PrivatePortfoliosOther" xml:space="preserve">
+    <value>{0} محفظة خاصة</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutZero" xml:space="preserve">
+    <value>لم تُستبعد أي محفظة خاصة</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutOne" xml:space="preserve">
+    <value>استُبعدت محفظة خاصة واحدة</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutTwo" xml:space="preserve">
+    <value>استُبعدت محفظتان خاصتان</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutFew" xml:space="preserve">
+    <value>استُبعدت {0} محافظ خاصة</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutMany" xml:space="preserve">
+    <value>استُبعدت {0} محفظة خاصة</value>
+  </data>
+  <data name="PrivatePortfoliosLeftOutOther" xml:space="preserve">
+    <value>استُبعدت {0} محفظة خاصة</value>
+  </data>
+  <data name="ProjectTemplates" xml:space="preserve">
+    <value>قوالب المشاريع</value>
+  </data>
+  <data name="NewTemplate" xml:space="preserve">
+    <value>قالب جديد</value>
+  </data>
+  <data name="CreateTemplate" xml:space="preserve">
+    <value>إنشاء قالب</value>
+  </data>
+  <data name="TemplateName" xml:space="preserve">
+    <value>اسم القالب</value>
+  </data>
+  <data name="NoTeamTemplates" xml:space="preserve">
+    <value>لا قوالب مشاريع لهذا الفريق بعد.</value>
+  </data>
+  <data name="TemplateVisibility" xml:space="preserve">
+    <value>من يمكنه استخدام هذا القالب</value>
+  </data>
+  <data name="PublicTemplateHint" xml:space="preserve">
+    <value>يمكن لكل من في مساحة العمل رؤيته واستخدامه.</value>
+  </data>
+  <data name="PrivateTemplateHint" xml:space="preserve">
+    <value>لا يراه ولا يستخدمه إلا من يعملون على مشاريع الفريق المالك.</value>
+  </data>
+  <data name="SaveAsTemplate" xml:space="preserve">
+    <value>حفظ كقالب</value>
+  </data>
+  <data name="SaveTemplate" xml:space="preserve">
+    <value>حفظ القالب</value>
+  </data>
+  <data name="SaveAsTemplateIntro" xml:space="preserve">
+    <value>يأخذ القالب إعداد المشروع. أما مهامه وتواريخه وموارده الأساسية وملفاته المرفقة وسجله فلا تنتقل.</value>
+  </data>
+  <data name="PrivateTemplateMadePublic" xml:space="preserve">
+    <value>هذا القالب خاص. إذا أصبح عامًا يستطيع كل من في مساحة العمل قراءة وصفه وأقسامه وحقوله ووسومه وعروضه وأصحاب الوصول إليه.</value>
+  </data>
+  <data name="PrivateProjectInPublicTemplate" xml:space="preserve">
+    <value>هذا المشروع خاص. في القالب العام يستطيع كل من في مساحة العمل قراءة وصفه وأقسامه وحقوله ووسومه وعروضه وأصحاب الوصول إليه.</value>
+  </data>
+  <data name="TemplateNotFound" xml:space="preserve">
+    <value>هذا القالب غير موجود.</value>
+  </data>
+  <data name="TemplateFor" xml:space="preserve">
+    <value>قالب لـ: {0}</value>
+  </data>
+  <data name="TemplateMadeBy" xml:space="preserve">
+    <value>أُنشئ بواسطة {0}،</value>
+  </data>
+  <data name="TemplateChangedBy" xml:space="preserve">
+    <value>آخر تعديل بواسطة {0}،</value>
+  </data>
+  <data name="UseTemplate" xml:space="preserve">
+    <value>استخدام القالب</value>
+  </data>
+  <data name="DeleteTemplate" xml:space="preserve">
+    <value>حذف القالب</value>
+  </data>
+  <data name="DeleteTemplateIntro" xml:space="preserve">
+    <value>يُحذف القالب {0} نهائيًا. وتبقى المشاريع المُنشأة منه كما هي.</value>
+  </data>
+  <data name="TemplateSections" xml:space="preserve">
+    <value>الأقسام</value>
+  </data>
+  <data name="SectionNumber" xml:space="preserve">
+    <value>القسم {0}</value>
+  </data>
+  <data name="NoTemplateSections" xml:space="preserve">
+    <value>لا أقسام في هذا القالب.</value>
+  </data>
+  <data name="NewProjectVisibility" xml:space="preserve">
+    <value>من يمكنه رؤية المشاريع الجديدة</value>
+  </data>
+  <data name="DeactivatedTemplateMembers" xml:space="preserve">
+    <value>حساباتهم معطّلة، لذا لا يُضافون إلى المشاريع الجديدة: {0}</value>
+  </data>
+  <data name="NoTemplateMembers" xml:space="preserve">
+    <value>لا يضيف هذا القالب أحدًا.</value>
+  </data>
+  <data name="PortfoliosToJoin" xml:space="preserve">
+    <value>المحافظ التي تنضم إليها المشاريع الجديدة</value>
+  </data>
+  <data name="NoTemplatePortfolios" xml:space="preserve">
+    <value>لا تنضم المشاريع الجديدة إلى أي محفظة.</value>
+  </data>
+  <data name="NoTemplateFields" xml:space="preserve">
+    <value>لا حقول في هذا القالب.</value>
+  </data>
+  <data name="NoTemplateTags" xml:space="preserve">
+    <value>لا وسوم في هذا القالب.</value>
+  </data>
+  <data name="NoTemplateViews" xml:space="preserve">
+    <value>لا عروض في هذا القالب.</value>
+  </data>
+  <data name="TemplateViewsHint" xml:space="preserve">
+    <value>يفتح المشروع الجديد على تبويب العرض الافتراضي.</value>
+  </data>
+  <data name="NewView" xml:space="preserve">
+    <value>عرض جديد</value>
+  </data>
+  <data name="ViewTab" xml:space="preserve">
+    <value>يفتح على</value>
+  </data>
+  <data name="ProjectsOwnFilter" xml:space="preserve">
+    <value>ما يعرضه المشروع افتراضيًا</value>
+  </data>
+  <data name="TemplateSettings" xml:space="preserve">
+    <value>الإعدادات</value>
+  </data>
+  <data name="SettingValue" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="TemplateSavedBy" xml:space="preserve">
+    <value>حُفظ هذا القالب بواسطة {0}</value>
+  </data>
+  <data name="SaveMineOverTheirs" xml:space="preserve">
+    <value>حفظ نسختي فوقه</value>
+  </data>
+  <data name="DropMineSeeTheirs" xml:space="preserve">
+    <value>ترك نسختي وعرض المحفوظ</value>
+  </data>
+  <data name="SaveTemplateHint" xml:space="preserve">
+    <value>تبقى المشاريع المُنشأة منه كما هي.</value>
+  </data>
+  <data name="RefusalMissingProjectTemplateName" xml:space="preserve">
+    <value>أعطِ القالب اسمًا.</value>
+  </data>
+  <data name="RefusalUnknownProjectTemplate" xml:space="preserve">
+    <value>حُذف هذا القالب أو لا يمكنك رؤيته. لم يُحفظ شيء.</value>
+  </data>
+  <data name="RefusalProjectTemplateChangeNotAllowed" xml:space="preserve">
+    <value>لا يعدّل هذا القالب إلا من يعملون على مشاريع الفريق المالك.</value>
+  </data>
+  <data name="RefusalProjectTemplateSavedMeanwhile" xml:space="preserve">
+    <value>حُفظ هذا القالب بعد أن فتحته.</value>
+  </data>
   <data name="Forms" xml:space="preserve">
     <value>النماذج</value>
   </data>
