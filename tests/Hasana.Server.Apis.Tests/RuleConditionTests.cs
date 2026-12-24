@@ -1,4 +1,5 @@
 using Hasana.Application.Filtering;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.Sections;
@@ -110,6 +111,39 @@ public sealed class RuleConditionTests(PostgresContainer postgres) : RuleFinishe
         Assert.Equal(2, await CountAsync(Of(Named("Poster")), true));
         Assert.Equal(2, await CountAsync(null, false));
         await TestWorkspace.AssertRefusedAsync(Refusal.RuleChangeNotAllowed, () => Rules.Of(Cast.Omar).CountMatchesAsync(new RuleMatchForm { ProjectId = Cast.ProjectId }, Ct));
+    }
+
+    [Fact]
+    public async Task There_is_no_count_when_a_condition_names_what_the_asker_may_not_read_or_what_does_not_exist()
+    {
+        long hidden = await Cast.Lina.CreateProjectAsync("Secret launch", (Cast.StudioId, ItemVisibility.Private));
+        await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Poster");
+
+        long open = await Cast.Mona.CreateProjectAsync("Open launch", Cast.ArtId);
+
+        foreach (FilterOperator compared in new[] { FilterOperator.Is, FilterOperator.IsNot })
+        {
+            foreach (long project in new[] { hidden, TestWorkspace.UNKNOWN_ID })
+            {
+                FilterCondition condition = new() { Field = FilterField.Project, Operator = compared, Values = [$"{project}"] };
+                Assert.Null(await CountAsync(Of(condition), false));
+                Assert.Null(await CountAsync(new FilterGroup { IsAny = true, Conditions = [Named("Poster")], Groups = [Of(condition)] }, false));
+            }
+        }
+
+        Assert.Equal(1, await CountAsync(Of(new FilterCondition { Field = FilterField.Project, Operator = FilterOperator.IsNot, Values = [$"{open}"] }), false));
+    }
+
+    [Fact]
+    public async Task A_rule_still_runs_when_its_condition_names_a_project_the_rule_itself_may_not_read()
+    {
+        long hidden = await Cast.Lina.CreateProjectAsync("Secret launch", (Cast.StudioId, ItemVisibility.Private));
+        await Cast.Lina.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = hidden, PersonId = Cast.Mona.Id }, Ct);
+        await MakeAsync(("File it", RuleCast.Added), form => form.Conditions = Of(new FilterCondition { Field = FilterField.Project, Operator = FilterOperator.IsNot, Values = [$"{hidden}"] }));
+
+        long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Poster");
+
+        Assert.Equal((WorkStatus.ToDo, "Finished"), await Rules.OutcomeAsync(task));
     }
 
     [Fact]
@@ -231,8 +265,8 @@ public sealed class RuleConditionTests(PostgresContainer postgres) : RuleFinishe
 
     private async Task<IReadOnlyList<RuleRunView>> RunsAsync(long ruleId) => (await Rules.Of(Cast.Mona).GetRunsAsync(new RuleRunsQuery { RuleId = ruleId }, Ct)).Runs;
 
-    private Task<int> CountAsync(FilterGroup? conditions, bool canRunOnSubtasks) =>
-        Rules.Of(Cast.Mona).CountMatchesAsync(new RuleMatchForm { ProjectId = Cast.ProjectId, Conditions = conditions, CanRunOnSubtasks = canRunOnSubtasks }, Ct);
+    private async Task<int?> CountAsync(FilterGroup? conditions, bool canRunOnSubtasks) =>
+        (await Rules.Of(Cast.Mona).CountMatchesAsync(new RuleMatchForm { ProjectId = Cast.ProjectId, Conditions = conditions, CanRunOnSubtasks = canRunOnSubtasks }, Ct)).Count;
 
     private Task<long> AddSubtaskAsync(long parentId, string name) => Cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parentId, Name = name }, Ct);
 

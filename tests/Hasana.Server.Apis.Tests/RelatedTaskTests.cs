@@ -309,7 +309,7 @@ public sealed class RelatedTaskTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Equal([_hero, cape], await FindAsync(_cast.Mona, Related(FilterOperator.Is, _release)));
         Assert.Equal([_release], await FindAsync(_cast.Mona, Related(FilterOperator.Is, _hero, cape)));
         Assert.Equal([_release, _hero, cape], await FindAsync(_cast.Mona, Related(FilterOperator.IsNotEmpty)));
-        Assert.Empty(await FindAsync(_cast.Omar, Related(FilterOperator.Is, secret)));
+        Assert.Equal(await FindAsync(_cast.Omar, Related(FilterOperator.Is, TestWorkspace.UNKNOWN_ID)), await FindAsync(_cast.Omar, Related(FilterOperator.Is, secret)));
         Assert.Contains(lone, await FindAsync(_cast.Lina, Related(FilterOperator.IsNotEmpty)));
         Assert.DoesNotContain(lone, await FindAsync(_cast.Omar, Related(FilterOperator.IsNotEmpty)));
 
