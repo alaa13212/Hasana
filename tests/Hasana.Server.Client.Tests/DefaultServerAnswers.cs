@@ -140,8 +140,8 @@ internal static class DefaultServerAnswers
 
     public static readonly IReadOnlyList<GoalSummary> GOALS =
     [
-        new GoalSummary(GROWTH, "النمو في الخليج", null, null, HUDA, THIRD_QUARTER, true),
-        new GoalSummary(RENDERS, "Faster renders", ART, "Art", null, NEXT_YEAR, false),
+        new GoalSummary(GROWTH, "النمو في الخليج", null, null, HUDA, THIRD_QUARTER, true, ItemVisibility.Public),
+        new GoalSummary(RENDERS, "Faster renders", ART, "Art", null, NEXT_YEAR, false, ItemVisibility.Public),
     ];
 
     public static readonly GoalDetail GROWTH_DETAIL = new(GROWTH, "النمو في الخليج", null, null, HUDA, THIRD_QUARTER, true, true, "Open in *Dubai*", "<p>Open in <em>Dubai</em></p>",
@@ -427,11 +427,14 @@ internal static class DefaultServerAnswers
         server.Answer<IGoalService>(service => service.DescribeAsync(default!, default));
         server.Answer<IGoalService>(service => service.SetOwnerAsync(default!, default));
         server.Answer<IGoalService>(service => service.SetPeriodAsync(default!, default));
+        server.Answer<IGoalService>(service => service.SetVisibilityAsync(default!, default));
+        server.Answer<IGoalService>(service => service.AddMemberAsync(default!, default));
+        server.Answer<IGoalService>(service => service.RemoveMemberAsync(default!, default));
         server.Answer<IGoalProgressService, GoalProgress>(service => service.GetProgressAsync(0, default), NO_PROGRESS);
         server.Answer<IGoalProgressService>(service => service.SetMeasureAsync(default!, default));
         server.Answer<IGoalProgressService>(service => service.SetValueAsync(default!, default));
         server.Answer<IGoalProgressService>(service => service.RemoveValueAsync(0, 0, default));
-        server.Answer<IGoalConnectionService, GoalConnections>(service => service.GetConnectionsAsync(0, default), new GoalConnections([], [], [], false));
+        server.Answer<IGoalConnectionService, GoalConnections>(service => service.GetConnectionsAsync(0, default), new GoalConnections([], [], [], false, false));
         server.Answer<IGoalConnectionService, IReadOnlyList<GoalItemChoice>>(service => service.GetChoicesAsync(0, default, default), Array.Empty<GoalItemChoice>());
         server.Answer<IGoalConnectionService>(service => service.ConnectAsync(default!, default));
         server.Answer<IGoalConnectionService>(service => service.DisconnectAsync(default!, default));

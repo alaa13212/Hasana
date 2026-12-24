@@ -26,7 +26,7 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility)
     private const int RECENT_COUNT = 4 * MentionSuggestForm.MAX_COUNT;
 
     /// <summary>What everybody in the workspace may read, whatever their teams.</summary>
-    private static readonly ReadScope ANYBODY = new(ReadScope.NOBODY_ID, new ReadReach(false, [], []));
+    private static readonly ReadScope ANYBODY = new(ReadScope.NOBODY_ID, new ReadReach(false, false, [], []));
 
     public async Task<IReadOnlyList<MentionSuggestion>> SuggestAsync(MentionSuggestForm form, CancellationToken cancellationToken)
     {

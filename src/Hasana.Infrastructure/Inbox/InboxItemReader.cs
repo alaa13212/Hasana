@@ -22,12 +22,13 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
                                     && (item.TaskId == null || db.Tasks.Where(scope.Tasks).Any(task => task.Id == item.TaskId))
                                     && (item.ProjectId == null || db.Projects.Where(scope.Projects).Any(project => project.Id == item.ProjectId))
                                     && (item.PortfolioId == null || db.Portfolios.Where(scope.Portfolios).Any(portfolio => portfolio.Id == item.PortfolioId))
+                                    && (item.GoalId == null || db.Goals.Where(scope.Goals).Any(goal => goal.Id == item.GoalId))
                                     && (item.AccessRequestId == null || db.AccessRequests.Any(request => request.Id == item.AccessRequestId)));
 
     public async Task<IReadOnlyList<InboxItemView>> ReadAsync(ReadScope scope, IQueryable<InboxItem> items, CancellationToken cancellationToken)
     {
         List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Task).Include(item => item.Team).Include(item => item.AsanaProject).Include(item => item.Project).Include(item => item.Portfolio).Include(item => item.Goal)
-            .Include(item => item.AccessRequest!.Project!.Team).Include(item => item.AccessRequest!.Portfolio!.Team).Include(item => item.AccessRequest!.AnsweredBy)
+            .Include(item => item.AccessRequest!.Project!.Team).Include(item => item.AccessRequest!.Portfolio!.Team).Include(item => item.AccessRequest!.Goal!.Team).Include(item => item.AccessRequest!.AnsweredBy)
             .Include(item => item.AgentConnection!.AgentClient).AsNoTracking().ToListAsync(cancellationToken);
         Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, read.Select(item => item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken))
             .ToDictionary(task => task.Id, task => task.PageProjectId);
@@ -53,7 +54,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
     private static NoticeWording AccessWordingOf(InboxItem item, bool isReadable)
     {
         AccessRequest request = item.AccessRequest!;
-        return new NoticeWording(item.Kind, item.ActorKind, item.ActorKind.NameOf(item.Actor), Task: null, request.ItemTeam.Name, IsInDescription: false, Project: isReadable ? request.ItemName : null,
+        return new NoticeWording(item.Kind, item.ActorKind, item.ActorKind.NameOf(item.Actor), Task: null, request.ItemTeam?.Name, IsInDescription: false, Project: isReadable ? request.ItemName : null,
             AccessKind: request.Item.Kind);
     }
 

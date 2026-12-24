@@ -5,4 +5,5 @@ public enum AccessItemKind
 {
     Project,
     Portfolio,
+    Goal,
 }

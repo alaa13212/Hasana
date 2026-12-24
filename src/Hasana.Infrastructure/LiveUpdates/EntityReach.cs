@@ -64,7 +64,8 @@ internal static class EntityReach
         On<PortfolioFieldOption>((option, reach) => AddPortfolio(option.PortfolioField, reach)),
         On<PortfolioFieldValue>((value, reach) => AddPortfolio(value.PortfolioField, reach)),
         On<PortfolioItem>(AddPortfolioItem),
-        On<Goal>(AddGoal),
+        On<Goal>((goal, reach) => AddGoal(goal.Id, reach)),
+        On<GoalMember>((member, reach) => AddGoal(member.GoalId, reach)),
         On<GoalConnection>(AddGoalConnection),
         On<GoalValue>((value, reach) => reach.Add(LiveItemKind.Goal, value.GoalId)),
         On<GoalActivity>((entry, reach) => reach.Add(LiveItemKind.Goal, entry.GoalId)),
@@ -279,11 +280,11 @@ internal static class EntityReach
         AddProject(listing.ProjectId, reach);
     }
 
-    private static void AddGoal(Goal goal, SaveReach reach)
+    private static void AddGoal(long goalId, SaveReach reach)
     {
         reach.Items.Add(LiveItem.GoalList);
-        reach.Add(LiveItemKind.Goal, goal.Id);
-        reach.ConnectedGoalIds.Add(goal.Id);
+        reach.Add(LiveItemKind.Goal, goalId);
+        reach.ConnectedGoalIds.Add(goalId);
     }
 
     private static void AddGoalConnection(GoalConnection connection, SaveReach reach)
@@ -299,6 +300,8 @@ internal static class EntityReach
             reach.ListedProjectIds.Add(projectId);
         else if (request.PortfolioId is { } portfolioId)
             reach.ShownPortfolioIds.Add(portfolioId);
+        else if (request.GoalId is { } goalId)
+            reach.ConnectedGoalIds.Add(goalId);
     }
 
     private static void AddRecordedDecision(RecordedDecision decision, SaveReach reach)

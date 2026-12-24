@@ -8,7 +8,7 @@
 @inject ITeamService TeamService
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="@($"{Kind}-members-section")" Heading="@Heading" Hint="@Intro">
+<PageSection Id="@($"{Kind}-members-section")" Heading="@Heading" Hint="@Intro" Class="@Class">
     <Actions>
         @if (CanEdit)
         {
@@ -49,6 +49,10 @@
     /// <summary>What the members may do, shown above them; null for nothing.</summary>
     [Parameter]
     public string? Intro { get; set; }
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
 
     /// <summary>What the list says while no one is added.</summary>
     [Parameter, EditorRequired]

@@ -4,9 +4,11 @@
 @attribute [Route(GoalsPage.TEAM_ROUTE)]
 @using Hasana.Application.Goals
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.People
 @using Hasana.Application.Teams
 @using Hasana.Domain.Names
 @using Hasana.Domain.Teams
+@using Hasana.Domain.Visibility
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @inject IGoalService GoalService
@@ -34,7 +36,7 @@
             <div class="view-toolbar">
                 @if (CanCreate)
                 {
-                    <FormDialog Id="create-goal" Title="@Localizer["CreateGoal"]" Model="_newGoal" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnOpening="ReadChoicesAsync" OnAccepted="OpenCreated">
+                    <FormDialog Id="create-goal" Title="@Localizer["CreateGoal"]" Model="_newGoal" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnOpening="PrepareAsync" OnAccepted="OpenCreated">
                         <TextField Id="goal-name" Label="@Localizer["GoalName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newGoal.Name"/>
                         <OptionField TValue="long?" Id="goal-team" Label="@Localizer["Team"]" Items="Makeable" ItemText="TeamText" @bind-Value="_newGoal.TeamId"/>
                         @if (LedTeams.Count > 0)
@@ -42,6 +44,8 @@
                             <p id="goal-team-hint" class="field-hint">@Localizer["GoalTeamHint"]</p>
                         }
                         <GoalPeriodFields Id="goal-period" Calendar="_choices!.Calendar" Value="_newGoal.Period!" ValueChanged="period => _newGoal.Period = period" ValueExpression="() => _newGoal.Period!"/>
+                        <VisibilityFields Kind="goal" Label="@Localizer["GoalVisibility"]" TeamHint="@Localizer[_newGoal.TeamId is null ? "GoalSharedWithOrganisation" : "GoalSharedWithTeam"]"
+                                          Form="_newGoal" People="_people"/>
                     </FormDialog>
                 }
                 @if (Scope == GoalScope.Team && Teams.Count > 0)
@@ -66,6 +70,7 @@
                         {
                             <LateBadge Class="goal-overdue" Text="@Localizer["GoalOverdue"]"/>
                         }
+                        <VisibilityBadge Visibility="goal.Visibility" Class="badge-sm"/>
                     </span>
                     @if (Scope == GoalScope.Mine)
                     {
@@ -112,6 +117,7 @@
     private IReadOnlyList<GoalSummary>? _goals;
     private TeamList? _teams;
     private GoalChoices? _choices;
+    private IReadOnlyList<PersonSummary> _people = [];
     private (GoalScope Scope, long? TeamId)? _shown;
     private long _createdId;
 
@@ -157,7 +163,7 @@
         _ => "NoOrganisationGoals",
     }];
 
-    private RenderFragment CreateLink => @<DialogLink DialogId="create-goal" Text="@Localizer["CreateGoal"]" OnOpening="ReadChoicesAsync"/>;
+    private RenderFragment CreateLink => @<DialogLink DialogId="create-goal" Text="@Localizer["CreateGoal"]" OnOpening="PrepareAsync"/>;
 
     protected override async Task OnInitializedAsync()
     {
@@ -182,6 +188,13 @@
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
         _goals = Scope == GoalScope.Team && ShownTeamId is null ? [] : await GoalService.GetGoalsAsync(new GoalsQuery { Scope = Scope, TeamId = ShownTeamId }, cancellationToken);
 
+    /// <summary>Reads what the dialog that makes a goal offers.</summary>
+    private async Task PrepareAsync()
+    {
+        await ReadChoicesAsync();
+        _people = await TeamService.GetPeopleAsync(CancellationToken.None);
+    }
+
     /// <summary>Reads what a new goal may be, and starts its period on this quarter unless the one picked still fits.</summary>
     private async Task ReadChoicesAsync()
     {
@@ -190,7 +203,11 @@
             _newGoal.Period = _choices.Calendar.Year.QuarterOf(_choices.Calendar.Today);
     }
 
-    private async Task CreateAsync(NewGoalForm form) => _createdId = await GoalService.CreateGoalAsync(form, CancellationToken.None);
+    private async Task CreateAsync(NewGoalForm form)
+    {
+        form.MemberIds = form.Visibility == ItemVisibility.Private ? form.MemberIds : [];
+        _createdId = await GoalService.CreateGoalAsync(form, CancellationToken.None);
+    }
 
     private void OpenCreated() => Navigation.NavigateTo(GoalLink.PathOf(_createdId));
 

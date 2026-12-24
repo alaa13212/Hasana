@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
@@ -25,6 +26,9 @@ public sealed class ReadScope
     /// <summary>The portfolios the person may read.</summary>
     public Expression<Func<Portfolio, bool>> Portfolios { get; }
 
+    /// <summary>The goals the person may read, among them the ones they own.</summary>
+    public Expression<Func<Goal, bool>> Goals { get; }
+
     /// <summary>The project templates the person may read and use: the Public ones and those of the teams whose projects they work on, for a workspace admin too.</summary>
     public Expression<Func<ProjectTemplate, bool>> ProjectTemplates { get; }
 
@@ -48,6 +52,10 @@ public sealed class ReadScope
             project => workedTeamIds.Contains(project.TeamId), project => project.Members.Any(member => member.PersonId == personId)).MayRead;
         Portfolios = new ReaderConditions<Portfolio>(_ => isAdmin, portfolio => portfolio.Visibility == ItemVisibility.Public,
             portfolio => workedTeamIds.Contains(portfolio.TeamId), portfolio => portfolio.Members.Any(member => member.PersonId == personId)).MayRead;
+        bool isTopLead = reach.IsTopLead;
+        Goals = new ReaderConditions<Goal>(_ => isAdmin, goal => goal.Visibility == ItemVisibility.Public,
+            goal => goal.TeamId == null ? isTopLead : workedTeamIds.Contains(goal.TeamId.Value),
+            goal => goal.OwnerId == personId || goal.Members.Any(member => member.PersonId == personId)).MayRead;
         ProjectTemplates = template => template.Visibility == ItemVisibility.Public || workedTeamIds.Contains(template.TeamId);
         TasksThroughProjects = ThroughProjects(Projects);
         IReadOnlyCollection<long> dispatchedTeamIds = reach.DispatchedTeamIds;

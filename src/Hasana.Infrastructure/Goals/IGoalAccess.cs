@@ -8,7 +8,7 @@ namespace Hasana.Infrastructure.Goals;
 /// <summary>What a person may do with goals.</summary>
 internal interface IGoalAccess
 {
-    /// <summary>The goal with <paramref name="goalId" /> with its team and owner, untracked; refuses with <see cref="Refusal.UnknownGoal" />.</summary>
+    /// <summary>The goal with <paramref name="goalId" /> with its team and owner, untracked; refuses with <see cref="Refusal.UnknownGoal" /> unless it exists and the caller may read it.</summary>
     Task<Goal> RequireReadAsync(long goalId, CancellationToken cancellationToken);
 
     /// <summary>What the person with <paramref name="personId" /> may do as their teams stand.</summary>
@@ -32,6 +32,6 @@ internal interface IGoalAccess
     /// <summary>Refuses an agent with <see cref="Refusal.GoalChangeNotForAgents" />.</summary>
     void RefuseAgents();
 
-    /// <summary>The projects and portfolios connected to the goal with <paramref name="goalId" /> that <paramref name="scope" /> may not read.</summary>
+    /// <summary>The projects, portfolios and goals connected to the goal with <paramref name="goalId" /> that <paramref name="scope" /> may not read.</summary>
     IQueryable<HiddenListing> HiddenItemsOf(long goalId, ReadScope scope);
 }

@@ -6,7 +6,7 @@ public enum InboxQueue
     /// <summary>Tasks assigned to the person.</summary>
     AssignedToMe,
 
-    /// <summary>Tasks to hand out in a team the person leads or dispatches: those landing in its Intake, unrouted team reviews and Decision requests and the dates of those, those past their triage target, those a departure left behind, and Access requests for the team's projects and portfolios.</summary>
+    /// <summary>Tasks to hand out in a team the person leads or dispatches: those landing in its Intake, unrouted team reviews and Decision requests and the dates of those, those past their triage target, those a departure left behind, and Access requests for the team's projects, portfolios and goals; for a workspace admin, also those for Organisation goals.</summary>
     TeamIntake,
 
     /// <summary>Work reviews and Decision requests waiting on the person.</summary>

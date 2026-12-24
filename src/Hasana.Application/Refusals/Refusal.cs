@@ -150,7 +150,7 @@ public enum Refusal
     /// <summary>The project kind is not Delivery or Backlog.</summary>
     UnknownProjectKind,
 
-    /// <summary>The visibility of a project or portfolio is not Public or Private.</summary>
+    /// <summary>The visibility of a project, portfolio or goal is not Public or Private.</summary>
     UnknownVisibility,
 
     /// <summary>The Status cadence is not weekly, every 2 weeks, monthly or off.</summary>
@@ -1025,7 +1025,7 @@ public enum Refusal
     /// <summary>A Milestone has a plain date and no Start date.</summary>
     StartDateNotOnMilestone,
 
-    /// <summary>An Access request names neither a project nor a portfolio.</summary>
+    /// <summary>An Access request names neither a project, a portfolio nor a goal.</summary>
     UnknownAccessItemKind,
 
     /// <summary>The caller may read the item already.</summary>

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224124052_AddPushChoicesAndReminderHour";
+    public override string LastMigrationId => "20261224132711_AddPrivateGoals";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -51,6 +51,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<long?>("GoalId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("goal_id");
+
                 b.Property<long?>("PortfolioId")
                     .HasColumnType("bigint")
                     .HasColumnName("portfolio_id");
@@ -80,11 +84,19 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("AnsweredById")
                     .HasDatabaseName("ix_access_requests_answered_by_id");
 
+                b.HasIndex("GoalId")
+                    .HasDatabaseName("ix_access_requests_goal_id");
+
                 b.HasIndex("PortfolioId")
                     .HasDatabaseName("ix_access_requests_portfolio_id");
 
                 b.HasIndex("ProjectId")
                     .HasDatabaseName("ix_access_requests_project_id");
+
+                b.HasIndex("RequesterId", "GoalId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_access_requests_open_goal")
+                    .HasFilter("state = 'Open' AND goal_id IS NOT NULL");
 
                 b.HasIndex("RequesterId", "PortfolioId")
                     .IsUnique()
@@ -98,7 +110,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("access_requests", t =>
                     {
-                        t.HasCheckConstraint("ck_access_requests_one_item", "(project_id IS NULL) <> (portfolio_id IS NULL)");
+                        t.HasCheckConstraint("ck_access_requests_one_item", "num_nonnulls(project_id, portfolio_id, goal_id) = 1");
                     });
             });
 
@@ -1304,6 +1316,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("team_id");
 
+                b.Property<int>("Visibility")
+                    .HasColumnType("integer")
+                    .HasColumnName("visibility");
+
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Measure", "Hasana.Domain.Goals.Goal.Measure#GoalMeasure", b1 =>
                     {
                         b1.IsRequired();
@@ -1394,6 +1410,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("from_owner_id");
 
+                b.Property<int?>("FromVisibility")
+                    .HasColumnType("integer")
+                    .HasColumnName("from_visibility");
+
                 b.Property<int?>("FromWeight")
                     .HasColumnType("integer")
                     .HasColumnName("from_weight");
@@ -1433,6 +1453,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("ToOwnerId")
                     .HasColumnType("bigint")
                     .HasColumnName("to_owner_id");
+
+                b.Property<int?>("ToVisibility")
+                    .HasColumnType("integer")
+                    .HasColumnName("to_visibility");
 
                 b.Property<int?>("ToWeight")
                     .HasColumnType("integer")
@@ -1645,6 +1669,25 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_goal_description_revisions_activity_id");
 
                 b.ToTable("goal_description_revisions");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Goals.GoalMember", b =>
+            {
+                b.Property<long>("GoalId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("goal_id");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.HasKey("GoalId", "PersonId")
+                    .HasName("pk_goal_members");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_goal_members_person_id");
+
+                b.ToTable("goal_members");
             });
 
         modelBuilder.Entity("Hasana.Domain.Goals.GoalValue", b =>
@@ -7472,6 +7515,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("AnsweredById")
                     .HasConstraintName("fk_access_requests_people_answered_by_id");
 
+                b.HasOne("Hasana.Domain.Goals.Goal", "Goal")
+                    .WithMany()
+                    .HasForeignKey("GoalId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_access_requests_goals_goal_id");
+
                 b.HasOne("Hasana.Domain.Portfolios.Portfolio", "Portfolio")
                     .WithMany()
                     .HasForeignKey("PortfolioId")
@@ -7492,6 +7541,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_access_requests_people_requester_id");
 
                 b.Navigation("AnsweredBy");
+
+                b.Navigation("Goal");
 
                 b.Navigation("Portfolio");
 
@@ -8091,6 +8142,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_goal_description_revisions_goal_activities_activity_id");
 
                 b.Navigation("Activity");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Goals.GoalMember", b =>
+            {
+                b.HasOne("Hasana.Domain.Goals.Goal", "Goal")
+                    .WithMany("Members")
+                    .HasForeignKey("GoalId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_goal_members_goals_goal_id");
+
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_goal_members_people_person_id");
+
+                b.Navigation("Goal");
+
+                b.Navigation("Person");
             });
 
         modelBuilder.Entity("Hasana.Domain.Goals.GoalValue", b =>
@@ -10421,6 +10493,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Conditions");
 
                 b.Navigation("Options");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Goals.Goal", b =>
+            {
+                b.Navigation("Members");
             });
 
         modelBuilder.Entity("Hasana.Domain.Goals.GoalActivity", b =>

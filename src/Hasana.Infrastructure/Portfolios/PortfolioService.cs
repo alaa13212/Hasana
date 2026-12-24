@@ -47,8 +47,8 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
         {
             db.Portfolios.Add(portfolio);
             await db.SaveChangesAsync(cancellationToken);
-            foreach (long memberId in memberIds)
-                await notices.ProduceAddedToPortfolioAsync(portfolio.Id, memberId, cancellationToken);
+            if (memberIds.Count > 0)
+                await notices.ProduceAddedToPortfolioAsync(portfolio.Id, memberIds, cancellationToken);
 
             await db.SaveChangesAsync(cancellationToken);
         });
@@ -153,7 +153,7 @@ internal sealed class PortfolioService(HasanaDbContext db, IVisibility visibilit
                 throw new RefusedException(Refusal.UnknownPerson);
 
             if (await members.AddToPortfolioAsync(portfolio.Id, personId, cancellationToken))
-                await notices.ProduceAddedToPortfolioAsync(portfolio.Id, personId, cancellationToken);
+                await notices.ProduceAddedToPortfolioAsync(portfolio.Id, [personId], cancellationToken);
         }, cancellationToken);
     }
 

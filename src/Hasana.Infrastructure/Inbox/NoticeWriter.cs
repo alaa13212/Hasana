@@ -14,6 +14,7 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string PROJECT_SUFFIX = "OnProject";
     private const string NAMED_SUFFIX = "Named";
     private const string PRIVATE_SUFFIX = "Private";
+    private const string ORGANISATION_SUFFIX = "OfOrganisation";
     private const string RULE_KEY = "ARule";
     private const string MORE_KEY = "MoreAboutTask";
 
@@ -41,14 +42,19 @@ internal sealed class NoticeWriter : INoticeWriter
     /// <summary>The isolated name of who produced a notice, or the words for a Rule.</summary>
     private static string ActorOf(NoticeWording wording, CultureInfo culture) => wording.ActorKind == ActorKind.Rule ? TemplateOf(RULE_KEY, culture) : wording.Actor.Isolated();
 
-    /// <summary>The item a notice names: for an Access request its kind with its name, or as a private item of its owning team; otherwise the isolated project name.</summary>
+    /// <summary>The item a notice names: for an Access request its kind with its name, or as a private item of its owning team or of the Organisation; otherwise the isolated project name.</summary>
     private static string ItemOf(NoticeWording wording, CultureInfo culture)
     {
         if (wording.AccessKind is not { } kind)
             return wording.Project.Isolated();
 
-        string key = kind + (wording.Project is null ? PRIVATE_SUFFIX : NAMED_SUFFIX);
-        return string.Format(culture, TemplateOf(key, culture), (wording.Project ?? wording.Team).Isolated());
+        string suffix = wording switch
+        {
+            { Project: not null } => NAMED_SUFFIX,
+            { Team: not null } => PRIVATE_SUFFIX,
+            _ => PRIVATE_SUFFIX + ORGANISATION_SUFFIX,
+        };
+        return string.Format(culture, TemplateOf(kind + suffix, culture), (wording.Project ?? wording.Team).Isolated());
     }
 
     private static string TemplateOf(string key, CultureInfo culture) => STRINGS.GetString(key, culture) ?? throw new InvalidOperationException($"NoticeStrings has no {key}.");

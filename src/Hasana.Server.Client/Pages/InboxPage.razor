@@ -474,7 +474,7 @@
     {
         (InboxPlace.Intake, { TeamId: { } teamId }) => IntakePage.PathOf(teamId),
         (InboxPlace.Portfolio or InboxPlace.GrantedItem, { PortfolioId: { } portfolioId }) => PortfolioLink.PathOf(portfolioId),
-        (InboxPlace.Goal, { GoalId: { } goalId }) => GoalLink.PathOf(goalId),
+        (InboxPlace.Goal or InboxPlace.GrantedItem, { GoalId: { } goalId }) => GoalLink.PathOf(goalId),
         (InboxPlace.ProjectOverview or InboxPlace.GrantedItem, { ProjectId: { } projectId }) => ProjectLink.OverviewPathOf(projectId),
         (InboxPlace.ProjectDecisions, { ProjectId: { } projectId }) => ProjectLink.DecisionsPathOf(projectId),
         (InboxPlace.Import, _) => RawCrawlRoutes.PAGE,
