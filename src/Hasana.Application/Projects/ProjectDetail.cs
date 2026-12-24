@@ -1,5 +1,4 @@
 using Hasana.Application.Sections;
-using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 
@@ -22,7 +21,7 @@ public sealed record ProjectDetail(
     IReadOnlyList<SectionView> Sections,
     bool IsPinned = false,
     TaskSort Sort = TaskSort.Position,
-    bool IsSortDescending = false)
+    bool IsSortDescending = false) : ProjectReaderFactsBase
 {
     /// <summary>Whether the project is completed.</summary>
     public bool IsCompleted { get; init; }
@@ -32,15 +31,6 @@ public sealed record ProjectDetail(
 
     /// <summary>The start date and Target finish of a Delivery project.</summary>
     public ProjectDates Dates { get; init; } = ProjectDates.None;
-
-    /// <summary>What the caller may do to the dates of the open tasks of the project shown, expanded subtasks among them; empty unless the query asks.</summary>
-    public IReadOnlyList<TaskDateRights> DateRights { get; init; } = [];
-
-    /// <summary>The tasks shown that have subtasks to expand, with the subtasks of those expanded; empty unless the query asks.</summary>
-    public IReadOnlyList<ParentTask> Parents { get; init; } = [];
-
-    /// <summary>By the id of each task the project lists that is a subtask, the name of its parent; one whose parent the caller may not read is left out, and all are unless the query asks.</summary>
-    public IReadOnlyDictionary<long, string> ParentNames { get; init; } = new Dictionary<long, string>();
 
     /// <summary>What the tasks shown wait on; none unless the query asks for it.</summary>
     public ProjectDependencies Dependencies { get; init; } = ProjectDependencies.None;
@@ -53,6 +43,7 @@ public sealed record ProjectDetail(
             IsCompleted = project.IsCompleted,
             IsArchived = project.IsArchived,
             Dates = ProjectDates.From(project, facts.Today),
+            CanAddOwn = facts.CanAddOwn,
             DateRights = facts.DateRights,
             Parents = facts.Parents,
             ParentNames = facts.ParentNames,

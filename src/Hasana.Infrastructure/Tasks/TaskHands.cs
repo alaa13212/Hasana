@@ -40,6 +40,12 @@ internal sealed class TaskHands(
         return AssignmentRule.MayAssign(attempt.Assigner, attempt.IsLeadOnly);
     }
 
+    public async Task<bool> MayAssignSelfAsync(long teamId, CancellationToken cancellationToken)
+    {
+        AssignmentAttempt attempt = await AttemptAsync(teamId, null, cancellationToken);
+        return AssignmentRule.Check(attempt with { AssigneeRole = attempt.Assigner.Role }) is null;
+    }
+
     public async Task<IReadOnlySet<long>> ListAssigningTeamsAsync(CancellationToken cancellationToken) =>
         (await ReadAssigningTeamsAsync(cancellationToken)).ToHashSet();
 
@@ -124,6 +130,9 @@ internal sealed class TaskHands(
 
     public async Task<AssignmentPlacement> PlaceNewAsync(AssigneeWish wish, CancellationToken cancellationToken) =>
         (await FindPlaceAsync(wish, cancellationToken)).Placement ?? new AssignmentPlacement(wish.NamedTeamId ?? wish.TaskTeamId);
+
+    public Task<AssignmentPlacement> PlaceNewOnCallerAsync(long teamId, CancellationToken cancellationToken) =>
+        PlaceInTeamAsync(teamId, new AssignTaskForm { PersonId = actor.RequirePersonId(), TeamId = teamId }, cancellationToken);
 
     public async Task GiveNewAsync(IReadOnlyCollection<PlacedTask> given, CancellationToken cancellationToken)
     {

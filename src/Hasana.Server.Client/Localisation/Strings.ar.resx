@@ -8442,4 +8442,10 @@
   <data name="RuleQuoted" xml:space="preserve">
     <value>«{0}»</value>
   </data>
+  <data name="RefusalDatesChanged" xml:space="preserve">
+    <value>تغيّرت تواريخ هذه المهمة في هذه الأثناء، فلم يُحفظ نقلها. تظهر الآن في تواريخها الحالية.</value>
+  </data>
+  <data name="CalendarAddOn" xml:space="preserve">
+    <value>إضافة مهمة في {0}</value>
+  </data>
 </root>

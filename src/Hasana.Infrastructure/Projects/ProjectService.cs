@@ -14,6 +14,7 @@ using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.AccessRequests;
 using Hasana.Infrastructure.Changes;
@@ -28,7 +29,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IUnreadableRoles roles, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IProjectService
+internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ILiveReach reach, ICurrentSession session, IWorkingCalendarService calendar, ITaskRows taskRows, ITaskAccess taskAccess, ITaskHands hands, IProjectDependencyLines dependencyLines, IProjectSubtasks subtasks, IDeletionRights deletionRights, IProjectListHomes listHomes, IProjectActivityLog activity, IProjectCompletion completion, IPastTargetFinishes pastTargetFinishes, INoticeProducer notices, IProjectOwners owners, IUnreadableRoles roles, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IProjectService
 {
     public Task<IReadOnlyList<ProjectSummary>> GetProjectsAsync(CancellationToken cancellationToken) => SummariesAsync(db.Projects, cancellationToken);
 
@@ -101,6 +102,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
 
         return ProjectDetail.From(project, new ProjectViewFacts(canWork, await IsPinnedAsync(project.Id, cancellationToken), query, filter, windowDays, views, dependencies, today)
         {
+            CanAddOwn = canWork && query.Layout == ViewLayout.Calendar && await hands.MayAssignSelfAsync(project.TeamId, cancellationToken),
             DateRights = query.ShouldReadDateRights ? await taskAccess.ReadDateRightsAsync(shown, project.Id, cancellationToken) : [],
             Parents = parents,
             ParentNames = query.ShouldReadParentNames ? await subtasks.ReadParentNamesAsync(homes, readScope, cancellationToken) : new Dictionary<long, string>(),

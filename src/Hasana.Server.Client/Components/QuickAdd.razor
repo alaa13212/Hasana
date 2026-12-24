@@ -12,13 +12,19 @@
         <TextField Id="@InputIdOf(SectionId)" Label="@Localizer["QuickAddTask"]" IsLabelHidden="true" Placeholder="@Localizer["AddTaskPlaceholder"]"
                    MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
     </FormSection>
-    <TaskTemplateMenu Id="@($"quick-add-template-{Key}")" ProjectId="ProjectId" Label="@TemplateMenuLabel" OnPick="template => _dialog.Open(template)"/>
+    @if (OwnDueDate is null)
+    {
+        <TaskTemplateMenu Id="@($"quick-add-template-{Key}")" ProjectId="ProjectId" Label="@TemplateMenuLabel" OnPick="template => _dialog?.Open(template)"/>
+    }
 </RefusalForm>
-<TaskFromTemplateDialog @ref="_dialog" Id="@($"quick-add-from-template-{Key}")" SectionId="SectionId" OnAdded="OnAdded" OnOpen="OnOpen"/>
+@if (OwnDueDate is null)
+{
+    <TaskFromTemplateDialog @ref="_dialog" Id="@($"quick-add-from-template-{Key}")" SectionId="SectionId" OnAdded="OnAdded" OnOpen="OnOpen"/>
+}
 
 @code {
     private readonly QuickAddForm _form = new();
-    private TaskFromTemplateDialog _dialog = null!;
+    private TaskFromTemplateDialog? _dialog;
 
     /// <summary>The id of the project the task goes in.</summary>
     [Parameter, EditorRequired]
@@ -31,6 +37,10 @@
     /// <summary>The name of the section the task goes in; null for no section.</summary>
     [Parameter]
     public string? SectionName { get; set; }
+
+    /// <summary>The day the task is due, which makes it the reader's own; null for a task with no Due date and no Assignee, which a Task template can fill in.</summary>
+    [Parameter]
+    public DateOnly? OwnDueDate { get; set; }
 
     /// <summary>Runs once a task was added.</summary>
     [Parameter]
@@ -51,6 +61,7 @@
     {
         form.ProjectId = ProjectId;
         form.SectionId = SectionId;
+        form.OwnDueDate = OwnDueDate;
         await TaskService.QuickAddAsync(form, CancellationToken.None);
         form.Name = string.Empty;
     }

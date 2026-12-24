@@ -9,7 +9,7 @@ public interface ITaskDateService
 {
     /// <summary>Changes an open task's dates, for the assignee or a lead or Dispatcher, and answers what changed with the token that undoes it.</summary>
     /// <remarks>
-    ///     Refuses with <see cref="Refusal.ClosedTaskDatesNotChanged" />, <see cref="Refusal.DueDateNotAllowed" />, <see cref="Refusal.StartDateNotInIntake" />,
+    ///     Refuses with <see cref="Refusal.ClosedTaskDatesNotChanged" />, <see cref="Refusal.DueDateNotAllowed" />, <see cref="Refusal.DatesChanged" />, <see cref="Refusal.StartDateNotInIntake" />,
     ///     <see cref="Refusal.StartDateNeedsDueDate" />, <see cref="Refusal.StartDateAfterDueDate" />, <see cref="Refusal.UnknownDueDateReasonPreset" /> or <see cref="Refusal.DueDateReasonTooLong" />.
     /// </remarks>
     Task<DateChangeResult> ChangeDatesAsync(ChangeDatesForm form, CancellationToken cancellationToken);

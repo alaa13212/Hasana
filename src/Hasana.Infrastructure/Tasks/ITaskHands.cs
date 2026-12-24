@@ -11,6 +11,9 @@ internal interface ITaskHands
     /// <summary>Whether the caller may assign people to the tasks of <paramref name="teamId" />.</summary>
     Task<bool> MayAssignAsync(long teamId, CancellationToken cancellationToken);
 
+    /// <summary>Whether the caller may assign themselves to the tasks of <paramref name="teamId" />, as one of its people.</summary>
+    Task<bool> MayAssignSelfAsync(long teamId, CancellationToken cancellationToken);
+
     /// <summary>The ids of the teams <see cref="MayAssignAsync" /> says yes for.</summary>
     Task<IReadOnlySet<long>> ListAssigningTeamsAsync(CancellationToken cancellationToken);
 
@@ -41,6 +44,12 @@ internal interface ITaskHands
     ///     that of the project's team, with nobody suggested.
     /// </summary>
     Task<AssignmentPlacement> PlaceNewAsync(AssigneeWish wish, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     The place of a new task of <paramref name="teamId" /> on the caller, by the rule of <see cref="MayAssignSelfAsync" />, within the open change; refuses as
+    ///     assigning them there does.
+    /// </summary>
+    Task<AssignmentPlacement> PlaceNewOnCallerAsync(long teamId, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Gives each of <paramref name="given" />, new, open and saved with nobody assigned or following, to where its placement says, in the same queries however many there are;

@@ -13,7 +13,7 @@ public sealed class TimelineTasks(ProjectDetail detail)
     /// <summary>The project's own tasks and the subtasks expanded that have a Due date, in the project's order.</summary>
     public IEnumerable<TimelineTask> Dated => All.Where(task => task.IsDated);
 
-    /// <summary>Those with no Due date, in the project's order, which wait in the Timeline's Unscheduled panel or list and in a Calendar view's list on a phone.</summary>
+    /// <summary>Those with no Due date, in the project's order, which wait in the Unscheduled panel or list of a Timeline or a Calendar view.</summary>
     public IEnumerable<TimelineTask> Unscheduled => All.Where(task => !task.IsDated);
 
     /// <summary>The tasks of other projects that block one shown, each with the name of the one that shows it to the reader.</summary>

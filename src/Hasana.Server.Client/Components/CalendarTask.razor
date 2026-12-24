@@ -6,7 +6,7 @@
 @inherits TimelineTaskBase
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="@($"calendar-task {Task.Class} {(Task.StartDate is null ? null : "is-bar")} {(IsOpen ? "is-open" : null)} {Class}")">
+<div class="@($"calendar-task {Task.Class} {(Task.StartDate is null ? null : "is-bar")} {(IsOpen ? "is-open" : null)} {Class}")" data-calendar-task="@Task.Row.Id.ToInvariantString()" data-timeline-fixed="@(!Task.CanMove)">
     <CompletionCheck Task="Task.Row" IdPrefix="@IdPrefix" CanEdit="CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((Task.Row, CompletionCheck.StatusOf(isDone)))"/>
     <button id="@($"{IdPrefix}task-{Task.Row.Id.ToInvariantString()}")" type="button" class="calendar-task-open" title="@Title" aria-current="@(IsOpen ? "true" : null)"
             commandfor="@DialogId" command="@(DialogId is null ? null : "close")" @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
