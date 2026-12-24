@@ -1,0 +1,55 @@
+name: Set up a build
+description: >-
+  Finds the projects the run checks, and sets up .NET, Node, the tools and the caches to build them. A pull request must be
+  checked out with its merge commit's first parent, development.
+
+outputs:
+  projects:
+    description: The affected projects, one on each line. Nothing when there is none, and then nothing is set up.
+    value: ${{ steps.affected.outputs.projects }}
+
+runs:
+  using: composite
+  steps:
+    - name: Find the affected projects
+      id: affected
+      shell: bash
+      run: |
+        if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+          projects=$(sh scripts/affected-projects.sh HEAD^1)
+        else
+          projects=$(sh scripts/affected-projects.sh)
+        fi
+        {
+          echo 'projects<<END'
+          echo "$projects"
+          echo 'END'
+        } >> "$GITHUB_OUTPUT"
+    - uses: actions/setup-dotnet@v6
+      if: steps.affected.outputs.projects
+      with:
+        global-json-file: global.json
+    - name: Cache the NuGet packages
+      if: steps.affected.outputs.projects
+      uses: actions/cache@v6
+      with:
+        path: ~/.nuget/packages
+        key: ${{ runner.os }}-nuget-${{ hashFiles('Directory.*.props', 'Directory.*.targets', 'src/*/*.csproj', 'tests/*/*.csproj', 'tests/Directory.Build.props', 'dotnet-tools.json', 'global.json') }}
+    - uses: actions/setup-node@v6
+      if: steps.affected.outputs.projects
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: src/Hasana.Server.Client/Editor/package-lock.json
+    - name: Cache the Tailwind CLI and daisyUI
+      if: steps.affected.outputs.projects
+      uses: actions/cache@v6
+      with:
+        path: |
+          src/Hasana.Server.Client/Tools
+          src/Hasana.Server.Client/Styles/daisyui*.mjs
+        key: tailwind-${{ runner.os }}-${{ hashFiles('src/Hasana.Server.Client/Build/*') }}
+    # In every build, so that whichever saves the package cache saves the tools with it.
+    - shell: sh
+      if: steps.affected.outputs.projects
+      run: dotnet tool restore

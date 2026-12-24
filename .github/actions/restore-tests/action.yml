@@ -1,0 +1,16 @@
+name: Restore the tests
+description: Sets up .NET and the built tests of this run's build job. They hold every assembly they need.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-dotnet@v6
+      with:
+        global-json-file: global.json
+    - uses: actions/download-artifact@v8
+      with:
+        name: tests
+    - shell: sh
+      run: |
+        tar --use-compress-program='zstd -T0' -xf tests.tar.zst
+        rm tests.tar.zst
