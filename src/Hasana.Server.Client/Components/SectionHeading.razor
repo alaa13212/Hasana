@@ -26,7 +26,7 @@
     @if (CanEdit)
     {
         <span class="section-tools">
-            <RenameSectionDialog Id="@($"{IdPrefix}edit-{SectionId}")" OwnerId="OwnerId" SectionId="SectionId" Name="@Name" Rename="Rename" OnRenamed="OnRenamed"/>
+            <RenameSectionDialog Id="@($"{IdPrefix}edit-{SectionId}")" SectionId="SectionId" Name="@Name" Rename="RenameAsync" OnRenamed="OnRenamed"/>
             <ActionButton Id="@($"{IdPrefix}remove-{SectionId}")" Class="btn-ghost btn-sm btn-square" Text="@Localizer["Remove"]" Icon="IconName.Trash"
                           AriaLabel="@Localizer["RemoveSection", Name.Isolated()]" OnClick="OnRemove"/>
         </span>
@@ -93,4 +93,10 @@
 
     /// <summary>The element id of a section's handle.</summary>
     public static string HandleIdOf(string idPrefix, long sectionId) => $"{idPrefix}handle-{sectionId}";
+
+    private Task RenameAsync(RenameSectionForm form)
+    {
+        form.OwnerId = OwnerId;
+        return Rename(form);
+    }
 }

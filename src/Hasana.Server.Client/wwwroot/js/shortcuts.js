@@ -236,7 +236,8 @@ function takeEscape(event) {
         return null;
     }
 
-    if (document.querySelector(POPOVER) || closeMenu(event))
+    const popover = document.querySelector(POPOVER);
+    if ((popover && !popover.querySelector("dialog[open]")) || closeMenu(event))
         return null;
 
     if (document.querySelector(DIALOG)) {

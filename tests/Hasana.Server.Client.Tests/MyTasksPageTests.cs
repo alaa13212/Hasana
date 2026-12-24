@@ -527,6 +527,26 @@ public sealed class MyTasksPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("")]
+    [InlineData("&view=board")]
+    public void While_a_filter_is_on_a_section_moves_from_its_menu_past_the_next_one_shown(string layout)
+    {
+        UseLanguage("en");
+        AnswerMine(RECENT, LATER, LATER with { SectionId = 7, YourMove = [] }, OTHER);
+        Navigation.NavigateTo(Filtered() + layout);
+        IRenderedComponent<MyTasksPage> page = Show();
+
+        OpenMenu(page, "my-section-actions-5");
+        Assert.True(page.Find("#my-section-up-5").HasAttribute("disabled"));
+        page.Find("#my-section-down-5").Click();
+        OpenMenu(page, "my-section-actions-6");
+        Assert.True(page.Find("#my-section-down-6").HasAttribute("disabled"));
+        page.Find("#my-section-up-6").Click();
+
+        Assert.Equal([(5L, 2), (6L, -2)], SectionMoves());
+    }
+
+    [Theory]
     [InlineData("en", "", "No task matches the filter, which hides the rest.", "Clear filter")]
     [InlineData("ar", "", "لا مهمة تطابق عامل التصفية، وهو يخفي بقية المهام.", "مسح التصفية")]
     [InlineData("en", "&view=board", "No task matches the filter, which hides the rest.", "Clear filter")]

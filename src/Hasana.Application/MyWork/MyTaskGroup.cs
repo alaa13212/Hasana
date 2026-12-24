@@ -1,3 +1,4 @@
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.MyWork;
@@ -18,11 +19,15 @@ public sealed record MyTaskGroup(
     public bool IsFolded { get; init; }
 
     /// <summary>The group <paramref name="section" /> is, or Recently assigned for null, holding what <paramref name="readout" /> read.</summary>
-    public static MyTaskGroup From(MyTaskSection? section, MyTaskGroupReadout readout) =>
-        new(section?.Id, section?.Name, readout.YourMove, readout.WaitingOnOthers, readout.CompletedThisWeek, readout.Turned.Where(kind => kind != MyTaskFoldKind.WholeGroup).ToList())
-        {
-            IsFolded = readout.Turned.Contains(MyTaskFoldKind.WholeGroup),
-        };
+    public static MyTaskGroup From(MyTaskSection? section, MyTaskGroupReadout readout)
+    {
+        List<MyTaskFoldKind> open = Enum.GetValues<MyTaskFoldKind>().Where(kind => kind.IsOpenAtFirst() != readout.Turned.Contains(kind)).ToList();
+        bool isFolded = !open.Remove(MyTaskFoldKind.WholeGroup);
+        return new MyTaskGroup(section?.Id, section?.Name, readout.YourMove, readout.WaitingOnOthers, readout.CompletedThisWeek, open) { IsFolded = isFolded };
+    }
+
+    /// <summary>Whether the person left the fold of <paramref name="kind" /> open.</summary>
+    public bool IsLeftOpen(MyTaskFoldKind kind) => kind == MyTaskFoldKind.WholeGroup ? !IsFolded : OpenFolds.Contains(kind);
 
     /// <summary>The group with each of its parts in order of Due date, tasks without one last and those of one day as they stood.</summary>
     public MyTaskGroup ByDueDate() => this with { YourMove = Sorted(YourMove), WaitingOnOthers = Sorted(WaitingOnOthers), CompletedThisWeek = Sorted(CompletedThisWeek) };

@@ -22,7 +22,7 @@ public sealed class MyTaskSection : ISection
 
     [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
 
-    /// <summary>Where the section stands among the person's sections, counting from 1.</summary>
+    /// <summary>Where the section stands among the person's sections, counting from 1; a removed one keeps the number it had.</summary>
     public int Position { get; set; }
 
     /// <summary>When the person removed the section, whose tasks then show in Recently assigned; null while they keep it.</summary>

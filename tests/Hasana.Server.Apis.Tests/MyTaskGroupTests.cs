@@ -531,13 +531,13 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task Undoing_a_removal_puts_the_section_its_place_its_folds_and_its_tasks_back_apart_from_those_moved_since()
+    public async Task Undoing_a_removal_puts_the_section_its_place_its_folds_and_its_tasks_back_apart_from_those_moved_to_another_group_since()
     {
         long kept = await OwnAsync("Kept");
         long moved = await OwnAsync("Moved");
         long waiting = await OwnAsync("Waiting");
         long done = await OwnAsync("Done");
-        await AddSectionAsync(_mona, "First");
+        long first = await AddSectionAsync(_mona, "First");
         long later = await AddSectionAsync(_mona, "Later");
         await AddSectionAsync(_mona, "Last");
         foreach (long task in new[] { kept, moved, waiting, done })
@@ -551,17 +551,72 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
         await AssertYourMoveAsync(_mona, (null, [kept, moved]), ("First", []), ("Last", []));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection, () => MoveAsync(_mona, new MoveMyTaskForm { TaskId = kept, SectionId = later }));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection, () => Work(_mona).RemoveSectionAsync(later, Ct));
-        await MoveAsync(_mona, new MoveMyTaskForm { TaskId = moved, IsOnTop = true });
-        await AssertYourMoveAsync(_mona, (null, [moved, kept]), ("First", []), ("Last", []));
+        await MoveAsync(_mona, new MoveMyTaskForm { TaskId = moved, SectionId = first, IsOnTop = true });
+        await AssertYourMoveAsync(_mona, (null, [kept]), ("First", [moved]), ("Last", []));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UndoExpired, () => Work(_sara).RestoreSectionAsync(later, Ct));
         await Work(_mona).RestoreSectionAsync(later, Ct);
 
-        await AssertYourMoveAsync(_mona, (null, [moved]), ("First", []), ("Later", [kept]), ("Last", []));
+        await AssertYourMoveAsync(_mona, (null, []), ("First", [moved]), ("Later", [kept]), ("Last", []));
         MyTaskGroup restored = await GroupAsync(_mona, "Later");
         Assert.Equal([waiting], Ids(restored.WaitingOnOthers));
         Assert.Equal([done], Ids(restored.CompletedThisWeek));
         Assert.True(restored.IsFolded);
+    }
+
+    [Fact]
+    public async Task A_task_of_a_removed_section_that_was_only_reordered_goes_back_with_the_section()
+    {
+        long ink = await OwnAsync("Ink");
+        long sketch = await OwnAsync("Sketch");
+        long waiting = await OwnAsync("Waiting");
+        long waitingToo = await OwnAsync("Waiting too");
+        long done = await OwnAsync("Done");
+        long other = await OwnAsync("Other");
+        long later = await AddSectionAsync(_mona, "Later");
+        foreach (long task in new[] { ink, sketch, waiting, waitingToo, done })
+            await MoveAsync(_mona, new MoveMyTaskForm { TaskId = task, SectionId = later });
+
+        await AskSaraAsync(waiting);
+        await AskSaraAsync(waitingToo);
+        await SetStatusAsync(done, WorkStatus.Done);
+        await Work(_mona).RemoveSectionAsync(later, Ct);
+
+        await MoveAsync(_mona, new MoveMyTaskForm { TaskId = sketch, BeforeTaskId = ink });
+        await MoveAsync(_mona, new MoveMyTaskForm { TaskId = waitingToo, BeforeTaskId = waiting });
+        await MoveAsync(_mona, new MoveMyTaskForm { TaskId = done });
+        await Work(_mona).RestoreSectionAsync(later, Ct);
+
+        await AssertYourMoveAsync(_mona, (null, [other]), ("Later", [sketch, ink]));
+        MyTaskGroup restored = await GroupAsync(_mona, "Later");
+        Assert.Equal([waitingToo, waiting], Ids(restored.WaitingOnOthers));
+        Assert.Equal([done], Ids(restored.CompletedThisWeek));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Moving_a_task_leaves_the_places_of_those_that_wait_or_are_completed_as_they_were(bool isWaitingMoved)
+    {
+        long done = await OwnAsync("Done");
+        long last = await OwnAsync("Last");
+        long asked = await OwnAsync("Out");
+        long first = await OwnAsync("First");
+        long moved = await OwnAsync("Moved");
+        long later = await AddSectionAsync(_mona, "Later");
+        await MoveAsync(_mona, new MoveMyTaskForm { TaskId = done, BeforeTaskId = last });
+        await AssertYourMoveAsync(_mona, (null, [moved, first, asked, done, last]), ("Later", []));
+
+        await AskSaraAsync(asked);
+        if (isWaitingMoved)
+            await AskSaraAsync(moved);
+        StatusChangeResult completed = await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = done, Status = WorkStatus.Done, IsNoticeHeld = true }, Ct);
+        await MoveAsync(_mona, new MoveMyTaskForm { TaskId = moved, SectionId = later, IsOnTop = true });
+        await _mona.Undo.UndoAsync(completed.UndoToken!.Value, Ct);
+        await WithdrawAsync(asked);
+
+        await AssertYourMoveAsync(_mona, (null, [first, asked, done, last]), ("Later", isWaitingMoved ? [] : [moved]));
+        Assert.All((await MineAsync(_mona)).YourMove, row => Assert.False(row.IsBack));
     }
 
     [Fact]
@@ -639,32 +694,35 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task A_task_moved_to_a_section_goes_on_top_of_it_whether_it_is_ones_move_waits_or_is_completed()
+    public async Task An_open_task_moved_to_a_section_goes_on_top_of_it_and_a_completed_one_stands_by_when_it_closed()
     {
         long first = await OwnAsync("First");
         long second = await OwnAsync("Second");
         long waitingFirst = await OwnAsync("Waiting first");
         long waitingSecond = await OwnAsync("Waiting second");
-        long done = await OwnAsync("Done");
+        long doneFirst = await OwnAsync("Done first");
+        long doneLast = await OwnAsync("Done last");
         long later = await AddSectionAsync(_mona, "Later");
         await AskSaraAsync(waitingFirst);
         await AskSaraAsync(waitingSecond);
-        await SetStatusAsync(done, WorkStatus.Done);
+        await SetStatusAsync(doneFirst, WorkStatus.Done);
+        Step();
+        await SetStatusAsync(doneLast, WorkStatus.Done);
 
-        foreach (long task in new[] { first, second, waitingFirst, waitingSecond, done })
+        foreach (long task in new[] { first, second, waitingFirst, waitingSecond, doneLast, doneFirst })
             await MoveAsync(_mona, new MoveMyTaskForm { TaskId = task, SectionId = later, IsOnTop = true });
 
         MyTaskGroup moved = await GroupAsync(_mona, "Later");
         Assert.Equal([second, first], Ids(moved.YourMove));
         Assert.Equal([waitingSecond, waitingFirst], Ids(moved.WaitingOnOthers));
-        Assert.Equal([done], Ids(moved.CompletedThisWeek));
+        Assert.Equal([doneLast, doneFirst], Ids(moved.CompletedThisWeek));
 
         await MoveAsync(_mona, new MoveMyTaskForm { TaskId = waitingFirst, SectionId = later, BeforeTaskId = waitingSecond });
         moved = await GroupAsync(_mona, "Later");
         Assert.Equal([waitingFirst, waitingSecond], Ids(moved.WaitingOnOthers));
         Assert.Equal([second, first], Ids(moved.YourMove));
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => MoveAsync(_sara, new MoveMyTaskForm { TaskId = done, IsOnTop = true }));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => MoveAsync(_sara, new MoveMyTaskForm { TaskId = doneLast, IsOnTop = true }));
     }
 
     [Fact]
@@ -736,6 +794,14 @@ public sealed class MyTaskGroupTests(PostgresContainer postgres) : IAsyncLifetim
     private Task SetStatusAsync(long taskId, WorkStatus status) => _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = status }, Ct);
 
     private Task AskSaraAsync(long taskId) => _mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = taskId, Question = "Which?", DeciderId = _sara.Id }, Ct);
+
+    /// <summary>Takes the Decision request on the task back, a minute later than what came before.</summary>
+    private async Task WithdrawAsync(long taskId)
+    {
+        Step();
+        DecisionRequestView request = Assert.Single((await _mona.Tasks.GetTaskAsync(taskId, Ct)).DecisionRequests!);
+        await _mona.DecisionRequests.WithdrawAsync(new WithdrawDecisionRequestForm { TaskId = taskId, DecisionRequestId = request.Id }, Ct);
+    }
 
     /// <summary>Answers the one Decision request on the task that waits, a minute later than what came before.</summary>
     private async Task AnswerAsync(TestWorkspace.Member decider, long taskId)

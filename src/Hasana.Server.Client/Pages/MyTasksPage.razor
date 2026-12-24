@@ -49,10 +49,8 @@
                             {
                                 string? written = FilterAddress.Write(filter);
                                 bool isOn = written == Where;
-                                <button id="@($"quick-{key}")" type="button" class="@(isOn ? "btn btn-sm btn-primary" : "btn btn-sm")" aria-pressed="@(isOn ? "true" : "false")"
-                                        @onclick="() => WriteFilter(isOn ? null : written)">
-                                    @Localizer[$"QuickFilter{key}"]
-                                </button>
+                                <ActionButton Id="@($"quick-{key}")" Class="@(isOn ? "btn-sm btn-primary" : "btn-sm")" Text="@Localizer[$"QuickFilter{key}"]" OnClick="() => WriteFilter(isOn ? null : written)"
+                                              aria-pressed="@(isOn ? "true" : "false")"/>
                             }
                         </div>
                     </div>
@@ -77,7 +75,7 @@
             @if (groups.Count == 0)
             {
                 <EmptyLine Id="nothing-matches" Text="@Localizer["FilterHidesTasks"]">
-                    <Action><button id="clear-filter" type="button" class="link" @onclick="() => WriteFilter(null)">@Localizer["FilterClear"]</button></Action>
+                    <Action><ActionButton Id="clear-filter" Class="btn-link btn-sm" Text="@Localizer["FilterClear"]" OnClick="() => WriteFilter(null)"/></Action>
                 </EmptyLine>
             }
             else if (IsBoard)
@@ -351,7 +349,7 @@
                 <div class="task-cell-name">
                     @if (rows.IsOrdered && CanDrag)
                     {
-                        <DragHandle Id="@HandleId(row)" Name="@row.Task.Name" OnNudged="places => NudgeAsync(row, places)"/>
+                        <DragHandle Id="@HandleId(row)" Name="@row.Task.Name" OnNudged="places => StepAsync(new RowMove(row.Task.Id, places < 0), HandleId(row))"/>
                     }
                     <CompletionCheck Task="row.Task" CanEdit="row.IsAssigned" OnToggle="isDone => _guard.RequestAsync(StatusRequest.From(row.Task, CompletionCheck.StatusOf(isDone)))"/>
                     <div class="task-name-line">
@@ -429,7 +427,7 @@
     {
         long taskId = row.Task.Id;
         <MyTaskMenu Id="@MenuId(taskId)" Name="@row.Task.Name" Others="OthersThan(group)" CanMoveUp="CanArrange && NeighbourOf(taskId, true) is not null"
-                    CanMoveDown="CanArrange && NeighbourOf(taskId, false) is not null" OnStep="isUp => StepAsync(taskId, isUp)" OnMoveTo="sectionId => MoveToAsync(taskId, sectionId)"/>
+                    CanMoveDown="CanArrange && NeighbourOf(taskId, false) is not null" OnStep="isUp => StepAsync(new RowMove(taskId, isUp), MoreActionsMenu.ButtonIdOf(MenuId(taskId)))" OnMoveTo="sectionId => MoveToAsync(taskId, sectionId)"/>
     };
 
     /// <summary>What drags a section of the person's own; nothing for Recently assigned, which stays first.</summary>
@@ -437,7 +435,7 @@
     {
         if (group is { SectionId: { } sectionId, Name: { } name } && CanDrag)
         {
-            <DragHandle Id="@SectionHandleId(sectionId)" Name="@name" OnNudged="places => NudgeSectionAsync(sectionId, places, SectionHandleId(sectionId))"/>
+            <DragHandle Id="@SectionHandleId(sectionId)" Name="@name" OnNudged="step => NudgeSectionAsync(sectionId, step, SectionHandleId(sectionId))"/>
         }
     };
 
@@ -446,8 +444,8 @@
     {
         if (group is { SectionId: { } sectionId, Name: { } name })
         {
-            <MyTaskSectionTools SectionId="sectionId" Name="@name" CanMoveUp="!IsFiltered && CanMoveSection(sectionId, -1)" CanMoveDown="!IsFiltered && CanMoveSection(sectionId, 1)"
-                                OnMove="places => NudgeSectionAsync(sectionId, places, SheetMenu.ButtonIdOf(MyTaskSectionTools.MenuIdOf(sectionId)))"
+            <MyTaskSectionTools SectionId="sectionId" Name="@name" CanMoveUp="PlacesPast(sectionId, -1) != 0" CanMoveDown="PlacesPast(sectionId, 1) != 0"
+                                OnMove="step => NudgeSectionAsync(sectionId, step, MoreActionsMenu.ButtonIdOf(MyTaskSectionTools.MenuIdOf(sectionId)))"
                                 OnRemove="() => RemoveSectionAsync(sectionId, name)" OnRenamed="ReloadAsync"/>
         }
     };
@@ -488,8 +486,7 @@
         if (IsOpenByItself(group, kind))
             return !_closedHere.Contains((group.SectionId, kind));
 
-        bool isLeftOpen = kind == MyTaskFoldKind.WholeGroup ? !group.IsFolded : group.OpenFolds.Contains(kind);
-        return isLeftOpen != _turned.Contains((group.SectionId, kind));
+        return group.IsLeftOpen(kind) != _turned.Contains((group.SectionId, kind));
     }
 
     private bool IsOpenByItself(MyTaskGroup group, MyTaskFoldKind kind) => IsFiltered || (kind == MyTaskFoldKind.WholeGroup && IsPicked(group));
@@ -525,14 +522,19 @@
 
     private List<MyTaskGroup> OthersThan(MyTaskGroup group) => _mine!.Groups.Where(other => other.SectionId != group.SectionId).ToList();
 
-    /// <summary>The ids of the person's own sections, in order.</summary>
-    private List<long> SectionIds() => _mine!.Groups.Select(group => group.SectionId).OfType<long>().ToList();
+    /// <summary>The ids of the person's own sections among <paramref name="groups" />, in order.</summary>
+    private static List<long> SectionIdsOf(IEnumerable<MyTaskGroup> groups) => groups.Select(group => group.SectionId).OfType<long>().ToList();
 
-    private bool CanMoveSection(long sectionId, int places)
+    /// <summary>How many places a section moves to pass the one the page shows before it, for a <paramref name="step" /> of -1, or after it, for 1; 0 when there is none.</summary>
+    private int PlacesPast(long sectionId, int step)
     {
-        List<long> ids = SectionIds();
-        int place = ids.IndexOf(sectionId) + places;
-        return place >= 0 && place < ids.Count;
+        List<long> shown = SectionIdsOf(GroupsOf(_mine!));
+        int next = shown.IndexOf(sectionId) + step;
+        if (next < 0 || next >= shown.Count)
+            return 0;
+
+        List<long> ids = SectionIdsOf(_mine!.Groups);
+        return ids.IndexOf(shown[next]) - ids.IndexOf(sectionId);
     }
 
     private async Task AddSectionAsync(NewMyTaskSectionForm form)
@@ -569,31 +571,24 @@
     private Task DropAsync(ItemDrop drop) => InvokeAsync(() =>
     {
         if (drop.IsSection)
-            return MoveSectionAsync(drop.ItemId, drop.Position - 1 - SectionIds().IndexOf(drop.ItemId));
+            return MoveSectionAsync(drop.ItemId, drop.Position - 1 - SectionIdsOf(_mine!.Groups).IndexOf(drop.ItemId));
 
         List<long> others = GroupOf(drop.SectionId).Where(id => id != drop.ItemId).ToList();
         return MoveAsync(drop.ItemId, drop.SectionId, drop.Position <= others.Count ? others[drop.Position - 1] : null);
     });
 
-    /// <summary>Moves a task one place up or down in its group with the arrow keys on its handle.</summary>
-    private async Task NudgeAsync(MyTaskRow row, int places)
+    /// <summary>Moves a task one place up or down in its group by its handle or its menu, whose element with <paramref name="focusedId" /> then has focus where the task went.</summary>
+    private async Task StepAsync(RowMove move, string focusedId)
     {
-        if (await MoveWithinGroupAsync(new RowMove(row.Task.Id, places < 0)))
-            await Elements.FocusAsync(HandleId(row));
-    }
-
-    /// <summary>Moves a task one place up or down from its menu, which then has focus where the task went.</summary>
-    private async Task StepAsync(long taskId, bool isUp)
-    {
-        if (await MoveWithinGroupAsync(new RowMove(taskId, isUp)))
-            await Elements.FocusAsync(SheetMenu.ButtonIdOf(MenuId(taskId)));
+        if (await MoveWithinGroupAsync(move))
+            await Elements.FocusAsync(focusedId);
     }
 
     /// <summary>Puts a task on top of the group of <paramref name="sectionId" />, Recently assigned for null.</summary>
     private async Task MoveToAsync(long taskId, long? sectionId)
     {
         await ActAsync(() => MyWork.MoveAsync(new MoveMyTaskForm { TaskId = taskId, SectionId = sectionId, IsOnTop = true }, CancellationToken.None));
-        await Elements.FocusAsync(SheetMenu.ButtonIdOf(MenuId(taskId)));
+        await Elements.FocusAsync(MoreActionsMenu.ButtonIdOf(MenuId(taskId)));
     }
 
     /// <summary>Moves a task one place up or down among those it is ordered with; false when it is at that end of them.</summary>
@@ -606,9 +601,10 @@
         return true;
     }
 
-    private async Task NudgeSectionAsync(long sectionId, int places, string focusedId)
+    private async Task NudgeSectionAsync(long sectionId, int step, string focusedId)
     {
-        if (!CanMoveSection(sectionId, places))
+        int places = PlacesPast(sectionId, step);
+        if (places == 0)
             return;
 
         await MoveSectionAsync(sectionId, places);
@@ -638,7 +634,7 @@
     /// <summary>Moves a task one place up or down, in the list also to the end of the group above or the start of the one below, which then unfolds.</summary>
     private async Task MoveRowAsync(RowMove move)
     {
-        if (await MoveWithinGroupAsync(move) || IsBoard || _pickedKey is not null)
+        if (await MoveWithinGroupAsync(move) || IsBoard || IsOnePicked(_mine!.Groups))
             return;
 
         List<MyTaskGroup> groups = _mine!.Groups.ToList();

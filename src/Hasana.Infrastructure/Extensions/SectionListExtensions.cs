@@ -15,17 +15,6 @@ internal static class SectionListExtensions
     public static async Task<int> NextPlaceAsync<T>(this IQueryable<T> items, CancellationToken cancellationToken) where T : class, IPositioned =>
         (await items.MaxAsync(item => (int?)item.Position, cancellationToken) ?? 0) + 1;
 
-    /// <summary>Renames <paramref name="section" /> to <paramref name="name" /> trimmed; false when that is its name already.</summary>
-    public static bool Rename<T>(this T section, string name) where T : class, ISection
-    {
-        string trimmed = name.Trim();
-        if (trimmed == section.Name)
-            return false;
-
-        section.Name = trimmed;
-        return true;
-    }
-
     /// <summary>
     ///     Takes <paramref name="section" /> out of <paramref name="sections" />, closes its gap and moves what it held to no section, after
     ///     what already sat there. <paramref name="ordered" /> is the items of that section and of no section, in order.

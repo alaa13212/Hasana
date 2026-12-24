@@ -39,18 +39,12 @@ internal sealed class MyTaskPlaces(HasanaDbContext db, TimeProvider clock) : IMy
             place.PutIn(place.SectionId);
     }
 
-    public async Task PutAskedOnTopAsync(long personId, IReadOnlyList<long> taskIds, CancellationToken cancellationToken)
-    {
-        Dictionary<long, MyTaskPlace> places = await db.MyTaskPlaces.Where(place => place.PersonId == personId && taskIds.Contains(place.TaskId))
-            .ToDictionaryAsync(place => place.TaskId, cancellationToken);
-        Rank(new Arrangement(personId, taskIds, new HashSet<long>()), places);
-    }
+    public Task PutAskedOnTopAsync(long personId, IReadOnlyList<long> taskIds, CancellationToken cancellationToken) =>
+        RankAsync(new Arrangement(personId, taskIds, new HashSet<long>()), cancellationToken);
 
     public async Task ArrangeAsync(Arrangement arrangement, CancellationToken cancellationToken)
     {
-        Dictionary<long, MyTaskPlace> places = await db.MyTaskPlaces.Where(place => place.PersonId == arrangement.PersonId && place.Task.ClosedAt == null)
-            .ToDictionaryAsync(place => place.TaskId, cancellationToken);
-        Rank(arrangement, places);
+        await RankAsync(arrangement, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -94,9 +88,11 @@ internal sealed class MyTaskPlaces(HasanaDbContext db, TimeProvider clock) : IMy
         }
     }
 
-    /// <summary>Ranks the tasks of <paramref name="arrangement" /> above everything on the person's My Tasks, giving those not in <paramref name="places" /> a place.</summary>
-    private void Rank(Arrangement arrangement, Dictionary<long, MyTaskPlace> places)
+    /// <summary>Ranks the tasks of <paramref name="arrangement" /> above everything on the person's My Tasks, giving those without a place one.</summary>
+    private async Task RankAsync(Arrangement arrangement, CancellationToken cancellationToken)
     {
+        Dictionary<long, MyTaskPlace> places = await db.MyTaskPlaces.Where(place => place.PersonId == arrangement.PersonId && arrangement.TaskIds.Contains(place.TaskId))
+            .ToDictionaryAsync(place => place.TaskId, cancellationToken);
         long top = MyTaskPlace.RankOf(clock.GetUtcNow());
         foreach ((int index, long taskId) in arrangement.TaskIds.Index())
         {

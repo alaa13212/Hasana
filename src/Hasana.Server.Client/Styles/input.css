@@ -1053,7 +1053,7 @@
     }
 
     @media (hover: hover) {
-        .saved-search:not(:hover, :focus-within) :is(.drag-handle, .dropdown) {
+        .saved-search:not(:hover, :focus-within) :is(.drag-handle, .sheet-menu-button) {
             opacity: 0;
         }
 
@@ -3870,6 +3870,11 @@
         overscroll-behavior: contain;
     }
 
+    .sheet-menu:popover-open {
+        display: flex;
+        flex-direction: column;
+    }
+
     .sheet-menu .btn > bdi {
         min-inline-size: 0;
         overflow-wrap: anywhere;
@@ -6318,7 +6323,7 @@
 
     /* What acts on a row waits for the pointer or the keyboard, and always shows under a finger. */
     @media (hover: hover) {
-        :is(.list-row, tr):not(:hover, :focus-within) .row-tools > :not(.dropdown-open, dialog) {
+        :is(.list-row, tr):not(:hover, :focus-within) .row-tools > :not(.dropdown-open, dialog, [popover]) {
             opacity: 0;
         }
     }
@@ -9505,7 +9510,7 @@
         padding-block-start: 0.25rem;
     }
 
-    .task-pane-title > .dropdown {
+    .task-pane-title > .sheet-menu-button {
         margin-block-start: 0.5rem;
     }
 

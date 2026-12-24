@@ -16,10 +16,6 @@
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>The id of the project or task whose section it is; 0 for a section of the person's own My Tasks.</summary>
-    [Parameter]
-    public long OwnerId { get; set; }
-
     [Parameter, EditorRequired]
     public long SectionId { get; set; }
 
@@ -27,7 +23,7 @@
     [Parameter, EditorRequired]
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>Sends a new name to the server.</summary>
+    /// <summary>Sends a new name to the server; whoever sends it adds the project or task the section belongs to, if any.</summary>
     [Parameter, EditorRequired]
     public Func<RenameSectionForm, Task> Rename { get; set; } = null!;
 
@@ -41,7 +37,6 @@
 
     protected override void OnParametersSet()
     {
-        _rename.OwnerId = OwnerId;
         _rename.SectionId = SectionId;
         Fill();
     }

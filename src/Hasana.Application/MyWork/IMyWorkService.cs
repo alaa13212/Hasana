@@ -38,7 +38,7 @@ public interface IMyWorkService
     Task RemoveSectionAsync(long sectionId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Puts a section the caller removed back in its place with its folds and its tasks, apart from those they moved since. Refuses with
+    ///     Puts a section the caller removed back in its place with its folds and its tasks, apart from those they moved to another group since. Refuses with
     ///     <see cref="Refusal.UndoExpired" /> or <see cref="Refusal.TooManyMyTaskSections" />.
     /// </summary>
     Task RestoreSectionAsync(long sectionId, CancellationToken cancellationToken);

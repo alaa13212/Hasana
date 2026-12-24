@@ -2,16 +2,16 @@
 @using Hasana.Application.MyWork
 @inject IStringLocalizer<Strings> Localizer
 
-<SheetMenu Id="@Id" Name="@Name">
-    <SheetMenuItem Id="@($"{Id}-up")" MenuId="@Id" Text="@Localizer["MoveUp"]" Icon="IconName.ArrowUp" IsDisabled="!CanMoveUp" OnClick="() => OnStep.InvokeAsync(true)"/>
-    <SheetMenuItem Id="@($"{Id}-down")" MenuId="@Id" Text="@Localizer["MoveDown"]" Icon="IconName.ArrowDown" IsDisabled="!CanMoveDown" OnClick="() => OnStep.InvokeAsync(false)"/>
+<MoreActionsMenu Id="@Id" Name="@Name" @bind-IsOpen="_isOpen">
+    <MoreActionsItem Id="@($"{Id}-up")" MenuId="@Id" Text="@Localizer["MoveUp"]" Icon="IconName.ArrowUp" IsDisabled="!CanMoveUp" OnClick="() => OnStep.InvokeAsync(true)"/>
+    <MoreActionsItem Id="@($"{Id}-down")" MenuId="@Id" Text="@Localizer["MoveDown"]" Icon="IconName.ArrowDown" IsDisabled="!CanMoveDown" OnClick="() => OnStep.InvokeAsync(false)"/>
     @if (Others.Count > 0)
     {
         <div class="menu-last" role="group" aria-labelledby="@($"{Id}-sections")">
             <h3 id="@($"{Id}-sections")" class="menu-heading">@Localizer["MoveToSection"]</h3>
             @foreach (MyTaskGroup group in Others)
             {
-                <SheetMenuItem @key="group.SectionId ?? 0" Id="@($"{Id}-to-{group.SectionId?.ToString(CultureInfo.InvariantCulture) ?? "recent"}")" MenuId="@Id" Text="@(group.Name ?? Localizer["RecentlyAssigned"])"
+                <MoreActionsItem @key="group.SectionId ?? 0" Id="@($"{Id}-to-{group.SectionId?.ToString(CultureInfo.InvariantCulture) ?? "recent"}")" MenuId="@Id" Text="@(group.Name ?? Localizer["RecentlyAssigned"])"
                                OnClick="() => OnMoveTo.InvokeAsync(group.SectionId)">
                     @if (group.Name is { } name)
                     {
@@ -21,13 +21,15 @@
                     {
                         @Localizer["RecentlyAssigned"]
                     }
-                </SheetMenuItem>
+                </MoreActionsItem>
             }
         </div>
     }
-</SheetMenu>
+</MoreActionsMenu>
 
 @code {
+    private bool _isOpen;
+
     /// <summary>What the element ids of the menu start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;

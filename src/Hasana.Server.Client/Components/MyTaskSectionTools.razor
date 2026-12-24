@@ -4,19 +4,21 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <span class="section-tools">
-    <SheetMenu Id="@MenuId" Name="@Name">
+    <MoreActionsMenu Id="@MenuId" Name="@Name" @bind-IsOpen="_isOpen">
         <button id="@($"my-section-rename-{SectionId}")" type="button" class="btn btn-ghost" commandfor="@DialogId" command="show-modal">
             <Icon Name="IconName.Pencil" Class="size-4"/>
             @Localizer["RenameSection"]
         </button>
-        <SheetMenuItem Id="@($"my-section-up-{SectionId}")" MenuId="@MenuId" Text="@Localizer["MoveUp"]" Icon="IconName.ArrowUp" IsDisabled="!CanMoveUp" OnClick="() => OnMove.InvokeAsync(-1)"/>
-        <SheetMenuItem Id="@($"my-section-down-{SectionId}")" MenuId="@MenuId" Text="@Localizer["MoveDown"]" Icon="IconName.ArrowDown" IsDisabled="!CanMoveDown" OnClick="() => OnMove.InvokeAsync(1)"/>
-        <SheetMenuItem Id="@($"my-section-remove-{SectionId}")" MenuId="@MenuId" Class="menu-danger" Text="@Localizer["Remove"]" Icon="IconName.Trash" OnClick="OnRemove"/>
-    </SheetMenu>
+        <MoreActionsItem Id="@($"my-section-up-{SectionId}")" MenuId="@MenuId" Text="@Localizer["MoveUp"]" Icon="IconName.ArrowUp" IsDisabled="!CanMoveUp" OnClick="() => OnMove.InvokeAsync(-1)"/>
+        <MoreActionsItem Id="@($"my-section-down-{SectionId}")" MenuId="@MenuId" Text="@Localizer["MoveDown"]" Icon="IconName.ArrowDown" IsDisabled="!CanMoveDown" OnClick="() => OnMove.InvokeAsync(1)"/>
+        <MoreActionsItem Id="@($"my-section-remove-{SectionId}")" MenuId="@MenuId" Class="menu-danger" Text="@Localizer["Remove"]" Icon="IconName.Trash" OnClick="OnRemove"/>
+    </MoreActionsMenu>
     <RenameSectionDialog Id="@DialogId" IsOpenedElsewhere="true" SectionId="SectionId" Name="@Name" Rename="RenameAsync" OnRenamed="OnRenamed"/>
 </span>
 
 @code {
+    private bool _isOpen;
+
     /// <summary>The id of the person's own section the menu changes.</summary>
     [Parameter, EditorRequired]
     public long SectionId { get; set; }

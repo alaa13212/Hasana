@@ -1,12 +1,12 @@
 <ActionButton Id="@Id" Class="@($"btn-ghost {Class}".TrimEnd())" Text="@Text" LeadingIcon="Icon" IsDisabled="IsDisabled" OnClick="OnClick" ChildContent="ChildContent"
-              popovertarget="@SheetMenu.ContentIdOf(MenuId)" popovertargetaction="hide"/>
+              popovertarget="@MoreActionsMenu.ContentIdOf(MenuId)" popovertargetaction="hide"/>
 
 @code {
     /// <summary>The element id of the item.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>The id of the <see cref="SheetMenu" /> the item is in, which closes once it is pressed.</summary>
+    /// <summary>The id of the <see cref="MoreActionsMenu" /> the item is in, which closes once it is pressed.</summary>
     [Parameter, EditorRequired]
     public string MenuId { get; set; } = string.Empty;
 
