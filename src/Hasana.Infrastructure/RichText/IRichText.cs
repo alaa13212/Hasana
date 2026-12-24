@@ -1,5 +1,3 @@
-using Hasana.Infrastructure.Highlighting;
-
 namespace Hasana.Infrastructure.RichText;
 
 /// <summary>Turns stored rich text into what a page shows.</summary>
@@ -8,11 +6,14 @@ internal interface IRichText
     /// <summary>The HTML of <paramref name="markdown" />, with every <c>hasana:</c> link showing the current name of its item.</summary>
     Task<string> RenderAsync(string markdown, CancellationToken cancellationToken);
 
+    /// <summary>The HTML of each of <paramref name="texts" /> as <see cref="RenderAsync" /> answers it.</summary>
+    Task<IReadOnlyList<string>> RenderAllAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken);
+
     /// <summary>
     ///     The HTML of a Markdown file as <see cref="RenderAsync" /> writes it; null when it is too tangled, links to too many items or is not
-    ///     ready within <paramref name="time" />.
+    ///     ready within the time of <paramref name="work" />.
     /// </summary>
-    Task<string?> RenderFileAsync(string markdown, TimeBudget time, CancellationToken cancellationToken);
+    Task<string?> RenderFileAsync(string markdown, FileWork work, CancellationToken cancellationToken);
 
     /// <summary>
     ///     <paramref name="before" /> and <paramref name="after" /> as written, with every <c>hasana:</c> link replaced by the current name of

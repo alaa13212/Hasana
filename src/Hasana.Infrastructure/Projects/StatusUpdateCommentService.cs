@@ -39,8 +39,9 @@ internal sealed class StatusUpdateCommentService(
             .OrderBy(comment => comment.CreatedAt).ThenBy(comment => comment.Id)
             .ToListAsync(cancellationToken);
         Dictionary<long, IReadOnlyList<CommentView>> views = ids.ToDictionary(id => id, _ => (IReadOnlyList<CommentView>)new List<CommentView>());
-        foreach (StatusUpdateComment comment in comments)
-            ((List<CommentView>)views[comment.StatusUpdateId]).Add(CommentView.From(comment, new CommentReading(await richText.RenderAsync(comment.Body, cancellationToken), me)));
+        IReadOnlyList<string> htmls = await richText.RenderAllAsync(comments.Select(comment => comment.Body).ToList(), cancellationToken);
+        foreach ((StatusUpdateComment comment, string html) in comments.Zip(htmls))
+            ((List<CommentView>)views[comment.StatusUpdateId]).Add(CommentView.From(comment, new CommentReading(html, me)));
 
         return views;
     }

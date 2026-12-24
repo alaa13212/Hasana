@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>Waits for the colours of code, which may come after the first read.</summary>
+/// <summary>Waits for what comes in its own time, such as the colours of code.</summary>
 internal static class CodeWaits
 {
     private static readonly TimeSpan LIMIT = TimeSpan.FromSeconds(30);
@@ -14,7 +14,7 @@ internal static class CodeWaits
         Stopwatch watch = Stopwatch.StartNew();
         while (!await isReady())
         {
-            Assert.True(watch.Elapsed < LIMIT, "The colours never came.");
+            Assert.True(watch.Elapsed < LIMIT, "What the test waits for never came.");
             await Task.Delay(PAUSE, TimeProvider.System, TestContext.Current.CancellationToken);
         }
     }

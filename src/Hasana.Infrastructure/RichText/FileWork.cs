@@ -1,0 +1,10 @@
+using Hasana.Infrastructure.Highlighting;
+
+namespace Hasana.Infrastructure.RichText;
+
+/// <summary>The place the work on one file is done in, and the time all its steps share.</summary>
+internal sealed record FileWork(IHeldTextPlace Place, TimeBudget Time)
+{
+    /// <summary>The answer of <paramref name="step" />; null when it gives none within the time left or fails.</summary>
+    public Task<T?> TryRunAsync<T>(Func<CancellationToken, T?> step, CancellationToken cancellationToken) where T : class => Place.TryRunAsync(Time.Left, step, cancellationToken);
+}

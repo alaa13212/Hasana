@@ -8,12 +8,12 @@ public enum AttachmentTextState
     /// <summary>The file holds nothing.</summary>
     Empty,
 
-    /// <summary>The file is over the limits of the Attachment viewer.</summary>
+    /// <summary>The file is over the limits of the Attachment viewer, or its content is larger than its recorded size.</summary>
     TooLarge,
 
     /// <summary>The file does not hold text.</summary>
     Unreadable,
 
-    /// <summary>The file was not worked through in time.</summary>
+    /// <summary>The file was not read and worked through in time, or its reader has too many files waiting.</summary>
     TimedOut,
 }
