@@ -92,7 +92,7 @@
                         }
                         else
                         {
-                            <PersonAvatar PersonId="item.Actor.Id" Name="@item.Actor.Name" IsSmall="true"/>
+                            <ActorAvatar Actor="item.Actor" IsSmall="true"/>
                         }
                         <div class="inbox-words">
                             <a id="@LinkIdOf(item.Id)" class="row-link inbox-sentence" href="@PathOf(Shown, item.Id)" title="@item.Text" aria-current="@(item.Id == Item ? "true" : null)"><InboxSentence Item="item"/></a>

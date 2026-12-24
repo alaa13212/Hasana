@@ -19,7 +19,7 @@ internal sealed class InAppNoticeChannel(HasanaDbContext db) : INoticeChannel
                 Queue = InboxItem.QueueOf(notice.Kind, notice.StakeOf(recipient.Id)),
                 Kind = notice.Kind,
                 ActorId = notice.ActorId,
-                IsByAgent = notice.IsByAgent,
+                ActorKind = notice.ActorKind,
                 TaskId = notice.TaskId,
                 AgentConnection = notice.AgentConnection,
                 Comment = notice.Comment,

@@ -11,6 +11,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -286,7 +287,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
         Assert.Single(Server.Sent<IDecisionRequestService, RouteDecisionForm>(service => service.RouteAsync(default!, default)));
     }
 
-    private static ActivityView Entry(ActivityKind kind) => new(new(8, "Mona Al-Saud", "mona@alnoor.example"), ASKED, kind, null, QUESTION, null);
+    private static ActivityView Entry(ActivityKind kind) => new(new PersonSummary(8, "Mona Al-Saud", "mona@alnoor.example").AsActor(), ASKED, kind, null, QUESTION, null);
 
     private static DecisionRoundView Round(DecisionOutcome? outcome, string answer) =>
         new(1, new(8, "Mona Al-Saud", "mona@alnoor.example"), DefaultServerAnswers.SARA, QUESTION, "Two quotes came in.", new(new DateOnly(2026, 12, 3), 2),

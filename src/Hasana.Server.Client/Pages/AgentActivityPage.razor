@@ -13,7 +13,7 @@
     {
         <ItemList TItem="AgentActionView" Id="agent-activity" Items="_actions" EmptyText="@Localizer["NoAgentActivity"]" IsPlain="true" ItemKey="@(action => action)">
             <ItemTemplate Context="action">
-                <PersonAvatar PersonId="action.Actor.Id" Name="@action.Actor.Name" IsSmall="true"/>
+                <ActorAvatar Actor="action.Actor" IsSmall="true"/>
                 <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
                     <p>
                         @if (action.Change is { } change)

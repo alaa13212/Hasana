@@ -15,6 +15,7 @@ using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -128,7 +129,7 @@ public sealed class StartDateScreenTests : LocalisedContextBase
         UseLanguage(code);
 
         IRenderedComponent<ActivitySentence> sentence = Render<ActivitySentence>(parameters => parameters
-            .Add(component => component.Entry, new ActivityView(new PersonSummary(1, "Omar", "omar@example.com"), default, ActivityKind.StartDateChanged, null, "2026-12-21", null)));
+            .Add(component => component.Entry, new ActivityView(new PersonSummary(1, "Omar", "omar@example.com").AsActor(), default, ActivityKind.StartDateChanged, null, "2026-12-21", null)));
 
         Assert.Contains(words, sentence.Markup);
         Assert.Contains(Written(START), sentence.Markup);

@@ -13,6 +13,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -102,7 +103,7 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<ActivitySentence> sentence = Render<ActivitySentence>(parameters => parameters
             .Add(component => component.Entry, new ActivityView(
-                new Application.People.PersonSummary(1, "Omar", "omar@example.com"),
+                new Application.People.PersonSummary(1, "Omar", "omar@example.com").AsActor(),
                 default,
                 ActivityKind.DueDateChanged,
                 "2026-12-20",
@@ -151,7 +152,7 @@ public sealed class RequestedAndDueDatesTests : LocalisedContextBase
 
     private IRenderedComponent<ActivitySentence> RenderShift(ActivityKind kind, string? blocking) =>
         Render<ActivitySentence>(parameters => parameters.Add(component => component.Entry, new ActivityView(
-            new Application.People.PersonSummary(1, "Omar", "omar@example.com"), default, kind, "2026-12-20", "2026-12-25", null, blocking, ReasonTaskId: blocking is null ? null : 7)));
+            new Application.People.PersonSummary(1, "Omar", "omar@example.com").AsActor(), default, kind, "2026-12-20", "2026-12-25", null, blocking, ReasonTaskId: blocking is null ? null : 7)));
 
     private static string TextOf(IRenderedComponent<ActivitySentence> sentence) => sentence.Nodes.Select(node => node.TextContent).Aggregate(string.Empty, string.Concat);
 }

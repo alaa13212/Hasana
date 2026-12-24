@@ -3,6 +3,7 @@ using Hasana.Application.Projects;
 using Hasana.Domain.Projects;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -155,5 +156,5 @@ public sealed class ProjectDateScreenTests : ProjectPageContextBase
     private static string Plain(string text) => string.Concat(text.Where(letter => letter is not ('\u2068' or '\u2069' or '\u200f'))).Trim();
 
     private static ProjectActivityView Entry(ProjectActivityKind kind, (DateOnly? From, DateOnly? To) dates) =>
-        new(MONA, DefaultServerAnswers.POSTED, kind, null, null) { FromDate = dates.From, ToDate = dates.To };
+        new(MONA.AsActor(), DefaultServerAnswers.POSTED, kind, null, null) { FromDate = dates.From, ToDate = dates.To };
 }

@@ -21,10 +21,10 @@ public sealed class Comment : DeletableBase, IWrittenComment, ITaskScoped, ISear
 
     public long TaskId { get; set; }
 
-    public long AuthorId { get; set; }
+    /// <summary>The id of the person who wrote it, or whose agent did; null when no person wrote it.</summary>
+    public long? AuthorId { get; set; }
 
-    /// <summary>Whether the author's agent wrote the comment for them.</summary>
-    public bool IsByAgent { get; set; }
+    public ActorKind AuthorKind { get; set; }
 
     /// <summary>The comment as Markdown, kept as written but for the names in its mentions.</summary>
     [StringLength(MAX_BODY_LENGTH)] public string Body { get; private set; } = string.Empty;
@@ -36,7 +36,7 @@ public sealed class Comment : DeletableBase, IWrittenComment, ITaskScoped, ISear
 
     public TaskItem Task { get; set; } = null!;
 
-    public Person Author { get; set; } = null!;
+    public Person? Author { get; set; }
 
     public List<Mention> Mentions { get; set; } = [];
 

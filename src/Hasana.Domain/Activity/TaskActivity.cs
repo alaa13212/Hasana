@@ -15,13 +15,10 @@ public sealed class TaskActivity : ITaskScoped, IDescriptionEntry
 
     public long TaskId { get; set; }
 
-    public long ActorId { get; set; }
+    /// <summary>The id of the person behind the change; null when it was made by no person.</summary>
+    public long? ActorId { get; set; }
 
-    /// <summary>Whether the actor's agent made the change for them.</summary>
-    public bool IsByAgent { get; set; }
-
-    /// <summary>Whether GitHub made the change, on a round the actor submitted.</summary>
-    public bool IsByGitHub { get; set; }
+    public ActorKind ActorKind { get; set; }
 
     public DateTimeOffset At { get; set; }
 
@@ -41,7 +38,7 @@ public sealed class TaskActivity : ITaskScoped, IDescriptionEntry
 
     public TaskItem Task { get; set; } = null!;
 
-    public Person Actor { get; set; } = null!;
+    public Person? Actor { get; set; }
 
     /// <summary>The descriptions before and after, when the entry is a description change that kept them.</summary>
     public DescriptionRevision? Revision { get; set; }

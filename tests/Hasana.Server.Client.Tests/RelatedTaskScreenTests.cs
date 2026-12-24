@@ -11,6 +11,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Microsoft.Extensions.DependencyInjection;
+using Hasana.Server.Client.Tests.Extensions;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -229,7 +230,7 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
     private static string TextOf(IRenderedComponent<ActivitySentence> sentence) => string.Concat(sentence.Nodes.Select(node => node.TextContent));
 
     private static ActivityView Entry(ActivityKind kind, string? name) =>
-        new(new PersonSummary(1, "Omar", "omar@example.com"), default, kind, null, name, null);
+        new(new PersonSummary(1, "Omar", "omar@example.com").AsActor(), default, kind, null, name, null);
 
     private void Answer(RelatedTasksView related, bool canEdit)
     {
