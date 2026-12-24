@@ -1,0 +1,27 @@
+using Hasana.Domain.People;
+
+namespace Hasana.Application.People;
+
+/// <summary>
+///     A person's page: who they are, the teams they have a role in by name, and the tasks assigned to them that the reader may read. Those are the open ones, grouped by when
+///     they are due with the last assigned first, and those closed in the last 7 days, the last closed first.
+/// </summary>
+public sealed record PersonDetail(
+    long Id,
+    string Name,
+    bool IsDeactivated,
+    IReadOnlyList<PersonTeam> Teams,
+    IReadOnlyList<PersonTaskGroup> Groups,
+    IReadOnlyList<PersonTaskRow> CompletedThisWeek)
+{
+    /// <summary>The page of <paramref name="person" /> with what <paramref name="readout" /> read beside them.</summary>
+    public static PersonDetail From(Person person, PersonDetailReadout readout) =>
+        new(person.Id, person.Name, person.DeactivatedAt is not null, readout.Teams, readout.Groups, readout.CompletedThisWeek);
+
+    /// <summary>The page with the tasks of each group in order of Due date, those without one last.</summary>
+    public PersonDetail ByDueDate() => this with
+    {
+        Groups = Groups.Select(group => group.ByDueDate()).ToList(),
+        CompletedThisWeek = CompletedThisWeek.OrderBy(row => row.Task.DueDate ?? DateOnly.MaxValue).ToList(),
+    };
+}

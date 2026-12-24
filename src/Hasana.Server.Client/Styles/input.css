@@ -3277,24 +3277,24 @@
         min-block-size: 2.25rem;
     }
 
-    .page-head:has(> .name-tile) {
+    .page-head:has(> :is(.name-tile, .avatar-initials)) {
         margin-block: -0.35rem -0.65rem;
     }
 
-    /* The heads of a project, a team and a portfolio are one height, so that their tabs stand in one place. */
+    /* The heads of a project, a team, a portfolio and a person are one height, so that their tabs stand in one place. */
     @media (width >= 40rem) {
-        .page-head:has(> .name-tile) {
+        .page-head:has(> :is(.name-tile, .avatar-initials)) {
             min-block-size: 3.635rem;
         }
     }
 
     /* On a phone the facts wrap to more lines, and the tile stays beside the name. */
     @media (width < 40rem) {
-        .page-head:has(> .name-tile) {
+        .page-head:has(> :is(.name-tile, .avatar-initials)) {
             align-items: flex-start;
         }
 
-        .page-head > :is(.name-tile, .page-actions) {
+        .page-head > :is(.name-tile, .avatar-initials, .page-actions) {
             margin-block-start: 0.3rem;
         }
 
@@ -3310,6 +3310,12 @@
         .page-actions:has(> a) {
             flex-basis: 100%;
         }
+    }
+
+    .page-head > .avatar-initials {
+        inline-size: 2.25rem;
+        block-size: 2.25rem;
+        font-size: 0.875rem;
     }
 
     .page-head-text {

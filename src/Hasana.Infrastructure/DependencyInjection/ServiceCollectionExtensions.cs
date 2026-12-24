@@ -181,6 +181,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProviderSignIns, ProviderSignIns>();
         services.AddScoped<ISessionRechecks, SessionRechecks>();
         services.AddScoped<IPersonService, PersonService>();
+        services.AddScoped<IPersonPageService, PersonPageService>();
         services.AddScoped<ISearchService, SearchService>();
         services.AddScoped<ISearchSuggester, SearchSuggester>();
         services.AddScoped<ISearchNamer, SearchNamer>();

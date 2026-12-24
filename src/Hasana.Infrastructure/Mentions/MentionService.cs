@@ -1,5 +1,6 @@
 using System.Globalization;
 using Hasana.Application.Mentions;
+using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Teams;
@@ -53,7 +54,7 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility)
 
         (string? name, string? path) = query.Kind switch
         {
-            MentionKind.Person => (await NameOfAsync(db.People, query.Id, cancellationToken), null),
+            MentionKind.Person => (await NameOfAsync(db.People, query.Id, cancellationToken), PersonLink.PathOf(query.Id)),
             MentionKind.Team => (await NameOfAsync(db.Teams, query.Id, cancellationToken), TeamLink.PathOf(query.Id)),
             MentionKind.Project => (await NameOfAsync(db.Projects.Where(scope.Projects), query.Id, cancellationToken), ProjectLink.PathOf(query.Id)),
             MentionKind.Portfolio => (await NameOfAsync(db.Portfolios.Where(scope.Portfolios), query.Id, cancellationToken), PortfolioLink.PathOf(query.Id)),

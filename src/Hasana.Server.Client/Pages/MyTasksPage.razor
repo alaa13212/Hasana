@@ -134,10 +134,7 @@
         }
     </ChildContent>
     <Pane>
-        @if (OpenTask is { } taskId)
-        {
-            <TaskPane @key="taskId" TaskId="taskId" ProjectId="ProjectOf(taskId)" OnClose="Close" OnOpen="Open" OnChanged="ReloadAsync"/>
-        }
+        <OpenTaskPane TaskId="OpenTask" ProjectId="ProjectOf(OpenTask)" OnClose="Close" OnOpen="Open" OnChanged="ReloadAsync"/>
     </Pane>
 </PaneLayout>
 
@@ -367,14 +364,7 @@
                     </div>
                     @MenuOf(group, row)
                 </div>
-                <TaskRowCells Task="row.Task">
-                    <Lead>
-                        @if (row.ProjectName is { } project)
-                        {
-                            <span class="truncate" title="@project"><UserText Text="@project"/></span>
-                        }
-                    </Lead>
-                </TaskRowCells>
+                <TaskRowCells Task="row.Task"><Lead><TaskProjectCell Name="@row.ProjectName"/></Lead></TaskRowCells>
             </ItemTemplate>
         </ItemList>
     };
@@ -543,7 +533,7 @@
         form.Name = string.Empty;
     }
 
-    private long? ProjectOf(long taskId) => AllRows().FirstOrDefault(row => row.Task.Id == taskId)?.ProjectId;
+    private long? ProjectOf(long? taskId) => AllRows().FirstOrDefault(row => row.Task.Id == taskId)?.ProjectId;
 
     private string RowClass(MyTaskRow row) =>
         $"row-linked {(row.Task.Id == OpenTask ? "task-row-open" : null)} {(row.Task.Status.IsClosed() ? "task-done" : null)} {(row.IsAssigned ? "my-task-assigned" : null)} {(IsWaiting(row) ? "my-task-waiting" : null)}";

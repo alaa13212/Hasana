@@ -227,7 +227,7 @@ public sealed class MentionSuggestTests(PostgresContainer postgres) : IAsyncLife
         Assert.Equal(("Secret plans", $"/projects/{_private}"), await FoundAsync(_mona, new MentionLink(MentionKind.Project, _private)));
         Assert.Equal(("Board", $"/portfolios/{portfolio}"), await FoundAsync(_mona, new MentionLink(MentionKind.Portfolio, portfolio)));
         Assert.Equal(("Art", $"/teams/{_art}"), await FoundAsync(_omar, new MentionLink(MentionKind.Team, _art)));
-        Assert.Equal(("Mona Saud", null), await FoundAsync(_omar, new MentionLink(MentionKind.Person, _mona.Id)));
+        Assert.Equal(("Mona Saud", $"/people/{_mona.Id}"), await FoundAsync(_omar, new MentionLink(MentionKind.Person, _mona.Id)));
         foreach ((MentionKind kind, long id) in new[] { (MentionKind.Task, task), (MentionKind.Project, _private), (MentionKind.Portfolio, portfolio), (MentionKind.Team, long.MaxValue), (MentionKind.Attachment, 1) })
             Assert.Null(await FoundAsync(_omar, new MentionLink(kind, id)));
     }
