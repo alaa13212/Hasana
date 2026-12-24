@@ -98,6 +98,7 @@ internal sealed class RecordedDecisionService(
 
     public async Task<long> RecordAsync(RecordDecisionForm form, CancellationToken cancellationToken)
     {
+        await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
         Content content = await CheckAsync(form, cancellationToken);
         RecordedDecision recorded = null!;
         await changes.ChangeProjectAsync(form.ProjectId, async () =>
@@ -118,14 +119,17 @@ internal sealed class RecordedDecisionService(
             activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.DecisionRecorded) { ToLabelOrName = recorded.What });
             await superseding.ApplyAsync(recorded, plan, cancellationToken);
             RecordLinked(recorded, recorded.Tasks.Select(link => link.TaskId));
-            await notices.ProduceRecordedDecisionMentionsAsync(recorded, string.Empty, cancellationToken);
+            await notices.ProduceRecordedDecisionMentionsAsync(recorded, content.Mentions, cancellationToken);
         }, cancellationToken);
         return recorded.Id;
     }
 
     public async Task EditAsync(RecordedDecisionEditForm form, CancellationToken cancellationToken)
     {
+        await access.RequireWorkOnProjectAsync(await FindProjectIdAsync(form.RecordedDecisionId, cancellationToken), cancellationToken);
         Content content = await CheckAsync(form, cancellationToken);
+        string? seen = await db.RecordedDecisions.Where(decision => decision.Id == form.RecordedDecisionId).Select(decision => decision.Why).SingleOrDefaultAsync(cancellationToken);
+        IReadOnlyList<MentionLink> seenMentions = seen?.Mentions(cancellationToken) ?? [];
         await ChangeAsync(form.RecordedDecisionId, async decision =>
         {
             List<long> deciderIds = await RequireDecidersAsync(form.DeciderIds, decision.Deciders.Select(decider => decider.PersonId).ToList(), cancellationToken);
@@ -169,7 +173,7 @@ internal sealed class RecordedDecisionService(
             decision.Tasks.AddRange(linked.Select(taskId => new RecordedDecisionTask { TaskId = taskId }));
             RecordLinked(decision, linked);
             await superseding.ApplyAsync(decision, plan, cancellationToken);
-            await notices.ProduceRecordedDecisionMentionsAsync(decision, previous, cancellationToken);
+            await notices.ProduceRecordedDecisionMentionsAsync(decision, content.Mentions.Except(previous == seen ? seenMentions : previous.Mentions(cancellationToken)).ToList(), cancellationToken);
         }, cancellationToken);
     }
 
@@ -206,13 +210,18 @@ internal sealed class RecordedDecisionService(
     private void RecordLinked(RecordedDecision decision, IEnumerable<long> taskIds) =>
         taskActivity.RecordAll(taskIds, new ActivityChange(ActivityKind.RecordedDecisionLinked, To: decision.What, TargetId: decision.ProjectId));
 
+    /// <summary>The project of the decision with <paramref name="recordedDecisionId" />; refuses with <see cref="Refusal.UnknownRecordedDecision" /> unless the caller may read it.</summary>
+    private async Task<long> FindProjectIdAsync(long recordedDecisionId, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        return await db.ReadableRecordedDecisions(scope).Where(decision => decision.Id == recordedDecisionId).Select(decision => (long?)decision.ProjectId).SingleOrDefaultAsync(cancellationToken)
+               ?? throw new RefusedException(Refusal.UnknownRecordedDecision);
+    }
+
     /// <summary>Runs <paramref name="decide" /> on the decision with <paramref name="recordedDecisionId" />, read with its deciders and links, once the caller may change its project.</summary>
     private async Task ChangeAsync(long recordedDecisionId, Func<RecordedDecision, Task> decide, CancellationToken cancellationToken)
     {
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        long projectId = await db.ReadableRecordedDecisions(scope).Where(decision => decision.Id == recordedDecisionId).Select(decision => (long?)decision.ProjectId).SingleOrDefaultAsync(cancellationToken)
-                         ?? throw new RefusedException(Refusal.UnknownRecordedDecision);
-        await changes.ChangeProjectAsync(projectId, async () =>
+        await changes.ChangeProjectAsync(await FindProjectIdAsync(recordedDecisionId, cancellationToken), async () =>
         {
             RecordedDecision decision = await db.RecordedDecisions
                                             .Include(item => item.Deciders).ThenInclude(decider => decider.Person)
@@ -235,12 +244,12 @@ internal sealed class RecordedDecisionService(
             || form.SupersededDecisionIds.Distinct().Count() + form.SupersededRequestIds.Distinct().Count() > RecordedDecisionContentBase.MAX_SUPERSEDED)
             throw new RefusedException(Refusal.TooManyRecordedDecisionLinks);
 
-        StoredText why = TextLimit.OF_RECORDED_DECISION_WHY.Store(form.Why, markdownText);
+        StoredText why = TextLimit.OF_RECORDED_DECISION_WHY.Store(form.Why, markdownText, cancellationToken);
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
         if (form.DecidedOn > calendar.Today)
             throw new RefusedException(Refusal.DecidedOnInFuture);
 
-        return new Content(form.What.Trim(), why, calendar);
+        return new Content(form.What.Trim(), why, calendar) { Mentions = why.Value.Mentions(cancellationToken) };
     }
 
     /// <summary>The distinct <paramref name="personIds" />, refused unless each is an active person or among <paramref name="kept" />.</summary>
@@ -279,5 +288,9 @@ internal sealed class RecordedDecisionService(
     }
 
     /// <summary>What a form says, ready to store, with the calendar it is stored by.</summary>
-    private readonly record struct Content(string What, StoredText Why, WorkingCalendar Calendar);
+    private readonly record struct Content(string What, StoredText Why, WorkingCalendar Calendar)
+    {
+        /// <summary>What the why mentions.</summary>
+        public required IReadOnlyList<MentionLink> Mentions { get; init; }
+    }
 }

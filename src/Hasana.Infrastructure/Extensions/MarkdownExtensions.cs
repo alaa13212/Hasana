@@ -20,15 +20,14 @@ internal static class MarkdownExtensions
         .Use<MentionExtension>()
         .Use<IsolationExtension>()
         .Use<ColouredCodeExtension>()
-        .Use<StopExtension>()
         .Build();
 
-    /// <summary>As <see cref="MarkdownReadingExtensions.ParseMarkdown" />, until <paramref name="cancellationToken" /> is cancelled.</summary>
-    public static MarkdownDocument ParseMarkdown(this string markdown, CancellationToken cancellationToken) =>
-        Markdown.Parse(markdown, PIPELINE, StopExtension.ContextOf(cancellationToken));
-
     /// <summary>The person, task, team, project and portfolio links of <paramref name="markdown" />, each once, in the order they first appear.</summary>
-    public static IReadOnlyList<MentionLink> Mentions(this string markdown) => markdown.ParseMarkdown().Mentions();
+    public static IReadOnlyList<MentionLink> Mentions(this string markdown, CancellationToken cancellationToken = default) => markdown.ParseMarkdown(cancellationToken).Mentions();
+
+    /// <summary>The <see cref="Mentions(string, CancellationToken)" /> of <paramref name="text" /> that <paramref name="previous" /> does not have.</summary>
+    public static IReadOnlyList<MentionLink> NewMentions(this StoredText text, StoredText previous, CancellationToken cancellationToken) =>
+        text.Value.Mentions(cancellationToken).Except(previous.Value.Mentions(cancellationToken)).ToList();
 
     /// <summary>The person, task, team, project and portfolio links of the document, each once, in the order they first appear.</summary>
     public static IReadOnlyList<MentionLink> Mentions(this MarkdownDocument document)
@@ -44,18 +43,18 @@ internal static class MarkdownExtensions
         return mentions;
     }
 
-    /// <summary>Whether <paramref name="markdown" /> says anything besides showing or linking the files of <paramref name="fileIds" />.</summary>
-    public static bool HasWordsBesides(this string markdown, IReadOnlyCollection<long> fileIds)
+    /// <summary>Whether the document says anything besides showing or linking the files of <paramref name="fileIds" />.</summary>
+    public static bool HasWordsBesides(this MarkdownDocument document, IReadOnlyCollection<long> fileIds)
     {
-        MarkdownDocument document = markdown.ParseMarkdown();
-        foreach (LinkInline link in document.Descendants<LinkInline>().ToList())
+        HashSet<MarkdownObject> own = new();
+        foreach (LinkInline link in document.Descendants<LinkInline>())
         {
             if (MentionLink.TryParse(link.Url, out MentionLink target) && target.Kind == MentionKind.Attachment && fileIds.Contains(target.Id))
-                link.Remove();
+                own.UnionWith(link.Descendants().Prepend(link));
         }
 
-        return document.Descendants<LinkInline>().Any(link => MentionLink.TryParseKind(link.Url, out _))
-               || !string.IsNullOrWhiteSpace(document.PlainText(isMentionKept: true));
+        return document.Descendants().Where(node => !own.Contains(node))
+            .Any(node => (node is LinkInline link && MentionLink.TryParseKind(link.Url, out _)) || !string.IsNullOrWhiteSpace(node.OwnText()));
     }
 
     /// <summary>The ids of the attachments the document links to or shows, each once.</summary>
@@ -124,21 +123,22 @@ internal static class MarkdownExtensions
             : mentions.PrivateWordsOf(kind));
 
     /// <summary><paramref name="markdown" /> as it is stored: no Hasana link keeps the text in its brackets or a title, and a checklist is a plain list.</summary>
-    public static string ToStoredMarkdown(this string markdown)
+    public static string ToStoredMarkdown(this string markdown, CancellationToken cancellationToken = default)
     {
-        MarkdownDocument document = markdown.ParseMarkdown();
-        return ReplaceSpans(markdown, [.. document.PlainListItems(markdown), .. document.RewrittenMentions((_, _) => string.Empty)]);
+        MarkdownDocument document = markdown.ParseMarkdown(cancellationToken);
+        string stored = ReplaceSpans(markdown, [.. document.PlainListItems(markdown), .. document.RewrittenMentions((_, _) => string.Empty)]);
+        return document.IsReadAsPlainText() && stored != markdown ? stored.ToStoredMarkdown(cancellationToken) : stored;
     }
 
     /// <summary><paramref name="markdown" />, as it is stored, without the attachments it links to or shows.</summary>
-    public static string WithoutAttachments(this string markdown) => markdown.ParseMarkdown().ReplaceMentions(markdown, (kind, link) =>
+    public static string WithoutAttachments(this string markdown, CancellationToken cancellationToken = default) => markdown.ParseMarkdown(cancellationToken).ReplaceMentions(markdown, (kind, link) =>
         kind == MentionKind.Attachment ? string.Empty : $"[]({AddressOf(kind, link)})");
 
     /// <summary>
     ///     <paramref name="markdown" />, as it is stored, with each attachment it shows or links to, by its id among <paramref name="replacements" />, replaced by the one with the
     ///     id it has there, or left out where that is null.
     /// </summary>
-    public static string ReplaceAttachments(this string markdown, IReadOnlyDictionary<long, long?> replacements) => markdown.ParseMarkdown().ReplaceMentions(markdown, (kind, link) =>
+    public static string ReplaceAttachments(this string markdown, IReadOnlyDictionary<long, long?> replacements, CancellationToken cancellationToken = default) => markdown.ParseMarkdown(cancellationToken).ReplaceMentions(markdown, (kind, link) =>
     {
         MentionLink target = TargetOf(kind, link);
         if (kind != MentionKind.Attachment || !replacements.TryGetValue(target.Id, out long? replacement))

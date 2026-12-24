@@ -42,7 +42,7 @@ internal sealed class TemplateTasks(
         List<PlannedTask> made = new List<TaskItem> { task }.Concat(AddSubtasks(task, planned.Skip(1))).Zip(planned, (added, plan) => new PlannedTask(added, plan)).ToList();
         foreach ((TaskItem added, TaskTemplateTask plan) in made)
         {
-            added.Describe(StoredText.Of(plan.Description, markdownText));
+            added.Describe(StoredText.Of(plan.Description, markdownText, cancellationToken));
             if (plan.IsMilestone)
                 added.MarkMilestone();
         }
@@ -63,7 +63,7 @@ internal sealed class TemplateTasks(
 
         await changes.SaveSoFarAsync(cancellationToken);
         foreach ((TaskItem added, TaskTemplateTask plan) in made)
-            added.Describe(files.Describe(plan, markdownText));
+            added.Describe(files.Describe(plan, markdownText, cancellationToken));
 
         foreach (TaskItem subtask in made.Skip(1).Select(item => item.Task))
             activity.Record(subtask.Parent!, new ActivityChange(ActivityKind.SubtaskAdded, To: subtask.Name, TargetId: subtask.Id));

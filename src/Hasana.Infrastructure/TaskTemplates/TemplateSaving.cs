@@ -4,6 +4,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.TaskTemplates;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Comments;
 using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
@@ -18,8 +19,12 @@ namespace Hasana.Infrastructure.TaskTemplates;
 
 internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers, IMarkdownText markdownText, IJobQueue jobs, ICurrentSession session, TimeProvider clock) : ITemplateSaving
 {
-    public async Task SaveAsync(TaskTemplate template, TaskTemplateForm form, CancellationToken cancellationToken)
+    public WrittenTemplate Read(TaskTemplateForm form, CancellationToken cancellationToken) =>
+        new(form, form.Tasks.Select(task => TextLimit.OF_DESCRIPTION.Store(task.Description, markdownText, cancellationToken)).ToList());
+
+    public async Task SaveAsync(TaskTemplate template, WrittenTemplate written, CancellationToken cancellationToken)
     {
+        TaskTemplateForm form = written.Form;
         Dictionary<long, TaskTemplateTask> held = await db.TaskTemplateTasks.WithParts().Where(task => task.TaskTemplateId == template.Id).ToDictionaryAsync(task => task.Id, cancellationToken);
         if (form.Tasks.Any(task => task.Key > 0 && !held.ContainsKey(task.Key)))
             throw new RefusedException(Refusal.InvalidTemplateTasks);
@@ -33,7 +38,7 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
         db.TaskTemplateTasks.AddRange(saved.Where(task => task.Id == 0));
         for (int index = 0; index < saved.Count; index++)
         {
-            TaskSave save = new(form.Tasks[index], saved[index], offer, projects[index]);
+            TaskSave save = new(form.Tasks[index], saved[index], offer, projects[index]) { Description = written.Descriptions[index] };
             Describe(save);
             SaveProjects(save);
             SaveFields(save);
@@ -146,7 +151,7 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
             throw new TemplateAssigneesRefusedException(new TemplateAssigneesRefusal(reason, named));
     }
 
-    private void Describe(TaskSave save)
+    private static void Describe(TaskSave save)
     {
         (TemplateTaskForm wanted, TaskTemplateTask task, _, _) = save;
         if (wanted.IsMilestone && !task.IsMilestone && task.TaskTemplate.Project.Kind != ProjectKind.Delivery)
@@ -154,6 +159,7 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
 
         task.Depth = wanted.Depth;
         task.Name = wanted.Name.Trim();
+        task.Describe(save.Description);
         task.StartAfter = wanted.StartAfter;
         task.DueAfter = wanted.DueAfter;
         task.AssigneeKind = wanted.Assignee.Kind;
@@ -161,7 +167,6 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
         task.AssigneeTeamId = wanted.Assignee.TeamId;
         task.IsMilestone = wanted.IsMilestone;
         task.Repeat = TemplateRepeat.Of(wanted.Repeat.Pattern);
-        task.Describe(TextLimit.OF_DESCRIPTION.Store(wanted.Description, markdownText));
     }
 
     /// <summary>The files the caller uploaded for the template of <paramref name="form" /> and names in it, by id.</summary>
@@ -215,5 +220,9 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
     }
 
     /// <summary>One task to save: what is wanted of it, the task, what the caller may use, and the ids of the projects it then lives in.</summary>
-    private readonly record struct TaskSave(TemplateTaskForm Wanted, TaskTemplateTask Task, TemplateOffer Offer, IReadOnlySet<long> ProjectIds);
+    private readonly record struct TaskSave(TemplateTaskForm Wanted, TaskTemplateTask Task, TemplateOffer Offer, IReadOnlySet<long> ProjectIds)
+    {
+        /// <summary>The description of the task as it is stored.</summary>
+        public required StoredText Description { get; init; }
+    }
 }

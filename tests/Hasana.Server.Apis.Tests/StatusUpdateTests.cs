@@ -225,6 +225,20 @@ public sealed class StatusUpdateTests(PostgresContainer postgres) : IAsyncLifeti
         Assert.Equal(10, activity.Count(entry => entry.Kind == ProjectActivityKind.StatusUpdateDeleted));
     }
 
+    [Fact]
+    public async Task An_edit_that_says_it_saw_a_text_longer_than_any_is_refused()
+    {
+        long update = await PostAsync(_mona, new Post(_project, "Week one"));
+        StatusUpdateEditForm form = await RetitleAsync(update, "Week two");
+        string tooLong = new('a', TaskItem.MAX_TYPED_DESCRIPTION_LENGTH + 1);
+        StatusUpdateContent seen = form.Previous;
+
+        form.Previous = seen with { CurrentProgress = tooLong };
+        await TestWorkspace.AssertRefusedAsync(Refusal.StatusUpdateTextTooLong, () => Updates(_mona).EditAsync(form, Ct));
+        form.Previous = seen with { NextSteps = tooLong };
+        await TestWorkspace.AssertRefusedAsync(Refusal.StatusUpdateTextTooLong, () => Updates(_mona).EditAsync(form, Ct));
+    }
+
     private async Task<StatusUpdateContent> SeenAsync(long updateId) => StatusUpdateContent.Of(await Updates(_mona).GetStatusUpdateAsync(updateId, Ct));
 
     private async Task<StatusUpdateEditForm> RetitleAsync(long updateId, string title)

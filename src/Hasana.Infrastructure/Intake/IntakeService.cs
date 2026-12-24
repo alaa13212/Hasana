@@ -89,8 +89,8 @@ internal sealed class IntakeService(
     public async Task AskRequesterAsync(AskRequesterForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        NewCommentForm comment = new() { TaskId = form.TaskId, Body = form.Question };
-        await changes.ChangeTasksAsync(comments.TasksToHold(comment), async () =>
+        WrittenComment comment = await comments.ReadAsync(new NewCommentForm { TaskId = form.TaskId, Body = form.Question }, cancellationToken);
+        await changes.ChangeTasksAsync(comment.TasksToHold, async () =>
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
             await RequireTriageAsync(task, cancellationToken);

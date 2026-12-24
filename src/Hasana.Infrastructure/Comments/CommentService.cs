@@ -29,24 +29,19 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
             .OrderBy(comment => comment.CreatedAt).ThenBy(comment => comment.Id)
             .ToListAsync(cancellationToken);
         IReadOnlyDictionary<long, LikesView> given = await likes.ReadOfCommentsAsync(comments.Select(comment => comment.Id).ToArray(), cancellationToken);
-        List<CommentView> views = new();
-        foreach (Comment comment in comments)
-        {
-            string html = await richText.RenderAsync(comment.Body, cancellationToken);
-            views.Add(CommentView.OnTask(comment, new CommentReading(html, me) { Likes = given[comment.Id] }));
-        }
-
-        return views;
+        IReadOnlyList<string> htmls = await richText.RenderAllAsync(comments.Select(comment => comment.Body).ToList(), cancellationToken);
+        return comments.Zip(htmls, (comment, html) => CommentView.OnTask(comment, new CommentReading(html, me) { Likes = given[comment.Id] })).ToList();
     }
 
     public async Task<long> AddCommentAsync(NewCommentForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         Comment? added = null;
-        await changes.ChangeTasksAsync(writer.TasksToHold(form), async () =>
+        WrittenComment written = await writer.ReadAsync(form, cancellationToken);
+        await changes.ChangeTasksAsync(written.TasksToHold, async () =>
         {
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-            added = await writer.AddAsync(form, cancellationToken);
+            added = await writer.AddAsync(written, cancellationToken);
             await AnswerAsync(task, added, cancellationToken);
             await drafts.ClearAsync(form.TaskId, DraftKind.Comment, cancellationToken);
         }, cancellationToken);

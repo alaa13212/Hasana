@@ -6,6 +6,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
+using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Localisation;
@@ -72,7 +73,7 @@ internal sealed class FormService(
 
     public async Task<FormBuilderView> GetFormAsync(long formId, CancellationToken cancellationToken)
     {
-        await RequireChangeAsync(await ReadProjectAsync(await FindProjectIdAsync(formId, cancellationToken), cancellationToken), cancellationToken);
+        await RequireChangeAsync(formId, cancellationToken);
         Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project.Team).SingleAsync(item => item.Id == formId, cancellationToken);
         FormStartingWords words = new(InPageLanguage(NAME_QUESTION_KEY), InPageLanguage(DATE_QUESTION_KEY));
         return FormBuilderView.From(new FormBuilderReadout(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken), words, await ReadPlacesAsync(form, cancellationToken),
@@ -82,10 +83,13 @@ internal sealed class FormService(
     public async Task<IReadOnlyList<SavedFormQuestion>> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        await RequireChangeAsync(form.FormId, cancellationToken);
+        StoredText introduction = TextLimit.OF_FORM_INTRODUCTION.Store(form.Introduction, markdownText, cancellationToken);
         IReadOnlyList<WrittenQuestion> written = [];
         await ChangeFormAsync(form.FormId, async saved =>
         {
             await RequireValidAsync(form, saved, cancellationToken);
+            saved.Introduce(introduction);
             written = Write(form, saved);
             bool isContentChanged = db.ChangeTracker.HasChanges();
             bool isTargetChanged = await SendToAsync(form.Target, saved, cancellationToken);
@@ -118,6 +122,7 @@ internal sealed class FormService(
 
     public async Task<SentForm> SendAsync(FormSubmission submission, CancellationToken cancellationToken)
     {
+        TextLimit.OF_FORM_ANSWERS.RequireNotTooLongTogether(submission.Answers.Select(answer => answer.Text ?? string.Empty));
         long projectId = await FindProjectIdAsync(submission.FormId, cancellationToken);
         DateOnly today = (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today;
         SentForm? sent = null;
@@ -155,13 +160,12 @@ internal sealed class FormService(
     /// <summary>The words <paramref name="key" /> names, in the language of the page.</summary>
     private string InPageLanguage(string key) => FormStrings.Get(key, pageLanguage.Current ?? Language.WORKSPACE_DEFAULT);
 
-    /// <summary>Gives <paramref name="form" /> the texts, questions and section of <paramref name="content" />.</summary>
-    private IReadOnlyList<WrittenQuestion> Write(FormContentForm content, Form form)
+    /// <summary>Gives <paramref name="form" /> the plain texts, questions and section of <paramref name="content" />.</summary>
+    private static IReadOnlyList<WrittenQuestion> Write(FormContentForm content, Form form)
     {
         form.Name = content.Name.Trim();
         form.AfterSending = content.AfterSending.Trim();
         form.SectionId = content.SectionId;
-        form.Introduce(TextLimit.OF_FORM_INTRODUCTION.Store(content.Introduction, markdownText));
         return form.WriteQuestions(content);
     }
 
@@ -251,6 +255,10 @@ internal sealed class FormService(
         await read.RefuseUnknownProjectAsAsync(Refusal.UnknownForm);
         return await read;
     }
+
+    /// <summary>Refuses unless the caller may change the Form with <paramref name="formId" />.</summary>
+    private async Task RequireChangeAsync(long formId, CancellationToken cancellationToken) =>
+        await RequireChangeAsync(await ReadProjectAsync(await FindProjectIdAsync(formId, cancellationToken), cancellationToken), cancellationToken);
 
     private async Task RequireChangeAsync(Project project, CancellationToken cancellationToken)
     {

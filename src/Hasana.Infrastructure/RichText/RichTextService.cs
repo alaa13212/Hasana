@@ -6,6 +6,7 @@ using Hasana.Application.Extensions;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
+using Hasana.Application.RichText;
 using Hasana.Application.Teams;
 using Hasana.Application.Visibility;
 using Hasana.Domain;
@@ -26,7 +27,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.RichText;
 
-internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility, IChangeActor actor, ITextWorkshop workshop, ICodeColours colours, ICodeHighlighters highlighters) : IRichText
+internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility, IChangeActor actor, ICodeColours colours, ICodeHighlighters highlighters, TimeProvider clock) : IRichText
 {
     /// <summary>The longest part of a file without an empty line that is read as Markdown.</summary>
     private const int MAX_FILE_PART_LENGTH = 64 * 1024;
@@ -37,41 +38,48 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
     /// <summary>How long all the texts of one request together may wait for the colours of their code.</summary>
     private static readonly TimeSpan COLOUR_WAIT = TimeSpan.FromMilliseconds(200);
 
+    /// <summary>How long the texts of one request that take much work to read may take together.</summary>
+    private static readonly TimeSpan SLOW_READ_LIMIT = TimeSpan.FromSeconds(3);
+
     private static readonly ResourceManager STRINGS = new(typeof(MentionStrings));
 
+    private readonly SlowReadTime _slowReads = new(SLOW_READ_LIMIT, clock);
     private TimeSpan _colourWaitLeft = COLOUR_WAIT;
 
-    public async Task<string> RenderAsync(string markdown, CancellationToken cancellationToken)
+    public async Task<string> RenderAsync(string markdown, CancellationToken cancellationToken) => (await RenderAllAsync([markdown], cancellationToken))[0];
+
+    public async Task<IReadOnlyList<string>> RenderAllAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken)
     {
-        MarkdownDocument document = markdown.ParseMarkdown();
-        await ColourAsync([document], cancellationToken);
-        return document.ToHtml(await FindItemsAsync(LinkedItems.Of(document), cancellationToken));
+        MarkdownDocument[] documents = ReadText.ReadAll(texts, _slowReads, cancellationToken).Select(text => text.Document).ToArray();
+        await ColourAsync(documents, cancellationToken);
+        Dictionary<MentionLink, LinkedItem> items = await FindItemsAsync(LinkedItems.Of(documents), cancellationToken);
+        return documents.Select(document => document.ToHtml(items, cancellationToken)).ToList();
     }
 
-    public async Task<string?> RenderFileAsync(string markdown, TimeBudget time, CancellationToken cancellationToken)
+    public async Task<string?> RenderFileAsync(string markdown, FileWork work, CancellationToken cancellationToken)
     {
         if (markdown.LongestPart() > MAX_FILE_PART_LENGTH)
             return null;
 
-        TextWork<MarkdownFile> parsing = new(TextPlace.File, time.Left, stop =>
+        MarkdownFile? parsed = await work.TryRunAsync(stop =>
         {
-            MarkdownDocument document = markdown.ParseMarkdown(stop);
+            MarkdownDocument document = markdown.ParseMarkdown(ParseWork.Unlimited(stop));
             return new MarkdownFile(document, LinkedItems.Of(document));
-        });
-        if (await workshop.TryRunAsync(parsing, cancellationToken) is not { } file || file.Links.Count > MAX_FILE_LINKS)
+        }, cancellationToken);
+        if (parsed is not { } file || file.Document.IsReadAsPlainText() || file.Links.Count > MAX_FILE_LINKS)
             return null;
 
-        await ColourFileAsync(file.Document, time.Left / 2, cancellationToken);
-        if (await TryFindItemsAsync(file.Links, time, cancellationToken) is not { } items)
+        await ColourFileAsync(file.Document, work, cancellationToken);
+        if (await TryFindItemsAsync(file.Links, work.Time, cancellationToken) is not { } items)
             return null;
 
-        return await workshop.TryRunAsync(new TextWork<string>(TextPlace.File, time.Left, stop => file.Document.ToHtml(items, stop)), cancellationToken);
+        return await work.TryRunAsync(stop => file.Document.ToHtml(items, stop), cancellationToken);
     }
 
     public async Task<NamedDescriptions> NameMentionsAsync(string before, string after, CancellationToken cancellationToken)
     {
-        MarkdownDocument earlier = before.ParseMarkdown();
-        MarkdownDocument later = after.ParseMarkdown();
+        MarkdownDocument earlier = before.ParseMarkdown(cancellationToken);
+        MarkdownDocument later = after.ParseMarkdown(cancellationToken);
         Dictionary<MentionLink, LinkedItem> items = await FindItemsAsync(LinkedItems.Of(earlier, later), cancellationToken);
         MentionMarks marks = MentionMarks.Avoiding(items.Values.Select(item => item.Text).Append(before).Append(after));
         MentionNames names = new(items, marks);
@@ -80,7 +88,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
 
     public async Task<string> NameForEditingAsync(string markdown, CancellationToken cancellationToken)
     {
-        MarkdownDocument document = markdown.ParseMarkdown();
+        MarkdownDocument document = markdown.ParseMarkdown(cancellationToken);
         ReaderMentions mentions = await ReadReaderMentionsAsync([document], cancellationToken);
         return document.RewriteMentions(markdown, mentions.EditedTextOf);
     }
@@ -90,28 +98,28 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         if (isAddressKept)
             return await NameForEditingAsync(markdown, cancellationToken);
 
-        MarkdownDocument document = markdown.ParseMarkdown();
+        MarkdownDocument document = markdown.ParseMarkdown(cancellationToken);
         return document.ShowMentions(markdown, await ReadReaderMentionsAsync([document], cancellationToken));
     }
 
-    public async Task<IReadOnlyList<string>> ExcerptAsync(IReadOnlyList<string> texts, int length, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<string>> ExcerptAsync(IReadOnlyList<ExcerptSource> texts, int length, CancellationToken cancellationToken)
     {
-        MarkdownDocument[] documents = texts.Select(text => text.ParseMarkdown()).ToArray();
+        MarkdownDocument[] documents = ReadText.ReadAll(texts.Select(text => text.Markdown).ToList(), _slowReads, cancellationToken).Select(text => text.Document).ToArray();
         ReaderMentions mentions = await ReadReaderMentionsAsync(documents, cancellationToken);
-        return documents.Select(document => document.PlainTextNamed(mentions.TextOf).Trim().CutTo(length)).ToList();
+        return documents.Zip(texts, (document, text) => document.HasWordsBesides(text.OwnFileIds) ? document.PlainTextNamed(mentions.TextOf).Trim().CutTo(length) : string.Empty).ToList();
     }
 
     public async Task<IReadOnlyList<ShownText>> ShowAllAsync(IReadOnlyList<string> texts, bool canEdit, CancellationToken cancellationToken)
     {
-        MarkdownDocument[] documents = texts.Select(text => text.ParseMarkdown()).ToArray();
+        ReadText[] read = ReadText.ReadAll(texts, _slowReads, cancellationToken);
+        MarkdownDocument[] documents = read.Select(text => text.Document).ToArray();
         await ColourAsync(documents, cancellationToken);
         ReaderMentions mentions = await ReadReaderMentionsAsync(documents, cancellationToken);
-        return documents.Zip(texts, (document, text) =>
-        {
-            string markdown = canEdit ? document.RewriteMentions(text, mentions.EditedTextOf) : string.Empty;
-            return new ShownText(markdown, document.ToHtml(mentions.Items));
-        }).ToList();
+        return read.Select(text => new ShownText(canEdit ? EditedOf(text, mentions) : string.Empty, text.Document.ToHtml(mentions.Items, cancellationToken))).ToList();
     }
+
+    /// <summary>The Markdown of <paramref name="text" /> with the names in <paramref name="mentions" />, or as it is stored when it was given up.</summary>
+    private static string EditedOf(ReadText text, ReaderMentions mentions) => text.IsGivenUp ? text.Markdown : text.Document.RewriteMentions(text.Markdown, mentions.EditedTextOf);
 
     private static List<CodeText> TextsOf(IReadOnlyList<FencedCodeBlock> blocks) => blocks.Select(block => new CodeText(block.Info!, block.Lines.ToString())).ToList();
 
@@ -128,25 +136,27 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
     /// <summary>Gives the code blocks of <paramref name="documents" /> their colours, as far as those are ready in the time the request has left to wait.</summary>
     private async Task ColourAsync(MarkdownDocument[] documents, CancellationToken cancellationToken)
     {
-        List<FencedCodeBlock> blocks = documents.SelectMany(document => document.CodeWithLanguage()).ToList();
-        if (blocks.Count == 0)
+        IReadOnlyList<FencedCodeBlock>[] blocks = documents.Select(document => document.CodeWithLanguage()).Where(found => found.Count > 0).ToArray();
+        if (blocks.Length == 0)
             return;
 
         long started = Stopwatch.GetTimestamp();
-        Colour(blocks, await colours.FindAsync(TextsOf(blocks), _colourWaitLeft, cancellationToken));
+        IReadOnlyList<IReadOnlyList<string?>> htmls = await colours.FindAsync(new CodeRequest(blocks.Select(TextsOf).ToList(), actor.PersonId, _colourWaitLeft), cancellationToken);
+        for (int i = 0; i < blocks.Length; i++)
+            Colour(blocks[i], htmls[i]);
+
         _colourWaitLeft -= Stopwatch.GetElapsedTime(started);
     }
 
-    /// <summary>Gives the code blocks of a file their colours, or none of them when that fails or takes longer than <paramref name="limit" />.</summary>
-    private async Task ColourFileAsync(MarkdownDocument document, TimeSpan limit, CancellationToken cancellationToken)
+    /// <summary>Gives the code blocks of a file their colours, or none of them when that fails or takes longer than half the time left for <paramref name="work" />.</summary>
+    private async Task ColourFileAsync(MarkdownDocument document, FileWork work, CancellationToken cancellationToken)
     {
         IReadOnlyList<FencedCodeBlock> blocks = document.CodeWithLanguage();
         if (blocks.Count == 0)
             return;
 
         List<CodeText> codes = TextsOf(blocks);
-        TextWork<List<string?>> reading = new(TextPlace.File, limit, stop => codes.Select(code => highlighters.ReadBlock(code, stop)).ToList());
-        Colour(blocks, await workshop.TryRunAsync(reading, cancellationToken) ?? []);
+        Colour(blocks, await work.Place.TryRunAsync(work.Time.Left / 2, stop => codes.Select(code => highlighters.ReadBlock(code, stop)).ToList(), cancellationToken) ?? []);
     }
 
     private async Task<ReaderMentions> ReadReaderMentionsAsync(MarkdownDocument[] documents, CancellationToken cancellationToken) =>

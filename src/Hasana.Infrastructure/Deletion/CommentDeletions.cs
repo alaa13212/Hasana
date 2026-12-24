@@ -4,7 +4,6 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Comments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
@@ -39,12 +38,9 @@ internal sealed class CommentDeletions(HasanaDbContext db, IWorkChanges changes,
             })
             .ToListAsync(cancellationToken);
         DeletedContainerLookup lookup = await containers.LoadAsync(rows.Select(row => row.TaskId).Distinct().ToArray(), cancellationToken);
-        IReadOnlyList<string> excerpts = await richText.ExcerptAsync(rows.Select(row => WordsOf(row.Body, row.FileIds)).ToList(), EXCERPT_LENGTH, cancellationToken);
+        IReadOnlyList<string> excerpts = await richText.ExcerptAsync(rows.Select(row => new ExcerptSource(row.Body, row.FileIds)).ToList(), EXCERPT_LENGTH, cancellationToken);
         return rows.Select((row, index) => DeletedItem.From(Kind, new DeletedReadout(row.Id, excerpts[index], row.Within, row.DeletedBy!, row.DeletedAt) { DeletedWithin = lookup.OfTask(new TaskPlace(row.TaskId, row.ProjectId), true) })).ToList();
     }
-
-    /// <summary>The body of a comment, or nothing when it only shows or links <paramref name="ownFileIds" />, its own files.</summary>
-    public static string WordsOf(string body, IReadOnlyCollection<long> ownFileIds) => body.HasWordsBesides(ownFileIds) ? body : string.Empty;
 
     protected override Task HoldAsync(long placeId, Func<Task> decide, CancellationToken cancellationToken) => changes.ChangeTasksAsync([placeId], decide, cancellationToken);
 

@@ -7,9 +7,13 @@ namespace Hasana.Infrastructure.Search;
 /// <summary>Reads the text of Markdown with the parse the rest of Hasana uses.</summary>
 internal sealed class MarkdownText : IMarkdownText
 {
-    public string TextOf(string? markdown) => string.IsNullOrEmpty(markdown) ? string.Empty : markdown.ParseMarkdown().PlainText();
+    /// <summary>Ends <see cref="TextOf" />.</summary>
+    public CancellationToken Stop { get; init; }
 
-    public string ToStoredMarkdown(string markdown) => markdown.ToStoredMarkdown();
+    public string TextOf(string? markdown) => string.IsNullOrEmpty(markdown) ? string.Empty : markdown.ParseMarkdown(Stop).PlainText();
 
-    public string ReplaceAttachments(string markdown, IReadOnlyDictionary<long, long?> replacements) => markdown.ReplaceAttachments(replacements);
+    public string ToStoredMarkdown(string markdown, CancellationToken cancellationToken) => markdown.ToStoredMarkdown(cancellationToken);
+
+    public string ReplaceAttachments(string markdown, IReadOnlyDictionary<long, long?> replacements, CancellationToken cancellationToken) =>
+        markdown.ReplaceAttachments(replacements, cancellationToken);
 }

@@ -41,7 +41,7 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
             })
             .ToListAsync(cancellationToken);
         DeletedContainerLookup lookup = await containers.LoadAsync(rows.Select(row => row.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken);
-        IReadOnlyList<string> excerpts = await richText.ExcerptAsync(rows.Select(row => CommentDeletions.WordsOf(row.CommentBody ?? string.Empty, row.CommentFileIds)).ToList(), CommentDeletions.EXCERPT_LENGTH, cancellationToken);
+        IReadOnlyList<string> excerpts = await richText.ExcerptAsync(rows.Select(row => new ExcerptSource(row.CommentBody ?? string.Empty, row.CommentFileIds)).ToList(), CommentDeletions.EXCERPT_LENGTH, cancellationToken);
         return rows.Select((row, index) => DeletedItem.From(Kind, new DeletedReadout(row.Id, row.Name, row.Within, row.DeletedBy!, row.DeletedAt)
         {
             DeletedWithin = row.TaskId is { } taskId

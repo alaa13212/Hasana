@@ -81,8 +81,8 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
 
     public bool IsFileNeeded => IsNeeded(FormQuestionKind.Files);
 
-    /// <summary>Whether a reader sees more characters in the text than the question's own limit.</summary>
-    public bool IsOverCharacterLimit => Question.Limits.MaxCharacters is { } most && Math.Max(Line.Length, Text.VisibleLength()) > most;
+    /// <summary>Whether a reader sees more characters in the text than the question's own limit; false for a text too long for any question.</summary>
+    public bool IsOverCharacterLimit => Text.Length <= TaskItem.MAX_DESCRIPTION_LENGTH && Question.Limits.MaxCharacters is { } most && Math.Max(Line.Length, Text.VisibleLength()) > most;
 
     /// <summary>Whether the number is under the question's smallest or over its largest.</summary>
     public bool IsOutOfRange => Number is { } number && !Question.Limits.Hold(number);

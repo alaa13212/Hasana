@@ -34,7 +34,7 @@ internal sealed class TasksAsTemplates(HasanaDbContext db, IMarkdownText markdow
 
         void AddWithSubtasks(TaskItem item, int depth)
         {
-            TaskTemplateTask held = Read(item, count);
+            TaskTemplateTask held = Read(item, count, cancellationToken);
             (held.Depth, held.Position) = (depth, tasks.Count + 1);
             tasks.Add(held);
             foreach (TaskItem subtask in below[item.Id])
@@ -43,7 +43,7 @@ internal sealed class TasksAsTemplates(HasanaDbContext db, IMarkdownText markdow
     }
 
     /// <summary>What a template holds of <paramref name="item" /> itself; the Requested date of one another team has stands for its Due date.</summary>
-    private TaskTemplateTask Read(TaskItem item, DayCount count)
+    private TaskTemplateTask Read(TaskItem item, DayCount count, CancellationToken cancellationToken)
     {
         bool isForAnotherTeam = item.AssigneeTeamId is { } teamId && teamId != item.Project.TeamId;
         int? dueAfter = count.To(item.DueDate ?? (isForAnotherTeam ? item.RequestedDate : null));
@@ -64,7 +64,7 @@ internal sealed class TasksAsTemplates(HasanaDbContext db, IMarkdownText markdow
             IsMilestone = item.IsMilestone,
             Repeat = dueAfter is null ? null : TemplateRepeat.Of(item.Repeat?.Pattern),
         };
-        task.Describe(StoredText.Of(item.Description, markdownText));
+        task.Describe(StoredText.Of(item.Description, markdownText, cancellationToken));
         return task;
     }
 
