@@ -1,0 +1,110 @@
+@implements ISelectableRows
+@implements IAsyncDisposable
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Selecting
+@using Hasana.Server.Client.Shortcuts
+@using Microsoft.AspNetCore.Components.Routing
+@inject IBrowserSelecting Mouse
+@inject ISelection Selection
+@inject NavigationManager Navigation
+
+<SelectionBar @ref="_bar" TaskIds="Selection.TaskIds" OnClear="ClearAsync" OnChanged="OnChanged"/>
+
+@code {
+    private SelectionBar _bar = null!;
+    private IRowMarks? _marks;
+    private string _selectedAt = string.Empty;
+    private bool _isDisposed;
+
+    /// <summary>The rows that can be seen, in the order they stand on the page.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ShortcutTarget> Rows { get; set; } = [];
+
+    /// <summary>The element id of the row that is highlighted or open now, which a new Selection starts with; null for none.</summary>
+    [Parameter, EditorRequired]
+    public Func<string?> CurrentElementId { get; set; } = null!;
+
+    /// <summary>Highlights the row with the element id; null takes the highlight off.</summary>
+    [Parameter, EditorRequired]
+    public Func<string?, Task> HighlightAsync { get; set; } = null!;
+
+    /// <summary>Runs after the selected tasks were changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    public async ValueTask DisposeAsync()
+    {
+        _isDisposed = true;
+        Navigation.LocationChanged -= EndElsewhere;
+        Selection.Changed -= Refresh;
+        Selection.Leave(this);
+        if (_marks is not null)
+            await _marks.DisposeAsync();
+    }
+
+    /// <summary>Copies the names and links of the selected tasks.</summary>
+    public Task CopyAsync() => _bar.CopyAsync();
+
+    public Task ToggleAsync(string elementId)
+    {
+        Selection.Toggle(new RowPick(elementId, CurrentElementId()));
+        return HighlightAsync(IsSelected(Rows.FirstOrDefault(row => row.ElementId == elementId)) ? elementId : null);
+    }
+
+    public Task ExtendToAsync(string elementId)
+    {
+        Selection.ExtendTo(new RowPick(elementId, CurrentElementId()));
+        return HighlightAsync(elementId);
+    }
+
+    public Task EndAsync()
+    {
+        Selection.Clear();
+        return Task.CompletedTask;
+    }
+
+    protected override void OnInitialized()
+    {
+        Selection.Changed += Refresh;
+        Navigation.LocationChanged += EndElsewhere;
+        _selectedAt = SelectionAddress.PlaceOf(Navigation.Uri);
+    }
+
+    protected override void OnParametersSet() => Selection.Show(this, Rows);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            _marks = await Mouse.ListenAsync(this);
+
+        if (_marks is null)
+            return;
+
+        if (_isDisposed)
+            await _marks.DisposeAsync();
+        else
+            await _marks.MarkAsync(Rows.Where(row => row.IsTask).Select(row => row.ElementId).ToList(), Rows.Where(IsSelected).Select(row => row.ElementId).ToList());
+    }
+
+    private bool IsSelected(ShortcutTarget? row) => row is { IsTask: true } && Selection.TaskIds.Contains(row.Id);
+
+    /// <summary>Ends the Selection and takes the highlight off with it.</summary>
+    private Task ClearAsync()
+    {
+        Selection.Clear();
+        return HighlightAsync(null);
+    }
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    /// <summary>Ends the Selection when the address goes to another page, tab or filter.</summary>
+    private void EndElsewhere(object? sender, LocationChangedEventArgs args)
+    {
+        string place = SelectionAddress.PlaceOf(args.Location);
+        if (place == _selectedAt)
+            return;
+
+        _selectedAt = place;
+        Selection.Clear();
+    }
+}

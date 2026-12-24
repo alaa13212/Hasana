@@ -305,6 +305,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISubtaskSectionService, SubtaskSectionService>();
         services.AddScoped<ITagService, TagService>();
         services.AddScoped<IFollowerService, FollowerService>();
+        services.AddScoped<ITaskTagging, TaskTagging>();
+        services.AddScoped<ITaskFollowing, TaskFollowing>();
         services.AddScoped<ISelectionReader, SelectionReader>();
         services.AddScoped<ISelectionService, SelectionService>();
         services.AddScoped<IRelatedTaskService, RelatedTaskService>();

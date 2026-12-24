@@ -4,6 +4,7 @@ using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
@@ -106,8 +107,8 @@ public sealed class SelectionTests(PostgresContainer postgres) : IAsyncLifetime
 
         SelectedTaskLink[] expected =
         [
-            new(_paint, "Paint", $"/projects/{_cast.ProjectId}?task={_paint}"),
-            new(_sketch, "Sketch", $"/projects/{_cast.ProjectId}?task={_sketch}"),
+            new(_paint, "Paint", $"/projects/{_cast.ProjectId}?task={_paint}") { ProjectId = _cast.ProjectId },
+            new(_sketch, "Sketch", $"/projects/{_cast.ProjectId}?task={_sketch}") { ProjectId = _cast.ProjectId },
         ];
         Assert.Equal(expected, links);
     }
@@ -147,6 +148,53 @@ public sealed class SelectionTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_tag_that_only_a_private_project_lists_is_as_if_it_were_not_there_for_who_cannot_read_that_project()
+    {
+        long secret = await Mona.CreateProjectAsync("Secret sequel", (_cast.ArtId, ItemVisibility.Private));
+        await Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _sketch, ProjectId = secret }, Ct);
+        await Mona.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = _sketch, OpenedFromProjectId = secret, Name = "Falcon" }, Ct);
+        await Mona.Tags.AddNewTagAsync(new NewTaskTagForm { TaskId = _sketch, Name = "Hero" }, Ct);
+        long engineering = await _cast.Workspace.CreateTeamAsync("Engineering");
+        TestWorkspace.Member huda = await _cast.Workspace.AddPersonToAsync("Huda Zaid", (engineering, TeamRole.Lead));
+        foreach (long taskId in new[] { _sketch, _ink })
+        {
+            await Mona.AssignTeamAsync(taskId, engineering);
+            await huda.AssignAsync(taskId, huda.Id);
+        }
+
+        SelectionTag falcon = (await Selections.GetStandingAsync([_sketch, _ink], Ct)).Tags.Single(tag => tag.Tag.Name == "Falcon");
+
+        SelectionTag seen = Assert.Single((await Of(huda).GetStandingAsync([_sketch, _ink], Ct)).Tags);
+        Assert.Equal(("Hero", 1), (seen.Tag.Name, seen.TaggedCount));
+        BlockingTask[] blocking = [new(_sketch, "Sketch", Refusal.TagNotOffered), new(_ink, "Ink", Refusal.TagNotOffered)];
+        Assert.Equal(blocking, (await RefusedAsync(() => Of(huda).AddTagAsync(Tagging(falcon, _sketch, _ink), Ct))).Tasks);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTag, () => Of(huda).RemoveTagAsync(Tagging(falcon, _sketch, _ink), Ct));
+        Assert.Contains(falcon.Tag, await TagsAsync(_sketch));
+
+        await Of(huda).RemoveTagAsync(Tagging(seen, _sketch, _ink), Ct);
+        Assert.Equal([falcon.Tag], await TagsAsync(_sketch));
+    }
+
+    [Fact]
+    public async Task The_standing_counts_the_tasks_that_wait_on_open_tasks_even_on_one_out_of_sight_and_names_none()
+    {
+        long secret = await _cast.Sami.QuickAddAsync(await _cast.Sami.CreateProjectAsync("Reorg", (_cast.ArtId, ItemVisibility.Private)), "Plan the reorg");
+        IDependencyService dependencies = _cast.Workspace.Server.Api<IDependencyService>(_cast.Sami.Browser);
+        await dependencies.SetDependencyAsync(new DependencyForm { TaskId = _ink, OtherTaskId = secret }, Ct);
+        await dependencies.SetDependencyAsync(new DependencyForm { TaskId = _paint, OtherTaskId = _sketch }, Ct);
+        await Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _paint, Status = WorkStatus.InProgress }, Ct);
+
+        SelectionStanding standing = await Of(_cast.Omar).GetStandingAsync([_sketch, _ink, _paint], Ct);
+        Assert.Equal((1, 2), (standing.WaitingToStartCount, standing.WaitingToCompleteCount));
+        Assert.DoesNotContain(standing.Blocked.SelectMany(action => action.Tasks), task => task.TaskId == secret);
+
+        await _cast.Sami.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = secret, Status = WorkStatus.Done }, Ct);
+        await SetAsync(WorkStatus.Done, _sketch);
+        standing = await Selections.GetStandingAsync([_sketch, _ink, _paint], Ct);
+        Assert.Equal((0, 0), (standing.WaitingToStartCount, standing.WaitingToCompleteCount));
+    }
+
+    [Fact]
     public async Task A_person_follows_all_and_stops_following_all()
     {
         await _cast.Omar.Followers.FollowTaskAsync(_ink, Ct);
@@ -177,11 +225,15 @@ public sealed class SelectionTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task One_task_the_person_may_not_delete_keeps_all()
     {
         long samis = await _cast.Sami.QuickAddAsync(_cast.ProjectId, "Budget");
+        await _cast.Sami.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = samis, Name = "Travel" }, Ct);
 
         SelectionRefusedException refused = await RefusedAsync(() => Selections.DeleteAsync([_sketch, samis], Ct));
 
         Assert.Equal([new BlockingTask(samis, "Budget", Refusal.TaskDeleteNotAllowed)], refused.Tasks);
-        Assert.Equal(refused.Tasks, (await Selections.GetStandingAsync([_sketch, samis], Ct)).BlockingOf(SelectionAction.Delete));
+        SelectionStanding standing = await Selections.GetStandingAsync([_sketch, samis], Ct);
+        Assert.Equal(refused.Tasks, standing.BlockingOf(SelectionAction.Delete));
+        Assert.Equal(0, standing.SubtaskCount);
+        Assert.Equal(1, (await Of(_cast.Sami).GetStandingAsync([samis], Ct)).SubtaskCount);
         Assert.Equal("Sketch", (await Mona.Tasks.GetTaskAsync(_sketch, Ct)).Name);
     }
 

@@ -20,7 +20,9 @@ public interface ISelectionService
     /// <summary>Puts a tag on the tasks; one with no project that lists it refuses with <see cref="Refusal.TagNotOffered" />.</summary>
     Task AddTagAsync(SelectionTagForm form, CancellationToken cancellationToken);
 
-    /// <summary>Takes a tag off the tasks that have it, under the rules of <see cref="AddTagAsync" />.</summary>
+    /// <summary>
+    ///     Takes a tag off the tasks the caller sees it on; refuses with <see cref="Refusal.UnknownTag" /> when no project of the tasks that the caller may read lists it.
+    /// </summary>
     Task RemoveTagAsync(SelectionTagForm form, CancellationToken cancellationToken);
 
     /// <summary>Makes the caller a follower of the tasks.</summary>

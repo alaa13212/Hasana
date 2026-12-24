@@ -9237,6 +9237,21 @@
   <data name="DeleteTasksIntro" xml:space="preserve">
     <value>They leave every project. A workspace admin can restore them for {0} days; nobody is told.</value>
   </data>
+  <data name="SelectionWhileWaitingOne" xml:space="preserve">
+    <value>{0} selected task still waits on open blocking tasks.</value>
+  </data>
+  <data name="SelectionWhileWaitingTwo" xml:space="preserve">
+    <value>{0} selected tasks still wait on open blocking tasks.</value>
+  </data>
+  <data name="SelectionWhileWaitingFew" xml:space="preserve">
+    <value>{0} selected tasks still wait on open blocking tasks.</value>
+  </data>
+  <data name="SelectionWhileWaitingMany" xml:space="preserve">
+    <value>{0} selected tasks still wait on open blocking tasks.</value>
+  </data>
+  <data name="SelectionWhileWaitingOther" xml:space="preserve">
+    <value>{0} selected tasks still wait on open blocking tasks.</value>
+  </data>
   <data name="SelectionBlocked" xml:space="preserve">
     <value>Some tasks stop this</value>
   </data>

@@ -1,21 +1,17 @@
 @implements IShortcutRows
-@implements ISelectableRows
-@implements IAsyncDisposable
+@implements IDisposable
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Selecting
-@using Microsoft.AspNetCore.Components.Routing
 @inject IShortcuts Shortcuts
 @inject IBrowserShortcuts Browser
-@inject IBrowserSelecting Mouse
 @inject ISelection Selection
-@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 @if (Rows.Count > 0)
 {
     <span hidden data-shortcut-rows="@(Rows.Any(row => row.Column is not null) ? "columns" : "rows")" data-selectable="@(HasTasks ? "" : null)"></span>
 }
-<SelectionBar @ref="_bar" TaskIds="Selection.TaskIds" OnClear="ClearAsync" OnChanged="OnChanged"/>
+<RowSelection @ref="_selection" Rows="Rows" CurrentElementId="() => CurrentElementId" HighlightAsync="HighlightOrDropAsync" OnChanged="OnChanged"/>
 
 @code {
     private const int NOWHERE = -1;
@@ -25,10 +21,7 @@
     private int _place = NOWHERE;
     private bool _isShown;
     private Task _lastMove = Task.CompletedTask;
-    private SelectionBar _bar = null!;
-    private IRowMarks? _marks;
-    private string _selectedAt = string.Empty;
-    private bool _isDisposed;
+    private RowSelection _selection = null!;
 
     /// <summary>The rows that can be seen, in the order they stand on the page.</summary>
     [Parameter, EditorRequired]
@@ -51,16 +44,7 @@
     /// <summary>The element id of the row highlighted, else of the one open in the pane; null for neither.</summary>
     private string? CurrentElementId => (_isShown && PlaceNow() != NOWHERE ? _elementId : null) ?? _openElementId;
 
-    public async ValueTask DisposeAsync()
-    {
-        _isDisposed = true;
-        Shortcuts.Leave(this);
-        Navigation.LocationChanged -= EndElsewhere;
-        Selection.Changed -= Refresh;
-        Selection.Leave(this);
-        if (_marks is not null)
-            await _marks.DisposeAsync();
-    }
+    public void Dispose() => Shortcuts.Leave(this);
 
     public Task StepAsync(bool isUp)
     {
@@ -115,33 +99,9 @@
         return HighlightAsync(next.ElementId, true);
     }
 
-    public Task CopyAsync() => _bar.CopyAsync();
+    public Task CopyAsync() => _selection.CopyAsync();
 
-    public Task ToggleAsync(string elementId)
-    {
-        Selection.Toggle(new RowPick(elementId, CurrentElementId));
-        return IsSelected(Rows.FirstOrDefault(row => row.ElementId == elementId)) ? HighlightAsync(elementId, false) : DropHighlightAsync();
-    }
-
-    public Task ExtendToAsync(string elementId)
-    {
-        Selection.ExtendTo(new RowPick(elementId, CurrentElementId));
-        return HighlightAsync(elementId, false);
-    }
-
-    public Task EndAsync()
-    {
-        Selection.Clear();
-        return Task.CompletedTask;
-    }
-
-    protected override void OnInitialized()
-    {
-        Shortcuts.Follow(this);
-        Selection.Changed += Refresh;
-        Navigation.LocationChanged += EndElsewhere;
-        _selectedAt = SelectionAddress.PlaceOf(Navigation.Uri);
-    }
+    protected override void OnInitialized() => Shortcuts.Follow(this);
 
     protected override void OnParametersSet()
     {
@@ -153,38 +113,20 @@
         int place = PlaceNow();
         if (place != NOWHERE)
             _place = place;
-
-        Selection.Show(this, Rows);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_isShown || firstRender)
             await Browser.HighlightAsync(_isShown ? _elementId : null, false);
-
-        if (firstRender)
-            _marks = await Mouse.ListenAsync(this);
-
-        if (_marks is null)
-            return;
-
-        if (_isDisposed)
-            await _marks.DisposeAsync();
-        else
-            await _marks.MarkAsync(Rows.Where(row => row.IsTask).Select(row => row.ElementId).ToList(), Rows.Where(IsSelected).Select(row => row.ElementId).ToList());
     }
 
-    private bool IsSelected(ShortcutTarget? row) => row is { IsTask: true } && Selection.TaskIds.Contains(row.Id);
-
-    /// <summary>Ends the Selection and takes the highlight off with it.</summary>
-    private Task ClearAsync()
+    /// <summary>Highlights the row with <paramref name="elementId" /> without reaching for it; null takes the highlight off.</summary>
+    private Task HighlightOrDropAsync(string? elementId)
     {
-        Selection.Clear();
-        return DropHighlightAsync();
-    }
+        if (elementId is not null)
+            return HighlightAsync(elementId, false);
 
-    private Task DropHighlightAsync()
-    {
         _isShown = false;
         return Browser.HighlightAsync(null, false);
     }
@@ -195,19 +137,6 @@
         _place = PlaceNow();
         _isShown = true;
         return Browser.HighlightAsync(elementId, shouldReach);
-    }
-
-    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
-
-    /// <summary>Ends the Selection when the address goes to another page, tab or filter.</summary>
-    private void EndElsewhere(object? sender, LocationChangedEventArgs args)
-    {
-        string place = SelectionAddress.PlaceOf(args.Location);
-        if (place == _selectedAt)
-            return;
-
-        _selectedAt = place;
-        Selection.Clear();
     }
 
     /// <summary>Moves the highlighted row once the move <paramref name="before" /> it has ended, however it ended.</summary>

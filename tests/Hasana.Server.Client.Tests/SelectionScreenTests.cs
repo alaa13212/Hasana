@@ -1,6 +1,7 @@
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Filtering;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -259,7 +260,9 @@ public sealed class SelectionScreenTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = ShowProject();
         await _mouse.ToggleAsync("task-11", "task-13");
         await OpenMoreAsync(page);
+        await page.Find("#selection-delete").ClickAsync();
 
+        Assert.Equal(["selection-delete-dialog"], _elements.OpenedDialogs);
         Assert.Equal(title, page.Find("#selection-delete-dialog h2").TextContent);
         Assert.Equal(subtasks, page.Find("#selection-delete-subtasks").TextContent);
         Assert.Empty(Server.CallsTo<ISelectionService>(service => service.DeleteAsync(default!, default)));
@@ -269,6 +272,133 @@ public sealed class SelectionScreenTests : LocalisedContextBase
 
         Assert.Equal([11L, 13L], Assert.Single(Server.Sent<ISelectionService, IReadOnlyList<long>>(service => service.DeleteAsync(default!, default))));
         Assert.Empty(page.FindAll("#selection-bar"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public async Task Delete_waits_until_it_is_known_what_the_person_may_do(string code)
+    {
+        UseLanguage(code);
+        TaskCompletionSource<SelectionStanding> standing = Server.Hold<ISelectionService, SelectionStanding>(service => service.GetStandingAsync(default!, default));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        Task selecting = _mouse.ToggleAsync("task-11", "task-13");
+        Task opening = OpenMoreAsync(page);
+        Assert.True(page.Find("#selection-delete").HasAttribute("disabled"));
+
+        standing.SetResult(new SelectionStanding([], [], 0));
+        await selecting;
+        await opening;
+
+        page.WaitForAssertion(() => Assert.False(page.Find("#selection-delete").HasAttribute("disabled")));
+        await page.Find("#selection-delete").ClickAsync();
+        Assert.Equal(["selection-delete-dialog"], _elements.OpenedDialogs);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public async Task Delete_asks_once_nothing_is_in_its_way_any_more(string code)
+    {
+        UseLanguage(code);
+        AnswerStanding(new SelectionStanding([new BlockedAction(SelectionAction.Delete, [new BlockingTask(13, "Task 13", Refusal.TaskDeleteNotAllowed)])], [], 0));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await _mouse.ToggleAsync("task-11", "task-13");
+        await OpenMoreAsync(page);
+        Assert.Equal("true", page.Find("#selection-delete").GetAttribute("aria-disabled"));
+        AnswerStanding(new SelectionStanding([], [], 3));
+
+        await page.Find("#selection-delete").ClickAsync();
+
+        Assert.Equal(["selection-delete-dialog"], _elements.OpenedDialogs);
+        Assert.NotNull(page.Find("#selection-delete-subtasks"));
+        Assert.Empty(Server.CallsTo<ISelectionService>(service => service.DeleteAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("en", WorkStatus.Done, "2 selected tasks still wait on open blocking tasks.", "Complete anyway")]
+    [InlineData("ar", WorkStatus.Done, "ما زالت مهمتان محددتان تنتظران مهام معترضة مفتوحة.", "أكمل على أي حال")]
+    [InlineData("en", WorkStatus.InProgress, "1 selected task still waits on open blocking tasks.", "Start anyway")]
+    [InlineData("ar", WorkStatus.InProgress, "ما زالت مهمة محددة تنتظر مهام معترضة مفتوحة.", "ابدأ على أي حال")]
+    public async Task Starting_or_completing_tasks_that_wait_asks_once_for_all(string code, WorkStatus status, string words, string anyway)
+    {
+        UseLanguage(code);
+        AnswerStanding(new SelectionStanding([], [], 0) { WaitingToStartCount = 1, WaitingToCompleteCount = 2 });
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await _mouse.ToggleAsync("task-11", "task-13", "task-14");
+
+        await AskAsync();
+        Assert.Equal(words, page.Find("#selection-status-warning span").TextContent.Trim());
+        Assert.Equal(anyway, page.Find("#selection-status-anyway").TextContent.Trim());
+        AssertFitsAPhone(page);
+        await page.Find("#selection-status-cancel").ClickAsync();
+        Assert.Empty(page.FindAll("#selection-status-warning"));
+        Assert.Empty(SentStatuses());
+
+        await AskAsync();
+        await page.Find("#selection-status-anyway").ClickAsync();
+        Assert.Empty(page.FindAll("#selection-status-warning"));
+        SelectionStatusForm sent = Assert.Single(SentStatuses());
+        Assert.Equal(status, sent.Status);
+        Assert.Equal([11L, 13L, 14L], sent.TaskIds);
+
+        async Task AskAsync()
+        {
+            if (status == WorkStatus.InProgress)
+                await OpenMoreAsync(page);
+
+            await page.Find(status == WorkStatus.InProgress ? "#selection-setinprogress" : "#selection-complete").ClickAsync();
+        }
+
+        IReadOnlyList<SelectionStatusForm> SentStatuses() => Server.Sent<ISelectionService, SelectionStatusForm>(service => service.SetStatusAsync(default!, default));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public async Task A_task_renamed_meanwhile_is_copied_with_its_new_name(string code)
+    {
+        UseLanguage(code);
+        AnswerStanding(Named("Rig"));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await _mouse.ToggleAsync("task-11");
+        AnswerStanding(Named("Rig the cape"));
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, LAUNCH.Id)));
+
+        await _keyboard.PressAsync(Shortcut.CopySelection);
+        Assert.Equal("Rig the cape", Assert.Single(_clipboard.Links).Name);
+
+        AnswerStanding(Named("Rig the mask"));
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, LAUNCH.Id)));
+        await page.Find("#selection-copy").ClickAsync();
+        Assert.Equal("Rig the mask", Assert.Single(_clipboard.Links).Name);
+    }
+
+    [Theory]
+    [InlineData("en", false)]
+    [InlineData("ar", false)]
+    [InlineData("en", true)]
+    public async Task A_copy_made_while_the_pane_saves_a_new_name_waits_for_it(string code, bool isRefused)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(default, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { Id = 11 });
+        AnswerStanding(Named("Rig"));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await page.Find("#task-11").ClickAsync();
+        await _mouse.ToggleAsync("task-13");
+        await _mouse.ToggleAsync("task-13");
+        TaskCompletionSource<object?> saving = Server.Hold<ITaskService>(service => service.RenameTaskAsync(default!, default));
+        await page.Find("#task-name").ChangeAsync("Rig the cape");
+        Task renaming = page.Find("#task-name-form").SubmitAsync();
+
+        Task copying = page.Find("#selection-copy").ClickAsync();
+        Assert.Empty(_clipboard.Links);
+        AnswerStanding(Named(isRefused ? "Rig" : "Rig the cape"));
+        if (isRefused)
+            saving.SetException(new RefusedException(Refusal.ProjectChangeNotAllowed));
+        else
+            saving.SetResult(null);
+
+        await renaming;
+        await copying;
+        Assert.Equal(isRefused ? "Rig" : "Rig the cape", Assert.Single(_clipboard.Links).Name);
     }
 
     [Theory]
@@ -399,6 +529,8 @@ public sealed class SelectionScreenTests : LocalisedContextBase
         Assert.Empty(_mouse.RowIds);
         Assert.Null(_keyboard.Highlighted);
     }
+
+    private static SelectionStanding Named(string name) => new([], [], 0) { Links = [new SelectedTaskLink(11, name, "/projects/1?task=11") { ProjectId = LAUNCH.Id }] };
 
     private static TaskRow Row(long id) => new(id, $"Task {id}", WorkStatus.ToDo, 0);
 

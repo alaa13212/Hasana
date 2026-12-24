@@ -2,10 +2,8 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
-using Hasana.Domain.Activity;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
-using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -14,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess access, ITaskFacets facets, IVisibility visibility, IActivityLog activity) : ITagService
+internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess access, ITaskFacets facets, IVisibility visibility, ITaskTagging tagging) : ITagService
 {
     public async Task<IReadOnlyList<ProjectTagView>> GetProjectTagsAsync(long projectId, CancellationToken cancellationToken)
     {
@@ -87,7 +85,10 @@ internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITask
 
     public async Task AddTagAsync(AddTagForm form, CancellationToken cancellationToken) =>
         await changes.ChangeTaskAsync(form.TaskId, async task =>
-            await PutAsync(task, await FindOfferedAsync(task, form.TagId, cancellationToken), cancellationToken), cancellationToken);
+        {
+            await RequireOfferedAsync(task.Id, form.TagId, cancellationToken);
+            await tagging.PutOnAsync(form.TagId, [task.Id], cancellationToken);
+        }, cancellationToken);
 
     public async Task AddNewTagAsync(NewTaskTagForm form, CancellationToken cancellationToken)
     {
@@ -98,20 +99,15 @@ internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITask
                                 ?? throw new RefusedException(Refusal.ProjectChangeNotAllowed);
             Tag tag = await ListAsync(home.ProjectId, form.Name.Trim(), cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
-            await PutAsync(task, tag, cancellationToken);
+            await tagging.PutOnAsync(tag.Id, [task.Id], cancellationToken);
         }, cancellationToken);
     }
 
     public async Task RemoveTagAsync(RemoveTagForm form, CancellationToken cancellationToken) =>
         await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
-            Tag tag = await FindOfferedAsync(task, form.TagId, cancellationToken);
-            TaskTag? taskTag = await db.TaskTags.SingleOrDefaultAsync(item => item.TaskId == task.Id && item.TagId == tag.Id, cancellationToken);
-            if (taskTag is null)
-                return;
-
-            db.TaskTags.Remove(taskTag);
-            activity.Record(task, new ActivityChange(ActivityKind.TagRemoved, From: tag.Name, TargetId: tag.Id));
+            await RequireOfferedAsync(task.Id, form.TagId, cancellationToken);
+            await tagging.TakeOffAsync(form.TagId, [task.Id], cancellationToken);
         }, cancellationToken);
 
     private static IOrderedQueryable<Tag> InNameOrder(IQueryable<Tag> tags) => tags.OrderBy(tag => tag.Name.ToLower()).ThenBy(tag => tag.Id);
@@ -120,12 +116,12 @@ internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITask
     private static TaskHomeView? NewTagHome(IReadOnlyList<TaskHomeView> homes, IEnumerable<long?> preferred) =>
         preferred.Select(projectId => homes.FirstOrDefault(home => home.ProjectId == projectId && home.CanEdit)).FirstOrDefault(home => home is not null);
 
-    /// <summary>The tag with <paramref name="tagId" />, when a home of the task that the caller may read lists it.</summary>
-    private async Task<Tag> FindOfferedAsync(TaskItem task, long tagId, CancellationToken cancellationToken)
+    /// <summary>Refuses with <see cref="Refusal.UnknownTag" /> unless a home of the task that the caller may read lists the tag.</summary>
+    private async Task RequireOfferedAsync(long taskId, long tagId, CancellationToken cancellationToken)
     {
-        IReadOnlyList<TaskHomeView> homes = await facets.ReadHomesAsync(task.Id, cancellationToken);
-        return await db.TagsListedBy(homes.Select(home => home.ProjectId).ToList()).SingleOrDefaultAsync(tag => tag.Id == tagId, cancellationToken)
-               ?? throw new RefusedException(Refusal.UnknownTag);
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        if (!await db.OfferedTags(scope, db.Tasks.Where(task => task.Id == taskId)).AnyAsync(offered => offered.TagId == tagId, cancellationToken))
+            throw new RefusedException(Refusal.UnknownTag);
     }
 
     /// <summary>
@@ -159,16 +155,6 @@ internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITask
             db.ProjectTags.Add(new ProjectTag { ProjectId = projectId, Tag = tag });
 
         return tag;
-    }
-
-    /// <summary>Puts <paramref name="tag" /> on <paramref name="task" />, unless it is there.</summary>
-    private async Task PutAsync(TaskItem task, Tag tag, CancellationToken cancellationToken)
-    {
-        if (await db.TaskTags.AnyAsync(taskTag => taskTag.TaskId == task.Id && taskTag.TagId == tag.Id, cancellationToken))
-            return;
-
-        db.TaskTags.Add(new TaskTag { TaskId = task.Id, TagId = tag.Id });
-        activity.Record(task, new ActivityChange(ActivityKind.TagAdded, To: tag.Name, TargetId: tag.Id));
     }
 
     /// <summary>A project that lists a tag, and the team that owns it.</summary>

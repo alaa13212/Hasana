@@ -14,10 +14,10 @@ internal interface ITaskReviews
     /// <summary>The review and the Decision requests of <paramref name="task" />, which needs its project loaded, with their rounds, tracked.</summary>
     Task<TaskReviewState> FindStateAsync(TaskItem task, CancellationToken cancellationToken);
 
-    /// <summary>
-    ///     How the reviews of each of <paramref name="tasks" />, which need their projects loaded, stand, by task id, untracked and without the hand-off an approval returns along,
-    ///     in the same queries however many there are.
-    /// </summary>
+    /// <summary>As <see cref="FindStateAsync" /> for each of <paramref name="tasks" />, by task id, without the hand-off an approval returns along, in the same queries however many there are.</summary>
+    Task<IReadOnlyDictionary<long, TaskReviewState>> FindStatesAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="FindStatesAsync" />, untracked.</summary>
     Task<IReadOnlyDictionary<long, TaskReviewState>> ReadStatesAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken);
 
     /// <summary>The Decision requests of <paramref name="task" /> as its pane shows them to the caller, the first asked first.</summary>

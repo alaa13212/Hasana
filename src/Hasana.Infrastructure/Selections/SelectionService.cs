@@ -1,9 +1,9 @@
 using Hasana.Application.Deletion;
 using Hasana.Application.Refusals;
 using Hasana.Application.Selections;
-using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Reviews;
@@ -16,32 +16,33 @@ internal sealed class SelectionService(
     IWorkChanges changes,
     ITaskReviews reviews,
     ITaskStatuses statuses,
-    ITagService tags,
-    IFollowerService followers,
+    ITaskTagging tagging,
+    ITaskFollowing following,
     IDeletionService deletion) : ISelectionService
 {
     public async Task<SelectionStanding> GetStandingAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken)
     {
         SelectedTasks tasks = await reader.ReadAsync(IdsOf(taskIds), cancellationToken);
         SelectedReviews reviewed = await reader.ReadReviewsAsync(tasks, cancellationToken);
-        SelectedTags worn = await reader.ReadTagsAsync(tasks, cancellationToken);
+        SelectedTags selectedTags = await reader.ReadTagsAsync(tasks, cancellationToken);
         SelectedRemoval removal = await reader.ReadRemovalAsync(tasks, cancellationToken);
+        IReadOnlySet<long> waitingIds = await reader.ReadWaitingIdsAsync(tasks, cancellationToken);
         IReadOnlyList<BlockingTask> unreadable = tasks.BlockingBy(_ => null);
-        BlockedAction[] actions =
-        [
-            new(SelectionAction.MarkComplete, reviewed.BlockingOf(WorkStatus.Done)),
-            new(SelectionAction.SetToDo, reviewed.BlockingOf(WorkStatus.ToDo)),
-            new(SelectionAction.SetInProgress, reviewed.BlockingOf(WorkStatus.InProgress)),
-            new(SelectionAction.Follow, unreadable),
-            new(SelectionAction.StopFollowing, unreadable),
-            new(SelectionAction.Delete, removal.BlockingOf(tasks)),
-        ];
-        return new SelectionStanding(actions.Where(action => action.Tasks.Count > 0).ToList(),
-            worn.Listed.Select(tag => new SelectionTag(tag, tasks.Readable.Keys.Count(id => worn.Has(id, tag.Id)), worn.BlockingAdd(tasks, tag.Id), worn.BlockingRemove(tasks, tag.Id))).ToList(),
-            removal.SubtaskCount)
+        Dictionary<SelectionAction, IReadOnlyList<BlockingTask>> blocking = new()
         {
-            Links = await reader.ReadLinksAsync(tasks, cancellationToken),
+            [SelectionAction.MarkComplete] = reviewed.BlockingOf(WorkStatus.Done),
+            [SelectionAction.SetToDo] = reviewed.BlockingOf(WorkStatus.ToDo),
+            [SelectionAction.SetInProgress] = reviewed.BlockingOf(WorkStatus.InProgress),
+            [SelectionAction.Follow] = unreadable,
+            [SelectionAction.StopFollowing] = unreadable,
+            [SelectionAction.Delete] = removal.BlockingOf(tasks),
         };
+        return SelectionStanding.From(new SelectionReadout(blocking, selectedTags.StandingOn(tasks), await reader.ReadLinksAsync(tasks, cancellationToken))
+        {
+            SubtaskCount = removal.SubtaskCount,
+            WaitingToStartCount = reviewed.IdsNotAt(WorkStatus.InProgress).Count(waitingIds.Contains),
+            WaitingToCompleteCount = reviewed.IdsNotAt(WorkStatus.Done).Count(waitingIds.Contains),
+        });
     }
 
     public async Task SetStatusAsync(SelectionStatusForm form, CancellationToken cancellationToken)
@@ -50,43 +51,61 @@ internal sealed class SelectionService(
         if (form.Status.IsOnReviewPath())
             throw new RefusedException(Refusal.StatusNotSetByHand);
 
-        await ChangeEachAsync(new SelectionChange(form.TaskIds, async tasks =>
+        await ChangeAsync(form.TaskIds, async tasks =>
         {
-            SelectedReviews reviewed = await reader.ReadReviewsAsync(tasks, cancellationToken);
+            SelectedReviews reviewed = new(tasks, await reviews.FindStatesAsync(tasks.Readable.Values.ToList(), cancellationToken));
             RefuseWhenBlocked(reviewed.BlockingOf(form.Status));
-            return reviewed.IdsNotAt(form.Status);
-        }, taskId => SetStatusAsync(taskId, form.Status, cancellationToken)), cancellationToken);
+            foreach (long taskId in reviewed.IdsNotAt(form.Status).Order())
+                await SetStatusAsync(taskId, new SelectedStatus(form.Status, reviewed.States[taskId]), cancellationToken);
+        }, cancellationToken);
     }
 
     public Task AddTagAsync(SelectionTagForm form, CancellationToken cancellationToken) =>
-        ChangeEachAsync(new SelectionChange(form.TaskIds, async tasks =>
+        ChangeAsync(form.TaskIds, async tasks =>
         {
-            SelectedTags worn = await reader.ReadTagsAsync(tasks, cancellationToken);
-            RefuseWhenBlocked(worn.BlockingAdd(tasks, form.TagId));
-            return tasks.Ids.Where(id => !worn.Has(id, form.TagId));
-        }, taskId => tags.AddTagAsync(new AddTagForm { TaskId = taskId, TagId = form.TagId }, cancellationToken)), cancellationToken);
+            SelectedTags selectedTags = await reader.ReadTagsAsync(tasks, cancellationToken);
+            RefuseWhenBlocked(selectedTags.BlockingAdd(tasks, form.TagId));
+            await tagging.PutOnAsync(form.TagId, tasks.Ids, cancellationToken);
+        }, cancellationToken);
 
     public Task RemoveTagAsync(SelectionTagForm form, CancellationToken cancellationToken) =>
-        ChangeEachAsync(new SelectionChange(form.TaskIds, async tasks =>
+        ChangeAsync(form.TaskIds, async tasks =>
         {
-            SelectedTags worn = await reader.ReadTagsAsync(tasks, cancellationToken);
-            RefuseWhenBlocked(worn.BlockingRemove(tasks, form.TagId));
-            return tasks.Ids.Where(id => worn.Has(id, form.TagId));
-        }, taskId => tags.RemoveTagAsync(new RemoveTagForm { TaskId = taskId, TagId = form.TagId }, cancellationToken)), cancellationToken);
+            SelectedTags selectedTags = await reader.ReadTagsAsync(tasks, cancellationToken);
+            RefuseWhenBlocked(selectedTags.BlockingRemove(tasks, form.TagId));
+            if (selectedTags.Listed.All(tag => tag.Id != form.TagId))
+                throw new RefusedException(Refusal.UnknownTag);
+
+            await tagging.TakeOffAsync(form.TagId, tasks.Ids.Where(id => selectedTags.Has(id, form.TagId)).ToList(), cancellationToken);
+        }, cancellationToken);
 
     public Task FollowAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken) =>
-        ChangeEachAsync(new SelectionChange(taskIds, AllWhenReadable, taskId => followers.FollowTaskAsync(taskId, cancellationToken)), cancellationToken);
+        ChangeAsync(taskIds, async tasks =>
+        {
+            RefuseWhenBlocked(tasks.BlockingBy(_ => null));
+            await following.FollowAsync(tasks.Ids, cancellationToken);
+        }, cancellationToken);
 
     public Task StopFollowingAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken) =>
-        ChangeEachAsync(new SelectionChange(taskIds, AllWhenReadable, taskId => followers.UnfollowTaskAsync(taskId, cancellationToken)), cancellationToken);
+        ChangeAsync(taskIds, async tasks =>
+        {
+            RefuseWhenBlocked(tasks.BlockingBy(_ => null));
+            await following.StopAsync(tasks.Ids, cancellationToken);
+        }, cancellationToken);
 
     public Task DeleteAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken) =>
-        ChangeEachAsync(new SelectionChange(taskIds, async tasks =>
+        changes.ChangeTogetherAsync(async () =>
         {
-            SelectedRemoval removal = await reader.ReadRemovalAsync(tasks, cancellationToken);
-            RefuseWhenBlocked(removal.BlockingOf(tasks));
-            return tasks.Ids.Where(id => !removal.CoveredIds.Contains(id));
-        }, taskId => deletion.DeleteTaskAsync(taskId, cancellationToken)), cancellationToken);
+            long[] topIds = [];
+            await ChangeAsync(taskIds, async tasks =>
+            {
+                SelectedRemoval removal = await reader.ReadRemovalAsync(tasks, cancellationToken);
+                RefuseWhenBlocked(removal.BlockingOf(tasks));
+                topIds = tasks.Ids.Except(removal.CoveredIds).Order().ToArray();
+            }, cancellationToken);
+            foreach (long taskId in topIds)
+                await deletion.DeleteTaskAsync(taskId, cancellationToken);
+        }, cancellationToken);
 
     /// <summary><paramref name="taskIds" /> with each id once; refuses more than a Selection holds.</summary>
     private static long[] IdsOf(IReadOnlyList<long> taskIds)
@@ -101,40 +120,23 @@ internal sealed class SelectionService(
             throw new SelectionRefusedException(blocking);
     }
 
-    private static Task<IEnumerable<long>> AllWhenReadable(SelectedTasks tasks)
+    /// <summary>Holds the tasks and has <paramref name="change" /> refuse or change them as they then stand, in one transaction.</summary>
+    private Task ChangeAsync(IReadOnlyList<long> taskIds, Func<SelectedTasks, Task> change, CancellationToken cancellationToken)
     {
-        RefuseWhenBlocked(tasks.BlockingBy(_ => null));
-        return Task.FromResult<IEnumerable<long>>(tasks.Ids);
+        long[] ids = IdsOf(taskIds);
+        return changes.ChangeTasksAsync(ids, async () => await change(await reader.ReadAsync(ids, cancellationToken)), cancellationToken);
     }
 
-    /// <summary>Holds the tasks of <paramref name="selected" />, has it refuse or pick those to change, and changes each, all in one transaction.</summary>
-    private Task ChangeEachAsync(SelectionChange selected, CancellationToken cancellationToken)
+    /// <summary>Sets the status of one task with its follow-ups, and saves it when it closed or reopened, which the follow-ups of the next task read.</summary>
+    private async Task SetStatusAsync(long taskId, SelectedStatus change, CancellationToken cancellationToken)
     {
-        long[] ids = IdsOf(selected.TaskIds);
-        return changes.ChangeTogetherAsync(async () =>
-        {
-            SelectedTasks tasks = null!;
-            long[] pickedIds = [];
-            await changes.ChangeTasksAsync(ids, async () =>
-            {
-                tasks = await reader.ReadAsync(ids, cancellationToken);
-                pickedIds = (await selected.PickAsync(tasks)).Order().ToArray();
-            }, cancellationToken);
-            foreach (long taskId in pickedIds)
-            {
-                try
-                {
-                    await selected.ChangeAsync(taskId);
-                }
-                catch (RefusedException refused)
-                {
-                    throw new SelectionRefusedException([new BlockingTask(taskId, tasks.Readable[taskId].Name, refused.Reason)]);
-                }
-            }
-        }, cancellationToken);
+        TaskItem task = await reader.FindReadableAsync(taskId, cancellationToken);
+        bool isClosedBefore = task.IsClosed;
+        await statuses.SetByHandAsync(new StatusByHand(task, change.Reviews, change.Status) { IsInSelection = true }, cancellationToken);
+        if (task.IsClosed != isClosedBefore)
+            await changes.SaveSoFarAsync(cancellationToken);
     }
 
-    private Task SetStatusAsync(long taskId, WorkStatus status, CancellationToken cancellationToken) =>
-        changes.ChangeTaskAsync(taskId, async task =>
-            await statuses.SetByHandAsync(new StatusByHand(task, await reviews.FindStateAsync(task, cancellationToken), status) { IsInSelection = true }, cancellationToken), cancellationToken);
+    /// <summary>The status to give a task of a Selection, whose reviews stand as <paramref name="Reviews" /> says.</summary>
+    private readonly record struct SelectedStatus(WorkStatus Status, TaskReviewState Reviews);
 }

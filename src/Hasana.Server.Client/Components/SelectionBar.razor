@@ -1,11 +1,14 @@
 @inherits ActingComponentBase
+@using Hasana.Application.LiveUpdates
 @using Hasana.Application.Selections
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Selecting
 @using Hasana.Server.Client.Shortcuts
 @inject ISelectionService Selections
+@inject ISelection Selection
 @inject IBrowserElements Elements
 @inject IBrowserClipboard Clipboard
 @inject IShortcuts Shortcuts
@@ -18,6 +21,12 @@
     <div class="selection-bar-place">
         <div id="selection-bar" class="selection-bar" role="group" aria-label="@Localizer["Selection"]">
             <RefusalAlert Refusal="Refusal"/>
+            @if (_waiting is { } waiting)
+            {
+                <StatusWarning Id="selection-status-warning" ButtonPrefix="selection-status" Status="waiting.Status" OnConfirm="ConfirmStatusAsync" OnCancel="() => _waiting = null">
+                    @Localizer["SelectionWhileWaiting".PluralKey(waiting.Count), waiting.Count]
+                </StatusWarning>
+            }
             <div class="selection-bar-line">
                 <span class="selection-bar-count" aria-hidden="true">@CountText</span>
                 <ActionButton Id="selection-complete" Class="btn-ghost btn-sm" Text="@Localizer["MarkComplete"]" title="@Localizer["MarkComplete"]" aria-disabled="@BlockedText(SelectionAction.MarkComplete)"
@@ -44,23 +53,8 @@
                     @Item(SelectionAction.SetInProgress, "MarkInProgress", IconName.ChevronRight)
                     @Item(SelectionAction.Follow, "Follow", IconName.Bell)
                     @Item(SelectionAction.StopFollowing, "Unfollow", IconName.BellOff)
-                    @if (_standing is { } standing && standing.BlockingOf(SelectionAction.Delete).Count == 0)
-                    {
-                        <ConfirmButton Id="@DELETE_ID" Class="btn-ghost menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["Delete"]" Title="@Localizer["DeleteTasks".PluralKey(TaskIds.Count), TaskIds.Count]"
-                                       OnConfirm="DeleteAsync">
-                            <Message>
-                                @if (standing.SubtaskCount > 0)
-                                {
-                                    <span id="selection-delete-subtasks">@Localizer["DeleteTasksSubtasks".PluralKey(standing.SubtaskCount), standing.SubtaskCount]</span>@(" ")
-                                }
-                                @Localizer["DeleteTasksIntro", DeletionRetention.DAYS]
-                            </Message>
-                        </ConfirmButton>
-                    }
-                    else
-                    {
-                        <MoreActionsItem Id="@DELETE_ID" MenuId="@MORE_ID" Class="menu-danger" Text="@Localizer["Delete"]" Icon="IconName.Trash" IsBlocked="true" OnClick="() => ActOnAllAsync(SelectionAction.Delete)"/>
-                    }
+                    <MoreActionsItem Id="@DELETE_ID" MenuId="@MORE_ID" Class="menu-danger" Text="@Localizer["Delete"]" Icon="IconName.Trash" IsDisabled="_standing is null"
+                                     IsBlocked="BlockingOf(SelectionAction.Delete).Count > 0" OnClick="() => ActOnAllAsync(SelectionAction.Delete)"/>
                 </MoreActionsMenu>
                 <ActionButton Id="selection-clear" Class="btn-ghost btn-sm selection-bar-clear" Text="@Localizer["ClearSelection"]" title="@Localizer["ClearSelection"]" OnClick="OnClear">
                     <Icon Name="IconName.Close" Class="size-4"/>
@@ -69,6 +63,15 @@
             </div>
         </div>
     </div>
+    <ConfirmDialog Id="@DELETE_DIALOG_ID" Title="@Localizer["DeleteTasks".PluralKey(TaskIds.Count), TaskIds.Count]" ConfirmId="@($"{DELETE_ID}-confirm")" ConfirmText="@Localizer["Delete"]" OnConfirm="DeleteAsync">
+        <Message>
+            @if (_standing is { SubtaskCount: > 0 and int subtasks })
+            {
+                <span id="selection-delete-subtasks">@Localizer["DeleteTasksSubtasks".PluralKey(subtasks), subtasks]</span>@(" ")
+            }
+            @Localizer["DeleteTasksIntro", DeletionRetention.DAYS]
+        </Message>
+    </ConfirmDialog>
 }
 <SelectionBlockers Tasks="_blocking"/>
 
@@ -76,13 +79,21 @@
     private const string TAGS_ID = "selection-tags";
     private const string MORE_ID = "selection-more";
     private const string DELETE_ID = "selection-delete";
+    private const string DELETE_DIALOG_ID = $"{DELETE_ID}-dialog";
 
     private SelectionStanding? _standing;
 
     /// <summary>The tasks <see cref="_standing" /> was read for.</summary>
     private IReadOnlyList<long> _standingIds = [];
 
+    /// <summary>The renames that were saved when <see cref="_standing" /> was read; null when some were not.</summary>
+    private Task? _knownRenames;
+
     private IReadOnlyList<BlockingTask> _blocking = [];
+    private IReadOnlyList<LiveItem> _watched = [];
+
+    /// <summary>The status asked for and how many tasks it would start or complete while they wait on open tasks; null while nothing is asked.</summary>
+    private (WorkStatus Status, int Count)? _waiting;
     private bool _isTagMenuOpen;
     private bool _isMoreOpen;
 
@@ -98,11 +109,16 @@
 
     protected override ReadSource LoadsFor => new(TaskIds);
 
-    /// <summary>Copies the names of the tasks, each a link to its task, and says so.</summary>
+    protected override IEnumerable<LiveItem> Watching => _watched;
+
+    /// <summary>Copies the names of the tasks, each a link to its task, once any rename made here is saved, and says so.</summary>
     public async Task CopyAsync()
     {
-        if (_standing is null)
+        if (_standing is null || _knownRenames != Selection.Renames)
+        {
+            await Selection.Renames;
             await ReloadAsync();
+        }
 
         if (_standing is not { } standing)
             return;
@@ -118,15 +134,24 @@
             return;
 
         _standing = null;
+        _waiting = null;
         ForgetRefusal();
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         IReadOnlyList<long> ids = TaskIds;
+        Task? renames = Selection.Renames.IsCompleted ? Selection.Renames : null;
         _standing = ids.Count == 0 ? null : await Selections.GetStandingAsync(ids, cancellationToken);
         _standingIds = ids;
+        _knownRenames = renames;
+        _watched = _standing?.Links.Select(WatchedOf).Distinct().ToList() ?? [];
+        StateHasChanged();
     }
+
+    /// <summary>The live item that says a task changed: the project whose page shows it, else the task.</summary>
+    private static LiveItem WatchedOf(SelectedTaskLink link) =>
+        link.ProjectId is { } projectId ? new LiveItem(LiveItemKind.Project, projectId) : new LiveItem(LiveItemKind.Task, link.TaskId);
 
     /// <summary>An action in the More menu.</summary>
     private RenderFragment Item(SelectionAction action, string key, IconName icon) =>
@@ -150,19 +175,36 @@
         return isOpen ? ReloadAsync() : Task.CompletedTask;
     }
 
-    private Task ActOnAllAsync(SelectionAction action) => ChangeUnlessBlockedAsync(() => BlockingOf(action), () => SendAsync(action));
-
-    private Task SendAsync(SelectionAction action) => action switch
+    private Task ActOnAllAsync(SelectionAction action) => action switch
     {
-        SelectionAction.MarkComplete => SetStatusAsync(WorkStatus.Done),
-        SelectionAction.SetToDo => SetStatusAsync(WorkStatus.ToDo),
-        SelectionAction.SetInProgress => SetStatusAsync(WorkStatus.InProgress),
-        SelectionAction.Follow => Selections.FollowAsync(TaskIds, CancellationToken.None),
-        SelectionAction.StopFollowing => Selections.StopFollowingAsync(TaskIds, CancellationToken.None),
-        _ => Task.CompletedTask,
+        SelectionAction.MarkComplete => SetStatusUnlessBlockedAsync(action, WorkStatus.Done),
+        SelectionAction.SetToDo => SetStatusUnlessBlockedAsync(action, WorkStatus.ToDo),
+        SelectionAction.SetInProgress => SetStatusUnlessBlockedAsync(action, WorkStatus.InProgress),
+        SelectionAction.Follow => ChangeUnlessBlockedAsync(() => BlockingOf(action), () => Selections.FollowAsync(TaskIds, CancellationToken.None)),
+        SelectionAction.StopFollowing => ChangeUnlessBlockedAsync(() => BlockingOf(action), () => Selections.StopFollowingAsync(TaskIds, CancellationToken.None)),
+        SelectionAction.Delete => RunUnlessBlockedAsync(() => BlockingOf(action), () => Elements.ShowDialogAsync(DELETE_DIALOG_ID)),
+        _ => throw new ArgumentOutOfRangeException(nameof(action)),
     };
 
-    private Task SetStatusAsync(WorkStatus status) => Selections.SetStatusAsync(new SelectionStatusForm { TaskIds = [.. TaskIds], Status = status }, CancellationToken.None);
+    /// <summary>Sets the status of every task, or, when that starts or completes tasks that still wait on open tasks, asks the person first.</summary>
+    private Task SetStatusUnlessBlockedAsync(SelectionAction action, WorkStatus status) => RunUnlessBlockedAsync(() => BlockingOf(action), () =>
+    {
+        if (_standing?.WaitingCountOf(status) is not (> 0 and int count))
+            return SetStatusAsync(status);
+
+        _waiting = (status, count);
+        return Task.CompletedTask;
+    });
+
+    private Task ConfirmStatusAsync()
+    {
+        WorkStatus status = _waiting!.Value.Status;
+        _waiting = null;
+        return SetStatusAsync(status);
+    }
+
+    private Task SetStatusAsync(WorkStatus status) =>
+        ChangeAsync(() => Selections.SetStatusAsync(new SelectionStatusForm { TaskIds = [.. TaskIds], Status = status }, CancellationToken.None));
 
     private Task AddTagAsync(long tagId) => ChangeUnlessBlockedAsync(() => TagOf(tagId)?.BlockingAdd ?? [], () => Selections.AddTagAsync(Tagging(tagId), CancellationToken.None));
 
@@ -172,23 +214,22 @@
 
     private SelectionTagForm Tagging(long tagId) => new() { TaskIds = [.. TaskIds], TagId = tagId };
 
-    private Task DeleteAsync()
-    {
-        _isMoreOpen = false;
-        return ChangeAsync(() => Selections.DeleteAsync(TaskIds, CancellationToken.None));
-    }
+    private Task DeleteAsync() => ChangeAsync(() => Selections.DeleteAsync(TaskIds, CancellationToken.None));
 
-    /// <summary>Runs <paramref name="change" />, or names the tasks that <paramref name="blocking" /> still finds in its way once the standing is read again.</summary>
-    private async Task ChangeUnlessBlockedAsync(Func<IReadOnlyList<BlockingTask>> blocking, Func<Task> change)
+    private Task ChangeUnlessBlockedAsync(Func<IReadOnlyList<BlockingTask>> blocking, Func<Task> change) => RunUnlessBlockedAsync(blocking, () => ChangeAsync(change));
+
+    /// <summary>Runs <paramref name="run" />, or names the tasks that <paramref name="blocking" /> still finds in its way once the standing is read again.</summary>
+    private async Task RunUnlessBlockedAsync(Func<IReadOnlyList<BlockingTask>> blocking, Func<Task> run)
     {
+        _waiting = null;
         await CloseMenusAsync();
-        if (blocking().Count > 0)
+        if (_standing is null || blocking().Count > 0)
             await ReloadAsync();
 
         if (blocking() is { Count: > 0 } tasks)
             await ShowBlockingAsync(tasks);
         else
-            await ChangeAsync(change);
+            await run();
     }
 
     /// <summary>Closes the menu an action was picked from, and gives the focus back to its button.</summary>

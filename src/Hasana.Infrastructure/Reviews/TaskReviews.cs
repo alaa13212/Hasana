@@ -33,22 +33,14 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
     public Task<WorkReview?> FindAsync(long taskId, CancellationToken cancellationToken) =>
         WholeReviews.SingleOrDefaultAsync(review => review.TaskId == taskId, cancellationToken);
 
-    public async Task<TaskReviewState> FindStateAsync(TaskItem task, CancellationToken cancellationToken)
-    {
-        WorkReview? review = await FindAsync(task.Id, cancellationToken);
-        List<DecisionRequest> decisions = await WholeDecisions.Where(decision => decision.TaskId == task.Id).ToListAsync(cancellationToken);
-        return new TaskReviewState(review, decisions, task.Project.ShouldCompleteOnApproval) { Return = await types.ReadReturnAsync(task, cancellationToken) };
-    }
+    public async Task<TaskReviewState> FindStateAsync(TaskItem task, CancellationToken cancellationToken) =>
+        (await FindStatesAsync([task], cancellationToken))[task.Id] with { Return = await types.ReadReturnAsync(task, cancellationToken) };
 
-    public async Task<IReadOnlyDictionary<long, TaskReviewState>> ReadStatesAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken)
-    {
-        long[] ids = tasks.Select(task => task.Id).ToArray();
-        Dictionary<long, WorkReview> reviews = await WholeReviews.AsNoTrackingWithIdentityResolution().Where(review => ids.Contains(review.TaskId))
-            .ToDictionaryAsync(review => review.TaskId, cancellationToken);
-        ILookup<long, DecisionRequest> decisions = (await WholeDecisions.AsNoTrackingWithIdentityResolution().Where(decision => ids.Contains(decision.TaskId))
-            .ToListAsync(cancellationToken)).ToLookup(decision => decision.TaskId);
-        return tasks.ToDictionary(task => task.Id, task => new TaskReviewState(reviews.GetValueOrDefault(task.Id), decisions[task.Id].ToList(), task.Project.ShouldCompleteOnApproval));
-    }
+    public Task<IReadOnlyDictionary<long, TaskReviewState>> FindStatesAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken) =>
+        StatesOfAsync(tasks, new ReviewSource(WholeReviews, WholeDecisions), cancellationToken);
+
+    public Task<IReadOnlyDictionary<long, TaskReviewState>> ReadStatesAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken) =>
+        StatesOfAsync(tasks, new ReviewSource(WholeReviews.AsNoTrackingWithIdentityResolution(), WholeDecisions.AsNoTrackingWithIdentityResolution()), cancellationToken);
 
     public async Task<IReadOnlyList<DecisionRequestView>> ReadDecisionsAsync(TaskItem task, bool canChange, CancellationToken cancellationToken)
     {
@@ -100,6 +92,14 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         return WorkReviewView.From(review, new WorkReviewReadout(rights, deliverables));
     }
 
+    private static async Task<IReadOnlyDictionary<long, TaskReviewState>> StatesOfAsync(IReadOnlyCollection<TaskItem> tasks, ReviewSource source, CancellationToken cancellationToken)
+    {
+        long[] ids = tasks.Select(task => task.Id).ToArray();
+        Dictionary<long, WorkReview> reviews = await source.Reviews.Where(review => ids.Contains(review.TaskId)).ToDictionaryAsync(review => review.TaskId, cancellationToken);
+        ILookup<long, DecisionRequest> decisions = (await source.Decisions.Where(decision => ids.Contains(decision.TaskId)).ToListAsync(cancellationToken)).ToLookup(decision => decision.TaskId);
+        return tasks.ToDictionary(task => task.Id, task => new TaskReviewState(reviews.GetValueOrDefault(task.Id), decisions[task.Id].ToList(), task.Project.ShouldCompleteOnApproval));
+    }
+
     /// <summary>The ids of the projects the caller may read among those of the Recorded decisions that supersede <paramref name="decisions" />.</summary>
     private async Task<HashSet<long>> ReadableSupersedingProjectsAsync(List<DecisionRequest> decisions, CancellationToken cancellationToken)
     {
@@ -118,4 +118,7 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
 
         return (await db.ReadTeamTreeAsync(cancellationToken), await db.ReadStandingAsync(personId, cancellationToken));
     }
+
+    /// <summary>The Work reviews and the Decision requests to read tasks' states from.</summary>
+    private readonly record struct ReviewSource(IQueryable<WorkReview> Reviews, IQueryable<DecisionRequest> Decisions);
 }

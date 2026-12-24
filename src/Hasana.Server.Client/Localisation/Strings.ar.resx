@@ -9237,6 +9237,21 @@
   <data name="DeleteTasksIntro" xml:space="preserve">
     <value>تخرج من كل المشاريع. يستطيع مدير مساحة العمل استعادتها خلال {0} يومًا، ولا يُبلَّغ أحد.</value>
   </data>
+  <data name="SelectionWhileWaitingOne" xml:space="preserve">
+    <value>ما زالت مهمة محددة تنتظر مهام معترضة مفتوحة.</value>
+  </data>
+  <data name="SelectionWhileWaitingTwo" xml:space="preserve">
+    <value>ما زالت مهمتان محددتان تنتظران مهام معترضة مفتوحة.</value>
+  </data>
+  <data name="SelectionWhileWaitingFew" xml:space="preserve">
+    <value>ما زالت {0} مهام محددة تنتظر مهام معترضة مفتوحة.</value>
+  </data>
+  <data name="SelectionWhileWaitingMany" xml:space="preserve">
+    <value>ما زالت {0} مهمة محددة تنتظر مهام معترضة مفتوحة.</value>
+  </data>
+  <data name="SelectionWhileWaitingOther" xml:space="preserve">
+    <value>ما زالت {0} مهمة محددة تنتظر مهام معترضة مفتوحة.</value>
+  </data>
   <data name="SelectionBlocked" xml:space="preserve">
     <value>بعض المهام يمنع ذلك</value>
   </data>

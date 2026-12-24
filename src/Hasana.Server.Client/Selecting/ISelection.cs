@@ -11,6 +11,12 @@ public interface ISelection
     /// <summary>The ids of the selected tasks, each once, in the order they stand on the page.</summary>
     IReadOnlyList<long> TaskIds { get; }
 
+    /// <summary>The renames of tasks made on this screen so far: another task after each new one, completed once all are saved or refused.</summary>
+    Task Renames { get; }
+
+    /// <summary>Runs <paramref name="save" />, which gives a task a new name, as one of <see cref="Renames" />.</summary>
+    Task RenameAsync(Func<Task> save);
+
     /// <summary>Takes <paramref name="rows" /> as those that can be seen on <paramref name="page" />: tasks without a row leave the Selection, and another page ends it.</summary>
     void Show(object page, IReadOnlyList<ShortcutTarget> rows);
 

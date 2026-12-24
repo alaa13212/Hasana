@@ -21,6 +21,22 @@ internal sealed class SelectionState(IShortcuts shortcuts, IStringLocalizer<Stri
 
     public IReadOnlyList<long> TaskIds { get; private set; } = [];
 
+    public Task Renames { get; private set; } = Task.CompletedTask;
+
+    public async Task RenameAsync(Func<Task> save)
+    {
+        TaskCompletionSource saved = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Renames = Task.WhenAll(Renames, saved.Task);
+        try
+        {
+            await save();
+        }
+        finally
+        {
+            saved.SetResult();
+        }
+    }
+
     public void Show(object page, IReadOnlyList<ShortcutTarget> rows)
     {
         if (_page != page)
