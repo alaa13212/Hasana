@@ -48,6 +48,7 @@ public sealed class PostgresContainer : IAsyncLifetime
         """;
 
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:16")
+        .WithCreateParameterModifier(TestContainers.RunInit)
         .WithCommand(
             "-c", $"max_connections={MAX_CONNECTIONS}",
             "-c", "fsync=off",
@@ -59,7 +60,7 @@ public sealed class PostgresContainer : IAsyncLifetime
             "-c", "shared_buffers=256MB")
         .Build();
 
-    private readonly RedisContainer _redis = new RedisBuilder("redis:7").Build();
+    private readonly RedisContainer _redis = new RedisBuilder("redis:7").WithCreateParameterModifier(TestContainers.RunInit).Build();
     private readonly SemaphoreSlim _templateLock = new(1, 1);
     private readonly ConcurrentDictionary<IsolatedServer, ConcurrentBag<IsolatedSlot>> _isolatedServers = new();
     private readonly ConcurrentBag<string> _isolatedDatabases = new();

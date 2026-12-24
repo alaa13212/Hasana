@@ -51,6 +51,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     public static readonly DateTimeOffset START = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
 
     private readonly ConcurrentDictionary<CookieContainer, IServiceScope> _clients = new();
+    private readonly Lock _clientsLock = new();
     private FakeTimeProvider _clock = new(START);
     private FakeSignInProvider? _provider;
 
@@ -166,6 +167,21 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     {
         foreach (BackgroundService worker in Services.GetServices<BackgroundService>())
             await worker.StopAsync(CancellationToken.None);
+    }
+
+    /// <summary>An HTTP client that follows redirects and keeps cookies. Tests on several threads may ask for one at once.</summary>
+    /// <remarks>The base class adds each client to a plain list and disposes them all at the end; adding at once can leave an empty entry there.</remarks>
+    public new HttpClient CreateClient()
+    {
+        lock (_clientsLock)
+            return base.CreateClient();
+    }
+
+    /// <summary>An HTTP client that sends its requests through <paramref name="handlers" />. Tests on several threads may ask for one at once.</summary>
+    public new HttpClient CreateDefaultClient(params DelegatingHandler[] handlers)
+    {
+        lock (_clientsLock)
+            return base.CreateDefaultClient(handlers);
     }
 
     public override async ValueTask DisposeAsync()
