@@ -3,6 +3,8 @@ namespace Hasana.Domain.Extensions;
 /// <summary>Helpers for sequences and counts.</summary>
 public static class EnumerableExtensions
 {
+    private const double MIDDLE = 0.5;
+
     /// <summary>The items in order, less each one whose key is that of the item kept just before it.</summary>
     public static List<T> WithoutRepeats<T, TKey>(this IEnumerable<T> items, Func<T, TKey> keyOf)
     {
@@ -24,9 +26,18 @@ public static class EnumerableExtensions
     }
 
     /// <summary>The middle of the values, between the two middle ones when their number is even; null for none.</summary>
-    public static double? Median(this IEnumerable<double> values)
+    public static double? Median(this IEnumerable<double> values) => values.Quantile(MIDDLE);
+
+    /// <summary>The value the share <paramref name="share" /> of the values lie at or below, between the two nearest ones when it falls between them; null for none.</summary>
+    public static double? Quantile(this IEnumerable<double> values, double share)
     {
         double[] ordered = values.Order().ToArray();
-        return ordered.Length == 0 ? null : (ordered[(ordered.Length - 1) / 2] + ordered[ordered.Length / 2]) / 2;
+        if (ordered.Length == 0)
+            return null;
+
+        double place = (ordered.Length - 1) * share;
+        double below = ordered[(int)Math.Floor(place)];
+        double above = ordered[(int)Math.Ceiling(place)];
+        return below + (above - below) * (place - Math.Floor(place));
     }
 }

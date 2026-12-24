@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224054025_AddProjectRules";
+    public override string LastMigrationId => "20261224054148_AddReportHistory";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -153,6 +153,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("ActorKind")
                     .HasColumnType("integer")
                     .HasColumnName("actor_kind");
+
+                b.Property<long?>("AssigneeId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("assignee_id");
+
+                b.Property<long?>("AssigneeTeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("assignee_team_id");
 
                 b.Property<DateTimeOffset>("At")
                     .HasColumnType("timestamp with time zone")
@@ -4667,6 +4675,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(30)")
                     .HasColumnName("ending");
 
+                b.Property<long?>("FirstAskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("first_ask_id");
+
                 b.Property<bool>("IsFromImport")
                     .HasColumnType("boolean")
                     .HasColumnName("is_from_import");
@@ -4696,6 +4708,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("DecisionRoundId")
                     .HasDatabaseName("ix_round_asks_decision_round_id");
+
+                b.HasIndex("FirstAskId")
+                    .HasDatabaseName("ix_round_asks_first_ask_id");
 
                 b.HasIndex("ReviewRoundId")
                     .HasDatabaseName("ix_round_asks_review_round_id");
@@ -8488,6 +8503,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.SetNull)
                     .HasConstraintName("fk_round_asks_decision_rounds_decision_round_id");
 
+                b.HasOne("Hasana.Domain.Reviews.RoundAsk", "FirstAsk")
+                    .WithMany()
+                    .HasForeignKey("FirstAskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_round_asks_round_asks_first_ask_id");
+
                 b.HasOne("Hasana.Domain.People.Person", "Person")
                     .WithMany()
                     .HasForeignKey("PersonId")
@@ -8514,6 +8535,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_round_asks_teams_team_id");
 
                 b.Navigation("DecisionRound");
+
+                b.Navigation("FirstAsk");
 
                 b.Navigation("Person");
 

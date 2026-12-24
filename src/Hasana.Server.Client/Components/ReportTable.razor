@@ -1,0 +1,36 @@
+<table class="report-table" aria-label="@Label">
+    <thead>
+        <tr>
+            @foreach (string heading in Headings)
+            {
+                <th @key="heading" scope="col">@heading</th>
+            }
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (IReadOnlyList<string> row in Rows)
+        {
+            <tr @key="row[0]">
+                <th scope="row">@row[0]</th>
+                @foreach (string cell in row.Skip(1))
+                {
+                    <td>@cell</td>
+                }
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    /// <summary>What the table shows, for screen readers.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The columns' headings.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> Headings { get; set; } = [];
+
+    /// <summary>The rows, one cell for each heading, the first naming the row.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<IReadOnlyList<string>> Rows { get; set; } = [];
+}

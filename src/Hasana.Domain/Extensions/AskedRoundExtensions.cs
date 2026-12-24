@@ -8,6 +8,20 @@ public static class AskedRoundExtensions
     /// <summary>Ends the open ask of <paramref name="askee" />, if any.</summary>
     public static void EndAsk(this IAskedRound round, Askee askee, AskEnd end) => round.OpenAsks().FirstOrDefault(ask => ask.Askee == askee)?.End(end);
 
+    /// <summary>
+    ///     Ends the open ask that <paramref name="passing" /> hands on, if any, and asks whoever it reaches in its place, unless no answer is waited for from
+    ///     them or they have an ask of their own in the round that opens again.
+    /// </summary>
+    public static void PassAsk(this IAskedRound round, AskPassing passing)
+    {
+        if (round.OpenAsks().FirstOrDefault(ask => ask.Askee == passing.From) is not { } passed)
+            return;
+
+        passed.End(new AskEnd(passing.Ending, passing.Moment.At));
+        if (passing.IsAwaited && round.AskToOpen(passing.To) is null)
+            round.Asks.Add(passed.PassTo(passing.To, passing.Moment));
+    }
+
     /// <summary>Ends every open ask as <paramref name="end" /> says.</summary>
     public static void EndAsks(this IAskedRound round, AskEnd end)
     {
@@ -37,7 +51,7 @@ public static class AskedRoundExtensions
 
         foreach (Askee askee in standing.Waited)
         {
-            RoundAsk? ask = round.Asks.FirstOrDefault(asked => asked.Askee == askee && asked.Ending is null or AskEnding.Cancelled);
+            RoundAsk? ask = round.AskToOpen(askee);
             if (ask is null)
             {
                 ask = RoundAsk.Of(askee, standing.Moment);
@@ -53,6 +67,10 @@ public static class AskedRoundExtensions
         foreach (RoundAsk ask in round.Asks)
             ask.NoteWaitedOn();
     }
+
+    /// <summary>The ask of <paramref name="askee" /> that is open or opens again when they are waited for; null when they are asked anew.</summary>
+    private static RoundAsk? AskToOpen(this IAskedRound round, Askee askee) =>
+        round.Asks.FirstOrDefault(asked => asked.Askee == askee && asked.Ending is null or AskEnding.Cancelled);
 
     private static List<RoundAsk> OpenAsks(this IAskedRound round) => round.Asks.Where(ask => ask.EndedAt is null).ToList();
 }

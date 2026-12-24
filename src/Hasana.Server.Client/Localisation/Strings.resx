@@ -7521,6 +7521,72 @@
   <data name="ReportDownFromBefore" xml:space="preserve">
     <value>Down from {0} before</value>
   </data>
+  <data name="ViewReport" xml:space="preserve">
+    <value>Report</value>
+  </data>
+  <data name="ReportTypicalCycle" xml:space="preserve">
+    <value>Typical cycle time</value>
+  </data>
+  <data name="ReportOneInTen" xml:space="preserve">
+    <value>One in ten took more than {0}</value>
+  </data>
+  <data name="ReportLongest" xml:space="preserve">
+    <value>The longest took {0}</value>
+  </data>
+  <data name="ReportWaitingForReviews" xml:space="preserve">
+    <value>Waiting for reviews</value>
+  </data>
+  <data name="ReportWorkingTime" xml:space="preserve">
+    <value>Working time</value>
+  </data>
+  <data name="ReportReviewWait" xml:space="preserve">
+    <value>Review wait</value>
+  </data>
+  <data name="ReportLateReviews" xml:space="preserve">
+    <value>Late reviews</value>
+  </data>
+  <data name="ReportIntakeWait" xml:space="preserve">
+    <value>Typical wait in Intake</value>
+  </data>
+  <data name="ReportIntakeWaitHint" xml:space="preserve">
+    <value>Not part of cycle time</value>
+  </data>
+  <data name="ReportNothingCompleted" xml:space="preserve">
+    <value>No completed task counts in this period. A longer period may show some.</value>
+  </data>
+  <data name="ReportLeftOut" xml:space="preserve">
+    <value>Completed tasks left out: {0}. Hasana does not know when they started: they were never assigned, or came from Asana already assigned.</value>
+  </data>
+  <data name="ReportCycleChartDays" xml:space="preserve">
+    <value>Cycle time, in days</value>
+  </data>
+  <data name="ReportCycleChartHours" xml:space="preserve">
+    <value>Cycle time, in hours</value>
+  </data>
+  <data name="ReportReviewsChart" xml:space="preserve">
+    <value>Reviews asked</value>
+  </data>
+  <data name="ReportOnTime" xml:space="preserve">
+    <value>On time or not due yet</value>
+  </data>
+  <data name="ReportFewTasks" xml:space="preserve">
+    <value>Fewer than {0} tasks</value>
+  </data>
+  <data name="ReportCompleted" xml:space="preserve">
+    <value>Completed tasks</value>
+  </data>
+  <data name="ReportTypical" xml:space="preserve">
+    <value>Typical</value>
+  </data>
+  <data name="ReportOneInTenOver" xml:space="preserve">
+    <value>One in ten over</value>
+  </data>
+  <data name="ReportFact" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="ReportShowTable" xml:space="preserve">
+    <value>Show as a table</value>
+  </data>
   <data name="DurationUnderHour" xml:space="preserve">
     <value>Less than 1 h</value>
   </data>
