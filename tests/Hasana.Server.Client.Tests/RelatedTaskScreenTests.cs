@@ -1,4 +1,3 @@
-using System.Globalization;
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Filtering;
@@ -22,7 +21,7 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
 
     private static readonly RelatedTasksView RELATED = new(
     [
-        new RelatedTaskView(107, 7, "Rig the cape", WorkStatus.InProgress, DueDate: DUE, CanRemove: true),
+        new RelatedTaskView(107, 7, "Rig the cape", WorkStatus.InProgress, DueDate: DUE, CanRemove: true, StartDate: DUE.AddDays(-3), IsLate: true),
         new RelatedTaskView(108, 8, "Colour the mask", WorkStatus.ToDo, CanRemove: true),
         new RelatedTaskView(109, 9, "Draw the boots", WorkStatus.Done, CanRemove: true),
         new RelatedTaskView(110, null, null, CanRemove: true),
@@ -50,7 +49,8 @@ public sealed class RelatedTaskScreenTests : LocalisedContextBase
         IReadOnlyList<string> rows = pane.FindAll("#related-tasks .list-row").Select(row => row.TextContent).ToList();
         Assert.Equal(4, rows.Count);
         Assert.Contains("Rig the cape", rows[0]);
-        Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), rows[0]);
+        Assert.Contains($"{DUE.AddDays(-3).Day} – {Written(DUE)}", rows[0]);
+        Assert.Equal(Written(DUE), pane.Find("#related-tasks .related-dates .text-error").TextContent);
         Assert.Contains("Colour the mask", rows[1]);
         Assert.Contains("Draw the boots", rows[2]);
         Assert.Contains(privateTask, rows[3]);

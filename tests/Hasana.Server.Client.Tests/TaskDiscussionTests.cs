@@ -57,7 +57,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
         Assert.Equal("<p>Looks <strong>good</strong></p>", first.QuerySelector(".rich-text")!.InnerHtml);
         IElement time = first.QuerySelector("time")!;
         Assert.Equal("3 hours ago", time.TextContent);
-        Assert.Equal("8 Dec 2026 12:00 PM", PlainSpaces(time.GetAttribute("title")));
+        Assert.Equal("8 Dec 12:00 PM", PlainSpaces(time.GetAttribute("title")));
         Assert.Equal("2026-12-08T09:00:00.0000000+00:00", time.GetAttribute("datetime"));
     }
 
@@ -315,7 +315,7 @@ public sealed class TaskDiscussionTests : LocalisedContextBase
 
         IElement oldest = list.FindAll("#task-feed li.feed-change time")[0];
         Assert.Equal("3 hours ago", oldest.TextContent);
-        Assert.Equal("8 Dec 2026 12:00 PM", PlainSpaces(oldest.GetAttribute("title")));
+        Assert.Equal("8 Dec 12:00 PM", PlainSpaces(oldest.GetAttribute("title")));
     }
 
     [Fact]

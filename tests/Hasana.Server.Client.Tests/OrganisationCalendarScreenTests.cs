@@ -49,16 +49,16 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Today", "Yesterday")]
-    [InlineData("ar", "اليوم", "أمس")]
-    public void The_Decisions_tab_names_days_by_the_organisations_today(string code, string today, string yesterday)
+    [InlineData("en", "9 Dec", "8 Dec")]
+    [InlineData("ar", "9 ديسمبر", "8 ديسمبر")]
+    public void The_Decisions_tab_writes_days_as_read_on_the_organisations_today(string code, string today, string yesterday)
     {
         UseLanguage(code);
         AnswerDecisions();
 
         IRenderedComponent<ProjectPage> page = ShowProject($"?{ProjectLink.VIEW_QUERY}={ProjectLink.DECISIONS_VIEW}");
 
-        Assert.Equal([today, yesterday], page.FindAll(".decision-table [title].item-cell").Select(cell => cell.TextContent));
+        Assert.Equal([today, yesterday], page.FindAll(".decision-table .item-cell.whitespace-nowrap").Select(cell => cell.TextContent));
     }
 
     [Theory]
@@ -98,7 +98,7 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
         page.Find("#project-dates-toggle").Click();
         page.Find("#filter-menu").Click();
 
-        Assert.Contains("Today", page.Find(TASK_DUE_ID).TextContent);
+        Assert.Contains("9 Dec", page.Find(TASK_DUE_ID).TextContent);
         Assert.NotEmpty(page.FindAll("#project-start-date"));
         Assert.Equal(1, CalendarReads);
     }
@@ -127,7 +127,7 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
         AnswerSettings(RIYADH with { TimeZone = "Pacific/Honolulu" });
 
         IRenderedComponent<ProjectPage> page = ShowProject($"?{ProjectLink.VIEW_QUERY}={ProjectLink.DECISIONS_VIEW}");
-        Assert.Equal(["Today", "Yesterday"], page.FindAll(".decision-table [title].item-cell").Select(cell => cell.TextContent));
+        Assert.Equal(["9 Dec", "8 Dec"], page.FindAll(".decision-table .item-cell.whitespace-nowrap").Select(cell => cell.TextContent));
 
         AnswerInbox();
         Services.GetRequiredService<NavigationManager>().NavigateTo(InboxPage.ROUTE);
@@ -145,7 +145,7 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
         Assert.Empty(pane.FindAll(TASK_DUE_ID));
         settings.SetResult(RIYADH);
 
-        pane.WaitForAssertion(() => Assert.Contains("Today", pane.Find(TASK_DUE_ID).TextContent));
+        pane.WaitForAssertion(() => Assert.Contains("9 Dec", pane.Find(TASK_DUE_ID).TextContent));
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll(".decision-table"));
         settings.SetResult(RIYADH);
 
-        page.WaitForAssertion(() => Assert.Equal(["Today", "Yesterday"], page.FindAll(".decision-table [title].item-cell").Select(cell => cell.TextContent)));
+        page.WaitForAssertion(() => Assert.Equal(["9 Dec", "8 Dec"], page.FindAll(".decision-table .item-cell.whitespace-nowrap").Select(cell => cell.TextContent)));
     }
 
     [Fact]
@@ -178,8 +178,8 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
         Assert.Empty(team.FindComponents<ProjectWhen>());
         settings.SetResult(RIYADH);
 
-        search.WaitForAssertion(() => Assert.Contains("Today", search.FindComponent<ProjectWhen>().Markup));
-        team.WaitForAssertion(() => Assert.Contains("Today", team.FindComponent<ProjectWhen>().Markup));
+        search.WaitForAssertion(() => Assert.Contains("9 Dec", search.FindComponent<ProjectWhen>().Markup));
+        team.WaitForAssertion(() => Assert.Contains("9 Dec", team.FindComponent<ProjectWhen>().Markup));
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public sealed class OrganisationCalendarScreenTests : LocalisedContextBase
 
         IRenderedComponent<ProjectPage> page = ShowProject($"?{ProjectLink.VIEW_QUERY}={ProjectLink.DECISIONS_VIEW}");
 
-        Assert.Equal([TODAY, TODAY.AddDays(-1)], page.FindAll(".decision-table [title].item-cell").Select(cell => DateOnly.Parse(cell.TextContent, CultureInfo.CurrentCulture)));
+        Assert.Equal([TODAY, TODAY.AddDays(-1)], page.FindAll(".decision-table .item-cell.whitespace-nowrap").Select(cell => DateOnly.Parse(cell.TextContent, CultureInfo.CurrentCulture)));
     }
 
     [Fact]

@@ -7,6 +7,8 @@
 @using Hasana.Domain.Import
 @using System.Globalization
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Formatting
+@inject IFormatter Formatter
 @inject IAsanaImportService Import
 @inject IStringLocalizer<Strings> Localizer
 
@@ -29,7 +31,7 @@
             <PageSection Id="asana-token" Heading="@Localizer["AsanaToken"]" Hint="@(_view.IsClosed ? null : Localizer["AsanaTokenHint"].Value)">
                 @if (_view.Token is { } token)
                 {
-                    <p id="asana-token-saved">@Localizer.WithUserText("AsanaTokenSaved", new LeftToRightText(token.Ending), token.SavedByName, token.SavedAt.LocalDateTime)</p>
+                    <p id="asana-token-saved">@Localizer.WithUserText("AsanaTokenSaved", new LeftToRightText(token.Ending), token.SavedByName, Formatter.BrowserTime(token.SavedAt))</p>
                 }
                 @if (_view.IsClosed)
                 {

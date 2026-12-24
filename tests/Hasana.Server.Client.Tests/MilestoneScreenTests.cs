@@ -1,4 +1,3 @@
-using System.Globalization;
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.MyWork;
@@ -96,7 +95,7 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
         Assert.Equal(milestone, pane.Find("#task-milestone").TextContent.Trim());
         Assert.Contains("text-error", pane.Find("#task-milestone").ClassList);
         Assert.Contains(date, pane.Markup);
-        Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), pane.Find("button#task-due-date [title]").GetAttribute("title"));
+        Assert.Equal(Written(DUE), pane.Find("button#task-due-date .text-error").TextContent);
         Assert.Empty(pane.FindAll(".push-count"));
         AssertFitsAPhone(pane);
     }
@@ -190,7 +189,7 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
         Assert.Contains(marked, Sentence(new ActivityView(MONA.AsActor(), default, ActivityKind.MilestoneMarked, null, null, null)).Markup);
         IRenderedComponent<ActivitySentence> change = Sentence(new ActivityView(MONA.AsActor(), default, ActivityKind.MilestoneDateChanged, "2026-12-20", "2026-12-25", null));
         Assert.Contains(moved, change.Markup);
-        Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), change.Markup);
+        Assert.Contains(Written(DUE), change.Markup);
     }
 
     [Theory]
@@ -213,7 +212,7 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
         Assert.Equal(
         [
             $"Mona Al-Saud {string.Format(reached, "Ship the beta")}",
-            $"Mona Al-Saud {string.Format(moved, "Ship the beta", DUE.AddDays(-5).ToString("d", CultureInfo.CurrentCulture), DUE.ToString("d", CultureInfo.CurrentCulture))}",
+            $"Mona Al-Saud {string.Format(moved, "Ship the beta", Written(DUE.AddDays(-5)), Written(DUE))}",
         ], lines);
     }
 
@@ -229,7 +228,7 @@ public sealed class MilestoneScreenTests : LocalisedContextBase
         IRenderedComponent<Home> home = Render<Home>();
 
         Assert.Contains(passed, home.Find("#today-task-11").TextContent);
-        Assert.NotEmpty(home.FindAll("#today-task-11 .due-when.text-error"));
+        Assert.NotEmpty(home.FindAll("#today-task-11 .due-when .text-error"));
         AssertFitsAPhone(home);
     }
 

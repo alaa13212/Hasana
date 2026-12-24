@@ -1,5 +1,6 @@
 @using Hasana.Application.Activity
 @using Hasana.Domain.Activity
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
@@ -8,6 +9,10 @@
 <UserText Text="@Entry.Actor.Name"/> @Change
 
 @code {
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
     /// <summary>The change the sentence tells, with who made it.</summary>
     [Parameter, EditorRequired]
     public ActivityView Entry { get; set; } = null!;
@@ -93,19 +98,19 @@
         ActivityKind.MilestoneMarked => Words(Localizer["ActivityMilestoneMarked"]),
         ActivityKind.MilestoneUnmarked => Words(Localizer["ActivityMilestoneUnmarked"]),
         ActivityKind.MilestoneDateChanged => DateChange("MilestoneDate"),
-        ActivityKind.DueDateExtended => Words(Localizer["ActivityDueDateExtended", Entry.From!.ParseIsoDate().ToShortDate(), Entry.To!.ParseIsoDate().ToShortDate()]),
+        ActivityKind.DueDateExtended => Localizer.WithUserText("ActivityDueDateExtended", Day(Entry.From), Day(Entry.To)),
         _ => throw new ArgumentOutOfRangeException(nameof(Entry), Entry.Kind, "No words write this change."),
     };
 
     private RenderFragment DateChange(string prefix)
     {
         if (Entry.From is null)
-            return Words(Localizer[$"Activity{prefix}Set", Entry.To!.ParseIsoDate().ToShortDate()]);
+            return Localizer.WithUserText($"Activity{prefix}Set", Day(Entry.To));
 
         if (Entry.To is null)
-            return Words(Localizer[$"Activity{prefix}Cleared", Entry.From.ParseIsoDate().ToShortDate()]);
+            return Localizer.WithUserText($"Activity{prefix}Cleared", Day(Entry.From));
 
-        return Words(Localizer[$"Activity{prefix}Changed", Entry.From.ParseIsoDate().ToShortDate(), Entry.To.ParseIsoDate().ToShortDate()]);
+        return Localizer.WithUserText($"Activity{prefix}Changed", Day(Entry.From), Day(Entry.To));
     }
 
     /// <summary>A dependency change: the sentence naming the other task, "Private task" when the reader may not read it, and the dependency's type after it.</summary>
@@ -119,8 +124,8 @@
     /// <summary>A shift: the dates it moved between and the blocking task behind it, linked, or Private task when the reader may not read it.</summary>
     private RenderFragment Shift(string key) =>
         Entry.Reason is { } name && Entry.ReasonTaskId is { } taskId
-            ? Localizer.WithUserText(key, new LeftToRightText(Entry.From!.ParseIsoDate().ToShortDate()), new LeftToRightText(Entry.To!.ParseIsoDate().ToShortDate()), new LinkedText(name, Home.PathOf(taskId)))
-            : Words(Localizer[key, Entry.From!.ParseIsoDate().ToShortDate(), Entry.To!.ParseIsoDate().ToShortDate(), Localizer["PrivateTask"]]);
+            ? Localizer.WithUserText(key, Day(Entry.From), Day(Entry.To), new LinkedText(name, Home.PathOf(taskId)))
+            : Localizer.WithUserText(key, Day(Entry.From), Day(Entry.To), Localizer["PrivateTask"].Value);
 
     private RenderFragment DueDateChangeSentence() => builder =>
     {
@@ -133,6 +138,9 @@
             builder.CloseComponent();
         }
     };
+
+    /// <summary>The day <paramref name="isoDate" />, one a change of a date always has, as read today.</summary>
+    private string Day(string? isoDate) => Localizer.ShortDate(isoDate!.ParseIsoDate(), Calendar);
 
     private static RenderFragment Words(string words) => builder => builder.AddContent(0, words);
 }

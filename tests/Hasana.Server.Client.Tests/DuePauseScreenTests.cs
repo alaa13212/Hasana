@@ -1,4 +1,3 @@
-using System.Globalization;
 using Bunit;
 using Hasana.Application.Decisions;
 using Hasana.Application.Projects;
@@ -76,7 +75,7 @@ public sealed class DuePauseScreenTests : LocalisedContextBase
 
         AngleSharp.Dom.IElement date = page.Find("#task-1 .task-cell-due [title]");
         Assert.StartsWith(paused, date.GetAttribute("title"), StringComparison.Ordinal);
-        Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), date.GetAttribute("title"));
+        Assert.Contains(Written(DUE), date.GetAttribute("title"));
         Assert.Contains("text-muted", date.GetAttribute("class"));
         Assert.DoesNotContain("text-error", date.GetAttribute("class"));
         Assert.NotNull(date.QuerySelector("svg"));
@@ -180,8 +179,8 @@ public sealed class DuePauseScreenTests : LocalisedContextBase
 
         string feed = pane.Find("#task-feed").TextContent;
         Assert.Contains(due, feed);
-        Assert.Contains(DUE.AddDays(-7).ToString("d", CultureInfo.CurrentCulture), feed);
-        Assert.Contains(DUE.ToString("d", CultureInfo.CurrentCulture), feed);
+        Assert.Contains(Written(DUE.AddDays(-7)), feed);
+        Assert.Contains(Written(DUE), feed);
     }
 
     [Fact]

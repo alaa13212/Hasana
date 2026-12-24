@@ -1,5 +1,6 @@
 @using System.Globalization
 @using Hasana.Application.Projects
+@using Hasana.Domain.Calendar
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -71,14 +72,14 @@
     /// <summary>Whether the window is a number of days that is not one of the presets.</summary>
     private bool IsCustom => Detail.Since is null && (_isCustomPicked || !WINDOWS.Contains(Detail.WindowDays));
 
-    /// <summary>Which tasks <paramref name="detail" /> shows by their completion, in words.</summary>
-    public static LocalizedString SummaryOf(ProjectDetail detail, IStringLocalizer<Strings> localizer)
+    /// <summary>Which tasks <paramref name="detail" /> shows by their completion, in words as read today by <paramref name="calendar" />.</summary>
+    public static LocalizedString SummaryOf(ProjectDetail detail, IStringLocalizer<Strings> localizer, WorkingCalendar? calendar)
     {
         if (!IsWindowedBy(detail))
             return localizer[EnumStringExtensions.KeyOf(detail.Filter)];
 
         LocalizedString window = detail.Since is { } since
-            ? localizer["FilterSince", since.ToString("d MMM yyyy", CultureInfo.CurrentCulture)]
+            ? localizer["FilterSince", localizer.ShortDate(since, calendar)]
             : localizer["FilterLastDays", detail.WindowDays];
         return localizer["FilterSummary", localizer.Name(detail.Filter), window];
     }

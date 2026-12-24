@@ -26,7 +26,7 @@
                     <div class="text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                         <DecisionTag IsRecorded="true"/>
                         <UserTextList Texts="recorded.Deciders.Select(person => person.Name)"/>
-                        <span title="@recorded.DecidedOn.ToShortDate()">@Localizer.ShortDate(recorded.DecidedOn, Calendar)</span>
+                        <span>@Localizer.ShortDate(recorded.DecidedOn, Calendar)</span>
                     </div>
                 }
             </div>
