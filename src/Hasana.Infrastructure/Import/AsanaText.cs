@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
 
 namespace Hasana.Infrastructure.Import;
@@ -17,7 +18,7 @@ internal static partial class AsanaText
             return string.Empty;
 
         string[] paragraphs = Paragraphs().Split(text.Replace("\r\n", "\n").Trim());
-        return string.Join("\n\n", paragraphs.Select(paragraph => WithBreaks(paragraph.Split('\n'))));
+        return string.Join("\n\n", paragraphs.Select(paragraph => WithBreaks(paragraph.Split('\n')))).ToStoredMarkdown();
     }
 
     [GeneratedRegex("\n{2,}")]
@@ -46,10 +47,13 @@ internal static partial class AsanaText
     private static bool IsItem(string line, bool isInList) =>
         ListItem().Match(line) is { Success: true } item && (isInList || !item.Groups["number"].Success || int.Parse(item.Groups["number"].Value, CultureInfo.InvariantCulture) == 1);
 
-    /// <summary><paramref name="line" /> with its special characters escaped, and without the box of a checklist item, whose words stay words.</summary>
+    /// <summary><paramref name="line" /> with its special characters escaped, and without the box of a checklist item, whose words stay words; an item of only a box keeps it.</summary>
     private static string ToMarkdownLine(string line)
     {
         int start = ListItem().Match(line) is { Success: true } item ? item.Length - 1 : line.Length;
+        if (ChecklistMarks.IsOnlyBoxes(line[start..]))
+            return Escape(line[..start]) + line[start..];
+
         int boxes = ChecklistMarks.LengthIn(line[start..]);
         string words = line[(start + boxes)..];
         if (boxes == 0 || ChecklistMarks.EscapeIndexIn(words) is not { } index || SPECIAL.Contains(words[index]))

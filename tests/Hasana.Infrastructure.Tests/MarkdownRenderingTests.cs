@@ -54,12 +54,30 @@ public sealed class MarkdownRenderingTests
         Assert.Equal($"<ul dir=\"ltr\">\n{expected}\n</ul>\n", Render(typed.ToStoredMarkdown()));
 
     [Theory]
+    [InlineData("- [ ]", "- ", "<ul><li></li></ul>")]
+    [InlineData("- [ ] [x]", "- ", "<ul><li></li></ul>")]
+    [InlineData("- one\n- [ ]\n- [x] two", "- one\n- \n- two", "<ul><li>one</li><li></li><li>two</li></ul>")]
+    [InlineData("1. one\n2. [ ]", "1. one\n2. ", "<ol><li>one</li><li></li></ol>")]
+    [InlineData("Left:\n- [ ]", "Left:\n\n- ", "<p>Left:</p><ul><li></li></ul>")]
+    [InlineData("Left:\n\n- [ ]", "Left:\n\n- ", "<p>Left:</p><ul><li></li></ul>")]
+    [InlineData("Left:\n1. [ ]", "Left:\n\n1. ", "<p>Left:</p><ol><li></li></ol>")]
+    [InlineData("> Left:\n> - [ ]", "> Left:\n> \n> - ", "<blockquote><p>Left:</p><ul><li></li></ul></blockquote>")]
+    [InlineData("> Left:\n- [ ]", "> Left:\n\n- ", "<blockquote><p>Left:</p></blockquote><ul><li></li></ul>")]
+    [InlineData("- one\n  - [ ]", "- one\n  \n  - ", "<ul><li><p>one</p><ul><li></li></ul></li></ul>")]
+    [InlineData("- [ ]\n  - [x] child", "- \n  - child", "<ul><li><ul><li>child</li></ul></li></ul>")]
+    [InlineData("- [ ]\n\n  - [x] child", "- \n  - child", "<ul><li><ul><li>child</li></ul></li></ul>")]
+    public void A_checklist_item_of_only_a_box_is_an_empty_bullet(string typed, string stored, string expected)
+    {
+        Assert.Equal(stored, typed.ToStoredMarkdown());
+        Assert.Equal(stored, stored.ToStoredMarkdown());
+        Assert.Equal(expected, Render(stored).Replace("\n", string.Empty).Replace(" dir=\"ltr\"", string.Empty).Replace(" dir=\"auto\"", string.Empty));
+    }
+
+    [Theory]
     [InlineData("- [x](https://example.com)")]
     [InlineData("- the list[x] and [ ] here")]
     [InlineData("- [y] no tick")]
     [InlineData("- \\[ ] escaped")]
-    [InlineData("- [ ]")]
-    [InlineData("Left:\n- [ ]")]
     [InlineData("[ ] no list")]
     [InlineData("```\n- [ ] code\n```")]
     [InlineData("-     - [ ] code")]

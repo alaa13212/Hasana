@@ -196,6 +196,12 @@ internal static class MarkdownExtensions
                 continue;
 
             string text = markdown.Substring(span.Start, span.Length);
+            if (ChecklistMarks.IsOnlyBoxes(text))
+            {
+                found.AddRange(item.EmptyBullet(markdown));
+                continue;
+            }
+
             int length = ChecklistMarks.LengthIn(text);
             if (length == 0)
                 continue;
@@ -210,6 +216,32 @@ internal static class MarkdownExtensions
 
         return found;
     }
+
+    /// <summary>
+    ///     What leaves <paramref name="item" />, whose text is only boxes, an empty bullet: a blank line before it when it starts a list right under
+    ///     other text, which Markdown would otherwise read it into, and none between it and what else it holds, which would otherwise leave it.
+    /// </summary>
+    private static IEnumerable<SpanReplacement> EmptyBullet(this ListItemBlock item, string markdown)
+    {
+        ListBlock list = (ListBlock)item.Parent!;
+        int place = list.Parent!.IndexOf(list);
+        if (list[0] == item && place > 0 && list.Parent[place - 1] is ParagraphBlock or ContainerBlock)
+        {
+            int bullet = item.Span.Start;
+            int line = LineStart(markdown, bullet);
+            if (line > 0 && !string.IsNullOrWhiteSpace(markdown[LineStart(markdown, line - 1)..line].Replace('>', ' ')))
+                yield return new SpanReplacement(new SourceSpan(bullet, bullet), $"\n{markdown[line..bullet]}{markdown[bullet]}");
+        }
+
+        SourceSpan boxes = item[0].Span;
+        yield return new SpanReplacement(boxes, string.Empty);
+
+        int next = markdown.IndexOf('\n', boxes.End) + 1;
+        if (item.Count > 1 && LineStart(markdown, item[1].Span.Start) is int rest && rest > next)
+            yield return new SpanReplacement(new SourceSpan(next, rest - 1), string.Empty);
+    }
+
+    private static int LineStart(string markdown, int position) => position == 0 ? 0 : markdown.LastIndexOf('\n', position - 1) + 1;
 
     private static List<SpanReplacement> MentionReplacements(this MarkdownDocument document, MentionText replacementOf)
     {
