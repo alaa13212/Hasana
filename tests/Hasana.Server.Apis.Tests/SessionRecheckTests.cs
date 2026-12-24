@@ -13,7 +13,7 @@ namespace Hasana.Server.Apis.Tests;
 
 public sealed class SessionRecheckTests(PostgresContainer postgres)
 {
-    private static readonly TimeSpan RECHECK = TimeSpan.FromMinutes(30);
+    internal static readonly TimeSpan RECHECK = TimeSpan.FromMinutes(30);
 
     private static readonly ProviderAccount SARA = new("sara-at-provider", "sara@alnoor.example", Name: "Sara Al-Qahtani");
 
