@@ -1,7 +1,6 @@
 @using System.Linq.Expressions
 @using Hasana.Application.Projects
 @using Hasana.Domain.Extensions
-@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <OptionField TValue="long?" Id="@Id" Label="@Localizer["TaskProject"]" Items="ProjectIds" ItemText="TextOf" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression">

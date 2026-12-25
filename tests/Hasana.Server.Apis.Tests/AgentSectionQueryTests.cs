@@ -1,5 +1,4 @@
 using Hasana.Application.Agents;
-using Hasana.Domain.Agents;
 using Hasana.Domain.Teams;
 using Hasana.Server.Apis.Tests.Extensions;
 using ModelContextProtocol.Client;
@@ -15,7 +14,7 @@ public sealed class AgentSectionQueryTests(PostgresContainer postgres) : QueryCo
         long art = await Workspace.CreateTeamAsync("Art");
         TestWorkspace.Member mona = await Workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
         long projectId = await mona.CreateProjectAsync("Spring release", art);
-        await using McpClient agent = await Workspace.Server.Agents.OpenMcpAsync((await Workspace.Server.Agents.ConnectAsync(mona.Browser, AgentAccess.ReadAndChange)).AccessToken);
+        await using McpClient agent = await Workspace.Server.Agents.OpenMcpAsync((await Workspace.Server.Agents.ConnectAsync(mona.Browser)).AccessToken);
         IReadOnlyList<AgentNamed> sections = await ChangeAsync(agent, new { projectId, add = Enumerable.Range(1, 10).Select(number => $"Section {number}") });
 
         IReadOnlyList<AgentNamed> changed = [];

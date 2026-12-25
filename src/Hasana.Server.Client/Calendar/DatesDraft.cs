@@ -7,8 +7,8 @@ internal sealed class DatesDraft
 {
     private readonly bool _canHaveStart;
     private DateRange _held;
-    private TypedBox _startBox = new();
-    private TypedBox _endBox = new();
+    private TypedBox _startBox;
+    private TypedBox _endBox;
 
     /// <summary>What the draft held before the text now being typed, and what reads that text.</summary>
     private BeforeText? _beforeText;

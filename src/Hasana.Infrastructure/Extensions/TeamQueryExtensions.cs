@@ -99,8 +99,8 @@ internal static class TeamQueryExtensions
     }
 
     private static Task<List<HeldTeam>> HoldTeamsAsync(this HasanaDbContext db, long[] ids, CancellationToken cancellationToken) =>
-        db.Database.SqlQuery<HeldTeam>($"SELECT id, retired_at FROM teams WHERE id = ANY({ids}) ORDER BY id FOR KEY SHARE").ToListAsync(cancellationToken);
+        db.Database.SqlQuery<HeldTeam>($"SELECT retired_at FROM teams WHERE id = ANY({ids}) ORDER BY id FOR KEY SHARE").ToListAsync(cancellationToken);
 
     /// <summary>A team that stays as it is until the open transaction ends.</summary>
-    private sealed record HeldTeam(long Id, DateTimeOffset? RetiredAt);
+    private sealed record HeldTeam(DateTimeOffset? RetiredAt);
 }

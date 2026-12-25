@@ -38,7 +38,7 @@ internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects
         IQueryable<Rule> readable = found.Rules.Where(rule => rule.TeamId != null || readableProjects.Any(project => project.Id == rule.ProjectId));
         int readableCount = await readable.CountAsync(cancellationToken);
         int hiddenCount = await found.Rules.CountAsync(cancellationToken) - readableCount;
-        List<Rule> named = await readable.OrderBy(rule => rule.Project!.Name ?? rule.Team!.Name).ThenBy(rule => rule.ProjectId).ThenBy(rule => rule.TeamId).ThenBy(rule => rule.Position).ThenBy(rule => rule.Id).Take(RulesInUse.MAX_NAMED)
+        List<Rule> named = await readable.OrderBy(rule => rule.Project != null ? rule.Project.Name : rule.Team!.Name).ThenBy(rule => rule.ProjectId).ThenBy(rule => rule.TeamId).ThenBy(rule => rule.Position).ThenBy(rule => rule.Id).Take(RulesInUse.MAX_NAMED)
             .AsNoTracking().Include(rule => rule.Project).Include(rule => rule.Team).ToListAsync(cancellationToken);
         long[] namedIds = named.Select(rule => rule.Id).ToArray();
         List<long> stoppingIds = found.Stopping is { } stopping ? await stopping.Where(rule => namedIds.Contains(rule.Id)).Select(rule => rule.Id).ToListAsync(cancellationToken) : [];

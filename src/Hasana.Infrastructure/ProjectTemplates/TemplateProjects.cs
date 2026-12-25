@@ -138,7 +138,7 @@ internal sealed class TemplateProjects(
 
         project.ReviewBy(template.ReviewRules);
         db.ProjectRequiredReviewers.AddRange(template.RequiredReviewers.Where(rule => rule.Person.DeactivatedAt is null).Select(rule => new ProjectRequiredReviewer { ProjectId = project.Id, PersonId = rule.PersonId }));
-        return (false, template.RequiredReviewers.Where(rule => rule.Person.DeactivatedAt is not null).OrderBy(rule => rule.Person.Name).ThenBy(rule => rule.PersonId).Select(rule => rule.Person.Name).ToList());
+        return (false, template.RequiredReviewers.Where(rule => rule.Person.DeactivatedAt is not null).OrderBy(rule => rule.Person.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(rule => rule.PersonId).Select(rule => rule.Person.Name).ToList());
     }
 
     /// <summary>Has each person who fills a role of the template hold it as their Project role, several of them as one, and answers the names of those who may not read the project and so hold none.</summary>

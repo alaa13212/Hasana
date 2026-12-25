@@ -208,9 +208,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             throw new RefusedException(Refusal.ReviewReviewerNotAllowed);
 
         if (form.TeamId is { } teamId)
-        {
             await db.RequireTeamInUseAsync(teamId, cancellationToken);
-        }
         else
         {
             long deciderId = form.DeciderId!.Value;

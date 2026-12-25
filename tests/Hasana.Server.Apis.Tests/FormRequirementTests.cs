@@ -6,7 +6,6 @@ using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
-using Hasana.Domain.Agents;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -311,7 +310,7 @@ public sealed class FormRequirementTests(PostgresContainer postgres) : IAsyncLif
 
     /// <summary>An agent of Mona, who is of the Art team, that may change what she may.</summary>
     private async Task<McpClient> OpenAgentAsync() =>
-        await _cast.Workspace.Server.Agents.OpenMcpAsync((await _cast.Workspace.Server.Agents.ConnectAsync(_cast.Mona.Browser, AgentAccess.ReadAndChange)).AccessToken);
+        await _cast.Workspace.Server.Agents.OpenMcpAsync((await _cast.Workspace.Server.Agents.ConnectAsync(_cast.Mona.Browser)).AccessToken);
 
     private async Task<long> FindTaskAsync(string name)
     {

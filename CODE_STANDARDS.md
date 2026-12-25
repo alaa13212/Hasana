@@ -220,6 +220,8 @@ Reviews keep finding these, and no tool catches them. Check each against the cha
 - **Near copies.** A second dialog, form or predicate beside one that exists. Extend the existing one.
 - **Read, decide, save.** A write that reads, decides and then saves lets a concurrent change slip between. A change to a task or project goes through `IWorkChanges` (HSN0021, HSN0022); another write that decides on what it read uses `ChangeHoldingAsync` or `ChangeResolvingConflictsAsync` in `DbContextExtensions`. Test the race.
 - **Text left untrue.** A new kind or state makes glossary entries, XML comments and lists of kinds elsewhere false. Update them all.
+- **A control that hides what is set.** A picker that shows "Any", or nothing, while a filter or value it cannot name is in force. Show that something is set, and let the person clear it.
+- **Layers that take the clicks.** A change of position or stacking that lets a backdrop or header cover a menu. A test in code still passes: try it with a real click.
 - **Default settings only.** Test a rule with project settings off and on, statuses set by hand, optional and Required items, and later rounds.
 - **Words to avoid.** Types, members and form fields named with a word `GLOSSARY.md` lists under _Avoid_.
 - **Glossary entries that are no domain terms.** A general programming concept, an implementation detail or a part of a screen, or an entry that tells how a feature behaves. [Write an entry](docs/agents/domain.md#write-an-entry) has the rules.

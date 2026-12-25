@@ -42,7 +42,8 @@ internal sealed class SlackClient(IHttpClientFactory clients, TimeProvider clock
     private async Task<SlackReply<TAnswer>> AskAsync<TAnswer>(SlackRequest asked, CancellationToken cancellationToken)
         where TAnswer : SlackAnswer
     {
-        using HttpRequestMessage request = new(HttpMethod.Post, API + asked.Method) { Content = asked.Content };
+        using HttpRequestMessage request = new(HttpMethod.Post, API + asked.Method);
+        request.Content = asked.Content;
         if (asked.Token is { } token)
             request.Headers.Authorization = new AuthenticationHeaderValue(BEARER_SCHEME, token);
 

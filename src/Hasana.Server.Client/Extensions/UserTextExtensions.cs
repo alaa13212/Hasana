@@ -77,8 +77,8 @@ public static class UserTextExtensions
     public static RenderFragment NamesOf(this IStringLocalizer<Strings> localizer, NamesAndOthers names) => names switch
     {
         { Others: > 0 } => localizer.WithUserText("NamesAndOthers".PluralKey(names.Others), names.Names[0], names.Names[1], names.Others.ToString()),
-        { Names: [string first, string second, string third] } => localizer.WithUserText("NamesThree", first, second, third),
-        { Names: [string first, string second] } => localizer.WithUserText("NamesTwo", first, second),
+        { Names: [{ } first, { } second, { } third] } => localizer.WithUserText("NamesThree", first, second, third),
+        { Names: [{ } first, { } second] } => localizer.WithUserText("NamesTwo", first, second),
         _ => NameOf(names.Names[0]),
     };
 

@@ -24,7 +24,7 @@ internal sealed class SlackFailures(HasanaDbContext db, INoticeProducer notices)
 
     public Task RefuseLinkAsync(long linkId, CancellationToken cancellationToken) => db.ChangeHoldingSlackAsync(async () =>
     {
-        if (await db.SlackLinks.SingleOrDefaultAsync(link => link.Id == linkId, cancellationToken) is not { IsRefused: false } link)
+        if (await db.SlackLinks.SingleOrDefaultAsync(made => made.Id == linkId, cancellationToken) is not { IsRefused: false } link)
             return;
 
         link.IsRefused = true;

@@ -101,8 +101,8 @@ public sealed class TypedDates(WorkingCalendar calendar)
 
         return folded.Split(SPACE) switch
         {
-            [string day] => NumberOf(day) is { } number ? new WrittenDay(number) : null,
-            [string first, string second, .. string[] year] when year.Length <= 1 =>
+            [{ } day] => NumberOf(day) is { } number ? new WrittenDay(number) : null,
+            [{ } first, { } second, .. { } year] when year.Length <= 1 =>
                 DateWords.MonthOf(second) is { } named ? WrittenDayOf(new DateParts(first, named, year.FirstOrDefault()))
                 : DateWords.MonthOf(first) is { } leading ? WrittenDayOf(new DateParts(second, leading, year.FirstOrDefault()))
                 : null,

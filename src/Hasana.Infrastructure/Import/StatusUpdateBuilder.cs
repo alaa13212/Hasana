@@ -17,7 +17,7 @@ namespace Hasana.Infrastructure.Import;
 internal sealed class StatusUpdateBuilder<TUpdate, TValue>(ImportReport report, WorkingCalendar calendar, IMarkdownText markdown) where TUpdate : StatusUpdateBase<TValue>, new() where TValue : struct, Enum
 {
     /// <summary>The culture of the language the import writes its own texts in.</summary>
-    private static readonly CultureInfo WRITTEN_IN = Language.ENGLISH.CreateCulture();
+    private readonly CultureInfo _writtenIn = Language.ENGLISH.CreateCulture();
 
     private readonly HashSet<string> _formerAuthors = new();
 
@@ -48,7 +48,7 @@ internal sealed class StatusUpdateBuilder<TUpdate, TValue>(ImportReport report, 
         return new TUpdate
         {
             Value = value,
-            Title = shortTitle.Length == 0 ? day.ToString("d", WRITTEN_IN) : shortTitle,
+            Title = shortTitle.Length == 0 ? day.ToString("d", _writtenIn) : shortTitle,
             CurrentProgress = StoredText.Of(currentProgress, markdown).Value,
             NextSteps = StoredText.Of(nextSteps, markdown).Value,
             AuthorId = AuthorOf(posted),

@@ -38,11 +38,4 @@ internal sealed class DraftClearing(HasanaDbContext db, IJobQueue jobs, IChangeA
         if (attachment.StorageKey is { } key)
             await jobs.EnqueueAsync(new ReleaseAttachmentContent(key), cancellationToken);
     }
-
-    /// <summary>Removes the one draft <paramref name="find" /> finds of the caller, unless an agent calls.</summary>
-    private async Task ClearAsync(Func<long, IQueryable<Draft>> find, CancellationToken cancellationToken)
-    {
-        if (actor.Kind == ActorKind.Person && await find(actor.RequirePersonId()).SingleOrDefaultAsync(cancellationToken) is { } draft)
-            await RemoveAsync(draft, cancellationToken);
-    }
 }

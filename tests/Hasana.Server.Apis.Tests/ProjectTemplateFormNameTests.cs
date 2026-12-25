@@ -73,7 +73,7 @@ public sealed class ProjectTemplateFormNameTests(PostgresContainer postgres) : P
     private async Task AssertNamesAsync(long projectId, long formId)
     {
         RuleView rule = Assert.Single(await RulesOfAsync(projectId));
-        Assert.Equal((long?)formId, rule.Trigger.FormId);
+        Assert.Equal(formId, rule.Trigger.FormId);
         Assert.Equal([$"{formId}"], rule.Conditions!.Conditions[0].Values);
         Assert.Empty(rule.Faults);
     }

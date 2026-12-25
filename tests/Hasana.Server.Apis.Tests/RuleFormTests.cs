@@ -96,7 +96,7 @@ public sealed class RuleFormTests(PostgresContainer postgres) : RuleFixingTestsB
         Assert.Equal((0, 1), await ToldAsync(Cast.Sami));
         Assert.Equal(0, await RunsAsync(rule));
         RuleView read = await ReadAsync(rule);
-        Assert.Equal((RuleHealth.Stops, RuleThing.Form, (long?)banner, "Banner request"), (read.Health, Assert.Single(read.Faults).Part.Thing, read.Faults[0].Part.Id, read.Faults[0].Name));
+        Assert.Equal<(RuleHealth, RuleThing, long?, string?)>((RuleHealth.Stops, RuleThing.Form, banner, "Banner request"), (read.Health, Assert.Single(read.Faults).Part.Thing, read.Faults[0].Part.Id, read.Faults[0].Name));
         Assert.Null(Assert.Single(Assert.Single((await Rules.Of(Cast.Omar).GetRulesAsync(Cast.ProjectId, Ct)).Rules).Faults).Name);
 
         await Cast.Workspace.Server.Api<IDeletionService>(Cast.Workspace.Admin.Browser).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Project, Id = campaign }, Ct);

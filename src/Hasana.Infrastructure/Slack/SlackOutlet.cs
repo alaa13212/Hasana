@@ -26,7 +26,7 @@ internal sealed class SlackOutlet(HasanaDbContext db, ISlackSender sender, TimeP
 
     public async Task<INoticeReceiver?> FindAsync(long receiverId, CancellationToken cancellationToken)
     {
-        if (await db.OpenSlackLinks().SingleOrDefaultAsync(link => link.Id == receiverId, cancellationToken) is not { } link
+        if (await db.OpenSlackLinks().SingleOrDefaultAsync(made => made.Id == receiverId, cancellationToken) is not { } link
             || await db.SlackConnections.AsNoTracking().SingleOrDefaultAsync(cancellationToken) is not { } connection)
             return null;
 

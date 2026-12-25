@@ -42,12 +42,8 @@ internal sealed class DraftPlaces(HasanaDbContext db, IWorkChanges changes, IVis
             });
         }
         else if (held.ProjectId is { } projectId)
-        {
             await changes.ChangeOnProjectAsync(projectId, decide, cancellationToken);
-        }
         else
-        {
             await changes.ChangeTasksAsync(held.TaskId is { } taskId ? [taskId] : [], decide, cancellationToken);
-        }
     }
 }

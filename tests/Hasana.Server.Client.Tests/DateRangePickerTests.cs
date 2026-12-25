@@ -20,6 +20,7 @@ public sealed class DateRangePickerTests : LocalisedContextBase
 
     private readonly StubBrowserElements _elements = new();
     private readonly List<DateRange> _saved = [];
+    private IRenderedComponent<DatePicker>? _open;
 
     private readonly WorkingCalendar _calendar = new(
         new CalendarSettings([DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday], "Asia/Riyadh"),
@@ -411,8 +412,7 @@ public sealed class DateRangePickerTests : LocalisedContextBase
 
     private IRenderedComponent<DatePicker> Open(DateRange dates, DateNotes? notes = null)
     {
-        IRenderedComponent<DatePicker>? picker = null;
-        picker = Render<DatePicker>(parameters => parameters
+        _open = Render<DatePicker>(parameters => parameters
             .Add(shown => shown.Id, "due")
             .Add(shown => shown.Label, "Due date")
             .Add(shown => shown.Calendar, _calendar)
@@ -425,9 +425,9 @@ public sealed class DateRangePickerTests : LocalisedContextBase
             .Add(shown => shown.RangeChanged, range =>
             {
                 _saved.Add(range);
-                picker!.Render(changed => changed.Add(shown => shown.Start, range.Start).Add(shown => shown.Value, range.End));
+                _open!.Render(changed => changed.Add(shown => shown.Start, range.Start).Add(shown => shown.Value, range.End));
             }));
-        picker.Find("#due").Click();
-        return picker;
+        _open.Find("#due").Click();
+        return _open;
     }
 }

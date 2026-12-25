@@ -38,7 +38,7 @@
         {
             <LeftDraft Id="status-update-left" Place="left" About="@Localizer.Name(left.Kind)"/>
         }
-        <a id="status-update-cancel" class="btn btn-ghost self-start" href="@BackHref" @onclick="GoBackAsync" @onclick:preventDefault>@Localizer["Cancel"]</a>
+        @CancelLink("btn btn-ghost self-start")
     }
 </div>
 
@@ -139,9 +139,11 @@
             </FormSection>
         </ChildContent>
         <BesideSubmit>
-            <a id="status-update-cancel" class="btn btn-ghost" href="@BackHref" @onclick="GoBackAsync" @onclick:preventDefault>@Localizer["Cancel"]</a>
+            @CancelLink("btn btn-ghost")
         </BesideSubmit>
     </RefusalForm>;
+
+    private RenderFragment CancelLink(string look) => @<a id="status-update-cancel" class="@look" href="@BackHref" @onclick="GoBackAsync" @onclick:preventDefault>@Localizer["Cancel"]</a>;
 
     protected override void OnParametersSet()
     {

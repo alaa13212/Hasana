@@ -34,7 +34,6 @@ public sealed class AgentFormToolTests(PostgresContainer postgres) : FormTestsBa
 
         await base.DisposeAsync();
         _clamAv.Dispose();
-        GC.SuppressFinalize(this);
     }
 
     [Fact]

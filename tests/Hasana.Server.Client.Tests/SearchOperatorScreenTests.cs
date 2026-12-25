@@ -197,7 +197,7 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<ISearchService, SearchNames>(service => service.NameAsync(default!, default), new SearchNames([new SearchName(FilterValueType.Form, 7, null)]));
-        Navigation.NavigateTo(SearchAddress.Write(new SearchQuery(string.Empty, new FilterGroup { Conditions = [new FilterCondition { Field = FilterField.Form, Operator = FilterOperator.Is, Values = ["7"] }] }, null, null)));
+        Navigation.NavigateTo(SearchAddress.Write(new SearchQuery(string.Empty, new FilterGroup { Conditions = [new FilterCondition { Field = FilterField.Form, Operator = FilterOperator.Is, Values = ["7"] }] })));
 
         IRenderedComponent<SearchBox> box = Render<SearchBox>();
 
