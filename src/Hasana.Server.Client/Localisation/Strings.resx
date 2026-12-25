@@ -9939,6 +9939,30 @@
   <data name="WizardActionOn" xml:space="preserve">
     <value>{0}: {1}</value>
   </data>
+  <data name="RefusalWrongWizardRound" xml:space="preserve">
+    <value>This file has mistakes, so it was not added as questions to answer.</value>
+  </data>
+  <data name="RefusalWizardAnswerNotOpen" xml:space="preserve">
+    <value>This question already has an answer that an agent may not change.</value>
+  </data>
+  <data name="RefusalWizardFollowUpAnswered" xml:space="preserve">
+    <value>This change would close a follow-up question that the person answered or put a note on, so an agent may not make it.</value>
+  </data>
+  <data name="RefusalAttachmentBlocked" xml:space="preserve">
+    <value>This file is still being scanned for malware or was blocked, so nobody can open it.</value>
+  </data>
+  <data name="WizardProblemKindNotJson" xml:space="preserve">
+    <value>This file is not readable JSON, so it cannot show as questions.</value>
+  </data>
+  <data name="WizardProblemKindNotRound" xml:space="preserve">
+    <value>This file holds no questions to answer.</value>
+  </data>
+  <data name="ByAgent" xml:space="preserve">
+    <value>Answered by an agent</value>
+  </data>
+  <data name="WizardFinishedByAgent" xml:space="preserve">
+    <value>Finished by an agent</value>
+  </data>
   <data name="WizardFinishedMark" xml:space="preserve">
     <value>Finished</value>
   </data>

@@ -64,6 +64,9 @@ public sealed class WizardAnswersWriter
         _json.WriteString("name", _finish.PersonName);
         _json.WriteEndObject();
         _json.WriteString("finished_at", moment);
+        if (_finish.IsByAgent)
+            _json.WriteBoolean(WizardFormat.FINISHED_BY_AGENT, true);
+
         _json.WriteEndObject();
     }
 
@@ -78,7 +81,7 @@ public sealed class WizardAnswersWriter
         else
             WriteAnswer(question, _finish.Replies.Of(question.Id));
 
-        WriteNote(_finish.Replies.Of(question.Id));
+        WriteExtras(_finish.Replies.Of(question.Id));
         if (question.FollowUps.Count > 0)
             WriteFollowUps(question);
 
@@ -163,6 +166,7 @@ public sealed class WizardAnswersWriter
             _json.WriteString("label", line.Label);
             _json.WriteString("answer", reply.Words ?? string.Empty);
             _json.WriteString("comment", reply.Note);
+            WriteMark(reply);
             _json.WriteEndObject();
         }
 
@@ -181,7 +185,7 @@ public sealed class WizardAnswersWriter
             if (opened.Contains(followUp.Id))
             {
                 WriteAnswer(followUp, _finish.Replies.Of(followUp.Id));
-                WriteNote(_finish.Replies.Of(followUp.Id));
+                WriteExtras(_finish.Replies.Of(followUp.Id));
             }
             else
             {
@@ -195,9 +199,18 @@ public sealed class WizardAnswersWriter
         _json.WriteEndArray();
     }
 
-    private void WriteNote(WizardReply reply)
+    /// <summary>Writes what <paramref name="reply" /> says beside the answer: its note, and that an Agent gave it.</summary>
+    private void WriteExtras(WizardReply reply)
     {
         if (reply.Note.Length > 0)
             _json.WriteString("comment", reply.Note);
+
+        WriteMark(reply);
+    }
+
+    private void WriteMark(WizardReply reply)
+    {
+        if (reply.IsByAgent)
+            _json.WriteBoolean(WizardFormat.BY_AGENT, true);
     }
 }

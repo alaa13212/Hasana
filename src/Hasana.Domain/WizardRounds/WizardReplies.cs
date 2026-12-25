@@ -20,6 +20,13 @@ public sealed class WizardReplies(IEnumerable<WizardReply> replies)
         return question.FollowUps.Where(followUp => reply.IsAnswered && (followUp.When.Count == 0 || followUp.When.Contains(reply.Choice)));
     }
 
+    /// <summary>What was said to <paramref name="round" />, apart from its follow-ups that the answers above do not open.</summary>
+    public IReadOnlyList<WizardReply> NeededIn(WizardRound round)
+    {
+        HashSet<string> needed = round.Questions.SelectMany(question => OpenedBy(question).Prepend(question)).Select(question => question.Id).ToHashSet();
+        return All.Where(reply => needed.Contains(reply.QuestionId)).ToList();
+    }
+
     /// <summary>Whether <paramref name="question" /> is answered whole: each of its rows, and each follow-up its answer opens.</summary>
     public bool IsAnswered(WizardQuestion question) => question.Kind == WizardQuestionKind.Table
         ? question.Lines.All(line => Of(question.Id, line.Id).IsAnswered)

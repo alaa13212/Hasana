@@ -21,6 +21,9 @@ public sealed record WizardReply(string QuestionId, string? LineId = null)
 
     public string Note { get; init; } = string.Empty;
 
+    /// <summary>Whether the person's Agent said it, and they have not changed it since.</summary>
+    public bool IsByAgent { get; init; }
+
     public bool IsAnswered => Choice is not null || Typed is not null || Number is not null || Order is not null;
 
     /// <summary>Whether it says nothing at all.</summary>
@@ -32,8 +35,11 @@ public sealed record WizardReply(string QuestionId, string? LineId = null)
     /// <summary>The same answer with <paramref name="note" />; a blank one is none.</summary>
     public WizardReply Noting(string note) => this with { Note = string.IsNullOrWhiteSpace(note) ? string.Empty : note };
 
+    /// <summary>Whether it says the same as <paramref name="other" />, whoever of the person and their Agent said either.</summary>
+    public bool SaysSameAs(WizardReply other) => this with { IsByAgent = other.IsByAgent } == other;
+
     public bool Equals(WizardReply? other) => other is not null
-                                              && (QuestionId, LineId, Choice, Typed, Number, Note) == (other.QuestionId, other.LineId, other.Choice, other.Typed, other.Number, other.Note)
+                                              && (QuestionId, LineId, Choice, Typed, Number, Note, IsByAgent) == (other.QuestionId, other.LineId, other.Choice, other.Typed, other.Number, other.Note, other.IsByAgent)
                                               && (Order is null) == (other.Order is null)
                                               && (Order ?? []).SequenceEqual(other.Order ?? [])
                                               && Winners.SequenceEqual(other.Winners);

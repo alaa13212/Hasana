@@ -67,6 +67,7 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
             if (attachment.Answers is null)
             {
                 attachment.Restore();
+                await changes.SaveSoFarAsync(cancellationToken);
                 await wizardAsks.RenewAsync(id, cancellationToken);
             }
             else

@@ -394,12 +394,15 @@ public static class ServiceCollectionExtensions
         AddAttachmentStorage(services, configuration);
         services.AddScoped<IAttachmentService, AttachmentService>();
         services.AddScoped<IAttachmentContentService, AttachmentService>();
+        services.AddScoped<IAttachmentAdding, AttachmentService>();
+        services.AddScoped<IAttachmentLinkService, AttachmentLinks>();
         services.AddScoped<IAttachmentTextService, AttachmentTextService>();
         services.AddSingleton<IWizardFiles, WizardFiles>();
         services.AddScoped<IWizardAsks, WizardAsks>();
         services.AddScoped<IWizardProgressReader, WizardProgressReader>();
         services.AddScoped<IWizardAnswerKeeper, WizardAnswerKeeper>();
         services.AddScoped<IWizardRoundService, WizardRoundService>();
+        services.AddScoped<IWizardAnswering, WizardRoundService>();
         services.AddJob<ReleaseAttachmentContent, ReleaseAttachmentContentHandler>();
         services.AddSingleton(MalwareScanSettings.Read(configuration));
         services.AddSingleton<IMalwareScanner, ClamAvScanner>();
@@ -541,5 +544,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAgentWriter, AgentWriter>();
         services.AddScoped<IAgentTaskListUpdate, AgentTaskListUpdate>();
         services.AddScoped<IAgentAttachments, AgentAttachments>();
+        services.AddScoped<IAgentWizardRounds, AgentWizardRounds>();
     }
 }

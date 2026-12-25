@@ -19,6 +19,9 @@ public sealed class WizardAnswersFile : IWorkRecord
     /// <summary>How many questions of the round it answers whole.</summary>
     public int Answered { get; set; }
 
+    /// <summary>Whether the Agent of whoever added it finished it for them.</summary>
+    public bool IsByAgent { get; set; }
+
     /// <summary>The answers it holds, as JSON.</summary>
     [Column(TypeName = "jsonb")] public string Replies { get; set; } = string.Empty;
 

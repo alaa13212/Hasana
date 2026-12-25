@@ -19,10 +19,7 @@ internal sealed class ChangeActor(HasanaDbContext db, ICurrentSession session, I
             if (_system is not null)
                 return _system.Kind;
 
-            if (PersonId is null)
-                return ActorKind.Hasana;
-
-            return IsAgent ? ActorKind.Agent : ActorKind.Person;
+            return PersonId is { } personId ? Maker.Of(personId, IsAgent).Kind : ActorKind.Hasana;
         }
     }
 

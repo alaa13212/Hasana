@@ -30,7 +30,7 @@ public sealed class StatusUpdateComment : DeletableBase, IWrittenComment, IWorkR
 
     long? IWrittenComment.AuthorId => AuthorId;
 
-    ActorKind IWrittenComment.AuthorKind => IsByAgent ? ActorKind.Agent : ActorKind.Person;
+    ActorKind IWrittenComment.AuthorKind => Maker.Of(AuthorId, IsByAgent).Kind;
 
     Person IWrittenComment.Author => Author;
 

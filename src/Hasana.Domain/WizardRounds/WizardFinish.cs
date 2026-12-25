@@ -7,6 +7,9 @@ public sealed record WizardFinish(WizardRound Round, WizardReplies Replies, stri
 
     public required string PersonName { get; init; }
 
+    /// <summary>Whether the person's Agent finished for them.</summary>
+    public bool IsByAgent { get; init; }
+
     /// <summary>When the person finished.</summary>
     public required DateTimeOffset At { get; init; }
 }

@@ -16,12 +16,44 @@ public static class WizardFileReader
     public static WizardFile Read(string text) =>
         TryRead(text, MAX_ROUND_DEPTH) ?? (TryRead(text, MAX_ANSWERS_DEPTH) is { Round: null } deeper ? deeper : WizardFile.NONE);
 
+    /// <summary>Everything <paramref name="text" /> has to be rid of to be a round: what is wrong with the file as a whole, then the first thing wrong with each question; none for a round.</summary>
+    public static IReadOnlyList<WizardProblem> FindProblems(string text)
+    {
+        switch (Read(text))
+        {
+            case { Round: not null }:
+                return [];
+            case { Problem: { Kind: WizardProblemKind.Backup or WizardProblemKind.Brainstorm or WizardProblemKind.BareList } whole }:
+                return [whole];
+            case { Problem: { } first }:
+                using (JsonDocument document = Parse(text, MAX_ROUND_DEPTH))
+                    return new WizardRoundReader(document.RootElement).FindProblems() is [_, ..] found ? found : [first];
+            default:
+                return [new WizardProblem(IsJson(text) ? WizardProblemKind.NotRound : WizardProblemKind.NotJson)];
+        }
+    }
+
+    private static JsonDocument Parse(string text, int maxDepth) => JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = maxDepth });
+
+    private static bool IsJson(string text)
+    {
+        try
+        {
+            using JsonDocument document = Parse(text, MAX_ROUND_DEPTH);
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>As <see cref="Read(string)" />; null when it is no JSON, or is nested over <paramref name="maxDepth" />.</summary>
     private static WizardFile? TryRead(string text, int maxDepth)
     {
         try
         {
-            using JsonDocument document = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = maxDepth });
+            using JsonDocument document = Parse(text, maxDepth);
             return Read(document.RootElement);
         }
         catch (JsonException)

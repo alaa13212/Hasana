@@ -22,6 +22,7 @@ internal static class WizardAnswersReader
             Matches = answer.ListOf("matches").Select(ReadMatch).ToList(),
             Unit = answer.FilledWordsOf("unit"),
             Note = answer.FilledWordsOf("comment"),
+            IsByAgent = answer.FlagOf(WizardFormat.BY_AGENT, false),
             Lines = state == WizardAnswerState.Table ? answer.ListOf("items").Select(ReadLine).ToList() : [],
             FollowUps = answer.ListOf("followups").Select(ReadAnswer).ToList(),
         };
@@ -39,7 +40,7 @@ internal static class WizardAnswersReader
         return winner == first || winner == second ? new WizardMatch((int)round, first, second, winner) : throw WizardJsonExtensions.Wrong();
     }
 
-    private static WizardReadLine ReadLine(JsonElement line) => new(line.FilledWordsOf("label") ?? throw WizardJsonExtensions.Wrong(), WordsOf(line), line.WordsOf("comment") ?? string.Empty);
+    private static WizardReadLine ReadLine(JsonElement line) => new(line.FilledWordsOf("label") ?? throw WizardJsonExtensions.Wrong(), WordsOf(line), line.WordsOf("comment") ?? string.Empty) { IsByAgent = line.FlagOf(WizardFormat.BY_AGENT, false) };
 
     private static WizardAnswerState StateOf(JsonElement answer) => answer.WordsOf("status") switch
     {

@@ -144,8 +144,11 @@ public sealed class WizardSheet(long attachmentId, IWizardRoundService rounds, T
         _retry = null;
     }
 
-    private void Take(WizardReply reply)
+    /// <summary>Puts <paramref name="given" /> on the screen as the person's own, unless it says what their Agent's answer there says.</summary>
+    private void Take(WizardReply given)
     {
+        WizardReply shown = Replies.Of(given.QuestionId, given.LineId);
+        WizardReply reply = given with { IsByAgent = shown.IsByAgent && given.SaysSameAs(shown) };
         Edits++;
         IsChangedSinceShown = true;
         Refused = null;

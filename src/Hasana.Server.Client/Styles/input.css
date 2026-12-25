@@ -652,6 +652,13 @@
         border-inline-start: 3px solid var(--color-base-300);
     }
 
+    .wizard-heading {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0 0.5rem;
+    }
+
     .wizard-title {
         font-size: 1.25rem;
         font-weight: 700;
@@ -775,6 +782,13 @@
         justify-content: space-between;
         gap: 0.5rem;
         padding-block-start: 0.5rem;
+    }
+
+    .bot-mark {
+        inline-size: fit-content;
+        color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+        font-size: 0.75rem;
+        font-weight: 500;
     }
 
     .wizard-lines {

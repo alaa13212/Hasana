@@ -21,14 +21,6 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>Answering a Wizard round on a task, finishing it, and what others see of that.</summary>
 public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetime
 {
-    private const string ROUND = """
-        { "config": { "title": "Checkout" }, "questions": [
-          { "id": "hero", "section": "Look", "title": "Hero", "options": ["Blue", "Red"], "followups": [{ "id": "shade", "when": ["Blue"], "title": "Shade", "options": ["Light", "Dark"] }] },
-          { "id": "size", "section": "Look", "title": "Size", "type": "number", "min": 1, "max": 9 },
-          { "id": "themes", "section": "Sound", "title": "Themes", "type": "batch", "options": ["Keep", "Drop"], "items": [{ "id": "intro", "label": "Intro" }, { "id": "end", "label": "End" }] }
-        ] }
-        """;
-
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private TestWorkspace _workspace = null!;
@@ -52,7 +44,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task A_guest_answers_question_by_question_and_finds_it_again_while_others_see_only_a_count()
     {
-        long round = await UploadAsync(ROUND);
+        long round = await UploadAsync(WizardFiles.ROUND);
         await AnswerAsync(_guest, WizardAnswerForm.Of(round, new WizardReply("hero") { Choice = "Blue", Note = "  Calm " }));
         await AnswerAsync(_guest, WizardAnswerForm.Of(round, new WizardReply("hero") { Choice = "Red" }));
         await AnswerAsync(_guest, WizardAnswerForm.Of(round, new WizardReply("size") { Number = 4 }));
@@ -105,7 +97,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task An_empty_answer_leaves_the_question_open_again_and_the_person_as_not_begun()
     {
-        long round = await UploadAsync(ROUND);
+        long round = await UploadAsync(WizardFiles.ROUND);
         await AnswerAsync(_sara, WizardAnswerForm.Of(round, new WizardReply("hero") { Choice = "Red" }));
 
         await AnswerAsync(_sara, WizardAnswerForm.Of(round, new WizardReply("hero") { Typed = " " }));
@@ -118,7 +110,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task Finishing_writes_a_file_named_after_the_round_and_person_and_leaves_the_round_as_it_was()
     {
-        long round = await UploadAsync(ROUND);
+        long round = await UploadAsync(WizardFiles.ROUND);
         await AnswerAsync(_sara, WizardAnswerForm.Of(round, new WizardReply("size") { Number = 4 }));
 
         long file = await Rounds(_sara).FinishAsync(round, Ct);
@@ -129,8 +121,8 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Equal(("decision-wizard", 3, 1, 2), ((string)written["meta"]!["tool"]!, (int)written["meta"]!["total"]!, (int)written["meta"]!["answered"]!, (int)written["meta"]!["open"]!));
         Assert.Equal(["open", "picked", "batch"], written["answers"]!.AsArray().Select(answer => (string)answer!["status"]!));
         Assert.Equal((_sara.Id, "Sara Nasser"), ((long)written["meta"]!["answered_by"]!["id"]!, (string)written["meta"]!["answered_by"]!["name"]!));
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(ROUND), written["round"]));
-        Assert.Equal(ROUND, await ReadAsync(round));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(WizardFiles.ROUND), written["round"]));
+        Assert.Equal(WizardFiles.ROUND, await ReadAsync(round));
 
         WizardFileView read = await Rounds(_guest).GetFileAsync(file, Ct);
         Assert.Equal((null, 1, 3, "Sara Nasser"), (read.Round, read.Answers!.Answered, read.Answers.Total, read.AnsweredBy!.Name));
@@ -141,7 +133,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task Answers_changed_after_finishing_are_seen_by_others_only_once_finished_again_and_replace_the_file()
     {
-        long round = await UploadAsync(ROUND);
+        long round = await UploadAsync(WizardFiles.ROUND);
         await AnswerAsync(_sara, WizardAnswerForm.Of(round, new WizardReply("size") { Number = 4 }));
         long first = await Rounds(_sara).FinishAsync(round, Ct);
         Assert.Equal(first, await Rounds(_sara).FinishAsync(round, Ct));
@@ -166,7 +158,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task Only_whoever_finished_and_a_workspace_admin_take_the_file_off_which_clears_the_answers_and_restoring_brings_them_back()
     {
-        long round = await UploadAsync(ROUND);
+        long round = await UploadAsync(WizardFiles.ROUND);
         await AnswerAsync(_guest, WizardAnswerForm.Of(round, new WizardReply("size") { Number = 4 }));
         long file = await Rounds(_guest).FinishAsync(round, Ct);
         Assert.False((await AttachmentsAsync(_mona)).Single(attachment => attachment.Id == file).CanRemove);
@@ -198,7 +190,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
     [InlineData("project")]
     public async Task A_round_anywhere_but_on_the_task_itself_is_code_and_takes_no_answers(string place)
     {
-        long file = await UploadAsync(ROUND, place == "comment" ? new AttachmentPlace { TaskId = _task, IsForComment = true } : new AttachmentPlace { ProjectId = _project });
+        long file = await UploadAsync(WizardFiles.ROUND, place == "comment" ? new AttachmentPlace { TaskId = _task, IsForComment = true } : new AttachmentPlace { ProjectId = _project });
 
         WizardFileView view = await Rounds(_mona).GetFileAsync(file, Ct);
 
@@ -211,7 +203,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task A_file_over_the_limit_a_wrong_round_and_answers_from_elsewhere_are_no_rounds()
     {
-        long large = await UploadAsync(ROUND + new string(' ', WizardRound.MAX_BYTES));
+        long large = await UploadAsync(WizardFiles.ROUND + new string(' ', WizardRound.MAX_BYTES));
         long data = await UploadAsync("[1]" + new string(' ', WizardRound.MAX_BYTES));
         long wrong = await UploadAsync("""{ "config": { "title": "T" }, "questions": [] }""");
         long foreign = await UploadAsync("""{ "meta": { "tool": "decision-wizard", "answered_by": { "id": 1, "name": "Mona" } }, "answers": [{ "issue": "Hero", "status": "open", "answer": "" }] }""");
@@ -228,7 +220,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task Answers_a_question_does_not_offer_and_words_over_the_limit_are_refused()
     {
-        long round = await UploadAsync(ROUND);
+        long round = await UploadAsync(WizardFiles.ROUND);
 
         foreach (WizardReply wrong in new[] { new WizardReply("hero") { Choice = "Pink" }, new WizardReply("size") { Number = 10 }, new WizardReply("gone") { Choice = "Red" }, new WizardReply("hero") { Typed = "A\0" } })
             await TestWorkspace.AssertRefusedAsync(Refusal.InvalidWizardAnswer, () => AnswerAsync(_sara, WizardAnswerForm.Of(round, wrong)));
@@ -240,7 +232,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task A_round_out_of_reach_taken_off_or_still_being_scanned_is_unknown()
     {
-        long round = await UploadAsync(ROUND);
+        long round = await UploadAsync(WizardFiles.ROUND);
         await AssertUnknownAsync(_omar, round);
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => Rounds(_omar).GetRoundsAsync(_task, Ct));
 
@@ -260,7 +252,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task Purging_the_round_leaves_the_finished_answers()
     {
-        long round = await UploadAsync(ROUND);
+        long round = await UploadAsync(WizardFiles.ROUND);
         await AnswerAsync(_sara, WizardAnswerForm.Of(round, new WizardReply("size") { Number = 4 }));
         long file = await Rounds(_sara).FinishAsync(round, Ct);
         await Files(_mona).Service.RemoveAsync(round, Ct);
@@ -278,7 +270,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
         await _workspace.DisposeAsync();
         _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
         await SeedAsync();
-        await UploadAsync(ROUND);
+        await UploadAsync(WizardFiles.ROUND);
         _workspace.Server.Files.IsSilent = true;
         Task<IReadOnlyList<WizardRoundSummary>> reading = Rounds(_sara).GetRoundsAsync(_task, Ct);
         while (!reading.IsCompleted)
@@ -299,7 +291,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
         const int files = 9;
         const int atATime = 4;
         for (int count = 0; count < files; count++)
-            await UploadAsync(ROUND);
+            await UploadAsync(WizardFiles.ROUND);
 
         InMemoryAttachmentStorage storage = _workspace.Server.Files;
         int before = storage.Opens;
@@ -334,7 +326,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
         await _workspace.DisposeAsync();
         _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
         await SeedAsync();
-        long round = await UploadAsync(ROUND);
+        long round = await UploadAsync(WizardFiles.ROUND);
         _workspace.Server.Files.IsFailing = true;
         Assert.Empty(await Rounds(_sara).GetRoundsAsync(_task, Ct));
         _workspace.Server.Files.IsFailing = false;
@@ -352,7 +344,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task Answers_and_finishes_sent_at_once_all_count_and_leave_one_file()
     {
-        long round = await UploadAsync(ROUND);
+        long round = await UploadAsync(WizardFiles.ROUND);
         await Task.WhenAll(AnswerAsync(_sara, WizardAnswerForm.Of(round, new WizardReply("size") { Number = 4 })), AnswerAsync(_sara, WizardAnswerForm.Of(round, new WizardReply("hero") { Choice = "Red" })),
             AnswerAsync(_sara, WizardAnswerForm.Of(round, new WizardReply("themes", "intro") { Choice = "Keep" })), AnswerAsync(_sara, WizardAnswerForm.Of(round, new WizardReply("themes", "end") { Choice = "Drop" })));
         Assert.Equal(3, (await ProgressAsync(_sara)).Answered);
@@ -366,7 +358,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task The_next_copy_of_a_repeating_task_carries_the_round_and_nobodys_answers()
     {
-        long round = await UploadAsync(ROUND);
+        long round = await UploadAsync(WizardFiles.ROUND);
         await AnswerAsync(_sara, WizardAnswerForm.Of(round, new WizardReply("size") { Number = 4 }));
         await Rounds(_sara).FinishAsync(round, Ct);
         await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, DateOnly.FromDateTime(_workspace.Server.Clock.GetUtcNow().UtcDateTime).AddDays(3)), Ct);

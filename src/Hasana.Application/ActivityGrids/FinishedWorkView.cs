@@ -39,7 +39,7 @@ public sealed record FinishedWorkView(FinishedWorkKind Kind, ActorSummary Actor,
 
     /// <summary>The posting of <paramref name="update" />, its project and author loaded.</summary>
     public static FinishedWorkView FromUpdate(StatusUpdate update) =>
-        new(FinishedWorkKind.StatusUpdatePosted, ActorSummary.Of(update.Author, update.IsByAgent ? ActorKind.Agent : ActorKind.Person), update.PostedAt, update.Project.Name)
+        new(FinishedWorkKind.StatusUpdatePosted, ActorSummary.Of(update.Author, Maker.Of(update.AuthorId, update.IsByAgent).Kind), update.PostedAt, update.Project.Name)
         {
             Path = ProjectLink.OverviewPathOf(update.ProjectId),
             UpdateTitle = update.Title,

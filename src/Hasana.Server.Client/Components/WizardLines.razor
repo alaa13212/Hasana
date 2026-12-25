@@ -34,6 +34,10 @@
                         </button>
                     }
                 </div>
+                @if (reply.IsByAgent)
+                {
+                    <BotMark Id="@($"{id}-bot")" Text="@Localizer["ByAgent"]"/>
+                }
                 <WizardNote Id="@($"{id}-note")" Value="@reply.Note" LabelledBy="@($"{id}-label")" OnTyped="note => Sheet.TypeAsync(Sheet.Replies.Of(Question.Id, line.Id).Noting(note))"/>
             </div>
         </li>

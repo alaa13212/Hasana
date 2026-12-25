@@ -1,6 +1,6 @@
 namespace Hasana.Domain.WizardRounds;
 
-/// <summary>Why a file that looks like a Wizard round is not one.</summary>
+/// <summary>Why a file is not a Wizard round.</summary>
 public enum WizardProblemKind
 {
     /// <summary>It is on a comment, a round of a review or anything else but the task itself.</summary>
@@ -62,4 +62,10 @@ public enum WizardProblemKind
 
     /// <summary>A part is not of the kind the format asks for.</summary>
     WrongPart,
+
+    /// <summary>It is not JSON, or its parts are nested too deep.</summary>
+    NotJson,
+
+    /// <summary>It is JSON with nothing of a round about it, or answers to one.</summary>
+    NotRound,
 }

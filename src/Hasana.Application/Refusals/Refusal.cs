@@ -1361,6 +1361,18 @@ public enum Refusal
     /// <summary>The Wizard round is closed, or its task is.</summary>
     WizardRoundClosed,
 
+    /// <summary>An agent's file is no Wizard round; what is wrong with it is told beside the reason.</summary>
+    WrongWizardRound,
+
+    /// <summary>An agent answers a question of a Wizard round that its person answered or put a note on, or changes an answer of a set that was finished.</summary>
+    WizardAnswerNotOpen,
+
+    /// <summary>An agent's change to its own answer of a Wizard round would close a follow-up that its person answered or put a note on.</summary>
+    WizardFollowUpAnswered,
+
+    /// <summary>The file waits for a malware scan, or one found malware in it or could not check it.</summary>
+    AttachmentBlocked,
+
     /// <summary>More people are named, or taken away, than one change of who answers a Wizard round holds.</summary>
     TooManyPeopleAsked,
 
