@@ -1,10 +1,14 @@
+@implements IDisposable
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IShortcuts Shortcuts
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <button id="@ButtonIdOf(Id)" type="button" class="@(ButtonClass ?? $"btn btn-ghost btn-sm {(ButtonText is null ? "btn-square" : null)} sheet-menu-button")" popovertarget="@ContentIdOf(Id)" aria-expanded="@(IsOpen ? "true" : "false")"
-        aria-label="@(Name is { } named ? Localizer["MoreActionsFor", named.Isolated()] : ButtonName)" title="@ButtonName" @onclick="() => FollowAsync(true)">
+        aria-label="@(Name is { } named ? Localizer["MoreActionsFor", named.Isolated()] : ButtonName)" title="@Localizer.HintOf(Shortcuts, new KeyedName(Shortcut, ButtonName))" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut)"
+        @onclick="() => FollowAsync(true)">
     @if (ButtonContent is not null)
     {
         @ButtonContent
@@ -50,6 +54,10 @@
     [Parameter]
     public string? ButtonText { get; set; }
 
+    /// <summary>The Shortcut that does the same as the button, whose key its hint names; null for none.</summary>
+    [Parameter]
+    public Shortcut? Shortcut { get; set; }
+
     /// <summary>The icon on the button.</summary>
     [Parameter]
     public IconName ButtonIcon { get; set; } = IconName.Dots;
@@ -86,6 +94,8 @@
     /// <summary>The element id of what the menu with <paramref name="id" /> shows.</summary>
     public static string ContentIdOf(string id) => $"{id}-menu";
 
+    public void Dispose() => Shortcuts.Changed -= Refresh;
+
     /// <summary>Opens the menu and presses its action with <paramref name="actionId" /> as a click would; false when the menu has no button to open it.</summary>
     public async Task<bool> PressAsync(string actionId)
     {
@@ -99,6 +109,8 @@
         _toPress = null;
         return false;
     }
+
+    protected override void OnInitialized() => Shortcuts.Changed += Refresh;
 
     protected override void OnParametersSet()
     {
@@ -116,6 +128,8 @@
         _toPress = null;
         await Elements.PressAsync(actionId);
     }
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
 
     /// <summary>Notes that the browser opened or closed the menu.</summary>
     private Task FollowAsync(bool isOpen) => isOpen == IsOpen ? Task.CompletedTask : IsOpenChanged.InvokeAsync(isOpen);

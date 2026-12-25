@@ -4,12 +4,20 @@
 @using Hasana.Server.Client.Selecting
 @inject IBrowserSelecting Mouse
 @inject ISelection Selection
+@inject IShortcuts Shortcuts
 @inject NavigationManager Navigation
 
-<SelectionBar @ref="_bar" TaskIds="Selection.TaskIds" Place="Place" OnClear="ClearAsync" OnChanged="OnChanged"/>
+@if (PutAway is not null)
+{
+    <InboxSelectionBar @ref="_bar" Count="Selection.Rows.Count" PutAway="PutAway" OnClear="ClearAsync"/>
+}
+else
+{
+    <SelectionBar @ref="_bar" TaskIds="Selection.TaskIds" Place="Place" OnOne="OnOne" OnClear="ClearAsync" OnChanged="OnChanged"/>
+}
 
 @code {
-    private SelectionBar _bar = null!;
+    private ISelectedRows? _bar;
     private IRowMarks? _marks;
     private string _selectedAt = string.Empty;
     private bool _isDisposed;
@@ -30,9 +38,22 @@
     [Parameter]
     public SelectionPlace? Place { get; set; }
 
+    /// <summary>What puts selected items of the Inbox away; null on a page of tasks.</summary>
+    [Parameter]
+    public ItemPutAway? PutAway { get; set; }
+
+    /// <summary>Runs with a Shortcut that works on one task at a time when exactly one is selected.</summary>
+    [Parameter]
+    public EventCallback<Shortcut> OnOne { get; set; }
+
     /// <summary>Runs after the selected tasks were changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
+
+    /// <summary>What Shortcuts act on together; null while nothing is selected, or only the task they act on anyway.</summary>
+    public ISelectedRows? Selected => Selection.Rows.Count == 0 || IsOnlyTaskAtHand ? null : _bar;
+
+    private bool IsOnlyTaskAtHand => Selection.TaskIds is [{ } only] && only == (Shortcuts.OpenTask?.TaskId ?? RowOf(CurrentElementId())?.TaskId);
 
     public async ValueTask DisposeAsync()
     {
@@ -44,16 +65,16 @@
             await _marks.DisposeAsync();
     }
 
-    /// <summary>Copies the names and links of the selected tasks.</summary>
-    public Task CopyAsync() => _bar.CopyAsync();
+    /// <summary>Copies the names and links of the selected tasks, or says that items of the Inbox are only put away.</summary>
+    public Task CopyAsync() => _bar!.ActAsync(Shortcut.CopySelection);
 
     /// <summary>Runs <paramref name="change" />, which changes the selected tasks, and names those in its way.</summary>
-    public Task ChangeAsync(Func<Task> change) => _bar.ChangeAsync(change);
+    public Task ChangeAsync(Func<Task> change) => _bar!.ChangeAsync(change);
 
     public Task ToggleAsync(string elementId)
     {
         Selection.Toggle(new RowPick(elementId, CurrentElementId()));
-        return HighlightAsync(IsSelected(Rows.FirstOrDefault(row => row.ElementId == elementId)) ? elementId : null);
+        return HighlightAsync(IsSelected(RowOf(elementId)) ? elementId : null);
     }
 
     public Task ExtendToAsync(string elementId)
@@ -88,10 +109,12 @@
         if (_isDisposed)
             await _marks.DisposeAsync();
         else
-            await _marks.MarkAsync(Rows.Where(row => row.IsTask).Select(row => row.ElementId).ToList(), Rows.Where(IsSelected).Select(row => row.ElementId).ToList());
+            await _marks.MarkAsync(Rows.Where(row => row.IsSelectable).Select(row => row.ElementId).ToList(), Rows.Where(IsSelected).Select(row => row.ElementId).ToList());
     }
 
-    private bool IsSelected(ShortcutTarget? row) => row is { IsTask: true } && Selection.TaskIds.Contains(row.Id);
+    private bool IsSelected(ShortcutTarget? row) => row is { IsSelectable: true } && Selection.Has(row);
+
+    private ShortcutTarget? RowOf(string? elementId) => Rows.FirstOrDefault(row => row.ElementId == elementId);
 
     /// <summary>Ends the Selection and takes the highlight off with it.</summary>
     private Task ClearAsync()

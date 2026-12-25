@@ -142,7 +142,7 @@
     /// <summary>Whether something the list shows is still being read.</summary>
     private bool IsAwaited => _isFinding || AreActsAwaited || (IsTyped && _creates is null);
 
-    /// <summary>Whether the actions of a task are still being read.</summary>
+    /// <summary>Whether the actions of a task or a Selection are still being read.</summary>
     private bool AreActsAwaited => _acts.Any(group => group.AwaitedCount > 0);
 
     private IReadOnlyList<PaletteGroup> Groups => (IsTyped ? MatchingGroups() : OpeningGroups()).Where(group => group.Entries.Count > 0 || group.AwaitedCount > 0).ToList();
@@ -232,7 +232,12 @@
         _shouldPick = false;
     }
 
-    private RenderFragment HeadingOf(PaletteGroup group) => group.ItemName is { } name ? Localizer.WithUserText(group.HeadingKey, name) : @<text>@Localizer[group.HeadingKey]</text>;
+    private RenderFragment HeadingOf(PaletteGroup group) => group switch
+    {
+        { ItemName: { } name } => Localizer.WithUserText(group.HeadingKey, name),
+        { Count: { } count } => @<text>@Localizer[group.HeadingKey.PluralKey(count), count]</text>,
+        _ => @<text>@Localizer[group.HeadingKey]</text>,
+    };
 
     /// <summary>The actions on what is open, the items opened last, then the pages with Shortcuts.</summary>
     private IEnumerable<PaletteGroup> OpeningGroups() =>

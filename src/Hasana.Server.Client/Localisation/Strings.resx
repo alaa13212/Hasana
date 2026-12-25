@@ -1686,6 +1686,9 @@
   <data name="SnoozePeriodOneWeek" xml:space="preserve">
     <value>1 week</value>
   </data>
+  <data name="RefusalInboxItemChangedSince" xml:space="preserve">
+    <value>An item changed in the meantime, so nothing was done. Reload the page and try again.</value>
+  </data>
   <data name="RefusalUnknownInboxItem" xml:space="preserve">
     <value>That item is no longer in your Inbox. Reload the page.</value>
   </data>
@@ -10609,7 +10612,7 @@
     <value>Some of these tasks stop the change. Nothing was changed.</value>
   </data>
   <data name="RefusalTooManySelected" xml:space="preserve">
-    <value>Select at most 100 tasks at once.</value>
+    <value>Select at most 100 at once.</value>
   </data>
   <data name="RefusalTagNotOffered" xml:space="preserve">
     <value>None of the task’s projects has this tag.</value>
@@ -10779,6 +10782,39 @@
   <data name="SelectionDatesChangedOther" xml:space="preserve">
     <value>Dates changed on {0} tasks</value>
   </data>
+  <data name="SelectedItems" xml:space="preserve">
+    <value>Selected items</value>
+  </data>
+  <data name="ItemsSelectedOne" xml:space="preserve">
+    <value>{0} item selected</value>
+  </data>
+  <data name="ItemsSelectedTwo" xml:space="preserve">
+    <value>{0} items selected</value>
+  </data>
+  <data name="ItemsSelectedFew" xml:space="preserve">
+    <value>{0} items selected</value>
+  </data>
+  <data name="ItemsSelectedMany" xml:space="preserve">
+    <value>{0} items selected</value>
+  </data>
+  <data name="ItemsSelectedOther" xml:space="preserve">
+    <value>{0} items selected</value>
+  </data>
+  <data name="InboxSelectionIsFull" xml:space="preserve">
+    <value>You can select at most {0} items. The rest were left out.</value>
+  </data>
+  <data name="ItemsOnlyPutAway" xml:space="preserve">
+    <value>Selected Inbox items can only be archived, snoozed or moved back.</value>
+  </data>
+  <data name="OneTaskAtATime" xml:space="preserve">
+    <value>This works on one task at a time: {0}. Nothing was changed.</value>
+  </data>
+  <data name="FollowingSelected" xml:space="preserve">
+    <value>You now follow every selected task.</value>
+  </data>
+  <data name="StoppedFollowingSelected" xml:space="preserve">
+    <value>You no longer follow the selected tasks.</value>
+  </data>
   <data name="PaneChangesOnlyThisOne" xml:space="preserve">
     <value>{0} task is selected. Changes made here reach only this one.</value>
   </data>
@@ -10795,10 +10831,10 @@
     <value>{0} tasks are selected. Changes made here reach only this one.</value>
   </data>
   <data name="ShortcutsForSelecting" xml:space="preserve">
-    <value>Selecting tasks</value>
+    <value>Selecting</value>
   </data>
   <data name="SelectingHint" xml:space="preserve">
-    <value>{0} and click adds or removes a task. Shift and click selects a range.</value>
+    <value>{0} and click adds or removes a task or an Inbox item. Shift and click selects a range. The keys that can change several tasks then act on all of them.</value>
   </data>
   <data name="ShortcutSelectUp" xml:space="preserve">
     <value>Select upwards</value>

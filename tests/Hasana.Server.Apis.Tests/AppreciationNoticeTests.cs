@@ -7,6 +7,7 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Tasks;
+using Hasana.Server.Apis.Tests.Extensions;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -59,7 +60,7 @@ public sealed class AppreciationNoticeTests(PostgresContainer postgres) : IAsync
     {
         await GiveAsync(_cast.Dina);
         InboxItemView before = await SingleAsync();
-        await (dealt == "seen" ? Inbox.MarkSeenAsync(before.Id, Ct) : Inbox.ArchiveAsync(before.Id, Ct));
+        await (dealt == "seen" ? Inbox.MarkSeenAsync(before.Id, Ct) : Inbox.ArchiveAsync(before.Id));
 
         await GiveAsync(_cast.Sami);
 
@@ -72,7 +73,7 @@ public sealed class AppreciationNoticeTests(PostgresContainer postgres) : IAsync
     public async Task Another_persons_leaves_a_snoozed_item_until_its_time_when_it_is_New_and_names_both()
     {
         await GiveAsync(_cast.Dina);
-        await Inbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = (await SingleAsync()).Id, Period = SnoozePeriod.ThreeHours }, Ct);
+        await Inbox.SnoozeAsync(new InboxRowPick((await SingleAsync()).Id, false), SnoozePeriod.ThreeHours);
 
         await GiveAsync(_cast.Sami);
         await SeeAsync();
@@ -174,8 +175,8 @@ public sealed class AppreciationNoticeTests(PostgresContainer postgres) : IAsync
         await (dealt switch
         {
             "seen" => Inbox.MarkSeenAsync(itemId, Ct),
-            "archived" => Inbox.ArchiveAsync(itemId, Ct),
-            _ => Inbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = itemId, Period = SnoozePeriod.OneDay }, Ct),
+            "archived" => Inbox.ArchiveAsync(itemId),
+            _ => Inbox.SnoozeAsync(new InboxRowPick(itemId, false), SnoozePeriod.OneDay),
         });
         InboxItemView before = Assert.Single(await PlaceAsync());
 

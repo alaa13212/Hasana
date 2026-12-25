@@ -3,7 +3,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<DropdownMenu ButtonId="@ButtonIdOf(Key)" Shortcut="Shortcut.SnoozeItem" ContentId="@($"snooze-menu-{Key}")" ButtonIcon="IconName.Clock" ButtonText="@Localizer["Snooze"]" AriaLabel="@Localizer["SnoozeItem", ItemText.Isolated()]"
+<DropdownMenu ButtonId="@ButtonIdOf(Key)" Shortcut="Shortcut.SnoozeItem" ContentId="@($"snooze-menu-{Key}")" ButtonIcon="IconName.Clock" ButtonText="@Localizer["Snooze"]" IsTextShown="ItemText is null" AriaLabel="@(ItemText is { } text ? Localizer["SnoozeItem", text.Isolated()] : Localizer["Snooze"])"
               ContentClass="w-48 p-2" @bind-IsOpen="_isOpen">
     @foreach (SnoozePeriod period in PERIODS)
     {
@@ -16,13 +16,13 @@
 
     private bool _isOpen;
 
-    /// <summary>What tells the menu's elements from those of the Inbox's other rows.</summary>
+    /// <summary>What tells the menu's elements from those of the others on the page.</summary>
     [Parameter, EditorRequired]
     public string Key { get; set; } = string.Empty;
 
-    /// <summary>The words of the row, which name it for a screen reader.</summary>
-    [Parameter, EditorRequired]
-    public string ItemText { get; set; } = string.Empty;
+    /// <summary>The words of the row, which name it for a screen reader; null for the menu of a Selection, whose button shows its own words.</summary>
+    [Parameter]
+    public string? ItemText { get; set; }
 
     /// <summary>Runs with the period the person picked.</summary>
     [Parameter]

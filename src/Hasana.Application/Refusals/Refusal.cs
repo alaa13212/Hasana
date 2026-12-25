@@ -304,6 +304,8 @@ public enum Refusal
     UnknownTeamSource,
     /// <summary>No Inbox item of the caller has this id, or the task it is about is not one they may read.</summary>
     UnknownInboxItem,
+    /// <summary>An Inbox item to put away or back changed after it was read.</summary>
+    InboxItemChangedSince,
     /// <summary>The snooze period is not one of the named periods.</summary>
     UnknownSnoozePeriod,
 
@@ -1382,7 +1384,7 @@ public enum Refusal
     /// <summary>Some task of the Selection refuses the change, so none was changed.</summary>
     SelectionRefused,
 
-    /// <summary>More tasks are named than a Selection holds.</summary>
+    /// <summary>More tasks, or rows of the Inbox, are named than a Selection holds.</summary>
     TooManySelected,
 
     /// <summary>No project of the task that the caller may read lists the tag.</summary>

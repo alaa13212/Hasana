@@ -17,13 +17,17 @@ internal sealed class SelectionState(IShortcuts shortcuts, IStringLocalizer<Stri
     private string? _anchorId;
 
     /// <summary>What was selected before the range from the anchor.</summary>
-    private HashSet<long> _keptIds = [];
+    private HashSet<string> _keptKeys = [];
+
+    public IReadOnlyList<ShortcutTarget> Rows { get; private set; } = [];
 
     public IReadOnlyList<long> TaskIds { get; private set; } = [];
 
     public Task Renames { get; private set; } = Task.CompletedTask;
 
-    public bool IsDraggedWith(long taskId) => TaskIds.Count > 1 && TaskIds.Contains(taskId);
+    public IReadOnlyList<long> MovingWith(long taskId) => TaskIds.Contains(taskId) ? TaskIds : [taskId];
+
+    public bool Has(ShortcutTarget row) => Rows.Any(selected => selected.SelectionKey == row.SelectionKey);
 
     public async Task RenameAsync(Func<Task> save)
     {
@@ -45,9 +49,9 @@ internal sealed class SelectionState(IShortcuts shortcuts, IStringLocalizer<Stri
             Clear();
 
         _page = page;
-        _rows = rows.Where(row => row.IsTask).ToList();
-        _keptIds.IntersectWith(_rows.Select(row => row.Id));
-        Take(TaskIds.ToHashSet());
+        _rows = rows.Where(row => row.IsSelectable).ToList();
+        _keptKeys.IntersectWith(_rows.Select(row => row.SelectionKey!));
+        Take(SelectedKeys());
     }
 
     public void Leave(object page)
@@ -65,15 +69,15 @@ internal sealed class SelectionState(IShortcuts shortcuts, IStringLocalizer<Stri
         if (RowOf(pick.ElementId) is not { } row)
             return;
 
-        HashSet<long> taken = TaskIds.ToHashSet();
-        if (taken.Count == 0 && RowOf(pick.CurrentElementId) is { } current && current.Id != row.Id)
-            taken.Add(current.Id);
+        HashSet<string> taken = SelectedKeys();
+        if (taken.Count == 0 && RowOf(pick.CurrentElementId) is { } current && current.SelectionKey != row.SelectionKey)
+            taken.Add(current.SelectionKey!);
 
-        if (!taken.Remove(row.Id))
+        if (!taken.Remove(row.SelectionKey!))
             AddUpToLimit(taken, [row]);
 
         _anchorId = row.ElementId;
-        _keptIds = taken;
+        _keptKeys = taken;
         Take(taken);
     }
 
@@ -82,63 +86,67 @@ internal sealed class SelectionState(IShortcuts shortcuts, IStringLocalizer<Stri
         if (RowOf(pick.ElementId) is not { } row)
             return;
 
-        if (TaskIds.Count == 0 || RowOf(_anchorId) is null)
+        if (Rows.Count == 0 || RowOf(_anchorId) is null)
         {
             _anchorId = (RowOf(pick.CurrentElementId) ?? row).ElementId;
-            _keptIds = TaskIds.ToHashSet();
+            _keptKeys = SelectedKeys();
         }
 
         int from = PlaceOf(_anchorId);
         int to = PlaceOf(row.ElementId);
         IEnumerable<ShortcutTarget> range = _rows.Skip(Math.Min(from, to)).Take(Math.Abs(to - from) + 1);
-        HashSet<long> taken = _keptIds.ToHashSet();
+        HashSet<string> taken = _keptKeys.ToHashSet();
         AddUpToLimit(taken, to < from ? range.Reverse() : range);
         Take(taken);
     }
 
     public void SelectGroup(string group)
     {
-        HashSet<long> taken = TaskIds.ToHashSet();
+        HashSet<string> taken = SelectedKeys();
         AddUpToLimit(taken, _rows.Where(row => row.Group == group));
         _anchorId = null;
-        _keptIds = taken;
+        _keptKeys = taken;
         Take(taken);
     }
 
     public void Clear()
     {
         _anchorId = null;
-        _keptIds = [];
+        _keptKeys = [];
         Take([]);
     }
 
-    /// <summary>Adds the tasks of <paramref name="rows" /> in turn, and stops with a word to the person once a Selection holds no more.</summary>
-    private void AddUpToLimit(HashSet<long> taken, IEnumerable<ShortcutTarget> rows)
+    /// <summary>Adds <paramref name="rows" /> in turn, and stops with a word to the person once a Selection holds no more.</summary>
+    private void AddUpToLimit(HashSet<string> taken, IEnumerable<ShortcutTarget> rows)
     {
         foreach (ShortcutTarget row in rows)
         {
-            if (taken.Contains(row.Id))
+            if (taken.Contains(row.SelectionKey!))
                 continue;
 
-            if (taken.Count == SelectionLimits.MAX_TASKS)
+            if (taken.Count == SelectionLimits.MAX_COUNT)
             {
-                shortcuts.Say(localizer["SelectionIsFull", SelectionLimits.MAX_TASKS]);
+                shortcuts.Say(localizer[row.IsItem ? "InboxSelectionIsFull" : "SelectionIsFull", SelectionLimits.MAX_COUNT]);
                 return;
             }
 
-            taken.Add(row.Id);
+            taken.Add(row.SelectionKey!);
         }
     }
 
-    private void Take(HashSet<long> taken)
+    private void Take(HashSet<string> taken)
     {
-        List<long> ids = _rows.Select(row => row.Id).Where(taken.Contains).Distinct().ToList();
-        if (ids.SequenceEqual(TaskIds))
+        List<ShortcutTarget> rows = _rows.Where(row => taken.Contains(row.SelectionKey!)).DistinctBy(row => row.SelectionKey).ToList();
+        bool isSame = rows.Select(row => row.SelectionKey).SequenceEqual(Rows.Select(row => row.SelectionKey));
+        Rows = rows;
+        if (isSame)
             return;
 
-        TaskIds = ids;
+        TaskIds = rows.Where(row => row.IsTask).Select(row => row.Id).ToList();
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    private HashSet<string> SelectedKeys() => Rows.Select(row => row.SelectionKey!).ToHashSet();
 
     private ShortcutTarget? RowOf(string? elementId) => _rows.FirstOrDefault(row => row.ElementId == elementId);
 

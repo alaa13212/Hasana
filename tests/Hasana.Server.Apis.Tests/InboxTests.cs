@@ -14,6 +14,7 @@ using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Localisation;
 using Microsoft.EntityFrameworkCore;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Apis.Tests.Extensions;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -208,7 +209,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         await _hudaInbox.MarkQueueSeenAsync(InboxQueue.AssignedToMe, Ct);
         InboxItemView item = Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
 
-        await _hudaInbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = item.Id, Period = SnoozePeriod.OneDay }, Ct);
+        await _hudaInbox.SnoozeAsync(new InboxRowPick(item.Id, IsGroup: false), SnoozePeriod.OneDay);
 
         Assert.Empty(await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
         _workspace.Server.Clock.Advance(TimeSpan.FromHours(23));
@@ -230,7 +231,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         long task = await mona.QuickAddAsync(await mona.CreateProjectAsync("Spring release", art), "Sketch");
         await mona.AssignAsync(task, huda.Id);
         long itemId = Assert.Single(await inbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Id;
-        await inbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = itemId, Period = SnoozePeriod.ThreeHours }, Ct);
+        await inbox.SnoozeAsync(new InboxRowPick(itemId, IsGroup: false), SnoozePeriod.ThreeHours);
         ChangeSignal signal = new();
         IChangeFeed feed = workspace.Server.ChangeFeed(huda.Browser);
         await using IAsyncDisposable watch = await feed.WatchAsync(new LiveItem(LiveItemKind.Inbox, huda.Id), signal.SignalAsync);
@@ -256,7 +257,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         await _mona.AssignAsync(_task, _huda.Id);
         long itemId = (await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Single().Id;
 
-        await _hudaInbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = itemId, Period = period }, Ct);
+        await _hudaInbox.SnoozeAsync(new InboxRowPick(itemId, IsGroup: false), period);
 
         _workspace.Server.Clock.Advance(TimeSpan.FromHours(hours - 1));
         Assert.Empty(await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
@@ -270,7 +271,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         await _mona.AssignAsync(_task, _huda.Id);
         InboxItemView item = Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
 
-        await _hudaInbox.ArchiveAsync(item.Id, Ct);
+        await _hudaInbox.ArchiveAsync(item.Id);
         _workspace.Server.Clock.Advance(TimeSpan.FromDays(30));
 
         Assert.Empty(await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
@@ -285,16 +286,16 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         long assigned = (await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Single().Id;
         long mentioned = (await _hudaInbox.GetItemsAsync(InboxQueue.Activity, Ct)).Single().Id;
 
-        await _hudaInbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = assigned, Period = SnoozePeriod.OneDay }, Ct);
-        await _hudaInbox.ArchiveAsync(mentioned, Ct);
+        await _hudaInbox.SnoozeAsync(new InboxRowPick(assigned, IsGroup: false), SnoozePeriod.OneDay);
+        await _hudaInbox.ArchiveAsync(mentioned);
 
         InboxItemView away = Assert.Single(await _hudaInbox.GetSnoozedAsync(Ct));
         Assert.Equal((assigned, _workspace.Server.Clock.GetUtcNow().AddDays(1)), (away.Id, away.SnoozedUntil));
         Assert.Equal([mentioned], (await _hudaInbox.GetArchivedAsync(Ct)).Select(item => item.Id));
         Assert.Empty(await InboxOf(_mona).GetSnoozedAsync(Ct));
         Assert.Empty(await InboxOf(_mona).GetArchivedAsync(Ct));
-        await _hudaInbox.RestoreAsync(assigned, Ct);
-        await _hudaInbox.RestoreAsync(mentioned, Ct);
+        await _hudaInbox.RestoreAsync(assigned);
+        await _hudaInbox.RestoreAsync(mentioned);
         Assert.Equal([assigned], (await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Select(item => item.Id));
         Assert.Equal([mentioned], (await _hudaInbox.GetItemsAsync(InboxQueue.Activity, Ct)).Select(item => item.Id));
         Assert.Empty(await _hudaInbox.GetSnoozedAsync(Ct));
@@ -306,7 +307,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await _mona.AssignAsync(_task, _huda.Id);
         long item = (await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Single().Id;
-        await _hudaInbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = item, Period = SnoozePeriod.ThreeHours }, Ct);
+        await _hudaInbox.SnoozeAsync(new InboxRowPick(item, IsGroup: false), SnoozePeriod.ThreeHours);
 
         _workspace.Server.Clock.Advance(TimeSpan.FromHours(3));
 
@@ -322,7 +323,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         long seen = (await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Single(item => item.TaskId == _task).Id;
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => InboxOf(_mona).MarkSeenAsync(seen, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => InboxOf(_mona).RestoreAsync(seen, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => InboxOf(_mona).RestoreAsync(seen));
         await _hudaInbox.MarkSeenAsync(seen, Ct);
 
         Assert.Equal([(second, true), (_task, false)], (await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).OrderByDescending(item => item.IsNew).Select(item => (item.TaskId, item.IsNew)));
@@ -334,9 +335,9 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         await _mona.AssignAsync(_task, _huda.Id);
         long itemId = (await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Single().Id;
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => InboxOf(_mona).ArchiveAsync(itemId, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => InboxOf(_mona).SnoozeAsync(new SnoozeInboxItemForm { ItemId = itemId, Period = SnoozePeriod.OneDay }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => _hudaInbox.ArchiveAsync(TestWorkspace.UNKNOWN_ID, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => InboxOf(_mona).ArchiveAsync(itemId));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => InboxOf(_mona).SnoozeAsync(new InboxRowPick(itemId, IsGroup: false), SnoozePeriod.OneDay));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => _hudaInbox.ArchiveAsync(TestWorkspace.UNKNOWN_ID));
         Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
     }
 
@@ -353,7 +354,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Empty(await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
         Assert.Equal(0, Counts(await _hudaInbox.GetQueuesAsync(Ct)).Sum(queue => queue.NewCount));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => _hudaInbox.ArchiveAsync(itemId, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownInboxItem, () => _hudaInbox.ArchiveAsync(itemId));
         await _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = _huda.Id }, Ct);
 
         Assert.Equal(secretTask, Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).TaskId);
@@ -398,7 +399,7 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
         await _mona.AssignAsync(_task, _huda.Id);
         long itemId = (await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Single().Id;
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSnoozePeriod, () => _hudaInbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = itemId, Period = (SnoozePeriod)42 }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSnoozePeriod, () => _hudaInbox.SnoozeAsync(new InboxRowPick(itemId, IsGroup: false), (SnoozePeriod)42));
 
         Assert.Single(await _hudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct));
     }

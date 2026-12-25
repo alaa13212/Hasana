@@ -6,6 +6,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Shortcuts;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -141,14 +142,13 @@ public sealed class InboxGroupScreenTests : LocalisedContextBase
         page.Find("#snooze-group-11").Click();
         page.Find("#snooze-group-11-OneDay").Click();
 
-        SnoozeInboxItemForm sent = Assert.Single(Server.Sent<IInboxService, SnoozeInboxItemForm>(service => service.SnoozeGroupAsync(default!, default)));
-        Assert.Equal((13L, SnoozePeriod.OneDay), (sent.ItemId, sent.Period));
+        SnoozeInboxRowsForm sent = Assert.Single(Server.Sent<IInboxService, SnoozeInboxRowsForm>(service => service.SnoozeRowsAsync(default!, default)));
+        Assert.Equal((new InboxRowPick(13, true), SnoozePeriod.OneDay), (Assert.Single(sent.Rows), sent.Period));
 
         AnswerInbox();
         page.Find("#archive-group-11").Click();
 
-        Assert.Equal([13L], Server.Sent<IInboxService, long>(service => service.ArchiveGroupAsync(0, default)));
-        Assert.Empty(Server.CallsTo<IInboxService>(service => service.ArchiveAsync(0, default)));
+        Assert.Equal([new InboxRowPick(13, true)], Server.PutAway(service => service.ArchiveRowsAsync(default!, default)));
         Assert.Equal(["inbox-item-3"], RowIds(page));
         page.WaitForAssertion(() => Assert.Equal("inbox-open-3", _elements.Focused[^1]));
     }
@@ -162,7 +162,7 @@ public sealed class InboxGroupScreenTests : LocalisedContextBase
         AnswerInbox(Grouped(12, 13));
         page.Find("#archive-11").Click();
 
-        Assert.Equal([11L], Server.Sent<IInboxService, long>(service => service.ArchiveAsync(0, default)));
+        Assert.Equal([new InboxRowPick(11, false)], Server.PutAway(service => service.ArchiveRowsAsync(default!, default)));
         Assert.Equal(["inbox-group-12", "inbox-item-13", "inbox-item-12", "inbox-item-3"], RowIds(page));
         page.WaitForAssertion(() => Assert.Equal("inbox-open-3", _elements.Focused[^1]));
 
@@ -186,7 +186,7 @@ public sealed class InboxGroupScreenTests : LocalisedContextBase
         Assert.Equal(["inbox-group-11"], RowIds(page));
         page.Find("#restore-group-11").Click();
 
-        Assert.Equal([13L], Server.Sent<IInboxService, long>(service => service.RestoreGroupAsync(0, default)));
+        Assert.Equal([new InboxRowPick(13, true)], Server.PutAway(service => service.RestoreRowsAsync(default!, default)));
     }
 
     [Fact]

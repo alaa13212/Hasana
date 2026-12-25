@@ -15,6 +15,7 @@ using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Shortcuts;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -449,7 +450,7 @@ public sealed class TaskShortcutTests : ShortcutContextBase
 
         await Keyboard.PressAsync(Shortcut.ArchiveItem);
 
-        Assert.Equal([1L], Server.Sent<IInboxService, long>(service => service.ArchiveAsync(0, default)));
+        Assert.Equal([new InboxRowPick(1, false)], Server.PutAway(service => service.ArchiveRowsAsync(default!, default)));
         Assert.Equal("inbox-item-2", Keyboard.Highlighted);
     }
 
@@ -464,7 +465,7 @@ public sealed class TaskShortcutTests : ShortcutContextBase
         await Keyboard.PressAsync(Shortcut.RestoreItem);
 
         Assert.Equal("Not available to you here: Move back to the Inbox.", Said);
-        Assert.Empty(Server.CallsTo<IInboxService>(service => service.RestoreAsync(0, default)));
+        Assert.Empty(Server.CallsTo<IInboxService>(service => service.RestoreRowsAsync(default!, default)));
     }
 
     [Theory]
@@ -481,8 +482,8 @@ public sealed class TaskShortcutTests : ShortcutContextBase
         await Keyboard.PressAsync(Shortcut.ArchiveItem);
         await Keyboard.PressAsync(Shortcut.SnoozeItem);
 
-        Assert.Equal([1L], Server.Sent<IInboxService, long>(service => service.RestoreAsync(0, default)));
-        Assert.Equal(canArchive ? [1L] : [], Server.Sent<IInboxService, long>(service => service.ArchiveAsync(0, default)));
+        Assert.Equal([new InboxRowPick(1, false)], Server.PutAway(service => service.RestoreRowsAsync(default!, default)));
+        Assert.Equal(canArchive ? [new InboxRowPick(1, false)] : [], Server.PutAway(service => service.ArchiveRowsAsync(default!, default)));
         Assert.Equal("Not available to you here: Snooze.", Said);
     }
 

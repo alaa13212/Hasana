@@ -179,6 +179,7 @@ public sealed class SelectionScreenTests : LocalisedContextBase
 
         foreach (string item in new[] { "setinprogress", "settodo", "follow", "stopfollowing" })
         {
+            AnswerStanding(new SelectionStanding([], [], 0) { FollowedCount = item == "stopfollowing" ? 1 : 0 });
             await OpenMoreAsync(page);
             await page.Find($"#selection-{item}").ClickAsync();
         }
@@ -538,18 +539,6 @@ public sealed class SelectionScreenTests : LocalisedContextBase
 
         Assert.Equal(["search-task-21", "search-task-22"], _mouse.RowIds);
         Assert.Equal(_mouse.RowIds, _mouse.SelectedIds);
-    }
-
-    [Fact]
-    public async Task Items_of_the_Inbox_are_not_selected()
-    {
-        RenderSignedIn<InboxPage>(new SignedInPerson(1, "Huda", IsWorkspaceAdmin: false, HasLetterShortcuts: true));
-        _keys = ShowKeys();
-
-        await _keyboard.PressAsync(Shortcut.SelectDown);
-
-        Assert.Empty(_mouse.RowIds);
-        Assert.Null(_keyboard.Highlighted);
     }
 
     private static SelectionStanding Named(string name) => new([], [], 0) { Links = [new SelectedTaskLink(11, name, "/projects/1?task=11") { ProjectId = LAUNCH.Id }] };

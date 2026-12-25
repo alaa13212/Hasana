@@ -31,24 +31,16 @@ public interface IInboxService
     /// <summary>Marks those of the items with <paramref name="itemIds" /> as seen that are the caller's to read, leaving out any other.</summary>
     Task MarkItemsSeenAsync(long[] itemIds, CancellationToken cancellationToken);
 
-    /// <summary>Puts one of the caller's items away for a while, out of its Inbox group for good; it comes back as new. Refuses with <see cref="Refusal.UnknownInboxItem" />.</summary>
-    Task SnoozeAsync(SnoozeInboxItemForm form, CancellationToken cancellationToken);
-
-    /// <summary>Archives one of the caller's items, out of its Inbox group for good. Refuses with <see cref="Refusal.UnknownInboxItem" />.</summary>
-    Task ArchiveAsync(long itemId, CancellationToken cancellationToken);
-
-    /// <summary>Puts one of the caller's snoozed or archived items back in its queue, out of its Inbox group for good. Refuses with <see cref="Refusal.UnknownInboxItem" />.</summary>
-    Task RestoreAsync(long itemId, CancellationToken cancellationToken);
-
     /// <summary>
-    ///     Puts away for a while the caller's item and those beside it in its Inbox group that are no newer; they come back as one group and as new. Refuses with
-    ///     <see cref="Refusal.UnknownInboxItem" />.
+    ///     Puts the caller's rows away for a while, each as <see cref="InboxRowPick" /> tells, or none of them; they come back as new. Refuses with
+    ///     <see cref="Refusal.UnknownInboxItem" />, with <see cref="Refusal.InboxItemChangedSince" /> when an item a row names changes meanwhile and, for more rows than a Selection holds, with
+    ///     <see cref="Refusal.TooManySelected" />.
     /// </summary>
-    Task SnoozeGroupAsync(SnoozeInboxItemForm form, CancellationToken cancellationToken);
+    Task SnoozeRowsAsync(SnoozeInboxRowsForm form, CancellationToken cancellationToken);
 
-    /// <summary>Archives the caller's item and those beside it in its Inbox group that are no newer. Refuses with <see cref="Refusal.UnknownInboxItem" />.</summary>
-    Task ArchiveGroupAsync(long itemId, CancellationToken cancellationToken);
+    /// <summary>Archives the caller's rows, or none of them; refuses as <see cref="SnoozeRowsAsync" /> does.</summary>
+    Task ArchiveRowsAsync(InboxRowsForm form, CancellationToken cancellationToken);
 
-    /// <summary>Puts the caller's item and those put away with it in its Inbox group back in their queue, as one group. Refuses with <see cref="Refusal.UnknownInboxItem" />.</summary>
-    Task RestoreGroupAsync(long itemId, CancellationToken cancellationToken);
+    /// <summary>Puts the caller's snoozed or archived rows back in their queues, or none of them; refuses as <see cref="SnoozeRowsAsync" /> does.</summary>
+    Task RestoreRowsAsync(InboxRowsForm form, CancellationToken cancellationToken);
 }

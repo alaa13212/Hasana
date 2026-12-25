@@ -31,7 +31,7 @@
 
     private async Task ActNowAsync(ShortcutTarget row, TaskAction action)
     {
-        if (row.TaskId is not { } taskId || action.IsForOpenTaskOnly)
+        if (row.TaskId is not { } taskId)
             return;
 
         try

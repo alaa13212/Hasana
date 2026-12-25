@@ -156,7 +156,7 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
             Assert.Equal("⁨Desk helper⁩ was connected to your account", item.Text);
         });
         await inbox.MarkSeenAsync(items[0].Id, Ct);
-        await inbox.ArchiveAsync(items[0].Id, Ct);
+        await inbox.ArchiveAsync(items[0].Id);
         Assert.Single(await inbox.GetItemsAsync(InboxQueue.Activity, Ct));
     }
 

@@ -1,3 +1,5 @@
+using Hasana.Domain.Extensions;
+
 namespace Hasana.Server.Client.Shortcuts;
 
 /// <summary>A row or card that Shortcuts highlight, open and move: the id of its element, the id of what it shows and what opens it.</summary>
@@ -11,6 +13,14 @@ public sealed record ShortcutTarget(string ElementId, long Id, Func<Task> OpenAs
 
     /// <summary>Whether the row shows a task, which can then be selected.</summary>
     public bool IsTask { get; init; }
+
+    /// <summary>Whether the row shows an item of the Inbox, or an Inbox group folded in one, which can then be selected to put it away.</summary>
+    public bool IsItem { get; init; }
+
+    public bool IsSelectable => IsTask || IsItem;
+
+    /// <summary>What a Selection knows the row by, the same for two rows of one task; null for one that can't be selected.</summary>
+    public string? SelectionKey => IsTask ? Id.ToInvariantString() : IsItem ? ElementId : null;
 
     /// <summary>The id of the task the row is about, which Shortcuts act on; null for a row about none.</summary>
     public long? TaskId { get => field ?? (IsTask ? Id : null); init; }

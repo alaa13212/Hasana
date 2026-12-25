@@ -266,7 +266,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         Assert.Single(page.FindAll("#archive-9"));
         Server.Answer<IInboxService, IReadOnlyList<InboxItemView>>(service => service.GetSnoozedAsync(default), Array.Empty<InboxItemView>());
         page.Find("#restore-9").Click();
-        Assert.Equal([9L], Server.Sent<IInboxService, long>(service => service.RestoreAsync(0, default)));
+        Assert.Equal([new InboxRowPick(9, false)], Server.PutAway(service => service.RestoreRowsAsync(default!, default)));
         Assert.Empty(page.FindAll("#inbox-items"));
     }
 
@@ -281,7 +281,7 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         Assert.Empty(page.FindAll("#snooze-9, #archive-9"));
         page.Find("#restore-9").Click();
-        Assert.Equal([9L], Server.Sent<IInboxService, long>(service => service.RestoreAsync(0, default)));
+        Assert.Equal([new InboxRowPick(9, false)], Server.PutAway(service => service.RestoreRowsAsync(default!, default)));
     }
 
     [Fact]
@@ -347,7 +347,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[1], DefaultServerAnswers.INBOX_ITEMS[2]);
         page.Find("#archive-1").Click();
 
-        Assert.Equal([1L], Server.Sent<IInboxService, long>(service => service.ArchiveAsync(0, default)));
+        Assert.Equal([new InboxRowPick(1, false)], Server.PutAway(service => service.ArchiveRowsAsync(default!, default)));
         Assert.Equal(["inbox-item-3", "inbox-item-2"], page.FindAll("#inbox-items > li[id]").Select(item => item.Id));
         Assert.Equal(["1"], page.FindAll("#inbox-views [role=tab] .badge").Select(badge => badge.TextContent));
     }
@@ -368,8 +368,8 @@ public sealed class InboxPageTests : LocalisedContextBase
         AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[1], DefaultServerAnswers.INBOX_ITEMS[2]);
         page.Find($"#snooze-1-{period}").Click();
 
-        SnoozeInboxItemForm sent = Assert.Single(Server.Sent<IInboxService, SnoozeInboxItemForm>(service => service.SnoozeAsync(default!, default)));
-        Assert.Equal((1L, period), (sent.ItemId, sent.Period));
+        SnoozeInboxRowsForm sent = Assert.Single(Server.Sent<IInboxService, SnoozeInboxRowsForm>(service => service.SnoozeRowsAsync(default!, default)));
+        Assert.Equal((new InboxRowPick(1, false), period), (Assert.Single(sent.Rows), sent.Period));
         Assert.Equal(["inbox-item-3", "inbox-item-2"], page.FindAll("#inbox-items > li[id]").Select(item => item.Id));
     }
 
@@ -393,7 +393,7 @@ public sealed class InboxPageTests : LocalisedContextBase
     public void A_refusal_from_the_server_shows_and_leaves_the_row()
     {
         UseLanguage("en");
-        Server.Refuse<IInboxService>(service => service.ArchiveAsync(0, default), Refusal.UnknownInboxItem);
+        Server.Refuse<IInboxService>(service => service.ArchiveRowsAsync(default!, default), Refusal.UnknownInboxItem);
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
         page.Find("#archive-1").Click();
@@ -750,7 +750,7 @@ public sealed class InboxPageTests : LocalisedContextBase
     [Fact]
     public void A_refused_archive_of_the_open_item_leaves_it_open()
     {
-        Server.Refuse<IInboxService>(service => service.ArchiveAsync(0, default), Refusal.UnknownInboxItem);
+        Server.Refuse<IInboxService>(service => service.ArchiveRowsAsync(default!, default), Refusal.UnknownInboxItem);
         IRenderedComponent<InboxPage> page = Show(InboxLink.PathOf(InboxView.All, 1));
 
         page.Find("#archive-1").Click();

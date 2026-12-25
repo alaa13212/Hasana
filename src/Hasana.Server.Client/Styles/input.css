@@ -8551,6 +8551,33 @@
         outline-offset: -1px;
     }
 
+    /* What these rows show starts at their very edge, so their highlight and their fill reach into the page's margin. */
+    :is(.list-plain, .item-table.item-table) .list-row[data-selected],
+    .my-task-table .task-item[data-selected] > .list-row {
+        --fill: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100));
+        border-radius: var(--radius-field);
+        background: var(--fill);
+        box-shadow: 0.6rem 0 0 var(--fill), -0.6rem 0 0 var(--fill);
+    }
+
+    :is(.list-plain, .item-table.item-table) .list-row[data-highlighted],
+    .my-task-table .task-item[data-highlighted] > .list-row {
+        outline: none;
+    }
+
+    :is(.list-plain, .item-table.item-table) .list-row[data-highlighted]::after,
+    .my-task-table .task-item[data-highlighted] > .list-row::after {
+        content: "";
+        display: block;
+        position: absolute;
+        inset-block: 0;
+        inset-inline: -0.6rem;
+        outline: 2px solid var(--color-primary);
+        outline-offset: -2px;
+        border-radius: var(--radius-field);
+        pointer-events: none;
+    }
+
     @media not (any-pointer: fine) {
         .select-tasks {
             display: none;
@@ -8619,6 +8646,12 @@
         font-size: 0.875rem;
         font-weight: 600;
         white-space: nowrap;
+    }
+
+    /* The bar stands at the bottom of the window, so its menu opens over it. */
+    .selection-bar-line > .dropdown > .dropdown-content {
+        inset-block: auto 100%;
+        margin-block: 0 0.35rem;
     }
 
     /* A dimmed action can still be pressed, to say what stops it. */

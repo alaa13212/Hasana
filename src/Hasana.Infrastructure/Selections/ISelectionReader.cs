@@ -44,6 +44,9 @@ internal interface ISelectionReader
     /// <summary>The ids of the tasks the caller may read that wait on an open task by finish to start, one the caller may not read included.</summary>
     Task<IReadOnlySet<long>> ReadWaitingIdsAsync(SelectedTasks tasks, CancellationToken cancellationToken);
 
+    /// <summary>How many of the tasks the caller may read they follow.</summary>
+    Task<int> CountFollowedAsync(SelectedTasks tasks, CancellationToken cancellationToken);
+
     /// <summary>The ids of the tasks that are below another of them, at any depth.</summary>
     Task<IReadOnlySet<long>> FindCoveredIdsAsync(SelectedTasks tasks, CancellationToken cancellationToken);
 

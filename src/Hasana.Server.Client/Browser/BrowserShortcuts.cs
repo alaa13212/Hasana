@@ -13,7 +13,7 @@ internal sealed class BrowserShortcuts(IJSRuntime js) : IBrowserShortcuts
     private const string IS_MAC = "isMac";
     private const string HIGHLIGHT = "highlight";
 
-    public async Task<IShortcutListener?> ListenAsync(IReadOnlyList<ShortcutKey> keys, Func<Shortcut, Task> onPressed)
+    public async Task<IShortcutListener?> ListenAsync(IReadOnlyList<ShortcutKey> keys, Func<ShortcutPress, Task> onPressed)
     {
         DotNetObjectReference<ShortcutReceiver> receiver = DotNetObjectReference.Create(new ShortcutReceiver(onPressed));
         try
