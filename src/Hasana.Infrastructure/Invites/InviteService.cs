@@ -32,8 +32,7 @@ internal sealed class InviteService(
         List<Invite> invites = await db.Invites.Include(invite => invite.Person).Include(invite => invite.InvitedBy)
             .OrderByDescending(invite => invite.SentAt).ThenByDescending(invite => invite.Id)
             .ToListAsync(cancellationToken);
-        return invites.Select(invite => new WaitingInvite(invite.Id, invite.Person.Name, invite.Person.Email, invite.ExpiresAt, invite.IsExpiredAt(now), !invite.IsSenderAdmin))
-            .ToList();
+        return invites.Select(invite => WaitingInvite.From(invite, now)).ToList();
     }
 
     public async Task<SentInvite> InviteAsync(InviteForm form, CancellationToken cancellationToken)
@@ -116,7 +115,7 @@ internal sealed class InviteService(
         await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
 
         bool isEmailed = await TryEmailAsync(brand => new InviteEmail(invite.Person, brand, token.Value, organisation.DefaultLanguage), cancellationToken);
-        return new SentInvite(invite.Id, token.Value, isEmailed);
+        return SentInvite.From(invite, new SentInviteLink(token.Value, isEmailed));
     }
 
     /// <summary>Emails the invite <paramref name="compose" /> makes with the branding, when the install sends email; whether it went.</summary>

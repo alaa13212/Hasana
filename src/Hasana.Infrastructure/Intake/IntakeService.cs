@@ -131,7 +131,7 @@ internal sealed class IntakeService(
             .Where(other => other.Id != taskId && other.ClosedAt == null
                                                && (other.ProjectId == task.ProjectId || other.Project.TeamId == teamId || other.AssigneeTeamId == teamId))
             .OrderByDescending(other => other.CreatedAt).ThenByDescending(other => other.Id)
-            .Select(other => new OriginalChoice(other.Id, other.Name))
+            .Select(OriginalChoice.FROM_TASK)
             .ToListAsync(cancellationToken);
     }
 

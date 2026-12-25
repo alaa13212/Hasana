@@ -39,7 +39,7 @@ internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges change
         return await (await ReadableListedAsync(cancellationToken))
             .Where(field => field.ProjectId != projectId)
             .OrderBy(field => field.Project.Name).ThenBy(field => field.ProjectId).ThenBy(field => field.Position).ThenBy(field => field.Id)
-            .Select(field => new CloneableField(field.Id, field.Name, field.Kind, field.Project.Name))
+            .Select(CloneableField.FROM_FIELD)
             .ToListAsync(cancellationToken);
     }
 

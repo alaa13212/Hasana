@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261225012500_TrackAsanaMembershipAndChosenArrival")]
-partial class TrackAsanaMembershipAndChosenArrival
+[Migration("20261225025149_TrackAccess")]
+partial class TrackAccess
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -270,6 +270,10 @@ partial class TrackAsanaMembershipAndChosenArrival
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
 
+                b.Property<DateTimeOffset?>("GroupsReadAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("groups_read_at");
+
                 b.Property<long>("PersonId")
                     .HasColumnType("bigint")
                     .HasColumnName("person_id");
@@ -285,6 +289,10 @@ partial class TrackAsanaMembershipAndChosenArrival
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("return_address");
+
+                b.Property<int>("SessionVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("session_version");
 
                 b.Property<string>("SignInMethod")
                     .IsRequired()
@@ -408,6 +416,10 @@ partial class TrackAsanaMembershipAndChosenArrival
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("ended_at");
 
+                b.Property<DateTimeOffset?>("GroupsReadAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("groups_read_at");
+
                 b.Property<DateTimeOffset>("LastUsedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("last_used_at");
@@ -439,6 +451,10 @@ partial class TrackAsanaMembershipAndChosenArrival
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("return_address");
+
+                b.Property<int>("SessionVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("session_version");
 
                 b.Property<string>("SignInMethod")
                     .IsRequired()
@@ -2500,6 +2516,10 @@ partial class TrackAsanaMembershipAndChosenArrival
                     .HasColumnType("bigint")
                     .HasColumnName("goal_id");
 
+                b.Property<long?>("InFrontId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("in_front_id");
+
                 b.Property<string>("Kind")
                     .IsRequired()
                     .HasMaxLength(40)
@@ -2576,6 +2596,9 @@ partial class TrackAsanaMembershipAndChosenArrival
 
                 b.HasIndex("GoalId")
                     .HasDatabaseName("ix_inbox_items_goal_id");
+
+                b.HasIndex("InFrontId")
+                    .HasDatabaseName("ix_inbox_items_in_front_id");
 
                 b.HasIndex("PortfolioId")
                     .HasDatabaseName("ix_inbox_items_portfolio_id");
@@ -3035,6 +3058,11 @@ partial class TrackAsanaMembershipAndChosenArrival
                     .HasColumnType("text")
                     .HasColumnName("password_hash");
 
+                b.Property<string>("ProviderEmail")
+                    .HasMaxLength(320)
+                    .HasColumnType("character varying(320)")
+                    .HasColumnName("provider_email");
+
                 b.Property<string>("ProviderSubject")
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)")
@@ -3044,6 +3072,10 @@ partial class TrackAsanaMembershipAndChosenArrival
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("search_text");
+
+                b.Property<int>("SessionVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("session_version");
 
                 b.HasKey("Id")
                     .HasName("pk_people");
@@ -5607,6 +5639,10 @@ partial class TrackAsanaMembershipAndChosenArrival
                     .HasColumnType("uuid")
                     .HasColumnName("cause_id");
 
+                b.Property<bool>("IsStopped")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_stopped");
+
                 b.Property<long>("RuleId")
                     .HasColumnType("bigint")
                     .HasColumnName("rule_id");
@@ -5797,6 +5833,10 @@ partial class TrackAsanaMembershipAndChosenArrival
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("encrypted_given_token");
+
+                b.Property<DateTimeOffset?>("GroupsReadAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("groups_read_at");
 
                 b.Property<DateTimeOffset>("TradedAt")
                     .HasColumnType("timestamp with time zone")
@@ -8729,6 +8769,12 @@ partial class TrackAsanaMembershipAndChosenArrival
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_inbox_items_goals_goal_id");
 
+                b.HasOne("Hasana.Domain.Inbox.InboxItem", "InFront")
+                    .WithMany()
+                    .HasForeignKey("InFrontId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_inbox_items_inbox_items_in_front_id");
+
                 b.HasOne("Hasana.Domain.Portfolios.Portfolio", "Portfolio")
                     .WithMany()
                     .HasForeignKey("PortfolioId")
@@ -8783,6 +8829,8 @@ partial class TrackAsanaMembershipAndChosenArrival
                 b.Navigation("Comment");
 
                 b.Navigation("Goal");
+
+                b.Navigation("InFront");
 
                 b.Navigation("Portfolio");
 

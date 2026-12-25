@@ -20,6 +20,9 @@ internal sealed class FakePushService : HttpMessageHandler
     /// <summary>The status every message is answered with; null to take it.</summary>
     public HttpStatusCode? Refusal { get; set; }
 
+    /// <summary>The one device whose messages <see cref="Refusal" /> answers; null for every device.</summary>
+    public FakePushDevice? RefusedDevice { get; set; }
+
     /// <summary>How long a refusal asks to wait.</summary>
     public TimeSpan? RetryAfter { get; set; }
 
@@ -42,6 +45,7 @@ internal sealed class FakePushService : HttpMessageHandler
         Signers.Clear();
         _asked = 0;
         Refusal = null;
+        RefusedDevice = null;
         RetryAfter = null;
         IsSilent = false;
     }
@@ -51,7 +55,7 @@ internal sealed class FakePushService : HttpMessageHandler
         Interlocked.Increment(ref _asked);
         if (IsSilent)
             await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, cancellationToken);
-        if (Refusal is { } status)
+        if (Refusal is { } status && (RefusedDevice is null || RefusedDevice.Address == request.RequestUri!.OriginalString))
         {
             HttpResponseMessage refusal = new(status);
             if (RetryAfter is { } wait)

@@ -38,7 +38,7 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
         return
         [
             .. await DescribeProjectsAsync(await FirstOfAsync(ProjectsOf(scope), words, cancellationToken), cancellationToken),
-            .. (await FirstOfAsync(items.Of(MentionKind.Team), words, cancellationToken)).Select(team => ItemOf(team, null)),
+            .. (await FirstOfAsync(items.Of(MentionKind.Team), words, cancellationToken)).Select(team => PaletteItem.From(team, new PaletteItemReadout(PaletteKind.Team, team.IsClosed, null))),
             .. await DescribeAsync(await FirstOfAsync(items.Of(MentionKind.Person), words, cancellationToken),
                 db.People.Select(person => new Placed { Id = person.Id, Place = person.Email }), cancellationToken),
             .. await DescribeTasksAsync(await FirstOfAsync(items.Tasks, words, cancellationToken), scope, cancellationToken),
@@ -56,9 +56,6 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
         MentionKind.Portfolio => PaletteKind.Portfolio,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
-
-    private static PaletteItem ItemOf(MentionCandidate found, string? place) =>
-        new() { Kind = KindOf(found.Kind), Id = found.Id, Name = found.Name, Place = place, IsClosed = found.IsClosed };
 
     private static long[] IdsOf(IReadOnlyList<MentionCandidate> found) => found.Select(item => item.Id).ToArray();
 
@@ -100,20 +97,20 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
     private Task<List<PaletteItem>> ReadIntakesAsync(ReadScope scope, CancellationToken cancellationToken) =>
         db.TeamMemberships.Where(membership => membership.PersonId == scope.PersonId && membership.Role != TeamRole.Guest)
             .OrderBy(membership => membership.Team.Name).ThenBy(membership => membership.TeamId)
-            .Select(membership => new PaletteItem { Kind = PaletteKind.Intake, Id = membership.TeamId, Name = membership.Team.Name }).ToListAsync(cancellationToken);
+            .Select(PaletteItem.FROM_INTAKE).ToListAsync(cancellationToken);
 
     /// <summary>The person's saved searches in the order they keep them; none for an agent.</summary>
     private async Task<IReadOnlyList<PaletteItem>> ReadSavedSearchesAsync(ReadScope scope, CancellationToken cancellationToken) =>
         session.IsAgent
             ? []
             : await db.SavedSearches.Where(search => search.OwnerId == scope.PersonId).OrderBy(search => search.Position).ThenBy(search => search.Id)
-                .Select(search => new PaletteItem { Kind = PaletteKind.SavedSearch, Id = search.Id, Name = search.Name }).ToListAsync(cancellationToken);
+                .Select(PaletteItem.FROM_SAVED_SEARCH).ToListAsync(cancellationToken);
 
     private async Task<IEnumerable<PaletteItem>> DescribeTasksAsync(IReadOnlyList<MentionCandidate> found, ReadScope scope, CancellationToken cancellationToken)
     {
         Dictionary<long, TaskPage> pages = (await db.ReadTaskPagesAsync(scope, IdsOf(found), cancellationToken)).ToDictionary(page => page.Id);
         return found.Where(task => pages.ContainsKey(task.Id))
-            .Select(task => ItemOf(task, pages[task.Id].PageProjectName) with { ProjectId = pages[task.Id].PageProjectId });
+            .Select(task => PaletteItem.From(task, new PaletteItemReadout(PaletteKind.Task, task.IsClosed, pages[task.Id].PageProjectName, pages[task.Id].PageProjectId)));
     }
 
     private Task<IReadOnlyList<PaletteItem>> DescribeProjectsAsync(IReadOnlyList<MentionCandidate> found, CancellationToken cancellationToken) =>
@@ -127,7 +124,7 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
 
         long[] ids = IdsOf(found);
         Dictionary<long, string> known = await places.Where(placed => ids.Contains(placed.Id)).ToDictionaryAsync(placed => placed.Id, placed => placed.Place, cancellationToken);
-        return found.Select(item => ItemOf(item, known.GetValueOrDefault(item.Id))).ToList();
+        return found.Select(item => PaletteItem.From(item, new PaletteItemReadout(KindOf(item.Kind), item.IsClosed, known.GetValueOrDefault(item.Id)))).ToList();
     }
 
     /// <summary>What tells the item with <c>Id</c> from others of its name.</summary>

@@ -86,7 +86,7 @@
     private async Task ReadPeopleAsync() => _people = await TeamService.GetPeopleAsync(CancellationToken.None);
 
     private async Task ReadProjectsAsync() =>
-        _projects = (await ProjectService.GetWorkedProjectsAsync(TeamService)).Select(project => new TemplateProject(project.Id, project.Name)).ToList();
+        _projects = (await ProjectService.GetWorkedProjectsAsync(TeamService)).Select(TemplateProject.From).ToList();
 
     /// <summary>Reads the custom fields and tags of each project that lists a task and whose were not read yet.</summary>
     private async Task ReadListsAsync()

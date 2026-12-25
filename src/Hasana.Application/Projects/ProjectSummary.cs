@@ -1,10 +1,11 @@
+using Hasana.Domain;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 
 namespace Hasana.Application.Projects;
 
 /// <summary>A project in the workspace, as a list of projects shows it, with whether the caller pinned it to their side navigation.</summary>
-public sealed record ProjectSummary(long Id, string Name, ProjectKind Kind, ItemVisibility Visibility, long TeamId, string TeamName, bool IsPinned = false)
+public sealed record ProjectSummary(long Id, string Name, ProjectKind Kind, ItemVisibility Visibility, long TeamId, string TeamName, bool IsPinned = false) : INamed
 {
     /// <summary>Whether the project is completed.</summary>
     public bool IsCompleted { get; init; }

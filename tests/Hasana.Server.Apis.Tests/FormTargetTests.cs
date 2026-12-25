@@ -159,6 +159,22 @@ public sealed class FormTargetTests(PostgresContainer postgres) : FormTestsBase(
     }
 
     [Fact]
+    public async Task The_nearest_lead_above_an_Intake_nobody_leads_is_told_once_of_a_forms_task_that_mentions_them()
+    {
+        long poster = await Cast.Workspace.CreateTeamAsync("Poster", Cast.ArtId);
+        long id = await Forms.OpenAsync(content =>
+        {
+            content.Target = new FormTarget(poster);
+            content.Questions.Add(FormCast.Question(FormQuestionKind.LongText, "Who knows more?"));
+        });
+
+        await Forms.SendAsync((Cast.Omar, id, "A banner"), filling => filling.Answers[2].Text = $"[Sami]({new MentionLink(MentionKind.Person, Cast.Sami.Id).ToAddress()})");
+
+        Assert.Equal(((1, 0), (0, 0), (0, 0)), (await ToldAsync(Cast.Sami), await ToldAsync(Cast.Dina), await ToldAsync(Cast.Lina)));
+        Assert.Equal(0, await Cast.Workspace.ToldAsync(Cast.Sami, NoticeKind.MentionedYou));
+    }
+
+    [Fact]
     public async Task A_change_of_where_a_form_sends_is_a_line_of_its_own_in_Project_activity_and_others_may_not_make_it()
     {
         long film = await Cast.Workspace.CreateTeamAsync("Film");

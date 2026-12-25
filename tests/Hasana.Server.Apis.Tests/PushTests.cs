@@ -16,11 +16,9 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
-using Hasana.Infrastructure.Agents;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Push;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
@@ -95,12 +93,7 @@ public sealed class PushTests(PostgresContainer postgres) : PushTestsBase(postgr
     {
         await Mona.AssignAsync(TaskId, Huda.Id);
         long item = Assert.Single(await HudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).Id;
-        await (dealt switch
-        {
-            "seen" => HudaInbox.MarkSeenAsync(item, Ct),
-            "archived" => HudaInbox.ArchiveAsync(item, Ct),
-            _ => HudaInbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = item, Period = SnoozePeriod.ThreeHours }, Ct),
-        });
+        await DealWithAsync(item, dealt);
 
         await PassAsync(MINUTE);
         await PassAsync(TimeSpan.FromHours(3));
@@ -152,17 +145,8 @@ public sealed class PushTests(PostgresContainer postgres) : PushTestsBase(postgr
     public async Task A_message_names_the_address_set_when_it_is_sent_and_none_goes_out_without_an_https_one(string address, string? contact)
     {
         await Mona.AssignAsync(TaskId, Huda.Id);
-        IConfiguration configuration = Workspace.Server.Services.GetRequiredService<IConfiguration>();
-        string? before = configuration[ConfiguredAddress.PUBLIC_URL_KEY];
-        try
-        {
-            configuration[ConfiguredAddress.PUBLIC_URL_KEY] = address;
-            await PassAsync(MINUTE);
-        }
-        finally
-        {
-            configuration[ConfiguredAddress.PUBLIC_URL_KEY] = before;
-        }
+
+        await AtAddressAsync(address, () => PassAsync(MINUTE));
 
         Assert.Equal(contact, Service.Signers.Select(signer => signer.Contact).SingleOrDefault());
     }

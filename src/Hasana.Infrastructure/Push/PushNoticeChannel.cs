@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Push;
 
-/// <summary>Queues a delivery to each Push device of the recipients of notices that is not quiet, whatever they chose, while push is on for the organisation.</summary>
+/// <summary>Queues a delivery to each Push device of the recipients of notices that is not quiet, whatever they chose, while push is on for the organisation, and keeps what stands behind each notice until its deliveries are done.</summary>
 internal sealed class PushNoticeChannel(HasanaDbContext db, TimeProvider clock) : INoticeChannel
 {
     public async Task DeliverAsync(IReadOnlyList<DeliveredNotice> notices, CancellationToken cancellationToken)
@@ -17,10 +17,11 @@ internal sealed class PushNoticeChannel(HasanaDbContext db, TimeProvider clock) 
             .Where(device => recipientIds.Contains(device.PersonId) && device.Address != null && device.LastUsedAt > quietSince && db.Organisations.Any(organisation => organisation.IsPushOn))
             .Select(device => new { device.PersonId, device.Id }).ToListAsync(cancellationToken)).ToLookup(device => device.PersonId, device => device.Id);
         DateTimeOffset dueAt = now + NoticeDelivery.WAIT;
-        foreach (DeliveredNotice notice in notices)
+        foreach (DeliveredNotice notice in notices.Where(notice => devices.Contains(notice.Recipient.Id)))
         {
             db.NoticeDeliveries.AddRange(devices[notice.Recipient.Id].Select(deviceId =>
                 new NoticeDelivery { InboxItem = notice.Item, PushDeviceId = deviceId, DueAt = dueAt, ShouldWaitForReminderHour = notice.Notice.ShouldWaitForReminderHour }));
+            db.InboxItems.AddRange(notice.Behind);
         }
     }
 }
