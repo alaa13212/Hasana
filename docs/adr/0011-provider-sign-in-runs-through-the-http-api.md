@@ -4,6 +4,8 @@ Hasana signs people in through its one OpenID Connect sign-in provider with its 
 
 The cost is owning the flow's code where the handler would be configuration. The 30-minute re-check that may refresh tokens also becomes Hasana's own code.
 
+A re-check can ask the provider only about a session whose sign-in brought a refresh token, and providers differ in how they are asked for one. Hasana asks for the `offline_access` scope where the provider's configuration lists it. Google lists no such scope and gives a token only for `access_type=offline`, after the first time only with `prompt=consent`, so Hasana sends those two parameters to Google alone, known by its issuer, at the cost of its consent screen at every sign-in. A configuration does not say whether a token will come: Google lists the refresh token grant whatever is asked, and Microsoft Entra ID lists no grants at all. So Hasana keeps with each person whether their last provider sign-in brought one, written only when it changes, and the sign-in provider page warns while an active person's did not. The configuration decides only until someone has signed in.
+
 ## Considered Options
 
 - **ASP.NET Core's OpenID Connect handler**: rejected; its options are fixed at start and need a reload hook for settings stored in the database, its callback is an endpoint outside the HTTP API, and its principal still has to be joined to Hasana's people.

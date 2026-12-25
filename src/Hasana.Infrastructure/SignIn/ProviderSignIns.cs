@@ -73,14 +73,16 @@ internal sealed class ProviderSignIns(
             await groupMemberships.RecordSeenAsync(seen, cancellationToken);
 
         SessionSignIn signIn = new(SignInMethod.Provider, person.SessionVersion, identity.RefreshToken, source == TeamSource.ProviderGroups ? identity.GroupsReadAt(askedAt) : null);
+        if (ticket.Approval is { } asked && (asked.PersonId != person.Id || session.PersonId != person.Id))
+            throw new RefusedException(Refusal.AgentSignInMismatch);
+
+        await db.People.Where(candidate => candidate.Id == person.Id && candidate.ProviderSubject == identity.Subject)
+            .NoteRefreshTokenAsync(identity.RefreshToken is not null, cancellationToken);
         if (ticket.Approval is not { } approval)
         {
             await session.StartAsync(SignedInPerson.From(person), signIn);
             return new FinishedProviderSignIn(null);
         }
-
-        if (approval.PersonId != person.Id || session.PersonId != person.Id)
-            throw new RefusedException(Refusal.AgentSignInMismatch);
 
         return new FinishedProviderSignIn(await approvals.IssueAsync(approval, signIn, cancellationToken));
     }

@@ -29,8 +29,8 @@ public sealed class SignInProvider
     /// <summary>The normalised email domains whose verified emails may sign in.</summary>
     public string[] AllowedDomains { get; set; } = [];
 
-    /// <summary>Whether the provider's configuration offers the refresh token grant.</summary>
-    public bool HasRefreshTokens { get; set; }
+    /// <summary>Whether the provider's configuration says that it gives refresh tokens.</summary>
+    public bool HasListedRefreshTokens { get; set; }
 
     public bool IsPasswordSignInOff { get; set; }
 

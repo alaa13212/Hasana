@@ -68,16 +68,20 @@ public sealed class SignInProviderSettingsPageTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#leaver-notice"));
     }
 
-    [Fact]
-    public void A_provider_without_refresh_tokens_shows_that_deactivation_is_the_fast_path_for_leavers()
+    [Theory]
+    [InlineData("en", "does not give Hasana a refresh token at every sign-in", "deactivate them in Hasana")]
+    [InlineData("ar", "لا يمنح المزوّد Hasana رمز تحديث في كل تسجيل دخول", "عطّل حسابه في Hasana")]
+    public void A_provider_without_refresh_tokens_shows_that_deactivation_is_the_fast_path_for_leavers(string code, string reason, string advice)
     {
-        UseLanguage("en");
+        UseLanguage(code);
         Server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default),
             new SignInProviderSettings(PROVIDER with { HasRefreshTokens = false }, true, false));
 
         IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
 
-        Assert.Contains("deactivate them in Hasana", page.Find("#leaver-notice").TextContent);
+        string notice = page.Find("#leaver-notice").TextContent;
+        Assert.Contains(reason, notice);
+        Assert.Contains(advice, notice);
     }
 
     [Fact]

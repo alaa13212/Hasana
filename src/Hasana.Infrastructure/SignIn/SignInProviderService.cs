@@ -52,10 +52,21 @@ internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnect
     }
 
     private async Task<SignInProviderSettings> SettingsForAsync(Person admin, SignInProvider? provider, CancellationToken cancellationToken) => new(
-        provider is null ? null : ConnectedProvider.From(provider),
+        provider is null ? null : ConnectedProvider.From(provider, await HasRefreshTokensAsync(provider, cancellationToken)),
         SignInProvider.IsPasswordSignInOn(provider),
         provider is not null && admin.ProviderSubject is not null,
         await db.ReadTeamSourceAsync(cancellationToken) == TeamSource.ProviderGroups);
+
+    /// <summary>
+    ///     Whether the last sign-in of every active person who signed in through <paramref name="provider" /> brought a refresh token, or,
+    ///     while there is none, whether its configuration offers them.
+    /// </summary>
+    private async Task<bool> HasRefreshTokensAsync(SignInProvider provider, CancellationToken cancellationToken)
+    {
+        List<bool> outcomes = await db.People.Where(person => person.DeactivatedAt == null && person.DidProviderGiveRefreshToken != null)
+            .Select(person => person.DidProviderGiveRefreshToken!.Value).Distinct().ToListAsync(cancellationToken);
+        return outcomes.Count == 0 ? provider.HasListedRefreshTokens : !outcomes.Contains(false);
+    }
 
     /// <summary>
     ///     Refuses with <see cref="Refusal.NoAdminCouldSignIn" /> when <paramref name="provider" />, as it is about to be saved, lets no

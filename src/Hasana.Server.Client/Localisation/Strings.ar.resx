@@ -370,7 +370,7 @@
     <value>أسجّل الدخول عبر المزوّد لا بكلمة مرور</value>
   </data>
   <data name="LeaverNotice" xml:space="preserve">
-    <value>لا يمنح المزوّد Hasana رموز تحديث، لذا لا يستطيع Hasana أن يسأله إن كان أحد قد غادر. حين يغادر أحد، عطّل حسابه في Hasana: فهذه أسرع طريقة لإنهاء وصوله.</value>
+    <value>لا يمنح المزوّد Hasana رمز تحديث في كل تسجيل دخول، لذا لا يستطيع Hasana أن يسأله عن كل من يغادر. حين يغادر أحد، عطّل حسابه في Hasana: فهذه أسرع طريقة لإنهاء وصوله.</value>
   </data>
   <data name="Continue" xml:space="preserve">
     <value>متابعة</value>
