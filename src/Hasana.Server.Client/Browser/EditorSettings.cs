@@ -9,6 +9,12 @@ public sealed record EditorSettings
     /// <summary>The element id of the bar whose buttons show the formats of the selected text.</summary>
     public required string ToolbarId { get; init; }
 
+    /// <summary>The element id of the bar that shows over a phone's keyboard.</summary>
+    public required string PhoneBarId { get; init; }
+
+    /// <summary>The element id of the buttons that stand on the table the cursor is in.</summary>
+    public required string TableToolsId { get; init; }
+
     /// <summary>Whether Ctrl+Enter, or Cmd+Enter on a Mac, sends the text box's form.</summary>
     public required bool IsSentByKeys { get; init; }
 
@@ -81,6 +87,10 @@ public sealed record EditorSettings
     /// <summary>Runs with the size of the picture the person selected, and with null once none is.</summary>
     [JsonIgnore]
     public Func<PictureSize?, Task> PictureSelected { get; init; } = _ => Task.CompletedTask;
+
+    /// <summary>Runs with the table the cursor is in when it moves into one or what may be deleted changes, and with null once it is in none.</summary>
+    [JsonIgnore]
+    public Func<TableAtCursor?, Task> TableChanged { get; init; } = _ => Task.CompletedTask;
 
     /// <summary>Answers where the files with some ids stand, by id, without those that are ready or not there.</summary>
     [JsonIgnore]

@@ -3,7 +3,7 @@ using Microsoft.JSInterop;
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary>What <c>js/editing.js</c> and <c>js/typed.js</c> call as a person writes.</summary>
+/// <summary>What <c>js/editing.js</c>, <c>js/typed.js</c> and <c>js/tableTools.js</c> call as a person writes.</summary>
 internal sealed class EditorListener(EditorSettings settings)
 {
     [JSInvokable]
@@ -29,6 +29,9 @@ internal sealed class EditorListener(EditorSettings settings)
 
     [JSInvokable]
     public Task PictureSelectedAsync(string? size) => settings.PictureSelected(size is null ? null : Enum.Parse<PictureSize>(size, ignoreCase: true));
+
+    [JSInvokable]
+    public Task TableAsync(TableAtCursor? table) => settings.TableChanged(table);
 
     [JSInvokable]
     public Task<IReadOnlyDictionary<long, FileState>> FileStatesAsync(IReadOnlyList<long> ids) => settings.FindFileStates(ids);

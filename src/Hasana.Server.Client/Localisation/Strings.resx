@@ -11271,4 +11271,31 @@
   <data name="RefusalUnknownAppreciation" xml:space="preserve">
     <value>You have not appreciated this task, so there is nothing to change.</value>
   </data>
+  <data name="Table" xml:space="preserve">
+    <value>Table</value>
+  </data>
+  <data name="EditorFormatTable" xml:space="preserve">
+    <value>Table</value>
+  </data>
+  <data name="Formatting" xml:space="preserve">
+    <value>Formatting</value>
+  </data>
+  <data name="WritingTools" xml:space="preserve">
+    <value>Writing tools</value>
+  </data>
+  <data name="TableEditAddRow" xml:space="preserve">
+    <value>Add row</value>
+  </data>
+  <data name="TableEditAddColumn" xml:space="preserve">
+    <value>Add column</value>
+  </data>
+  <data name="TableEditDeleteRow" xml:space="preserve">
+    <value>Delete row</value>
+  </data>
+  <data name="TableEditDeleteColumn" xml:space="preserve">
+    <value>Delete column</value>
+  </data>
+  <data name="TableEditDeleteTable" xml:space="preserve">
+    <value>Delete table</value>
+  </data>
 </root>

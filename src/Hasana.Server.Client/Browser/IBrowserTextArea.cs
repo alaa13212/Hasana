@@ -21,6 +21,12 @@ public interface IBrowserTextArea
     /// </summary>
     Task<string?> FormatAsync(ElementReference textArea, EditorFormat format);
 
+    /// <summary>Makes <paramref name="edit" /> to the table the cursor of <paramref name="textArea" /> is in and answers the text box's new text; null when the browser could not.</summary>
+    Task<string?> EditTableAsync(ElementReference textArea, TableEdit edit);
+
+    /// <summary>Takes back the last change of the text of <paramref name="textArea" /> and answers the text box's new text; null when the browser could not.</summary>
+    Task<string?> UndoAsync(ElementReference textArea);
+
     /// <summary>The link at the cursor of <paramref name="textArea" />, or the selected words with no address.</summary>
     Task<LinkText> ReadLinkAsync(ElementReference textArea);
 

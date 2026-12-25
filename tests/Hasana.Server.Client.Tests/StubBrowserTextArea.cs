@@ -12,6 +12,12 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
 
     public List<EditorFormat> Formats { get; } = new();
 
+    /// <summary>The changes made to a table, in order.</summary>
+    public List<TableEdit> TableEdits { get; } = new();
+
+    /// <summary>How many times the last change was taken back.</summary>
+    public int UndoCount { get; private set; }
+
     /// <summary>What was put in the text for each file offered, in order.</summary>
     public List<FileInText> Files { get; } = new();
 
@@ -72,6 +78,18 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     public Task<string?> FormatAsync(ElementReference textArea, EditorFormat format)
     {
         Formats.Add(format);
+        return Task.FromResult(Answer);
+    }
+
+    public Task<string?> EditTableAsync(ElementReference textArea, TableEdit edit)
+    {
+        TableEdits.Add(edit);
+        return Task.FromResult(Answer);
+    }
+
+    public Task<string?> UndoAsync(ElementReference textArea)
+    {
+        UndoCount++;
         return Task.FromResult(Answer);
     }
 

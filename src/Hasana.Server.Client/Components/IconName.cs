@@ -149,4 +149,6 @@ public enum IconName
     BellOff,
     At,
     Confetti,
+    Table,
+    LetterCase,
 }

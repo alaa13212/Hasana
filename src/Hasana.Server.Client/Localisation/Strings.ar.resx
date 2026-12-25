@@ -11271,4 +11271,31 @@
   <data name="RefusalUnknownAppreciation" xml:space="preserve">
     <value>لم تقدّم الشكر على هذه المهمة، فليس هناك ما يمكن تغييره.</value>
   </data>
+  <data name="Table" xml:space="preserve">
+    <value>جدول</value>
+  </data>
+  <data name="EditorFormatTable" xml:space="preserve">
+    <value>جدول</value>
+  </data>
+  <data name="Formatting" xml:space="preserve">
+    <value>التنسيق</value>
+  </data>
+  <data name="WritingTools" xml:space="preserve">
+    <value>أدوات الكتابة</value>
+  </data>
+  <data name="TableEditAddRow" xml:space="preserve">
+    <value>إضافة صف</value>
+  </data>
+  <data name="TableEditAddColumn" xml:space="preserve">
+    <value>إضافة عمود</value>
+  </data>
+  <data name="TableEditDeleteRow" xml:space="preserve">
+    <value>حذف الصف</value>
+  </data>
+  <data name="TableEditDeleteColumn" xml:space="preserve">
+    <value>حذف العمود</value>
+  </data>
+  <data name="TableEditDeleteTable" xml:space="preserve">
+    <value>حذف الجدول</value>
+  </data>
 </root>

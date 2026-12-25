@@ -11,6 +11,7 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IBrowserTextArea TextArea
+@inject IBrowserDocument Document
 @inject IAttachmentService Attachments
 @inject IMentionService Mentions
 @inject NavigationManager Navigation
@@ -18,7 +19,7 @@
 
 <div id="@FieldId" class="@($"editor-field {FieldClass}".TrimEnd())" tabindex="-1">
     <div class="editor-head">
-        @if (!IsLabelHidden)
+        @if (!IsLabelHidden && !_isPhone)
         {
             @Bar
         }
@@ -42,10 +43,19 @@
         {
             <PictureSizes Id="@PictureSizesId" Size="size" OnPick="SetPictureSizeAsync" OnClose="ClosePictureAsync"/>
         }
+        @if (!_isPhone)
+        {
+            <EditorTableTools Id="@TableToolsId" Table="_table" OnEdit="EditTableAsync"/>
+        }
         <EditorMenu @ref="_menu" Id="@MenuId" Tools="Tools" CanMention="CanMention" TaskId="MentionTaskId" ProjectId="MentionProjectId"
                     OnMention="MentionAsync" OnTool="UseAsync" OnShown="box => _menuBox = box"/>
     </div>
-    @if (IsLabelHidden)
+    @if (_isPhone)
+    {
+        <EditorPhoneBar Id="@PhoneBarId" ToolbarId="@ToolbarId" Formats="_barTools" Mention="@(CanMention ? _mentionTool : null)" File="@(FilePlace is null ? null : _fileTool)" Undo="_undoTool" IsMentioning="IsMentioning"
+                        Table="_table" OnEdit="EditTableAsync"/>
+    }
+    else if (IsLabelHidden)
     {
         @Bar
     }
@@ -63,6 +73,10 @@
     private IReadOnlyList<EditorTool> _barTools = [];
     private EditorTool _mentionTool = null!;
     private EditorTool _fileTool = null!;
+    private EditorTool _undoTool = null!;
+    private IAsyncDisposable? _phoneWatch;
+    private bool _isPhone;
+    private TableAtCursor? _table;
     private EditorFiles _files = null!;
     private PictureSize? _pictureSize;
     private ElementReference _textArea;
@@ -108,7 +122,7 @@
     [Parameter]
     public EventCallback<SentFile> OnFileLate { get; set; }
 
-    /// <summary>Whether a button beside the text chooses its files, through <see cref="OfferFilesAsync" />, in place of the one in the bar.</summary>
+    /// <summary>Whether a button beside the text chooses its files, through <see cref="OfferFilesAsync" />, in place of the one in a computer's bar; a phone's bar keeps its own.</summary>
     [Parameter]
     public bool HasFileButtonBeside { get; set; }
 
@@ -144,6 +158,12 @@
 
     private string ToolbarId => $"{Id}-toolbar";
 
+    private string PhoneBarId => $"{Id}-phone-bar";
+
+    private string TableToolsId => $"{Id}-table-tools";
+
+    private bool IsMentioning => _menuBox is not null && _menu.IsMentioning;
+
     private string MessageId => $"{Id}-refusal";
 
     private string MenuId => $"{Id}-menu";
@@ -164,7 +184,7 @@
 
     private RenderFragment Bar =>
         @<div class="editor-bar">
-            <div id="@ToolbarId" class="editor-toolbar" role="toolbar" aria-labelledby="@LabelId">
+            <div id="@ToolbarId" class="editor-toolbar" role="toolbar" aria-label="@Localizer["Formatting"]" aria-labelledby="@ToolbarId @LabelId">
                 @foreach (EditorTool tool in _barTools)
                 {
                     <EditorButton @key="tool.EnglishName" Tool="tool"/>
@@ -172,7 +192,7 @@
             </div>
             @if (CanMention)
             {
-                <EditorButton Id="@($"{Id}-mention-open")" Tool="_mentionTool" IsMenuOpen="_menuBox is not null && _menu.IsMentioning"/>
+                <EditorButton Id="@($"{Id}-mention-open")" Tool="_mentionTool" IsMenuOpen="IsMentioning"/>
             }
             @if (FilePlace is not null && !HasFileButtonBeside)
             {
@@ -185,6 +205,9 @@
         _isGone = true;
         if (_editor is not null)
             await _editor.DisposeAsync();
+
+        if (_phoneWatch is not null)
+            await _phoneWatch.DisposeAsync();
     }
 
     /// <summary>Takes the files picked in <paramref name="source" />, a file input, as if they were chosen in the bar.</summary>
@@ -213,6 +236,7 @@
         _barTools = [.. FORMATS.SelectMany(format => format == EditorFormat.Strikethrough ? new[] { ToolOf(format), link } : [ToolOf(format)])];
         _mentionTool = ToolOf("Mention", IconName.At, OpenMentionsAsync);
         _fileTool = ToolOf("PictureOrFile", IconName.Image, () => TextArea.PickFilesAsync(_textArea));
+        _undoTool = ToolOf("Undo", IconName.ArrowBackUp, () => ChangeWithAsync(TextArea.UndoAsync(_textArea)));
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -220,6 +244,7 @@
         if (firstRender)
         {
             _shown = Value;
+            _phoneWatch = await Document.WatchPhoneAsync(FitAsync);
             _editor = await TextArea.StartEditorAsync(_textArea, SettingsOf());
         }
 
@@ -265,6 +290,7 @@
         EditorFormat.Quote => IconName.Quote,
         EditorFormat.Code => IconName.Code,
         EditorFormat.CodeBlock => IconName.CodeBlock,
+        EditorFormat.Table => IconName.Table,
         EditorFormat.Divider => IconName.Divider,
         _ => throw new ArgumentOutOfRangeException(nameof(format), format, null),
     };
@@ -277,6 +303,8 @@
     private EditorSettings SettingsOf() => new()
     {
         ToolbarId = ToolbarId,
+        PhoneBarId = PhoneBarId,
+        TableToolsId = TableToolsId,
         IsSentByKeys = IsSentByKeys,
         IsLeftByKeys = OnLeft.HasDelegate,
         CodeLanguage = Localizer["CodeLanguage"],
@@ -301,6 +329,7 @@
         FilesLeftOut = () => InvokeAsync(_files.TellLeftOut),
         PictureSelected = size => InvokeAsync(() => ShowSizes(size)),
         FindFileStates = FindFileStatesAsync,
+        TableChanged = table => InvokeAsync(() => ShowTable(table)),
     };
 
     private void Explain(PlainTextReason? reason)
@@ -309,10 +338,27 @@
         StateHasChanged();
     }
 
-    private async Task FormatAsync(EditorFormat format)
+    private Task FormatAsync(EditorFormat format) => ChangeWithAsync(TextArea.FormatAsync(_textArea, format));
+
+    private Task EditTableAsync(TableEdit edit) => ChangeWithAsync(TextArea.EditTableAsync(_textArea, edit));
+
+    /// <summary>Takes the text that <paramref name="change" /> answers, unless the browser could not make the change.</summary>
+    private async Task ChangeWithAsync(Task<string?> change)
     {
-        if (await TextArea.FormatAsync(_textArea, format) is { } text)
+        if (await change is { } text)
             await ChangeAsync(text);
+    }
+
+    private Task FitAsync(bool isPhone) => InvokeAsync(() =>
+    {
+        _isPhone = isPhone;
+        StateHasChanged();
+    });
+
+    private void ShowTable(TableAtCursor? table)
+    {
+        _table = table;
+        StateHasChanged();
     }
 
     private void ShowPressed(LinkText? link)
@@ -327,11 +373,10 @@
         StateHasChanged();
     }
 
-    private async Task SetPictureSizeAsync(PictureSize size)
+    private Task SetPictureSizeAsync(PictureSize size)
     {
         _pictureSize = size;
-        if (await TextArea.SetPictureSizeAsync(_textArea, size) is { } text)
-            await ChangeAsync(text);
+        return ChangeWithAsync(TextArea.SetPictureSizeAsync(_textArea, size));
     }
 
     private async Task ClosePictureAsync()
@@ -349,12 +394,11 @@
         _pressedLink = null;
     }
 
-    private async Task SetLinkAsync(LinkText link)
+    private Task SetLinkAsync(LinkText link)
     {
         _link = null;
         _pressedLink = null;
-        if (await TextArea.SetLinkAsync(_textArea, link) is { } text)
-            await ChangeAsync(text);
+        return ChangeWithAsync(TextArea.SetLinkAsync(_textArea, link));
     }
 
     private async Task CloseLinkAsync()
@@ -373,17 +417,11 @@
     /// <summary>Takes out what was typed to find <paramref name="tool" /> and does what it does.</summary>
     private async Task UseAsync(EditorTool tool)
     {
-        if (await TextArea.ReplaceTypedAsync(_textArea, string.Empty) is { } text)
-            await ChangeAsync(text);
-
+        await ChangeWithAsync(TextArea.ReplaceTypedAsync(_textArea, string.Empty));
         await tool.Run();
     }
 
-    private async Task OpenMentionsAsync()
-    {
-        if (await TextArea.TypeSignAsync(_textArea, EditorMenu.MENTION_SIGN) is { } text)
-            await ChangeAsync(text);
-    }
+    private Task OpenMentionsAsync() => ChangeWithAsync(TextArea.TypeSignAsync(_textArea, EditorMenu.MENTION_SIGN));
 
     private async Task<string?> FindPathAsync(string address) => CanName && MentionLink.TryParse(address, out MentionLink link) ? (await FindAsync(link))?.Path : null;
 

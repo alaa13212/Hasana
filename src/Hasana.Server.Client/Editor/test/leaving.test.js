@@ -4,6 +4,8 @@ import { startEditing } from "../../wwwroot/js/editing.js";
 
 globalThis.MutationObserver = class {
     disconnect() {}
+
+    observe() {}
 };
 
 class FakeElement extends EventTarget {

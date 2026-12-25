@@ -3,6 +3,7 @@ import { toggleBlockquoteCommand, toggleBulletListCommand, toggleOrderedListComm
 import { setBlockType, toggleMark } from "@milkdown/kit/prose/commands";
 import { isInTable } from "@milkdown/kit/prose/tables";
 import { Selection } from "@milkdown/kit/prose/state";
+import { emptyTable } from "./tables.js";
 
 /** What each button of the bar does to the selected text and whether the selection has it already, by the button's name. */
 export function formatsOf(view, ctx) {
@@ -21,7 +22,8 @@ export function formatsOf(view, ctx) {
         quote: { run: call(toggleBlockquoteCommand), isOn: () => isWithin(nodes.blockquote) },
         code: mark(marks.inlineCode),
         codeBlock: { run: toggleCodeBlock, isOn: () => isWithin(nodes.code_block) },
-        divider: { run: addDivider, isOn: () => false },
+        table: { run: () => addBlock(emptyTable(view.state.schema)), isOn: () => false },
+        divider: { run: () => addBlock(nodes.hr.create()), isOn: () => false },
     };
 
     function run(command) {
@@ -76,18 +78,15 @@ export function formatsOf(view, ctx) {
         view.dispatch(change.scrollIntoView());
     }
 
-    /** Puts a divider after the paragraph the cursor is in, or in place of an empty one, with the cursor after it. */
-    function addDivider() {
+    /** Puts block after the paragraph the cursor is in, or in place of an empty one, with the cursor in the first text of block or after it; from a table, puts it after the table. */
+    function addBlock(block) {
         const { state } = view;
         const { $from } = state.selection;
-        if (isInTable(state))
-            return;
-
         const change = state.tr;
         const isEmpty = $from.parent.type === nodes.paragraph && $from.parent.content.size === 0 && $from.depth === 1;
         const at = isEmpty ? $from.before(1) : $from.after(1);
-        change.replaceWith(at, isEmpty ? $from.after(1) : at, nodes.hr.create());
-        keepLineAfter(change, at + 1);
+        change.replaceWith(at, isEmpty ? $from.after(1) : at, block);
+        keepLineAfter(change, at + block.nodeSize);
         view.dispatch(change.setSelection(Selection.near(change.doc.resolve(at + 1), 1)).scrollIntoView());
     }
 
