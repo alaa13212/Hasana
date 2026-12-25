@@ -23,7 +23,7 @@ public sealed class RuleForm : ICompositeForm
 
     /// <summary>Whether no condition of a filter that can be run misses what it compares with.</summary>
     [Complete(Refusal.IncompleteRule)]
-    public bool HasCompleteConditions => Conditions is null || !FilterRules.IsValid(Conditions) || RuleFilter.IsComplete(Conditions);
+    public bool HasCompleteConditions => Conditions is null || !RuleFilter.IsValid(Conditions) || RuleFilter.IsComplete(Conditions);
 
     /// <summary>Whether the Rule runs on the subtasks of the project's tasks too.</summary>
     public bool CanRunOnSubtasks { get; set; }

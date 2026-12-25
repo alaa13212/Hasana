@@ -17,4 +17,10 @@ public enum RuleFaultReason
 
     /// <summary>A team filled the Template role, and only a person can follow a task.</summary>
     TeamCannotFollow,
+
+    /// <summary>A team filled the Template role, and the condition that names it takes only people.</summary>
+    FilledByTeam,
+
+    /// <summary>A person filled the Template role, and the condition that names it takes only teams.</summary>
+    FilledByPerson,
 }

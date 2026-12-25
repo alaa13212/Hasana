@@ -23,7 +23,7 @@ public sealed class FilterCondition
     /// <summary>The ids of the options in <see cref="Values" /> by their name there, for a filter that follows them when they are renamed; null for one that goes by name.</summary>
     public Dictionary<string, long>? OptionIds { get; set; }
 
-    /// <summary>The ids, enum names, option names, words or number compared with, none for a flag; <see cref="FilterValues.ME" /> stands for the reader.</summary>
+    /// <summary>The ids, enum names, option names, words or number compared with, none for a flag; <see cref="FilterValues.ME" /> stands for the reader and <see cref="FilterValues.OfRole" /> for whoever fills a Template role.</summary>
     public List<string> Values { get; set; } = new();
 
     /// <summary>The day or period compared with, for a date.</summary>
@@ -57,8 +57,11 @@ public sealed class FilterCondition
             ? Math.Clamp(number, int.MinValue, int.MaxValue)
             : null;
 
-    /// <summary>The ids the values name, <see cref="FilterValues.ME" /> and what is no id left out.</summary>
+    /// <summary>The ids the values name, <see cref="FilterValues.ME" />, Template roles and what is no id left out.</summary>
     public List<long> NamedIds() => Values.Where(value => value != FilterValues.ME).Select(value => long.TryParse(value, out long id) ? (long?)id : null).OfType<long>().ToList();
+
+    /// <summary>The ids of the Template roles the values name.</summary>
+    public List<long> NamedRoleIds() => Values.Select(FilterValues.RoleIdOf).OfType<long>().ToList();
 
     /// <summary>The values as names of <typeparamref name="T" />.</summary>
     public List<T> Named<T>() where T : struct, Enum => Values.Select(Enum.Parse<T>).ToList();

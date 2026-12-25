@@ -85,11 +85,11 @@
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
-    private RenderFragment Conditions => Content.Conditions is { } conditions ? @<RuleConditionList Group="conditions" Names="_names.Names?.With(Choices.Sections)" Faults="Choices.Faults"/> : @<text>@Localizer["RuleNoConditions"]</text>;
+    private RenderFragment Conditions => Content.Conditions is { } conditions ? @<RuleConditionList Group="conditions" Names="_names.Names?.With(Choices.Sections)" Choices="Choices"/> : @<text>@Localizer["RuleNoConditions"]</text>;
 
     protected override void OnInitialized() => _names = new SearchNameLookup(Searching);
 
-    protected override Task OnParametersSetAsync() => _names.LoadAsync(Content.Conditions, null);
+    protected override Task OnParametersSetAsync() => _names.LoadAsync(Content.Conditions?.WithoutRoles(), null);
 
     /// <summary>The element id of the action at <paramref name="place" />, the first at none.</summary>
     public static string ActionId(int place) => $"rule-action-{place}";

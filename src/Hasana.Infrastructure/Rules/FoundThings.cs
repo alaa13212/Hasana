@@ -34,10 +34,10 @@ internal sealed record FoundThings
     /// <summary>The id of the project that owns each task, by the task's id.</summary>
     public required Dictionary<long, long> Tasks { get; init; }
 
-    /// <summary>The Template roles that a team filled and that the Rules of the project made then still name.</summary>
-    public required HashSet<(long ProjectId, long RoleId)> TeamRoles { get; init; }
+    /// <summary>What filled each Template role that the Rules of the project made then still name.</summary>
+    public required Dictionary<(long ProjectId, long RoleId), RoleFilling> RoleFillings { get; init; }
 
-    /// <summary>The ids of the Template roles there are to name, for the Rules of a project template; null for those of a project, whose Rules name only roles that could not be filled there.</summary>
+    /// <summary>The ids of the Template roles there are to name, for the Rules of a project template; null for those of a project, whose Rules name only roles that nobody there could stand in for.</summary>
     public HashSet<long>? RoleIds { get; init; }
 
     /// <summary>Why a Rule cannot do what <paramref name="use" /> says; null when it can, and for a section or option whose project or Custom field is what is gone.</summary>
@@ -54,7 +54,13 @@ internal sealed record FoundThings
             RuleThing.Tag => RemovedUnless(Tags.Contains((use.ProjectId, id))),
             RuleThing.Project => RemovedUnless(ProjectIds.Contains(id)),
             RuleThing.Role when RoleIds is { } roleIds => RemovedUnless(roleIds.Contains(id)),
-            RuleThing.Role => TeamRoles.Contains((use.ProjectId, id)) ? RuleFaultReason.TeamCannotFollow : RuleFaultReason.NotFilled,
+            RuleThing.Role => (RoleFillings.GetValueOrDefault((use.ProjectId, id)), use.Part.Step) switch
+            {
+                (RoleFilling.Team, RuleStepKind.Conditions) => RuleFaultReason.FilledByTeam,
+                (RoleFilling.Team, _) => RuleFaultReason.TeamCannotFollow,
+                (RoleFilling.Person, _) => RuleFaultReason.FilledByPerson,
+                _ => RuleFaultReason.NotFilled,
+            },
             RuleThing.Task => RemovedUnless(Tasks.GetValueOrDefault(id) == use.ProjectId),
             _ => throw new InvalidOperationException($"No rule thing {use.Part.Thing}."),
         };

@@ -66,8 +66,8 @@ internal sealed class RuleFaults(HasanaDbContext db, IVisibility visibility) : I
             Tags = (await ListAsync(tagIds, db.ProjectTags.AsNoTracking().Where(listing => tagIds.Contains(listing.TagId) && ownIds.Contains(listing.ProjectId))))
                 .Select(listing => (listing.ProjectId, listing.TagId)).ToHashSet(),
             Tasks = (await ListAsync(taskIds, db.Tasks.Where(task => taskIds.Contains(task.Id)).Select(task => new { task.Id, task.ProjectId }))).ToDictionary(task => task.Id, task => task.ProjectId),
-            TeamRoles = (await ListAsync(roleIds, db.RuleGoneNames.AsNoTracking().Where(name => name.Thing == RuleThing.Role && name.IsFilledByTeam && roleIds.Contains(name.ThingId) && ownIds.Contains(name.ProjectId))))
-                .Select(name => (name.ProjectId, name.ThingId)).ToHashSet(),
+            RoleFillings = (await ListAsync(roleIds, db.RuleGoneNames.AsNoTracking().Where(name => name.Thing == RuleThing.Role && roleIds.Contains(name.ThingId) && ownIds.Contains(name.ProjectId))))
+                .ToDictionary(name => (name.ProjectId, name.ThingId), name => name.RoleFilling),
         };
 
         Task<List<T>> ListAsync<T>(long[] ids, IQueryable<T> things) => ids.Length == 0 ? Task.FromResult(new List<T>()) : things.ToListAsync(cancellationToken);

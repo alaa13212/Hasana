@@ -9600,6 +9600,12 @@
   <data name="RuleFaultTeamCannotFollow" xml:space="preserve">
     <value>{0} (يشغله فريق، والفريق لا يمكنه المتابعة)</value>
   </data>
+  <data name="RuleFaultFilledByTeam" xml:space="preserve">
+    <value>{0} (يشغله فريق، والمطلوب هنا شخص)</value>
+  </data>
+  <data name="RuleFaultFilledByPerson" xml:space="preserve">
+    <value>{0} (يشغله شخص، والمطلوب هنا فريق)</value>
+  </data>
   <data name="RuleNeedsFixing" xml:space="preserve">
     <value>تحتاج إلى إصلاح</value>
   </data>

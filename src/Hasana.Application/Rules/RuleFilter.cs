@@ -6,9 +6,12 @@ namespace Hasana.Application.Rules;
 /// <summary>What the conditions of a Rule must be beyond a filter that can be run.</summary>
 public static class RuleFilter
 {
+    /// <summary>Whether <paramref name="conditions" /> are a filter of tasks that can be run once whoever fills each Template role they name stands in its place.</summary>
+    public static bool IsValid(FilterGroup conditions) => FilterRules.IsValid(conditions, canNameRoles: true) && conditions.Of == FilterOf.Tasks;
+
     /// <summary>The conditions a Rule keeps as <paramref name="text" />; null for none. Text that cannot be read gives a condition on a Custom field that is gone.</summary>
     public static FilterGroup? Read(string? text) =>
-        text is null ? null : FilterAddress.Read(text) ?? new FilterGroup { Conditions = [new FilterCondition { Field = FilterField.CustomField, Operator = FilterOperator.IsNotEmpty }] };
+        text is null ? null : FilterAddress.Read(text, canNameRoles: true) ?? new FilterGroup { Conditions = [new FilterCondition { Field = FilterField.CustomField, Operator = FilterOperator.IsNotEmpty }] };
 
     /// <summary>
     ///     Whether <paramref name="one" /> and <paramref name="other" /> ask the same. Two Custom fields or options called the same are the same unless both conditions keep an id

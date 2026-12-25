@@ -39,14 +39,13 @@ internal sealed class RuleConditions(
             return true;
 
         await stale.MarkAsync(conditions, new ThingBounds(null, rule.ProjectId), cancellationToken);
+        if (conditions.AllConditions().Any(RuleFilter.IsGone))
+            return LeaveAlone(rule, taskId);
+
         _calendar ??= await calendars.ReadCalendarAsync(clock, cancellationToken);
         FilterRequest request = new(conditions, await visibility.GetScopeAsync(cancellationToken), rule.ProjectId) { Calendar = _calendar, IsMarked = true };
         Expression<Func<TaskItem, bool>>? test = await filtering.CompileAsync(request, cancellationToken);
-        if (test is not null && !conditions.AllConditions().Any(RuleFilter.IsGone))
-            return await db.Tasks.Where(task => task.Id == taskId).AnyAsync(test, cancellationToken);
-
-        logger.LogWarning("Rule {RuleId} of project {ProjectId} left task {TaskId} alone: its conditions cannot be read or name something that is gone", rule.Id, rule.ProjectId, taskId);
-        return false;
+        return test is null ? LeaveAlone(rule, taskId) : await db.Tasks.Where(task => task.Id == taskId).AnyAsync(test, cancellationToken);
     }
 
     public Task FollowAsync(FilterGroup? conditions, long projectId, CancellationToken cancellationToken) => FollowAsync(conditions is null ? [] : [conditions], projectId, cancellationToken);
@@ -61,7 +60,7 @@ internal sealed class RuleConditions(
     public async Task<int?> CountOpenAsync(ConditionsWanted wanted, CancellationToken cancellationToken)
     {
         (long projectId, FilterGroup? conditions, bool canRunOnSubtasks) = wanted;
-        FilterRules.EnforceTasks(conditions);
+        Enforce(conditions);
         await KeepIdsAsync(conditions, projectId, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         await stale.MarkAsync(conditions, new ThingBounds(scope, projectId), cancellationToken);
@@ -115,9 +114,16 @@ internal sealed class RuleConditions(
     private static FilterGroup Together(IReadOnlyCollection<FilterGroup> conditions)
     {
         foreach (FilterGroup group in conditions)
-            FilterRules.EnforceTasks(group);
+            Enforce(group);
 
         return new FilterGroup { Groups = conditions.ToList() };
+    }
+
+    /// <summary>Refuses with <see cref="Refusal.InvalidFilter" /> conditions <see cref="RuleFilter.IsValid" /> turns down.</summary>
+    private static void Enforce(FilterGroup? conditions)
+    {
+        if (conditions is not null && !RuleFilter.IsValid(conditions))
+            throw new RefusedException(Refusal.InvalidFilter);
     }
 
     /// <summary>Refuses <paramref name="conditions" /> as <see cref="IRuleConditions.RequireKnownAsync" /> says, <paramref name="names" /> being what they name.</summary>
@@ -128,6 +134,13 @@ internal sealed class RuleConditions(
 
         if (RuleFilter.AsksForReader(conditions) || conditions.AllConditions().Any(RuleFilter.IsGone) || names.Items.Any(item => item.Name is null))
             throw new RefusedException(Refusal.InvalidFilter);
+    }
+
+    /// <summary>Logs that the conditions of <paramref name="rule" /> cannot be tested, and answers that the task with <paramref name="taskId" /> does not pass them.</summary>
+    private bool LeaveAlone(Rule rule, long taskId)
+    {
+        logger.LogWarning("Rule {RuleId} of project {ProjectId} left task {TaskId} alone: its conditions cannot be read or name something that is gone", rule.Id, rule.ProjectId, taskId);
+        return false;
     }
 
     /// <summary>Has the conditions of <paramref name="conditions" /> on Custom fields keep the ids of those of the project and of the options they name.</summary>

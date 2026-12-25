@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225131201_TemplateRolesAndRules";
+    public override string LastMigrationId => "20261225143945_TemplateRoleConditions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6455,15 +6455,17 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
 
-                b.Property<bool>("IsFilledByTeam")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_filled_by_team");
-
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("name");
+
+                b.Property<string>("RoleFilling")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("role_filling");
 
                 b.HasKey("Thing", "ThingId", "ProjectId")
                     .HasName("pk_rule_gone_names");

@@ -138,9 +138,9 @@ internal sealed class TemplateParts(
 
         PositionedList.Number(made);
         db.Rules.AddRange(made);
-        HashSet<long> roleIds = made.SelectMany(rule => rule.Actions.SelectMany(action => action.Effect.RoleIds).Concat(rule.TriggerRoleId is { } roleId ? [roleId] : [])).ToHashSet();
+        HashSet<long> roleIds = made.SelectMany(rule => rule.Namings).Where(naming => naming.Thing == RuleThing.Role).Select(naming => naming.ThingId).ToHashSet();
         db.RuleGoneNames.AddRange(template.Roles.Where(role => roleIds.Contains(role.Id))
-            .Select(role => new RuleGoneName { Thing = RuleThing.Role, ThingId = role.Id, ProjectId = project.Id, Name = role.Name, IsFilledByTeam = ids.FillOf(role.Id).TeamId is not null }));
+            .Select(role => new RuleGoneName { Thing = RuleThing.Role, ThingId = role.Id, ProjectId = project.Id, Name = role.Name, RoleFilling = ids.FillOf(role.Id).Filling }));
         await changes.SaveSoFarAsync(cancellationToken);
         foreach ((Rule rule, RuleFindings found) in await faults.FindAsync(made, cancellationToken))
         {

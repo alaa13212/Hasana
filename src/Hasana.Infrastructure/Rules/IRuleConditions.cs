@@ -17,7 +17,7 @@ internal interface IRuleConditions
 
     /// <summary>
     ///     Has <paramref name="conditions" /> of a Rule of the project with <paramref name="projectId" /> keep the ids of the Custom fields and options they name, call those what they
-    ///     are called now, and marks each condition that names something gone; refuses with <see cref="Refusal.InvalidFilter" /> conditions that cannot be run.
+    ///     are called now, and marks each condition that names something gone or a Template role; refuses with <see cref="Refusal.InvalidFilter" /> conditions that cannot be run.
     /// </summary>
     Task FollowAsync(FilterGroup? conditions, long projectId, CancellationToken cancellationToken);
 
@@ -29,7 +29,7 @@ internal interface IRuleConditions
 
     /// <summary>
     ///     Refuses with <see cref="Refusal.IncompleteRule" /> conditions with something left to choose, and with <see cref="Refusal.InvalidFilter" /> those that ask for the reader, or
-    ///     name something that is gone or the caller may not read.
+    ///     name a Template role, or something that is gone or the caller may not read.
     /// </summary>
     Task RequireKnownAsync(ConditionsWanted wanted, CancellationToken cancellationToken);
 

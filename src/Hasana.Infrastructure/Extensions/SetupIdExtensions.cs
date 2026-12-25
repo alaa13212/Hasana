@@ -12,7 +12,7 @@ namespace Hasana.Infrastructure.Extensions;
 /// <summary>Has Forms and Rules that are carried between projects and project templates name what is where they go.</summary>
 internal static class SetupIdExtensions
 {
-    /// <summary>Has <paramref name="rule" /> name everything as <paramref name="ids" /> say, and whoever fills each Template role in its place; a role that cannot be filled there stays named.</summary>
+    /// <summary>Has <paramref name="rule" /> name everything as <paramref name="ids" /> say, and whoever fills each Template role in its place; a role that nobody there can stand in for stays named.</summary>
     public static void Follow(this RuleForm rule, SetupIds ids)
     {
         rule.ProjectId = ids.ToId;
@@ -75,7 +75,11 @@ internal static class SetupIdExtensions
             return;
         }
 
-        Func<long, long>? follow = FilterFields.ShapeOf(condition).ValueType switch
+        FilterValueType type = FilterFields.ShapeOf(condition).ValueType;
+        if (type is FilterValueType.Person or FilterValueType.Team)
+            condition.Values = condition.Values.Select(value => FillerOf(value)?.ToString(CultureInfo.InvariantCulture) ?? value).Distinct().ToList();
+
+        Func<long, long>? follow = type switch
         {
             FilterValueType.Section => id => ids.SectionOf(id)!.Value,
             FilterValueType.Project => ids.ProjectOf,
@@ -83,6 +87,13 @@ internal static class SetupIdExtensions
         };
         if (follow is not null)
             condition.Values = condition.NamedIds().Select(id => follow(id).ToString(CultureInfo.InvariantCulture)).ToList();
+        return;
+
+        long? FillerOf(string value)
+        {
+            TemplateRoleFill? fill = FilterValues.RoleIdOf(value) is { } roleId ? ids.FillOf(roleId) : null;
+            return type == FilterValueType.Person ? fill?.PersonId : fill?.TeamId;
+        }
     }
 
     /// <summary>Has <paramref name="trigger" /> wait for the person or team that fills its Template role, in the way that suits them.</summary>

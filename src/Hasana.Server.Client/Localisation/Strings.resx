@@ -9600,6 +9600,12 @@
   <data name="RuleFaultTeamCannotFollow" xml:space="preserve">
     <value>{0} (a team fills it, and a team cannot follow)</value>
   </data>
+  <data name="RuleFaultFilledByTeam" xml:space="preserve">
+    <value>{0} (a team fills it, and this takes a person)</value>
+  </data>
+  <data name="RuleFaultFilledByPerson" xml:space="preserve">
+    <value>{0} (a person fills it, and this takes a team)</value>
+  </data>
   <data name="RuleNeedsFixing" xml:space="preserve">
     <value>Needs fixing</value>
   </data>

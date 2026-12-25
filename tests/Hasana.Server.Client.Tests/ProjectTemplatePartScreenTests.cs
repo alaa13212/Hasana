@@ -1,9 +1,12 @@
+using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Filtering;
 using Hasana.Application.Forms;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
+using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Domain.Forms;
@@ -19,6 +22,9 @@ namespace Hasana.Server.Client.Tests;
 /// <summary>The Template roles, Forms, Rules, Task templates and review rules of a project template, on its page and in their builders.</summary>
 public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
 {
+    /// <summary>The fields a condition within one project offers, in their order.</summary>
+    private static readonly FilterField[] IN_PROJECT = FilterFields.FieldsOf(FilterOf.Tasks).Where(field => field != FilterField.Project).ToArray();
+
     private ProjectTemplateDetail _template = TemplateAnswers.WithRoles();
     private TemplateFormDetail _form = FormWith(new FormTarget(null), isOffered: true);
 
@@ -161,7 +167,7 @@ public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
     public void A_rule_of_the_template_names_roles_and_shows_no_runs(string code, string does)
     {
         UseLanguage(code);
-        IRenderedComponent<RulePage> page = Render<RulePage>(parameters => parameters.Add(rule => rule.TemplateId, TemplateAnswers.RELEASE));
+        IRenderedComponent<RulePage> page = ShowNewRule();
         page.Find("#rule-name").Change("Send on");
         page.Find("#rule-trigger").Click();
         page.Find("#rule-choice-RuleTriggerKindAssignedToTeamChosen").Click();
@@ -181,6 +187,43 @@ public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
         Assert.Equal((TemplateAnswers.PRINTERS, null), (sent.Rule.Trigger.RoleId, sent.Rule.Trigger.TeamId));
         Assert.Equal(RuleEffect.Of(RuleActionKind.Assign) with { RoleId = TemplateAnswers.DESIGNER }, sent.Rule.Actions[0].ToEffect());
         Assert.Equal("/project-templates/71", Address);
+    }
+
+    [Theory]
+    [InlineData("en", "Designer (role)", "Assignee: whoever fills “Designer”", "Assignee is not whoever fills “Designer”")]
+    [InlineData("ar", "Designer (دور)", "المكلَّف: من يشغل دور «Designer»", "من يشغل دور «Designer»")]
+    public void A_condition_of_the_template_names_roles_next_to_people_and_teams(string code, string offered, string says, string denies)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices(TemplateAnswers.CHOICES.People, TemplateAnswers.CHOICES.Teams, [], [], [], []));
+        IRenderedComponent<RulePage> page = ShowNewRule();
+        page.Find("#rule-conditions").Click();
+        page.Find("#rule-filter-add").Click();
+        foreach (FilterField field in new[] { FilterField.AssigneeTeam, FilterField.Assignee })
+        {
+            page.Find("#rule-filter-0-field").Change($"{Array.IndexOf(IN_PROJECT, field)}");
+            page.Find("#rule-filter-0-values-button").Click();
+            string next = field == FilterField.Assignee ? DefaultServerAnswers.HUDA.Name : "Art";
+            Assert.Equal([offered, code == "en" ? "المطبعة (role)" : "المطبعة (دور)", next], page.FindAll("#rule-filter-0-values-menu label").Select(item => Plain(item.TextContent).Trim()));
+            page.Find("#rule-filter-0-values-button").Click();
+        }
+
+        page.Find("#rule-filter-0-values-button").Click();
+        page.Find("#rule-filter-0-values-menu input[type=checkbox]").Change(true);
+        Assert.Contains(says, Words(page.Find("#rule-conditions")), StringComparison.Ordinal);
+        AssertFitsAPhone(page);
+        page.Find("#rule-filter-0-operator").Change("1");
+        Assert.Contains(denies, Words(page.Find("#rule-conditions")), StringComparison.Ordinal);
+        Assert.All(Server.Sent<ISearchService, SearchNameForm>(service => service.NameAsync(default!, default)), asked => Assert.True(asked.Where is null || FilterRules.IsValid(asked.Where)));
+        page.Find("#rule-name").Change("Send on");
+        page.Find("#rule-trigger").Click();
+        page.Find("#rule-choice-RuleTriggerKindAddedToProjectAny").Click();
+        page.Find("#rule-action-0").Click();
+        page.Find("#rule-choice-RuleActionKindRemoveFromProject").Click();
+        page.Find("#rule-builder").Submit();
+
+        TemplateRuleForm sent = Assert.Single(Server.Sent<IProjectTemplatePartService, TemplateRuleForm>(service => service.SaveRuleAsync(default!, default)));
+        Assert.Equal([FilterValues.OfRole(TemplateAnswers.DESIGNER)], Assert.Single(sent.Rule.Conditions!.Conditions).Values);
     }
 
     [Theory]
@@ -277,6 +320,10 @@ public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
         page.Find($"#{choice.Id}").Click();
         page.FindAll($"#{choice.Id}-options .picker-option").Single(option => Plain(option.TextContent).Trim() == choice.Name).Click();
     }
+
+    private static string Words(IElement element) => Flat(Plain(element.TextContent));
+
+    private IRenderedComponent<RulePage> ShowNewRule() => Render<RulePage>(parameters => parameters.Add(rule => rule.TemplateId, TemplateAnswers.RELEASE));
 
     private IRenderedComponent<ProjectTemplatePage> ShowTemplate() => Render<ProjectTemplatePage>(parameters => parameters.Add(page => page.TemplateId, TemplateAnswers.RELEASE));
 

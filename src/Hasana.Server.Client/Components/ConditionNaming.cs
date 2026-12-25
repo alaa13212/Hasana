@@ -16,4 +16,7 @@ public readonly record struct ConditionNaming(Func<FilterValueType, long, string
 
     /// <summary>What a thing of a type with an id is called that is gone, null for one that is there; null to tell of none.</summary>
     public Func<FilterValueType, long, string?>? GoneNameOf { get; init; }
+
+    /// <summary>How whoever fills the Template role with an id is shown; null where no condition names one.</summary>
+    public Func<long, ConditionValue>? RoleOf { get; init; }
 }

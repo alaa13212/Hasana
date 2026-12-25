@@ -36,5 +36,5 @@
     [Parameter, EditorRequired]
     public SearchNames Names { get; set; } = null!;
 
-    private RenderFragment Conditions => Rule.Conditions is { } conditions ? @<RuleConditionList Group="conditions" Names="Names" Faults="Choices.Faults"/> : @<text>@Localizer["RuleNoConditions"]</text>;
+    private RenderFragment Conditions => Rule.Conditions is { } conditions ? @<RuleConditionList Group="conditions" Names="Names" Choices="Choices"/> : @<text>@Localizer["RuleNoConditions"]</text>;
 }

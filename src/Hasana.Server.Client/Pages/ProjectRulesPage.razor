@@ -85,7 +85,7 @@ else
                                 <p>@Localizer.Sentence(rule.Trigger, rules.Choices.For(rule))</p>
                                 @if (rule.Conditions is { } conditions)
                                 {
-                                    <p class="rule-only-if"><span class="rule-joiner">@Localizer["RuleOnlyIf"]</span> <RuleConditionList Group="conditions" Names="rules.ConditionNames" Faults="rule.Faults"/></p>
+                                    <p class="rule-only-if"><span class="rule-joiner">@Localizer["RuleOnlyIf"]</span> <RuleConditionList Group="conditions" Names="rules.ConditionNames" Choices="rules.Choices.For(rule)"/></p>
                                 }
                             </div>
                         </div>

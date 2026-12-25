@@ -45,6 +45,7 @@ internal static class RuleUses
         {
             return RuleThings.NamedBy(FilterFields.ShapeOf(condition).ValueType) is { } thing
                 ? any.Each(thing, condition.NamedIds().Select(id => (long?)id)).Select(use => use with { WithinId = thing == RuleThing.Section ? projectId : null })
+                    .Concat(any.Each(RuleThing.Role, condition.NamedRoleIds().Select(id => (long?)id)))
                 : [];
         }
 

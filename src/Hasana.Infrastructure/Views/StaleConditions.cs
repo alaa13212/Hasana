@@ -38,6 +38,7 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
             },
             db.ProjectTemplateFields.Where(field => field.ProjectTemplateId == templateId).Select(field => new HeldField { Name = field.Name, Kind = field.Kind }))
         {
+            RoleIds = db.ProjectTemplateRoles.Where(role => role.ProjectTemplateId == templateId).Select(role => role.Id),
             Followed = async ids => (await db.ProjectTemplateFields.AsNoTracking().Include(field => field.Options).Where(field => field.ProjectTemplateId == templateId && ids.Contains(field.Id)).ToListAsync(cancellationToken))
                 .Select(field => field.ToCustomField()).ToList(),
         }, cancellationToken);
@@ -53,7 +54,8 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
         foreach (FilterValueType type in FilterFields.NamedTypes)
             live[type] = await LiveIdsAsync(holders.IdsOf(type), filter.NamedIds(type), cancellationToken);
 
-        Live found = new(live, await LiveFieldsAsync(conditions, holders.Fields, cancellationToken));
+        List<long> namedRoleIds = conditions.SelectMany(condition => condition.NamedRoleIds()).Distinct().ToList();
+        Live found = new(live, await LiveFieldsAsync(conditions, holders.Fields, cancellationToken), holders.RoleIds is { } roles ? await LiveIdsAsync(roles, namedRoleIds, cancellationToken) : []);
         List<CustomField> followed = await FollowedFieldsAsync(conditions, holders.Followed);
         foreach (FilterCondition condition in conditions)
         {
@@ -108,7 +110,8 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
         if (condition.Field == FilterField.CustomField)
             return condition.CustomKind is not { } kind || !found.Fields.Contains(new FieldKey(condition.CustomName?.ToLowerInvariant() ?? string.Empty, kind));
 
-        return found.Ids.TryGetValue(FilterFields.ShapeOf(condition).ValueType, out HashSet<long>? ids) && condition.NamedIds().Any(id => !ids.Contains(id));
+        return condition.NamedRoleIds().Any(id => !found.RoleIds.Contains(id))
+               || found.Ids.TryGetValue(FilterFields.ShapeOf(condition).ValueType, out HashSet<long>? ids) && condition.NamedIds().Any(id => !ids.Contains(id));
     }
 
     private static async Task<HashSet<long>> LiveIdsAsync(IQueryable<long> existing, List<long> ids, CancellationToken cancellationToken)
@@ -157,10 +160,13 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
     /// <summary>What a condition may name and stay unmarked: the ids of the things of a type, and the Custom fields.</summary>
     private readonly record struct Holders(Func<FilterValueType, IQueryable<long>> IdsOf, IQueryable<HeldField> Fields)
     {
+        /// <summary>The ids of the Template roles a condition may name; null where it may name none.</summary>
+        public IQueryable<long>? RoleIds { get; init; }
+
         /// <summary>Reads the Custom fields with the ids a condition may keep, with their options; null where it goes by name alone.</summary>
         public Func<long[], Task<List<CustomField>>>? Followed { get; init; }
     }
 
-    /// <summary>What the conditions name that is neither gone nor left out: the ids of each kind of thing, and the Custom fields.</summary>
-    private readonly record struct Live(Dictionary<FilterValueType, HashSet<long>> Ids, HashSet<FieldKey> Fields);
+    /// <summary>What the conditions name that is neither gone nor left out: the ids of each kind of thing, the Custom fields and the ids of the Template roles.</summary>
+    private readonly record struct Live(Dictionary<FilterValueType, HashSet<long>> Ids, HashSet<FieldKey> Fields, HashSet<long> RoleIds);
 }

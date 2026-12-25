@@ -72,6 +72,9 @@ public static class ConditionWordsText
         if (value == FilterValues.ME)
             return new ConditionValue(localizer.Me(type));
 
+        if (naming.RoleOf is { } roleOf && FilterValues.RoleIdOf(value) is { } roleId)
+            return roleOf(roleId);
+
         if (!long.TryParse(value, out long id))
             return new ConditionValue(value);
 
