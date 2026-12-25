@@ -8,7 +8,7 @@ internal interface IPortfolioRows
 {
     /// <summary>
     ///     Makes the rows those of the portfolios the crawl came across, with what they list, keeping the teams chosen; one Asana did not share, in itself, in what it lists or through the
-    ///     portfolio that held it, keeps its row and what it listed before, marked unavailable. The caller saves.
+    ///     portfolio that held it, keeps its row and what it listed before, marked unavailable. When Asana refused the crawl the whole list, the rows stay those of the crawl before, marked unavailable once its raw data is deleted. The caller saves.
     /// </summary>
     Task SyncAsync(CancellationToken cancellationToken);
 
