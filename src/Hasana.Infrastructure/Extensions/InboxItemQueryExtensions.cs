@@ -1,5 +1,7 @@
 using Hasana.Domain.Inbox;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Inbox;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Extensions;
 
@@ -9,4 +11,27 @@ internal static class InboxItemQueryExtensions
     /// <summary>The items kept behind one in the Inbox that no Notice channel has left to send, but for those behind an arrival, which take its place when it is taken back.</summary>
     public static IQueryable<InboxItem> InboxItemsDoneBehind(this HasanaDbContext db) =>
         db.InboxItems.Where(item => item.InFrontId != null && !NoticeFacts.ARRIVALS.Contains(item.InFront!.Kind) && !db.NoticeDeliveries.Any(delivery => delivery.InboxItemId == item.InFrontId));
+
+    /// <summary>
+    ///     As <see cref="DbContextExtensions.ChangeHoldingAsync" />, holding <paramref name="items" />, all of one recipient, with the Inbox groups they are in, in the order of their ids,
+    ///     as <see cref="HoldInboxGroupsAsync" /> does.
+    /// </summary>
+    public static Task ChangeHoldingInboxItemsAsync(this HasanaDbContext db, IReadOnlyCollection<InboxItem> items, Func<Task> change)
+    {
+        long recipientId = items.First().RecipientId;
+        long[] ids = items.Select(item => item.Id).ToArray();
+        string[] groupKeys = items.Select(item => item.GroupKey).OfType<string>().Distinct().ToArray();
+        return db.ChangeHoldingAsync(
+            $"SELECT 1 FROM inbox_items WHERE recipient_id = {recipientId} AND (id = ANY({ids}) OR group_key = ANY({groupKeys})) ORDER BY id FOR NO KEY UPDATE", change);
+    }
+
+    /// <summary>Holds the items <paramref name="told" /> names until the open transaction ends, in the order of their ids.</summary>
+    public static Task HoldInboxGroupsAsync(this HasanaDbContext db, ToldGroups told, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+             SELECT 1 FROM inbox_items
+             WHERE recipient_id = ANY({told.RecipientIds}) AND group_key = ANY({told.GroupKeys}) OR cause_id = {told.Earlier.CauseId ?? Guid.Empty} AND task_id = ANY({told.Earlier.TaskIds})
+             ORDER BY id FOR NO KEY UPDATE
+             """,
+            cancellationToken);
 }

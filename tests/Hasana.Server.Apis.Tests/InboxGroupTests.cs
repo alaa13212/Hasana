@@ -251,6 +251,139 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(2, (await _inbox.GetArchivedAsync(Ct)).Count);
     }
 
+    [Fact]
+    public async Task A_group_archived_in_two_parts_is_two_rows_that_each_come_back_whole()
+    {
+        (long[] first, long[] second) = await ArchiveInTwoPartsAsync();
+
+        IReadOnlyList<InboxItemView> archived = await _inbox.GetArchivedAsync(Ct);
+        Assert.Equal([2, 2, 3, 3, 3], archived.Select(item => item.Group!.Count));
+        await _inbox.RestoreGroupAsync(archived.First(item => item.Group!.Count == 3).Id, Ct);
+
+        Assert.Empty((await AssignedAsync()).Select(item => item.TaskId!.Value).Intersect(second));
+        Assert.Equal(2, (await _inbox.GetArchivedAsync(Ct)).Count);
+        await _inbox.RestoreGroupAsync((await _inbox.GetArchivedAsync(Ct))[0].Id, Ct);
+
+        Assert.Empty(await _inbox.GetArchivedAsync(Ct));
+        ILookup<int, long> rows = (await AssignedAsync()).ToLookup(item => item.Group!.Count, item => item.TaskId!.Value);
+        Assert.Equal(first, rows[3].Order());
+        Assert.Equal(second, rows[2].Order());
+    }
+
+    [Fact]
+    public async Task A_group_snoozed_while_newer_items_stay_comes_back_as_a_row_apart_that_is_archived_whole()
+    {
+        for (int count = 0; count < 3; count++)
+            await AssignNewAsync();
+        long shown = (await AssignedAsync())[0].Id;
+        long[] newer = [await AssignNewAsync(), await AssignNewAsync()];
+        await _inbox.SnoozeGroupAsync(new SnoozeInboxItemForm { ItemId = shown, Period = SnoozePeriod.ThreeHours }, Ct);
+        Assert.Equal([2, 2], (await AssignedAsync()).Select(item => item.Group!.Count));
+
+        _workspace.Server.Clock.Advance(TimeSpan.FromHours(3));
+        IReadOnlyList<InboxItemView> back = await AssignedAsync();
+        Assert.Equal([2, 2, 3, 3, 3], back.Select(item => item.Group!.Count).Order());
+        Assert.Equal(2, await CountAsync(InboxQueue.AssignedToMe));
+        long joining = await AssignNewAsync();
+        await _inbox.ArchiveGroupAsync(back.First(item => item.Group!.Count == 3).Id, Ct);
+
+        Assert.Equal([3, 3, 3], (await _inbox.GetArchivedAsync(Ct)).Select(item => item.Group!.Count));
+        IReadOnlyList<InboxItemView> left = await AssignedAsync();
+        Assert.Equal([.. newer, joining], left.Select(item => item.TaskId!.Value).Order());
+        Assert.All(left, item => Assert.Equal(3, item.Group!.Count));
+    }
+
+    [Fact]
+    public async Task An_item_whose_task_is_deleted_stays_in_its_queue_when_its_row_is_archived()
+    {
+        await AssignNewAsync();
+        long deleted = await AssignNewAsync();
+        await AssignNewAsync();
+        await DeleteAsync(deleted);
+
+        await _inbox.ArchiveGroupAsync((await AssignedAsync())[0].Id, Ct);
+        await _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Task, Id = deleted }, Ct);
+
+        InboxItemView back = Assert.Single(await AssignedAsync());
+        Assert.Equal((deleted, null), (back.TaskId, back.Group));
+        Assert.Equal([2, 2], (await _inbox.GetArchivedAsync(Ct)).Select(item => item.Group!.Count));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task An_item_told_anew_as_it_is_put_away_stays_New_in_its_queue(bool isNewest, bool isAlone)
+    {
+        await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres));
+        long[] tasks = [await AssignNewAsync(), await AssignNewAsync(), await AssignNewAsync()];
+        long renewed = tasks[isNewest ? 2 : 1];
+        await _mona.AssignAsync(renewed, _mona.Id);
+        IReadOnlyList<InboxItemView> shown = await AssignedAsync();
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        await InTurnAsync(() => _mona.AssignAsync(renewed, _huda.Id),
+            () => isAlone ? _inbox.ArchiveAsync(shown.Single(item => item.TaskId == renewed).Id, Ct) : _inbox.ArchiveGroupAsync(shown[0].Id, Ct));
+
+        InboxItemView left = (await AssignedAsync())[0];
+        Assert.Equal((renewed, true), (left.TaskId, left.IsNew));
+        Assert.Equal(isAlone ? 0 : 2, (await _inbox.GetArchivedAsync(Ct)).Count);
+        Assert.Equal(isAlone ? 3 : 1, (await AssignedAsync()).Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_arrival_that_waits_while_the_group_is_seen_or_archived_starts_a_row(bool isArchived)
+    {
+        await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres));
+        await AssignNewAsync();
+        await AssignNewAsync();
+        long shown = (await AssignedAsync())[0].Id;
+        long arriving = await AddAsync();
+
+        await InTurnAsync(() => isArchived ? _inbox.ArchiveGroupAsync(shown, Ct) : _inbox.MarkQueueSeenAsync(InboxQueue.AssignedToMe, Ct), () => _mona.AssignAsync(arriving, _huda.Id));
+
+        InboxItemView arrived = (await AssignedAsync()).Single(item => item.TaskId == arriving);
+        Assert.Equal((null, true), (arrived.Group, arrived.IsNew));
+        Assert.Equal(1, await CountAsync(InboxQueue.AssignedToMe));
+    }
+
+    [Fact]
+    public async Task What_arrives_as_the_queue_is_marked_seen_stays_New()
+    {
+        await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres));
+        await AssignNewAsync();
+        await AssignNewAsync();
+        long arriving = await AddAsync();
+
+        await InTurnAsync(() => _mona.AssignAsync(arriving, _huda.Id), () => _inbox.MarkQueueSeenAsync(InboxQueue.AssignedToMe, Ct));
+
+        Assert.Equal([arriving], (await AssignedAsync()).Where(item => item.IsNew).Select(item => item.TaskId!.Value));
+    }
+
+    [Fact]
+    public async Task An_arrival_starts_a_row_for_each_of_two_leads_who_no_longer_read_what_is_New()
+    {
+        long design = await _workspace.CreateTeamAsync("Design");
+        IInboxService[] inboxes =
+        [
+            InboxOf(await _workspace.AddPersonToAsync("Lina Haddad", (design, TeamRole.Lead))),
+            InboxOf(await _workspace.AddPersonToAsync("Omar Saleh", (design, TeamRole.Lead))),
+        ];
+        long gone = await SendNewAsync(design);
+        await SendNewAsync(design);
+        foreach (IInboxService inbox in inboxes)
+            await inbox.MarkSeenAsync((await inbox.GetItemsAsync(InboxQueue.TeamIntake, Ct)).Single(item => item.TaskId != gone).Id, Ct);
+        await DeleteAsync(gone);
+
+        await SendNewAsync(design);
+
+        foreach (IInboxService inbox in inboxes)
+            Assert.Equal([(null, true), (null, false)], (await inbox.GetItemsAsync(InboxQueue.TeamIntake, Ct)).Select(item => (item.Group, item.IsNew)));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -321,6 +454,22 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([2, 2], (await AssignedAsync()).Select(item => item.Group!.Count));
     }
 
+    /// <summary>Archives a row of three tasks, on which two more arrived unseen, then those two; the tasks of each part.</summary>
+    private async Task<(long[] First, long[] Second)> ArchiveInTwoPartsAsync()
+    {
+        long[] first = [await AssignNewAsync(), await AssignNewAsync(), await AssignNewAsync()];
+        long shown = (await AssignedAsync())[0].Id;
+        long[] second = [await AssignNewAsync(), await AssignNewAsync()];
+        await _inbox.ArchiveGroupAsync(shown, Ct);
+        _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
+        await _inbox.ArchiveGroupAsync((await AssignedAsync())[0].Id, Ct);
+        return (first, second);
+    }
+
+    /// <summary>Makes the two changes to Huda's Inbox so that the second waits for the first.</summary>
+    private async Task InTurnAsync(Func<Task> first, Func<Task> second) =>
+        Assert.Equal((null, null), await _workspace.Server.InTurnAsync($"SELECT 1 FROM inbox_items WHERE recipient_id = {_huda.Id} ORDER BY id FOR NO KEY UPDATE", (first, second)));
+
     /// <summary>Has Mona and Huda work in Art on <paramref name="workspace" />, with a project of Mona's.</summary>
     private async Task FillAsync(TestWorkspace workspace)
     {
@@ -341,6 +490,14 @@ public sealed class InboxGroupTests(PostgresContainer postgres) : IAsyncLifetime
     private Task<long> AddAsync() => _mona.QuickAddAsync(_project, $"Task {++_added}");
 
     private Task DeleteAsync(long taskId) => _workspace.Server.Api<IDeletionService>(_mona.Browser).DeleteTaskAsync(taskId, Ct);
+
+    /// <summary>Has Mona send a new task to the Intake of the team with <paramref name="teamId" />.</summary>
+    private async Task<long> SendNewAsync(long teamId)
+    {
+        long task = await AddAsync();
+        await _mona.AssignTeamAsync(task, teamId);
+        return task;
+    }
 
     /// <summary>Has Mona assign a new task to Huda.</summary>
     private async Task<long> AssignNewAsync()

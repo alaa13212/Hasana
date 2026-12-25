@@ -149,6 +149,18 @@ public sealed class RuleNoticeTests(PostgresContainer postgres) : RuleActionTest
     }
 
     [Fact]
+    public async Task A_group_names_the_project_of_its_rules_while_the_rule_of_one_of_its_items_is_known()
+    {
+        await Rules.MakeAsync(("Sketches", RuleCast.Added), RuleCast.AssignTo(Cast.Dina));
+        await AddAsync("Sketch");
+        long newest = await AddAsync("Ink");
+        await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
+            await db.InboxItems.Where(item => item.TaskId == newest).ExecuteUpdateAsync(set => set.SetProperty(item => item.RuleId, (long?)null), Ct);
+
+        Assert.Equal(["The rules of \u2068Spring release\u2069 assigned you 2 tasks"], (await ItemsAsync(Cast.Dina, InboxQueue.AssignedToMe)).Select(item => item.Group!.Text).Distinct());
+    }
+
+    [Fact]
     public async Task Two_rules_of_a_project_the_reader_may_not_read_are_one_group_that_names_neither_it_nor_them()
     {
         long secret = await Cast.Mona.CreateProjectAsync("Zeppelin", (Cast.ArtId, ItemVisibility.Private));

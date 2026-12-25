@@ -39,7 +39,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         IReadOnlySet<AccessItem> readable = await visibility.ReadableAmongAsync(scope, read.Select(item => item.AccessRequest?.Item).OfType<AccessItem>().ToList(), cancellationToken);
         IReadOnlyDictionary<long, AskedStanding> asked = await standings.ReadAsync(scope.PersonId, read, cancellationToken);
         IReadOnlySet<long> rules = await db.ReadKnownRulesAsync(scope, read.Select(item => item.RuleId), cancellationToken);
-        Dictionary<long, InboxGroupView> groups = GroupsOf(read, (rules, language));
+        Dictionary<long, InboxGroupView> groups = GroupsOf(read, new GroupReader(rules, language));
         return read.Select(item => ViewOf(new Placed(item, item.TaskId is { } taskId ? pages.GetValueOrDefault(taskId) : null, readable, asked[item.Id])
         {
             IsRuleKnown = item.RuleId is { } ruleId && rules.Contains(ruleId),
@@ -47,8 +47,8 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         }, language)).ToList();
     }
 
-    /// <summary>The Inbox groups that two or more of <paramref name="read" /> form, by the id of each of their items, for a reader who knows some Rules by name.</summary>
-    private Dictionary<long, InboxGroupView> GroupsOf(IReadOnlyList<InboxItem> read, (IReadOnlySet<long> KnownRules, Language Language) reader)
+    /// <summary>The Inbox groups that two or more of <paramref name="read" /> form, by the id of each of their items, as <paramref name="reader" /> reads them.</summary>
+    private Dictionary<long, InboxGroupView> GroupsOf(IReadOnlyList<InboxItem> read, GroupReader reader)
     {
         Dictionary<long, InboxGroupView> groups = [];
         foreach (IGrouping<(string?, int), InboxItem> group in read.Where(item => item.GroupKey is not null).GroupBy(item => (item.GroupKey, item.GroupNumber)))
@@ -58,9 +58,9 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
                 continue;
 
             InboxItem any = group.First();
-            string? project = any.RuleId is { } ruleId && reader.KnownRules.Contains(ruleId) ? any.Rule!.Project.Name : null;
+            string? project = group.FirstOrDefault(item => item.RuleId is { } ruleId && reader.KnownRules.Contains(ruleId))?.Rule!.Project.Name;
             string actor = any.ActorKind == ActorKind.Rule ? project ?? string.Empty : any.ActorKind.NameOf(any.Actor);
-            InboxGroupView view = InboxGroupView.Of(ids, (writer.WriteGroup(new GroupWording(any.Kind, any.ActorKind, actor, any.Team?.Name, ids.Length), reader.Language), project));
+            InboxGroupView view = InboxGroupView.Of(ids, new InboxGroupWords(writer.WriteGroup(new GroupWording(any.Kind, any.ActorKind, actor, any.Team?.Name, ids.Length), reader.Language), project));
             foreach (long id in ids)
                 groups.Add(id, view);
         }
@@ -92,6 +92,9 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         return new NoticeWording(item.Kind, item.ActorKind, item.ActorKind.NameOf(item.Actor), Task: null, request.ItemTeam?.Name, IsInDescription: false, Project: isReadable ? request.ItemName : null,
             AccessKind: request.Item.Kind);
     }
+
+    /// <summary>Who reads Inbox groups: the ids of the Rules they may know by name, and their language.</summary>
+    private readonly record struct GroupReader(IReadOnlySet<long> KnownRules, Language Language);
 
     private sealed record Placed(InboxItem Item, TaskPage? Page, IReadOnlySet<AccessItem> ReadableAskedFor, AskedStanding Standing)
     {

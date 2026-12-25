@@ -184,7 +184,7 @@ public sealed class InboxGroupScreenTests : LocalisedContextBase
         Text = $"\u2068Mona Al-Saud\u2069 assigned you \u2068Task {id}\u2069",
         Subject = $"Task {id}",
         TaskProject = "Launch",
-        Group = InboxGroupView.Of(ids, ($"\u2068Mona Al-Saud\u2069 assigned you {ids.Length} tasks", null)),
+        Group = InboxGroupView.Of(ids, new InboxGroupWords($"\u2068Mona Al-Saud\u2069 assigned you {ids.Length} tasks", null)),
     }).ToArray();
 
     private static List<string?> RowIds(IRenderedComponent<InboxPage> page) => page.FindAll("#inbox-items > li[id]").Select(row => row.Id).ToList();

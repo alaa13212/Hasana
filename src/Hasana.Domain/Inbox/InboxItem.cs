@@ -253,8 +253,19 @@ public sealed class InboxItem
         IsGroupClosed = false;
     }
 
-    /// <summary>Keeps new arrivals out of the item's Inbox group on its account.</summary>
-    public void CloseGroup() => IsGroupClosed = GroupKey is not null;
+    /// <summary>Moves the item from its Inbox group, if it is in one, to the one with <paramref name="number" /> and the same key, which takes no new arrivals on the item's account.</summary>
+    public void MoveToClosedGroup(int number)
+    {
+        if (GroupKey is null)
+            return;
+
+        GroupNumber = number;
+        IsGroupClosed = true;
+    }
+
+    /// <summary>Whether the item was not told anew, put away, put back or moved to another Inbox group since it was read as <paramref name="earlier" />.</summary>
+    public bool StandsAs(InboxItem earlier) =>
+        CreatedAt == earlier.CreatedAt && ArchivedAt == earlier.ArchivedAt && SnoozedUntil == earlier.SnoozedUntil && GroupKey == earlier.GroupKey && GroupNumber == earlier.GroupNumber;
 
     /// <summary>Notes that the recipient saw the item at <paramref name="now" />.</summary>
     public void MarkSeen(DateTimeOffset now) => SeenAt ??= now;

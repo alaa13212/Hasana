@@ -25,6 +25,9 @@ internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, II
     /// <summary>What the open change and all that goes back to it have in common.</summary>
     private Guid? CauseId => actor.Rule?.Cause.Id ?? _earlierCauseId ?? db.ChangeId();
 
+    /// <summary>The earlier change the open one goes back to, a Rule's included; null when it goes back to none.</summary>
+    private Guid? EarlierChangeId => CauseId == db.ChangeId() ? null : CauseId;
+
     public void Add(Notice notice, IReadOnlyList<Person> recipients)
     {
         DropOfOtherChange();
@@ -53,6 +56,10 @@ internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, II
             return false;
 
         List<ToldTogether> told = OnePerTask(_gathered);
+        IReadOnlyDictionary<PersonalNotice, InboxGroupKey> keys = await groups.ReadKeysAsync(told.Select(together => new PersonalNotice(together.Leading, together.Recipient.Id)).ToList(), cancellationToken);
+        if (keys.Count > 0 || EarlierChangeId is not null)
+            await db.HoldInboxGroupsAsync(ToldGroups.Of(keys, new EarlierItems(EarlierChangeId, TaskIdsOf(told))), cancellationToken);
+
         Dictionary<(long, long?), InboxItem> earlier = await ReadEarlierAsync(told, cancellationToken);
         await PutForwardAsync(earlier.Values.Where(IsLeft).ToList(), cancellationToken);
         List<DeliveredNotice> delivered = [];
@@ -82,7 +89,7 @@ internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, II
         db.InboxItems.RemoveRange(earlier.Values.Where(IsLeft));
         _gathered.Clear();
         _movedOn.Clear();
-        IReadOnlyList<DeliveredNotice> placed = await groups.PlaceAsync(delivered, cancellationToken);
+        IReadOnlyList<DeliveredNotice> placed = await groups.PlaceAsync(delivered, keys, cancellationToken);
         db.InboxItems.AddRange(placed.Select(notice => notice.Item).Where(item => item.Id == 0));
         db.InboxItems.AddRange(placed.SelectMany(notice => notice.Behind).Concat(behind).Where(item => NoticeFacts.ARRIVALS.Contains(item.InFront!.Kind)));
         foreach (INoticeChannel channel in channels)
@@ -133,21 +140,23 @@ internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, II
     }
 
     /// <summary>
-    ///     The newest item by recipient and task that already tells in the Inbox of the earlier change the open one goes back to, held until the open one ends: those of people whom
+    ///     The newest item by recipient and task that already tells in the Inbox of the earlier change the open one goes back to: those of people whom
     ///     <paramref name="told" /> tells of the same task, and those of the tasks that moved on; unless a Rule makes the open change, only those that tell what a Rule did.
     /// </summary>
     private async Task<Dictionary<(long, long?), InboxItem>> ReadEarlierAsync(IReadOnlyList<ToldTogether> told, CancellationToken cancellationToken)
     {
-        if (CauseId is not { } causeId || causeId == db.ChangeId())
+        if (EarlierChangeId is not { } causeId)
             return [];
 
         bool isByRule = actor.Rule is not null;
-        long[] taskIds = told.Where(together => together.IsReducible).Select(together => together.Leading.TaskId).OfType<long>().Union(_movedOn).ToArray();
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM inbox_items WHERE cause_id = {causeId} AND task_id = ANY({taskIds}) ORDER BY id FOR NO KEY UPDATE", cancellationToken);
+        long[] taskIds = TaskIdsOf(told);
         List<InboxItem> items = await db.InboxItems.Include(item => item.ReviewRounds).Include(item => item.DecisionRounds).AsSplitQuery()
             .Where(item => item.CauseId == causeId && item.TaskId != null && taskIds.Contains(item.TaskId.Value) && (isByRule || item.RuleId != null)).OrderByDescending(item => item.Id).ToListAsync(cancellationToken);
         return items.DistinctBy(item => (item.RecipientId, item.TaskId)).ToDictionary(item => (item.RecipientId, item.TaskId));
     }
+
+    /// <summary>The tasks whose earlier items the open change may take over or take back.</summary>
+    private long[] TaskIdsOf(IReadOnlyList<ToldTogether> told) => told.Where(together => together.IsReducible).Select(together => together.Leading.TaskId).OfType<long>().Union(_movedOn).ToArray();
 
     /// <summary>Drops what a change that was never saved left behind.</summary>
     private void DropOfOtherChange()
