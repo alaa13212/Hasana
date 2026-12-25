@@ -11418,10 +11418,6 @@
     }
 
     /* What is written, or sent with it, stays above that bar, and what else stands at the bottom goes back to its place in the page. */
-    #task-pane .task-pane-foot:focus-within {
-        inset-block-end: var(--phone-bar, 0);
-    }
-
     :root:has(.editor-phone-bar:popover-open) :is(#task-pane .task-pane-foot:not(:focus-within), .form-save-bar, .template-save) {
         position: static;
     }
