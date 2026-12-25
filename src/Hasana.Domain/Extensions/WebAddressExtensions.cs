@@ -20,7 +20,7 @@ public static class WebAddressExtensions
 
     /// <summary>Whether <paramref name="text" /> is the address of data that holds a whole PNG, JPEG, GIF or WebP picture.</summary>
     public static bool IsPictureData(this string text) =>
-        Array.Find(PICTURE_DATA, start => text.StartsWith(start, StringComparison.OrdinalIgnoreCase)) is { } start && Base64.IsValid(text.AsSpan(start.Length), out int length) && length > 0;
+        Array.Find(PICTURE_DATA, opening => text.StartsWith(opening, StringComparison.OrdinalIgnoreCase)) is { } start && Base64.IsValid(text.AsSpan(start.Length), out int length) && length > 0;
 
     /// <summary>Where the web addresses in <paramref name="text" /> stand, in order, each with the marks written right after it.</summary>
     public static IReadOnlyList<Range> WebAddresses(this string text) =>

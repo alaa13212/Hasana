@@ -16,16 +16,17 @@ internal static class RoundAskQueryExtensions
     /// <summary>What <paramref name="readingOf" /> makes of each of <paramref name="asks" />, by id and read in pages, where <paramref name="idOf" /> finds the id of the ask a reading is of.</summary>
     public static async Task<List<TReading>> ReadInPagesAsync<TReading>(this IQueryable<RoundAsk> asks, Expression<Func<RoundAsk, TReading>> readingOf, Func<TReading, long> idOf, CancellationToken cancellationToken)
     {
-        List<TReading> readings = new();
-        for (long after = 0; ;)
+        List<TReading> page = await ReadAfterAsync(0);
+        List<TReading> readings = [.. page];
+        while (page.Count == ASKS_PER_PAGE)
         {
-            long last = after;
-            List<TReading> page = await asks.Where(ask => ask.Id > last).OrderBy(ask => ask.Id).Select(readingOf).Take(ASKS_PER_PAGE).ToListAsync(cancellationToken);
+            page = await ReadAfterAsync(idOf(page[^1]));
             readings.AddRange(page);
-            if (page.Count < ASKS_PER_PAGE)
-                return readings;
-
-            after = idOf(page[^1]);
         }
+
+        return readings;
+
+        Task<List<TReading>> ReadAfterAsync(long after) =>
+            asks.Where(ask => ask.Id > after).OrderBy(ask => ask.Id).Select(readingOf).Take(ASKS_PER_PAGE).ToListAsync(cancellationToken);
     }
 }

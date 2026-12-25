@@ -117,7 +117,8 @@ public sealed class SmallCopyMakerTests
         using (SKCanvas canvas = new(picture))
         {
             canvas.Clear(SKColors.Blue);
-            using SKPaint red = new() { Color = SKColors.Red };
+            using SKPaint red = new();
+            red.Color = SKColors.Red;
             canvas.DrawRect(0, 0, size.Width / 2f, size.Height, red);
         }
 

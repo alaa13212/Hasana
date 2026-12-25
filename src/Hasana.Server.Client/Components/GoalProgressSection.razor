@@ -139,7 +139,7 @@
     /// <summary>Shows the goal's measure as it is now in the dialog when someone else changed it.</summary>
     private async Task ShowMeasureAsync(Refusal refusal)
     {
-        if (refusal != Application.Refusals.Refusal.GoalMeasureChanged)
+        if (refusal != Refusal.GoalMeasureChanged)
             return;
 
         await ReadCurrentAsync();
@@ -150,7 +150,7 @@
     /// <summary>Shows the goal's value as it is now in the dialog when someone else changed the measure.</summary>
     private async Task ShowValueAsync(Refusal refusal)
     {
-        if (refusal != Application.Refusals.Refusal.GoalMeasureChanged)
+        if (refusal != Refusal.GoalMeasureChanged)
             return;
 
         await ReadCurrentAsync();

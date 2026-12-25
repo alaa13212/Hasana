@@ -10,15 +10,18 @@ public sealed record EditorSettings
     public required string ToolbarId { get; init; }
 
     /// <summary>The element id of the bar that shows over a phone's keyboard.</summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public required string PhoneBarId { get; init; }
 
     /// <summary>The element id of the buttons that stand on the table the cursor is in.</summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public required string TableToolsId { get; init; }
 
     /// <summary>Whether Ctrl+Enter, or Cmd+Enter on a Mac, sends the text box's form.</summary>
     public required bool IsSentByKeys { get; init; }
 
     /// <summary>Whether Escape and Ctrl+Enter, or Cmd+Enter on a Mac, leave the text, which <see cref="Left" /> then hears of like any other leaving.</summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public required bool IsLeftByKeys { get; init; }
 
     /// <summary>The name of the choice of a code block's language, with {0} for the block's number in the text.</summary>

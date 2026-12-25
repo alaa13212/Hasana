@@ -37,9 +37,7 @@ public sealed class RuleFieldActionTests(PostgresContainer postgres) : RuleActio
         long rule = await Rules.MakeAsync(("Fill", RuleCast.Added), RuleCast.PickOption(size, await OptionAsync(size, "Large")), RuleCast.AnswerField(notes, "Hello"));
         long large = await OptionAsync(size, "Large");
         await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
-        {
             await db.CustomFieldOptions.Where(option => option.Id == large).ExecuteDeleteAsync(Ct);
-        }
 
         await Cast.Mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = notes }, Ct);
 

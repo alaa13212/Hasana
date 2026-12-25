@@ -41,6 +41,7 @@ public sealed record AgentDatesResult
     public IReadOnlyList<ShiftedTask> Shifted { get; init; } = [];
 
     /// <summary>The dependent tasks left in conflict, with why.</summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global -- An agent reads it.
     public IReadOnlyList<KeptTask> Kept { get; init; } = [];
 
     /// <summary>The answer for one task.</summary>

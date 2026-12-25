@@ -360,8 +360,8 @@ public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTest
     [Fact]
     public async Task No_link_to_anything_in_Hasana_is_left_in_text_that_is_nested_or_tangled()
     {
-        const int DEPTH = 1_000;
-        await AssertNoLinksLeftAsync(string.Concat(Enumerable.Repeat("[", DEPTH)) + "x" + string.Concat(Enumerable.Repeat("](hasana:person/5)", DEPTH)));
+        const int depth = 1_000;
+        await AssertNoLinksLeftAsync(string.Concat(Enumerable.Repeat("[", depth)) + "x" + string.Concat(Enumerable.Repeat("](hasana:person/5)", depth)));
         await AssertNoLinksLeftAsync($"`[x](hasana:person/5)` [[x](hasana:person/5)](hasana:person/5) {string.Concat(Enumerable.Repeat("[a](", 10_000))}");
     }
 

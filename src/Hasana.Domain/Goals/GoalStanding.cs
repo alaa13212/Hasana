@@ -6,6 +6,7 @@ namespace Hasana.Domain.Goals;
 public sealed record GoalStanding(GoalMeasure Measure, decimal Current)
 {
     /// <summary>For the database, which fills the properties afterwards.</summary>
+    // ReSharper disable once UnusedMember.Local -- Entity Framework calls it.
     private GoalStanding() : this(GoalMeasure.NONE, 0)
     {
     }

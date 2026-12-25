@@ -155,7 +155,7 @@ internal sealed class DescriptionMentions(
     {
         switch (item.Kind)
         {
-            case DescribedKind.Task when await db.Tasks.SingleOrDefaultAsync(task => task.Id == item.Id, cancellationToken) is { } task:
+            case DescribedKind.Task when await db.Tasks.SingleOrDefaultAsync(found => found.Id == item.Id, cancellationToken) is { } task:
                 {
                     List<MentionLink> standing = StandingIn(task.Description);
                     MentioningTask mentioning = new(task.Id, standing);
@@ -164,13 +164,13 @@ internal sealed class DescriptionMentions(
                     await relating.RelateMentionedTasksAsync([mentioning], cancellationToken);
                     return standing;
                 }
-            case DescribedKind.Project when await db.Projects.SingleOrDefaultAsync(project => project.Id == item.Id, cancellationToken) is { } project:
+            case DescribedKind.Project when await db.Projects.SingleOrDefaultAsync(found => found.Id == item.Id, cancellationToken) is { } project:
                 {
                     List<MentionLink> standing = StandingIn(project.Description);
                     await notices.ProduceProjectDescriptionMentionsAsync(project, standing, cancellationToken);
                     return standing;
                 }
-            case DescribedKind.Goal when await db.Goals.SingleOrDefaultAsync(goal => goal.Id == item.Id, cancellationToken) is { } goal:
+            case DescribedKind.Goal when await db.Goals.SingleOrDefaultAsync(found => found.Id == item.Id, cancellationToken) is { } goal:
                 {
                     List<MentionLink> standing = StandingIn(goal.Description);
                     await notices.ProduceGoalDescriptionMentionsAsync(goal, standing, cancellationToken);

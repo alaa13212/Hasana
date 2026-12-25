@@ -250,6 +250,7 @@ public sealed class PublicFormLimitTests(PostgresContainer postgres) : PublicFor
             builder.UseSetting("Logging:LogLevel:Default", nameof(LogLevel.Trace));
             builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore", nameof(LogLevel.Trace));
             builder.UseSetting($"Logging:{typeof(ServerLog).FullName}:LogLevel:Default", nameof(LogLevel.Trace));
+            // ReSharper disable once AccessToDisposedClosure -- The server starts before the log goes.
             builder.ConfigureLogging(logging => logging.AddProvider(log));
         });
         server.VisitorAddress = IPAddress.Parse(from);

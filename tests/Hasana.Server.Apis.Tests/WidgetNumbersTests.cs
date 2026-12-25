@@ -91,8 +91,8 @@ public sealed class WidgetNumbersTests(PostgresContainer postgres) : IAsyncLifet
     public async Task A_Wizard_round_asked_of_me_is_an_answer_I_owe_until_I_finish_it()
     {
         long task = await _mona.QuickAddOwnAsync(_project, "Checkout");
-        const string ROUND = """{ "config": { "title": "Checkout" }, "questions": [{ "id": "hero", "section": "Look", "title": "Hero", "options": ["Blue", "Red"] }] }""";
-        long round = await new AttachmentCalls(_workspace, _mona).UploadAsync(new AttachmentPlace { TaskId = task }, ("checkout.json", new ByteArrayContent(Encoding.UTF8.GetBytes(ROUND))));
+        const string content = """{ "config": { "title": "Checkout" }, "questions": [{ "id": "hero", "section": "Look", "title": "Hero", "options": ["Blue", "Red"] }] }""";
+        long round = await new AttachmentCalls(_workspace, _mona).UploadAsync(new AttachmentPlace { TaskId = task }, ("checkout.json", new ByteArrayContent(Encoding.UTF8.GetBytes(content))));
         await _workspace.Server.Api<IWizardRoundService>(_mona.Browser).ChangeAskedAsync(new WizardAskForm { AttachmentId = round, PersonIds = [_omar.Id] }, Ct);
 
         Assert.Equal(new MyNumbers(0, 0, 0, 1, 0), await Numbers(_omar).GetMineAsync(Ct));

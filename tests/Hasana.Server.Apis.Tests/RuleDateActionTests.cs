@@ -113,7 +113,7 @@ public sealed class RuleDateActionTests(PostgresContainer postgres) : RuleAction
 
         long milestone = await DatedAsync((15, null));
         await Cast.Mona.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = milestone, IsMilestone = true }, Ct);
-        await Rules.StartAsync(milestone, WorkStatus.InProgress);
+        await Rules.StartAsync(milestone);
         Assert.Equal([Refusal.StartDateNotOnMilestone, Refusal.RuleDateMissing, null], await Rules.SkippedAsync(rule));
         Assert.Equal((Day(18), 0), ((await DatesAsync(milestone)).Due, (await Cast.Mona.Tasks.GetTaskAsync(milestone, Ct)).PushCount));
     }

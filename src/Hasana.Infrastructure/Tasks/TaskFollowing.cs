@@ -29,7 +29,7 @@ internal sealed class TaskFollowing(HasanaDbContext db, IVisibility visibility, 
             .Select(follower => new { follower.TaskId, follower.PersonId }).ToListAsync(cancellationToken);
         var stopped = await StoppedAmong(taskIds, personIds).Select(entry => new { entry.TaskId, entry.PersonId }).ToListAsync(cancellationToken);
         long[] activeIds = await db.People.Where(person => personIds.Contains(person.Id) && person.DeactivatedAt == null).Select(person => person.Id).ToArrayAsync(cancellationToken);
-        List<TaskFollower> added = taskIds.SelectMany(taskId => activeIds, (taskId, personId) => new { TaskId = taskId, PersonId = personId }).Except(following).Except(stopped)
+        List<TaskFollower> added = taskIds.SelectMany(_ => activeIds, (taskId, personId) => new { TaskId = taskId, PersonId = personId }).Except(following).Except(stopped)
             .Select(pair => new TaskFollower { TaskId = pair.TaskId, PersonId = pair.PersonId }).ToList();
         db.TaskFollowers.AddRange(added);
         return added.Count + following.Count > 0;

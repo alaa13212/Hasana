@@ -35,7 +35,7 @@ public sealed class TaskShortcutTests : ShortcutContextBase
     [Theory]
     [InlineData(Shortcut.AssignTask, "#task-assignee-menu")]
     [InlineData(Shortcut.SetTaskDates, "#task-due-date-menu")]
-    [InlineData(Shortcut.DescribeTask, "#task-form")]
+    [InlineData(Shortcut.DescribeTask, "#task-description")]
     [InlineData(Shortcut.TagTask, "#tag-choices")]
     public async Task A_letter_opens_the_control_a_click_opens(Shortcut key, string opened)
     {
@@ -367,7 +367,7 @@ public sealed class TaskShortcutTests : ShortcutContextBase
 
     [Theory]
     [InlineData(Shortcut.AssignTask, "#task-assignee-menu")]
-    [InlineData(Shortcut.DescribeTask, "#task-form")]
+    [InlineData(Shortcut.DescribeTask, "#task-description")]
     public async Task For_a_highlighted_row_the_pane_opens_first_when_an_answer_is_needed(Shortcut key, string opened)
     {
         IRenderedComponent<ProjectPage> page = await ShowRowAsync();

@@ -76,7 +76,7 @@ internal sealed class FormSubmissions(
     /// <summary>The Form as it is now, for <paramref name="sender" /> to send <paramref name="submission" /> through; refuses one they may not send, one changed since, and their contact when it is wrong.</summary>
     private static async Task<OpenedForm> OpenAsync(FormSubmission submission, Sender sender)
     {
-        Form form = await sender.OpenAsync();
+        Form form = await sender.FindFormAsync();
         return form.Version == submission.Version ? new OpenedForm(form, submission.Answers, sender.ContactFor(form)) : throw new RefusedException(Refusal.FormChanged);
     }
 
@@ -110,7 +110,7 @@ internal sealed class FormSubmissions(
     private readonly record struct OpenedForm(Form Form, IReadOnlyCollection<SubmittedAnswer> Answers, SenderContact? Contact);
 
     /// <summary>Who sends answers: what they are refused with when no Form has the link, how the Form is read for them, refusing one they may not send, and the contact they give it.</summary>
-    private sealed record Sender(Refusal UnknownLink, Func<Task<Form>> OpenAsync, Func<Form, SenderContact?> ContactFor)
+    private sealed record Sender(Refusal UnknownLink, Func<Task<Form>> FindFormAsync, Func<Form, SenderContact?> ContactFor)
     {
         public bool IsOutside { get; init; }
     }

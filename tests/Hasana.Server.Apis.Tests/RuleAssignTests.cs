@@ -6,7 +6,6 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
-using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 

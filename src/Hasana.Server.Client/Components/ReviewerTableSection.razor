@@ -83,7 +83,7 @@
 
     private RenderFragment NameOf(Reviewer reviewer) => reviewer.Kind switch
     {
-        ReviewerKind.Person => @<UserText Text="@reviewer.Name"/>,
+        ReviewerKind.Person => @<UserText Text="@(reviewer.Name!)"/>,
         ReviewerKind.UnroutedTeam => Localizer.WithUserText("ReviewersUnrouted", reviewer.Name!),
         _ => @<span>@Localizer.Name(reviewer.Kind)</span>,
     };

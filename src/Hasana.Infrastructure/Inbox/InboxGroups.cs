@@ -123,8 +123,10 @@ internal sealed class InboxGroups(HasanaDbContext db, IVisibility visibility, II
     }
 
     /// <summary>A group its recipient sees as New.</summary>
+    // ReSharper disable once NotAccessedPositionalProperty.Local -- comparing two keys reads it.
     private sealed record ShownGroup(long RecipientId, string Key, int Number);
 
     /// <summary>A task that groups of one recipient and key tell of.</summary>
+    // ReSharper disable once NotAccessedPositionalProperty.Local -- comparing two keys reads it.
     private readonly record struct ToldTask(GroupOwner Owner, long? TaskId);
 }

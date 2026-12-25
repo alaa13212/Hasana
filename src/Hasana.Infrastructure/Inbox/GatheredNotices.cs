@@ -81,9 +81,7 @@ internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, II
                 delivered.Add(together.On(item));
             }
             else
-            {
                 behind.AddRange(together.Notices.Select(notice => InboxItem.Behind(item, notice)));
-            }
         }
 
         db.InboxItems.RemoveRange(earlier.Values.Where(IsLeft));

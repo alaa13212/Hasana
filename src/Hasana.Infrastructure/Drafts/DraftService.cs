@@ -95,7 +95,7 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
         Draft? draft = await db.Drafts.Include(item => item.Attachments).Of(me, form.TaskId).SingleOrDefaultAsync(cancellationToken);
         Save save = new(text, await FindFilesAsync(form, draft?.Id, cancellationToken), form.Links.Select(link => new DraftLink { Url = link.Url, Name = link.Name.Trim() }).ToList());
-        if (save.IsEmpty)
+        if (save.IsBlank)
         {
             if (draft is not null)
                 await clearing.RemoveAsync(draft, cancellationToken);
@@ -155,6 +155,6 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
     /// <summary>A save of a draft: its text as stored, and the files and links that stand.</summary>
     private readonly record struct Save(StoredText Text, List<Attachment> Files, List<DraftLink> Links)
     {
-        public bool IsEmpty => string.IsNullOrWhiteSpace(Text.Value) && Files.Count + Links.Count == 0;
+        public bool IsBlank => string.IsNullOrWhiteSpace(Text.Value) && Files.Count + Links.Count == 0;
     }
 }

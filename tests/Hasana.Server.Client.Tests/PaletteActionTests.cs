@@ -105,7 +105,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
 
     [Theory]
     [InlineData("Pick the assignee", "#task-assignee-menu")]
-    [InlineData("Edit the description", "#task-form")]
+    [InlineData("Edit the description", "#task-description")]
     public async Task An_action_that_needs_an_answer_closes_the_palette_and_opens_the_panes_own_control(string action, string opened)
     {
         IRenderedComponent<TaskPane> pane = ShowPane();

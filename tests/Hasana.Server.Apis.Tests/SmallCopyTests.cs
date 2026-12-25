@@ -177,8 +177,10 @@ public sealed class SmallCopyTests(PostgresContainer postgres) : IAsyncLifetime
         using ManualResetEventSlim mayEnd = new();
         await UseMakerAsync(new FakeMaker(picture =>
         {
+            // ReSharper disable AccessToDisposedClosure -- The copy is made before the test ends.
             isMaking.Set();
             Assert.True(mayEnd.Wait(TimeSpan.FromSeconds(30)));
+            // ReSharper restore AccessToDisposedClosure
             return picture;
         }));
         long id = await UploadAsync("hero.png", PICTURE);

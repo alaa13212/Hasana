@@ -10,7 +10,6 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
-using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Shortcuts;
 using Microsoft.AspNetCore.Components;
@@ -61,7 +60,7 @@ public abstract class ShortcutContextBase : LocalisedContextBase
     {
         Elements.OnPress = id =>
         {
-            if (screen.FindAll($"#{id}") is not [IElement element])
+            if (screen.FindAll($"#{id}") is not [{ } element])
                 return false;
 
             if (!element.HasAttribute("commandfor"))

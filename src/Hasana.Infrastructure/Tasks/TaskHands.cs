@@ -253,10 +253,6 @@ internal sealed class TaskHands(
         return result;
     }
 
-    /// <summary>Memberships in the order a person's teams are tried for a task of <paramref name="taskTeamId" />: that team, then the others by name.</summary>
-    private static IQueryable<TeamMembership> InPlacingOrder(IQueryable<TeamMembership> memberships, long taskTeamId) =>
-        memberships.OrderByDescending(membership => membership.TeamId == taskTeamId).ThenBy(membership => membership.Team.Name).ThenBy(membership => membership.TeamId);
-
     /// <summary>Whether <paramref name="task" /> may go to a person of the team with <paramref name="teamId" />: a closed one stays in its own team.</summary>
     private static bool MayMoveTo(TaskItem task, long teamId) => !task.IsClosed || teamId == task.AssigningTeamId;
 
@@ -685,7 +681,7 @@ internal sealed class TaskHands(
     {
         await db.HoldPersonSharedAsync(personId, cancellationToken);
         reads.ForgetAllBut<PersonHold>();
-        return new PersonHold(personId);
+        return new PersonHold();
     });
 
     private async Task RequireTeamExistsAsync(long teamId, CancellationToken cancellationToken)
@@ -745,8 +741,8 @@ internal sealed class TaskHands(
     /// <summary>A team placement with the trace recording what an undoable assignment changes.</summary>
     private readonly record struct IntakeArrival(AssignmentPlacement Placement, AssignmentTrace? Trace = null);
 
-    /// <summary>That the person with <paramref name="PersonId" /> is held until the open change ends.</summary>
-    private readonly record struct PersonHold(long PersonId);
+    /// <summary>That a person is held until the open change ends.</summary>
+    private readonly record struct PersonHold;
 
     /// <summary>Whether a person is active, whether they have a seat in the teams looked in, and where a task for them goes; null for nowhere.</summary>
     private readonly record struct PersonPlace(bool IsActive, bool HasSeat, AssignmentPlacement? Placement);

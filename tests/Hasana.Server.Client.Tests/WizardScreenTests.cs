@@ -534,13 +534,13 @@ public sealed class WizardScreenTests : LocalisedContextBase
     public async Task Popups_tables_and_pictures_without_words_are_named_by_their_question_and_numbered(string code, string more, string table, string picture)
     {
         UseLanguage(code);
-        const string TABLE = """{ "kind": "table", "columns": ["Name"], "rows": [["A"]] }""";
-        const string PICTURE = """{ "kind": "image", "src": "data:image/png;base64,iVBORw0KGgo=" }""";
+        const string table = """{ "kind": "table", "columns": ["Name"], "rows": [["A"]] }""";
+        const string picture = """{ "kind": "image", "src": "data:image/png;base64,iVBORw0KGgo=" }""";
         WizardRound round = WizardFileReader.Read($$"""
             { "config": { "title": "Launch" }, "questions": [
-              { "id": "a", "section": "S", "title": "سلة", "options": ["Yes"], "detail": [{{TABLE}}, {{PICTURE}}, {{PICTURE}}],
-                "extra": [{ "blocks": [{{TABLE}}] }, { "label": "Costs", "blocks": [{{TABLE}}] }, { "blocks": [{{TABLE}}] }] },
-              { "id": "b", "section": "S", "title": "Mail", "options": ["Yes"], "detail": [{{TABLE}}, {{PICTURE}}], "extra": { "blocks": [{{TABLE}}] } }
+              { "id": "a", "section": "S", "title": "سلة", "options": ["Yes"], "detail": [{{table}}, {{picture}}, {{picture}}],
+                "extra": [{ "blocks": [{{table}}] }, { "label": "Costs", "blocks": [{{table}}] }, { "blocks": [{{table}}] }] },
+              { "id": "b", "section": "S", "title": "Mail", "options": ["Yes"], "detail": [{{table}}, {{picture}}], "extra": { "blocks": [{{table}}] } }
             ] }
             """).Round!;
         IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(new WizardFileView(round, null, null));

@@ -126,9 +126,7 @@ internal sealed class RuleEffects(
                 written = await comments.ReadAsync(new NewCommentForm { TaskId = taskId, Body = $"{mentions}\n\n{effect.Comment}" }, cancellationToken);
             }
             else if (effect.Roles != RuleRoles.None && !text.Mentions.Any(mention => mention.Kind is MentionKind.Person or MentionKind.Team))
-            {
                 throw new RefusedException(Refusal.RuleNobodyToMention);
-            }
 
             await comments.AddAsync(written, cancellationToken);
         }, cancellationToken);

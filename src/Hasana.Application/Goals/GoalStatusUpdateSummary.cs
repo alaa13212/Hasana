@@ -15,7 +15,7 @@ public sealed record GoalStatusUpdateSummary(long Id, GoalStatus Value, string T
     /// <summary>The summary of a goal's Status update whose author is loaded.</summary>
     internal static readonly Func<GoalStatusUpdate, GoalStatusUpdateSummary> SUMMARY_OF = FROM_STATUS_UPDATE.Compile();
 
-    PersonSummary? IStatusUpdateSummary<GoalStatus>.Author => Author;
+    PersonSummary IStatusUpdateSummary<GoalStatus>.Author => Author;
 
     bool IStatusUpdateSummary<GoalStatus>.IsImported => false;
 }
