@@ -97,6 +97,7 @@
     private Task AssignAsync(RuleAssigneePick assignee)
     {
         (Action.PersonId, Action.TeamId, Action.RoleId) = assignee;
+        Action.IsPersonChosen = assignee.PersonId is not null;
         return TellAsync();
     }
 

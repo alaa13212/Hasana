@@ -91,14 +91,14 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
         return seats.DistinctBy(seat => seat.PersonId).Select(seat => new RuleAssignee(seat.PersonId, seat.Team.Name, seat.TeamId == owningTeamId && !seat.Team.IsLeadOnly)).ToList();
     }
 
-    public async Task<bool> SeatAsync(Rule rule, IReadOnlyCollection<RuleEffect> changed, CancellationToken cancellationToken) =>
-        (await ReadPlacesAsync(rule.ProjectId, AssignedIn(rule.Actions.Select(action => action.Effect)), cancellationToken)).Seat(rule, AssignedIn(changed));
+    public async Task<bool> SeatAsync(Rule rule, IReadOnlyCollection<long> chosenIds, CancellationToken cancellationToken) =>
+        (await ReadPlacesAsync(rule.ProjectId, AssignedIn(rule.Actions.Select(action => action.Effect)), cancellationToken)).Seat(rule, chosenIds);
 
     public async Task SeatNewAsync(long projectId, IReadOnlyCollection<Rule> rules, CancellationToken cancellationToken)
     {
         SeatPlaces places = await ReadPlacesAsync(projectId, AssignedIn(rules.SelectMany(rule => rule.Actions).Select(action => action.Effect)), cancellationToken);
         foreach (Rule rule in rules)
-            places.Seat(rule, AssignedIn(rule.Actions.Select(action => action.Effect)));
+            places.Seat(rule, []);
     }
 
     /// <summary>The ids of the people <paramref name="effects" /> assign tasks to, each once.</summary>
@@ -179,8 +179,8 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
     /// <summary>The id of the team that owns a project, and the ids of the teams each person can be assigned in there, the one a task goes to first.</summary>
     private readonly record struct SeatPlaces(long OwningTeamId, ILookup<long, long> TeamsOf)
     {
-        /// <summary>Seats everyone <paramref name="rule" /> assigns tasks to as <see cref="IRuleActionParts.SeatAsync" /> says, those with <paramref name="changedIds" /> anew.</summary>
-        public bool Seat(Rule rule, long[] changedIds)
+        /// <summary>Seats everyone <paramref name="rule" /> assigns tasks to as <see cref="IRuleActionParts.SeatAsync" /> says, those with <paramref name="chosenIds" /> anew.</summary>
+        public bool Seat(Rule rule, IReadOnlyCollection<long> chosenIds)
         {
             long[] assignedIds = AssignedIn(rule.Actions.Select(action => action.Effect));
             bool isChanged = rule.Seats.RemoveAll(seat => !assignedIds.Contains(seat.PersonId)) > 0;
@@ -188,7 +188,7 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
             {
                 List<long> teamIds = TeamsOf[personId].ToList();
                 RuleSeat? kept = rule.Seats.Find(seat => seat.PersonId == personId);
-                if (kept is not null && !changedIds.Contains(personId) && (teamIds.Count == 0 || kept.IsHeldIn(teamIds, OwningTeamId)))
+                if (kept is not null && (teamIds.Count == 0 || !chosenIds.Contains(personId)))
                     continue;
 
                 long? teamId = teamIds.Count > 0 ? teamIds[0] : null;

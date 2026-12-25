@@ -28,7 +28,7 @@
 else if (_side == Side.Person)
 {
     <RuleNamePicker Id="@($"{Id}-person")" Label="@Localizer["RulePerson"]" SearchLabel="@Localizer["FindPerson"]" ChooseText="@Localizer["RuleChoosePerson"]" Names="People" Value="Value.PersonId"
-                    ValueChanged="personId => ValueChanged.InvokeAsync(new RuleAssigneePick(PersonId: personId))"/>
+                    ValueChanged="personId => ValueChanged.InvokeAsync(new RuleAssigneePick(PersonId: personId))" IsSamePickTold="true"/>
 }
 else if (_side == Side.Role)
 {

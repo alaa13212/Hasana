@@ -9616,7 +9616,7 @@
     <value>تبقى القاعدة مفعَّلة، وتعمل من جديد حين تختار بديلًا وتحفظ، أو حين يعود ما فُقد.</value>
   </data>
   <data name="RuleFixingSkipsHint" xml:space="preserve">
-    <value>تستمر بقية القاعدة في العمل، ويعود الإجراء حين تختار بديلًا وتحفظ، أو حين يعود ما فُقد.</value>
+    <value>تستمر بقية القاعدة في العمل، ويعود الإجراء حين تختار من جديد وتحفظ، أو حين يعود ما فُقد.</value>
   </data>
   <data name="RuleMissingSection" xml:space="preserve">
     <value>القسم {0}</value>

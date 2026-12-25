@@ -9616,7 +9616,7 @@
     <value>It stays switched on. It runs again once you choose something else and save, or once what is missing comes back.</value>
   </data>
   <data name="RuleFixingSkipsHint" xml:space="preserve">
-    <value>The rest of the rule goes on. The action is done again once you choose something else and save, or once what is missing comes back.</value>
+    <value>The rest of the rule goes on. The action is done again once you choose again and save, or once what is missing comes back.</value>
   </data>
   <data name="RuleMissingSection" xml:space="preserve">
     <value>The section {0}</value>

@@ -109,7 +109,7 @@ public sealed class RuleMendingTests(PostgresContainer postgres) : RuleFixingTes
     }
 
     [Fact]
-    public async Task Saving_a_rule_whose_assignee_changed_teams_assigns_them_in_their_new_team()
+    public async Task An_assignee_who_changed_teams_is_assigned_in_their_new_team_only_once_chosen_again()
     {
         long rule = await Rules.MakeAsync(("Assign", RuleCast.Added), RuleCast.AssignTo(Cast.Dina));
         await TeamsAsAdmin.RemoveMemberAsync(Cast.ArtId, Cast.Dina.Id, Ct);
@@ -121,7 +121,18 @@ public sealed class RuleMendingTests(PostgresContainer postgres) : RuleFixingTes
         Assert.Equal((1, 0), await ToldAsync(Cast.Sami));
         Assert.Equal(RuleFaultReason.LeftTeam, Assert.Single((await ReadAsync(rule)).Faults).Reason);
 
-        await Rules.MakeAsync(Cast.Mona, RuleForm.From(await ReadAsync(rule), Cast.ProjectId));
+        RuleForm renamed = RuleForm.From(await ReadAsync(rule), Cast.ProjectId);
+        renamed.Name = "Hand over";
+        renamed.Actions.Add(RuleCast.Set(WorkStatus.InProgress));
+        await Rules.MakeAsync(Cast.Mona, renamed);
+        Assert.Equal(RuleFaultReason.LeftTeam, Assert.Single((await ReadAsync(rule)).Faults).Reason);
+
+        renamed = RuleForm.From(await ReadAsync(rule), Cast.ProjectId);
+        renamed.Actions.RemoveAt(1);
+        await Rules.MakeAsync(Cast.Mona, renamed);
+        RuleForm chosen = RuleForm.From(await ReadAsync(rule), Cast.ProjectId);
+        chosen.Actions[0].IsPersonChosen = true;
+        await Rules.MakeAsync(Cast.Mona, chosen);
         RuleView mended = await ReadAsync(rule);
         Assert.Empty(mended.Faults);
         await Rules.MakeAsync(Cast.Mona, RuleForm.From(mended, Cast.ProjectId));

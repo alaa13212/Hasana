@@ -15,6 +15,9 @@ public sealed class RuleNewTaskForm
     /// <summary>The person it is assigned to; null for a team and for nobody.</summary>
     public long? PersonId { get; set; }
 
+    /// <summary>Whether the person was chosen since the Rule was read, the same one again too: they are then assigned in the team they are in now.</summary>
+    public bool IsPersonChosen { get; set; }
+
     /// <summary>The team whose Intake it goes to; null for a person and for nobody.</summary>
     public long? TeamId { get; set; }
 

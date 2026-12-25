@@ -164,6 +164,10 @@
     [Parameter]
     public string? Class { get; set; }
 
+    /// <summary>Whether picking what is picked already is told too.</summary>
+    [Parameter]
+    public bool IsSamePickTold { get; set; }
+
     private string MenuId => $"{Id}-menu";
 
     /// <summary>The option picked, behind its icon and before the arrow that says the button opens a list.</summary>
@@ -261,7 +265,7 @@
     {
         await CloseAsync();
         await _trigger.FocusAsync();
-        if (EqualityComparer<TValue>.Default.Equals(item, Value))
+        if (!IsSamePickTold && EqualityComparer<TValue>.Default.Equals(item, Value))
             return;
 
         Value = item;

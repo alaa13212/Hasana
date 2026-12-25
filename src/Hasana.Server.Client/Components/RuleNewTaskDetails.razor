@@ -57,6 +57,7 @@
     private Task AssignAsync(RuleAssigneePick assignee)
     {
         (NewTask.PersonId, NewTask.TeamId, NewTask.RoleId) = assignee;
+        NewTask.IsPersonChosen = assignee.PersonId is not null;
         return OnChanged.InvokeAsync();
     }
 

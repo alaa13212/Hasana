@@ -29,10 +29,10 @@ internal interface IRuleActionParts
     Task<IReadOnlyList<RuleAssignee>> ReadAssigneesAsync(long owningTeamId, long[]? personIds, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Keeps in which team <paramref name="rule" /> assigns tasks to each person its actions name: a person whom one of <paramref name="changed" /> names anew
-    ///     where they are now, one who left the team they were assigned in where they are now if anywhere, and others as before. True when that changed where someone is assigned.
+    ///     Keeps in which team <paramref name="rule" /> assigns tasks to each person its actions name: one it did not assign to before and one
+    ///     of <paramref name="chosenIds" /> where they are now, and others as before, also when they left that team. True when that changed where someone is assigned.
     /// </summary>
-    Task<bool> SeatAsync(Rule rule, IReadOnlyCollection<RuleEffect> changed, CancellationToken cancellationToken);
+    Task<bool> SeatAsync(Rule rule, IReadOnlyCollection<long> chosenIds, CancellationToken cancellationToken);
 
     /// <summary>As <see cref="SeatAsync" />, for the new <paramref name="rules" /> of the project with <paramref name="projectId" /> at once.</summary>
     Task SeatNewAsync(long projectId, IReadOnlyCollection<Rule> rules, CancellationToken cancellationToken);

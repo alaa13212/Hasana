@@ -62,10 +62,16 @@ public sealed class RuleForm : ICompositeForm
         Actions = rule.Actions.Select(RuleActionForm.From).ToList(),
     };
 
-    /// <summary>Takes from <paramref name="rule" />, which <see cref="IsAsSaved" /> holds for, which save it is and what the server says of the conditions.</summary>
+    /// <summary>Takes from <paramref name="rule" />, which <see cref="IsAsSaved" /> holds for, which save it is and what the server says of the conditions; the people chosen are saved.</summary>
     public void TakeOver(RuleView rule)
     {
         Version = rule.Version;
+        foreach (RuleActionForm action in Actions)
+        {
+            action.IsPersonChosen = false;
+            action.NewTasks.ForEach(task => task.IsPersonChosen = false);
+        }
+
         if (Conditions is null || rule.Conditions is null)
             return;
 
@@ -75,6 +81,11 @@ public sealed class RuleForm : ICompositeForm
             (mine.IsUnavailable, mine.GoneOptions) = (saved.IsUnavailable, saved.GoneOptions);
         }
     }
+
+    /// <summary>The ids of the people chosen, since the Rule was read, to be assigned tasks.</summary>
+    public IReadOnlyCollection<long> ChosenPersonIds() =>
+        Actions.Where(action => action.IsPersonChosen).Select(action => action.PersonId)
+            .Concat(Actions.SelectMany(action => action.NewTasks).Where(task => task.IsPersonChosen).Select(task => task.PersonId)).OfType<long>().ToHashSet();
 
     /// <summary>Whether <paramref name="rule" /> does what the form says already, under its name.</summary>
     public bool IsAsSaved(RuleView rule) =>

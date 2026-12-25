@@ -76,7 +76,7 @@ internal sealed class RuleService(
                 saved = rules.Find(rule => rule.Id == ruleId) ?? throw new RefusedException(Refusal.UnknownRule);
                 RuleView view = RuleView.From(saved);
                 await stale.MarkAsync(view.Conditions, new ThingBounds(null, form.ProjectId), cancellationToken);
-                if (form.IsAsSaved(view) && !await parts.SeatAsync(saved, [], cancellationToken))
+                if (form.IsAsSaved(view) && !await parts.SeatAsync(saved, form.ChosenPersonIds(), cancellationToken))
                     return;
 
                 if (form.Version != saved.Version)
@@ -93,7 +93,7 @@ internal sealed class RuleService(
                     await conditions.RequireKnownAsync(WantedBy(form), cancellationToken);
 
                 Write(form, saved);
-                await parts.SeatAsync(saved, changed, cancellationToken);
+                await parts.SeatAsync(saved, form.ChosenPersonIds(), cancellationToken);
                 saved.KeepNamed(RuleUses.ThingsOf(saved, cancellationToken));
                 await RecoverAsync(saved, cancellationToken);
                 Record(saved, ProjectActivityKind.RuleChanged);
@@ -111,7 +111,7 @@ internal sealed class RuleService(
             saved = new Rule { ProjectId = form.ProjectId, Position = rules.Count + 1 };
             saved.SwitchOn(clock.GetUtcNow());
             Write(form, saved);
-            await parts.SeatAsync(saved, effects, cancellationToken);
+            await parts.SeatAsync(saved, [], cancellationToken);
             saved.KeepNamed(RuleUses.ThingsOf(saved, cancellationToken));
             db.Rules.Add(saved);
             Record(saved, ProjectActivityKind.RuleMade);

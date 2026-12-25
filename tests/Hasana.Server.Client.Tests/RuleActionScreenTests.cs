@@ -109,6 +109,26 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData(RuleActionKind.Assign, "rule-action-person")]
+    [InlineData(RuleActionKind.AddSubtasks, "rule-subtask-0-person")]
+    public void A_person_picked_again_is_sent_as_chosen_and_one_left_alone_is_not(RuleActionKind kind, string picker)
+    {
+        UseLanguage("en");
+        Answer(RuleEffect.Of(kind) with { PersonId = kind == RuleActionKind.Assign ? MONA : null, NewTasks = kind == RuleActionKind.Assign ? null : RuleNewTasks.Of([new RuleNewTask("Test", MONA, null, null)]) });
+        IRenderedComponent<RulePage> page = Render<RulePage>(parameters => parameters.Add(rule => rule.ProjectId, DefaultServerAnswers.LAUNCH).Add(rule => rule.RuleId, 1));
+        page.Find("#rule-name").Change("Hand over");
+        Save(page);
+        Assert.Empty(ChosenLast());
+
+        page.Find("#rule-action-0").Click();
+        page.Find($"#{picker}").Click();
+        page.FindAll($"#{picker}-options .picker-option").Single(option => option.TextContent.Trim() == "Mona Al-Saud").Click();
+        Save(page);
+
+        Assert.Equal([MONA], ChosenLast());
+    }
+
+    [Theory]
     [InlineData("en", "Add a comment and mention the assignee, whoever set the rule off", "The comment is the rule's own.")]
     [InlineData("ar", "أضف تعليقًا مع الإشارة إلى المُسنَد إليه، من شغّل القاعدة", "يظهر التعليق باسم القاعدة.")]
     public void A_comment_is_written_with_whom_it_mentions(string code, string sentence, string hint)
@@ -444,6 +464,9 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
         page.Find($"#rule-choice-RuleActionKind{kind}").Click();
         return page;
     }
+
+    /// <summary>The people chosen anew in the Rule that was last sent.</summary>
+    private IReadOnlyCollection<long> ChosenLast() => Server.Sent<IRuleService, RuleForm>(service => service.SaveRuleAsync(default!, default))[^1].ChosenPersonIds();
 
     /// <summary>Saves the Rule and answers what the action that was sent does.</summary>
     private RuleEffect Save(IRenderedComponent<RulePage> page)

@@ -6,7 +6,7 @@
 <div class="assignee-field">
     <span class="label">@Label</span>
     <PropertyPicker TValue="long?" Id="@Id" Class="assignee-field-picker" Label="@Label" ButtonLabel="@Localizer["RulePickerNamed", Label.Isolated(), TextOf(Value).Isolated()]" Items="Items" ItemText="TextOf"
-                    SearchLabel="@SearchLabel" EmptyText="@EmptyText" Value="Value" ValueChanged="ValueChanged"/>
+                    SearchLabel="@SearchLabel" EmptyText="@EmptyText" Value="Value" ValueChanged="ValueChanged" IsSamePickTold="IsSamePickTold"/>
 </div>
 
 @code {
@@ -44,6 +44,10 @@
 
     [Parameter]
     public EventCallback<long?> ValueChanged { get; set; }
+
+    /// <summary>Whether picking what is picked already runs <see cref="ValueChanged" /> too.</summary>
+    [Parameter]
+    public bool IsSamePickTold { get; set; }
 
     private IReadOnlyList<long?> Items => Names.Select(named => (long?)named.Id).ToList();
 
