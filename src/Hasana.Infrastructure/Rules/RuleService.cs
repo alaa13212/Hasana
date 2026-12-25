@@ -82,7 +82,7 @@ internal sealed class RuleService(
 
                 Write(form, saved);
                 await parts.SeatAsync(saved, form.ChosenPersonIds(), cancellationToken);
-                KeepNamed(saved, cancellationToken);
+                await KeepNamedAsync(saved, cancellationToken);
                 await RecoverAsync(saved, cancellationToken);
                 await access.RecordAsync(new RuleNews(saved, ProjectActivityKind.RuleChanged) { NameBefore = view.Name }, cancellationToken);
                 return;
@@ -101,7 +101,7 @@ internal sealed class RuleService(
             saved.SwitchOn(clock.GetUtcNow());
             Write(form, saved);
             await parts.SeatAsync(saved, [], cancellationToken);
-            KeepNamed(saved, cancellationToken);
+            await KeepNamedAsync(saved, cancellationToken);
             db.Rules.Add(saved);
             await access.RecordAsync(new RuleNews(saved, ProjectActivityKind.RuleMade), cancellationToken);
         }, cancellationToken);
@@ -129,8 +129,11 @@ internal sealed class RuleService(
             if (rules.Count >= Rule.MAX_PER_HOLDER)
                 throw new RefusedException(Refusal.TooManyRules);
 
+            await db.HoldFieldsNamedAsync(rule.FieldNamings.Select(naming => naming.Field), cancellationToken);
+            Dictionary<NamedField, long[]> called = await db.RuleFieldNamings.AsNoTracking().Where(naming => naming.RuleId == rule.Id).ToDictionaryAsync(naming => naming.Field, naming => naming.FieldIds, cancellationToken);
             DateTimeOffset now = clock.GetUtcNow();
             copy = rule.Copy(form.Name.Trim(), now);
+            copy.KeepFieldsNamed(called);
             copy.MarkSaved(session.RequirePersonId(), now);
             rules.Insert(rules.IndexOf(rule) + 1, copy);
             PositionedList.Number(rules);
@@ -183,13 +186,6 @@ internal sealed class RuleService(
             throw new RefusedException(Refusal.UnknownTemplateRole);
     }
 
-    /// <summary>Keeps what <paramref name="rule" />, as it is written now, names.</summary>
-    private static void KeepNamed(Rule rule, CancellationToken cancellationToken)
-    {
-        rule.KeepNamed(RuleUses.ThingsOf(rule, cancellationToken));
-        rule.KeepFieldsNamed(RuleUses.FieldNamesOf(rule));
-    }
-
     private static ConditionsWanted WantedBy(RuleForm form) => new(form.Holder, form.Conditions, form.CanRunOnSubtasks);
 
     private async Task<ProjectRules> ReadRulesAsync(RuleHolder holder, CancellationToken cancellationToken)
@@ -221,9 +217,22 @@ internal sealed class RuleService(
 
         FilterGroup shown = kept.Copy();
         await conditions.FollowAsync(shown, form.Holder, cancellationToken);
-        await conditions.HideAsync([shown], cancellationToken);
+        await conditions.HideAsync(new Dictionary<long, FilterGroup> { [saved.Id] = shown }, cancellationToken);
         if (RuleFilter.IsSame(form.Conditions, shown))
             form.Conditions = kept.Copy();
+    }
+
+    /// <summary>Keeps what <paramref name="rule" />, as it is written now, names.</summary>
+    private async Task KeepNamedAsync(Rule rule, CancellationToken cancellationToken)
+    {
+        rule.KeepNamed(RuleUses.ThingsOf(rule, cancellationToken));
+        IReadOnlyCollection<NamedField> fields = RuleUses.FieldNamesOf(rule);
+        string[] names = fields.Select(field => field.Name).ToArray();
+        var called = names.Length == 0
+            ? []
+            : await db.OfferedFields().Where(field => names.Contains(field.Name.ToLower())).Select(field => new { field.Id, field.Name, field.Kind }).ToListAsync(cancellationToken);
+        ILookup<NamedField, long> ids = called.ToLookup(field => new NamedField(field.Name, field.Kind), field => field.Id);
+        rule.KeepFieldsNamed(fields.ToDictionary(field => field, field => ids[field].ToArray()));
     }
 
     /// <summary>Makes <paramref name="rule" /> do what <paramref name="form" /> says, saved by the caller now.</summary>
@@ -248,8 +257,8 @@ internal sealed class RuleService(
     private async Task<IReadOnlyList<RuleView>> ViewsOfAsync(RuleHolder holder, List<Rule> rules, CancellationToken cancellationToken)
     {
         Dictionary<long, FilterGroup?> filters = rules.ToDictionary(rule => rule.Id, rule => RuleFilter.Read(rule.ConditionsText));
-        List<FilterGroup> named = filters.Values.OfType<FilterGroup>().ToList();
-        await stale.MarkAsync(new FilterGroup { Groups = named }, new ThingBounds(null, holder.ProjectId), cancellationToken);
+        Dictionary<long, FilterGroup> named = filters.Where(filter => filter.Value is not null).ToDictionary(filter => filter.Key, filter => filter.Value!);
+        await stale.MarkAsync(new FilterGroup { Groups = named.Values.ToList() }, new ThingBounds(null, holder.ProjectId), cancellationToken);
         if (holder.IsIntake)
             await conditions.HideAsync(named, cancellationToken);
 

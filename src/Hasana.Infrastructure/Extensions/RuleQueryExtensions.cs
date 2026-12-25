@@ -53,6 +53,30 @@ internal static class RuleQueryExtensions
         return rules.Standing().Where(rule => rule.FieldNamings.Any(naming => naming.Kind == kind && meant.Contains(naming.Name)));
     }
 
+    /// <summary>
+    ///     The Custom fields that conditions of the Rules with <paramref name="ruleIds" /> ask for by name and whose name the reader with <paramref name="scope" /> may know, by the id of the Rule: the
+    ///     reader may read, or could read when it was purged, a project that has a field called so or one of the fields that the name is or was of.
+    /// </summary>
+    public static async Task<ILookup<long, NamedField>> ReadKnownFieldNamesAsync(this HasanaDbContext db, ReadScope scope, IReadOnlyCollection<long> ruleIds, CancellationToken cancellationToken)
+    {
+        IQueryable<CustomField> fields = db.CustomFields.Where(field => db.Projects.IgnoreQueryFilters().Where(scope.Projects).Any(project => project.Id == field.ProjectId));
+        IQueryable<RuleGoneName> purged = db.RuleGoneNames.Where(name => name.Thing == RuleThing.Field && db.RuleGoneProjects.Where(scope.GoneProjects).Any(project => project.ProjectId == name.ProjectId));
+        return (await db.RuleFieldNamings.Where(naming => ruleIds.Contains(naming.RuleId)
+                                                          && (fields.Any(field => field.Kind == naming.Kind && field.Name.ToLower() == naming.Name || naming.FieldIds.Contains(field.Id))
+                                                              || purged.Any(name => naming.FieldIds.Contains(name.ThingId))))
+            .Select(naming => new { naming.RuleId, naming.Name, naming.Kind }).ToListAsync(cancellationToken)).ToLookup(naming => naming.RuleId, naming => new NamedField(naming.Name, naming.Kind));
+    }
+
+    /// <summary>
+    ///     Keeps the Custom fields called as <paramref name="fields" />, in whichever project, from being renamed or purged until the open transaction ends, waiting for a change that is being
+    ///     made; others may hold them the same way meanwhile.
+    /// </summary>
+    public static async Task HoldFieldsNamedAsync(this HasanaDbContext db, IEnumerable<NamedField> fields, CancellationToken cancellationToken)
+    {
+        if (fields.Select(field => field.Name).Distinct().ToArray() is { Length: > 0 } names)
+            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM custom_fields WHERE lower(name) = ANY({names}) ORDER BY id FOR SHARE", cancellationToken);
+    }
+
     /// <summary>The Custom fields on the list of a project that is not deleted.</summary>
     public static IQueryable<CustomField> OfferedFields(this HasanaDbContext db) => db.CustomFields.Where(field => !field.IsOffList && db.Projects.Any(project => project.Id == field.ProjectId));
 

@@ -88,7 +88,7 @@ public sealed class IntakeRuleFixingTests(PostgresContainer postgres) : RuleFixi
         FilterCondition read = await ReadConditionAsync(Cast.Omar);
         Assert.Equal((true, null), (read.IsUnavailable, read.CustomName));
         Assert.Empty(read.Values);
-        Assert.Equal(isDeleted ? "Codename" : null, (await ReadConditionAsync(Cast.Sami)).CustomName);
+        Assert.Equal("Codename", (await ReadConditionAsync(Cast.Sami)).CustomName);
     }
 
     private async Task<FilterCondition> ReadConditionAsync(TestWorkspace.Member reader) =>

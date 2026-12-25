@@ -2,7 +2,6 @@ using Hasana.Application.Filtering;
 using Hasana.Application.Rules;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Rules;
-using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Rules;
@@ -23,12 +22,13 @@ internal static class RuleUses
         Of(rule, cancellationToken).Where(use => use.Part.Id != 0).GroupBy(use => (use.Part.Thing, use.Part.Id), use => use.Part.Step != RuleStepKind.Action)
             .ToDictionary(named => named.Key, named => named.Contains(true));
 
-    /// <summary>The names, lower-cased, and kinds of the Custom fields that conditions of <paramref name="rule" />, one of an Intake, ask for by name.</summary>
-    public static IReadOnlyCollection<(string Name, CustomFieldKind Kind)> FieldNamesOf(Rule rule) =>
-        !rule.Holder.IsIntake
-            ? []
-            : (RuleFilter.Read(rule.ConditionsText)?.AllConditions() ?? []).Where(condition => condition is { Field: FilterField.CustomField, CustomName: not null, CustomKind: not null })
-                .Select(condition => (condition.CustomName!.ToLowerInvariant(), condition.CustomKind!.Value)).ToHashSet();
+    /// <summary>The Custom fields that conditions of <paramref name="rule" /> ask for by name; none unless it is of an Intake.</summary>
+    public static IReadOnlyCollection<NamedField> FieldNamesOf(Rule rule) => rule.Holder.IsIntake && RuleFilter.Read(rule.ConditionsText) is { } conditions ? FieldNamesOf(conditions) : [];
+
+    /// <summary>The Custom fields that <paramref name="conditions" /> of a Rule of an Intake ask for by name.</summary>
+    public static IReadOnlyCollection<NamedField> FieldNamesOf(FilterGroup conditions) =>
+        conditions.AllConditions().Where(condition => condition is { Field: FilterField.CustomField, CustomName: not null, CustomKind: not null })
+            .Select(condition => new NamedField(condition.CustomName!, condition.CustomKind!.Value)).ToHashSet();
 
     private static IEnumerable<RuleUse> InTrigger(Rule rule)
     {

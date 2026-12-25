@@ -16,6 +16,9 @@ internal readonly record struct RuleUse(RuleHolder Holder, RulePart Part)
     /// <summary>The kind of a Custom field that is known by its written name alone; null for any other thing.</summary>
     public CustomFieldKind? WrittenKind { get; init; }
 
+    /// <summary>The Custom field that is known by its written name alone; null for any other thing.</summary>
+    public NamedField? WrittenField => this is { WrittenName: { } name, WrittenKind: { } kind } ? new NamedField(name, kind) : null;
+
     /// <summary>Whether tasks are assigned to the person.</summary>
     public bool IsAssigned { get; init; }
 

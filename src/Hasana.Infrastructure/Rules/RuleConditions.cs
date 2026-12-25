@@ -7,7 +7,6 @@ using Hasana.Application.Rules;
 using Hasana.Application.Search;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Calendar;
-using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
@@ -59,18 +58,19 @@ internal sealed class RuleConditions(
         await stale.MarkAsync(all, new ThingBounds(null, holder.ProjectId), cancellationToken);
     }
 
-    public async Task HideAsync(IReadOnlyCollection<FilterGroup> conditions, CancellationToken cancellationToken)
+    public async Task HideAsync(IReadOnlyDictionary<long, FilterGroup> conditions, CancellationToken cancellationToken)
     {
-        List<FilterCondition> named = conditions.SelectMany(group => group.AllConditions()).Where(condition => condition is { Field: FilterField.CustomField, CustomName: not null }).ToList();
+        List<(long RuleId, FilterCondition Condition)> named = conditions.SelectMany(rule => rule.Value.AllConditions().Select(condition => (rule.Key, condition)))
+            .Where(asked => asked.condition is { Field: FilterField.CustomField, CustomName: not null }).ToList();
         if (named.Count == 0)
             return;
 
-        string[] names = named.Select(condition => condition.CustomName!.ToLowerInvariant()).Distinct().ToArray();
-        IQueryable<Project> readable = db.Projects.IgnoreQueryFilters().Where((await visibility.GetScopeAsync(cancellationToken)).Projects);
-        var known = (await db.CustomFields.Where(field => names.Contains(field.Name.ToLower()) && readable.Any(project => project.Id == field.ProjectId))
-            .Select(field => new { Name = field.Name.ToLower(), field.Kind }).Distinct().ToListAsync(cancellationToken)).ToHashSet();
-        foreach (FilterCondition condition in named.Where(condition => !known.Contains(new { Name = condition.CustomName!.ToLowerInvariant(), Kind = condition.CustomKind ?? default })))
-            condition.Hide();
+        ILookup<long, NamedField> known = await db.ReadKnownFieldNamesAsync(await visibility.GetScopeAsync(cancellationToken), named.Select(asked => asked.RuleId).Distinct().ToArray(), cancellationToken);
+        foreach ((long ruleId, FilterCondition condition) in named)
+        {
+            if (!known[ruleId].Contains(new NamedField(condition.CustomName!, condition.CustomKind ?? default)))
+                condition.Hide();
+        }
     }
 
     public async Task<int?> CountOpenAsync(ConditionsWanted wanted, CancellationToken cancellationToken)
@@ -92,6 +92,9 @@ internal sealed class RuleConditions(
     {
         if (wanted.Conditions is not { } conditions)
             return;
+
+        if (wanted.Holder.IsIntake)
+            await db.HoldFieldsNamedAsync(RuleUses.FieldNamesOf(conditions), cancellationToken);
 
         await FollowAsync(conditions, wanted.Holder, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
