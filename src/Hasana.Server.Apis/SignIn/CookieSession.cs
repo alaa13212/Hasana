@@ -142,20 +142,21 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
     /// <summary><paramref name="time" /> as <see cref="TimeOf" /> reads it.</summary>
     private static string TextOf(DateTimeOffset time) => time.ToString("O", CultureInfo.InvariantCulture);
 
-    /// <summary>Re-checks the session, in services of its own, and notes the outcome in its properties; false when the session has ended.</summary>
+    /// <summary>Re-checks the session, in services of its own, and notes the outcome in its properties; false when the session has ended, and push in its browser with it.</summary>
     private static async Task<bool> RecheckAsync(CookieValidatePrincipalContext context, DateTimeOffset now)
     {
         long? personId = long.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), CultureInfo.InvariantCulture, out long id) ? id : null;
         SessionRecheck recheck = SessionRecheck.ENDED;
+        await using AsyncServiceScope scope = context.HttpContext.RequestServices.CreateAsyncScope();
         if (personId is { } known)
         {
-            await using AsyncServiceScope scope = context.HttpContext.RequestServices.CreateAsyncScope();
             ISessionRechecks rechecks = scope.ServiceProvider.GetRequiredService<ISessionRechecks>();
             recheck = await rechecks.RecheckAsync(new SessionToRecheck(known, SignInOf(context.Properties)), context.HttpContext.RequestAborted);
         }
 
         if (!recheck.IsLive)
         {
+            await scope.ServiceProvider.GetRequiredService<IPushHere>().SilenceAsync(CancellationToken.None);
             context.RejectPrincipal();
             await context.HttpContext.SignOutAsync();
             return false;

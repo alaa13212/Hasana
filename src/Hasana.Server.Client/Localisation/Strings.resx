@@ -8965,7 +8965,7 @@
     <value>Your devices</value>
   </data>
   <data name="PushDevicesHint" xml:space="preserve">
-    <value>Only you see this list. Signing out on a device ends its push messages.</value>
+    <value>Only you see this list. Signing out on a device ends its push messages. A device where you have not opened Hasana for {0} days gets none until you open it there again.</value>
   </data>
   <data name="NoPushDevices" xml:space="preserve">
     <value>Push messages are not on for any device yet.</value>
@@ -8985,8 +8985,8 @@
   <data name="PushDeviceRemove" xml:space="preserve">
     <value>Remove {0}, last used {1}</value>
   </data>
-  <data name="PushDeviceExpired" xml:space="preserve">
-    <value>Gets no messages until Hasana is next opened there.</value>
+  <data name="PushDeviceQuiet" xml:space="preserve">
+    <value>Gets no messages until you next open Hasana there, signed in.</value>
   </data>
   <data name="PushBrowserOther" xml:space="preserve">
     <value>A browser</value>
