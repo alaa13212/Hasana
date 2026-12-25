@@ -349,6 +349,22 @@ public sealed class TeamRetirementTests(PostgresContainer postgres) : TeamRemova
     }
 
     [Fact]
+    public async Task Closing_a_task_that_waited_on_the_team_is_undone_only_once_the_team_is_back()
+    {
+        FilmTeam film = await AddFilmAsync();
+        long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Poster");
+        await AskAsync(film.Id, (task, true));
+        Guid closing = (await Cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct)).UndoToken!.Value;
+        await Removals.RetireAsync(film.Id, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.TeamRetired, () => Cast.Mona.Undo.UndoAsync(closing, Ct));
+        Assert.Equal(WorkStatus.Done, (await Cast.Mona.Tasks.GetTaskAsync(task, Ct)).Status);
+        await Removals.BringBackAsync(film.Id, Ct);
+        await Cast.Mona.Undo.UndoAsync(closing, Ct);
+        Assert.Equal(WorkStatus.AwaitingDecision, (await Cast.Mona.Tasks.GetTaskAsync(task, Ct)).Status);
+    }
+
+    [Fact]
     public async Task A_deleted_task_whose_ask_of_the_team_is_over_is_restored_while_it_is_retired()
     {
         FilmTeam film = await AddFilmAsync();

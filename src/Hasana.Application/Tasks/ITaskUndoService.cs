@@ -10,7 +10,7 @@ public interface ITaskUndoService
     /// <summary>Undoes the caller's recent change named by <paramref name="undoToken" /> as if it never happened.</summary>
     /// <remarks>
     ///     Refuses with <see cref="Refusal.UndoExpired" />, <see cref="Refusal.UndoNotYours" />, <see cref="Refusal.UndoChangedSince" /> or
-    ///     <see cref="Refusal.UndoDatesChangedSince" /> when something the change would put back has changed since.
+    ///     <see cref="Refusal.UndoDatesChangedSince" /> when something the change would put back has changed since, or <see cref="Refusal.TeamRetired" /> when it would give a retired team work.
     /// </remarks>
     Task UndoAsync(Guid undoToken, CancellationToken cancellationToken);
 

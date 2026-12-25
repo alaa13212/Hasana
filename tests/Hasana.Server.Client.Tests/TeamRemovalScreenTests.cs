@@ -55,7 +55,8 @@ public sealed class TeamRemovalScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         AnswerCheck(new TeamRemovalCheck([], new TeamUses(new RulesInUse([new RuleInUse(5, "Send to art", "Launch", true)], 0, 0), [new TeamRuleInTemplate("Ask art", "Film")],
-            [new TeamUse(TeamUseKind.TaskTemplate, "Poster", "Launch"), new TeamUse(TeamUseKind.Form, "Request", "Film") { IsOfProjectTemplate = true }], 2) { HiddenTemplateRuleCount = 3 }));
+            [new TeamUse(TeamUseKind.TaskTemplate, "Poster", "Launch"), new TeamUse(TeamUseKind.Form, "Request", "Film") { IsOfProjectTemplate = true }], 2)
+        { HiddenTemplateRuleCount = 3 }));
         IRenderedComponent<TeamPage> page = Show();
 
         Open(page, "delete-team");
