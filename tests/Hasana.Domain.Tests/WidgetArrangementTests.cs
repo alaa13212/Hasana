@@ -31,7 +31,7 @@ public sealed class WidgetArrangementTests
         Assert.Equal([PRINT], TeamsOf(unticked));
         Assert.Equal([PRINT], TeamsOf(unticked.WithTeamUnticked(WidgetKind.TeamNumbers, SALES)));
         Assert.Null(TeamsOf(unticked.WithTeamUnticked(WidgetKind.TeamNumbers, PRINT)));
-        Assert.Null(TeamsOf(WidgetArrangement.START.WithTeamUnticked(WidgetKind.TeamNumbers, PRINT)));
+        Assert.Same(WidgetArrangement.START, WidgetArrangement.START.WithTeamUnticked(WidgetKind.TeamNumbers, PRINT));
     }
 
     private static IReadOnlyList<long>? TeamsOf(WidgetArrangement arrangement) => arrangement.Places.Single(place => place.Kind == WidgetKind.TeamNumbers).TeamIds;

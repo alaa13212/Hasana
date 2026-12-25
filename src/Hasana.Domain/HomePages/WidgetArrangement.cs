@@ -27,8 +27,11 @@ public sealed record WidgetArrangement(IReadOnlyList<WidgetPlace> Places, bool I
     /// <summary>With the teams of <paramref name="teamIds" /> ticked in the Widget of <paramref name="kind" />, beside those ticked already.</summary>
     public WidgetArrangement WithTeamsTicked(WidgetKind kind, IReadOnlyList<long> teamIds) => Changed(Places.Select(place => place.Kind == kind ? place.Ticked(teamIds) : place));
 
-    /// <summary>With the team <paramref name="teamId" /> no longer ticked in the Widget of <paramref name="kind" />, which follows the person's own once none is.</summary>
-    public WidgetArrangement WithTeamUnticked(WidgetKind kind, long teamId) => Changed(Places.Select(place => place.Kind == kind ? place.Unticked(teamId) : place));
+    /// <summary>With the team <paramref name="teamId" /> no longer ticked in the Widget of <paramref name="kind" />, which follows the person's own once none is. Nothing changes when it was not ticked.</summary>
+    public WidgetArrangement WithTeamUnticked(WidgetKind kind, long teamId) =>
+        Places.Any(place => place.Kind == kind && place.TeamIds?.Contains(teamId) == true)
+            ? Changed(Places.Select(place => place.Kind == kind ? place.Unticked(teamId) : place))
+            : this;
 
     /// <summary>With the Widget of <paramref name="kind" /> about the person's own teams.</summary>
     public WidgetArrangement FollowingOwnTeams(WidgetKind kind) => Changed(Places.Select(place => place.Kind == kind ? place.FollowingOwnTeams() : place));
