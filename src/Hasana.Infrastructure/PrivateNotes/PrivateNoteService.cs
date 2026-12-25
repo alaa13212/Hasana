@@ -29,6 +29,7 @@ internal sealed class PrivateNoteService(
     INewTaskMentions mentions,
     INoticeProducer notices,
     IRichText richText,
+    ISelfSavedTexts texts,
     IMarkdownText markdownText,
     IJobQueue jobs,
     ICurrentSession session) : IPrivateNoteService
@@ -59,33 +60,21 @@ internal sealed class PrivateNoteService(
         return added!.Id;
     }
 
-    public async Task<int> RenameNoteAsync(PrivateNoteTitleForm form, CancellationToken cancellationToken)
+    public async Task<SavedDescription> RenameNoteAsync(PrivateNoteTitleForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        int version = 0;
-        await ChangeAsync(async notes =>
-        {
-            PrivateNote note = await notes.RequireAsync(form.NoteId, cancellationToken);
-            note.Rename(form.Title.Trim(), form.Turn);
-            version = note.TitleVersion;
-        }, cancellationToken);
-        return version;
+        StandingText? standing = null;
+        await ChangeAsync(async notes => standing = await texts.RenameAsync(await notes.RequireAsync(form.NoteId, cancellationToken), form, cancellationToken), cancellationToken);
+        return new ShownText(standing!.Text, string.Empty).AsSaved(standing);
     }
 
     public async Task<SavedDescription> DescribeNoteAsync(PrivateNoteTextForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         StoredText text = TextLimit.OF_PRIVATE_NOTE.Store(form.Description, markdownText, cancellationToken);
-        string standing = string.Empty;
-        int version = 0;
-        await ChangeAsync(async notes =>
-        {
-            PrivateNote note = await notes.RequireAsync(form.NoteId, cancellationToken);
-            note.Describe(text, form.Turn);
-            standing = note.Description;
-            version = note.DescriptionVersion;
-        }, cancellationToken);
-        return (await richText.ShowAsync(standing, canEdit: true, cancellationToken)).AsSaved(version);
+        StandingText? standing = null;
+        await ChangeAsync(async notes => standing = await texts.DescribeAsync(await notes.RequireAsync(form.NoteId, cancellationToken), new WrittenText(text, form.Turn), cancellationToken), cancellationToken);
+        return (await richText.ShowAsync(standing!.Text, canEdit: true, cancellationToken)).AsSaved(standing);
     }
 
     public Task AddToNoteAsync(PrivateNoteAdditionForm form, CancellationToken cancellationToken)
@@ -94,7 +83,7 @@ internal sealed class PrivateNoteService(
         return ChangeAsync(async notes =>
         {
             PrivateNote note = await notes.RequireAsync(form.NoteId, cancellationToken);
-            note.Describe(TextLimit.OF_PRIVATE_NOTE.Store(note.Description.AppendWord(form.Markdown), markdownText, cancellationToken), new SaveTurn());
+            note.TryDescribe(TextLimit.OF_PRIVATE_NOTE.Store(note.Description.AppendWord(form.Markdown), markdownText, cancellationToken));
         }, cancellationToken);
     }
 

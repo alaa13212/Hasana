@@ -98,7 +98,7 @@ public sealed class FakeRemoteServer : IRemoteServiceInvoker
     public async Task<TResult> InvokeAsync<TResult>(string route, JsonElement[] arguments, CancellationToken cancellationToken)
     {
         object? result = await DispatchAsync(route, arguments, cancellationToken);
-        return (TResult)result!;
+        return typeof(TResult) == typeof(JsonElement) ? (TResult)(object)JsonSerializer.SerializeToElement(result, RemoteJson.OPTIONS) : (TResult)result!;
     }
 
     public Task InvokeAsync(string route, JsonElement[] arguments, CancellationToken cancellationToken) =>

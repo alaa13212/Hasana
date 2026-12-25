@@ -18,7 +18,9 @@
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Selecting
 @using Hasana.Server.Client.Undo
+@using Hasana.Server.Client.Offline
 @inject IMyWorkService MyWork
+@inject IConnection Connection
 @inject ISelection Selection
 @inject ISelectionService Selections
 @inject IBrowserDragging Dragging
@@ -29,6 +31,7 @@
 <PaneLayout>
     <ChildContent>
         <PageHeading Text="@Localizer["MyTasks"]"/>
+        <CopyNote At="CopiedAt"/>
 
         @if (!IsDayListed)
         {
@@ -561,6 +564,7 @@
 
     private bool IsOpenByItself(MyTaskGroup group, MyTaskFoldKind kind) => IsFiltered || (kind == MyTaskFoldKind.WholeGroup && IsPicked(group));
 
+    /// <summary>Opens or closes a fold, which without a connection is not kept.</summary>
     private Task TurnAsync(MyTaskGroup group, MyTaskFoldKind kind)
     {
         FoldMyTasksForm form = new() { SectionId = group.SectionId, Fold = kind, IsOpen = !IsOpen(group, kind) };
@@ -569,7 +573,7 @@
         if (!changed.Remove((group.SectionId, kind)))
             changed.Add((group.SectionId, kind));
 
-        return isHereOnly ? Task.CompletedTask : ActAsync(() => MyWork.SetFoldAsync(form, CancellationToken.None));
+        return isHereOnly || Connection.IsOffline ? Task.CompletedTask : ActAsync(() => MyWork.SetFoldAsync(form, CancellationToken.None));
     }
 
     /// <summary>The ids of the tasks that are the person's move in the group of <paramref name="sectionId" />, Recently assigned for null.</summary>

@@ -6,5 +6,11 @@ namespace Hasana.Infrastructure.RichText;
 internal sealed record ShownText(string Markdown, string Html)
 {
     /// <summary>The text as the <paramref name="version" />th writing of a description.</summary>
-    public SavedDescription AsSaved(int version) => new(Markdown, Html, version);
+    public SavedDescription AsSaved(int version) => SavedDescription.From(new Writing(Markdown, Html, version));
+
+    /// <summary>The text as what a save left standing.</summary>
+    public SavedDescription AsSaved(StandingText standing) => AsSaved(standing.Version).As(standing.IsNewer);
+
+    /// <summary>One writing of a description.</summary>
+    private sealed record Writing(string Description, string DescriptionHtml, int DescriptionVersion) : IDescribedItem;
 }

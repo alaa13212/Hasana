@@ -66,6 +66,7 @@ internal sealed class TaskService(
     ITaskReviews reviews,
     IPullRequests pullRequests,
     IRichText richText,
+    ISelfSavedTexts texts,
     IMarkdownText markdownText,
     ITeamRights rights,
     IWorkingCalendarService calendar,
@@ -198,24 +199,21 @@ internal sealed class TaskService(
         await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
         long[] held = form.IsLeaving || actor.IsAgent || actor.PersonId is null ? [form.TaskId, .. description.Value.Mentions(cancellationToken).IdsOf(MentionKind.Task)] : [form.TaskId];
-        string standing = string.Empty;
-        int version = 0;
+        StandingText? standing = null;
         await changes.ChangeTogetherAsync(async () =>
         {
             await changes.ChangeTasksAsync(held, async () =>
             {
                 TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
                 string previous = task.Description;
-                if (task.Describe(description, form.Turn))
+                standing = await texts.DescribeAsync(task, WrittenText.From(form, description), cancellationToken);
+                if (standing.DidChange)
                     await RecordDescriptionAsync(task, previous, cancellationToken);
-
-                standing = task.Description;
-                version = task.DescriptionVersion;
             }, cancellationToken);
             if (form.IsLeaving)
                 await LeaveTaskDescriptionAsync(form.TaskId, cancellationToken);
         }, cancellationToken);
-        return (await richText.ShowAsync(standing, canEdit: true, cancellationToken)).AsSaved(version);
+        return (await richText.ShowAsync(standing!.Text, canEdit: true, cancellationToken)).AsSaved(standing);
     }
 
     public async Task AddToTaskDescriptionAsync(TaskDescriptionAdditionForm form, CancellationToken cancellationToken)
@@ -224,7 +222,7 @@ internal sealed class TaskService(
         await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
             string previous = task.Description;
-            if (task.Describe(TextLimit.OF_DESCRIPTION.Store(previous.AppendWord(form.Markdown), markdownText, cancellationToken), new SaveTurn()))
+            if (task.TryDescribe(TextLimit.OF_DESCRIPTION.Store(previous.AppendWord(form.Markdown), markdownText, cancellationToken)))
                 await RecordDescriptionAsync(task, previous, cancellationToken);
         }, cancellationToken);
     }

@@ -1,5 +1,8 @@
+@using Hasana.Application.SignIn
 @using Hasana.Server.Client.Navigation
+@using Hasana.Server.Client.Offline
 @inject ISignOut Leaving
+@inject IUnsentTexts Unsent
 @inject IStringLocalizer<Strings> Localizer
 
 <EntryLayout>
@@ -14,8 +17,16 @@
     </Foot>
 </EntryLayout>
 
+<SignOutQuestion/>
+
 @code {
     /// <summary>The page open to a person who must add an authenticator code before they go on.</summary>
     [Parameter, EditorRequired]
     public RenderFragment ChildContent { get; set; } = null!;
+
+    /// <summary>The person signed in.</summary>
+    [Parameter, EditorRequired]
+    public SignedInPerson Me { get; set; } = null!;
+
+    protected override Task OnInitializedAsync() => Unsent.OpenAsync(Me.Id);
 }

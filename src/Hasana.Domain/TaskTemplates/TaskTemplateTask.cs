@@ -35,9 +35,6 @@ public sealed class TaskTemplateTask : IWorkRecord, IPositioned, IDescribed
     /// <summary>How many times the description was written.</summary>
     public int DescriptionVersion { get; private set; }
 
-    /// <summary>The last save of the description that an editor numbered.</summary>
-    public SaveTurn DescriptionTurn { get; set; } = new();
-
     /// <summary>How many Working days after the day of use the Start date falls; null for none.</summary>
     public int? StartAfter { get; set; }
 

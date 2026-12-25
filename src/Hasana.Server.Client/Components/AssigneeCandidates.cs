@@ -1,5 +1,6 @@
 using Hasana.Application.People;
 using Hasana.Application.Tasks;
+using Hasana.Server.Client.Extensions;
 
 namespace Hasana.Server.Client.Components;
 
@@ -9,15 +10,16 @@ public sealed record AssigneeCandidates(IReadOnlyList<PersonSummary> People, IRe
     /// <summary>Nobody to offer.</summary>
     public static readonly AssigneeCandidates NONE = new([], []);
 
-    /// <summary>Reads whom <paramref name="task" /> can go to; nobody of its team when the caller may not assign it.</summary>
+    /// <summary>Reads whom <paramref name="task" /> can go to; nobody of its team when the caller may not assign it, and nobody without a connection.</summary>
     public static async Task<AssigneeCandidates> ReadAsync(ITaskService tasks, TaskDetail task)
     {
         if (!task.CanAssign && !task.CanReturn)
             return NONE;
 
-        IReadOnlyList<PersonSummary> people = task.CanAssign ? await tasks.GetAssignableAsync(task.Id, CancellationToken.None) : [];
+        IReadOnlyList<PersonSummary> people = task.CanAssign ? await tasks.GetAssignableAsync(task.Id, CancellationToken.None).OrIfOfflineAsync([]) : [];
         bool isAssigneeAdded = task.CanAssign && task.Assignee is not null && !people.Contains(task.Assignee);
-        return new AssigneeCandidates(isAssigneeAdded ? [task.Assignee!, .. people] : people, await tasks.GetDestinationsAsync(task.Id, CancellationToken.None));
+        IReadOnlyList<TeamChoice> destinations = await tasks.GetDestinationsAsync(task.Id, CancellationToken.None).OrIfOfflineAsync([]);
+        return new AssigneeCandidates(isAssigneeAdded ? [task.Assignee!, .. people] : people, destinations);
     }
 
     /// <summary>Nobody when no one has <paramref name="task" />, then the people of its team, the one with <paramref name="readerId" /> first, then those of other teams.</summary>

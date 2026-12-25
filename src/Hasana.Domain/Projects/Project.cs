@@ -137,9 +137,6 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>How many times the description was written.</summary>
     public int DescriptionVersion { get; private set; }
 
-    /// <summary>The last save of the description that an editor numbered.</summary>
-    public SaveTurn DescriptionTurn { get; set; } = new();
-
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 

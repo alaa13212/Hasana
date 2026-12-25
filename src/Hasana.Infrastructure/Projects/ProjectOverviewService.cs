@@ -8,7 +8,6 @@ using Hasana.Application.RichText;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Goals;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
@@ -28,7 +27,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, IMarkdownText markdownText, IProjectDescriptionHistory history, IDescriptionMentions mentions, ITaskFiltering filtering, IProjectDecisionsReader decisions, IMilestoneReader milestones, IProjectHeadlines headlines, IPortfolioAccess portfolios, IConnectedGoalReader goals) : IProjectOverviewService
+internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, ISelfSavedTexts texts, IMarkdownText markdownText, IProjectDescriptionHistory history, IDescriptionMentions mentions, ITaskFiltering filtering, IProjectDecisionsReader decisions, IMilestoneReader milestones, IProjectHeadlines headlines, IPortfolioAccess portfolios, IConnectedGoalReader goals) : IProjectOverviewService
 {
     private const int LATEST_ACTIVITY = 10;
 
@@ -66,27 +65,24 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         RefusalRules.Enforce(form);
         await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
-        string standing = string.Empty;
-        int version = 0;
+        StandingText? standing = null;
         await changes.ChangeTogetherAsync(async () =>
         {
             await changes.ChangeProjectAsync(form.ProjectId, async () =>
             {
                 Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
                 string previous = project.Description;
-                if (project.Describe(description, form.Turn))
+                standing = await texts.DescribeAsync(project, WrittenText.From(form, description), cancellationToken);
+                if (standing.DidChange)
                 {
                     await history.RecordAsync(new ProjectDescriptionEdit(project.Id, previous, description.Value), cancellationToken);
                     await mentions.HoldAsync(new DescriptionWriting(Described(project.Id), previous, description.Value), cancellationToken);
                 }
-
-                standing = project.Description;
-                version = project.DescriptionVersion;
             }, cancellationToken);
             if (form.IsLeaving)
                 await LeaveProjectDescriptionAsync(form.ProjectId, cancellationToken);
         }, cancellationToken);
-        return (await richText.ShowAsync(standing, canEdit: true, cancellationToken)).AsSaved(version);
+        return (await richText.ShowAsync(standing!.Text, canEdit: true, cancellationToken)).AsSaved(standing);
     }
 
     public Task LeaveProjectDescriptionAsync(long projectId, CancellationToken cancellationToken) => mentions.SettleAsync(Described(projectId), cancellationToken);

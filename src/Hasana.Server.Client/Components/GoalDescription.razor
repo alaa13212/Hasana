@@ -2,11 +2,14 @@
 @using Hasana.Application.Goals
 @using Hasana.Application.RichText
 @using Hasana.Server.Client.Descriptions
+@using Hasana.Server.Client.Offline
 @inject IGoalService Goals
+@inject IUnsentTexts Unsent
+@inject IWrittenTexts Texts
 @inject IStringLocalizer<Strings> Localizer
 
 <SelfSavingDescription Id="goal-description" Store="Store" CanEdit="Goal.CanEdit" Placeholder="@Localizer["GoalDescriptionPlaceholder"]"
-                       Saved="new SavedDescription(Goal.Description, Goal.DescriptionHtml, Goal.DescriptionVersion)" OnChanged="OnChanged" Class="@Class"/>
+                       Saved="SavedDescription.From(Goal)" OnChanged="OnChanged" Class="@Class"/>
 
 @code {
     /// <summary>The goal whose description is shown; the same goal for the component's life.</summary>
@@ -16,9 +19,13 @@
     protected override DescriptionStore CreateStore()
     {
         long goalId = Goal.Id;
+        UnsentPlace place = new(UnsentKind.GoalDescription, goalId);
         return new DescriptionStore
         {
-            Save = save => Goals.DescribeAsync(new GoalDescriptionForm { GoalId = goalId, Description = save.Text, IsLeaving = save.IsLeaving, Turn = save.Turn }, CancellationToken.None),
+            Place = place,
+            Name = () => Goal.Name,
+            Unsent = Unsent,
+            Save = save => Texts.SaveAsync(place, save),
             Leave = () => Goals.LeaveDescriptionAsync(goalId, CancellationToken.None),
         };
     }

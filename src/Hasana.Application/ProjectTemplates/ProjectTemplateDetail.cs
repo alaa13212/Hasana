@@ -1,6 +1,7 @@
 using Hasana.Application.Changes;
 using Hasana.Application.Filtering;
 using Hasana.Application.Portfolios;
+using Hasana.Application.RichText;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
@@ -9,7 +10,7 @@ using Hasana.Domain.Visibility;
 namespace Hasana.Application.ProjectTemplates;
 
 /// <summary>A project template with everything it holds.</summary>
-public sealed record ProjectTemplateDetail
+public sealed record ProjectTemplateDetail : IDescribedItem
 {
     public required long Id { get; init; }
 

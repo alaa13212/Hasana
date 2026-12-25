@@ -12,6 +12,7 @@
         <ActionButton Id="@ADD_ID" Class="btn-ghost btn-sm" LeadingIcon="IconName.Plus" Text="@Localizer["AddPrivateNote"]" OnClick="AddAsync"/>
     </Adder>
     <ChildContent>
+        <CopyNote At="CopiedAt"/>
         <RefusalAlert Refusal="Refusal"/>
         @if (_notes is [])
         {
@@ -23,7 +24,7 @@
                 @foreach (PrivateNoteSummary note in notes)
                 {
                     string title = TitleOf(note, notes);
-                    <ActionButton @key="note.Id" Id="@ButtonOf(note.Id)" Class="btn-sm" Text="@title" title="@title" aria-pressed="@(note.Id == _openId ? "true" : "false")" OnClick="() => OpenAsync(note.Id)">
+                    <ActionButton @key="note.Id" Id="@ButtonOf(note.Id)" Class="btn-sm" Text="@title" title="@title" data-works-offline aria-pressed="@(note.Id == _openId ? "true" : "false")" OnClick="() => OpenAsync(note.Id)">
                         <UserText Text="@title"/>
                     </ActionButton>
                 }

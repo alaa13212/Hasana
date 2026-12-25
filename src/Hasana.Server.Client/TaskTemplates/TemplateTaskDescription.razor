@@ -1,7 +1,8 @@
 @inherits TemplateTaskFieldsBase
-@using Hasana.Application.TaskTemplates
 @using Hasana.Server.Client.Descriptions
-@inject ITaskTemplateService Templates
+@using Hasana.Server.Client.Offline
+@inject IUnsentTexts Unsent
+@inject IWrittenTexts Texts
 @inject IStringLocalizer<Strings> Localizer
 
 <SelfSavingDescription Id="@($"{Id}-description")" Name="@Name" IsInSection="true" Store="_store" Saved="Choices.DescriptionOf(Task)" Placeholder="@Localizer["DescriptionPlaceholder"]"
@@ -16,14 +17,13 @@
 
     protected override void OnInitialized()
     {
-        (long templateId, long templateTaskId) = (Choices.Template.Id, Task.Key);
+        UnsentPlace place = new(UnsentKind.TemplateTaskDescription, Task.Key, Choices.Template.Id);
         _store = new DescriptionStore
         {
-            Save = async save =>
-            {
-                TemplateTaskDescriptionForm form = new() { TemplateId = templateId, TemplateTaskId = templateTaskId, Description = save.Text, Turn = save.Turn };
-                return await Choices.OnDescribed(templateTaskId, await Templates.DescribeTaskAsync(form, CancellationToken.None));
-            },
+            Place = place,
+            Name = () => Name,
+            Unsent = Unsent,
+            Save = async save => await Choices.OnDescribed(place.ItemId, await Texts.SaveAsync(place, save)),
         };
     }
 }

@@ -10,6 +10,7 @@ public static class TablerIcons
 {
     private static readonly FrozenDictionary<IconName, string[]> PATHS = new Dictionary<IconName, string[]>
     {
+        [IconName.CloudOff] = ["M9.58 5.548c.24 -.11 .492 -.207 .752 -.286c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 .957 -.383 1.824 -1.003 2.454m-2.997 1.033h-11.343c-2.572 -.004 -4.657 -2.011 -4.657 -4.487c0 -2.475 2.085 -4.482 4.657 -4.482c.13 -.582 .37 -1.128 .7 -1.62", "M3 3l18 18"],
         [IconName.Bold] = ["M7 5h6a3.5 3.5 0 0 1 0 7h-6l0 -7", "M13 12h1a3.5 3.5 0 0 1 0 7h-7v-7"],
         [IconName.Italic] = ["M11 5l6 0", "M7 19l6 0", "M14 5l-4 14"],
         [IconName.Strikethrough] = ["M5 12l14 0", "M16 6.5a4 2 0 0 0 -4 -1.5h-1a3.5 3.5 0 0 0 0 7h2a3.5 3.5 0 0 1 0 7h-1.5a4 2 0 0 1 -4 -1.5"],

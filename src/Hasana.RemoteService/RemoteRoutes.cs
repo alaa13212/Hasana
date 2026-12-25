@@ -4,4 +4,7 @@ namespace Hasana.RemoteService;
 public static class RemoteRoutes
 {
     public const string PREFIX = "api/v1";
+
+    /// <summary>The route under <see cref="PREFIX" /> of <paramref name="method" /> of the interface named <paramref name="service" />.</summary>
+    public static string RouteOf(string service, string method) => $"{service[1..]}/{method[..^"Async".Length]}";
 }

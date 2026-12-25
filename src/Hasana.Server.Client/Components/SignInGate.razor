@@ -1,10 +1,14 @@
 @using Hasana.Application.SignIn
 @using Hasana.Server.Client.Extensions
-@inject ISignInService SignInService
+@inherits SignInStateBase
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_shownState is null || IsAway(_shownState))
+@if (IsUnreachable)
+{
+    <NoConnectionYet/>
+}
+else if (_shownState is null || IsAway(_shownState))
 {
     <p class="p-4">@Localizer["Loading"]</p>
 }
@@ -34,28 +38,30 @@ else
     [Parameter]
     public RenderFragment? Visitor { get; set; }
 
-    /// <summary>The browser's sign-in state, wherever it belongs; null until it is read.</summary>
-    private SignInState? _state;
-
     /// <summary>The sign-in state the content is shown for; null until it belongs here.</summary>
     private SignInState? _shownState;
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnStateRead()
     {
-        _state = await SignInService.GetStateAsync(CancellationToken.None);
-        string route = RouteOf(_state);
+        string route = RouteOf(State!);
         if (route != Route)
             Navigation.NavigateTo(route, replace: true);
+
+        ShowIfItBelongsHere();
     }
 
     /// <remarks>Leaves alone who signs out: the sign-in page has a layout of its own, and this one is still drawn as they go there.</remarks>
     protected override void OnParametersSet()
     {
-        if (_shownState is null && _state is not null && RouteOf(_state) == Route)
-            _shownState = _state;
-
+        ShowIfItBelongsHere();
         if (_shownState is { Person: not null } shown && IsAway(shown) && !IsOn(SignInPage.ROUTE))
             Navigation.NavigateTo(RouteOf(shown), replace: true);
+    }
+
+    private void ShowIfItBelongsHere()
+    {
+        if (_shownState is null && State is not null && RouteOf(State) == Route)
+            _shownState = State;
     }
 
     /// <summary>

@@ -11,6 +11,7 @@ using Hasana.RemoteService;
 using Hasana.Server.Client.DependencyInjection;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Browser;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Components;
@@ -41,6 +42,9 @@ public abstract partial class LocalisedContextBase : BunitContext
     /// <summary>The browser's side of push in this test, unsupported unless the test says otherwise.</summary>
     private protected StubBrowserPush Push { get; } = new();
 
+    /// <summary>The browser's side of a page without a connection in this test.</summary>
+    private protected StubBrowserOffline Offline { get; } = new();
+
     /// <summary>Starts in the default language, because a previous test's <see cref="UseLanguage" /> would otherwise stay on the thread it ran on.</summary>
     protected LocalisedContextBase()
     {
@@ -54,6 +58,8 @@ public abstract partial class LocalisedContextBase : BunitContext
         Services.AddSingleton<IBrowserBranding>(Branding);
         Services.AddSingleton<IBrowserPush>(Push);
         Services.AddSingleton<IBrowserShortcuts>(new StubBrowserShortcuts());
+        Services.AddSingleton<IBrowserCopies>(new StubBrowserCopies());
+        Services.AddSingleton<IBrowserOffline>(Offline);
         Services.AddSingleton<IBrowserSelecting>(new StubBrowserSelecting());
         DefaultServerAnswers.Configure(Server);
         JSInterop.Mode = JSRuntimeMode.Loose;

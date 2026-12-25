@@ -3,6 +3,7 @@ using Hasana.Application.Decisions;
 using Hasana.Application.Goals;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
+using Hasana.Application.RichText;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 
@@ -18,7 +19,7 @@ public sealed record ProjectOverview(
     OverviewCounts Counts,
     IReadOnlyList<ProjectActivityView> Activity,
     bool HasMoreActivity,
-    PersonSummary? Owner = null)
+    PersonSummary? Owner = null) : IDescribedItem
 {
     /// <summary>The most Decisions the Overview shows.</summary>
     public const int LATEST_DECISIONS = 5;

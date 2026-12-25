@@ -12,6 +12,7 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -54,6 +55,18 @@ public sealed class MyTasksPageTests : LocalisedContextBase
         Services.AddSingleton<IBrowserDocument>(_document);
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(DUE.AddDays(-2), new TimeOnly(9, 0), TimeSpan.Zero)));
         Server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MINE);
+    }
+
+    [Fact]
+    public void Without_a_connection_a_fold_opens_on_this_page_only()
+    {
+        IRenderedComponent<MyTasksPage> page = Render<MyTasksPage>();
+        Services.GetRequiredService<IConnection>().Lose();
+
+        page.Find("#waiting-recently-assigned-fold").Click();
+
+        Assert.Equal("true", page.Find("#waiting-recently-assigned-fold").GetAttribute("aria-expanded"));
+        Assert.Empty(Server.CallsTo<IMyWorkService>(service => service.SetFoldAsync(default!, default)));
     }
 
     [Theory]

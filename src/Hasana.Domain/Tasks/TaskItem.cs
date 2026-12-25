@@ -66,9 +66,6 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>How many times the description was written.</summary>
     public int DescriptionVersion { get; private set; }
 
-    /// <summary>The last save of the description that an editor numbered.</summary>
-    public SaveTurn DescriptionTurn { get; set; } = new();
-
     public WorkStatus Status { get; set; }
 
     /// <summary>The name of the Review type shown in place of the status while the task waits on a typed review; null otherwise.</summary>

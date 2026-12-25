@@ -5,13 +5,9 @@ namespace Hasana.Domain.Extensions;
 /// <summary>Helpers for items with a description.</summary>
 public static class DescribedExtensions
 {
-    /// <summary>Writes <paramref name="description" /> as saved by <paramref name="turn" />, unless a later save of the same editor stands; whether the description changed.</summary>
-    public static bool Describe(this IDescribed item, StoredText description, SaveTurn turn)
+    /// <summary>Replaces the description with <paramref name="description" />, unless it says the same; whether it changed.</summary>
+    public static bool TryDescribe(this IDescribed item, StoredText description)
     {
-        if (turn.After(item.DescriptionTurn) is not { } standing)
-            return false;
-
-        item.DescriptionTurn = standing;
         if (description.Value == item.Description)
             return false;
 

@@ -1,4 +1,5 @@
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 
 namespace Hasana.Server.Client.Navigation;
 
@@ -10,7 +11,15 @@ internal sealed class PinnedProjects(IProjectService projects) : IPinnedProjects
 
     public async Task LoadAsync()
     {
-        Items = (await projects.GetActiveProjectsAsync(CancellationToken.None)).Where(project => project.IsPinned).ToList();
+        try
+        {
+            Items = (await projects.GetActiveProjectsAsync(CancellationToken.None)).Where(project => project.IsPinned).ToList();
+        }
+        catch (RefusedException refused) when (refused.Reason == Refusal.NoConnection)
+        {
+            return;
+        }
+
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

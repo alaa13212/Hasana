@@ -330,8 +330,8 @@ public sealed class ShellTests : LocalisedContextBase
         Assert.NotNull(shell.Find(".entry-card #start-setup"));
         Assert.NotNull(shell.Find(".entry > .brand-block"));
         Assert.Contains(language, shell.Find("label:has(select)").TextContent, StringComparison.Ordinal);
-        Assert.Equal([signOut], shell.FindAll("button:not(#start-setup)").Select(button => button.TextContent.Trim()));
-        Assert.Empty(shell.FindAll("nav, a, dialog, .drawer-side, #search-box"));
+        Assert.Equal([signOut], shell.FindAll("button:not(#start-setup)").Where(button => button.Closest("dialog") is null).Select(button => button.TextContent.Trim()));
+        Assert.Empty(shell.FindAll("nav, a, dialog:not(#sign-out-question), .drawer-side, #search-box"));
         AssertFitsAPhone(shell);
     }
 

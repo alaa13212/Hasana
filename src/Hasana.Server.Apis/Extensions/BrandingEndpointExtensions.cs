@@ -15,6 +15,10 @@ public static class BrandingEndpointExtensions
     private const string LASTING_CACHE = "public, max-age=31536000, immutable";
     private const string PRIVATE_CACHE = "private, no-store";
     private const string PAGE_CACHE = "no-cache";
+
+    /// <summary>Tells the service worker that an address answered with the app's page, not with one of its own.</summary>
+    private const string APP_PAGE_HEADER = "X-Hasana-Page";
+    private const string APP_PAGE = "app";
     private const string ROBOTS_HEADER = "X-Robots-Tag";
     private const string NOT_LISTED = "noindex, nofollow";
     private const string PAGE = "index.html";
@@ -82,6 +86,7 @@ public static class BrandingEndpointExtensions
         }
 
         http.Response.Headers.CacheControl = PAGE_CACHE;
+        http.Response.Headers[APP_PAGE_HEADER] = APP_PAGE;
         if (FormLink.TryRead(http.Request.Path, out _))
             http.Response.Headers[ROBOTS_HEADER] = NOT_LISTED;
 

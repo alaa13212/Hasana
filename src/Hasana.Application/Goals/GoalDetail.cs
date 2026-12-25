@@ -1,4 +1,5 @@
 using Hasana.Application.People;
+using Hasana.Application.RichText;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
@@ -20,7 +21,7 @@ public sealed record GoalDetail(
     string DescriptionHtml,
     IReadOnlyList<GoalActivityView> LatestActivity,
     bool HasMoreActivity,
-    GoalCalendar Calendar)
+    GoalCalendar Calendar) : IDescribedItem
 {
     /// <summary>Which writing of the description it is.</summary>
     public int DescriptionVersion { get; init; }

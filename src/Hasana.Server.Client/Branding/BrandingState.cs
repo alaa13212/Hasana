@@ -1,4 +1,5 @@
 using Hasana.Application.Branding;
+using Hasana.Application.Refusals;
 using Hasana.RemoteService;
 using Hasana.Server.Client.Browser;
 
@@ -33,7 +34,7 @@ internal sealed class BrandingState(IOrganisationBrandingService branding, IBrow
             Current = await branding.GetAsync(CancellationToken.None);
             Changed?.Invoke(this, EventArgs.Empty);
         }
-        catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException)
+        catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException or RefusedException)
         {
         }
     }

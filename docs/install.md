@@ -45,6 +45,7 @@ Point your reverse proxy at the published port, `127.0.0.1:8080` when the proxy 
 - With the address set, Hasana answers only requests whose `Host` header names that address's host, that of `Hasana__Email__PublicUrl` when it is set too, or `localhost`, `127.0.0.1` or `[::1]`, and refuses others with `400 Bad Request`. Have the proxy pass the `Host` header on (nginx: `proxy_set_header Host $host;`, since it sends the upstream's name unless set).
 - A health check or another container that calls Hasana by another name, such as `hasana:8080` or an IP address, is refused too. To allow more names, set `AllowedHosts` to every host Hasana should answer, without ports and separated by semicolons, such as `hasana.example.com;hasana;localhost`: it replaces the whole list, so keep the public name in it. `*` allows any.
 - A proxy must pass `/mcp`, `/oauth/` and `/.well-known/` along with everything else, keep the `Authorization` header and not buffer responses on `/mcp`. It must also let large requests through: up to 25 MB, and more for attachments when your attachment size limit is higher (nginx: `client_max_body_size`, 1 MB unless set).
+- Only on an `https` address can Hasana open without a connection, because browsers allow that nowhere else (except on `localhost`).
 - Add these variables under `environment:` of the `hasana` service in `compose.yaml`.
 
 ### Name the proxy

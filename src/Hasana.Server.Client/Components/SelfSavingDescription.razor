@@ -10,7 +10,7 @@
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
-<section id="@SectionId" class="@($"description-text {Class}".TrimEnd())" data-edit-by="@(CanEdit && !_saver.IsOpen ? ButtonId : null)"
+<section id="@SectionId" data-works-offline class="@($"description-text {Class}".TrimEnd())" data-edit-by="@(CanEdit && !_saver.IsOpen ? ButtonId : null)"
          aria-labelledby="@(_saver.IsOpen ? null : HeadingId)" @onfocusin="Return">
     @if (_saver.IsOpen)
     {
@@ -21,9 +21,7 @@
         </CascadingValue>
         @if (_saver.IsFailing)
         {
-            <p id="@($"{Id}-unsaved")" class="validation-message text-sm" role="alert">
-                @(_saver.Refused is { } reason ? Localizer["DescriptionRefused", Localizer.Name(reason)] : Localizer["DescriptionNotSaved"])
-            </p>
+            <UnsavedNote Id="@($"{Id}-unsaved")" Saver="_saver" OnCompare="() => _comparison.OpenAsync(Store.Place, _saver.Text)"/>
         }
     }
     else
@@ -41,7 +39,11 @@
 </section>
 @if (_saver.IsOpen && IsAskingOnLeave)
 {
-    <LeaveUnsaved @ref="_leaving" Id="@($"{Id}-leave")" IsUnsaved="() => IsUnsaved" IsLostOnClosing="() => IsLostOnClosing" Settle="SettleAsync" OnStay="StayAsync"/>
+    <LeaveUnsaved @ref="_leaving" Id="@($"{Id}-leave")" IsUnsaved="() => IsLostOnLeaving" IsLostOnClosing="() => IsLostOnClosing" Settle="SettleAsync" OnStay="StayAsync"/>
+}
+@if (_saver.IsOpen)
+{
+    <UnsentComparison @ref="_comparison" Id="@($"{Id}-comparison")"/>
 }
 
 @code {
@@ -53,9 +55,11 @@
     private EditContext _answers = null!;
     private RichTextField? _field;
     private LeaveUnsaved? _leaving;
+    private UnsentComparison _comparison = null!;
     private int _openedVersion;
     private bool _isShownOpen;
     private bool _isLeft;
+    private bool _isResumed;
     private bool _isDisposed;
 
     /// <summary>The editor's element id, which the ids of what is around it start with.</summary>
@@ -133,6 +137,9 @@
     /// <summary>Whether the editor holds words the server has not confirmed.</summary>
     public bool IsUnsaved => _saver.IsUnsaved;
 
+    /// <summary>Whether leaving the page now loses words.</summary>
+    public bool IsLostOnLeaving => _saver.IsLostOnLeaving;
+
     /// <summary>Whether closing the page now could lose words.</summary>
     public bool IsLostOnClosing => _saver.IsLostOnClosing;
 
@@ -197,6 +204,8 @@
         await _saver.ReadAsync(Saved);
         if (!CanEdit)
             await _saver.CloseIfSavedAsync();
+        else if (!_saver.IsOpen && _saver.Resume())
+            await SendResumedAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -210,7 +219,10 @@
         _isShownOpen = _saver.IsOpen;
         if (_isShownOpen)
         {
-            await Elements.FocusAsync(Id);
+            if (!_isResumed)
+                await Elements.FocusAsync(Id);
+
+            _isResumed = false;
             await WatchPageAsync();
             return;
         }
@@ -225,6 +237,14 @@
         _openedVersion = _saver.Shown.Version;
         _isLeft = false;
         _saver.Open();
+    }
+
+    /// <summary>Sends the text this device stored, which shows without taking the focus until the server has it.</summary>
+    private Task SendResumedAsync()
+    {
+        _openedVersion = Saved.Version;
+        _isResumed = true;
+        return _saver.LeaveAsync();
     }
 
     private void Return()

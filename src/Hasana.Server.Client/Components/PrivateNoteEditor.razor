@@ -10,7 +10,10 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Descriptions
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Offline
 @inject IPrivateNoteService Notes
+@inject IUnsentTexts Unsent
+@inject IWrittenTexts Texts
 @inject IBrowserElements Elements
 @inject IBrowserDocument Document
 @inject TimeProvider Clock
@@ -20,13 +23,11 @@
     <RefusalAlert Refusal="Refusal"/>
     @if (_note is { } note)
     {
-        <input id="@TITLE_ID" type="text" class="input task-title-input note-title" dir="auto" autocomplete="off" maxlength="@PrivateNote.MAX_TITLE_LENGTH" aria-label="@Localizer["PrivateNoteTitle"]"
+        <input id="@TITLE_ID" data-works-offline type="text" class="input task-title-input note-title" dir="auto" autocomplete="off" maxlength="@PrivateNote.MAX_TITLE_LENGTH" aria-label="@Localizer["PrivateNoteTitle"]"
                placeholder="@Localizer["PrivateNoteTitle"]" value="@_title.Text" @oninput="TypeTitleAsync" @onblur="_title.SaveAsync"/>
         @if (_title.IsFailing)
         {
-            <p id="@($"{TITLE_ID}-unsaved")" class="validation-message text-sm" role="alert">
-                @(_title.Refused is { } reason ? Localizer["DescriptionRefused", Localizer.Name(reason)] : Localizer["DescriptionNotSaved"])
-            </p>
+            <UnsavedNote Id="@($"{TITLE_ID}-unsaved")" Saver="_title"/>
         }
         <SelfSavingDescription @ref="_text" Id="private-note-text" Label="@Localizer["PrivateNoteText"]" EditText="@Localizer["EditPrivateNoteText"]" Placeholder="@Localizer["PrivateNoteTextPlaceholder"]" IsInSection="true"
                                Saved="note.Text" Store="_store" FilePlace="_place" OnFileSent="ReloadAsync" OnWritten="GoOnAsync" IsAskingOnLeave="false"/>
@@ -51,7 +52,7 @@
         <Loading/>
     }
 </div>
-<LeaveUnsaved @ref="_leaving" Id="private-note-leave" IsUnsaved="() => IsUnsaved" IsLostOnClosing="() => _title.IsLostOnClosing || _text?.IsLostOnClosing == true" Settle="SettleAsync" OnStay="StayAsync"/>
+<LeaveUnsaved @ref="_leaving" Id="private-note-leave" IsUnsaved="() => _title.IsLostOnLeaving || _text?.IsLostOnLeaving == true" IsLostOnClosing="() => _title.IsLostOnClosing || _text?.IsLostOnClosing == true" Settle="SettleAsync" OnStay="StayAsync"/>
 
 @code {
     private const string ID = "private-note";
@@ -129,10 +130,9 @@
     {
         long noteId = NoteId;
         _place = new AttachmentPlace { PrivateNoteId = noteId };
-        _title = new DescriptionSaver(new DescriptionStore { Save = SaveTitleAsync }, Clock, new DescriptionScreen(() => InvokeAsync(DrawAsync), () => Task.CompletedTask));
-        _store = new DescriptionStore
+        _title = new DescriptionSaver(StoreOf(UnsentKind.PrivateNoteTitle), Clock, new DescriptionScreen(() => InvokeAsync(DrawAsync), () => Task.CompletedTask));
+        _store = StoreOf(UnsentKind.PrivateNoteText) with
         {
-            Save = save => Notes.DescribeNoteAsync(new PrivateNoteTextForm { NoteId = noteId, Description = save.Text, Turn = save.Turn }, CancellationToken.None),
             Append = markdown => Notes.AddToNoteAsync(new PrivateNoteAdditionForm { NoteId = noteId, Markdown = markdown }, CancellationToken.None),
         };
         return LoadAsync();
@@ -154,9 +154,9 @@
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         PrivateNoteDetail note = await Notes.GetNoteAsync(NoteId, cancellationToken);
-        await _title.ReadAsync(new SavedDescription(note.Title, string.Empty, note.TitleVersion));
+        await _title.ReadAsync(SavedDescription.TitleOf(note));
         if (!_title.IsOpen && !_isGone)
-            _title.Open();
+            await OpenTitleAsync();
 
         _note = note;
         await TellTitleAsync();
@@ -164,10 +164,19 @@
             await _text.RefreshFilesAsync();
     }
 
-    private async Task<SavedDescription> SaveTitleAsync(DescriptionSave save)
+    private Task OpenTitleAsync()
     {
-        int version = await Notes.RenameNoteAsync(new PrivateNoteTitleForm { NoteId = NoteId, Title = save.Text, Turn = save.Turn }, CancellationToken.None);
-        return new SavedDescription(save.Text, string.Empty, version);
+        if (_title.Resume())
+            return _title.SaveAsync();
+
+        _title.Open();
+        return Task.CompletedTask;
+    }
+
+    private DescriptionStore StoreOf(UnsentKind kind)
+    {
+        UnsentPlace place = new(kind, NoteId);
+        return new DescriptionStore { Place = place, Name = () => _title.Text, Unsent = Unsent, Save = save => Texts.SaveAsync(place, save) };
     }
 
     private async Task TypeTitleAsync(ChangeEventArgs change)

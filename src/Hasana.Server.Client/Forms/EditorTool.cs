@@ -18,6 +18,9 @@ public sealed record EditorTool
 
     public required Func<Task> Run { get; init; }
 
+    /// <summary>Whether the tool asks Hasana for something, and so is off without a connection.</summary>
+    public bool IsOnlineOnly { get; init; }
+
     /// <summary>Those of <paramref name="tools" /> whose name holds <paramref name="words" />, first those it starts.</summary>
     public static IReadOnlyList<EditorTool> Matching(IEnumerable<EditorTool> tools, string words) =>
         [.. tools.Where(tool => tool.Name.HoldsWords(words) || tool.EnglishName.HoldsWords(words)).OrderByDescending(tool => tool.Name.StartsWithWords(words) || tool.EnglishName.StartsWithWords(words))];

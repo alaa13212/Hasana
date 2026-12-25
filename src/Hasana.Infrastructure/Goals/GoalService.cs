@@ -8,7 +8,6 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Search;
 using Hasana.Domain.People;
@@ -26,7 +25,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Goals;
 
-internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoalAccess access, IGoalListReader lists, IGoalActivityLog activity, IGoalActivityReader activityReader, ICurrentSession session, IWorkingCalendarService calendars, IRichText richText, IMarkdownText markdownText, INoticeProducer notices, IDescriptionMentions mentions, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IGoalService
+internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoalAccess access, IGoalListReader lists, IGoalActivityLog activity, IGoalActivityReader activityReader, ICurrentSession session, IWorkingCalendarService calendars, IRichText richText, ISelfSavedTexts texts, IMarkdownText markdownText, INoticeProducer notices, IDescriptionMentions mentions, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IGoalService
 {
     private const int LATEST_ACTIVITY = 10;
 
@@ -122,26 +121,23 @@ internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoa
         RefusalRules.Enforce(form);
         await access.RequireChangeAsync(form.GoalId, cancellationToken);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
-        string standing = string.Empty;
-        int version = 0;
+        StandingText? standing = null;
         await changes.ChangeTogetherAsync(async () =>
         {
             await access.ChangeAsync(form.GoalId, async goal =>
             {
                 string previous = goal.Description;
-                if (goal.Describe(description, form.Turn))
+                standing = await texts.DescribeAsync(goal, WrittenText.From(form, description), cancellationToken);
+                if (standing.DidChange)
                 {
                     await activity.RecordDescriptionAsync(new GoalDescriptionEdit(goal.Id, previous, description.Value), cancellationToken);
                     await mentions.HoldAsync(new DescriptionWriting(Described(goal.Id), previous, description.Value), cancellationToken);
                 }
-
-                standing = goal.Description;
-                version = goal.DescriptionVersion;
             }, cancellationToken);
             if (form.IsLeaving)
                 await LeaveDescriptionAsync(form.GoalId, cancellationToken);
         }, cancellationToken);
-        return (await richText.ShowAsync(standing, canEdit: true, cancellationToken)).AsSaved(version);
+        return (await richText.ShowAsync(standing!.Text, canEdit: true, cancellationToken)).AsSaved(standing);
     }
 
     public Task LeaveDescriptionAsync(long goalId, CancellationToken cancellationToken) => mentions.SettleAsync(Described(goalId), cancellationToken);

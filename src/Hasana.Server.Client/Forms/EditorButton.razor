@@ -1,4 +1,4 @@
-<button id="@Id" type="button" class="@($"btn btn-ghost btn-sm btn-square {(IsMenuOpen == true ? "btn-active" : null)}".TrimEnd())" data-format="@Tool.Format" aria-label="@Tool.Name" title="@Tool.Name"
+<button id="@Id" type="button" class="@($"btn btn-ghost btn-sm btn-square {(IsMenuOpen == true ? "btn-active" : null)}".TrimEnd())" data-format="@Tool.Format" data-needs-connection="@(Tool.IsOnlineOnly ? "true" : null)" aria-label="@Tool.Name" title="@Tool.Name"
         aria-haspopup="@(IsMenuOpen is null ? null : "listbox")" aria-expanded="@(IsMenuOpen is { } isOpen ? isOpen ? "true" : "false" : null)" @onmousedown:preventDefault @onclick="Tool.Run">
     <Icon Name="Tool.Icon" Class="size-4"/>
 </button>

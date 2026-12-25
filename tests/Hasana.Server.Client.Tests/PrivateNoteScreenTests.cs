@@ -465,11 +465,11 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
 
     private void AcceptSaves()
     {
-        Server.Answer<IPrivateNoteService, PrivateNoteTitleForm, int>(service => service.RenameNoteAsync(default!, default), form =>
+        Server.Answer<IPrivateNoteService, PrivateNoteTitleForm, SavedDescription>(service => service.RenameNoteAsync(default!, default), form =>
         {
             int index = _notes.FindIndex(note => note.Id == form.NoteId);
             _notes[index] = _notes[index] with { Title = form.Title, TitleVersion = _notes[index].TitleVersion + 1 };
-            return _notes[index].TitleVersion;
+            return new SavedDescription(form.Title, string.Empty, _notes[index].TitleVersion);
         });
         Server.Answer<IPrivateNoteService, PrivateNoteTextForm, SavedDescription>(service => service.DescribeNoteAsync(default!, default), form =>
             new SavedDescription(form.Description, $"<p>{form.Description}</p>", 2));

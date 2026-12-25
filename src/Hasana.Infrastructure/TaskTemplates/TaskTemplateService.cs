@@ -5,7 +5,6 @@ using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Application.Validation;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.TaskTemplates;
@@ -34,6 +33,7 @@ internal sealed class TaskTemplateService(
     INewTaskMentions mentions,
     ITaskHands hands,
     IRichText richText,
+    ISelfSavedTexts texts,
     IMarkdownText markdownText,
     ICurrentSession session,
     TimeProvider clock) : ITaskTemplateService
@@ -107,19 +107,16 @@ internal sealed class TaskTemplateService(
         RefusalRules.Enforce(form);
         await access.RequireChangeAsync(form.TemplateId, cancellationToken);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
-        string standing = string.Empty;
-        int version = 0;
+        StandingText? standing = null;
         await ChangeTemplateAsync(form.TemplateId, async template =>
         {
             TaskTemplateTask task = await db.TaskTemplateTasks.SingleOrDefaultAsync(item => item.Id == form.TemplateTaskId && item.TaskTemplateId == template.Id, cancellationToken)
                                     ?? throw new RefusedException(Refusal.InvalidTemplateTasks);
-            if (task.Describe(description, form.Turn))
+            standing = await texts.DescribeAsync(task, WrittenText.From(form, description), cancellationToken);
+            if (standing.DidChange)
                 template.MarkDescribed(session.RequirePersonId(), clock.GetUtcNow());
-
-            standing = task.Description;
-            version = task.DescriptionVersion;
         }, cancellationToken);
-        return (await richText.ShowAsync(standing, canEdit: true, cancellationToken)).AsSaved(version);
+        return (await richText.ShowAsync(standing!.Text, canEdit: true, cancellationToken)).AsSaved(standing);
     }
 
     public Task DeleteTemplateAsync(long templateId, CancellationToken cancellationToken) =>

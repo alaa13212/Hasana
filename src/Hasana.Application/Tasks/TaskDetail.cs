@@ -6,6 +6,7 @@ using Hasana.Application.Likes;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
+using Hasana.Application.RichText;
 using Hasana.Application.Sections;
 using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
@@ -66,7 +67,7 @@ public sealed record TaskDetail(
     bool IsRepeatCopyInIntake = false,
     bool IsMilestone = false,
     bool CanMarkMilestone = false,
-    bool CanFollow = false)
+    bool CanFollow = false) : IDescribedItem
 {
     /// <summary>Whether it is an Outside request, sent through a Public form by someone without an account.</summary>
     public bool IsOutside { get; init; }

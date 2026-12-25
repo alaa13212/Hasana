@@ -27,17 +27,11 @@ public sealed class PrivateNote : IDescribed
     /// <summary>How many times the title was written.</summary>
     public int TitleVersion { get; private set; }
 
-    /// <summary>The last save of the title that an editor numbered.</summary>
-    public SaveTurn TitleTurn { get; private set; } = new();
-
     /// <summary>The text as stored: Rich text whose mentions name their items by id.</summary>
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
 
     /// <summary>How many times the text was written.</summary>
     public int DescriptionVersion { get; private set; }
-
-    /// <summary>The last save of the text that an editor numbered.</summary>
-    public SaveTurn DescriptionTurn { get; set; } = new();
 
     public Person Person { get; set; } = null!;
 
@@ -51,13 +45,9 @@ public sealed class PrivateNote : IDescribed
         DescriptionVersion++;
     }
 
-    /// <summary>Writes <paramref name="title" /> as saved by <paramref name="turn" />, unless a later save of the same editor stands.</summary>
-    public void Rename(string title, SaveTurn turn)
+    /// <summary>Replaces the title.</summary>
+    public void Rename(string title)
     {
-        if (turn.After(TitleTurn) is not { } standing)
-            return;
-
-        TitleTurn = standing;
         if (title == Title)
             return;
 

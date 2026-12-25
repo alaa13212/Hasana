@@ -1,0 +1,136 @@
+@implements IAsyncDisposable
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@using Hasana.RemoteService
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Offline
+@inject IConnection Connection
+@inject IDeviceStore Device
+@inject IUnsentTexts Unsent
+@inject IBrowserOffline Browser
+@inject ISignInService SignIn
+@inject IShortcuts Shortcuts
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+<div data-works-offline>
+    @if (Connection.IsOffline)
+    {
+        <div id="offline-bar" class="offline-bar" role="status">
+            <Icon Name="IconName.CloudOff" Class="size-4"/>
+            <span>@Localizer["OfflineBar"]</span>
+        </div>
+    }
+    @if (_isVersionReady && !Connection.IsOffline)
+    {
+        <div id="version-bar" class="offline-bar is-news" role="status">
+            <span>@Localizer["VersionReady"]</span>
+            <ActionButton Id="version-reload" Class="btn-primary btn-xs" Text="@Localizer["Reload"]" OnClick="Reload"/>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>How long after Hasana did not answer it is asked again.</summary>
+    public static readonly TimeSpan ASK_EVERY = TimeSpan.FromSeconds(10);
+
+    /// <summary>How long after the page opened this device stores what the person reads most.</summary>
+    public static readonly TimeSpan STORE_AFTER = TimeSpan.FromSeconds(10);
+
+    /// <summary>How often it does so again while the page stays open.</summary>
+    public static readonly TimeSpan STORE_EVERY = TimeSpan.FromHours(1);
+
+    private IAsyncDisposable? _watch;
+    private ITimer? _asking;
+    private ITimer? _storing;
+    private bool _isVersionReady;
+    private bool _isAsking;
+    private bool _isDisposed;
+
+    /// <summary>The person signed in.</summary>
+    [Parameter, EditorRequired]
+    public SignedInPerson Me { get; set; } = null!;
+
+    public async ValueTask DisposeAsync()
+    {
+        _isDisposed = true;
+        Connection.Changed -= Follow;
+        _asking?.Dispose();
+        _storing?.Dispose();
+        if (_watch is not null)
+            await _watch.DisposeAsync();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Connection.Changed += Follow;
+        await Unsent.OpenAsync(Me.Id);
+        _watch = await Browser.WatchAsync(new OfflineListener(() => InvokeAsync(AskAsync), () => InvokeAsync(SayWhy), () => InvokeAsync(OfferVersion)));
+        if (_isDisposed)
+        {
+            await _watch.DisposeAsync();
+            return;
+        }
+
+        await FollowAsync();
+        _storing = Clock.CreateTimer(_ => _ = InvokeAsync(StoreAsync), null, STORE_AFTER, STORE_EVERY);
+    }
+
+    private void Follow(object? sender, EventArgs args) => _ = InvokeAsync(FollowAsync);
+
+    /// <summary>Turns off what needs a connection while there is none, asking for it again and again, and brings this device up to date while there is one.</summary>
+    private async Task FollowAsync()
+    {
+        if (_isDisposed)
+            return;
+
+        StateHasChanged();
+        _asking?.Dispose();
+        _asking = null;
+        if (Connection.IsOffline)
+        {
+            _asking = Clock.CreateTimer(_ => _ = InvokeAsync(AskAsync), null, ASK_EVERY, ASK_EVERY);
+            await Browser.TurnAsync(Localizer.Name(Refusal.NoConnection));
+            return;
+        }
+
+        await Browser.TurnAsync(null);
+        await Unsent.SendAsync();
+        if (_storing is not null)
+            await Device.RefreshAsync();
+    }
+
+    private Task StoreAsync() => _isDisposed || Connection.IsOffline ? Task.CompletedTask : Device.RefreshAsync();
+
+    /// <summary>Asks Hasana who is signed in, which finds out whether it can be reached, and has another person or nobody start anew.</summary>
+    private async Task AskAsync()
+    {
+        if (_isAsking || _isDisposed)
+            return;
+
+        _isAsking = true;
+        try
+        {
+            if ((await SignIn.GetStateAsync(CancellationToken.None)).Person?.Id != Me.Id)
+                Navigation.GoToSignIn();
+        }
+        catch (Exception exception) when (exception is RefusedException or RemoteServiceException)
+        {
+        }
+        finally
+        {
+            _isAsking = false;
+        }
+    }
+
+    private void SayWhy() => Shortcuts.Say(Localizer.Name(Refusal.NoConnection));
+
+    private void OfferVersion()
+    {
+        _isVersionReady = true;
+        StateHasChanged();
+    }
+
+    private void Reload() => Navigation.Refresh(true);
+}
