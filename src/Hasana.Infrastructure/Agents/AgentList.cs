@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Hasana.Application.Agents;
 using Hasana.Application.Refusals;
+using Hasana.Application.Selections;
 
 namespace Hasana.Infrastructure.Agents;
 
@@ -8,7 +9,7 @@ namespace Hasana.Infrastructure.Agents;
 internal readonly record struct AgentList(string Property, int? Count)
 {
     /// <summary>The most entries of a list with no limit of its own.</summary>
-    private const int MAX_ENTRIES = 100;
+    public const int MAX_ENTRIES = 100;
 
     /// <summary>The most entries one call takes in the list.</summary>
     public int Max { get; init; } = MAX_ENTRIES;
@@ -23,7 +24,7 @@ internal readonly record struct AgentList(string Property, int? Count)
         if (isList == taskId is not null)
             throw new RefusedException(Refusal.AgentTasksUnclear);
 
-        RequireWithinLimits(new AgentList(nameof(taskIds), taskIds?.Count));
+        RequireWithinLimits(new AgentList(nameof(taskIds), taskIds?.Count) { Max = SelectionLimits.MAX_TASKS });
         return isList;
     }
 

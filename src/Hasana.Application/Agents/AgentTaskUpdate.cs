@@ -24,6 +24,9 @@ public sealed record AgentTaskUpdate(
     [property: Description(AgentTaskText.SEVERAL)]
     IReadOnlyList<long>? TaskIds = null)
 {
+    /// <summary>The most entries each of <c>AddTags</c>, <c>RemoveTags</c> and <c>Fields</c> takes for several tasks.</summary>
+    public const int MAX_CHANGES_OF_SEVERAL = 10;
+
     /// <summary>Whether it asks for a change that only one task at a time takes.</summary>
     [JsonIgnore]
     public bool IsForOneTaskOnly => Name is not null || Description is not null || PreviousDescription is not null || AddRelatedTaskIds is { Count: > 0 } || RemoveRelatedLinkIds is { Count: > 0 } || Repeat is not null || IsMilestone is not null;

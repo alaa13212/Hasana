@@ -32,7 +32,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
                  "addRelatedTaskIds and removeRelatedLinkIds (the linkId of a related task) relate and unrelate tasks as the person could: it never blocks or moves anything, it is refused with a task or its own parent or subtask, and over 100 per task. " +
                  "A new description needs previousDescription, the description get_task gave: a change by someone else since is refused. " +
                  AgentToolText.ONE_OR_SEVERAL_TASKS +
-                 "Several tasks take only assigneeId, sectionId with projectId, addTags, removeTags and fields; anything else is refused as AgentChangeForOneTaskOnly. They take tags one of their projects lists already, a field of a project they all are in, and a section of projectId, which may be left out when they share one project; My Tasks sections are not for agents. " +
+                 "Several tasks take only assigneeId, sectionId with projectId, addTags, removeTags and fields; anything else is refused as AgentChangeForOneTaskOnly. For several tasks addTags, removeTags and fields each take at most 10 entries in one call. They take tags one of their projects lists already, a field of a project they all are in, and a section of projectId, which may be left out when they share one project; My Tasks sections are not for agents. " +
                  "The assignee must be in the task's team; a teamId other than its team asks to hand the task to another team, which is refused. sectionId 0 means no section.")]
     public Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken) => writer.UpdateTaskAsync(update, cancellationToken);
 

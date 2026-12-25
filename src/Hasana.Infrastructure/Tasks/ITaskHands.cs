@@ -21,6 +21,9 @@ internal interface ITaskHands
     /// <summary>The active people the caller may assign to the tasks of <paramref name="teamId" />, ordered by name; none when the caller may not assign.</summary>
     Task<IReadOnlyList<PersonSummary>> ListAssignableAsync(long teamId, CancellationToken cancellationToken);
 
+    /// <summary>The ids of those of the teams with <paramref name="teamIds" /> whose tasks the person with <paramref name="personId" /> may be given by whoever assigns there.</summary>
+    Task<IReadOnlySet<long>> FindTeamsTakingAsync(long personId, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken);
+
     /// <summary>Every team with its active people who are not Guests, by name.</summary>
     Task<IReadOnlyList<TeamChoice>> ListDestinationsAsync(CancellationToken cancellationToken);
 

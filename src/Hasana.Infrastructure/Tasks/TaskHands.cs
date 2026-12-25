@@ -64,6 +64,11 @@ internal sealed class TaskHands(
             .ToList();
     }
 
+    public async Task<IReadOnlySet<long>> FindTeamsTakingAsync(long personId, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken) =>
+        (await db.TeamMemberships
+            .Where(membership => membership.PersonId == personId && teamIds.Contains(membership.TeamId) && membership.Role != TeamRole.Guest && membership.Person.DeactivatedAt == null)
+            .Select(membership => membership.TeamId).ToListAsync(cancellationToken)).ToHashSet();
+
     public async Task<IReadOnlyList<TeamChoice>> ListDestinationsAsync(CancellationToken cancellationToken)
     {
         List<Team> teams = await db.Teams.AsNoTracking().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);

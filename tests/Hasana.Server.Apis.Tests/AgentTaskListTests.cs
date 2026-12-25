@@ -9,8 +9,11 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Tests.Extensions;
+using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -203,6 +206,72 @@ public sealed class AgentTaskListTests(PostgresContainer postgres) : IAsyncLifet
         Assert.Equal((Mona.Id, "Art"), ((await TaskAsync(_sketch)).Assignee!.Id, (await TaskAsync(_sketch)).AssigneeTeam!.Name));
     }
 
+    [Theory]
+    [InlineData("sectionId")]
+    [InlineData("addTags")]
+    [InlineData("fields")]
+    public async Task A_refused_choice_still_names_the_tasks_in_the_way_of_the_other_parts(string property)
+    {
+        long size = await Mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _cast.ProjectId, Name = "Size", Kind = CustomFieldKind.Dropdown, OptionNames = ["Small"] }, Ct);
+        (Refusal refusal, object choice) = property switch
+        {
+            "sectionId" => (Refusal.UnknownSection, (object)TestWorkspace.UNKNOWN_ID),
+            "addTags" => (Refusal.UnknownTag, new[] { "Unheard" }),
+            _ => (Refusal.InvalidFieldValue, new object[] { new { fieldId = size, option = "Huge" } }),
+        };
+        Dictionary<string, object> update = new() { ["taskIds"] = new[] { _sketch }, [property] = choice };
+        await RefusedAsAsync(refusal, update);
+
+        string refused = await RefusedAsync(_agent, ("update_task", new { update = new Dictionary<string, object>(update) { ["assigneeId"] = _cast.Lina.Id } }));
+
+        Assert.Equal($"{REFUSED}\n{_sketch} \"Sketch\": AssigneeNotInTeam", refused);
+    }
+
+    [Fact]
+    public async Task Each_task_takes_only_an_active_person_of_its_own_team_who_is_no_Guest()
+    {
+        TestWorkspace.Member rana = await _cast.Workspace.AddPersonToAsync("Rana Aziz", (_cast.ArtId, TeamRole.Member));
+        long poster = await _cast.Lina.QuickAddOwnAsync(await _cast.Lina.CreateProjectAsync("Launch", _cast.StudioId), "Poster");
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        db.TeamMemberships.Add(new TeamMembership { TeamId = _cast.StudioId, PersonId = rana.Id, Role = TeamRole.Guest });
+        await db.SaveChangesAsync(Ct);
+        await using McpClient linas = await OpenAsync(_cast.Lina);
+        (string, object) assign = ("update_task", new { update = new { taskIds = new[] { _sketch, poster }, assigneeId = rana.Id } });
+
+        Assert.Equal($"{REFUSED}\n{poster} \"Poster\": AssigneeNotInTeam", await RefusedAsync(linas, assign));
+
+        await db.People.Where(person => person.Id == rana.Id).ExecuteUpdateAsync(set => set.SetProperty(person => person.DeactivatedAt, HasanaServer.START), Ct);
+        Assert.Equal($"{REFUSED}\n{_sketch} \"Sketch\": AssigneeNotInTeam\n{poster} \"Poster\": AssigneeNotInTeam", await RefusedAsync(linas, assign));
+    }
+
+    [Fact]
+    public async Task A_task_that_leaves_the_project_while_a_list_waits_to_move_there_refuses_the_list()
+    {
+        long review = await new RuleCast(_cast).AddSectionAsync("Review");
+        await Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = _sketch, ProjectId = await Mona.CreateProjectAsync("Ideas", _cast.ArtId) }, Ct);
+        string answer = string.Empty;
+
+        (Refusal? leaving, _) = await _cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM projects WHERE id = {_cast.ProjectId} FOR UPDATE", (
+            () => Mona.Homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = _sketch, ProjectId = _cast.ProjectId }, Ct),
+            async () => answer = await RefusedAsync(_agent, ("update_task", new { update = new { taskIds = new[] { _sketch, _ink }, sectionId = review } }))));
+
+        Assert.Null(leaving);
+        Assert.Equal($"{REFUSED}\n{_sketch} \"Sketch\": TaskNotInProject", answer);
+        Assert.Null(Assert.Single((await TaskAsync(_ink)).Homes).SectionId);
+    }
+
+    [Fact]
+    public async Task A_task_assigned_by_someone_else_while_a_list_waits_for_it_is_left_as_it_is()
+    {
+        (Refusal?, Refusal?) refused = await _cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM tasks WHERE id = {_sketch} FOR UPDATE", (
+            () => Mona.AssignAsync(_sketch, _cast.Dina.Id),
+            () => _agent.CallOkAsync("update_task", new { update = new { taskIds = new[] { _sketch, _ink }, assigneeId = _cast.Dina.Id } })));
+
+        Assert.Equal((null, null), refused);
+        Assert.Equal(["Mona Al-Saud"], await AssignersToDinaAsync(_sketch));
+        Assert.Equal(["Sami Nasser[bot]"], await AssignersToDinaAsync(_ink));
+    }
+
     [Fact]
     public async Task My_Tasks_sections_are_not_reached()
     {
@@ -260,6 +329,12 @@ public sealed class AgentTaskListTests(PostgresContainer postgres) : IAsyncLifet
 
     private async Task<McpClient> OpenAsync(TestWorkspace.Member member) =>
         await _cast.Workspace.Server.Agents.OpenMcpAsync((await _cast.Workspace.Server.Agents.ConnectAsync(member.Browser)).AccessToken);
+
+    private async Task<string[]> AssignersToDinaAsync(long taskId)
+    {
+        IReadOnlyList<ActivityView> history = await _cast.Workspace.Server.Api<ITaskActivityService>(Mona.Browser).GetActivityAsync(taskId, Ct);
+        return history.Where(entry => entry.Kind == ActivityKind.Assigned && entry.Target?.Id == _cast.Dina.Id).Select(entry => entry.Actor.Name).ToArray();
+    }
 
     private Task<TaskDetail> TaskAsync(long taskId) => Mona.Tasks.GetTaskAsync(taskId, Ct);
 

@@ -93,14 +93,16 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
     public async Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken)
     {
+        bool isForSeveral = AgentList.HasSeveralTasks(update.TaskId, update.TaskIds);
+        int maxChanges = isForSeveral ? AgentTaskUpdate.MAX_CHANGES_OF_SEVERAL : AgentList.MAX_ENTRIES;
         AgentList.RequireWithinLimits(
-            new AgentList(nameof(update.AddTags), update.AddTags?.Count),
-            new AgentList(nameof(update.RemoveTags), update.RemoveTags?.Count),
-            new AgentList(nameof(update.Fields), update.Fields?.Count),
+            new AgentList(nameof(update.AddTags), update.AddTags?.Count) { Max = maxChanges },
+            new AgentList(nameof(update.RemoveTags), update.RemoveTags?.Count) { Max = maxChanges },
+            new AgentList(nameof(update.Fields), update.Fields?.Count) { Max = maxChanges },
             new AgentList(nameof(update.AddRelatedTaskIds), update.AddRelatedTaskIds?.Count) { Max = RelatedTask.MAX_PER_TASK },
             new AgentList(nameof(update.RemoveRelatedLinkIds), update.RemoveRelatedLinkIds?.Count) { Max = RelatedTask.MAX_PER_TASK },
             WeekdaysOf(update.Repeat));
-        if (AgentList.HasSeveralTasks(update.TaskId, update.TaskIds))
+        if (isForSeveral)
         {
             await listUpdate.UpdateAsync(update, cancellationToken);
             return;
@@ -148,7 +150,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
                 await overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = update.ProjectId, Description = description, PreviousDescription = update.PreviousDescription ?? string.Empty }, cancellationToken);
 
             if (update.OwnerId is { } ownerId)
-                await projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = update.ProjectId, PersonId = UnlessNone(ownerId) }, cancellationToken);
+                await projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = update.ProjectId, PersonId = ownerId.UnlessNone() }, cancellationToken);
 
             if (update.Start is not null || update.TargetFinish is not null)
                 await projects.SetDatesAsync(new ProjectDatesForm { ProjectId = update.ProjectId, Start = update.Start, TargetFinish = update.TargetFinish }, cancellationToken);
@@ -336,11 +338,8 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
             return null;
 
         long projectId = update.ProjectId ?? (task.Homes.Count == 1 ? task.Homes[0].ProjectId : throw new RefusedException(Refusal.TaskNotInProject));
-        return new MoveTaskForm { TaskId = task.Id, ProjectId = projectId, SectionId = UnlessNone(sectionId) };
+        return new MoveTaskForm { TaskId = task.Id, ProjectId = projectId, SectionId = sectionId.UnlessNone() };
     }
-
-    /// <summary>The id an agent gave; null for 0, by which it asks for none.</summary>
-    private static long? UnlessNone(long id) => id == 0 ? null : id;
 
     private static SetFieldValueForm ValueOf(TaskDetail task, AgentFieldChange change)
     {

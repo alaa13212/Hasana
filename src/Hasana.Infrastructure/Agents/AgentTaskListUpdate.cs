@@ -1,5 +1,4 @@
 using Hasana.Application.Agents;
-using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
@@ -13,7 +12,7 @@ namespace Hasana.Infrastructure.Agents;
 
 internal sealed class AgentTaskListUpdate(ISelectionService selections, ISelectionReader reader, ITaskHands hands, IDateShifts shifts, IWorkChanges changes) : IAgentTaskListUpdate
 {
-    /// <remarks>Holds the project, then the tasks with those their acceptance may shift, before the first step, so that every step decides on what the checks read.</remarks>
+    /// <remarks>Holds the project, if a section of it is named, and then the tasks with those their acceptance may shift, before the first part is made.</remarks>
     public async Task UpdateAsync(AgentTaskUpdate update, CancellationToken cancellationToken)
     {
         if (update.IsForOneTaskOnly)
@@ -28,23 +27,24 @@ internal sealed class AgentTaskListUpdate(ISelectionService selections, ISelecti
             else
                 await changes.ChangeProjectAsync(move.ProjectId, ChangeHeldAsync, cancellationToken);
 
-            Task ChangeHeldAsync() => shifts.ChangeWithDependentsAsync(new ShiftRoots(ids, () => FindPushedLaterAsync(ids, update, cancellationToken)), _ => ChangeEachPartAsync(update, move, cancellationToken), cancellationToken);
+            Task ChangeHeldAsync() => shifts.ChangeWithDependentsAsync(new ShiftRoots(ids, () => FindPushedLaterAsync(ids, update, cancellationToken)), _ => ChangeEachPartAsync(new HeldUpdate(update, ids, move), cancellationToken), cancellationToken);
         }, cancellationToken);
     }
 
-    /// <summary>Makes each part of <paramref name="update" />, and then refuses with the tasks that any of them was refused for.</summary>
-    private async Task ChangeEachPartAsync(AgentTaskUpdate update, SelectionMoveForm? move, CancellationToken cancellationToken)
+    /// <summary>Makes each part of <paramref name="held" />, and then refuses with the tasks that any of them was refused for or, with none, for the first choice refused.</summary>
+    private async Task ChangeEachPartAsync(HeldUpdate held, CancellationToken cancellationToken)
     {
-        List<long> ids = update.TaskIds!.Distinct().ToList();
-        SelectedTasks tasks = await reader.ReadAsync(ids, cancellationToken);
+        AgentTaskUpdate update = held.Update;
+        SelectedTasks tasks = await reader.ReadAsync(held.Ids, cancellationToken);
         SelectedTasks.RefuseWhenBlocked(tasks.BlockingBy(_ => null));
         List<Func<Task>> parts = [() => AssignAsync(tasks, update, cancellationToken)];
-        if (move is not null)
+        if (held.Move is { } move)
             parts.Add(() => selections.MoveAsync(move, cancellationToken));
 
         parts.AddRange(await ListTagPartsAsync(tasks, update, cancellationToken));
         parts.AddRange(await ListFieldPartsAsync(tasks, update, cancellationToken));
         List<BlockingTask> blocking = [];
+        RefusedException? choiceRefused = null;
         foreach (Func<Task> part in parts)
         {
             try
@@ -55,9 +55,15 @@ internal sealed class AgentTaskListUpdate(ISelectionService selections, ISelecti
             {
                 blocking.AddRange(refused.Tasks);
             }
+            catch (RefusedException refused)
+            {
+                choiceRefused ??= refused;
+            }
         }
 
         SelectedTasks.RefuseWhenBlocked(blocking.Distinct().ToList());
+        if (choiceRefused is not null)
+            throw choiceRefused;
     }
 
     /// <summary>The ids of the tasks that giving them to a person may accept from an Intake with a later Due date.</summary>
@@ -80,7 +86,7 @@ internal sealed class AgentTaskListUpdate(ISelectionService selections, ISelecti
         if (projects.Listed.ContainsKey(shared[0]) && !projects.WorkedIds.Contains(shared[0]))
             SelectedTasks.RefuseWhenBlocked(tasks.BlockingBy(_ => Refusal.ProjectChangeNotAllowed));
 
-        return new SelectionMoveForm { TaskIds = [.. ids], ProjectId = shared[0], SectionId = sectionId == 0 ? null : sectionId };
+        return new SelectionMoveForm { TaskIds = [.. ids], ProjectId = shared[0], SectionId = sectionId.UnlessNone() };
     }
 
     /// <summary>Gives the tasks to the person <paramref name="update" /> names, who must be in the team of each, and refuses a team that is not theirs already.</summary>
@@ -93,21 +99,14 @@ internal sealed class AgentTaskListUpdate(ISelectionService selections, ISelecti
             return;
 
         SelectedRights rights = await reader.ReadRightsAsync(tasks, cancellationToken);
-        HashSet<long> theirTeams = [];
-        foreach (long assigningTeamId in tasks.Readable.Values.Select(task => task.AssigningTeamId).Distinct())
-        {
-            IReadOnlyList<PersonSummary> assignable = await hands.ListAssignableAsync(assigningTeamId, cancellationToken);
-            if (assignable.Any(person => person.Id == personId))
-                theirTeams.Add(assigningTeamId);
-        }
-
+        IReadOnlySet<long> theirTeams = await hands.FindTeamsTakingAsync(personId, tasks.Readable.Values.Select(task => task.AssigningTeamId).Distinct().ToArray(), cancellationToken);
         SelectedTasks.RefuseWhenBlocked(tasks.BlockingBy(task => task.AssigneeId == personId
             ? null
             : rights.RefusalOf(task, SelectionAction.Assign) ?? (theirTeams.Contains(task.AssigningTeamId) ? null : Refusal.AssigneeNotInTeam)));
         await selections.AssignAsync(new SelectionAssignmentForm { TaskIds = [.. tasks.Ids], PersonId = personId }, cancellationToken);
     }
 
-    /// <summary>One change for each tag <paramref name="update" /> takes off or puts on; refuses a tag to put on that no project of the tasks lists.</summary>
+    /// <summary>One change for each tag <paramref name="update" /> takes off or puts on; that of a tag to put on is refused when no project of the tasks lists.</summary>
     private async Task<IReadOnlyList<Func<Task>>> ListTagPartsAsync(SelectedTasks tasks, AgentTaskUpdate update, CancellationToken cancellationToken)
     {
         if ((update.AddTags?.Count ?? 0) + (update.RemoveTags?.Count ?? 0) == 0)
@@ -120,8 +119,9 @@ internal sealed class AgentTaskListUpdate(ISelectionService selections, ISelecti
 
         foreach (string name in update.AddTags ?? [])
         {
-            TagSummary tag = FindListed(name) ?? throw new RefusedException(Refusal.UnknownTag);
-            parts.Add(() => selections.AddTagAsync(FormOf(tag), cancellationToken));
+            parts.Add(() => FindListed(name) is { } tag
+                ? selections.AddTagAsync(FormOf(tag), cancellationToken)
+                : throw new RefusedException(Refusal.UnknownTag));
         }
 
         return parts;
@@ -131,7 +131,7 @@ internal sealed class AgentTaskListUpdate(ISelectionService selections, ISelecti
         SelectionTagForm FormOf(TagSummary tag) => new() { TaskIds = [.. tasks.Ids], TagId = tag.Id };
     }
 
-    /// <summary>One change for each field value <paramref name="update" /> sets; refuses for every task a field of none of their projects.</summary>
+    /// <summary>One change for each field value <paramref name="update" /> sets; that of a field of none of their projects is refused for every task.</summary>
     private async Task<IReadOnlyList<Func<Task>>> ListFieldPartsAsync(SelectedTasks tasks, AgentTaskUpdate update, CancellationToken cancellationToken)
     {
         if (update.Fields is not { Count: > 0 } values)
@@ -148,11 +148,17 @@ internal sealed class AgentTaskListUpdate(ISelectionService selections, ISelecti
                 continue;
             }
 
-            SelectionFieldForm form = change.AnswerFor<SelectionFieldForm>(found.Field);
-            form.TaskIds = [.. tasks.Ids];
-            parts.Add(() => selections.SetFieldValueAsync(form, cancellationToken));
+            parts.Add(() =>
+            {
+                SelectionFieldForm form = change.AnswerFor<SelectionFieldForm>(found.Field);
+                form.TaskIds = [.. tasks.Ids];
+                return selections.SetFieldValueAsync(form, cancellationToken);
+            });
         }
 
         return parts;
     }
+
+    /// <summary>What <paramref name="Update" /> asks of the tasks with <paramref name="Ids" />, which are held, and the move to a section it asks; null for none.</summary>
+    private readonly record struct HeldUpdate(AgentTaskUpdate Update, long[] Ids, SelectionMoveForm? Move);
 }
