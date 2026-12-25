@@ -129,6 +129,24 @@ public sealed class AuthenticatorCodePageTests : LocalisedContextBase
         Assert.Equal("654321", Assert.Single(Server.Sent<IAuthenticatorCodeService, RemoveAuthenticatorCodeForm>(service => service.RemoveAsync(default!, default))).Code);
     }
 
+    [Theory]
+    [InlineData("en", false, "#add-effects", "When you add the authenticator code, your other browsers are signed out within 30 minutes. Your agents are disconnected and push messages stop in those browsers at once.")]
+    [InlineData("ar", false, "#add-effects", "عند إضافة رمز المصادقة يُسجَّل خروجك من متصفحاتك الأخرى خلال 30 دقيقة. ويُفصل وكلاؤك وتتوقف الإشعارات الفورية في تلك المتصفحات فورًا.")]
+    [InlineData("en", true, "#remove-effects", "When you remove the authenticator code, your other browsers are signed out within 30 minutes. Your agents are disconnected and push messages stop in those browsers at once.")]
+    [InlineData("ar", true, "#remove-effects", "عند إزالة رمز المصادقة يُسجَّل خروجك من متصفحاتك الأخرى خلال 30 دقيقة. ويُفصل وكلاؤك وتتوقف الإشعارات الفورية في تلك المتصفحات فورًا.")]
+    public void The_page_says_what_adding_or_removing_a_code_ends_before_it_is_done(string code, bool hasCode, string place, string effects)
+    {
+        UseLanguage(code);
+        Server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default),
+            new AuthenticatorCodeStatus(true, hasCode, false, true));
+        IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
+        if (!hasCode)
+            page.Find("#start-setup").Click();
+
+        Assert.Equal(effects, page.Find(place).TextContent);
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public void A_required_code_says_the_member_must_add_one_and_adding_it_goes_home()
     {

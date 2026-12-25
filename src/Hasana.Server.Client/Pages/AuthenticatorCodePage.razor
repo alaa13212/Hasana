@@ -18,6 +18,7 @@
         else if (_status.HasCode)
         {
             <p id="authenticator-status">@Localizer["AuthenticatorIsSet"]</p>
+            <p id="remove-effects">@Localizer["RemoveAuthenticatorCodeEffects"]</p>
             <RefusalForm Model="_remove" Send="RemoveAsync" SubmitText="@Localizer["RemoveAuthenticatorCode"]" OnAccepted="ReloadAsync">
                 <FormSection>
                     <TextField Id="remove-code" Label="@Localizer["AuthenticatorCodeFromApp"]" Direction="TextDirection.Ltr"
@@ -42,6 +43,7 @@
                 <p id="setup-steps">@Localizer[_status.IsPasswordAsked ? "AuthenticatorSetupStepsWithPassword" : "AuthenticatorSetupSteps"]</p>
                 <code id="setup-secret" class="code-line" dir="ltr">@_setup.Secret</code>
                 <a id="setup-address" class="link" href="@_setup.Address">@Localizer["OpenInAuthenticatorApp"]</a>
+                <p id="add-effects">@Localizer["AddAuthenticatorCodeEffects"]</p>
                 <RefusalForm Model="_add" Send="AddAsync" SubmitText="@Localizer["AddAuthenticatorCode"]" OnAccepted="AddedAsync">
                     <FormSection>
                         @if (_status.IsPasswordAsked)

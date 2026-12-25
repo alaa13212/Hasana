@@ -14,5 +14,7 @@ internal sealed class NoSession : ICurrentSession
     public Task StartAsync(SignedInPerson person, SessionSignIn signIn) =>
         throw new InvalidOperationException($"Cannot start a session for PersonId={person.Id} outside a browser request.");
 
+    public Task ContinueAsync(int version) => throw new InvalidOperationException("There is no session to go on with outside a browser request.");
+
     public Task EndAsync() => Task.CompletedTask;
 }

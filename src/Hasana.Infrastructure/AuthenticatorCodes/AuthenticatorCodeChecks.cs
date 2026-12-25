@@ -3,7 +3,6 @@ using Hasana.Domain.AuthenticatorCodes;
 using Hasana.Domain.People;
 using Hasana.Domain.SignIn;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Secrets;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -48,9 +47,7 @@ internal sealed class AuthenticatorCodeChecks(
     public async Task AddAsync(Person person, CheckedAuthenticator authenticator, CancellationToken cancellationToken)
     {
         IQueryable<Person> unprotected = db.People.Where(candidate => candidate.Id == person.Id && candidate.EncryptedAuthenticatorSecret == null);
-        IQueryable<Person> open = unprotected.Where(candidate => candidate.SessionVersion == authenticator.SignIn.Version);
-        if (authenticator.IsPasswordChecked)
-            open = open.Where(candidate => candidate.PasswordHash == person.PasswordHash);
+        IQueryable<Person> open = authenticator.IsPasswordChecked ? unprotected.Where(candidate => candidate.PasswordHash == person.PasswordHash) : unprotected;
 
         int added = await open.ExecuteUpdateAsync(
             update => UseUp(update.SetProperty(candidate => candidate.EncryptedAuthenticatorSecret, authenticator.EncryptedSecret), authenticator.Step),
@@ -58,7 +55,6 @@ internal sealed class AuthenticatorCodeChecks(
         if (added > 0)
             return;
 
-        await db.RequireCurrentSignInAsync(person.Id, authenticator.SignIn, cancellationToken);
         throw new RefusedException(await unprotected.AnyAsync(cancellationToken) ? Refusal.WrongPassword : Refusal.AuthenticatorCodeAlreadySet);
     }
 

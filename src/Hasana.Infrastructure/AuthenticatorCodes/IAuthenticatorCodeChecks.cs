@@ -22,8 +22,7 @@ internal interface IAuthenticatorCodeChecks
 
     /// <summary>
     ///     Adds <paramref name="authenticator" /> to <paramref name="person" /> and uses its code up; refuses, for what happened meanwhile, with <see cref="Refusal.AuthenticatorCodeAlreadySet" />
-    ///     when another was added, <see cref="Refusal.WrongPassword" /> when the password accepted for it was replaced and
-    ///     <see cref="Refusal.SessionEndedByPasswordReset" /> when a password reset ended the session that adds it.
+    ///     when another was added and <see cref="Refusal.WrongPassword" /> when the password accepted for it was replaced.
     /// </summary>
     Task AddAsync(Person person, CheckedAuthenticator authenticator, CancellationToken cancellationToken);
 

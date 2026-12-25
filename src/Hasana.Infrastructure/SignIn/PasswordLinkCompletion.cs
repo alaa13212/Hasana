@@ -1,4 +1,3 @@
-using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.People;
@@ -17,10 +16,9 @@ internal sealed class PasswordLinkCompletion(
     HasanaDbContext db,
     IPasswordHasher<Person> hasher,
     ICurrentSession session,
-    IPushHere push,
+    IPersonAccess access,
     IPasswordSignIns passwordSignIns,
     IPasswordAttempts attempts,
-    TimeProvider clock,
     ILogger<PasswordLinkCompletion> logger) : IPasswordLinkCompletion
 {
     /// <summary>
@@ -35,80 +33,68 @@ internal sealed class PasswordLinkCompletion(
         if (person.IsDeactivated)
             throw new RefusedException(Refusal.PersonDeactivated);
 
-        SessionSignIn? held = await FindHeldHereAsync(person);
-        if (link.ShouldEndOtherAccess)
-            person.SessionVersion++;
-
-        person.PasswordHash = hasher.HashPassword(person, password);
-        db.Remove(link);
-        if (!await TrySaveAsync(link, cancellationToken))
+        if (await TrySaveAsync(link, hasher.HashPassword(person, password), cancellationToken) is not { } used)
             return null;
 
+        SessionSignIn? held = used.Held;
         bool isPasswordOpen = await passwordSignIns.AreOpenToAsync(person.Id, person.SessionVersion, cancellationToken);
         if (!isPasswordOpen && (held is null || held.Value.Method == SignInMethod.Password))
             return SavedPassword.FOR_THE_PROVIDER;
 
-        SessionSignIn? next = isPasswordOpen && !person.HasAuthenticatorCode ? new SessionSignIn(SignInMethod.Password, person.SessionVersion) : held;
-        if (next is { } signIn)
-            await session.StartAsync(SignedInPerson.From(person), signIn with { Version = person.SessionVersion });
+        if (isPasswordOpen && !person.HasAuthenticatorCode)
+            await session.StartAsync(SignedInPerson.From(person), new SessionSignIn(SignInMethod.Password, person.SessionVersion));
+        else if (held is { } signIn)
+            await session.ContinueAsync(signIn.Version);
 
         return SavedPassword.FOR_PASSWORD_SIGN_IN;
     }
 
-    /// <summary>The sign-in of the live session <paramref name="person" /> already has here; null when they have none.</summary>
-    private async Task<SessionSignIn?> FindHeldHereAsync(Person person)
-    {
-        if (session.PersonId != person.Id)
-            return null;
-
-        SessionSignIn signIn = await session.GetSignInAsync();
-        return signIn.Version == person.SessionVersion ? signIn : null;
-    }
-
-    /// <summary>Ends the agent connections of the person with <paramref name="personId" />, and their codes no agent has used, while no connection is being made.</summary>
-    private async Task EndAgentsAsync(long personId, CancellationToken cancellationToken)
-    {
-        await db.HoldConnectingAsync(cancellationToken);
-        await db.AgentConnections.Where(connection => connection.PersonId == personId).EndAsync(clock.GetUtcNow(), cancellationToken);
-        await db.AgentAuthorizationCodes.Where(code => code.PersonId == personId && code.ConnectionId == null).ExecuteDeleteAsync(cancellationToken);
-    }
-
-    /// <summary>Saves the use of <paramref name="link" /> and ends what it ends, while the person and the admin it needs are held; false, with nothing saved, when that admin is no active workspace admin, the person's email is outdated and the link needs a current one, or another request used the link first.</summary>
-    private async Task<bool> TrySaveAsync(IPasswordLink link, CancellationToken cancellationToken)
+    /// <summary>Saves <paramref name="hash" /> and the use of <paramref name="link" />, and ends what it ends, while the person and the admin it needs are held; null, with nothing saved, when that admin is no active workspace admin, the person's email is outdated and the link needs a current one, or another request used the link first.</summary>
+    private async Task<UsedLink?> TrySaveAsync(IPasswordLink link, string hash, CancellationToken cancellationToken)
     {
         await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        long personId = link.Person.Id;
+        Person person = link.Person;
+        SessionSignIn? held;
         if (link.ShouldEndOtherAccess)
         {
-            await EndAgentsAsync(personId, cancellationToken);
-            await db.HoldPersonAsync(personId, cancellationToken);
-            await push.EndElsewhereAsync(personId, cancellationToken);
+            held = await access.EndElsewhereAsync(person.Id, cancellationToken);
+            await db.Entry(person).ReloadAsync(cancellationToken);
+        }
+        else
+        {
+            held = await access.FindHereAsync(person.Id, cancellationToken);
         }
 
         if (link.NeededAdminId is { } adminId)
         {
-            await db.HoldPeopleForAsync(adminId, [personId], cancellationToken);
-            if (!await db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).AnyAsync(person => person.Id == adminId, cancellationToken))
-                return false;
+            await db.HoldPeopleForAsync(adminId, [person.Id], cancellationToken);
+            if (!await db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).AnyAsync(admin => admin.Id == adminId, cancellationToken))
+                return null;
         }
 
-        if (link.IsCurrentEmailNeeded && await db.People.Where(Person.HAS_OUTDATED_EMAIL).AnyAsync(person => person.Id == personId, cancellationToken))
+        if (link.IsCurrentEmailNeeded && await db.People.Where(Person.HAS_OUTDATED_EMAIL).AnyAsync(candidate => candidate.Id == person.Id, cancellationToken))
         {
-            logger.LogWarning("Password link refused for PersonId={PersonId}, the sign-in provider last gave another email than the one it was sent to", personId);
-            return false;
+            logger.LogWarning("Password link refused for PersonId={PersonId}, the sign-in provider last gave another email than the one it was sent to", person.Id);
+            return null;
         }
 
+        person.PasswordHash = hash;
+        db.Remove(link);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {
-            return false;
+            return null;
         }
 
-        await attempts.ForgetAsync(link.Person.Email, cancellationToken);
+        await attempts.ForgetAsync(person.Email, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return true;
+        return new UsedLink(held);
     }
+
+    /// <summary>A link that was used.</summary>
+    /// <param name="Held">The sign-in of the live session its person has here, or null when they have none.</param>
+    private sealed record UsedLink(SessionSignIn? Held);
 }

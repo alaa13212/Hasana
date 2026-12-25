@@ -21,7 +21,7 @@ internal static class DbContextExtensions
     /// <summary>How many times a change is made again before a conflict is given up on.</summary>
     private const int MAX_ATTEMPTS = 50;
 
-    /// <summary>The advisory lock that keeps connecting a client apart from blocking one, deactivating a person and resetting a password.</summary>
+    /// <summary>The advisory lock that keeps connecting a client apart from blocking one, deactivating a person and ending a person's other access.</summary>
     private const long CLIENT_BLOCK_LOCK_KEY = 0x48_41_53_41_4E_42;
 
     /// <summary>The class of the two-key advisory locks that keep two trades of one provider refresh token apart.</summary>
@@ -177,7 +177,7 @@ internal static class DbContextExtensions
 
     /// <summary>
     ///     As <see cref="ChangeHoldingAsync" />, holding the row of the authorization code with <paramref name="hash" />
-    ///     while no client is being blocked, nobody deactivated and no password reset.
+    ///     while no client is being blocked, nobody deactivated and nobody's other access ended.
     /// </summary>
     public static Task ChangeHoldingCodeAsync(this DbContext db, string hash, Func<Task> change) => db.ChangeHoldingAsync(
         $"SELECT pg_advisory_xact_lock_shared({CLIENT_BLOCK_LOCK_KEY}); SELECT 1 FROM agent_authorization_codes WHERE hash = {hash} FOR UPDATE", change);

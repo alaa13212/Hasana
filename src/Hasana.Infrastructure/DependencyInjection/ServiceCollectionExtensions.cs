@@ -174,6 +174,7 @@ public static class ServiceCollectionExtensions
         services.AddJob<ReleaseLogoFile, ReleaseLogoFileHandler>();
         services.AddScoped<ISignInService, SignInService>();
         services.AddScoped<IWorkingCalendarService, WorkingCalendarService>();
+        services.AddScoped<IPersonAccess, PersonAccess>();
         services.AddScoped<IPasswordLinkCompletion, PasswordLinkCompletion>();
         services.AddScoped<IInviteService, InviteService>();
         services.AddScoped<IPasswordResetService, PasswordResetService>();

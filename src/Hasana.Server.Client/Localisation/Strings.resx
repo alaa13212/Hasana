@@ -744,6 +744,12 @@
   <data name="RemoveAuthenticatorCode" xml:space="preserve">
     <value>Remove authenticator code</value>
   </data>
+  <data name="AddAuthenticatorCodeEffects" xml:space="preserve">
+    <value>When you add the authenticator code, your other browsers are signed out within 30 minutes. Your agents are disconnected and push messages stop in those browsers at once.</value>
+  </data>
+  <data name="RemoveAuthenticatorCodeEffects" xml:space="preserve">
+    <value>When you remove the authenticator code, your other browsers are signed out within 30 minutes. Your agents are disconnected and push messages stop in those browsers at once.</value>
+  </data>
   <data name="RefusalAuthenticatorCodeRequired" xml:space="preserve">
     <value>Enter the code your authenticator app shows.</value>
   </data>
@@ -10197,8 +10203,8 @@
   <data name="RefusalAgentListTooLong" xml:space="preserve">
     <value>An agent sent too many items in one call. It can send fewer at a time.</value>
   </data>
-  <data name="RefusalSessionEndedByPasswordReset" xml:space="preserve">
-    <value>Your password was reset after you signed in here. Sign in again.</value>
+  <data name="RefusalSessionEndedBySecurityChange" xml:space="preserve">
+    <value>Your password was reset, or your authenticator code added or removed, after you signed in here. Sign in again.</value>
   </data>
   <data name="RefusalProviderSignInNeeded" xml:space="preserve">
     <value>This workspace's teams and roles come from your organisation account, so sign in with it instead of a password.</value>

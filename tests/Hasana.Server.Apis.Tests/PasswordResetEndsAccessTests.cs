@@ -1,13 +1,9 @@
 using System.Net;
-using Hasana.Application.AuthenticatorCodes;
 using Hasana.Application.Invites;
 using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
-using Hasana.Domain.AuthenticatorCodes;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
-using Hasana.Domain.SignIn;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Microsoft.AspNetCore.Identity;
@@ -28,6 +24,7 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
     private readonly FakePushDevice _laptop = new();
     private readonly FakePushDevice _tablet = new();
     private TestWorkspace _workspace = null!;
+    private AccountBrowsers _browsers = null!;
     private TestWorkspace.Member _mona = null!;
 
     /// <summary>The workspace admin whose password is reset.</summary>
@@ -39,6 +36,7 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
     {
         _workspace = await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebOnHttps);
         _huda = await _workspace.AddAdminAsync("Huda Karim");
+        _browsers = new AccountBrowsers(_workspace, _huda);
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (await _workspace.CreateTeamAsync("Art"), TeamRole.Member));
     }
 
@@ -54,16 +52,16 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
     public async Task Every_other_session_ends_at_its_next_re_check_however_it_signed_in_and_the_one_of_the_reset_goes_on()
     {
         await SignInProviderTests.ConnectAsync(Server, _workspace.Admin.Browser);
-        CookieContainer[] others = [Server.CreateSessionBrowser(_huda.Id), await SignInAsync(), await SignInWithLinkAsync(), await SignInThroughProviderAsync()];
+        CookieContainer[] others = [Server.CreateSessionBrowser(_huda.Id), await _browsers.SignInAsync(), await _browsers.SignInWithLinkAsync(), await _browsers.SignInThroughProviderAsync()];
         CookieContainer here = new();
 
         await _workspace.ResetPasswordAsync(_huda, here);
 
         Server.Clock.Advance(RECHECK - SECOND);
-        Assert.All(await AreLiveAsync(others), Assert.True);
+        Assert.All(await _browsers.AreLiveAsync(others), Assert.True);
         Server.Clock.Advance(SECOND);
-        Assert.All(await AreLiveAsync(others), Assert.False);
-        Assert.All(await AreLiveAsync(here, _mona.Browser), Assert.True);
+        Assert.All(await _browsers.AreLiveAsync(others), Assert.False);
+        Assert.All(await _browsers.AreLiveAsync(here, _mona.Browser), Assert.True);
     }
 
     [Fact]
@@ -72,14 +70,14 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
         await SignInProviderTests.ConnectAsync(Server, _workspace.Admin.Browser);
         CookieContainer here = new();
         await _workspace.ResetPasswordAsync(_huda, here);
-        CookieContainer[] later = [here, await SignInAsync(), await SignInWithLinkAsync(), await SignInThroughProviderAsync()];
+        CookieContainer[] later = [here, await _browsers.SignInAsync(), await _browsers.SignInWithLinkAsync(), await _browsers.SignInThroughProviderAsync()];
 
         Server.Clock.Advance(RECHECK);
-        Assert.All(await AreLiveAsync(later), Assert.True);
+        Assert.All(await _browsers.AreLiveAsync(later), Assert.True);
         await _workspace.ResetPasswordAsync(_huda, new CookieContainer());
         Server.Clock.Advance(RECHECK);
 
-        Assert.All(await AreLiveAsync(later), Assert.False);
+        Assert.All(await _browsers.AreLiveAsync(later), Assert.False);
     }
 
     [Fact]
@@ -102,8 +100,8 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
         CookieContainer here = new();
         await _workspace.ResetPasswordAsync(_huda, here);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.SessionEndedByPasswordReset, () => PushOn(_huda.Browser).TurnOnAsync(_phone.Form, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.SessionEndedByPasswordReset, () => PushOn(_huda.Browser).RenewAsync(_phone.Form, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.SessionEndedBySecurityChange, () => PushOn(_huda.Browser).TurnOnAsync(_phone.Form, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.SessionEndedBySecurityChange, () => PushOn(_huda.Browser).RenewAsync(_phone.Form, Ct));
 
         await PushOn(here).TurnOnAsync(_phone.Form, Ct);
         Assert.Single((await PushOn(here).GetAsync(Ct)).Devices);
@@ -122,22 +120,22 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
         (Refusal? first, Refusal? second) = await Server.InTurnAsync($"SELECT 1 FROM people WHERE id = {_huda.Id} FOR NO KEY UPDATE", isResetFirst ? (reset, turnOn) : (turnOn, reset));
 
         Assert.Null(first);
-        Assert.Equal(isResetFirst ? Refusal.SessionEndedByPasswordReset : null, second);
+        Assert.Equal(isResetFirst ? Refusal.SessionEndedBySecurityChange : null, second);
         Assert.False(await db.PushDevices.AnyAsync(device => device.PersonId == _huda.Id, Ct));
     }
 
     [Fact]
     public async Task With_an_authenticator_code_a_reset_starts_no_session_and_revives_none_an_earlier_reset_ended()
     {
-        CookieContainer old = await SignInAsync();
+        CookieContainer old = await _browsers.SignInAsync();
         await GiveAuthenticatorCodeAsync();
         CookieContainer signedOut = new();
 
         await _workspace.ResetPasswordAsync(_huda, signedOut);
-        Assert.False(await IsLiveAsync(signedOut));
+        Assert.False(await _browsers.IsLiveAsync(signedOut));
         await _workspace.ResetPasswordAsync(_huda, old);
         Server.Clock.Advance(RECHECK);
-        Assert.False(await IsLiveAsync(old));
+        Assert.False(await _browsers.IsLiveAsync(old));
     }
 
     [Fact]
@@ -148,34 +146,34 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
         await _workspace.ResetPasswordAsync(_huda, _huda.Browser);
 
         Server.Clock.Advance(RECHECK);
-        Assert.True(await IsLiveAsync(_huda.Browser));
+        Assert.True(await _browsers.IsLiveAsync(_huda.Browser));
     }
 
     [Fact]
     public async Task A_session_from_before_the_reset_adds_no_authenticator_code_however_it_signed_in()
     {
         await SignInProviderTests.ConnectAsync(Server, _workspace.Admin.Browser);
-        CookieContainer[] old = [await SignInAsync(), await SignInWithLinkAsync(), await SignInThroughProviderAsync()];
+        CookieContainer[] old = [await _browsers.SignInAsync(), await _browsers.SignInWithLinkAsync(), await _browsers.SignInThroughProviderAsync()];
         await _workspace.ResetPasswordAsync(_huda, new CookieContainer());
 
         foreach (CookieContainer browser in old)
-            await TestWorkspace.AssertRefusedAsync(Refusal.SessionEndedByPasswordReset, () => AddAuthenticatorCodeAsync(browser));
+            await TestWorkspace.AssertRefusedAsync(Refusal.SessionEndedBySecurityChange, () => _browsers.AddCodeAsync(browser));
 
-        await SignInAsync();
+        await _browsers.SignInAsync();
     }
 
     [Fact]
     public async Task An_authenticator_code_that_waits_for_a_reset_is_not_added()
     {
-        CookieContainer old = await SignInWithLinkAsync();
+        CookieContainer old = await _browsers.SignInWithLinkAsync();
         RivalChange reset = new($"SELECT 1 FROM people WHERE id = {_huda.Id} FOR UPDATE",
             db => db.People.Where(person => person.Id == _huda.Id).ExecuteUpdateAsync(setters => setters.SetProperty(person => person.SessionVersion, 1), Ct));
         Refusal? outcome = null;
 
-        await reset.GoFirstAsync(Server, async () => outcome = await TestWorkspace.OutcomeAsync(() => AddAuthenticatorCodeAsync(old)));
+        await reset.GoFirstAsync(Server, async () => outcome = await TestWorkspace.OutcomeAsync(() => _browsers.AddCodeAsync(old)));
 
-        Assert.Equal(Refusal.SessionEndedByPasswordReset, outcome);
-        await SignInAsync();
+        Assert.Equal(Refusal.SessionEndedBySecurityChange, outcome);
+        await _browsers.SignInAsync();
     }
 
     [Fact]
@@ -187,11 +185,11 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
         await SetHashAsync(read, old);
         RivalChange reset = new($"SELECT 1 FROM people WHERE id = {_huda.Id} FOR UPDATE", db => SetHashAsync(db, "the hash of the reset"));
 
-        await reset.GoFirstAsync(Server, SignInAsync);
+        await reset.GoFirstAsync(Server, _browsers.SignInAsync);
 
         Assert.Equal("the hash of the reset", await ReadHashAsync(read));
         await SetHashAsync(read, old);
-        await SignInAsync();
+        await _browsers.SignInAsync();
         Assert.NotEqual(old, await ReadHashAsync(read));
     }
 
@@ -207,22 +205,13 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
         await Server.Api<IInviteService>(invited).AcceptAsync(InviteTests.Accept(sent.Token), Ct);
 
         Server.Clock.Advance(RECHECK);
-        Assert.All(await AreLiveAsync(sara, invited), Assert.True);
+        Assert.All(await _browsers.AreLiveAsync(sara, invited), Assert.True);
     }
 
     private Task SetHashAsync(HasanaDbContext db, string hash) =>
         db.People.Where(person => person.Id == _huda.Id).ExecuteUpdateAsync(setters => setters.SetProperty(person => person.PasswordHash, hash), Ct);
 
     private Task<string?> ReadHashAsync(HasanaDbContext db) => db.People.Where(person => person.Id == _huda.Id).Select(person => person.PasswordHash).SingleAsync(Ct);
-
-    /// <summary>The session of <paramref name="browser" /> adds an authenticator code whose app shows the right code, with the current password.</summary>
-    private async Task AddAuthenticatorCodeAsync(CookieContainer browser)
-    {
-        IAuthenticatorCodeService codes = Server.Api<IAuthenticatorCodeService>(browser);
-        string secret = (await codes.StartSetupAsync(Ct)).Secret;
-        string code = new AuthenticatorSecret(secret).CodeAt(AuthenticatorSecret.StepAt(Server.Clock.GetUtcNow()));
-        await codes.AddAsync(new AddAuthenticatorCodeForm { Secret = secret, Password = SetupTests.PASSWORD, Code = code }, Ct);
-    }
 
     private IPushDeviceService PushOn(CookieContainer browser) => Server.Api<IPushDeviceService>(browser);
 
@@ -231,34 +220,4 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
         await using HasanaDbContext db = _workspace.OpenDatabase();
         await db.People.Where(person => person.Id == _huda.Id).ExecuteUpdateAsync(setters => setters.SetProperty(person => person.EncryptedAuthenticatorSecret, "v1:AAAA"), Ct);
     }
-
-    private async Task<CookieContainer> SignInAsync()
-    {
-        CookieContainer browser = new();
-        await Server.Api<ISignInService>(browser).SignInAsync(new PasswordSignIn { Email = _huda.Email, Password = SetupTests.PASSWORD }, Ct);
-        return browser;
-    }
-
-    /// <summary>A browser signed in with an admin sign-in link printed for Huda.</summary>
-    private async Task<CookieContainer> SignInWithLinkAsync()
-    {
-        SecretToken token = SecretToken.Create();
-        await using HasanaDbContext db = _workspace.OpenDatabase();
-        db.AdminSignInLinks.Add(new AdminSignInLink { PersonId = _huda.Id, TokenHash = TokenHashes.Of(token.Value), ExpiresAt = Server.Clock.GetUtcNow() + RECHECK });
-        await db.SaveChangesAsync(Ct);
-        CookieContainer browser = new();
-        await Server.Api<ISignInService>(browser).SignInWithAdminSignInLinkAsync(new OpenedAdminSignInLink { Token = token.Value }, Ct);
-        return browser;
-    }
-
-    private async Task<CookieContainer> SignInThroughProviderAsync()
-    {
-        CookieContainer browser = new();
-        Assert.Equal(_huda.Id, (await Server.SignInThroughProviderAsync(browser, new ProviderAccount("huda-at-provider", _huda.Email)))?.Id);
-        return browser;
-    }
-
-    private async Task<bool> IsLiveAsync(CookieContainer browser) => (await Server.Api<ISignInService>(browser).GetStateAsync(Ct)).Person is not null;
-
-    private async Task<bool[]> AreLiveAsync(params CookieContainer[] browsers) => await Task.WhenAll(browsers.Select(IsLiveAsync));
 }
