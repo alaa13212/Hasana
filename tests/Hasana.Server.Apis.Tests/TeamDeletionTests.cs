@@ -13,6 +13,7 @@ using Hasana.Application.TeamSources;
 using Hasana.Application.Views;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Rules;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
@@ -210,7 +211,15 @@ public sealed class TeamDeletionTests(PostgresContainer postgres) : TeamRemovalT
     public async Task Its_Intake_Rules_Named_views_policies_group_mappings_and_places_in_the_import_go_with_it()
     {
         FilmTeam film = await AddFilmAsync();
-        await Rules.MakeAsync(film.Huda, new RuleForm { TeamId = film.Id, Name = "Sort", Trigger = RuleCast.Lands(), Actions = [RuleCast.ForwardTo(Cast.ArtId)] });
+        long rule = await Rules.MakeAsync(film.Huda, new RuleForm { Holder = RuleHolder.OfIntake(film.Id), Name = "Sort", Trigger = RuleCast.Lands(), Actions = [RuleCast.ForwardTo(Cast.ArtId)] });
+        long passed = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Cut the trailer");
+        await using (HasanaDbContext before = Workspace.OpenDatabase())
+        {
+            before.Add(new RuleIntakeCause { TaskId = passed, TeamId = film.Id, RuleId = rule });
+            before.Add(new RuleFieldNaming { RuleId = rule, Name = "size", Kind = CustomFieldKind.Dropdown });
+            await before.SaveChangesAsync(Ct);
+        }
+
         await film.Huda.Teams.ChangePoliciesAsync(new TeamPoliciesForm { TeamId = film.Id, IsLeadOnly = true }, Ct);
         await Api<ITeamSourceService>(Workspace.Admin).MapGroupAsync(new GroupMappingForm { Group = "film-crew", TeamId = film.Id, Role = TeamRole.Member }, Ct);
 
@@ -221,6 +230,8 @@ public sealed class TeamDeletionTests(PostgresContainer postgres) : TeamRemovalT
 
         await using HasanaDbContext db = Workspace.OpenDatabase();
         Assert.False(await db.Rules.AnyAsync(Ct));
+        Assert.False(await db.RuleIntakeCauses.AnyAsync(Ct));
+        Assert.False(await db.RuleFieldNamings.AnyAsync(Ct));
         Assert.False(await db.TeamPolicyChanges.AnyAsync(Ct));
         Assert.False(await db.SavedViews.AnyAsync(Ct));
         Assert.Empty((await Api<ITeamSourceService>(Workspace.Admin).GetAsync(Ct)).Mappings);

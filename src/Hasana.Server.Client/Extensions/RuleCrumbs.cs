@@ -12,7 +12,7 @@ namespace Hasana.Server.Client.Extensions;
 public static class RuleCrumbs
 {
     /// <summary>The way to the project of <paramref name="rules" />, or to the Intake they belong to by its team.</summary>
-    public static IReadOnlyList<Crumb> HolderCrumbs(this IStringLocalizer<Strings> localizer, ProjectRules rules) => rules.TeamId is { } teamId
-        ? [new Crumb(TeamPage.RouteOf(teamId), rules.ProjectName, IsTyped: true), new Crumb(IntakeLink.PathOf(teamId), localizer["Intake"], IsTyped: false)]
-        : [new Crumb(ProjectsPage.ROUTE, localizer["Projects"], IsTyped: false), new Crumb(ProjectLink.PathOf(rules.ProjectId), rules.ProjectName, IsTyped: true)];
+    public static IReadOnlyList<Crumb> HolderCrumbs(this IStringLocalizer<Strings> localizer, ProjectRules rules) => rules.Holder.TeamId is { } teamId
+        ? [new Crumb(TeamPage.RouteOf(teamId), rules.HolderName, IsTyped: true), new Crumb(IntakeLink.PathOf(teamId), localizer["Intake"], IsTyped: false)]
+        : [new Crumb(ProjectsPage.ROUTE, localizer["Projects"], IsTyped: false), new Crumb(ProjectLink.PathOf(rules.Holder.ProjectId!.Value), rules.HolderName, IsTyped: true)];
 }

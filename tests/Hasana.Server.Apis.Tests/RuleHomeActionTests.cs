@@ -3,6 +3,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
 using Hasana.Application.Sections;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
@@ -84,7 +85,7 @@ public sealed class RuleHomeActionTests(PostgresContainer postgres) : RuleAction
         TaskDetail left = await Cast.Mona.Tasks.GetTaskAsync(task, Ct);
         Assert.Equal((1, 0), (left.Homes.Count, left.RelatedTasks?.Items.Count ?? 0));
 
-        RuleForm form = RuleForm.From(Assert.Single((await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct)).Rules), Cast.ProjectId);
+        RuleForm form = RuleForm.From(Assert.Single((await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct)).Rules), RuleHolder.OfProject(Cast.ProjectId));
         form.Actions = [RuleCast.AddTo(archive)];
         await Rules.MakeAsync(Cast.Mona, form);
         await AddAsync("Ink");

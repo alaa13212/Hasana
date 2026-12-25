@@ -29,7 +29,7 @@ public sealed class IntakeRuleTests(PostgresContainer postgres) : RuleTestsBase(
         foreach (TestWorkspace.Member reader in new[] { Cast.Mona, Cast.Omar })
         {
             ProjectRules read = await Rules.Of(reader).GetIntakeRulesAsync(Cast.ArtId, Ct);
-            Assert.Equal((Cast.ArtId, "Art", false), (read.TeamId, read.ProjectName, read.CanChange));
+            Assert.Equal((Cast.ArtId, "Art", false), (read.Holder.TeamId, read.HolderName, read.CanChange));
             Assert.Equal((rule, "Triage", true), (Assert.Single(read.Rules).Id, read.Rules[0].Name, read.Rules[0].IsOn));
             await RefusedAsync(Refusal.RuleChangeNotAllowed, () => Rules.MakeAsync(reader, Rules.InIntake(("Mine", RuleCast.Lands()), RuleCast.AssignTo(Cast.Mona))));
             await RefusedAsync(Refusal.RuleChangeNotAllowed, () => Rules.Of(reader).SetOnAsync(new RuleSwitchForm { RuleId = rule, IsOn = false }, Ct));
@@ -38,7 +38,7 @@ public sealed class IntakeRuleTests(PostgresContainer postgres) : RuleTestsBase(
         }
 
         await RefusedAsync(Refusal.UnknownTeam, () => Rules.Of(Cast.Dina).GetIntakeRulesAsync(TestWorkspace.UNKNOWN_ID, Ct));
-        await RefusedAsync(Refusal.RuleChangeNotAllowed, () => Rules.MakeAsync(Cast.Dina, new RuleForm { TeamId = Cast.StudioId, Name = "Above", Trigger = RuleCast.Lands(), Actions = [RuleCast.AssignTo(Cast.Lina)] }));
+        await RefusedAsync(Refusal.RuleChangeNotAllowed, () => Rules.MakeAsync(Cast.Dina, new RuleForm { Holder = RuleHolder.OfIntake(Cast.StudioId), Name = "Above", Trigger = RuleCast.Lands(), Actions = [RuleCast.AssignTo(Cast.Lina)] }));
     }
 
     [Fact]
@@ -131,6 +131,38 @@ public sealed class IntakeRuleTests(PostgresContainer postgres) : RuleTestsBase(
         ProjectRules rules = await Rules.Of(Cast.Dina).GetIntakeRulesAsync(Cast.ArtId, Ct);
         await Rules.Of(Cast.Dina).MoveRuleAsync(new MoveRuleForm { RuleId = rules.Rules[2].Id, Places = -2 }, Ct);
         Assert.Equal(["Rule 2", "Rule 0", "Rule 1"], (await Rules.Of(Cast.Dina).GetIntakeRulesAsync(Cast.ArtId, Ct)).Rules.Take(3).Select(rule => rule.Name));
+    }
+
+    [Fact]
+    public async Task Two_rules_made_at_once_take_the_last_place_of_an_Intake_with_room_for_one()
+    {
+        for (int made = 0; made < 49; made++)
+            await Rules.MakeInIntakeAsync(($"Rule {made}", RuleCast.Lands()), RuleCast.AssignTo(Cast.Mona));
+
+        (Refusal? First, Refusal? Second) refused = await Cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM teams WHERE id = {Cast.ArtId} FOR UPDATE", (
+            () => Rules.MakeAsync(Cast.Dina, Rules.InIntake(("One", RuleCast.Lands()), RuleCast.AssignTo(Cast.Mona))),
+            () => Rules.MakeAsync(Cast.Sami, Rules.InIntake(("Other", RuleCast.Lands()), RuleCast.AssignTo(Cast.Mona)))));
+
+        Assert.Equal((null, Refusal.TooManyRules), refused);
+        IReadOnlyList<RuleView> rules = (await Rules.Of(Cast.Dina).GetIntakeRulesAsync(Cast.ArtId, Ct)).Rules;
+        Assert.Equal((50, "One"), (rules.Count, rules[^1].Name));
+    }
+
+    [Fact]
+    public async Task Of_two_changes_of_one_version_made_at_once_the_later_is_refused()
+    {
+        await Rules.MakeInIntakeAsync(("Triage", RuleCast.Lands()), RuleCast.AssignTo(Cast.Mona));
+        RuleView read = Assert.Single((await Rules.Of(Cast.Dina).GetIntakeRulesAsync(Cast.ArtId, Ct)).Rules);
+        RuleForm mine = RuleForm.From(read, RuleHolder.OfIntake(Cast.ArtId));
+        RuleForm theirs = RuleForm.From(read, RuleHolder.OfIntake(Cast.ArtId));
+        (mine.Name, theirs.Name) = ("Mine", "Theirs");
+
+        (Refusal? First, Refusal? Second) refused = await Cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM teams WHERE id = {Cast.ArtId} FOR UPDATE", (
+            () => Rules.MakeAsync(Cast.Dina, mine),
+            () => Rules.MakeAsync(Cast.Sami, theirs)));
+
+        Assert.Equal((null, Refusal.RuleSavedMeanwhile), refused);
+        Assert.Equal("Mine", Assert.Single((await Rules.Of(Cast.Dina).GetIntakeRulesAsync(Cast.ArtId, Ct)).Rules).Name);
     }
 
     private static Task RefusedAsync(Refusal expected, Func<Task> call) => TestWorkspace.AssertRefusedAsync(expected, call);

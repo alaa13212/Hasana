@@ -152,7 +152,7 @@ public sealed class TeamRetirementTests(PostgresContainer postgres) : TeamRemova
     {
         FilmTeam film = await AddFilmAsync();
         long project = await film.Huda.CreateProjectAsync("Trailer", film.Id);
-        long rule = await Rules.MakeAsync(film.Huda, new RuleForm { ProjectId = project, Name = "To Rana", Trigger = RuleCast.Added, Actions = [RuleCast.AssignTo(film.Rana)] });
+        long rule = await Rules.MakeAsync(film.Huda, new RuleForm { Holder = RuleHolder.OfProject(project), Name = "To Rana", Trigger = RuleCast.Added, Actions = [RuleCast.AssignTo(film.Rana)] });
         await CompleteAsync(film.Huda, (project, true));
         await Removals.RetireAsync(film.Id, Ct);
 

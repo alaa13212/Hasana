@@ -74,14 +74,14 @@ internal sealed class RuleService(
 
                 List<RuleEffect> changed = effects.Except(view.Actions).ToList();
                 RequireNoRolesBut(view.Actions, changed);
-                await RequireSectionsAsync(form.ProjectId, changed, cancellationToken);
+                await RequireSectionsAsync(form.Holder, changed, cancellationToken);
                 await parts.RequireKnownAsync(form.Holder, changed, cancellationToken);
                 if (!RuleFilter.IsSame(form.Conditions, view.Conditions))
                     await conditions.RequireKnownAsync(WantedBy(form), cancellationToken);
 
                 Write(form, saved);
                 await parts.SeatAsync(saved, form.ChosenPersonIds(), cancellationToken);
-                saved.KeepNamed(RuleUses.ThingsOf(saved, cancellationToken));
+                KeepNamed(saved, cancellationToken);
                 await RecoverAsync(saved, cancellationToken);
                 await access.RecordAsync(new RuleNews(saved, ProjectActivityKind.RuleChanged) { NameBefore = view.Name }, cancellationToken);
                 return;
@@ -93,14 +93,14 @@ internal sealed class RuleService(
             await conditions.FollowAsync(form.Conditions, form.Holder, cancellationToken);
             await RequireKnownAsync(form.Holder, trigger, cancellationToken);
             RequireNoRolesBut([], effects);
-            await RequireSectionsAsync(form.ProjectId, effects, cancellationToken);
+            await RequireSectionsAsync(form.Holder, effects, cancellationToken);
             await parts.RequireKnownAsync(form.Holder, effects, cancellationToken);
             await conditions.RequireKnownAsync(WantedBy(form), cancellationToken);
             saved = new Rule { Holder = form.Holder, Position = rules.Count + 1 };
             saved.SwitchOn(clock.GetUtcNow());
             Write(form, saved);
             await parts.SeatAsync(saved, [], cancellationToken);
-            saved.KeepNamed(RuleUses.ThingsOf(saved, cancellationToken));
+            KeepNamed(saved, cancellationToken);
             db.Rules.Add(saved);
             await access.RecordAsync(new RuleNews(saved, ProjectActivityKind.RuleMade), cancellationToken);
         }, cancellationToken);
@@ -182,6 +182,13 @@ internal sealed class RuleService(
             throw new RefusedException(Refusal.UnknownTemplateRole);
     }
 
+    /// <summary>Keeps what <paramref name="rule" />, as it is written now, names.</summary>
+    private static void KeepNamed(Rule rule, CancellationToken cancellationToken)
+    {
+        rule.KeepNamed(RuleUses.ThingsOf(rule, cancellationToken));
+        rule.KeepFieldsNamed(RuleUses.FieldNamesOf(rule));
+    }
+
     private static ConditionsWanted WantedBy(RuleForm form) => new(form.Holder, form.Conditions, form.CanRunOnSubtasks);
 
     private async Task<ProjectRules> ReadRulesAsync(RuleHolder holder, CancellationToken cancellationToken)
@@ -260,7 +267,7 @@ internal sealed class RuleService(
         new RuleHold(holder).ChangeAsync(changes, async () =>
         {
             await access.RequireChangeAsync(holder, cancellationToken);
-            await change(await InOrder(holder).Include(rule => rule.Namings).AsSplitQuery().ToListAsync(cancellationToken));
+            await change(await InOrder(holder).Include(rule => rule.Namings).Include(rule => rule.FieldNamings).AsSplitQuery().ToListAsync(cancellationToken));
         }, cancellationToken);
 
     /// <summary>As <see cref="ChangeRulesAsync" />, for the Rule with <paramref name="ruleId" /> among them; refuses with <see cref="Refusal.UnknownRule" />.</summary>
@@ -329,11 +336,11 @@ internal sealed class RuleService(
             throw new RefusedException(fault);
     }
 
-    /// <summary>Refuses with <see cref="Refusal.UnknownSection" /> unless every section <paramref name="effects" /> move to is one of the project with <paramref name="projectId" />.</summary>
-    private async Task RequireSectionsAsync(long projectId, IEnumerable<RuleEffect> effects, CancellationToken cancellationToken)
+    /// <summary>Refuses with <see cref="Refusal.UnknownSection" /> unless every section <paramref name="effects" /> move to is one of <paramref name="holder" />.</summary>
+    private async Task RequireSectionsAsync(RuleHolder holder, IEnumerable<RuleEffect> effects, CancellationToken cancellationToken)
     {
         long[] named = effects.Where(action => action.Kind == RuleActionKind.MoveToSection).Select(action => action.SectionId).OfType<long>().Distinct().ToArray();
-        if (await db.Sections.CountAsync(section => section.ProjectId == projectId && named.Contains(section.Id), cancellationToken) != named.Length)
+        if (await db.Sections.CountAsync(section => section.ProjectId == holder.ProjectId && named.Contains(section.Id), cancellationToken) != named.Length)
             throw new RefusedException(Refusal.UnknownSection);
     }
 

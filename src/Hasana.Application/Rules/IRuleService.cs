@@ -24,7 +24,7 @@ public interface IRuleService
     Task<RuleChoices> GetRuleChoicesAsync(long projectId, long? ruleId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes a Rule, last in its project's order and switched on, or changes one. Refuses with <see cref="Refusal.IncompleteRule" /> one that
+    ///     Makes a Rule, last in the order of its project or Intake and switched on, or changes one. Refuses with <see cref="Refusal.IncompleteRule" /> one that
     ///     misses its trigger, an action or what either names, or has a condition with something left to choose, with <see cref="Refusal.InvalidFilter" /> conditions that ask for the
     ///     reader or name what the caller may not read, and with <see cref="Refusal.RuleSavedMeanwhile" /> a change of another version than the form's.
     /// </summary>
@@ -42,7 +42,7 @@ public interface IRuleService
     /// <summary>Switches a Rule on or off.</summary>
     Task SetOnAsync(RuleSwitchForm form, CancellationToken cancellationToken);
 
-    /// <summary>Moves a Rule among its project's Rules.</summary>
+    /// <summary>Moves a Rule among those of its project or Intake.</summary>
     Task MoveRuleAsync(MoveRuleForm form, CancellationToken cancellationToken);
 
     /// <summary>Deletes a Rule for good.</summary>

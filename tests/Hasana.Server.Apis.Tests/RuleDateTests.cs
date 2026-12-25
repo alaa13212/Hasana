@@ -127,7 +127,7 @@ public sealed class RuleDateTests(PostgresContainer postgres) : RuleStartTestsBa
     {
         long other = await Cast.Mona.CreateProjectAsync("Ideas", Cast.ArtId);
         await MakeAsync("Remind", ON_DUE_DATE);
-        await Rules.MakeAsync(Cast.Mona, new RuleForm { ProjectId = other, Name = "Elsewhere", Trigger = ON_DUE_DATE, Actions = [RuleCast.Set(WorkStatus.InProgress)] });
+        await Rules.MakeAsync(Cast.Mona, new RuleForm { Holder = RuleHolder.OfProject(other), Name = "Elsewhere", Trigger = ON_DUE_DATE, Actions = [RuleCast.Set(WorkStatus.InProgress)] });
         long task = await Cast.Mona.QuickAddOwnAsync(other, "Shared");
         await DueAsync(10, task);
         Assert.Empty(await CheckAsync());
@@ -232,7 +232,7 @@ public sealed class RuleDateTests(PostgresContainer postgres) : RuleStartTestsBa
 
         await Rules.MakeAsync(Cast.Mona, new RuleForm
         {
-            ProjectId = Cast.ProjectId,
+            Holder = RuleHolder.OfProject(Cast.ProjectId),
             RuleId = rule,
             Version = 1,
             Name = "Chase",
@@ -312,7 +312,7 @@ public sealed class RuleDateTests(PostgresContainer postgres) : RuleStartTestsBa
         Assert.Empty(await CheckAsync(10));
 
         Cast.MoveTo(Day(11));
-        RuleForm form = RuleForm.From((await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct)).Rules.Single(rule => rule.Id == deep), Cast.ProjectId);
+        RuleForm form = RuleForm.From((await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct)).Rules.Single(rule => rule.Id == deep), RuleHolder.OfProject(Cast.ProjectId));
         form.CanRunOnSubtasks = true;
         await Rules.Of(Cast.Mona).SaveRuleAsync(form, Ct);
         Assert.Empty(await CheckAsync(11));
@@ -335,7 +335,7 @@ public sealed class RuleDateTests(PostgresContainer postgres) : RuleStartTestsBa
                 await Rules.Of(Cast.Mona).SetOnAsync(new RuleSwitchForm { RuleId = (await FindRuleAsync()).Id }, Ct);
                 break;
             case Meanwhile.RuleChanged:
-                RuleForm form = RuleForm.From(await FindRuleAsync(), Cast.ProjectId);
+                RuleForm form = RuleForm.From(await FindRuleAsync(), RuleHolder.OfProject(Cast.ProjectId));
                 form.Trigger = RuleCast.Comes(RuleDate.Due, new RuleDay(3, RuleDayUnit.Days));
                 await Rules.MakeAsync(Cast.Mona, form);
                 break;

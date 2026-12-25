@@ -30,7 +30,7 @@ public sealed class RuleScreenTests : LocalisedContextBase
     private static readonly RuleView STARTING = new(STARTS, "Start", IsOn: false, new RuleTrigger(RuleTriggerKind.AddedToProject, RuleTriggerChoice.Any, null, null),
         [new RuleEffect(RuleActionKind.MoveToSection, 99, null)]);
 
-    private static readonly ProjectRules RULES = new(DefaultServerAnswers.LAUNCH, "Launch", CanChange: true, IsPaused: false, RuleChoices.NONE with { Sections = SECTIONS }, [CLOSING, STARTING]);
+    private static readonly ProjectRules RULES = new(RuleHolder.OfProject(DefaultServerAnswers.LAUNCH), "Launch", CanChange: true, IsPaused: false, RuleChoices.NONE with { Sections = SECTIONS }, [CLOSING, STARTING]);
 
     private readonly StubBrowserElements _elements = new();
     private readonly StubBrowserDragging _dragging = new();
@@ -185,7 +185,7 @@ public sealed class RuleScreenTests : LocalisedContextBase
         page.Find("#rule-builder").Submit();
 
         RuleForm sent = Assert.Single(Saved());
-        Assert.Equal((DefaultServerAnswers.LAUNCH, null, "Approved is done"), (sent.ProjectId, sent.RuleId, sent.Name));
+        Assert.Equal((DefaultServerAnswers.LAUNCH, null, "Approved is done"), (sent.Holder.ProjectId, sent.RuleId, sent.Name));
         Assert.Equal(new RuleTrigger(RuleTriggerKind.StatusSet, RuleTriggerChoice.Chosen, null, WorkStatus.Approved), sent.Trigger.ToTrigger());
         Assert.Equal((RuleActionKind.MoveToSection, DONE), (sent.Actions[0].Kind, sent.Actions[0].SectionId));
         page.WaitForAssertion(() => Assert.EndsWith("/projects/1/rules", Navigation.Uri));

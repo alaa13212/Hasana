@@ -85,7 +85,7 @@ public sealed class RuleDateActionTests(PostgresContainer postgres) : RuleAction
         long secret = await Cast.Mona.CreateProjectAsync("Secret launch", (Cast.ArtId, ItemVisibility.Private));
         await Rules.MakeAsync(Cast.Mona, new RuleForm
         {
-            ProjectId = secret,
+            Holder = RuleHolder.OfProject(secret),
             Name = "Extend",
             Trigger = RuleCast.Gets(WorkStatus.InProgress),
             Actions = [RuleCast.SetDate(RuleDate.Due, (new RuleDay(2, RuleDayUnit.Days), RuleDate.Due))],
@@ -175,7 +175,7 @@ public sealed class RuleDateActionTests(PostgresContainer postgres) : RuleAction
         RuleNewTaskForm copy = new() { Name = "Copy", TeamId = date == RuleDate.Requested ? Cast.StudioId : null, Due = new RuleDay(dueAfter, RuleDayUnit.Days) };
         await Rules.MakeAsync(Cast.Mona, new RuleForm
         {
-            ProjectId = Cast.ProjectId,
+            Holder = RuleHolder.OfProject(Cast.ProjectId),
             Name = "Copy",
             Trigger = RuleCast.Comes(date, RuleDay.ON_THE_DATE),
             CanRunOnSubtasks = isSubtask,
@@ -262,7 +262,7 @@ public sealed class RuleDateActionTests(PostgresContainer postgres) : RuleAction
     {
         await Rules.MakeAsync(Cast.Mona, new RuleForm
         {
-            ProjectId = Cast.ProjectId,
+            Holder = RuleHolder.OfProject(Cast.ProjectId),
             Name = "Plan",
             Trigger = RuleCast.Added,
             CanBeSetOffByRules = true,
@@ -305,7 +305,7 @@ public sealed class RuleDateActionTests(PostgresContainer postgres) : RuleAction
         long rule = await Rules.MakeAsync(("Extend", RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE)),
             RuleCast.SetDate(RuleDate.Due, (new RuleDay(3, RuleDayUnit.Days), RuleDate.Due)), RuleCast.MoveTo(section), RuleCast.Say("Extended"));
 
-        await using (await FailingMoves.StartAsync(Cast))
+        await using (await FailingWrites.OfMovesAsync(Cast))
         {
             await Cast.Workspace.Server.RunCheckAsync<RuleDateWorker>();
             await Rules.RunUntilFailedAsync(1);
@@ -371,7 +371,7 @@ public sealed class RuleDateActionTests(PostgresContainer postgres) : RuleAction
         RuleNewTaskForm copy = new() { Name = "Copy", TeamId = dates.Given == RuleDate.Requested ? Cast.StudioId : null, Due = RuleDay.ON_THE_DATE };
         return Rules.MakeAsync(Cast.Mona, new RuleForm
         {
-            ProjectId = Cast.ProjectId,
+            Holder = RuleHolder.OfProject(Cast.ProjectId),
             Name = "Copy",
             Trigger = RuleCast.Comes(dates.Awaited, RuleDay.ON_THE_DATE),
             CanRunOnSubtasks = isSubtask,

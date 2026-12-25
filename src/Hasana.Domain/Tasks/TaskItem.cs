@@ -439,6 +439,13 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         LeaveIntake();
     }
 
+    /// <summary>Leaves the question of <paramref name="asker" /> unanswered, unless the task has no Requester or is theirs.</summary>
+    public void KeepQuestion(QuestionAsker asker)
+    {
+        if (RequesterId is not null && RequesterId != AssigneeId)
+            QuestionAsker = asker;
+    }
+
     /// <summary>Takes the task from whoever has it to the Intake of the team with <paramref name="teamId" />; answers the Start date it dropped.</summary>
     public DateMove SendToIntake(long teamId, DateTimeOffset now)
     {

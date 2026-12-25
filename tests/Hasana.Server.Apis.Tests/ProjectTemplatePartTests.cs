@@ -298,5 +298,5 @@ public sealed class ProjectTemplatePartTests(PostgresContainer postgres) : Proje
     private Task<int> SaveFormAsync(TemplateFormDetail form) => Parts(Cast.Mona).SaveFormAsync(new TemplateFormContentForm { Content = form.Content, Version = form.Version }, Ct);
 
     private async Task<RuleForm> RuleFormAsync(long partId) =>
-        RuleForm.From((await Parts(Cast.Mona).GetRulesAsync(Template.Id, Ct)).Rules.Single(rule => rule.Id == partId), 0);
+        RuleForm.From((await Parts(Cast.Mona).GetRulesAsync(Template.Id, Ct)).Rules.Single(rule => rule.Id == partId), RuleHolder.OfProject(0));
 }

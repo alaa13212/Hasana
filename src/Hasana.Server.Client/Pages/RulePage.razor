@@ -269,7 +269,7 @@ else if (Saved is { } rule)
         }
         </text>;
 
-    private IReadOnlyList<Crumb> Crumbs(ProjectRules rules) => Home.IsTemplate ? [new(Home.ListPath, rules.ProjectName, IsTyped: true)] :
+    private IReadOnlyList<Crumb> Crumbs(ProjectRules rules) => Home.IsTemplate ? [new(Home.ListPath, rules.HolderName, IsTyped: true)] :
         [.. Localizer.HolderCrumbs(rules), new Crumb(Home.ListPath, Localizer["Rules"], IsTyped: false)];
 
     /// <summary>Shows the Rule as <paramref name="saved" /> says, or for null a new one, leaving what the person has changed.</summary>
@@ -283,7 +283,7 @@ else if (Saved is { } rule)
             return;
         }
 
-        _content = saved is null ? NewRule() : TeamId is { } teamId ? RuleForm.FromIntake(saved, teamId) : RuleForm.From(saved, ProjectId);
+        _content = saved is null ? NewRule() : RuleForm.From(saved, Home.Holder);
         _selected = null;
     }
 
@@ -293,7 +293,7 @@ else if (Saved is { } rule)
         RuleHolder holder = Home.Holder;
         RuleForm rule = Enum.TryParse(Example, out RuleExample example) && RuleExampleForms.OfferedTo(holder).Contains(example)
             ? RuleExampleForms.Of(example, new RulePlace(holder, _rules!.Choices.Sections) { Question = Localizer["RuleExampleQuestion"] })
-            : TeamId is { } teamId ? RuleForm.ForNewInIntake(teamId) : RuleForm.ForNew(ProjectId);
+            : RuleForm.ForNew(holder);
         rule.Name = Localizer.NameFor(rule, _rules!.Choices);
         return rule;
     }

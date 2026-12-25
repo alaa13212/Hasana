@@ -9337,7 +9337,7 @@
     <value>This rule does not exist.</value>
   </data>
   <data name="RefusalRuleChangeNotAllowed" xml:space="preserve">
-    <value>Only those who work on the owning team’s projects change a project’s rules, and only the team’s lead and Dispatchers those of its Intake. An agent cannot.</value>
+    <value>Only those who work on the owning team’s projects change a project’s rules, and only the lead or Dispatchers of the team, or of a team above it, change those of its Intake. An agent cannot.</value>
   </data>
   <data name="RefusalMissingRuleName" xml:space="preserve">
     <value>Enter the rule's name.</value>

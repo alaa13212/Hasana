@@ -6448,6 +6448,30 @@ partial class IntakeRules
                 b.ToTable("rule_date_runs");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleFieldNaming", b =>
+            {
+                b.Property<long>("RuleId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("rule_id");
+
+                b.Property<string>("Name")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer")
+                    .HasColumnName("kind");
+
+                b.HasKey("RuleId", "Name", "Kind")
+                    .HasName("pk_rule_field_namings");
+
+                b.HasIndex("Name")
+                    .HasDatabaseName("ix_rule_field_namings_name");
+
+                b.ToTable("rule_field_namings");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Rules.RuleGoneName", b =>
             {
                 b.Property<string>("Thing")
@@ -6508,6 +6532,32 @@ partial class IntakeRules
                     .HasDatabaseName("ix_rule_gone_projects_team_id");
 
                 b.ToTable("rule_gone_projects");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleIntakeCause", b =>
+            {
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<long>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.Property<long>("RuleId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("rule_id");
+
+                b.HasKey("TaskId", "TeamId", "RuleId")
+                    .HasName("pk_rule_intake_causes");
+
+                b.HasIndex("RuleId")
+                    .HasDatabaseName("ix_rule_intake_causes_rule_id");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_rule_intake_causes_team_id");
+
+                b.ToTable("rule_intake_causes");
             });
 
         modelBuilder.Entity("Hasana.Domain.Rules.RuleNaming", b =>
@@ -11671,6 +11721,18 @@ partial class IntakeRules
                     .HasConstraintName("fk_rule_date_runs_tasks_task_id");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleFieldNaming", b =>
+            {
+                b.HasOne("Hasana.Domain.Rules.Rule", "Rule")
+                    .WithMany("FieldNamings")
+                    .HasForeignKey("RuleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_rule_field_namings_rules_rule_id");
+
+                b.Navigation("Rule");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Rules.RuleGoneProject", b =>
             {
                 b.HasOne("Hasana.Domain.Teams.Team", "Team")
@@ -11681,6 +11743,30 @@ partial class IntakeRules
                     .HasConstraintName("fk_rule_gone_projects_teams_team_id");
 
                 b.Navigation("Team");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleIntakeCause", b =>
+            {
+                b.HasOne("Hasana.Domain.Rules.Rule", null)
+                    .WithMany()
+                    .HasForeignKey("RuleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_rule_intake_causes_rules_rule_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", null)
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_rule_intake_causes_tasks_task_id");
+
+                b.HasOne("Hasana.Domain.Teams.Team", null)
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_rule_intake_causes_teams_team_id");
             });
 
         modelBuilder.Entity("Hasana.Domain.Rules.RuleNaming", b =>
@@ -13024,6 +13110,8 @@ partial class IntakeRules
         modelBuilder.Entity("Hasana.Domain.Rules.Rule", b =>
             {
                 b.Navigation("Actions");
+
+                b.Navigation("FieldNamings");
 
                 b.Navigation("Namings");
 

@@ -66,9 +66,15 @@ internal sealed class RunRulesHandler(
         }
     }
 
-    /// <summary>What set off the Rule whose turn it is, with the Rules that led to the date it started for.</summary>
+    /// <summary>What set off the Rule whose turn it is, with the Rules that led to the date it started for, or to the Intake where the task's Triage target passed.</summary>
     private async Task<RuleCause> ReadCauseAsync(RuleTurn turn, CancellationToken cancellationToken)
     {
+        if (turn.Rule is { TriggerKind: RuleTriggerKind.TriageTargetPassed, TeamId: { } teamId })
+        {
+            long[] senders = await db.RuleIntakeCauses.Where(cause => cause.TaskId == turn.Job.TaskId && cause.TeamId == teamId).Select(cause => cause.RuleId).ToArrayAsync(cancellationToken);
+            return turn.Job.Cause with { Earlier = senders };
+        }
+
         if (turn.Job.DateRuns.FirstOrDefault(run => run.RuleId == turn.Rule.Id) is not { } started)
             return turn.Job.Cause;
 
@@ -153,8 +159,8 @@ internal sealed class RunRulesHandler(
     {
         IQueryable<TaskItem> meant = db.Tasks.Where(task => task.Id == taskId);
         (long? teamId, bool canRunOnSubtasks) = (rule.TeamId, rule.CanRunOnSubtasks);
-        if (teamId is not null)
-            meant = meant.Where(TaskItem.IS_IN_INTAKE).Where(task => task.AssigneeTeamId == teamId && (canRunOnSubtasks || task.ParentId == null));
+        if (teamId is { } intakeTeamId)
+            meant = meant.WaitingIn(intakeTeamId, canRunOnSubtasks);
 
         return meant.AnyAsync(cancellationToken);
     }
@@ -259,8 +265,20 @@ internal sealed class RunRulesHandler(
             { IsOn: false } => Refusal.RuleSwitchedOff,
             { Project.CompletedAt: not null } => Refusal.RuleProjectCompleted,
             { Version: var version } when version != step.Begun.RuleVersion => Refusal.RuleChanged,
+            { TeamId: not null } when !await IsStillInReachAsync(step, now, cancellationToken) => Refusal.NotInIntake,
             _ => await IsStillStartedAsync(step.Turn, cancellationToken) ? await FindFaultAsync(now, step.Action.Position, cancellationToken) : Refusal.RuleDateMoved,
         };
+    }
+
+    /// <summary>Whether <paramref name="rule" />, one of an Intake, may go on with <paramref name="step" />, holding the task: it waits there still, or an earlier action of the run took it out.</summary>
+    private async Task<bool> IsStillInReachAsync(RuleStep step, Rule rule, CancellationToken cancellationToken)
+    {
+        (long runId, int position) = (step.Begun.RunId, step.Action.Position);
+        bool isInReach = false;
+        await changes.ChangeTasksAsync([step.Turn.Job.TaskId], async () => isInReach = await IsThereAsync(rule, step.Turn.Job.TaskId, cancellationToken)
+            || await db.RuleRunActions.AnyAsync(action => action.RunId == runId && action.Position < position && action.SkippedFor == null
+                                                          && (action.Kind == RuleActionKind.Assign || action.Kind == RuleActionKind.Forward), cancellationToken), cancellationToken);
+        return isInReach;
     }
 
     /// <summary>Why the action at <paramref name="position" /> of <paramref name="rule" /> cannot be done, for something it names is gone; null when nothing is.</summary>

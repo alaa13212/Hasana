@@ -10,7 +10,7 @@ public sealed record RuleCause(Maker SetOffBy, long[] Chain, Guid? Id)
     /// <summary>A day that came.</summary>
     public static readonly RuleCause DAY = Of(Maker.HASANA);
 
-    /// <summary>The ids of the Rules that led to the date whose day came; empty for a change and for a date no Rule led to.</summary>
+    /// <summary>The ids of the Rules that led to the date whose day came, or to the Intake where the Triage target passed; empty when none did, and for any other change.</summary>
     public long[] Earlier { get; init; } = [];
 
     /// <summary>The ids of every Rule that led here, none of which starts again.</summary>

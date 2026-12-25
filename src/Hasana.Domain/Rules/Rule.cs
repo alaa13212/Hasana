@@ -112,6 +112,9 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
     /// <summary>What the trigger, the conditions and the actions name, each thing once.</summary>
     public List<RuleNaming> Namings { get; set; } = new();
 
+    /// <summary>The Custom fields the conditions of a Rule of an Intake ask for by name, each once; empty for a Rule of a project.</summary>
+    public List<RuleFieldNaming> FieldNamings { get; set; } = new();
+
     /// <summary>What the Rule belongs to.</summary>
     [NotMapped]
     public RuleHolder Holder
@@ -200,6 +203,13 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
         }
     }
 
+    /// <summary>Keeps that the conditions of the Rule, read with its <see cref="FieldNamings" />, ask by name, lower-cased, for <paramref name="fields" /> and no other.</summary>
+    public void KeepFieldsNamed(IReadOnlyCollection<(string Name, CustomFieldKind Kind)> fields)
+    {
+        FieldNamings.RemoveAll(naming => !fields.Contains((naming.Name, naming.Kind)));
+        FieldNamings.AddRange(fields.Except(FieldNamings.Select(naming => (naming.Name, naming.Kind))).Select(field => new RuleFieldNaming { Name = field.Name, Kind = field.Kind }));
+    }
+
     /// <summary>Keeps which of the <see cref="Namings" /> the Rule was found to miss; true when others are missing than before, or for another reason.</summary>
     public bool KeepMissing(RuleFindings found)
     {
@@ -223,6 +233,7 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
         copy.Actions = Actions.OrderBy(action => action.Position).Select(action => RuleAction.Of(action.Effect)).ToList();
         copy.Seats = Seats.Select(seat => new RuleSeat { PersonId = seat.PersonId, TeamId = seat.TeamId }).ToList();
         copy.Namings = Namings.Select(naming => new RuleNaming { Thing = naming.Thing, ThingId = naming.ThingId, IsNeededToRun = naming.IsNeededToRun, Fault = naming.Fault }).ToList();
+        copy.FieldNamings = FieldNamings.Select(naming => new RuleFieldNaming { Name = naming.Name, Kind = naming.Kind }).ToList();
         PositionedList.Number(copy.Actions);
         return copy;
     }
@@ -236,5 +247,6 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
         Actions.Clear();
         Seats.Clear();
         Namings.Clear();
+        FieldNamings.Clear();
     }
 }

@@ -58,7 +58,7 @@ public sealed class RuleAssignTests(PostgresContainer postgres) : RuleActionTest
     public async Task Sending_a_task_on_is_no_Hand_off_and_makes_its_creator_the_Requester_also_a_deactivated_one()
     {
         long task = await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Sketch");
-        await Rules.MakeAsync(Cast.Sami, new RuleForm { ProjectId = Cast.ProjectId, Name = "To Studio", Trigger = RuleCast.Gets(WorkStatus.InProgress), Actions = [RuleCast.SendTo(Cast.StudioId)] });
+        await Rules.MakeAsync(Cast.Sami, new RuleForm { Holder = RuleHolder.OfProject(Cast.ProjectId), Name = "To Studio", Trigger = RuleCast.Gets(WorkStatus.InProgress), Actions = [RuleCast.SendTo(Cast.StudioId)] });
         await Cast.Workspace.Server.Api<IPersonService>(Cast.Workspace.Admin.Browser).DeactivateAsync(Cast.Mona.Id, Ct);
 
         await Cast.Sami.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.InProgress }, Ct);

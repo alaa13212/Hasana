@@ -341,7 +341,7 @@ public sealed class RuleTriggerTests(PostgresContainer postgres) : RuleStartTest
     private static RuleTriggerForm DateIs(RuleDate date, RuleTriggerChoice choice) => new() { Kind = RuleTriggerKind.DateChanged, Choice = choice, Date = date };
 
     /// <summary>A Rule of the cast's project that sets the task's status, to be made and changed.</summary>
-    private RuleForm FormOf(string name, RuleTriggerForm trigger) => new() { ProjectId = Cast.ProjectId, Name = name, Trigger = trigger, Actions = [RuleCast.Set(WorkStatus.InProgress)] };
+    private RuleForm FormOf(string name, RuleTriggerForm trigger) => new() { Holder = RuleHolder.OfProject(Cast.ProjectId), Name = name, Trigger = trigger, Actions = [RuleCast.Set(WorkStatus.InProgress)] };
 
     private protected override Task<long> AddSketchAsync() => Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
 

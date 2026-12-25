@@ -73,12 +73,12 @@ public sealed class RuleFixingTests(PostgresContainer postgres) : RuleFixingTest
         await RemoveSectionAsync(doing);
         Assert.Equal((1, 0), await ToldAsync(Cast.Sami));
 
-        RuleForm form = RuleForm.From(await ReadAsync(rule), Cast.ProjectId);
+        RuleForm form = RuleForm.From(await ReadAsync(rule), RuleHolder.OfProject(Cast.ProjectId));
         form.Name = "Renamed";
         await Rules.MakeAsync(Cast.Mona, form);
         Assert.Equal(RuleHealth.SkipsActions, (await ReadAsync(rule)).Health);
 
-        form = RuleForm.From(await ReadAsync(rule), Cast.ProjectId);
+        form = RuleForm.From(await ReadAsync(rule), RuleHolder.OfProject(Cast.ProjectId));
         form.Actions = [RuleCast.MoveTo(later)];
         await Rules.MakeAsync(Cast.Mona, form);
         await AddAsync("Sketch");
@@ -243,7 +243,7 @@ public sealed class RuleFixingTests(PostgresContainer postgres) : RuleFixingTest
         long stops = await Rules.MakeAsync(("Stops", RuleCast.MovedTo(doing)), RuleCast.MoveTo(doing), RuleCast.AddTag(urgent));
         long secret = await Cast.Sami.CreateProjectAsync("Secret launch", (Cast.ArtId, ItemVisibility.Private));
         RuleForm hidden = FormOf(("Hand over", RuleCast.Added), RuleCast.AddTo(Cast.ProjectId, doing));
-        hidden.ProjectId = secret;
+        hidden.Holder = RuleHolder.OfProject(secret);
         await Rules.MakeAsync(Cast.Sami, hidden);
         await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
             await db.Projects.Where(project => project.Id == secret).ExecuteUpdateAsync(setters => setters.SetProperty(project => project.TeamId, Cast.StudioId), Ct);

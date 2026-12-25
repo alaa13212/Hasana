@@ -9,6 +9,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -105,7 +106,7 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
     [McpServerTool(Name = "test_save_rule", ReadOnly = false)]
     [Description("Makes a Rule that starts added tasks, or changes one to do so.")]
     public Task<SavedRule> SaveRuleAsync(long projectId, long? ruleId, CancellationToken cancellationToken) =>
-        rules.SaveRuleAsync(new RuleForm { ProjectId = projectId, RuleId = ruleId, Name = "Start it", Trigger = RuleCast.Added, Actions = [RuleCast.Set(WorkStatus.InProgress)] }, cancellationToken);
+        rules.SaveRuleAsync(new RuleForm { Holder = RuleHolder.OfProject(projectId), RuleId = ruleId, Name = "Start it", Trigger = RuleCast.Added, Actions = [RuleCast.Set(WorkStatus.InProgress)] }, cancellationToken);
 
     [McpServerTool(Name = "test_switch_rule", ReadOnly = false)]
     [Description("Switches a Rule off.")]

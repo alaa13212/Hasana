@@ -45,5 +45,5 @@ public readonly record struct RuleHolder(long? ProjectId, long? TeamId)
 
     /// <summary>Whether a Rule of this can do <paramref name="effect" />: an Intake assigns to people only.</summary>
     public bool CanDo(RuleEffect effect) =>
-        IsIntake ? INTAKE_ACTIONS.Contains(effect.Kind) && (effect.Kind != RuleActionKind.Assign || effect is { TeamId: null, RoleId: null }) : effect.Kind is not (RuleActionKind.Forward or RuleActionKind.AskRequester);
+        IsIntake ? INTAKE_ACTIONS.Contains(effect.Kind) && (effect.Kind != RuleActionKind.Assign || effect is { TeamId: null, RoleId: null }) : PROJECT_ACTIONS.Contains(effect.Kind);
 }

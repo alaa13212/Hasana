@@ -56,7 +56,7 @@ public sealed class RuleFollowerTests(PostgresContainer postgres) : RuleActionTe
         Assert.Equal([Refusal.UnknownPerson], await Rules.SkippedAsync(rule));
         Assert.DoesNotContain(Cast.Lina.Id, await FollowersAsync(task));
         RuleView saved = Assert.Single((await Rules.Of(Cast.Mona).GetRulesAsync(Cast.ProjectId, Ct)).Rules);
-        RuleForm renamed = RuleForm.From(saved, Cast.ProjectId);
+        RuleForm renamed = RuleForm.From(saved, RuleHolder.OfProject(Cast.ProjectId));
         renamed.Name = "Renamed";
         Assert.Equal(rule, await Rules.MakeAsync(Cast.Mona, renamed));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownPerson, () => Rules.MakeAsync(("New", RuleCast.Added), RuleCast.Follow(RuleRoles.None, Cast.Omar)));
