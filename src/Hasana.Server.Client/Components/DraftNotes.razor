@@ -1,4 +1,3 @@
-@using Hasana.Domain.Drafts
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsTaskClosedSince)
@@ -7,16 +6,13 @@
 }
 @if (IsUnread)
 {
-    <p id="@($"{IdPrefix}-unread")" class="alert alert-warning alert-soft text-sm" role="alert">@Localizer[Kind == DraftKind.Description ? "DescriptionDraftUnreadNote" : "CommentDraftUnreadNote"]</p>
+    <p id="@($"{IdPrefix}-unread")" class="alert alert-warning alert-soft text-sm" role="alert">@Localizer["CommentDraftUnreadNote"]</p>
 }
 
 @code {
     /// <summary>What the element ids start with.</summary>
     [Parameter, EditorRequired]
     public string IdPrefix { get; set; } = string.Empty;
-
-    [Parameter, EditorRequired]
-    public DraftKind Kind { get; set; }
 
     /// <summary>Whether the task closed after the shown draft was started.</summary>
     [Parameter, EditorRequired]

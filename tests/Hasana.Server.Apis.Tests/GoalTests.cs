@@ -237,7 +237,7 @@ public sealed class GoalTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_description_keeps_its_text_before_and_after_folds_a_quick_second_save_and_refuses_one_over_text_not_seen()
+    public async Task A_description_keeps_its_text_before_and_after_and_folds_a_quick_second_save()
     {
         long goal = await Goals(_lina).CreateGoalAsync(New("Double installs", _art), Ct);
         await DescribeAsync(_mona, (goal, "One **bold**"));
@@ -251,8 +251,6 @@ public sealed class GoalTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(("One **bold** two", true), (detail.Description, detail.DescriptionHtml.Contains("<strong>bold</strong>", StringComparison.Ordinal)));
         Assert.Equal("", (await Goals(_omar).GetGoalAsync(goal, Ct)).Description);
         Assert.True(diff.HasChanges());
-        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionChanged,
-            () => Goals(_lina).DescribeAsync(new GoalDescriptionForm { GoalId = goal, Description = "Lina's", PreviousDescription = "Something else" }, Ct));
         long other = await Goals(_lina).CreateGoalAsync(New("Other", _art), Ct);
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDescriptionChange, () => Goals(_mona).GetDescriptionChangesAsync(other, folded.RevisionId!.Value, Ct));
 
@@ -261,18 +259,16 @@ public sealed class GoalTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Two_descriptions_saved_at_once_over_the_same_text_keep_one_and_refuse_the_other()
+    public async Task Of_two_descriptions_saved_at_once_one_stands_and_both_are_kept()
     {
         long goal = await Goals(_lina).CreateGoalAsync(New("Double installs", _art), Ct);
         await DescribeAsync(_sara, (goal, "Start"));
 
-        Refusal?[] outcomes = await Task.WhenAll(new[] { (By: _lina, Text: "Left"), (By: _mona, Text: "Right") }.Select(save =>
-            TestWorkspace.OutcomeAsync(() => Goals(save.By).DescribeAsync(new GoalDescriptionForm { GoalId = goal, Description = save.Text, PreviousDescription = "Start" }, Ct))));
+        await Task.WhenAll(DescribeAsync(_lina, (goal, "Left")), DescribeAsync(_mona, (goal, "Right")));
 
-        Assert.Equal([null, Refusal.DescriptionChanged], outcomes.Order());
         GoalDetail detail = await Goals(_mona).GetGoalAsync(goal, Ct);
-        Assert.Equal(outcomes[0] is null ? "Left" : "Right", detail.Description);
-        Assert.Equal(2, detail.LatestActivity.Count(entry => entry.Kind == GoalActivityKind.DescriptionChanged));
+        Assert.Contains(detail.Description, new[] { "Left", "Right" });
+        Assert.Equal((3, 3), (detail.DescriptionVersion, detail.LatestActivity.Count(entry => entry.Kind == GoalActivityKind.DescriptionChanged)));
     }
 
     [Fact]
@@ -316,12 +312,12 @@ public sealed class GoalTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     /// <summary>Saves a description over the one the goal has now.</summary>
-    private async Task DescribeAsync(TestWorkspace.Member member, (long GoalId, string Text) description) =>
-        await Goals(member).DescribeAsync(new GoalDescriptionForm
+    private Task DescribeAsync(TestWorkspace.Member member, (long GoalId, string Text) description) =>
+        Goals(member).DescribeAsync(new GoalDescriptionForm
         {
             GoalId = description.GoalId,
             Description = description.Text,
-            PreviousDescription = (await Goals(member).GetGoalAsync(description.GoalId, Ct)).Description,
+            IsLeaving = true,
         }, Ct);
 
     /// <summary>Fails unless every kind of change <paramref name="member" /> tries on the goal is refused.</summary>

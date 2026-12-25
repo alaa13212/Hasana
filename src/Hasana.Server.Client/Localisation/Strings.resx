@@ -657,12 +657,6 @@
   <data name="RefusalDescriptionTooLong" xml:space="preserve">
     <value>The description is too long. Shorten it.</value>
   </data>
-  <data name="RefusalDescriptionChanged" xml:space="preserve">
-    <value>Someone else changed the description. Read theirs, add what you need to yours, then save again.</value>
-  </data>
-  <data name="DescriptionChangedNote" xml:space="preserve">
-    <value>The description changed while you were typing. This is how it reads now; your text is kept below.</value>
-  </data>
   <data name="RefusalUnknownStatus" xml:space="preserve">
     <value>Choose one of the task statuses.</value>
   </data>
@@ -3045,26 +3039,14 @@
   <data name="DraftAttachmentCount" xml:space="preserve">
     <value>Attachments: {0}</value>
   </data>
-  <data name="DraftDescriptionChangedNote" xml:space="preserve">
-    <value>The description changed after you started this draft. This is how it reads now; your draft is kept below.</value>
-  </data>
-  <data name="DraftKindDescription" xml:space="preserve">
-    <value>Description</value>
-  </data>
   <data name="DraftKindComment" xml:space="preserve">
     <value>Comment</value>
-  </data>
-  <data name="DiscardDescriptionDraftIntro" xml:space="preserve">
-    <value>The draft is removed. Pictures and files you added stay on the task. This can't be undone.</value>
   </data>
   <data name="DraftNotKept" xml:space="preserve">
     <value>This draft is not being kept. {0}</value>
   </data>
   <data name="CommentDraftUnreadNote" xml:space="preserve">
     <value>Your saved draft could not be loaded, so what you type here is not kept. Posting a comment removes the saved draft. Open the task again to load it.</value>
-  </data>
-  <data name="DescriptionDraftUnreadNote" xml:space="preserve">
-    <value>Your saved draft could not be loaded, so what you type here is not kept. Saving the description removes the saved draft. Open the task again to load it.</value>
   </data>
   <data name="ReviewDueDate" xml:space="preserve">
     <value>Review due date</value>
@@ -6410,6 +6392,15 @@
   </data>
   <data name="EditDescription" xml:space="preserve">
     <value>Edit description</value>
+  </data>
+  <data name="DescriptionNotSaved" xml:space="preserve">
+    <value>Not saved. Hasana keeps trying, and your words stay here meanwhile.</value>
+  </data>
+  <data name="DescriptionRefused" xml:space="preserve">
+    <value>Not saved. {0}</value>
+  </data>
+  <data name="EditDescriptionOf" xml:space="preserve">
+    <value>Edit the description of {0}</value>
   </data>
   <data name="AssignToMe" xml:space="preserve">
     <value>Assign to me</value>

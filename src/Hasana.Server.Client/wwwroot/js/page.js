@@ -62,6 +62,17 @@ export function watchHidden(listener) {
     };
 }
 
+/** Tells the listener as the page is closed or left for another. */
+export function watchLeft(listener) {
+    const left = () => listener.invokeMethodAsync('LeftAsync');
+    window.addEventListener('pagehide', left);
+    return {
+        remove() {
+            window.removeEventListener('pagehide', left);
+        }
+    };
+}
+
 /** Tells the listener whenever the page shows again after it was hidden. */
 export function watchShown(listener) {
     const shown = () => {

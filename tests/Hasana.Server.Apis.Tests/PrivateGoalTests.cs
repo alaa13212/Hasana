@@ -194,7 +194,7 @@ public sealed class PrivateGoalTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task A_notice_about_a_goal_leaves_the_Inbox_of_whoever_may_no_longer_read_it()
     {
         await SetVisibilityAsync(ItemVisibility.Public);
-        await Goals(_mona).DescribeAsync(new GoalDescriptionForm { GoalId = _runway, Description = $"@[Omar](hasana:person/{_omar.Id})" }, Ct);
+        await Goals(_mona).DescribeAsync(new GoalDescriptionForm { GoalId = _runway, Description = $"@[Omar](hasana:person/{_omar.Id})", IsLeaving = true }, Ct);
         int before = (await Inbox(_omar).GetItemsAsync(InboxQueue.Activity, Ct)).Count;
 
         await SetVisibilityAsync(ItemVisibility.Private);

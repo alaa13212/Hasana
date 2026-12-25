@@ -11,6 +11,9 @@ public interface IBrowserDocument
     /// <summary>Runs <paramref name="hidden" /> whenever the page is hidden or left, until the returned handle is disposed.</summary>
     Task<IAsyncDisposable> WatchHiddenAsync(Func<Task> hidden);
 
+    /// <summary>Runs <paramref name="left" /> as the page is closed or left for another, until the returned handle is disposed.</summary>
+    Task<IAsyncDisposable> WatchLeftAsync(Func<Task> left);
+
     /// <summary>Runs <paramref name="shown" /> whenever the page shows again after it was hidden, until the returned handle is disposed.</summary>
     Task<IAsyncDisposable> WatchShownAsync(Func<Task> shown);
 

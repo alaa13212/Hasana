@@ -1,30 +1,29 @@
+@inherits DescriptionComponentBase
 @using Hasana.Application.Projects
+@using Hasana.Application.RichText
+@using Hasana.Server.Client.Descriptions
 @inject IProjectOverviewService Overviews
 @inject IStringLocalizer<Strings> Localizer
 
-<EditableDescription TForm="ProjectDescriptionForm" Id="project-description" Form="_form" Description="@Overview.Description" DescriptionHtml="@Overview.DescriptionHtml" CanEdit="Overview.CanEdit"
-                     Placeholder="@Localizer["ProjectDescriptionPlaceholder"]" ProjectId="ProjectId" Send="SaveAsync" OnChanged="OnChanged" Class="@Class"/>
+<SelfSavingDescription Id="project-description" Store="Store" CanEdit="Overview.CanEdit" Placeholder="@Localizer["ProjectDescriptionPlaceholder"]" ProjectId="ProjectId"
+                       Saved="new SavedDescription(Overview.Description, Overview.DescriptionHtml, Overview.DescriptionVersion)" OnChanged="OnChanged" Class="@Class"/>
 
 @code {
-    private readonly ProjectDescriptionForm _form = new();
-
     /// <summary>What the Overview shows of the project.</summary>
     [Parameter, EditorRequired]
     public ProjectOverview Overview { get; set; } = null!;
 
-    /// <summary>The id of the project whose description is shown.</summary>
+    /// <summary>The id of the project whose description is shown; the same project for the component's life.</summary>
     [Parameter, EditorRequired]
     public long ProjectId { get; set; }
 
-    /// <summary>Runs once the description is saved, or refused because it changed meanwhile.</summary>
-    [Parameter]
-    public EventCallback OnChanged { get; set; }
-
-    /// <summary>Classes added to the section.</summary>
-    [Parameter]
-    public string? Class { get; set; }
-
-    protected override void OnParametersSet() => _form.ProjectId = ProjectId;
-
-    private Task SaveAsync(ProjectDescriptionForm form) => Overviews.DescribeProjectAsync(form, CancellationToken.None);
+    protected override DescriptionStore CreateStore()
+    {
+        long projectId = ProjectId;
+        return new DescriptionStore
+        {
+            Save = (text, isLeaving) => Overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = projectId, Description = text, IsLeaving = isLeaving }, CancellationToken.None),
+            Leave = () => Overviews.LeaveProjectDescriptionAsync(projectId, CancellationToken.None),
+        };
+    }
 }

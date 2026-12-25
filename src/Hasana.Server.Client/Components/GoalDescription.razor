@@ -1,26 +1,25 @@
+@inherits DescriptionComponentBase
 @using Hasana.Application.Goals
+@using Hasana.Application.RichText
+@using Hasana.Server.Client.Descriptions
 @inject IGoalService Goals
 @inject IStringLocalizer<Strings> Localizer
 
-<EditableDescription TForm="GoalDescriptionForm" Id="goal-description" Form="_form" Description="@Goal.Description" DescriptionHtml="@Goal.DescriptionHtml" CanEdit="Goal.CanEdit"
-                     Placeholder="@Localizer["GoalDescriptionPlaceholder"]" Send="SaveAsync" OnChanged="OnChanged" Class="@Class"/>
+<SelfSavingDescription Id="goal-description" Store="Store" CanEdit="Goal.CanEdit" Placeholder="@Localizer["GoalDescriptionPlaceholder"]"
+                       Saved="new SavedDescription(Goal.Description, Goal.DescriptionHtml, Goal.DescriptionVersion)" OnChanged="OnChanged" Class="@Class"/>
 
 @code {
-    private readonly GoalDescriptionForm _form = new();
-
-    /// <summary>The goal whose description is shown.</summary>
+    /// <summary>The goal whose description is shown; the same goal for the component's life.</summary>
     [Parameter, EditorRequired]
     public GoalDetail Goal { get; set; } = null!;
 
-    /// <summary>Runs once the description is saved, or refused because it changed meanwhile.</summary>
-    [Parameter]
-    public EventCallback OnChanged { get; set; }
-
-    /// <summary>Classes added to the section.</summary>
-    [Parameter]
-    public string? Class { get; set; }
-
-    protected override void OnParametersSet() => _form.GoalId = Goal.Id;
-
-    private Task SaveAsync(GoalDescriptionForm form) => Goals.DescribeAsync(form, CancellationToken.None);
+    protected override DescriptionStore CreateStore()
+    {
+        long goalId = Goal.Id;
+        return new DescriptionStore
+        {
+            Save = (text, isLeaving) => Goals.DescribeAsync(new GoalDescriptionForm { GoalId = goalId, Description = text, IsLeaving = isLeaving }, CancellationToken.None),
+            Leave = () => Goals.LeaveDescriptionAsync(goalId, CancellationToken.None),
+        };
+    }
 }

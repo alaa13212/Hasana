@@ -566,9 +566,9 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Task", "Task name", "Description", "Assignee", "Subtasks", "Save")]
-    [InlineData("ar", "المهمة", "اسم المهمة", "الوصف", "المُسنَد إليه", "المهام الفرعية", "حفظ")]
-    public void The_pane_speaks_its_language(string code, string heading, string name, string description, string assignee, string subtasks, string save)
+    [InlineData("en", "Task", "Task name", "Description", "Assignee", "Subtasks")]
+    [InlineData("ar", "المهمة", "اسم المهمة", "الوصف", "المُسنَد إليه", "المهام الفرعية")]
+    public void The_pane_speaks_its_language(string code, string heading, string name, string description, string assignee, string subtasks)
     {
         UseLanguage(code);
         IRenderedComponent<ProjectPage> page = Show();
@@ -582,7 +582,6 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Assert.Equal(subtasks, page.Find("#subtasks-section h3").TextContent.Trim());
         page.EditDescription();
         Assert.Equal(description, page.Find("#task-description-label").TextContent);
-        Assert.Equal(save, page.Find("#task-form button[type=submit]").TextContent);
     }
 
     [Fact]
@@ -621,7 +620,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_format_button_applies_its_format_and_the_text_the_browser_answers_is_what_saves()
+    public async Task A_format_button_applies_its_format_and_the_text_the_browser_answers_is_what_saves()
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
@@ -632,7 +631,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#task-description-toolbar [data-format=italic]").Click();
 
         Assert.Equal("Rig the *hero*", page.Find("#task-description").GetAttribute("value"));
-        page.Find("#task-form").Submit();
+        await page.LeaveTextAsync(_textArea, "task-description");
         Assert.Equal([EditorFormat.Italic], _textArea.Formats);
         Assert.Equal("Rig the *hero*", Assert.Single(Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default))).Description);
     }
@@ -651,7 +650,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
     }
 
     [Fact]
-    public void Saving_the_name_leaves_the_description_being_typed_and_each_is_sent_by_its_own_form()
+    public async Task Saving_the_name_leaves_the_description_being_typed_and_each_is_sent_by_itself()
     {
         UseLanguage("en");
         IRenderedComponent<ProjectPage> page = Show();
@@ -661,7 +660,7 @@ public sealed class ProjectPageTests : LocalisedContextBase
         page.Find("#task-name").Change("Rig the hero");
         page.Find("#task-description").Input("New _words_ and <script>x</script>");
         page.Find("#task-name-form").Submit();
-        page.Find("#task-form").Submit();
+        await page.LeaveTextAsync(_textArea, "task-description");
 
         TaskRenameForm renamed = Assert.Single(Server.Sent<ITaskService, TaskRenameForm>(service => service.RenameTaskAsync(default!, default)));
         Assert.Equal((DefaultServerAnswers.SETUP_TASK, "Rig the hero"), (renamed.TaskId, renamed.Name));
@@ -1059,14 +1058,14 @@ public sealed class ProjectPageTests : LocalisedContextBase
         Open(page, 21);
         page.EditDescription();
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = "Set up the new rig", Description = "Rig it", StoredDescription = "Rig it" });
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = "Set up the new rig", Description = "Rig it", DescriptionVersion = 1 });
 
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
 
         Assert.Equal(("Set up the new rig", "Rig it"), (page.Find("#task-name").GetAttribute("value"), page.Find("#task-description").GetAttribute("value")));
         page.Find("#task-name").Change("My own name");
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = "Theirs again", Description = "Rig it", StoredDescription = "Rig it" });
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Name = "Theirs again", Description = "Rig it", DescriptionVersion = 1 });
 
         await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
 

@@ -1,3 +1,4 @@
+using Hasana.Application.RichText;
 using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Decisions;
@@ -21,11 +22,12 @@ namespace Hasana.Server.Client.Tests;
 public sealed class TaskPaneTests : LocalisedContextBase
 {
     private readonly StubChangeFeed _changes = new();
+    private readonly StubBrowserTextArea _textArea = new();
     private readonly StubBrowserElements _elements = new();
 
     public TaskPaneTests()
     {
-        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IChangeFeed>(_changes);
     }
@@ -496,41 +498,40 @@ public sealed class TaskPaneTests : LocalisedContextBase
     [Theory]
     [InlineData("en", "Edit description")]
     [InlineData("ar", "تعديل الوصف")]
-    public void The_description_reads_as_text_until_it_is_opened_and_leaving_it_unchanged_sends_nothing(string code, string edit)
+    public async Task The_description_reads_as_text_until_it_is_opened_and_leaving_it_unchanged_sends_nothing(string code, string edit)
     {
         UseLanguage(code);
         IRenderedComponent<TaskPane> pane = Show(21);
-        Assert.Contains("<strong>hero</strong>", pane.Find("#task-description-text .rich-text").InnerHtml);
-        Assert.Empty(pane.FindAll("#task-form"));
+        Assert.Contains("<strong>hero</strong>", pane.Find("#task-description-text").InnerHtml);
+        Assert.Empty(pane.FindAll("#task-description"));
         Assert.Equal(edit, pane.Find("#edit-description").GetAttribute("aria-label"));
-        Assert.Equal("edit-description", pane.Find("#task-description-text").GetAttribute("data-edit-by"));
+        Assert.Equal("edit-description", pane.Find("#task-description-section").GetAttribute("data-edit-by"));
 
         pane.EditDescription();
-        Assert.True(pane.Find("#task-form").HasAttribute("data-send-on-leave"));
-        pane.Find("#task-form").Submit();
+        await pane.LeaveTextAsync(_textArea, "task-description");
 
         Assert.Empty(Server.CallsTo<ITaskService>(service => service.DescribeTaskAsync(default!, default)));
-        Assert.Empty(pane.FindAll("#task-form"));
+        Assert.Empty(pane.FindAll("#task-description"));
         AssertFitsAPhone(pane);
     }
 
     [Fact]
-    public void Saving_the_description_goes_back_to_reading_what_was_kept()
+    public async Task Leaving_the_description_goes_back_to_reading_what_was_kept()
     {
         UseLanguage("en");
-        Server.Answer<ITaskService>(service => service.DescribeTaskAsync(default!, default));
+        Server.Answer<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default), new SavedDescription("Rig the villain", "<p>Rig the villain</p>", 1));
         IRenderedComponent<TaskPane> pane = Show(21);
         pane.EditDescription();
         Assert.Equal("task-description", _elements.Focused[^1]);
         pane.Find("#task-description").Input("Rig the villain");
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", StoredDescription = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", DescriptionVersion = 1, DescriptionHtml = "<p>Rig the villain</p>" });
 
-        pane.Find("#task-form").Submit();
+        await pane.LeaveTextAsync(_textArea, "task-description");
 
         Assert.Single(Server.CallsTo<ITaskService>(service => service.DescribeTaskAsync(default!, default)));
-        Assert.Empty(pane.FindAll("#task-form"));
-        Assert.Equal("Rig the villain", pane.Find("#task-description-text .rich-text").TextContent.Trim());
+        Assert.Empty(pane.FindAll("#task-description"));
+        Assert.Equal("Rig the villain", pane.Find("#task-description-text").TextContent.Trim());
         Assert.Equal("edit-description", _elements.Focused[^1]);
     }
 
@@ -542,7 +543,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
 
         IRenderedComponent<TaskPane> pane = Show(1);
 
-        Assert.Null(pane.Find("#task-description-text").GetAttribute("data-edit-by"));
+        Assert.Null(pane.Find("#task-description-section").GetAttribute("data-edit-by"));
         Assert.Empty(pane.FindAll("#edit-description, #task-addable, #assign-to-me"));
     }
 
@@ -571,30 +572,10 @@ public sealed class TaskPaneTests : LocalisedContextBase
         pane.EditDescription();
 
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", StoredDescription = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", DescriptionVersion = 1, DescriptionHtml = "<p>Rig the villain</p>" });
         await ChangeElsewhereAsync(pane, 21);
 
         Assert.Equal("Rig the villain", pane.Find("#task-description").GetAttribute("value"));
-        Assert.Empty(pane.FindAll("#task-description-changed"));
-    }
-
-    [Theory]
-    [InlineData("en")]
-    [InlineData("ar")]
-    public async Task A_renamed_mention_raises_no_note_that_the_description_changed(string code)
-    {
-        UseLanguage(code);
-        TaskDetail opened = DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "[Old](hasana:task/7)", StoredDescription = "[](hasana:task/7)" };
-        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), opened);
-        IRenderedComponent<TaskPane> pane = Show(21);
-        pane.EditDescription();
-        pane.Find("#task-description").Input("[Old](hasana:task/7) typed");
-
-        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), opened with { Description = "[New](hasana:task/7)" });
-        await ChangeElsewhereAsync(pane, 21);
-
-        Assert.Empty(pane.FindAll("#task-description-changed"));
-        Assert.Equal("[Old](hasana:task/7) typed", pane.Find("#task-description").GetAttribute("value"));
     }
 
     [Fact]
@@ -608,7 +589,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Assert.NotEmpty(pane.FindAll(".task-description"));
 
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            reading with { CanEdit = true, Description = "Rig it", StoredDescription = "Rig it" });
+            reading with { CanEdit = true, Description = "Rig it", DescriptionVersion = 1 });
         await ChangeElsewhereAsync(pane, 21);
         pane.EditDescription();
         Assert.Equal("Rig it", pane.Find("#task-description").GetAttribute("value"));
@@ -616,70 +597,6 @@ public sealed class TaskPaneTests : LocalisedContextBase
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), reading);
         await ChangeElsewhereAsync(pane, 21);
         Assert.Empty(pane.FindAll("#task-description, #edit-description"));
-    }
-
-    [Theory]
-    [InlineData("en", "The description changed while you were typing. This is how it reads now; your text is kept below.")]
-    [InlineData("ar", "تغيّر الوصف أثناء كتابتك. هذا نصه الآن، ونصك محفوظ أدناه.")]
-    public async Task A_description_changed_while_it_is_being_typed_shows_above_the_text_and_the_next_save_goes_through(string code, string note)
-    {
-        UseLanguage(code);
-        IRenderedComponent<TaskPane> pane = Show(21);
-        pane.EditDescription();
-        pane.Find("#task-description").Input("Rig the sidekick");
-
-        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", StoredDescription = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
-        await ChangeElsewhereAsync(pane, 21);
-
-        Assert.Equal(note, pane.Find("#task-description-changed p").TextContent.Trim());
-        Assert.Contains("Rig the villain", pane.Find("#task-description-changed .rich-text").TextContent);
-        Assert.Equal("Rig the sidekick", pane.Find("#task-description").GetAttribute("value"));
-        AssertFitsAPhone(pane);
-
-        pane.Find("#task-form").Submit();
-
-        pane.WaitForAssertion(() =>
-        {
-            TaskDescriptionForm sent = Assert.Single(Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default)));
-            Assert.Equal(("Rig the sidekick", "Rig the villain"), (sent.Description, sent.PreviousDescription));
-            Assert.Empty(pane.FindAll("#task-description-changed"));
-        });
-    }
-
-    [Theory]
-    [InlineData("en", "Someone else changed the description. Read theirs, add what you need to yours, then save again.")]
-    [InlineData("ar", "غيّر شخص آخر الوصف. اقرأ نصه وأضف ما تحتاج إليه إلى نصك ثم احفظ من جديد.")]
-    public void A_save_over_an_unseen_change_is_refused_keeps_the_typed_text_and_shows_the_current_description(string code, string refusal)
-    {
-        UseLanguage(code);
-        IRenderedComponent<TaskPane> pane = Show(21);
-        pane.EditDescription();
-        pane.Find("#task-description").Input("Rig the sidekick");
-        Server.Refuse<ITaskService>(service => service.DescribeTaskAsync(default!, default), Refusal.DescriptionChanged);
-        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", StoredDescription = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
-
-        pane.Find("#task-form").Submit();
-
-        pane.WaitForAssertion(() =>
-        {
-            Assert.Single(Server.CallsTo<ITaskService>(service => service.DescribeTaskAsync(default!, default)));
-            Assert.Contains(refusal, pane.Find("#task-form").TextContent);
-            Assert.Contains("Rig the villain", pane.Find("#task-description-changed .rich-text").TextContent);
-        });
-        Assert.Equal("Rig the sidekick", pane.Find("#task-description").GetAttribute("value"));
-        AssertFitsAPhone(pane);
-
-        Server.Answer<ITaskService>(service => service.DescribeTaskAsync(default!, default));
-        pane.Find("#task-form").Submit();
-
-        pane.WaitForAssertion(() =>
-        {
-            IReadOnlyList<TaskDescriptionForm> descriptions = Server.Sent<ITaskService, TaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default));
-            Assert.Equal(2, descriptions.Count);
-            Assert.Equal("Rig the sidekick", descriptions[^1].Description);
-        });
     }
 
     [Fact]
@@ -690,9 +607,8 @@ public sealed class TaskPaneTests : LocalisedContextBase
         pane.EditDescription();
         pane.Find("#task-description").Input("Rig the sidekick");
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", StoredDescription = "Rig the villain", DescriptionHtml = "<p>Rig the villain</p>" });
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig the villain", DescriptionVersion = 1, DescriptionHtml = "<p>Rig the villain</p>" });
         await ChangeElsewhereAsync(pane, 21);
-        pane.WaitForAssertion(() => Assert.NotEmpty(pane.FindAll("#task-description-changed")));
 
         await pane.InvokeAsync(() => pane.Find("#task-name").Change("Rig the villain"));
         await pane.InvokeAsync(() => pane.Find("#task-name-form").Submit());
@@ -762,7 +678,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
         await ChangeElsewhereAsync(pane, 21);
 
         Assert.Equal(notFound, pane.Find(".task-pane-body p").TextContent.Trim());
-        Assert.Empty(pane.FindAll("#task-name-form, #task-form, .task-pane-title"));
+        Assert.Empty(pane.FindAll("#task-name-form, #task-description, .task-pane-title"));
         AssertFitsAPhone(pane);
     }
 
@@ -798,7 +714,7 @@ public sealed class TaskPaneTests : LocalisedContextBase
     private static void AssertNotFoundAndCleared(IRenderedComponent<TaskPane> pane, string notFound)
     {
         Assert.Equal(notFound, pane.Find(".task-pane-body p").TextContent.Trim());
-        Assert.Empty(pane.FindAll("#task-name-form, #task-form, .task-pane-title"));
+        Assert.Empty(pane.FindAll("#task-name-form, #task-description, .task-pane-title"));
         Assert.DoesNotContain("Unsaved title", pane.Markup);
         Assert.DoesNotContain("Unsaved description", pane.Markup);
         AssertFitsAPhone(pane);

@@ -8,7 +8,17 @@ public sealed class KeptAliveSaveHandlerTests
     [InlineData("api/v1/DraftService/SaveDraft", 100, true)]
     [InlineData("api/v1/DraftService/SaveDraft", 40_000, false)]
     [InlineData("api/v1/DraftService/GetDraft", 100, false)]
-    public async Task Only_a_small_enough_draft_save_outlives_the_page(string route, int length, bool isKeptAlive)
+    [InlineData("api/v1/TaskService/DescribeTask", 100, true)]
+    [InlineData("api/v1/TaskService/DescribeTask", 40_000, false)]
+    [InlineData("api/v1/TaskService/LeaveTaskDescription", 2, true)]
+    [InlineData("api/v1/ProjectOverviewService/DescribeProject", 100, true)]
+    [InlineData("api/v1/ProjectOverviewService/LeaveProjectDescription", 2, true)]
+    [InlineData("api/v1/GoalService/Describe", 100, true)]
+    [InlineData("api/v1/GoalService/LeaveDescription", 2, true)]
+    [InlineData("api/v1/ProjectTemplateService/DescribeTemplate", 100, true)]
+    [InlineData("api/v1/TaskTemplateService/DescribeTask", 100, true)]
+    [InlineData("api/v1/TaskService/RenameTask", 100, false)]
+    public async Task Only_a_small_enough_save_of_a_draft_or_description_outlives_the_page(string route, int length, bool isKeptAlive)
     {
         Recording server = new();
         using HttpMessageInvoker http = new(new KeptAliveSaveHandler { InnerHandler = server });

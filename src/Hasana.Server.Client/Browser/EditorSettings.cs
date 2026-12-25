@@ -12,6 +12,9 @@ public sealed record EditorSettings
     /// <summary>Whether Ctrl+Enter, or Cmd+Enter on a Mac, sends the text box's form.</summary>
     public required bool IsSentByKeys { get; init; }
 
+    /// <summary>Whether Escape and Ctrl+Enter, or Cmd+Enter on a Mac, leave the text, which <see cref="Left" /> then hears of like any other leaving.</summary>
+    public required bool IsLeftByKeys { get; init; }
+
     /// <summary>The name of the choice of a code block's language, with {0} for the block's number in the text.</summary>
     public required string CodeLanguage { get; init; }
 
@@ -58,6 +61,10 @@ public sealed record EditorSettings
     /// <summary>Runs with the name of a key pressed for the menu that shows at the cursor.</summary>
     [JsonIgnore]
     public Func<string, Task> MenuKeyPressed { get; init; } = _ => Task.CompletedTask;
+
+    /// <summary>Runs once the person left the text and its bar for elsewhere in the page.</summary>
+    [JsonIgnore]
+    public Func<Task> Left { get; init; } = () => Task.CompletedTask;
 
     /// <summary>Runs with a link the person pressed, and with null once the cursor left it.</summary>
     [JsonIgnore]

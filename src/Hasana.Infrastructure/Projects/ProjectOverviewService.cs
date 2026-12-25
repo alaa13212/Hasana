@@ -5,6 +5,7 @@ using Hasana.Application.Decisions;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.RichText;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
@@ -18,14 +19,14 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Filtering;
-using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.Mentions;
 using Hasana.Infrastructure.Portfolios;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, IMarkdownText markdownText, IProjectDescriptionHistory history, INoticeProducer notices, ITaskFiltering filtering, IProjectDecisionsReader decisions, IMilestoneReader milestones, IProjectHeadlines headlines, IPortfolioAccess portfolios) : IProjectOverviewService
+internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IRichText richText, IMarkdownText markdownText, IProjectDescriptionHistory history, IDescriptionMentions mentions, ITaskFiltering filtering, IProjectDecisionsReader decisions, IMilestoneReader milestones, IProjectHeadlines headlines, IPortfolioAccess portfolios) : IProjectOverviewService
 {
     private const int LATEST_ACTIVITY = 10;
 
@@ -40,6 +41,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         return new ProjectOverview(canEdit, description, descriptionHtml, members, await CountAsync(projectId, cancellationToken),
             latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY, owner is null ? null : PersonSummary.From(owner))
         {
+            DescriptionVersion = project.DescriptionVersion,
             Decisions = await decisions.ReadAsync(new ProjectDecisionsQuery { ProjectId = projectId }, ProjectOverview.LATEST_DECISIONS, cancellationToken),
             Milestones = project.Kind == ProjectKind.Delivery ? await milestones.ReadAsync(projectId, cancellationToken) : null,
             Roles = await ReadRolesAsync(project, cancellationToken),
@@ -57,28 +59,34 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         return await ReadActivityAsync(projectId, null, cancellationToken);
     }
 
-    public async Task DescribeProjectAsync(ProjectDescriptionForm form, CancellationToken cancellationToken)
+    public async Task<SavedDescription> DescribeProjectAsync(ProjectDescriptionForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         await access.RequireWorkOnProjectAsync(form.ProjectId, cancellationToken);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
-        StoredText seen = TextLimit.OF_DESCRIPTION.Read(form.PreviousDescription, markdownText, cancellationToken);
-        IReadOnlyList<MentionLink> mentioned = description.NewMentions(seen, cancellationToken);
-        await changes.ChangeProjectAsync(form.ProjectId, async () =>
+        int version = 0;
+        await changes.ChangeTogetherAsync(async () =>
         {
-            Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
-            string previous = project.Description;
-            if (description.Value == previous)
-                return;
+            await changes.ChangeProjectAsync(form.ProjectId, async () =>
+            {
+                Project project = await db.Projects.SingleAsync(item => item.Id == form.ProjectId, cancellationToken);
+                string previous = project.Description;
+                if (description.Value != previous)
+                {
+                    project.Describe(description);
+                    await history.RecordAsync(new ProjectDescriptionEdit(project.Id, previous, description.Value), cancellationToken);
+                    await mentions.HoldAsync(new DescriptionWriting(Described(project.Id), previous, description.Value), cancellationToken);
+                }
 
-            if (seen.Value != previous)
-                throw new RefusedException(Refusal.DescriptionChanged);
-
-            project.Describe(description);
-            await history.RecordAsync(new ProjectDescriptionEdit(project.Id, previous, description.Value), cancellationToken);
-            await notices.ProduceProjectDescriptionMentionsAsync(project, mentioned, cancellationToken);
+                version = project.DescriptionVersion;
+            }, cancellationToken);
+            if (form.IsLeaving)
+                await LeaveProjectDescriptionAsync(form.ProjectId, cancellationToken);
         }, cancellationToken);
+        return (await richText.ShowAsync(description.Value, canEdit: true, cancellationToken)).AsSaved(version);
     }
+
+    public Task LeaveProjectDescriptionAsync(long projectId, CancellationToken cancellationToken) => mentions.SettleAsync(Described(projectId), cancellationToken);
 
     public async Task<DescriptionDiff> GetDescriptionChangesAsync(long projectId, long revisionId, CancellationToken cancellationToken)
     {
@@ -88,6 +96,8 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
                                               ?? throw new RefusedException(Refusal.UnknownDescriptionChange);
         return await DescriptionDiffer.ChangesOfAsync(revision, richText, cancellationToken);
     }
+
+    private static DescribedItem Described(long projectId) => new(DescribedKind.Project, projectId);
 
     private async Task<IReadOnlyList<ProjectMemberSummary>> ReadMembersAsync(long projectId, CancellationToken cancellationToken) =>
         await db.ProjectMembers.AsNoTracking()

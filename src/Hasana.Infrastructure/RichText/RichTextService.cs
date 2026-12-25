@@ -163,11 +163,10 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
     private async Task<ReaderMentions> ReadReaderMentionsAsync(MarkdownDocument[] documents, CancellationToken cancellationToken) =>
         new(await FindItemsAsync(LinkedItems.Of(documents), cancellationToken), await ReadPrivateWordsByKindAsync(cancellationToken));
 
-    /// <summary>The words for a private item of each kind, in the reader's language.</summary>
+    /// <summary>The words for a private item of each kind, in the reader's language, or in English when no person reads.</summary>
     private async Task<Func<MentionKind, string>> ReadPrivateWordsByKindAsync(CancellationToken cancellationToken)
     {
-        long readerId = actor.RequirePersonId();
-        Language language = await db.People.Where(person => person.Id == readerId).Select(person => person.Language).SingleAsync(cancellationToken);
+        Language language = actor.PersonId is { } readerId ? await db.People.Where(person => person.Id == readerId).Select(person => person.Language).SingleAsync(cancellationToken) : Language.ENGLISH;
         CultureInfo culture = language.CreateCulture();
         return kind => STRINGS.GetString($"Private{kind}", culture) ?? throw new InvalidOperationException($"MentionStrings has no Private{kind}.");
     }

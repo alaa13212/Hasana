@@ -37,12 +37,12 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
 
     [McpServerTool(Name = "test_describe", ReadOnly = false)]
     [Description("Saves a task's description over the one it has now.")]
-    public async Task DescribeAsync(long taskId, string description, CancellationToken cancellationToken) =>
-        await tasks.DescribeTaskAsync(new TaskDescriptionForm
+    public Task DescribeAsync(long taskId, string description, CancellationToken cancellationToken) =>
+        tasks.DescribeTaskAsync(new TaskDescriptionForm
         {
             TaskId = taskId,
             Description = description,
-            PreviousDescription = (await tasks.GetTaskAsync(taskId, cancellationToken)).Description,
+            IsLeaving = true,
         }, cancellationToken);
 
     [McpServerTool(Name = "test_comment", ReadOnly = false)]

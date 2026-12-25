@@ -1,5 +1,6 @@
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.RichText;
 using Hasana.RemoteService;
 
 namespace Hasana.Application.ProjectTemplates;
@@ -34,11 +35,17 @@ public interface IProjectTemplateService
     Task<long> SaveProjectAsTemplateAsync(ProjectAsTemplateForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Replaces what a project template holds and changes no project; refuses as <see cref="DeleteTemplateAsync" /> does, with <see cref="Refusal.ProjectTemplateSavedMeanwhile" />
+    ///     Replaces what a project template holds but its description, and changes no project; refuses as <see cref="DeleteTemplateAsync" /> does, with <see cref="Refusal.ProjectTemplateSavedMeanwhile" />
     ///     when the template is at another version than the form names, and with <see cref="Refusal.UnknownPerson" /> and <see cref="Refusal.UnknownPortfolio" /> for a
     ///     deactivated person or an unreadable portfolio it adds; one the caller read in the template and that has gone from it since is left out instead.
     /// </summary>
     Task ChangeTemplateAsync(ProjectTemplateForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Replaces the description of a project template, whatever it says now, and leaves the version that <see cref="ChangeTemplateAsync" /> names; refuses as
+    ///     <see cref="DeleteTemplateAsync" /> does.
+    /// </summary>
+    Task<SavedDescription> DescribeTemplateAsync(ProjectTemplateDescriptionForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Deletes a project template for good, leaving the projects made from it as they are; refuses with <see cref="Refusal.UnknownProjectTemplate" /> and with

@@ -19,7 +19,7 @@ public sealed class TemplateTaskForm
     [RequiredText(Refusal.MissingTaskName, TaskItem.MAX_NAME_LENGTH)]
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>The description as Markdown; empty for none.</summary>
+    /// <summary>The description of a new task as Markdown, empty for none; that of a saved one stays as it is.</summary>
     [MaxTextLength(Refusal.DescriptionTooLong, TaskItem.MAX_TYPED_DESCRIPTION_LENGTH)]
     public string Description { get; set; } = string.Empty;
 

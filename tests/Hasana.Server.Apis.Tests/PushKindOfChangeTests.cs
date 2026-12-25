@@ -178,7 +178,7 @@ public sealed class PushKindOfChangeTests(PostgresContainer postgres) : PushTest
     private Task AssignAndMentionHudaAsync() => AtAddressAsync(string.Empty, async () =>
     {
         await using McpClient agent = await Workspace.Server.Agents.OpenMcpAsync((await Workspace.Server.Agents.ConnectAsync(Mona.Browser)).AccessToken);
-        await agent.CallOkAsync("update_task", new { update = new { taskId = TaskId, previousDescription = "", description = $"[@x](hasana:person/{Huda.Id})", assigneeId = Huda.Id } });
+        await agent.CallOkAsync("update_task", new { update = new { taskId = TaskId, description = $"[@x](hasana:person/{Huda.Id})", assigneeId = Huda.Id } });
     });
 
     /// <summary>The one item in Huda's Inbox.</summary>

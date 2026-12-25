@@ -3,43 +3,73 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<NavigationLock ConfirmExternalNavigation="IsUnsaved()" OnBeforeInternalNavigation="AskAsync"/>
-<Modal Id="@DIALOG_ID" Title="@Localizer["LeaveUnsavedTitle"]">
+<NavigationLock ConfirmExternalNavigation="(IsLostOnClosing ?? IsUnsaved)()" OnBeforeInternalNavigation="HoldAsync"/>
+<Modal Id="@DialogId" Title="@Localizer["LeaveUnsavedTitle"]">
     <p>@Localizer["LeaveUnsavedIntro"]</p>
     <div class="dialog-actions">
-        <button id="stay-unsaved" type="button" class="btn btn-ghost" commandfor="@DIALOG_ID" command="close">@Localizer["KeepEditing"]</button>
-        <button id="leave-unsaved" type="button" class="btn btn-error" commandfor="@DIALOG_ID" command="close" @onclick="LeaveAsync">@Localizer["LeaveUnsaved"]</button>
+        <button id="@($"{Id}-stay")" type="button" class="btn btn-ghost" commandfor="@DialogId" command="close" @onclick="() => OnStay.InvokeAsync()">@Localizer["KeepEditing"]</button>
+        <button id="@Id" type="button" class="btn btn-error" commandfor="@DialogId" command="close" @onclick="LeaveAsync">@Localizer["LeaveUnsaved"]</button>
     </div>
 </Modal>
 
 @code {
-    private const string DIALOG_ID = "leave-unsaved-dialog";
-
     private Func<Task>? _leave;
     private bool _isLeaving;
+
+    /// <summary>The element id of the button that leaves, which the ids of its dialog and the button that stays start with.</summary>
+    [Parameter]
+    public string Id { get; set; } = "leave-unsaved";
 
     /// <summary>Whether the page holds changes that leaving it would lose, asked at the moment of leaving.</summary>
     [Parameter, EditorRequired]
     public Func<bool> IsUnsaved { get; set; } = null!;
 
-    /// <summary>Runs <paramref name="leave" />, which loses the changes, once the person agrees; at once when there are none.</summary>
-    public Task AskBeforeAsync(Func<Task> leave)
-    {
-        if (!IsUnsaved())
-            return leave();
+    /// <summary>Whether closing the page would lose changes, which the browser then asks about; null for whenever there are any.</summary>
+    [Parameter]
+    public Func<bool>? IsLostOnClosing { get; set; }
 
-        _leave = leave;
-        return Elements.ShowDialogAsync(DIALOG_ID);
+    /// <summary>Saves what it can before the person is asked; null where nothing saves itself.</summary>
+    [Parameter]
+    public Func<Task>? Settle { get; set; }
+
+    /// <summary>Runs when the person chooses to keep editing.</summary>
+    [Parameter]
+    public EventCallback OnStay { get; set; }
+
+    private string DialogId => $"{Id}-dialog";
+
+    /// <summary>Runs <paramref name="leave" />, which loses the changes, once the person agrees; at once when there are none.</summary>
+    public async Task AskBeforeAsync(Func<Task> leave)
+    {
+        if (await IsNothingLostAsync())
+            await leave();
+        else
+            await AskAsync(leave);
     }
 
-    private Task AskAsync(LocationChangingContext leaving)
+    /// <summary>Whether nothing is unsaved, once what can be is saved.</summary>
+    private async Task<bool> IsNothingLostAsync()
     {
-        if (!IsUnsaved() || _isLeaving)
-            return Task.CompletedTask;
+        if (IsUnsaved() && Settle is not null)
+            await Settle();
+
+        return !IsUnsaved();
+    }
+
+    private Task AskAsync(Func<Task> leave)
+    {
+        _leave = leave;
+        return Elements.ShowDialogAsync(DialogId);
+    }
+
+    private async Task HoldAsync(LocationChangingContext leaving)
+    {
+        if (_isLeaving || await IsNothingLostAsync())
+            return;
 
         leaving.PreventNavigation();
         string target = leaving.TargetLocation;
-        return AskBeforeAsync(() =>
+        await AskAsync(() =>
         {
             Navigation.NavigateTo(target);
             return Task.CompletedTask;

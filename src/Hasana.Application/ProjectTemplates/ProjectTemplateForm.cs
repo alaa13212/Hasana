@@ -1,12 +1,11 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Domain.Projects;
-using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 
 namespace Hasana.Application.ProjectTemplates;
 
-/// <summary>What saving a project template asks: everything it holds, and the version the caller changed.</summary>
+/// <summary>What saving a project template asks: everything it holds but its description, and the version the caller changed.</summary>
 public sealed class ProjectTemplateForm : ICompositeForm
 {
     public long TemplateId { get; set; }
@@ -24,10 +23,6 @@ public sealed class ProjectTemplateForm : ICompositeForm
     /// <summary>The Visibility of the projects made from the template.</summary>
     [DefinedValue(Refusal.UnknownVisibility)]
     public ItemVisibility ProjectVisibility { get; set; }
-
-    /// <summary>The Project description as Markdown.</summary>
-    [MaxTextLength(Refusal.DescriptionTooLong, TaskItem.MAX_TYPED_DESCRIPTION_LENGTH)]
-    public string Description { get; set; } = string.Empty;
 
     [DefinedValue(Refusal.UnknownShiftMode)]
     public ShiftMode ShiftMode { get; set; }
@@ -78,7 +73,6 @@ public sealed class ProjectTemplateForm : ICompositeForm
             Name = template.Name,
             Visibility = template.Visibility,
             ProjectVisibility = template.ProjectVisibility,
-            Description = template.Description,
             ShiftMode = template.ShiftMode,
             StatusCadence = template.StatusCadence,
             Sections = template.Sections,

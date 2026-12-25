@@ -1,5 +1,6 @@
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.RichText;
 using Hasana.RemoteService;
 
 namespace Hasana.Application.Tasks;
@@ -26,9 +27,12 @@ public interface ITaskService
     /// <summary>Renames a task, under the same rule as <see cref="AddSubtaskAsync" />; the last name saved stays.</summary>
     Task RenameTaskAsync(TaskRenameForm form, CancellationToken cancellationToken);
 
-    /// <summary>Sets a task's description as Markdown, kept as written but for the names in its mentions, the boxes of its checklists and unknown picture sizes, under the same rule as <see cref="AddSubtaskAsync" />; those it newly mentions are told.</summary>
-    /// <remarks>Refuses with <see cref="Refusal.DescriptionChanged" /> when the description is no longer the one the caller last saw.</remarks>
-    Task DescribeTaskAsync(TaskDescriptionForm form, CancellationToken cancellationToken);
+    /// <summary>Sets a task's description as Markdown, kept as written but for the names in its mentions, the boxes of its checklists and unknown picture sizes, under the same rule as <see cref="AddSubtaskAsync" />, over whatever it says now.</summary>
+    /// <remarks>Those it newly mentions are told, and follow or are related, once the caller leaves the text or some minutes after they last saved it.</remarks>
+    Task<SavedDescription> DescribeTaskAsync(TaskDescriptionForm form, CancellationToken cancellationToken);
+
+    /// <summary>Settles the Mentions the caller put into a task's description and that it still has; nothing when there are none.</summary>
+    Task LeaveTaskDescriptionAsync(long taskId, CancellationToken cancellationToken);
 
     /// <summary>Sets a task to To do, In progress or Done by hand, under the rule of <see cref="AddSubtaskAsync" />, while it has no open review or Decision request; Done is also set while only requests that are not Required are open, and withdraws them. Answers what undoes completing an open task or taking a Done one back to To do; nothing for an agent or when completing makes the next copy.</summary>
     /// <remarks>

@@ -274,6 +274,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<Mention> Mentions => Set<Mention>();
 
+    public DbSet<PendingMention> PendingMentions => Set<PendingMention>();
+
     public DbSet<Attachment> Attachments => Set<Attachment>();
 
     public DbSet<Draft> Drafts => Set<Draft>();

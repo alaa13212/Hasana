@@ -183,9 +183,6 @@ public enum Refusal
     /// <summary>The description is longer than the limit.</summary>
     DescriptionTooLong,
 
-    /// <summary>The description changed since the caller last saw it.</summary>
-    DescriptionChanged,
-
     /// <summary>The comment is empty.</summary>
     MissingComment,
 

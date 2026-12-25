@@ -29,6 +29,9 @@ public sealed class ProjectTemplate : TemplateBase
     /// <summary>The Project description of the projects made from the template, as Markdown.</summary>
     public string Description { get; private set; } = string.Empty;
 
+    /// <summary>How many times the description was written.</summary>
+    public int DescriptionVersion { get; private set; }
+
     public ShiftMode ShiftMode { get; set; }
 
     /// <summary>The Status cadence of the projects made from a template for a Delivery project.</summary>
@@ -50,5 +53,9 @@ public sealed class ProjectTemplate : TemplateBase
     public List<SavedView> Views { get; set; } = new();
 
     /// <summary>Replaces the description.</summary>
-    public void Describe(StoredText description) => Description = description.Value;
+    public void Describe(StoredText description)
+    {
+        Description = description.Value;
+        DescriptionVersion++;
+    }
 }

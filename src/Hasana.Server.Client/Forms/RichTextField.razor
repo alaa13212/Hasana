@@ -127,6 +127,10 @@
     [Parameter]
     public bool IsSentByKeys { get; set; }
 
+    /// <summary>Runs once the person leaves the text and its bar for elsewhere in the page, with Escape and Ctrl+Enter too; without it those keys do nothing here.</summary>
+    [Parameter]
+    public EventCallback OnLeft { get; set; }
+
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;
 
@@ -270,6 +274,7 @@
     {
         ToolbarId = ToolbarId,
         IsSentByKeys = IsSentByKeys,
+        IsLeftByKeys = OnLeft.HasDelegate,
         CodeLanguage = Localizer["CodeLanguage"],
         NoLanguage = Localizer["CodeNoLanguage"],
         FilePath = $"/{AttachmentRoutes.PREFIX}/",
@@ -287,6 +292,7 @@
         LinkPressed = link => InvokeAsync(() => ShowPressed(link)),
         MentionPressed = FindPathAsync,
         AddressPasted = FindPastedAsync,
+        Left = () => InvokeAsync(() => _isGone ? Task.CompletedTask : OnLeft.InvokeAsync()),
         FilesOffered = files => InvokeAsync(() => _files.SendAsync(files)),
         FilesLeftOut = () => InvokeAsync(_files.TellLeftOut),
         PictureSelected = size => InvokeAsync(() => ShowSizes(size)),

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components.Web;
 using Bunit;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
@@ -322,7 +323,7 @@ public sealed class TextFilesTests : LocalisedContextBase
         pane.Find(COMMENT).Input("Look");
         Task sending = _textArea.Started[0].FilesOffered([HERO]);
         await CloseAsync();
-        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default), new FoundDraft(new DraftView(DraftKind.Comment, "Look again", 7, false, false, [], [])));
+        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default), new FoundDraft(new DraftView(DraftKind.Comment, "Look again", 7, false, [], [])));
 
         gate.SetResult();
         await sending;
@@ -331,7 +332,7 @@ public sealed class TextFilesTests : LocalisedContextBase
     }
 
     [Fact]
-    public async Task A_picture_that_arrives_after_the_pane_closed_is_kept_in_the_draft_of_the_description()
+    public async Task A_picture_that_arrives_after_the_pane_closed_goes_to_the_end_of_the_description_as_it_is_saved_by_then()
     {
         TaskCompletionSource gate = new();
         _files.Gate = gate.Task;
@@ -339,53 +340,35 @@ public sealed class TextFilesTests : LocalisedContextBase
         pane.EditDescription();
         pane.Find(DESCRIPTION).Input("Rig it");
         Task sending = DescriptionEditor.FilesOffered([HERO]);
-        await CloseAsync();
+        _textArea.IsGone = true;
+        await DisposeComponentsAsync();
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig it now" });
 
         gate.SetResult();
         await sending;
 
-        Assert.Equal((DraftKind.Description, "Rig it ![hero1.png](hasana:attachment/31) "), (Saves[^1].Kind, Saves[^1].Text));
+        Assert.Equal(["Rig it", "Rig it now ![hero1.png](hasana:attachment/31) "], Described.Select(form => form.Description));
     }
 
     [Fact]
-    public async Task Returning_to_the_text_stops_the_save_that_waited_for_a_file()
+    public async Task Leaving_a_description_waits_for_its_files_unless_the_person_returns_to_it()
     {
         TaskCompletionSource gate = new();
         _files.Gate = gate.Task;
         IRenderedComponent<TaskPane> pane = Show();
         pane.EditDescription();
         Task sending = DescriptionEditor.FilesOffered([HERO]);
-        pane.Find("#task-form").Submit();
-        Assert.True(pane.Find("#task-form button[type=submit]").HasAttribute("disabled"));
+        Task leaving = pane.LeaveTextAsync(_textArea, DESCRIPTION[1..]);
+        Assert.False(leaving.IsCompleted);
+        await pane.Find("#task-description-section").TriggerEventAsync("onfocusin", new FocusEventArgs());
 
-        pane.Find("#task-form").TriggerEvent("onreset", EventArgs.Empty);
-        pane.WaitForAssertion(() => Assert.False(pane.Find("#task-form button[type=submit]").HasAttribute("disabled")));
         gate.SetResult();
         await sending;
+        await leaving;
 
-        Assert.Empty(Described);
-        pane.Find("#task-form").Submit();
-        pane.WaitForAssertion(() => Assert.Single(Described));
-    }
-
-    [Fact]
-    public void What_is_typed_while_a_description_is_saved_stays_in_the_open_editor()
-    {
-        IRenderedComponent<TaskPane> pane = Show();
-        pane.EditDescription();
-        pane.Find(DESCRIPTION).Input("Rig it");
-        TaskCompletionSource<object?> saving = Server.Hold<ITaskService>(service => service.DescribeTaskAsync(default!, default));
-        pane.Find("#task-form").Submit();
-        pane.Find(DESCRIPTION).Input("Rig it today");
-        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { Description = "Rig it", StoredDescription = "Rig it" });
-
-        saving.SetResult(null);
-
-        pane.WaitForAssertion(() => Assert.False(pane.Find("#task-form button[type=submit]").HasAttribute("disabled")));
-        Assert.Equal("Rig it today", pane.Find(DESCRIPTION).GetAttribute("value"));
-        Assert.Empty(pane.FindAll("#task-description-changed"));
-        pane.Find("#task-form").Submit();
-        pane.WaitForAssertion(() => Assert.Equal(("Rig it", "Rig it today"), (Described[^1].PreviousDescription, Described[^1].Description)));
+        Assert.NotEmpty(pane.FindAll(DESCRIPTION));
+        await pane.LeaveTextAsync(_textArea, DESCRIPTION[1..]);
+        Assert.Equal("![hero1.png](hasana:attachment/31)", Assert.Single(Described).Description);
     }
 
     [Theory]
@@ -432,7 +415,7 @@ public sealed class TextFilesTests : LocalisedContextBase
         _textArea.IsGone = true;
         await DisposeComponentsAsync();
         SaveDraftForm saved = Saves[^1];
-        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default), new FoundDraft(new DraftView(saved.Kind, saved.Text, 1, false, false, [], [])));
+        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default!, default), new FoundDraft(new DraftView(saved.Kind, saved.Text, 1, false, [], [])));
     }
 
     private IRenderedComponent<TaskPane> Show() => WaitUntilEditable(Render<TaskPane>(parameters => parameters

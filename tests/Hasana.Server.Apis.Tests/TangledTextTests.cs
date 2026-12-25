@@ -53,7 +53,7 @@ public sealed class TangledTextTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.EndsWith($" {TANGLED}</p>\n", detail.DescriptionHtml);
         Assert.Equal(1, await _workspace.ToldAsync(omar, NoticeKind.MentionedYou));
 
-        await _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = _task, Description = "**Flat**", PreviousDescription = detail.Description }, Ct);
+        await _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = _task, Description = "**Flat**" }, Ct);
         Assert.Contains("<strong>Flat</strong>", (await _mona.Tasks.GetTaskAsync(_task, Ct)).DescriptionHtml);
     }
 

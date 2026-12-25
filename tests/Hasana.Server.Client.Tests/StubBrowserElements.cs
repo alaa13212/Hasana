@@ -44,6 +44,8 @@ internal sealed class StubBrowserElements : IBrowserElements
 
     public Task AutoSaveAsync(string elementId) => Task.CompletedTask;
 
+    public Task OpenOnClickAsync(string elementId) => Task.CompletedTask;
+
     public Task FoldOverflowAsync(string elementId) => Task.CompletedTask;
 
     public Task FocusAsync(string elementId)

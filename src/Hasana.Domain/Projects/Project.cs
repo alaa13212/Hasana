@@ -126,6 +126,9 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>The Project description as stored: Rich text whose mentions name their items by id.</summary>
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
 
+    /// <summary>How many times the description was written.</summary>
+    public int DescriptionVersion { get; private set; }
+
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 
@@ -150,7 +153,11 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     public bool IsTakingFormAnswers => !IsCompleted && !IsArchived;
 
     /// <summary>Replaces the Project description.</summary>
-    public void Describe(StoredText description) => Description = description.Value;
+    public void Describe(StoredText description)
+    {
+        Description = description.Value;
+        DescriptionVersion++;
+    }
 
     /// <summary>Marks the project completed by <paramref name="personId" />, null for a completion in Asana, at <paramref name="at" />.</summary>
     public void Complete(long? personId, DateTimeOffset at)

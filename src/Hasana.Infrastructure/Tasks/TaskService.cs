@@ -4,6 +4,7 @@ using Hasana.Application.Decisions;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
+using Hasana.Application.RichText;
 using Hasana.Application.Sections;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
@@ -14,7 +15,6 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Drafts;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
@@ -28,12 +28,12 @@ using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Deletion;
-using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.Likes;
+using Hasana.Infrastructure.Mentions;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Reviews;
@@ -52,10 +52,8 @@ internal sealed class TaskService(
     IProjectActivityLog projectActivity,
     ITaskStatuses statuses,
     IDescriptionHistory descriptions,
-    IDraftClearing drafts,
     INoticeProducer notices,
-    IMentionFollowing following,
-    IMentionRelating relating,
+    IDescriptionMentions mentions,
     ICurrentSession session,
     IChangeActor actor,
     IVisibility visibility,
@@ -183,33 +181,35 @@ internal sealed class TaskService(
         }, cancellationToken);
     }
 
-    public async Task DescribeTaskAsync(TaskDescriptionForm form, CancellationToken cancellationToken)
+    public async Task<SavedDescription> DescribeTaskAsync(TaskDescriptionForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
-        StoredText seen = TextLimit.OF_DESCRIPTION.Read(form.PreviousDescription, markdownText, cancellationToken);
-        IReadOnlyList<MentionLink> mentioned = description.NewMentions(seen, cancellationToken);
-        long[] held = [form.TaskId, .. mentioned.IdsOf(MentionKind.Task)];
-        await changes.ChangeTasksAsync(held, async () =>
+        long[] held = form.IsLeaving || actor.PersonId is null ? [form.TaskId, .. description.Value.Mentions(cancellationToken).IdsOf(MentionKind.Task)] : [form.TaskId];
+        int version = 0;
+        await changes.ChangeTogetherAsync(async () =>
         {
-            TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
-            string previous = task.Description;
-            await drafts.ClearAsync(task.Id, DraftKind.Description, cancellationToken);
-            if (description.Value == previous)
-                return;
+            await changes.ChangeTasksAsync(held, async () =>
+            {
+                TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
+                string previous = task.Description;
+                if (description.Value != previous)
+                {
+                    task.Describe(description);
+                    await descriptions.RecordAsync(new DescriptionEdit(task, previous, description.Value), cancellationToken);
+                    await mentions.HoldAsync(new DescriptionWriting(Described(task.Id), previous, description.Value), cancellationToken);
+                }
 
-            if (seen.Value != previous)
-                throw new RefusedException(Refusal.DescriptionChanged);
-
-            task.Describe(description);
-            await descriptions.RecordAsync(new DescriptionEdit(task, previous, description.Value), cancellationToken);
-            MentioningTask mentioning = new(task.Id, mentioned);
-            await following.FollowMentionedPeopleAsync([mentioning], cancellationToken);
-            await notices.ProduceDescriptionMentionsAsync(task, mentioned, cancellationToken);
-            await relating.RelateMentionedTasksAsync([mentioning], cancellationToken);
+                version = task.DescriptionVersion;
+            }, cancellationToken);
+            if (form.IsLeaving)
+                await LeaveTaskDescriptionAsync(form.TaskId, cancellationToken);
         }, cancellationToken);
+        return (await richText.ShowAsync(description.Value, canEdit: true, cancellationToken)).AsSaved(version);
     }
+
+    public Task LeaveTaskDescriptionAsync(long taskId, CancellationToken cancellationToken) => mentions.SettleAsync(Described(taskId), cancellationToken);
 
     public async Task<StatusChangeResult> SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken)
     {
@@ -370,6 +370,8 @@ internal sealed class TaskService(
             activity.RecordStartMoved(task, dropped);
             projectActivity.Record(task.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneMarked, task));
         }, cancellationToken);
+
+    private static DescribedItem Described(long taskId) => new(DescribedKind.Task, taskId);
 
     /// <summary>Assigns <paramref name="task" />, just added to its project, to the caller, due on <paramref name="due" />.</summary>
     private async Task GiveToCallerAsync(TaskItem task, DateOnly due, CancellationToken cancellationToken)

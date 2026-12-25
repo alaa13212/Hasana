@@ -134,6 +134,7 @@ internal static class EntityReach
         typeof(OpenedReport),
         typeof(OrganisationSettingChange),
         typeof(PasswordReset),
+        typeof(PendingMention),
         typeof(ProjectTemplate),
         typeof(ProjectTemplateField),
         typeof(ProjectTemplateMember),

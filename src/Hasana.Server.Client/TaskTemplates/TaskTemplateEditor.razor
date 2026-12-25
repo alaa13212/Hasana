@@ -2,6 +2,7 @@
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
+@using Hasana.Application.RichText
 @using Hasana.Application.Tasks
 @using Hasana.Application.TaskTemplates
 @using Hasana.Application.Teams
@@ -47,10 +48,15 @@
     private const string TASK_ID = "template-task";
 
     private readonly Dictionary<long, ProjectLists> _lists = new();
+    private readonly Dictionary<long, SavedDescription> _described = new();
     private IReadOnlyList<TeamChoice>? _teams;
     private IReadOnlyList<PersonSummary> _people = [];
     private IReadOnlyList<TemplateProject> _projects = [];
     private TemplateSubtaskList _subtasks = null!;
+
+    /// <summary>Runs each time a description was saved, without the rest of the template.</summary>
+    [Parameter]
+    public EventCallback OnDescribed { get; set; }
 
     /// <summary>What the fields of the task the template makes call it.</summary>
     private string TaskName => string.IsNullOrWhiteSpace(Form.Tasks[0].Name) ? Localizer["TemplateTask"] : Form.Tasks[0].Name;
@@ -64,6 +70,8 @@
         People = _people,
         Projects = _projects,
         Lists = _lists,
+        Described = _described,
+        OnDescribed = KeepAsync,
         OnProjectsChanged = EventCallback.Factory.Create(this, FollowProjectsAsync),
     };
 
@@ -80,6 +88,13 @@
     protected override Task<TaskTemplateDetail> ReadAgainAsync() => Templates.GetTemplateAsync(Template.Id, CancellationToken.None);
 
     protected override void ReplaceVersion(TaskTemplateDetail theirs) => Form.Version = theirs.Version;
+
+    private async Task<SavedDescription> KeepAsync(long taskId, SavedDescription saved)
+    {
+        _described[taskId] = saved;
+        await OnDescribed.InvokeAsync();
+        return saved;
+    }
 
     private async Task ReadTeamsAsync() => _teams = await Templates.GetAssigneeChoicesAsync(CancellationToken.None);
 

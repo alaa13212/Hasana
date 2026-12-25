@@ -6,7 +6,7 @@ using Hasana.Domain.Drafts;
 
 namespace Hasana.Application.Drafts;
 
-/// <summary>What saving a draft asks: which draft, its text, the version the screen last saw, and for a comment the files uploaded for it and its links.</summary>
+/// <summary>What saving a draft asks: which draft, its text, the version the screen last saw, the files uploaded for it and its links.</summary>
 public sealed class SaveDraftForm : ICompositeForm
 {
     public long TaskId { get; set; }
@@ -19,10 +19,10 @@ public sealed class SaveDraftForm : ICompositeForm
     /// <summary>The version of the draft the screen last saw; 0 when it saw none. A screen that saw a draft is refused once it is discarded or posted.</summary>
     public long BaseVersion { get; set; }
 
-    /// <summary>The ids of the files the caller uploaded for the comment; none for a description.</summary>
+    /// <summary>The ids of the files the caller uploaded for the comment.</summary>
     public List<long> AttachmentIds { get; set; } = new();
 
-    /// <summary>The links of the comment; none for a description.</summary>
+    /// <summary>The links of the comment.</summary>
     public List<NewLinkForm> Links { get; set; } = new();
 
     [JsonIgnore]

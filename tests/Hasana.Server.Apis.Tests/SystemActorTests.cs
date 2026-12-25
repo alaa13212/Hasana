@@ -46,6 +46,7 @@ public sealed class SystemActorTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task What_it_makes_and_changes_is_recorded_as_its_own_and_never_as_a_person_s()
     {
         long other = await _cast.Mona.CreateProjectAsync("Ideas", _cast.ArtId);
+        string description = $"Sent from outside to [@Mona Al-Saud](hasana:person/{_cast.Mona.Id})";
         long made = 0;
         await ActAsync(_member, async services =>
         {
@@ -53,7 +54,7 @@ public sealed class SystemActorTests(PostgresContainer postgres) : IAsyncLifetim
             made = await tasks.QuickAddAsync(new QuickAddForm { ProjectId = _cast.ProjectId, Name = "Answer the request" }, Ct);
             await tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = made, Name = "Read it" }, Ct);
             await tasks.SetStatusAsync(new TaskStatusForm { TaskId = made, Status = WorkStatus.InProgress }, Ct);
-            await tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = made, Description = "Sent from outside" }, Ct);
+            await tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = made, Description = description }, Ct);
             await tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = made, Date = new DateOnly(2026, 12, 17) }, Ct);
             await tasks.AssignTaskAsync(new AssignTaskForm { TaskId = made, PersonId = _cast.Mona.Id, TeamId = _cast.ArtId }, Ct);
             await services.GetRequiredService<ITaskHomeService>().AddHomeAsync(new AddHomeForm { TaskId = made, ProjectId = other }, Ct);
@@ -62,13 +63,14 @@ public sealed class SystemActorTests(PostgresContainer postgres) : IAsyncLifetim
         });
 
         TaskDetail detail = await _cast.Mona.Tasks.GetTaskAsync(made, Ct);
-        Assert.Equal((WorkStatus.InProgress, "Sent from outside", _cast.Mona.Id), (detail.Status, detail.Description, detail.Assignee!.Id));
+        Assert.Equal((WorkStatus.InProgress, description, _cast.Mona.Id), (detail.Status, detail.Description, detail.Assignee!.Id));
         Assert.Null(detail.Requester);
         IReadOnlyList<ActivityView> history = await HistoryAsync(made);
         Assert.Contains(history, entry => entry.Kind == ActivityKind.Created);
         Assert.All(history, entry => Assert.Equal(BY_HASANA, entry.Actor));
         CommentView comment = Assert.Single(await _cast.Workspace.Server.Api<ICommentService>(_cast.Mona.Browser).GetCommentsAsync(made, Ct));
         Assert.Equal((BY_HASANA, false), (comment.Author, comment.IsOwn));
+        Assert.Contains(await _cast.Workspace.Server.Api<IInboxService>(_cast.Mona.Browser).GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.MentionedYou);
     }
 
     [Fact]

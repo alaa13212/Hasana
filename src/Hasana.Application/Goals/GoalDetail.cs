@@ -21,6 +21,9 @@ public sealed record GoalDetail(
     bool HasMoreActivity,
     GoalCalendar Calendar)
 {
+    /// <summary>Which writing of the description it is.</summary>
+    public int DescriptionVersion { get; init; }
+
     /// <summary>Who may read the goal.</summary>
     public ItemVisibility Visibility { get; init; }
 
@@ -32,6 +35,7 @@ public sealed record GoalDetail(
         new(goal.Id, goal.Name, goal.TeamId, goal.Team?.Name, goal.Owner is null ? null : PersonSummary.From(goal.Owner), goal.Period, goal.Period.IsPastOn(readout.Calendar.Today),
             readout.CanEdit, readout.Description, readout.DescriptionHtml, readout.LatestActivity, readout.HasMoreActivity, readout.Calendar)
         {
+            DescriptionVersion = goal.DescriptionVersion,
             Visibility = goal.Visibility,
             Members = PersonSummary.ByName(goal.Members.Select(member => member.Person)),
         };

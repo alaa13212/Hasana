@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Drafts;
 
-/// <summary>Text one person typed on a task and has not saved or posted yet, kept for them alone; a person has at most one of each kind on a task.</summary>
+/// <summary>Text one person typed on a task and has not posted yet, kept for them alone; a person has at most one of each kind on a task.</summary>
 [Index(nameof(AuthorId), nameof(TaskId), nameof(Kind), IsUnique = true)]
 [Index(nameof(TaskId))]
 public sealed class Draft
@@ -24,9 +24,6 @@ public sealed class Draft
 
     /// <summary>The text as Markdown, kept as typed but for the names in its mentions, the boxes of its checklists and unknown picture sizes.</summary>
     [StringLength(MAX_TEXT_LENGTH)] public string Text { get; private set; } = string.Empty;
-
-    /// <summary>The task's description when the draft was started, which a description draft is compared with; empty for a comment draft.</summary>
-    [StringLength(MAX_TEXT_LENGTH)] public string BasedOn { get; set; } = string.Empty;
 
     /// <summary>Whether the task was already closed when the draft was started.</summary>
     public bool IsTaskClosedAtStart { get; set; }

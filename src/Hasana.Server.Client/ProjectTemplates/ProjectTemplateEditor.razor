@@ -4,6 +4,7 @@
 @using Hasana.Application.Portfolios
 @using Hasana.Application.ProjectTemplates
 @using Hasana.Application.Refusals
+@using Hasana.Application.RichText
 @using Hasana.Application.Teams
 @using Hasana.Domain.Names
 @using Hasana.Domain.Projects
@@ -23,8 +24,7 @@
     <ChildContent>
         <TextField Id="template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="Form.Name"/>
         <TemplateVisibilityField Id="template-visibility" Now="Template.Visibility" PublicWarning="@Localizer["PrivateTemplateMadePublic"]" @bind-Value="Form.Visibility"/>
-        <RichTextField Id="template-description" Label="@Localizer["Description"]" CanMention="true" @bind-Value="Form.Description"/>
-        <FieldMessages Field="FieldIdentifier.Create(() => Form.Description)"/>
+        <ProjectTemplateDescription TemplateId="Template.Id" Saved="Description" OnDescribed="KeepAsync"/>
         <NameListField TItem="TemplateSectionAnswer" Id="template-sections" Legend="@Localizer["TemplateSections"]" AddText="@Localizer["AddSection"]" RowLabel="SectionLabel"
                        MaxLength="DisplayName.MAX_LENGTH" NameOf="section => section.Name" Rename="(section, name) => section with { Name = name }"
                        NewItem="() => new TemplateSectionAnswer(null, string.Empty)" @bind-Value="Form.Sections"/>
@@ -62,9 +62,19 @@
 @code {
     private const string FORM_ID = "template-form";
 
+    private SavedDescription? _described;
     private TeamList? _teams;
     private IReadOnlyList<PersonSummary> _people = [];
     private IReadOnlyList<PortfolioSummary> _portfolios = [];
+
+    /// <summary>Runs each time the description was saved, without the rest of the template.</summary>
+    [Parameter]
+    public EventCallback OnDescribed { get; set; }
+
+    /// <summary>The latest known description.</summary>
+    private SavedDescription Description => _described is { } later && later.Version > Template.DescriptionVersion
+        ? later
+        : new SavedDescription(Template.Description, Template.DescriptionHtml, Template.DescriptionVersion);
 
     /// <summary>Everyone active, then the template's deactivated members.</summary>
     private IReadOnlyList<PersonSummary> People =>
@@ -98,6 +108,12 @@
     protected override Task<ProjectTemplateDetail> ReadAgainAsync() => Templates.GetTemplateAsync(Template.Id, CancellationToken.None);
 
     protected override void ReplaceVersion(ProjectTemplateDetail theirs) => Form.Version = theirs.Version;
+
+    private Task KeepAsync(SavedDescription saved)
+    {
+        _described = saved;
+        return OnDescribed.InvokeAsync();
+    }
 
     private string PortfolioText(long? portfolioId) => Portfolios.FirstOrDefault(portfolio => portfolio.Id == portfolioId) is { } found
         ? Localizer.OptionText(new OptionWords("TemplateOfTeam", found.Name), found.TeamName)

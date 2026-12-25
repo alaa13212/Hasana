@@ -2,11 +2,14 @@
 @inherits LoadOnParametersComponentBase
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
 @using Hasana.Application.TaskTemplates
+@using Hasana.Application.Templates
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.TaskTemplates
 @inject ITaskTemplateService Templates
 @inject NavigationManager Navigation
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <TemplatePageBody @key="TemplateId" TTemplate="TaskTemplateDetail" IsMissing="IsMissing" Template="@(_template?.Id == TemplateId ? _template : null)" Context="template">
@@ -14,7 +17,7 @@
         <Facts>
             @if (template.LastChange is { } change)
             {
-                <TemplateLastChange Change="change"/>
+                <TemplateLastChange Change="_described ?? change"/>
             }
         </Facts>
         <Actions>
@@ -26,7 +29,7 @@
 
     @if (template.CanChange)
     {
-        <TaskTemplateEditor Template="template" OnSaved="LoadAsync"/>
+        <TaskTemplateEditor Template="template" OnSaved="LoadAsync" OnDescribed="NoteChange"/>
         <DeleteTemplateSection OnConfirm="DeleteAsync">@Localizer.WithUserText("DeleteTaskTemplateIntro", template.Name)</DeleteTemplateSection>
     }
     else
@@ -40,6 +43,11 @@
     public const string ROUTE = "/projects/{ProjectId:long}/" + ProjectLink.TASK_TEMPLATES_SEGMENT + "/{TemplateId:long}";
 
     private TaskTemplateDetail? _template;
+
+    private TemplateChange? _described;
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
 
     /// <summary>The id of the project the template belongs to.</summary>
     [Parameter]
@@ -56,6 +64,7 @@
             throw new RefusedException(Application.Refusals.Refusal.UnknownTaskTemplate);
 
         _template = template;
+        _described = null;
     }
 
     private IReadOnlyList<Crumb> Crumbs(TaskTemplateProject project) =>
@@ -63,6 +72,9 @@
         new(ProjectLink.PathOf(project.Id), project.Name, IsTyped: true),
         new(ProjectLink.TaskTemplatesPathOf(project.Id), Localizer["TaskTemplates"], IsTyped: false),
     ];
+
+    /// <summary>Shows the person as who changed the template last, now that a description of it was saved.</summary>
+    private void NoteChange() => _described = Me is { } me ? new TemplateChange(me.Name, Clock.GetUtcNow(), false) : null;
 
     private async Task DeleteAsync()
     {

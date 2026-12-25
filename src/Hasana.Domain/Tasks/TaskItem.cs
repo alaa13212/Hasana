@@ -56,6 +56,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The description as sanitised HTML.</summary>
     [StringLength(MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
 
+    /// <summary>How many times the description was written.</summary>
+    public int DescriptionVersion { get; private set; }
+
     public WorkStatus Status { get; set; }
 
     /// <summary>The name of the Review type shown in place of the status while the task waits on a typed review; null otherwise.</summary>
@@ -584,7 +587,11 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return copy;
     }
 
-    public void Describe(StoredText description) => Description = description.Value;
+    public void Describe(StoredText description)
+    {
+        Description = description.Value;
+        DescriptionVersion++;
+    }
 
     /// <summary>Folds the name and description into <see cref="SearchText" /> and the name into <see cref="NameSearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown)

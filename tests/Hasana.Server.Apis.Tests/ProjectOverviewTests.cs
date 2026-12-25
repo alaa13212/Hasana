@@ -66,13 +66,14 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
-    public async Task A_description_saved_over_one_the_person_has_not_seen_is_refused()
+    public async Task The_last_of_two_descriptions_wins_and_both_are_kept()
     {
         await DescribeAsync(_mona, "First");
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionChanged, () =>
-            Overviews(_lina).DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = _project, Description = "Lina's", PreviousDescription = "Something else" }, Ct));
-        Assert.Equal("First", (await _overviews.GetOverviewAsync(_project, Ct)).Description);
+        await DescribeAsync(_lina, "Lina's");
+
+        ProjectOverview overview = await _overviews.GetOverviewAsync(_project, Ct);
+        Assert.Equal(("Lina's", 2, 2), (overview.Description, overview.DescriptionVersion, overview.Activity.Count(entry => entry.Kind == ProjectActivityKind.DescriptionChanged)));
     }
 
     [Fact]
@@ -282,12 +283,8 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
 
     private IProjectOverviewService Overviews(TestWorkspace.Member person) => _workspace.Server.Api<IProjectOverviewService>(person.Browser);
 
-    private async Task DescribeAsync(TestWorkspace.Member person, string description)
-    {
-        IProjectOverviewService overviews = Overviews(person);
-        string seen = (await overviews.GetOverviewAsync(_project, Ct)).Description;
-        await overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = _project, Description = description, PreviousDescription = seen }, Ct);
-    }
+    private Task DescribeAsync(TestWorkspace.Member person, string description) =>
+        Overviews(person).DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = _project, Description = description, IsLeaving = true }, Ct);
 
     private async Task SetDueAsync(long taskId, DateOnly due)
     {

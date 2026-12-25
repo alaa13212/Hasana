@@ -1,3 +1,4 @@
+using Hasana.Application.RichText;
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
@@ -190,30 +191,31 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
     }
 
     [Fact]
-    public async Task A_description_saved_over_one_the_person_has_not_seen_is_refused_until_they_have_seen_it()
+    public async Task The_last_of_two_descriptions_wins_and_the_other_text_stays_in_the_history()
     {
         await _omar.DescribeAsync(_task, "Front and side");
-        TaskDescriptionForm form = new() { TaskId = _task, Description = "From above" };
+        SavedDescription saved = await _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = _task, Description = "From above" }, Ct);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionChanged, () => _mona.Tasks.DescribeTaskAsync(form, Ct));
-        form.PreviousDescription = "Front and side";
-        await _mona.Tasks.DescribeTaskAsync(form, Ct);
-
-        Assert.Equal("From above", (await _mona.Tasks.GetTaskAsync(_task, Ct)).Description);
+        TaskDetail detail = await _omar.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal(("From above", saved.Description, saved.DescriptionHtml, saved.Version), (detail.Description, detail.Description, detail.DescriptionHtml, detail.DescriptionVersion));
+        ActivityView latest = (await HistoryAsync(_task))[0];
+        DescriptionDiff diff = await _workspace.Server.Api<ITaskActivityService>(_omar.Browser).GetDescriptionChangesAsync(_task, latest.RevisionId!.Value, Ct);
+        Assert.Contains("Front and side", string.Concat(diff.Lines.SelectMany(line => line.Parts).Where(part => part.Kind != DiffKind.Added).Select(part => part.Text)));
     }
 
     [Fact]
-    public async Task Of_two_descriptions_saved_at_once_one_is_refused()
+    public async Task Of_two_descriptions_saved_at_once_one_stands_and_both_are_kept()
     {
         for (int race = 0; race < RACES; race++)
         {
             long task = await _mona.QuickAddAsync(_project, $"Task {race}");
 
-            Refusal?[] outcomes = await Task.WhenAll(
-                TestWorkspace.OutcomeAsync(() => _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = task, Description = "Mona" }, Ct)),
-                TestWorkspace.OutcomeAsync(() => _omar.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = task, Description = "Omar" }, Ct)));
+            await Task.WhenAll(_mona.DescribeAsync(task, "Mona"), _omar.DescribeAsync(task, "Omar"));
 
-            Assert.Equal([null, Refusal.DescriptionChanged], outcomes.Order());
+            TaskDetail detail = await _mona.Tasks.GetTaskAsync(task, Ct);
+            Assert.Equal(2, detail.DescriptionVersion);
+            Assert.Contains(detail.Description, new[] { "Mona", "Omar" });
+            Assert.Equal(2, (await HistoryAsync(task)).Count(entry => entry.Kind == ActivityKind.DescriptionChanged));
         }
     }
 

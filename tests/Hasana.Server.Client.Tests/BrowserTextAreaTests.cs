@@ -44,6 +44,7 @@ public sealed class BrowserTextAreaTests : BunitContext
         {
             ToolbarId = "bar",
             IsSentByKeys = true,
+            IsLeftByKeys = false,
             CodeLanguage = "Language {0}",
             NoLanguage = "None",
             FilePath = "/",
@@ -59,6 +60,6 @@ public sealed class BrowserTextAreaTests : BunitContext
 
         string sent = JsonSerializer.Serialize(settings, JsonSerializerOptions.Web);
 
-        Assert.Equal("""{"toolbarId":"bar","isSentByKeys":true,"codeLanguage":"Language {0}","noLanguage":"None","filePath":"/","pictureEndings":[".png"],"audioEndings":[".mp3"],"canTakeFiles":true,"pictureSizes":["small"],"defaultPictureSize":"small","mentionKinds":["task"],"mentionWords":{"task":"Task:"},"linkSchemes":["https"]}""", sent);
+        Assert.Equal("""{"toolbarId":"bar","isSentByKeys":true,"isLeftByKeys":false,"codeLanguage":"Language {0}","noLanguage":"None","filePath":"/","pictureEndings":[".png"],"audioEndings":[".mp3"],"canTakeFiles":true,"pictureSizes":["small"],"defaultPictureSize":"small","mentionKinds":["task"],"mentionWords":{"task":"Task:"},"linkSchemes":["https"]}""", sent);
     }
 }

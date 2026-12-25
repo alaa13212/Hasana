@@ -54,6 +54,7 @@ export function startEditing(textArea, settings, listener) {
 class Editing {
     #textArea;
     #box;
+    #field;
     #settings;
     #listener;
     #boxes;
@@ -76,6 +77,7 @@ class Editing {
     constructor(textArea, settings, listener) {
         this.#textArea = textArea;
         this.#box = textArea.parentElement;
+        this.#field = textArea.closest(".editor-field");
         this.#settings = settings;
         this.#listener = listener;
         this.#plain = plainSource(textArea);
@@ -109,6 +111,9 @@ class Editing {
         this.#boxes.listen(signal);
         if (this.#settings.isSentByKeys)
             this.#box.addEventListener("keydown", event => this.#sendOnKeys(event), { capture: true, signal });
+
+        if (this.#settings.isLeftByKeys)
+            this.#listenForLeaving(signal);
 
         for (let fieldset = textArea.closest("fieldset"); fieldset; fieldset = fieldset.parentElement.closest("fieldset"))
             this.#fieldsets.observe(fieldset, { attributeFilter: ["disabled"] });
@@ -278,6 +283,39 @@ class Editing {
 
     get #source() {
         return this.isShown ? this.#editor : this.#plain;
+    }
+
+    /**
+     * Tells the page once focus went from the text and its bar to elsewhere in the page, but not to a dialog that gives it back, and has Escape and
+     * Ctrl+Enter take it away. What was written is in the text box before the page is told, or closes.
+     */
+    #listenForLeaving(signal) {
+        const press = event => this.#leaveOnKeys(event);
+        this.#box.addEventListener("keydown", press, { capture: true, signal });
+        this.#field.addEventListener("keydown", press, { signal });
+        this.#field.addEventListener("focusout", ({ relatedTarget }) => {
+            if (!document.hasFocus() || this.#field.contains(relatedTarget) || relatedTarget?.closest(INTERLUDE))
+                return;
+
+            setTimeout(() => {
+                if (signal.aborted || this.#field.contains(document.activeElement))
+                    return;
+
+                this.#leave();
+                this.#listener.invokeMethodAsync("LeftAsync");
+            });
+        }, { signal });
+        window.addEventListener("pagehide", () => this.#leave(), { capture: true, signal });
+    }
+
+    #leaveOnKeys(event) {
+        const isLeaving = event.key === "Escape" || (event.key === "Enter" && (event.ctrlKey || event.metaKey));
+        if (!isLeaving || event.defaultPrevented || event.isComposing)
+            return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        document.activeElement.blur();
     }
 
     /** Takes what was written before the person goes on elsewhere. */

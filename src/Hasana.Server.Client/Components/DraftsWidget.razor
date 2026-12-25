@@ -28,7 +28,7 @@
                 </p>
             </div>
             <div class="relative">
-                <DiscardDraftButton Id="@($"discard-{KeyOf(draft)}")" Kind="draft.Kind" OnDiscard="() => DiscardAsync(draft)"/>
+                <DiscardDraftButton Id="@($"discard-{KeyOf(draft)}")" OnDiscard="() => DiscardAsync(draft)"/>
             </div>
         </ItemTemplate>
     </ItemList>

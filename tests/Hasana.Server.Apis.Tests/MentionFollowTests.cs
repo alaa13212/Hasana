@@ -114,7 +114,7 @@ public sealed class MentionFollowTests(PostgresContainer postgres) : IAsyncLifet
     public async Task A_mention_in_a_draft_follows_nobody_until_it_is_saved()
     {
         await _workspace.Server.Api<IDraftService>(_mona.Browser)
-            .SaveDraftAsync(new SaveDraftForm { TaskId = _task, Kind = DraftKind.Description, Text = $"Ask [@x](hasana:person/{_omar.Id})" }, Ct);
+            .SaveDraftAsync(new SaveDraftForm { TaskId = _task, Kind = DraftKind.Comment, Text = $"Ask [@x](hasana:person/{_omar.Id})" }, Ct);
 
         Assert.Empty(await FollowerIdsAsync(_task));
     }

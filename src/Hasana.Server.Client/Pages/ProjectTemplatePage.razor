@@ -1,10 +1,13 @@
 @attribute [Route(ProjectTemplatePage.ROUTE)]
 @inherits LoadOnParametersComponentBase
 @using Hasana.Application.ProjectTemplates
+@using Hasana.Application.SignIn
+@using Hasana.Application.Templates
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.ProjectTemplates
 @inject IProjectTemplateService Templates
 @inject NavigationManager Navigation
+@inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <TemplatePageBody @key="TemplateId" TTemplate="ProjectTemplateDetail" IsMissing="IsMissing" Template="@(_template?.Id == TemplateId ? _template : null)" Context="template">
@@ -15,7 +18,7 @@
             @if (template.LastChange is { } change)
             {
                 <span aria-hidden="true">·</span>
-                <TemplateLastChange Change="change"/>
+                <TemplateLastChange Change="_described ?? change"/>
             }
         </Facts>
         <Actions>
@@ -31,7 +34,7 @@
 
     @if (template.CanChange)
     {
-        <ProjectTemplateEditor Template="template" OnSaved="LoadAsync"/>
+        <ProjectTemplateEditor Template="template" OnSaved="LoadAsync" OnDescribed="NoteChange"/>
         <DeleteTemplateSection OnConfirm="DeleteAsync">@Localizer.WithUserText("DeleteTemplateIntro", template.Name)</DeleteTemplateSection>
     }
     else
@@ -47,11 +50,23 @@
     private ProjectTemplateDetail? _template;
     private ProjectFromTemplate? _made;
 
+    private TemplateChange? _described;
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
     /// <summary>The id of the project template the page shows.</summary>
     [Parameter]
     public long TemplateId { get; set; }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _template = await Templates.GetTemplateAsync(TemplateId, cancellationToken);
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _template = await Templates.GetTemplateAsync(TemplateId, cancellationToken);
+        _described = null;
+    }
+
+    /// <summary>Shows the person as who changed the template last, now that a description of it was saved.</summary>
+    private void NoteChange() => _described = Me is { } me ? new TemplateChange(me.Name, Clock.GetUtcNow(), false) : null;
 
     private async Task DeleteAsync()
     {

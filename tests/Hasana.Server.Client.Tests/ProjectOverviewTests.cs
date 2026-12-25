@@ -2,7 +2,6 @@ using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Activity;
 using Hasana.Application.Filtering;
-using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
@@ -23,10 +22,11 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     private static readonly PersonSummary MONA = new(8, "Mona Al-Saud", "mona@alnoor.example");
 
     private readonly StubChangeFeed _feed = new();
+    private readonly StubBrowserTextArea _textArea = new();
 
     public ProjectOverviewTests()
     {
-        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<TimeProvider>(new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DefaultServerAnswers.POSTED));
     }
@@ -94,40 +94,22 @@ public sealed class ProjectOverviewTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_reader_who_may_not_change_the_description_reads_it_and_one_who_may_edits_and_saves_it()
+    public async Task A_reader_who_may_not_change_the_description_reads_it_and_one_who_may_edits_and_saves_it()
     {
         IRenderedComponent<ProjectPage> editing = Show();
         editing.Find("#edit-project-description").Click();
         editing.Find("#project-description").Input("Ship **launch** soon");
-        editing.Find("#project-description-form").Submit();
+        await editing.LeaveTextAsync(_textArea, "project-description");
         ProjectDescriptionForm sent = Assert.Single(Server.Sent<IProjectOverviewService, ProjectDescriptionForm>(service => service.DescribeProjectAsync(default!, default)));
 
-        Assert.Equal((DefaultServerAnswers.LAUNCH, "Ship **launch** soon", "Ship **launch**"), (sent.ProjectId, sent.Description, sent.PreviousDescription));
+        Assert.Equal((DefaultServerAnswers.LAUNCH, "Ship **launch** soon", true), (sent.ProjectId, sent.Description, sent.IsLeaving));
 
         Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default),
             DefaultServerAnswers.LAUNCH_OVERVIEW with { CanEdit = false, Description = string.Empty });
         IRenderedComponent<ProjectPage> reading = Show();
 
-        Assert.Empty(reading.FindAll("#project-description-form, textarea"));
+        Assert.Empty(reading.FindAll("#edit-project-description, textarea"));
         Assert.Contains("launch", reading.Find("#project-description-text").InnerHtml);
-    }
-
-    [Fact]
-    public async Task A_description_someone_else_changed_leaves_what_is_typed_and_the_save_it_refuses_is_made_again_over_the_new_one()
-    {
-        IRenderedComponent<ProjectPage> page = Show();
-        page.Find("#edit-project-description").Click();
-        page.Find("#project-description").Input("Mine");
-        Server.Answer<IProjectOverviewService, ProjectOverview>(service => service.GetOverviewAsync(0, default), DefaultServerAnswers.LAUNCH_OVERVIEW with { Description = "Theirs" });
-        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
-        Server.Refuse<IProjectOverviewService>(service => service.DescribeProjectAsync(default!, default), Refusal.DescriptionChanged);
-
-        page.Find("#project-description-form").Submit();
-        Assert.Equal("Mine", page.Find("#project-description").GetAttribute("value"));
-        Server.Answer<IProjectOverviewService>(service => service.DescribeProjectAsync(default!, default));
-        page.Find("#project-description-form").Submit();
-
-        Assert.Equal(["Ship **launch**", "Theirs"], Server.Sent<IProjectOverviewService, ProjectDescriptionForm>(service => service.DescribeProjectAsync(default!, default)).Select(form => form.PreviousDescription));
     }
 
     [Theory]

@@ -1,0 +1,230 @@
+@implements IAsyncDisposable
+@using Hasana.Application.Attachments
+@using Hasana.Application.RichText
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Descriptions
+@using Hasana.Server.Client.Extensions
+@inject IBrowserElements Elements
+@inject IBrowserDocument Document
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+<section id="@SectionId" class="@($"description-text {Class}".TrimEnd())" data-edit-by="@(CanEdit && !_saver.IsOpen ? ButtonId : null)"
+         aria-labelledby="@(_saver.IsOpen ? null : HeadingId)" @onfocusin="Return">
+    @if (_saver.IsOpen)
+    {
+        <CascadingValue Value="_answers" IsFixed="true">
+            <RichTextField @ref="_field" Id="@Id" Label="@Localizer["Description"]" Placeholder="@Placeholder" FilePlace="@FilePlace" OnFileSent="() => OnFileSent.InvokeAsync()" OnFileLate="KeepLateAsync"
+                           CanMention="true" MentionTaskId="@FilePlace?.TaskId" MentionProjectId="ProjectId" OnLeft="LeaveAsync"
+                           Value="@_saver.Text" ValueChanged="_saver.Change" ValueExpression="() => _saver.Text"/>
+        </CascadingValue>
+        @if (_saver.IsFailing)
+        {
+            <p id="@($"{Id}-unsaved")" class="validation-message text-sm" role="alert">
+                @(_saver.Refused is { } reason ? Localizer["DescriptionRefused", Localizer.Name(reason)] : Localizer["DescriptionNotSaved"])
+            </p>
+        }
+    }
+    else
+    {
+        <div class="section-head">
+            @Heading
+            @if (CanEdit)
+            {
+                <ActionButton Id="@ButtonId" Class="btn-ghost btn-sm btn-square" Icon="IconName.Pencil" Text="@Localizer["EditDescription"]" AriaLabel="@EditLabel" OnClick="Open"/>
+            }
+        </div>
+        <RichTextView Html="@_saver.Shown.DescriptionHtml" EmptyText="@(CanEdit && Placeholder is not null ? Placeholder : Localizer["NoDescription"])" id="@($"{Id}-text")"
+                      class="@($"task-description rich-text {(_saver.Shown.DescriptionHtml.Length == 0 ? "text-muted" : null)}".TrimEnd())"/>
+    }
+</section>
+@if (_saver.IsOpen)
+{
+    <LeaveUnsaved @ref="_leaving" Id="@($"{Id}-leave")" IsUnsaved="() => _saver.IsUnsaved" IsLostOnClosing="() => _saver.IsLostOnClosing" Settle="SettleAsync" OnStay="StayAsync"/>
+}
+
+@code {
+    /// <summary>How long going elsewhere waits for the last save before it asks.</summary>
+    public static readonly TimeSpan SETTLE_LIMIT = TimeSpan.FromSeconds(5);
+
+    private readonly List<IAsyncDisposable> _watches = [];
+    private DescriptionSaver _saver = null!;
+    private EditContext _answers = null!;
+    private RichTextField? _field;
+    private LeaveUnsaved? _leaving;
+    private int _openedVersion;
+    private bool _isShownOpen;
+    private bool _isLeft;
+    private bool _isDisposed;
+
+    /// <summary>The editor's element id, which the ids of what is around it start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The element id of the button that opens the editor; made from <see cref="Id" /> when null.</summary>
+    [Parameter]
+    public string? EditId { get; set; }
+
+    /// <summary>The description as the page last read it.</summary>
+    [Parameter, EditorRequired]
+    public SavedDescription Saved { get; set; } = null!;
+
+    /// <summary>Where the description is kept; one for the component's life.</summary>
+    [Parameter, EditorRequired]
+    public DescriptionStore Store { get; set; } = null!;
+
+    /// <summary>Whether the reader may change the description.</summary>
+    [Parameter]
+    public bool CanEdit { get; set; } = true;
+
+    /// <summary>What an empty description asks of whoever may write it; null for nothing.</summary>
+    [Parameter]
+    public string? Placeholder { get; set; }
+
+    /// <summary>What the description belongs to, for a page that shows several; null where it is clear.</summary>
+    [Parameter]
+    public string? Name { get; set; }
+
+    /// <summary>Whether the heading stands under the heading of a section, one level lower.</summary>
+    [Parameter]
+    public bool IsInSection { get; set; }
+
+    /// <summary>The id of the project whose tasks come before others to mention; null for none.</summary>
+    [Parameter]
+    public long? ProjectId { get; set; }
+
+    /// <summary>Where files put in the text go; null for a description that takes none.</summary>
+    [Parameter]
+    public AttachmentPlace? FilePlace { get; set; }
+
+    /// <summary>Runs after a file put in the text became an attachment.</summary>
+    [Parameter]
+    public EventCallback OnFileSent { get; set; }
+
+    /// <summary>Runs once the editor closed after the description changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    private string SectionId => $"{Id}-section";
+
+    private string HeadingId => $"{Id}-heading";
+
+    private string ButtonId => EditId ?? $"edit-{Id}";
+
+    private string EditLabel => Name is null ? Localizer["EditDescription"] : Localizer["EditDescriptionOf", Name.Isolated()];
+
+    private RenderFragment Heading => IsInSection
+        ? @<h3 id="@HeadingId" class="section-title">@Localizer["Description"]</h3>
+        : @<h2 id="@HeadingId" class="section-title">@Localizer["Description"]</h2>;
+
+    public async ValueTask DisposeAsync()
+    {
+        _isDisposed = true;
+        foreach (IAsyncDisposable watch in _watches)
+            await watch.DisposeAsync();
+
+        await _saver.DisposeAsync();
+    }
+
+    /// <summary>Asks again for each file in the text being written that did not show.</summary>
+    public Task RefreshFilesAsync() => _field?.RefreshFilesAsync() ?? Task.CompletedTask;
+
+    /// <summary>Runs <paramref name="leave" />, which takes the description off the page, once its text is saved or the person agrees to lose it.</summary>
+    public Task AskBeforeAsync(Func<Task> leave) => _leaving?.AskBeforeAsync(leave) ?? leave();
+
+    protected override void OnInitialized()
+    {
+        _saver = new DescriptionSaver(Store, Clock, () => InvokeAsync(StateHasChanged));
+        _answers = new EditContext(_saver);
+    }
+
+    protected override void OnParametersSet()
+    {
+        _saver.Read(Saved);
+        if (!CanEdit)
+            _saver.CloseIfSaved();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await Elements.OpenOnClickAsync(SectionId);
+
+        if (_isShownOpen == _saver.IsOpen)
+            return;
+
+        _isShownOpen = _saver.IsOpen;
+        if (_isShownOpen)
+        {
+            await Elements.FocusAsync(Id);
+            await WatchPageAsync();
+            return;
+        }
+
+        await Elements.FocusIfLostAsync(ButtonId);
+        if (_saver.Shown.Version != _openedVersion)
+            await OnChanged.InvokeAsync();
+    }
+
+    private void Open()
+    {
+        _openedVersion = _saver.Shown.Version;
+        _isLeft = false;
+        _saver.Open();
+    }
+
+    private void Return()
+    {
+        _isLeft = false;
+        _saver.Return();
+    }
+
+    private Task StayAsync()
+    {
+        Return();
+        return Elements.FocusAsync(Id);
+    }
+
+    /// <summary>Saves and closes once the files on their way into the text are there; the editor stays when one did not arrive or the person returned.</summary>
+    private async Task LeaveAsync()
+    {
+        _isLeft = true;
+        if (await FormUploads.Of(_answers).WhenSentAsync() && _isLeft)
+            await _saver.LeaveAsync();
+    }
+
+    /// <summary>Saves what is left before the person goes elsewhere, for as long as <see cref="SETTLE_LIMIT" />.</summary>
+    private async Task SettleAsync()
+    {
+        if (_field is not null)
+            await _field.FlushAsync();
+
+        if (_saver.IsUnsaved)
+            await Task.WhenAny(_saver.LeaveAsync(), Task.Delay(SETTLE_LIMIT, Clock));
+    }
+
+    private Task KeepLateAsync(SentFile file) => file.Markdown is { } markdown ? _saver.AppendLateAsync(markdown) : Task.CompletedTask;
+
+    /// <summary>Saves whenever the page is hidden or closed, from the first time the editor opens.</summary>
+    private async Task WatchPageAsync()
+    {
+        if (_watches.Count > 0)
+            return;
+
+        await KeepAsync(await Document.WatchLeftAsync(_saver.AbandonAsync));
+        await KeepAsync(await Document.WatchHiddenAsync(_saver.SaveAsync));
+    }
+
+    private async Task KeepAsync(IAsyncDisposable watch)
+    {
+        if (_isDisposed)
+            await watch.DisposeAsync();
+        else
+            _watches.Add(watch);
+    }
+}

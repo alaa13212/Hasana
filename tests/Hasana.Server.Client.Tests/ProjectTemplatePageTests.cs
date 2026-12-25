@@ -1,3 +1,7 @@
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Tests.Extensions;
+using Hasana.Application.SignIn;
+using Hasana.Application.RichText;
 using Bunit;
 using Hasana.Application.People;
 using Hasana.Application.ProjectTemplates;
@@ -16,10 +20,12 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class ProjectTemplatePageTests : LocalisedContextBase
 {
+    private readonly StubBrowserTextArea _textArea = new();
     private ProjectTemplateDetail _template = TemplateAnswers.Release();
 
     public ProjectTemplatePageTests()
     {
+        Services.AddSingleton<IBrowserTextArea>(_textArea);
         TemplateAnswers.LetWorkOnProjects(Server);
         Server.Answer<IProjectTemplateService, ProjectTemplateDetail>(service => service.GetTemplateAsync(0, default), () => _template);
         Server.Answer<IProjectTemplateService>(service => service.ChangeTemplateAsync(default!, default));
@@ -68,6 +74,31 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         Server.Hold<ITeamService, TeamList>(service => service.GetTeamsAsync(default));
 
         Assert.Equal("إصدار", Show().Find("#template-name").GetAttribute("value"));
+    }
+
+    [Theory]
+    [InlineData("en", "Changed by Yusuf,")]
+    [InlineData("ar", "آخر تعديل بواسطة Yusuf،")]
+    public async Task The_description_saves_itself_and_leaves_the_other_answers_as_they_were_typed(string code, string change)
+    {
+        UseLanguage(code);
+        Server.Answer<IProjectTemplateService, SavedDescription>(service => service.DescribeTemplateAsync(default!, default), new SavedDescription("Ship it", "<p>Ship it</p>", 1));
+        IRenderedComponent<ProjectTemplatePage> page = Render<ProjectTemplatePage>(parameters => parameters
+            .Add(template => template.TemplateId, TemplateAnswers.RELEASE)
+            .AddCascadingValue(new SignedInPerson(70, "Yusuf", false, true)));
+        page.Find("#template-name").Change("Typed");
+        page.Find("#edit-template-description").Click();
+        page.Find("#template-description").Input("Ship it");
+
+        await page.LeaveTextAsync(_textArea, "template-description");
+
+        ProjectTemplateDescriptionForm sent = Assert.Single(Server.Sent<IProjectTemplateService, ProjectTemplateDescriptionForm>(service => service.DescribeTemplateAsync(default!, default)));
+        Assert.Equal((TemplateAnswers.RELEASE, "Ship it"), (sent.TemplateId, sent.Description));
+        Assert.Equal("Ship it", page.Find("#template-description-text").TextContent.Trim());
+        Assert.Equal("Typed", page.Find("#template-name").GetAttribute("value"));
+        Assert.StartsWith(change, page.Find("#template-last-change").TextContent, StringComparison.Ordinal);
+        Assert.Empty(Server.CallsTo<IProjectTemplateService>(service => service.ChangeTemplateAsync(default!, default)));
+        AssertFitsAPhone(page);
     }
 
     [Fact]

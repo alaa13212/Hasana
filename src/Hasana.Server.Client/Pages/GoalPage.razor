@@ -70,7 +70,7 @@ else
                         <Fact Context="row">@Localizer.PeriodName(row.Goal.Period, goal.Calendar.Today)</Fact>
                     </GoalItemSection>
                 }
-                <GoalDescription Goal="goal" OnChanged="ReloadAsync" Class="order-3"/>
+                <GoalDescription @key="goal.Id" Goal="goal" OnChanged="ReloadAsync" Class="order-3"/>
                 @if (goal.CanEdit || connections.Work.Count > 0)
                 {
                     <GoalItemSection TRow="ConnectedWorkRow" Id="connected-work" Heading="@Localizer["ConnectedWork"]" GoalId="goal.Id" Rows="connections.Work" LineOf="LineOf" FactName="@Localizer["Team"]"

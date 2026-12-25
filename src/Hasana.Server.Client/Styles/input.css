@@ -11540,7 +11540,7 @@
         max-inline-size: 9rem;
     }
 
-    /* The description reads as text, and a click on it opens its editor, which spans the pane and grows with what is written. */
+    /* A description reads as text, and a click on it opens its editor in the same place, which grows with what is written. */
     .description-text {
         display: flex;
         flex-direction: column;
@@ -11563,45 +11563,18 @@
         background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
     }
 
-    .task-form {
-        max-inline-size: none;
-    }
-
-    .task-form > .fieldset > .label {
+    /* The name and the words stand at the same place while they are read and written. */
+    .description-text .editor-head > .label {
         color: var(--color-base-content);
         font-size: 0.9375rem;
         font-weight: 600;
     }
 
-    form.task-form.autosave > button[type=submit] {
-        position: static;
-        inline-size: auto;
-        block-size: 2rem;
-        overflow: visible;
-        clip-path: none;
-        font-size: 0.875rem;
-    }
-
-    /* A description is written where it is read: the name and the words stand at the same place in both. */
-    .description-form {
-        max-inline-size: none;
-    }
-
-    .task-form > .fieldset {
-        padding: 0;
-    }
-
-    :is(.task-form, .description-form) .editor-head > .label {
-        color: var(--color-base-content);
-        font-size: 0.9375rem;
-        font-weight: 600;
-    }
-
-    :is(.task-form, .description-form) .editor-box {
+    .description-text .editor-box {
         margin-inline: -0.5rem;
     }
 
-    :is(.task-form, .description-form) .editor-text {
+    .description-text .editor-text {
         max-block-size: none;
     }
 

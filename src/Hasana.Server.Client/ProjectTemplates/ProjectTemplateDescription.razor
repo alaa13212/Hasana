@@ -1,0 +1,37 @@
+@using Hasana.Application.ProjectTemplates
+@using Hasana.Application.RichText
+@using Hasana.Server.Client.Descriptions
+@inject IProjectTemplateService Templates
+@inject IStringLocalizer<Strings> Localizer
+
+<SelfSavingDescription Id="template-description" IsInSection="true" Store="_store" Saved="Saved" Placeholder="@Localizer["ProjectDescriptionPlaceholder"]"/>
+
+@code {
+    private DescriptionStore _store = null!;
+
+    /// <summary>The id of the project template; the same template for the component's life.</summary>
+    [Parameter, EditorRequired]
+    public long TemplateId { get; set; }
+
+    /// <summary>The template's description as the page last read or saved it.</summary>
+    [Parameter, EditorRequired]
+    public SavedDescription Saved { get; set; } = null!;
+
+    /// <summary>Runs with the description each time it was saved.</summary>
+    [Parameter]
+    public EventCallback<SavedDescription> OnDescribed { get; set; }
+
+    protected override void OnInitialized()
+    {
+        long templateId = TemplateId;
+        _store = new DescriptionStore
+        {
+            Save = async (text, _) =>
+            {
+                SavedDescription saved = await Templates.DescribeTemplateAsync(new ProjectTemplateDescriptionForm { TemplateId = templateId, Description = text }, CancellationToken.None);
+                await OnDescribed.InvokeAsync(saved);
+                return saved;
+            },
+        };
+    }
+}

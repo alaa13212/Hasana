@@ -1,5 +1,6 @@
 using Hasana.Application.Activity;
 using Hasana.Application.Refusals;
+using Hasana.Application.RichText;
 using Hasana.RemoteService;
 
 namespace Hasana.Application.Projects;
@@ -14,11 +15,14 @@ public interface IProjectOverviewService
     Task<IReadOnlyList<ProjectActivityView>> GetActivityAsync(long projectId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Changes the Project description; whoever works on the owning team's projects may. Refuses with <see cref="Refusal.ProjectChangeNotAllowed" />, and
-    ///     with <see cref="Refusal.DescriptionChanged" /> when the description is no longer the one the form says the caller saw. Whoever the new
-    ///     description mentions and the old did not is told.
+    ///     Changes the Project description, over whatever it says now; whoever works on the owning team's projects may. Refuses with
+    ///     <see cref="Refusal.ProjectChangeNotAllowed" />. Whoever it newly mentions is told once the caller leaves the text or some minutes after they last
+    ///     saved it.
     /// </summary>
-    Task DescribeProjectAsync(ProjectDescriptionForm form, CancellationToken cancellationToken);
+    Task<SavedDescription> DescribeProjectAsync(ProjectDescriptionForm form, CancellationToken cancellationToken);
+
+    /// <summary>Tells those the caller put into the Project description and that it still mentions; nothing when there are none.</summary>
+    Task LeaveProjectDescriptionAsync(long projectId, CancellationToken cancellationToken);
 
     /// <summary>
     ///     What a description change of a project added and removed, as <see cref="ITaskActivityService.GetDescriptionChangesAsync" /> shows it; refuses with
