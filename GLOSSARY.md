@@ -491,7 +491,7 @@ Two or more items of one Inbox queue shown as one row with a count, because they
 _Avoid_: Bundle, digest, thread, stack
 
 **New**:
-An Inbox item its recipient has not yet seen, or one that came back from its snooze. An Inbox group is New while any item in it is.
+An Inbox item its recipient has not yet seen, or not since it came back from its snooze or another person appreciated the task it tells of. An Inbox group is New while any item in it is.
 _Avoid_: Unread
 
 **Snooze**:

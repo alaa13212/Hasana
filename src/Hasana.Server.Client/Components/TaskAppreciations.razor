@@ -1,11 +1,14 @@
 @inherits ActingComponentBase
 @using System.Globalization
 @using Hasana.Application.Appreciations
+@using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Tasks
+@using Hasana.RemoteService
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IAppreciationService AppreciationService
+@inject IBrowserCelebrations Celebrations
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
@@ -81,10 +84,18 @@
     /// <summary>How many stickers show before the rest are unfolded.</summary>
     private const int SHOWN = 5;
 
+    /// <summary>The most givers a celebration names all of.</summary>
+    private const int MOST_NAMED = 3;
+
     private CelebrationPlayer _player = null!;
     private bool _isUnfolded;
     private bool _isSaving;
     private bool _isFocusOwed;
+    private bool _isSeeing;
+    private bool _isDisposed;
+
+    /// <summary>The Appreciations the server last marked seen for the reader; null for none yet.</summary>
+    private AppreciationsView? _seen;
 
     /// <summary>The task whose Appreciations show.</summary>
     [Parameter, EditorRequired]
@@ -92,23 +103,71 @@
 
     private AppreciationsView Appreciations => Detail.Appreciations;
 
+    /// <summary>Whether what the pane last read holds Appreciations the reader has not seen, or an Inbox item to mark seen.</summary>
+    private bool IsSeeingOwed => !_isDisposed && Appreciations.HasUnseen && !ReferenceEquals(Appreciations, _seen);
+
     /// <summary>The Appreciations that show: all when unfolded, else the first ones, the reader's own in the last place when it came later.</summary>
     private IEnumerable<AppreciationView> Shown =>
         _isUnfolded ? Appreciations.Given
         : Appreciations.Own is { } own && !Appreciations.Given.Take(SHOWN).Contains(own) ? Appreciations.Given.Take(SHOWN - 1).Append(own)
         : Appreciations.Given.Take(SHOWN);
 
-    /// <summary>Moves focus to what opens the picker, or to the pane's close button when nothing does, when what had focus is gone: as the reader's change closes the picker, and once it is over, whatever came of it.</summary>
+    public override ValueTask DisposeAsync()
+    {
+        _isDisposed = true;
+        return base.DisposeAsync();
+    }
+
+    /// <summary>Plays what the reader has not seen, and moves focus to what opens the picker, or to the pane's close button when nothing does, when what had focus is gone: as the reader's change closes the picker, and once it is over, whatever came of it.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_isFocusOwed)
+        if (_isFocusOwed)
+        {
+            _isFocusOwed = false;
+            await Elements.FocusIfLostAsync(Appreciations.CanGive ? MoreActionsMenu.ButtonIdOf(ID) : TaskPane.CLOSE_ID);
+        }
+
+        if (_isSeeing || !IsSeeingOwed)
             return;
 
-        _isFocusOwed = false;
-        await Elements.FocusIfLostAsync(Appreciations.CanGive ? MoreActionsMenu.ButtonIdOf(ID) : TaskPane.CLOSE_ID);
+        _isSeeing = true;
+        try
+        {
+            while (IsSeeingOwed)
+                await SeeAsync();
+        }
+        finally
+        {
+            _isSeeing = false;
+        }
     }
 
     private static string StickerIdOf(AppreciationView given) => $"appreciation-{given.PersonId.ToString(CultureInfo.InvariantCulture)}";
+
+    /// <summary>Once the page shows, marks the Appreciations that thank the reader seen and plays those they had not seen as one celebration.</summary>
+    private async Task SeeAsync()
+    {
+        await Celebrations.WhenShownAsync();
+        if (!IsSeeingOwed)
+            return;
+
+        _seen = Appreciations;
+        IReadOnlyList<AppreciationView> unseen;
+        try
+        {
+            unseen = await AppreciationService.SeeAppreciationsAsync(Detail.Id, CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException or RefusedException)
+        {
+            return;
+        }
+
+        if (_isDisposed || unseen.Count == 0)
+            return;
+
+        List<string> givers = unseen.Select(given => given.Name).ToList();
+        _player.Play(unseen.Select(given => given.Celebration).Distinct().ToList(), Localizer.WithUserText("AppreciationFrom", givers.Count == 1 ? givers[0] : Localizer.NamesOf(givers, MOST_NAMED)));
+    }
 
     /// <summary>Gives the reader's Appreciation, or changes the one they gave, and plays it.</summary>
     private Task GiveAsync(Celebration celebration)
@@ -119,7 +178,7 @@
         return SaveAsync(async () =>
         {
             await (own is null ? AppreciationService.GiveAppreciationAsync(form, CancellationToken.None) : AppreciationService.ChangeAppreciationAsync(form, CancellationToken.None));
-            _player.Play(celebration, CaptionFor(thanked));
+            _player.Play([celebration], CaptionFor(thanked));
         });
     }
 
@@ -153,7 +212,7 @@
             { ThankedName: { } thanked, IsForReader: false } => Localizer.WithUserText("AppreciationFromTo", given.Name, thanked),
             _ => Localizer.WithUserText("AppreciationFrom", given.Name),
         };
-        _player.Play(given.Celebration, caption);
+        _player.Play([given.Celebration], caption);
     }
 
     /// <summary>Whom the reader's own Appreciation is for; null when it thanks nobody.</summary>

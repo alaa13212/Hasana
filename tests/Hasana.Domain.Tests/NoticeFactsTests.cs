@@ -7,6 +7,7 @@ public sealed class NoticeFactsTests
     public static readonly TheoryData<NoticeKind, InboxQueue, NoticeStake, InboxSubject, InboxAnswerer, InboxPlace> KINDS = new()
     {
         { NoticeKind.Assigned, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.Assignment, InboxAnswerer.Reader, InboxPlace.Nothing },
+        { NoticeKind.Appreciated, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.MentionedYou, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.MentionedYourTeam, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.LandedInIntake, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.Intake, InboxAnswerer.Team, InboxPlace.Nothing },

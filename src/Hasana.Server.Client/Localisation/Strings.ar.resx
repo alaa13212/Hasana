@@ -1749,6 +1749,9 @@
   <data name="NamesTwo" xml:space="preserve">
     <value>{0} و{1}</value>
   </data>
+  <data name="NamesThree" xml:space="preserve">
+    <value>{0} و{1} و{2}</value>
+  </data>
   <data name="ApprovedCountZero" xml:space="preserve">
     <value>لا موافقات بعد من أصل {1}</value>
   </data>

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225131201_TemplateRolesAndRules";
+    public override string LastMigrationId => "20261225160523_AppreciationNotices";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -7325,6 +7325,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("given_at");
 
+                b.Property<DateTimeOffset?>("SeenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("seen_at");
+
                 b.Property<long?>("ThankedPersonId")
                     .HasColumnType("bigint")
                     .HasColumnName("thanked_person_id");
@@ -7339,6 +7343,36 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_appreciations_thanked_person_id");
 
                 b.ToTable("appreciations");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.AppreciationNews", b =>
+            {
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<long>("GiverId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("giver_id");
+
+                b.Property<long>("RecipientId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("recipient_id");
+
+                b.Property<DateTimeOffset>("ToldAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("told_at");
+
+                b.HasKey("TaskId", "GiverId", "RecipientId")
+                    .HasName("pk_appreciation_news");
+
+                b.HasIndex("GiverId")
+                    .HasDatabaseName("ix_appreciation_news_giver_id");
+
+                b.HasIndex("RecipientId")
+                    .HasDatabaseName("ix_appreciation_news_recipient_id");
+
+                b.ToTable("appreciation_news");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.AssignmentChange", b =>
@@ -11990,6 +12024,36 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Task");
 
                 b.Navigation("ThankedPerson");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.AppreciationNews", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Giver")
+                    .WithMany()
+                    .HasForeignKey("GiverId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_appreciation_news_people_giver_id");
+
+                b.HasOne("Hasana.Domain.People.Person", "Recipient")
+                    .WithMany()
+                    .HasForeignKey("RecipientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_appreciation_news_people_recipient_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_appreciation_news_tasks_task_id");
+
+                b.Navigation("Giver");
+
+                b.Navigation("Recipient");
+
+                b.Navigation("Task");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.AssignmentChange", b =>

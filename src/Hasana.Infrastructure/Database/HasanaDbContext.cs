@@ -83,6 +83,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<Appreciation> Appreciations => Set<Appreciation>();
 
+    public DbSet<AppreciationNews> AppreciationNews => Set<AppreciationNews>();
+
     public DbSet<CommentLike> CommentLikes => Set<CommentLike>();
 
     public DbSet<Organisation> Organisations => Set<Organisation>();

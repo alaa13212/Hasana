@@ -1749,6 +1749,9 @@
   <data name="NamesTwo" xml:space="preserve">
     <value>{0} and {1}</value>
   </data>
+  <data name="NamesThree" xml:space="preserve">
+    <value>{0}, {1} and {2}</value>
+  </data>
   <data name="ApprovedCountZero" xml:space="preserve">
     <value>{0} of {1} approved</value>
   </data>

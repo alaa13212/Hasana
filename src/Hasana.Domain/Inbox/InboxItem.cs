@@ -311,6 +311,22 @@ public sealed class InboxItem
         Restore();
     }
 
+    /// <summary>Makes the item new again as of <paramref name="now" />, back in its queue unless it is still snoozed then.</summary>
+    public void RenewUnlessSnoozed(DateTimeOffset now)
+    {
+        if (!IsSnoozedAt(now))
+        {
+            Renew(now);
+            return;
+        }
+
+        CreatedAt = now;
+        SeenAt = null;
+    }
+
+    /// <summary>Whether the item stands put away by a snooze that lasts past <paramref name="now" />.</summary>
+    public bool IsSnoozedAt(DateTimeOffset now) => ArchivedAt is null && SnoozedUntil > now;
+
     /// <summary>Puts a snoozed or archived item back in its queue.</summary>
     public void Restore()
     {

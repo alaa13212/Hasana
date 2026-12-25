@@ -11,6 +11,9 @@ public static class UserTextExtensions
 {
     private const string FIRST_PLACEHOLDER = "{0}";
 
+    /// <summary>How many names stand beside a count of the others.</summary>
+    private const int NAMED_BESIDE_OTHERS = 2;
+
     private static readonly Regex PLACEHOLDER = new(@"\{([0-9]+)\}");
 
     /// <summary>
@@ -71,6 +74,18 @@ public static class UserTextExtensions
             builder.CloseComponent();
         }
     };
+
+    /// <summary><paramref name="names" />, two or more, in one line of words: all of them up to <paramref name="mostNamed" />, two or three, else the first two and a count of the others.</summary>
+    public static RenderFragment NamesOf(this IStringLocalizer<Strings> localizer, IReadOnlyList<string> names, int mostNamed)
+    {
+        int others = names.Count - NAMED_BESIDE_OTHERS;
+        return names.Count switch
+        {
+            2 => localizer.WithUserText("NamesTwo", names[0], names[1]),
+            3 when mostNamed >= 3 => localizer.WithUserText("NamesThree", names[0], names[1], names[2]),
+            _ => localizer.WithUserText("NamesAndOthers".PluralKey(others), names[0], names[1], others.ToString()),
+        };
+    }
 
     /// <summary>
     ///     <paramref name="option" /> as plain text for an option of a list: its name as it is typed, and each text among <paramref name="others" />,

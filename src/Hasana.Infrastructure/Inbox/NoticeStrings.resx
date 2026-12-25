@@ -513,4 +513,25 @@
   <data name="GroupDueDateExtendedPastRequestedOther" xml:space="preserve">
     <value>Waiting moved the Due date on {1:N0} tasks past the Requested date</value>
   </data>
+  <data name="Appreciated" xml:space="preserve">
+    <value>{0} appreciated {1}</value>
+  </data>
+  <data name="GiversTwo" xml:space="preserve">
+    <value>{0} and {1}</value>
+  </data>
+  <data name="GiversFew" xml:space="preserve">
+    <value>{0}, {1} and {2}</value>
+  </data>
+  <data name="GiversAndOthersTwo" xml:space="preserve">
+    <value>{0}, {1} and {2:N0} others</value>
+  </data>
+  <data name="GiversAndOthersFew" xml:space="preserve">
+    <value>{0}, {1} and {2:N0} others</value>
+  </data>
+  <data name="GiversAndOthersMany" xml:space="preserve">
+    <value>{0}, {1} and {2:N0} others</value>
+  </data>
+  <data name="GiversAndOthersOther" xml:space="preserve">
+    <value>{0}, {1} and {2:N0} others</value>
+  </data>
 </root>

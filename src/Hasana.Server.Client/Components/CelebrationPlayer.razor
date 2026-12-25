@@ -22,10 +22,10 @@
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>Plays <paramref name="celebration" /> over the pane around the player with <paramref name="caption" />, if any, in place of what plays.</summary>
-    public void Play(Celebration celebration, RenderFragment? caption)
+    /// <summary>Plays <paramref name="celebrations" />, each a different one, together over the pane around the player with <paramref name="caption" />, if any, in place of what plays.</summary>
+    public void Play(IReadOnlyList<Celebration> celebrations, RenderFragment? caption)
     {
-        _playing = new Played(celebration, caption);
+        _playing = new Played(celebrations, caption);
         _isToStart = true;
         StateHasChanged();
     }
@@ -36,7 +36,7 @@
             return;
 
         _isToStart = false;
-        await Celebrations.PlayAsync(_canvas, started.Celebration);
+        await Celebrations.PlayAsync(_canvas, started.Celebrations);
         if (_playing != started)
             return;
 
@@ -44,10 +44,10 @@
         StateHasChanged();
     }
 
-    /// <summary>One playing of a celebration.</summary>
-    private sealed class Played(Celebration celebration, RenderFragment? caption)
+    /// <summary>One playing of celebrations.</summary>
+    private sealed class Played(IReadOnlyList<Celebration> celebrations, RenderFragment? caption)
     {
-        public Celebration Celebration => celebration;
+        public IReadOnlyList<Celebration> Celebrations => celebrations;
 
         public RenderFragment? Caption => caption;
     }

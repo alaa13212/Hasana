@@ -1,4 +1,3 @@
-using Hasana.Application.Appreciations;
 using Hasana.Application.Attachments;
 using Hasana.Application.Calendar;
 using Hasana.Application.Decisions;
@@ -127,7 +126,7 @@ internal sealed class TaskService(
             CanFollow = !await db.Tasks.Where(scope.TasksOnlyFromBelow).AnyAsync(item => item.Id == taskId, cancellationToken),
             Likes = (await likes.ReadOfTasksAsync([taskId], cancellationToken))[taskId],
             CompletionRefusal = await FindCompletionRefusalAsync(task, review is not null || decisions.Count > 0, cancellationToken),
-            Appreciations = AppreciationsView.Of((await appreciations.ReadAsync([taskId], cancellationToken))[taskId], new AppreciationReading(task, callerId)),
+            Appreciations = await appreciations.ReadViewAsync(task, callerId, cancellationToken),
         });
     }
 

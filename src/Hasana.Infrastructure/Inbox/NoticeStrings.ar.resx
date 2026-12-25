@@ -513,4 +513,25 @@
   <data name="GroupDueDateExtendedPastRequestedOther" xml:space="preserve">
     <value>أدى الانتظار إلى تأخير تاريخ الاستحقاق في {1:N0} مهمة إلى ما بعد التاريخ المطلوب</value>
   </data>
+  <data name="Appreciated" xml:space="preserve">
+    <value>وصلك شكر على {1} من {0}</value>
+  </data>
+  <data name="GiversTwo" xml:space="preserve">
+    <value>{0} و{1}</value>
+  </data>
+  <data name="GiversFew" xml:space="preserve">
+    <value>{0}، {1} و{2}</value>
+  </data>
+  <data name="GiversAndOthersTwo" xml:space="preserve">
+    <value>{0}، {1} وشخصين آخرين</value>
+  </data>
+  <data name="GiversAndOthersFew" xml:space="preserve">
+    <value>{0}، {1} و{2:N0} آخرين</value>
+  </data>
+  <data name="GiversAndOthersMany" xml:space="preserve">
+    <value>{0}، {1} و{2:N0} شخصًا آخر</value>
+  </data>
+  <data name="GiversAndOthersOther" xml:space="preserve">
+    <value>{0}، {1} و{2:N0} شخص آخر</value>
+  </data>
 </root>

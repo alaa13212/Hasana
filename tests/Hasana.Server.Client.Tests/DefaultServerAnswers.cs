@@ -653,6 +653,7 @@ internal static class DefaultServerAnswers
         server.Answer<IAppreciationService>(service => service.GiveAppreciationAsync(default!, default));
         server.Answer<IAppreciationService>(service => service.ChangeAppreciationAsync(default!, default));
         server.Answer<IAppreciationService>(service => service.TakeBackAppreciationAsync(default, default));
+        server.Answer<IAppreciationService, IReadOnlyList<AppreciationView>>(service => service.SeeAppreciationsAsync(default, default), Array.Empty<AppreciationView>());
 
         server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), ACTIVITY);
         server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default), Array.Empty<AgentActionView>());

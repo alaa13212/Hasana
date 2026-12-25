@@ -21,11 +21,16 @@ public sealed class AppreciationScreenTests : LocalisedContextBase
 
     private static readonly AppreciationView BY_LINA = new(11, "Lina", Celebration.Trophy, IsOwn: false, "سارة", IsForReader: false);
     private static readonly AppreciationView OWN = new(10, "Omar", Celebration.Flowers, IsOwn: true, "سارة", IsForReader: false);
+    private static readonly AppreciationView TO_READER = BY_LINA with { IsForReader = true };
+    private static readonly AppreciationsView UNSEEN = new([TO_READER], CanGive: false) { HasUnseen = true };
     private static readonly AppreciationsView NONE_YET = new([], CanGive: true);
 
     private readonly StubBrowserCelebrations _celebrations = new();
     private readonly StubBrowserElements _elements = new();
     private readonly StubChangeFeed _feed = new();
+
+    /// <summary>The tasks whose Appreciations the pane had marked seen.</summary>
+    private IReadOnlyList<long> Seen => Server.Sent<IAppreciationService, long>(service => service.SeeAppreciationsAsync(default, default)).ToList();
 
     public AppreciationScreenTests()
     {
@@ -269,6 +274,103 @@ public sealed class AppreciationScreenTests : LocalisedContextBase
         Assert.Equal("For سارة", WordsOf(pane.Find("#task-celebration")));
     }
 
+    [Theory]
+    [InlineData("en", 1, "From P1")]
+    [InlineData("en", 2, "From P1 and P2")]
+    [InlineData("en", 3, "From P1, P2 and P3")]
+    [InlineData("en", 11, "From P1, P2 and 9 others")]
+    [InlineData("ar", 1, "من P1")]
+    [InlineData("ar", 3, "من P1 وP2 وP3")]
+    [InlineData("ar", 11, "من P1 وP2 و9 أشخاص آخرين")]
+    public void Those_the_assignee_has_not_seen_play_once_together_and_name_their_givers(string code, int count, string caption)
+    {
+        UseLanguage(code);
+        AnswerUnseen(Enumerable.Range(1, count).Select(number => TO_READER with { PersonId = 100 + number, Name = $"P{number}", Celebration = (Celebration)(number % 2) }).ToArray());
+
+        IRenderedComponent<TaskPane> pane = ShowPane(UNSEEN);
+
+        pane.WaitForAssertion(() => Assert.Equal(caption, WordsOf(pane.Find("#task-celebration"))));
+        Assert.Equal([TASK], Seen);
+        Assert.Equal((1, Math.Min(count, 2)), (_celebrations.Playings, _celebrations.Played.Count));
+        pane.Render();
+        Assert.Single(Seen);
+    }
+
+    [Fact]
+    public async Task One_given_while_the_assignee_has_the_task_open_plays_right_away()
+    {
+        IRenderedComponent<TaskPane> pane = ShowPane(AppreciationsView.NONE);
+        Assert.Empty(Seen);
+
+        AnswerUnseen(TO_READER);
+        Answer(UNSEEN);
+        await pane.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        pane.WaitForAssertion(() => Assert.Equal([Celebration.Trophy], _celebrations.Played));
+
+        AnswerUnseen(TO_READER with { PersonId = 13, Celebration = Celebration.Balloons });
+        Answer(UNSEEN with { CanGive = false });
+        await pane.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        pane.WaitForAssertion(() => Assert.Equal([Celebration.Trophy, Celebration.Balloons], _celebrations.Played));
+    }
+
+    [Fact]
+    public async Task In_a_hidden_tab_they_wait_until_it_is_looked_at_again()
+    {
+        TaskCompletionSource shown = new();
+        _celebrations.Shown = shown.Task;
+        AnswerUnseen(TO_READER);
+        IRenderedComponent<TaskPane> pane = ShowPane(UNSEEN);
+        Assert.Empty(Seen);
+
+        await pane.InvokeAsync(shown.SetResult);
+
+        pane.WaitForAssertion(() => Assert.Equal([Celebration.Trophy], _celebrations.Played));
+        Assert.Single(Seen);
+    }
+
+    [Fact]
+    public async Task One_taken_back_while_the_tab_was_hidden_does_not_play()
+    {
+        TaskCompletionSource shown = new();
+        _celebrations.Shown = shown.Task;
+        AnswerUnseen(TO_READER);
+        IRenderedComponent<TaskPane> pane = ShowPane(UNSEEN);
+        Answer(AppreciationsView.NONE);
+        await pane.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+
+        await pane.InvokeAsync(shown.SetResult);
+
+        Assert.Empty(Seen);
+        Assert.Empty(_celebrations.Played);
+    }
+
+    [Fact]
+    public void Nothing_plays_when_another_device_played_them_first_or_the_server_refuses()
+    {
+        ShowPane(UNSEEN);
+        Assert.Single(Seen);
+        Server.Hold<IAppreciationService>(service => service.SeeAppreciationsAsync(default, default)).SetException(new RefusedException(Refusal.UnknownTask));
+
+        IRenderedComponent<TaskPane> refused = ShowPane(UNSEEN);
+
+        Assert.Equal(2, Seen.Count);
+        Assert.Single(refused.FindAll("#appreciation-11"));
+        Assert.Empty(refused.FindAll("#task-status-line [role=alert]"));
+        Assert.Empty(_celebrations.Played);
+    }
+
+    [Fact]
+    public void They_are_marked_seen_though_the_browser_cannot_play()
+    {
+        UseBrowser(TimeProvider.System).Fail();
+        AnswerUnseen(TO_READER);
+
+        IRenderedComponent<TaskPane> pane = ShowPane(UNSEEN);
+
+        pane.WaitForAssertion(() => Assert.Single(Seen));
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("canvas, .celebration-caption")));
+    }
+
     /// <summary>Plays celebrations as the app does, by the time of <paramref name="clock" />, and gives what answers the loading of the module, which waits until then.</summary>
     private StubModuleLoading UseBrowser(TimeProvider clock)
     {
@@ -290,6 +392,8 @@ public sealed class AppreciationScreenTests : LocalisedContextBase
         Answer(appreciations, assignee);
         return WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK)));
     }
+
+    private void AnswerUnseen(params AppreciationView[] unseen) => Server.Answer<IAppreciationService, IReadOnlyList<AppreciationView>>(service => service.SeeAppreciationsAsync(default, default), unseen);
 
     private void Answer(AppreciationsView appreciations, PersonSummary? assignee = null) =>
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),

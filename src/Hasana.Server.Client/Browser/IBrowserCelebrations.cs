@@ -7,8 +7,11 @@ namespace Hasana.Server.Client.Browser;
 public interface IBrowserCelebrations
 {
     /// <summary>
-    ///     Plays <paramref name="celebration" /> on <paramref name="canvas" />, in place of the one that plays, until it is over: at its end, on Escape, when
+    ///     Plays <paramref name="celebrations" />, each a different one, together on <paramref name="canvas" />, in place of what plays, until they are over: at its end, on Escape, when
     ///     another begins or when the canvas leaves the page. Plays nothing for someone who asks for reduced motion.
     /// </summary>
-    Task PlayAsync(ElementReference canvas, Celebration celebration);
+    Task PlayAsync(ElementReference canvas, IReadOnlyList<Celebration> celebrations);
+
+    /// <summary>Completes once the page shows: at once unless its tab is hidden, and also when the browser cannot tell.</summary>
+    Task WhenShownAsync();
 }

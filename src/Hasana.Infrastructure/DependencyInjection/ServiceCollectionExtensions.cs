@@ -378,6 +378,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ILikeService, LikeService>();
         services.AddScoped<IGivenLikes, GivenLikes>();
         services.AddScoped<IAppreciationService, AppreciationService>();
+        services.AddScoped<IAppreciationNotices, AppreciationNotices>();
         services.AddScoped<IGivenAppreciations, GivenAppreciations>();
         services.AddScoped<IQuestionAnswers, QuestionAnswers>();
         services.AddScoped<ITaskActivityService, TaskActivityService>();
