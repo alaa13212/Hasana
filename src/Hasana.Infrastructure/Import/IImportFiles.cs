@@ -4,7 +4,7 @@ namespace Hasana.Infrastructure.Import;
 internal interface IImportFiles
 {
     /// <summary>
-    ///     Copies the files kept by Asana that <paramref name="nodes" /> and their subtasks list from the crawl into storage, by the Asana ids of the attachments; each
+    ///     Copies the files kept by Asana that <paramref name="nodes" /> list from the crawl into storage, by the Asana ids of the attachments; each
     ///     is to be scanned for malware when scanning is on. A file the crawl did not store is left out.
     /// </summary>
     Task<IReadOnlyDictionary<string, StoredFile>> CopyAsync(IEnumerable<TaskNode> nodes, StoredRawItems items, CancellationToken cancellationToken);
