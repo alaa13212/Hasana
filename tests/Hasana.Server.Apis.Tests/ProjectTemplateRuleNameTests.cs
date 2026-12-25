@@ -16,6 +16,8 @@ public sealed class ProjectTemplateRuleNameTests(PostgresContainer postgres) : P
     [InlineData("عند إضافة مهمة ← إضافة المهمة إلى المشروع «Secret merger»", "عند إضافة مهمة ← إضافة المهمة إلى a project")]
     [InlineData("Copy to SECRET MERGER now", "Copy to a project now")]
     [InlineData("When a task is added → Add the task to the project “Secret mer…", "When a task is added → Add the task to a project…")]
+    [InlineData("Add the comment “Tell everyone who works on the launch that the next talks are to be held  Secret”", "Add the comment “Tell everyone who works on the launch that the next talks are to be held  a project”")]
+    [InlineData("When a task moves to “Secret” → Add the task to the project “Secret merger”", "When a task moves to “Secret” → Add the task to a project")]
     public async Task A_saved_project_and_a_saved_rule_leave_the_name_of_a_Private_project_out(string name, string kept)
     {
         (long hidden, long talks) = await AddSecretAsync(ItemVisibility.Private);
