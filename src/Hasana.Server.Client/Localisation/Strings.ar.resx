@@ -6633,6 +6633,9 @@
   <data name="ImportReportKindStatusUpdateCommentsLeftOut" xml:space="preserve">
     <value>لا تُستورد التعليقات على تحديثات الحالة في Asana</value>
   </data>
+  <data name="ImportReportKindCommentAuthorMissing" xml:space="preserve">
+    <value>مهمة يظهر كاتب تعليقات فيها مستخدمًا سابقًا في Asana</value>
+  </data>
   <data name="ViewTimeline" xml:space="preserve">
     <value>خط زمني</value>
   </data>

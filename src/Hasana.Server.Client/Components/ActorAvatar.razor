@@ -11,7 +11,7 @@ else
 }
 
 @code {
-    /// <summary>Who the avatar stands for, a person by their first letters and an Actor that is no person by an icon.</summary>
+    /// <summary>Who the avatar stands for, a person by their first letters and an Actor that is no person, or a Former Asana user, by an icon.</summary>
     [Parameter, EditorRequired]
     public ActorSummary Actor { get; set; } = null!;
 
@@ -23,6 +23,7 @@ else
     {
         ActorKind.GitHub => IconName.PullRequest,
         ActorKind.Rule => IconName.Bolt,
+        ActorKind.Person => IconName.Person,
         _ => IconName.Clock,
     };
 }

@@ -21,7 +21,7 @@ public sealed class Comment : DeletableBase, IWrittenComment, ITaskScoped, ISear
 
     public long TaskId { get; set; }
 
-    /// <summary>The id of the person who wrote it, or whose agent did; null when no person wrote it.</summary>
+    /// <summary>The id of the person who wrote it, or whose agent did; null when no person wrote it, or Asana did not name who did.</summary>
     public long? AuthorId { get; set; }
 
     public ActorKind AuthorKind { get; set; }

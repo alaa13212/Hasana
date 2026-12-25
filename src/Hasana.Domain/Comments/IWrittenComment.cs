@@ -7,7 +7,7 @@ public interface IWrittenComment
 {
     long Id { get; }
 
-    /// <summary>The id of the person who wrote it, or whose agent did; null when no person wrote it.</summary>
+    /// <summary>The id of the person who wrote it, or whose agent did; null when no person wrote it, or Asana did not name who did.</summary>
     long? AuthorId { get; }
 
     ActorKind AuthorKind { get; }

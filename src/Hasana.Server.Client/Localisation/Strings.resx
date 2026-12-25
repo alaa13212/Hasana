@@ -6633,6 +6633,9 @@
   <data name="ImportReportKindStatusUpdateCommentsLeftOut" xml:space="preserve">
     <value>Comments on Asana status updates are not brought in</value>
   </data>
+  <data name="ImportReportKindCommentAuthorMissing" xml:space="preserve">
+    <value>Task with comments shown as by a Former Asana user</value>
+  </data>
   <data name="ViewTimeline" xml:space="preserve">
     <value>Timeline</value>
   </data>

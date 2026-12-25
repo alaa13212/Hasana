@@ -173,6 +173,24 @@ public sealed class LikeScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Former Asana user", "Like the comment by \u2068Former Asana user\u2069, ")]
+    [InlineData("ar", "مستخدم سابق في Asana", "أعجبني تعليق \u2068مستخدم سابق في Asana\u2069، ")]
+    public void A_comment_whose_author_Asana_did_not_name_shows_a_former_Asana_user_and_offers_no_deletion(string code, string author, string label)
+    {
+        UseLanguage(code);
+        Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default),
+            [COMMENT with { Author = ActorSummary.FORMER_ASANA_USER, Likes = LikesView.NONE }]);
+
+        IRenderedComponent<TaskFeed> feed = Render<TaskFeed>(parameters => parameters.Add(shown => shown.TaskId, TASK));
+
+        Assert.Equal(author, feed.Find(".comment-block .font-medium").TextContent.Trim());
+        Assert.StartsWith(label, feed.Find("#like-comment-1").GetAttribute("aria-label"));
+        Assert.Empty(feed.FindAll(".comment-delete"));
+        Assert.Single(feed.FindAll(".feed-comment .avatar-initials svg"));
+        AssertFitsAPhone(feed);
+    }
+
+    [Theory]
     [InlineData("en", "Like the Status update \u2068Week one\u2069")]
     [InlineData("ar", "أعجبني تحديث الحالة \u2068Week one\u2069")]
     public void A_Status_update_has_a_like_and_its_comments_have_none(string code, string label)
