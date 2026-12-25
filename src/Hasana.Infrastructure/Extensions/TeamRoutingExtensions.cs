@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Extensions;
 
-/// <summary>Who is asked to act for a team: its own lead and Dispatchers and, while it has no lead, the leads of the nearest team above with one.</summary>
+/// <summary>Who is asked to act for a team: its own lead and Dispatchers and, while it has no lead, the leads of the nearest team above with one. Of arrivals in its Intake those leads are told only while it has no Dispatcher either.</summary>
 internal static class TeamRoutingExtensions
 {
     public static readonly TeamRole[] ADDRESSED_ROLES = [TeamRole.Lead, TeamRole.Dispatcher];
@@ -15,8 +15,8 @@ internal static class TeamRoutingExtensions
         db.ReadAlongChainsAsync(teamIds, (chain, seats) => RoutersOf(chain, seats.Where(seat => seat.PersonId != exceptPersonId).ToList()), cancellationToken);
 
     /// <summary>The ids of the active people told of what lands in the Intake of each of <paramref name="teamIds" />: its own leads and Dispatchers or, while it has neither, the leads of the nearest team above with one; empty when none has.</summary>
-    public static Task<Dictionary<long, long[]>> ReadToldOfArrivalsAsync(this HasanaDbContext db, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken) =>
-        db.ReadAlongChainsAsync(teamIds, ToldOfArrivals, cancellationToken);
+    public static Task<Dictionary<long, long[]>> ReadArrivalRecipientsAsync(this HasanaDbContext db, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken) =>
+        db.ReadAlongChainsAsync(teamIds, ArrivalRecipientsOf, cancellationToken);
 
     /// <summary>The ids of the active people who answer Access requests for items of the team with <paramref name="teamId" />, or, when it is null, for Organisation goals, leaving out <paramref name="exceptPersonId" />.</summary>
     public static async Task<long[]> ReadAccessAnswerersAsync(this HasanaDbContext db, long? teamId, long? exceptPersonId, CancellationToken cancellationToken) => teamId is { } owningId
@@ -65,7 +65,7 @@ internal static class TeamRoutingExtensions
         return chains.ToDictionary(chain => chain.Key, chain => choose(chain.Value, seats));
     }
 
-    private static long[] ToldOfArrivals(long[] chain, List<TeamMembership> seats)
+    private static long[] ArrivalRecipientsOf(long[] chain, List<TeamMembership> seats)
     {
         long[] own = seats.Where(seat => seat.TeamId == chain[0]).Select(seat => seat.PersonId).ToArray();
         return own.Length > 0 ? own : NearestLeadsOf(chain, seats);
