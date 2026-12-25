@@ -1,0 +1,236 @@
+using AngleSharp.Dom;
+using Bunit;
+using Hasana.Application.Appreciations;
+using Hasana.Application.LiveUpdates;
+using Hasana.Application.People;
+using Hasana.Application.Refusals;
+using Hasana.Application.Tasks;
+using Hasana.Domain.Tasks;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class AppreciationScreenTests : LocalisedContextBase
+{
+    private const long TASK = DefaultServerAnswers.SETUP_TASK;
+
+    private static readonly AppreciationView BY_LINA = new(11, "Lina", Celebration.Trophy, IsOwn: false, "سارة", IsForReader: false);
+    private static readonly AppreciationView OWN = new(10, "Omar", Celebration.Flowers, IsOwn: true, "سارة", IsForReader: false);
+    private static readonly AppreciationsView NONE_YET = new([], CanGive: true);
+
+    private readonly StubBrowserCelebrations _celebrations = new();
+    private readonly StubBrowserElements _elements = new();
+    private readonly StubChangeFeed _feed = new();
+
+    public AppreciationScreenTests()
+    {
+        Services.AddSingleton<IBrowserCelebrations>(_celebrations);
+        Services.AddSingleton<IBrowserElements>(_elements);
+        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
+        Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
+        Services.AddSingleton<IChangeFeed>(_feed);
+        Services.AddSingleton(TimeProvider.System);
+    }
+
+    [Theory]
+    [InlineData("en", "Appreciate", "Appreciate this work", "Confetti|Fireworks|Trophy|Gold star|High five|Balloons|Flowers", "For سارة", "You: Fireworks", "Change")]
+    [InlineData("ar", "شكر", "اختر طريقة الشكر", "قصاصات ملوّنة|ألعاب نارية|كأس|نجمة ذهبية|كفّك|بالونات|باقة ورد", "إلى سارة", "أنت: ألعاب نارية", "تغيير")]
+    public void One_click_in_the_picker_beside_the_like_gives_an_appreciation_and_plays_it(string code, string appreciate, string heading, string names, string caption, string sticker, string change)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = ShowPane(NONE_YET);
+        Assert.Equal(appreciate, pane.Find("#task-status-line #appreciate-button").GetAttribute("aria-label"));
+        Assert.Empty(WordsOf(pane.Find("#appreciate-button")));
+        Assert.Empty(pane.FindAll(".stickers"));
+
+        pane.Find("#appreciate-button").Click();
+        Assert.Equal(heading, pane.Find("#appreciate-heading").TextContent);
+        Assert.Equal(names.Split('|'), pane.FindAll(".celebration-pick").Select(WordsOf));
+        Assert.Empty(pane.FindAll("#appreciate-take-back"));
+        AssertFitsAPhone(pane);
+        Answer(new AppreciationsView([OWN with { Celebration = Celebration.Fireworks }], CanGive: true));
+        pane.Find("#appreciate-fireworks").Click();
+
+        AppreciationForm sent = Assert.Single(Server.Sent<IAppreciationService, AppreciationForm>(service => service.GiveAppreciationAsync(default!, default)));
+        Assert.Equal((TASK, Celebration.Fireworks), (sent.TaskId, sent.Celebration));
+        Assert.Equal([Celebration.Fireworks], _celebrations.Played);
+        Assert.Equal(caption, WordsOf(pane.Find("#task-celebration")));
+        Assert.Empty(pane.FindAll(".celebration-pick"));
+        Assert.Equal(sticker, NameOf(pane, "#appreciation-10"));
+        Assert.Equal(change, WordsOf(pane.Find(".stickers #appreciate-button")));
+        Assert.Equal("appreciate-button", _elements.Focused[^1]);
+        AssertFitsAPhone(pane);
+
+        _celebrations.End();
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("canvas, .celebration-caption")));
+    }
+
+    [Theory]
+    [InlineData("en", "Take back")]
+    [InlineData("ar", "سحب الشكر")]
+    public void The_picker_marks_ones_own_which_is_changed_or_taken_back(string code, string takeBack)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = ShowPane(new AppreciationsView([BY_LINA, OWN], CanGive: true));
+
+        pane.Find("#appreciate-button").Click();
+        Assert.Equal("appreciate-flowers", Assert.Single(pane.FindAll(".celebration-pick[aria-pressed=true]")).Id);
+        pane.Find("#appreciate-balloons").Click();
+        Assert.Equal(Celebration.Balloons, Assert.Single(Server.Sent<IAppreciationService, AppreciationForm>(service => service.ChangeAppreciationAsync(default!, default))).Celebration);
+        Assert.Equal([Celebration.Balloons], _celebrations.Played);
+
+        pane.Find("#appreciate-button").Click();
+        Assert.Equal(takeBack, WordsOf(pane.Find("#appreciate-take-back")));
+        Answer(new AppreciationsView([BY_LINA], CanGive: true));
+        pane.Find("#appreciate-take-back").Click();
+
+        Assert.Single(Server.CallsTo<IAppreciationService>(service => service.TakeBackAppreciationAsync(default, default)));
+        Assert.Single(_celebrations.Played);
+        Assert.Empty(pane.FindAll("#appreciation-10"));
+    }
+
+    [Theory]
+    [InlineData("en", "Lina: Trophy", "From Lina to سارة", "From Lina")]
+    [InlineData("ar", "Lina: كأس", "من Lina إلى سارة", "من Lina")]
+    public void Clicking_a_sticker_plays_it_again_and_says_who_gave_it_to_whom(string code, string name, string toAnother, string toReader)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = ShowPane(new AppreciationsView([BY_LINA], CanGive: false));
+        Assert.Equal(name, NameOf(pane, "#appreciation-11"));
+
+        pane.Find("#appreciation-11").Click();
+        Assert.Equal(toAnother, WordsOf(pane.Find("#task-celebration")));
+        IRenderedComponent<TaskPane> own = ShowPane(new AppreciationsView([BY_LINA with { IsForReader = true }], CanGive: false));
+        own.Find("#appreciation-11").Click();
+        Assert.Equal(toReader, WordsOf(own.Find("#task-celebration")));
+
+        Assert.Equal([Celebration.Trophy, Celebration.Trophy], _celebrations.Played);
+        Assert.Empty(Server.CallsTo<IAppreciationService>(service => service.GiveAppreciationAsync(default!, default)));
+    }
+
+    [Theory]
+    [InlineData("en", "+6 more", "Show fewer")]
+    [InlineData("ar", "+6 أخرى", "عرض أقل")]
+    public void Five_show_with_ones_own_among_them_and_the_rest_unfold(string code, string more, string fewer)
+    {
+        UseLanguage(code);
+        List<AppreciationView> given = Enumerable.Range(1, 10).Select(number => BY_LINA with { PersonId = 100 + number, Name = $"P{number}" }).Append(OWN).ToList();
+        IRenderedComponent<TaskPane> pane = ShowPane(new AppreciationsView(given, CanGive: true));
+
+        Assert.Equal(["101", "102", "103", "104", "10"], Stickers());
+        Assert.Equal(more, WordsOf(pane.Find("#more-appreciations")));
+        AssertFitsAPhone(pane);
+
+        pane.Find("#more-appreciations").Click();
+        Assert.Equal(11, Stickers().Count);
+        Assert.Equal((fewer, "true"), (WordsOf(pane.Find("#more-appreciations")), pane.Find("#more-appreciations").GetAttribute("aria-expanded")));
+
+        pane.Find("#more-appreciations").Click();
+        Assert.Equal(5, Stickers().Count);
+
+        IReadOnlyList<string> Stickers() => pane.FindAll("[id^=appreciation-]:not(.sticker-tip)").Select(sticker => sticker.Id!["appreciation-".Length..]).ToList();
+    }
+
+    [Fact]
+    public void Who_may_give_none_sees_the_stickers_and_no_button()
+    {
+        IRenderedComponent<TaskPane> pane = ShowPane(new AppreciationsView([BY_LINA], CanGive: false));
+
+        Assert.Single(pane.FindAll(".sticker"));
+        Assert.Empty(pane.FindAll("#appreciate-button, #take-back-appreciation"));
+        Assert.Empty(ShowPane(AppreciationsView.NONE).FindAll(".sticker, #appreciate-button"));
+    }
+
+    [Theory]
+    [InlineData("en", "Take back")]
+    [InlineData("ar", "سحب الشكر")]
+    public void The_assignee_who_gave_one_before_may_only_take_it_back(string code, string takeBack)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = ShowPane(new AppreciationsView([OWN], CanGive: false));
+        Assert.Empty(pane.FindAll("#appreciate-button"));
+        Assert.Equal(takeBack, WordsOf(pane.Find("#take-back-appreciation")));
+
+        Answer(AppreciationsView.NONE);
+        pane.Find("#take-back-appreciation").Click();
+
+        Assert.Single(Server.CallsTo<IAppreciationService>(service => service.TakeBackAppreciationAsync(default, default)));
+        Assert.Empty(pane.FindAll(".sticker"));
+        Assert.Equal(TaskPane.CLOSE_ID, _elements.Focused[^1]);
+    }
+
+    [Fact]
+    public async Task Nothing_plays_when_a_task_is_completed_or_another_person_gives_one()
+    {
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL);
+        IRenderedComponent<TaskPane> pane = WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK)));
+        Assert.Empty(pane.FindAll("#appreciate-button"));
+
+        Answer(NONE_YET);
+        pane.Find("#pane-complete").Click();
+        Assert.Single(pane.FindAll("#appreciate-button"));
+        Answer(new AppreciationsView([BY_LINA], CanGive: true));
+        await pane.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+
+        Assert.Single(pane.FindAll("#appreciation-11"));
+        Assert.Empty(_celebrations.Played);
+    }
+
+    [Fact]
+    public void A_refused_one_says_why_and_plays_nothing()
+    {
+        IRenderedComponent<TaskPane> pane = ShowPane(NONE_YET);
+        Server.Hold<IAppreciationService>(service => service.GiveAppreciationAsync(default!, default)).SetException(new RefusedException(Refusal.TaskNotAppreciable));
+
+        pane.Find("#appreciate-button").Click();
+        pane.Find("#appreciate-trophy").Click();
+
+        pane.WaitForAssertion(() => Assert.Equal("Only a task closed as Done or Approved can be appreciated.", pane.Find("#task-status-line [role=alert]").TextContent));
+        Assert.Empty(_celebrations.Played);
+    }
+
+    [Fact]
+    public void One_for_a_task_without_an_assignee_plays_without_a_name()
+    {
+        IRenderedComponent<TaskPane> pane = ShowPane(NONE_YET, assignee: null);
+
+        pane.Find("#appreciate-button").Click();
+        pane.Find("#appreciate-trophy").Click();
+
+        Assert.Single(pane.FindAll("#task-celebration canvas"));
+        Assert.Empty(pane.FindAll(".celebration-caption"));
+    }
+
+    [Fact]
+    public void Another_celebration_takes_the_place_of_the_one_that_plays()
+    {
+        IRenderedComponent<TaskPane> pane = ShowPane(new AppreciationsView([BY_LINA, OWN], CanGive: true));
+
+        pane.Find("#appreciation-11").Click();
+        pane.Find("#appreciation-10").Click();
+
+        Assert.Equal([Celebration.Trophy, Celebration.Flowers], _celebrations.Played);
+        Assert.Equal("For سارة", WordsOf(pane.Find("#task-celebration")));
+    }
+
+    private static string WordsOf(IElement element) => string.Join(' ', element.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>What a screen reader calls the sticker <paramref name="selector" /> finds.</summary>
+    private static string NameOf(IRenderedComponent<TaskPane> pane, string selector) => WordsOf(pane.Find($"#{pane.Find(selector).GetAttribute("aria-labelledby")}"));
+
+    private IRenderedComponent<TaskPane> ShowPane(AppreciationsView appreciations) => ShowPane(appreciations, new PersonSummary(12, "سارة", "sara@alnoor.example"));
+
+    private IRenderedComponent<TaskPane> ShowPane(AppreciationsView appreciations, PersonSummary? assignee)
+    {
+        Answer(appreciations, assignee);
+        return WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK)));
+    }
+
+    private void Answer(AppreciationsView appreciations, PersonSummary? assignee = null) =>
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Status = WorkStatus.Done, Assignee = assignee, Appreciations = appreciations });
+}

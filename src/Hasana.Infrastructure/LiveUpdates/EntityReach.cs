@@ -90,6 +90,7 @@ internal static class EntityReach
         On<TaskHome>(AddTaskHome),
         On<Dependency>(AddDependency),
         On<TaskLike>(AddTaskLike),
+        On<Appreciation>((appreciation, reach) => reach.LoneItems.Add(new LiveItem(LiveItemKind.Task, appreciation.TaskId))),
         On<CommentLike>(AddCommentLike),
         On<WizardAnswerSet>((set, reach) => reach.LoneItems.Add(new LiveItem(LiveItemKind.Task, set.TaskId))),
         On<TaskFollower>((follower, reach) => AddTaskAndBelow(follower.TaskId, reach)),

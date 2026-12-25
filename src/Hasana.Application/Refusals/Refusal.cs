@@ -1378,4 +1378,19 @@ public enum Refusal
 
     /// <summary>The provider's groups are the Team source, so the person signs in through the provider and not with their password.</summary>
     ProviderSignInNeeded,
+
+    /// <summary>There is no such celebration to give as an Appreciation.</summary>
+    UnknownCelebration,
+
+    /// <summary>A task's assignee gives it no Appreciation and changes none.</summary>
+    AppreciationByAssignee,
+
+    /// <summary>The person has given the task an Appreciation already.</summary>
+    AlreadyAppreciated,
+
+    /// <summary>Only a task closed as Done or Approved takes a new Appreciation.</summary>
+    TaskNotAppreciable,
+
+    /// <summary>The person has given the task no Appreciation to change.</summary>
+    UnknownAppreciation,
 }

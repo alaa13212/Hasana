@@ -10221,4 +10221,76 @@
   <data name="SwitchToProviderGroupsPasswords" xml:space="preserve">
     <value>ويُسجّل التبديل أيضًا خروج كل من دخل بكلمة مرور، وأنت منهم إن دخلت بها، ويُنهي ارتباطات وكلائهم خلال 30 دقيقة، ثم يسجّلون الدخول عبر المزوّد.</value>
   </data>
+  <data name="Appreciate" xml:space="preserve">
+    <value>شكر</value>
+  </data>
+  <data name="AppreciateWork" xml:space="preserve">
+    <value>اختر طريقة الشكر</value>
+  </data>
+  <data name="Appreciations" xml:space="preserve">
+    <value>الشكر</value>
+  </data>
+  <data name="ChangeAppreciation" xml:space="preserve">
+    <value>تغيير</value>
+  </data>
+  <data name="TakeBackAppreciation" xml:space="preserve">
+    <value>سحب الشكر</value>
+  </data>
+  <data name="AppreciationOf" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="AppreciationByYou" xml:space="preserve">
+    <value>أنت</value>
+  </data>
+  <data name="MoreAppreciations" xml:space="preserve">
+    <value>أخرى</value>
+  </data>
+  <data name="FewerAppreciations" xml:space="preserve">
+    <value>عرض أقل</value>
+  </data>
+  <data name="AppreciationFrom" xml:space="preserve">
+    <value>من {0}</value>
+  </data>
+  <data name="AppreciationFor" xml:space="preserve">
+    <value>إلى {0}</value>
+  </data>
+  <data name="AppreciationFromTo" xml:space="preserve">
+    <value>من {0} إلى {1}</value>
+  </data>
+  <data name="CelebrationConfetti" xml:space="preserve">
+    <value>قصاصات ملوّنة</value>
+  </data>
+  <data name="CelebrationFireworks" xml:space="preserve">
+    <value>ألعاب نارية</value>
+  </data>
+  <data name="CelebrationTrophy" xml:space="preserve">
+    <value>كأس</value>
+  </data>
+  <data name="CelebrationGoldStar" xml:space="preserve">
+    <value>نجمة ذهبية</value>
+  </data>
+  <data name="CelebrationHighFive" xml:space="preserve">
+    <value>كفّك</value>
+  </data>
+  <data name="CelebrationBalloons" xml:space="preserve">
+    <value>بالونات</value>
+  </data>
+  <data name="CelebrationFlowers" xml:space="preserve">
+    <value>باقة ورد</value>
+  </data>
+  <data name="RefusalUnknownCelebration" xml:space="preserve">
+    <value>اختر إحدى طرق الشكر المعروضة.</value>
+  </data>
+  <data name="RefusalAppreciationByAssignee" xml:space="preserve">
+    <value>هذه المهمة مسندة إليك، فالشكر عليها يأتي من الآخرين.</value>
+  </data>
+  <data name="RefusalAlreadyAppreciated" xml:space="preserve">
+    <value>سبق أن قدّمت الشكر على هذه المهمة، ويمكنك تغييره أو سحبه.</value>
+  </data>
+  <data name="RefusalTaskNotAppreciable" xml:space="preserve">
+    <value>لا يُقدَّم الشكر إلا على مهمة تمت أو اعتُمدت.</value>
+  </data>
+  <data name="RefusalUnknownAppreciation" xml:space="preserve">
+    <value>لم تقدّم الشكر على هذه المهمة، فليس هناك ما يمكن تغييره.</value>
+  </data>
 </root>

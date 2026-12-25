@@ -47,6 +47,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRecentItems, RecentItems>();
         services.AddScoped<ISignOut, SignOut>();
         services.AddSingleton<IBrowserBranding, BrowserBranding>();
+        services.AddSingleton<IBrowserCelebrations, BrowserCelebrations>();
         services.AddScoped<IBrandingState, BrandingState>();
         services.AddScoped<IOrganisationCalendar, OrganisationCalendar>();
         services.AddCascadingValue(provider => provider.GetRequiredService<IOrganisationCalendar>().Cascade);

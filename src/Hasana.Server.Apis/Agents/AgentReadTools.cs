@@ -10,7 +10,7 @@ namespace Hasana.Server.Apis.Agents;
 internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workload)
 {
     [McpServerTool(Name = "get_task", Title = "Get a task", ReadOnly = true, UseStructuredContent = true)]
-    [Description("A task with its description and comments as Markdown, its subtasks by section, tags, custom fields, attachments and review deliverables, its due date and start date, its dependencies both ways with their type (blockingTasks are the tasks it waits on, blockedTasks those waiting on it), its Repeat, and its related tasks (open first, with how many of those you may read are completed). The task, its subtasks and its comments have likes: how many people like each, and their names. A task you may not read is 'Private task' with whether it is still open. " +
+    [Description("A task with its description and comments as Markdown, its subtasks by section, tags, custom fields, attachments and review deliverables, its due date and start date, its dependencies both ways with their type (blockingTasks are the tasks it waits on, blockedTasks those waiting on it), its Repeat, and its related tasks (open first, with how many of those you may read are completed). The task, its subtasks and its comments have likes: how many people like each, and their names. The task and its subtasks have appreciations: who thanked its assignee once it was done, each with the celebration they chose. A task you may not read is 'Private task' with whether it is still open. " +
                  "Mentions are links such as [Huda](hasana:person/12), named as you may read them now; a private item reads as 'Private task' and the like. " +
                  AgentToolText.INLINE_FILES +
                  "Send the description back as previousDescription when you change it.")]
@@ -28,15 +28,15 @@ internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workl
     [McpServerTool(Name = "search", Title = "Search", ReadOnly = true, UseStructuredContent = true)]
     [Description("Finds tasks, projects, teams, people and Recorded decisions, each decision with its project and state (Withdrawn ones after the Standing ones that match as well). The query is the words with typed operators such as assignee:me (find:projects lists projects only, narrowed by kind:, team:, owner:, status:, start:, finish: and is:late), or the query string of a Hasana search link (q, filter, scope). " +
                  "Without a kind it shows the first few of each, with how many there are in all; with one it lists every match of that kind, 50 at a time, with a cursor for the next page. " +
-                 "It does not read likes: a task it finds has likes null whether or not anyone likes it, so read them with list_tasks or get_task.")]
+                 "It does not read likes: a task it finds has likes null whether or not anyone likes it, so read them with list_tasks or get_task. The same goes for appreciations.")]
     public Task<AgentSearchResults> SearchAsync(AgentSearchRequest search, CancellationToken cancellationToken) => reader.SearchAsync(search, cancellationToken);
 
     [McpServerTool(Name = "list_tasks", Title = "List tasks", ReadOnly = true, UseStructuredContent = true)]
-    [Description("Lists tasks by a search query as search takes it, or what the project's List shows: its top-level tasks by section in order, with the section, assignee, due date, start date and likes (how many, and the names) of each, alone or for one of its sections. 50 at a time, with a cursor for the next page.")]
+    [Description("Lists tasks by a search query as search takes it, or what the project's List shows: its top-level tasks by section in order, with the section, assignee, due date, start date and likes (how many, and the names) and appreciations (who gave one, and the celebration) of each, alone or for one of its sections. 50 at a time, with a cursor for the next page.")]
     public Task<AgentPage<AgentTaskRow>> ListTasksAsync(AgentTaskListRequest list, CancellationToken cancellationToken) => reader.ListTasksAsync(list, cancellationToken);
 
     [McpServerTool(Name = "list_my_tasks", Title = "List my tasks", ReadOnly = true, UseStructuredContent = true)]
-    [Description("The tasks of the person you act for: those that are their move, those waiting on others and those they completed this week, as the part of each row. Each row also has its likes (how many, and the names) and its section, the person's own My Tasks section it sits in or Recently assigned; no tool moves a task between sections of My Tasks. " +
+    [Description("The tasks of the person you act for: those that are their move, those waiting on others and those they completed this week, as the part of each row. Each row also has its likes (how many, and the names), its appreciations (who gave one, and the celebration) and its section, the person's own My Tasks section it sits in or Recently assigned; no tool moves a task between sections of My Tasks. " +
                  "An optional query of typed operators narrows them. 50 at a time, with a cursor for the next page.")]
     public Task<AgentPage<AgentTaskRow>> ListMyTasksAsync(AgentMyTasksRequest mine, CancellationToken cancellationToken) => reader.ListMyTasksAsync(mine, cancellationToken);
 

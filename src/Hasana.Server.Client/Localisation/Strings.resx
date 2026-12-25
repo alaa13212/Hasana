@@ -10221,4 +10221,76 @@
   <data name="SwitchToProviderGroupsPasswords" xml:space="preserve">
     <value>Switching also signs out everyone who signed in with a password, including you if you did, and ends their agents, within 30 minutes; from then on they sign in through the provider.</value>
   </data>
+  <data name="Appreciate" xml:space="preserve">
+    <value>Appreciate</value>
+  </data>
+  <data name="AppreciateWork" xml:space="preserve">
+    <value>Appreciate this work</value>
+  </data>
+  <data name="Appreciations" xml:space="preserve">
+    <value>Appreciations</value>
+  </data>
+  <data name="ChangeAppreciation" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="TakeBackAppreciation" xml:space="preserve">
+    <value>Take back</value>
+  </data>
+  <data name="AppreciationOf" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="AppreciationByYou" xml:space="preserve">
+    <value>You</value>
+  </data>
+  <data name="MoreAppreciations" xml:space="preserve">
+    <value>more</value>
+  </data>
+  <data name="FewerAppreciations" xml:space="preserve">
+    <value>Show fewer</value>
+  </data>
+  <data name="AppreciationFrom" xml:space="preserve">
+    <value>From {0}</value>
+  </data>
+  <data name="AppreciationFor" xml:space="preserve">
+    <value>For {0}</value>
+  </data>
+  <data name="AppreciationFromTo" xml:space="preserve">
+    <value>From {0} to {1}</value>
+  </data>
+  <data name="CelebrationConfetti" xml:space="preserve">
+    <value>Confetti</value>
+  </data>
+  <data name="CelebrationFireworks" xml:space="preserve">
+    <value>Fireworks</value>
+  </data>
+  <data name="CelebrationTrophy" xml:space="preserve">
+    <value>Trophy</value>
+  </data>
+  <data name="CelebrationGoldStar" xml:space="preserve">
+    <value>Gold star</value>
+  </data>
+  <data name="CelebrationHighFive" xml:space="preserve">
+    <value>High five</value>
+  </data>
+  <data name="CelebrationBalloons" xml:space="preserve">
+    <value>Balloons</value>
+  </data>
+  <data name="CelebrationFlowers" xml:space="preserve">
+    <value>Flowers</value>
+  </data>
+  <data name="RefusalUnknownCelebration" xml:space="preserve">
+    <value>Pick one of the celebrations shown.</value>
+  </data>
+  <data name="RefusalAppreciationByAssignee" xml:space="preserve">
+    <value>This task is assigned to you, so others appreciate it.</value>
+  </data>
+  <data name="RefusalAlreadyAppreciated" xml:space="preserve">
+    <value>You have already appreciated this task. You can change it or take it back.</value>
+  </data>
+  <data name="RefusalTaskNotAppreciable" xml:space="preserve">
+    <value>Only a task closed as Done or Approved can be appreciated.</value>
+  </data>
+  <data name="RefusalUnknownAppreciation" xml:space="preserve">
+    <value>You have not appreciated this task, so there is nothing to change.</value>
+  </data>
 </root>

@@ -72,6 +72,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TaskLike> TaskLikes => Set<TaskLike>();
 
+    public DbSet<Appreciation> Appreciations => Set<Appreciation>();
+
     public DbSet<CommentLike> CommentLikes => Set<CommentLike>();
 
     public DbSet<Organisation> Organisations => Set<Organisation>();

@@ -1,3 +1,4 @@
+using Hasana.Application.Appreciations;
 using Hasana.Application.Attachments;
 using Hasana.Application.Calendar;
 using Hasana.Application.Decisions;
@@ -25,6 +26,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Appreciations;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Deletion;
@@ -70,6 +72,7 @@ internal sealed class TaskService(
     IWorkingCalendarService calendar,
     ITaskRows taskRows,
     IGivenLikes likes,
+    IGivenAppreciations appreciations,
     IDeletionRights deletionRights,
     IRelatedTaskViews relatedTasks,
     IMemberLoadReader memberLoads,
@@ -125,6 +128,7 @@ internal sealed class TaskService(
             IsRepeatCopyInIntake = task.IsInIntake && await db.IsRepeatCopyAsync(taskId, cancellationToken),
             CanFollow = !await db.Tasks.Where(scope.TasksOnlyFromBelow).AnyAsync(item => item.Id == taskId, cancellationToken),
             Likes = (await likes.ReadOfTasksAsync([taskId], cancellationToken))[taskId],
+            Appreciations = AppreciationsView.Of((await appreciations.ReadAsync([taskId], cancellationToken))[taskId], new AppreciationReading(task, callerId)),
         });
     }
 
