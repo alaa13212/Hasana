@@ -171,4 +171,16 @@ public sealed class SearchOperatorTests
 
         Assert.Equal("fix now", SearchOperators.Without("fix  tag:big  now", token));
     }
+
+    [Fact]
+    public void Form_names_a_form_and_waits_for_a_pick()
+    {
+        FilterCondition condition = TypedConditions.Tasks.ConditionOf(SearchOperator.Form, 7);
+
+        Assert.Equal((FilterField.Form, FilterOperator.Is), (condition.Field, condition.Operator));
+        Assert.Equal(["7"], condition.Values);
+        Assert.Equal(FilterValueType.Form, SearchOperators.NamedTypeOf(SearchOperator.Form));
+        Assert.Equal("form:banner", TypedConditions.Tasks.Extract("form:banner", NAMES).Words);
+        Assert.False(TypedConditions.Projects.IsFor(SearchOperator.Form));
+    }
 }

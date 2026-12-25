@@ -12,6 +12,9 @@ public sealed class RuleTriggerForm : RuleStepFormBase
 
     public RuleTriggerChoice Choice { get; set; }
 
+    /// <summary>The id of the Form chosen; null for any or none yet.</summary>
+    public long? FormId { get; set; }
+
     /// <summary>Whether nothing is left to choose.</summary>
     [Complete(Refusal.IncompleteRule)]
     public bool IsComplete => ToTrigger() is { IsComplete: true };
@@ -20,14 +23,14 @@ public sealed class RuleTriggerForm : RuleStepFormBase
     public void Start(RuleTriggerKind kind, RuleTriggerChoice choice)
     {
         (Kind, Choice) = (kind, choice);
-        (SectionId, Status, PersonId, TeamId, RoleId, FieldId, OptionId, TagId) = (null, null, null, null, null, null, null, null);
+        (SectionId, Status, PersonId, TeamId, RoleId, FieldId, OptionId, TagId, FormId) = (null, null, null, null, null, null, null, null, null);
         Date = kind is RuleTriggerKind.DateChanged or RuleTriggerKind.DateComing ? RuleDate.Due : null;
         Day = kind == RuleTriggerKind.DateComing ? RuleDay.ON_THE_DATE : null;
     }
 
     /// <summary>The trigger as chosen; null until its kind is.</summary>
     public RuleTrigger? ToTrigger() => Kind is { } kind
-        ? new RuleTrigger(kind, Choice, SectionId, Status) { PersonId = PersonId, TeamId = TeamId, RoleId = RoleId, FieldId = FieldId, OptionId = OptionId, TagId = TagId, Date = Date, Day = Day }
+        ? new RuleTrigger(kind, Choice, SectionId, Status) { PersonId = PersonId, TeamId = TeamId, RoleId = RoleId, FieldId = FieldId, OptionId = OptionId, TagId = TagId, FormId = FormId, Date = Date, Day = Day }
         : null;
 
     /// <summary>The answers of <paramref name="trigger" />, to be changed.</summary>
@@ -43,6 +46,7 @@ public sealed class RuleTriggerForm : RuleStepFormBase
         FieldId = trigger.FieldId,
         OptionId = trigger.OptionId,
         TagId = trigger.TagId,
+        FormId = trigger.FormId,
         Date = trigger.Date,
         Day = trigger.Day,
     };

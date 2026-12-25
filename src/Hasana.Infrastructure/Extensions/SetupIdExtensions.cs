@@ -18,6 +18,7 @@ internal static class SetupIdExtensions
         rule.ProjectId = ids.ToId;
         RuleTriggerForm trigger = rule.Trigger;
         (trigger.SectionId, trigger.FieldId, trigger.OptionId) = (ids.SectionOf(trigger.SectionId), ids.FieldOf(trigger.FieldId), ids.OptionOf(trigger.OptionId));
+        trigger.FormId = trigger.FormId is { } formId ? ids.FormOf(formId) : null;
         trigger.Fill(ids);
         foreach (FilterCondition condition in rule.Conditions?.AllConditions() ?? [])
             condition.Follow(ids);
@@ -79,6 +80,7 @@ internal static class SetupIdExtensions
         {
             FilterValueType.Section => id => ids.SectionOf(id)!.Value,
             FilterValueType.Project => ids.ProjectOf,
+            FilterValueType.Form => ids.FormOf,
             _ => null,
         };
         if (follow is not null)

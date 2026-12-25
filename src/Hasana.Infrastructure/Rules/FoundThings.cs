@@ -1,3 +1,4 @@
+using Hasana.Application.Filtering;
 using Hasana.Domain.People;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
@@ -34,6 +35,9 @@ internal sealed record FoundThings
     /// <summary>The id of the project that owns each task, by the task's id.</summary>
     public required Dictionary<long, long> Tasks { get; init; }
 
+    /// <summary>The ids of the Forms there are, whether or not they take answers now.</summary>
+    public required HashSet<long> FormIds { get; init; }
+
     /// <summary>The Template roles that a team filled and that the Rules of the project made then still name.</summary>
     public required HashSet<(long ProjectId, long RoleId)> TeamRoles { get; init; }
 
@@ -55,6 +59,7 @@ internal sealed record FoundThings
             RuleThing.Project => RemovedUnless(ProjectIds.Contains(id)),
             RuleThing.Role when RoleIds is { } roleIds => RemovedUnless(roleIds.Contains(id)),
             RuleThing.Role => TeamRoles.Contains((use.ProjectId, id)) ? RuleFaultReason.TeamCannotFollow : RuleFaultReason.NotFilled,
+            RuleThing.Form => RemovedUnless(FormIds.Contains(id)),
             RuleThing.Task => RemovedUnless(Tasks.GetValueOrDefault(id) == use.ProjectId),
             _ => throw new InvalidOperationException($"No rule thing {use.Part.Thing}."),
         };
@@ -72,6 +77,7 @@ internal sealed record FoundThings
             Fields = fields.ToDictionary(field => field.Id),
             OptionIds = fields.SelectMany(field => field.Options).Select(option => option.Id).ToHashSet(),
             Tags = template.Tags.Select(listed => (ProjectTemplate.NEW_PROJECT_ID, listed.TagId)).ToHashSet(),
+            FormIds = [.. FormIds, .. FilterChoice.FormsOf(template).Select(form => form.Id)],
             RoleIds = template.Roles.Select(role => role.Id).ToHashSet(),
         };
     }

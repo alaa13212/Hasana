@@ -83,7 +83,7 @@ public static class FilterRules
             FilterValueType.ProjectKind => IsName<ProjectKind>,
             FilterValueType.StatusUpdateValue => IsName<StatusUpdateValue>,
             FilterValueType.Person or FilterValueType.Team => value => value == FilterValues.ME || IsId(value),
-            FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag or FilterValueType.Task => IsId,
+            FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag or FilterValueType.Task or FilterValueType.Form => IsId,
             _ => _ => true,
         };
         return values.All(isValue);

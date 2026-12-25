@@ -1,17 +1,18 @@
 using Hasana.Application.Filtering;
 using Hasana.Domain;
+using Hasana.Domain.Forms;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 
 namespace Hasana.Infrastructure.Extensions;
 
-/// <summary>Reaches the people, teams, projects, sections, tags and tasks a filter names.</summary>
+/// <summary>Reaches the people, teams, projects, sections, tags, tasks and Forms a filter names.</summary>
 internal static class NamedThingExtensions
 {
     /// <summary>
     ///     The things of <paramref name="type" /> there are, those <paramref name="bounds" /> leave out gone: deactivated people, projects, sections, tags and tasks the scope may not read,
-    ///     and, when the bounds name a project, the sections, tags and tasks outside it. An empty list for a type that is not named.
+    ///     Forms <see cref="Form.IsNamedTo" /> hides from it, and, when the bounds name a project, the sections, tags and tasks outside it. An empty list for a type that is not named.
     /// </summary>
     public static IQueryable<NamedThing> NamedThings(this HasanaDbContext db, FilterValueType type, ThingBounds bounds)
     {
@@ -27,19 +28,21 @@ internal static class NamedThingExtensions
             FilterValueType.Tag => db.Tags.Where(tag => tag.Listings.Any(listing => readable.Contains(listing.ProjectId))).Select(tag => new NamedThing { Id = tag.Id, Name = tag.Name, Detail = null, SearchText = string.Empty }),
             FilterValueType.Task => (bounds.Scope is { } reader ? db.Tasks.Where(reader.Tasks) : db.Tasks).Where(task => inProject == null || task.ProjectId == inProject)
                 .Select(task => new NamedThing { Id = task.Id, Name = task.Name, Detail = null, SearchText = task.NameSearchText }),
+            FilterValueType.Form => (bounds.Scope is { } named ? db.Forms.Where(Form.IsNamedTo(named)) : db.Forms)
+                .Select(form => new NamedThing { Id = form.Id, Name = form.Name, Detail = form.Project.Team.Name, SearchText = form.SearchText }),
             _ => Enumerable.Empty<NamedThing>().AsQueryable(),
         };
     }
 }
 
-/// <summary>A person, team, project, section, tag or task: its id and name, a detail and the text a search matches it by.</summary>
+/// <summary>A person, team, project, section, tag, task or Form: its id and name, a detail and the text a search matches it by.</summary>
 internal sealed class NamedThing : INamed
 {
     public long Id { get; init; }
 
     public string Name { get; init; } = string.Empty;
 
-    /// <summary>What tells the thing from others of its name: a person's email, a section's project; null for none.</summary>
+    /// <summary>What tells the thing from others of its name: a person's email, a section's project, the team that owns a Form's project; null for none.</summary>
     public string? Detail { get; init; }
 
     public string SearchText { get; init; } = string.Empty;

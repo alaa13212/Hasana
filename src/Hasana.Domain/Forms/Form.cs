@@ -98,6 +98,11 @@ public sealed class Form : INamed, IWorkRecord, ISearchable
     /// <summary>The forms that whoever has <paramref name="scope" /> finds by name: those taking answers that a team offers or whose project they may read.</summary>
     public static Expression<Func<Form, bool>> IsFoundBy(ReadScope scope) => TAKING_ANSWERS.And(scope.Projects.Of((Form form) => form.Project).Or(form => form.IsOffered));
 
+    /// <summary>
+    ///     Whether the reader of <paramref name="scope" /> may see the Form named: one of a project they may read, taking answers or not, or an Offered form that takes answers.
+    /// </summary>
+    public static Expression<Func<Form, bool>> IsNamedTo(ReadScope scope) => scope.Projects.Of((Form form) => form.Project).Or(IS_OFFERED_AND_OPEN);
+
     /// <summary>Folds the name into <see cref="SearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);
 

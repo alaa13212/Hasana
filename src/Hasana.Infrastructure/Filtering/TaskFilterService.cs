@@ -2,6 +2,7 @@ using Hasana.Application.Filtering;
 using Hasana.Application.People;
 using Hasana.Application.Tasks;
 using Hasana.Application.Visibility;
+using Hasana.Domain.Forms;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -41,7 +42,10 @@ internal sealed class TaskFilterService(HasanaDbContext db, IVisibility visibili
             .Where(field => listIds.Contains(field.ProjectId) && !field.IsOffList)
             .OrderBy(field => field.Position).ThenBy(field => field.Id)
             .ToListAsync(cancellationToken);
-        return new FilterChoices(people, teams, projectId is null ? projects : [], sections, tags, Merged(fields));
+        List<FilterChoice> forms = await db.Forms.Where(Form.IsNamedTo(scope)).OrderBy(form => form.Name).ThenBy(form => form.Id)
+            .Select(FilterChoice.FromItem<Form>())
+            .ToListAsync(cancellationToken);
+        return new FilterChoices(people, teams, projectId is null ? projects : [], sections, tags, Merged(fields)) { Forms = forms };
     }
 
     public async Task<FilterGroup?> MarkUnavailableAsync(FilterGroup? filter, long? projectId, CancellationToken cancellationToken)

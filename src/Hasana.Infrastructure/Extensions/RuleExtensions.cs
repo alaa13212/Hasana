@@ -38,6 +38,7 @@ internal static class RuleExtensions
         RuleThing.Tag => Refusal.UnknownTag,
         RuleThing.Project => Refusal.UnknownProject,
         RuleThing.Role => Refusal.UnknownTemplateRole,
+        RuleThing.Form => Refusal.UnknownForm,
         _ => throw new InvalidOperationException($"No trigger or action names a {fault.Part.Thing}."),
     };
 }

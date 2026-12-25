@@ -30,6 +30,8 @@
         Of(RuleTriggerKind.TagAdded, RuleTriggerChoice.Chosen),
         Of(RuleTriggerKind.TagRemoved, RuleTriggerChoice.Any),
         Of(RuleTriggerKind.TagRemoved, RuleTriggerChoice.Chosen),
+        Of(RuleTriggerKind.FormFilledIn, RuleTriggerChoice.Any),
+        Of(RuleTriggerKind.FormFilledIn, RuleTriggerChoice.Chosen),
         Of(RuleTriggerKind.DateChanged, RuleTriggerChoice.Any),
         Of(RuleTriggerKind.DateComing, RuleTriggerChoice.Any),
     ];
@@ -80,6 +82,8 @@
                                                                                                                        ChooseText="@Localizer["RuleChooseTeam"]" Names="Offered.Teams" Value="Trigger.TeamId" ValueChanged="PickTeamAsync"/>,
         (RuleTriggerKind.TagAdded or RuleTriggerKind.TagRemoved, RuleTriggerChoice.Chosen) => @<RuleNamePicker Id="rule-trigger-tag" Label="@Localizer["RuleTag"]" SearchLabel="@Localizer["FindTag"]"
                                                                                                              ChooseText="@Localizer["RuleChooseTag"]" EmptyText="@Localizer["RuleNoTags"]" UnnamedText="@(Localizer.FaultText(Offered.FaultWith(RuleThing.Tag, Trigger.TagId)) ?? Localizer["RuleTagOffListChoice"])" Names="Offered.Tags" Value="Trigger.TagId" ValueChanged="PickTagAsync"/>,
+        (RuleTriggerKind.FormFilledIn, RuleTriggerChoice.Chosen) => @<RuleNamePicker Id="rule-trigger-form" Label="@Localizer["RuleForm"]" SearchLabel="@Localizer["FindForm"]" ChooseText="@Localizer["RuleChooseForm"]" EmptyText="@Localizer["RuleNoForms"]"
+                                                                                   UnnamedText="@Localizer.FaultText(Offered.FaultWith(RuleThing.Form, Trigger.FormId))" Names="Offered.Forms" Value="Trigger.FormId" ValueChanged="PickFormAsync"/>,
         (RuleTriggerKind.FieldChanged, _) => @<RuleFieldDetails Trigger="Trigger" Fields="Offered.Fields" OnChanged="TellAsync"/>,
         (RuleTriggerKind.DateChanged or RuleTriggerKind.DateComing, _) => @<RuleDateDetails Trigger="Trigger" OnChanged="TellAsync"/>,
         _ => null,
@@ -94,6 +98,7 @@
         RuleTriggerKind.StatusSet => "RuleGroupStatus",
         RuleTriggerKind.AssignedToPerson or RuleTriggerKind.AssignedToTeam or RuleTriggerKind.LandedInIntake => "RuleGroupPeople",
         RuleTriggerKind.FieldChanged or RuleTriggerKind.TagAdded or RuleTriggerKind.TagRemoved => "RuleGroupFields",
+        RuleTriggerKind.FormFilledIn => "RuleGroupForms",
         RuleTriggerKind.DateChanged or RuleTriggerKind.DateComing => "RuleGroupDates",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
@@ -134,6 +139,12 @@
     private Task PickTagAsync(long? tagId)
     {
         Trigger.TagId = tagId;
+        return TellAsync();
+    }
+
+    private Task PickFormAsync(long? formId)
+    {
+        Trigger.FormId = formId;
         return TellAsync();
     }
 

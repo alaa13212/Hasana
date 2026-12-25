@@ -125,7 +125,7 @@ A person in another team named when assigning that team, or asked for by someone
 How many Working days a team aims to triage an Intake item within; set by its lead as a Team policy.
 
 **Form**:
-A set of questions of one project, or of a Project template that copies them to new projects. It turns each submission into a task, or, filled in when a team is assigned, puts its answers on the task at hand. It assigns a team's Intake or nobody, never a person. The task's name comes from one required question or a **name pattern**: answers, the sender's name and the Form's name put together.
+A set of questions of one project, or of a Project template that copies them to new projects. It turns each submission into a task, or, filled in when a team is assigned, puts its answers on the task at hand; the task remembers it. It assigns a team's Intake or nobody, never a person. The task's name comes from a required question or a **name pattern** of answers, the sender's name and the Form's.
 _Avoid_: Intake form (a Form a team offers is still a Form), survey, template
 
 **Public form**:
@@ -415,7 +415,7 @@ A person who receives a task's updates and may read it, its subtasks and its par
 _Avoid_: Collaborator
 
 **Agent**:
-An AI assistant a person connects to Hasana, acting as that person with their rights, or only reading with them; its actions are shown as theirs, marked "[bot]" after their name. It may answer and finish a Wizard round for the person, but gives no verdict and answers no Decision request.
+An AI assistant a person connects to Hasana, acting as that person with their rights, or only reading with them; its actions are shown as theirs, marked "[bot]" after their name. It may send Forms for the person, but builds none, and answer and finish a Wizard round, but gives no verdict and answers no Decision request.
 _Avoid_: Bot account (an agent has no account of its own)
 
 **Actor**:

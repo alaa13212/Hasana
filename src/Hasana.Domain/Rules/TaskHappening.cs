@@ -21,6 +21,9 @@ public readonly record struct TaskHappening(RuleTriggerKind Kind, long? ProjectI
     /// <summary>The id of the Tag the task got or lost.</summary>
     public long? TagId { get; init; }
 
+    /// <summary>The id of the Form that made the task or was filled in on it.</summary>
+    public long? FormId { get; init; }
+
     /// <summary>The date that changed.</summary>
     public RuleDate? Date { get; init; }
 

@@ -68,6 +68,9 @@ internal sealed class TaskFormService(
                 if (task.IsMilestone)
                     throw new RefusedException(Refusal.MilestoneNotForIntake);
 
+                if (actor.IsAgent && task.AssigneeTeamId is { } holdingId && holdingId != form.Project.TeamId)
+                    throw new RefusedException(Refusal.AgentHandOffNotAllowed);
+
                 FilledTask filled = await ReadFilledAsync(task, form, cancellationToken);
                 if (filled.HasMoreReaders && !submission.HasConfirmedReaders)
                     throw new RefusedException(Refusal.MoreReadersNotConfirmed);

@@ -42,7 +42,7 @@ internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects
         return RulesInUse.From(named.Select(rule => RuleInUse.From(rule, found.HasToStop(rule))).ToList(), (readableCount, Math.Max(0, hiddenCount)));
     }
 
-    private RuleSearch Naming(NamedThings things) => new(db.Rules.Naming(things), things);
+    private RuleSearch Naming(NamedThings things) => new(db.Rules.Naming(things), [things]);
 
     private async Task<RuleSearch> OfSectionsAsync(RuleUseQuery query, CancellationToken cancellationToken)
     {
@@ -80,10 +80,10 @@ internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects
                                                                                       && held.Any(membership => membership.TeamId == teamId && membership.PersonId == seat.PersonId
                                                                                                                 && (seat.TeamId == null || seat.TeamId == teamId || rule.Project.TeamId == teamId))
                                                                                       && !held.Any(membership => membership.TeamId != teamId && membership.PersonId == seat.PersonId
-                                                                                                                 && (seat.TeamId == null || seat.TeamId == membership.TeamId || rule.Project.TeamId == membership.TeamId)))), null);
+                                                                                                                 && (seat.TeamId == null || seat.TeamId == membership.TeamId || rule.Project.TeamId == membership.TeamId)))), []);
     }
 
-    /// <summary>The Rules of other projects that name the one project with an id in <paramref name="projectIds" />.</summary>
+    /// <summary>The Rules of other projects that name the one project with an id in <paramref name="projectIds" /> or a Form of it.</summary>
     private async Task<RuleSearch> OfProjectAsync(IReadOnlyList<long> projectIds, CancellationToken cancellationToken)
     {
         if (projectIds.Count > 1)
@@ -93,8 +93,10 @@ internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects
         if (!await rights.MayDeleteOwnedByAsync(project.TeamId, cancellationToken))
             throw new RefusedException(Refusal.ProjectDeleteNotAllowed);
 
-        RuleSearch anywhere = Naming(new NamedThings(RuleThing.Project, projectIds));
-        return anywhere with { Rules = anywhere.Rules.Where(rule => rule.ProjectId != project.Id) };
+        long[] formIds = await db.Forms.Where(form => form.ProjectId == project.Id).Select(form => form.Id).ToArrayAsync(cancellationToken);
+        return new RuleSearch(db.Rules.Standing().Where(rule => rule.ProjectId != project.Id && rule.Namings.Any(naming => naming.Thing == RuleThing.Project && naming.ThingId == project.Id
+                                                                                                                         || naming.Thing == RuleThing.Form && formIds.Contains(naming.ThingId))),
+            [new NamedThings(RuleThing.Project, projectIds), new NamedThings(RuleThing.Form, formIds)]);
     }
 
     /// <summary>The Rules that name one of the tasks with <paramref name="taskIds" /> in <paramref name="scope" />, or a subtask of one.</summary>
@@ -105,10 +107,10 @@ internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects
         return Naming(new NamedThings(RuleThing.Task, goneIds));
     }
 
-    /// <summary>The Rules that use some things, and the things that stop a Rule whose trigger or conditions name them; null when none of them does.</summary>
-    private sealed record RuleSearch(IQueryable<Rule> Rules, NamedThings? Stopping)
+    /// <summary>The Rules that use some things, and the things that stop a Rule whose trigger or conditions name them; empty when none of them does.</summary>
+    private sealed record RuleSearch(IQueryable<Rule> Rules, IReadOnlyList<NamedThings> Stopping)
     {
         /// <summary>Whether <paramref name="rule" />, read with its namings, stops without the things.</summary>
-        public bool HasToStop(Rule rule) => Stopping is { } things && rule.Namings.Any(naming => naming.IsNeededToRun && things.Include(naming));
+        public bool HasToStop(Rule rule) => rule.Namings.Any(naming => naming.IsNeededToRun && Stopping.Any(things => things.Include(naming)));
     }
 }

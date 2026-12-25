@@ -55,6 +55,7 @@ internal sealed class TemplateProjects(
             (List<string> leftOutPortfolios, int privateCount) = await JoinPortfoliosAsync(project.Id, template.Id, cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
             MadeParts madeParts = await parts.MakeAsync(carry, cancellationToken);
+            AddViews(carry with { Ids = madeParts.Ids });
             made = ProjectFromTemplate.From(project.Id, new ProjectFromTemplateReadout(members.Where(member => member.IsDeactivated).Select(member => member.Name).ToList(), leftOutPortfolios, privateCount)
             {
                 RolePeople = await AddRolesAsync(carry, cancellationToken),
@@ -149,7 +150,7 @@ internal sealed class TemplateProjects(
         return await db.People.Where(person => leftOutIds.Contains(person.Id)).OrderBy(person => person.Name).ThenBy(person => person.Id).Select(person => person.Name).ToListAsync(cancellationToken);
     }
 
-    /// <summary>Gives <paramref name="project" /> the sections, Custom fields, Tags and views of <paramref name="template" />, and answers what they are called there.</summary>
+    /// <summary>Gives <paramref name="project" /> the sections, Custom fields and Tags of <paramref name="template" />, and answers what they are called there.</summary>
     private async Task<SetupIds> FillAsync(Project project, ProjectTemplate template, CancellationToken cancellationToken)
     {
         long projectId = project.Id;
@@ -166,14 +167,6 @@ internal sealed class TemplateProjects(
         db.ProjectTags.AddRange(tags.Select(tag => new ProjectTag { ProjectId = projectId, Tag = tag }));
         await changes.SaveSoFarAsync(cancellationToken);
         Dictionary<long, long> sectionIds = sections.ToDictionary(pair => pair.Key, pair => pair.Value.Id);
-        foreach (SavedView view in template.Views)
-        {
-            SavedView copy = view.Copy(sectionIds);
-            copy.ProjectId = projectId;
-            copy.SavedAt = clock.GetUtcNow();
-            db.SavedViews.Add(copy);
-        }
-
         return new SetupIds(ProjectTemplate.NEW_PROJECT_ID, projectId)
         {
             Sections = sectionIds,
@@ -181,6 +174,18 @@ internal sealed class TemplateProjects(
             Options = fields.SelectMany(pair => pair.Key.Options.Zip(pair.Value.Options)).ToDictionary(pair => pair.First.Id, pair => pair.Second.Id),
             TagIds = tagIds.ToHashSet(),
         };
+    }
+
+    /// <summary>Gives the project the views of the template.</summary>
+    private void AddViews(SetupCarry carry)
+    {
+        foreach (SavedView view in carry.Template.Views)
+        {
+            SavedView copy = view.Copy(carry.Ids);
+            copy.ProjectId = carry.Project.Id;
+            copy.SavedAt = clock.GetUtcNow();
+            db.SavedViews.Add(copy);
+        }
     }
 
     /// <summary>Adds the template's active members to the project with <paramref name="projectId" />, and answers all of its members, by name.</summary>

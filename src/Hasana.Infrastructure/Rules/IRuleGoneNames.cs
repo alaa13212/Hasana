@@ -12,7 +12,7 @@ internal interface IRuleGoneNames
     Task KeepTasksAsync(long[] taskIds, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Keeps the name of the project with <paramref name="projectId" />, if a Rule names it, and who could read it, if any name of the project or of what was in it is kept. Its own Rules
+    ///     Keeps the names of the project with <paramref name="projectId" /> and of its Forms, those that a Rule names, and who could read it, if any name of the project or of what was in it is kept. Its own Rules
     ///     and tasks have to be removed first; names that only those Rules needed go.
     /// </summary>
     Task KeepProjectAsync(long projectId, CancellationToken cancellationToken);

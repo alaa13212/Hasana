@@ -257,7 +257,7 @@ internal sealed class ProjectTemplateService(
 
         await changes.SaveSoFarAsync(cancellationToken);
         Dictionary<long, long> sectionIds = sections.Zip(template.Sections).ToDictionary(pair => pair.First.Id, pair => pair.Second.Id);
-        await parts.KeepAsync(new SetupCarry(project, template, new SetupIds(projectId, ProjectTemplate.NEW_PROJECT_ID)
+        SetupIds ids = await parts.KeepAsync(new SetupCarry(project, template, new SetupIds(projectId, ProjectTemplate.NEW_PROJECT_ID)
         {
             Sections = sectionIds,
             Fields = fields.Zip(template.Fields).ToDictionary(pair => pair.First.Id, pair => pair.Second.Id),
@@ -267,7 +267,7 @@ internal sealed class ProjectTemplateService(
         List<SavedView> views = await db.SavedViews.AsNoTracking().Where(view => view.Page == SavedViewPage.Project && view.ProjectId == projectId).ToListAsync(cancellationToken);
         foreach (SavedView view in views)
         {
-            SavedView copy = view.Copy(sectionIds);
+            SavedView copy = view.Copy(ids);
             copy.SavedAt = clock.GetUtcNow();
             template.Views.Add(copy);
         }

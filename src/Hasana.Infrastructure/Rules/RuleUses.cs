@@ -35,6 +35,7 @@ internal static class RuleUses
             .. any.Each(RuleThing.Field, [trigger.FieldId]),
             .. any.Each(RuleThing.Option, [trigger.OptionId]).Select(use => use with { WithinId = trigger.FieldId }),
             .. any.Each(RuleThing.Tag, [trigger.TagId]),
+            .. any.Each(RuleThing.Form, [trigger.FormId]),
         ];
     }
 
