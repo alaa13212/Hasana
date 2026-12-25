@@ -28,5 +28,10 @@ public sealed class Invite : IPasswordLink
 
     public Person InvitedBy { get; set; } = null!;
 
+    /// <summary>Whether <see cref="InvitedBy" /> is an active workspace admin; the link works only while they are.</summary>
+    public bool IsSenderAdmin => InvitedBy is { IsWorkspaceAdmin: true, IsDeactivated: false };
+
+    long? IPasswordLink.NeededAdminId => InvitedById;
+
     public bool IsExpiredAt(DateTimeOffset now) => ExpiresAt <= now;
 }

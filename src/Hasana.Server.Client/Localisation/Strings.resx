@@ -291,6 +291,12 @@
   <data name="InviteExpiredOn" xml:space="preserve">
     <value>Expired {0}</value>
   </data>
+  <data name="InviteLinkStopped" xml:space="preserve">
+    <value>Link no longer works</value>
+  </data>
+  <data name="InviteLinkStoppedHint" xml:space="preserve">
+    <value>An invite link stops working when the person who sent it is no longer an active workspace admin. Resend the invite to make a new link.</value>
+  </data>
   <data name="Resend" xml:space="preserve">
     <value>Resend</value>
   </data>

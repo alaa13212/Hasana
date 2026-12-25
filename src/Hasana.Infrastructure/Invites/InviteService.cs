@@ -29,10 +29,10 @@ internal sealed class InviteService(
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         DateTimeOffset now = clock.GetUtcNow();
-        List<Invite> invites = await db.Invites.Include(invite => invite.Person)
+        List<Invite> invites = await db.Invites.Include(invite => invite.Person).Include(invite => invite.InvitedBy)
             .OrderByDescending(invite => invite.SentAt).ThenByDescending(invite => invite.Id)
             .ToListAsync(cancellationToken);
-        return invites.Select(invite => new WaitingInvite(invite.Id, invite.Person.Name, invite.Person.Email, invite.ExpiresAt, invite.IsExpiredAt(now)))
+        return invites.Select(invite => new WaitingInvite(invite.Id, invite.Person.Name, invite.Person.Email, invite.ExpiresAt, invite.IsExpiredAt(now), !invite.IsSenderAdmin))
             .ToList();
     }
 
@@ -94,8 +94,11 @@ internal sealed class InviteService(
     private async Task<Invite> FindUsableAsync(string token, CancellationToken cancellationToken)
     {
         string hash = SecretToken.HashOf(token);
-        Invite invite = await db.Invites.Include(candidate => candidate.Person).SingleOrDefaultAsync(candidate => candidate.TokenHash == hash, cancellationToken)
-                        ?? throw new RefusedException(Refusal.InvalidInviteLink);
+        Invite? invite = await db.Invites.Include(candidate => candidate.Person).Include(candidate => candidate.InvitedBy)
+            .SingleOrDefaultAsync(candidate => candidate.TokenHash == hash, cancellationToken);
+        if (invite is not { IsSenderAdmin: true })
+            throw new RefusedException(Refusal.InvalidInviteLink);
+
         return invite.IsExpiredAt(clock.GetUtcNow()) ? throw new RefusedException(Refusal.InviteExpired) : invite;
     }
 
