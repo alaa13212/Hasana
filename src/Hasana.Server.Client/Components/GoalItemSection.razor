@@ -1,5 +1,6 @@
 @typeparam TRow
 @inherits ActingComponentBase
+@using Hasana.Application.Extensions
 @using Hasana.Application.Goals
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Goals
@@ -11,12 +12,12 @@
         @if (CanEdit)
         {
             <div class="flex flex-wrap items-center">
-                @foreach (GoalItemKind kind in Kinds)
+                @foreach (GoalChoiceKind kind in Kinds)
                 {
                     <PropertyPicker @key="kind" TValue="long?" Id="@($"connect-{kind.ToString().ToLowerInvariant()}")" Class="goal-item-picker" Label="@Localizer[$"ConnectToGoal{kind}"]" Items="ChoiceIds"
                                     ItemText="@(id => ChoiceOf(id)?.Name ?? Localizer[$"ConnectToGoal{kind}"].Value)" GroupText="@(id => ChoiceOf(id)?.TeamName ?? Localizer["OrganisationGoal"].Value)"
                                     EmptyIcon="IconName.Plus" SearchLabel="@Localizer[$"FindToConnect{kind}"]" EmptyText="@Localizer["NothingToConnect"]" IsReading="IsReading" Value="null"
-                                    OnOpening="() => ReadChoicesAsync(kind)" ValueChanged="id => ConnectAsync(new GoalItem(kind, id!.Value))"/>
+                                    OnOpening="() => ReadChoicesAsync(kind)" ValueChanged="id => ConnectAsync(new GoalItem(kind.ToItemKind(), id!.Value))"/>
                 }
             </div>
         }
@@ -71,7 +72,7 @@
 
 @code {
     private IReadOnlyList<GoalItemChoice>? _choices;
-    private GoalItemKind _choosing;
+    private GoalChoiceKind _choosing;
 
     /// <summary>The section's element id, which its list's id starts with.</summary>
     [Parameter, EditorRequired]
@@ -110,11 +111,11 @@
 
     /// <summary>Whether the items' weights are shown.</summary>
     [Parameter]
-    public bool HasWeights { get; set; } = true;
+    public bool HasWeights { get; set; }
 
-    /// <summary>The kinds of item that may be connected here.</summary>
+    /// <summary>What may be connected here, each kind with its own picker.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<GoalItemKind> Kinds { get; set; } = [];
+    public IReadOnlyList<GoalChoiceKind> Kinds { get; set; } = [];
 
     /// <summary>The words shown when nothing is connected; null for no table then.</summary>
     [Parameter]
@@ -145,7 +146,7 @@
         _choices = await Connections.GetChoicesAsync(GoalId, _choosing, cancellationToken);
 
     /// <summary>Reads what of <paramref name="kind" /> may be connected.</summary>
-    private Task ReadChoicesAsync(GoalItemKind kind)
+    private Task ReadChoicesAsync(GoalChoiceKind kind)
     {
         _choosing = kind;
         _choices = null;

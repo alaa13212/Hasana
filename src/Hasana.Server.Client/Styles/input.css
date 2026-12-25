@@ -2629,12 +2629,22 @@
         --share: 50%;
     }
 
-    /* The daily values stand close together, so each is narrow and has its dot only while it is pointed at. */
-    .goal-line-point.is-daily {
-        inset-inline-start: calc(var(--at) - 0.375rem);
-        inline-size: 0.75rem;
+    /* A point of an automatic goal's line, which takes the chart from halfway to the point before it to halfway to the one after. */
+    .goal-line-point.is-sliced {
+        inset-inline-start: var(--from);
+        inline-size: calc(var(--to) - var(--from));
     }
 
+    .goal-line-point.is-sliced > .chart-dot {
+        inset-inline-start: calc(var(--within) - 5px);
+        pointer-events: none;
+    }
+
+    .goal-line-point.is-sliced:not(.is-first, .is-last) > .chart-tip {
+        inset-inline-start: var(--within);
+    }
+
+    /* A daily value, whose dot shows only while it is pointed at or focused. */
     .goal-line-point.is-daily:not(:hover, :focus) > .chart-dot {
         visibility: hidden;
     }

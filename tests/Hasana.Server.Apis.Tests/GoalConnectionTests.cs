@@ -9,6 +9,7 @@ using Hasana.Application.Refusals;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using ModelContextProtocol.Client;
@@ -73,7 +74,7 @@ public sealed class GoalConnectionTests(PostgresContainer postgres) : IAsyncLife
             await TestWorkspace.AssertRefusedAsync(Refusal.GoalChangeNotAllowed, () => ConnectAsync(other, In(_growth, SubGoal(ofAir))));
             await TestWorkspace.AssertRefusedAsync(Refusal.GoalChangeNotAllowed, () => DisconnectAsync(other, In(_growth, Project(_release))));
             await TestWorkspace.AssertRefusedAsync(Refusal.GoalChangeNotAllowed, () => WeighAsync(other, (Project(_release), 2)));
-            await TestWorkspace.AssertRefusedAsync(Refusal.GoalChangeNotAllowed, () => Connections(other).GetChoicesAsync(_growth, GoalItemKind.Goal, Ct));
+            await TestWorkspace.AssertRefusedAsync(Refusal.GoalChangeNotAllowed, () => Connections(other).GetChoicesAsync(_growth, GoalChoiceKind.Goal, Ct));
         }
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownGoalItemKind, () => ConnectAsync(_mona, In(_growth, new GoalItem((GoalItemKind)9, _release))));
@@ -151,16 +152,22 @@ public sealed class GoalConnectionTests(PostgresContainer postgres) : IAsyncLife
         long old = await _mona.CreateProjectAsync("Old", _art);
         await Projects(_mona).SetArchivedAsync(new ProjectArchiveForm { ProjectId = old, IsArchived = true }, Ct);
         await ConnectAsync(_mona, In(_growth, Project(_release)));
+        long backlog = await Projects(_mona).CreateProjectAsync(new NewProjectForm { Name = "Requests", TeamId = _art, Kind = ProjectKind.Backlog }, Ct);
 
-        List<long> goals = (await Connections(_mona).GetChoicesAsync(_growth, GoalItemKind.Goal, Ct)).Select(choice => choice.Id).ToList();
-        IReadOnlyList<GoalItemChoice> projects = await Connections(_mona).GetChoicesAsync(_growth, GoalItemKind.Project, Ct);
+        List<long> goals = (await Connections(_mona).GetChoicesAsync(_growth, GoalChoiceKind.Goal, Ct)).Select(choice => choice.Id).ToList();
+        IReadOnlyList<GoalItemChoice> projects = await Connections(_mona).GetChoicesAsync(_growth, GoalChoiceKind.Project, Ct);
 
         Assert.Contains(sibling, goals);
         Assert.Empty(goals.Intersect([parent, _growth]));
         Assert.Contains(new GoalItemChoice(_zeppelin, "Zeppelin", "Art"), projects);
         Assert.Empty(projects.Select(choice => choice.Id).Intersect([_release, secret, old]));
-        Assert.Contains(new GoalItemChoice(_launches, "Launches", "Art"), await Connections(_mona).GetChoicesAsync(_growth, GoalItemKind.Portfolio, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownGoalItemKind, () => Connections(_mona).GetChoicesAsync(_growth, (GoalItemKind)9, Ct));
+        IReadOnlyList<GoalItemChoice> delivery = await Connections(_mona).GetChoicesAsync(_growth, GoalChoiceKind.DeliveryProject, Ct);
+        IReadOnlyList<GoalItemChoice> backlogs = await Connections(_mona).GetChoicesAsync(_growth, GoalChoiceKind.Backlog, Ct);
+        Assert.Contains(_zeppelin, delivery.Select(choice => choice.Id));
+        Assert.Equal([new GoalItemChoice(backlog, "Requests", "Art")], backlogs);
+        Assert.Equal(projects.Select(choice => choice.Id).Order(), delivery.Concat(backlogs).Select(choice => choice.Id).Order());
+        Assert.Contains(new GoalItemChoice(_launches, "Launches", "Art"), await Connections(_mona).GetChoicesAsync(_growth, GoalChoiceKind.Portfolio, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownGoalItemKind, () => Connections(_mona).GetChoicesAsync(_growth, (GoalChoiceKind)9, Ct));
     }
 
     [Fact]

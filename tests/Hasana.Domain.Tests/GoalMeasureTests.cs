@@ -19,6 +19,14 @@ public sealed class GoalMeasureTests
     public void Progress_runs_from_the_starting_value_to_the_target_also_downwards_and_past_it(int start, int target, int value, int percent) =>
         Assert.Equal(percent, new GoalMeasure(GoalMeasureKind.Number, "SAR", start, target).PercentAt(value));
 
+    [Theory]
+    [InlineData(GoalMeasureKind.Number, "sar", true)]
+    [InlineData(GoalMeasureKind.Number, "SAR", true)]
+    [InlineData(GoalMeasureKind.Number, "USD", false)]
+    [InlineData(GoalMeasureKind.SubgoalSum, "SAR", false)]
+    public void Values_count_on_in_the_same_way_and_unit_however_it_is_capitalised(GoalMeasureKind kind, string unit, bool isSame) =>
+        Assert.Equal(isSame, new GoalMeasure(kind, unit, 10, 50).CountsAs(new GoalMeasure(GoalMeasureKind.Number, "SAR", 0, 100)));
+
     [Fact]
     public void The_furthest_numbers_a_goal_takes_still_have_a_progress() =>
         Assert.Equal(1_999_999_999_999_998m * 10_000 * 100,

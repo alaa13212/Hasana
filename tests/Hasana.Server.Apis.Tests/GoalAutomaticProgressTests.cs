@@ -166,17 +166,23 @@ public sealed class GoalAutomaticProgressTests(PostgresContainer postgres) : IAs
     [Fact]
     public async Task A_deleted_project_or_Milestone_stops_counting_and_counts_again_once_restored()
     {
-        long half = await MakeProjectAsync("Half", (Reached: 1, Open: 1));
-        long none = await MakeProjectAsync("None", (Reached: 0, Open: 1));
+        long done = await MakeProjectAsync("Done", (Reached: 1, Open: 0));
+        long half = await MakeProjectAsync("Half", (Reached: 0, Open: 1));
+        long reached = await AddMilestoneAsync(half, isReached: true);
+        await ConnectAsync(_growth, Project(done));
         await ConnectAsync(_growth, Project(half));
-        await ConnectAsync(_growth, Project(none));
         await MeasureAsync(_growth, Automatic(GoalMeasureKind.Milestones));
-        Assert.Equal(25, (await ReadAsync(_growth)).Current);
+        Assert.Equal(75, (await ReadAsync(_growth)).Current);
 
-        await Deletions(_lina).DeleteProjectAsync(none, Ct);
+        await Deletions(_lina).DeleteTaskAsync(reached, Ct);
         Assert.Equal(50, (await ReadAsync(_growth)).Current);
-        await Deletions(_workspace.Admin).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Project, Id = none }, Ct);
-        Assert.Equal(25, (await ReadAsync(_growth)).Current);
+        await Deletions(_workspace.Admin).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Task, Id = reached }, Ct);
+        Assert.Equal(75, (await ReadAsync(_growth)).Current);
+
+        await Deletions(_lina).DeleteProjectAsync(half, Ct);
+        Assert.Equal(100, (await ReadAsync(_growth)).Current);
+        await Deletions(_workspace.Admin).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Project, Id = half }, Ct);
+        Assert.Equal(75, (await ReadAsync(_growth)).Current);
     }
 
     [Fact]
@@ -244,6 +250,19 @@ public sealed class GoalAutomaticProgressTests(PostgresContainer postgres) : IAs
         Assert.Equal((null, 0, 1), (summed.Current, summed.Values.Count, summed.EarlierValues.Count));
         await Progress(_lina).RemoveValueAsync(_growth, summed.EarlierValues[0].Id, Ct);
         Assert.Empty((await ReadAsync(_growth)).EarlierValues);
+    }
+
+    [Fact]
+    public async Task A_unit_capitalised_another_way_keeps_the_line_and_its_values()
+    {
+        await MeasureAsync(_growth, Number("sar", (0, 100)));
+        await SetAsync(_growth, 40);
+        int line = (await ReadAsync(_growth)).Line;
+
+        await MeasureAsync(_growth, Number("SAR", (0, 100)));
+
+        GoalProgress progress = await ReadAsync(_growth);
+        Assert.Equal((line, "SAR", 40m, 1, 0), (progress.Line, progress.Measure.Unit, progress.Current, progress.Values.Count, progress.EarlierValues.Count));
     }
 
     [Fact]

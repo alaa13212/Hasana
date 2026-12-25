@@ -29,7 +29,6 @@ else if (_goal is not { } goal || _connections is not { } connections || _progre
 }
 else
 {
-    bool isAutomatic = progress.Measure.Kind.IsAutomatic();
     bool hasProjects = progress.Measure.Kind == GoalMeasureKind.Milestones;
     ILookup<bool, ConnectedWorkRow> work = connections.Work.ToLookup(row => row.Counting == GoalItemCounting.Related);
     IReadOnlyList<ConnectedWorkRow> projects = work[false].ToList();
@@ -90,7 +89,7 @@ else
                 @if (goal.CanEdit || connections.Subgoals.Count > 0)
                 {
                     <GoalItemSection TRow="ConnectedGoalRow" Id="sub-goals" Heading="@Localizer["SubGoals"]" GoalId="goal.Id" Rows="connections.Subgoals" LineOf="LineOf" FactName="@Localizer["GoalPeriod"]"
-                                     Kinds="[GoalItemKind.Goal]" EmptyText="@(connections.HasHiddenGoals ? null : Localizer["NoSubGoals"].Value)" HasWeights="progress.Measure.Kind is GoalMeasureKind.SubgoalAverage || !isAutomatic"
+                                     Kinds="[GoalChoiceKind.Goal]" EmptyText="@(connections.HasHiddenGoals ? null : Localizer["NoSubGoals"].Value)" HasWeights="progress.Measure.Kind is GoalMeasureKind.SubgoalAverage"
                                      CanEdit="goal is { CanEdit: true, IsClosed: false }" OnChanged="ReloadAsync" Class="order-2">
                         <Badges Context="row">
                             @if (row.Goal.Status is { } rowStatus)
@@ -116,8 +115,8 @@ else
                 @if (hasProjects && (goal.CanEdit || projects.Count > 0))
                 {
                     <GoalItemSection TRow="ConnectedWorkRow" Id="goal-projects" Heading="@Localizer["Projects"]" GoalId="goal.Id" Rows="projects" LineOf="LineOf" FactName="@Localizer["Team"]" Fact="TeamOf" Badges="BadgesOf"
-                                     Kinds="[GoalItemKind.Project]" EmptyText="@(connections.HasHiddenWork ? null : Localizer["NoGoalProjects"].Value)" CanEdit="goal is { CanEdit: true, IsClosed: false }" OnChanged="ReloadAsync"
-                                     Class="order-2">
+                                     Kinds="[GoalChoiceKind.DeliveryProject]" EmptyText="@(connections.HasHiddenWork ? null : Localizer["NoGoalProjects"].Value)" CanEdit="goal is { CanEdit: true, IsClosed: false }" OnChanged="ReloadAsync"
+                                     HasWeights="true" Class="order-2">
                         <Progress Context="row">
                             @if (row.Milestones is { Count: > 0 } milestones)
                             {
@@ -131,7 +130,7 @@ else
                 @if (goal.CanEdit || related.Count > 0)
                 {
                     <GoalItemSection TRow="ConnectedWorkRow" Id="connected-work" Heading="@Localizer["RelatedWork"]" GoalId="goal.Id" Rows="related" LineOf="LineOf" FactName="@Localizer["Team"]" Fact="TeamOf" Badges="BadgesOf"
-                                     Kinds="@(hasProjects ? [GoalItemKind.Portfolio] : [GoalItemKind.Project, GoalItemKind.Portfolio])" HasWeights="!isAutomatic"
+                                     Kinds="@(hasProjects ? [GoalChoiceKind.Backlog, GoalChoiceKind.Portfolio] : [GoalChoiceKind.Project, GoalChoiceKind.Portfolio])"
                                      EmptyText="@(connections.HasHiddenWork ? null : Localizer[hasProjects ? "NoRelatedWork" : "NoConnectedWork"].Value)" CanEdit="goal is { CanEdit: true, IsClosed: false }"
                                      OnChanged="ReloadAsync" Class="order-4"/>
                 }

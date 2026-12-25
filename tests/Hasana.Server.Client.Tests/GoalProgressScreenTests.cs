@@ -122,8 +122,8 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "The goal goes back to its starting value and a new line begins.", "The current value, the progress bar and the line go.")]
-    [InlineData("ar", "يعود الهدف إلى قيمة البداية ويبدأ خط جديد.", "تزول القيمة الحالية وشريط التقدم والخط،")]
+    [InlineData("en", "A new line begins at the starting value.", "The current value, the progress bar and the line go.")]
+    [InlineData("ar", "يبدأ خط جديد من قيمة البداية.", "تزول القيمة الحالية وشريط التقدم والخط،")]
     public void Changing_the_way_or_unit_warns_what_becomes_of_the_line_and_a_target_at_the_start_is_not_sent(string code, string renewed, string ended)
     {
         UseLanguage(code);
@@ -134,6 +134,8 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
         page.Find("#change-goal-measure-form").Submit();
         Assert.Empty(Measures());
 
+        page.Find("#goal-unit").Change("sar");
+        Assert.Empty(page.FindAll("#goal-line-ending"));
         page.Find("#goal-unit").Change("USD");
         Assert.StartsWith(renewed, Words(page.Find("#goal-line-ending")), StringComparison.Ordinal);
         page.Find("#goal-measure-kind-None").Change(true);
@@ -263,6 +265,8 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
         Assert.Equal([true, true, false], page.FindAll("#goal-line li").Select(point => point.ClassList.Contains("is-daily")));
         Assert.StartsWith(daily, points[0], StringComparison.Ordinal);
         Assert.StartsWith(latest, points[2], StringComparison.Ordinal);
+        IReadOnlyList<string> styles = page.FindAll("#goal-line li.is-sliced").Select(point => point.GetAttribute("style")!).ToList();
+        Assert.Equal(styles.SkipLast(1).Select(style => PartOf(style, "--to")), styles.Skip(1).Select(style => PartOf(style, "--from")));
         Assert.Empty(page.FindAll("#set-goal-value-open, .goal-standing-ends, #goal-values button"));
         AssertFitsAPhone(page);
     }
@@ -328,7 +332,32 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
         Assert.Equal(none, page.Find("#goal-projects #goal-item-project-6 .goal-counting-note").TextContent);
         Assert.Single(page.FindAll("#connected-work #goal-item-portfolio-8"));
         Assert.Single(page.FindAll("#goal-weight-project-7"));
-        Assert.Empty(page.FindAll("#goal-weight-portfolio-8, #connected-work #connect-project"));
+        Assert.Empty(page.FindAll("#goal-weight-portfolio-8, #connect-project"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "No Delivery projects are connected yet.", "Connect Delivery project", "Connect Backlog", "Connect portfolio")]
+    [InlineData("ar", "لا توجد مشاريع تسليم مرتبطة بعد.", "ربط مشروع تسليم", "ربط قائمة أعمال مؤجلة", "ربط محفظة")]
+    public void A_goal_from_projects_connects_Backlogs_as_related_work(string code, string none, string delivery, string backlog, string portfolio)
+    {
+        UseLanguage(code);
+        ConnectedWorkRow requests = new(new GoalItem(GoalItemKind.Project, 9), "Requests", "Art", ItemVisibility.Public, IsArchived: false, 1);
+        AnswerConnections(new GoalConnections([], [requests], [], HasHiddenGoals: false, HasHiddenWork: false));
+        Server.Answer<IGoalConnectionService, IReadOnlyList<GoalItemChoice>>(service => service.GetChoicesAsync(0, default, default), [new GoalItemChoice(5, "Ideas", "Art")]);
+        IRenderedComponent<GoalPage> page = Show(AVERAGED with { Measure = GoalMeasure.AverageOf(GoalMeasureKind.Milestones) });
+
+        Assert.Contains(none, page.Find("#goal-projects").TextContent, StringComparison.Ordinal);
+        Assert.Single(page.FindAll("#connected-work #goal-item-project-9"));
+        Assert.Equal(delivery, page.Find("#goal-projects #connect-deliveryproject").TextContent.Trim());
+        Assert.Equal([backlog, portfolio], page.FindAll("#connected-work #connect-backlog, #connected-work #connect-portfolio").Select(button => button.TextContent.Trim()));
+        page.Find("#connect-deliveryproject").Click();
+        page.Find("#connect-deliveryproject-option-0").Click();
+        page.Find("#connect-backlog").Click();
+        page.Find("#connect-backlog-option-0").Click();
+
+        Assert.Equal([nameof(GoalChoiceKind.DeliveryProject), nameof(GoalChoiceKind.Backlog)], Server.CallsTo<IGoalConnectionService>(service => service.GetChoicesAsync(0, default, default)).Select(call => call.Arguments[1].GetString()));
+        Assert.Equal([GoalItemKind.Project, GoalItemKind.Project], Server.Sent<IGoalConnectionService, GoalItemForm>(service => service.ConnectAsync(default!, default)).Select(form => form.Kind));
         AssertFitsAPhone(page);
     }
 
@@ -354,9 +383,12 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
 
         Assert.Single(Show(AVERAGED).FindAll("#goal-weight-goal-2"));
         IRenderedComponent<GoalPage> byHand = Show(HALFWAY);
-        Assert.Single(byHand.FindAll("#goal-weight-goal-2"));
-        Assert.Empty(byHand.FindAll(".goal-counting-note"));
+        Assert.Empty(byHand.FindAll("#goal-weight-goal-2, .goal-counting-note"));
+        Assert.Empty(Show(AVERAGED with { Measure = GoalMeasure.AverageOf(GoalMeasureKind.Milestones) }).FindAll("#goal-weight-goal-2"));
     }
+
+    /// <summary>What <paramref name="style" /> sets <paramref name="name" /> to.</summary>
+    private static string PartOf(string style, string name) => style.Split(';').Single(part => part.Trim().StartsWith($"{name}:", StringComparison.Ordinal)).Split(':')[1].Trim();
 
     /// <summary>The value kept for an automatic goal 5 days after the one before.</summary>
     private static GoalValueRow DailyValue(int id, decimal number) => new(id, GoalMeasure.AverageOf(GoalMeasureKind.SubgoalAverage).AmountOf(number), null, BEGAN.AddDays(5 * id));

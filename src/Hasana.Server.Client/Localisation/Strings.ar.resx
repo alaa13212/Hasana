@@ -7476,6 +7476,12 @@
   <data name="ConnectToGoalProject" xml:space="preserve">
     <value>ربط مشروع</value>
   </data>
+  <data name="ConnectToGoalDeliveryProject" xml:space="preserve">
+    <value>ربط مشروع تسليم</value>
+  </data>
+  <data name="ConnectToGoalBacklog" xml:space="preserve">
+    <value>ربط قائمة أعمال مؤجلة</value>
+  </data>
   <data name="ConnectToGoalPortfolio" xml:space="preserve">
     <value>ربط محفظة</value>
   </data>
@@ -7484,6 +7490,12 @@
   </data>
   <data name="FindToConnectProject" xml:space="preserve">
     <value>ابحث عن مشروع</value>
+  </data>
+  <data name="FindToConnectDeliveryProject" xml:space="preserve">
+    <value>ابحث عن مشروع تسليم</value>
+  </data>
+  <data name="FindToConnectBacklog" xml:space="preserve">
+    <value>ابحث عن قائمة أعمال مؤجلة</value>
   </data>
   <data name="FindToConnectPortfolio" xml:space="preserve">
     <value>ابحث عن محفظة</value>
@@ -7636,10 +7648,10 @@
     <value>المستهدف: {0}</value>
   </data>
   <data name="GoalLineEnding" xml:space="preserve">
-    <value>يعود الهدف إلى قيمة البداية ويبدأ خط جديد. وتبقى القيم المسجلة حتى الآن ضمن القيم السابقة.</value>
+    <value>يبدأ خط جديد من قيمة البداية. وتبقى القيم حتى الآن ضمن القيم السابقة.</value>
   </data>
   <data name="GoalMeasureEnding" xml:space="preserve">
-    <value>تزول القيمة الحالية وشريط التقدم والخط، وتبقى القيم المسجلة حتى الآن ضمن القيم السابقة.</value>
+    <value>تزول القيمة الحالية وشريط التقدم والخط، وتبقى القيم حتى الآن ضمن القيم السابقة.</value>
   </data>
   <data name="SetGoalValue" xml:space="preserve">
     <value>تحديد القيمة الحالية</value>
@@ -7822,7 +7834,7 @@
     <value>لا توجد معالم بعد</value>
   </data>
   <data name="NoGoalProjects" xml:space="preserve">
-    <value>لا توجد مشاريع مرتبطة بعد.</value>
+    <value>لا توجد مشاريع تسليم مرتبطة بعد.</value>
   </data>
   <data name="NoRelatedWork" xml:space="preserve">
     <value>لا يوجد عمل ذو صلة بعد.</value>

@@ -10,7 +10,7 @@ public sealed record GoalProgress
     /// <summary>The number of the progress line, which setting a value and changing the measure name.</summary>
     public required int Line { get; init; }
 
-    /// <summary>When the line began, at the starting value.</summary>
+    /// <summary>When the line began.</summary>
     public required DateTimeOffset LineStartedAt { get; init; }
 
     /// <summary>

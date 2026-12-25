@@ -7476,6 +7476,12 @@
   <data name="ConnectToGoalProject" xml:space="preserve">
     <value>Connect project</value>
   </data>
+  <data name="ConnectToGoalDeliveryProject" xml:space="preserve">
+    <value>Connect Delivery project</value>
+  </data>
+  <data name="ConnectToGoalBacklog" xml:space="preserve">
+    <value>Connect Backlog</value>
+  </data>
   <data name="ConnectToGoalPortfolio" xml:space="preserve">
     <value>Connect portfolio</value>
   </data>
@@ -7484,6 +7490,12 @@
   </data>
   <data name="FindToConnectProject" xml:space="preserve">
     <value>Find a project</value>
+  </data>
+  <data name="FindToConnectDeliveryProject" xml:space="preserve">
+    <value>Find a Delivery project</value>
+  </data>
+  <data name="FindToConnectBacklog" xml:space="preserve">
+    <value>Find a Backlog</value>
   </data>
   <data name="FindToConnectPortfolio" xml:space="preserve">
     <value>Find a portfolio</value>
@@ -7636,10 +7648,10 @@
     <value>Target: {0}</value>
   </data>
   <data name="GoalLineEnding" xml:space="preserve">
-    <value>The goal goes back to its starting value and a new line begins. The values set so far stay under Earlier values.</value>
+    <value>A new line begins at the starting value. The values so far stay under Earlier values.</value>
   </data>
   <data name="GoalMeasureEnding" xml:space="preserve">
-    <value>The current value, the progress bar and the line go. The values set so far stay under Earlier values.</value>
+    <value>The current value, the progress bar and the line go. The values so far stay under Earlier values.</value>
   </data>
   <data name="SetGoalValue" xml:space="preserve">
     <value>Set current value</value>
@@ -7822,7 +7834,7 @@
     <value>No milestones yet</value>
   </data>
   <data name="NoGoalProjects" xml:space="preserve">
-    <value>No projects are connected yet.</value>
+    <value>No Delivery projects are connected yet.</value>
   </data>
   <data name="NoRelatedWork" xml:space="preserve">
     <value>No related work yet.</value>

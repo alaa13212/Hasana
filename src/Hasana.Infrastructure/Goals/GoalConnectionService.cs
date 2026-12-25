@@ -39,7 +39,7 @@ internal sealed class GoalConnectionService(HasanaDbContext db, IGoalAccess acce
         return new GoalConnections(subgoals, work, parents, HasHiddenGoals: connections.Count(IsSubgoal) > subgoals.Count, HasHiddenWork: connections.Count(connection => !IsSubgoal(connection)) > work.Count);
     }
 
-    public async Task<IReadOnlyList<GoalItemChoice>> GetChoicesAsync(long goalId, GoalItemKind kind, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<GoalItemChoice>> GetChoicesAsync(long goalId, GoalChoiceKind kind, CancellationToken cancellationToken)
     {
         Goal goal = await access.RequireReadAsync(goalId, cancellationToken);
         if (!await access.CanChangeAsync(goal.TeamId, cancellationToken))
@@ -48,13 +48,15 @@ internal sealed class GoalConnectionService(HasanaDbContext db, IGoalAccess acce
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<GoalConnection> connected = db.GoalConnections.Where(connection => connection.GoalId == goalId);
         IQueryable<long> above = SelfAndAbove(goalId, []);
+        IQueryable<Project> projects = db.Projects.Where(scope.Projects).Where(Project.IsActive).Where(project => !connected.Any(connection => connection.ProjectId == project.Id));
         IQueryable<GoalItemChoice> choices = kind switch
         {
-            GoalItemKind.Goal => db.Goals.Where(scope.Goals).Where(candidate => !above.Contains(candidate.Id) && !connected.Any(connection => connection.SubgoalId == candidate.Id))
+            GoalChoiceKind.Goal => db.Goals.Where(scope.Goals).Where(candidate => !above.Contains(candidate.Id) && !connected.Any(connection => connection.SubgoalId == candidate.Id))
                 .OrderBy(candidate => candidate.Team == null ? 0 : 1).ThenBy(candidate => candidate.Team!.Name).ThenBy(candidate => candidate.Name).ThenBy(candidate => candidate.Id).Select(GoalItemChoice.FROM_GOAL),
-            GoalItemKind.Project => db.Projects.Where(scope.Projects).Where(Project.IsActive).Where(project => !connected.Any(connection => connection.ProjectId == project.Id))
-                .OrderBy(project => project.Team.Name).ThenBy(project => project.Name).ThenBy(project => project.Id).Select(GoalItemChoice.FROM_PROJECT),
-            GoalItemKind.Portfolio => db.Portfolios.Where(scope.Portfolios).Where(portfolio => !connected.Any(connection => connection.PortfolioId == portfolio.Id))
+            GoalChoiceKind.Project => ChoicesOf(projects),
+            GoalChoiceKind.DeliveryProject => ChoicesOf(projects.Where(project => project.Kind == ProjectKind.Delivery)),
+            GoalChoiceKind.Backlog => ChoicesOf(projects.Where(project => project.Kind == ProjectKind.Backlog)),
+            GoalChoiceKind.Portfolio => db.Portfolios.Where(scope.Portfolios).Where(portfolio => !connected.Any(connection => connection.PortfolioId == portfolio.Id))
                 .OrderBy(portfolio => portfolio.Team.Name).ThenBy(portfolio => portfolio.Name).ThenBy(portfolio => portfolio.Id).Select(GoalItemChoice.FROM_PORTFOLIO),
             _ => throw new RefusedException(Refusal.UnknownGoalItemKind),
         };
@@ -104,6 +106,10 @@ internal sealed class GoalConnectionService(HasanaDbContext db, IGoalAccess acce
             connection.Weight = form.Weight;
             return Task.CompletedTask;
         }, cancellationToken);
+
+    /// <summary>The choices of <paramref name="projects" />, by team, then by name.</summary>
+    private static IQueryable<GoalItemChoice> ChoicesOf(IQueryable<Project> projects) =>
+        projects.OrderBy(project => project.Team.Name).ThenBy(project => project.Name).ThenBy(project => project.Id).Select(GoalItemChoice.FROM_PROJECT);
 
     private static bool IsSubgoal(GoalConnection connection) => connection.SubgoalId is not null;
 

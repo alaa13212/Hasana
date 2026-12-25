@@ -31,8 +31,8 @@ public sealed record GoalMeasure(GoalMeasureKind Kind, [property: StringLength(G
     /// <summary>Whether a goal takes <paramref name="number" /> as its starting value, target or value.</summary>
     public static bool Accepts(decimal number) => Math.Abs(number) <= MAX_NUMBER && decimal.Round(number, MAX_DECIMALS) == number;
 
-    /// <summary>Whether values of <paramref name="other" /> mean the same in this measure: the way and the unit are one.</summary>
-    public bool CountsAs(GoalMeasure other) => (Kind, Unit) == (other.Kind, other.Unit);
+    /// <summary>Whether values of <paramref name="other" /> mean the same in this measure: the way and the unit are one, however the unit is capitalised.</summary>
+    public bool CountsAs(GoalMeasure other) => Kind == other.Kind && HasUnitOf(other);
 
     /// <summary><paramref name="number" /> in this measure.</summary>
     public GoalAmount AmountOf(decimal number) => new(Kind, Unit, number);
@@ -44,7 +44,7 @@ public sealed record GoalMeasure(GoalMeasureKind Kind, [property: StringLength(G
     public decimal ShareAt(decimal value) => (value - Start) * WHOLE / (Target - Start);
 
     /// <summary>Whether values count the unit <paramref name="other" /> counts, whichever way each is measured and however the unit is capitalised.</summary>
-    public bool IsInUnitOf(GoalMeasure other) => Kind.HasUnit() && other.Kind.HasUnit() && string.Equals(Unit, other.Unit, StringComparison.OrdinalIgnoreCase);
+    public bool IsInUnitOf(GoalMeasure other) => Kind.HasUnit() && other.Kind.HasUnit() && HasUnitOf(other);
 
     /// <summary>The number an automatic goal is at with the counted ones of <paramref name="contributions" />, each with its weight; null when none counts.</summary>
     public decimal? CurrentOf(IEnumerable<(GoalContribution Contribution, int Weight)> contributions)
@@ -58,4 +58,6 @@ public sealed record GoalMeasure(GoalMeasureKind Kind, [property: StringLength(G
 
         return decimal.Round(counted.Sum(item => item.Contribution.Amount * item.Weight) / counted.Sum(item => (decimal)item.Weight), MAX_DECIMALS);
     }
+
+    private bool HasUnitOf(GoalMeasure other) => string.Equals(Unit, other.Unit, StringComparison.OrdinalIgnoreCase);
 }
