@@ -21,6 +21,7 @@ using Hasana.Infrastructure.Database;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -365,6 +366,78 @@ public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTest
     }
 
     [Fact]
+    public async Task Answers_that_come_to_too_long_a_description_are_refused_without_waiting_for_the_project()
+    {
+        PublicFormSubmission filled = await FillLongAsync($"[[x](hasana:person/5)](hasana:person/5)\n\n```\n{new string('[', 55_000)}", "Thanks");
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE", Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.AnswersTooLong, () => SendFilledAsync(filled).WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Ct));
+    }
+
+    [Fact]
+    public async Task A_long_answer_that_takes_too_much_work_to_read_is_shown_as_typed_in_a_block_of_code_and_found()
+    {
+        string tangled = $"zebra ``` {string.Concat(Enumerable.Repeat("[a](", 10_000))}";
+
+        await SendFilledAsync(await FillLongAsync(tangled, "**Kept**"));
+
+        Assert.EndsWith($"**Tell us more**\n\n````\n{tangled}\n````\n\n**Anything else?**\n\n```\n**Kept**\n```", (await OnlyTaskAsync()).StoredDescription);
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        Assert.Contains("zebra", (await db.Tasks.SingleAsync(Ct)).SearchText);
+    }
+
+    [Fact]
+    public async Task A_form_changed_or_closed_after_the_answers_were_read_takes_none_of_them()
+    {
+        long id = await OpenToAnyoneAsync();
+        Guid key = await Forms.KeyAsync(id);
+        (Refusal Reason, Func<Task> Change)[] changes =
+        [
+            (Refusal.FormChanged, () => Forms.ChangeAsync(id, content => content.Questions[0].Label = "What shall we make?")),
+            (Refusal.FormChanged, () => Forms.ChangeAsync(id, content => content.EmailAsk = ContactAsk.NotAsked)),
+            (Refusal.FormNeedsSignIn, () => Forms.SetAudienceAsync(id, FormAudience.Organisation)),
+            (Refusal.FormClosed, () => Forms.SetAudienceAsync(id, FormAudience.Nobody)),
+        ];
+        foreach ((Refusal reason, Func<Task> change) in changes)
+        {
+            await Forms.SetAudienceAsync(id, FormAudience.Anyone);
+            PublicFormSubmission filled = await FillAsync(key);
+
+            (Refusal? First, Refusal? Second) outcome = await Cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE",
+                (change, () => SendFilledAsync(filled)));
+
+            Assert.Equal((null, reason), outcome);
+        }
+
+        Assert.Empty(await TaskIdsAsync());
+    }
+
+    [Fact]
+    public async Task A_field_taken_off_the_list_after_the_answers_were_read_loses_none()
+    {
+        await Cast.Mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = Cast.ProjectId, Name = "Brand" }, Ct);
+        long brand;
+        await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
+            brand = await db.CustomFields.Select(field => field.Id).SingleAsync(Ct);
+
+        long id = await OpenToAnyoneAsync(content =>
+        {
+            FormQuestionForm asked = FormCast.Question(FormQuestionKind.ShortText, "Which brand?");
+            asked.Fill(FormAnswerPlace.CustomField);
+            asked.CustomFieldId = brand;
+            content.Questions.Add(asked);
+        });
+        PublicFormSubmission filled = await FillAsync(await Forms.KeyAsync(id), filling => filling.Answers[2].Line = "Acme");
+
+        await Cast.Workspace.WhileHeldAsync($"UPDATE custom_fields SET is_off_list = true WHERE id = {brand} AND (SELECT id FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE) IS NOT NULL",
+            () => SendFilledAsync(filled));
+
+        Assert.EndsWith("**Which brand?**\n\nAcme", (await OnlyTaskAsync()).StoredDescription);
+    }
+
+    [Fact]
     public async Task Someone_signed_in_who_must_still_add_an_authenticator_code_sends_nothing()
     {
         PublicFormSubmission filled = await FillAsync(await Forms.KeyAsync(await OpenToAnyoneAsync()));
@@ -416,6 +489,13 @@ public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTest
         string stored = (await Cast.Dina.Tasks.GetTaskAsync(await NewestTaskIdAsync(), Ct)).StoredDescription;
         Assert.Contains("Tell us more", stored);
         Assert.DoesNotContain(stored.ParseMarkdown(Ct).Descendants<LinkInline>(), link => MentionLink.TryParseKind(link.Url, out _));
+    }
+
+    /// <summary>A new Public form filled in as <see cref="FillAsync" /> does, with two long answers.</summary>
+    private async Task<PublicFormSubmission> FillLongAsync(string first, string second)
+    {
+        long id = await OpenToAnyoneAsync(content => content.Questions.AddRange([FormCast.Question(FormQuestionKind.LongText, "Tell us more"), FormCast.Question(FormQuestionKind.LongText, "Anything else?")]));
+        return await FillAsync(await Forms.KeyAsync(id), filling => (filling.Answers[2].Text, filling.Answers[3].Text) = (first, second));
     }
 
     private async Task<TaskDetail> OnlyTaskAsync() => await Cast.Dina.Tasks.GetTaskAsync(Assert.Single(await TaskIdsAsync()), Ct);

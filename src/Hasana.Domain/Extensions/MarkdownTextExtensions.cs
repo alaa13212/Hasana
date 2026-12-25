@@ -5,6 +5,10 @@ namespace Hasana.Domain.Extensions;
 /// <summary>Helpers for text put into Markdown.</summary>
 public static partial class MarkdownTextExtensions
 {
+    private const char CODE_FENCE = '`';
+
+    private const int MIN_FENCE_LENGTH = 3;
+
     private const string SPECIALS = "\\`*_[]<>#~|";
 
     private static readonly char[] LINK_TEXT_SPECIALS = ['\\', '[', ']', '`', '<', '|'];
@@ -27,6 +31,21 @@ public static partial class MarkdownTextExtensions
     {
         string line = text.ReplaceLineEndings(" ").Trim().EscapeMarkdown().Replace("&", "\\&");
         return BlockMark().Replace(line, "${number}\\${mark}");
+    }
+
+    /// <summary><paramref name="text" /> as a block of code, which shows it as it was typed.</summary>
+    public static string ToCodeBlock(this string text)
+    {
+        int longest = 0;
+        int run = 0;
+        foreach (char character in text)
+        {
+            run = character == CODE_FENCE ? run + 1 : 0;
+            longest = Math.Max(longest, run);
+        }
+
+        string fence = new(CODE_FENCE, Math.Max(MIN_FENCE_LENGTH, longest + 1));
+        return $"{fence}\n{text}\n{fence}";
     }
 
     /// <summary>An escaped character, or an opening bracket.</summary>

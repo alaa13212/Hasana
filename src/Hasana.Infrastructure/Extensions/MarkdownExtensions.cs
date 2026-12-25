@@ -1,5 +1,6 @@
 using System.Text;
 using Hasana.Application.Extensions;
+using Hasana.Application.RichText;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
@@ -126,7 +127,7 @@ internal static class MarkdownExtensions
     public static string ToStoredMarkdown(this string markdown, CancellationToken cancellationToken = default)
     {
         MarkdownDocument document = markdown.ParseMarkdown(cancellationToken);
-        string stored = ReplaceSpans(markdown, [.. document.PlainListItems(markdown), .. document.RewrittenMentions((_, _) => string.Empty)]);
+        string stored = document.ToStoredMarkdown(markdown);
         return document.IsReadAsPlainText() && stored != markdown ? stored.ToStoredMarkdown(cancellationToken) : stored;
     }
 
@@ -135,13 +136,27 @@ internal static class MarkdownExtensions
         kind == MentionKind.Attachment ? string.Empty : $"[]({AddressOf(kind, link)})");
 
     /// <summary>
-    ///     <paramref name="markdown" />, as it is stored, without its links to anything in Hasana, attachments among them. Text in which taking them out makes new ones keeps every opening
-    ///     bracket as text, so it has no links at all.
+    ///     What is stored of <paramref name="markdown" /> without its links to anything in Hasana, attachments among them, and the words in it. Text in which taking them out makes
+    ///     new ones keeps every opening bracket as text, so it has no links at all, and text that takes more than <paramref name="work" /> is a block of code.
     /// </summary>
-    public static string WithoutHasanaLinks(this string markdown, CancellationToken cancellationToken = default)
+    public static StoredText WithoutHasanaLinks(this string markdown, ParseWork work)
     {
-        string left = markdown.ParseMarkdown(cancellationToken).ReplaceMentions(markdown, (_, _) => string.Empty).ToStoredMarkdown(cancellationToken);
-        return left.ParseMarkdown(cancellationToken).MentionReplacements((_, _) => string.Empty).Count == 0 ? left : left.EscapeOpeningBrackets();
+        MarkdownDocument document = markdown.ParseMarkdown(work);
+        string left = document.ReplaceMentions(markdown, (_, _) => string.Empty);
+        if (left != markdown)
+            document = left.ParseMarkdown(work);
+
+        string stored = document.ToStoredMarkdown(left);
+        if (stored != left)
+            document = stored.ParseMarkdown(work);
+
+        if (document.MentionReplacements((_, _) => string.Empty).Count > 0)
+        {
+            stored = stored.EscapeOpeningBrackets();
+            document = stored.ParseMarkdown(work);
+        }
+
+        return work.IsOver ? StoredText.OfRead(markdown.ToCodeBlock(), markdown) : StoredText.OfRead(stored, document.PlainText());
     }
 
     /// <summary>
@@ -182,6 +197,10 @@ internal static class MarkdownExtensions
 
     /// <summary><paramref name="link" /> as it is stored, naming <paramref name="target" />.</summary>
     private static string StoredLink(LinkInline link, MentionLink target) => $"{(link.IsImage ? "!" : string.Empty)}[]({AddressOf(target, link)})";
+
+    /// <summary><paramref name="markdown" />, whose syntax tree the document is, with its checklists as plain lists and no text or title in its Hasana links.</summary>
+    private static string ToStoredMarkdown(this MarkdownDocument document, string markdown) =>
+        ReplaceSpans(markdown, [.. document.PlainListItems(markdown), .. document.RewrittenMentions((_, _) => string.Empty)]);
 
     private static List<SpanReplacement> RewrittenMentions(this MarkdownDocument document, MentionText textOf) =>
         document.MentionReplacements((kind, link) => $"{(link.IsImage ? "!" : string.Empty)}[{textOf(kind, link)}]({AddressOf(kind, link)})");

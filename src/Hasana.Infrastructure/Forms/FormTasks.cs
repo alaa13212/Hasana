@@ -1,3 +1,4 @@
+using Hasana.Application.Extensions;
 using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Activity;
@@ -33,7 +34,7 @@ internal sealed class FormTasks(
         ActivityChange made = new(ActivityKind.CreatedThroughForm, To: form.Name, TargetId: form.Id);
         TaskItem task = await newTasks.AddAsync(new NewTask(form.ProjectId, outcome.Name, made) { SectionId = outcome.SectionId, IsOutside = content.Contact is not null }, cancellationToken);
         task.RequestedDate = filling.AnswerFor(FormAnswerPlace.RequestedDate)?.Date;
-        task.Describe(TextLimit.OF_FORM_ANSWERS.Store(outcome.ToDescription(cancellationToken), markdownText, cancellationToken));
+        task.Describe(content.Description?.TextFor(outcome, cancellationToken) ?? TextLimit.OF_FORM_ANSWERS.Store(outcome.ToDescription(markdown => markdown.ParseMarkdown(cancellationToken)), markdownText, cancellationToken));
         foreach ((long fieldId, FieldAnswer answer) in outcome.Fields)
         {
             TaskFieldValue value = TaskFieldValue.From(fieldId, answer);
