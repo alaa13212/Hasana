@@ -5,6 +5,7 @@
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @using Microsoft.Extensions.Logging
 @inject ITaskFormService TaskForms
 @inject IBrowserElements Elements
@@ -28,6 +29,7 @@
                 {
                     <p id="more-readers" class="alert alert-warning alert-soft text-sm" role="note">@Localizer["AssignmentFormMoreReaders"]</p>
                 }
+                @FormRequiredNote(offering)
                 <p class="text-muted text-sm">@Localizer["AssignmentFormHint"]</p>
                 <FormFill Form="form" Answers="filling" Model="filling" Send="answers => SendAsync(offering, answers)" TakeChanges="() => TakeChangesAsync(offering)" OnAccepted="() => FinishAsync(offering)">
                     <Notice><RefusalAlert Refusal="Refusal"/></Notice>
@@ -36,7 +38,7 @@
                         {
                             <ActionButton Id="other-forms" Class="btn-ghost" Text="@Localizer["OtherForms"]" OnClick="() => ChooseAgain(offering)"/>
                         }
-                        else
+                        else if (!offering.IsFormRequired)
                         {
                             @WithoutForm(offering)
                         }
@@ -47,10 +49,11 @@
         }
         else
         {
+            @FormRequiredNote(offering)
             <RefusalAlert Refusal="offering.Refusal"/>
             @if (offering.IsUnread)
             {
-                <p id="assignment-form-unread" class="alert alert-error" role="alert">@Localizer["AssignmentFormUnread"]</p>
+                <p id="assignment-form-unread" class="alert alert-error" role="alert">@Localizer[offering.IsFormRequired ? "RequiredFormUnread" : "AssignmentFormUnread"]</p>
             }
             <div id="assignment-form-choices" class="form-choices">
                 @foreach (OfferedForm offered in offering.Offered)
@@ -63,7 +66,10 @@
             </div>
             <div class="dialog-actions">
                 @Cancel
-                @WithoutForm(offering)
+                @if (!offering.IsFormRequired)
+                {
+                    @WithoutForm(offering)
+                }
             </div>
         }
     </Modal>
@@ -101,6 +107,14 @@
 
     private RenderFragment<Offering> WithoutForm => offering => @<ActionButton Id="send-without-form" Class="btn-ghost" Text="@Localizer["SendWithoutForm"]" OnClick="() => AssignWithoutFormAsync(offering)"/>;
 
+    /// <summary>What says that the team takes the task only with a Form; nothing for one that takes it without.</summary>
+    private RenderFragment<Offering> FormRequiredNote => offering => @<text>
+        @if (offering.IsFormRequired)
+        {
+            <p id="form-required" class="text-sm" role="note">@Localizer.WithUserText("FormRequiredNote", offering.Offered[0].TeamName)</p>
+        }
+    </text>;
+
     /// <summary>
     ///     Makes the assignment <paramref name="asked" />, first opening the Forms the team it goes to offers, if any, for the person to fill one in, go on without one, or cancel; after
     ///     the dialog of an earlier assignment, if that is open.
@@ -114,11 +128,20 @@
             return;
         }
 
-        if (offering.Offered.Count == 1)
-            await OpenAsync(offering, offering.Offered[0]);
+        await ShowAsync(offering);
+    }
 
-        _waiting.Enqueue(offering);
-        ShowNext();
+    /// <summary>Runs <paramref name="assign" />, which makes the assignment <paramref name="asked" /> without a Form, and opens the team's Forms when it is refused for want of one.</summary>
+    public async Task OfferIfRequiredAsync(TaskAssignment asked, Func<Task> assign)
+    {
+        try
+        {
+            await assign();
+        }
+        catch (FormRequiredException required)
+        {
+            await ShowAsync(new Offering(asked) { Offered = required.Forms });
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -137,6 +160,16 @@
     }
 
     private static string ChoiceIdOf(OfferedForm offered) => $"assignment-form-{offered.Id}";
+
+    /// <summary>Opens the dialog on <paramref name="offering" />, with its only Form ready to fill in, after that of an earlier assignment.</summary>
+    private async Task ShowAsync(Offering offering)
+    {
+        if (offering.Offered.Count == 1)
+            await OpenAsync(offering, offering.Offered[0]);
+
+        _waiting.Enqueue(offering);
+        ShowNext();
+    }
 
     private string TitleOf(Offering offering) => offering.Form?.Name.Isolated() ?? Localizer["AssignmentFormChoice", offering.Offered[0].TeamName.Isolated()];
 
@@ -299,6 +332,9 @@
         public TaskAssignment Asked { get; } = asked;
 
         public IReadOnlyList<OfferedForm> Offered { get; set; } = [];
+
+        /// <summary>Whether the assignment is refused without a Form.</summary>
+        public bool IsFormRequired => Offered.Any(form => form.IsRequired);
 
         public OfferedForm? Picked { get; set; }
 

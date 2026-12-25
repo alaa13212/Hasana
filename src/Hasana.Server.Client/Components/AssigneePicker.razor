@@ -7,7 +7,7 @@
 @inject ILogger<AssigneePicker> Logger
 @inject IStringLocalizer<Strings> Localizer
 
-<PropertyPicker TValue="AssigneeChoice?" Id="@Id" Label="@Localizer["Assignee"]" ButtonLabel="@ButtonLabel" Shortcut="Shortcut" Face="Face" Items="Choices" ItemText="TextOf" GroupText="GroupOf"
+<PropertyPicker TValue="AssigneeChoice?" Id="@Id" Label="@Localizer["Assignee"]" ButtonLabel="@ButtonLabel" Shortcut="Shortcut" Face="Face" Items="Choices" ItemText="TextOf" GroupText="GroupOf" GroupNote="NoteOf"
                 SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" EmptyText="@(IsReading ? null : EmptyText)" IsReading="IsReading" Value="Current" ValueChanged="PickAsync"
                 Recents="Recents" IsReader="choice => choice?.PersonId == Me?.Id" OnOpening="OpenAsync">
     <Leading Context="choice">
@@ -108,6 +108,8 @@
     /// <summary>The team <paramref name="choice" /> is offered in; null for nobody and in a task without a team.</summary>
     private string? GroupOf(AssigneeChoice? choice) =>
         choice is not { } picked ? null : picked.TeamId is { } teamId ? TeamText(teamId) : Detail!.AssigneeTeam?.Name;
+
+    private string? NoteOf(AssigneeChoice? choice) => Candidates.IsFormRequiredBy(choice?.TeamId) ? Localizer["NeedsForm"].Value : null;
 
     private string TeamText(long teamId) => Candidates.TeamNameOf(teamId) ?? Localizer["NoTeam"];
 

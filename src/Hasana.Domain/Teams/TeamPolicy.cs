@@ -8,4 +8,5 @@ public enum TeamPolicy
     Dispatchers,
     TriageTarget,
     ReviewTypes,
+    FormRequirement,
 }

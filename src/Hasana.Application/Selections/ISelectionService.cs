@@ -42,7 +42,8 @@ public interface ISelectionService
 
     /// <summary>
     ///     Assigns the tasks to a person, a team or nobody, each as when it is assigned alone and with no offer to undo it. A person must be given every task at once:
-    ///     one they could only be suggested for refuses with <see cref="Refusal.AssigneeOnlySuggested" />. With nobody, each task goes back to its own team.
+    ///     one they could only be suggested for refuses with <see cref="Refusal.AssigneeOnlySuggested" />, and one that a team takes from the
+    ///     caller only through a Form with <see cref="Refusal.FormRequiredOneByOne" />. With nobody, each task goes back to its own team.
     /// </summary>
     Task AssignAsync(SelectionAssignmentForm form, CancellationToken cancellationToken);
 

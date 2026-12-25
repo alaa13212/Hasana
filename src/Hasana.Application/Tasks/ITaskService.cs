@@ -1,4 +1,5 @@
 using Hasana.Application.People;
+using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
 using Hasana.RemoteService;
@@ -50,7 +51,7 @@ public interface ITaskService
     /// <summary>
     ///     Assigns a task to a person or a team, for whoever may assign in the team it is assigned to, else its owning team, and answers what changed with the token that undoes it.
     ///     A person the caller cannot assign directly gets their team's Intake the task, as its Suggested assignee.
-    ///     Refuses with <see cref="Refusal.AssignmentNotAllowed" />, <see cref="Refusal.GuestCannotBeAssigned" />, <see cref="Refusal.AssigneeNotInTeam" />, <see cref="Refusal.UnknownPerson" /> or <see cref="Refusal.UnknownTeam" />.
+    ///     Refuses with <see cref="Refusal.AssignmentNotAllowed" />, <see cref="Refusal.GuestCannotBeAssigned" />, <see cref="Refusal.AssigneeNotInTeam" />, <see cref="Refusal.UnknownPerson" /> <see cref="Refusal.UnknownTeam" />, or with a <see cref="FormRequiredException" /> a team that takes the task from the caller only through one of its Offered forms.
     /// </summary>
     Task<AssignmentChangeResult> AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken);
 
@@ -64,7 +65,7 @@ public interface ITaskService
     /// <summary>The people of the task's team that <see cref="AssignTaskAsync" /> assigns, by name; none when the caller may not assign it.</summary>
     Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken);
 
-    /// <summary>Every team <see cref="AssignTaskAsync" /> accepts for a task, by name, with its people; none when the caller neither may assign it nor is its assignee.</summary>
+    /// <summary>Every team <see cref="AssignTaskAsync" /> accepts for a task, by name, with its people and whether it asks for a Form; none when the caller neither may assign it nor is its assignee.</summary>
     Task<IReadOnlyList<TeamChoice>> GetDestinationsAsync(long taskId, CancellationToken cancellationToken);
 
     /// <summary>

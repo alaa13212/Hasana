@@ -90,6 +90,25 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Needs a form", "Assign the tasks one by one.")]
+    [InlineData("ar", "يحتاج إلى نموذج", "أسند المهام واحدة تلو الأخرى.")]
+    public async Task A_team_that_requires_a_form_says_so_and_asks_to_assign_the_tasks_one_by_one(string code, string note, string advice)
+    {
+        UseLanguage(code);
+        Server.Answer<ISelectionService, IReadOnlyList<TeamChoice>>(service => service.GetAssigneesAsync(default!, default),
+            [new TeamChoice(1, "Art", []), new TeamChoice(2, "Engineering", []) { IsFormRequired = true }]);
+        Server.Fault<ISelectionService>(service => service.AssignAsync(default!, default), new SelectionRefusedException([new BlockingTask(12, "Task 12", Refusal.FormRequiredOneByOne)]));
+        IRenderedComponent<ProjectPage> page = await SelectAsync();
+
+        await page.Find("#selection-assign").ClickAsync();
+        Assert.Equal(note, Assert.Single(page.FindAll("#selection-assign-options .picker-item-note")).TextContent);
+        await PickAsync(page, $"Engineering{note}");
+
+        Assert.Equal(["selection-blocked"], _elements.OpenedDialogs);
+        Assert.Contains(advice, page.Find("#selection-blocking").TextContent, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public async Task What_some_task_refuses_is_dimmed_and_names_it_without_asking_anything(string code)
     {

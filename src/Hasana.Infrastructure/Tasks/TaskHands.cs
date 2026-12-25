@@ -1,3 +1,4 @@
+using Hasana.Application.Forms;
 using Hasana.Application.Jobs;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
@@ -11,6 +12,7 @@ using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Forms;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.People;
@@ -31,6 +33,7 @@ internal sealed class TaskHands(
     IJobQueue jobs,
     ITaskAccess tasks,
     IChangeActor actor,
+    IFormRequirement requirement,
     ISharedReads reads,
     TimeProvider clock) : ITaskHands
 {
@@ -89,8 +92,10 @@ internal sealed class TaskHands(
 
         IntakeRights intake = await triage.ReadRightsAsync(given, cancellationToken);
         bool canGiveAtOnce = given.All(task => !task.IsInIntake || intake.TriagedIds.Contains(task.Id));
+        IReadOnlySet<long> requiring = await requirement.FindRequiringTeamsAsync(given, cancellationToken);
         return (await ListDestinationsAsync(cancellationToken))
             .Select(team => canGiveAtOnce && assigning.Contains(team.Id) && given.All(task => MayMoveTo(task, team.Id)) ? team : team.WithNobody())
+            .Select(team => team.RequiringFormIn(requiring))
             .ToList();
     }
 
@@ -245,6 +250,9 @@ internal sealed class TaskHands(
             AssignmentPlacement placement = await PlaceAsync(task, form, cancellationToken);
             if (request.IsInSelection && form.PersonId is not null && placement.AssigneeId is null)
                 throw new RefusedException(Refusal.AssigneeOnlySuggested);
+
+            if (await requirement.FindRequiredFormsAsync(task, placement, cancellationToken) is { Count: > 0 } forms)
+                throw request.IsInSelection ? new RefusedException(Refusal.FormRequiredOneByOne) : new FormRequiredException(forms);
 
             AssignmentTrace? trace = !request.IsInSelection && actor.Kind == ActorKind.Person && (request.SharedTicket ?? shifts.IssueTicket(form.IsNoticeHeld)) is { } ticket ? StartTrace(task, ticket) : null;
 

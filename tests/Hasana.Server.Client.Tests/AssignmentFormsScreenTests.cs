@@ -233,6 +233,45 @@ public sealed class AssignmentFormsScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Art takes work from other teams only with a form.", "The form could not be opened. Pick it to try again.")]
+    [InlineData("ar", "لا يستقبل Art العمل من الفرق الأخرى إلا بنموذج.", "تعذّر فتح النموذج. اختره لتحاول مجددًا.")]
+    public void A_team_that_requires_a_form_says_so_and_is_offered_no_other_way(string code, string note, string unread)
+    {
+        UseLanguage(code);
+        Offer(BANNER.AsRequired());
+        IRenderedComponent<AssignmentForms> alone = Assign();
+        Assert.Equal(note, alone.Find("#form-required").TextContent);
+        Assert.NotNull(alone.Find("#fill-form"));
+        Assert.Empty(alone.FindAll("#send-without-form"));
+        AssertFitsAPhone(alone);
+
+        Offer(BANNER.AsRequired(), VIDEO.AsRequired());
+        Server.Fault<ITaskFormService, OpenFormView>(service => service.GetFormAsync(default!, default), new InvalidOperationException("The database is away."));
+        IRenderedComponent<AssignmentForms> several = Assign();
+        Assert.Equal(note, several.Find("#form-required").TextContent);
+        several.Find("#assignment-form-71").Click();
+
+        Assert.Equal(unread, several.Find("#assignment-form-unread").TextContent);
+        Assert.Empty(several.FindAll("#send-without-form"));
+        Assert.Empty(_assigned);
+    }
+
+    [Fact]
+    public void An_assignment_refused_for_want_of_a_form_opens_the_forms_of_the_team()
+    {
+        Offer();
+        Server.Fault<ITaskService, AssignmentChangeResult>(service => service.AssignTaskAsync(default!, default), new FormRequiredException([BANNER.AsRequired()]));
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, DefaultServerAnswers.SETUP_TASK));
+        pane.WaitForElement("#task-assignee");
+
+        pane.Pick("task-assignee", 1);
+
+        pane.WaitForAssertion(() => Assert.NotNull(pane.Find($"{DIALOG} #form-required")));
+        Assert.Equal(["assignment-form"], _elements.OpenedDialogs);
+        Assert.Empty(pane.FindAll("[role=alert]"));
+    }
+
+    [Theory]
     [InlineData("en", "The form or the task was changed", "The task's Requester sets this date.")]
     [InlineData("ar", "تغيّر النموذج أو المهمة", "يحدد طالب المهمة هذا التاريخ.")]
     public void A_date_no_longer_the_senders_to_set_shows_as_settled_and_keeps_the_other_answers(string code, string changed, string why)

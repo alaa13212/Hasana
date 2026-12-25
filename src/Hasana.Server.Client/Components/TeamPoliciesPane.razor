@@ -24,6 +24,8 @@
                     <RefusalForm Id="team-policies-form" Model="_form" Send="SaveAsync" SubmitText="@Localizer["SaveChanges"]" OnAccepted="SavedAsync">
                         <ToggleField Id="policy-lead-only" Label="@Localizer["PolicyLeadOnlyLabel"]" @bind-Value="_form.IsLeadOnly"/>
                         <ToggleField Id="policy-claiming" Label="@Localizer["PolicyClaimingLabel"]" @bind-Value="_form.IsClaimingAllowed"/>
+                        <ToggleField Id="policy-form-required" Label="@Localizer["PolicyFormRequiredLabel"]" @bind-Value="_form.IsFormRequired"/>
+                        @FormRequirementIdle
                         <NumberField Id="policy-triage-target" Label="@Localizer.Name(TeamPolicy.TriageTarget)" Hint="@Localizer["TriageTargetHint"]" @bind-Value="_form.TriageTargetWorkingDays"/>
                         @if (IsProviderSource)
                         {
@@ -54,6 +56,7 @@
                         <h3 class="field-name">@Localizer["PolicyPreviewHeading"]</h3>
                         <p id="preview-assignment">@(_form.IsLeadOnly ? Localizer["PreviewLeadOnlyOn"] : Localizer["PreviewLeadOnlyOff"])</p>
                         <p id="preview-claiming">@(_form.IsClaimingAllowed ? Localizer["PreviewClaimingOn"] : Localizer["PreviewClaimingOff"])</p>
+                        <p id="preview-form-required">@FormRequirementPreview</p>
                         <p id="preview-dispatchers">@DispatcherPreview()</p>
                         <p id="preview-triage-target">@Localizer["PreviewTriageTarget", Math.Max(1, _form.TriageTargetWorkingDays)]</p>
                     </section>
@@ -65,6 +68,11 @@
                         <dd>@(_policies.IsLeadOnly ? Localizer["WhoAssignsLeadsOnly"] : Localizer["WhoAssignsEveryone"])</dd>
                         <dt>@Localizer.Name(TeamPolicy.MembersMayClaim)</dt>
                         <dd>@Localizer[_policies.IsClaimingAllowed ? "SettingOn" : "SettingOff"]</dd>
+                        <dt>@Localizer.Name(TeamPolicy.FormRequirement)</dt>
+                        <dd>
+                            @Localizer[_policies.IsFormRequired ? "SettingOn" : "SettingOff"]
+                            @FormRequirementIdle
+                        </dd>
                         <dt>@Localizer.Name(TeamPolicy.TriageTarget)</dt>
                         <dd>@Localizer["WorkingDaysCount", _policies.TriageTargetWorkingDays]</dd>
                         <dt>@Localizer.Name(TeamPolicy.Dispatchers)</dt>
@@ -125,6 +133,18 @@
 
     private IReadOnlyList<PersonSummary> DispatcherCandidates =>
         _people.Where(person => _members.All(member => member.PersonId != person.Id || member.Role != TeamRole.Lead)).ToList();
+
+    /// <summary>What the Form requirement does as the form stands.</summary>
+    private string FormRequirementPreview =>
+        Localizer[!_form.IsFormRequired ? "PreviewFormRequiredOff" : _policies!.HasOpenForm ? "PreviewFormRequiredOn" : "PreviewFormRequiredIdle"];
+
+    /// <summary>What says that the Form requirement has no effect while the team offers no open Form.</summary>
+    private RenderFragment FormRequirementIdle => @<text>
+        @if (!_policies!.HasOpenForm)
+        {
+            <p id="form-requirement-idle" class="field-hint">@Localizer["FormRequirementIdle"]</p>
+        }
+    </text>;
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {

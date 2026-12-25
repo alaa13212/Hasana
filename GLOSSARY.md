@@ -141,7 +141,7 @@ A Form of a team's own project, sending to that team's Intake, that is shown as 
 _Avoid_: Request type (on its own), team form
 
 **Form requirement**:
-A Team policy under which someone outside the team, or an Agent, assigns it a task only by filling in one of its Offered forms. Hand-offs, Forwards, Rules, other teams' Forms and Repeats go through without one.
+A Team policy under which someone outside the team, or an Agent, assigns it a task only by filling in one of its Offered forms. Hand-offs, Forwards, Rules, Task templates, other teams' Forms and Repeats go through without one.
 _Avoid_: Intake form required
 
 **Rule**:

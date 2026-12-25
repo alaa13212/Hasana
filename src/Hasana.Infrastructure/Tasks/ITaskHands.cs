@@ -1,3 +1,4 @@
+using Hasana.Application.Forms;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -48,12 +49,12 @@ internal interface ITaskHands
     /// </summary>
     Task<AssignmentPlacement> PlaceAsync(TaskItem task, AssignTaskForm form, CancellationToken cancellationToken);
 
-    /// <summary>Assigns the task as <paramref name="form" /> asks, optionally sharing <paramref name="sharedTicket" /> with a Date change made in the same move.</summary>
+    /// <summary>Assigns the task as <paramref name="form" /> asks, optionally sharing <paramref name="sharedTicket" /> with a Date change made in the same move; refuses with a <see cref="FormRequiredException" /> a team that takes it from the Actor only through a Form.</summary>
     Task<AssignmentChangeResult> AssignAsync(AssignTaskForm form, DateChangeTicket? sharedTicket, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Assigns a task of a Selection as <paramref name="form" /> asks, with no Undo; refuses with <see cref="Refusal.AssigneeOnlySuggested" /> a person it would only be
-    ///     suggested for.
+    ///     suggested for, and with <see cref="Refusal.FormRequiredOneByOne" /> a team that takes the task from the Actor only through a Form.
     /// </summary>
     Task AssignInSelectionAsync(AssignTaskForm form, CancellationToken cancellationToken);
 

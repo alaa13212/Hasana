@@ -25,6 +25,9 @@ public sealed class Team : INamed, ISearchable
     /// <summary>How many working days an Intake item may wait before it passes the team's triage target.</summary>
     public int TriageTargetWorkingDays { get; set; } = DEFAULT_TRIAGE_TARGET_WORKING_DAYS;
 
+    /// <summary>Whether outsiders and Agents assign the team a task only by filling in one of its Offered forms, while it has one that takes answers.</summary>
+    public bool IsFormRequired { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>The folded text of the row that search looks in.</summary>

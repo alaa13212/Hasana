@@ -31,6 +31,7 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Deletion;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Forms;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
@@ -60,6 +61,7 @@ internal sealed class TaskService(
     IChangeActor actor,
     IVisibility visibility,
     ITaskHands hands,
+    IFormRequirement requirement,
     INewTasks newTasks,
     ITriageGate triage,
     ITaskReviews reviews,
@@ -266,7 +268,8 @@ internal sealed class TaskService(
         if (!AssignmentRule.MayPassOn(task.AssigneeId, session.RequirePersonId()) && !await hands.MayAssignAsync(task.AssigningTeamId, cancellationToken))
             return [];
 
-        return await hands.ListDestinationsAsync(cancellationToken);
+        IReadOnlySet<long> requiring = await requirement.FindRequiringTeamsAsync([task], cancellationToken);
+        return (await hands.ListDestinationsAsync(cancellationToken)).Select(team => team.RequiringFormIn(requiring)).ToList();
     }
 
     public async Task<AssigneeLoads> GetAssigneeLoadsAsync(long taskId, CancellationToken cancellationToken)

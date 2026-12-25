@@ -1,8 +1,10 @@
+using Hasana.Application.Forms;
 using Hasana.Application.Intake;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
@@ -36,6 +38,21 @@ public sealed class RuleAssignTests(PostgresContainer postgres) : RuleActionTest
         Assert.Equal((null, "Studio", null), await PlaceAsync(task));
         IReadOnlyList<IntakeGroup> waiting = await Cast.Workspace.Server.Api<IIntakeService>(Cast.Lina.Browser).GetIntakeAsync(new IntakeQuery { TeamId = Cast.StudioId }, Ct);
         Assert.Equal(task, Assert.Single(waiting.SelectMany(group => group.Tasks)).Id);
+    }
+
+    [Fact]
+    public async Task A_team_that_takes_work_only_through_its_forms_gets_the_task_of_a_Rule_without_one()
+    {
+        FormCast forms = new(Cast);
+        await forms.Of(Cast.Dina).SetOfferedAsync(new FormOfferForm { FormId = await forms.OpenAsync(), IsOffered = true }, Ct);
+        await Cast.Sami.Teams.ChangePoliciesAsync(new TeamPoliciesForm { TeamId = Cast.ArtId, IsFormRequired = true, DispatcherIds = null }, Ct);
+        long desk = await Cast.Lina.CreateProjectAsync("Studio desk", Cast.StudioId);
+        await Rules.MakeAsync(Cast.Lina, new RuleForm { ProjectId = desk, Name = "To Art", Trigger = RuleCast.Added, Actions = [RuleCast.SendTo(Cast.ArtId)] });
+
+        long task = await Cast.Lina.QuickAddAsync(desk, "Sketch");
+        await Rules.RunAsync();
+
+        Assert.Equal((null, "Art", null), await PlaceAsync(task));
     }
 
     [Fact]
