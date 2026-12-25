@@ -11388,4 +11388,43 @@
   <data name="RefusalInvitedPersonChanged" xml:space="preserve">
     <value>لم يعد هذا البريد الإلكتروني للشخص الذي أكّدته، فلم يُرسل شيء. أرسل الدعوة مجددًا لترى لمن هو الآن.</value>
   </data>
+  <data name="AssignmentFormChoice" xml:space="preserve">
+    <value>ماذا تحتاج من {0}؟</value>
+  </data>
+  <data name="AssignmentFormHint" xml:space="preserve">
+    <value>تحتفظ المهمة باسمها، وتوضع إجاباتك أسفل وصفها.</value>
+  </data>
+  <data name="AssignmentFormMoreReaders" xml:space="preserve">
+    <value>إرسال هذا النموذج يتيح لأشخاص أكثر قراءة المهمة، لأنه يضعها أيضًا في مشروع النموذج.</value>
+  </data>
+  <data name="SendWithoutForm" xml:space="preserve">
+    <value>إرسال دون نموذج</value>
+  </data>
+  <data name="OtherForms" xml:space="preserve">
+    <value>نماذج أخرى</value>
+  </data>
+  <data name="NoRequestedDate" xml:space="preserve">
+    <value>لا تاريخ مطلوب</value>
+  </data>
+  <data name="RequestedDateSettled" xml:space="preserve">
+    <value>يحدد طالب المهمة هذا التاريخ.</value>
+  </data>
+  <data name="ActivityFormFilledIn" xml:space="preserve">
+    <value>عبّأ النموذج «{0}»</value>
+  </data>
+  <data name="ActivityFilledInHiddenForm" xml:space="preserve">
+    <value>عبّأ نموذجًا</value>
+  </data>
+  <data name="ActivityFieldReplaced" xml:space="preserve">
+    <value>غيّر الحقل «{0}» من «{1}» إلى «{2}»</value>
+  </data>
+  <data name="RefusalFormNotOffered" xml:space="preserve">
+    <value>لم يعد الفريق يعرض هذا النموذج. اختر غيره أو أرسل دون نموذج.</value>
+  </data>
+  <data name="RefusalMoreReadersNotConfirmed" xml:space="preserve">
+    <value>إرسال هذا النموذج يتيح لأشخاص أكثر قراءة المهمة. أرسل من جديد لتأكيد ذلك.</value>
+  </data>
+  <data name="RefusalMilestoneNotForIntake" xml:space="preserve">
+    <value>لا يذهب المعلم إلى طلبات أي فريق، فلا يُعبّأ له نموذج.</value>
+  </data>
 </root>

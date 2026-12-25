@@ -1477,4 +1477,13 @@ public enum Refusal
 
     /// <summary>The person the workspace admin confirmed an invite for no longer has its email.</summary>
     InvitedPersonChanged,
+
+    /// <summary>The team does not offer the Form, so it is not filled in on a task the team is assigned.</summary>
+    FormNotOffered,
+
+    /// <summary>More people can read the task once it is listed in the Form's project, and the sender has not confirmed that.</summary>
+    MoreReadersNotConfirmed,
+
+    /// <summary>A Milestone waits in no Intake, so no Form is filled in on it.</summary>
+    MilestoneNotForIntake,
 }

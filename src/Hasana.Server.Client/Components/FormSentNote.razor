@@ -12,7 +12,10 @@
 </div>
 <div class="flex flex-wrap gap-2">
     @ChildContent
-    <ActionButton Id="send-another" Text="@Localizer["SendAnother"]" OnClick="OnSendAnother"/>
+    @if (OnSendAnother.HasDelegate)
+    {
+        <ActionButton Id="send-another" Text="@Localizer["SendAnother"]" OnClick="OnSendAnother"/>
+    }
 </div>
 
 @code {
@@ -27,7 +30,7 @@
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 
-    /// <summary>Starts the Form again with nothing answered.</summary>
-    [Parameter, EditorRequired]
+    /// <summary>Starts the Form again with nothing answered; there is a button for it only when this is given.</summary>
+    [Parameter]
     public EventCallback OnSendAnother { get; set; }
 }

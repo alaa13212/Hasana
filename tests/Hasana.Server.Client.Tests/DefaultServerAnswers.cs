@@ -446,6 +446,7 @@ internal static class DefaultServerAnswers
 
         server.Answer<IFormService, bool>(service => service.HasOfferedFormsAsync(default), false);
         server.Answer<IFormService, IReadOnlyList<OfferedForm>>(service => service.GetOfferedFormsAsync(default!, default), Array.Empty<OfferedForm>());
+        server.Answer<ITaskFormService, IReadOnlyList<OfferedForm>>(service => service.GetAssignmentFormsAsync(default!, default), Array.Empty<OfferedForm>());
 
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), PROJECTS);
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), PROJECTS);

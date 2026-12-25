@@ -230,7 +230,7 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<RuleProgress> RuleProgress => Set<RuleProgress>();
 
-    public DbSet<FormMadeTask> FormMadeTasks => Set<FormMadeTask>();
+    public DbSet<FilledForm> FilledForms => Set<FilledForm>();
 
     public DbSet<SavedView> SavedViews => Set<SavedView>();
 

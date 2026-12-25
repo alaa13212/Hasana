@@ -11,4 +11,10 @@ internal interface ITaskHomeMoves
     ///     check.
     /// </summary>
     Task MoveTogetherAsync(TaskHomesMove move, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Lists the task of <paramref name="listing" /> in its project at the end of its section, within the open change, which holds both, and records it. A task the project lists
+    ///     already moves to that section, and stays where it is when none is named. Rights are the caller's to check.
+    /// </summary>
+    Task ListAsync(SectionListing listing, CancellationToken cancellationToken);
 }

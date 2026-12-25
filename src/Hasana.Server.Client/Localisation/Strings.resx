@@ -11388,4 +11388,43 @@
   <data name="RefusalInvitedPersonChanged" xml:space="preserve">
     <value>The person you confirmed no longer has this email, so nothing was sent. Send the invite again to see whose it is now.</value>
   </data>
+  <data name="AssignmentFormChoice" xml:space="preserve">
+    <value>What do you need from {0}?</value>
+  </data>
+  <data name="AssignmentFormHint" xml:space="preserve">
+    <value>The task keeps its name. Your answers go below its description.</value>
+  </data>
+  <data name="AssignmentFormMoreReaders" xml:space="preserve">
+    <value>Sending this form lets more people read the task, because it also puts the task in the form's project.</value>
+  </data>
+  <data name="SendWithoutForm" xml:space="preserve">
+    <value>Send without a form</value>
+  </data>
+  <data name="OtherForms" xml:space="preserve">
+    <value>Other forms</value>
+  </data>
+  <data name="NoRequestedDate" xml:space="preserve">
+    <value>No requested date</value>
+  </data>
+  <data name="RequestedDateSettled" xml:space="preserve">
+    <value>The task's Requester sets this date.</value>
+  </data>
+  <data name="ActivityFormFilledIn" xml:space="preserve">
+    <value>filled in the form “{0}”</value>
+  </data>
+  <data name="ActivityFilledInHiddenForm" xml:space="preserve">
+    <value>filled in a form</value>
+  </data>
+  <data name="ActivityFieldReplaced" xml:space="preserve">
+    <value>changed the field “{0}” from “{1}” to “{2}”</value>
+  </data>
+  <data name="RefusalFormNotOffered" xml:space="preserve">
+    <value>The team no longer offers this form. Pick another, or send without a form.</value>
+  </data>
+  <data name="RefusalMoreReadersNotConfirmed" xml:space="preserve">
+    <value>Sending this form lets more people read the task. Send again to confirm that.</value>
+  </data>
+  <data name="RefusalMilestoneNotForIntake" xml:space="preserve">
+    <value>A milestone does not go to an Intake, so no form can be filled in on it.</value>
+  </data>
 </root>

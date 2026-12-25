@@ -30,14 +30,11 @@ internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, 
                 throw new RefusedException(Refusal.ProjectChangeNotAllowed);
 
             await access.RequireWorkOnProjectAsync(projectId, cancellationToken);
-            OrderedSections<Section, TaskHome> sections = db.SectionsOfProject(projectId);
-            await RequireSectionAsync(sections, form.SectionId, cancellationToken);
+            await RequireSectionAsync(db.SectionsOfProject(projectId), form.SectionId, cancellationToken);
             if (await db.HomesOf(task.Id).AnyAsync(home => home.ProjectId == projectId, cancellationToken))
                 return;
 
-            int position = await sections.NextPlaceAsync(form.SectionId, cancellationToken);
-            db.TaskHomes.Add(new TaskHome { TaskId = task.Id, ProjectId = projectId, SectionId = form.SectionId, Position = position });
-            activity.Record(task, new ActivityChange(ActivityKind.HomeAdded, To: await ProjectNameAsync(projectId, cancellationToken), TargetId: projectId));
+            await AddAsync(new SectionListing(task, projectId, form.SectionId), cancellationToken);
         }, cancellationToken);
     }
 
@@ -88,6 +85,25 @@ internal sealed class TaskHomeService(HasanaDbContext db, IWorkChanges changes, 
         string project = await ProjectNameAsync(projectId, cancellationToken);
         foreach (TaskHome home in moved)
             activity.Record(home.Task, new ActivityChange(ActivityKind.HomeMoved, From: project, To: section, TargetId: projectId));
+    }
+
+    public async Task ListAsync(SectionListing listing, CancellationToken cancellationToken)
+    {
+        (TaskItem task, long projectId, long? sectionId) = listing;
+        List<long> listed = await db.HomesOf(task.Id).Where(home => home.ProjectId == projectId).Select(home => home.TaskId).ToListAsync(cancellationToken);
+        if (listed.Count == 0 || (sectionId is not null && !listed.Contains(task.Id)))
+            await AddAsync(listing, cancellationToken);
+        else if (sectionId is not null)
+            await MoveTogetherAsync(new TaskHomesMove(projectId, [task.Id], new MoveTaskForm { TaskId = task.Id, ProjectId = projectId, SectionId = sectionId }), cancellationToken);
+    }
+
+    /// <summary>Adds the project of <paramref name="listing" /> to the Homes of its task, which is not listed there itself.</summary>
+    private async Task AddAsync(SectionListing listing, CancellationToken cancellationToken)
+    {
+        (TaskItem task, long projectId, long? sectionId) = listing;
+        int position = await db.SectionsOfProject(projectId).NextPlaceAsync(sectionId, cancellationToken);
+        db.TaskHomes.Add(new TaskHome { TaskId = task.Id, ProjectId = projectId, SectionId = sectionId, Position = position });
+        activity.Record(task, new ActivityChange(ActivityKind.HomeAdded, To: await ProjectNameAsync(projectId, cancellationToken), TargetId: projectId));
     }
 
     /// <summary>Refuses with <see cref="Refusal.UnknownSection" /> unless <paramref name="sectionId" /> is no section or one of <paramref name="sections" />.</summary>

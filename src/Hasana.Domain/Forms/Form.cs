@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Forms;
 
-/// <summary>A set of questions that belongs to one project and turns each submission into a task there.</summary>
+/// <summary>A set of questions that belongs to one project and turns each submission into a task there, or puts it on a task its team is assigned.</summary>
 [Index(nameof(ProjectId))]
 [Index(nameof(LinkKey), IsUnique = true)]
 public sealed class Form : INamed, IWorkRecord

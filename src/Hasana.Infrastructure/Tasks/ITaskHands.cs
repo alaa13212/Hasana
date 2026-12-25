@@ -58,6 +58,12 @@ internal interface ITaskHands
     Task AssignInSelectionAsync(AssignTaskForm form, CancellationToken cancellationToken);
 
     /// <summary>
+    ///     Sends <paramref name="task" />, within the open change that holds it, to the Intake of the team <paramref name="form" /> names, with the person named, even one the
+    ///     caller could assign, as its Suggested assignee. Refuses as assigning does.
+    /// </summary>
+    Task SendToIntakeAsync(TaskItem task, AssignTaskForm form, CancellationToken cancellationToken);
+
+    /// <summary>
     ///     Where a new task of a project goes that <paramref name="wish" /> wants done by a person: to the person when the caller may assign them, else to their team's Intake
     ///     with them as Suggested assignee. When they are deactivated or no member of the team named with them, or of any when none is, it goes to that team's Intake, or to
     ///     that of the project's team, with nobody suggested.

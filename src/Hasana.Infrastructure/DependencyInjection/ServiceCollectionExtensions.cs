@@ -162,6 +162,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IChangeActor, ChangeActor>();
         services.AddScoped<IOrganisationSettingsService, OrganisationSettingsService>();
         services.AddScoped<IFormService, FormService>();
+        services.AddScoped<ITaskFormService, TaskFormService>();
         services.AddScoped<IPublicFormService, PublicFormService>();
         services.AddScoped<IFormSubmissions, FormSubmissions>();
         services.AddScoped<IFormTasks, FormTasks>();
@@ -341,6 +342,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITagService, TagService>();
         services.AddScoped<IFollowerService, FollowerService>();
         services.AddScoped<ITaskTagging, TaskTagging>();
+        services.AddScoped<ITaskFieldAnswers, TaskFieldAnswers>();
         services.AddScoped<ITaskFollowing, TaskFollowing>();
         services.AddScoped<ISelectionReader, SelectionReader>();
         services.AddScoped<ISelectedDates, SelectedDates>();

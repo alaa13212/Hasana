@@ -8,10 +8,13 @@
 @inject ILogger<TaskRowEditing> Logger
 
 <RefusalAlert Refusal="Refusal"/>
+<AssignmentForms @ref="_forms" OnAssign="AssignAsync" OnSent="OnChanged"/>
 <CascadingValue Value="this">@ChildContent</CascadingValue>
 
 @code {
     private IReadOnlyDictionary<long, TaskRowRights> _rights = new Dictionary<long, TaskRowRights>();
+    private AssignmentForms _forms = null!;
+    private string _assignedName = string.Empty;
 
     /// <summary>The read the rows came with; the reader's rights are read again when it is another object.</summary>
     [Parameter, EditorRequired]
@@ -30,11 +33,17 @@
     /// <summary>What the reader may change of <paramref name="task" />; null while that is not known.</summary>
     public TaskRowRights? RightsTo(TaskRow task) => _rights.GetValueOrDefault(task.Id);
 
-    /// <summary>Assigns <paramref name="task" /> as <paramref name="form" /> asks and offers to undo it.</summary>
-    public Task AssignAsync(TaskRow task, AssignTaskForm form) => ActAsync(() => UndoableAssignments.AssignAsync(task.Name, form), shouldReload: false);
+    /// <summary>Assigns <paramref name="task" /> as <paramref name="form" /> asks and offers to undo it, unless the person fills in a Form of the team it goes to or cancels.</summary>
+    public Task AssignAsync(TaskRow task, AssignTaskForm form)
+    {
+        _assignedName = task.Name;
+        return _forms.AssignAsync(form);
+    }
 
     /// <summary>Changes the dates of <paramref name="task" /> as <paramref name="form" /> asks and offers to undo it.</summary>
     public Task ChangeDatesAsync(TaskRow task, ChangeDatesForm form) => ActAsync(() => UndoableDates.ChangeAsync(task.Name, form), shouldReload: false);
+
+    private Task AssignAsync(AssignTaskForm form) => ActAsync(() => UndoableAssignments.AssignAsync(_assignedName, form), shouldReload: false);
 
     /// <summary>Reads what the reader may change of the rows; the rows stay as they read when that fails.</summary>
     protected override async Task ReadAsync(CancellationToken cancellationToken)
