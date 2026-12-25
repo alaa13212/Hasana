@@ -1,0 +1,116 @@
+@typeparam TForm where TForm : TaskNamesFormBase, new()
+@implements IAsyncDisposable
+@using Hasana.Application.Refusals
+@using Hasana.Application.Tasks
+@using Hasana.Application.Validation
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserClipboard Clipboard
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_form is { } form)
+{
+    <div id="@Id" class="pasted-lines" role="group" aria-label="@Localizer["PastedLines"]" data-closes-on-escape @onkeydown="KeepOnEscapeAsync" @onkeydown:stopPropagation="true">
+        @if (_refusal is not null)
+        {
+            <RefusalAlert Refusal="_refusal" IsSmall="true"/>
+            @Keep
+        }
+        else
+        {
+            <RefusalForm @key="form" Id="@($"{Id}-form")" Model="form" Send="Send" OnAccepted="AddedAsync">
+                <Buttons Context="isSending">
+                    <SubmitButton Id="@AddId" Text="@Localizer["AddPastedTasks".PluralKey(form.Names.Count), form.Names.Count]" IsSending="isSending"/>
+                    @Keep
+                </Buttons>
+            </RefusalForm>
+        }
+    </div>
+}
+
+@code {
+    private TForm? _form;
+    private Refusal? _refusal;
+    private IAsyncDisposable? _watch;
+    private bool _isFocusDue;
+    private bool _isDisposed;
+
+    /// <summary>The element id of the text box a new task's name is typed in, whose pasted lines are offered.</summary>
+    [Parameter, EditorRequired]
+    public string BoxId { get; set; } = string.Empty;
+
+    /// <summary>Adds a task for each name of the form.</summary>
+    [Parameter, EditorRequired]
+    public Func<TForm, Task> Send { get; set; } = null!;
+
+    /// <summary>Runs once the tasks were added.</summary>
+    [Parameter]
+    public EventCallback OnAdded { get; set; }
+
+    private string Id => $"{BoxId}-lines";
+
+    private string AddId => $"{Id}-add";
+
+    private string KeepId => $"{Id}-keep";
+
+    private RenderFragment Keep => @<ActionButton Id="@KeepId" Class="btn-ghost" Text="@Localizer["KeepAsOneTask"]" OnClick="KeepAsync"/>;
+
+    public async ValueTask DisposeAsync()
+    {
+        _isDisposed = true;
+        if (_watch is not null)
+            await _watch.DisposeAsync();
+    }
+
+    /// <summary>Takes the offer away, leaving the text box as it is.</summary>
+    public void Close()
+    {
+        if (_form is null)
+            return;
+
+        _form = null;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            IAsyncDisposable watch = await Clipboard.WatchLinesAsync(BoxId, OfferAsync);
+            if (_isDisposed)
+                await watch.DisposeAsync();
+            else
+                _watch = watch;
+        }
+
+        if (!_isFocusDue)
+            return;
+
+        _isFocusDue = false;
+        await Elements.FocusAsync(_refusal is null ? AddId : KeepId);
+    }
+
+    private Task OfferAsync(string text) => InvokeAsync(() =>
+    {
+        List<string> names = text.ToTaskNames();
+        _form = names.Count > 1 ? new TForm { Names = names } : null;
+        _refusal = _form is null ? null : RefusalRules.Check(_form).Select(broken => (Refusal?)broken.Refusal).FirstOrDefault();
+        _isFocusDue = _form is not null;
+        StateHasChanged();
+    });
+
+    private Task KeepAsync()
+    {
+        Close();
+        return Elements.FocusAsync(BoxId);
+    }
+
+    private Task KeepOnEscapeAsync(KeyboardEventArgs pressed) => pressed.Key == KeyNames.ESCAPE ? KeepAsync() : Task.CompletedTask;
+
+    private async Task AddedAsync()
+    {
+        await KeepAsync();
+        await OnAdded.InvokeAsync();
+    }
+}

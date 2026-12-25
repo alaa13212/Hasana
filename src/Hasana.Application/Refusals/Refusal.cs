@@ -1549,4 +1549,10 @@ public enum Refusal
 
     /// <summary>Someone saved the Form or Rule of the project template after the caller opened it.</summary>
     TemplatePartSavedMeanwhile,
+
+    /// <summary>More tasks are named than are added at once.</summary>
+    TooManyTaskLines,
+
+    /// <summary>One of the names of several new tasks is empty or longer than the limit.</summary>
+    InvalidTaskLine,
 }

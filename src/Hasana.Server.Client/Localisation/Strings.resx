@@ -11928,4 +11928,34 @@
   <data name="TurnstileRemoveMessage" xml:space="preserve">
     <value>People without an account will send forms without Cloudflare’s check. Hasana’s own checks stay.</value>
   </data>
+  <data name="PastedLines" xml:space="preserve">
+    <value>Pasted lines</value>
+  </data>
+  <data name="KeepAsOneTask" xml:space="preserve">
+    <value>Keep as one task</value>
+  </data>
+  <data name="RefusalTooManyTaskLines" xml:space="preserve">
+    <value>Add at most 100 tasks at once.</value>
+  </data>
+  <data name="RefusalInvalidTaskLine" xml:space="preserve">
+    <value>Each line becomes a task’s name, which can have up to 500 characters.</value>
+  </data>
+  <data name="AddPastedTasksZero" xml:space="preserve">
+    <value>Add {0} tasks</value>
+  </data>
+  <data name="AddPastedTasksOne" xml:space="preserve">
+    <value>Add {0} task</value>
+  </data>
+  <data name="AddPastedTasksTwo" xml:space="preserve">
+    <value>Add {0} tasks</value>
+  </data>
+  <data name="AddPastedTasksFew" xml:space="preserve">
+    <value>Add {0} tasks</value>
+  </data>
+  <data name="AddPastedTasksMany" xml:space="preserve">
+    <value>Add {0} tasks</value>
+  </data>
+  <data name="AddPastedTasksOther" xml:space="preserve">
+    <value>Add {0} tasks</value>
+  </data>
 </root>

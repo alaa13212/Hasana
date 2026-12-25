@@ -142,38 +142,39 @@ internal sealed class TaskService(
         return teams.Select(task => new TaskRowRights(task.Key, assigning.Contains(task.Value), dates.GetValueOrDefault(task.Key))).ToList();
     }
 
-    public Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
+    public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        return AddToProjectAsync(new NewTask(form.ProjectId, form.Name.Trim(), new ActivityChange(ActivityKind.Created)) { SectionId = form.SectionId },
-            added => form.OwnDueDate is null ? Task.CompletedTask : GiveToCallerAsync(added, form.OwnDueDate, cancellationToken), cancellationToken);
+        return (await QuickAddEachAsync(new QuickAddManyForm { ProjectId = form.ProjectId, SectionId = form.SectionId, OwnDueDate = form.OwnDueDate, Names = [form.Name] }, cancellationToken))[0];
     }
 
-    public Task<long> CreateTaskAsync(NewTaskForm form, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<long>> QuickAddManyAsync(QuickAddManyForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        return AddToProjectAsync(new NewTask(form.ProjectId!.Value, form.Name.Trim(), new ActivityChange(ActivityKind.Created)), async added =>
+        return QuickAddEachAsync(form, cancellationToken);
+    }
+
+    public async Task<long> CreateTaskAsync(NewTaskForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        long projectId = form.ProjectId!.Value;
+        return (await AddToProjectAsync([new NewTask(projectId, form.Name.Trim(), new ActivityChange(ActivityKind.Created))], async added =>
         {
-            if (form.IsOwnWhereAllowed && await hands.MayAssignSelfAsync(await OwningTeamOfAsync(added, cancellationToken), cancellationToken))
+            if (form.IsOwnWhereAllowed && await hands.MayAssignSelfAsync(await OwningTeamOfAsync(projectId, cancellationToken), cancellationToken))
                 await GiveToCallerAsync(added, null, cancellationToken);
-        }, cancellationToken);
+        }, cancellationToken))[0];
     }
 
     public async Task<long> AddSubtaskAsync(NewSubtaskForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        TaskItem? added = null;
-        await changes.ChangeTaskUnderParentsAsync(form.ParentId, async parent =>
-        {
-            OrderedSections<SubtaskSection, TaskItem> sections = db.SectionsOfTask(parent.Id);
-            await sections.RequireAsync(form.SectionId, cancellationToken);
-            int position = await sections.NextPlaceAsync(form.SectionId, cancellationToken);
-            await db.Entry(parent).Collection(task => task.Ancestors).LoadAsync(cancellationToken);
-            added = newTasks.AddSubtask(new NewSubtask(parent, form.Name.Trim(), position) { SectionId = form.SectionId });
-            await changes.SaveSoFarAsync(cancellationToken);
-            activity.Record(parent, new ActivityChange(ActivityKind.SubtaskAdded, To: added.Name, TargetId: added.Id));
-        }, cancellationToken);
-        return added!.Id;
+        return (await AddEachSubtaskAsync(new NewSubtasksForm { ParentId = form.ParentId, SectionId = form.SectionId, Names = [form.Name] }, cancellationToken))[0];
+    }
+
+    public Task<IReadOnlyList<long>> AddSubtasksAsync(NewSubtasksForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        return AddEachSubtaskAsync(form, cancellationToken);
     }
 
     public async Task RenameTaskAsync(TaskRenameForm form, CancellationToken cancellationToken)
@@ -398,31 +399,60 @@ internal sealed class TaskService(
         await mentions.HoldAsync(new DescriptionWriting(Described(task.Id), previous, task.Description), cancellationToken);
     }
 
-    /// <summary>Adds <paramref name="task" /> and finishes it with <paramref name="complete" /> in the same change; answers its id.</summary>
-    private async Task<long> AddToProjectAsync(NewTask task, Func<TaskItem, Task> complete, CancellationToken cancellationToken)
+    /// <summary>Adds a task for each name of <paramref name="form" />, whose answers passed their rules.</summary>
+    private Task<IReadOnlyList<long>> QuickAddEachAsync(QuickAddManyForm form, CancellationToken cancellationToken)
     {
-        TaskItem? added = null;
-        await changes.ChangeProjectAsync(task.ProjectId, async () =>
+        List<NewTask> wanted = form.Names.Select(name => new NewTask(form.ProjectId, name.Trim(), new ActivityChange(ActivityKind.Created)) { SectionId = form.SectionId }).ToList();
+        return AddToProjectAsync(wanted,
+            added => form.OwnDueDate is null ? Task.CompletedTask : GiveToCallerAsync(added, form.OwnDueDate, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Adds a subtask for each name of <paramref name="form" />, whose answers passed their rules.</summary>
+    private async Task<IReadOnlyList<long>> AddEachSubtaskAsync(NewSubtasksForm form, CancellationToken cancellationToken)
+    {
+        List<TaskItem> added = [];
+        await changes.ChangeTaskUnderParentsAsync(form.ParentId, async parent =>
         {
-            added = await newTasks.AddAsync(task, cancellationToken);
+            OrderedSections<SubtaskSection, TaskItem> sections = db.SectionsOfTask(parent.Id);
+            await sections.RequireAsync(form.SectionId, cancellationToken);
+            int position = await sections.NextPlaceAsync(form.SectionId, cancellationToken);
+            await db.Entry(parent).Collection(task => task.Ancestors).LoadAsync(cancellationToken);
+            added = form.Names.Select((name, index) => newTasks.AddSubtask(new NewSubtask(parent, name.Trim(), position + index) { SectionId = form.SectionId })).ToList();
+            await changes.SaveSoFarAsync(cancellationToken);
+            foreach (TaskItem subtask in added)
+                activity.Record(parent, new ActivityChange(ActivityKind.SubtaskAdded, To: subtask.Name, TargetId: subtask.Id));
+        }, cancellationToken);
+        return added.Select(task => task.Id).ToList();
+    }
+
+    /// <summary>Adds the tasks <paramref name="wanted" />, at least one, to one section of their project and finishes them with <paramref name="complete" /> in the same change; answers their ids.</summary>
+    private async Task<IReadOnlyList<long>> AddToProjectAsync(IReadOnlyList<NewTask> wanted, Func<IReadOnlyList<TaskItem>, Task> complete, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<TaskItem> added = [];
+        await changes.ChangeProjectAsync(wanted[0].ProjectId, async () =>
+        {
+            added = await newTasks.AddAllAsync(wanted, cancellationToken);
             await complete(added);
         }, cancellationToken);
-        return added!.Id;
+        return added.Select(task => task.Id).ToList();
     }
 
-    /// <summary>Assigns <paramref name="task" />, just added to its project, to the caller, due on <paramref name="due" /> if any.</summary>
-    private async Task GiveToCallerAsync(TaskItem task, DateOnly? due, CancellationToken cancellationToken)
+    /// <summary>Assigns <paramref name="added" />, at least one and all just added to one project, to the caller, due on <paramref name="due" /> if any.</summary>
+    private async Task GiveToCallerAsync(IReadOnlyList<TaskItem> added, DateOnly? due, CancellationToken cancellationToken)
     {
-        AssignmentPlacement placement = await hands.PlaceNewOnCallerAsync(await OwningTeamOfAsync(task, cancellationToken), cancellationToken);
+        AssignmentPlacement placement = await hands.PlaceNewOnCallerAsync(await OwningTeamOfAsync(added[0].ProjectId, cancellationToken), cancellationToken);
         if (due is { } day)
-            task.AcceptDueDate(day);
+        {
+            foreach (TaskItem task in added)
+                task.AcceptDueDate(day);
+        }
 
         await changes.SaveSoFarAsync(cancellationToken);
-        await hands.GiveNewAsync([new PlacedTask(task, placement)], cancellationToken);
+        await hands.GiveNewAsync(added.Select(task => new PlacedTask(task, placement)).ToList(), cancellationToken);
     }
 
-    private Task<long> OwningTeamOfAsync(TaskItem task, CancellationToken cancellationToken) =>
-        db.Projects.Where(project => project.Id == task.ProjectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
+    private Task<long> OwningTeamOfAsync(long projectId, CancellationToken cancellationToken) =>
+        db.Projects.Where(project => project.Id == projectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
 
     /// <summary>What <see cref="SetStatusAsync" /> refuses a person who completes <paramref name="task" />, or takes it back to To do once it is closed; null for nothing.</summary>
     private async Task<Refusal?> FindCompletionRefusalAsync(TaskItem task, bool hasReviews, CancellationToken cancellationToken)

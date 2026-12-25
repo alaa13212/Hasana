@@ -9,6 +9,7 @@ internal sealed class BrowserClipboard(IJSRuntime js) : IBrowserClipboard
     private const string IMPORT = "import";
     private const string MODULE = "./js/clipboard.js";
     private const string COPY_LINKS = "copyLinks";
+    private const string WATCH_LINES = "watchLines";
 
     public async Task<bool> CopyAsync(string text)
     {
@@ -35,5 +36,11 @@ internal sealed class BrowserClipboard(IJSRuntime js) : IBrowserClipboard
         {
             return false;
         }
+    }
+
+    public async Task<IAsyncDisposable> WatchLinesAsync(string elementId, Func<string, Task> pasted)
+    {
+        DotNetObjectReference<PastedLinesListener> listener = DotNetObjectReference.Create(new PastedLinesListener(pasted));
+        return new ScriptWatch(await new ScriptModule(js, MODULE).TryCallAsync<IJSObjectReference>(WATCH_LINES, elementId, listener), listener);
     }
 }

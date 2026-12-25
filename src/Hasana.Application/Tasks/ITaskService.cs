@@ -21,11 +21,23 @@ public interface ITaskService
     /// </summary>
     Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Adds a task for each name, in their order and all or none, each under the rules of <see cref="QuickAddAsync" />, and answers their ids. Also refuses with
+    ///     <see cref="Refusal.TooManyTaskLines" /> and <see cref="Refusal.InvalidTaskLine" />.
+    /// </summary>
+    Task<IReadOnlyList<long>> QuickAddManyAsync(QuickAddManyForm form, CancellationToken cancellationToken);
+
     /// <summary>Adds a To do task with no section after the last one of its project and answers its id, under the same rule as <see cref="QuickAddAsync" />.</summary>
     Task<long> CreateTaskAsync(NewTaskForm form, CancellationToken cancellationToken);
 
     /// <summary>Adds a subtask after the task's last one and answers its id, for whoever may change the task: those <see cref="QuickAddAsync" /> accepts, its assignee, and its assignee team's lead and Dispatchers.</summary>
     Task<long> AddSubtaskAsync(NewSubtaskForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Adds a subtask for each name, in their order and all or none, each under the rules of <see cref="AddSubtaskAsync" />, and answers their ids. Also refuses with
+    ///     <see cref="Refusal.TooManyTaskLines" /> and <see cref="Refusal.InvalidTaskLine" />.
+    /// </summary>
+    Task<IReadOnlyList<long>> AddSubtasksAsync(NewSubtasksForm form, CancellationToken cancellationToken);
 
     /// <summary>Renames a task, under the same rule as <see cref="AddSubtaskAsync" />; the last name saved stays.</summary>
     Task RenameTaskAsync(TaskRenameForm form, CancellationToken cancellationToken);
