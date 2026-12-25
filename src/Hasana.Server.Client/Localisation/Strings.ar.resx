@@ -10224,4 +10224,16 @@
   <data name="SwitchToProviderGroupsPasswords" xml:space="preserve">
     <value>ويُسجّل التبديل أيضًا خروج كل من دخل بكلمة مرور، وأنت منهم إن دخلت بها، ويُنهي ارتباطات وكلائهم خلال 30 دقيقة، ثم يسجّلون الدخول عبر المزوّد.</value>
   </data>
+  <data name="ConfirmInvite" xml:space="preserve">
+    <value>هل الدعوة موجّهة إلى هذا الشخص؟</value>
+  </data>
+  <data name="ConfirmInviteIntro" xml:space="preserve">
+    <value>{0} هو البريد الإلكتروني لحساب {1} الذي يُسجَّل الدخول إليه بحساب المنظمة. تضيف الدعوة كلمة مرور إلى هذا الحساب، فلا ترسلها إلا إذا كانت موجّهة إلى صاحبه.</value>
+  </data>
+  <data name="RefusalInviteNotConfirmed" xml:space="preserve">
+    <value>هذا البريد الإلكتروني لشخص يسجّل الدخول بحساب منظمته. أكّد أن الدعوة موجّهة إليه.</value>
+  </data>
+  <data name="RefusalInvitedPersonChanged" xml:space="preserve">
+    <value>لم يعد هذا البريد الإلكتروني للشخص الذي أكّدته، فلم يُرسل شيء. أرسل الدعوة مجددًا لترى لمن هو الآن.</value>
+  </data>
 </root>

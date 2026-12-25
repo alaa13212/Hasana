@@ -11,7 +11,6 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Teams;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Npgsql;
 
 namespace Hasana.Infrastructure.SignIn;
 
@@ -99,38 +98,64 @@ internal sealed class ProviderSignIns(
     }
 
     /// <summary>
-    ///     The person linked to <paramref name="identity" />'s subject, or else the person with its verified
-    ///     <paramref name="email" />, now linked, or else a new person.
+    ///     The person linked to <paramref name="identity" />'s subject, whose email becomes its verified <paramref name="email" />, or else
+    ///     the person with that email, now linked, or else a new person.
     /// </summary>
     private async Task<Person> JoinAsync(ProviderIdentity identity, string email, CancellationToken cancellationToken)
     {
-        Person? linked = await db.People.SingleOrDefaultAsync(person => person.ProviderSubject == identity.Subject, cancellationToken);
-        if (linked is not null)
-            return linked;
-
         string normalised = EmailAddress.Normalise(email);
-        Person? person = await db.People.SingleOrDefaultAsync(candidate => candidate.Email == normalised, cancellationToken);
+        Person? joined = null;
+        await db.ChangeTogetherAsync(async () =>
+        {
+            await db.HoldProviderAccountAsync(identity.Subject, normalised, cancellationToken);
+            Person? linked = await db.People.SingleOrDefaultAsync(person => person.ProviderSubject == identity.Subject, cancellationToken);
+            if (linked is null)
+                joined = await LinkAsync(identity, normalised, cancellationToken);
+            else
+                await FollowEmailAsync(joined = linked, normalised, cancellationToken);
+        });
+        return joined!;
+    }
+
+    /// <summary>The person with <paramref name="email" />, or a new one, now linked to <paramref name="identity" />'s subject; refuses when they are linked to another.</summary>
+    private async Task<Person> LinkAsync(ProviderIdentity identity, string email, CancellationToken cancellationToken)
+    {
+        Person? person = await db.People.SingleOrDefaultAsync(candidate => candidate.Email == email, cancellationToken);
         if (person?.ProviderSubject is not null)
             throw new RefusedException(Refusal.EmailLinkedToAnotherProviderAccount);
 
         if (person is null)
         {
-            string name = string.IsNullOrWhiteSpace(identity.Name) ? normalised : identity.Name.Trim();
-            person = new Person { Name = name.CutTo(DisplayName.MAX_LENGTH), Email = normalised, CreatedAt = clock.GetUtcNow() };
+            string name = string.IsNullOrWhiteSpace(identity.Name) ? email : identity.Name.Trim();
+            person = new Person { Name = name.CutTo(DisplayName.MAX_LENGTH), Email = email, CreatedAt = clock.GetUtcNow() };
             db.People.Add(person);
         }
 
         person.ProviderSubject = identity.Subject;
-        person.ProviderEmail = normalised;
-        try
+        person.ProviderEmail = email;
+        await db.SaveChangesAsync(cancellationToken);
+        return person;
+    }
+
+    /// <summary>
+    ///     Makes <paramref name="email" /> the email of <paramref name="person" /> and removes the invite and password reset sent to the
+    ///     one before; changes nothing for a deactivated person, or when another person has it, which it logs.
+    /// </summary>
+    private async Task FollowEmailAsync(Person person, string email, CancellationToken cancellationToken)
+    {
+        if (person.Email == email || person.IsDeactivated)
+            return;
+
+        long? holderId = await db.People.Where(candidate => candidate.Email == email).Select(candidate => (long?)candidate.Id).SingleOrDefaultAsync(cancellationToken);
+        if (holderId is not null)
         {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            throw new RefusedException(Refusal.ProviderSignInFailed);
+            logger.LogWarning("Provider sign-in left the email of PersonId={PersonId} as it was, HolderId={HolderId} already has the one the provider gave", person.Id, holderId);
+            return;
         }
 
-        return person;
+        person.Email = email;
+        await db.Invites.Where(invite => invite.PersonId == person.Id).ExecuteDeleteAsync(cancellationToken);
+        await db.PasswordResets.Where(reset => reset.PersonId == person.Id).ExecuteDeleteAsync(cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
     }
 }

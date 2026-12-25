@@ -1381,4 +1381,10 @@ public enum Refusal
 
     /// <summary>The provider's groups are the Team source, so the person signs in through the provider and not with their password.</summary>
     ProviderSignInNeeded,
+
+    /// <summary>The email invited is that of a person who signs in through the sign-in provider, and the workspace admin has not confirmed that the invite is for them.</summary>
+    InviteNotConfirmed,
+
+    /// <summary>The person the workspace admin confirmed an invite for no longer has its email.</summary>
+    InvitedPersonChanged,
 }

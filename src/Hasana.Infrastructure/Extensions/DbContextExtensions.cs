@@ -126,6 +126,17 @@ internal static class DbContextExtensions
              """,
             cancellationToken);
 
+    /// <summary>Holds the row of the person with the normalised <paramref name="email" />, if any has it, until the open transaction ends, as <see cref="HoldPersonAsync" /> does.</summary>
+    public static Task HoldEmailAsync(this DbContext db, string email, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE email = {email} FOR NO KEY UPDATE", cancellationToken);
+
+    /// <summary>
+    ///     Holds the rows of the person linked to <paramref name="subject" /> at the sign-in provider and of the one with the normalised
+    ///     <paramref name="email" /> until the open transaction ends, as <see cref="HoldPeopleAsync" /> does.
+    /// </summary>
+    public static Task HoldProviderAccountAsync(this DbContext db, string subject, string email, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE provider_subject = {subject} OR email = {email} ORDER BY id FOR NO KEY UPDATE", cancellationToken);
+
     /// <summary>
     ///     Keeps any team from moving until the open transaction ends, waiting for a move that is being made; others may hold the tree
     ///     the same way meanwhile. Hold the people a change holds before it, as a move does, so that the two never wait for each other.

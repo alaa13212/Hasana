@@ -12,4 +12,10 @@ public sealed class InviteForm
     /// <summary>The email the person will sign in with.</summary>
     [ValidEmailAddress]
     public string Email { get; set; } = string.Empty;
+
+    /// <summary>
+    ///     The person the workspace admin confirmed the invite is for, who must still have the email; null when they confirmed nobody, which is
+    ///     refused with an <see cref="UnconfirmedInviteException" /> when the email is that of a person who signs in through the sign-in provider.
+    /// </summary>
+    public long? ConfirmedPersonId { get; set; }
 }
