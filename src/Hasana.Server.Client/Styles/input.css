@@ -6192,7 +6192,9 @@
 
     /* In a filter panel or a dialog an open list of values takes room of its own. */
     :is(.filter-popover, .modal-box) .filter-condition .dropdown > .dropdown-content.checklist-menu {
-        position: static;
+        position: relative;
+        inset: auto;
+        translate: none;
         margin-block-start: 0.25rem;
     }
 
