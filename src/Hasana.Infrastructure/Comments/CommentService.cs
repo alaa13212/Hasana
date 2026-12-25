@@ -85,14 +85,8 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
     private async Task<long[]> ReadOwnRulesAsync(IQueryable<Comment> comments, CancellationToken cancellationToken)
     {
         var rules = await comments.Where(comment => comment.RuleId != null).Select(comment => new { RuleId = comment.RuleId!.Value, comment.Rule!.Project.TeamId }).Distinct().ToListAsync(cancellationToken);
-        List<long> own = [];
-        foreach (IGrouping<long, long> team in rules.GroupBy(rule => rule.TeamId, rule => rule.RuleId))
-        {
-            if (await projects.CanWorkAsync(team.Key, cancellationToken))
-                own.AddRange(team);
-        }
-
-        return own.ToArray();
+        IReadOnlySet<long> worked = await projects.WorkedAmongAsync(rules.Select(rule => rule.TeamId).Distinct(), cancellationToken);
+        return rules.Where(rule => worked.Contains(rule.TeamId)).Select(rule => rule.RuleId).ToArray();
     }
 
     /// <summary>Changes a comment of the caller, refused as <see cref="FindOwnAsync" /> refuses.</summary>

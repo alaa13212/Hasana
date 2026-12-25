@@ -11,6 +11,7 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -47,6 +48,41 @@ public sealed class RuleCommentTests(PostgresContainer postgres) : RuleActionTes
 
         Assert.Equal([null, Refusal.RuleNobodyToMention], await Rules.SkippedAsync(whole));
         Assert.Contains("Mona Al-Saud", Assert.Single(await Of(Cast.Mona).GetCommentsAsync(task, Ct)).BodyHtml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_comment_whose_text_mentions_someone_is_added_without_those_who_are_not_there()
+    {
+        long rule = await Rules.MakeAsync(("Tell", RuleCast.Added), RuleCast.Say($"See {Mention(Cast.Omar)}", RuleRoles.Assignee), RuleCast.Say($"[x](hasana:team/{Cast.StudioId})", RuleRoles.Assignee));
+
+        long task = await AddAsync("Sketch");
+
+        Assert.Equal([null, null], await Rules.SkippedAsync(rule));
+        Assert.Equal(2, (await Of(Cast.Mona).GetCommentsAsync(task, Ct)).Count);
+        Assert.Equal(NoticeKind.MentionedYou, Assert.Single(await Rules.InboxAsync(Cast.Omar, task)).Item.Kind);
+    }
+
+    [Fact]
+    public async Task A_task_reassigned_as_the_comment_is_added_mentions_only_the_new_assignee()
+    {
+        await Rules.MakeAsync(("Tell", RuleCast.Gets(WorkStatus.InProgress)), RuleCast.Say("Yours", RuleRoles.Assignee));
+        long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
+        await Cast.Sami.AssignAsync(task, Cast.Dina.Id);
+        await Cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.InProgress }, Ct);
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        await using IDbContextTransaction reassignment = await db.Database.BeginTransactionAsync(Ct);
+        await db.Tasks.Where(row => row.Id == task).ExecuteUpdateAsync(set => set.SetProperty(row => row.AssigneeId, Cast.Omar.Id), Ct);
+
+        Task run = Rules.RunAsync();
+        await Cast.Workspace.Server.WaitForBlockedAsync(1).WaitAsync(TimeSpan.FromSeconds(8), Ct);
+        await reassignment.CommitAsync(Ct);
+        await run;
+
+        string comment = Assert.Single(await Of(Cast.Mona).GetCommentsAsync(task, Ct)).BodyHtml;
+        Assert.Contains("Omar Haddad", comment, StringComparison.Ordinal);
+        Assert.DoesNotContain("Dina Saleh", comment, StringComparison.Ordinal);
+        Assert.Contains(await Rules.InboxAsync(Cast.Omar, task), row => row.Item.Kind == NoticeKind.MentionedYou);
+        Assert.DoesNotContain(await Rules.InboxAsync(Cast.Dina, task), row => row.Item.Kind == NoticeKind.MentionedYou);
     }
 
     [Fact]

@@ -16,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Inbox;
 
-/// <summary>A notice in one person's Inbox, new until they see it, and put away by snoozing or archiving it; or one kept out of the Inbox, behind the item of its change that asks more, until the Notice channels are done with that item.</summary>
+/// <summary>A notice in one person's Inbox, new until they see it, and put away by snoozing or archiving it; or one kept out of the Inbox, behind the item of its change that asks more, until the Notice channels are done with that item, or for as long as that item may be taken back.</summary>
 [Index(nameof(RecipientId), nameof(Queue), nameof(CreatedAt))]
 [Index(nameof(CauseId), nameof(TaskId))]
 public sealed class InboxItem
@@ -183,25 +183,12 @@ public sealed class InboxItem
     }
 
     /// <summary>An item that keeps what <paramref name="item" />, saved before, tells of a task now behind it.</summary>
-    public static InboxItem CopyBehind(InboxItem item) => new()
+    public static InboxItem CopyBehind(InboxItem item)
     {
-        InFront = item,
-        RecipientId = item.RecipientId,
-        Queue = item.Queue,
-        Kind = item.Kind,
-        ActorId = item.ActorId,
-        ActorKind = item.ActorKind,
-        RuleId = item.RuleId,
-        TaskId = item.TaskId,
-        CommentId = item.CommentId,
-        VerdictId = item.VerdictId,
-        TeamId = item.TeamId,
-        FileName = item.FileName,
-        ProjectId = item.ProjectId,
-        ReviewRounds = item.ReviewRounds.Select(link => new InboxItemReviewRound { ReviewRoundId = link.ReviewRoundId }).ToList(),
-        DecisionRounds = item.DecisionRounds.Select(link => new InboxItemDecisionRound { DecisionRoundId = link.DecisionRoundId }).ToList(),
-        CreatedAt = item.CreatedAt,
-    };
+        InboxItem behind = new() { InFront = item, RecipientId = item.RecipientId };
+        behind.ChangeTo(item);
+        return behind;
+    }
 
     /// <summary>The queue a notice of <paramref name="kind" /> lands in for a recipient with <paramref name="stake" /> in its task.</summary>
     public static InboxQueue QueueOf(NoticeKind kind, NoticeStake stake)
@@ -215,6 +202,28 @@ public sealed class InboxItem
     {
         Tell(notice);
         Renew(notice.At);
+    }
+
+    /// <summary>Makes the item tell what <paramref name="other" />, saved before, tells the same recipient of a task, seen, snoozed or archived as that one is.</summary>
+    public void ChangeTo(InboxItem other)
+    {
+        Queue = other.Queue;
+        Kind = other.Kind;
+        ActorId = other.ActorId;
+        ActorKind = other.ActorKind;
+        RuleId = other.RuleId;
+        TaskId = other.TaskId;
+        CommentId = other.CommentId;
+        VerdictId = other.VerdictId;
+        TeamId = other.TeamId;
+        FileName = other.FileName;
+        ProjectId = other.ProjectId;
+        ReviewRounds = other.ReviewRounds.Select(link => new InboxItemReviewRound { ReviewRoundId = link.ReviewRoundId }).ToList();
+        DecisionRounds = other.DecisionRounds.Select(link => new InboxItemDecisionRound { DecisionRoundId = link.DecisionRoundId }).ToList();
+        CreatedAt = other.CreatedAt;
+        SeenAt = other.SeenAt;
+        SnoozedUntil = other.SnoozedUntil;
+        ArchivedAt = other.ArchivedAt;
     }
 
     /// <summary>Notes that the recipient saw the item at <paramref name="now" />.</summary>

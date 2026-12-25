@@ -7,7 +7,7 @@ namespace Hasana.Application.Comments;
 public interface ICommentService
 {
     /// <summary>
-    ///     A task's comments, oldest first, with those the caller deleted; refuses with <see cref="Refusal.UnknownTask" /> unless the
+    ///     A task's comments, oldest first, with the deleted ones the caller may restore; refuses with <see cref="Refusal.UnknownTask" /> unless the
     ///     caller may read the task.
     /// </summary>
     Task<IReadOnlyList<CommentView>> GetCommentsAsync(long taskId, CancellationToken cancellationToken);
@@ -15,9 +15,9 @@ public interface ICommentService
     /// <summary>Adds a comment as the caller, who may read the task, and answers its id; its mentions are the Hasana links in its text.</summary>
     Task<long> AddCommentAsync(NewCommentForm form, CancellationToken cancellationToken);
 
-    /// <summary>Deletes the caller's own comment; refuses with <see cref="Refusal.UnknownComment" /> or <see cref="Refusal.CommentChangeNotAllowed" />.</summary>
+    /// <summary>Deletes a comment the caller wrote, or one that a Rule of a team whose projects they work on added; refuses with <see cref="Refusal.UnknownComment" /> or <see cref="Refusal.CommentChangeNotAllowed" />.</summary>
     Task DeleteCommentAsync(long commentId, CancellationToken cancellationToken);
 
-    /// <summary>Brings back the caller's own deleted comment, under the same rule as <see cref="DeleteCommentAsync" />.</summary>
+    /// <summary>Brings back a deleted comment, under the same rule as <see cref="DeleteCommentAsync" />.</summary>
     Task RestoreCommentAsync(long commentId, CancellationToken cancellationToken);
 }

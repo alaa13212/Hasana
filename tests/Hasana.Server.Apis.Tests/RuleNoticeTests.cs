@@ -3,6 +3,8 @@ using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Rules;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -39,6 +41,36 @@ public sealed class RuleNoticeTests(PostgresContainer postgres) : RuleActionTest
         Assert.Empty(await Rules.InboxAsync(Cast.Sami, task));
         (InboxQueue queue, InboxItemView told) = Assert.Single(await Rules.InboxAsync(Cast.Dina, task));
         Assert.Equal((InboxQueue.AssignedToMe, NoticeKind.Assigned, true), (queue, told.Kind, told.IsNew));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_mention_outlives_the_arrival_the_same_rule_takes_back_in_either_order(bool isMentionedFirst)
+    {
+        long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
+        RuleActionForm[] actions = [RuleCast.Say(Mention(Cast.Sami)), RuleCast.AssignTo(Cast.Dina)];
+        await Rules.MakeAsync(("Triage", Landed), isMentionedFirst ? actions : [.. actions.Reverse()]);
+        await Cast.Mona.AssignTeamAsync(task, Cast.ArtId);
+        await SeeAsync(Cast.Sami, task);
+
+        await Rules.RunAsync();
+
+        (InboxQueue queue, InboxItemView told) = Assert.Single(await Rules.InboxAsync(Cast.Sami, task));
+        Assert.Equal((InboxQueue.Activity, NoticeKind.MentionedYou, "Triage", true), (queue, told.Kind, told.Actor.Name, told.IsNew));
+        await AssertNothingBehindAsync();
+    }
+
+    [Fact]
+    public async Task A_mention_in_the_Inbox_comes_back_when_the_arrival_that_took_its_row_is_taken_back()
+    {
+        await Rules.MakeAsync(("Triage", RuleCast.Added), RuleCast.Say(Mention(Cast.Sami)), RuleCast.SendTo(Cast.ArtId), RuleCast.AssignTo(Cast.Dina));
+
+        long task = await AddAsync("Sketch");
+
+        InboxItemView told = Assert.Single(await Rules.InboxAsync(Cast.Sami, task)).Item;
+        Assert.Equal((NoticeKind.MentionedYou, "Triage", true), (told.Kind, told.Actor.Name, told.IsNew));
+        await AssertNothingBehindAsync();
     }
 
     [Fact]
@@ -95,6 +127,15 @@ public sealed class RuleNoticeTests(PostgresContainer postgres) : RuleActionTest
 
         InboxItemView told = Assert.Single(await Rules.InboxAsync(Cast.Dina, task)).Item;
         Assert.Equal((mentioned.Id, NoticeKind.Assigned, "Mona Al-Saud", true), (told.Id, told.Kind, told.Actor.Name, told.IsNew));
+    }
+
+    private static string Mention(TestWorkspace.Member member) => $"[@x](hasana:person/{member.Id})";
+
+    /// <summary>Asserts that no notice is kept behind an Inbox item.</summary>
+    private async Task AssertNothingBehindAsync()
+    {
+        await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
+        Assert.False(await db.InboxItems.AnyAsync(item => item.InFrontId != null, Ct));
     }
 
     private async Task SeeAsync(TestWorkspace.Member member, long taskId) =>

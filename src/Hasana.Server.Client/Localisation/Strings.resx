@@ -1192,7 +1192,7 @@
     <value>This comment is no longer there. Reload the page.</value>
   </data>
   <data name="RefusalCommentChangeNotAllowed" xml:space="preserve">
-    <value>Only a comment's author can delete it, and only its author or a workspace admin can restore it.</value>
+    <value>Only a comment's author can delete it, or for a rule's comment, anyone who works on its team's projects. A workspace admin can also restore it.</value>
   </data>
   <data name="StatusUpdateCommentsHeading" xml:space="preserve">
     <value>Comments</value>

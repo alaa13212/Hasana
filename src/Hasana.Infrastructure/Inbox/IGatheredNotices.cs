@@ -16,8 +16,8 @@ internal interface IGatheredNotices
     void GoBackTo(Guid? causeId);
 
     /// <summary>
-    ///     Takes back what the change the open one goes back to tells, or still holds to tell, of the task with <paramref name="taskId" /> waiting to be assigned, for the task no longer waits
-    ///     there.
+    ///     Takes back what the change the open one goes back to tells, or still holds to tell, of the task with <paramref name="taskId" /> waiting to be assigned.
+    ///     An item in the Inbox that told of it then tells what asks most of what is kept behind it, and goes when there is nothing.
     /// </summary>
     Task TakeBackArrivalAsync(long taskId, CancellationToken cancellationToken);
 

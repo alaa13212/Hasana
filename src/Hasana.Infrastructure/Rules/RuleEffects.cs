@@ -50,17 +50,26 @@ internal sealed class RuleEffects(
         }
     }
 
-    /// <summary>Adds the comment, below a line that mentions those of its roles who are there; refuses when it has roles and none of them is.</summary>
+    /// <summary>Adds the comment, below a line that mentions those of its roles who are there; refuses when it has roles, none of them is there and its text mentions no person or team.</summary>
     private async Task CommentAsync(RuleEffect effect, long taskId, CancellationToken cancellationToken)
     {
-        long[] mentionedIds = await ReadActiveAsync(effect.Roles, await access.RequireReadAsync(taskId, cancellationToken), cancellationToken);
-        if (effect.Roles != RuleRoles.None && mentionedIds.Length == 0)
-            throw new RefusedException(Refusal.RuleNobodyToMention);
+        WrittenComment text = await comments.ReadAsync(new NewCommentForm { TaskId = taskId, Body = effect.Comment! }, cancellationToken);
+        await changes.ChangeTasksAsync(text.TasksToHold, async () =>
+        {
+            long[] mentionedIds = await ReadActiveAsync(effect.Roles, await access.RequireReadAsync(taskId, cancellationToken), cancellationToken);
+            WrittenComment written = text;
+            if (mentionedIds.Length > 0)
+            {
+                string mentions = string.Join(' ', mentionedIds.Select(personId => $"[]({new MentionLink(MentionKind.Person, personId).ToAddress()})"));
+                written = await comments.ReadAsync(new NewCommentForm { TaskId = taskId, Body = $"{mentions}\n\n{effect.Comment}" }, cancellationToken);
+            }
+            else if (effect.Roles != RuleRoles.None && !text.Mentions.Any(mention => mention.Kind is MentionKind.Person or MentionKind.Team))
+            {
+                throw new RefusedException(Refusal.RuleNobodyToMention);
+            }
 
-        string mentions = string.Join(' ', mentionedIds.Select(personId => $"[]({new MentionLink(MentionKind.Person, personId).ToAddress()})"));
-        string body = mentions.Length == 0 ? effect.Comment! : $"{mentions}\n\n{effect.Comment}";
-        WrittenComment written = await comments.ReadAsync(new NewCommentForm { TaskId = taskId, Body = body }, cancellationToken);
-        await changes.ChangeTasksAsync(written.TasksToHold, () => comments.AddAsync(written, cancellationToken), cancellationToken);
+            await comments.AddAsync(written, cancellationToken);
+        }, cancellationToken);
     }
 
     private Task FollowAsync(RuleEffect effect, long taskId, CancellationToken cancellationToken) =>

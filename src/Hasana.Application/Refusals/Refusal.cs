@@ -195,7 +195,7 @@ public enum Refusal
     /// <summary>No comment the caller may see has this id.</summary>
     UnknownComment,
 
-    /// <summary>Only a comment's author deletes it or restores it from the task; a workspace admin restores any comment from the deleted list.</summary>
+    /// <summary>Only a comment's author, or for a Rule's comment whoever works on the projects of the Rule's team, deletes it or restores it from the task; a workspace admin restores any comment from the deleted list.</summary>
     CommentChangeNotAllowed,
 
     /// <summary>The status is not one of the task statuses.</summary>
@@ -1382,7 +1382,7 @@ public enum Refusal
     /// <summary>A comment that a Rule adds is longer than one may be.</summary>
     RuleCommentTooLong,
 
-    /// <summary>The Rule's comment mentions people by what they are to the task, and the task has none of them.</summary>
+    /// <summary>The Rule's comment mentions people by what they are to the task, the task has none of them, and its text mentions nobody either.</summary>
     RuleNobodyToMention,
 
     /// <summary>None of those the Rule makes follow the task is there, active and following or free to be added.</summary>

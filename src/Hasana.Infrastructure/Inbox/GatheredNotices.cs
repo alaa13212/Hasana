@@ -11,9 +11,6 @@ namespace Hasana.Infrastructure.Inbox;
 
 internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, IEnumerable<INoticeChannel> channels) : IGatheredNotices
 {
-    /// <summary>The kinds that tell of a task waiting for somebody to be assigned.</summary>
-    private static readonly NoticeKind[] ARRIVALS = [NoticeKind.LandedInIntake, NoticeKind.FormTaskUnassigned];
-
     private readonly List<Told> _gathered = [];
 
     /// <summary>The tasks that left where the change <see cref="CauseId" /> names put them.</summary>
@@ -57,6 +54,7 @@ internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, IE
 
         List<ToldTogether> told = OnePerTask(_gathered);
         Dictionary<(long, long?), InboxItem> earlier = await ReadEarlierAsync(told, cancellationToken);
+        await PutForwardAsync(earlier.Values.Where(IsLeft).ToList(), cancellationToken);
         List<DeliveredNotice> delivered = [];
         List<InboxItem> behind = [];
         foreach (ToldTogether together in told)
@@ -67,7 +65,7 @@ internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, IE
                 continue;
             }
 
-            if (IsLeft(item) || together.Leading.WeightFor(together.Recipient.Id) < NoticeFacts.WeightOf(item.Kind, item.Queue))
+            if (IsLeft(item) || together.Leading.WeightFor(together.Recipient.Id) < WeightOf(item))
             {
                 if (!IsLeft(item))
                     behind.Add(InboxItem.CopyBehind(item));
@@ -85,6 +83,7 @@ internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, IE
         _gathered.Clear();
         _movedOn.Clear();
         db.InboxItems.AddRange(delivered.Select(notice => notice.Item).Where(item => item.Id == 0));
+        db.InboxItems.AddRange(delivered.SelectMany(notice => notice.Behind).Concat(behind).Where(item => NoticeFacts.ARRIVALS.Contains(item.InFront!.Kind)));
         foreach (INoticeChannel channel in channels)
         {
             await channel.KeepBehindAsync(behind, cancellationToken);
@@ -107,7 +106,30 @@ internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, IE
     }
 
     /// <summary>Whether <paramref name="item" /> tells of a task waiting where the open change took it away.</summary>
-    private bool IsLeft(InboxItem item) => ARRIVALS.Contains(item.Kind) && _movedOn.Contains(item.TaskId!.Value);
+    private bool IsLeft(InboxItem item) => NoticeFacts.ARRIVALS.Contains(item.Kind) && _movedOn.Contains(item.TaskId!.Value);
+
+    private static NoticeWeight WeightOf(InboxItem item) => NoticeFacts.WeightOf(item.Kind, item.Queue);
+
+    /// <summary>Makes each of <paramref name="left" /> tell what asks most of its recipient behind it, and drops the arrivals behind it; one with nothing else behind it stays as it is.</summary>
+    private async Task PutForwardAsync(IReadOnlyList<InboxItem> left, CancellationToken cancellationToken)
+    {
+        if (left.Count == 0)
+            return;
+
+        long[] leftIds = left.Select(item => item.Id).ToArray();
+        List<InboxItem> kept = await db.InboxItems.Include(item => item.ReviewRounds).Include(item => item.DecisionRounds).AsSplitQuery()
+            .Where(item => item.InFrontId != null && leftIds.Contains(item.InFrontId.Value)).OrderBy(item => item.Id).ToListAsync(cancellationToken);
+        ILookup<long, InboxItem> standing = kept.Where(item => !IsLeft(item)).ToLookup(item => item.InFrontId!.Value);
+        db.InboxItems.RemoveRange(kept.Where(IsLeft));
+        foreach (InboxItem item in left)
+        {
+            if (standing[item.Id].MinBy(WeightOf) is not { } weightiest)
+                continue;
+
+            item.ChangeTo(weightiest);
+            db.InboxItems.Remove(weightiest);
+        }
+    }
 
     /// <summary>
     ///     The newest item by recipient and task that already tells in the Inbox of the earlier change the open one goes back to, held until the open one ends: those of people whom

@@ -1192,7 +1192,7 @@
     <value>هذا التعليق لم يعد موجودًا. أعد تحميل الصفحة.</value>
   </data>
   <data name="RefusalCommentChangeNotAllowed" xml:space="preserve">
-    <value>لا يحذف التعليق إلا كاتبه، ولا يستعيده إلا كاتبه أو مدير مساحة العمل.</value>
+    <value>لا يحذف التعليق إلا كاتبه، أما تعليق القاعدة فيحذفه كل من يعمل على مشاريع فريقها. ويستطيع مدير مساحة العمل أيضًا استعادته.</value>
   </data>
   <data name="StatusUpdateCommentsHeading" xml:space="preserve">
     <value>التعليقات</value>
