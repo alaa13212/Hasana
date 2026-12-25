@@ -27,6 +27,9 @@ public sealed class ProviderRefreshTokenTests(PostgresContainer postgres)
         await server.SignInThroughProviderAsync(second, SARA);
 
         Assert.True(await HasRefreshTokensAsync(server, admin));
+        server.Clock.Advance(SessionRecheck.INTERVAL);
+        Assert.NotNull((await server.Api<ISignInService>(first).GetStateAsync(Ct)).Person);
+        Assert.NotNull((await server.Api<ISignInService>(second).GetStateAsync(Ct)).Person);
         server.Provider.Revoke(SARA.Subject);
         server.Clock.Advance(SessionRecheck.INTERVAL);
 
@@ -95,7 +98,7 @@ public sealed class ProviderRefreshTokenTests(PostgresContainer postgres)
     }
 
     [Fact]
-    public async Task Connecting_another_issuer_forgets_what_sign_ins_brought_and_the_same_one_keeps_it()
+    public async Task After_a_change_of_issuer_a_person_without_a_refresh_token_counts_until_they_sign_in_again()
     {
         await using HasanaSession server = await HasanaServer.StartAsync(postgres);
         CookieContainer admin = await ConnectedAsync(server);
@@ -105,7 +108,23 @@ public sealed class ProviderRefreshTokenTests(PostgresContainer postgres)
         Assert.False((await SignInProviderTests.ConnectAsync(server, admin)).Provider!.HasRefreshTokens);
         server.Provider.IsGoogle = true;
 
-        Assert.True((await ConnectGoogleAsync(server, admin)).Provider!.HasRefreshTokens);
+        Assert.False((await ConnectGoogleAsync(server, admin)).Provider!.HasRefreshTokens);
+        server.Provider.ShouldWithholdRefreshTokens = false;
+        await server.SignInThroughProviderAsync(new CookieContainer(), SARA);
+
+        Assert.True(await HasRefreshTokensAsync(server, admin));
+    }
+
+    [Fact]
+    public async Task A_refresh_token_of_another_issuer_says_nothing_of_the_new_one()
+    {
+        await using HasanaSession server = await HasanaServer.StartAsync(postgres);
+        CookieContainer admin = await ConnectedAsync(server);
+        await server.SignInThroughProviderAsync(new CookieContainer(), SARA);
+        server.Provider.IsGoogle = true;
+        server.Provider.HasRefreshTokens = false;
+
+        Assert.False((await ConnectGoogleAsync(server, admin)).Provider!.HasRefreshTokens);
     }
 
     [Fact]

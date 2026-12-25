@@ -289,8 +289,11 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
             return Refusal(HttpStatusCode.BadRequest, "invalid_grant");
 
         Interlocked.Increment(ref _refreshCount);
+        if (IsGoogle)
+            _refreshTokens[refreshToken] = subject;
+
         string? idToken = RefreshedAccount is { } account ? IdTokenOf(account, ChangeRefreshedIdToken) : null;
-        return Json(new { access_token = "fake-access-token", token_type = "Bearer", expires_in = 300, id_token = idToken, refresh_token = IssueRefreshToken(subject) });
+        return Json(new { access_token = "fake-access-token", token_type = "Bearer", expires_in = 300, id_token = idToken, refresh_token = IsGoogle ? null : IssueRefreshToken(subject) });
     }
 
     private string IssueRefreshToken(string subject)

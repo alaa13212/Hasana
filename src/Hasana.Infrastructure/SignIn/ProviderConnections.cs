@@ -48,7 +48,7 @@ internal sealed class ProviderConnections(
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(person => person.ProviderSubject, (string?)null)
                     .SetProperty(person => person.ProviderEmail, (string?)null)
-                    .SetProperty(person => person.DidProviderGiveRefreshToken, (bool?)null), cancellationToken);
+                    .SetProperty(person => person.DidProviderGiveRefreshToken, person => person.DidProviderGiveRefreshToken == true ? null : person.DidProviderGiveRefreshToken), cancellationToken);
         }
 
         provider.Issuer = configuration.Issuer;
