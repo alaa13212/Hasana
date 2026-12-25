@@ -1379,8 +1379,8 @@ public enum Refusal
     /// <summary>A list in an agent's call holds more entries than one call takes.</summary>
     AgentListTooLong,
 
-    /// <summary>The person's password was reset since the session started, so it ends at its next re-check.</summary>
-    SessionEndedByPasswordReset,
+    /// <summary>The person's password was reset, or their authenticator code added or removed, since the session started, so it ends at its next re-check.</summary>
+    SessionEndedBySecurityChange,
 
     /// <summary>The provider's groups are the Team source, so the person signs in through the provider and not with their password.</summary>
     ProviderSignInNeeded,

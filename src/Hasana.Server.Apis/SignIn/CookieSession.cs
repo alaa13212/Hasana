@@ -79,6 +79,18 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
     public async Task<SessionSignIn> GetSignInAsync() =>
         SignInOf((await Http.AuthenticateAsync()).Properties ?? throw new InvalidOperationException("The browser has no live session."));
 
+    public async Task ContinueAsync(int version)
+    {
+        AuthenticateResult current = await Http.AuthenticateAsync();
+        if (current is not { Principal: { } principal, Properties: { } properties })
+            throw new InvalidOperationException("The browser has no live session.");
+
+        properties.Items[VERSION_ITEM] = version.ToInvariantString();
+        SealAfresh(properties, clock.GetUtcNow());
+        SessionCookies.AllowWriting(Http);
+        await Http.SignInAsync(principal, properties);
+    }
+
     public async Task EndAsync()
     {
         await push.EndAsync(Http.RequestAborted);
@@ -114,9 +126,15 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
     /// <summary>Seals the session into a fresh cookie that ends <see cref="LIFETIME" /> after <paramref name="now" />.</summary>
     private static void SealAfresh(CookieValidatePrincipalContext context, DateTimeOffset now)
     {
-        context.Properties.IssuedUtc = now;
-        context.Properties.ExpiresUtc = now + LIFETIME;
+        SealAfresh(context.Properties, now);
         context.ShouldRenew = true;
+    }
+
+    /// <summary>Makes a cookie sealed with <paramref name="properties" /> one of <paramref name="now" /> that ends <see cref="LIFETIME" /> later.</summary>
+    private static void SealAfresh(AuthenticationProperties properties, DateTimeOffset now)
+    {
+        properties.IssuedUtc = now;
+        properties.ExpiresUtc = now + LIFETIME;
     }
 
     /// <summary>Seals the session into a fresh cookie that ends when the one it replaces would have.</summary>
@@ -168,7 +186,7 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
         return true;
     }
 
-    /// <summary>The sign-in sealed into the cookie; one with no readable record of its method counts as a password sign-in, and one with none of its version as from before any password reset.</summary>
+    /// <summary>The sign-in sealed into the cookie; one with no readable record of its method counts as a password sign-in, and one with none of its version as from before its person's version was ever raised.</summary>
     private static SessionSignIn SignInOf(AuthenticationProperties properties) => new(
         properties.Items.TryGetValue(SIGN_IN_METHOD_ITEM, out string? text) && Enum.TryParse(text, out SignInMethod method) ? method : SignInMethod.Password,
         properties.Items.TryGetValue(VERSION_ITEM, out string? number) && int.TryParse(number, CultureInfo.InvariantCulture, out int version) ? version : 0,

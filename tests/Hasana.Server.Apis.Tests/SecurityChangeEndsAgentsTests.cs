@@ -9,8 +9,8 @@ using static Hasana.Server.Apis.Tests.AgentClientCalls;
 
 namespace Hasana.Server.Apis.Tests;
 
-/// <summary>How a completed password reset ends the person's agents.</summary>
-public sealed class PasswordResetEndsAgentsTests(PostgresContainer postgres) : IAsyncLifetime
+/// <summary>How a completed password reset, and an authenticator code added or removed, end the person's agents.</summary>
+public sealed class SecurityChangeEndsAgentsTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private const string CODE_ADDED = "INSERT INTO agent_authorization_codes";
 
@@ -37,14 +37,26 @@ public sealed class PasswordResetEndsAgentsTests(PostgresContainer postgres) : I
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 
-    [Fact]
-    public async Task Agent_connections_and_codes_no_agent_has_used_end_at_once()
+    [Theory]
+    [InlineData(SecurityChange.PasswordReset)]
+    [InlineData(SecurityChange.CodeAdded)]
+    [InlineData(SecurityChange.CodeRemoved)]
+    public async Task Agent_connections_and_codes_no_agent_has_used_end_at_once(SecurityChange change)
     {
+        AccountBrowsers browsers = new(_workspace, _huda);
+        if (change == SecurityChange.CodeRemoved)
+            await browsers.AddCodeAndWaitAsync(_huda.Browser);
+
         Connected agent = await Server.Agents.ConnectAsync(_huda.Browser);
         Connected monas = await Server.Agents.ConnectAsync(_mona.Browser);
         (Attempt attempt, string code) = await ApproveAsync();
 
-        await _workspace.ResetPasswordAsync(_huda, new CookieContainer());
+        await (change switch
+        {
+            SecurityChange.PasswordReset => _workspace.ResetPasswordAsync(_huda, new CookieContainer()),
+            SecurityChange.CodeAdded => browsers.AddCodeAsync(_huda.Browser),
+            _ => browsers.RemoveCodeAsync(_huda.Browser),
+        });
 
         Assert.Equal(HttpStatusCode.Unauthorized, await Server.Agents.CallMcpAsync(agent.AccessToken));
         Assert.Equal(HttpStatusCode.BadRequest, (await Server.Agents.PostTokenAsync(RefreshForm(agent))).Status);
@@ -89,7 +101,7 @@ public sealed class PasswordResetEndsAgentsTests(PostgresContainer postgres) : I
         CookieContainer here = new();
         await _workspace.ResetPasswordAsync(_huda, here);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.SessionEndedByPasswordReset, ApproveAsync);
+        await TestWorkspace.AssertRefusedAsync(Refusal.SessionEndedBySecurityChange, ApproveAsync);
 
         Connected agent = await Server.Agents.ConnectAsync(here);
         Assert.Equal(HttpStatusCode.OK, (await Server.Agents.PostTokenAsync(RefreshForm(agent))).Status);
@@ -102,5 +114,13 @@ public sealed class PasswordResetEndsAgentsTests(PostgresContainer postgres) : I
         string code = await Server.Agents.ApproveAsync(_huda.Browser, attempt);
         Assert.NotEmpty(code);
         return (attempt, code);
+    }
+
+    /// <summary>What a person changed about how they sign in.</summary>
+    public enum SecurityChange
+    {
+        PasswordReset,
+        CodeAdded,
+        CodeRemoved,
     }
 }
