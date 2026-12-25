@@ -1,4 +1,7 @@
+using System.Net;
 using Hasana.Application.Activity;
+using Hasana.Application.Attachments;
+using Hasana.Application.Decisions;
 using Hasana.Application.Forms;
 using Hasana.Application.Intake;
 using Hasana.Application.Projects;
@@ -54,13 +57,11 @@ public sealed class TaskFormTests(PostgresContainer postgres) : IAsyncLifetime
         long form = await OfferAsync(content =>
         {
             content.SectionId = web;
-            FormQuestionForm linked = FormCast.Question(FormQuestionKind.ShortText, "Which channel?");
-            (linked.Fills, linked.CustomFieldId) = (FormAnswerPlace.CustomField, channel);
             FormQuestionForm urgent = FormCast.Choice((FormQuestionKind.SingleChoice, "How urgent?"), "Very");
             urgent.Options = [urgent.Options[0] with { TagId = rush }];
             FormQuestionForm files = FormCast.Question(FormQuestionKind.Files, "Any pictures?");
             files.Fills = FormAnswerPlace.Attachments;
-            content.Questions.AddRange([linked, urgent, files]);
+            content.Questions.AddRange([Linked(channel), urgent, files]);
         });
         await _huda.DescribeAsync(_task, "It is dark after six.\n\n```\ncode");
 
@@ -138,12 +139,57 @@ public sealed class TaskFormTests(PostgresContainer postgres) : IAsyncLifetime
         OpenFormView settled = await ReadAsync(form, (_cast.Mona, _task));
         TaskFormSubmission sent = await AnswerAsync((form, _cast.Mona, _task));
         sent.Answers.Answers.Add(new SubmittedAnswer { QuestionId = settled.Questions.Single().Id, Date = TODAY.AddDays(20) });
+        AnswersRefusedException refused = await Assert.ThrowsAsync<AnswersRefusedException>(() => Of(_cast.Mona).SendAsync(sent, Ct));
+        sent.Answers.Answers.Clear();
         await Of(_cast.Mona).SendAsync(sent, Ct);
 
+        Assert.Equal([Refusal.RequestedDateNotAllowed], refused.Answers.Select(answer => answer.Reason));
         Assert.Equal((TODAY.AddDays(-3), false), (own.RequestedDate, own.IsDateSettled));
         Assert.Equal((TODAY.AddDays(-3), true), (settled.Task!.Value.RequestedDate, settled.Task.Value.IsDateSettled));
         TaskDetail detail = await _cast.Mona.Tasks.GetTaskAsync(_task, Ct);
         Assert.Equal(("Huda Karim", TODAY.AddDays(-3), null), (detail.Requester!.Name, detail.RequestedDate, detail.Assignee));
+    }
+
+    [Fact]
+    public async Task A_date_typed_before_someone_else_became_the_Requester_is_refused_and_the_other_answers_can_still_be_sent()
+    {
+        long form = await OfferAsync(content => content.Questions.Add(FormCast.Question(FormQuestionKind.ShortText, "What size?")));
+        OpenFormView opened = await ReadAsync(form);
+        FormFilling earlier = new(opened, TODAY);
+        (earlier.Answers[0].Date, earlier.Answers[1].Line) = (TODAY.AddDays(9), "A3");
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        await db.Tasks.ExecuteUpdateAsync(task => task.SetProperty(item => item.RequesterId, _cast.Dina.Id), Ct);
+
+        AnswersRefusedException refused = await Assert.ThrowsAsync<AnswersRefusedException>(() => Of(_huda).SendAsync(SubmissionOf(earlier), Ct));
+        FormFilling latest = new(await ReadAsync(form), TODAY);
+        latest.KeepAnswersOf(earlier);
+        await Of(_huda).SendAsync(SubmissionOf(latest), Ct);
+
+        Assert.Equal([("When do you need it?", Refusal.RequestedDateNotAllowed)], refused.Answers.Select(answer => (answer.Question, answer.Reason)));
+        TaskDetail detail = await _huda.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Null(detail.RequestedDate);
+        Assert.EndsWith("A3", detail.Description);
+    }
+
+    [Fact]
+    public async Task A_date_left_as_the_task_had_it_does_not_undo_a_change_made_meanwhile()
+    {
+        long form = await OfferAsync(content => content.Questions[1].IsRequired = true);
+        await SetDateAsync(TODAY.AddDays(3));
+        FormFilling earlier = new(await ReadAsync(form), TODAY);
+        await SetDateAsync(null);
+        AnswersRefusedException cleared = await Assert.ThrowsAsync<AnswersRefusedException>(() => Of(_huda).SendAsync(SubmissionOf(earlier), Ct));
+        await SetDateAsync(TODAY.AddDays(5));
+        FormFilling latest = new(await ReadAsync(form), TODAY);
+        latest.KeepAnswersOf(earlier);
+
+        await Of(_huda).SendAsync(SubmissionOf(earlier), Ct);
+
+        Assert.Equal([Refusal.MissingAnswer], cleared.Answers.Select(answer => answer.Reason));
+        Assert.Equal(TODAY.AddDays(5), latest.Answers[0].Date);
+        Assert.Equal(TODAY.AddDays(5), (await _huda.Tasks.GetTaskAsync(_task, Ct)).RequestedDate);
+
+        Task SetDateAsync(DateOnly? date) => _huda.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = _task, Date = date }, Ct);
     }
 
     [Fact]
@@ -252,13 +298,155 @@ public sealed class TaskFormTests(PostgresContainer postgres) : IAsyncLifetime
         long form = await OfferAsync(projectId: hidden);
         Assert.False((await ReadAsync(form, (_cast.Sami, task))).Task!.Value.HasMoreReaders);
 
-        await using (HasanaDbContext db = _cast.Workspace.OpenDatabase())
-        {
-            db.Add(new ProjectMember { ProjectId = hidden, PersonId = _cast.Omar.Id });
-            await db.SaveChangesAsync(Ct);
-        }
+        await SaveAsync(new ProjectMember { ProjectId = hidden, PersonId = _cast.Omar.Id });
 
         Assert.True((await ReadAsync(form, (_cast.Sami, task))).Task!.Value.HasMoreReaders);
+    }
+
+    [Fact]
+    public async Task Someone_who_reads_a_private_task_only_for_a_subtask_they_follow_gains_its_other_subtasks()
+    {
+        (long form, long task) = await OfferPrivatelyAsync();
+        long followed = await _cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = task, Name = "Print it" }, Ct);
+        long other = await _cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = task, Name = "Name the price" }, Ct);
+        await SaveAsync(new TaskFollower { TaskId = followed, PersonId = _cast.Omar.Id });
+        await _cast.Omar.Tasks.GetTaskAsync(task, Ct);
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _cast.Omar.Tasks.GetTaskAsync(other, Ct));
+
+        TaskFormSubmission sent = await AnswerAsync((form, _cast.Mona, task));
+        await TestWorkspace.AssertRefusedAsync(Refusal.MoreReadersNotConfirmed, () => Of(_cast.Mona).SendAsync(sent, Ct));
+        sent.HasConfirmedReaders = true;
+        await Of(_cast.Mona).SendAsync(sent, Ct);
+
+        Assert.Equal("Name the price", (await _cast.Omar.Tasks.GetTaskAsync(other, Ct)).Name);
+    }
+
+    [Theory]
+    [InlineData("nothing", true)]
+    [InlineData("guest of its team", true)]
+    [InlineData("member of the team assigned", true)]
+    [InlineData("deactivated", false)]
+    [InlineData("admin", false)]
+    [InlineData("assignee", false)]
+    [InlineData("requester", false)]
+    [InlineData("follower", false)]
+    [InlineData("follower of its parent", false)]
+    [InlineData("project member", false)]
+    [InlineData("member through another home", false)]
+    [InlineData("lead above its team", false)]
+    [InlineData("dispatcher of the team assigned", false)]
+    [InlineData("reviewer", false)]
+    [InlineData("decider", false)]
+    public async Task Only_someone_who_cannot_read_a_private_task_already_counts_as_gaining_it(string standing, bool isGaining)
+    {
+        (long form, long parent) = await OfferPrivatelyAsync();
+        long task = await _cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parent, Name = "Print it" }, Ct);
+        long secret = (await _cast.Mona.Tasks.GetTaskAsync(parent, Ct)).ProjectId;
+        long omar = _cast.Omar.Id;
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        IQueryable<TaskItem> asked = db.Tasks.Where(item => item.Id == task);
+        await (standing switch
+        {
+            "nothing" => Task.CompletedTask,
+            "guest of its team" => SeatAsync(_cast.ArtId, TeamRole.Guest),
+            "member of the team assigned" => AssignStoreAsync(TeamRole.Member),
+            "deactivated" => db.People.Where(person => person.Id == omar).ExecuteUpdateAsync(person => person.SetProperty(item => item.DeactivatedAt, DateTimeOffset.UnixEpoch), Ct),
+            "admin" => db.People.Where(person => person.Id == omar).ExecuteUpdateAsync(person => person.SetProperty(item => item.IsWorkspaceAdmin, true), Ct),
+            "assignee" => asked.ExecuteUpdateAsync(item => item.SetProperty(row => row.AssigneeId, omar), Ct),
+            "requester" => asked.ExecuteUpdateAsync(item => item.SetProperty(row => row.RequesterId, omar), Ct),
+            "follower" => SaveAsync(new TaskFollower { TaskId = task, PersonId = omar }),
+            "follower of its parent" => SaveAsync(new TaskFollower { TaskId = parent, PersonId = omar }),
+            "project member" => SaveAsync(new ProjectMember { ProjectId = secret, PersonId = omar }),
+            "member through another home" => ListElsewhereAsync(),
+            "lead above its team" => SeatAsync(_cast.StudioId, TeamRole.Lead),
+            "dispatcher of the team assigned" => AssignStoreAsync(TeamRole.Dispatcher),
+            "reviewer" => AskAsync(() => _cast.Mona.RequestApprovalAsync(task, _cast.Omar)),
+            "decider" => AskAsync(() => _cast.Mona.DecisionRequests.AskAsync(new DecisionRequestForm { TaskId = task, Question = "Which size?", DeciderId = omar }, Ct)),
+            _ => throw new ArgumentOutOfRangeException(nameof(standing), standing, null),
+        });
+
+        Assert.Equal(isGaining, (await ReadAsync(form, (_cast.Mona, task))).Task!.Value.HasMoreReaders);
+
+        Task SeatAsync(long teamId, TeamRole role) => SaveAsync(new TeamMembership { TeamId = teamId, PersonId = omar, Role = role });
+
+        async Task AssignStoreAsync(TeamRole role)
+        {
+            await db.TeamMemberships.Where(seat => seat.PersonId == _huda.Id).ExecuteDeleteAsync(Ct);
+            await SeatAsync(_storeId, role);
+            await asked.ExecuteUpdateAsync(item => item.SetProperty(row => row.AssigneeTeamId, _storeId), Ct);
+        }
+
+        async Task ListElsewhereAsync()
+        {
+            long elsewhere = await _cast.Mona.CreateProjectAsync("Secret sale", (_cast.ArtId, ItemVisibility.Private));
+            await SaveAsync(new ProjectMember { ProjectId = elsewhere, PersonId = omar });
+            await SaveAsync(new TaskHome { TaskId = task, ProjectId = elsewhere, Position = 1 });
+        }
+
+        async Task AskAsync(Func<Task> ask)
+        {
+            await SeatAsync(_cast.ArtId, TeamRole.Member);
+            await ask();
+            await db.TaskFollowers.Where(follower => follower.PersonId == omar).ExecuteDeleteAsync(Ct);
+            await db.TeamMemberships.Where(seat => seat.PersonId == omar).ExecuteDeleteAsync(Ct);
+        }
+    }
+
+    [Fact]
+    public async Task A_Private_project_lists_the_task_with_its_linked_answers_in_the_description_too()
+    {
+        long hidden = await _cast.Mona.CreateProjectAsync("Art requests", (_cast.ArtId, ItemVisibility.Private));
+        long channel = await _cast.Mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = hidden, Name = "Channel" }, Ct);
+        long form = await OfferAsync(content => content.Questions.Add(Linked(channel)), hidden);
+
+        await SendAsync(form, filling => filling.Answers[1].Line = "Print");
+
+        TaskDetail seen = await _huda.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal("**Which channel?**\n\nPrint", seen.Description);
+        Assert.Empty(seen.Fields);
+        Assert.Equal("Print", (await _cast.Mona.Tasks.GetTaskAsync(_task, Ct)).Fields.Single(field => field.FieldId == channel).Text);
+    }
+
+    [Fact]
+    public async Task An_answer_to_a_field_off_the_projects_list_goes_in_the_description_alone()
+    {
+        long channel = await AddFieldAsync("Channel");
+        long form = await OfferAsync(content => content.Questions.Add(Linked(channel)));
+        await _cast.Mona.Fields.SetFieldListingAsync(new FieldListingForm { FieldId = channel }, Ct);
+
+        await SendAsync(form, filling => filling.Answers[1].Line = "Print");
+
+        TaskDetail detail = await _huda.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal("**Which channel?**\n\nPrint", detail.Description);
+        Assert.DoesNotContain(detail.Fields, field => field.Text == "Print");
+    }
+
+    [Fact]
+    public async Task A_file_uploaded_for_the_form_ends_on_the_task()
+    {
+        long form = await OfferAsync(content => content.Questions.Add(FormCast.Question(FormQuestionKind.Files, "Any pictures?")));
+        AttachmentCalls files = new(_cast.Workspace, _huda);
+        long file = await files.UploadAsync(new AttachmentPlace { FormId = form }, "hero.png");
+
+        await SendAsync(form, filling => filling.Answers[1].Files = [new AnswerFile("hero.png", file)]);
+
+        Assert.Equal([(file, "hero.png", "Huda Karim")], (await _cast.Mona.Tasks.GetTaskAsync(_task, Ct)).Attachments!.Select(item => (item.Id, item.Name, item.AddedBy!.Name)));
+        Assert.Equal(HttpStatusCode.OK, await new AttachmentCalls(_cast.Workspace, _cast.Mona).DownloadStatusAsync(file));
+        Assert.Contains(await HistoryAsync(_huda), entry => entry is { Kind: ActivityKind.AttachmentAdded, To: "hero.png" });
+    }
+
+    [Fact]
+    public async Task A_closed_task_takes_no_answers()
+    {
+        long form = await OfferAsync();
+        TaskFormSubmission sent = await FillInAsync(form);
+        await _huda.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.ClosedTaskNotSentToTeam, () => Of(_huda).SendAsync(sent, Ct));
+
+        TaskDetail detail = await _huda.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal((null, 1), (detail.AssigneeTeam, detail.Homes.Count));
+        Assert.DoesNotContain(ActivityKind.FormFilledIn, (await HistoryAsync(_huda)).Select(entry => entry.Kind));
     }
 
     [Fact]
@@ -311,7 +499,7 @@ public sealed class TaskFormTests(PostgresContainer postgres) : IAsyncLifetime
         await TestWorkspace.AssertRefusedAsync(Refusal.MissingAnswer, () => Of(_huda).SendAsync(empty, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.AssignmentNotAllowed, () => Of(_cast.Omar).SendAsync(full, Ct));
         await _huda.DescribeAsync(_task, new string('a', TaskItem.MAX_DESCRIPTION_LENGTH));
-        await TestWorkspace.AssertRefusedAsync(Refusal.AnswersTooLong, () => Of(_huda).SendAsync(full, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.NoRoomForAnswers, () => Of(_huda).SendAsync(full, Ct));
         await _huda.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = _task, IsMilestone = true }, Ct);
         await TestWorkspace.AssertRefusedAsync(Refusal.MilestoneNotForIntake, () => Of(_huda).SendAsync(full, Ct));
         await _huda.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = _task }, Ct);
@@ -341,6 +529,33 @@ public sealed class TaskFormTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal(Refusal.FormNotOffered, await sending);
         Assert.Null((await _huda.Tasks.GetTaskAsync(_task, Ct)).AssigneeTeam);
+    }
+
+    /// <summary>What Huda sends of <paramref name="filling" /> on the task.</summary>
+    private TaskFormSubmission SubmissionOf(FormFilling filling) => new() { TaskId = _task, Answers = filling.ToSubmission() };
+
+    /// <summary>A question whose answer fills the Custom field.</summary>
+    private static FormQuestionForm Linked(long fieldId)
+    {
+        FormQuestionForm question = FormCast.Question(FormQuestionKind.ShortText, "Which channel?");
+        (question.Fills, question.CustomFieldId) = (FormAnswerPlace.CustomField, fieldId);
+        return question;
+    }
+
+    private async Task SaveAsync(object row)
+    {
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        db.Add(row);
+        await db.SaveChangesAsync(Ct);
+    }
+
+    /// <summary>A Form offered in a Private project of Art that has Omar as a member, and a task of another Private project of Art.</summary>
+    private async Task<(long Form, long Task)> OfferPrivatelyAsync()
+    {
+        long secret = await _cast.Mona.CreateProjectAsync("Secret launch", (_cast.ArtId, ItemVisibility.Private));
+        long hidden = await _cast.Mona.CreateProjectAsync("Art requests", (_cast.ArtId, ItemVisibility.Private));
+        await SaveAsync(new ProjectMember { ProjectId = hidden, PersonId = _cast.Omar.Id });
+        return (await OfferAsync(projectId: hidden), await _cast.Mona.QuickAddAsync(secret, "Name it"));
     }
 
     private Task<IReadOnlyList<ActivityView>> HistoryAsync(TestWorkspace.Member reader) => _cast.Workspace.Server.Api<ITaskActivityService>(reader.Browser).GetActivityAsync(_task, Ct);

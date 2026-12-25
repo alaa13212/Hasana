@@ -80,9 +80,7 @@ internal sealed class FormTasks(
 
         List<CustomField> fields = await db.CustomFields.AsNoTracking().WithOptions<CustomField, CustomFieldOption>().Where(field => outcome.Fields.Keys.Contains(field.Id)).ToListAsync(cancellationToken);
         await fieldAnswers.SetAsync(task, fields.ToDictionary(field => field, field => outcome.Fields[field.Id]), cancellationToken);
-        foreach (long tagId in outcome.TagIds.Order())
-            await tagging.PutOnAsync(tagId, [task.Id], cancellationToken);
-
+        await tagging.PutOnAsync(outcome.TagIds, [task.Id], cancellationToken);
         IReadOnlyList<Attachment> files = await AttachAsync(filled, cancellationToken);
         foreach (Attachment file in files)
             activity.Record(task, new ActivityChange(ActivityKind.AttachmentAdded, To: file.Name));
@@ -95,7 +93,8 @@ internal sealed class FormTasks(
     {
         string previous = task.Description;
         string answers = outcome.ToDescription(Read);
-        if (answers.Length == 0 || !task.Describe(TextLimit.OF_FORM_ANSWERS.Store(previous.WithBelow(answers, Read), markdownText, cancellationToken), new SaveTurn()))
+        TextLimit limit = previous.Length == 0 ? TextLimit.OF_FORM_ANSWERS : TextLimit.OF_FORM_ANSWERS_BELOW;
+        if (answers.Length == 0 || !task.Describe(limit.Store(previous.WithBelow(answers, Read), markdownText, cancellationToken), new SaveTurn()))
             return;
 
         await descriptions.RecordAsync(new DescriptionEdit(task, previous, task.Description), cancellationToken);

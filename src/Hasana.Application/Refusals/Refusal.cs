@@ -1486,4 +1486,7 @@ public enum Refusal
 
     /// <summary>A Milestone waits in no Intake, so no Form is filled in on it.</summary>
     MilestoneNotForIntake,
+
+    /// <summary>The answers to a Form do not fit in the task's description below what it says already.</summary>
+    NoRoomForAnswers,
 }

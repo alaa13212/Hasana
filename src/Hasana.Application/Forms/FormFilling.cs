@@ -49,15 +49,23 @@ public sealed class FormFilling : ICompositeForm
     }
 
     /// <summary>
-    ///     Takes the answers sent, less those to questions the others hide or the task settles; every one that is missing or wrong, in the order the questions are asked, one to a question.
+    ///     Takes the answers sent, less those to questions the others hide; every one that is missing or wrong, or that the task settles, in the order the questions are asked, one to a question.
     /// </summary>
     public IReadOnlyList<AnswerRefusal> Receive(IReadOnlyCollection<SubmittedAnswer> submitted)
     {
         List<AnswerRefusal> refused = submitted.Select(answer => answer.QuestionId).Except(Answers.Select(answer => answer.Question.Id))
             .Select(id => new AnswerRefusal(id, string.Empty, Refusal.UnreadableAnswer)).ToList();
-        foreach (QuestionAnswer answer in Answers.Where(answer => answer is { IsShown: true, IsSettled: false }))
+        foreach (QuestionAnswer answer in Answers.Where(answer => answer.IsShown))
         {
             List<SubmittedAnswer> given = submitted.Where(item => item.QuestionId == answer.Question.Id).ToList();
+            if (answer.IsSettled)
+            {
+                if (given.Count > 0)
+                    refused.Add(new AnswerRefusal(answer.Question.Id, answer.Question.Label, Refusal.RequestedDateNotAllowed));
+
+                continue;
+            }
+
             bool isReadable = given.Count == 0 || (given.Count == 1 && answer.Take(given[0]));
             Refusal? reason = isReadable ? RefusalRules.Check(answer).Select(rule => (Refusal?)rule.Refusal).FirstOrDefault() : Refusal.UnreadableAnswer;
             if (reason is { } found)
@@ -74,12 +82,12 @@ public sealed class FormFilling : ICompositeForm
             throw new AnswersRefusedException(refused);
     }
 
-    /// <summary>The answers given to the questions that show, to be sent.</summary>
+    /// <summary>The answers given to the questions that show, less the date the task has already, to be sent.</summary>
     public FormSubmission ToSubmission() => new()
     {
         Key = _key,
         Version = _version,
-        Answers = Answers.Where(answer => answer.IsGiven).Select(answer => answer.ToSubmitted()).ToList(),
+        Answers = Answers.Where(answer => answer.IsGiven && (answer.TaskDate is null || !answer.IsTaskDate)).Select(answer => answer.ToSubmitted()).ToList(),
     };
 
     /// <summary>The answer that fills <paramref name="place" />; null when no question that shows does.</summary>

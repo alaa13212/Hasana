@@ -164,6 +164,21 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         }
     }
 
+    /// <summary>Reads a Form being filled in again, keeping the reason that is refused for, if any, and takes it over when it was changed meanwhile; whether it was.</summary>
+    protected async Task<bool> TakeLatestAsync<TForm>(LatestForm<TForm> form)
+    {
+        bool isChanged = false;
+        await ActAsync(async () =>
+        {
+            TForm latest = await form.ReadAsync();
+            isChanged = form.IsChanged(latest);
+            if (isChanged)
+                form.Take(latest);
+        }, shouldReload: false);
+        StateHasChanged();
+        return isChanged;
+    }
+
     /// <summary>Waits until the reads under way have ended.</summary>
     protected async Task WhenReadAsync()
     {

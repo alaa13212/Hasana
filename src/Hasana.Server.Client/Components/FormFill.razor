@@ -16,7 +16,7 @@
 
 @if (_isChanged)
 {
-    <div id="@CHANGED_ID" class="alert alert-soft" tabindex="-1" role="status">@Localizer["FormChangedNotice"]</div>
+    <div id="@CHANGED_ID" class="alert alert-soft" tabindex="-1" role="status">@Localizer[Form.Task is null ? "FormChangedNotice" : "AssignmentFormChanged"]</div>
 }
 
 @Notice

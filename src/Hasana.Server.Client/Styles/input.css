@@ -5098,7 +5098,11 @@
         max-inline-size: 44rem;
     }
 
-    /* A dialog that holds a whole page of questions takes the whole of a small window. */
+    /* A dialog that holds a whole page of questions gives them the room of that page, and takes the whole of a small window. */
+    .modal-box.dialog-box.fills-phone {
+        max-inline-size: 51rem;
+    }
+
     @media (width < 40rem) {
         .modal-box.dialog-box.fills-phone {
             inline-size: 100%;
@@ -5128,6 +5132,10 @@
         display: flex;
         flex-direction: column;
         gap: 0.5rem;
+    }
+
+    [role=alert] + .form-choices {
+        margin-block-start: 0.75rem;
     }
 
     .form-choices > .btn {

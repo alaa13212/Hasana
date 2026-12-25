@@ -87,7 +87,7 @@ internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITask
         await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
             await RequireOfferedAsync(task.Id, form.TagId, cancellationToken);
-            await tagging.PutOnAsync(form.TagId, [task.Id], cancellationToken);
+            await tagging.PutOnAsync([form.TagId], [task.Id], cancellationToken);
         }, cancellationToken);
 
     public async Task AddNewTagAsync(NewTaskTagForm form, CancellationToken cancellationToken)
@@ -99,7 +99,7 @@ internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITask
                                 ?? throw new RefusedException(Refusal.ProjectChangeNotAllowed);
             Tag tag = await ListAsync(home.ProjectId, form.Name.Trim(), cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
-            await tagging.PutOnAsync(tag.Id, [task.Id], cancellationToken);
+            await tagging.PutOnAsync([tag.Id], [task.Id], cancellationToken);
         }, cancellationToken);
     }
 

@@ -87,5 +87,5 @@ internal sealed class TaskFormService(
     }
 
     private async Task<FilledTask> ReadFilledAsync(TaskItem task, Form form, CancellationToken cancellationToken) =>
-        FilledTask.From(task, (actor.RequirePersonId(), await readers.WouldGainReadersAsync(task.Id, form.Project, cancellationToken)));
+        FilledTask.From(task, new FilledTaskReadout(actor.RequirePersonId(), await readers.WouldGainReadersAsync(task.Id, form.Project, cancellationToken)));
 }

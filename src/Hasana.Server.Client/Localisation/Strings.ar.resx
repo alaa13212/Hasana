@@ -11395,7 +11395,7 @@
     <value>تحتفظ المهمة باسمها، وتوضع إجاباتك أسفل وصفها.</value>
   </data>
   <data name="AssignmentFormMoreReaders" xml:space="preserve">
-    <value>إرسال هذا النموذج يتيح لأشخاص أكثر قراءة المهمة، لأنه يضعها أيضًا في مشروع النموذج.</value>
+    <value>إرسال هذا النموذج يتيح لأشخاص أكثر قراءة المهمة أو مهامها الفرعية، لأنه يضعها أيضًا في مشروع النموذج.</value>
   </data>
   <data name="SendWithoutForm" xml:space="preserve">
     <value>إرسال دون نموذج</value>
@@ -11422,9 +11422,18 @@
     <value>لم يعد الفريق يعرض هذا النموذج. اختر غيره أو أرسل دون نموذج.</value>
   </data>
   <data name="RefusalMoreReadersNotConfirmed" xml:space="preserve">
-    <value>إرسال هذا النموذج يتيح لأشخاص أكثر قراءة المهمة. أرسل من جديد لتأكيد ذلك.</value>
+    <value>إرسال هذا النموذج يتيح لأشخاص أكثر قراءة المهمة أو مهامها الفرعية. أرسل من جديد لتأكيد ذلك.</value>
   </data>
   <data name="RefusalMilestoneNotForIntake" xml:space="preserve">
     <value>لا يذهب المعلم إلى طلبات أي فريق، فلا يُعبّأ له نموذج.</value>
+  </data>
+  <data name="RefusalNoRoomForAnswers" xml:space="preserve">
+    <value>لا يتسع وصف المهمة لهذه الإجابات. اختصرها أو اختصر الوصف.</value>
+  </data>
+  <data name="AssignmentFormUnread" xml:space="preserve">
+    <value>تعذّر فتح النموذج. اختره لتحاول مجددًا، أو أرسل دون نموذج.</value>
+  </data>
+  <data name="AssignmentFormChanged" xml:space="preserve">
+    <value>تغيّر النموذج أو المهمة أثناء تعبئتك له. إجاباتك محفوظة. راجعها ثم أرسل من جديد.</value>
   </data>
 </root>

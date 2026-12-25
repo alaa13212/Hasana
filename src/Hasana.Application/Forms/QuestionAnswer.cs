@@ -22,6 +22,9 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
     /// <summary>The Requested date of the task the Form is filled in on, which may be past; null for none and for any other question.</summary>
     public DateOnly? TaskDate { get; init; }
 
+    /// <summary>Whether the answer is the date the task has, or none for a task without one, rather than one the sender gave.</summary>
+    public bool IsTaskDate => Date == TaskDate;
+
     /// <summary>Whether the task answers the question for good, which is then shown and not asked.</summary>
     public bool IsSettled { get; init; }
 
@@ -143,13 +146,13 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
         return true;
     }
 
-    /// <summary>Takes over the answer <paramref name="earlier" /> to the same question as it was, less options it no longer has.</summary>
+    /// <summary>Takes over the answer <paramref name="earlier" /> to the same question as it was, less options it no longer has and a date that was the task's.</summary>
     public void Keep(QuestionAnswer earlier)
     {
         if (IsSettled)
             return;
 
-        (Line, Text, Number, Date, Files, Picked) = (earlier.Line, earlier.Text, earlier.Number, earlier.Date, earlier.Files, earlier.Picked.Where(IsOffered).ToList());
+        (Line, Text, Number, Date, Files, Picked) = (earlier.Line, earlier.Text, earlier.Number, earlier.IsTaskDate ? TaskDate : earlier.Date, earlier.Files, earlier.Picked.Where(IsOffered).ToList());
     }
 
     /// <summary>The answer, to be sent.</summary>

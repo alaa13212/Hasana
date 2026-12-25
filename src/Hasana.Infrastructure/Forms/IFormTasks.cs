@@ -14,7 +14,7 @@ internal interface IFormTasks
 
     /// <summary>
     ///     Puts the answers of <paramref name="filled" /> on its task, which the open change holds with the project of the Form, and lists it there, all recorded in its history. The
-    ///     name stays. Refuses with <see cref="Refusal.AnswersTooLong" /> answers too long for the description with what it says already.
+    ///     name stays. Refuses with <see cref="Refusal.AnswersTooLong" /> answers longer than a description, and with <see cref="Refusal.NoRoomForAnswers" /> those too long below what it says already.
     /// </summary>
     Task FillInAsync(TaskFilling filled, CancellationToken cancellationToken);
 }

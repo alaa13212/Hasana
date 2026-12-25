@@ -20,8 +20,8 @@ public interface ITaskFormService
 
     /// <summary>
     ///     Puts the answers on the task, lists it in the Form's project and assigns it to the Intake of the Form's team, all or nothing. Refuses as <see cref="GetFormAsync" />,
-    ///     <see cref="IFormService.SendAsync" /> and assigning do, with <see cref="Refusal.MoreReadersNotConfirmed" /> until the sender confirms that more people can read the
-    ///     task, and with <see cref="Refusal.MilestoneNotForIntake" /> a Milestone.
+    ///     <see cref="IFormService.SendAsync" /> and assigning do, with <see cref="Refusal.RequestedDateNotAllowed" /> a date that a Requester other than the sender
+    ///     settles, with <see cref="Refusal.MoreReadersNotConfirmed" /> until the sender confirms that more people can read the task or its subtasks, and with <see cref="Refusal.MilestoneNotForIntake" /> a Milestone.
     /// </summary>
     Task<SentForm> SendAsync(TaskFormSubmission submission, CancellationToken cancellationToken);
 }

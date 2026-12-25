@@ -13,16 +13,16 @@
 @inject ILogger<AssignmentForms> Logger
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_asked is not null)
+@if (_shown is { } offering)
 {
-    <Modal Id="@ID" Title="@Title" BoxClass="is-wide fills-phone" OnClosed="Forget">
-        @if (_sent is { } sent)
+    <Modal @key="offering" Id="@ID" Title="@TitleOf(offering)" BoxClass="is-wide fills-phone" OnClosed="() => Leave(offering)">
+        @if (offering.Sent is { } sent)
         {
             <FormSentNote AfterSending="@sent.AfterSending">
                 <button id="assignment-form-done" type="button" class="btn btn-primary" commandfor="@ID" command="close">@Localizer["Close"]</button>
             </FormSentNote>
         }
-        else if (_form is { } form && _filling is { } filling)
+        else if (offering.Form is { } form && offering.Filling is { } filling)
         {
             <div id="@FORM_ID" class="assignment-form" tabindex="-1">
                 @if (form.Task is { HasMoreReaders: true })
@@ -30,16 +30,16 @@
                     <p id="more-readers" class="alert alert-warning alert-soft text-sm" role="note">@Localizer["AssignmentFormMoreReaders"]</p>
                 }
                 <p class="text-muted text-sm">@Localizer["AssignmentFormHint"]</p>
-                <FormFill Form="form" Answers="filling" Model="filling" Send="SendAsync" TakeChanges="TakeChangesAsync" OnAccepted="FinishAsync">
+                <FormFill Form="form" Answers="filling" Model="filling" Send="answers => SendAsync(offering, answers)" TakeChanges="() => TakeChangesAsync(offering)" OnAccepted="() => FinishAsync(offering)">
                     <Notice><RefusalAlert Refusal="Refusal"/></Notice>
                     <BesideSubmit>
-                        @if (_offered.Count > 1)
+                        @if (offering.Offered.Count > 1)
                         {
-                            <ActionButton Id="other-forms" Class="btn-ghost" Text="@Localizer["OtherForms"]" OnClick="ChooseAgain"/>
+                            <ActionButton Id="other-forms" Class="btn-ghost" Text="@Localizer["OtherForms"]" OnClick="() => ChooseAgain(offering)"/>
                         }
                         else
                         {
-                            @WithoutForm
+                            @WithoutForm(offering)
                         }
                         @Cancel
                     </BesideSubmit>
@@ -48,11 +48,15 @@
         }
         else
         {
-            <RefusalAlert Refusal="Refusal"/>
+            <RefusalAlert Refusal="offering.Refusal"/>
+            @if (offering.IsUnread)
+            {
+                <p id="assignment-form-unread" class="alert alert-error" role="alert">@Localizer["AssignmentFormUnread"]</p>
+            }
             <div id="assignment-form-choices" class="form-choices">
-                @foreach (OfferedForm offered in _offered)
+                @foreach (OfferedForm offered in offering.Offered)
                 {
-                    <ActionButton @key="offered.Id" Id="@ChoiceIdOf(offered)" Text="@offered.Name" OnClick="() => PickAsync(offered)">
+                    <ActionButton @key="offered.Id" Id="@ChoiceIdOf(offered)" Text="@offered.Name" OnClick="() => PickAsync(offering, offered)">
                         <Icon Name="IconName.File" Class="size-4"/>
                         <UserText Text="@offered.Name"/>
                     </ActionButton>
@@ -60,7 +64,7 @@
             </div>
             <div class="dialog-actions">
                 @Cancel
-                @WithoutForm
+                @WithoutForm(offering)
             </div>
         }
     </Modal>
@@ -70,23 +74,19 @@
     /// <summary>The element id of the dialog.</summary>
     public const string ID = "assignment-form";
 
-    /// <summary>How long an assignment waits for the team's Offered forms before it is made without one.</summary>
+    /// <summary>How long an assignment waits for the team's Offered forms before it is made without one, and a Form for its questions.</summary>
     public static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(5);
 
     private const string FORM_ID = "assignment-form-fill";
 
-    private AssignTaskForm? _asked;
-    private IReadOnlyList<OfferedForm> _offered = [];
-    private OfferedForm? _picked;
-    private OpenFormView? _form;
-    private FormFilling? _filling;
-    private SentForm? _sent;
+    private readonly Queue<Offering> _waiting = new();
+    private Offering? _shown;
     private bool _shouldOpen;
     private string? _toFocus;
 
     /// <summary>Makes an assignment without a Form.</summary>
     [Parameter, EditorRequired]
-    public EventCallback<AssignTaskForm> OnAssign { get; set; }
+    public EventCallback<TaskAssignment> OnAssign { get; set; }
 
     /// <summary>Runs once a Form was sent, which assigned its team.</summary>
     [Parameter, EditorRequired]
@@ -96,27 +96,30 @@
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
-    private string Title => _form?.Name.Isolated() ?? Localizer["AssignmentFormChoice", _offered[0].TeamName.Isolated()];
-
     private DateOnly Today => Calendar?.Today ?? DateOnly.FromDateTime(Clock.GetLocalNow().DateTime);
 
     private RenderFragment Cancel => @<button id="assignment-form-cancel" type="button" class="btn btn-ghost" commandfor="@ID" command="close">@Localizer["Cancel"]</button>;
 
-    private RenderFragment WithoutForm => @<ActionButton Id="send-without-form" Class="btn-ghost" Text="@Localizer["SendWithoutForm"]" OnClick="AssignWithoutFormAsync"/>;
+    private RenderFragment<Offering> WithoutForm => offering => @<ActionButton Id="send-without-form" Class="btn-ghost" Text="@Localizer["SendWithoutForm"]" OnClick="() => AssignWithoutFormAsync(offering)"/>;
 
-    /// <summary>Assigns as <paramref name="asked" /> says, first opening the Forms the team it goes to offers, if any, for the person to fill one in, go on without one, or cancel.</summary>
-    public async Task AssignAsync(AssignTaskForm asked)
+    /// <summary>
+    ///     Makes the assignment <paramref name="asked" />, first opening the Forms the team it goes to offers, if any, for the person to fill one in, go on without one, or cancel; after
+    ///     the dialog of an earlier assignment, if that is open.
+    /// </summary>
+    public async Task AssignAsync(TaskAssignment asked)
     {
-        Forget();
-        if (!await ReadOfferedAsync(asked))
+        Offering offering = new(asked);
+        if (!await ReadOfferedAsync(offering))
         {
             await OnAssign.InvokeAsync(asked);
             return;
         }
 
-        _asked = asked;
-        _shouldOpen = true;
-        StateHasChanged();
+        if (offering.Offered.Count == 1)
+            await OpenAsync(offering, offering.Offered[0]);
+
+        _waiting.Enqueue(offering);
+        ShowNext();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -136,16 +139,17 @@
 
     private static string ChoiceIdOf(OfferedForm offered) => $"assignment-form-{offered.Id}";
 
-    /// <summary>Reads the Forms offered for the assignment, and the only one whole; false when there is none or reading them failed or took too long.</summary>
-    private async Task<bool> ReadOfferedAsync(AssignTaskForm asked)
+    private string TitleOf(Offering offering) => offering.Form?.Name.Isolated() ?? Localizer["AssignmentFormChoice", offering.Offered[0].TeamName.Isolated()];
+
+    /// <summary>Reads the Forms offered for the assignment; false when there is none or reading them failed or took too long.</summary>
+    private async Task<bool> ReadOfferedAsync(Offering offering)
     {
+        AssignTaskForm asked = offering.Asked.Form;
         using CancellationTokenSource limit = new(READ_LIMIT, Clock);
         try
         {
             AssignmentFormsQuery query = new() { TaskId = asked.TaskId, PersonId = asked.PersonId, TeamId = asked.TeamId };
-            _offered = await TaskForms.GetAssignmentFormsAsync(query, limit.Token).WaitAsync(limit.Token);
-            if (_offered.Count == 1)
-                Fill(_offered[0], await ReadFormAsync(asked.TaskId, _offered[0].LinkKey, limit.Token).WaitAsync(limit.Token));
+            offering.Offered = await TaskForms.GetAssignmentFormsAsync(query, limit.Token).WaitAsync(limit.Token);
         }
         catch (Exception exception)
         {
@@ -153,99 +157,173 @@
             return false;
         }
 
-        return _offered.Count > 0;
+        return offering.Offered.Count > 0;
     }
 
-    private Task<OpenFormView> ReadFormAsync(long taskId, Guid key, CancellationToken cancellationToken) =>
-        TaskForms.GetFormAsync(new TaskFormQuery { TaskId = taskId, Key = key }, cancellationToken);
-
-    private Task<OpenFormView> ReadPickedAsync() => ReadFormAsync(_asked!.TaskId, _picked!.LinkKey, CancellationToken.None);
-
-    private void Fill(OfferedForm picked, OpenFormView form) => (_picked, _form, _filling) = (picked, form, new FormFilling(form, Today));
-
-    private Task PickAsync(OfferedForm offered) => ActAsync(async () =>
+    /// <summary>Reads the Form <paramref name="picked" /> to be filled in, or keeps why it cannot be.</summary>
+    private async Task OpenAsync(Offering offering, OfferedForm picked)
     {
-        OpenFormView form = await ReadFormAsync(_asked!.TaskId, offered.LinkKey, CancellationToken.None);
-        Fill(offered, form);
-        _toFocus = FORM_ID;
-    }, shouldReload: false);
+        (offering.Refusal, offering.IsUnread) = (null, false);
+        try
+        {
+            offering.Fill(await ReadFormAsync(offering, picked), Today);
+            offering.Picked = picked;
+        }
+        catch (RefusedException refused)
+        {
+            offering.Refusal = refused.Reason;
+        }
+        catch (Exception exception)
+        {
+            LogUnread(exception, offering);
+            offering.IsUnread = true;
+        }
+    }
 
-    private void ChooseAgain()
+    private async Task<OpenFormView> ReadFormAsync(Offering offering, OfferedForm picked)
+    {
+        using CancellationTokenSource limit = new(READ_LIMIT, Clock);
+        return await TaskForms.GetFormAsync(new TaskFormQuery { TaskId = offering.Asked.Form.TaskId, Key = picked.LinkKey }, limit.Token).WaitAsync(limit.Token);
+    }
+
+    private void LogUnread(Exception exception, Offering offering) =>
+        Logger.LogWarning(exception, "Assignment: reading a form to fill in on TaskId={TaskId} failed or timed out.", offering.Asked.Form.TaskId);
+
+    private async Task PickAsync(Offering offering, OfferedForm offered)
+    {
+        await OpenAsync(offering, offered);
+        if (_shown == offering && offering.Form is not null)
+            _toFocus = FORM_ID;
+    }
+
+    private void ChooseAgain(Offering offering)
     {
         ForgetRefusal();
-        _toFocus = ChoiceIdOf(_picked!);
-        (_picked, _form, _filling) = (null, null, null);
+        _toFocus = ChoiceIdOf(offering.Picked!);
+        offering.Empty();
     }
 
     /// <summary>Sends the answers; when more people than the person was told of would then read the task, says so for them to send again.</summary>
-    private async Task SendAsync(FormFilling filling)
+    private async Task SendAsync(Offering offering, FormFilling filling)
     {
+        AssignTaskForm asked = offering.Asked.Form;
+        FilledTask task = offering.Form!.Task!.Value;
         TaskFormSubmission submission = new()
         {
-            TaskId = _asked!.TaskId,
+            TaskId = asked.TaskId,
             Answers = filling.ToSubmission(),
-            PersonId = _asked.PersonId,
-            HasConfirmedReaders = _form!.Task is { HasMoreReaders: true },
+            PersonId = asked.PersonId,
+            HasConfirmedReaders = task.HasMoreReaders,
         };
         try
         {
-            _sent = await TaskForms.SendAsync(submission, CancellationToken.None);
+            offering.Sent = await TaskForms.SendAsync(submission, CancellationToken.None);
         }
         catch (RefusedException refused) when (refused.Reason == Application.Refusals.Refusal.MoreReadersNotConfirmed)
         {
-            if ((await ReadPickedAsync()).Task is { } task)
-                _form = _form.On(task);
-
+            offering.Form = offering.Form.On(task with { HasMoreReaders = true });
             StateHasChanged();
             throw;
         }
     }
 
     /// <summary>Shows what the Form says after sending, or closes the dialog when it says nothing.</summary>
-    private async Task FinishAsync()
+    private async Task FinishAsync(Offering offering)
     {
-        if (_sent is { AfterSending.Length: > 0 })
+        if (offering.Sent is not { AfterSending.Length: > 0 })
+            await CloseAsync(offering);
+        else if (_shown == offering)
             _toFocus = FormSentNote.ID;
-        else
-            await CloseAsync();
 
         await OnSent.InvokeAsync();
     }
 
-    private async Task AssignWithoutFormAsync()
+    private async Task AssignWithoutFormAsync(Offering offering)
     {
-        AssignTaskForm asked = _asked!;
-        await CloseAsync();
-        await OnAssign.InvokeAsync(asked);
+        await CloseAsync(offering);
+        await OnAssign.InvokeAsync(offering.Asked);
     }
 
-    private async Task CloseAsync()
+    private async Task CloseAsync(Offering offering)
     {
+        if (_shown != offering)
+            return;
+
         await Elements.CloseDialogAsync(ID);
-        Forget();
+        Leave(offering);
     }
 
-    private void Forget()
+    /// <summary>Takes <paramref name="offering" /> out of the dialog, if it is there, and opens the next one waiting.</summary>
+    private void Leave(Offering offering)
     {
+        if (_shown != offering)
+            return;
+
         ForgetRefusal();
-        (_asked, _offered, _picked, _form, _filling, _sent) = (null, [], null, null, null, null);
+        _shown = null;
+        ShowNext();
     }
 
-    /// <summary>Reads the Form again and moves the answers to its questions of now; whether it was changed meanwhile.</summary>
-    private async Task<bool> TakeChangesAsync()
+    private void ShowNext()
     {
-        int version = _form!.Version;
-        await ActAsync(async () =>
+        if (_shown is null && _waiting.TryDequeue(out Offering? next))
         {
-            OpenFormView latest = await ReadPickedAsync();
-            if (latest.Version == version)
-                return;
+            _shown = next;
+            _shouldOpen = true;
+        }
 
-            FormFilling earlier = _filling!;
-            Fill(_picked!, latest);
-            _filling!.KeepAnswersOf(earlier);
-        }, shouldReload: false);
         StateHasChanged();
-        return _form.Version != version;
+    }
+
+    /// <summary>Reads the Form and the task again and moves the answers to them as they are now; whether either was changed meanwhile.</summary>
+    private async Task<bool> TakeChangesAsync(Offering offering)
+    {
+        OpenFormView form = offering.Form!;
+        try
+        {
+            return await TakeLatestAsync(new LatestForm<OpenFormView>(() => ReadFormAsync(offering, offering.Picked!), latest => latest.Version != form.Version || latest.Task != form.Task, latest =>
+            {
+                FormFilling earlier = offering.Filling!;
+                offering.Fill(latest, Today).KeepAnswersOf(earlier);
+            }));
+        }
+        catch (Exception exception)
+        {
+            LogUnread(exception, offering);
+            return false;
+        }
+    }
+
+    /// <summary>One assignment, with the Forms offered for it and the one being filled in.</summary>
+    private sealed class Offering(TaskAssignment asked)
+    {
+        public TaskAssignment Asked { get; } = asked;
+
+        public IReadOnlyList<OfferedForm> Offered { get; set; } = [];
+
+        public OfferedForm? Picked { get; set; }
+
+        public OpenFormView? Form { get; set; }
+
+        public FormFilling? Filling { get; private set; }
+
+        public SentForm? Sent { get; set; }
+
+        /// <summary>What opening a Form was refused for.</summary>
+        public Refusal? Refusal { get; set; }
+
+        /// <summary>Whether a Form failed to open or took too long.</summary>
+        public bool IsUnread { get; set; }
+
+        /// <summary>Starts filling in <paramref name="form" />.</summary>
+        public FormFilling Fill(OpenFormView form, DateOnly today)
+        {
+            Form = form;
+            Filling = new FormFilling(form, today);
+            return Filling;
+        }
+
+        /// <summary>Goes back to where no Form is picked.</summary>
+        public void Empty() => (Picked, Form, Filling) = (null, null, null);
     }
 }
