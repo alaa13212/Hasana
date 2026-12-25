@@ -624,6 +624,9 @@ internal static class DefaultServerAnswers
         server.Answer<IWizardRoundService, IReadOnlyList<WizardRoundSummary>>(service => service.GetRoundsAsync(0, default), []);
         server.Answer<IWizardRoundService>(service => service.AnswerAsync(default!, default));
         server.Answer<IWizardRoundService, long>(service => service.FinishAsync(0, default), 2L);
+        server.Answer<IWizardRoundService>(service => service.ChangeAskedAsync(default!, default));
+        server.Answer<IWizardRoundService>(service => service.CloseAsync(0, default));
+        server.Answer<IWizardRoundService>(service => service.ReopenAsync(0, default));
         server.Refuse<IAttachmentTextService>(service => service.GetTextAsync(0, default), Refusal.UnknownAttachment);
         server.Answer<IAttachmentService, IReadOnlyDictionary<long, ScanState>>(service => service.GetBlockedAsync(default!, default), new Dictionary<long, ScanState>());
 

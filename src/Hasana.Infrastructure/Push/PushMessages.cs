@@ -26,7 +26,7 @@ internal sealed class PushMessages(HasanaDbContext db, IChangeActor actor, IVisi
     public async Task<PushMessage?> TryComposeAsync(IReadOnlyList<long> itemIds, CancellationToken cancellationToken)
     {
         List<InboxItem> unseen = await db.InboxItems.AsNoTracking().Include(item => item.Recipient).Include(item => item.Comment).Include(item => item.StatusUpdateComment)
-            .Include(item => item.Verdict).Include(item => item.DecisionRounds).ThenInclude(link => link.DecisionRound)
+            .Include(item => item.Verdict).Include(item => item.DecisionRounds).ThenInclude(link => link.DecisionRound).Include(item => item.WizardRound)
             .Where(item => (itemIds.Contains(item.Id) || itemIds.Contains(item.InFrontId!.Value)) && item.Recipient.DeactivatedAt == null
                            && db.InboxItems.Any(shown => shown.Id == (item.InFrontId ?? item.Id) && shown.SeenAt == null && shown.ArchivedAt == null && shown.SnoozedUntil == null))
             .ToListAsync(cancellationToken);
@@ -65,13 +65,18 @@ internal sealed class PushMessages(HasanaDbContext db, IChangeActor actor, IVisi
             .Where(view => !view.Standing.IsSettled).ToDictionary(view => view.Id);
     }
 
-    /// <summary>The start of the comment, the verdict's note or the question behind <paramref name="item" />; empty for none.</summary>
+    /// <summary>The start of the comment, the verdict's note, the question or the Wizard round's title behind <paramref name="item" />; empty for none.</summary>
     private async Task<string> ExcerptOfAsync(InboxItem item, CancellationToken cancellationToken)
     {
         if ((item.Comment?.Body ?? item.StatusUpdateComment?.Body) is { } body)
             return (await richText.ExcerptAsync([body], EXCERPT_LENGTH, cancellationToken))[0];
 
-        string? question = NoticeFacts.Of(item.Kind).Subject == InboxSubject.Decision ? item.DecisionRounds.FirstOrDefault()?.DecisionRound.Question : null;
+        string? question = NoticeFacts.Of(item.Kind).Subject switch
+        {
+            InboxSubject.Decision => item.DecisionRounds.FirstOrDefault()?.DecisionRound.Question,
+            InboxSubject.WizardRound => item.WizardRound?.Title,
+            _ => null,
+        };
         return (item.Verdict?.Comment ?? question ?? string.Empty).Trim().CutTo(EXCERPT_LENGTH);
     }
 }

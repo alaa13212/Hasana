@@ -14,19 +14,17 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Visibility;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Mentions;
 
-internal sealed class MentionService(HasanaDbContext db, IVisibility visibility) : IMentionService
+internal sealed class MentionService(HasanaDbContext db, IVisibility visibility, ITaskReaders readers) : IMentionService
 {
     private const char NUMBER_SIGN = '#';
 
     /// <summary>How many of the caller's last mentioned items are looked through for some they may still read.</summary>
     private const int RECENT_COUNT = 4 * MentionSuggestForm.MAX_COUNT;
-
-    /// <summary>What everybody in the workspace may read, whatever their teams.</summary>
-    private static readonly ReadScope ANYBODY = new(ReadScope.NOBODY_ID, new ReadReach(false, false, [], []));
 
     public async Task<IReadOnlyList<MentionSuggestion>> SuggestAsync(MentionSuggestForm form, CancellationToken cancellationToken)
     {
@@ -124,25 +122,13 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility)
             : (await db.TeamMemberships.Where(membership => personIds.Contains(membership.PersonId)).OrderBy(membership => membership.Team.Name)
                 .Select(membership => new { membership.PersonId, membership.Team.Name }).ToListAsync(cancellationToken)).ToLookup(membership => membership.PersonId, membership => membership.Name);
         Dictionary<long, string?> projects = (await db.ReadTaskPagesAsync(writing.Scope, found.Select(item => item.Link).IdsOf(MentionKind.Task), cancellationToken)).ToDictionary(page => page.Id, page => page.PageProjectName);
-        IReadOnlySet<long> letIn = writing.Task is { } task ? await FindLetInAsync(personIds, task.Id, cancellationToken) : new HashSet<long>();
+        IReadOnlySet<long> letIn = writing.Task is { } task ? await readers.FindOutsidersAsync(personIds, task.Id, cancellationToken) : new HashSet<long>();
         return found.Select(item => item.Kind switch
         {
             MentionKind.Person => MentionSuggestion.OfPerson(new MentionablePerson(item.Id, item.Name, teams[item.Id].ToList(), letIn.Contains(item.Id))),
             MentionKind.Task => MentionSuggestion.OfTask(new MentionableTask(item.Id, item.Name, projects.GetValueOrDefault(item.Id), item.IsClosed)),
             _ => MentionSuggestion.Of(item.Link, item.Name),
         }).ToList();
-    }
-
-    /// <summary>Those of <paramref name="personIds" /> who cannot read the task with <paramref name="taskId" /> yet.</summary>
-    private async Task<IReadOnlySet<long>> FindLetInAsync(long[] personIds, long taskId, CancellationToken cancellationToken)
-    {
-        IQueryable<TaskItem> task = db.Tasks.Where(item => item.Id == taskId);
-        if (personIds.Length == 0 || await task.AnyAsync(ANYBODY.Tasks, cancellationToken))
-            return new HashSet<long>();
-
-        IReadOnlyList<ReadScope> scopes = await visibility.GetScopesOfAsync(personIds, cancellationToken);
-        List<long> readers = await scopes.Select(scope => task.Where(scope.Tasks).Select(_ => scope.PersonId)).Aggregate(Queryable.Concat).ToListAsync(cancellationToken);
-        return personIds.Except(readers).ToHashSet();
     }
 
     /// <summary>What the writer may read and the task they write on; null for a text on no task.</summary>

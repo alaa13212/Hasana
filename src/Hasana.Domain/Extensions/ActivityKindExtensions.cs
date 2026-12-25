@@ -87,6 +87,8 @@ public static class ActivityKindExtensions
         ActivityKind.DueDateShiftedByLink => ActivityTarget.ReasonTask,
         ActivityKind.MilestoneMarked or ActivityKind.MilestoneUnmarked or ActivityKind.MilestoneDateChanged => ActivityTarget.Task,
         ActivityKind.CreatedThroughForm => ActivityTarget.Form,
+        ActivityKind.WizardRoundAsked or ActivityKind.WizardRoundAskWithdrawn => ActivityTarget.Person,
+        ActivityKind.WizardRoundAdded or ActivityKind.WizardRoundClosed or ActivityKind.WizardRoundReopened or ActivityKind.WizardRoundFinished => ActivityTarget.Task,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, $"ActivityKind {kind} has no declared target.")
     };
 }

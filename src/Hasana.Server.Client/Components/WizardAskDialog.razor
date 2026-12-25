@@ -1,0 +1,42 @@
+@using Hasana.Application.People
+@using Hasana.Application.Teams
+@using Hasana.Application.WizardRounds
+@inject IWizardRoundService Rounds
+@inject ITeamService Teams
+@inject IStringLocalizer<Strings> Localizer
+
+<FormDialog Id="@($"wizard-ask-{Round.AttachmentId}")" Title="@Localizer["WizardAskPeople"]" SubmitText="@Localizer["Save"]" ButtonIcon="IconName.Invite" Model="_chosen" OnOpening="StartAsync" Send="SendAsync"
+            OnAccepted="OnAccepted">
+    <PeopleField Id="@($"wizard-asked-{Round.AttachmentId}")" Label="@Localizer["WizardAsked"]" People="_people" Value="_chosen.PersonIds" ValueChanged="ids => _chosen.PersonIds = ids.ToList()"/>
+    <p class="text-muted text-sm">@Localizer["WizardAskHint"]</p>
+</FormDialog>
+
+@code {
+    private WizardAskForm _chosen = new();
+    private long[] _askedIds = [];
+    private IReadOnlyList<PersonSummary> _people = [];
+
+    /// <summary>The round people are asked to answer.</summary>
+    [Parameter, EditorRequired]
+    public WizardRoundSummary Round { get; set; } = null!;
+
+    /// <summary>Runs once who is asked was changed.</summary>
+    [Parameter]
+    public EventCallback OnAccepted { get; set; }
+
+    /// <summary>Starts from who is asked now, with everyone who can be.</summary>
+    private async Task StartAsync()
+    {
+        _askedIds = Round.People.Where(person => person.IsAsked).Select(person => person.Person.Id).ToArray();
+        _chosen = new WizardAskForm { AttachmentId = Round.AttachmentId, PersonIds = [.. _askedIds] };
+        _people = await Teams.GetPeopleAsync(CancellationToken.None);
+    }
+
+    /// <summary>Sends only what was changed, so that whoever another member named meanwhile stays.</summary>
+    private Task SendAsync(WizardAskForm chosen) => Rounds.ChangeAskedAsync(new WizardAskForm
+    {
+        AttachmentId = chosen.AttachmentId,
+        PersonIds = chosen.PersonIds.Except(_askedIds).ToList(),
+        RemovedPersonIds = _askedIds.Except(chosen.PersonIds).ToList(),
+    }, CancellationToken.None);
+}

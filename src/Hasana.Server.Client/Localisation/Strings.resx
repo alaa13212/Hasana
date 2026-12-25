@@ -10221,4 +10221,67 @@
   <data name="SwitchToProviderGroupsPasswords" xml:space="preserve">
     <value>Switching also signs out everyone who signed in with a password, including you if you did, and ends their agents, within 30 minutes; from then on they sign in through the provider.</value>
   </data>
+  <data name="RefusalWizardRoundClosed" xml:space="preserve">
+    <value>These questions are closed, so they take no answers.</value>
+  </data>
+  <data name="RefusalTooManyPeopleAsked" xml:space="preserve">
+    <value>Choose at most 200 people at a time.</value>
+  </data>
+  <data name="ActivityWizardRoundAdded" xml:space="preserve">
+    <value>added the questions “{0}”</value>
+  </data>
+  <data name="ActivityWizardRoundAsked" xml:space="preserve">
+    <value>asked {0} to answer “{1}”</value>
+  </data>
+  <data name="ActivityWizardRoundAskWithdrawn" xml:space="preserve">
+    <value>no longer asks {0} to answer “{1}”</value>
+  </data>
+  <data name="ActivityWizardRoundClosed" xml:space="preserve">
+    <value>closed the questions “{0}”</value>
+  </data>
+  <data name="ActivityWizardRoundReopened" xml:space="preserve">
+    <value>reopened the questions “{0}”</value>
+  </data>
+  <data name="ActivityWizardRoundFinished" xml:space="preserve">
+    <value>finished answering “{0}”</value>
+  </data>
+  <data name="WizardAskPeople" xml:space="preserve">
+    <value>Ask people</value>
+  </data>
+  <data name="WizardAsked" xml:space="preserve">
+    <value>Asked to answer</value>
+  </data>
+  <data name="WizardAskHint" xml:space="preserve">
+    <value>Each person asked gets this task in their My Tasks until they finish. Someone who cannot see the task becomes a follower of it.</value>
+  </data>
+  <data name="WizardClosed" xml:space="preserve">
+    <value>Closed</value>
+  </data>
+  <data name="WizardClose" xml:space="preserve">
+    <value>Close questions</value>
+  </data>
+  <data name="WizardReopen" xml:space="preserve">
+    <value>Reopen questions</value>
+  </data>
+  <data name="WizardClosedHint" xml:space="preserve">
+    <value>These questions are closed, so answers can no longer be given or changed.</value>
+  </data>
+  <data name="OwedKindWizardRoundZero" xml:space="preserve">
+    <value>No questions to answer</value>
+  </data>
+  <data name="OwedKindWizardRoundOne" xml:space="preserve">
+    <value>Questions to answer</value>
+  </data>
+  <data name="OwedKindWizardRoundTwo" xml:space="preserve">
+    <value>{0} sets of questions to answer</value>
+  </data>
+  <data name="OwedKindWizardRoundFew" xml:space="preserve">
+    <value>{0} sets of questions to answer</value>
+  </data>
+  <data name="OwedKindWizardRoundMany" xml:space="preserve">
+    <value>{0} sets of questions to answer</value>
+  </data>
+  <data name="OwedKindWizardRoundOther" xml:space="preserve">
+    <value>{0} sets of questions to answer</value>
+  </data>
 </root>

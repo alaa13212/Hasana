@@ -6,19 +6,24 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Application.WizardRounds;
+using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.People;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Domain.WizardRounds;
+using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Tasks;
+using Hasana.Infrastructure.Visibility;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.WizardRounds;
 
-internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IVisibility visibility, IWizardFiles files, IAttachmentStorage storage, IJobQueue jobs, ICurrentSession session, TimeProvider clock) : IWizardRoundService
+internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IVisibility visibility, ITaskReaders readers, IWizardFiles files, IWizardAsks wizardAsks, IWizardProgressReader progress, IActivityLog activity, INoticeProducer notices, IAttachmentStorage storage, IJobQueue jobs, ICurrentSession session, TimeProvider clock) : IWizardRoundService
 {
     private const string EXTENSION_PATTERN = "%.json";
 
@@ -27,7 +32,7 @@ internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges change
 
     public async Task<IReadOnlyList<WizardRoundSummary>> GetRoundsAsync(long taskId, CancellationToken cancellationToken)
     {
-        await tasks.RequireReadAsync(taskId, cancellationToken);
+        TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         List<Attachment> candidates = await db.ReadableAttachments(scope).AsNoTracking().OnTasksThemselves()
             .Where(file => file.TaskId == taskId && file.StorageKey != null && file.Scan == ScanState.Ready && file.Size <= WizardRound.MAX_BYTES && file.Answers == null
@@ -39,31 +44,26 @@ internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges change
         if (roundIds.Length == 0)
             return [];
 
-        long me = session.RequirePersonId();
-        List<WizardAnswersFile> finished = await FinishedFiles(roundIds).ToListAsync(cancellationToken);
-        ILookup<long, WizardProgress> people = (await db.WizardAnswerSets.AsNoTracking().Include(set => set.Person)
-                .Where(set => roundIds.Contains(set.RoundId) && (set.Answers.Any() || set.FinishedRevision != null))
-                .OrderBy(set => set.Id).ToListAsync(cancellationToken))
-            .ToLookup(set => set.RoundId, ProgressOf);
-        return candidates.Zip(rounds).Where(pair => pair.Second is not null)
-            .Select(pair => WizardRoundSummary.Of(pair.First, pair.Second!).BegunBy(people[pair.First.Id])).ToList();
-
-        WizardProgress ProgressOf(WizardAnswerSet set)
-        {
-            WizardAnswersFile? file = finished.SingleOrDefault(item => item.RoundId == set.RoundId && item.Attachment.AddedById == set.PersonId);
-            return set.PersonId == me ? WizardProgress.OfMine(set, file) : WizardProgress.Of(set, file);
-        }
+        bool canChange = await tasks.CanChangeAsync(task, cancellationToken);
+        HashSet<long> closedIds = await db.TaskWizardRounds.Where(round => roundIds.Contains(round.AttachmentId) && round.ClosedAt != null).Select(round => round.AttachmentId).ToHashSetAsync(cancellationToken);
+        ILookup<long, WizardProgress> people = await progress.ReadAsync(taskId, roundIds, cancellationToken);
+        return candidates.Zip(rounds).Where(pair => pair.Second is not null).Select(pair => WizardRoundSummary.Of(pair.First, pair.Second!)
+            .With(new WizardRoundReadout(task.IsClosed || closedIds.Contains(pair.First.Id), canChange && !task.IsClosed, people[pair.First.Id].ToList()))).ToList();
     }
 
     public async Task<WizardFileView> GetFileAsync(long attachmentId, CancellationToken cancellationToken)
     {
         Attachment attachment = await FindFileAsync(attachmentId, cancellationToken);
         WizardFileView view = WizardFileView.Of(attachment, (await files.ReadAsync(attachment, cancellationToken)).File);
-        if (view.Round is null || await FindMineAsync(attachmentId, cancellationToken) is not { } mine)
+        if (view.Round is null)
+            return view;
+
+        view = view.Closed(await db.Tasks.AnyAsync(task => task.Id == attachment.TaskId && task.ClosedAt != null, cancellationToken) || await IsClosedByHandAsync(attachmentId, cancellationToken));
+        if (await FindMineAsync(attachmentId, cancellationToken) is not { } mine)
             return view;
 
         long me = session.RequirePersonId();
-        WizardAnswersFile? finished = await FinishedFiles([attachmentId]).SingleOrDefaultAsync(file => file.Attachment.AddedById == me, cancellationToken);
+        WizardAnswersFile? finished = await db.FinishedWizardFiles([attachmentId]).SingleOrDefaultAsync(file => file.Attachment.AddedById == me, cancellationToken);
         return view.AnsweredSoFar(mine.ToReplies(), WizardProgress.OfMine(mine, finished));
     }
 
@@ -76,9 +76,10 @@ internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges change
         if (!round.Takes(reply) || reply.Typed?.Contains('\0') == true || reply.Note.Contains('\0'))
             throw new RefusedException(Refusal.InvalidWizardAnswer);
 
-        await changes.ChangeTaskAsReaderAsync(attachment.TaskId!.Value, async _ =>
+        await changes.ChangeTaskAsReaderAsync(attachment.TaskId!.Value, async task =>
         {
             await FindFileAsync(attachment.Id, cancellationToken);
+            await RequireOpenAsync(task, attachment.Id, cancellationToken);
             WizardAnswerSet set = await FindMyTrackedSetAsync(attachment.Id, cancellationToken) ?? AddSet(attachment);
             set.Take(reply, round);
         }, cancellationToken);
@@ -106,6 +107,7 @@ internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges change
         await changes.ChangeTaskAsReaderAsync(attachment.TaskId!.Value, async task =>
         {
             await FindFileAsync(attachmentId, cancellationToken);
+            await RequireOpenAsync(task, attachmentId, cancellationToken);
             WizardAnswerSet set = await FindMyTrackedSetAsync(attachmentId, cancellationToken) ?? AddSet(attachment);
             kept = await mine.SingleOrDefaultAsync(cancellationToken);
             bool isSameSet = set.Id == read.Id;
@@ -132,14 +134,134 @@ internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges change
                 Answers = record,
             };
             db.Attachments.Add(kept);
+            await RecordFinishedAsync(task, await RequireKeptAsync(attachment, stored.File.Round!, cancellationToken), cancellationToken);
         }, cancellationToken);
 
         return kept!.Id;
     }
 
-    /// <summary>The files, not taken off, of those who finished a round among <paramref name="roundIds" />.</summary>
-    private IQueryable<WizardAnswersFile> FinishedFiles(long[] roundIds) => db.WizardAnswersFiles.AsNoTracking().Include(file => file.Attachment)
-        .Where(file => file.RoundId != null && roundIds.Contains(file.RoundId.Value) && file.Attachment.DeletedAt == null);
+    public async Task ChangeAskedAsync(WizardAskForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        long[] namedIds = form.PersonIds.Distinct().ToArray();
+        await ChangeRoundAsync(form.AttachmentId, async (task, round) =>
+        {
+            await RequireOpenAsync(task, round.AttachmentId, cancellationToken);
+            List<WizardAsk> standing = await db.WizardAsks.Where(ask => ask.RoundId == round.AttachmentId).ToListAsync(cancellationToken);
+            foreach (WizardAsk ask in standing.Where(ask => form.RemovedPersonIds.Contains(ask.PersonId) && !namedIds.Contains(ask.PersonId)))
+            {
+                db.WizardAsks.Remove(ask);
+                activity.Record(task, new ActivityChange(ActivityKind.WizardRoundAskWithdrawn, From: round.Title, TargetId: ask.PersonId));
+            }
+
+            await RequireActiveAsync(namedIds, cancellationToken);
+            await AskAsync(new Naming(task, round, namedIds), standing, cancellationToken);
+        }, cancellationToken);
+    }
+
+    public Task CloseAsync(long attachmentId, CancellationToken cancellationToken) => ChangeRoundAsync(attachmentId, (task, round) =>
+    {
+        if (round.ClosedAt is null)
+        {
+            round.ClosedAt = clock.GetUtcNow();
+            activity.Record(task, new ActivityChange(ActivityKind.WizardRoundClosed, To: round.Title));
+        }
+
+        return Task.CompletedTask;
+    }, cancellationToken);
+
+    public Task ReopenAsync(long attachmentId, CancellationToken cancellationToken) => ChangeRoundAsync(attachmentId, async (task, round) =>
+    {
+        if (round.ClosedAt is null)
+            return;
+
+        round.ClosedAt = null;
+        activity.Record(task, new ActivityChange(ActivityKind.WizardRoundReopened, To: round.Title));
+        await wizardAsks.AskAgainAsync(attachmentId, cancellationToken);
+    }, cancellationToken);
+
+    /// <summary>Changes a round on an open task the caller may change.</summary>
+    private async Task ChangeRoundAsync(long attachmentId, Func<TaskItem, TaskWizardRound, Task> decide, CancellationToken cancellationToken)
+    {
+        (Attachment attachment, StoredWizardFile stored) = await RequireRoundAsync(attachmentId, cancellationToken);
+        await changes.ChangeTaskAsync(attachment.TaskId!.Value, async task =>
+        {
+            await FindFileAsync(attachmentId, cancellationToken);
+            if (task.IsClosed)
+                throw new RefusedException(Refusal.WizardRoundClosed);
+
+            await decide(task, await RequireKeptAsync(attachment, stored.File.Round!, cancellationToken));
+        }, cancellationToken);
+    }
+
+    /// <summary>Asks the people <paramref name="naming" /> names who are not among <paramref name="standing" />, or who are but may no longer read the task, and lets each read it.</summary>
+    private async Task AskAsync(Naming naming, List<WizardAsk> standing, CancellationToken cancellationToken)
+    {
+        (TaskItem task, TaskWizardRound round, long[] personIds) = naming;
+        IReadOnlySet<long> outsiders = await readers.FindOutsidersAsync(personIds, task.Id, cancellationToken);
+        long[] askedIds = personIds.Where(personId => outsiders.Contains(personId) || standing.All(ask => ask.PersonId != personId)).ToArray();
+        DateTimeOffset now = clock.GetUtcNow();
+        foreach (long personId in askedIds)
+        {
+            WizardAsk? ask = standing.SingleOrDefault(ask => ask.PersonId == personId);
+            if (ask is null)
+                db.WizardAsks.Add(ask = new WizardAsk { RoundId = round.AttachmentId, PersonId = personId, TaskId = task.Id });
+
+            ask.AskedById = session.RequirePersonId();
+            ask.AskedAt = now;
+            if (outsiders.Contains(personId))
+                db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = personId });
+
+            activity.Record(task, new ActivityChange(ActivityKind.WizardRoundAsked, To: round.Title, TargetId: personId));
+        }
+
+        List<long> finishedIds = await db.FinishedWizardFiles([round.AttachmentId]).Select(file => file.Attachment.AddedById).ToListAsync(cancellationToken);
+        await notices.ProduceWizardRoundAskedAsync(new WizardRoundNotice(task.Id, round.AttachmentId, askedIds.Except(finishedIds).ToArray()), cancellationToken);
+    }
+
+    /// <summary>Refuses unless each of <paramref name="personIds" /> is the id of an active person, who stays active until the open change ends.</summary>
+    private async Task RequireActiveAsync(long[] personIds, CancellationToken cancellationToken)
+    {
+        foreach (long personId in personIds.Order())
+            await db.HoldPersonSharedAsync(personId, cancellationToken);
+
+        List<Person> people = await db.People.AsNoTracking().Where(person => personIds.Contains(person.Id)).ToListAsync(cancellationToken);
+        if (people.Count < personIds.Length)
+            throw new RefusedException(Refusal.UnknownPerson);
+
+        if (people.Any(person => person.DeactivatedAt is not null))
+            throw new RefusedException(Refusal.PersonDeactivated);
+    }
+
+    /// <summary>Records that the caller finished <paramref name="round" /> and tells whoever asked them, or added the round when nobody did.</summary>
+    private async Task RecordFinishedAsync(TaskItem task, TaskWizardRound round, CancellationToken cancellationToken)
+    {
+        long me = session.RequirePersonId();
+        activity.Record(task, new ActivityChange(ActivityKind.WizardRoundFinished, To: round.Title));
+        long askerId = await db.WizardAsks.Where(ask => ask.RoundId == round.AttachmentId && ask.PersonId == me).Select(ask => (long?)ask.AskedById).SingleOrDefaultAsync(cancellationToken)
+                       ?? await db.Attachments.Where(file => file.Id == round.AttachmentId).Select(file => file.AddedById).SingleAsync(cancellationToken);
+        await notices.ProduceWizardRoundFinishedAsync(new WizardRoundNotice(task.Id, round.AttachmentId, [askerId]), cancellationToken);
+    }
+
+    /// <summary>What is kept of <paramref name="round" />, which <paramref name="attachment" /> holds, begun when nothing is yet.</summary>
+    private async Task<TaskWizardRound> RequireKeptAsync(Attachment attachment, WizardRound round, CancellationToken cancellationToken)
+    {
+        if (await db.TaskWizardRounds.SingleOrDefaultAsync(item => item.AttachmentId == attachment.Id, cancellationToken) is { } standing)
+            return standing;
+
+        TaskWizardRound kept = new() { AttachmentId = attachment.Id, TaskId = attachment.TaskId!.Value, Title = round.Title.AsPlainName(TaskWizardRound.MAX_TITLE_LENGTH) };
+        db.TaskWizardRounds.Add(kept);
+        return kept;
+    }
+
+    private async Task RequireOpenAsync(TaskItem task, long roundId, CancellationToken cancellationToken)
+    {
+        if (task.IsClosed || await IsClosedByHandAsync(roundId, cancellationToken))
+            throw new RefusedException(Refusal.WizardRoundClosed);
+    }
+
+    private Task<bool> IsClosedByHandAsync(long roundId, CancellationToken cancellationToken) =>
+        db.TaskWizardRounds.AnyAsync(round => round.AttachmentId == roundId && round.ClosedAt != null, cancellationToken);
 
     /// <summary>The file the caller may open; refuses with <see cref="Refusal.UnknownAttachment" />.</summary>
     private async Task<Attachment> FindFileAsync(long attachmentId, CancellationToken cancellationToken)
@@ -179,4 +301,7 @@ internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges change
         db.WizardAnswerSets.Add(set);
         return set;
     }
+
+    /// <summary>A round of a task, with the ids of the people named to answer it.</summary>
+    private readonly record struct Naming(TaskItem Task, TaskWizardRound Round, long[] PersonIds);
 }

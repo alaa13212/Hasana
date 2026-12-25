@@ -336,6 +336,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<WizardAnswersFile> WizardAnswersFiles => Set<WizardAnswersFile>();
 
+    public DbSet<TaskWizardRound> TaskWizardRounds => Set<TaskWizardRound>();
+
+    public DbSet<WizardAsk> WizardAsks => Set<WizardAsk>();
+
     /// <summary>The keys that seal session cookies.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 

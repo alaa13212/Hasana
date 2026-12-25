@@ -251,4 +251,10 @@ public enum NoticeKind
 
     /// <summary>Someone sent a Form of a team the recipient leads or dispatches that assigns its tasks to nobody.</summary>
     FormTaskUnassigned,
+
+    /// <summary>The recipient is asked to answer a Wizard round, for the first time or again.</summary>
+    WizardRoundAsked,
+
+    /// <summary>Someone finished a Wizard round the recipient asked them to answer, or added.</summary>
+    WizardRoundFinished,
 }

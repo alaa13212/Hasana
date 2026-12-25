@@ -366,8 +366,8 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
     }
 
     /// <summary>
-    ///     Adds the My Tasks of everyone the changed tasks show on: their assignees, their reviewers and deciders, and those asked to
-    ///     route them, beside whoever the save itself took one of those places from.
+    ///     Adds the My Tasks of everyone the changed tasks show on: their assignees, their reviewers and deciders, those asked to answer
+    ///     their Wizard rounds and those asked to route them, beside whoever the save itself took one of those places from.
     /// </summary>
     private static async Task AddMyWorkAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
     {
@@ -391,7 +391,8 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         List<long> reviewTeamIds = await deliverables.Where(deliverable => deliverable.TeamId != null).Select(deliverable => deliverable.TeamId!.Value).Distinct().ToListAsync(cancellationToken);
         List<AnswerSeat> rounds = await db.DecisionRequests.AsNoTracking().IgnoreQueryFilters().Where(request => taskIds.Contains(request.TaskId))
             .SelectMany(request => request.Rounds.Select(round => new AnswerSeat(round.DeciderId, round.TeamId))).ToListAsync(cancellationToken);
-        return new TaskPeople(assigneeIds, [.. reviewerIds, .. rounds.Select(round => round.DeciderId).OfType<long>()], [.. reviewTeamIds, .. rounds.Select(round => round.TeamId).OfType<long>()]);
+        List<long> askedIds = await db.WizardAsks.AsNoTracking().IgnoreQueryFilters().Where(ask => taskIds.Contains(ask.TaskId)).Select(ask => ask.PersonId).Distinct().ToListAsync(cancellationToken);
+        return new TaskPeople(assigneeIds, [.. reviewerIds, .. askedIds, .. rounds.Select(round => round.DeciderId).OfType<long>()], [.. reviewTeamIds, .. rounds.Select(round => round.TeamId).OfType<long>()]);
     }
 
     /// <summary>Adds <paramref name="people" /> to those whose My Tasks and Workloads are reached.</summary>

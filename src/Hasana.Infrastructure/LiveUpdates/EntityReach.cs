@@ -92,6 +92,7 @@ internal static class EntityReach
         On<TaskLike>(AddTaskLike),
         On<CommentLike>(AddCommentLike),
         On<WizardAnswerSet>((set, reach) => reach.LoneItems.Add(new LiveItem(LiveItemKind.Task, set.TaskId))),
+        On<WizardAsk>(AddWizardAsk),
         On<TaskFollower>((follower, reach) => AddTaskAndBelow(follower.TaskId, reach)),
         On<SubtaskSection>((section, reach) => AddListedTask(section.TaskId, reach)),
         On<DueDatePause>((pause, reach) => AddListedTask(pause.TaskId, reach)),
@@ -452,6 +453,12 @@ internal static class EntityReach
             AddTaskAndBelow(review.TaskId, reach);
         else
             reach.ReviewerDeliverableIds.Add(reviewer.DeliverableId);
+    }
+
+    private static void AddWizardAsk(WizardAsk ask, SaveReach reach)
+    {
+        reach.PersonIds.Add(ask.PersonId);
+        AddListedTask(ask.TaskId, reach);
     }
 
     private static void AddDecisionRequest(DecisionRequest request, SaveReach reach)

@@ -51,7 +51,7 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
             IsLate = task.IsLate,
         };
 
-    /// <summary>The line of the verdicts or the decisions owed on a task, the soonest due today or overdue.</summary>
+    /// <summary>The line of the answers of one kind owed on a task, the soonest due today, overdue or without a date.</summary>
     public static AttentionLine From(TodayAnswer answer, IStringLocalizer<Strings> localizer) =>
         OwedNext(answer.OnTask, localizer) with { Id = $"today-{KeyOf(answer.OnTask)}", IsLate = answer.IsLate };
 
@@ -73,11 +73,11 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
             IsLate = owed.IsLate,
         };
 
-    /// <summary>The line of the verdicts or the decisions owed on a task, the soonest after today.</summary>
+    /// <summary>The line of the answers of one kind owed on a task, the soonest after today.</summary>
     public static AttentionLine OwedNext(OwedOnTask answers, IStringLocalizer<Strings> localizer) =>
         new($"next-{KeyOf(answers)}", answers.Name, Home.PathOf(answers.TaskId), localizer.Owed(answers.Owed))
         {
-            Icon = answers.Owed.Kind == OwedKind.Review ? IconName.Checks : IconName.Decision,
+            Icon = answers.Owed.Kind.IconOf(),
             TaskId = answers.TaskId,
             DueDate = answers.Owed.DueDate,
         };
@@ -122,5 +122,5 @@ public sealed record AttentionLine(string Id, string Name, string Href, string W
         _ => "TodayDueTask",
     };
 
-    private static string KeyOf(OwedOnTask answers) => $"{(answers.Owed.Kind == OwedKind.Review ? "review" : "decision")}-{answers.TaskId}";
+    private static string KeyOf(OwedOnTask answers) => $"{answers.Owed.Kind.ToString().ToLowerInvariant()}-{answers.TaskId}";
 }

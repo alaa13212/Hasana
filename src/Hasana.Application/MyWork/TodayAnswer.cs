@@ -1,6 +1,6 @@
 namespace Hasana.Application.MyWork;
 
-/// <summary>The reviews or the decisions the person owes on a task, all of them counted, of which the soonest is due today or overdue.</summary>
+/// <summary>The answers of one kind the person owes on a task, all of them counted, of which the soonest is due today, overdue or without a date.</summary>
 public sealed record TodayAnswer(OwedOnTask OnTask, bool IsLate)
 {
     /// <summary><paramref name="answers" /> as seen on <paramref name="today" />.</summary>

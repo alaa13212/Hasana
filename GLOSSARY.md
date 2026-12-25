@@ -411,7 +411,7 @@ _Avoid_: Recurring task (that makes its own next copy), Draft
 The people a task has passed through by hand-off, from its Requester to its assignee; each hand-off adds the one who made it, while Forwards, returns and Claims add nobody. The person just before the assignee decides which Review types the task offers, and the task returns to them when they or someone of their team approved its Work review.
 
 **Follower**:
-A person who receives a task's updates and may read it, its subtasks and its parent tasks whatever its projects' visibility. People follow by choice, or by being its Requester, assigned it, handing it off, newly mentioned or added by a Rule.
+A person who receives a task's updates and may read it, its subtasks and its parent tasks whatever its projects' visibility. People follow by choice, or by being its Requester, assigned it, handing it off, newly mentioned, newly asked to answer a Wizard round or added by a Rule.
 _Avoid_: Collaborator
 
 **Agent**:

@@ -1340,6 +1340,12 @@ public enum Refusal
     /// <summary>Only whoever finished an answers file and workspace admins take it off.</summary>
     WizardAnswersRemovalNotAllowed,
 
+    /// <summary>The Wizard round is closed, or its task is.</summary>
+    WizardRoundClosed,
+
+    /// <summary>More people are named, or taken away, than one change of who answers a Wizard round holds.</summary>
+    TooManyPeopleAsked,
+
     /// <summary>Some task of the Selection refuses the change, so none was changed.</summary>
     SelectionRefused,
 

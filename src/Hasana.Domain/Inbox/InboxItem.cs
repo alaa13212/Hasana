@@ -11,6 +11,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.WizardRounds;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Inbox;
@@ -79,6 +80,9 @@ public sealed class InboxItem
     /// <summary>The id of the Access request the item is about; null for any other kind.</summary>
     public long? AccessRequestId { get; set; }
 
+    /// <summary>The id of the attachment that is the Wizard round the item is about; null for any other kind.</summary>
+    public long? WizardRoundId { get; set; }
+
     /// <summary>The id of the item in the Inbox that tells the recipient of the same change and task and asks as much or more; null for an item in the Inbox itself.</summary>
     public long? InFrontId { get; set; }
 
@@ -128,6 +132,10 @@ public sealed class InboxItem
     /// <summary>The Access request the notice is about, whose deletion takes the item with it.</summary>
     [DeleteBehavior(DeleteBehavior.Cascade)]
     public AccessRequest? AccessRequest { get; set; }
+
+    /// <summary>The Wizard round the notice is about, whose deletion takes the item with it.</summary>
+    [DeleteBehavior(DeleteBehavior.Cascade)]
+    public TaskWizardRound? WizardRound { get; set; }
 
     /// <summary>The item in the Inbox this one is kept behind, whose deletion takes this one with it.</summary>
     [DeleteBehavior(DeleteBehavior.Cascade)]
@@ -182,6 +190,7 @@ public sealed class InboxItem
         PortfolioId = notice.PortfolioId,
         GoalId = notice.GoalId,
         AccessRequestId = notice.AccessRequestId,
+        WizardRoundId = notice.WizardRoundId,
         ReviewRounds = notice.ReviewRounds.Select(LinkOf).ToList(),
         DecisionRounds = notice.DecisionRounds.Select(LinkOf).ToList(),
         CreatedAt = notice.At,

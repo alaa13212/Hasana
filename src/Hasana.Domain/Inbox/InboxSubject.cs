@@ -20,4 +20,7 @@ public enum InboxSubject
 
     /// <summary>The Status update the project owes.</summary>
     StatusUpdate,
+
+    /// <summary>A Wizard round.</summary>
+    WizardRound,
 }

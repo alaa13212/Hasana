@@ -1,7 +1,9 @@
+using Hasana.Domain.Attachments;
 using Hasana.Domain.People;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.WizardRounds;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -19,7 +21,7 @@ internal sealed class MyTaskHolderChange
     /// <summary>The Decision requests the saves change, each with its task once <see cref="IMyTaskLeavings.PrepareAsync" /> has read it.</summary>
     public Dictionary<long, long?> TaskOfDecisionRequest { get; } = [];
 
-    /// <summary>The people the saves take a task, a review or a decision from.</summary>
+    /// <summary>The people the saves take a task, a review or a decision from, or ask or stop asking to answer a Wizard round.</summary>
     public HashSet<long> PersonIds { get; } = [];
 
     /// <summary>The people and teams the saves ask for an answer asked of others before.</summary>
@@ -78,6 +80,16 @@ internal sealed class MyTaskHolderChange
             case DecisionRound round when entry.State != EntityState.Modified
                                           || HasModified(entry, nameof(DecisionRound.DeciderId), nameof(DecisionRound.TeamId), nameof(DecisionRound.Outcome), nameof(DecisionRound.EndedAt)):
                 AddDecisionRound(round, entry);
+                break;
+            case WizardAsk ask when entry.State != EntityState.Modified || HasModified(entry, nameof(WizardAsk.AskedAt)):
+                TaskIds.Add(ask.TaskId);
+                PersonIds.Add(ask.PersonId);
+                break;
+            case TaskWizardRound round when HasModified(entry, nameof(TaskWizardRound.ClosedAt)):
+                TaskIds.Add(round.TaskId);
+                break;
+            case Attachment file when file.Answers is not null || HasModified(entry, nameof(Attachment.DeletedAt)):
+                AddTask(file.TaskId);
                 break;
             case TeamMembership membership when entry.State != EntityState.Modified || HasModified(entry, nameof(TeamMembership.Role)):
                 AddMembership(membership, entry);

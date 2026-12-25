@@ -330,7 +330,7 @@
                     <TaskDecisions @key="DECISIONS_KEY" Detail="task" Class="review-card" OnChanged="ReloadPaneAsync"/>
                 }
 
-                <TaskWizardRounds Detail="task"/>
+                <TaskWizardRounds Detail="task" OnChanged="ReloadPaneAsync"/>
 
                 <TaskDescription @ref="_descriptionView" Detail="task" Editor="_description" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync" OnOutdated="RefreshAsync"/>
 

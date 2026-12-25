@@ -1,11 +1,15 @@
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
+using Hasana.Server.Client.Tests.Extensions;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Application.WizardRounds;
+using Hasana.Domain.Activity;
 using Hasana.Domain.WizardRounds;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -25,6 +29,7 @@ public sealed class WizardScreenTests : LocalisedContextBase
     private const long ROUND_FILE = 1;
 
     private static readonly PersonSummary HUDA = new(7, "Huda Karim", "huda@alnoor.example");
+    private static readonly PersonSummary SARA = new(8, "Sara Nasser", "sara@alnoor.example");
 
     private static readonly WizardRound ROUND = WizardFileReader.Read("""
         { "config": { "title": "Checkout" }, "questions": [
@@ -35,6 +40,8 @@ public sealed class WizardScreenTests : LocalisedContextBase
           { "id": "themes", "section": "Sound", "title": "Themes", "type": "batch", "because": "They sound alike.", "options": ["Keep", "Drop"], "items": [{ "id": "intro", "label": "Intro" }, { "id": "end", "label": "End" }] }
         ] }
         """).Round!;
+
+    private static readonly WizardRoundSummary CHECKOUT = new(ROUND_FILE, "Checkout") { Total = 3 };
 
     private readonly StubBrowserViewer _browser = new();
     private readonly StubBrowserElements _elements = new();
@@ -446,10 +453,117 @@ public sealed class WizardScreenTests : LocalisedContextBase
         void KeepOpened(object? sender, long id) => opened.Add(id);
     }
 
+    [Theory]
+    [InlineData("en", "Asked to answer", "Close questions", "Closed", "Reopen questions")]
+    [InlineData("ar", "المطلوب منهم الإجابة", "إغلاق الأسئلة", "مغلقة", "إعادة فتح الأسئلة")]
+    public void Whoever_may_change_the_task_changes_who_is_asked_and_closes_and_reopens_the_round(string code, string asked, string close, string closed, string reopen)
+    {
+        UseLanguage(code);
+        Server.Answer<ITeamService, IReadOnlyList<PersonSummary>>(service => service.GetPeopleAsync(default), [HUDA, SARA]);
+        IRenderedComponent<TaskPane> pane = ShowTask(CHECKOUT with { CanChange = true, People = [Asked(HUDA)] });
+        pane.Find("#wizard-ask-1-open").Click();
+        Assert.Contains(asked, pane.Find("#wizard-ask-1").TextContent);
+        Assert.Contains("Huda Karim", TextOf(pane, "#wizard-asked-1-picked"));
+        pane.Find("#wizard-asked-1").Change("1");
+        pane.Find($"#wizard-asked-1-remove-{HUDA.Id}").Click();
+        AssertFitsAPhone(pane);
+        pane.Find("#wizard-ask-1 form").Submit();
+
+        WizardAskForm sent = Assert.Single(Server.Sent<IWizardRoundService, WizardAskForm>(service => service.ChangeAskedAsync(default!, default)));
+        Assert.Equal(ROUND_FILE, sent.AttachmentId);
+        Assert.Equal([SARA.Id], sent.PersonIds);
+        Assert.Equal([HUDA.Id], sent.RemovedPersonIds);
+
+        Assert.Equal(close, TextOf(pane, "#wizard-close-1"));
+        AnswerRound(CHECKOUT with { CanChange = true, IsClosed = true, People = [Asked(HUDA)] });
+        pane.Find("#wizard-close-1").Click();
+        Assert.Single(Server.CallsTo<IWizardRoundService>(service => service.CloseAsync(0, default)));
+        pane.WaitForAssertion(() => Assert.Equal(closed, TextOf(pane, "#wizard-closed-1")));
+        Assert.Empty(pane.FindAll("#wizard-answer-1, #wizard-reopen-1, #wizard-round-1 .wizard-person"));
+
+        pane.Find("#wizard-fold-1").Click();
+        Assert.Equal(reopen, TextOf(pane, "#wizard-reopen-1"));
+        Assert.Empty(pane.FindAll("#wizard-ask-1-open"));
+        AssertFitsAPhone(pane);
+        pane.Find("#wizard-reopen-1").Click();
+        Assert.Single(Server.CallsTo<IWizardRoundService>(service => service.ReopenAsync(0, default)));
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void A_refused_change_of_a_round_says_why(string code)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = ShowTask(CHECKOUT with { CanChange = true });
+        Server.Refuse<IWizardRoundService>(service => service.CloseAsync(0, default), Refusal.WizardRoundClosed);
+
+        pane.Find("#wizard-close-1").Click();
+
+        string words = Services.GetRequiredService<IStringLocalizer<Strings>>()[$"{nameof(Refusal)}{nameof(Refusal.WizardRoundClosed)}"].Value;
+        pane.WaitForAssertion(() => Assert.Contains(pane.FindAll("[role=alert]"), alert => alert.TextContent.Contains(words, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void A_round_folds_once_everyone_asked_has_finished_and_a_reader_gets_no_way_to_change_it()
+    {
+        UseLanguage("en");
+        WizardProgress finished = Asked(HUDA) with { Answered = 3, FinishedAt = DefaultServerAnswers.POSTED, FileId = 2 };
+
+        IRenderedComponent<TaskPane> waiting = ShowTask(finished, Asked(SARA));
+        Assert.Empty(waiting.FindAll("#wizard-fold-1, #wizard-ask-1-open, #wizard-close-1"));
+        Assert.Equal(["Huda Karim", "Sara Nasser"], waiting.FindAll("#wizard-round-1 .wizard-person-name").Select(name => name.TextContent.Trim()));
+
+        IRenderedComponent<TaskPane> done = ShowTask(finished, new WizardProgress(SARA) { Answered = 1 });
+        Assert.Single(done.FindAll("#wizard-fold-1"));
+        Assert.Empty(done.FindAll("#wizard-round-1 .wizard-person"));
+    }
+
+    [Theory]
+    [InlineData("en", "These questions are closed, so answers can no longer be given or changed.", "Next")]
+    [InlineData("ar", "هذه الأسئلة مغلقة، فلم يعد بالإمكان الإجابة عنها أو تعديل إجاباتها.", "التالي")]
+    public async Task A_closed_round_shows_its_questions_and_takes_no_answers(string code, string words, string next)
+    {
+        UseLanguage(code);
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(new WizardFileView(ROUND, null, null) { IsClosed = true });
+
+        Assert.Equal(words, TextOf(viewer, "#wizard-closed"));
+        Assert.Equal(next, TextOf(viewer, "#wizard-next"));
+        Assert.True(viewer.Find(".wizard-given").HasAttribute("disabled"));
+        Assert.Empty(viewer.FindAll("#wizard-finish"));
+        AssertFitsAPhone(viewer);
+        viewer.Find("#wizard-go-review").Click();
+        Assert.Empty(viewer.FindAll("#wizard-finish-here"));
+    }
+
+    [Theory]
+    [InlineData("en", ActivityKind.WizardRoundAdded, "added the questions “Checkout”")]
+    [InlineData("en", ActivityKind.WizardRoundAsked, "asked Huda Karim to answer “Checkout”")]
+    [InlineData("en", ActivityKind.WizardRoundAskWithdrawn, "no longer asks Huda Karim to answer “Checkout”")]
+    [InlineData("en", ActivityKind.WizardRoundClosed, "closed the questions “Checkout”")]
+    [InlineData("en", ActivityKind.WizardRoundReopened, "reopened the questions “Checkout”")]
+    [InlineData("en", ActivityKind.WizardRoundFinished, "finished answering “Checkout”")]
+    [InlineData("ar", ActivityKind.WizardRoundAdded, "أضاف الأسئلة «Checkout»")]
+    [InlineData("ar", ActivityKind.WizardRoundAsked, "طلب من Huda Karim الإجابة عن «Checkout»")]
+    [InlineData("ar", ActivityKind.WizardRoundAskWithdrawn, "لم يعد يطلب من Huda Karim الإجابة عن «Checkout»")]
+    [InlineData("ar", ActivityKind.WizardRoundClosed, "أغلق الأسئلة «Checkout»")]
+    [InlineData("ar", ActivityKind.WizardRoundReopened, "أعاد فتح الأسئلة «Checkout»")]
+    [InlineData("ar", ActivityKind.WizardRoundFinished, "أنهى الإجابة عن «Checkout»")]
+    public void The_history_tells_what_happened_to_a_round(string code, ActivityKind kind, string words)
+    {
+        UseLanguage(code);
+        bool isWithdrawn = kind == ActivityKind.WizardRoundAskWithdrawn;
+        ActivityView entry = new(HUDA.AsActor(), DefaultServerAnswers.POSTED, kind, isWithdrawn ? "Checkout" : null, isWithdrawn ? null : "Checkout", HUDA);
+
+        IRenderedComponent<ActivitySentence> sentence = Render<ActivitySentence>(parameters => parameters.Add(component => component.Entry, entry));
+
+        Assert.Contains(words, System.Text.RegularExpressions.Regex.Replace(sentence.Markup, "<[^>]+>", string.Empty));
+    }
+
     private static string TextOf<TComponent>(IRenderedComponent<TComponent> screen, string selector) where TComponent : Microsoft.AspNetCore.Components.IComponent => screen.Find(selector).TextContent.Trim();
 
     /// <summary>The reader's own progress, finished at <paramref name="finishedAt" /> or not yet.</summary>
-    private static WizardProgress Mine(DateTimeOffset? finishedAt) => new(HUDA) { IsMine = true, FinishedAt = finishedAt, FileId = finishedAt is null ? null : 2 };
+    private static WizardProgress Mine(DateTimeOffset? finishedAt) => new(HUDA) { Answered = 1, IsMine = true, FinishedAt = finishedAt, FileId = finishedAt is null ? null : 2 };
 
     private IReadOnlyList<WizardReply> Sent() => Server.Sent<IWizardRoundService, WizardAnswerForm>(service => service.AnswerAsync(default!, default)).Select(form => form.ToReply()).ToList();
 
@@ -471,11 +585,17 @@ public sealed class WizardScreenTests : LocalisedContextBase
         return viewer;
     }
 
-    private IRenderedComponent<TaskPane> ShowTask(params WizardProgress[] people)
+    private static WizardProgress Asked(PersonSummary person) => new(person) { IsAsked = true };
+
+    private void AnswerRound(WizardRoundSummary round) => Server.Answer<IWizardRoundService, IReadOnlyList<WizardRoundSummary>>(service => service.GetRoundsAsync(0, default), [round]);
+
+    private IRenderedComponent<TaskPane> ShowTask(params WizardProgress[] people) => ShowTask(CHECKOUT with { People = people });
+
+    private IRenderedComponent<TaskPane> ShowTask(WizardRoundSummary round)
     {
         AttachmentView file = new(ROUND_FILE, "checkout.json", null, 2048, false, HUDA, DefaultServerAnswers.POSTED);
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { Attachments = [file] });
-        Server.Answer<IWizardRoundService, IReadOnlyList<WizardRoundSummary>>(service => service.GetRoundsAsync(0, default), [new WizardRoundSummary(ROUND_FILE, "Checkout") { Total = 3, People = people }]);
+        AnswerRound(round);
         return WaitUntilEditable(Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK)));
     }
 }

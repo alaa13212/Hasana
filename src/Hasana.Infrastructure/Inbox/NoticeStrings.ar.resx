@@ -306,4 +306,10 @@
   <data name="MoreAboutTaskOther" xml:space="preserve">
     <value>و{0} إشعار آخر عن هذه المهمة</value>
   </data>
+  <data name="WizardRoundAsked" xml:space="preserve">
+    <value>طلب منك {0} الإجابة عن مجموعة أسئلة في {1}</value>
+  </data>
+  <data name="WizardRoundFinished" xml:space="preserve">
+    <value>أنهى {0} الإجابة عن مجموعة أسئلة في {1}</value>
+  </data>
 </root>

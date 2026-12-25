@@ -45,6 +45,22 @@ public sealed class TodayStripTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Questions to answer")]
+    [InlineData("ar", "أسئلة تنتظر إجابتك")]
+    public void Questions_to_answer_show_without_a_date(string code, string words)
+    {
+        UseLanguage(code);
+        Server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView(
+            [], [new TodayAnswer(new OwedOnTask(12, "Pick a palette", new OwedOfKind(OwedKind.WizardRound, 1, null)), false)], [], []));
+
+        IRenderedComponent<Home> home = Render<Home>();
+
+        Assert.Contains(words, home.Find("#today-wizardround-12").TextContent);
+        Assert.Empty(home.FindAll("#today-wizardround-12 .due-when"));
+        AssertFitsAPhone(home);
+    }
+
+    [Theory]
     [InlineData("en", "Nothing is late or due today. Late work and answers due today show here.")]
     [InlineData("ar", "لا شيء متأخر أو مستحق اليوم. تظهر هنا الأعمال المتأخرة والردود المستحقة اليوم.")]
     public void An_empty_Today_strip_says_so(string code, string message)

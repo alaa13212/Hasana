@@ -13,6 +13,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
+using Hasana.Domain.WizardRounds;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -58,11 +59,12 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
 
         string key = StorageKeyExtensions.NewStorageKey();
         await jobs.EnqueueAtAsync(new ReleaseAttachmentContent(key), clock.GetUtcNow() + DRAFT_LIFETIME, cancellationToken);
-        await using LimitedStream content = new(file.Content, limit);
+        await using LimitedStream content = new(file.Content, limit, AttachmentMedia.IsJson(file.Name) ? WizardRound.MAX_BYTES : 0);
         try
         {
             await storage.SaveAsync(key, content, cancellationToken);
-            return await AttachAsync(file.Place, new Attachment { Name = AttachmentName.Clean(file.Name), StorageKey = key, Size = content.Count }, cancellationToken);
+            Attachment stored = new() { Name = AttachmentName.Clean(file.Name), StorageKey = key, Size = content.Count };
+            return await AttachAsync(file.Place, new Upload(stored, RoundTitleOf(content.Whole)), cancellationToken);
         }
         catch (Exception failure)
         {
@@ -114,7 +116,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         if (form.Place.IsForComment || form.Place.FormId is not null || form.Place.TaskTemplateId is not null)
             throw new RefusedException(Refusal.UnknownAttachment);
 
-        return await AttachAsync(form.Place, form.ToLink(), cancellationToken);
+        return await AttachAsync(form.Place, new Upload(form.ToLink()), cancellationToken);
     }
 
     public async Task RemoveAsync(long attachmentId, CancellationToken cancellationToken)
@@ -223,9 +225,14 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         activity.Record(task, onTask);
     }
 
-    /// <summary>Saves <paramref name="attachment" /> in <paramref name="place" /> once the caller may still add to it.</summary>
-    private async Task<long> AttachAsync(AttachmentPlace place, Attachment attachment, CancellationToken cancellationToken)
+    /// <summary>The title of the Wizard round that <paramref name="content" /> holds; null when it holds none.</summary>
+    private static string? RoundTitleOf(byte[]? content) =>
+        content?.ToText() is { } text && WizardFileReader.Read(text).Round is { } round ? round.Title.AsPlainName(TaskWizardRound.MAX_TITLE_LENGTH) : null;
+
+    /// <summary>Saves the attachment of <paramref name="upload" /> in <paramref name="place" /> once the caller may still add to it.</summary>
+    private async Task<long> AttachAsync(AttachmentPlace place, Upload upload, CancellationToken cancellationToken)
     {
+        Attachment attachment = upload.Attachment;
         Attachment? saved = null;
         Func<Task> attach = async () =>
         {
@@ -248,7 +255,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             };
             db.Attachments.Add(added);
             if (spot.Task is not null)
-                await RecordOnTaskAsync(spot, added, cancellationToken);
+                await RecordOnTaskAsync(spot, upload with { Attachment = added }, cancellationToken);
             else if (place.RecordedDecisionId is { } decisionId)
                 decisionHistory.Record(decisionId, RecordedDecisionChangeKind.AttachmentAdded).AttachmentName = added.Name;
             else if (place.ProjectId is { } keyResourceOf)
@@ -275,9 +282,10 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         return new AttachmentHolder(place.ProjectId is null ? place.TaskId : null, place.ProjectId);
     }
 
-    /// <summary>Puts <paramref name="added" /> on the round it is for, if any, and records it in the history of its task.</summary>
-    private async Task RecordOnTaskAsync(Spot spot, Attachment added, CancellationToken cancellationToken)
+    /// <summary>Puts the attachment of <paramref name="upload" /> on the round it is for, if any, and records it in the history of its task.</summary>
+    private async Task RecordOnTaskAsync(Spot spot, Upload upload, CancellationToken cancellationToken)
     {
+        Attachment added = upload.Attachment;
         TaskItem task = spot.Task!;
         ActivityChange onReview = new(ActivityKind.ReviewAttachmentAdded, To: added.Name);
         if (spot is { Reviews: { } state, Deliverable: { } deliverable })
@@ -292,7 +300,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             activity.Record(task, onReview);
         }
         else if (!added.IsDraft)
-            activity.Record(task, new ActivityChange(ActivityKind.AttachmentAdded, To: added.Name));
+            activity.Record(task, upload.RoundTitle is { } title ? new ActivityChange(ActivityKind.WizardRoundAdded, To: title) : new ActivityChange(ActivityKind.AttachmentAdded, To: added.Name));
     }
 
     /// <summary>What <paramref name="place" /> names, refused unless the caller may add to it.</summary>
@@ -378,4 +386,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
 
     /// <summary>A task, and the round of one of its reviews an attachment goes on, when it goes on one; no task for a Key resource, a Form or a Task template.</summary>
     private readonly record struct Spot(TaskItem? Task, TaskReviewState? Reviews = null, Deliverable? Deliverable = null, DecisionRequest? Decision = null);
+
+    /// <summary>An attachment being added, with the title of the Wizard round it holds; null for none.</summary>
+    private readonly record struct Upload(Attachment Attachment, string? RoundTitle = null);
 }
