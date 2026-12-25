@@ -1,12 +1,15 @@
+using Hasana.Application.Push;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Push;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Inbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Push;
 
-internal sealed class NoticeDeliveries(HasanaDbContext db, IPushMessages messages, IPushSender sender, TimeProvider clock, ILogger<NoticeDeliveries> logger) : INoticeDeliveries
+internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner, IPushSender sender, TimeProvider clock, ILogger<NoticeDeliveries> logger) : INoticeDeliveries
 {
     /// <summary>How many deliveries are read at a time.</summary>
     private const int BATCH_SIZE = 64;
@@ -14,8 +17,10 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, IPushMessages message
     /// <summary>The most deliveries to one person read at a time.</summary>
     private const int MAX_PER_PERSON = 8;
 
-    /// <summary>The most deliveries one message stands for.</summary>
-    private const int MAX_JOINED = 50;
+    /// <summary>The most deliveries read at a time to go in one message.</summary>
+    private const int MAX_BESIDE = 1_000;
+
+    private const string UNREADABLE = "The message could not be read.";
 
     /// <summary>How long a delivery being sent is kept from other processes.</summary>
     private static readonly TimeSpan LEASE = TimeSpan.FromMinutes(2);
@@ -23,22 +28,46 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, IPushMessages message
     public async Task<IReadOnlyList<long>> ReadDueAsync(CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();
-        IQueryable<NoticeDelivery> due = (await ReadyAsync(cancellationToken)).Where(delivery => delivery.DueAt <= now);
-        return await db.People
-            .SelectMany(person => due.Where(delivery => delivery.InboxItem.RecipientId == person.Id).OrderBy(delivery => delivery.DueAt).ThenBy(delivery => delivery.Id).Take(MAX_PER_PERSON))
-            .OrderBy(delivery => delivery.DueAt).ThenBy(delivery => delivery.Id).Take(BATCH_SIZE).Select(delivery => delivery.Id).ToListAsync(cancellationToken);
+        IQueryable<NoticeDelivery> ready = (await ReadyAsync(cancellationToken)).Where(delivery => delivery.DueAt <= now);
+        List<NoticeDelivery> due = await db.People
+            .SelectMany(person => ready.Where(delivery => delivery.InboxItem.RecipientId == person.Id).OrderBy(delivery => delivery.DueAt).ThenBy(delivery => delivery.Id).Take(MAX_PER_PERSON))
+            .OrderBy(delivery => delivery.DueAt).ThenBy(delivery => delivery.Id).Take(BATCH_SIZE).Include(delivery => delivery.InboxItem).AsNoTracking().ToListAsync(cancellationToken);
+        return due.DistinctBy(delivery => (delivery.PushDeviceId, Key: SharedMessageKey.Of(delivery.InboxItem), LoneId: SharedMessageKey.Of(delivery.InboxItem) is null ? delivery.Id : 0)).Select(delivery => delivery.Id).ToList();
     }
 
     public async Task SendAsync(long deliveryId, CancellationToken cancellationToken)
     {
-        IReadOnlyList<NoticeDelivery> taken = await TakeAsync(deliveryId, cancellationToken);
+        IReadOnlyList<NoticeDelivery> beside = await ReadBesideAsync(deliveryId, cancellationToken);
+        if (beside.Count == 0)
+            return;
+
+        long deviceId = beside[0].PushDeviceId;
+        PushDevice? device = await db.PushDevices.AsNoTracking()
+            .SingleOrDefaultAsync(target => target.Id == deviceId && db.Organisations.Any(organisation => organisation.IsPushOn), cancellationToken);
+        if (device is null || device.IsQuiet(clock.GetUtcNow()))
+        {
+            await DeleteAsync(await TakeAsync(new JoinedNotices([deliveryId], beside.Select(delivery => delivery.Id).ToList(), null), deviceId, cancellationToken), cancellationToken);
+            return;
+        }
+
+        if (await TryJoinAsync(deliveryId, beside, cancellationToken) is not { } joined)
+        {
+            await PostponeAsync(await TakeAsync(new JoinedNotices([deliveryId], [], null), deviceId, cancellationToken), new PushOutcome(PushResult.Trouble, Reason: UNREADABLE), cancellationToken);
+            return;
+        }
+
+        if (joined.WaitsUntil is { } until && until > clock.GetUtcNow())
+        {
+            await db.NoticeDeliveries.Where(delivery => joined.MemberIds.Contains(delivery.Id) && delivery.DueAt < until)
+                .ExecuteUpdateAsync(set => set.SetProperty(delivery => delivery.DueAt, until), cancellationToken);
+            return;
+        }
+
+        IReadOnlyList<NoticeDelivery> taken = await TakeAsync(joined, deviceId, cancellationToken);
         if (taken.Count == 0)
             return;
 
-        long deviceId = taken[0].PushDeviceId;
-        PushDevice? device = await db.PushDevices.AsNoTracking()
-            .SingleOrDefaultAsync(target => target.Id == deviceId && db.Organisations.Any(organisation => organisation.IsPushOn), cancellationToken);
-        PushOutcome outcome = device is null || device.IsQuiet(clock.GetUtcNow()) ? new PushOutcome(PushResult.Refused) : await TrySendAsync(taken, device, cancellationToken);
+        PushOutcome outcome = joined.Message is null ? new PushOutcome(PushResult.Refused) : await TrySendAsync(joined.Message, device, cancellationToken);
         if (outcome.Result == PushResult.Trouble)
         {
             await PostponeAsync(taken, outcome, cancellationToken);
@@ -46,7 +75,7 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, IPushMessages message
         }
 
         if (outcome.Result == PushResult.Gone)
-            await ForgetAddressAsync(device!, cancellationToken);
+            await ForgetAddressAsync(device, cancellationToken);
 
         await DeleteAsync(taken, cancellationToken);
     }
@@ -70,23 +99,61 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, IPushMessages message
         return calendar.TimeOfDay.Hour < hour ? calendar.StartOf(calendar.Today) : null;
     }
 
-    /// <summary>Keeps the delivery with <paramref name="deliveryId" />, first, and those to its device about its task that are ready beside it from other processes; none when it is no longer due.</summary>
-    private async Task<IReadOnlyList<NoticeDelivery>> TakeAsync(long deliveryId, CancellationToken cancellationToken)
+    /// <summary>
+    ///     The delivery with <paramref name="deliveryId" />, first, and those ready to its device that can go in one message with it or with one about its task; none when it is no
+    ///     longer due.
+    /// </summary>
+    private async Task<IReadOnlyList<NoticeDelivery>> ReadBesideAsync(long deliveryId, CancellationToken cancellationToken)
     {
-        var due = await db.NoticeDeliveries.Where(delivery => delivery.Id == deliveryId).Select(delivery => new { delivery.PushDeviceId, delivery.InboxItem.TaskId }).SingleOrDefaultAsync(cancellationToken);
-        if (due is null)
+        DateTimeOffset now = clock.GetUtcNow();
+        IQueryable<NoticeDelivery> ready = (await ReadyAsync(cancellationToken)).AsNoTracking().Include(delivery => delivery.InboxItem);
+        if (await ready.SingleOrDefaultAsync(delivery => delivery.Id == deliveryId && delivery.DueAt <= now, cancellationToken) is not { } picked)
             return [];
 
+        IQueryable<NoticeDelivery> others = ready.Where(delivery => delivery.PushDeviceId == picked.PushDeviceId && delivery.Id != deliveryId).OrderBy(delivery => delivery.Id);
+        List<NoticeDelivery> found = [picked];
+        if (picked.InboxItem.TaskId is { } taskId)
+            found.AddRange(await others.Where(delivery => delivery.InboxItem.TaskId == taskId).Take(MAX_BESIDE).ToListAsync(cancellationToken));
+
+        HashSet<SharedMessageKey> keys = found.Select(delivery => SharedMessageKey.Of(delivery.InboxItem)).OfType<SharedMessageKey>().ToHashSet();
+        if (keys.Count == 0)
+            return found;
+
+        string[] groupKeys = found.Select(delivery => delivery.InboxItem.GroupKey).OfType<string>().Distinct().ToArray();
+        Guid[] causeIds = found.Select(delivery => delivery.InboxItem.CauseId).OfType<Guid>().Distinct().ToArray();
+        List<NoticeDelivery> alike = await others.Where(delivery => groupKeys.Contains(delivery.InboxItem.GroupKey!) || causeIds.Contains(delivery.InboxItem.CauseId!.Value)).Take(MAX_BESIDE).ToListAsync(cancellationToken);
+        return found.Concat(alike.Where(delivery => SharedMessageKey.Of(delivery.InboxItem) is { } key && keys.Contains(key))).DistinctBy(delivery => delivery.Id).ToList();
+    }
+
+    /// <summary>The message that the delivery with <paramref name="deliveryId" /> goes in with those of <paramref name="beside" />; null when it could not be read.</summary>
+    private async Task<JoinedNotices?> TryJoinAsync(long deliveryId, IReadOnlyList<NoticeDelivery> beside, CancellationToken cancellationToken)
+    {
+        try
+        {
+            long recipientId = beside[0].InboxItem.RecipientId;
+            List<PushChoice> chosen = await db.PushChoices.AsNoTracking().Where(choice => choice.PersonId == recipientId).ToListAsync(cancellationToken);
+            HashSet<NoticeTopic> topics = PushChoiceView.ListOf(chosen).Where(choice => choice.IsOn).Select(choice => choice.Topic).ToHashSet();
+            List<WaitingNotice> waiting = beside.Select(delivery => new WaitingNotice(delivery.Id, delivery.InboxItem, delivery.QueuedAt)).ToList();
+            return await joiner.JoinAsync(new WaitingNotices(deliveryId, waiting, topics), cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(exception, "Message of notice delivery {DeliveryId} could not be read", deliveryId);
+            return null;
+        }
+    }
+
+    /// <summary>Keeps the members of <paramref name="joined" /> to the device with <paramref name="deviceId" />, and those dropped with them, from other processes; none when another process took or postponed a member.</summary>
+    private async Task<IReadOnlyList<NoticeDelivery>> TakeAsync(JoinedNotices joined, long deviceId, CancellationToken cancellationToken)
+    {
+        long[] ids = joined.MemberIds.Union(joined.DroppedIds).ToArray();
         List<NoticeDelivery> taken = [];
-        await db.ChangeHoldingAsync($"SELECT 1 FROM push_devices WHERE id = {due.PushDeviceId} FOR NO KEY UPDATE", async () =>
+        await db.ChangeHoldingAsync($"SELECT 1 FROM push_devices WHERE id = {deviceId} FOR NO KEY UPDATE", async () =>
         {
             DateTimeOffset now = clock.GetUtcNow();
-            IQueryable<NoticeDelivery> ready = await ReadyAsync(cancellationToken);
-            taken = await ready.AsNoTracking()
-                .Where(delivery => delivery.Id == deliveryId && delivery.DueAt <= now
-                                   || delivery.Id != deliveryId && due.TaskId != null && delivery.PushDeviceId == due.PushDeviceId && delivery.InboxItem.TaskId == due.TaskId)
-                .OrderBy(delivery => delivery.Id != deliveryId).ThenBy(delivery => delivery.Id).Take(MAX_JOINED).ToListAsync(cancellationToken);
-            if (taken.FirstOrDefault()?.Id != deliveryId)
+            taken = await (await ReadyAsync(cancellationToken)).AsNoTracking().Where(delivery => ids.Contains(delivery.Id)).OrderBy(delivery => delivery.Id).ToListAsync(cancellationToken);
+            HashSet<long> readyIds = taken.Select(delivery => delivery.Id).ToHashSet();
+            if (!joined.MemberIds.All(readyIds.Contains) || taken.All(delivery => delivery.DueAt > now))
             {
                 taken = [];
                 return;
@@ -98,16 +165,15 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, IPushMessages message
         return taken;
     }
 
-    private async Task<PushOutcome> TrySendAsync(IReadOnlyList<NoticeDelivery> taken, PushDevice device, CancellationToken cancellationToken)
+    private async Task<PushOutcome> TrySendAsync(NoticeMessage message, PushDevice device, CancellationToken cancellationToken)
     {
         try
         {
-            PushMessage? message = await messages.TryComposeAsync(taken.Select(delivery => delivery.InboxItemId).ToList(), cancellationToken);
-            return message is null ? new PushOutcome(PushResult.Refused) : await sender.SendAsync(device, message, cancellationToken);
+            return await sender.SendAsync(device, PushMessage.From(message), cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            logger.LogError(exception, "Notice delivery {DeliveryId} failed", taken[0].Id);
+            logger.LogError(exception, "Message to Push device {DeviceId} failed", device.Id);
             return new PushOutcome(PushResult.Trouble, Reason: exception.Message);
         }
     }
@@ -118,6 +184,9 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, IPushMessages message
     /// </summary>
     private async Task PostponeAsync(IReadOnlyList<NoticeDelivery> taken, PushOutcome outcome, CancellationToken cancellationToken)
     {
+        if (taken.Count == 0)
+            return;
+
         DateTimeOffset now = clock.GetUtcNow();
         if (outcome.RetryAfter is { } pause)
         {

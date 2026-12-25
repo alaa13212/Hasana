@@ -453,4 +453,52 @@
   <data name="WizardRoundFinished" xml:space="preserve">
     <value>أنهى {0} الإجابة عن مجموعة أسئلة في {1}</value>
   </data>
+  <data name="GroupDueDateChangedTwo" xml:space="preserve">
+    <value>غُيّر تاريخ الاستحقاق في مهمتين بواسطة {0}</value>
+  </data>
+  <data name="GroupDueDateChangedFew" xml:space="preserve">
+    <value>غُيّر تاريخ الاستحقاق في {1:N0} مهام بواسطة {0}</value>
+  </data>
+  <data name="GroupDueDateChangedMany" xml:space="preserve">
+    <value>غُيّر تاريخ الاستحقاق في {1:N0} مهمة بواسطة {0}</value>
+  </data>
+  <data name="GroupDueDateChangedOther" xml:space="preserve">
+    <value>غُيّر تاريخ الاستحقاق في {1:N0} مهمة بواسطة {0}</value>
+  </data>
+  <data name="GroupDueDateChangeUndoneTwo" xml:space="preserve">
+    <value>أُعيد تاريخ الاستحقاق في مهمتين إلى ما كان عليه بواسطة {0}</value>
+  </data>
+  <data name="GroupDueDateChangeUndoneFew" xml:space="preserve">
+    <value>أُعيد تاريخ الاستحقاق في {1:N0} مهام إلى ما كان عليه بواسطة {0}</value>
+  </data>
+  <data name="GroupDueDateChangeUndoneMany" xml:space="preserve">
+    <value>أُعيد تاريخ الاستحقاق في {1:N0} مهمة إلى ما كان عليه بواسطة {0}</value>
+  </data>
+  <data name="GroupDueDateChangeUndoneOther" xml:space="preserve">
+    <value>أُعيد تاريخ الاستحقاق في {1:N0} مهمة إلى ما كان عليه بواسطة {0}</value>
+  </data>
+  <data name="GroupDueDatePassedRequestedTwo" xml:space="preserve">
+    <value>أُخّر تاريخ الاستحقاق في مهمتين إلى ما بعد التاريخ المطلوب بواسطة {0}</value>
+  </data>
+  <data name="GroupDueDatePassedRequestedFew" xml:space="preserve">
+    <value>أُخّر تاريخ الاستحقاق في {1:N0} مهام إلى ما بعد التاريخ المطلوب بواسطة {0}</value>
+  </data>
+  <data name="GroupDueDatePassedRequestedMany" xml:space="preserve">
+    <value>أُخّر تاريخ الاستحقاق في {1:N0} مهمة إلى ما بعد التاريخ المطلوب بواسطة {0}</value>
+  </data>
+  <data name="GroupDueDatePassedRequestedOther" xml:space="preserve">
+    <value>أُخّر تاريخ الاستحقاق في {1:N0} مهمة إلى ما بعد التاريخ المطلوب بواسطة {0}</value>
+  </data>
+  <data name="GroupDueDateExtendedPastRequestedTwo" xml:space="preserve">
+    <value>أدى الانتظار إلى تأخير تاريخ الاستحقاق في مهمتين إلى ما بعد التاريخ المطلوب</value>
+  </data>
+  <data name="GroupDueDateExtendedPastRequestedFew" xml:space="preserve">
+    <value>أدى الانتظار إلى تأخير تاريخ الاستحقاق في {1:N0} مهام إلى ما بعد التاريخ المطلوب</value>
+  </data>
+  <data name="GroupDueDateExtendedPastRequestedMany" xml:space="preserve">
+    <value>أدى الانتظار إلى تأخير تاريخ الاستحقاق في {1:N0} مهمة إلى ما بعد التاريخ المطلوب</value>
+  </data>
+  <data name="GroupDueDateExtendedPastRequestedOther" xml:space="preserve">
+    <value>أدى الانتظار إلى تأخير تاريخ الاستحقاق في {1:N0} مهمة إلى ما بعد التاريخ المطلوب</value>
+  </data>
 </root>

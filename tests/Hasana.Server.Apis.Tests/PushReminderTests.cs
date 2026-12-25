@@ -3,11 +3,14 @@ using Hasana.Application.Decisions;
 using Hasana.Application.Jobs;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Jobs;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Rules;
 using Microsoft.EntityFrameworkCore;
@@ -57,6 +60,31 @@ public sealed class PushReminderTests(PostgresContainer postgres) : PushTestsBas
         await SendAtAsync(new TimeOnly(9, 30));
 
         Assert.Single(Service.MessagesOf(Phone));
+    }
+
+    [Fact]
+    public async Task A_group_of_reminders_goes_out_at_the_Reminder_hour_as_one_message()
+    {
+        long studio = await Workspace.CreateTeamAsync("Studio");
+        await Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = studio, PersonId = Huda.Id, Role = TeamRole.Lead }, Ct);
+        for (int task = 0; task < 3; task++)
+            await Mona.AssignTeamAsync(await Mona.QuickAddAsync(ProjectId, $"Poster {task}"), studio);
+        await PassAsync(MINUTE);
+        await HudaInbox.MarkQueueSeenAsync(InboxQueue.TeamIntake, Ct);
+        int before = Service.MessagesOf(Phone).Count;
+        DateOnly later = TOMORROW.AddDays(7);
+        MoveTo(later, new TimeOnly(0, 1));
+        await PushOf(Huda).TurnOnAsync(Phone.Form, Ct);
+        await Workspace.Server.RunCheckAsync<TriageReminderWorker>();
+
+        MoveTo(later, new TimeOnly(7, 59));
+        await Workspace.Server.SendDueNoticesAsync();
+        Assert.Equal(before, Service.MessagesOf(Phone).Count);
+        MoveTo(later, new TimeOnly(8, 0));
+        await Workspace.Server.SendDueNoticesAsync();
+        await PassAsync(MINUTE);
+
+        Assert.Equal("3 tasks in Studio's Intake have passed the triage target", Plain(Of(Assert.Single(Service.MessagesOf(Phone).Skip(before)), "title")));
     }
 
     [Fact]
@@ -137,7 +165,10 @@ public sealed class PushReminderTests(PostgresContainer postgres) : PushTestsBas
     }
 
     /// <summary>Moves the clock to <paramref name="time" /> tomorrow in Riyadh.</summary>
-    private void MoveTo(TimeOnly time) => Workspace.Server.Clock.SetUtcNow(new DateTimeOffset(TOMORROW.ToDateTime(time), TimeSpan.FromHours(3)).ToUniversalTime());
+    private void MoveTo(TimeOnly time) => MoveTo(TOMORROW, time);
+
+    /// <summary>Moves the clock to <paramref name="time" /> on <paramref name="day" /> in Riyadh.</summary>
+    private void MoveTo(DateOnly day, TimeOnly time) => Workspace.Server.Clock.SetUtcNow(new DateTimeOffset(day.ToDateTime(time), TimeSpan.FromHours(3)).ToUniversalTime());
 
     /// <summary>Runs the Rules that wait, except the jobs in <paramref name="handled" />, and adds those it ran.</summary>
     private async Task RunRulesAsync(HashSet<long> handled)

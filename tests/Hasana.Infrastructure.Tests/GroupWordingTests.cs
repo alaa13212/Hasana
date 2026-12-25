@@ -5,10 +5,10 @@ using Hasana.Infrastructure.Inbox;
 
 namespace Hasana.Infrastructure.Tests;
 
-/// <summary>The words of the row of an Inbox group.</summary>
+/// <summary>The words of the row of an Inbox group and of a message about several tasks.</summary>
 public sealed class GroupWordingTests
 {
-    public static readonly TheoryData<NoticeKind> KINDS = new(Enum.GetValues<NoticeKind>().Where(kind => NoticeFacts.Of(kind).CanGroup));
+    public static readonly TheoryData<NoticeKind> KINDS = new(Enum.GetValues<NoticeKind>().Where(kind => NoticeFacts.Of(kind) is { CanGroup: true } or { IsDueDateMove: true }));
 
     [Theory]
     [InlineData("en", 2, "\u2068Sara\u2069 assigned you 2 tasks")]
@@ -24,7 +24,7 @@ public sealed class GroupWordingTests
 
     [Theory]
     [MemberData(nameof(KINDS))]
-    public void Every_kind_that_groups_has_words_for_every_plural_form_that_hold_the_count(NoticeKind kind)
+    public void Every_kind_that_groups_or_shares_a_message_has_words_for_every_plural_form_that_hold_the_count(NoticeKind kind)
     {
         foreach (string code in new[] { "en", "ar" })
         {

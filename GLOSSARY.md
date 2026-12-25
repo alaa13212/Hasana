@@ -441,7 +441,7 @@ What Hasana tells a person when something happens that concerns them, such as be
 _Avoid_: Notification, alert
 
 **Notice channel**:
-A way a notice leaves Hasana for its recipient besides the Inbox: Slack or push. Each person chooses what each channel sends, by Inbox queue and for Mentions apart.
+A way a notice leaves Hasana for its recipient besides the Inbox: Slack or push. Each person chooses what each channel sends, by Inbox queue and for Mentions apart. Notices of one Inbox group, or of the Due dates one change moved, go as one message.
 _Avoid_: Integration, notification settings
 
 **Reminder hour**:

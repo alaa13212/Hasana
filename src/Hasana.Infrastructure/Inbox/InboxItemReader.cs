@@ -6,7 +6,6 @@ using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
-using Hasana.Domain.People;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -57,10 +56,8 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
             if (ids.Length < 2)
                 continue;
 
-            InboxItem any = group.First();
-            string? project = group.FirstOrDefault(item => item.RuleId is { } ruleId && reader.KnownRules.Contains(ruleId))?.Rule!.Project.Name;
-            string actor = any.ActorKind == ActorKind.Rule ? project ?? string.Empty : any.ActorKind.NameOf(any.Actor);
-            InboxGroupView view = InboxGroupView.Of(ids, new InboxGroupWords(writer.WriteGroup(new GroupWording(any.Kind, any.ActorKind, actor, any.Team?.Name, ids.Length), reader.Language), project));
+            GroupWording wording = GroupWording.Of(group.ToList(), reader.KnownRules);
+            InboxGroupView view = InboxGroupView.Of(ids, new InboxGroupWords(writer.WriteGroup(wording, reader.Language), wording.Project));
             foreach (long id in ids)
                 groups.Add(id, view);
         }

@@ -367,6 +367,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INoticeProducer, NoticeProducer>();
         services.AddScoped<IInboxStandingReader, InboxStandingReader>();
         services.AddScoped<IInboxItemReader, InboxItemReader>();
+        services.AddScoped<INoticeJoiner, NoticeJoiner>();
         services.AddScoped<IInboxService, InboxService>();
         services.AddSingleton<IMarkdownText, MarkdownText>();
         services.AddJob<SnoozeEnd, SnoozeEndHandler>();
@@ -474,7 +475,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPushHere, PushHere>();
         services.AddScoped<IPushDeviceService, PushDeviceService>();
         services.AddScoped<IPushChoiceService, PushChoiceService>();
-        services.AddScoped<IPushMessages, PushMessages>();
         services.AddScoped<IPushSender, PushSender>();
         services.AddScoped<INoticeDeliveries, NoticeDeliveries>();
         services.AddScoped<INoticeChannel, PushNoticeChannel>();

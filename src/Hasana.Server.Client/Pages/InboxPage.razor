@@ -224,9 +224,12 @@
     /// <summary>The view whose items show; null until they are read.</summary>
     private InboxView? _itemsView;
 
-    /// <summary>The item the address named when the items shown were read; null for none.</summary>
+    /// <summary>The item <see cref="NamedId" /> named when the items shown were read; null for none.</summary>
     private long? _itemsReadFor;
     private long? _openItemId;
+
+    /// <summary>The item whose Inbox group was unfolded because the address named it; null for none.</summary>
+    private long? _unfoldedFor;
     private long? _openTaskId;
     private long? _openProjectId;
     private IReadOnlyList<IntakeGroup>? _intake;
@@ -248,6 +251,10 @@
     /// <summary>The ids of the other items the message that led here stands for; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = InboxLink.WITH_QUERY)]
     public long[]? With { get; set; }
+
+    /// <summary>The id of an item whose Inbox group the address shows unfolded; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = InboxLink.GROUP_QUERY)]
+    public long? Group { get; set; }
 
     /// <summary>The id of the Intake task the address opens beside the Intake view; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
@@ -285,8 +292,11 @@
         ? IntakeTask is { } taskId && !StepIds.Contains(taskId)
         : _items!.FirstOrDefault(item => item.Id == Item) is { Standing.IsSettled: true };
 
+    /// <summary>The item the address opens or whose Inbox group it unfolds; null for none.</summary>
+    private long? NamedId => Item ?? Group;
+
     /// <summary>Whether the address names an item that is not listed and that the list was not read for.</summary>
-    private bool IsReadOwed => Item is { } asked && _itemsReadFor != asked && _items!.All(item => item.Id != asked);
+    private bool IsReadOwed => NamedId is { } asked && _itemsReadFor != asked && _items!.All(item => item.Id != asked);
 
     private string StepFocusId => NextId is null ? TaskPane.CLOSE_ID : NEXT_ID;
 
@@ -374,6 +384,9 @@
         if (_openItemId != Item)
             await OpenAsync();
 
+        if (_unfoldedFor != Group)
+            await UnfoldAsync();
+
         if (Shown == InboxView.Intake && _shownIntakeTask != IntakeTask)
         {
             _shownIntakeTask = IntakeTask;
@@ -409,7 +422,7 @@
             _listedAsNew.Clear();
         }
 
-        long? asked = Item;
+        long? asked = NamedId;
         Task<IReadOnlyList<InboxQueueSummary>> queues = Inbox.GetQueuesAsync(cancellationToken);
         Task<IReadOnlyList<IntakeGroup>?> intake = IntakeService.GetTriagedAsync(Teams, cancellationToken);
         await Task.WhenAll(queues, intake);
@@ -526,9 +539,7 @@
     {
         long? asked = Item;
         _openItemId = asked;
-        for (int read = 0; read < MAX_READS_TO_OPEN && IsReadOwed; read++)
-            await ReloadAsync();
-
+        await ReadOwedAsync();
         if (Item != asked)
             return;
 
@@ -548,6 +559,27 @@
             await ActAsync(() => Inbox.MarkSeenAsync(opened.Id, CancellationToken.None));
         if (opened is { TaskId: null } && PageOf(opened) is { } page)
             Navigation.NavigateTo(page);
+    }
+
+    /// <summary>Unfolds the Inbox group of the item the address names and moves focus to its row, marking nothing seen; an item left alone is focused itself.</summary>
+    private async Task UnfoldAsync()
+    {
+        long? asked = Group;
+        _unfoldedFor = asked;
+        await ReadOwedAsync();
+        if (Group != asked || asked is not { } itemId || _folded.Find(row => row.Has(itemId)) is not { } named)
+            return;
+
+        _unfolded.Add(itemId);
+        ListRows();
+        _toFocus = named.LinkId;
+    }
+
+    /// <summary>Reads the Inbox again while the address names an item it does not list.</summary>
+    private async Task ReadOwedAsync()
+    {
+        for (int read = 0; read < MAX_READS_TO_OPEN && IsReadOwed; read++)
+            await ReloadAsync();
     }
 
     /// <summary>The address of the page an item about no task opens; null when it opens none.</summary>
