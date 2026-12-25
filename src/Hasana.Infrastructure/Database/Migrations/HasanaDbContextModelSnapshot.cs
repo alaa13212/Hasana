@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225025149_TrackAccess";
+    public override string LastMigrationId => "20261225054005_AddReviewerTables";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2845,6 +2845,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("GoalYearStartMonth")
                     .HasColumnType("integer")
                     .HasColumnName("goal_year_start_month");
+
+                b.Property<bool>("HasNamedFigures")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_named_figures");
 
                 b.Property<bool>("IsAuthenticatorCodeRequired")
                     .HasColumnType("boolean")
@@ -7516,6 +7520,39 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("teams");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Teams.TeamDeparture", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("LeftAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("left_at");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<long>("TeamId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("team_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_team_departures");
+
+                b.HasIndex("TeamId")
+                    .HasDatabaseName("ix_team_departures_team_id");
+
+                b.HasIndex("PersonId", "TeamId")
+                    .HasDatabaseName("ix_team_departures_person_id_team_id");
+
+                b.ToTable("team_departures");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Teams.TeamMembership", b =>
             {
                 b.Property<long>("TeamId")
@@ -10827,6 +10864,27 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_teams_teams_parent_id");
 
                 b.Navigation("Parent");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Teams.TeamDeparture", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_team_departures_people_person_id");
+
+                b.HasOne("Hasana.Domain.Teams.Team", "Team")
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_team_departures_teams_team_id");
+
+                b.Navigation("Person");
+
+                b.Navigation("Team");
             });
 
         modelBuilder.Entity("Hasana.Domain.Teams.TeamMembership", b =>

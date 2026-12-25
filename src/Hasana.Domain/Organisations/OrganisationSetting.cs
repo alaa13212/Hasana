@@ -18,4 +18,5 @@ public enum OrganisationSetting
     GoalYearStart,
     PushMessages,
     ReminderHour,
+    NamedFigures,
 }

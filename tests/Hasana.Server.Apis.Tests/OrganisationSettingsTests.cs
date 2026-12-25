@@ -109,6 +109,19 @@ public sealed class OrganisationSettingsTests(PostgresContainer postgres)
         Assert.Equal((false, 10), (settings.IsPushOn, settings.ReminderHour));
     }
 
+    [Fact]
+    public async Task Figures_about_named_people_are_on_at_first_and_turning_them_off_is_listed()
+    {
+        await using Install install = await SetUpAsync();
+        Assert.True((await install.Admin.GetAsync(Ct)).HasNamedFigures);
+
+        await install.Admin.ChangeAsync(Form(form => form.HasNamedFigures = false), Ct);
+
+        SettingChange change = Assert.Single(await install.Admin.GetChangesAsync(Ct));
+        Assert.Equal((OrganisationSetting.NamedFigures, "True", "False"), (change.Setting, change.From.Single(), change.To.Single()));
+        Assert.False((await install.Member.GetAsync(Ct)).HasNamedFigures);
+    }
+
     [Theory]
     [InlineData(-1)]
     [InlineData(24)]

@@ -10221,4 +10221,49 @@
   <data name="SwitchToProviderGroupsPasswords" xml:space="preserve">
     <value>Switching also signs out everyone who signed in with a password, including you if you did, and ends their agents, within 30 minutes; from then on they sign in through the provider.</value>
   </data>
+  <data name="OrganisationSettingNamedFigures" xml:space="preserve">
+    <value>Figures about named people</value>
+  </data>
+  <data name="NamedFiguresHint" xml:space="preserve">
+    <value>Reports name each reviewer to the leads of their teams and of the teams above, and to workspace admins. Off, each person sees only their own figures. Totals always show.</value>
+  </data>
+  <data name="ReviewsGiven" xml:space="preserve">
+    <value>Reviews we give</value>
+  </data>
+  <data name="ReviewsGivenHint" xml:space="preserve">
+    <value>By the people of this team and the teams below it, on any team’s tasks. A review that passed through several people is in each one’s row and counts once for everyone.</value>
+  </data>
+  <data name="ReviewsAwaited" xml:space="preserve">
+    <value>Reviews we wait for</value>
+  </data>
+  <data name="ReviewsAwaitedHint" xml:space="preserve">
+    <value>On the tasks of this team and the teams below it, by anyone.</value>
+  </data>
+  <data name="ReviewersHint" xml:space="preserve">
+    <value>On the tasks here, by anyone. A review that passed through several people is in each one’s row and counts once for everyone.</value>
+  </data>
+  <data name="ReviewersEmpty" xml:space="preserve">
+    <value>No review or decision was asked in this period. A longer period may show some.</value>
+  </data>
+  <data name="ReviewersReviewer" xml:space="preserve">
+    <value>Reviewer</value>
+  </data>
+  <data name="ReviewersEveryone" xml:space="preserve">
+    <value>Everyone</value>
+  </data>
+  <data name="ReviewersUnrouted" xml:space="preserve">
+    <value>{0}, not routed yet</value>
+  </data>
+  <data name="ReviewerKindOthers" xml:space="preserve">
+    <value>Other reviewers</value>
+  </data>
+  <data name="ReviewerKindGitHub" xml:space="preserve">
+    <value>GitHub, pull requests</value>
+  </data>
+  <data name="ReviewerKindFormerMembers" xml:space="preserve">
+    <value>Former members</value>
+  </data>
+  <data name="ReviewersWaitingLate" xml:space="preserve">
+    <value>{0}, {1} late</value>
+  </data>
 </root>

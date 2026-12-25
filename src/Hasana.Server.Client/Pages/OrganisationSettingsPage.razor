@@ -41,6 +41,8 @@
                 <OptionField TValue="int" Id="reminder-hour" Label="@Localizer.Name(OrganisationSetting.ReminderHour)" Items="HOURS" ItemText="hour => hour.HourOfDay()"
                              @bind-Value="_form.ReminderHour"/>
                 <p class="field-hint">@Localizer["ReminderHourHint"]</p>
+                <ToggleField Id="named-figures" Label="@Localizer.Name(OrganisationSetting.NamedFigures)" @bind-Value="_form.HasNamedFigures"/>
+                <p class="field-hint">@Localizer["NamedFiguresHint"]</p>
             </RefusalForm>
             @if (_isSaved)
             {

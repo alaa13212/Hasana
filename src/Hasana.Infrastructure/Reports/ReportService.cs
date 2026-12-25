@@ -23,6 +23,7 @@ internal sealed class ReportService(
     IPortfolioAccess portfolios,
     IPortfolioTree portfolioTree,
     ICycleTimeReader cycleTimes,
+    IReviewerTableReader reviewers,
     IOpenedReports openedReports,
     IWorkingCalendarService calendars,
     TimeProvider clock) : IReportService
@@ -73,9 +74,7 @@ internal sealed class ReportService(
     /// <summary>The times of <paramref name="asks" /> made in Hasana on tasks not deleted: those of the period under true, those of the period before under false.</summary>
     private static async Task<ILookup<bool, AskTimes>> ReadAsksAsync(CountedAsks asks, ReportWindow window, CancellationToken cancellationToken)
     {
-        DateTimeOffset startBefore = window.StartBefore;
-        DateTimeOffset end = window.End;
-        CountedAsks counted = asks with { Asks = asks.Asks.Where(ask => !ask.IsFromImport && ask.Task.DeletedAt == null && ask.AskedAt >= startBefore && ask.AskedAt < end) };
+        CountedAsks counted = asks with { Asks = asks.Asks.AskedIn(window.StartBefore, window.End) };
         List<AskTimes> times = new();
         for (long after = 0; ;)
         {
@@ -127,6 +126,8 @@ internal sealed class ReportService(
             LeftOut = completed.LeftOut.Count(window.Holds),
             Points = window.Parts().Select(part => new ReportPoint(part.Dates, CycleFigures.From(tasks[true].Where(task => part.Holds(task.CompletedAt)).ToList()),
                 ReviewFigures.From(asks[true].Where(ask => part.Holds(ask.AskedAt)).ToList(), window.Moment))).ToList(),
+            Awaited = work.AssigneeId is null ? await reviewers.ReadAwaitedAsync(work.Asks.Asks, window, cancellationToken) : null,
+            Given = work.TeamIds is { } teamIds ? await reviewers.ReadGivenAsync(teamIds, window, cancellationToken) : null,
         };
     }
 

@@ -620,6 +620,10 @@ _Avoid_: Triage time, queue time
 A Review round, or an asking of a Decision request, answered after its due date or still unanswered past it. In a Report it belongs to whoever answered it, else to whoever it last waited on: a person, an unrouted team or GitHub.
 _Avoid_: Overdue approval
 
+**Former member**:
+A reviewer whom a Report counts without a name: a deactivated person or, among the reviews a team gives, one who left that team.
+_Avoid_: Ex-member, inactive user
+
 ## Migration
 
 **Bulk import**:

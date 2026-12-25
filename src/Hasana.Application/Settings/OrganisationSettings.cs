@@ -39,6 +39,9 @@ public sealed record OrganisationSettings
     /// <summary>The Reminder hour, from 0 to 23, in the organisation's time zone.</summary>
     public int ReminderHour { get; init; } = Organisation.DEFAULT_REMINDER_HOUR;
 
+    /// <summary>Whether a Report shows figures about named people to those above them; off, each person sees only their own.</summary>
+    public bool HasNamedFigures { get; init; } = true;
+
     /// <summary>The install's upload ceiling in megabytes, set in install configuration.</summary>
     public int UploadCeilingMegabytes { get; init; }
 
@@ -53,6 +56,7 @@ public sealed record OrganisationSettings
         IsAuthenticatorCodeRequired = organisation.IsAuthenticatorCodeRequired,
         IsPushOn = organisation.IsPushOn,
         ReminderHour = organisation.ReminderHour,
+        HasNamedFigures = organisation.HasNamedFigures,
         UploadCeilingMegabytes = uploadCeilingMegabytes,
     };
 

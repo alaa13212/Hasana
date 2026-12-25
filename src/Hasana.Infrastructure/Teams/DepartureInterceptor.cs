@@ -12,12 +12,12 @@ using Hasana.Domain.Visibility;
 namespace Hasana.Infrastructure.Teams;
 
 /// <summary>
-///     Produces the notices of the departures a save makes, and clears the Project owners and Goal owners they take out, whatever makes it: a membership it removes, or a person it deactivates,
+///     Records the memberships a save removes, produces the notices of the departures it makes, and clears the Project owners and Goal owners they take out, whatever makes it: a membership it removes, or a person it deactivates,
 ///     who so leaves every team. A Goal owner is cleared too by a role, an admin's standing or a place in the team tree the save takes away. Drops the standing entries of people the save stops from reading a project.
 /// </summary>
-internal sealed class DepartureInterceptor(Func<INoticeProducer> notices, Func<IDepartedOwners> owners, Func<IDepartedGoalOwners> goalOwners, Func<IStandingEntries> standing) : SaveChangesInterceptor
+internal sealed class DepartureInterceptor(Func<INoticeProducer> notices, Func<IDepartedOwners> owners, Func<IDepartedGoalOwners> goalOwners, Func<IStandingEntries> standing, TimeProvider clock) : SaveChangesInterceptor
 {
-    public static DepartureInterceptor Create(IServiceProvider provider) => new(provider.GetRequiredService<INoticeProducer>, provider.GetRequiredService<IDepartedOwners>, provider.GetRequiredService<IDepartedGoalOwners>, provider.GetRequiredService<IStandingEntries>);
+    public static DepartureInterceptor Create(IServiceProvider provider) => new(provider.GetRequiredService<INoticeProducer>, provider.GetRequiredService<IDepartedOwners>, provider.GetRequiredService<IDepartedGoalOwners>, provider.GetRequiredService<IStandingEntries>, provider.GetRequiredService<TimeProvider>());
 
     public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
     {
@@ -26,6 +26,7 @@ internal sealed class DepartureInterceptor(Func<INoticeProducer> notices, Func<I
             .Where(entry => entry.State == EntityState.Deleted)
             .Select(entry => new Departure(entry.Entity.PersonId, entry.Entity.TeamId))
             .ToList();
+        db.TeamDepartures.AddRange(departures.Select(departure => new TeamDeparture { TeamId = departure.TeamId, PersonId = departure.PersonId, LeftAt = clock.GetUtcNow() }));
         long[] deactivated = db.ChangeTracker.Entries<Person>()
             .Where(entry => entry.State == EntityState.Modified && entry.Entity.IsDeactivated && entry.Property(person => person.DeactivatedAt).OriginalValue is null)
             .Select(entry => entry.Entity.Id)

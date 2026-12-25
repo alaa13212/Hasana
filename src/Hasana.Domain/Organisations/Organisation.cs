@@ -64,6 +64,9 @@ public sealed class Organisation
     /// <summary>The Reminder hour, from 0 to 23, in the organisation's time zone.</summary>
     public int ReminderHour { get; set; } = DEFAULT_REMINDER_HOUR;
 
+    /// <summary>Whether a Report shows figures about named people to those above them.</summary>
+    public bool HasNamedFigures { get; set; } = true;
+
     /// <summary>Where the workspace's team memberships and roles come from.</summary>
     public TeamSource TeamSource { get; set; } = TeamSource.Hasana;
 
@@ -129,6 +132,7 @@ public sealed class Organisation
             (OrganisationSetting.AuthenticatorCodeRequirement, [IsAuthenticatorCodeRequired.ToString()], [settings.IsAuthenticatorCodeRequired.ToString()]),
             (OrganisationSetting.PushMessages, [IsPushOn.ToString()], [settings.IsPushOn.ToString()]),
             (OrganisationSetting.ReminderHour, [ReminderHour.ToInvariantString()], [settings.ReminderHour.ToInvariantString()]),
+            (OrganisationSetting.NamedFigures, [HasNamedFigures.ToString()], [settings.HasNamedFigures.ToString()]),
         ];
         MemberCapacity = settings.MemberCapacity;
         BacklogCompletionWindowDays = settings.BacklogCompletionWindowDays;
@@ -138,6 +142,7 @@ public sealed class Organisation
         IsAuthenticatorCodeRequired = settings.IsAuthenticatorCodeRequired;
         IsPushOn = settings.IsPushOn;
         ReminderHour = settings.ReminderHour;
+        HasNamedFigures = settings.HasNamedFigures;
         return Changes(values);
     }
 

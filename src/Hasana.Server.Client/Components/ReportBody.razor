@@ -20,6 +20,15 @@
 {
     <p id="report-left-out" class="report-note">@Localizer["ReportLeftOut", Report.LeftOut]</p>
 }
+@if (Report.Given is { } given)
+{
+    <ReviewerTableSection Id="report-given" Heading="@Localizer["ReviewsGiven"]" Hint="@Localizer["ReviewsGivenHint"]" Table="given"/>
+}
+@if (Report.Awaited is { } awaited)
+{
+    <ReviewerTableSection Id="report-awaited" Heading="@Localizer[Report.Given is null ? "Reviewers" : "ReviewsAwaited"]"
+                          Hint="@Localizer[Report.Given is null ? "ReviewersHint" : "ReviewsAwaitedHint"]" Table="awaited"/>
+}
 
 @code {
     /// <summary>The Report shown.</summary>

@@ -26,4 +26,7 @@ public sealed record OrganisationSettingValues
 
     /// <summary>The Reminder hour, from 0 to 23.</summary>
     public int ReminderHour { get; init; }
+
+    /// <summary>Whether a Report shows figures about named people to those above them.</summary>
+    public bool HasNamedFigures { get; init; }
 }
