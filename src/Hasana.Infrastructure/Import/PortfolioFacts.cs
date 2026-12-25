@@ -5,7 +5,7 @@ using Hasana.Infrastructure.Extensions;
 namespace Hasana.Infrastructure.Import;
 
 /// <summary>What Asana holds of a portfolio to make: its record, the items it lists and who shares it.</summary>
-internal sealed record PortfolioFacts(JsonObject Record, IReadOnlyList<JsonObject> Items, IReadOnlyList<PortfolioShare> Shares)
+internal sealed record PortfolioFacts(JsonObject Record, IReadOnlyList<JsonObject> Items, IReadOnlyList<AsanaShare> Shares)
 {
     private const string PUBLIC = "public_to_domain";
 

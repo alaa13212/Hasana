@@ -11,7 +11,7 @@ internal static class AsanaKinds
 {
     public const string WORKSPACES = "workspaces";
 
-    /// <summary>The values of the custom fields of a task, a project or a portfolio.</summary>
+    /// <summary>The values of the custom fields of a task, a project, a portfolio or a goal.</summary>
     private const string FIELD_VALUES = "custom_fields,custom_fields.name,custom_fields.display_value,custom_fields.text_value,custom_fields.number_value,custom_fields.date_value,"
                                         + "custom_fields.enum_value.name,custom_fields.multi_enum_values.name";
 
@@ -32,7 +32,15 @@ internal static class AsanaKinds
                                             + "custom_field_settings.custom_field.name,custom_field_settings.custom_field.type,custom_field_settings.custom_field.resource_subtype,"
                                             + "custom_field_settings.custom_field.enum_options.name," + FIELD_VALUES;
 
-    private const string STATUS_UPDATE_FIELDS = "status_type,title,text,html_text,author.name,created_by.name,created_at,modified_at,parent,resource_subtype";
+    private const string STATUS_UPDATE_FIELDS = "status_type,title,text,html_text,author.name,created_by.name,created_at,modified_at,parent,resource_subtype,likes.user.name,num_likes";
+
+    private const string MEMBER_FIELDS = "access_level,member.name,member.resource_type";
+
+    private const string GOAL_FIELDS = "name,notes,html_notes,owner.name,followers.name,team.name,is_workspace_level,start_on,due_on,time_period.start_on,time_period.end_on,time_period.period,time_period.display_name,"
+                                       + "status,privacy_setting,metric.unit,metric.currency_code,metric.precision,metric.progress_source,metric.is_custom_weight,metric.initial_number_value,metric.target_number_value,"
+                                       + "metric.current_number_value,metric.current_display_value," + FIELD_VALUES;
+
+    private const string GOAL_CONNECTION_FIELDS = "resource_subtype,contribution_weight,supporting_resource.name,supporting_resource.resource_type,supporting_resource.resource_subtype";
 
     /// <summary>The type Asana names for a portfolio among the items of another.</summary>
     private const string PORTFOLIO_TYPE = "portfolio";
@@ -57,6 +65,12 @@ internal static class AsanaKinds
         {
             ZipPath = _ => "shared/portfolios.json",
             Find = portfolios => portfolios.SelectMany(portfolio => FoundInPortfolio(portfolio.GidOf()!)),
+            WhenRefused = WhenRefused.StoreEmpty,
+        },
+        new(RawItemKind.Goals, AsanaScope.Workspace, AsanaReading.List, gid => Fields($"goals?workspace={gid}", GOAL_FIELDS))
+        {
+            ZipPath = _ => "shared/goals.json",
+            Find = goals => goals.SelectMany(goal => FoundInGoal(goal.GidOf()!)),
             WhenRefused = WhenRefused.StoreEmpty,
         },
         new(RawItemKind.Project, AsanaScope.Project, AsanaReading.Record, gid => Fields($"projects/{gid}", PROJECT_FIELDS))
@@ -90,7 +104,7 @@ internal static class AsanaKinds
             ZipPath = gid => $"shared/portfolios/{gid}/items.json",
             Find = FoundInPortfolioItems,
         },
-        new(RawItemKind.PortfolioMembers, AsanaScope.Found, AsanaReading.List, gid => Fields($"memberships?parent={gid}", "access_level,member.name,member.resource_type"))
+        new(RawItemKind.PortfolioMembers, AsanaScope.Found, AsanaReading.List, gid => Fields($"memberships?parent={gid}", MEMBER_FIELDS))
             { ZipPath = gid => $"shared/portfolios/{gid}/members.json" },
         new(RawItemKind.StatusUpdates, AsanaScope.Project, AsanaReading.List, gid => Fields($"status_updates?parent={gid}", STATUS_UPDATE_FIELDS))
         {
@@ -99,6 +113,10 @@ internal static class AsanaKinds
         },
         new(RawItemKind.Dependencies, AsanaScope.Found, AsanaReading.List, gid => Fields($"tasks/{gid}/dependencies", DEPENDENCY_FIELDS)) { ZipPath = gid => $"tasks/{gid}/dependencies.json" },
         new(RawItemKind.Dependents, AsanaScope.Found, AsanaReading.List, gid => Fields($"tasks/{gid}/dependents", DEPENDENCY_FIELDS)) { ZipPath = gid => $"tasks/{gid}/dependents.json" },
+        new(RawItemKind.GoalConnections, AsanaScope.Found, AsanaReading.List, gid => Fields($"goal_relationships?supported_goal={gid}", GOAL_CONNECTION_FIELDS))
+            { ZipPath = gid => $"shared/goals/{gid}/connections.json" },
+        new(RawItemKind.GoalMembers, AsanaScope.Found, AsanaReading.List, gid => Fields($"memberships?parent={gid}", MEMBER_FIELDS)) { ZipPath = gid => $"shared/goals/{gid}/members.json" },
+        new(RawItemKind.GoalStatusUpdates, AsanaScope.Found, AsanaReading.List, gid => Fields($"status_updates?parent={gid}", STATUS_UPDATE_FIELDS)) { ZipPath = gid => $"shared/goals/{gid}/status_updates.json" },
     ];
 
     public static AsanaKind Of(RawItemKind kind) => ALL.Single(candidate => candidate.Kind == kind);
@@ -129,6 +147,9 @@ internal static class AsanaKinds
 
     /// <summary>What there is to read about a portfolio besides its record.</summary>
     private static IEnumerable<FoundItem> FoundInPortfolio(string gid) => [Of(RawItemKind.PortfolioItems).ItemOf(gid), Of(RawItemKind.PortfolioMembers).ItemOf(gid)];
+
+    /// <summary>What there is to read about a goal besides its record.</summary>
+    private static IEnumerable<FoundItem> FoundInGoal(string gid) => [Of(RawItemKind.GoalConnections).ItemOf(gid), Of(RawItemKind.GoalMembers).ItemOf(gid), Of(RawItemKind.GoalStatusUpdates).ItemOf(gid)];
 
     /// <summary>What there is to read about each portfolio a portfolio holds, its record among it.</summary>
     private static IEnumerable<FoundItem> FoundInPortfolioItems(IEnumerable<JsonObject> items) => items

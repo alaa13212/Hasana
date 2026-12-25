@@ -4489,7 +4489,7 @@
     <value>الاستيراد إلى Hasana</value>
   </data>
   <data name="AsanaImportHint" xml:space="preserve">
-    <value>حمّل ما جُلب إلى Hasana. يمكن إزالة استيراد تجريبي لبعض المشاريع والمحافظ التي تضمها مع كل ما أضافه، أما الاستيراد الكامل فيجري مرة واحدة في مساحة عمل لا مهام فيها.</value>
+    <value>حمّل ما جُلب إلى Hasana. يمكن إزالة استيراد تجريبي لبعض المشاريع والمحافظ التي تضمها والأهداف المرتبطة بها مع كل ما أضافه، أما الاستيراد الكامل فيجري مرة واحدة في مساحة عمل لا مهام فيها.</value>
   </data>
   <data name="AsanaImportStartTrial" xml:space="preserve">
     <value>ابدأ الاستيراد التجريبي</value>
@@ -4504,7 +4504,7 @@
     <value>أزل الاستيراد التجريبي</value>
   </data>
   <data name="AsanaImportRemoveTrialMessage" xml:space="preserve">
-    <value>سيُزال ما أضافه الاستيراد التجريبي من مشاريع ومهام وتعليقات ومرفقات ووسوم، ومعها تقرير الاستيراد. أما الأشخاص الذين أضافهم فيبقون.</value>
+    <value>سيُزال ما أضافه الاستيراد التجريبي من مشاريع ومحافظ وأهداف ومهام وتعليقات ومرفقات ووسوم، ومعها تقرير الاستيراد. أما الأشخاص الذين أضافهم فيبقون.</value>
   </data>
   <data name="AsanaImportStopMessage" xml:space="preserve">
     <value>سيتوقف الاستيراد ويُزال كل ما أضافه حتى الآن. أما الأشخاص الذين أضافهم فيبقون.</value>
@@ -4540,7 +4540,7 @@
     <value>استُورد {0} من {1} مشروع</value>
   </data>
   <data name="AsanaImportAdded" xml:space="preserve">
-    <value>المضاف: {0}، و{1}، و{2}، و{3}، و{4}</value>
+    <value>المضاف: {0}، و{1}، و{2}، و{3}، و{4}، و{5}</value>
   </data>
   <data name="AsanaImportLinksFailed" xml:space="preserve">
     <value>بقيت المهام، لكن تعذّرت كتابة الروابط بينها إشاراتٍ، فما زالت هذه المهام تحمل روابط Asana:</value>
@@ -6529,7 +6529,7 @@
     <value>تقرير الاستيراد</value>
   </data>
   <data name="ImportReportHint" xml:space="preserve">
-    <value>ما حذفه الاستيراد أو غيّره عمومًا وفي كل مشروع ومحفظة.</value>
+    <value>ما حذفه الاستيراد أو غيّره عمومًا وفي كل مشروع ومحفظة وهدف.</value>
   </data>
   <data name="ImportReportEmpty" xml:space="preserve">
     <value>لم يحذف هذا الاستيراد شيئًا ولم يغيّر شيئًا.</value>
@@ -11387,5 +11387,77 @@
   </data>
   <data name="RefusalInvitedPersonChanged" xml:space="preserve">
     <value>لم يعد هذا البريد الإلكتروني للشخص الذي أكّدته، فلم يُرسل شيء. أرسل الدعوة مجددًا لترى لمن هو الآن.</value>
+  </data>
+  <data name="AsanaMappingGoalTeams" xml:space="preserve">
+    <value>الأهداف والفرق</value>
+  </data>
+  <data name="AsanaMappingGoalTeamsHint" xml:space="preserve">
+    <value>تذهب أهداف كل فريق في Asana إلى الفريق الذي يذهب إليه معظم مشاريعه، وإلا فإلى الفريق المطابق لاسمه، ما لم تختر غيره. اختر فريقًا حين لا يدل أي منهما على فريق، فلا يبدأ استيراد يجلب هذه الأهداف بدونه. أما أهداف الشركة فتصبح من أهداف المنظمة.</value>
+  </data>
+  <data name="AsanaImportGoalTeamsNoTeam" xml:space="preserve">
+    <value>أهداف هذه الفرق في Asana بلا فريق بعد:</value>
+  </data>
+  <data name="RefusalImportGoalTeamsHaveNoTeam" xml:space="preserve">
+    <value>بعض الأهداف المطلوب استيرادها بلا فريق بعد. اختر أولًا فريقًا لأهداف كل فريق في Asana.</value>
+  </data>
+  <data name="ImportReportKindGoalPeriodGiven" xml:space="preserve">
+    <value>بلا تواريخ في Asana، فأُعطي سنة أهداف كاملة</value>
+  </data>
+  <data name="ImportReportKindGoalMeasuredByProjectTasks" xml:space="preserve">
+    <value>صار يُحدَّد يدويًا بعد أن كانت Asana تحسبه من مهام مشاريعه، وكان عند</value>
+  </data>
+  <data name="ImportReportKindGoalMeasuredByTasks" xml:space="preserve">
+    <value>صار يُحدَّد يدويًا بعد أن كانت Asana تحسبه من مهامه، وكان عند</value>
+  </data>
+  <data name="ImportReportKindGoalMeasuredOutside" xml:space="preserve">
+    <value>صار يُحدَّد يدويًا بعد أن كانت أداة أخرى تقيسه في Asana، وكان عند</value>
+  </data>
+  <data name="ImportReportKindGoalMeasureDropped" xml:space="preserve">
+    <value>وصل بلا قياس لأن Asana لم تعطِ بداية ومستهدفًا صالحين</value>
+  </data>
+  <data name="ImportReportKindGoalOwnerDropped" xml:space="preserve">
+    <value>لم يُعيَّن مالكًا للهدف</value>
+  </data>
+  <data name="ImportReportKindGoalEditingLost" xml:space="preserve">
+    <value>فقد صلاحية تعديل الهدف</value>
+  </data>
+  <data name="ImportReportKindGoalTeamDropped" xml:space="preserve">
+    <value>فريق لم يُضف إلى الهدف</value>
+  </data>
+  <data name="AsanaImportAddedGoalsZero" xml:space="preserve">
+    <value>لا أهداف</value>
+  </data>
+  <data name="AsanaImportAddedGoalsOne" xml:space="preserve">
+    <value>هدف واحد</value>
+  </data>
+  <data name="AsanaImportAddedGoalsTwo" xml:space="preserve">
+    <value>هدفان</value>
+  </data>
+  <data name="AsanaImportAddedGoalsFew" xml:space="preserve">
+    <value>{0} أهداف</value>
+  </data>
+  <data name="AsanaImportAddedGoalsMany" xml:space="preserve">
+    <value>{0} هدفًا</value>
+  </data>
+  <data name="AsanaImportAddedGoalsOther" xml:space="preserve">
+    <value>{0} هدف</value>
+  </data>
+  <data name="AsanaImportGoalProgressZero" xml:space="preserve">
+    <value>استُورد {0} من {1} هدف</value>
+  </data>
+  <data name="AsanaImportGoalProgressOne" xml:space="preserve">
+    <value>استُورد {0} من هدف واحد</value>
+  </data>
+  <data name="AsanaImportGoalProgressTwo" xml:space="preserve">
+    <value>استُورد {0} من هدفين</value>
+  </data>
+  <data name="AsanaImportGoalProgressFew" xml:space="preserve">
+    <value>استُورد {0} من {1} أهداف</value>
+  </data>
+  <data name="AsanaImportGoalProgressMany" xml:space="preserve">
+    <value>استُورد {0} من {1} هدفًا</value>
+  </data>
+  <data name="AsanaImportGoalProgressOther" xml:space="preserve">
+    <value>استُورد {0} من {1} هدف</value>
   </data>
 </root>

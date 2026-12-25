@@ -631,7 +631,7 @@ _Avoid_: Ex-member, inactive user
 ## Migration
 
 **Bulk import**:
-The one-time move of every crawled project, with the crawled portfolios, into a workspace that has no tasks yet, unlike a Trial import, which is removed again, or a Later import of one project.
+The one-time move of every crawled project, with the crawled portfolios and Goals, into a workspace that has no tasks yet, unlike a Trial import, which is removed again, or a Later import of one project.
 
 **Load**:
 One run that brings the Raw crawl into Hasana: a Trial import, the Bulk import or a Later import. Only one runs at a time, and never beside a Crawl.
@@ -668,6 +668,9 @@ _Avoid_: Migrated update
 
 **Project row**:
 A crawled Asana project's row of the mapping: the Hasana team it goes to, the kind it arrives as (Delivery project or Backlog), whether it is completed, and where its Sign-off stands. Every crawled project has one.
+
+**Goal team row**:
+A row of the mapping for an Asana team that has goals: the Hasana team those goals go to. A company goal has none and becomes an Organisation goal.
 
 **Sign-off**:
 A signer approving a Project row, or sending it back with a note. The signer is a lead of the row's team or, while it has none, of the nearest team above with one, else any workspace admin. It is advisory: it never blocks a trial or bulk import.

@@ -1,6 +1,7 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.Jobs;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
@@ -68,16 +69,18 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs, ILiveReac
         IQueryable<long> projectIds = projects.Select(project => project.Id);
         IQueryable<TaskItem> tasks = db.Tasks.IgnoreQueryFilters().Where(task => task.ImportLoadId == loadId && (gid == null || projectIds.Contains(task.ProjectId)));
         IQueryable<Portfolio> portfolios = db.Portfolios.Where(portfolio => portfolio.ImportLoadId == loadId && (gid == null || portfolio.AsanaGid == gid));
+        IQueryable<Goal> goals = db.Goals.IgnoreQueryFilters().Where(goal => goal.ImportLoadId == loadId && (gid == null || goal.AsanaGid == gid));
         IQueryable<Attachment> files = db.Attachments.IgnoreQueryFilters().Where(attachment => attachment.StorageKey != null
                                                                                                 && (tasks.Any(task => task.Id == attachment.TaskId) || projectIds.Contains(attachment.ProjectId!.Value)));
         await db.ChangeHoldingImportAsync(async () =>
         {
-            reach.Record(db, await reach.ReachOfImportedAsync(db, new ImportedReach(projects, portfolios, tasks), cancellationToken));
+            reach.Record(db, await reach.ReachOfImportedAsync(db, new ImportedReach(projects, portfolios, goals, tasks), cancellationToken));
             await QueueReleasesAsync(files, cancellationToken);
             while (await tasks.Where(task => !db.Tasks.IgnoreQueryFilters().Any(child => child.ParentId == task.Id)).ExecuteDeleteAsync(cancellationToken) > 0)
             {
             }
 
+            await goals.ExecuteDeleteAsync(cancellationToken);
             await portfolios.ExecuteDeleteAsync(cancellationToken);
             await projects.ExecuteDeleteAsync(cancellationToken);
             await db.ImportedDependencies.Where(dependency => dependency.LoadId == loadId && (gid == null || dependency.SourceGid == gid)).ExecuteDeleteAsync(cancellationToken);

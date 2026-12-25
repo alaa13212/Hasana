@@ -229,6 +229,23 @@ public sealed class ImportPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Some goals to import have no team yet. Choose a team for the goals of each Asana team first.", "The goals of these Asana teams have no team yet:")]
+    [InlineData("ar", "بعض الأهداف المطلوب استيرادها بلا فريق بعد. اختر أولًا فريقًا لأهداف كل فريق في Asana.", "أهداف هذه الفرق في Asana بلا فريق بعد:")]
+    public void An_import_refused_for_goals_with_no_team_names_their_Asana_teams(string code, string refusal, string intro)
+    {
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED] });
+        Server.Refuse<IImportLoadService>(service => service.StartAsync(default!, default), Refusal.ImportGoalTeamsHaveNoTeam);
+        Server.Answer<IImportLoadService, IReadOnlyList<string>>(service => service.GetGoalTeamsWithoutTeamAsync(default!, default), ["Billing", "Recruiting"]);
+
+        page.Find("#start-bulk").Click();
+
+        page.WaitForAssertion(() => Assert.Equal([intro, "Billing", "Recruiting"], page.FindAll("#import-goal-teams-no-team > span").Select(part => part.TextContent.Trim())));
+        Assert.Equal(refusal, page.Find("#asana-import [role=alert]").TextContent.Trim());
+        Assert.Empty(page.FindAll("#import-portfolios-no-team"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void The_refusal_stands_alone_when_the_portfolios_with_no_team_cannot_be_read(string code)
     {
@@ -274,13 +291,13 @@ public sealed class ImportPageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", 1, 1, 3, 1, 1, "Added: 1 project, 1 portfolio, 3 tasks, 1 comment, 1 attachment", "1 of 2 projects imported")]
-    [InlineData("en", 0, 0, 2, 5, 0, "Added: 0 projects, 0 portfolios, 2 tasks, 5 comments, 0 attachments", "1 of 2 projects imported")]
-    [InlineData("ar", 1, 2, 3, 2, 11, "المضاف: مشروع واحد، ومحفظتان، و3 مهام، وتعليقان، و11 مرفقًا", "استُورد 1 من مشروعين")]
-    [InlineData("ar", 2, 3, 1, 4, 100, "المضاف: مشروعان، و3 محافظ، ومهمة واحدة، و4 تعليقات، و100 مرفق", "استُورد 1 من مشروعين")]
-    public void The_counts_of_a_load_agree_in_number_with_what_they_count(string code, int projects, int portfolios, int tasks, int comments, int attachments, string added, string progress)
+    [InlineData("en", new[] { 1, 1, 1, 3, 1, 1 }, "Added: 1 project, 1 portfolio, 1 goal, 3 tasks, 1 comment, 1 attachment", "1 of 2 projects imported")]
+    [InlineData("en", new[] { 0, 0, 0, 2, 5, 0 }, "Added: 0 projects, 0 portfolios, 0 goals, 2 tasks, 5 comments, 0 attachments", "1 of 2 projects imported")]
+    [InlineData("ar", new[] { 1, 2, 2, 3, 2, 11 }, "المضاف: مشروع واحد، ومحفظتان، وهدفان، و3 مهام، وتعليقان، و11 مرفقًا", "استُورد 1 من مشروعين")]
+    [InlineData("ar", new[] { 2, 3, 12, 1, 4, 100 }, "المضاف: مشروعان، و3 محافظ، و12 هدفًا، ومهمة واحدة، و4 تعليقات، و100 مرفق", "استُورد 1 من مشروعين")]
+    public void The_counts_of_a_load_agree_in_number_with_what_they_count(string code, int[] counts, string added, string progress)
     {
-        ImportLoadView load = LOAD with { State = ImportLoadState.Running, Added = new ImportAdded(projects, tasks, comments, attachments) { Portfolios = portfolios } };
+        ImportLoadView load = LOAD with { State = ImportLoadState.Running, Added = new ImportAdded(counts[0], counts[3], counts[4], counts[5]) { Portfolios = counts[1], Goals = counts[2] } };
 
         IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED], Load = load });
 
@@ -301,6 +318,21 @@ public sealed class ImportPageTests : LocalisedContextBase
 
         Assert.Equal(progress, Plain(page.Find("#import-portfolio-count").TextContent).Trim());
         Assert.Equal(("4", $"{portfolios + 2}"), (page.Find("#import-progress").GetAttribute("value"), page.Find("#import-progress").GetAttribute("max")));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", 5, "2 of 5 goals imported")]
+    [InlineData("ar", 5, "استُورد 2 من 5 أهداف")]
+    [InlineData("ar", 12, "استُورد 2 من 12 هدفًا")]
+    public void The_progress_of_a_load_counts_its_goals_after_its_portfolios(string code, int goals, string progress)
+    {
+        ImportLoadView load = LOAD with { State = ImportLoadState.Running, DoneProjects = 2, PortfolioCount = 1, DonePortfolios = 1, GoalCount = goals, DoneGoals = 2 };
+
+        IRenderedComponent<ImportPage> page = Show(code, READY with { Projects = [CRAWLED], Load = load });
+
+        Assert.Equal(progress, Plain(page.Find("#import-goal-count").TextContent).Trim());
+        Assert.Equal(("5", $"{goals + 3}"), (page.Find("#import-progress").GetAttribute("value"), page.Find("#import-progress").GetAttribute("max")));
         AssertFitsAPhone(page);
     }
 

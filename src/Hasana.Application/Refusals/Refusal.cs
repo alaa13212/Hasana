@@ -1477,4 +1477,7 @@ public enum Refusal
 
     /// <summary>The person the workspace admin confirmed an invite for no longer has its email.</summary>
     InvitedPersonChanged,
+
+    /// <summary>A goal the import would load belongs to an Asana team whose Goal team row has no Hasana team.</summary>
+    ImportGoalTeamsHaveNoTeam,
 }

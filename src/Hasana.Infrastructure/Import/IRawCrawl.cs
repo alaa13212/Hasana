@@ -6,7 +6,7 @@ namespace Hasana.Infrastructure.Import;
 /// <summary>Reads what the Raw crawl stored.</summary>
 internal interface IRawCrawl
 {
-    /// <summary>The stored items that every project shares, among them the portfolios'.</summary>
+    /// <summary>The stored items that every project shares, among them the portfolios' and goals'.</summary>
     StoredRawItems SharedItems { get; }
 
     /// <summary>The stored records of the portfolios, the list of them read at most once.</summary>

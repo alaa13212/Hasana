@@ -122,19 +122,21 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
     {
         List<long> projectIds = await imported.Projects.Select(project => project.Id).ToListAsync(cancellationToken);
         List<long> portfolioIds = await imported.Portfolios.Select(portfolio => portfolio.Id).ToListAsync(cancellationToken);
-        if (projectIds.Count == 0 && portfolioIds.Count == 0 && !await imported.Tasks.AnyAsync(cancellationToken))
+        long[] goalIds = await imported.Goals.Select(goal => goal.Id).ToArrayAsync(cancellationToken);
+        if (projectIds.Count == 0 && portfolioIds.Count == 0 && goalIds.Length == 0 && !await imported.Tasks.AnyAsync(cancellationToken))
             return [LiveItem.Import];
 
         IQueryable<long> taskIds = imported.Tasks.Select(task => task.Id);
         IReadOnlyList<LiveItem> ruleRuns = await RuleRunsAsync(db.RuleRuns.Where(run => taskIds.Contains(run.TaskId)), cancellationToken);
         List<long> teamIds = await imported.Tasks.Where(task => task.AssigneeTeamId != null).Select(task => task.AssigneeTeamId!.Value).Distinct().ToListAsync(cancellationToken);
-        List<long> recipientIds = await db.InboxItems.AsNoTracking().IgnoreQueryFilters().Where(item => taskIds.Contains(item.TaskId!.Value))
+        List<long> recipientIds = await db.InboxItems.AsNoTracking().IgnoreQueryFilters().Where(item => taskIds.Contains(item.TaskId!.Value) || goalIds.Contains(item.GoalId!.Value))
             .Select(item => item.RecipientId).Distinct().ToListAsync(cancellationToken);
         SaveReach reach = new();
-        reach.Items.UnionWith([LiveItem.Import, LiveItem.ProjectList, LiveItem.PortfolioList, .. ruleRuns]);
+        reach.Items.UnionWith([LiveItem.Import, LiveItem.ProjectList, LiveItem.PortfolioList, LiveItem.GoalList, .. ruleRuns]);
         reach.Items.UnionWith(projectIds.Select(id => new LiveItem(LiveItemKind.Project, id)));
         reach.Items.UnionWith(portfolioIds.Select(id => new LiveItem(LiveItemKind.Portfolio, id)));
         reach.Items.UnionWith(await GoalsConnectedToAsync(db, new ListedIn([.. projectIds], [.. portfolioIds]), cancellationToken));
+        reach.Items.UnionWith(await GoalsAroundAsync(db, goalIds, cancellationToken));
         reach.Items.UnionWith(teamIds.Select(id => new LiveItem(LiveItemKind.Intake, id)));
         reach.Items.UnionWith(recipientIds.Select(id => new LiveItem(LiveItemKind.Inbox, id)));
         AddPeople(reach, await ReadPeopleOfAsync(db, taskIds, cancellationToken));

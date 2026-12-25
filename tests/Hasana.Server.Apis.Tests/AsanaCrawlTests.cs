@@ -206,7 +206,7 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
         Dictionary<string, string> spring = await ZipAsync("Spring release");
         Assert.Equal(
         [
-            "files/3001/hero.png", "project.json", "sections.json", "shared/portfolios.json", "shared/portfolios/4001/items.json",
+            "files/3001/hero.png", "project.json", "sections.json", "shared/goals.json", "shared/portfolios.json", "shared/portfolios/4001/items.json",
             "shared/portfolios/4001/members.json", "shared/portfolios/4002/items.json", "shared/portfolios/4002/members.json",
             "shared/portfolios/4002/portfolio.json", "shared/tags.json", "shared/teams.json", "shared/users.json",
             "shared/workspace_memberships.json", "status_updates.json", "tasks.json", "tasks/2001/attachments.json", "tasks/2001/dependents.json", "tasks/2001/stories.json", "tasks/2001/subtasks.json",

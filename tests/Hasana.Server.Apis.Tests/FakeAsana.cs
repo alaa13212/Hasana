@@ -120,7 +120,9 @@ internal sealed class FakeAsana : HttpMessageHandler
         string asked = address.AbsolutePath[API_PATH.Length..];
         if (query["parent"] is { } parent)
             asked = $"{asked}/{parent}";
-        if (asked is "users" or "portfolios" && query["workspace"] is { } workspaceGid)
+        if (query["supported_goal"] is { } goal)
+            asked = $"{asked}/{goal}";
+        if (asked is "users" or "portfolios" or "goals" && query["workspace"] is { } workspaceGid)
             asked = $"workspaces/{workspaceGid}/{asked}";
         else if (asked.EndsWith("/users", StringComparison.Ordinal) && query["limit"] is not null)
             return Reply(HttpStatusCode.BadRequest, """{"errors":[]}""");

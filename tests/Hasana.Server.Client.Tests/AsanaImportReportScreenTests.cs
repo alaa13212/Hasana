@@ -59,6 +59,26 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Had no dates in Asana, so it was given a goal year|Now set by hand: Asana worked it out from its tasks, and it was at|Can no longer edit the goal")]
+    [InlineData("ar", "بلا تواريخ في Asana، فأُعطي سنة أهداف كاملة|صار يُحدَّد يدويًا بعد أن كانت Asana تحسبه من مهامه، وكان عند|فقد صلاحية تعديل الهدف")]
+    public void What_a_goal_lost_is_listed_under_its_name(string code, string kinds)
+    {
+        IReadOnlyList<ImportReportRow> entries =
+        [
+            new(1, ImportReportKind.GoalPeriodGiven, "6001", "Paint", null, null),
+            new(2, ImportReportKind.GoalMeasuredByTasks, "6001", "Paint", "62%", null),
+            new(3, ImportReportKind.GoalEditingLost, "6001", "Paint", "Omar Said", null),
+        ];
+
+        IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, entries, entries.Count));
+
+        Assert.Equal("Paint", report.Find("h3").TextContent.Trim());
+        Assert.Equal(kinds.Split('|'), report.FindAll("#import-report-6001 li .text-muted").Select(kind => kind.TextContent));
+        Assert.Contains("62%", report.FindAll("#import-report-6001 li")[1].TextContent);
+        AssertFitsAPhone(report);
+    }
+
+    [Theory]
     [InlineData("en", "Archived portfolio left out|Left out of the portfolio|Can no longer edit the portfolio|Team not added to the portfolio")]
     [InlineData("ar", "محفظة مؤرشفة لم تُستورد|لم يُضف إلى المحفظة|فقد صلاحية تعديل المحفظة|فريق لم يُضف إلى المحفظة")]
     public void What_a_portfolio_lost_is_listed_under_its_name(string code, string kinds)

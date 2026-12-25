@@ -84,12 +84,12 @@
     private DateTimeOffset PeriodEnd => new(EndsOn.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
 
     /// <summary>
-    ///     What the line of <paramref name="progress" /> passes: the starting value and those set by hand, or for an automatic goal the ones kept by the day and how far it
+    ///     What the line of <paramref name="progress" /> passes: the starting value and those set by hand or imported, or for an automatic goal the ones kept by the day and how far it
     ///     is now, or was at its closing.
     /// </summary>
     private static IReadOnlyList<LineStop> StopsOf(GoalProgress progress)
     {
-        IEnumerable<LineStop> values = progress.Values.Select(value => new LineStop(value.Id, value.Amount.Number, value.At, value.Person?.Name));
+        IEnumerable<LineStop> values = progress.Values.Select(value => new LineStop(value.Id, value.Amount.Number, value.At, value.Person?.Name) { IsImported = value.IsImported });
         if (!progress.Measure.Kind.IsAutomatic())
             return [new LineStop(START_KEY, progress.Measure.Start, progress.LineStartedAt, null), .. values];
 
@@ -132,7 +132,7 @@
     {
         START_KEY => "GoalStartValue",
         CURRENT_KEY => "GoalLatestValue",
-        _ => "GoalDailyValue",
+        _ => stop.IsImported ? "StatusUpdateImported" : "GoalDailyValue",
     };
 
     /// <summary>Which way the point's facts open; null for both ways.</summary>
@@ -149,7 +149,11 @@
     }
 
     /// <summary>A number the line passes, when, and who set it; null when nobody did.</summary>
-    private readonly record struct LineStop(long Key, decimal Number, DateTimeOffset At, string? SetBy);
+    private readonly record struct LineStop(long Key, decimal Number, DateTimeOffset At, string? SetBy)
+    {
+        /// <summary>Whether an import brought the number.</summary>
+        public bool IsImported { get; init; }
+    }
 
     /// <summary>A point of the line, placed in percent from its beginning and from the bottom.</summary>
     private sealed record LinePoint(long Key, double Along, double Height, DateTimeOffset At)

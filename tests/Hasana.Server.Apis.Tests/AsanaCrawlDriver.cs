@@ -18,6 +18,8 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
 
     private const string PORTFOLIOS = "workspaces/100/portfolios";
 
+    private const string GOALS = "workspaces/100/goals";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public FakeAsana Asana => workspace.Server.Asana;
@@ -184,6 +186,46 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
         Asana.Changed[$"portfolios/{gid}"] = new JsonObject { ["data"] = record.DeepClone() }.ToJsonString();
     }
 
+    /// <summary>
+    ///     Has Asana list exactly <paramref name="goals" />, open to its whole workspace, for the calendar year 2026 and with no measure, each of the Asana team named, or a company goal for none, and
+    ///     connected to the goals (6…), portfolios (4…), tasks (2…) and projects with the Asana ids given.
+    /// </summary>
+    public void OfferGoals(params (string Gid, string Name, string? Team, string[] Items)[] goals)
+    {
+        Asana.Changed[GOALS] = Data(goals.Select(goal => new JsonObject
+        {
+            ["gid"] = goal.Gid,
+            ["name"] = goal.Name,
+            ["privacy_setting"] = "public_to_workspace",
+            ["is_workspace_level"] = goal.Team is null,
+            ["team"] = goal.Team is null ? null : new JsonObject { ["gid"] = $"team-{goal.Team}", ["name"] = goal.Team },
+            ["start_on"] = "2026-01-01",
+            ["due_on"] = "2026-12-31",
+        }));
+        foreach ((string gid, string _, string? _, string[] items) in goals)
+        {
+            Asana.Changed[$"goal_relationships/{gid}"] = Data(items.Select(item => new JsonObject
+            {
+                ["gid"] = $"{gid}-{item}",
+                ["contribution_weight"] = 1,
+                ["supporting_resource"] = new JsonObject { ["gid"] = item, ["resource_type"] = TypeOf(item), ["name"] = $"Item {item}" },
+            }));
+            Asana.Changed[$"memberships/{gid}"] = Data([]);
+            Asana.Changed[$"status_updates/{gid}"] = Data([]);
+        }
+    }
+
+    /// <summary>Adds the members of the JSON object <paramref name="facts" /> to Asana's record of an offered goal.</summary>
+    public void DescribeGoal(string gid, string facts)
+    {
+        JsonObject reply = JsonNode.Parse(Asana.Changed[GOALS])!.AsObject();
+        JsonNode record = reply["data"]!.AsArray().Single(goal => goal!["gid"]!.GetValue<string>() == gid)!;
+        foreach ((string name, JsonNode? value) in JsonNode.Parse(facts)!.AsObject())
+            record[name] = value?.DeepClone();
+
+        Asana.Changed[GOALS] = reply.ToJsonString();
+    }
+
     /// <summary>Has Asana list exactly <paramref name="projects" />, open to its whole workspace and with the Asana team named, and no portfolio.</summary>
     public void Offer(params (string Gid, string Name, string? Team)[] projects)
     {
@@ -235,6 +277,14 @@ internal sealed class AsanaCrawlDriver(TestWorkspace workspace)
         await using HasanaDbContext db = workspace.Server.OpenDatabase();
         return await db.ImportLoadPortfolios.AnyAsync(portfolio => portfolio.LoadId == load && !portfolio.IsDone, Ct);
     }
+
+    private static string TypeOf(string gid) => gid[0] switch
+    {
+        '6' => "goal",
+        '4' => "portfolio",
+        '2' => "task",
+        _ => "project",
+    };
 
     private static string Data(IEnumerable<JsonObject> records) => new JsonObject { ["data"] = new JsonArray(records.Cast<JsonNode>().ToArray()) }.ToJsonString();
 }

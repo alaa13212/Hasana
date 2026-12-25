@@ -2,9 +2,9 @@
 @using Hasana.Application.Teams
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="asana-portfolios" Heading="@Localizer["AsanaMappingPortfolios"]">
-    <p class="text-muted text-sm">@Localizer[IsClosed ? "AsanaMappingClosedHint" : "AsanaMappingPortfoliosHint"]</p>
-    <ItemList TItem="PortfolioMappingRow" Items="Rows" EmptyText="@string.Empty" ItemKey="row => row.PortfolioId" ItemId="@(row => $"portfolio-mapping-{row.PortfolioId}")">
+<PageSection Id="@Id" Heading="@Heading">
+    <p class="text-muted text-sm">@(IsClosed ? Localizer["AsanaMappingClosedHint"] : Hint)</p>
+    <ItemList TItem="ITeamMappingRow" Items="Rows" EmptyText="@string.Empty" ItemKey="row => row.Id" ItemId="@(row => $"{RowId}-mapping-{row.Id}")">
         <ItemTemplate Context="row">
             <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-3">
                 <p class="flex min-w-0 grow basis-60 flex-wrap items-center gap-2">
@@ -20,8 +20,8 @@
                 </p>
                 @if (!IsClosed && Teams is not null)
                 {
-                    <MappingTeamPicker Id="@($"portfolio-team-{row.PortfolioId}")" TeamId="row.TeamId" Teams="Teams" IsDisabled="IsLoading"
-                                       OnChoose="teamId => OnChangeTeam.InvokeAsync(new PortfolioTeamChoice { PortfolioId = row.PortfolioId, TeamId = teamId })"/>
+                    <MappingTeamPicker Id="@($"{RowId}-team-{row.Id}")" TeamId="row.TeamId" Teams="Teams" IsDisabled="IsLoading"
+                                       OnChoose="teamId => OnChangeTeam.InvokeAsync(new MappingTeamPick(row.Id, teamId!.Value))"/>
                 }
                 else if (row.TeamName is { } teamName)
                 {
@@ -32,16 +32,32 @@
     </ItemList>
     @if (Rows.Count < TotalCount)
     {
-        <ActionButton Id="show-more-portfolios" Class="btn-ghost btn-sm" Text="@Localizer["AsanaShowMore"]" OnClick="OnShowMore"/>
+        <ActionButton Id="@($"show-more-{RowId}s")" Class="btn-ghost btn-sm" Text="@Localizer["AsanaShowMore"]" OnClick="OnShowMore"/>
     }
 </PageSection>
 
 @code {
-    /// <summary>The portfolio rows of the page read so far.</summary>
+    /// <summary>The section's element id.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<PortfolioMappingRow> Rows { get; set; } = [];
+    public string Id { get; set; } = string.Empty;
 
-    /// <summary>How many portfolio rows there are in all.</summary>
+    /// <summary>What the element ids of a row and its picker begin with.</summary>
+    [Parameter, EditorRequired]
+    public string RowId { get; set; } = string.Empty;
+
+    /// <summary>The words over the rows.</summary>
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>What the rows decide, shown while the import is open.</summary>
+    [Parameter, EditorRequired]
+    public string Hint { get; set; } = string.Empty;
+
+    /// <summary>The rows of the pages read so far.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ITeamMappingRow> Rows { get; set; } = [];
+
+    /// <summary>How many rows there are in all.</summary>
     [Parameter, EditorRequired]
     public int TotalCount { get; set; }
 
@@ -59,7 +75,7 @@
 
     /// <summary>Runs with the choice of a team for a row.</summary>
     [Parameter, EditorRequired]
-    public EventCallback<PortfolioTeamChoice> OnChangeTeam { get; set; }
+    public EventCallback<MappingTeamPick> OnChangeTeam { get; set; }
 
     /// <summary>Runs to read the next page of rows.</summary>
     [Parameter, EditorRequired]

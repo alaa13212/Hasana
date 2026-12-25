@@ -2,7 +2,7 @@ using Hasana.Domain.People;
 
 namespace Hasana.Domain.Import;
 
-/// <summary>One load of crawled Asana projects, and of the portfolios that go with them, into Hasana; what it adds carries its id, so removing the load removes exactly that.</summary>
+/// <summary>One load of crawled Asana projects, and of the portfolios and goals that go with them, into Hasana; what it adds carries its id, so removing the load removes exactly that.</summary>
 public sealed class ImportLoad
 {
     public long Id { get; set; }
@@ -40,6 +40,9 @@ public sealed class ImportLoad
 
     /// <summary>The portfolios the load brings in after its projects, in the order it brings them.</summary>
     public List<ImportLoadPortfolio> Portfolios { get; set; } = new();
+
+    /// <summary>The goals the load brings in after its portfolios, in the order it brings them.</summary>
+    public List<ImportLoadGoal> Goals { get; set; } = new();
 
     /// <summary>Ends the running load in <paramref name="state" />, keeping what it added only when it finished.</summary>
     public void End(ImportLoadState state, DateTimeOffset now)

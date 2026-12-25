@@ -29,6 +29,8 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
 
     private static readonly AsanaMappingView PORTFOLIO_VIEW = ADMIN_VIEW with { Portfolios = [new PortfolioMappingRow(21, "Launches", ART, "Art"), new PortfolioMappingRow(22, "Tied", null, null)], PortfolioCount = 2 };
 
+    private static readonly AsanaMappingView GOAL_VIEW = ADMIN_VIEW with { GoalTeams = [new GoalTeamMappingRow(31, "Art", ART, "Art"), new GoalTeamMappingRow(32, "Recruiting", null, null)], GoalTeamCount = 2 };
+
     private AsanaImportView _import = new(new SavedAsanaToken("dddd", "Sara Nasser", DECIDED), new AsanaWorkspace("100", "Alnoor"), [], new CrawlView(CrawlState.Finished, 12, 0, null, null, null, null, true));
     private string _code = "en";
 
@@ -181,6 +183,39 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
+    public void An_admin_sees_the_team_of_each_Goal_team_row_reads_more_and_chooses_one_for_a_row_with_none(string code)
+    {
+        IRenderedComponent<ImportPage> page = ShowAsAdmin(code, GOAL_VIEW with { GoalTeamCount = 3 });
+
+        Assert.Equal(Localise("Goals and teams", "الأهداف والفرق"), page.Find("#asana-goal-teams h2").TextContent.Trim());
+        Assert.Equal("Art", page.Find("#goal-team-team-31 option[selected]").TextContent);
+        Assert.Empty(page.FindAll("#goal-team-mapping-31 .badge-warning, #asana-portfolios"));
+        Assert.Equal(Localise("No team", "بلا فريق"), page.Find("#goal-team-mapping-32 .badge-warning").TextContent);
+        page.Find("#show-more-goal-teams").Click();
+        Assert.Equal(2, Server.Sent<IAsanaMappingService, AsanaMappingQuery>(service => service.GetAsync(default!, default))[^1].GoalTeamPages);
+        page.Find("#goal-team-team-32").Change("3");
+
+        GoalTeamChoice choice = Assert.Single(Server.Sent<IAsanaMappingService, GoalTeamChoice>(service => service.ChangeGoalTeamAsync(default!, default)));
+        Assert.Equal((32L, (long?)ENGINEERING), (choice.GoalTeamId, choice.TeamId));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_Goal_team_rows_keep_their_teams_while_an_import_runs_and_go_once_the_bulk_import_is_kept(string code)
+    {
+        ImportLoadView load = new(ImportLoadKind.Bulk, ImportLoadState.Running, 1, 0, DECIDED, null, default);
+
+        _import = _import with { Load = load };
+        IRenderedComponent<ImportPage> running = ShowAsAdmin(code, GOAL_VIEW);
+        Assert.All(running.FindAll("#asana-goal-teams select"), picker => Assert.True(picker.HasAttribute("disabled")));
+
+        _import = _import with { HasBulkImport = true, Load = load with { State = ImportLoadState.Finished, IsKept = true } };
+        Assert.Empty(ShowAsAdmin(code, GOAL_VIEW).FindAll("#asana-goal-teams"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
     public void A_portfolio_Asana_does_not_show_says_so_and_not_that_it_waits_for_a_team(string code)
     {
         IRenderedComponent<ImportPage> page = ShowAsAdmin(code, PORTFOLIO_VIEW with { Portfolios = [new PortfolioMappingRow(22, "Hidden", null, null) { IsUnavailable = true }], PortfolioCount = 1 });
@@ -292,6 +327,7 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChangeTeamAsync(default!, default), view);
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChangeKindAsync(default!, default), view);
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChangePortfolioTeamAsync(default!, default), view);
+        Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChangeGoalTeamAsync(default!, default), view);
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.CreateTeamAsync(default!, default), view);
         Server.Answer<IAsanaMappingService, AsanaMappingView>(service => service.ChooseArrivalAsync(default!, default), view);
         IRenderedComponent<ImportPage> page = Render<ImportPage>(parameters => parameters.AddCascadingValue(DefaultServerAnswers.ADMIN));

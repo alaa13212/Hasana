@@ -12,6 +12,9 @@ internal enum ImportStepKind
     /// <summary>Brings in a crawled portfolio.</summary>
     Portfolio,
 
+    /// <summary>Brings in a crawled goal.</summary>
+    Goal,
+
     /// <summary>Writes the links between Asana tasks as Mentions and ends the load.</summary>
     Link,
 }

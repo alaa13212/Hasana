@@ -9,10 +9,16 @@ namespace Hasana.Server.Client.Extensions;
 /// <summary>The words and figures that tell how a goal is measured.</summary>
 public static class GoalText
 {
-    /// <summary><paramref name="amount" /> as plain text, such as "40%" or "1,200 SAR", the figure and the unit each isolated; an average in whole percent, a begun one left out.</summary>
-    public static LocalizedString AmountText(this IStringLocalizer<Strings> localizer, GoalAmount amount) => !amount.Kind.HasUnit()
-        ? localizer.PercentText(amount.Kind.IsAverage() ? decimal.Floor(amount.Number) : amount.Number)
-        : localizer["GoalAmount", amount.Number.ToGroupedString(CultureInfo.CurrentCulture).Isolated(), amount.Unit.Isolated()];
+    /// <summary><paramref name="amount" /> as plain text, such as "40%" or "1,200 SAR", the figure and the unit each isolated; an average in whole percent, a begun one left out; a number whose unit is blank is the figure alone.</summary>
+    public static LocalizedString AmountText(this IStringLocalizer<Strings> localizer, GoalAmount amount)
+    {
+        if (!amount.Kind.HasUnit())
+            return localizer.PercentText(amount.Kind.IsAverage() ? decimal.Floor(amount.Number) : amount.Number);
+
+        return string.IsNullOrWhiteSpace(amount.Unit)
+            ? new LocalizedString("GoalAmount", amount.Number.ToGroupedString(CultureInfo.CurrentCulture).Isolated())
+            : localizer["GoalAmount", amount.Number.ToGroupedString(CultureInfo.CurrentCulture).Isolated(), amount.Unit.Isolated()];
+    }
 
     /// <summary><paramref name="percent" /> with its sign, such as "120%", isolated.</summary>
     public static LocalizedString PercentText(this IStringLocalizer<Strings> localizer, decimal percent)

@@ -18,7 +18,7 @@
                     }
                     else
                     {
-                        @Localizer["GoalDailyValue"]
+                        @Localizer[value.IsImported ? "StatusUpdateImported" : "GoalDailyValue"]
                     }
                 </span>
                 <RelativeTime At="value.At"/>

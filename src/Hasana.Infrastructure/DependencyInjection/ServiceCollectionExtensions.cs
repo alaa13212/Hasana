@@ -502,6 +502,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMappingNotices, MappingNotices>();
         services.AddScoped<IMappingRows, MappingRows>();
         services.AddScoped<IPortfolioRows, PortfolioRows>();
+        services.AddScoped<IGoalRows, GoalRows>();
+        services.AddScoped<IAsanaTeams, AsanaTeams>();
         services.AddScoped<IRawCrawlDownloadService, RawCrawlDownloadService>();
         services.AddJob<CrawlSlice, CrawlSliceHandler>();
         services.AddScoped<IImportLoadService, ImportLoadService>();
@@ -515,6 +517,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRawCrawl, RawCrawl>();
         services.AddScoped<IProjectLoader, ProjectLoader>();
         services.AddScoped<IPortfolioLoader, PortfolioLoader>();
+        services.AddScoped<IGoalLoader, GoalLoader>();
+        services.AddScoped<IImportShares, ImportShares>();
         services.AddScoped<IImportMilestones, ImportMilestones>();
         services.AddScoped<IImportDependencies, ImportDependencies>();
         services.AddScoped<IImportLinks, ImportLinks>();
