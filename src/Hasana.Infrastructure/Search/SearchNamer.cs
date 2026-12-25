@@ -16,7 +16,7 @@ internal sealed class SearchNamer(HasanaDbContext db) : ISearchNamer
         {
             List<long> ids = IdsOf(form, type);
             Dictionary<long, string> found = ids.Count == 0 ? new Dictionary<long, string>() : await FindAsync(new Wanted(type, ids), scope, cancellationToken);
-            names.AddRange(ids.Select(id => new SearchName(type, id, found.GetValueOrDefault(id))));
+            names.AddRange(SearchName.ListOf(type, new SearchNameReadout(ids, found)));
         }
 
         return new SearchNames(names);

@@ -76,9 +76,9 @@
     /// <summary>What the conditions of a view offer: the template's saved sections and tags, and its fields as they are now.</summary>
     private FilterEditorSetup Setup => new(new FilterChoices(
         _people,
-        _teams?.Teams.Select(team => new FilterChoice(team.Id, team.Name)).ToList() ?? [],
+        _teams?.Teams.Select(FilterChoice.From).ToList() ?? [],
         [],
-        Form.Sections.Where(section => section.Id is not null).Select(section => new FilterChoice(section.Id!.Value, section.Name)).ToList(),
+        Form.Sections.Where(section => section.Id is not null).Select(FilterChoice.From).ToList(),
         Template.Tags,
         Form.Fields.Select(custom => new FilterCustomField(custom.Name, custom.Kind, custom.OptionNames)).ToList()), IsInProject: true);
 

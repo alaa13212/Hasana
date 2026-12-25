@@ -180,15 +180,12 @@ public sealed class WorkChangeAnalyzer : CompilationStartAnalyzerBase
 
         /// <summary>The interfaces with a settable property that a task or project, or part of one, implements.</summary>
         private static HashSet<ISymbol> SettableWorkInterfaces(INamedTypeSymbol workRecord, Compilation compilation) =>
-            new(TypesIn(workRecord.ContainingAssembly.GlobalNamespace)
-                    .Concat(TypesIn(compilation.Assembly.GlobalNamespace))
+            new(workRecord.ContainingAssembly.GlobalNamespace.AllTypes()
+                    .Concat(compilation.Assembly.GlobalNamespace.AllTypes())
                     .Where(type => type.TypeKind == TypeKind.Class && type.AllInterfaces.Contains(workRecord, SymbolEqualityComparer.Default))
                     .SelectMany(type => type.AllInterfaces)
                     .Where(contract => contract.GetMembers().OfType<IPropertySymbol>().Any(property => property.SetMethod is not null))
                     .Select(contract => contract.OriginalDefinition),
                 SymbolEqualityComparer.Default);
-
-        private static IEnumerable<INamedTypeSymbol> TypesIn(INamespaceSymbol space) =>
-            space.GetTypeMembers().Concat(space.GetNamespaceMembers().SelectMany(TypesIn));
     }
 }

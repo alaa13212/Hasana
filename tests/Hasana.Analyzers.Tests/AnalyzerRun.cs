@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Emit;
 
 namespace Hasana.Analyzers.Tests;
 
@@ -39,11 +40,26 @@ internal static class AnalyzerRun
     public static Task<string[]> IdsInAsync(string assemblyName, params (string Path, string Source)[] files) =>
         IdsAsync(Compile(assemblyName, files));
 
-    /// <summary>The ids raised in the upper assembly when it compiles against the lower one, as a layer compiles against the layers below it.</summary>
-    public static Task<string[]> IdsAboveAsync((string Name, string Source) lower, (string Name, string Source) upper)
+    /// <summary>The ids raised in the last assembly when each compiles against those before it, as a layer compiles against the layers below it.</summary>
+    public static Task<string[]> IdsAboveAsync(params (string Name, string Source)[] layers)
     {
-        MetadataReference below = Compile(lower.Name, [("Lower/Lower.cs", lower.Source)]).ToMetadataReference();
-        return IdsAsync(Compile(upper.Name, [("Sample/Upper.cs", upper.Source)]).AddReferences(below));
+        List<MetadataReference> below = [];
+        foreach ((string name, string source) in layers[..^1])
+            below.Add(Emit(Compile(name, [("Lower/Lower.cs", source)]).AddReferences(below)));
+
+        (string upperName, string upperSource) = layers[^1];
+        return IdsAsync(Compile(upperName, [("Sample/Upper.cs", upperSource)]).AddReferences(below));
+    }
+
+    /// <summary>The compiled assembly.</summary>
+    private static PortableExecutableReference Emit(CSharpCompilation compilation)
+    {
+        using MemoryStream image = new();
+        EmitResult result = compilation.Emit(image, cancellationToken: TestContext.Current.CancellationToken);
+        if (!result.Success)
+            throw new InvalidOperationException(string.Join(Environment.NewLine, result.Diagnostics));
+
+        return MetadataReference.CreateFromImage(image.ToArray());
     }
 
     private static CSharpCompilation Compile(string assemblyName, (string Path, string Source)[] files)

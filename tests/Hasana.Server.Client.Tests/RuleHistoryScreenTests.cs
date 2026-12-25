@@ -226,7 +226,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
     public async Task Runs_tell_the_task_what_set_the_rule_off_and_each_action_and_follow_live(string code, string cause, string done, string skipped, string hidden, string numbered, string deleted, string day)
     {
         UseLanguage(code);
-        RuleRunView open = new(3, NOW, RuleRunTask.Readable(7, "Draw the poster") with { PageProjectId = DefaultServerAnswers.LAUNCH }, RuleTriggerKind.MovedToSection, new ActorSummary(SARA, "Sara Haddad", ActorKind.Person),
+        RuleRunView open = new(3, NOW, new RuleRunTask(7, "Draw the poster", DefaultServerAnswers.LAUNCH, false, true), RuleTriggerKind.MovedToSection, new ActorSummary(SARA, "Sara Haddad", ActorKind.Person),
         [
             new RuleRunActionView(1, false, new RuleEffect(RuleActionKind.SetStatus, null, WorkStatus.Done), null),
             new RuleRunActionView(2, true, new RuleEffect(RuleActionKind.MoveToSection, null, null), Refusal.UnknownSection),

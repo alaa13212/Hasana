@@ -77,7 +77,7 @@ internal sealed class FormService(
         Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project.Team).SingleAsync(item => item.Id == formId, cancellationToken);
         FormStartingWords words = new(InPageLanguage(NAME_QUESTION_KEY), InPageLanguage(DATE_QUESTION_KEY));
         return FormBuilderView.From(new FormBuilderReadout(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken), words, await ReadPlacesAsync(form, cancellationToken),
-            await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(team => new FilterChoice(team.Id, team.Name)).ToListAsync(cancellationToken)));
+            await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FromItem<Team>()).ToListAsync(cancellationToken)));
     }
 
     public async Task<IReadOnlyList<SavedFormQuestion>> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken)
@@ -224,14 +224,14 @@ internal sealed class FormService(
             await projects.CanWorkAsync(form.Project.TeamId, cancellationToken), form.Project.Visibility == ItemVisibility.Private)
         {
             Sections = await db.Sections.Where(section => section.ProjectId == form.ProjectId).OrderBy(section => section.Position).ThenBy(section => section.Id)
-                .Select(section => new FilterChoice(section.Id, section.Name)).ToListAsync(cancellationToken),
+                .Select(FilterChoice.FromItem<Section>()).ToListAsync(cancellationToken),
         };
 
     /// <summary>The Tags the project with <paramref name="projectId" /> lists, and those it has taken off its list, by name.</summary>
     private async Task<IReadOnlyList<FormTag>> ReadTagsAsync(long projectId, CancellationToken cancellationToken) =>
         await db.Tags.Where(tag => tag.Listings.Any(listing => listing.ProjectId == projectId) || tag.FormerListings.Any(former => former.ProjectId == projectId))
             .OrderBy(tag => tag.Name.ToLower()).ThenBy(tag => tag.Id)
-            .Select(tag => new FormTag(tag.Id, tag.Name, tag.Listings.Any(listing => listing.ProjectId == projectId)))
+            .Select(FormTag.ListedBy(projectId))
             .ToListAsync(cancellationToken);
 
     /// <summary>Changes a Form the caller may change, holding its project.</summary>

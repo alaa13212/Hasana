@@ -49,7 +49,7 @@ internal sealed class RuleRunReader(HasanaDbContext db, IVisibility visibility, 
     private async Task<Dictionary<long, RuleRunTask>> ReadTasksAsync(ReadScope scope, long[] taskIds, CancellationToken cancellationToken)
     {
         Dictionary<long, RuleRunTask> tasks = (await db.ReadTaskPagesAsync(scope, taskIds, cancellationToken))
-            .ToDictionary(page => page.Id, page => RuleRunTask.Readable(page.Id, page.Name) with { PageProjectId = page.PageProjectId });
+            .ToDictionary(page => page.Id, page => RuleRunTask.Readable(page, page.PageProjectId));
         List<long> deleted = await db.Tasks.IgnoreQueryFilters().Where(task => taskIds.Contains(task.Id) && task.DeletedAt != null).Where(scope.Tasks).Select(task => task.Id).ToListAsync(cancellationToken);
         foreach (long taskId in deleted)
             tasks[taskId] = RuleRunTask.Deleted(taskId);

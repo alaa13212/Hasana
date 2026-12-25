@@ -24,7 +24,7 @@ internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITask
         List<TagProject> readable = await db.Projects.Where(scope.Projects)
             .Where(project => otherIds.Contains(project.Id))
             .OrderBy(project => project.Name).ThenBy(project => project.Id)
-            .Select(project => new TagProject(project.Id, project.Name))
+            .Select(TagProject.FROM_PROJECT)
             .ToListAsync(cancellationToken);
         return tags.Select(tag =>
         {
@@ -80,7 +80,7 @@ internal sealed class TagService(HasanaDbContext db, IWorkChanges changes, ITask
             .Select(TagSummary.FROM_TAG)
             .ToListAsync(cancellationToken);
         TaskHomeView? target = NewTagHome(homes, [query.OpenedFromProjectId, task.ProjectId]);
-        return new TaskTagChoices(offered, target is null ? null : new TagProject(target.ProjectId, target.ProjectName));
+        return new TaskTagChoices(offered, target is null ? null : TagProject.From(target));
     }
 
     public async Task AddTagAsync(AddTagForm form, CancellationToken cancellationToken) =>

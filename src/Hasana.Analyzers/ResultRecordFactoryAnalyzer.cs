@@ -5,7 +5,10 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Hasana.Analyzers;
 
-/// <summary>Reports view, row and summary records built or copied with <c>with</c> outside their own file, in production code and Razor components.</summary>
+/// <summary>
+///     Reports result records built or copied with <c>with</c> outside their own file, in production code and Razor components: the
+///     records with an id that remote services return and never take, and those named as a view, row or summary.
+/// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ResultRecordFactoryAnalyzer : ProductionCodeAnalyzerBase
 {
@@ -13,14 +16,17 @@ public sealed class ResultRecordFactoryAnalyzer : ProductionCodeAnalyzerBase
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(Descriptors.RESULT_BUILT_INLINE);
 
-    protected override void Register(CompilationStartAnalysisContext context) =>
-        context.RegisterOperationAction(AnalyzeBuild, OperationKind.ObjectCreation, OperationKind.With);
+    protected override void Register(CompilationStartAnalysisContext context)
+    {
+        ServiceResults results = ServiceResults.In(context.Compilation);
+        context.RegisterOperationAction(operation => AnalyzeBuild(operation, results), OperationKind.ObjectCreation, OperationKind.With);
+    }
 
     /// <summary>Reports a <c>new</c> or a <c>with</c> that makes a result record outside its own file.</summary>
-    private static void AnalyzeBuild(OperationAnalysisContext context)
+    private static void AnalyzeBuild(OperationAnalysisContext context, ServiceResults results)
     {
         IOperation build = context.Operation;
-        if (build.Type is not INamedTypeSymbol { IsRecord: true } result || !IsResultName(result.Name))
+        if (build.Type is not INamedTypeSymbol result || !result.IsRecordType() || !(IsResultName(result.Name) || results.Contains(result)))
             return;
 
         if (IsInside(context.ContainingSymbol, result.OriginalDefinition) || IsDeclaredIn(result.OriginalDefinition, build.Syntax.SyntaxTree) || build.Syntax.IsWrittenByTool())
