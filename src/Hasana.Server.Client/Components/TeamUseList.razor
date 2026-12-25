@@ -22,7 +22,7 @@
 }
 @if (Uses.HiddenTemplateRuleCount > 0)
 {
-    <p id="@($"{Id}-hidden-template-rules")">@Localizer["TemplateRuleUseHidden".PluralKey(Uses.HiddenTemplateRuleCount), Uses.HiddenTemplateRuleCount]</p>
+    <p id="@($"{Id}-hidden-template-rules")" class="mt-3">@Localizer["TemplateRuleUseHidden".PluralKey(Uses.HiddenTemplateRuleCount), Uses.HiddenTemplateRuleCount]</p>
 }
 @if (Uses.Assigning.Count > 0 || Uses.HiddenCount > 0)
 {

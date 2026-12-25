@@ -271,19 +271,19 @@
     <value>{0} قاعدة في قوالب مشاريع لا يمكنك الاطلاع عليها.</value>
   </data>
   <data name="TeamUseHiddenOne" xml:space="preserve">
-    <value>{0} من قوالب المهام أو النماذج في مشروع أو قالب مشروع لا يمكنك رؤيته</value>
+    <value>{0} من قوالب المهام أو النماذج في مشروع أو قالب مشروع لا يمكنك رؤيته.</value>
   </data>
   <data name="TeamUseHiddenTwo" xml:space="preserve">
-    <value>{0} من قوالب المهام أو النماذج في مشاريع أو قوالب مشاريع لا يمكنك رؤيتها</value>
+    <value>{0} من قوالب المهام أو النماذج في مشاريع أو قوالب مشاريع لا يمكنك رؤيتها.</value>
   </data>
   <data name="TeamUseHiddenFew" xml:space="preserve">
-    <value>{0} من قوالب المهام أو النماذج في مشاريع أو قوالب مشاريع لا يمكنك رؤيتها</value>
+    <value>{0} من قوالب المهام أو النماذج في مشاريع أو قوالب مشاريع لا يمكنك رؤيتها.</value>
   </data>
   <data name="TeamUseHiddenMany" xml:space="preserve">
-    <value>{0} من قوالب المهام أو النماذج في مشاريع أو قوالب مشاريع لا يمكنك رؤيتها</value>
+    <value>{0} من قوالب المهام أو النماذج في مشاريع أو قوالب مشاريع لا يمكنك رؤيتها.</value>
   </data>
   <data name="TeamUseHiddenOther" xml:space="preserve">
-    <value>{0} من قوالب المهام أو النماذج في مشاريع أو قوالب مشاريع لا يمكنك رؤيتها</value>
+    <value>{0} من قوالب المهام أو النماذج في مشاريع أو قوالب مشاريع لا يمكنك رؤيتها.</value>
   </data>
   <data name="NoSubTeams" xml:space="preserve">
     <value>لا توجد فرق فرعية بعد.</value>
