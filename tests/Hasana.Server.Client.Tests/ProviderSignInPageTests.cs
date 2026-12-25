@@ -83,6 +83,42 @@ public sealed class ProviderSignInPageTests : LocalisedContextBase
         Assert.Contains("btn-primary", page.Find("#provider-sign-in").ClassName);
     }
 
+    [Theory]
+    [InlineData("en", "Organisation sign-in not working?", "While signing in with an organisation account fails, workspace admins can sign in with a password. Hasana checks that it fails first.")]
+    [InlineData("ar", "هل يتعطّل الدخول بحساب المنظمة؟", "عندما يتعطّل تسجيل الدخول بحساب المنظمة، يستطيع مسؤولو مساحة العمل تسجيل الدخول بكلمة مرور. يتحقق Hasana من العطل أولًا.")]
+    public void While_teams_come_from_the_providers_groups_the_password_is_folded_away_for_admins(string code, string heading, string hint)
+    {
+        UseLanguage(code);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, true, IsProviderConnected: true, IsPasswordForAdminsOnly: true));
+
+        IRenderedComponent<SignInPage> page = Render<SignInPage>();
+
+        Assert.Contains("btn-primary", page.Find("#provider-sign-in").ClassName);
+        Assert.False(page.Find("#password-for-admins").HasAttribute("open"));
+        Assert.Equal(heading, page.Find("#password-for-admins summary").TextContent);
+        Assert.Equal(hint, page.Find("#password-for-admins .field-hint").TextContent);
+        Assert.Single(page.FindAll("form"));
+        Assert.Single(page.FindAll("#password-for-admins form #password"));
+        Assert.Single(page.FindAll($"#password-for-admins a[href='{ForgotPasswordPage.ROUTE}']"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "This workspace's teams and roles come from your organisation account, so sign in with it instead of a password.")]
+    [InlineData("ar", "فرق مساحة العمل هذه وأدوارها تأتي من حساب منظمتك، لذا سجّل الدخول به بدلًا من كلمة المرور.")]
+    public void A_password_that_is_not_taken_sends_the_person_to_the_provider(string code, string refusal)
+    {
+        UseLanguage(code);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, true, IsProviderConnected: true, IsPasswordForAdminsOnly: true));
+        Server.Refuse<ISignInService>(service => service.SignInAsync(default!, default), Refusal.ProviderSignInNeeded);
+        IRenderedComponent<SignInPage> page = Render<SignInPage>();
+
+        page.Find("form").Submit();
+
+        Assert.Equal(refusal, page.Find("[role=alert]").TextContent);
+        Assert.Empty(Navigation.History);
+    }
+
     [Fact]
     public void Without_a_provider_only_the_password_is_offered()
     {

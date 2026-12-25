@@ -18,7 +18,14 @@ internal interface IProviderConnections
 
     /// <summary>
     ///     Reads the connected provider's configuration afresh and decrypts its client secret, ready to sign people in;
-    ///     refuses with <see cref="Refusal.NoSignInProvider" /> when none is connected.
+    ///     refuses with <see cref="Refusal.NoSignInProvider" /> when none is connected and with <see cref="Refusal.ProviderSignInFailed" />
+    ///     when the secret cannot be read.
     /// </summary>
     Task<OpenedProvider> OpenAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Opens the connected provider as <see cref="OpenAsync" /> does, with the configuration of <see cref="IStartConfiguration" />,
+    ///     to send a browser there.
+    /// </summary>
+    Task<OpenedProvider> OpenForStartAsync(CancellationToken cancellationToken);
 }

@@ -2,14 +2,19 @@
 @layout EntryLayout
 @using Hasana.Application.Invites
 @using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
 @inject IInviteService InviteService
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 <PageHeading Text="@Localizer["AcceptInviteTitle"]"/>
 
-<PasswordSignInGate>
-    @if (_refusal is not null)
+<PasswordSignInGate Context="state">
+    @if (_saved is { ShouldUseProvider: true })
+    {
+        <ProviderSignInNotice Id="password-saved" Text="@Localizer["PasswordSavedUseProvider"]"/>
+    }
+    else if (_refusal is not null)
     {
         <RefusalAlert Refusal="_refusal"/>
     }
@@ -27,9 +32,9 @@
             <dt>@Localizer["Email"]</dt>
             <dd id="invite-email"><UserText Text="@_details.Email"/></dd>
         </dl>
-        <p>@Localizer["AcceptInviteIntro"]</p>
+        <p>@Localizer[state.IsPasswordForAdminsOnly ? "AcceptInviteIntroProvider" : "AcceptInviteIntro"]</p>
 
-        <RefusalForm Model="_form" Send="AcceptAsync" SubmitText="@Localizer["AcceptInvite"]" OnAccepted="GoHome">
+        <RefusalForm Model="_form" Send="AcceptAsync" SubmitText="@Localizer[state.IsPasswordForAdminsOnly ? "SavePassword" : "AcceptInvite"]" OnAccepted="GoOn">
             <FormSection>
                 <PasswordField Id="password" IsNewPassword="true" @bind-Value="_form.Password"/>
             </FormSection>
@@ -41,6 +46,7 @@
     private readonly AcceptInviteForm _form = new();
     private InviteDetails? _details;
     private Refusal? _refusal;
+    private SavedPassword? _saved;
 
     /// <summary>The secret from the invite's link.</summary>
     [Parameter]
@@ -60,7 +66,12 @@
         }
     }
 
-    private Task AcceptAsync(AcceptInviteForm form) => InviteService.AcceptAsync(form, CancellationToken.None);
+    private async Task AcceptAsync(AcceptInviteForm form) => _saved = await InviteService.AcceptAsync(form, CancellationToken.None);
 
-    private void GoHome() => Navigation.NavigateTo(Home.ROUTE);
+    /// <summary>Goes home, unless the page is left to send the person to the sign-in provider.</summary>
+    private void GoOn()
+    {
+        if (_saved is not { ShouldUseProvider: true })
+            Navigation.NavigateTo(Home.ROUTE);
+    }
 }

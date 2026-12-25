@@ -29,7 +29,7 @@ internal sealed class ProviderSignIns(
 {
     public async Task<string> StartAsync(ProviderSignInStart start, AgentApproval? approval, CancellationToken cancellationToken)
     {
-        OpenedProvider opened = await connections.OpenAsync(cancellationToken);
+        OpenedProvider opened = await connections.OpenForStartAsync(cancellationToken);
         string callback = ProviderSignInStart.CallbackAddressFor(start.HasanaAddress) ?? throw new RefusedException(Refusal.ProviderSignInFailed);
         ProviderSignInTicket ticket = new()
         {

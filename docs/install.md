@@ -91,6 +91,8 @@ docker compose run --rm hasana admin-link you@example.com https://hasana.example
 
 The link signs in the workspace admin with that email (the first workspace admin when you give none) and works once, within an hour. Without the address it prints a path to open on your Hasana address.
 
+When teams come from the provider's groups (**Team source**), a workspace admin with a Hasana password can also sign in with it on the sign-in page, under **Organisation sign-in not working?**, while the provider does not answer, is no longer at its issuer address, or refuses the client ID or secret Hasana holds, or while Hasana cannot read that secret because `Hasana__SecretKey` changed. The session ends within 30 minutes of the provider working again. Hasana cannot tell that a group is mapped wrongly, so use the link then.
+
 ## Bigger installs
 
 The same image can run as web containers and worker containers (`Hasana__Role` set to `web` or `worker`; the default `all` does both). Jobs queue in PostgreSQL, so no broker is needed. Set `Hasana__Redis` when you run more than one web container or a separate worker, so live updates reach everyone, and use S3 or Azure Blob storage or a shared folder for files. Web and worker containers must share the same storage settings.

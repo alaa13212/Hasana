@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.RemoteService;
 using Microsoft.AspNetCore.Authorization;
 
@@ -18,8 +19,8 @@ public interface IPasswordResetService
 
     /// <summary>
     ///     Sets a new password, uses up the link and starts or keeps the person's session here, ending their agents, push in other browsers and, at their re-checks, other sessions.
-    ///     Starts none for a person with an authenticator code. Refuses with <see cref="Refusal.InvalidPasswordResetLink" />, or with <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off.
+    ///     Starts none for a person with an authenticator code, nor where only the sign-in provider signs them in now. Refuses with <see cref="Refusal.InvalidPasswordResetLink" />, or with <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off.
     /// </summary>
     [AllowAnonymous]
-    Task ResetAsync(PasswordResetForm form, CancellationToken cancellationToken);
+    Task<SavedPassword> ResetAsync(PasswordResetForm form, CancellationToken cancellationToken);
 }

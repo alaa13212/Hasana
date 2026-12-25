@@ -342,7 +342,7 @@ internal static class DefaultServerAnswers
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.SwitchPasswordSignInAsync(default!, default), new SignInProviderSettings(null, true, false));
 
         server.Answer<IPasswordResetService>(service => service.RequestAsync(default!, default));
-        server.Answer<IPasswordResetService>(service => service.ResetAsync(default!, default));
+        server.Answer<IPasswordResetService, SavedPassword>(service => service.ResetAsync(default!, default), new SavedPassword(false));
 
         server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default), new AuthenticatorCodeStatus(true, false, false, true));
         server.Answer<IAuthenticatorCodeService, AuthenticatorSetup>(service => service.StartSetupAsync(default), AUTHENTICATOR_SETUP);
@@ -376,7 +376,7 @@ internal static class DefaultServerAnswers
         server.Answer<IInviteService, SentInvite>(service => service.InviteAsync(default!, default), new SentInvite(1, TOKEN, false));
         server.Answer<IInviteService, long, SentInvite>(service => service.ResendAsync(0, default), inviteId => new SentInvite(inviteId, TOKEN, false));
         server.Answer<IInviteService, InviteDetails>(service => service.OpenAsync(default!, default), INVITE_DETAILS);
-        server.Answer<IInviteService>(service => service.AcceptAsync(default!, default));
+        server.Answer<IInviteService, SavedPassword>(service => service.AcceptAsync(default!, default), new SavedPassword(false));
 
         server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings { UploadCeilingMegabytes = 100 });
         server.Answer<IOrganisationSettingsService>(service => service.ChangeAsync(default!, default));

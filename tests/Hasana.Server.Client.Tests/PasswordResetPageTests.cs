@@ -114,6 +114,20 @@ public sealed class PasswordResetPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Save password", "Your password is saved. Sign in with your organisation account to go on.")]
+    [InlineData("ar", "حفظ كلمة المرور", "حُفظت كلمة مرورك. سجّل الدخول بحساب منظمتك للمتابعة.")]
+    public void A_new_password_that_starts_no_session_is_said_to_be_saved_with_the_provider_beside_it(string code, string submit, string notice)
+    {
+        UseLanguage(code);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, true, IsProviderConnected: true, IsPasswordForAdminsOnly: true));
+        Server.Answer<IPasswordResetService, SavedPassword>(service => service.ResetAsync(default!, default), new SavedPassword(true));
+        IRenderedComponent<ResetPasswordPage> page = OpenLink();
+
+        Assert.Equal(submit, page.Find("button[type=submit]").TextContent);
+        AssertSendsToProviderOnceSaved(page, notice);
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void The_password_reset_pages_fit_a_phone(string code)
     {

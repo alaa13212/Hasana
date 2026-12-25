@@ -101,6 +101,18 @@ public sealed class SignInProviderSettingsPageTests : LocalisedContextBase
         Assert.NotEmpty(tried.FindAll("#turn-password-sign-in-on"));
     }
 
+    [Theory]
+    [InlineData("en", "Teams come from the provider's groups, so only workspace admins can sign in with a password, and only while the provider fails.")]
+    [InlineData("ar", "الفرق تأتي من مجموعات المزوّد، لذا لا يسجّل الدخول بكلمة مرور إلا مسؤولو مساحة العمل، وفقط حين يتعطّل المزوّد.")]
+    public void While_teams_come_from_the_providers_groups_the_page_says_whose_password_still_works(string code, string status)
+    {
+        UseLanguage(code);
+        Server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default),
+            new SignInProviderSettings(PROVIDER, true, true, IsPasswordForAdminsOnly: true));
+
+        Assert.Equal(status, Render<SignInProviderPage>().Find("#password-sign-in-status").TextContent);
+    }
+
     [Fact]
     public void Anyone_but_a_workspace_admin_is_told_only_admins_may_look()
     {

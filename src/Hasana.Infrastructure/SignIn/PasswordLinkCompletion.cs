@@ -11,54 +11,55 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Infrastructure.SignIn;
 
-/// <summary>The last step of an <see cref="IPasswordLink" />: sets the password, uses the link up, ends what it ends and starts or keeps a session here.</summary>
+/// <summary>The last step of an <see cref="IPasswordLink" />: sets the password, uses the link up, ends what it ends and starts or keeps a session here where the person may have one.</summary>
 internal sealed class PasswordLinkCompletion(
     HasanaDbContext db,
     IPasswordHasher<Person> hasher,
     ICurrentSession session,
     IPushHere push,
+    IPasswordSignIns passwordSignIns,
     TimeProvider clock) : IPasswordLinkCompletion
 {
     /// <summary>
     ///     Sets <paramref name="password" />, removes the link, ends the person's other access when <see cref="IPasswordLink.ShouldEndOtherAccess" />
-    ///     and starts a session here; a person with an authenticator code only keeps the live session they have here. False, with nothing saved, when another request used the link first or its <see cref="IPasswordLink.NeededAdminId" /> is no active workspace admin.
+    ///     and starts a session here; a person with an authenticator code, or one <see cref="IPasswordSignIns" /> does not allow, only keeps the live session they have here. Null, with nothing saved, when another request used the link first or its <see cref="IPasswordLink.NeededAdminId" /> is no active workspace admin.
     ///     Refuses with <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off, and with <see cref="Refusal.PersonDeactivated" /> for a deactivated person.
     /// </summary>
-    public async Task<bool> TryCompleteAsync(IPasswordLink link, string password, CancellationToken cancellationToken)
+    public async Task<SavedPassword?> TryCompleteAsync(IPasswordLink link, string password, CancellationToken cancellationToken)
     {
         await db.RequirePasswordSignInOnAsync(cancellationToken);
         Person person = link.Person;
         if (person.IsDeactivated)
             throw new RefusedException(Refusal.PersonDeactivated);
 
-        SessionSignIn? next = await SignInHereAsync(person);
+        SessionSignIn? held = await FindHeldHereAsync(person);
         if (link.ShouldEndOtherAccess)
             person.SessionVersion++;
 
         person.PasswordHash = hasher.HashPassword(person, password);
         db.Remove(link);
         if (!await TrySaveAsync(link, cancellationToken))
-            return false;
+            return null;
 
+        bool isPasswordOpen = await passwordSignIns.AreOpenToAsync(person.Id, person.SessionVersion, cancellationToken);
+        if (!isPasswordOpen && (held is null || held.Value.Method == SignInMethod.Password))
+            return SavedPassword.FOR_THE_PROVIDER;
+
+        SessionSignIn? next = isPasswordOpen && !person.HasAuthenticatorCode ? new SessionSignIn(SignInMethod.Password, person.SessionVersion) : held;
         if (next is { } signIn)
             await session.StartAsync(SignedInPerson.From(person), signIn with { Version = person.SessionVersion });
 
-        return true;
+        return SavedPassword.FOR_PASSWORD_SIGN_IN;
     }
 
-    /// <summary>
-    ///     The sign-in <paramref name="person" />'s session here holds once the link is used: with the password, or, when they have an
-    ///     authenticator code, the one of the live session they already have here; null when they have none.
-    /// </summary>
-    private async Task<SessionSignIn?> SignInHereAsync(Person person)
+    /// <summary>The sign-in of the live session <paramref name="person" /> already has here; null when they have none.</summary>
+    private async Task<SessionSignIn?> FindHeldHereAsync(Person person)
     {
-        if (!person.HasAuthenticatorCode)
-            return new SessionSignIn(SignInMethod.Password, person.SessionVersion);
         if (session.PersonId != person.Id)
             return null;
 
-        SessionSignIn held = await session.GetSignInAsync();
-        return held.Version == person.SessionVersion ? held : null;
+        SessionSignIn signIn = await session.GetSignInAsync();
+        return signIn.Version == person.SessionVersion ? signIn : null;
     }
 
     /// <summary>Ends the agent connections of the person with <paramref name="personId" />, and their codes no agent has used, while no connection is being made.</summary>

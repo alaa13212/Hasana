@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.RemoteService;
 using Microsoft.AspNetCore.Authorization;
 
@@ -38,10 +39,10 @@ public interface IInviteService
     Task<InviteDetails> OpenAsync(string token, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Sets the invited person's password, uses up the invite and starts their session; refuses as
+    ///     Sets the invited person's password, uses up the invite and starts their session, unless only the sign-in provider signs them in now; refuses as
     ///     <see cref="OpenAsync" /> does, and with <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off, leaving the
     ///     invite waiting.
     /// </summary>
     [AllowAnonymous]
-    Task AcceptAsync(AcceptInviteForm form, CancellationToken cancellationToken);
+    Task<SavedPassword> AcceptAsync(AcceptInviteForm form, CancellationToken cancellationToken);
 }

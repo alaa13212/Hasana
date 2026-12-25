@@ -2,6 +2,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.People;
 using Hasana.Domain.SignIn;
+using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
@@ -10,12 +11,12 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Hasana.Infrastructure.SignIn;
 
-internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnections connections, ICurrentPerson currentPerson) : ISignInProviderService
+internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnections connections, IStartConfiguration startConfiguration, ICurrentPerson currentPerson) : ISignInProviderService
 {
     public async Task<SignInProviderSettings> GetSettingsAsync(CancellationToken cancellationToken)
     {
         Person admin = await WorkspaceAdminAsync(cancellationToken);
-        return SettingsFor(admin, await connections.FindAsync(cancellationToken));
+        return await SettingsForAsync(admin, await connections.FindAsync(cancellationToken), cancellationToken);
     }
 
     public async Task<SignInProviderSettings> ConnectAsync(SignInProviderForm form, CancellationToken cancellationToken)
@@ -26,8 +27,9 @@ internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnect
         await RequireAdminWhoCanSignInAsync(provider, cancellationToken);
         await currentPerson.SaveAsWorkspaceAdminAsync(Refusal.WorkspaceAdminsOnly, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        startConfiguration.Forget();
         await db.Entry(admin).ReloadAsync(cancellationToken);
-        return SettingsFor(admin, provider);
+        return await SettingsForAsync(admin, provider, cancellationToken);
     }
 
     public async Task<SignInProviderSettings> SwitchPasswordSignInAsync(PasswordSignInSwitch change, CancellationToken cancellationToken)
@@ -37,7 +39,7 @@ internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnect
         await db.HoldSignInProviderAsync(cancellationToken);
         SignInProvider? provider = await connections.FindAsync(cancellationToken);
         if (provider is null)
-            return change.IsOn ? SettingsFor(admin, provider) : throw new RefusedException(Refusal.NoSignInProvider);
+            return change.IsOn ? await SettingsForAsync(admin, provider, cancellationToken) : throw new RefusedException(Refusal.NoSignInProvider);
         if (!change.IsOn && admin.ProviderSubject is null)
             throw new RefusedException(Refusal.ProviderSignInNotTried);
 
@@ -46,20 +48,24 @@ internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnect
             await RequireAdminWhoCanSignInAsync(provider, cancellationToken);
         await currentPerson.SaveAsWorkspaceAdminAsync(Refusal.WorkspaceAdminsOnly, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return SettingsFor(admin, provider);
+        return await SettingsForAsync(admin, provider, cancellationToken);
     }
 
-    private static SignInProviderSettings SettingsFor(Person admin, SignInProvider? provider) =>
-        new(provider is null ? null : ConnectedProvider.From(provider), SignInProvider.IsPasswordSignInOn(provider), provider is not null && admin.ProviderSubject is not null);
+    private async Task<SignInProviderSettings> SettingsForAsync(Person admin, SignInProvider? provider, CancellationToken cancellationToken) => new(
+        provider is null ? null : ConnectedProvider.From(provider),
+        SignInProvider.IsPasswordSignInOn(provider),
+        provider is not null && admin.ProviderSubject is not null,
+        await db.ReadTeamSourceAsync(cancellationToken) == TeamSource.ProviderGroups);
 
     /// <summary>
     ///     Refuses with <see cref="Refusal.NoAdminCouldSignIn" /> when <paramref name="provider" />, as it is about to be saved, lets no
-    ///     active workspace admin sign in, with a password or through it.
+    ///     active workspace admin sign in through it, nor with a password while the provider's groups are not the Team source.
     /// </summary>
     private async Task RequireAdminWhoCanSignInAsync(SignInProvider provider, CancellationToken cancellationToken)
     {
+        bool isPasswordOpen = SignInProvider.IsPasswordSignInOn(provider) && await db.ReadTeamSourceAsync(cancellationToken) != TeamSource.ProviderGroups;
         List<Person> admins = await db.People.AsNoTracking().Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).ToListAsync(cancellationToken);
-        if (!admins.Any(admin => (admin.HasPasswordAccount && SignInProvider.IsPasswordSignInOn(provider)) || provider.Allows(admin)))
+        if (!admins.Any(admin => (admin.HasPasswordAccount && isPasswordOpen) || provider.Allows(admin)))
             throw new RefusedException(Refusal.NoAdminCouldSignIn);
     }
 
