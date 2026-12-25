@@ -429,6 +429,16 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         SuggestedAssigneeId = placement.SuggestedAssigneeId;
     }
 
+    /// <summary>Takes the task from whoever has it, leaving it to nobody.</summary>
+    public void LeaveTeam()
+    {
+        AssignedAt = null;
+        AssigneeTeamId = null;
+        AssigneeId = null;
+        SuggestedAssigneeId = null;
+        LeaveIntake();
+    }
+
     /// <summary>Leaves the question of <paramref name="asker" /> unanswered, unless the task has no Requester or is theirs.</summary>
     public void KeepQuestion(QuestionAsker asker)
     {

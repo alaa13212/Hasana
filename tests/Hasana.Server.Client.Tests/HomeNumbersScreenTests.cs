@@ -61,6 +61,19 @@ public sealed class HomeNumbersScreenTests : LocalisedContextBase
         AssertFitsAPhone(home);
     }
 
+    [Fact]
+    public void A_retired_team_is_not_offered_to_the_Widget()
+    {
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.Retiring(DefaultServerAnswers.TeamListWithRights(_ => MEMBER), DefaultServerAnswers.ART));
+        IRenderedComponent<Home> home = Render<Home>();
+
+        home.Find($"#{TEAMS}").Click();
+
+        Assert.DoesNotContain("Art", home.FindAll($"#{TEAMS}-menu label.picker-option").Select(team => team.TextContent.Trim()));
+        Assert.NotNull(home.Find($"#{TEAMS}-team-{DefaultServerAnswers.RIGGING}"));
+    }
+
     [Theory]
     [InlineData("en", "All my teams", "Waiting in Intake", "In review or awaiting a decision", "Active projects")]
     [InlineData("ar", "كل فرقي", "بانتظار الفرز في طلبات الفريق", "قيد المراجعة أو بانتظار قرار", "المشاريع النشطة")]

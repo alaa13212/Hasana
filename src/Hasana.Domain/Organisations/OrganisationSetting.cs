@@ -24,4 +24,7 @@ public enum OrganisationSetting
     SlackMessages,
     SlackPrivateNames,
     SlackConnection,
+
+    /// <summary>Whether a team takes work: it was retired, brought back or deleted.</summary>
+    TeamStanding,
 }

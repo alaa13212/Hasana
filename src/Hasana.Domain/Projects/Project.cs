@@ -35,8 +35,11 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 
     private static readonly Func<Project, bool> IS_COMPLETED = COMPLETED.Compile();
 
+    /// <summary>Whether a project is neither completed nor archived.</summary>
+    public static readonly Expression<Func<Project, bool>> IS_IN_WORK = COMPLETED.Not().And(project => !project.IsArchived);
+
     /// <summary>Whether a project's open Forms take answers.</summary>
-    public static readonly Expression<Func<Project, bool>> IS_TAKING_FORM_ANSWERS = COMPLETED.Not().And(project => !project.IsArchived);
+    public static readonly Expression<Func<Project, bool>> IS_TAKING_FORM_ANSWERS = IS_IN_WORK;
 
     private static readonly Func<Project, bool> TAKES_FORM_ANSWERS = IS_TAKING_FORM_ANSWERS.Compile();
 

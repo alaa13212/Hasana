@@ -1,0 +1,46 @@
+@using System.Globalization
+@using Hasana.Application.Teams
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<ul id="@Id" class="team-hindrances">
+    @foreach (TeamHindrance hindrance in Hindrances)
+    {
+        <li @key="hindrance.Kind" id="@($"{Id}-{hindrance.Kind}")">
+            <span class="font-medium">@Localizer.Name(hindrance.Kind)</span>
+            <span class="text-muted">@hindrance.Count.ToString(CultureInfo.CurrentCulture)</span>
+            @if (hindrance.Named.Count > 0)
+            {
+                <ul class="team-hindrance-names">
+                    @foreach (TeamHindranceItem item in hindrance.Named)
+                    {
+                        <li>
+                            @if (item.Path is { } path)
+                            {
+                                <a class="link" href="@path"><UserText Text="@item.Name"/></a>
+                            }
+                            else
+                            {
+                                <UserText Text="@item.Name"/>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+            @if (hindrance is { MoreCount: > 0, Named.Count: > 0 })
+            {
+                <p class="text-muted text-sm">@Localizer["TeamHindranceMore", hindrance.MoreCount]</p>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    /// <summary>The element id of the list, which the id of each kind in it starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What keeps the team from being deleted or retired.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamHindrance> Hindrances { get; set; } = [];
+}

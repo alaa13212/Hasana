@@ -30,6 +30,11 @@ internal static class RuleQueryExtensions
         return rules.Standing().Where(rule => rule.Namings.Any(naming => naming.Thing == thing && ids.Contains(naming.ThingId)));
     }
 
+    /// <summary>The Rules nobody deleted that name one of the teams with <paramref name="teamIds" /> or assign someone in it, but those of their own Intakes.</summary>
+    public static IQueryable<Rule> UsingTeams(this IQueryable<Rule> rules, IReadOnlyList<long> teamIds) => rules.Standing()
+        .Where(rule => rule.TeamId == null || !teamIds.Contains(rule.TeamId.Value))
+        .Where(rule => rule.Namings.Any(naming => naming.Thing == RuleThing.Team && teamIds.Contains(naming.ThingId)) || rule.Seats.Any(seat => seat.TeamId != null && teamIds.Contains(seat.TeamId.Value)));
+
     /// <summary>The Rules nobody deleted whose trigger or conditions name any of <paramref name="things" />.</summary>
     public static IQueryable<Rule> NeedingToRun(this IQueryable<Rule> rules, NamedThings things)
     {

@@ -14,7 +14,6 @@ using Hasana.Domain.Positions;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Search;
-using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -88,7 +87,8 @@ internal sealed class ProjectTemplatePartService(
         {
             Words = FormStrings.StartingWords(pageLanguage),
             Places = FormTaskPlaces.In(template, template.OwnFields()),
-            Teams = await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FromItem<Team>()).ToListAsync(cancellationToken),
+            Teams = await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FROM_TEAM).ToListAsync(cancellationToken),
+            DeletedTeamName = content.Target.DeletedTeamId is { } deletedId ? await db.GoneTeams.Where(team => team.Id == deletedId).Select(team => team.Name).SingleOrDefaultAsync(cancellationToken) : null,
         };
         return TemplateFormDetail.From(readout, content);
     }
@@ -113,7 +113,13 @@ internal sealed class ProjectTemplatePartService(
             if (content.SectionIds().Except(template.Sections.Select(section => section.Id)).Any())
                 throw new RefusedException(Refusal.UnknownSection);
 
-            await RequireTargetAsync(content.Target, template, cancellationToken);
+            FormTarget before = part.Read<FormContentForm>().Target;
+            content.Target = content.Target.After(before);
+            if (content.Target != before)
+                await RequireTargetAsync(content.Target, template, cancellationToken);
+            else if (content.Target.TeamId is { } teamId && !await db.TryHoldTeamAsync(teamId, cancellationToken))
+                throw new RefusedException(Refusal.TemplatePartSavedMeanwhile);
+
             part.Name = content.Name.Trim();
             part.IsOn &= content.Target.CanBeOffered;
             part.Save(SaveOf(content));
@@ -217,8 +223,8 @@ internal sealed class ProjectTemplatePartService(
         if (target.RoleId is { } roleId && (target.IsNobody || target.TeamId is not null || template.Roles.All(role => role.Id != roleId)))
             throw new RefusedException(Refusal.UnknownTemplateRole);
 
-        if (target.TeamId is { } teamId && !await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
-            throw new RefusedException(Refusal.UnknownTeam);
+        if (target.TeamId is { } teamId)
+            await db.RequireTeamInUseAsync(teamId, cancellationToken);
     }
 
     /// <summary>A part to change, and every part of its kind in the template, itself among them, in their order.</summary>

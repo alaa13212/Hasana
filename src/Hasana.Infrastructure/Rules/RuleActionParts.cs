@@ -35,8 +35,7 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
             throw new RefusedException(Refusal.UnknownPerson);
 
         long[] teamIds = TeamsIn(effects);
-        if (await db.Teams.CountAsync(team => teamIds.Contains(team.Id), cancellationToken) != teamIds.Length)
-            throw new RefusedException(Refusal.UnknownTeam);
+        await db.RequireTeamsInUseAsync(teamIds, cancellationToken);
 
         long[] tagIds = TagsIn(effects);
         IQueryable<Project> own = await OwnProjectsAsync(holder, cancellationToken);
@@ -62,7 +61,7 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
     {
         (long[] personIds, long[] teamIds, string[] comments) = (PeopleIn(effects), TeamsIn(effects), CommentsIn(effects));
         List<Person> people = await db.People.AsNoTracking().Where(person => personIds.Contains(person.Id)).ToListAsync(cancellationToken);
-        List<FilterChoice> teams = await db.Teams.Where(team => teamIds.Contains(team.Id)).OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FromItem<Team>()).ToListAsync(cancellationToken);
+        List<FilterChoice> teams = await db.Teams.Where(team => teamIds.Contains(team.Id)).OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FROM_TEAM).ToListAsync(cancellationToken);
         (long[] fieldIds, long[] tagIds, long[] projectIds) = (FieldsIn(effects), TagsIn(effects), ProjectsIn(effects));
         IQueryable<Project> readable = db.Projects.Where((await visibility.GetScopeAsync(cancellationToken)).Projects);
         List<CustomField> fields = await db.CustomFields.AsNoTracking().WithOptions<CustomField, CustomFieldOption>().Where(field => fieldIds.Contains(field.Id) && readable.Any(project => project.Id == field.ProjectId)).ToListAsync(cancellationToken);
@@ -154,10 +153,10 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
 
     /// <summary>The places of active people in teams but as Guests, each person's first the one a task of the team with <paramref name="owningTeamId" /> goes to.</summary>
     private IQueryable<TeamMembership> SeatsFor(long owningTeamId) =>
-        db.TeamMemberships.Where(seat => seat.Role != TeamRole.Guest && seat.Person.DeactivatedAt == null).InPlacingOrder(owningTeamId);
+        db.TeamMemberships.Assignable().InPlacingOrder(owningTeamId);
 
     /// <summary>The places of active people in the team with <paramref name="teamId" /> but as Guests.</summary>
-    private IQueryable<TeamMembership> SeatsIn(long teamId) => db.TeamMemberships.Where(seat => seat.TeamId == teamId && seat.Role != TeamRole.Guest && seat.Person.DeactivatedAt == null);
+    private IQueryable<TeamMembership> SeatsIn(long teamId) => db.TeamMemberships.Assignable().Where(seat => seat.TeamId == teamId);
 
     /// <summary>The <paramref name="projects" /> by name, each with its sections in their order.</summary>
     private async Task<IReadOnlyList<RuleProject>> WithSectionsAsync(IQueryable<Project> projects, CancellationToken cancellationToken)

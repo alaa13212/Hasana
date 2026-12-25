@@ -196,6 +196,21 @@ public sealed class GoalScreenTests : LocalisedContextBase
         Assert.Empty(ShowList("organisation").FindAll("#create-goal-open, #goal-name"));
     }
 
+    [Fact]
+    public void A_retired_team_is_offered_no_new_goal_and_its_list_is_not_the_one_to_start_on()
+    {
+        UseLanguage("en");
+        AllowOrganisationGoals();
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.Retiring(DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(null, TeamRight.Lead)), DefaultServerAnswers.ART));
+
+        IRenderedComponent<GoalsPage> page = ShowList("teams");
+
+        Assert.Equal((GoalScope.Team, (long?)DefaultServerAnswers.CHARACTERS), Assert.Single(Asked()));
+        Assert.Equal(["Organisation goal", "الشخصيات", "Engineering", "Rigging"], page.FindAll("#goal-team option").Select(option => option.TextContent));
+        Assert.Contains("Art", page.FindAll("#goals-team option").Select(option => option.TextContent));
+    }
+
     [Theory]
     [InlineData("en", "Create goal", "Organisation goal", "Q4 2026", "October – December 2026")]
     [InlineData("ar", "إنشاء هدف", "هدف المنظمة", "الربع الرابع 2026", "أكتوبر – ديسمبر 2026")]

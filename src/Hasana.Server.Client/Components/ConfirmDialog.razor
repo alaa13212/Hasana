@@ -2,18 +2,27 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <Modal Id="@Id" Title="@Title">
-    <p>@Message</p>
+    @if (!_isWithheld)
+    {
+        <p>@Message</p>
+    }
     <CascadingValue Value="this" IsFixed="true">@Details</CascadingValue>
     <div class="dialog-actions">
         <button type="button" class="btn btn-ghost" commandfor="@Id" command="close">@Localizer["Cancel"]</button>
         @Alternative?.Invoke(Id)
-        <button id="@ConfirmId" type="button" class="btn @ConfirmClass" commandfor="@Id" command="close" disabled="@(_holds > 0)" @onclick="OnConfirm">@ConfirmText</button>
+        @if (!_isWithheld)
+        {
+            <button id="@ConfirmId" type="button" class="btn @ConfirmClass" commandfor="@Id" command="close" disabled="@(_holds > 0)" @onclick="OnConfirm">@ConfirmText</button>
+        }
     </div>
 </Modal>
 
 @code {
     /// <summary>How many parts of the details the confirming button waits for.</summary>
     private int _holds;
+
+    /// <summary>Whether the details say why this cannot be done, in place of the message and the confirming button.</summary>
+    private bool _isWithheld;
 
     /// <summary>The element id of the confirming button.</summary>
     [Parameter, EditorRequired]
@@ -27,9 +36,10 @@
     [Parameter]
     public string ConfirmClass { get; set; } = "btn-error";
 
-    /// <summary>Disables the confirming button until <see cref="ReleaseConfirm" /> was called as often as this.</summary>
+    /// <summary>Shows the message and the confirming button, disabled until <see cref="ReleaseConfirm" /> was called as often as this.</summary>
     public void HoldConfirm()
     {
+        _isWithheld = false;
         _holds++;
         StateHasChanged();
     }
@@ -38,6 +48,13 @@
     public void ReleaseConfirm()
     {
         _holds--;
+        StateHasChanged();
+    }
+
+    /// <summary>Takes the message and the confirming button away until the next <see cref="HoldConfirm" />.</summary>
+    public void WithholdConfirm()
+    {
+        _isWithheld = true;
         StateHasChanged();
     }
 }

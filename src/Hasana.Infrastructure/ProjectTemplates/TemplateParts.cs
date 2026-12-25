@@ -78,11 +78,14 @@ internal sealed class TemplateParts(
             .ToListAsync(cancellationToken);
         List<string> formsWithoutTeam = [];
         Dictionary<long, Form> made = [];
-        foreach (ProjectTemplatePart part in parts.Where(part => part.Kind == ProjectTemplatePartKind.Form))
+        List<KeptForm> forms = parts.Where(part => part.Kind == ProjectTemplatePartKind.Form).Select(part => KeptForm.Of(part, ids)).ToList();
+        long[] namedIds = forms.Select(form => form.Content.Target.TeamId).OfType<long>().Distinct().ToArray();
+        HashSet<long> teamIds = (await db.Teams.InUse().Where(team => namedIds.Contains(team.Id)).Select(team => team.Id).ToListAsync(cancellationToken)).ToHashSet();
+        foreach ((ProjectTemplatePart part, FormContentForm content, bool isForSomeone) in forms)
         {
-            FormContentForm content = part.Read<FormContentForm>();
-            bool isForRole = content.Target.RoleId is not null;
-            content.Follow(ids);
+            if (content.Target.TeamId is { } teamId && !teamIds.Contains(teamId))
+                content.Target = FormTarget.NOBODY;
+
             Form form = new() { ProjectId = project.Id };
             form.Write(content);
             form.Introduce(StoredText.Of(content.Introduction.WithoutAttachments(cancellationToken), markdownText, cancellationToken));
@@ -91,7 +94,7 @@ internal sealed class TemplateParts(
             form.MarkSaved(session.RequirePersonId(), clock.GetUtcNow());
             db.Forms.Add(form);
             made[part.FormId] = form;
-            if (isForRole && form.IsAssigningNobody)
+            if (isForSomeone && form.IsAssigningNobody)
                 formsWithoutTeam.Add(form.Name);
         }
 
@@ -222,6 +225,19 @@ internal sealed class TemplateParts(
             return TemplateAssignee.Team(teamId);
 
         return seats.Find(item => item.PersonId == fill.PersonId) is { } seat ? TemplateAssignee.Person(seat.PersonId, seat.TeamId) : TemplateAssignee.NOBODY;
+    }
+
+    /// <summary>A Form of a project template, its content as the project made from it needs it, and whether the template has it send to somebody.</summary>
+    private readonly record struct KeptForm(ProjectTemplatePart Part, FormContentForm Content, bool IsForSomeone)
+    {
+        /// <summary>The Form <paramref name="part" /> holds, following <paramref name="ids" />.</summary>
+        public static KeptForm Of(ProjectTemplatePart part, SetupIds ids)
+        {
+            FormContentForm content = part.Read<FormContentForm>();
+            bool isForSomeone = !content.Target.IsNobody;
+            content.Follow(ids);
+            return new KeptForm(part, content, isForSomeone);
+        }
     }
 
     /// <summary>What a project template keeps of a Form or Rule besides its content.</summary>

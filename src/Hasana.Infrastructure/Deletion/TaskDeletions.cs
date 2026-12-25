@@ -56,6 +56,7 @@ internal sealed class TaskDeletions(HasanaDbContext db, IWorkChanges changes, IA
 
             await rules.QueueUsersAsync(new NamedThings(RuleThing.Task, [id, .. subtaskIds]), cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
+            await db.RequireOpenTasksOfTeamsInUseAsync([id, .. subtaskIds], cancellationToken);
             await wizardAsks.TellRestoredAsync([id, .. subtaskIds], cancellationToken);
         }, cancellationToken);
     }

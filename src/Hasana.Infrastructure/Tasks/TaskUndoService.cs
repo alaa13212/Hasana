@@ -2,6 +2,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.People;
@@ -9,6 +10,7 @@ using Hasana.Infrastructure.People;
 namespace Hasana.Infrastructure.Tasks;
 
 internal sealed class TaskUndoService(
+    HasanaDbContext db,
     IEnumerable<ITaskUndoPart> parts,
     IWorkChanges changes,
     ICurrentSession session,
@@ -63,6 +65,7 @@ internal sealed class TaskUndoService(
         await changes.ChangeTasksAsync(taskIds, async () =>
         {
             await RequireOwnTaskIdsAsync(undoToken, rule, cancellationToken);
+            HashSet<AskedTeam> before = await db.ReadTeamsOfOpenTasksAsync(taskIds, cancellationToken);
             foreach (ITaskUndoPart part in _orderedParts)
             {
                 if (rule.IsDatesOnly && part.UndoOrder != TaskUndoOrder.Dates)
@@ -71,6 +74,9 @@ internal sealed class TaskUndoService(
                 await part.UndoAsync(undoToken, cancellationToken);
                 await changes.SaveSoFarAsync(cancellationToken);
             }
+
+            HashSet<AskedTeam> after = await db.ReadTeamsOfOpenTasksAsync(taskIds, cancellationToken);
+            await db.RequireTeamsInUseAsync(after.Except(before).Select(work => work.TeamId), cancellationToken);
         }, cancellationToken);
     }
 

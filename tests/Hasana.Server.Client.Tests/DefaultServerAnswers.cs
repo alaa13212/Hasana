@@ -325,6 +325,9 @@ internal static class DefaultServerAnswers
     public static TeamList TeamListWithRights(Func<TeamSummary, TeamRights> rights) =>
         new(false, TEAM_LIST.Teams.Select(team => team with { Rights = rights(team) }).ToList());
 
+    /// <summary><paramref name="list" /> with the team <paramref name="teamId" /> retired.</summary>
+    public static TeamList Retiring(TeamList list, long teamId) => list with { Teams = list.Teams.Select(team => team with { IsRetired = team.Id == teamId }).ToList() };
+
     private static void ConfigureIdentityAndAdmin(FakeRemoteServer server)
     {
         server.Answer<ISearchService, SearchNames>(service => service.NameAsync(default!, default), new SearchNames([]));

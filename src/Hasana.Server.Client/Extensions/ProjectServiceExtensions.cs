@@ -28,7 +28,7 @@ public static class ProjectServiceExtensions
     /// <summary>The projects, by name, that are not archived and over whose team the person has <paramref name="right" />, as <paramref name="teams" /> answers.</summary>
     public static async Task<IReadOnlyList<ProjectSummary>> GetProjectsWithAsync(this IProjectService projects, ITeamService teams, TeamRight right)
     {
-        HashSet<long> teamIds = (await teams.GetTeamsAsync(CancellationToken.None)).Teams.Where(team => team.Rights.Has(right)).Select(team => team.Id).ToHashSet();
+        HashSet<long> teamIds = (await teams.GetTeamsAsync(CancellationToken.None)).ListInUse().Where(team => team.Rights.Has(right)).Select(team => team.Id).ToHashSet();
         return (await projects.GetActiveProjectsAsync(CancellationToken.None)).Where(project => teamIds.Contains(project.TeamId)).ToList();
     }
 }

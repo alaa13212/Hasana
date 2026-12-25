@@ -48,7 +48,7 @@ internal sealed class TaskHands(
     public async Task<bool> MayAssignSelfAsync(long teamId, CancellationToken cancellationToken)
     {
         AssignmentAttempt attempt = await AttemptAsync(teamId, null, cancellationToken);
-        return AssignmentRule.Check(attempt with { AssigneeRole = attempt.Assigner.Role }) is null;
+        return AssignmentRule.Check(attempt with { AssigneeRole = attempt.Assigner.Role }) is null && !await IsRetiredAsync(teamId, cancellationToken);
     }
 
     public async Task<IReadOnlySet<long>> ListAssigningTeamsAsync(CancellationToken cancellationToken) =>
@@ -60,7 +60,7 @@ internal sealed class TaskHands(
     public async Task<IReadOnlyList<PersonSummary>> ListAssignableAsync(long teamId, CancellationToken cancellationToken)
     {
         AssignmentAttempt attempt = await AttemptAsync(teamId, null, cancellationToken);
-        List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking().Include(membership => membership.Person)
+        List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking().OfTeamsInUse().Include(membership => membership.Person)
             .Where(membership => membership.TeamId == teamId && membership.Person.DeactivatedAt == null)
             .ToListAsync(cancellationToken);
         return memberships
@@ -72,15 +72,14 @@ internal sealed class TaskHands(
     }
 
     public async Task<IReadOnlySet<long>> FindTeamsTakingAsync(long personId, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken) =>
-        (await db.TeamMemberships
-            .Where(membership => membership.PersonId == personId && teamIds.Contains(membership.TeamId) && membership.Role != TeamRole.Guest && membership.Person.DeactivatedAt == null)
+        (await db.TeamMemberships.Assignable()
+            .Where(membership => membership.PersonId == personId && teamIds.Contains(membership.TeamId))
             .Select(membership => membership.TeamId).ToListAsync(cancellationToken)).ToHashSet();
 
     public async Task<IReadOnlyList<TeamChoice>> ListDestinationsAsync(CancellationToken cancellationToken)
     {
-        List<Team> teams = await db.Teams.AsNoTracking().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);
-        List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking().Include(membership => membership.Person)
-            .Where(membership => membership.Role != TeamRole.Guest && membership.Person.DeactivatedAt == null)
+        List<Team> teams = await db.Teams.AsNoTracking().InUse().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken);
+        List<TeamMembership> memberships = await db.TeamMemberships.AsNoTracking().Assignable().Include(membership => membership.Person)
             .OrderBy(membership => membership.Person.Name).ThenBy(membership => membership.PersonId)
             .ToListAsync(cancellationToken);
         ILookup<long, PersonSummary> people = memberships.ToLookup(membership => membership.TeamId, membership => PersonSummary.From(membership.Person));
@@ -96,8 +95,10 @@ internal sealed class TaskHands(
         IntakeRights intake = await triage.ReadRightsAsync(given, cancellationToken);
         bool canGiveAtOnce = given.All(task => !task.IsInIntake || intake.TriagedIds.Contains(task.Id));
         IReadOnlySet<long> requiring = await requirement.FindRequiringTeamsAsync(given, cancellationToken);
+        long[] teamIds = given.Select(task => task.AssigningTeamId).Distinct().ToArray();
+        HashSet<long> retired = await db.ReadRetiredTeamsAsync(teamIds, cancellationToken);
         return (await ListDestinationsAsync(cancellationToken))
-            .Select(team => canGiveAtOnce && assigning.Contains(team.Id) && given.All(task => MayMoveTo(task, team.Id)) ? team : team.WithNobody())
+            .Select(team => canGiveAtOnce && assigning.Contains(team.Id) && given.All(task => retired.Contains(task.AssigningTeamId) || MayMoveTo(task, team.Id)) ? team : team.WithNobody())
             .Select(team => team.RequiringFormIn(requiring))
             .ToList();
     }
@@ -121,8 +122,7 @@ internal sealed class TaskHands(
 
         long callerId = actor.RequirePersonId();
         long[] teamIds = isTeamOnly ? [teamId] : await ReadAssigningTeamsAsync(cancellationToken);
-        IQueryable<TeamMembership> seats = db.TeamMemberships.AsNoTracking()
-            .Where(seat => teamIds.Contains(seat.TeamId) && seat.Role != TeamRole.Guest && seat.PersonId != callerId && seat.Person.DeactivatedAt == null);
+        IQueryable<TeamMembership> seats = db.TeamMemberships.AsNoTracking().Assignable().Where(seat => teamIds.Contains(seat.TeamId) && seat.PersonId != callerId);
         List<long> recent = await db.TaskActivities
             .Where(entry => entry.ActorId == callerId && entry.Kind == ActivityKind.Assigned && seats.Any(seat => seat.PersonId == entry.TargetId))
             .GroupBy(entry => entry.TargetId!.Value)
@@ -141,7 +141,8 @@ internal sealed class TaskHands(
     public async Task<AssignmentPlacement> PlaceAsync(TaskItem task, AssignTaskForm form, CancellationToken cancellationToken)
     {
         AssignmentPlacement placement = await KeepWaitingUnlessTriagedAsync(task, await PlaceInTeamAsync(task.AssigningTeamId, form, cancellationToken), cancellationToken);
-        if ((task.IsClosed && placement.AssigneeId is null) || !MayMoveTo(task, placement.TeamId))
+        bool isRefused = (task.IsClosed && placement.AssigneeId is null) || !MayMoveTo(task, placement.TeamId);
+        if (isRefused && !await IsRetiredAsync(task.AssigningTeamId, cancellationToken))
             throw new RefusedException(Refusal.ClosedTaskNotSentToTeam);
 
         return placement;
@@ -273,7 +274,7 @@ internal sealed class TaskHands(
         return result;
     }
 
-    /// <summary>Whether <paramref name="task" /> may go to a person of the team with <paramref name="teamId" />: a closed one stays in its own team.</summary>
+    /// <summary>Whether <paramref name="task" /> may go to a person of the team with <paramref name="teamId" />: a closed one stays in its own team, unless that is retired.</summary>
     private static bool MayMoveTo(TaskItem task, long teamId) => !task.IsClosed || teamId == task.AssigningTeamId;
 
     /// <summary>The Due date <paramref name="task" /> gets when it is accepted from Intake with none named; null for none.</summary>
@@ -394,7 +395,7 @@ internal sealed class TaskHands(
             if (teamId == task.AssigneeTeamId)
                 throw new RefusedException(Refusal.AlreadyInThatTeam);
 
-            await RequireTeamExistsAsync(teamId, cancellationToken);
+            await RequireTeamInUseAsync(teamId, cancellationToken);
             await ApplyIntakeArrivalAsync(task, new IntakeArrival(new AssignmentPlacement(teamId)), cancellationToken);
         }, cancellationToken);
     }
@@ -438,7 +439,7 @@ internal sealed class TaskHands(
             if (teamId == task.AssigneeTeamId)
                 throw new RefusedException(Refusal.AlreadyInThatIntake);
 
-            await RequireTeamExistsAsync(teamId, cancellationToken);
+            await RequireTeamInUseAsync(teamId, cancellationToken);
             await ApplyIntakeArrivalAsync(task, new IntakeArrival(new AssignmentPlacement(teamId)), cancellationToken);
             if (actor.Rule is not null)
                 await gathered.TakeBackArrivalAsync(task.Id, cancellationToken);
@@ -541,9 +542,9 @@ internal sealed class TaskHands(
             return;
         }
 
-        if (task.IsMilestone)
+        if (task.IsMilestone || task.IsClosed)
         {
-            await PlaceMilestoneInTeamAsync(task, new IntakeArrival(placement, trace), cancellationToken);
+            await PlaceOutsideIntakeAsync(task, new IntakeArrival(placement, trace), cancellationToken);
             return;
         }
 
@@ -576,8 +577,8 @@ internal sealed class TaskHands(
             trace?.Entries.Add(startEntry);
     }
 
-    /// <summary>Gives the Milestone to the team <paramref name="arrival" /> names with no person, belonging to that team without landing in its Intake.</summary>
-    private async Task PlaceMilestoneInTeamAsync(TaskItem task, IntakeArrival arrival, CancellationToken cancellationToken)
+    /// <summary>Gives the Milestone or closed task to the team <paramref name="arrival" /> names with no person, belonging to that team without landing in its Intake.</summary>
+    private async Task PlaceOutsideIntakeAsync(TaskItem task, IntakeArrival arrival, CancellationToken cancellationToken)
     {
         if (!await RecordHandOffAsync(task, arrival, cancellationToken))
         {
@@ -585,7 +586,7 @@ internal sealed class TaskHands(
             arrival.Trace?.Entries.Add(entry);
         }
 
-        task.Place(arrival.Placement with { SuggestedAssigneeId = null }, clock.GetUtcNow());
+        task.Place(task.IsMilestone ? arrival.Placement with { SuggestedAssigneeId = null } : arrival.Placement, clock.GetUtcNow());
     }
 
     private async Task<AssignmentPlacement> PlaceInTeamAsync(long teamId, AssignTaskForm form, CancellationToken cancellationToken)
@@ -593,13 +594,15 @@ internal sealed class TaskHands(
         if (!await MayAssignAsync(teamId, cancellationToken) && !await MaySendAsRuleAsync(teamId, cancellationToken))
             throw new RefusedException(Refusal.AssignmentNotAllowed);
 
+        if (form.TeamId is { } namedId)
+            await RequireTeamInUseAsync(namedId, cancellationToken);
+
         if (form.PersonId is { } personId)
             return await PlacePersonAsync(new AssigneeWish(teamId, personId, form.TeamId), cancellationToken);
 
         if (form.TeamId is not { } destination)
             throw new RefusedException(Refusal.UnknownPerson);
 
-        await RequireTeamExistsAsync(destination, cancellationToken);
         return new AssignmentPlacement(destination);
     }
 
@@ -715,11 +718,14 @@ internal sealed class TaskHands(
         return new PersonHold();
     });
 
-    private async Task RequireTeamExistsAsync(long teamId, CancellationToken cancellationToken)
+    private Task RequireTeamInUseAsync(long teamId, CancellationToken cancellationToken) => reads.OnceAsync((nameof(Team), teamId), async () =>
     {
-        if (!await reads.OnceAsync((nameof(Team), teamId), () => db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken)))
-            throw new RefusedException(Refusal.UnknownTeam);
-    }
+        await db.RequireTeamInUseAsync(teamId, cancellationToken);
+        return true;
+    });
+
+    private Task<bool> IsRetiredAsync(long teamId, CancellationToken cancellationToken) =>
+        reads.OnceAsync((nameof(Team.IsRetired), teamId), () => db.IsTeamRetiredAsync(teamId, cancellationToken));
 
     private async Task<AssignmentAttempt> AttemptAsync(long teamId, TeamRole? assigneeRole, CancellationToken cancellationToken)
     {

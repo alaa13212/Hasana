@@ -35,8 +35,7 @@ internal sealed class PortfolioAccess(HasanaDbContext db, IVisibility visibility
 
     public async Task RequireCreateAsync(long teamId, CancellationToken cancellationToken)
     {
-        if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
-            throw new RefusedException(Refusal.UnknownTeam);
+        await db.RequireTeamInUseAsync(teamId, cancellationToken);
 
         if (!await projects.CanLeadAsync(teamId, cancellationToken))
             throw new RefusedException(Refusal.PortfolioCreationNotAllowed);

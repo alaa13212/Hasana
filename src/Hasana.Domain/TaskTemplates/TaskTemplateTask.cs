@@ -52,6 +52,9 @@ public sealed class TaskTemplateTask : IWorkRecord, IPositioned, IDescribed
     /// <summary>The id of the team the task is given to, or of the person's team it was picked from; null when neither is named.</summary>
     public long? AssigneeTeamId { get; set; }
 
+    /// <summary>The id of the deleted team the task was given to, or to a person of, before nobody, until an assignee is chosen again; null for none.</summary>
+    public long? DeletedTeamId { get; set; }
+
     /// <summary>The id of the Template role whose filler the task is given to; null unless <see cref="AssigneeKind" /> is a role.</summary>
     public long? AssigneeRoleId { get; set; }
 
@@ -66,6 +69,8 @@ public sealed class TaskTemplateTask : IWorkRecord, IPositioned, IDescribed
     public Person? Assignee { get; set; }
 
     public Team? AssigneeTeam { get; set; }
+
+    public GoneTeam? DeletedTeam { get; set; }
 
     public ProjectTemplateRole? AssigneeRole { get; set; }
 

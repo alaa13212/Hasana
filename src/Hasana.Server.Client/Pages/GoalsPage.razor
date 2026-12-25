@@ -194,10 +194,12 @@
 
     private IReadOnlyList<TeamSummary> Teams => _teams?.Teams ?? [];
 
-    private IReadOnlyList<TeamSummary> LedTeams => Teams.Where(team => team.Rights.Has(TeamRight.Lead)).ToList();
+    private IReadOnlyList<TeamSummary> TeamsInUse => _teams?.ListInUse() ?? [];
 
-    /// <summary>The team whose goals are listed, on the teams' list: the one the address names, else the first the person leads, else the first.</summary>
-    private long? ShownTeamId => Scope == GoalScope.Team ? TeamId ?? (LedTeams.FirstOrDefault() ?? Teams.FirstOrDefault())?.Id : null;
+    private IReadOnlyList<TeamSummary> LedTeams => TeamsInUse.Where(team => team.Rights.Has(TeamRight.Lead)).ToList();
+
+    /// <summary>The team whose goals are listed, on the teams' list: the one the address names, else the first in use the person leads, else the first in use, else the first.</summary>
+    private long? ShownTeamId => Scope == GoalScope.Team ? TeamId ?? (LedTeams.FirstOrDefault() ?? TeamsInUse.FirstOrDefault() ?? Teams.FirstOrDefault())?.Id : null;
 
     /// <summary>What a new goal may belong to: the Organisation, as null, and the teams the person leads, directly or from a team above.</summary>
     private IReadOnlyList<long?> Makeable =>

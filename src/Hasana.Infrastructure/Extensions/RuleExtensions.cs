@@ -30,6 +30,7 @@ internal static class RuleExtensions
     public static Refusal ToRefusal(this RuleFault fault) => fault.Part.Thing switch
     {
         RuleThing.Person when fault.Reason == RuleFaultReason.LeftTeam => Refusal.AssigneeNotInTeam,
+        RuleThing.Person or RuleThing.Team when fault.Reason == RuleFaultReason.Retired => Refusal.TeamRetired,
         RuleThing.Section => Refusal.UnknownSection,
         RuleThing.Person => Refusal.UnknownPerson,
         RuleThing.Team => Refusal.UnknownTeam,

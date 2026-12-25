@@ -69,6 +69,9 @@ public sealed class Form : INamed, IWorkRecord, ISearchable
     /// <summary>The id of the other team whose Intake the tasks land in; null for the team that owns the project, and when they are assigned to nobody.</summary>
     public long? IntakeTeamId { get; private set; }
 
+    /// <summary>The id of the deleted team the tasks went to before nobody, until a target is chosen again; null for none.</summary>
+    public long? DeletedTeamId { get; private set; }
+
     /// <summary>The id of the section the tasks go in when no answer picks one; null for none.</summary>
     public long? SectionId { get; set; }
 
@@ -90,7 +93,7 @@ public sealed class Form : INamed, IWorkRecord, ISearchable
     public bool IsTakingAnswers => IS_TAKING_ANSWERS(this);
 
     /// <summary>Where the tasks are sent.</summary>
-    public FormTarget Target => new(IntakeTeamId, IsAssigningNobody);
+    public FormTarget Target => new(IntakeTeamId, IsAssigningNobody) { DeletedTeamId = DeletedTeamId };
 
     /// <summary>Whether the form sends to the Intake of the team that owns its project, which alone may offer it.</summary>
     public bool CanBeOffered => Target.CanBeOffered;
@@ -100,6 +103,8 @@ public sealed class Form : INamed, IWorkRecord, ISearchable
     public Person SavedBy { get; set; } = null!;
 
     public Team? IntakeTeam { get; set; }
+
+    public GoneTeam? DeletedTeam { get; set; }
 
     public Section? Section { get; set; }
 
@@ -134,6 +139,7 @@ public sealed class Form : INamed, IWorkRecord, ISearchable
     {
         IsAssigningNobody = target.IsNobody;
         IntakeTeamId = target.IsNobody || target.TeamId == owningTeamId ? null : target.TeamId;
+        DeletedTeamId = target.IsNobody ? target.DeletedTeamId : null;
         Offer(IsOffered);
     }
 

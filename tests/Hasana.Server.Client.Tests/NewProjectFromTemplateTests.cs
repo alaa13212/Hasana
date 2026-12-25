@@ -43,6 +43,34 @@ public sealed class NewProjectFromTemplateTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_retired_team_is_offered_no_new_project()
+    {
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.Retiring(DefaultServerAnswers.TeamListWithRights(_ => TemplateAnswers.WORKS_ON_PROJECTS), DefaultServerAnswers.ENGINEERING));
+
+        IRenderedComponent<ProjectsPage> page = RenderSignedIn<ProjectsPage>(ME);
+
+        Assert.DoesNotContain("Engineering", page.FindAll("#project-team option").Select(option => option.TextContent));
+        page.Find("#project-template").Change("1");
+        Assert.DoesNotContain("Engineering", page.FindAll("#project-team option").Select(option => option.TextContent));
+        Assert.Contains("Art", page.FindAll("#project-team option").Select(option => option.TextContent));
+    }
+
+    [Fact]
+    public void A_retired_team_is_not_offered_for_a_role_of_the_template()
+    {
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.Retiring(DefaultServerAnswers.TeamListWithRights(_ => TemplateAnswers.WORKS_ON_PROJECTS), DefaultServerAnswers.ENGINEERING));
+        Server.Answer<IProjectTemplateService, IReadOnlyList<ProjectTemplateSummary>>(service => service.GetTemplatesAsync(default), [TemplateAnswers.TEMPLATES[0] with { Roles = TemplateAnswers.WithRoles().Roles }]);
+        IRenderedComponent<ProjectsPage> page = RenderSignedIn<ProjectsPage>(ME);
+        page.Find("#project-template").Change("1");
+
+        page.Find($"#project-role-{TemplateAnswers.PRINTERS}").Click();
+
+        IReadOnlyList<string> offered = page.FindAll($"#project-role-{TemplateAnswers.PRINTERS}-options .picker-option").Select(option => Flat(option.TextContent).Trim()).ToList();
+        Assert.Contains(offered, name => name.StartsWith("Art", StringComparison.Ordinal));
+        Assert.DoesNotContain(offered, name => name.StartsWith("Engineering", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Creating_from_a_template_sends_the_answers_with_its_team_and_the_person_as_the_first_choice()
     {
         IRenderedComponent<ProjectsPage> page = RenderSignedIn<ProjectsPage>(ME);

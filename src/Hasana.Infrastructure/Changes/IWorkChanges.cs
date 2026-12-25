@@ -47,6 +47,12 @@ internal interface IWorkChanges
     /// <summary>Changes what hangs off a team, holding it and the projects of <paramref name="hold" /> and none of the tasks they have, for a decision that checks the caller's rights.</summary>
     Task ChangeOnTeamAsync(TeamHold hold, Func<Task> decide, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Changes whether the team with <paramref name="teamId" /> takes work, and what names it, holding it, for a decision that checks the caller's rights and what the
+    ///     team has.
+    /// </summary>
+    Task ChangeTeamStandingAsync(long teamId, Func<Task> decide, CancellationToken cancellationToken);
+
     /// <summary>Changes a project the caller works on; refuses with <see cref="Refusal.UnknownProject" /> or <see cref="Refusal.ProjectChangeNotAllowed" />.</summary>
     Task ChangeProjectAsync(long projectId, Func<Task> decide, CancellationToken cancellationToken);
 

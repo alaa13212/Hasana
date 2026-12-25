@@ -209,8 +209,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
 
         if (form.TeamId is { } teamId)
         {
-            if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
-                throw new RefusedException(Refusal.UnknownTeam);
+            await db.RequireTeamInUseAsync(teamId, cancellationToken);
         }
         else
         {

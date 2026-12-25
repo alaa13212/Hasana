@@ -12,9 +12,17 @@
         <PropertyPicker TValue="FormTarget" Id="@TARGET_ID" Class="assignee-field-picker" Label="@Localizer["FormAssignedTo"]"
                         ButtonLabel="@Localizer["SettingValue", Localizer["FormAssignedTo"], TextOf(Content.Target).Isolated()]" Items="Targets" ItemText="TextOf" SearchLabel="@Localizer["FindTeam"]"
                         Value="Content.Target" ValueChanged="SendToAsync"/>
+        @if (Content.Target.DeletedTeamId is not null && Form.DeletedTeamName is { } deleted)
+        {
+            <p id="form-target-deleted" class="text-warning text-sm" role="status">@Localizer.WithUserText("FormTeamDeleted", deleted)</p>
+        }
         @if (Content.Target.IsNobody)
         {
             <p id="form-target-hint" class="field-hint">@(Form.IsInTemplate ? @<text>@Localizer["TemplateUnassignedTaskTold"]</text> : Localizer.WithUserText("UnassignedTaskTold", Form.Project.TeamName))</p>
+        }
+        @if (Form.Teams.FirstOrDefault(team => team.Id == Content.Target.TeamId) is { IsRetired: true } retired)
+        {
+            <p id="form-target-retired" class="text-warning text-sm" role="status">@Localizer.WithUserText("FormTeamRetired", retired.Name)</p>
         }
         @if (Content.Target.RoleId is not null)
         {
@@ -65,7 +73,7 @@
 
     /// <summary>The own team's Intake, nobody, that of whoever fills each Template role, then the Intake of every other team, which a Form open to anyone cannot send to.</summary>
     private IReadOnlyList<FormTarget> Targets =>
-        [FormTarget.OWN_INTAKE, FormTarget.NOBODY, .. Form.Roles.Select(role => FormTarget.Role(role.Id)), .. Form.Teams.Where(team => Form.IsInTemplate || team.Id != Form.Project.TeamId).Select(team => new FormTarget(team.Id)).Where(target => !IsOpenToAnyone || target.CanTakeFromAnyone)];
+        [FormTarget.OWN_INTAKE, FormTarget.NOBODY, .. Form.Roles.Select(role => FormTarget.Role(role.Id)), .. Form.Teams.Where(team => !team.IsRetired).Where(team => Form.IsInTemplate || team.Id != Form.Project.TeamId).Select(team => new FormTarget(team.Id)).Where(target => !IsOpenToAnyone || target.CanTakeFromAnyone)];
 
     /// <summary>The questions whose answer can pick the section.</summary>
     private IReadOnlyList<FormQuestionForm> Pickers => Content.Questions.Where(question => question.Kind.CanPickSection()).ToList();

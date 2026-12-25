@@ -153,7 +153,7 @@ One time a Rule ran on a task: when, what set it off, and which actions were don
 _Avoid_: Execution, log
 
 **Needs fixing**:
-The mark on a Rule that names something no longer there, such as a removed Section, a person who left the team or a Template role nobody filled. Missing actions are skipped while the rest runs; a missing trigger or condition stops the Rule until it is fixed.
+The mark on a Rule that names something it can no longer use, such as a removed Section, a Retired team, a person who left the team or a Template role nobody filled. Missing actions are skipped while the rest runs; a missing trigger or condition stops the Rule until it is fixed.
 _Avoid_: Broken rule, failed rule
 
 ## Tasks

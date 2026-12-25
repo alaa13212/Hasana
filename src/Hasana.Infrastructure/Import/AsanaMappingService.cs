@@ -37,7 +37,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         {
             await db.RequireOpenImportAsync(cancellationToken);
             ProjectMapping row = await FindAsync(choice.ProjectId, cancellationToken);
-            await db.RequireTeamAsync(teamId, cancellationToken);
+            await db.RequireTeamInUseAsync(teamId, cancellationToken);
             if (row.TeamId == teamId)
                 return;
 
@@ -159,7 +159,7 @@ internal sealed class AsanaMappingService(HasanaDbContext db, ICurrentSession se
         await db.RequireOpenImportAsync(cancellationToken);
         await db.RefuseWhileLoadingAsync(cancellationToken);
         await send();
-        await db.RequireTeamAsync(teamId, cancellationToken);
+        await db.RequireTeamInUseAsync(teamId, cancellationToken);
         await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
     });
 

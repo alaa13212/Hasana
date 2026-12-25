@@ -15,6 +15,8 @@
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.ProjectTemplates
 @inject ITeamService TeamService
+@inject ITeamRemovalService Removals
+@inject NavigationManager Navigation
 @inject IWeeklyCapacityService CapacityService
 @inject IProjectService ProjectService
 @inject IOrganisationCalendar OrganisationCalendar
@@ -47,6 +49,24 @@ else
                                 <OptionField TValue="long?" Id="place-under" Label="@Localizer["PlaceUnder"]" Items="Parents" ItemText="ParentText"
                                              @bind-Value="_move.ParentId"/>
                             </FormDialog>
+                            @if (team.IsRetired)
+                            {
+                                <ActionButton Id="bring-back-team" Class="btn-ghost btn-sm justify-start" Text="@Localizer["BringBackTeam"]" OnClick="BringBackAsync">
+                                    <Icon Name="IconName.ArrowBackUp" Class="size-4"/>
+                                    @Localizer["BringBackTeam"]
+                                </ActionButton>
+                            }
+                            else
+                            {
+                                <ConfirmButton Id="retire-team" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Archive" Text="@Localizer["RetireTeam"]" Title="@Localizer["RetireTeam"]" OnConfirm="RetireAsync">
+                                    <Message>@Localizer.WithUserText("RetireTeamMessage", team.Name)</Message>
+                                    <Details><TeamRemovalNote Id="retire-team-note" Team="team" Removal="TeamRemoval.Retire"/></Details>
+                                </ConfirmButton>
+                            }
+                            <ConfirmButton Id="delete-team" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["DeleteTeam"]" Title="@Localizer["DeleteTeam"]" OnConfirm="DeleteAsync">
+                                <Message>@Localizer.WithUserText("DeleteTeamMessage", team.Name)</Message>
+                                <Details><TeamRemovalNote Id="delete-team-note" Team="team" Removal="TeamRemoval.Delete"/></Details>
+                            </ConfirmButton>
                         }
                     </MoreActionsMenu>
                 </Menu>
@@ -130,13 +150,13 @@ else
                         </ItemTable>
                     </PageSection>
 
-                    <TeamTemplates TeamId="TeamId" CanMake="team.Rights.Has(TeamRight.WorkOnProjects)"/>
+                    <TeamTemplates TeamId="TeamId" CanMake="!team.IsRetired && team.Rights.Has(TeamRight.WorkOnProjects)"/>
 
-                    @if (team.Rights.Has(TeamRight.CreateSubTeam) || _list.Teams.Any(other => other.ParentId == TeamId))
+                    @if (CanCreateSubTeam || _list.Teams.Any(other => other.ParentId == TeamId))
                     {
                         <PageSection Heading="@Localizer["SubTeams"]" Class="is-tabled">
                             <Actions>
-                                @if (team.Rights.Has(TeamRight.CreateSubTeam))
+                                @if (CanCreateSubTeam)
                                 {
                                     <FormDialog Id="create-sub-team" Title="@Localizer["CreateSubTeam"]" Model="_subTeam" Send="CreateSubTeamAsync" OnAccepted="ReloadAsync">
                                         <TextField Id="sub-team-name" Label="@Localizer["SubTeamName"]" MaxLength="DisplayName.MAX_LENGTH"
@@ -193,6 +213,8 @@ else
 
     private bool CanManage => Team?.Rights.Has(TeamRight.ManageMembers) == true && !IsProviderSource;
 
+    private bool CanCreateSubTeam => Team is { IsRetired: false } team && team.Rights.Has(TeamRight.CreateSubTeam);
+
     private TeamTree Tree => new(_list!.Teams.Select(team => team.ToNode()));
 
     private IReadOnlyList<ItemColumn> MemberColumns =>
@@ -207,13 +229,13 @@ else
     private IReadOnlyList<long?> Candidates =>
         [null, .. _people.Where(person => _members.All(member => member.PersonId != person.Id)).Select(person => (long?)person.Id)];
 
-    /// <summary>The top of the tree, then every team this one may go under.</summary>
+    /// <summary>The top of the tree, then every team in use this one may go under, and the one it is under.</summary>
     private IReadOnlyList<long?> Parents
     {
         get
         {
             TeamTree tree = Tree;
-            return [null, .. _list!.Teams.Where(team => !tree.IsSameOrBelow(team.Id, TeamId)).Select(team => (long?)team.Id)];
+            return [null, .. _list!.Teams.Where(team => (!team.IsRetired || team.Id == Team?.ParentId) && !tree.IsSameOrBelow(team.Id, TeamId)).Select(team => (long?)team.Id)];
         }
     }
 
@@ -263,6 +285,26 @@ else
 
     private Task RemoveAsync(TeamMember member) => _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Leaving(TeamId, member.PersonId), member.Name,
         () => ActAsync(() => TeamService.RemoveMemberAsync(TeamId, member.PersonId, CancellationToken.None))));
+
+    private Task RetireAsync()
+    {
+        _isMenuOpen = false;
+        return ActAsync(() => Removals.RetireAsync(TeamId, CancellationToken.None));
+    }
+
+    private Task BringBackAsync()
+    {
+        _isMenuOpen = false;
+        return ActAsync(() => Removals.BringBackAsync(TeamId, CancellationToken.None));
+    }
+
+    private async Task DeleteAsync()
+    {
+        _isMenuOpen = false;
+        await ActAsync(() => Removals.DeleteAsync(TeamId, CancellationToken.None), shouldReload: false);
+        if (Refusal is null)
+            Navigation.NavigateTo(TeamsPage.ROUTE);
+    }
 
     private Task MovedAsync()
     {

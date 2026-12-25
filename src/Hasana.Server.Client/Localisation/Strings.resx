@@ -162,6 +162,129 @@
   <data name="SubTeams" xml:space="preserve">
     <value>Sub-teams</value>
   </data>
+  <data name="DeleteTeam" xml:space="preserve">
+    <value>Delete team</value>
+  </data>
+  <data name="DeleteTeamMessage" xml:space="preserve">
+    <value>{0} is deleted for good, with its policies, saved views, group mappings and the rules of its Intake. Its people lose this team and nothing else, and nobody is told.</value>
+  </data>
+  <data name="RetireTeam" xml:space="preserve">
+    <value>Retire team</value>
+  </data>
+  <data name="RetireTeamMessage" xml:space="preserve">
+    <value>{0} takes no more work, and its open forms close. Its people, projects and history stay as they are, and a workspace admin can bring it back.</value>
+  </data>
+  <data name="BringBackTeam" xml:space="preserve">
+    <value>Bring team back</value>
+  </data>
+  <data name="TeamRemovalChecking" xml:space="preserve">
+    <value>Checking what the team has…</value>
+  </data>
+  <data name="TeamDeleteHindered" xml:space="preserve">
+    <value>{0} cannot be deleted while it has these:</value>
+  </data>
+  <data name="TeamRetireHindered" xml:space="preserve">
+    <value>{0} cannot be retired while these are open:</value>
+  </data>
+  <data name="TeamHindranceMore" xml:space="preserve">
+    <value>And {0} more</value>
+  </data>
+  <data name="TeamHindranceKindSubTeams" xml:space="preserve">
+    <value>Sub-teams</value>
+  </data>
+  <data name="TeamHindranceKindProjects" xml:space="preserve">
+    <value>Projects</value>
+  </data>
+  <data name="TeamHindranceKindPortfolios" xml:space="preserve">
+    <value>Portfolios</value>
+  </data>
+  <data name="TeamHindranceKindGoals" xml:space="preserve">
+    <value>Goals</value>
+  </data>
+  <data name="TeamHindranceKindProjectTemplates" xml:space="preserve">
+    <value>Project templates</value>
+  </data>
+  <data name="TeamHindranceKindTasks" xml:space="preserve">
+    <value>Tasks assigned to it, open or closed</value>
+  </data>
+  <data name="TeamHindranceKindReviews" xml:space="preserve">
+    <value>Tasks it was asked to review</value>
+  </data>
+  <data name="TeamHindranceKindDecisions" xml:space="preserve">
+    <value>Tasks it was asked to decide on</value>
+  </data>
+  <data name="TeamHindranceKindDeletedProjects" xml:space="preserve">
+    <value>Deleted projects that can still be restored</value>
+  </data>
+  <data name="TeamHindranceKindDeletedGoals" xml:space="preserve">
+    <value>Deleted goals that can still be restored</value>
+  </data>
+  <data name="TeamHindranceKindDeletedTasks" xml:space="preserve">
+    <value>Deleted tasks that can still be restored</value>
+  </data>
+  <data name="TeamHindranceKindTeamsInUse" xml:space="preserve">
+    <value>Sub-teams that are not retired</value>
+  </data>
+  <data name="TeamHindranceKindActiveProjects" xml:space="preserve">
+    <value>Active projects</value>
+  </data>
+  <data name="TeamHindranceKindOpenGoals" xml:space="preserve">
+    <value>Open goals</value>
+  </data>
+  <data name="TeamHindranceKindOpenTasks" xml:space="preserve">
+    <value>Open tasks</value>
+  </data>
+  <data name="TeamHindranceKindOpenReviews" xml:space="preserve">
+    <value>Tasks waiting for its review</value>
+  </data>
+  <data name="TeamHindranceKindOpenDecisions" xml:space="preserve">
+    <value>Tasks waiting for its decision</value>
+  </data>
+  <data name="TeamUseAssigning" xml:space="preserve">
+    <value>These assign to nobody until someone changes them:</value>
+  </data>
+  <data name="TeamUseTaskTemplateInProject" xml:space="preserve">
+    <value>Task template in {0}</value>
+  </data>
+  <data name="TeamUseTaskTemplateInProjectTemplate" xml:space="preserve">
+    <value>Task template in the project template {0}</value>
+  </data>
+  <data name="TeamUseFormInProject" xml:space="preserve">
+    <value>Form in {0}</value>
+  </data>
+  <data name="TeamUseFormInProjectTemplate" xml:space="preserve">
+    <value>Form in the project template {0}</value>
+  </data>
+  <data name="TemplateRuleUseHiddenOne" xml:space="preserve">
+    <value>{0} rule in a project template you cannot read.</value>
+  </data>
+  <data name="TemplateRuleUseHiddenTwo" xml:space="preserve">
+    <value>{0} rules in project templates you cannot read.</value>
+  </data>
+  <data name="TemplateRuleUseHiddenFew" xml:space="preserve">
+    <value>{0} rules in project templates you cannot read.</value>
+  </data>
+  <data name="TemplateRuleUseHiddenMany" xml:space="preserve">
+    <value>{0} rules in project templates you cannot read.</value>
+  </data>
+  <data name="TemplateRuleUseHiddenOther" xml:space="preserve">
+    <value>{0} rules in project templates you cannot read.</value>
+  </data>
+  <data name="TeamUseHiddenOne" xml:space="preserve">
+    <value>{0} task template or form in a project or project template you cannot read.</value>
+  </data>
+  <data name="TeamUseHiddenTwo" xml:space="preserve">
+    <value>{0} task templates or forms in projects or project templates you cannot read.</value>
+  </data>
+  <data name="TeamUseHiddenFew" xml:space="preserve">
+    <value>{0} task templates or forms in projects or project templates you cannot read.</value>
+  </data>
+  <data name="TeamUseHiddenMany" xml:space="preserve">
+    <value>{0} task templates or forms in projects or project templates you cannot read.</value>
+  </data>
+  <data name="TeamUseHiddenOther" xml:space="preserve">
+    <value>{0} task templates or forms in projects or project templates you cannot read.</value>
+  </data>
   <data name="NoSubTeams" xml:space="preserve">
     <value>No sub-teams yet.</value>
   </data>
@@ -561,6 +684,18 @@
   <data name="RefusalUnknownTeam" xml:space="preserve">
     <value>This team no longer exists. Reload the page.</value>
   </data>
+  <data name="RefusalTeamNotEmpty" xml:space="preserve">
+    <value>This team still has something in it or was asked for reviews or decisions, so it cannot be deleted.</value>
+  </data>
+  <data name="RefusalTeamHasOpenWork" xml:space="preserve">
+    <value>Something in this team is still open, so it cannot be retired.</value>
+  </data>
+  <data name="RefusalTeamRetired" xml:space="preserve">
+    <value>This team is retired. Choose another team, or ask a workspace admin to bring it back.</value>
+  </data>
+  <data name="RefusalParentTeamRetired" xml:space="preserve">
+    <value>The team above it is retired. Bring that team back first, or place this one elsewhere.</value>
+  </data>
   <data name="RefusalUnknownPerson" xml:space="preserve">
     <value>Choose a person from the list.</value>
   </data>
@@ -779,6 +914,21 @@
   </data>
   <data name="OrganisationSettingGroupMapping" xml:space="preserve">
     <value>Group mapping</value>
+  </data>
+  <data name="OrganisationSettingTeamStanding" xml:space="preserve">
+    <value>Team</value>
+  </data>
+  <data name="TeamStandingOf" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="TeamStandingInUse" xml:space="preserve">
+    <value>In use</value>
+  </data>
+  <data name="TeamStandingRetired" xml:space="preserve">
+    <value>Retired</value>
+  </data>
+  <data name="TeamStandingDeleted" xml:space="preserve">
+    <value>Deleted</value>
   </data>
   <data name="TeamSourceHasana" xml:space="preserve">
     <value>Managed in Hasana</value>
@@ -7242,6 +7392,12 @@
   <data name="UnassignedTaskTold" xml:space="preserve">
     <value>{0}'s lead and Dispatchers are told of each task in their Inbox.</value>
   </data>
+  <data name="FormTeamRetired" xml:space="preserve">
+    <value>{0} is retired, so tasks go to nobody until you choose another place.</value>
+  </data>
+  <data name="FormTeamDeleted" xml:space="preserve">
+    <value>{0} was deleted, so tasks go to nobody until you choose another place.</value>
+  </data>
   <data name="FormSection" xml:space="preserve">
     <value>Section</value>
   </data>
@@ -8787,6 +8943,12 @@
   <data name="TemplatePersonGone" xml:space="preserve">
     <value>{0} left this team or is deactivated, so the task goes to the team's Intake.</value>
   </data>
+  <data name="TemplateTeamRetired" xml:space="preserve">
+    <value>{0} is retired, so the task goes to nobody until you choose someone else.</value>
+  </data>
+  <data name="TemplateTeamDeleted" xml:space="preserve">
+    <value>{0} was deleted, so the task goes to nobody until you choose someone else.</value>
+  </data>
   <data name="SubtaskNumber" xml:space="preserve">
     <value>Subtask {0}</value>
   </data>
@@ -9692,6 +9854,12 @@
   </data>
   <data name="RuleFaultLeftTeam" xml:space="preserve">
     <value>{0} (left the team)</value>
+  </data>
+  <data name="RuleFaultRetired" xml:space="preserve">
+    <value>{0} (retired)</value>
+  </data>
+  <data name="RuleFaultTeamRetired" xml:space="preserve">
+    <value>{0} (their team is retired)</value>
   </data>
   <data name="RuleFaultNotFilled" xml:space="preserve">
     <value>{0} (nobody fills it)</value>
@@ -11351,6 +11519,9 @@
   </data>
   <data name="RuleInProject" xml:space="preserve">
     <value>{0}</value>
+  </data>
+  <data name="RuleInProjectTemplate" xml:space="preserve">
+    <value>Project template {0}</value>
   </data>
   <data name="RuleFieldOf" xml:space="preserve">
     <value>{0} ({1})</value>

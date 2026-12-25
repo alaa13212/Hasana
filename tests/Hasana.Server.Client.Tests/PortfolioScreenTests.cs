@@ -60,6 +60,18 @@ public sealed class PortfolioScreenTests : LocalisedContextBase
         Assert.Equal(["Choose a team", "Art"], page.FindAll("#portfolio-team option").Select(option => option.TextContent));
     }
 
+    [Fact]
+    public void A_retired_team_is_offered_no_new_portfolio()
+    {
+        UseLanguage("en");
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.Retiring(DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(null, TeamRight.Lead)), DefaultServerAnswers.ART));
+
+        IRenderedComponent<PortfoliosPage> page = Render<PortfoliosPage>();
+
+        Assert.Equal(["Choose a team", "الشخصيات", "Engineering", "Rigging"], page.FindAll("#portfolio-team option").Select(option => option.TextContent));
+    }
+
     [Theory]
     [InlineData("en", "Create portfolio", "Portfolio name")]
     [InlineData("ar", "إنشاء محفظة", "اسم المحفظة")]

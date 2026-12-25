@@ -31,6 +31,7 @@
         OrganisationSetting.TurnstileKeys or OrganisationSetting.SlackConnection => Words(Localizer.Name(Enum.Parse<RecordedKeys>(value[0]))),
         OrganisationSetting.TeamSource => Words(Localizer.Name(Enum.Parse<TeamSource>(value[0]))),
         OrganisationSetting.GroupMapping => MappingText(value),
+        OrganisationSetting.TeamStanding => Localizer.WithUserText("TeamStandingOf", value[0], Localizer.Name(Enum.Parse<TeamStanding>(value[1]))),
         OrganisationSetting.OrganisationName => Typed(value[0]),
         OrganisationSetting.Logo or OrganisationSetting.DarkLogo => Logo(setting, value),
         OrganisationSetting.BrandColour or OrganisationSetting.DarkBrandColour => Colour(value),

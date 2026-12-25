@@ -14,6 +14,7 @@ internal static class TemplateTaskExtensions
     public static IQueryable<TaskTemplateTask> WithParts(this IQueryable<TaskTemplateTask> tasks) => tasks
         .Include(task => task.Assignee)
         .Include(task => task.AssigneeTeam)
+        .Include(task => task.DeletedTeam)
         .Include(task => task.AssigneeRole)
         .Include(task => task.Fields).ThenInclude(value => value.CustomField)
         .Include(task => task.OwnFields).ThenInclude(value => value.Field).ThenInclude(field => field.Options)
@@ -52,6 +53,7 @@ internal static class TemplateTaskExtensions
         task.AssigneeId = assignee.PersonId;
         task.AssigneeTeamId = assignee.TeamId;
         task.AssigneeRoleId = assignee.RoleId;
+        task.DeletedTeamId = assignee.DeletedTeamId;
     }
 
     /// <summary>The ids of the Custom fields <paramref name="task" /> gives a value for.</summary>

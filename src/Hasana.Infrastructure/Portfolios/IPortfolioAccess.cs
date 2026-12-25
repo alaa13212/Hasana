@@ -24,7 +24,7 @@ internal interface IPortfolioAccess
     /// </summary>
     Task ChangeAsync(long portfolioId, Func<Portfolio, Task> change, CancellationToken cancellationToken);
 
-    /// <summary>Refuses with <see cref="Refusal.UnknownTeam" /> and with <see cref="Refusal.PortfolioCreationNotAllowed" /> unless the caller leads the team with <paramref name="teamId" /> or a team above it.</summary>
+    /// <summary>Refuses with <see cref="Refusal.UnknownTeam" />, with <see cref="Refusal.TeamRetired" /> and with <see cref="Refusal.PortfolioCreationNotAllowed" /> unless the caller leads the team with <paramref name="teamId" /> or a team above it.</summary>
     Task RequireCreateAsync(long teamId, CancellationToken cancellationToken);
 
     /// <summary>Whether the caller may change a portfolio the team with <paramref name="teamId" /> owns: they work on that team's projects.</summary>

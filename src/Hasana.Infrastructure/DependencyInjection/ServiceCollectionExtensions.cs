@@ -154,7 +154,7 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<HasanaDbContext>((provider, options) => HasanaDatabase.Configure(options,
                 configuration.GetConnectionString(CONNECTION_STRING_NAME)
                 ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}."))
-            .AddInterceptors(DepartureInterceptor.Create(provider), NoticeDeliveryInterceptor.Create(provider), ChangePublishingInterceptor.Create(provider), AccessRequestSettlingInterceptor.Create(provider),
+            .AddInterceptors(new RetiredTeamInterceptor(), DepartureInterceptor.Create(provider), NoticeDeliveryInterceptor.Create(provider), ChangePublishingInterceptor.Create(provider), AccessRequestSettlingInterceptor.Create(provider),
                 MyTaskLeavingInterceptor.Create(provider), RuleStartingInterceptor.Create(provider), RuleCheckingInterceptor.Create(provider)));
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
@@ -245,6 +245,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVisibility, VisibilityService>();
         services.AddScoped<ITaskReaders, TaskReaders>();
         services.AddScoped<ITeamService, TeamService>();
+        services.AddScoped<ITeamHindrances, TeamHindrances>();
+        services.AddScoped<ITeamUseReader, TeamUseReader>();
+        services.AddScoped<ITeamRemovalService, TeamRemovalService>();
         services.AddScoped<IWeeklyCapacityService, WeeklyCapacityService>();
         services.AddScoped<IWorkloadService, WorkloadService>();
         services.AddScoped<IWorkloadMoveService, WorkloadMoveService>();

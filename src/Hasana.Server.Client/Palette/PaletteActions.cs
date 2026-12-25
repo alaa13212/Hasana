@@ -45,7 +45,7 @@ internal sealed class PaletteActions(IShortcuts shortcuts, IPageInView page, ITa
 
     public async Task<IReadOnlyList<PaletteEntry>> ReadCreatesAsync(CancellationToken cancellationToken)
     {
-        IReadOnlyList<TeamSummary> all = (await teams.GetTeamsAsync(cancellationToken)).Teams;
+        IReadOnlyList<TeamSummary> all = (await teams.GetTeamsAsync(cancellationToken)).ListInUse();
         List<PaletteEntry> entries = [];
         if (all.Any(team => team.Rights.Has(TeamRight.WorkOnProjects)))
         {

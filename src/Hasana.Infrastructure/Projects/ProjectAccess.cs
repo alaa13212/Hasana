@@ -5,6 +5,7 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,8 +33,7 @@ internal sealed class ProjectAccess(HasanaDbContext db, IVisibility visibility, 
 
     public async Task RequireCreateAsync(long teamId, CancellationToken cancellationToken)
     {
-        if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
-            throw new RefusedException(Refusal.UnknownTeam);
+        await db.RequireTeamInUseAsync(teamId, cancellationToken);
 
         await RequireWorkAsync(teamId, cancellationToken);
     }

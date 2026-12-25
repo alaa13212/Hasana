@@ -12,7 +12,7 @@ internal sealed record SelectedTasks(IReadOnlyList<long> Ids, IReadOnlyDictionar
     /// <summary>The refusals that are of what was chosen for the Selection and not of a task in it.</summary>
     private static readonly HashSet<Refusal> OF_THE_CHOICE =
     [
-        Refusal.UnknownTeam, Refusal.UnknownPerson, Refusal.UnknownProject, Refusal.UnknownSection, Refusal.NeighbourNotInSection, Refusal.UnknownField, Refusal.InvalidFieldValue,
+        Refusal.UnknownTeam, Refusal.TeamRetired, Refusal.UnknownPerson, Refusal.UnknownProject, Refusal.UnknownSection, Refusal.NeighbourNotInSection, Refusal.UnknownField, Refusal.InvalidFieldValue,
         Refusal.FieldOptionRemoved,
     ];
 

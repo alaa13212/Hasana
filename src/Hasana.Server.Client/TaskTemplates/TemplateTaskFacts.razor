@@ -20,9 +20,15 @@
                 </span>
                 break;
             case TemplateAssigneeKind.Team when TeamName is { } team:
-                <span>
+                <span class="@(IsGone ? "is-gone" : null)">
                     <Icon Name="IconName.Teams" Class="size-4"/>
                     <span>@Localizer.WithUserText("TeamAsAssignee", team)</span>
+                </span>
+                break;
+            case TemplateAssigneeKind.Nobody when DeletedTeamName is { } deleted:
+                <span class="is-gone">
+                    <Icon Name="IconName.Teams" Class="size-4"/>
+                    <span>@Localizer.WithUserText("TeamAsAssignee", deleted)</span>
                 </span>
                 break;
             case TemplateAssigneeKind.Role when RoleName is { } role:
@@ -69,11 +75,15 @@
     [Parameter]
     public string? TeamName { get; set; }
 
+    /// <summary>The name of the deleted team it was given to before nobody; null for none.</summary>
+    [Parameter]
+    public string? DeletedTeamName { get; set; }
+
     /// <summary>The name of the Template role whose filler it is given to; null for none.</summary>
     [Parameter]
     public string? RoleName { get; set; }
 
-    /// <summary>Whether the person it is given to left the team or was deactivated.</summary>
+    /// <summary>Whether the person it is given to left the team or was deactivated, or the team is retired.</summary>
     [Parameter]
     public bool IsGone { get; set; }
 

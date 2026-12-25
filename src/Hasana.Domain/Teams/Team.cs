@@ -30,10 +30,15 @@ public sealed class Team : INamed, ISearchable
 
     public DateTimeOffset CreatedAt { get; set; }
 
+    /// <summary>When an admin retired the team, which has no more work since; null while it is in use.</summary>
+    public DateTimeOffset? RetiredAt { get; set; }
+
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 
     public Team? Parent { get; set; }
+
+    public bool IsRetired => RetiredAt is not null;
 
     public TeamNode ToNode() => new(Id, ParentId);
 

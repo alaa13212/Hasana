@@ -24,7 +24,7 @@ internal interface IProjectAccess
     /// <summary>Refuses with <see cref="Refusal.ProjectChangeNotAllowed" /> unless the caller works on the projects of <paramref name="teamId" />.</summary>
     Task RequireWorkAsync(long teamId, CancellationToken cancellationToken);
 
-    /// <summary>Refuses with <see cref="Refusal.UnknownTeam" /> when no team has <paramref name="teamId" />, then as <see cref="RequireWorkAsync" />: what a new project of the team needs.</summary>
+    /// <summary>Refuses with <see cref="Refusal.UnknownTeam" /> when no team has <paramref name="teamId" />, with <see cref="Refusal.TeamRetired" /> when that team is retired, then as <see cref="RequireWorkAsync" />: what a new project of the team needs.</summary>
     Task RequireCreateAsync(long teamId, CancellationToken cancellationToken);
 
     /// <summary>The project with <paramref name="projectId" /> and its team; refuses with <see cref="Refusal.UnknownProject" /> unless the caller may read it.</summary>

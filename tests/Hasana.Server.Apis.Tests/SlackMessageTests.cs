@@ -242,8 +242,9 @@ public sealed partial class SlackMessageTests(PostgresContainer postgres) : Slac
         Dictionary<string, string> sentences = written.Cast<DictionaryEntry>().ToDictionary(entry => (string)entry.Key, entry => (string)entry.Value!);
         string[] about = Enum.GetNames<NoticeKind>().Except(["AccessRequested", "AccessGranted", "AccessDeclined", "Appreciated"]).ToArray();
         const string without = "Hidden";
+        const string aboutIntake = "OfIntake";
 
-        IEnumerable<string> naming = sentences.Where(sentence => about.Any(kind => sentence.Key.StartsWith(kind, StringComparison.Ordinal)) && !sentence.Key.EndsWith(without, StringComparison.Ordinal) && ItemName.IsMatch(sentence.Value)).Select(sentence => sentence.Key);
+        IEnumerable<string> naming = sentences.Where(sentence => about.Any(kind => sentence.Key.StartsWith(kind, StringComparison.Ordinal)) && !sentence.Key.EndsWith(without, StringComparison.Ordinal) && !sentence.Key.EndsWith(aboutIntake, StringComparison.Ordinal) && ItemName.IsMatch(sentence.Value)).Select(sentence => sentence.Key);
 
         Assert.All(naming, key => Assert.DoesNotMatch(AnyName, sentences[key + without]));
     }

@@ -82,7 +82,7 @@
         FilterValueType.ProjectKind => Named<ProjectKind>(),
         FilterValueType.StatusUpdateValue => Named<StatusUpdateValue>(),
         FilterValueType.Person => [.. Me(FilterValueType.Person), .. RoleItems, .. Choices.People.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name))],
-        FilterValueType.Team => [.. Me(FilterValueType.Team), .. RoleItems, .. Of(Choices.Teams)],
+        FilterValueType.Team => [.. Me(FilterValueType.Team), .. RoleItems, .. Of(Choices.Teams.Where(team => !team.IsRetired || Condition.Values.Contains(team.Id.ToInvariantString())))],
         FilterValueType.Project => Of(Choices.Projects),
         FilterValueType.Section => Of(Choices.Sections),
         FilterValueType.Form => Of(Choices.Forms),

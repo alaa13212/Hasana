@@ -193,10 +193,11 @@ internal sealed class TemplateTasks(
         return given.ToDictionary(placed => placed.Task, placed => placed.Placement.AssigneeId ?? session.RequirePersonId());
     }
 
-    /// <summary>Where a task of the team with <paramref name="teamId" /> goes that is given to <paramref name="assignee" />; null for nobody.</summary>
+    /// <summary>Where a task of the team with <paramref name="teamId" /> goes that is given to <paramref name="assignee" />; null for nobody, and for a retired team or a person of one.</summary>
     private async Task<AssignmentPlacement?> PlaceAsync(TemplateAssignee assignee, long teamId, CancellationToken cancellationToken) => assignee.Kind switch
     {
         TemplateAssigneeKind.Nobody => null,
+        TemplateAssigneeKind.Team or TemplateAssigneeKind.Person when await db.IsTeamRetiredAsync(assignee.TeamId, cancellationToken) => null,
         TemplateAssigneeKind.Team => new AssignmentPlacement(assignee.TeamId!.Value),
         TemplateAssigneeKind.Person => await hands.PlaceNewAsync(new AssigneeWish(teamId, assignee.PersonId!.Value, assignee.TeamId), cancellationToken),
         TemplateAssigneeKind.User => await hands.PlaceNewAsync(new AssigneeWish(teamId, session.RequirePersonId()), cancellationToken),
