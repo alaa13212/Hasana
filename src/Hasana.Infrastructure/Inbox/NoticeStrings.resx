@@ -441,4 +441,10 @@
   <data name="GroupFormTaskUnassignedOther" xml:space="preserve">
     <value>{0} sent {1:N0} tasks through forms, and nobody is assigned to them</value>
   </data>
+  <data name="WizardRoundAsked" xml:space="preserve">
+    <value>{0} asked you to answer questions on {1}</value>
+  </data>
+  <data name="WizardRoundFinished" xml:space="preserve">
+    <value>{0} finished answering questions on {1}</value>
+  </data>
 </root>

@@ -243,9 +243,9 @@ internal sealed class MyWorkService(
         IQueryable<OwedAnswer> answers = await owedAnswers.QueryAsync(scope.PersonId, cancellationToken);
         List<OwedOnTask> read = await (
                 from owed in OwedAnswer.ByKind(answers)
-                where owed.DueDate <= today
+                where owed.DueDate == null || owed.DueDate <= today
                 join task in db.Tasks.Where(scope.Tasks) on owed.TaskId equals task.Id
-                orderby owed.DueDate, task.Id, owed.Kind
+                orderby owed.DueDate == null, owed.DueDate, task.Id, owed.Kind
                 select new OwedOnTask(task.Id, task.Name, new OwedOfKind(owed.Kind, owed.Count, owed.DueDate)))
             .ToListAsync(cancellationToken);
         return read.Select(owed => TodayAnswer.From(owed, today)).ToList();
@@ -310,7 +310,7 @@ internal sealed class MyWorkService(
         HashSet<long> waiting = (await AssignedOpen(scope).Where(TaskWaits.IS_WAITING_ON_OTHERS).Select(task => task.Id).ToListAsync(cancellationToken)).ToHashSet();
         List<OwedAnswer> answers = await owedQuery.Where(answer => db.Tasks.Where(scope.Tasks).Any(task => task.Id == answer.TaskId)).ToListAsync(cancellationToken);
         Dictionary<long, IReadOnlyList<OwedOfKind>> owed = OwedAnswer.ByKind(answers.AsQueryable())
-            .OrderBy(ofKind => ofKind.DueDate).ThenBy(ofKind => ofKind.Kind)
+            .OrderBy(ofKind => ofKind.DueDate == null).ThenBy(ofKind => ofKind.DueDate).ThenBy(ofKind => ofKind.Kind)
             .AsEnumerable()
             .GroupBy(ofKind => ofKind.TaskId, ofKind => new OwedOfKind(ofKind.Kind, ofKind.Count, ofKind.DueDate))
             .ToDictionary(onTask => onTask.Key, IReadOnlyList<OwedOfKind> (onTask) => onTask.ToList());

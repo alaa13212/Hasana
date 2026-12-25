@@ -9,12 +9,23 @@ public sealed record WizardRoundSummary(long AttachmentId, string Title)
     /// <summary>How many questions it asks.</summary>
     public int Total { get; init; }
 
-    /// <summary>Everyone who has begun, the first to begin first.</summary>
+    /// <summary>Whether it takes no answers: someone closed it, or its task is closed.</summary>
+    public bool IsClosed { get; init; }
+
+    /// <summary>Whether the caller may close or reopen it, and change who is asked while it is open.</summary>
+    public bool CanChange { get; init; }
+
+    /// <summary>Everyone asked to answer it, by name, then everyone else who has begun, the first to begin first.</summary>
     public IReadOnlyList<WizardProgress> People { get; init; } = [];
+
+    /// <summary>Whether nobody is left to wait for: everyone asked has finished or, with nobody asked, someone has.</summary>
+    public bool IsFinished => People.Any(person => person.IsAsked)
+        ? People.All(person => !person.IsAsked || person.FinishedAt is not null)
+        : People.Any(person => person.FinishedAt is not null);
 
     /// <summary>The summary of <paramref name="round" />, which <paramref name="file" /> holds.</summary>
     public static WizardRoundSummary Of(Attachment file, WizardRound round) => new(file.Id, round.Title) { Total = round.Questions.Count };
 
-    /// <summary>The summary with <paramref name="people" /> as those who have begun.</summary>
-    public WizardRoundSummary BegunBy(IEnumerable<WizardProgress> people) => this with { People = people.ToList() };
+    /// <summary>The summary with what <paramref name="readout" /> read beside the file.</summary>
+    public WizardRoundSummary With(WizardRoundReadout readout) => this with { IsClosed = readout.IsClosed, CanChange = readout.CanChange, People = readout.People };
 }

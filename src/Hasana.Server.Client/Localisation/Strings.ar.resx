@@ -3916,7 +3916,7 @@
     <value>اليوم</value>
   </data>
   <data name="NothingToday" xml:space="preserve">
-    <value>لا شيء متأخر أو مستحق اليوم. تظهر هنا الأعمال المتأخرة والردود المستحقة اليوم.</value>
+    <value>لا شيء متأخر أو مستحق اليوم. تظهر هنا الأعمال المتأخرة والردود المستحقة اليوم والأسئلة المطلوب منك الإجابة عنها.</value>
   </data>
   <data name="TodayLateTask" xml:space="preserve">
     <value>مهمتك، متأخرة</value>
@@ -8701,7 +8701,7 @@
     <value>المسودات</value>
   </data>
   <data name="AboutWidgetKindTodayStrip" xml:space="preserve">
-    <value>الأعمال المتأخرة والردود المستحقة اليوم</value>
+    <value>الأعمال المتأخرة والردود المستحقة اليوم والأسئلة المطلوب الإجابة عنها</value>
   </data>
   <data name="AboutWidgetKindUpNext" xml:space="preserve">
     <value>مهامك ومراجعاتك وقراراتك التالية، الأقرب موعدًا أولًا</value>
@@ -10535,5 +10535,68 @@
   </data>
   <data name="ClaimedNamed" xml:space="preserve">
     <value>{0} مُسنَدة إليك الآن.</value>
+  </data>
+  <data name="RefusalWizardRoundClosed" xml:space="preserve">
+    <value>هذه الأسئلة مغلقة، فلا تقبل إجابات.</value>
+  </data>
+  <data name="RefusalTooManyPeopleAsked" xml:space="preserve">
+    <value>اختر 200 شخص على الأكثر في المرة الواحدة.</value>
+  </data>
+  <data name="ActivityWizardRoundAdded" xml:space="preserve">
+    <value>أضاف الأسئلة «{0}»</value>
+  </data>
+  <data name="ActivityWizardRoundAsked" xml:space="preserve">
+    <value>طلب من {0} الإجابة عن «{1}»</value>
+  </data>
+  <data name="ActivityWizardRoundAskWithdrawn" xml:space="preserve">
+    <value>لم يعد يطلب من {0} الإجابة عن «{1}»</value>
+  </data>
+  <data name="ActivityWizardRoundClosed" xml:space="preserve">
+    <value>أغلق الأسئلة «{0}»</value>
+  </data>
+  <data name="ActivityWizardRoundReopened" xml:space="preserve">
+    <value>أعاد فتح الأسئلة «{0}»</value>
+  </data>
+  <data name="ActivityWizardRoundFinished" xml:space="preserve">
+    <value>أنهى الإجابة عن «{0}»</value>
+  </data>
+  <data name="WizardAskPeople" xml:space="preserve">
+    <value>طلب الإجابة من أشخاص</value>
+  </data>
+  <data name="WizardAsked" xml:space="preserve">
+    <value>المطلوب منهم الإجابة</value>
+  </data>
+  <data name="WizardAskHint" xml:space="preserve">
+    <value>تظهر المهمة في «مهامي» لكل من تُطلب إجابته إلى أن ينهيها. ومن لا يستطيع رؤية المهمة يصبح متابعًا لها.</value>
+  </data>
+  <data name="WizardClosed" xml:space="preserve">
+    <value>مغلقة</value>
+  </data>
+  <data name="WizardClose" xml:space="preserve">
+    <value>إغلاق الأسئلة</value>
+  </data>
+  <data name="WizardReopen" xml:space="preserve">
+    <value>إعادة فتح الأسئلة</value>
+  </data>
+  <data name="WizardClosedHint" xml:space="preserve">
+    <value>هذه الأسئلة مغلقة، فلم يعد بالإمكان الإجابة عنها أو تعديل إجاباتها.</value>
+  </data>
+  <data name="OwedKindWizardRoundZero" xml:space="preserve">
+    <value>لا أسئلة للإجابة عنها</value>
+  </data>
+  <data name="OwedKindWizardRoundOne" xml:space="preserve">
+    <value>أسئلة تنتظر إجابتك</value>
+  </data>
+  <data name="OwedKindWizardRoundTwo" xml:space="preserve">
+    <value>مجموعتا أسئلة تنتظران إجابتك</value>
+  </data>
+  <data name="OwedKindWizardRoundFew" xml:space="preserve">
+    <value>{0} مجموعات أسئلة تنتظر إجابتك</value>
+  </data>
+  <data name="OwedKindWizardRoundMany" xml:space="preserve">
+    <value>{0} مجموعة أسئلة تنتظر إجابتك</value>
+  </data>
+  <data name="OwedKindWizardRoundOther" xml:space="preserve">
+    <value>{0} مجموعة أسئلة تنتظر إجابتك</value>
   </data>
 </root>

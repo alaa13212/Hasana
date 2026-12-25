@@ -15,7 +15,7 @@
     <div class="viewer-text-tools">
         @Lead
         <span id="wizard-count" class="wizard-count" role="status">@Localizer["WizardAnswered", Answered, Round.Questions.Count]</span>
-        @if (!IsFinished && Current is not null)
+        @if (CanFinish && Current is not null)
         {
             <ActionButton Id="wizard-finish" Class="btn-primary btn-sm" Text="@FinishWords" OnClick="FinishAsync"/>
         }
@@ -28,6 +28,10 @@
         </div>
     }
     <RefusalAlert Refusal="_refusal ?? Sheet.Refused"/>
+    @if (IsClosed)
+    {
+        <p id="wizard-closed" class="viewer-notice" role="status">@Localizer["WizardClosedHint"]</p>
+    }
     <div class="wizard-body">
         <nav id="wizard-list" class="@($"wizard-list {(_isListOpen ? "is-open" : null)}".TrimEnd())" aria-label="@Localizer["WizardQuestions"]">
             <button id="wizard-list-toggle" type="button" class="wizard-list-toggle" aria-expanded="@(_isListOpen ? "true" : "false")" aria-controls="wizard-list-items" @onclick="() => _isListOpen = !_isListOpen">
@@ -64,16 +68,21 @@
                 @if (Current is { } current)
                 {
                     <p class="wizard-section"><UserText Text="@current.Section"/></p>
-                    <WizardQuestionFields Question="current" Sheet="Sheet" HeadingId="@HEADING_ID" OnPicked="MoveOnIfWholeAsync"/>
+                    <fieldset class="wizard-given" disabled="@IsClosed">
+                        <WizardQuestionFields Question="current" Sheet="Sheet" HeadingId="@HEADING_ID" OnPicked="MoveOnIfWholeAsync"/>
+                    </fieldset>
                     <div class="wizard-moves">
                         <ActionButton Id="wizard-back" Class="btn-ghost" Text="@Localizer["WizardBack"]" IsDisabled="_place == 0" OnClick="() => GoAsync(_place - 1)"/>
-                        <ActionButton Id="wizard-next" Text="@Localizer[current.IsSkippable && !Sheet.Replies.IsAnswered(current) ? "WizardSkip" : "WizardNext"]" OnClick="() => GoAsync(_place + 1)"/>
+                        <ActionButton Id="wizard-next" Text="@Localizer[!IsClosed && current.IsSkippable && !Sheet.Replies.IsAnswered(current) ? "WizardSkip" : "WizardNext"]" OnClick="() => GoAsync(_place + 1)"/>
                     </div>
                 }
                 else
                 {
                     <h3 id="@HEADING_ID" class="wizard-title" tabindex="-1">@Localizer[IsFinished ? "WizardFinished" : Open.Count == 0 ? "WizardAllAnswered" : "WizardSomeOpen"]</h3>
-                    <p>@Localizer[IsFinished ? "WizardFinishedHint" : Mine?.FinishedAt is not null ? "WizardChangedHint" : "WizardFinishHint"]</p>
+                    @if (!IsClosed)
+                    {
+                        <p>@Localizer[IsFinished ? "WizardFinishedHint" : Mine?.FinishedAt is not null ? "WizardChangedHint" : "WizardFinishHint"]</p>
+                    }
                     @if (Open is [_, ..] open)
                     {
                         <ul id="wizard-open" class="wizard-open">
@@ -85,7 +94,7 @@
                     }
                     <div class="wizard-moves">
                         <ActionButton Id="wizard-back" Class="btn-ghost" Text="@Localizer["WizardBack"]" OnClick="() => GoAsync(_place - 1)"/>
-                        @if (!IsFinished)
+                        @if (CanFinish)
                         {
                             <ActionButton Id="wizard-finish-here" Class="btn-primary" Text="@FinishWords" OnClick="FinishAsync"/>
                         }
@@ -124,6 +133,10 @@
     [Parameter]
     public WizardProgress? Mine { get; set; }
 
+    /// <summary>Whether the round takes no answers.</summary>
+    [Parameter]
+    public bool IsClosed { get; set; }
+
     /// <summary>What stands at the start of the tools.</summary>
     [Parameter]
     public RenderFragment? Lead { get; set; }
@@ -146,6 +159,8 @@
 
     /// <summary>Whether the answers file holds the answers as they are.</summary>
     private bool IsFinished => Mine is { FinishedAt: not null, IsChangedSince: false } && Sheet.IsSaved && !Sheet.IsChangedSinceShown;
+
+    private bool CanFinish => !IsClosed && !IsFinished;
 
     /// <summary>The questions still open, each with its place.</summary>
     private IReadOnlyList<(int Index, WizardQuestion Question)> Open => Round.Questions.Index().Where(entry => !Sheet.Replies.IsAnswered(entry.Item)).ToList();

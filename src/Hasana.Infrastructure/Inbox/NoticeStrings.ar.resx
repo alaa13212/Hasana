@@ -441,4 +441,10 @@
   <data name="GroupFormTaskUnassignedOther" xml:space="preserve">
     <value>أُرسلت {1:N0} مهمة عبر نماذج بواسطة {0}، ولم تُسنَد إلى أحد</value>
   </data>
+  <data name="WizardRoundAsked" xml:space="preserve">
+    <value>طلب منك {0} الإجابة عن مجموعة أسئلة في {1}</value>
+  </data>
+  <data name="WizardRoundFinished" xml:space="preserve">
+    <value>أنهى {0} الإجابة عن مجموعة أسئلة في {1}</value>
+  </data>
 </root>

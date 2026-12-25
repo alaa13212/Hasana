@@ -15,6 +15,9 @@ public sealed record WizardProgress(PersonSummary Person)
     /// <summary>The id of the attachment that is their answers file; null before they finish.</summary>
     public long? FileId { get; init; }
 
+    /// <summary>Whether they are asked to answer it.</summary>
+    public bool IsAsked { get; init; }
+
     /// <summary>Whether they are the caller.</summary>
     public bool IsMine { get; init; }
 
@@ -27,4 +30,7 @@ public sealed record WizardProgress(PersonSummary Person)
 
     /// <summary>As <see cref="Of" />, to the person themselves.</summary>
     public static WizardProgress OfMine(WizardAnswerSet set, WizardAnswersFile? file) => Of(set, file) with { Answered = set.Answered, IsMine = true, IsChangedSince = set.IsChangedSince };
+
+    /// <summary>The progress of someone who is asked to answer when <paramref name="isAsked" />.</summary>
+    public WizardProgress Asked(bool isAsked) => this with { IsAsked = isAsked };
 }

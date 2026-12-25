@@ -215,4 +215,22 @@ public enum ActivityKind
 
     /// <summary>The task was made through a Form, with the Form's name as the to value and its id as the target id.</summary>
     CreatedThroughForm,
+
+    /// <summary>A Wizard round was added, with its title as the to value.</summary>
+    WizardRoundAdded,
+
+    /// <summary>A person was asked to answer a Wizard round, with its title as the to value and the person's id as the target id.</summary>
+    WizardRoundAsked,
+
+    /// <summary>A person is no longer asked to answer a Wizard round, with its title as the from value and the person's id as the target id.</summary>
+    WizardRoundAskWithdrawn,
+
+    /// <summary>A Wizard round was closed by hand, with its title as the to value.</summary>
+    WizardRoundClosed,
+
+    /// <summary>A Wizard round closed by hand was reopened, with its title as the to value.</summary>
+    WizardRoundReopened,
+
+    /// <summary>Someone finished a Wizard round, for the first time or after a change, with its title as the to value.</summary>
+    WizardRoundFinished,
 }

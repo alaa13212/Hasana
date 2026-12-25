@@ -207,6 +207,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAuthenticatorCodeGate, AuthenticatorCodeGateCheck>();
         services.AddScoped<ITeamRights, TeamRightsService>();
         services.AddScoped<IVisibility, VisibilityService>();
+        services.AddScoped<ITaskReaders, TaskReaders>();
         services.AddScoped<ITeamService, TeamService>();
         services.AddScoped<IWeeklyCapacityService, WeeklyCapacityService>();
         services.AddScoped<IWorkloadService, WorkloadService>();
@@ -372,6 +373,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAttachmentContentService, AttachmentService>();
         services.AddScoped<IAttachmentTextService, AttachmentTextService>();
         services.AddSingleton<IWizardFiles, WizardFiles>();
+        services.AddScoped<IWizardAsks, WizardAsks>();
+        services.AddScoped<IWizardProgressReader, WizardProgressReader>();
         services.AddScoped<IWizardAnswerKeeper, WizardAnswerKeeper>();
         services.AddScoped<IWizardRoundService, WizardRoundService>();
         services.AddJob<ReleaseAttachmentContent, ReleaseAttachmentContentHandler>();

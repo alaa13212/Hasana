@@ -7,7 +7,7 @@ namespace Hasana.Infrastructure.WizardRounds;
 internal interface IWizardAnswerKeeper
 {
     /// <summary>
-    ///     Takes off <paramref name="file" />, an answers file, and clears the answers of whoever finished it; refuses with
+    ///     Takes off <paramref name="file" />, an answers file, clears the answers of whoever finished it and asks them again if someone named them; refuses with
     ///     <see cref="Refusal.WizardAnswersRemovalNotAllowed" /> for anyone but them and workspace admins.
     /// </summary>
     Task TakeOffAsync(Attachment file, CancellationToken cancellationToken);

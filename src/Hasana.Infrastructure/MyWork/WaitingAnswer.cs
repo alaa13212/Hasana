@@ -1,6 +1,6 @@
 namespace Hasana.Infrastructure.MyWork;
 
-/// <summary>A verdict or decision waited for on a task, with everyone it is asked of.</summary>
+/// <summary>A verdict, a decision or the answers to a Wizard round waited for on a task, with everyone they are asked of.</summary>
 internal sealed class WaitingAnswer
 {
     public required long TaskId { get; init; }
@@ -15,10 +15,10 @@ internal sealed class WaitingAnswer
     /// <summary>The reviewers whose verdict is waited for.</summary>
     public IReadOnlyList<long> ReviewerIds { get; init; } = [];
 
-    /// <summary>The person whose decision is waited for; null for none.</summary>
-    public long? DeciderId { get; init; }
+    /// <summary>The person whose decision or answers are waited for; null for none.</summary>
+    public long? AnswererId { get; init; }
 
     /// <summary>Whether the person with <paramref name="personId" /> owes it, with <paramref name="routers" /> being the people asked to act for each team.</summary>
     public bool IsOwedBy(long personId, IReadOnlyDictionary<long, long[]> routers) =>
-        DeciderId == personId || ReviewerIds.Contains(personId) || (TeamId is { } teamId && AuthorId != personId && routers[teamId].Contains(personId));
+        AnswererId == personId || ReviewerIds.Contains(personId) || (TeamId is { } teamId && AuthorId != personId && routers[teamId].Contains(personId));
 }

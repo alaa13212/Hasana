@@ -4,6 +4,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.WizardRounds;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
@@ -22,6 +23,7 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
         [
             .. await ReadReviewRoundsAsync(personId, ItemIdsAbout(facts, InboxSubject.Review), cancellationToken),
             .. await ReadDecisionRoundsAsync(personId, ItemIdsAbout(facts, InboxSubject.Decision), cancellationToken),
+            .. await ReadWizardRoundsAsync(personId, facts.Where(entry => entry.Facts.Subject == InboxSubject.WizardRound).Select(entry => entry.Item).ToList(), cancellationToken),
         ];
         StandingContext context = new(
             personId,
@@ -37,7 +39,7 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
 
     private static AskedStanding StandingOf(ItemFacts entry, StandingContext context) => entry.Facts.Subject switch
     {
-        InboxSubject.Review or InboxSubject.Decision => StandingOfRounds(entry, context),
+        InboxSubject.Review or InboxSubject.Decision or InboxSubject.WizardRound => StandingOfRounds(entry, context),
         InboxSubject.Assignment => new AskedStanding(null, StandingOfAssignment(entry.Item.Task, context)),
         InboxSubject.Intake => new AskedStanding(null, StandingInIntake(entry.Item.Task, context)),
         InboxSubject.StatusUpdate => new AskedStanding(null, IsStatusUpdateWaiting(entry.Item.ProjectId, context) ? default : SETTLED),
@@ -115,6 +117,21 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
             .ToListAsync(cancellationToken);
     }
 
+    private async Task<IEnumerable<LinkedRound>> ReadWizardRoundsAsync(long personId, List<InboxItem> items, CancellationToken cancellationToken)
+    {
+        long[] roundIds = items.Select(item => item.WizardRoundId).OfType<long>().Distinct().ToArray();
+        if (roundIds.Length == 0)
+            return [];
+
+        IQueryable<WizardAsk> wanted = db.WaitingWizardAsks().Where(ask => ask.PersonId == personId);
+        var rounds = await db.TaskWizardRounds.Where(round => roundIds.Contains(round.AttachmentId))
+            .Select(round => new { round.AttachmentId, round.Title, IsWanted = wanted.Any(ask => ask.RoundId == round.AttachmentId) })
+            .ToDictionaryAsync(round => round.AttachmentId, cancellationToken);
+        return items.Where(item => item.WizardRoundId is { } roundId && rounds.ContainsKey(roundId))
+            .Select(item => (Item: item, Round: rounds[item.WizardRoundId!.Value]))
+            .Select(pair => new LinkedRound(pair.Item.Id, pair.Round.AttachmentId, pair.Round.Title, null, null, pair.Round.IsWanted, pair.Round.IsWanted));
+    }
+
     private async Task<HashSet<long>> ReadPausedAsync(long[] taskIds, CancellationToken cancellationToken) =>
         taskIds.Length == 0 ? [] : await db.OpenDueDatePauses.Where(pause => taskIds.Contains(pause.TaskId)).Select(pause => pause.TaskId).ToHashSetAsync(cancellationToken);
 
@@ -139,8 +156,8 @@ internal sealed class InboxStandingReader(HasanaDbContext db, IStatusOwings owin
 
     private readonly record struct ItemFacts(InboxItem Item, NoticeFacts Facts);
 
-    /// <summary>A Review or Decision round an item is about: whether it waits for an answer, and whether for the reader's own.</summary>
-    private sealed record LinkedRound(long InboxItemId, long RoundId, string Label, DateOnly DueDate, long? TeamId, bool IsWaiting, bool IsWantedFromReader);
+    /// <summary>A Review, Decision or Wizard round an item is about: whether it waits for an answer, and whether for the reader's own.</summary>
+    private sealed record LinkedRound(long InboxItemId, long RoundId, string Label, DateOnly? DueDate, long? TeamId, bool IsWaiting, bool IsWantedFromReader);
 
     private sealed record StandingContext(long PersonId, ILookup<long, LinkedRound> Rounds, HashSet<long> PausedTasks, HashSet<long> DispatchedTeams, Dictionary<long, long?> OwingProjects)
     {

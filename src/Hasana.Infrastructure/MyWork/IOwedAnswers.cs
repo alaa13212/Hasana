@@ -1,16 +1,16 @@
 namespace Hasana.Infrastructure.MyWork;
 
-/// <summary>Finds the reviews and decisions a person owes.</summary>
+/// <summary>Finds the reviews, decisions and answers to Wizard rounds a person owes.</summary>
 internal interface IOwedAnswers
 {
     /// <summary>
-    ///     A query of every verdict and decision waited for on open tasks from the person with <paramref name="personId" />, those of
+    ///     A query of every verdict, decision and finished set of answers waited for on open tasks from the person with <paramref name="personId" />, those of
     ///     the unrouted teams they route among them; a task may have several.
     /// </summary>
     Task<IQueryable<OwedAnswer>> QueryAsync(long personId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Every verdict and decision waited for on the open tasks among <paramref name="taskIds" />, and on those with one that a team among
+    ///     Every verdict, decision and finished set of answers waited for on the open tasks among <paramref name="taskIds" />, and on those with one that a team among
     ///     <paramref name="teamIds" /> waits to route.
     /// </summary>
     Task<IReadOnlyList<WaitingAnswer>> ReadWaitingAsync(IReadOnlyCollection<long> taskIds, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken);

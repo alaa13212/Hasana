@@ -91,6 +91,8 @@ public sealed class NoticeFactsTests
         { NoticeKind.AccessGranted, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.GrantedItem },
         { NoticeKind.AccessDeclined, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.FormTaskUnassigned, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
+        { NoticeKind.WizardRoundAsked, InboxQueue.ReviewsForMe, NoticeStake.None, InboxSubject.WizardRound, InboxAnswerer.Reader, InboxPlace.Nothing },
+        { NoticeKind.WizardRoundFinished, InboxQueue.WaitingOnOthers, NoticeStake.None, InboxSubject.WizardRound, InboxAnswerer.Nobody, InboxPlace.Nothing },
     };
 
     [Theory]

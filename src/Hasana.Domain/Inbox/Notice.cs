@@ -73,6 +73,9 @@ public sealed record Notice
     /// <summary>The id of the Access request the notice is about; null for any other kind.</summary>
     public long? AccessRequestId { get; init; }
 
+    /// <summary>The id of the attachment that is the Wizard round the notice is about; null for any other kind.</summary>
+    public long? WizardRoundId { get; init; }
+
     /// <summary>The Review rounds the notice is about, which may not be saved yet; empty for any other kind.</summary>
     public IReadOnlyList<ReviewRound> ReviewRounds { get; init; } = [];
 

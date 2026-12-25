@@ -469,6 +469,24 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         await DeliverAsync([new Delivery(commented, author), .. mentions], cancellationToken);
     }
 
+    public async Task ProduceWizardRoundAskedAsync(WizardRoundNotice round, CancellationToken cancellationToken)
+    {
+        long? makerId = MakerId();
+        db.InboxItems.RemoveRange(await db.InboxItems
+            .Where(item => item.WizardRoundId == round.RoundId && item.Kind == NoticeKind.WizardRoundAsked && item.RecipientId != makerId && round.PersonIds.Contains(item.RecipientId))
+            .ToListAsync(cancellationToken));
+        await ProduceAboutWizardRoundAsync(NoticeKind.WizardRoundAsked, round, cancellationToken);
+    }
+
+    public Task ProduceWizardRoundFinishedAsync(WizardRoundNotice round, CancellationToken cancellationToken) =>
+        ProduceAboutWizardRoundAsync(NoticeKind.WizardRoundFinished, round, cancellationToken);
+
+    private Task ProduceAboutWizardRoundAsync(NoticeKind kind, WizardRoundNotice round, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = kind, ActorId = MakerId(), TaskId = round.TaskId, WizardRoundId = round.RoundId, At = clock.GetUtcNow() };
+        return DeliverAsync([new Delivery(notice, round.PersonIds)], cancellationToken);
+    }
+
     private async Task TellMentionedAsync(Notice notice, IReadOnlyList<MentionLink> mentions, CancellationToken cancellationToken) =>
         await DeliverAsync(await MentionDeliveriesAsync(new Mentioning(notice, mentions, []), cancellationToken), cancellationToken);
 

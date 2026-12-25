@@ -9,8 +9,8 @@
     <span class="owed-marks">
         @foreach (OwedOfKind owed in Row.Owed)
         {
-            <span class="owed-mark" title="@Localizer["OwedDue", Localizer.Owed(owed), Localizer.ShortDate(owed.DueDate, Calendar)]">
-                <Icon Name="@(owed.Kind == OwedKind.Review ? IconName.Checks : IconName.Decision)" Class="size-3.5 shrink-0"/>
+            <span class="owed-mark" title="@(owed.DueDate is { } date ? Localizer["OwedDue", Localizer.Owed(owed), Localizer.ShortDate(date, Calendar)].Value : null)">
+                <Icon Name="owed.Kind.IconOf()" Class="size-3.5 shrink-0"/>
                 <span class="truncate">@TextOf(owed)</span>
             </span>
         }
@@ -26,10 +26,13 @@
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
-    /// <summary>What is owed and by when, in a few words, with how many when more than one.</summary>
+    /// <summary>What is owed and by when, if by a date, in a few words, with how many when more than one.</summary>
     private string TextOf(OwedOfKind owed)
     {
-        string text = Localizer[owed.Kind == OwedKind.Review ? "ReviewDueOn" : "AnswerByDate", Localizer.ShortDate(owed.DueDate, Calendar)];
+        if (owed.DueDate is not { } date)
+            return Localizer.Owed(owed);
+
+        string text = Localizer[owed.Kind == OwedKind.Review ? "ReviewDueOn" : "AnswerByDate", Localizer.ShortDate(date, Calendar)];
         return owed.Count == 1 ? text : $"{owed.Count.ToString(CultureInfo.CurrentCulture)} · {text}";
     }
 }
