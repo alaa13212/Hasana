@@ -6,6 +6,6 @@ public enum TeamSource
     /// <summary>Workspace admins and leads manage memberships in Hasana.</summary>
     Hasana,
 
-    /// <summary>Memberships follow the sign-in provider's groups through the group mappings, at every sign-in.</summary>
+    /// <summary>Memberships follow the sign-in provider's groups through the group mappings, at every sign-in and re-check.</summary>
     ProviderGroups,
 }

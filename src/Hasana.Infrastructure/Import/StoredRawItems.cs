@@ -19,6 +19,10 @@ internal sealed class StoredRawItems(HasanaDbContext db, IAttachmentStorage stor
         return content is null ? null : await JsonNode.ParseAsync(content, cancellationToken: cancellationToken);
     }
 
+    /// <summary>As <see cref="ReadAsync" />, but null too when Asana refused the item to the latest crawl, whatever an earlier one stored.</summary>
+    public async Task<JsonNode?> ReadLatestAsync(RawItemKind kind, string gid, CancellationToken cancellationToken) =>
+        await ItemsOf(kind, gid).AnyAsync(item => !item.IsRefused, cancellationToken) ? await ReadAsync(kind, gid, cancellationToken) : null;
+
     /// <summary>The list the item of <paramref name="kind" /> about <paramref name="gid" /> holds; null when none is stored.</summary>
     public async Task<JsonArray?> ReadListAsync(RawItemKind kind, string gid, CancellationToken cancellationToken) => await ReadAsync(kind, gid, cancellationToken) as JsonArray;
 
@@ -26,5 +30,9 @@ internal sealed class StoredRawItems(HasanaDbContext db, IAttachmentStorage stor
     public Task<string?> FileKeyOfAsync(string gid, CancellationToken cancellationToken) => KeyOfAsync(RawItemKind.File, gid, cancellationToken);
 
     private Task<string?> KeyOfAsync(RawItemKind kind, string gid, CancellationToken cancellationToken) =>
-        db.RawItems.AsNoTracking().Where(item => item.ProjectId == projectId && item.IsStored && item.Kind == kind && item.Gid == gid).Select(item => item.StorageKey).FirstOrDefaultAsync(cancellationToken);
+        ItemsOf(kind, gid).Select(item => item.StorageKey).FirstOrDefaultAsync(cancellationToken);
+
+    /// <summary>The stored item of <paramref name="kind" /> about <paramref name="gid" />.</summary>
+    private IQueryable<RawItem> ItemsOf(RawItemKind kind, string gid) =>
+        db.RawItems.AsNoTracking().Where(item => item.ProjectId == projectId && item.IsStored && item.Kind == kind && item.Gid == gid);
 }

@@ -41,4 +41,7 @@ public sealed class SignInProvider
 
     /// <summary>Whether a verified email on <paramref name="email" />'s domain may sign in through this provider.</summary>
     public bool AllowsEmail(string email) => AllowedDomains.Contains(EmailDomain.Of(email));
+
+    /// <summary>Whether <paramref name="person" /> may sign in through this provider with the email it last gave for them, or with their own while it gave none.</summary>
+    public bool Allows(Person person) => AllowsEmail(person.ProviderEmail ?? person.Email);
 }

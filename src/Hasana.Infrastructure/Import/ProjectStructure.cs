@@ -12,9 +12,10 @@ namespace Hasana.Infrastructure.Import;
 /// <summary>A project made from a crawled one, planned as its kind allows, with its sections and custom fields, which are added together; <see cref="SectionIds" /> and <see cref="Fields" /> are read once they are saved.</summary>
 internal sealed class ProjectStructure
 {
-    private const string PRIVATE = "private";
+    private const string PUBLIC = "public_to_workspace";
 
-    private const string PRIVATE_TO_TEAM = "private_to_team";
+    /// <summary>The privacy settings with which Asana keeps a project to its members.</summary>
+    private static readonly string[] PRIVATE_SETTINGS = ["private", "private_to_team"];
 
     private readonly List<Section> _sections = new();
 
@@ -55,14 +56,17 @@ internal sealed class ProjectStructure
         Source = new ImportSource(facts.LoadId, facts.Asana.Gid, Project.Name);
         Report = new ImportReport(Source);
         new ProjectPlan(facts).ApplyTo(Project, Report);
+        if (IsPrivate(facts.Record) && !PRIVATE_SETTINGS.Contains(facts.Record["privacy_setting"].AsText()))
+            Report.Add(new ReportedLoss(ImportReportKind.ProjectPrivacyUnknown));
+
         AddSections(facts.Sections);
         _fields = new FieldPlan<CustomField, CustomFieldOption>(facts.Record, facts.FieldDefinitions);
         foreach (CustomField field in _fields.Fields)
             field.Project = Project;
     }
 
-    /// <summary>Whether Asana keeps the project of <paramref name="record" /> private to its members, who are then its members here too.</summary>
-    public static bool IsPrivate(JsonObject record) => record["privacy_setting"].AsText() is PRIVATE or PRIVATE_TO_TEAM;
+    /// <summary>Whether the project of <paramref name="record" /> arrives Private, its Asana members its members here too: always but when Asana says its whole workspace may see it.</summary>
+    public static bool IsPrivate(JsonObject record) => record["privacy_setting"].AsText() != PUBLIC;
 
     /// <summary>Everything to add: the project, its sections and its custom fields with their options.</summary>
     public IReadOnlyList<IWorkRecord> Rows() => [Project, .. _sections, .. _fields.Fields];

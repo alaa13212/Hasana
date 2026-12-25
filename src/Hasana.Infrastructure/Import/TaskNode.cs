@@ -3,8 +3,8 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>A crawled task with its subtasks, its stories and the attachments Asana lists for it.</summary>
-internal sealed record TaskNode(JsonObject Task, IReadOnlyList<TaskNode> Children, JsonArray Stories, JsonArray Attachments)
+/// <summary>A crawled task with the Asana ids of its subtasks, its stories and the attachments Asana lists for it.</summary>
+internal sealed record TaskNode(JsonObject Task, IReadOnlyList<string> SubtaskGids, JsonArray Stories, JsonArray Attachments)
 {
     /// <summary>The subtype Asana names for a milestone.</summary>
     public const string MILESTONE_SUBTYPE = "milestone";
@@ -36,12 +36,6 @@ internal sealed record TaskNode(JsonObject Task, IReadOnlyList<TaskNode> Childre
 
     /// <summary>The tags Asana lists on the task itself.</summary>
     public IEnumerable<JsonObject> Tags => Task["tags"].RecordsOf();
-
-    /// <summary>The node and every node below it.</summary>
-    public IEnumerable<TaskNode> WithDescendants() => Children.SelectMany(child => child.WithDescendants()).Prepend(this);
-
-    /// <summary>The Asana ids of the approvers of the node and every node below it.</summary>
-    public IEnumerable<string> ApproverGids() => WithDescendants().Select(node => node.ApproverGid).OfType<string>().Distinct();
 
     /// <summary>The Asana users the task itself names: its assignee, followers and likers, and the authors and likers of its stories.</summary>
     public IEnumerable<AsanaPerson> People()

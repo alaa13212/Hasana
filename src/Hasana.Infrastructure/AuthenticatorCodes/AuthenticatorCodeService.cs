@@ -7,6 +7,7 @@ using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Domain.SignIn;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Secrets;
 using Microsoft.EntityFrameworkCore;
 
@@ -38,7 +39,9 @@ internal sealed class AuthenticatorCodeService(
     {
         Person person = await GetPersonAsync(cancellationToken);
         RequirePasswordAccount(person);
-        form.IsPasswordAsked = await IsPasswordAskedAsync();
+        SessionSignIn signIn = await session.GetSignInAsync();
+        await db.RequireCurrentSignInAsync(person.Id, signIn, cancellationToken);
+        form.IsPasswordAsked = signIn.Method == SignInMethod.Password;
         RefusalRules.Enforce(form);
         if (person.HasAuthenticatorCode)
             throw new RefusedException(Refusal.AuthenticatorCodeAlreadySet);
@@ -50,7 +53,7 @@ internal sealed class AuthenticatorCodeService(
         if (form.IsPasswordAsked)
             await checks.AcceptPasswordAsync(person, form.Password, cancellationToken);
 
-        await checks.AddAsync(person, new CheckedAuthenticator(secrets.Encrypt(text), step, form.IsPasswordAsked), cancellationToken);
+        await checks.AddAsync(person, new CheckedAuthenticator(secrets.Encrypt(text), step, signIn), cancellationToken);
     }
 
     public async Task RemoveAsync(RemoveAuthenticatorCodeForm form, CancellationToken cancellationToken)

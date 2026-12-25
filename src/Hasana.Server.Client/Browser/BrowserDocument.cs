@@ -12,6 +12,7 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
     private const string IMPORT = "import";
     private const string MODULE = "./js/page.js";
     private const string WATCH_HIDDEN = "watchHidden";
+    private const string WATCH_SHOWN = "watchShown";
     private const string WATCH_PHONE = "watchPhone";
     private const string IS_NARROW = "isNarrow";
 
@@ -28,6 +29,8 @@ internal sealed class BrowserDocument(IJSRuntime js) : IBrowserDocument
     }
 
     public Task<IAsyncDisposable> WatchHiddenAsync(Func<Task> hidden) => WatchAsync(WATCH_HIDDEN, new HiddenListener(hidden));
+
+    public Task<IAsyncDisposable> WatchShownAsync(Func<Task> shown) => WatchAsync(WATCH_SHOWN, new ShownListener(shown));
 
     public Task<IAsyncDisposable> WatchPhoneAsync(Func<bool, Task> changed) => WatchAsync(WATCH_PHONE, new PhoneListener(changed));
 

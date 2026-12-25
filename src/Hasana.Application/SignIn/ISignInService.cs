@@ -12,9 +12,9 @@ public interface ISignInService
     Task<SignInState> GetStateAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Starts a session for the person whose password account this is, or refuses with
-    ///     <see cref="Refusal.WrongEmailOrPassword" />, or with <see cref="Refusal.PasswordSignInOff" /> while password
-    ///     sign-in is off.
+    ///     Starts a session for the person whose password account this is, or refuses with <see cref="Refusal.WrongEmailOrPassword" />,
+    ///     with <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off, or with <see cref="Refusal.ProviderSignInNeeded" />
+    ///     while the provider's groups are the Team source, unless the person is a workspace admin and the provider fails.
     /// </summary>
     [AllowAnonymous]
     Task SignInAsync(PasswordSignIn signIn, CancellationToken cancellationToken);

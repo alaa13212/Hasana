@@ -63,7 +63,7 @@ public enum Refusal
     /// <summary>No invite waits under this id; it was accepted, or never sent.</summary>
     UnknownInvite,
 
-    /// <summary>The invite link is not one Hasana sent, or it was used or replaced by a newer one.</summary>
+    /// <summary>The invite link is not one Hasana sent, it was used or replaced by a newer one, or the admin who sent it is no longer an active workspace admin.</summary>
     InvalidInviteLink,
 
     /// <summary>The invite went unused for <see cref="InviteLink.LIFETIME" />; a workspace admin can resend it.</summary>
@@ -113,6 +113,9 @@ public enum Refusal
 
     /// <summary>Password sign-in can be turned off only by a workspace admin who has signed in through the provider.</summary>
     ProviderSignInNotTried,
+
+    /// <summary>With these sign-in settings no workspace admin could sign in.</summary>
+    NoAdminCouldSignIn,
 
     /// <summary>Only workspace admins may do this.</summary>
     WorkspaceAdminsOnly,
@@ -1369,4 +1372,10 @@ public enum Refusal
 
     /// <summary>A list in an agent's call holds more entries than one call takes.</summary>
     AgentListTooLong,
+
+    /// <summary>The person's password was reset since the session started, so it ends at its next re-check.</summary>
+    SessionEndedByPasswordReset,
+
+    /// <summary>The provider's groups are the Team source, so the person signs in through the provider and not with their password.</summary>
+    ProviderSignInNeeded,
 }

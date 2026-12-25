@@ -23,26 +23,21 @@
     @if (state.IsProviderConnected)
     {
         <ProviderSignInButton Id="provider-sign-in" Text="@Localizer["SignInWithProvider"]"
-                              CssClass="@(state.IsPasswordSignInOn ? "btn-outline" : "btn-primary")" ShouldStartAtOnce="_shouldStartAtProvider"/>
+                              CssClass="@(state is { IsPasswordSignInOn: true, IsPasswordForAdminsOnly: false } ? "btn-outline" : "btn-primary")" ShouldStartAtOnce="_shouldStartAtProvider"/>
     }
 
     @if (state.IsPasswordSignInOn)
     {
-        <RefusalForm Model="_signIn" Send="SignInAsync" SubmitText="@Localizer["SignIn"]" OnAccepted="GoHome" OnRefused="AskForCodeIfNeeded">
-            <FormSection>
-                <EmailField Id="email" @bind-Value="_signIn.Email"/>
-                <PasswordField Id="password" @bind-Value="_signIn.Password"/>
-                @if (_isCodeAsked)
-                {
-                    <TextField Id="code" Label="@Localizer["AuthenticatorCode"]" Direction="TextDirection.Ltr" AutoComplete="one-time-code"
-                               @bind-Value="_signIn.Code"/>
-                }
-            </FormSection>
-        </RefusalForm>
-
-        @if (state.CanResetPassword)
+        @if (state.IsPasswordForAdminsOnly)
         {
-            <a href="@ForgotPasswordPage.ROUTE" class="link">@Localizer["ForgotPassword"]</a>
+            <FoldedSection Id="password-for-admins" Heading="@Localizer["PasswordForAdmins"]">
+                <p class="field-hint">@Localizer["PasswordForAdminsHint"]</p>
+                @PasswordForm(state)
+            </FoldedSection>
+        }
+        else
+        {
+            @PasswordForm(state)
         }
     }
 </SignInGate>
@@ -70,6 +65,27 @@
 
         return Branding.LoadAsync();
     }
+
+    /// <summary>The email and password form, with the way to a reset link when one can be sent.</summary>
+    private RenderFragment PasswordForm(SignInState state) =>
+        @<text>
+            <RefusalForm Model="_signIn" Send="SignInAsync" SubmitText="@Localizer["SignIn"]" OnAccepted="GoHome" OnRefused="AskForCodeIfNeeded">
+                <FormSection>
+                    <EmailField Id="email" @bind-Value="_signIn.Email"/>
+                    <PasswordField Id="password" @bind-Value="_signIn.Password"/>
+                    @if (_isCodeAsked)
+                    {
+                        <TextField Id="code" Label="@Localizer["AuthenticatorCode"]" Direction="TextDirection.Ltr" AutoComplete="one-time-code"
+                                   @bind-Value="_signIn.Code"/>
+                    }
+                </FormSection>
+            </RefusalForm>
+
+            @if (state.CanResetPassword)
+            {
+                <a href="@ForgotPasswordPage.ROUTE" class="link">@Localizer["ForgotPassword"]</a>
+            }
+        </text>;
 
     private Task SignInAsync(PasswordSignIn signIn) => SignInService.SignInAsync(signIn, CancellationToken.None);
 

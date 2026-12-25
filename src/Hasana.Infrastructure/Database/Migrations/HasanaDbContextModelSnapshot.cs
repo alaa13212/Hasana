@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225015053_AddStoppedRuleRuns";
+    public override string LastMigrationId => "20261225025149_TrackAccess";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -272,6 +272,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
 
+                b.Property<DateTimeOffset?>("GroupsReadAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("groups_read_at");
+
                 b.Property<long>("PersonId")
                     .HasColumnType("bigint")
                     .HasColumnName("person_id");
@@ -287,6 +291,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("return_address");
+
+                b.Property<int>("SessionVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("session_version");
 
                 b.Property<string>("SignInMethod")
                     .IsRequired()
@@ -410,6 +418,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("ended_at");
 
+                b.Property<DateTimeOffset?>("GroupsReadAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("groups_read_at");
+
                 b.Property<DateTimeOffset>("LastUsedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("last_used_at");
@@ -441,6 +453,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("return_address");
+
+                b.Property<int>("SessionVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("session_version");
 
                 b.Property<string>("SignInMethod")
                     .IsRequired()
@@ -2047,11 +2063,15 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(40)")
                     .HasColumnName("gid");
 
-                b.Property<bool>("IsActive")
+                b.Property<bool?>("IsActive")
                     .HasColumnType("boolean")
                     .HasColumnName("is_active");
 
-                b.Property<bool>("IsGuest")
+                b.Property<bool>("IsArrivalChosen")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_arrival_chosen");
+
+                b.Property<bool?>("IsGuest")
                     .HasColumnType("boolean")
                     .HasColumnName("is_guest");
 
@@ -3040,6 +3060,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("password_hash");
 
+                b.Property<string>("ProviderEmail")
+                    .HasMaxLength(320)
+                    .HasColumnType("character varying(320)")
+                    .HasColumnName("provider_email");
+
                 b.Property<string>("ProviderSubject")
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)")
@@ -3049,6 +3074,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("search_text");
+
+                b.Property<int>("SessionVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("session_version");
 
                 b.HasKey("Id")
                     .HasName("pk_people");
@@ -5806,6 +5835,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("encrypted_given_token");
+
+                b.Property<DateTimeOffset?>("GroupsReadAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("groups_read_at");
 
                 b.Property<DateTimeOffset>("TradedAt")
                     .HasColumnType("timestamp with time zone")

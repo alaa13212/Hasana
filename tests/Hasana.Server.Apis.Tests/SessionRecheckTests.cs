@@ -250,7 +250,7 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
         await SignInProviderTests.ConnectAsync(server, admin);
         CookieContainer sara = new();
         await server.SignInThroughProviderAsync(sara, SARA);
-        ForgetSignInMethod(server, sara);
+        Forget("hasana.sign-in-method", (server, sara));
         ISignInService signIn = server.Api<ISignInService>(sara);
 
         server.Clock.Advance(RECHECK);
@@ -334,14 +334,14 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
         return sara;
     }
 
-    /// <summary>Seals the session cookie in <paramref name="browser" /> again without its record of how the session started.</summary>
-    private static void ForgetSignInMethod(HasanaSession server, CookieContainer browser)
+    /// <summary>Seals the session cookie of <paramref name="session" /> again without its <paramref name="item" />.</summary>
+    internal static void Forget(string item, (HasanaSession Server, CookieContainer Browser) session)
     {
-        ISecureDataFormat<AuthenticationTicket> format = server.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+        ISecureDataFormat<AuthenticationTicket> format = session.Server.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
             .Get(CookieAuthenticationDefaults.AuthenticationScheme).TicketDataFormat;
-        Cookie cookie = browser.GetAllCookies().Single(candidate => candidate.Name == "hasana.session");
+        Cookie cookie = session.Browser.GetAllCookies().Single(candidate => candidate.Name == "hasana.session");
         AuthenticationTicket ticket = format.Unprotect(cookie.Value)!;
-        Assert.True(ticket.Properties.Items.Remove("hasana.sign-in-method"));
+        Assert.True(ticket.Properties.Items.Remove(item));
         cookie.Value = format.Protect(ticket);
     }
 

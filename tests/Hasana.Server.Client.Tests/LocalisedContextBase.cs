@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using Bunit;
+using Bunit.TestDoubles;
 using Hasana.Application.DependencyInjection;
 using Hasana.Application.Projects;
 using Hasana.Application.SignIn;
@@ -117,6 +118,19 @@ public abstract partial class LocalisedContextBase : BunitContext
     {
         Assert.All(screen.FindAll("[style]"), element => Assert.Matches(CustomPropertiesOnly(), element.GetAttribute("style")!));
         Assert.All(screen.FindAll("[class]").SelectMany(element => element.ClassList), FitsAPhone);
+    }
+
+    /// <summary>Saves a password on <paramref name="page" /> and checks that it then stays there with <paramref name="notice" /> and the provider's button alone.</summary>
+    protected void AssertSendsToProviderOnceSaved<TPage>(IRenderedComponent<TPage> page, string notice) where TPage : IComponent
+    {
+        page.Find("#password").Change("a long and memorable passphrase");
+        page.Find("form").Submit();
+
+        Assert.Equal(notice, page.Find("#password-saved").TextContent);
+        Assert.Single(page.FindAll("#provider-sign-in"));
+        Assert.Empty(page.FindAll("form"));
+        Assert.Empty(Services.GetRequiredService<BunitNavigationManager>().History);
+        AssertFitsAPhone(page);
     }
 
     /// <summary>Fails the test when a screen it rendered ends with a date written in numbers; xunit disposes a test this way alone.</summary>

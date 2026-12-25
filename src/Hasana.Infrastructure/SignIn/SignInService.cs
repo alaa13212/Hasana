@@ -3,6 +3,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.People;
 using Hasana.Domain.SignIn;
+using Hasana.Domain.Teams;
 using Hasana.Infrastructure.AuthenticatorCodes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -18,7 +19,8 @@ internal sealed class SignInService(
     IEmailSender sender,
     IProviderSignIns providerSignIns,
     IAdminSignInLinkService adminSignInLinks,
-    IAuthenticatorCodeChecks codeChecks) : ISignInService
+    IAuthenticatorCodeChecks codeChecks,
+    IPasswordSignIns passwordSignIns) : ISignInService
 {
     /// <summary>The hash a password is checked against when no password account has the email.</summary>
     private static readonly string NOBODY_HASH = new PasswordHasher<Person>().HashPassword(new Person(), nameof(NOBODY_HASH));
@@ -34,7 +36,8 @@ internal sealed class SignInService(
             sender.CanSend,
             SignInProvider.IsPasswordSignInOn(provider),
             provider is not null,
-            person is not null && await codeChecks.ShouldAddAsync(person, cancellationToken));
+            person is not null && await codeChecks.ShouldAddAsync(person, cancellationToken),
+            isSetUp && await db.ReadTeamSourceAsync(cancellationToken) == TeamSource.ProviderGroups);
     }
 
     public async Task SignInAsync(PasswordSignIn signIn, CancellationToken cancellationToken)
@@ -60,12 +63,12 @@ internal sealed class SignInService(
         }
 
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
-        {
-            person.PasswordHash = hasher.HashPassword(person, signIn.Password);
-            await db.SaveChangesAsync(cancellationToken);
-        }
+            await RehashAsync(person, signIn.Password, cancellationToken);
 
-        await session.StartAsync(SignedInPerson.From(person), new SessionSignIn(SignInMethod.Password));
+        if (!await passwordSignIns.AreOpenToAsync(person.Id, person.SessionVersion, cancellationToken))
+            throw new RefusedException(Refusal.ProviderSignInNeeded);
+
+        await session.StartAsync(SignedInPerson.From(person), new SessionSignIn(SignInMethod.Password, person.SessionVersion));
     }
 
     public Task SignOutAsync(CancellationToken cancellationToken) => session.EndAsync();
@@ -78,4 +81,12 @@ internal sealed class SignInService(
 
     public Task SignInWithAdminSignInLinkAsync(OpenedAdminSignInLink link, CancellationToken cancellationToken) =>
         adminSignInLinks.SignInAsync(link.Token, cancellationToken);
+
+    /// <summary>Hashes <paramref name="password" /> afresh for <paramref name="person" />, unless the password it was checked against was replaced meanwhile.</summary>
+    private async Task RehashAsync(Person person, string password, CancellationToken cancellationToken)
+    {
+        string fresh = hasher.HashPassword(person, password);
+        await db.People.Where(candidate => candidate.Id == person.Id && candidate.PasswordHash == person.PasswordHash)
+            .ExecuteUpdateAsync(update => update.SetProperty(candidate => candidate.PasswordHash, fresh), cancellationToken);
+    }
 }

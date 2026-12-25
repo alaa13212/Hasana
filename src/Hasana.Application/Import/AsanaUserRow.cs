@@ -10,10 +10,16 @@ namespace Hasana.Application.Import;
 /// </summary>
 public sealed record AsanaUserRow(long UserId, string Name, string? Email, bool IsGuest, bool IsActive, PersonArrival? Arrival, PersonSummary? Joins, bool IsJoinedDeactivated, bool CanChoose)
 {
+    /// <summary>Whether Asana does not say if the user is a member, a guest or inactive.</summary>
+    public bool IsMembershipUnknown { get; init; }
+
     /// <summary>The row of an Asana user and the active or deactivated person with the same email, if any.</summary>
     public static AsanaUserRow From(AsanaUser user, Person? person) =>
-        new(user.Id, user.Name, user.Email, user.IsGuest, user.IsActive, ArrivalOf(user, person), person is null ? null : PersonSummary.From(person), person?.IsDeactivated ?? false,
-            person is null && !user.IsArrivalFixed);
+        new(user.Id, user.Name, user.Email, user.IsGuest == true, user.IsActive != false, ArrivalOf(user, person), person is null ? null : PersonSummary.From(person), person?.IsDeactivated ?? false,
+            person is null && !user.IsArrivalFixed)
+        {
+            IsMembershipUnknown = user.IsMembershipUnknown,
+        };
 
     private static PersonArrival? ArrivalOf(AsanaUser user, Person? person) => person switch
     {

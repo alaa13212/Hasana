@@ -11,7 +11,7 @@ internal sealed class RawCrawl(HasanaDbContext db, IAttachmentStorage storage) :
 {
     public StoredRawItems SharedItems => new(db, storage, null);
 
-    public RawPortfolios Portfolios => new(db, this);
+    public RawPortfolios Portfolios => new(this);
 
     public StoredRawItems ItemsOf(long projectId) => new(db, storage, projectId);
 

@@ -15,6 +15,9 @@ public sealed class PushDevice
 
     public const int MAX_KEY_LENGTH = 200;
 
+    /// <summary>How long after its last use a device goes quiet.</summary>
+    public static readonly TimeSpan QUIET_AFTER = TimeSpan.FromDays(3);
+
     public long Id { get; set; }
 
     public long PersonId { get; set; }
@@ -22,7 +25,7 @@ public sealed class PushDevice
     /// <summary>The key the browser's own cookie holds, which tells it from every other browser.</summary>
     public Guid BrowserKey { get; set; }
 
-    /// <summary>The address at the push service that reaches the device; null from when the service no longer knows it until Hasana is next opened there.</summary>
+    /// <summary>The address at the push service that reaches the device; null from when the service no longer knows it, or a re-check there failed, until its person next opens Hasana there.</summary>
     [StringLength(MAX_ADDRESS_LENGTH)] public string? Address { get; set; }
 
     /// <summary>The device's public key messages are encrypted for, as Base64URL text.</summary>
@@ -35,8 +38,11 @@ public sealed class PushDevice
 
     public PushSystem System { get; set; }
 
-    /// <summary>When Hasana was last opened on the device.</summary>
+    /// <summary>When its person last opened Hasana, or a message from it, on the device.</summary>
     public DateTimeOffset LastUsedAt { get; set; }
 
     public Person Person { get; set; } = null!;
+
+    /// <summary>Whether the device gets no messages at <paramref name="now" />, until its person next opens Hasana there.</summary>
+    public bool IsQuiet(DateTimeOffset now) => Address is null || now - LastUsedAt >= QUIET_AFTER;
 }

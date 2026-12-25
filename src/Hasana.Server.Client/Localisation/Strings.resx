@@ -291,6 +291,12 @@
   <data name="InviteExpiredOn" xml:space="preserve">
     <value>Expired {0}</value>
   </data>
+  <data name="InviteLinkStopped" xml:space="preserve">
+    <value>Link no longer works</value>
+  </data>
+  <data name="InviteLinkStoppedHint" xml:space="preserve">
+    <value>An invite link stops working when the person who sent it is no longer an active workspace admin. Resend the invite to make a new link.</value>
+  </data>
   <data name="Resend" xml:space="preserve">
     <value>Resend</value>
   </data>
@@ -329,6 +335,9 @@
   </data>
   <data name="SaveNewPassword" xml:space="preserve">
     <value>Save password and sign in</value>
+  </data>
+  <data name="ResetPasswordEffects" xml:space="preserve">
+    <value>When you save it, your other browsers are signed out within 30 minutes. Your agents are disconnected and push messages stop in those browsers at once.</value>
   </data>
   <data name="RefusalNotWorkspaceAdmin" xml:space="preserve">
     <value>Only a workspace admin can do this.</value>
@@ -370,7 +379,7 @@
     <value>This invite was already accepted.</value>
   </data>
   <data name="RefusalInvalidInviteLink" xml:space="preserve">
-    <value>This invite link does not work. It was used, or replaced by a newer one. Ask a workspace admin to send it again.</value>
+    <value>This invite link no longer works. Ask a workspace admin to send it again.</value>
   </data>
   <data name="RefusalInviteExpired" xml:space="preserve">
     <value>This invite expired. Ask a workspace admin to send it again.</value>
@@ -413,6 +422,9 @@
   </data>
   <data name="AllowedDomainsHint" xml:space="preserve">
     <value>Only verified emails on these domains can sign in. Separate them with commas.</value>
+  </data>
+  <data name="AllowedDomainsRemovalHint" xml:space="preserve">
+    <value>If you remove a domain, people who signed in through the provider with an email on it are signed out within 30 minutes and their agents stop; their work stays.</value>
   </data>
   <data name="ProviderCallbackAddress" xml:space="preserve">
     <value>Register this callback address with your provider:</value>
@@ -503,6 +515,9 @@
   </data>
   <data name="RefusalProviderSignInNotTried" xml:space="preserve">
     <value>Sign in with the provider yourself before turning password sign-in off.</value>
+  </data>
+  <data name="RefusalNoAdminCouldSignIn" xml:space="preserve">
+    <value>With these settings no workspace admin could sign in. Allow the email domain of at least one. Only while teams are managed in Hasana can you instead keep password sign-in on for one who has a password.</value>
   </data>
   <data name="RefusalWorkspaceAdminsOnly" xml:space="preserve">
     <value>Only workspace admins can do this.</value>
@@ -781,13 +796,16 @@
     <value>Team memberships are managed in Hasana.</value>
   </data>
   <data name="TeamSourceProviderGroupsStatus" xml:space="preserve">
-    <value>Team memberships follow the provider's groups at every sign-in, and Hasana does not change them.</value>
+    <value>Team memberships follow the provider's groups at every sign-in and every 30 minutes of use, and Hasana does not change them. When the provider does not send a person's groups again, they sign in again 24 hours after their groups were last read.</value>
   </data>
   <data name="UseProviderGroups" xml:space="preserve">
     <value>Use the provider's groups</value>
   </data>
   <data name="UseHasanaForTeams" xml:space="preserve">
     <value>Manage teams in Hasana</value>
+  </data>
+  <data name="SwitchToProviderGroupsHint" xml:space="preserve">
+    <value>If your provider sends people's groups only when they sign in, switching signs out everyone who signed in through it, and ends their agents, within 30 minutes.</value>
   </data>
   <data name="SwitchToHasanaHint" xml:space="preserve">
     <value>Switching back keeps the memberships as they are now, and workspace admins and leads can edit them again.</value>
@@ -4428,6 +4446,12 @@
   <data name="AsanaInactiveUser" xml:space="preserve">
     <value>Inactive in Asana</value>
   </data>
+  <data name="AsanaMembershipUnknown" xml:space="preserve">
+    <value>Membership unknown</value>
+  </data>
+  <data name="AsanaMembershipUnknownHint" xml:space="preserve">
+    <value>Asana did not say whether they are a member, a guest or inactive, so they arrive deactivated unless you choose otherwise.</value>
+  </data>
   <data name="MappingSignOffAwaiting" xml:space="preserve">
     <value>Awaiting sign-off</value>
   </data>
@@ -6626,6 +6650,12 @@
   </data>
   <data name="ImportReportKindStatusUpdateCommentsLeftOut" xml:space="preserve">
     <value>Comments on Asana status updates are not brought in</value>
+  </data>
+  <data name="ImportReportKindProjectPrivacyUnknown" xml:space="preserve">
+    <value>Arrived Private: Asana did not say who may see it</value>
+  </data>
+  <data name="ImportReportKindCommentAuthorMissing" xml:space="preserve">
+    <value>Task with comments shown as by a Former Asana user</value>
   </data>
   <data name="ViewTimeline" xml:space="preserve">
     <value>Timeline</value>
@@ -8950,7 +8980,7 @@
     <value>Your devices</value>
   </data>
   <data name="PushDevicesHint" xml:space="preserve">
-    <value>Only you see this list. Signing out on a device ends its push messages.</value>
+    <value>Only you see this list. Signing out on a device ends its push messages. A device where you have not opened Hasana for {0} days gets none until you open it there again.</value>
   </data>
   <data name="NoPushDevices" xml:space="preserve">
     <value>Push messages are not on for any device yet.</value>
@@ -8970,8 +9000,8 @@
   <data name="PushDeviceRemove" xml:space="preserve">
     <value>Remove {0}, last used {1}</value>
   </data>
-  <data name="PushDeviceExpired" xml:space="preserve">
-    <value>Gets no messages until Hasana is next opened there.</value>
+  <data name="PushDeviceQuiet" xml:space="preserve">
+    <value>Gets no messages until you next open Hasana there, signed in.</value>
   </data>
   <data name="PushBrowserOther" xml:space="preserve">
     <value>A browser</value>
@@ -10160,5 +10190,35 @@
   </data>
   <data name="RefusalAgentListTooLong" xml:space="preserve">
     <value>An agent sent too many items in one call. It can send fewer at a time.</value>
+  </data>
+  <data name="RefusalSessionEndedByPasswordReset" xml:space="preserve">
+    <value>Your password was reset after you signed in here. Sign in again.</value>
+  </data>
+  <data name="RefusalProviderSignInNeeded" xml:space="preserve">
+    <value>This workspace's teams and roles come from your organisation account, so sign in with it instead of a password.</value>
+  </data>
+  <data name="PasswordForAdmins" xml:space="preserve">
+    <value>Organisation sign-in not working?</value>
+  </data>
+  <data name="PasswordForAdminsHint" xml:space="preserve">
+    <value>While signing in with an organisation account fails, workspace admins can sign in with a password. Hasana checks that it fails first.</value>
+  </data>
+  <data name="PasswordSavedUseProvider" xml:space="preserve">
+    <value>Your password is saved. Sign in with your organisation account to go on.</value>
+  </data>
+  <data name="AcceptInviteIntroProvider" xml:space="preserve">
+    <value>Choose a password for your Hasana account, then sign in with your organisation account.</value>
+  </data>
+  <data name="SavePassword" xml:space="preserve">
+    <value>Save password</value>
+  </data>
+  <data name="PasswordSignInIsForAdmins" xml:space="preserve">
+    <value>Teams come from the provider's groups, so only workspace admins can sign in with a password, and only while the provider fails.</value>
+  </data>
+  <data name="InviteIntroProvider" xml:space="preserve">
+    <value>Invite someone by name and email. They choose a password from the invite link, which works for {0} days, and then sign in with their organisation account.</value>
+  </data>
+  <data name="SwitchToProviderGroupsPasswords" xml:space="preserve">
+    <value>Switching also signs out everyone who signed in with a password, including you if you did, and ends their agents, within 30 minutes; from then on they sign in through the provider.</value>
   </data>
 </root>

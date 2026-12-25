@@ -34,13 +34,13 @@
                 </div>
             }
 
-            <PageSection Heading="@Localizer["WaitingInvites"]" Class="is-tabled">
+            <PageSection Heading="@Localizer["WaitingInvites"]" Hint="@StoppedHint" Class="is-tabled">
                 <ItemTable TItem="WaitingInvite" Class="invite-table" Columns="Columns" Items="_invites" EmptyText="@Localizer["NoWaitingInvites"]" ItemId="@(invite => $"invite-{invite.Id}")"
                            ItemKey="invite => invite.Id" ItemClass="_ => null">
                     <ItemTemplate Context="invite">
                         <span class="item-name"><span class="item-words font-medium" title="@invite.Name"><UserText Text="@invite.Name"/></span></span>
                         <span class="item-cell person-email"><span class="truncate" title="@invite.Email"><UserText Text="@invite.Email"/></span></span>
-                        <span class="item-cell @(invite.IsExpired ? "text-error" : null)">@ExpiryOf(invite)</span>
+                        <span class="item-cell"><span class="@(invite.IsExpired || invite.IsLinkStopped ? "text-error" : null)">@LinkStateOf(invite)</span></span>
                         <span class="item-cell invite-resend">
                             @if (_isPasswordSignInOn == true)
                             {
@@ -63,6 +63,7 @@
     private SentInvite? _sent;
     private string _sentTo = string.Empty;
     private bool? _isPasswordSignInOn;
+    private bool _isPasswordForAdminsOnly;
 
     private bool IsAllowed => Refusal != Application.Refusals.Refusal.NotWorkspaceAdmin;
 
@@ -70,8 +71,11 @@
     {
         (false, _) or (true, null) => null,
         (true, false) => Localizer["InvitesOff"].Value,
-        (true, true) => Localizer["InviteIntro", InviteLink.LIFETIME.Days].Value,
+        (true, true) => Localizer[_isPasswordForAdminsOnly ? "InviteIntroProvider" : "InviteIntro", InviteLink.LIFETIME.Days].Value,
     };
+
+    /// <summary>Why a waiting invite's link stopped working and how to make a new one; null when none did or none can be sent.</summary>
+    private string? StoppedHint => _isPasswordSignInOn == true && _invites?.Any(invite => invite.IsLinkStopped) == true ? Localizer["InviteLinkStoppedHint"].Value : null;
 
     private IReadOnlyList<ItemColumn> Columns => [new(Localizer["Name"]), new(Localizer["Email"], "person-email"), new(Localizer["InviteLink"]), new(string.Empty)];
 
@@ -82,6 +86,7 @@
         IReadOnlyList<WaitingInvite> invites = await InviteService.ListAsync(cancellationToken);
         SignInState state = await SignInService.GetStateAsync(cancellationToken);
         _isPasswordSignInOn = state.IsPasswordSignInOn;
+        _isPasswordForAdminsOnly = state.IsPasswordForAdminsOnly;
         _invites = invites;
     }
 
@@ -110,5 +115,7 @@
 
     private string LinkOf(SentInvite sent) => Navigation.ToAbsoluteUri(InviteLink.PathOf(sent.Token)).AbsoluteUri;
 
-    private string ExpiryOf(WaitingInvite invite) => Localizer[invite.IsExpired ? "InviteExpiredOn" : "InviteExpiresOn", Formatter.BrowserDate(invite.ExpiresAt)];
+    private string LinkStateOf(WaitingInvite invite) => invite.IsLinkStopped
+        ? Localizer["InviteLinkStopped"]
+        : Localizer[invite.IsExpired ? "InviteExpiredOn" : "InviteExpiresOn", Formatter.BrowserDate(invite.ExpiresAt)];
 }

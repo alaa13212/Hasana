@@ -29,7 +29,7 @@ internal sealed class ProviderSignIns(
 {
     public async Task<string> StartAsync(ProviderSignInStart start, AgentApproval? approval, CancellationToken cancellationToken)
     {
-        OpenedProvider opened = await connections.OpenAsync(cancellationToken);
+        OpenedProvider opened = await connections.OpenForStartAsync(cancellationToken);
         string callback = ProviderSignInStart.CallbackAddressFor(start.HasanaAddress) ?? throw new RefusedException(Refusal.ProviderSignInFailed);
         ProviderSignInTicket ticket = new()
         {
@@ -48,9 +48,12 @@ internal sealed class ProviderSignIns(
     {
         ProviderSignInTicket ticket = TakeTicket(finish);
         OpenedProvider opened = await connections.OpenAsync(cancellationToken);
+        DateTimeOffset askedAt = clock.GetUtcNow();
         ProviderIdentity identity = await client.RedeemAsync(opened, new ProviderAnswer(ticket, finish.Code!), cancellationToken);
-        if (identity.Email is null || !identity.IsEmailVerified || !EmailAddress.IsValid(identity.Email))
+        if (!identity.HasVerifiedEmail)
             throw new RefusedException(Refusal.ProviderEmailNotVerified);
+
+        await db.People.Where(person => person.ProviderSubject == identity.Subject).NoteProviderEmailAsync(identity.Email, cancellationToken);
         if (!opened.Provider.AllowsEmail(identity.Email))
             throw new RefusedException(Refusal.ProviderEmailNotAllowed);
 
@@ -70,7 +73,7 @@ internal sealed class ProviderSignIns(
         else if (identity.Groups is { } seen)
             await groupMemberships.RecordSeenAsync(seen, cancellationToken);
 
-        SessionSignIn signIn = new(SignInMethod.Provider, identity.RefreshToken);
+        SessionSignIn signIn = new(SignInMethod.Provider, person.SessionVersion, identity.RefreshToken, source == TeamSource.ProviderGroups ? identity.GroupsReadAt(askedAt) : null);
         if (ticket.Approval is not { } approval)
         {
             await session.StartAsync(SignedInPerson.From(person), signIn);
@@ -118,6 +121,7 @@ internal sealed class ProviderSignIns(
         }
 
         person.ProviderSubject = identity.Subject;
+        person.ProviderEmail = normalised;
         try
         {
             await db.SaveChangesAsync(cancellationToken);
