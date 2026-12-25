@@ -168,6 +168,18 @@ public sealed class InvitesPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "and then sign in with their organisation account.")]
+    [InlineData("ar", "ثم يسجّل الدخول بحساب منظمته.")]
+    public void While_teams_come_from_the_providers_groups_invites_say_that_people_sign_in_through_it(string code, string end)
+    {
+        UseLanguage(code);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
+            new SignInState(true, DefaultServerAnswers.ADMIN, false, IsProviderConnected: true, IsPasswordForAdminsOnly: true));
+
+        Assert.EndsWith(end, Render<InvitesPage>().Find(".settings-intro").TextContent);
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void Invites_fit_a_phone(string code)
     {

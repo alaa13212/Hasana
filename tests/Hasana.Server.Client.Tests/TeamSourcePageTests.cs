@@ -52,6 +52,19 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
         Assert.Equal(hint, page.Find("#switch-team-source-hint").TextContent);
     }
 
+    [Theory]
+    [InlineData("en", "Switching also signs out everyone who signed in with a password, including you if you did, and ends their agents, within 30 minutes; from then on they sign in through the provider.")]
+    [InlineData("ar", "ويُسجّل التبديل أيضًا خروج كل من دخل بكلمة مرور، وأنت منهم إن دخلت بها، ويُنهي ارتباطات وكلائهم خلال 30 دقيقة، ثم يسجّلون الدخول عبر المزوّد.")]
+    public void Before_switching_to_the_providers_groups_the_page_says_that_password_sessions_end(string code, string hint)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
+
+        Assert.Equal(hint, page.Find("#switch-team-source-passwords").TextContent);
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public void Switching_back_to_Hasana_says_the_memberships_stay()
     {
@@ -69,6 +82,7 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
         Assert.Equal([TeamSource.Hasana],
             Server.Sent<ITeamSourceService, TeamSourceSwitch>(service => service.SwitchAsync(default!, default)).Select(change => change.Source));
         Assert.Contains("keeps the memberships", page.Find("#switch-team-source-hint").TextContent);
+        Assert.Empty(page.FindAll("#switch-team-source-passwords"));
     }
 
     [Fact]

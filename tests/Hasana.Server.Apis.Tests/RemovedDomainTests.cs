@@ -209,6 +209,15 @@ public sealed class RemovedDomainTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
+    public async Task A_workspace_admins_password_does_not_count_as_a_way_in_while_teams_come_from_the_providers_groups()
+    {
+        await using HasanaDbContext db = Server.OpenDatabase();
+        await db.Organisations.ExecuteUpdateAsync(setters => setters.SetProperty(organisation => organisation.TeamSource, TeamSource.ProviderGroups), Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.NoAdminCouldSignIn, () => AllowAsync(ONLY_PARTNER));
+    }
+
+    [Fact]
     public async Task Another_provider_judges_people_by_their_own_email_and_not_the_one_the_old_provider_gave()
     {
         await SignInProviderTests.TurnPasswordSignInOffAsync(Server, _workspace.Admin.Browser);

@@ -50,6 +50,7 @@ public sealed class ProviderGroupsRecheckTests(PostgresContainer postgres) : IAs
         await source.MapGroupAsync(new GroupMappingForm { Group = "admins", IsWorkspaceAdmin = true }, Ct);
         await source.MapGroupAsync(new GroupMappingForm { Group = "artists", TeamId = _art, Role = TeamRole.Member }, Ct);
         await SetSourceAsync(TeamSource.ProviderGroups);
+        await AdminSignInLinkTests.SignInAsync(Server, _workspace.Admin.Browser);
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();

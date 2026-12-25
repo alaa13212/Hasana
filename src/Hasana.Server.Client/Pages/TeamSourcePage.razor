@@ -21,6 +21,10 @@
             <ActionButton Id="switch-team-source" Class="btn-outline" Text="@Localizer[IsProviderSource ? "UseHasanaForTeams" : "UseProviderGroups"]"
                           IsDisabled="!IsProviderSource && !_settings.IsProviderConnected" OnClick="SwitchAsync"/>
             <p id="switch-team-source-hint" class="field-hint">@Localizer[SwitchHint]</p>
+            @if (_settings is { Source: TeamSource.Hasana, IsProviderConnected: true })
+            {
+                <p id="switch-team-source-passwords" class="field-hint">@Localizer["SwitchToProviderGroupsPasswords"]</p>
+            }
             @if (Refusal is { } refusal)
             {
                 <RefusalAlert Refusal="refusal" IsSmall="true"/>

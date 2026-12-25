@@ -63,6 +63,7 @@
     private SentInvite? _sent;
     private string _sentTo = string.Empty;
     private bool? _isPasswordSignInOn;
+    private bool _isPasswordForAdminsOnly;
 
     private bool IsAllowed => Refusal != Application.Refusals.Refusal.NotWorkspaceAdmin;
 
@@ -70,7 +71,7 @@
     {
         (false, _) or (true, null) => null,
         (true, false) => Localizer["InvitesOff"].Value,
-        (true, true) => Localizer["InviteIntro", InviteLink.LIFETIME.Days].Value,
+        (true, true) => Localizer[_isPasswordForAdminsOnly ? "InviteIntroProvider" : "InviteIntro", InviteLink.LIFETIME.Days].Value,
     };
 
     /// <summary>Why a waiting invite's link stopped working and how to make a new one; null when none did or none can be sent.</summary>
@@ -85,6 +86,7 @@
         IReadOnlyList<WaitingInvite> invites = await InviteService.ListAsync(cancellationToken);
         SignInState state = await SignInService.GetStateAsync(cancellationToken);
         _isPasswordSignInOn = state.IsPasswordSignInOn;
+        _isPasswordForAdminsOnly = state.IsPasswordForAdminsOnly;
         _invites = invites;
     }
 

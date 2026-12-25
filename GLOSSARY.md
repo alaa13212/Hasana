@@ -68,7 +68,7 @@ A person who manages the workspace and its organisation settings; the Setup page
 _Avoid_: Admin user, superuser, owner
 
 **Password account**:
-A person's way to sign in with their email and a Hasana password of at least 14 characters, with no composition rules or forced changes.
+A person's way to sign in with their email and a Hasana password of at least 14 characters, with no composition rules or forced changes. While the provider's groups are the Team source it signs in only a workspace admin, and only while the Sign-in provider fails: it does not answer or refuses Hasana's client id or secret.
 _Avoid_: Local account, credentials
 
 **Password reset**:
@@ -83,7 +83,7 @@ _Avoid_: 2FA code, MFA token, one-time password
 An organisation setting that makes every password account add an authenticator code before it continues; off by default, and moot while password sign-in is off.
 
 **Session**:
-A browser's signed-in state for one person; a session ends after 30 days without use, and is re-checked every 30 minutes of use, or up to 5 minutes sooner while a page is open. An open page's live updates alone are no use of it. While the provider's groups are the Team source, a session from the sign-in provider also ends 24 hours after its person's groups were last read.
+A browser's signed-in state for one person; a session ends after 30 days without use, and is re-checked every 30 minutes of use, or up to 5 minutes sooner while a page is open. An open page's live updates alone are no use of it. While the provider's groups are the Team source, a session from the sign-in provider also ends 24 hours after its person's groups were last read, and one from a password ends at its next Re-check, unless it is a workspace admin's and the provider fails.
 _Avoid_: Login (for the state; "sign in" is the act)
 
 **Sign-in method**:
@@ -91,7 +91,7 @@ How a session's person signed in: with a password, through the sign-in provider 
 _Avoid_: Authentication type
 
 **Re-check**:
-The silent check, 30 minutes after the last one or, by an open page's live updates, up to 5 minutes sooner, that a session's person is still active, that no Password reset came after the sign-in, that password sign-in is not off when the session came from a password and, for a provider session, that the sign-in provider still honours it and its person is on an Allowed email domain; while the provider's groups are the Team source, it also sets the person's roles from the groups the provider sends again, and fails when it sends another person's or none for 24 hours. A failed re-check ends the session, makes the browser's Push device quiet and sends the member to sign-in, from an open page also without a click. There is no idle sign-out short of the session's 30 days.
+The silent check, 30 minutes after the last one or, by an open page's live updates, up to 5 minutes sooner, that a session's person is still active, that no Password reset came after the sign-in, that password sign-in is not off when the session came from a password and, for a provider session, that the sign-in provider still honours it and its person is on an Allowed email domain; while the provider's groups are the Team source, it also sets the person's roles from the groups the provider sends again, and fails when it sends another person's or none for 24 hours, and for a password session unless its person is a workspace admin and the provider fails. A failed re-check ends the session, makes the browser's Push device quiet and sends the member to sign-in, from an open page also without a click. There is no idle sign-out short of the session's 30 days.
 
 **Deactivated person**:
 A person a workspace admin turned off: they can no longer sign in or act as a workspace admin from that moment, and their sessions end at the next re-check, within 30 minutes; their work and history stay.
@@ -105,10 +105,10 @@ _Avoid_: SSO, identity provider, IdP
 A domain, such as example.com, whose verified emails may sign in through the sign-in provider; a workspace admin lists at least one, and no list that would let no workspace admin sign in. The email the provider last gave for a person counts, not the one they joined with. When a domain is removed, the provider sessions and Agent connections of people on it end at their next Re-check, within 30 minutes; their work stays, and they can sign in again once the domain is back. Sessions from a password or an Admin sign-in link, and agents allowed from them, go on.
 
 **Admin sign-in link**:
-A one-time link that whoever runs an install prints on the server to sign a workspace admin in when the sign-in provider has failed; it expires unused after an hour, and the session it starts goes on while password sign-in is off.
+A one-time link that whoever runs an install prints on the server to sign a workspace admin in when the sign-in provider has failed; it expires unused after an hour, and the session it starts goes on while password sign-in is off and while the provider's groups are the Team source.
 
 **Invite**:
-A workspace admin's email or link that lets one named person create a password account; it expires unused after 7 days, its link works only while the admin who last sent it is an active workspace admin, and none is sent or accepted while password sign-in is off.
+A workspace admin's email or link that lets one named person create a password account; it expires unused after 7 days, its link works only while the admin who last sent it is an active workspace admin, and none is sent or accepted while password sign-in is off. While the provider's groups are the Team source an accepted invite saves the password, and the person signs in through the provider.
 
 ## Teams
 
@@ -117,7 +117,7 @@ A group of people that owns work; a person may belong to several teams, all equa
 _Avoid_: Home team, group (a group is the sign-in provider's)
 
 **Team source**:
-Where a workspace's team memberships and roles come from: managed in Hasana by default, or the sign-in provider's groups through a group mapping, read at every provider sign-in and Re-check; one per workspace. When the groups become the source, a session or Agent connection from the provider that is already open goes on only if its next re-check reads them; otherwise its person is signed out, or the agent ends, within 30 minutes.
+Where a workspace's team memberships and roles come from: managed in Hasana by default, or the sign-in provider's groups through a group mapping, read at every provider sign-in and Re-check; one per workspace. When the groups become the source, a session or Agent connection from the provider that is already open goes on only if its next re-check reads them; otherwise its person is signed out, or the agent ends, within 30 minutes. So does one from a password, unless it is a workspace admin's and the provider fails.
 
 **Group mapping**:
 A workspace admin's rule that members of one sign-in provider group hold a given role in a given team, or are workspace admins.
@@ -544,7 +544,7 @@ The program that connects as a person's Agent, known by the address of its metad
 _Avoid_: App, integration
 
 **Agent connection**:
-One person's consent for one Agent client to act as them, either Read only or Read and change. It keeps the Sign-in method of the session it was allowed from and is re-checked like that session, so turning password sign-in off ends one that came from a password, removing its person's Allowed email domain ends one from the sign-in provider, and one from the sign-in provider follows its groups and ends 24 hours after they were last read, for itself or for that session, while they are the Team source; it ends after 30 days without a call, ends with its person's deactivation or Password reset, and its person or a workspace admin revokes it at once; its person is told of every new one in the Inbox.
+One person's consent for one Agent client to act as them, either Read only or Read and change. It keeps the Sign-in method of the session it was allowed from and is re-checked like that session, so turning password sign-in off ends one that came from a password, as the provider's groups becoming the Team source does unless its person is a workspace admin and the provider fails, removing its person's Allowed email domain ends one from the sign-in provider, and one from the sign-in provider follows its groups and ends 24 hours after they were last read, for itself or for that session, while they are the Team source; it ends after 30 days without a call, ends with its person's deactivation or Password reset, and its person or a workspace admin revokes it at once; its person is told of every new one in the Inbox.
 _Avoid_: Grant, token
 
 **Attachment**:

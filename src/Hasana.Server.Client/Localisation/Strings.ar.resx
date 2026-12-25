@@ -10182,4 +10182,31 @@
   <data name="RefusalSessionEndedByPasswordReset" xml:space="preserve">
     <value>أُعيد تعيين كلمة مرورك بعد تسجيل دخولك هنا. سجّل الدخول من جديد.</value>
   </data>
+  <data name="RefusalProviderSignInNeeded" xml:space="preserve">
+    <value>فرق مساحة العمل هذه وأدوارها تأتي من حساب منظمتك، لذا سجّل الدخول به بدلًا من كلمة المرور.</value>
+  </data>
+  <data name="PasswordForAdmins" xml:space="preserve">
+    <value>هل يتعطّل الدخول بحساب المنظمة؟</value>
+  </data>
+  <data name="PasswordForAdminsHint" xml:space="preserve">
+    <value>عندما يتعطّل تسجيل الدخول بحساب المنظمة، يستطيع مسؤولو مساحة العمل تسجيل الدخول بكلمة مرور. يتحقق Hasana من العطل أولًا.</value>
+  </data>
+  <data name="PasswordSavedUseProvider" xml:space="preserve">
+    <value>حُفظت كلمة مرورك. سجّل الدخول بحساب منظمتك للمتابعة.</value>
+  </data>
+  <data name="AcceptInviteIntroProvider" xml:space="preserve">
+    <value>اختر كلمة مرور لحسابك في Hasana، ثم سجّل الدخول بحساب منظمتك.</value>
+  </data>
+  <data name="SavePassword" xml:space="preserve">
+    <value>حفظ كلمة المرور</value>
+  </data>
+  <data name="PasswordSignInIsForAdmins" xml:space="preserve">
+    <value>الفرق تأتي من مجموعات المزوّد، لذا لا يسجّل الدخول بكلمة مرور إلا مسؤولو مساحة العمل، وفقط حين يتعطّل المزوّد.</value>
+  </data>
+  <data name="InviteIntroProvider" xml:space="preserve">
+    <value>ادعُ شخصًا باسمه وبريده الإلكتروني. يختار كلمة مرور من رابط الدعوة، الذي يعمل لمدة {0} أيام، ثم يسجّل الدخول بحساب منظمته.</value>
+  </data>
+  <data name="SwitchToProviderGroupsPasswords" xml:space="preserve">
+    <value>ويُسجّل التبديل أيضًا خروج كل من دخل بكلمة مرور، وأنت منهم إن دخلت بها، ويُنهي ارتباطات وكلائهم خلال 30 دقيقة، ثم يسجّلون الدخول عبر المزوّد.</value>
+  </data>
 </root>

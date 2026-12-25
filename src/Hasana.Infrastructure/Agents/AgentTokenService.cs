@@ -5,10 +5,12 @@ using Hasana.Application.Agents;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.SignIn;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Secrets;
+using Hasana.Infrastructure.SignIn;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -18,6 +20,7 @@ internal sealed class AgentTokenService(
     HasanaDbContext db,
     IAgentClients clients,
     ISessionRechecks rechecks,
+    IPasswordSignIns passwordSignIns,
     IOrganisationSecrets secrets,
     INoticeProducer notices,
     IHasanaAddress hasana,
@@ -60,6 +63,8 @@ internal sealed class AgentTokenService(
             throw new OAuthException(OAuthException.INVALID_REQUEST, "Send code, client_id, redirect_uri and code_verifier.");
 
         string hash = TokenHashes.Of(code);
+        await AskAheadAsync(db.AgentAuthorizationCodes.Where(candidate => candidate.Hash == hash && candidate.SignInMethod == SignInMethod.Password)
+            .Select(candidate => candidate.PersonId), cancellationToken);
         IssuedTokens? issued = null;
         await db.ChangeHoldingCodeAsync(hash, async () => issued = await TradeCodeAsync(hash, exchange, cancellationToken));
         return issued ?? throw InvalidGrant();
@@ -73,6 +78,8 @@ internal sealed class AgentTokenService(
         string familyHash = TokenHashes.Of(family);
         long id = await db.AgentConnections.Where(connection => connection.RefreshFamilyHash == familyHash).Select(connection => connection.Id)
             .SingleOrDefaultAsync(cancellationToken);
+        await AskAheadAsync(db.AgentConnections.Where(connection => connection.Id == id && connection.EndedAt == null && connection.SignInMethod == SignInMethod.Password)
+            .Select(connection => connection.PersonId), cancellationToken);
         IssuedTokens? issued = null;
         await db.ChangeHoldingConnectionAsync(id, async () => issued = await RotateAsync(id, new RefreshAttempt(family, secret, refresh), cancellationToken));
         return issued ?? throw InvalidGrant();
@@ -207,6 +214,13 @@ internal sealed class AgentTokenService(
         IssuedTokens issued = IssueTokens(new TokenIssue(connection, recheck.SignIn, attempt.Family));
         await db.SaveChangesAsync(cancellationToken);
         return issued;
+    }
+
+    /// <summary>Has the sign-in provider asked what the re-check of a grant from the password of <paramref name="people" /> needs, before a transaction opens.</summary>
+    private async Task AskAheadAsync(IQueryable<long> people, CancellationToken cancellationToken)
+    {
+        foreach (long personId in await people.ToListAsync(cancellationToken))
+            await passwordSignIns.AreOpenToAsync(personId, cancellationToken);
     }
 
     /// <summary>Re-checks a connection's person exactly as a session's is.</summary>

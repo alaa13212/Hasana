@@ -19,6 +19,7 @@ internal sealed class SessionRechecks(
     IProviderConnections connections,
     IProviderClient client,
     IGroupMemberships groupMemberships,
+    IPasswordSignIns passwordSignIns,
     IOrganisationSecrets secrets,
     TimeProvider clock,
     ILogger<SessionRechecks> logger) : ISessionRechecks
@@ -59,7 +60,7 @@ internal sealed class SessionRechecks(
             return SessionRecheck.ENDED;
         }
 
-        return await CheckGroupsAsync(signIn, cancellationToken);
+        return await CheckGroupsAsync(session with { SignIn = signIn }, cancellationToken);
     }
 
     /// <summary>The person <paramref name="session" /> belongs to; null when they are not active or had their password reset since its sign-in.</summary>
@@ -71,15 +72,19 @@ internal sealed class SessionRechecks(
         await db.SignInProviders.AsNoTracking().SingleOrDefaultAsync(cancellationToken) is { } provider && provider.Allows(person);
 
     /// <summary>
-    ///     Ends a session from the provider whose groups are no longer current while they are the Team source; any other goes on, and
-    ///     forgets when its groups were read while they are not.
+    ///     Ends, while the provider's groups are the Team source, a session from the provider whose groups are no longer current and one from a
+    ///     password that <see cref="IPasswordSignIns" /> does not allow; any other goes on, and forgets when its groups were read while they are not.
     /// </summary>
-    private async Task<SessionRecheck> CheckGroupsAsync(SessionSignIn signIn, CancellationToken cancellationToken)
+    private async Task<SessionRecheck> CheckGroupsAsync(SessionToRecheck session, CancellationToken cancellationToken)
     {
+        SessionSignIn signIn = session.SignIn;
         if (await db.ReadTeamSourceAsync(cancellationToken) != TeamSource.ProviderGroups)
             return SessionRecheck.Continues(signIn with { GroupsReadAt = null });
 
-        return !signIn.IsFromProvider || signIn.HasCurrentGroups(clock.GetUtcNow()) ? SessionRecheck.Continues(signIn) : SessionRecheck.ENDED;
+        bool isGoingOn = signIn.IsFromProvider
+            ? signIn.HasCurrentGroups(clock.GetUtcNow())
+            : signIn.Method != SignInMethod.Password || await passwordSignIns.AreOpenToAsync(session.PersonId, cancellationToken);
+        return isGoingOn ? SessionRecheck.Continues(signIn) : SessionRecheck.ENDED;
     }
 
     /// <summary>

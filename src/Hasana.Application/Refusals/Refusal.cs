@@ -1372,4 +1372,7 @@ public enum Refusal
 
     /// <summary>The person's password was reset since the session started, so it ends at its next re-check.</summary>
     SessionEndedByPasswordReset,
+
+    /// <summary>The provider's groups are the Team source, so the person signs in through the provider and not with their password.</summary>
+    ProviderSignInNeeded,
 }

@@ -93,6 +93,20 @@ public sealed class InvitePageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Save password", "Your password is saved. Sign in with your organisation account to go on.")]
+    [InlineData("ar", "حفظ كلمة المرور", "حُفظت كلمة مرورك. سجّل الدخول بحساب منظمتك للمتابعة.")]
+    public void An_accepted_invite_that_starts_no_session_sends_the_person_to_the_provider(string code, string submit, string notice)
+    {
+        UseLanguage(code);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, true, IsProviderConnected: true, IsPasswordForAdminsOnly: true));
+        Server.Answer<IInviteService, SavedPassword>(service => service.AcceptAsync(default!, default), new SavedPassword(true));
+        IRenderedComponent<InvitePage> page = Open();
+
+        Assert.Equal(submit, page.Find("button[type=submit]").TextContent);
+        AssertSendsToProviderOnceSaved(page, notice);
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void The_invite_page_fits_a_phone(string code)
     {

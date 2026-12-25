@@ -2,5 +2,15 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<p id="password-sign-in-off" role="status">@Localizer.Name(Refusal.PasswordSignInOff)</p>
+<p id="@Id" role="status">@(Text ?? Localizer.Name(Refusal.PasswordSignInOff))</p>
 <ProviderSignInButton Id="provider-sign-in" Text="@Localizer["SignInWithProvider"]" CssClass="btn-primary"/>
+
+@code {
+    /// <summary>The element id of the words above the button.</summary>
+    [Parameter]
+    public string Id { get; set; } = "password-sign-in-off";
+
+    /// <summary>Why the person signs in with the provider; null for password sign-in being off.</summary>
+    [Parameter]
+    public string? Text { get; set; }
+}

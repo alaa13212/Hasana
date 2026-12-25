@@ -10182,4 +10182,31 @@
   <data name="RefusalSessionEndedByPasswordReset" xml:space="preserve">
     <value>Your password was reset after you signed in here. Sign in again.</value>
   </data>
+  <data name="RefusalProviderSignInNeeded" xml:space="preserve">
+    <value>This workspace's teams and roles come from your organisation account, so sign in with it instead of a password.</value>
+  </data>
+  <data name="PasswordForAdmins" xml:space="preserve">
+    <value>Organisation sign-in not working?</value>
+  </data>
+  <data name="PasswordForAdminsHint" xml:space="preserve">
+    <value>While signing in with an organisation account fails, workspace admins can sign in with a password. Hasana checks that it fails first.</value>
+  </data>
+  <data name="PasswordSavedUseProvider" xml:space="preserve">
+    <value>Your password is saved. Sign in with your organisation account to go on.</value>
+  </data>
+  <data name="AcceptInviteIntroProvider" xml:space="preserve">
+    <value>Choose a password for your Hasana account, then sign in with your organisation account.</value>
+  </data>
+  <data name="SavePassword" xml:space="preserve">
+    <value>Save password</value>
+  </data>
+  <data name="PasswordSignInIsForAdmins" xml:space="preserve">
+    <value>Teams come from the provider's groups, so only workspace admins can sign in with a password, and only while the provider fails.</value>
+  </data>
+  <data name="InviteIntroProvider" xml:space="preserve">
+    <value>Invite someone by name and email. They choose a password from the invite link, which works for {0} days, and then sign in with their organisation account.</value>
+  </data>
+  <data name="SwitchToProviderGroupsPasswords" xml:space="preserve">
+    <value>Switching also signs out everyone who signed in with a password, including you if you did, and ends their agents, within 30 minutes; from then on they sign in through the provider.</value>
+  </data>
 </root>

@@ -189,6 +189,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProviderClient, ProviderClient>();
         services.AddScoped<IProviderConnections, ProviderConnections>();
         services.AddScoped<IProviderSignIns, ProviderSignIns>();
+        services.AddScoped<IPasswordSignIns, PasswordSignIns>();
         services.AddScoped<ISessionRechecks, SessionRechecks>();
         services.AddScoped<IPersonService, PersonService>();
         services.AddScoped<IPersonPageService, PersonPageService>();

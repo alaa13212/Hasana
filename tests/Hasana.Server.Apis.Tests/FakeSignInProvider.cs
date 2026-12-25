@@ -27,12 +27,28 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
     private readonly ConcurrentDictionary<string, Grant> _grants = new();
     private readonly ConcurrentDictionary<string, string> _refreshTokens = new();
     private int _refreshCount;
+    private int _requestCount;
 
     /// <summary>Whether the provider offers the refresh token grant in its configuration.</summary>
     public bool HasRefreshTokens { get; set; } = true;
 
     /// <summary>Whether the provider answers nothing, as when it is down.</summary>
     public bool IsDown { get; set; }
+
+    /// <summary>Whether the provider refuses Hasana's client secret, as when it expired there.</summary>
+    public bool IsClientRefused { get; set; }
+
+    /// <summary>Whether the token endpoint reads an authorization code before it checks the client, as Microsoft Entra ID does.</summary>
+    public bool IsCodeReadFirst { get; set; }
+
+    /// <summary>Whether the provider answers <c>invalid_client</c> to a client that may not sign in as itself, though its secret is right.</summary>
+    public bool IsOwnSignInRefused { get; set; }
+
+    /// <summary>Whether the token endpoint refuses the callback address before it checks the client, as Google does for a host outside the public top-level domains.</summary>
+    public bool IsCallbackRefused { get; set; }
+
+    /// <summary>What the token endpoint answers in place of its own answer, given the grant type asked for; null, or an answer of null, for its own.</summary>
+    public Func<string, HttpResponseMessage?>? AnswerTokens { get; set; }
 
     /// <summary>The account the ID token of a refresh answer names, or null when a refresh answers no ID token.</summary>
     public ProviderAccount? RefreshedAccount { get; set; }
@@ -52,6 +68,12 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
     /// <summary>How many times Hasana has traded a refresh token for a fresh one.</summary>
     public int RefreshCount => _refreshCount;
 
+    /// <summary>How many requests of any kind Hasana has sent.</summary>
+    public int RequestCount => _requestCount;
+
+    /// <summary>An OAuth refusal that names <paramref name="error" />.</summary>
+    public static HttpResponseMessage Refusal(HttpStatusCode status, string error) => new(status) { Content = JsonContent.Create(new { error }) };
+
     /// <summary>Ends every grant the account with <paramref name="subject" /> gave Hasana, as removing its access at the provider does.</summary>
     public void Revoke(string subject)
     {
@@ -66,12 +88,18 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
         _refreshTokens.Clear();
         HasRefreshTokens = true;
         IsDown = false;
+        IsClientRefused = false;
+        IsCodeReadFirst = false;
+        IsCallbackRefused = false;
+        IsOwnSignInRefused = false;
+        AnswerTokens = null;
         WhileConfigurationIsRead = null;
         WhileTokensAreSent = null;
         RefreshedAccount = null;
         ChangeRefreshedIdToken = null;
         ShouldSendEmailVerifiedAsText = false;
         _refreshCount = 0;
+        _requestCount = 0;
     }
 
     /// <summary>
@@ -93,6 +121,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        Interlocked.Increment(ref _requestCount);
         if (IsDown)
             return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
 
@@ -141,12 +170,23 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
     private async Task<HttpResponseMessage> TokenAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Dictionary<string, StringValues> form = QueryHelpers.ParseQuery(await request.Content!.ReadAsStringAsync(cancellationToken));
+        if (AnswerTokens?.Invoke(form["grant_type"]!) is { } answer)
+            return answer;
         if (form["grant_type"] == "refresh_token")
             return Refresh(request, form["refresh_token"]!);
 
-        if (!IsHasana(request.Headers.Authorization) || !_grants.TryRemove(form["code"]!, out Grant? grant) ||
-            grant.RedirectUri != form["redirect_uri"] || grant.CodeChallenge != ChallengeOf(form["code_verifier"]!))
-            return new HttpResponseMessage(HttpStatusCode.BadRequest);
+        bool isHasana = !IsClientRefused && IsHasana(request.Headers.Authorization);
+        if (form["grant_type"] == "client_credentials")
+            return isHasana && !IsOwnSignInRefused ? Refusal(HttpStatusCode.BadRequest, "unauthorized_client") : Refusal(HttpStatusCode.Unauthorized, "invalid_client");
+
+        if (IsCallbackRefused && form.ContainsKey("redirect_uri"))
+            return Refusal(HttpStatusCode.BadRequest, "invalid_request");
+        if (!isHasana && !IsCodeReadFirst)
+            return Refusal(HttpStatusCode.Unauthorized, "invalid_client");
+        if (!_grants.TryRemove(form["code"]!, out Grant? grant) || grant.RedirectUri != form["redirect_uri"] || grant.CodeChallenge != ChallengeOf(form["code_verifier"]!))
+            return Refusal(HttpStatusCode.BadRequest, "invalid_grant");
+        if (!isHasana)
+            return Refusal(HttpStatusCode.Unauthorized, "invalid_client");
 
         return Json(new
         {
@@ -189,7 +229,7 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
     private HttpResponseMessage Refresh(HttpRequestMessage request, string refreshToken)
     {
         if (!IsHasana(request.Headers.Authorization) || !_refreshTokens.TryRemove(refreshToken, out string? subject))
-            return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = JsonContent.Create(new { error = "invalid_grant" }) };
+            return Refusal(HttpStatusCode.BadRequest, "invalid_grant");
 
         Interlocked.Increment(ref _refreshCount);
         string? idToken = RefreshedAccount is { } account ? IdTokenOf(account, ChangeRefreshedIdToken) : null;

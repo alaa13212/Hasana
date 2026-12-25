@@ -29,4 +29,10 @@ internal interface IProviderClient
     ///     refuses with <see cref="Refusal.ProviderSignInFailed" /> when a check fails.
     /// </summary>
     Task<ProviderIdentity?> IdentifyAsync(OpenedProvider provider, ProviderRefresh refresh);
+
+    /// <summary>
+    ///     Whether <paramref name="provider" />'s token endpoint answers and takes Hasana's client id and secret, tried without a person signing in.
+    ///     An answer that settles neither counts as taken.
+    /// </summary>
+    Task<bool> TakesClientAsync(OpenedProvider provider, CancellationToken cancellationToken);
 }

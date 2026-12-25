@@ -49,7 +49,7 @@
         </section>
 
         <PageSection Id="password-sign-in" Heading="@Localizer["PasswordSignIn"]">
-            <p id="password-sign-in-status">@Localizer[_settings.IsPasswordSignInOn ? "PasswordSignInIsOn" : "PasswordSignInIsOff"]</p>
+            <p id="password-sign-in-status">@Localizer[PasswordSignInStatus]</p>
             @if (!_settings.IsPasswordSignInOn)
             {
                 <ActionButton Id="turn-password-sign-in-on" Class="btn-outline" Text="@Localizer["TurnPasswordSignInOn"]"
@@ -80,6 +80,13 @@
 
     private readonly SignInProviderForm _form = new();
     private SignInProviderSettings? _settings;
+
+    private string PasswordSignInStatus => _settings switch
+    {
+        { IsPasswordSignInOn: false } => "PasswordSignInIsOff",
+        { IsPasswordForAdminsOnly: true } => "PasswordSignInIsForAdmins",
+        _ => "PasswordSignInIsOn",
+    };
 
     protected override Task OnInitializedAsync() => LoadAsync();
 

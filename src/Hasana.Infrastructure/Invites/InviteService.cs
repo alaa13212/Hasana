@@ -1,6 +1,7 @@
 using Hasana.Application.Email;
 using Hasana.Application.Invites;
 using Hasana.Application.Refusals;
+using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Domain.Invites;
 using Hasana.Domain.Organisations;
@@ -77,7 +78,7 @@ internal sealed class InviteService(
         return new InviteDetails(organisation.Name, invite.Person.Name, invite.Person.Email);
     }
 
-    public async Task AcceptAsync(AcceptInviteForm form, CancellationToken cancellationToken)
+    public async Task<SavedPassword> AcceptAsync(AcceptInviteForm form, CancellationToken cancellationToken)
     {
         Invite invite = await FindUsableAsync(form.Token, cancellationToken);
         RefusalRules.Enforce(form);
@@ -86,8 +87,8 @@ internal sealed class InviteService(
             throw new RefusedException(Refusal.AlreadyHasPasswordAccount);
 
         person.Language = form.Language!;
-        if (!await completion.TryCompleteAsync(invite, form.Password, cancellationToken))
-            throw new RefusedException(Refusal.InvalidInviteLink);
+        return await completion.TryCompleteAsync(invite, form.Password, cancellationToken)
+               ?? throw new RefusedException(Refusal.InvalidInviteLink);
     }
 
     /// <summary>The invite behind <paramref name="token" />, with its person, while it can still be accepted.</summary>
