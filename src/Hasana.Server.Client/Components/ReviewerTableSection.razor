@@ -16,8 +16,8 @@
                 <tr role="row">
                     @foreach (ReviewerSort sort in SORTS)
                     {
-                        <th @key="sort" scope="col" role="columnheader" aria-sort="@AriaSortOf(sort)">
-                            <ActionButton Id="@($"{Id}-by-{sort}")" Class="btn-ghost btn-sm" Text="@TitleOf(sort)" OnClick="() => _order = _order.Pick(sort)">
+                        <th @key="sort" scope="col" role="columnheader" aria-label="@TitleOf(sort)" aria-sort="@AriaSortOf(sort)">
+                            <ActionButton Id="@($"{Id}-by-{sort}")" Class="btn-ghost btn-sm" Text="@TitleOf(sort)" AriaLabel="@Localizer["ReviewersSort", TitleOf(sort).Isolated(), Heading.Isolated()]" OnClick="() => _order = _order.Pick(sort)">
                                 <span>@TitleOf(sort)</span>
                                 @if (sort == _order.Sort)
                                 {

@@ -10,43 +10,42 @@ namespace Hasana.Infrastructure.Reports;
 
 internal sealed class ReviewerTableReader(HasanaDbContext db, ICurrentSession session) : IReviewerTableReader
 {
-    public Task<ReviewerTable> ReadAwaitedAsync(IQueryable<RoundAsk> firstAsks, ReportWindow window, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ReviewerRow>> ReadAwaitedAsync(IQueryable<RoundAsk> firstAsks, ReportWindow window, CancellationToken cancellationToken)
     {
         IQueryable<long> counted = firstAsks.AskedIn(window.Start, window.End).Select(ask => ask.Id);
-        return ReadAsync(new ReviewerAsks(db.RoundAsks.Where(ask => counted.Contains(ask.FirstAskId ?? ask.Id)), db.People), window, cancellationToken);
+        return ReviewerRow.ListOf(await ReadAsync(new ReviewerAsks(db.RoundAsks.Where(ask => counted.Contains(ask.FirstAskId ?? ask.Id)), db.People), cancellationToken), window.Moment);
     }
 
-    public Task<ReviewerTable> ReadGivenAsync(IReadOnlyCollection<long> teamIds, ReportWindow window, CancellationToken cancellationToken)
+    public async Task<ReviewerTable> ReadGivenAsync(IReadOnlyCollection<long> teamIds, ReportWindow window, CancellationToken cancellationToken)
     {
         IQueryable<long> counted = db.RoundAsks.Where(ask => ask.FirstAskId == null).AskedIn(window.Start, window.End).Select(ask => ask.Id);
-        IQueryable<TeamMembership> seats = db.TeamMemberships.Where(membership => teamIds.Contains(membership.TeamId));
+        IQueryable<TeamMembership> seats = db.TeamMemberships.Where(membership => teamIds.Contains(membership.TeamId) && membership.Role != TeamRole.Guest);
         IQueryable<RoundAsk> asks = db.RoundAsks.Where(ask => counted.Contains(ask.FirstAskId ?? ask.Id)
                                                               && ((ask.TeamId != null && teamIds.Contains(ask.TeamId.Value))
                                                                   || seats.Any(seat => seat.PersonId == ask.PersonId)
                                                                   || db.TeamDepartures.Any(departure => departure.PersonId == ask.PersonId && teamIds.Contains(departure.TeamId)
                                                                                                                                           && departure.LeftAt >= ask.AskedAt)));
-        return ReadAsync(new ReviewerAsks(asks, db.People.Where(person => seats.Any(seat => seat.PersonId == person.Id))), window, cancellationToken);
+        return ReviewerTable.From(await ReadAsync(new ReviewerAsks(asks, db.People.Where(person => seats.Any(seat => seat.PersonId == person.Id))), cancellationToken), window.Moment);
     }
 
-    private async Task<ReviewerTable> ReadAsync(ReviewerAsks reviewers, ReportWindow window, CancellationToken cancellationToken)
+    private async Task<List<ReviewerAsk>> ReadAsync(ReviewerAsks reviewers, CancellationToken cancellationToken)
     {
         IQueryable<long> current = reviewers.People.Where(person => person.DeactivatedAt == null).Select(person => person.Id);
         IQueryable<long> nameable = await NameableAsync(cancellationToken);
-        List<ReviewerReading> asks = await reviewers.Asks
-            .OrderBy(ask => ask.Id)
-            .Select(ask => new ReviewerReading(
+        List<ReviewerReading> asks = await reviewers.Asks.ReadInPagesAsync(
+            ask => new ReviewerReading(
                 ask.FirstAskId ?? ask.Id,
                 new AskTimes(ask.Id, ask.AskedAt, ask.DueDate, ask.EndedAt, ask.AnsweredAt, ask.IsPassedOn),
                 new ReviewerReadout(
                     new Askee(ask.PersonId, ask.TeamId),
                     ask.PersonId != null ? ask.Person!.Name : ask.Team!.Name,
                     ask.PersonId != null && current.Contains(ask.PersonId.Value),
-                    ask.PersonId != null && nameable.Contains(ask.PersonId.Value))))
-            .ToListAsync(cancellationToken);
-        return ReviewerTable.From(asks.Select(ask => ask.ToAsk()).ToList(), window.Moment);
+                    ask.PersonId != null && nameable.Contains(ask.PersonId.Value))),
+            ask => ask.Times.Id, cancellationToken);
+        return asks.Select(ask => ask.ToAsk()).ToList();
     }
 
-    /// <summary>The ids of the people whose figures the caller may see: their own and, while named figures are on, those of the teams they lead and below, or everyone's for a workspace admin.</summary>
+    /// <summary>The ids of the people whose figures the caller may see: their own and, while named figures are on, those of the people but Guests of the teams they lead and below, or everyone's for a workspace admin.</summary>
     private async Task<IQueryable<long>> NameableAsync(CancellationToken cancellationToken)
     {
         long callerId = session.RequirePersonId();
@@ -60,7 +59,7 @@ internal sealed class ReviewerTableReader(HasanaDbContext db, ICurrentSession se
 
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
         long[] led = tree.TeamIds.Where(teamId => tree.RightsIn(teamId, standing).Has(TeamRight.Lead)).ToArray();
-        return db.People.Where(person => person.Id == callerId || db.TeamMemberships.Any(membership => membership.PersonId == person.Id && led.Contains(membership.TeamId)))
+        return db.People.Where(person => person.Id == callerId || db.TeamMemberships.Any(membership => membership.PersonId == person.Id && membership.Role != TeamRole.Guest && led.Contains(membership.TeamId)))
             .Select(person => person.Id);
     }
 }

@@ -10248,6 +10248,9 @@
   <data name="ReviewersReviewer" xml:space="preserve">
     <value>المراجع</value>
   </data>
+  <data name="ReviewersSort" xml:space="preserve">
+    <value>{0}، ترتيب {1}</value>
+  </data>
   <data name="ReviewersEveryone" xml:space="preserve">
     <value>الجميع</value>
   </data>

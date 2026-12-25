@@ -12,10 +12,14 @@ public readonly record struct AskTimes(long Id, DateTimeOffset AskedAt, DateOnly
     /// <summary>The times of a review as <paramref name="asks" />, the asks it passed through, make them: asked when it was first, and due, ended and answered as its last ask was.</summary>
     public static AskTimes Joined(IEnumerable<AskTimes> asks)
     {
-        AskTimes[] inOrder = asks.OrderBy(ask => ask.Id).ToArray();
-        AskTimes last = inOrder.OrderByDescending(ask => ask.EndedAt is null).ThenByDescending(ask => ask.EndedAt).ThenByDescending(ask => ask.Id).First();
-        return last with { Id = inOrder[0].Id, AskedAt = inOrder[0].AskedAt };
+        AskTimes[] all = asks.ToArray();
+        AskTimes first = all.MinBy(ask => ask.Id);
+        return LastOf(all) with { Id = first.Id, AskedAt = first.AskedAt };
     }
+
+    /// <summary>The times of the last of <paramref name="asks" />, those of one review: the one still waited on, else the one that ended last.</summary>
+    public static AskTimes LastOf(IEnumerable<AskTimes> asks) =>
+        asks.OrderByDescending(ask => ask.EndedAt is null).ThenByDescending(ask => ask.EndedAt).ThenByDescending(ask => ask.Id).First();
 
     /// <summary>Whether an answer was waited for at <paramref name="moment" />.</summary>
     public bool IsWaitingAt(DateTimeOffset moment) => AskedAt <= moment && (EndedAt is null || EndedAt > moment);

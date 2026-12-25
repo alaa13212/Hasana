@@ -16,19 +16,20 @@ public readonly record struct ReviewerOrder(ReviewerSort Sort, bool IsDescending
     {
         ReviewerSort sort = Sort;
         int direction = IsDescending ? -1 : 1;
-        IOrderedEnumerable<ReviewerRow> ordered = rows
-            .OrderBy(row => row.Reviewer.Kind)
-            .ThenBy(row => row.Reviewer.Kind == ReviewerKind.Person && FigureOf(row.Figures, sort) is null);
-        ordered = sort == ReviewerSort.Name && IsDescending
-            ? ordered.ThenByDescending(PersonName, StringComparer.CurrentCultureIgnoreCase)
-            : ordered.ThenBy(row => row.Reviewer.Kind == ReviewerKind.Person ? direction * FigureOf(row.Figures, sort) : null);
+        ILookup<bool, ReviewerRow> arePeople = rows.ToLookup(row => row.Reviewer.Kind == ReviewerKind.Person);
+        IOrderedEnumerable<ReviewerRow> people = arePeople[true].OrderBy(row => FigureOf(row.Figures, sort) is null);
+        people = sort == ReviewerSort.Name && IsDescending
+            ? people.ThenByDescending(row => row.Reviewer.Name, StringComparer.CurrentCultureIgnoreCase)
+            : people.ThenBy(row => direction * FigureOf(row.Figures, sort));
         if (sort == ReviewerSort.Waiting)
-            ordered = ordered.ThenBy(row => row.Reviewer.Kind == ReviewerKind.Person ? direction * row.Figures.Waiting : 0);
+            people = people.ThenBy(row => direction * row.Figures.Waiting);
 
-        return ordered.ThenBy(row => row.Reviewer.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(row => row.Reviewer.Id).ToList();
+        return ByName(people).Concat(ByName(arePeople[false].OrderBy(row => row.Reviewer.Kind))).ToList();
     }
 
-    private static string? PersonName(ReviewerRow row) => row.Reviewer.Kind == ReviewerKind.Person ? row.Reviewer.Name : null;
+    /// <summary><paramref name="rows" /> with those that stand alike by name.</summary>
+    private static IOrderedEnumerable<ReviewerRow> ByName(IOrderedEnumerable<ReviewerRow> rows) =>
+        rows.ThenBy(row => row.Reviewer.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(row => row.Reviewer.Id);
 
     /// <summary>The figure of <paramref name="figures" /> under <paramref name="sort" />; null when there is none, and the same for everyone by name.</summary>
     private static double? FigureOf(ReviewFigures figures, ReviewerSort sort) => sort switch

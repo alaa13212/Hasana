@@ -96,6 +96,21 @@ public sealed class ReviewerTableScreenTests : LocalisedContextBase
         Assert.Empty(body.FindAll("#report-given, .reviewer-table"));
     }
 
+    [Theory]
+    [InlineData("en", "Asked, sort Reviews we give", "Asked, sort Reviews we wait for", "Asked")]
+    [InlineData("ar", "طُلبت، ترتيب مراجعات نقدّمها", "طُلبت، ترتيب مراجعات ننتظرها", "طُلبت")]
+    public void A_heading_that_sorts_says_which_table_it_sorts(string code, string given, string awaited, string heading)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<ReportBody> body = Show(TABLE);
+
+        Assert.Equal([given, awaited], body.FindAll("[id$=-by-Asked]").Select(button => Plain(button.GetAttribute("aria-label")!)));
+        Assert.Equal([heading, heading], body.FindAll("th:has([id$=-by-Asked])").Select(cell => cell.GetAttribute("aria-label")));
+        string?[] names = body.FindAll(".reviewer-table button").Select(button => button.GetAttribute("aria-label")).ToArray();
+        Assert.Equal(names, names.Distinct());
+    }
+
     private static ReviewerRow Row(Reviewer reviewer, ReviewFigures figures) => new(reviewer, figures);
 
     private static WorkReport Report() => new(DATES, new CycleFigures(), new CycleFigures(), new ReviewFigures(), new ReviewFigures());

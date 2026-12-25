@@ -128,7 +128,7 @@ public sealed class ReviewerTableTests(PostgresContainer postgres) : IAsyncLifet
         Assert.Equal([(ReviewerKind.Person, "Sara Nasser", 2)], report.Awaited!.Rows.Select(row => (row.Reviewer.Kind, row.Reviewer.Name, row.Figures.Asked)));
         Assert.Equal([ReviewerKind.Others], (await ReadTeamAsync(Cast.Lina)).Awaited!.Rows.Select(row => row.Reviewer.Kind));
 
-        await Cast.Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.ArtId, PersonId = Cast.Sara.Id, Role = TeamRole.Member }, Ct);
+        await SetRoleAsync(Cast.Sara, TeamRole.Member);
         Assert.Equal([("Sara Nasser", 2)], (await ReadTeamAsync(Cast.Lina)).Given!.Rows.Select(row => (row.Reviewer.Name, row.Figures.Asked)));
     }
 
@@ -206,6 +206,76 @@ public sealed class ReviewerTableTests(PostgresContainer postgres) : IAsyncLifet
         Assert.Empty(report.Awaited.Rows.Concat(report.Given.Rows));
     }
 
+    [Fact]
+    public async Task A_guest_is_none_of_the_team_s_people_and_its_lead_reads_no_figures_of_theirs_by_name()
+    {
+        await SetRoleAsync(Omar, TeamRole.Guest);
+        await Cast.Mona.RequestApprovalAsync(_task, Cast.Sara);
+        await AddAskAsync(Omar.Id);
+
+        WorkReport report = await ReadTeamAsync(Cast.Lina);
+
+        Assert.Equal(["Sara Nasser"], report.Given!.Rows.Select(row => row.Reviewer.Name));
+        Assert.Equal([(ReviewerKind.Person, "Sara Nasser"), (ReviewerKind.Others, null)], report.Awaited!.Rows.Select(row => (row.Reviewer.Kind, row.Reviewer.Name)));
+
+        await Cast.Workspace.Admin.Teams.RemoveMemberAsync(Cast.ArtId, Omar.Id, Ct);
+        Assert.Equal(["Sara Nasser"], (await ReadTeamAsync(Cast.Lina)).Given!.Rows.Select(row => row.Reviewer.Name));
+    }
+
+    [Fact]
+    public async Task A_member_made_a_guest_is_a_former_member_of_what_the_team_gives_until_then()
+    {
+        await Cast.Mona.RequestApprovalAsync(_task, Cast.Sara);
+        GoTo(9);
+        await SetRoleAsync(Cast.Sara, TeamRole.Guest);
+        GoTo(10);
+        await AddAskAsync(Cast.Sara.Id);
+        await Cast.Workspace.Admin.Teams.RemoveMemberAsync(Cast.ArtId, Cast.Sara.Id, Ct);
+
+        WorkReport report = await ReadTeamAsync(Cast.Lina);
+
+        Assert.Equal([(ReviewerKind.FormerMembers, null, 1)], report.Given!.Rows.Select(row => (row.Reviewer.Kind, row.Reviewer.Name, row.Figures.Asked)));
+    }
+
+    [Fact]
+    public async Task A_review_counts_once_in_a_row_it_came_to_more_than_once()
+    {
+        await Cast.Mona.RequestApprovalAsync(_task, Cast.Sara);
+        GoTo(9);
+        await HandAsync(Cast.Sara, Cast.Huda);
+        GoTo(10);
+        await HandAsync(Cast.Huda, Cast.Sara);
+        GoTo(14);
+
+        ReviewerTable named = (await ReadProjectAsync(Cast.Lina)).Awaited!;
+        ReviewerTable unnamed = (await ReadProjectAsync(Omar)).Awaited!;
+
+        ReviewFigures waiting = new() { Asked = 1, Late = 1, TypicalDaysLate = 2, Waiting = 1, WaitingLate = 1 };
+        Assert.Equal([("Sara Nasser", waiting), ("Huda Karim", new ReviewFigures { Asked = 1 })], named.Rows.Select(row => (row.Reviewer.Name, row.Figures)));
+        Assert.Equal([(ReviewerKind.Others, waiting)], unnamed.Rows.Select(row => (row.Reviewer.Kind, row.Figures)));
+
+        await ApproveAsync(Cast.Sara);
+        ReviewerTable answered = (await ReadProjectAsync(Omar)).Awaited!;
+        Assert.Equal([(1, TimeSpan.FromDays(2))], answered.Rows.Select(row => (row.Figures.Asked, row.Figures.TypicalAnswer)));
+        Assert.Equal(TimeSpan.FromDays(4), answered.Everyone.TypicalAnswer);
+    }
+
+    [Fact]
+    public async Task Asks_past_one_page_are_all_counted()
+    {
+        const int asks = 1001;
+        await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
+        {
+            db.RoundAsks.AddRange(Enumerable.Range(0, asks).Select(_ => new RoundAsk { TaskId = _task, PersonId = Cast.Sara.Id, AskedAt = Cast.Workspace.Server.Clock.GetUtcNow(), DueDate = new DateOnly(2026, 12, 16) }));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        WorkReport report = await ReadTeamAsync(Cast.Lina);
+
+        Assert.Equal([asks, asks], report.Given!.Rows.Concat(report.Awaited!.Rows).Select(row => row.Figures.Asked));
+        Assert.Equal((asks, asks), (report.Given.Everyone.Asked, report.Awaited.Everyone.Asked));
+    }
+
     private static IEnumerable<string?> NamesIn(ReviewerTable table) => table.Rows.Select(row => row.Reviewer.Name).Order();
 
     private void GoTo(int day) => Cast.Workspace.Server.Clock.Advance(HasanaServer.START.AddDays(day - HasanaServer.START.Day) - Cast.Workspace.Server.Clock.GetUtcNow());
@@ -229,6 +299,9 @@ public sealed class ReviewerTableTests(PostgresContainer postgres) : IAsyncLifet
         db.RoundAsks.Add(new RoundAsk { TaskId = _task, PersonId = personId, AskedAt = Cast.Workspace.Server.Clock.GetUtcNow(), DueDate = new DateOnly(2026, 12, 16) });
         await db.SaveChangesAsync(Ct);
     }
+
+    private Task SetRoleAsync(TestWorkspace.Member member, TeamRole role) =>
+        Cast.Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = Cast.ArtId, PersonId = member.Id, Role = role }, Ct);
 
     private async Task HandAsync(TestWorkspace.Member from, TestWorkspace.Member to) =>
         await from.Reviews.HandAsync(new HandReviewForm { TaskId = _task, DeliverableId = await from.FirstDeliverableIdAsync(_task), TargetId = to.Id }, Ct);

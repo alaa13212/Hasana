@@ -28,9 +28,6 @@ internal sealed class ReportService(
     IWorkingCalendarService calendars,
     TimeProvider clock) : IReportService
 {
-    /// <summary>How many asks are read at once.</summary>
-    private const int ASKS_PER_PAGE = 1000;
-
     public async Task<WorkReport> GetMineAsync(ReportPeriodQuery query, CancellationToken cancellationToken)
     {
         ReportWindow window = await ReadWindowAsync(query, cancellationToken);
@@ -75,16 +72,7 @@ internal sealed class ReportService(
     private static async Task<ILookup<bool, AskTimes>> ReadAsksAsync(CountedAsks asks, ReportWindow window, CancellationToken cancellationToken)
     {
         CountedAsks counted = asks with { Asks = asks.Asks.AskedIn(window.StartBefore, window.End) };
-        List<AskTimes> times = new();
-        for (long after = 0; ;)
-        {
-            List<AskTimes> page = await counted.ReadPageAsync(after, ASKS_PER_PAGE, cancellationToken);
-            times.AddRange(page);
-            if (page.Count < ASKS_PER_PAGE)
-                return times.ToLookup(ask => window.Holds(ask.AskedAt));
-
-            after = page[^1].Id;
-        }
+        return (await counted.ReadAsync(cancellationToken)).ToLookup(ask => window.Holds(ask.AskedAt));
     }
 
     /// <summary>The tasks the person with <paramref name="personId" /> had at any time.</summary>
@@ -120,13 +108,14 @@ internal sealed class ReportService(
         ILookup<bool, AskTimes> asks = await ReadAsksAsync(work.Asks, window, cancellationToken);
         CycleTimeReading completed = await cycleTimes.ReadAsync(new CompletedWork(work.Tasks, window.StartBefore, window.End) { AssigneeId = work.AssigneeId, TeamIds = work.TeamIds }, window.Calendar, cancellationToken);
         ILookup<bool, CycleTime> tasks = completed.Times.ToLookup(task => window.Holds(task.CompletedAt));
+        ReviewFigures reviews = ReviewFigures.From(asks[true].ToList(), window.Moment);
         return new WorkReport(window.Dates, CycleFigures.From(tasks[true].ToList()), CycleFigures.From(tasks[false].ToList()),
-            ReviewFigures.From(asks[true].ToList(), window.Moment), ReviewFigures.From(asks[false].ToList(), window.MomentBefore))
+            reviews, ReviewFigures.From(asks[false].ToList(), window.MomentBefore))
         {
             LeftOut = completed.LeftOut.Count(window.Holds),
             Points = window.Parts().Select(part => new ReportPoint(part.Dates, CycleFigures.From(tasks[true].Where(task => part.Holds(task.CompletedAt)).ToList()),
                 ReviewFigures.From(asks[true].Where(ask => part.Holds(ask.AskedAt)).ToList(), window.Moment))).ToList(),
-            Awaited = work.AssigneeId is null ? await reviewers.ReadAwaitedAsync(work.Asks.Asks, window, cancellationToken) : null,
+            Awaited = work.AssigneeId is null ? new ReviewerTable(await reviewers.ReadAwaitedAsync(work.Asks.Asks, window, cancellationToken), reviews) : null,
             Given = work.TeamIds is { } teamIds ? await reviewers.ReadGivenAsync(teamIds, window, cancellationToken) : null,
         };
     }
