@@ -1,23 +1,16 @@
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>A listed task and its subtasks while they are read from the crawl, each Asana task at most once and under one parent in the whole project.</summary>
-internal sealed class TaskTree(BuildScope scope, StoredRawItems items, string rootGid)
+/// <summary>A listed task with every task the crawl lists below it, each held once whatever number of tasks list it, also when they list each other.</summary>
+internal sealed class TaskTree(IReadOnlyList<TaskNode> nodes)
 {
-    private readonly HashSet<string> _taken = [rootGid];
+    private readonly Dictionary<string, TaskNode> _byGid = nodes.ToDictionary(node => node.Gid);
 
-    public StoredRawItems Items => items;
+    /// <summary>The listed task.</summary>
+    public TaskNode Root => Nodes[0];
 
-    public long LoadId => scope.Source.LoadId;
+    /// <summary>The listed task and every task below it.</summary>
+    public IReadOnlyList<TaskNode> Nodes => nodes;
 
-    /// <summary>Whether the listed task is in Hasana already.</summary>
-    public bool IsInHasana { get; init; }
-
-    /// <summary>Takes the task <paramref name="gid" /> as a subtask of the task <paramref name="parentGid" />; false when the tree holds it already or the project has it under another parent.</summary>
-    public bool Take(string gid, string parentGid)
-    {
-        if (_taken.Contains(gid) || (!IsInHasana && !scope.TryPlaceUnder(gid, parentGid)))
-            return false;
-
-        return _taken.Add(gid);
-    }
+    /// <summary>The tasks the crawl lists as subtasks of <paramref name="node" />, in the order it lists them.</summary>
+    public IEnumerable<TaskNode> SubtasksOf(TaskNode node) => node.SubtaskGids.Select(gid => _byGid[gid]);
 }

@@ -20,7 +20,12 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
 
     private const string KEPT_BY_ASANA = "asana";
 
+    /// <summary>How many tasks a subtask may have above it; one that lies deeper in Asana is made at this depth.</summary>
+    private const int MAX_SUBTASK_DEPTH = 50;
+
     private readonly List<IWorkRecord> _rows = new();
+
+    private readonly Dictionary<(TaskItem Parent, SubtaskSection? Section), int> _lastPositions = new();
 
     private readonly ImportedReview _reviews = new(scope);
 
@@ -32,13 +37,21 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
     /// <summary>What did not arrive as Asana held it among what was built so far.</summary>
     public IReadOnlyList<ImportReportEntry> Report => _report.Entries;
 
-    /// <summary>Builds a task listed in the project, in the section Asana puts it in, and its subtasks.</summary>
-    public void AddListed(TaskNode node)
+    /// <summary>Builds a task listed in the project, in the section Asana puts it in, and every subtask below it.</summary>
+    public void AddListed(TaskTree tree)
     {
+        TaskNode node = tree.Root;
         TaskItem task = AddTask(node, null);
         long? sectionId = SectionOf(node.Task);
         task.Homes.Add(new TaskHome { ProjectId = scope.ProjectId, SectionId = sectionId, Position = scope.NextHomePosition(sectionId) });
-        AddSubtasks(task, node);
+        HashSet<string> taken = [node.Gid];
+        Queue<(TaskItem Task, TaskNode Node)> made = new([(task, node)]);
+        while (made.TryDequeue(out (TaskItem Task, TaskNode Node) parent))
+        {
+            List<TaskNode> subtasks = tree.SubtasksOf(parent.Node).Where(subtask => !taken.Contains(subtask.Gid) && scope.TryPlaceUnder(subtask.Gid, parent.Node.Gid) && taken.Add(subtask.Gid)).ToList();
+            foreach ((TaskItem Task, TaskNode Node) subtask in AddSubtasks(parent.Task, subtasks))
+                made.Enqueue(subtask);
+        }
     }
 
     /// <summary>Lists the task already in Hasana, with the id <paramref name="taskId" />, in the project too, in the section Asana puts it in, with its values of the project's own custom fields.</summary>
@@ -125,13 +138,16 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
         task.CountPassedMilestoneDateAsTold(scope.Calendar.Today);
     }
 
-    private void AddSubtasks(TaskItem parent, TaskNode node)
+    /// <summary>Builds what <paramref name="subtasks" /> become on <paramref name="parent" />: its review, its sections and its subtasks, which go beside it when it is as deep as a subtask may be. Answers the tasks made.</summary>
+    private List<(TaskItem Task, TaskNode Node)> AddSubtasks(TaskItem parent, List<TaskNode> subtasks)
     {
+        bool isDeepest = parent.Ancestors.Count == MAX_SUBTASK_DEPTH;
+        TaskItem holder = isDeepest ? parent.Parent! : parent;
+        List<(TaskItem Task, TaskNode Node)> made = new();
         SubtaskSection? section = null;
         int sectionPosition = 0;
-        int position = 0;
         List<TaskNode> approvals = new();
-        foreach (TaskNode child in node.Children)
+        foreach (TaskNode child in subtasks)
         {
             if (_reviews.IsMatched(child))
             {
@@ -145,18 +161,19 @@ internal sealed class TaskBuilder(BuildScope scope, IMarkdownText markdown)
             {
                 section = new SubtaskSection { Task = parent, Name = child.Task["name"].AsName(DisplayName.MAX_LENGTH), Position = ++sectionPosition };
                 _rows.Add(section);
-                position = 0;
                 continue;
             }
 
-            TaskItem subtask = AddTask(child, parent);
-            subtask.Section = section;
-            subtask.Position = ++position;
-            AddSubtasks(subtask, child);
+            TaskItem subtask = AddTask(child, holder);
+            subtask.Section = isDeepest ? null : section;
+            subtask.Position = _lastPositions[(holder, subtask.Section)] = _lastPositions.GetValueOrDefault((holder, subtask.Section)) + 1;
+            made.Add((subtask, child));
         }
 
         if (approvals.Count > 0)
             _rows.AddRange(_reviews.Build(parent, approvals));
+
+        return made;
     }
 
     private void AddFollowers(TaskItem task, JsonObject json)
