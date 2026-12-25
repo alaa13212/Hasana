@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.WizardRounds;
 using Hasana.Infrastructure.Database;
@@ -32,9 +33,9 @@ internal static class WaitingRoundExtensions
     public static IQueryable<WizardAnswersFile> FinishedWizardFiles(this HasanaDbContext db, long[] roundIds) => db.WizardAnswersFiles.AsNoTracking().Include(file => file.Attachment)
         .Where(file => file.RoundId != null && roundIds.Contains(file.RoundId.Value) && file.Attachment.DeletedAt == null);
 
-    /// <summary>Those of <paramref name="asks" /> to answer a round that is open: nobody closed it, its file is on its task and the task is open.</summary>
+    /// <summary>Those of <paramref name="asks" /> to answer a round that is open: nobody closed it, its file is on its task and may be opened, and the task is open.</summary>
     public static IQueryable<WizardAsk> InOpenRounds(this IQueryable<WizardAsk> asks) =>
-        asks.Where(ask => ask.Round.ClosedAt == null && ask.Round.Attachment.DeletedAt == null && ask.Task.ClosedAt == null);
+        asks.Where(ask => ask.Round.ClosedAt == null && ask.Round.Attachment.DeletedAt == null && ask.Round.Attachment.Scan == ScanState.Ready && ask.Task.ClosedAt == null);
 
     /// <summary>Whether a waiting round waits for the verdict of the person with <paramref name="personId" />.</summary>
     public static Expression<Func<ReviewRound, bool>> VerdictWantedFrom(long personId) =>

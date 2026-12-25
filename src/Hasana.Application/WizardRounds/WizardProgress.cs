@@ -12,6 +12,12 @@ public sealed record WizardProgress(PersonSummary Person)
     /// <summary>When they last finished; null before that.</summary>
     public DateTimeOffset? FinishedAt { get; init; }
 
+    /// <summary>Whether their Agent finished for them.</summary>
+    public bool IsFinishedByAgent { get; init; }
+
+    /// <summary>Whether they answered or noted anything.</summary>
+    public bool HasBegun { get; init; }
+
     /// <summary>The id of the attachment that is their answers file; null before they finish.</summary>
     public long? FileId { get; init; }
 
@@ -26,7 +32,14 @@ public sealed record WizardProgress(PersonSummary Person)
 
     /// <summary>How far the person of <paramref name="set" />, who finished with <paramref name="file" /> or not yet, is to other people.</summary>
     public static WizardProgress Of(WizardAnswerSet set, WizardAnswersFile? file) =>
-        new(PersonSummary.From(set.Person)) { Answered = file?.Answered ?? set.Answered, FinishedAt = file?.Attachment.AddedAt, FileId = file?.AttachmentId };
+        new(PersonSummary.From(set.Person))
+        {
+            Answered = file?.Answered ?? set.Answered,
+            FinishedAt = file?.Attachment.AddedAt,
+            IsFinishedByAgent = file?.IsByAgent == true,
+            HasBegun = file is not null || set.Id != 0,
+            FileId = file?.AttachmentId,
+        };
 
     /// <summary>As <see cref="Of" />, to the person themselves.</summary>
     public static WizardProgress OfMine(WizardAnswerSet set, WizardAnswersFile? file) => Of(set, file) with { Answered = set.Answered, IsMine = true, IsChangedSince = set.IsChangedSince };

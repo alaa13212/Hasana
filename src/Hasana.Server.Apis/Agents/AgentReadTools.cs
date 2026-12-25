@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Hasana.Application.Agents;
+using Hasana.Application.Attachments;
 using Hasana.Application.Workload;
 using ModelContextProtocol.Server;
 
@@ -7,7 +8,7 @@ namespace Hasana.Server.Apis.Agents;
 
 /// <summary>The tools that only read, each as the agent's person may read.</summary>
 [McpServerToolType]
-internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workload)
+internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workload, IAttachmentLinkService links)
 {
     [McpServerTool(Name = "get_task", Title = "Get a task", ReadOnly = true, UseStructuredContent = true)]
     [Description("A task with its description and comments as Markdown, its subtasks by section, tags, custom fields, attachments and review deliverables, its due date and start date, its dependencies both ways with their type (blockingTasks are the tasks it waits on, blockedTasks those waiting on it), its Repeat, and its related tasks (open first, with how many of those you may read are completed). The task, its subtasks and its comments have likes: how many people like each, and their names. The task and its subtasks have appreciations: who gave one once it was done, thanking the assignee it had then, if any, each with the celebration they chose. A task you may not read is 'Private task' with whether it is still open. " +
@@ -38,6 +39,11 @@ internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workl
     [Description("The tasks of the person you act for: those that are their move, those waiting on others and those they completed this week, as the part of each row. Each row also has its likes (how many, and the names), its appreciations (who gave one, and the celebration) and its section, the person's own My Tasks section it sits in or Recently assigned; no tool moves a task between sections of My Tasks. " +
                  "An optional query of typed operators narrows them. 50 at a time, with a cursor for the next page.")]
     public Task<AgentPage<AgentTaskRow>> ListMyTasksAsync(AgentMyTasksRequest mine, CancellationToken cancellationToken) => reader.ListMyTasksAsync(mine, cancellationToken);
+
+    [McpServerTool(Name = "get_attachment_link", Title = "Get a link to an attachment", ReadOnly = true, UseStructuredContent = true)]
+    [Description("A link that downloads the file of an attachment on a task you may read, on its comments and review rounds too, by the attachment's id. The link works for 60 minutes, until expiresAt, without signing in, for whoever holds it, so give it to nobody else. " +
+                 "A file that waits for a malware scan or was blocked by one gets none and is refused as AttachmentBlocked. An attachment that is itself a link has its address in get_task. Finished answers to a Wizard round are in get_wizard_round.")]
+    public Task<AttachmentLink> GetAttachmentLinkAsync([Description("The attachment's id.")] long attachmentId, CancellationToken cancellationToken) => links.CreateAsync(attachmentId, cancellationToken);
 
     [McpServerTool(Name = "get_workload", Title = "Get a team's or a portfolio's Workload", ReadOnly = true, UseStructuredContent = true)]
     [Description("A Workload, opened on a scope of kind Team or Portfolio with its id. A team's groups the team and the teams below under it, for members of the team or a team above and workspace admins; " +

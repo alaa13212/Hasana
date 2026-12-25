@@ -59,6 +59,10 @@
                         {
                             <button type="button" class="link text-sm" aria-label="@Localizer["WizardFinishedBy", person.Person.Name.Isolated()]" @onclick="() => Viewer.Open(fileId)">@Localizer["WizardFinishedMark"]</button>
                         }
+                        @if (person.IsFinishedByAgent)
+                        {
+                            <BotMark Text="@Localizer["WizardFinishedByAgent"]"/>
+                        }
                     </li>
                 }
             </ul>

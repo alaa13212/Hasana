@@ -100,12 +100,12 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         if (found is null)
             return null;
 
-        AttachmentMedia media = AttachmentMedia.Of(found.Name);
         if (isDownload)
-            media = media with { Display = AttachmentDisplay.Download };
+            return await storage.FindDownloadAsync(found, cancellationToken);
 
+        AttachmentMedia media = AttachmentMedia.Of(found.Name);
         string disposition = found.Name.ToContentDisposition(media.Display);
-        AttachmentSourceBase? source = media.IsSvg && !isDownload
+        AttachmentSourceBase? source = media.IsSvg
             ? await StreamAsync(found.StorageKey!, cancellationToken)
             : await storage.FindAsync(new AttachmentDownload(found.StorageKey!, media.ContentType, disposition), cancellationToken);
         return source is null ? null : new AttachmentContent(media, disposition, source);

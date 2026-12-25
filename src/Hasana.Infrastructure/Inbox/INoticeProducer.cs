@@ -238,10 +238,10 @@ internal interface INoticeProducer
     /// <summary>Tells the deliverable's Author that a reviewer declined to review.</summary>
     Task ProduceReviewDeclinedAsync(TaskItem task, long authorId, CancellationToken cancellationToken);
 
-    /// <summary>Tells the people <paramref name="round" /> names that they are asked to answer it, in place of what they were told of that before.</summary>
+    /// <summary>Tells the people <paramref name="round" /> names that its maker asks them to answer it, in place of what they were told of that before.</summary>
     Task ProduceWizardRoundAskedAsync(WizardRoundNotice round, CancellationToken cancellationToken);
 
-    /// <summary>Tells the people <paramref name="round" /> names that the caller finished it.</summary>
+    /// <summary>Tells the people <paramref name="round" /> names that its maker finished it.</summary>
     Task ProduceWizardRoundFinishedAsync(WizardRoundNotice round, CancellationToken cancellationToken);
 }
 

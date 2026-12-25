@@ -71,6 +71,14 @@ public sealed record WizardQuestion(string Id, string Section, string Title, Wiz
         };
     }
 
+    /// <summary>The question without the data of the pictures that its file holds.</summary>
+    public WizardQuestion WithoutPictureData() => this with
+    {
+        Evidence = Evidence.Select(piece => piece.WithoutPictureData()).ToList(),
+        Popups = Popups.Select(popup => popup with { Evidence = popup.Evidence.Select(piece => piece.WithoutPictureData()).ToList() }).ToList(),
+        FollowUps = FollowUps.Select(followUp => followUp.WithoutPictureData()).ToList(),
+    };
+
     /// <summary>Whether <paramref name="order" /> names every option once.</summary>
     internal bool IsWholeOrder(IReadOnlyCollection<string> order) => order.Count == Options.Count && Options.Select(option => option.Label).ToHashSet().SetEquals(order);
 }

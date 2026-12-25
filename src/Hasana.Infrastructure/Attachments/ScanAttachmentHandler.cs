@@ -5,13 +5,14 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.WizardRounds;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
 
-/// <summary>Has a waiting file scanned, records the answer and has a small copy made of a clean picture; deletes the content of an infected one and tells whoever uploaded it, once it is on a task or a project.</summary>
-internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges changes, IAttachmentStorage storage, IMalwareScanner scanner, MalwareScanSettings settings, IJobQueue jobs, INoticeProducer notices, TimeProvider clock, ILogger<ScanAttachmentHandler> logger) : IJobHandler<ScanAttachment>
+/// <summary>Has a waiting file scanned, records the answer and has a small copy made of a clean picture and those named for a clean Wizard round told; deletes the content of an infected one and tells whoever uploaded it, once it is on a task or a project.</summary>
+internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges changes, IAttachmentStorage storage, IMalwareScanner scanner, MalwareScanSettings settings, IJobQueue jobs, INoticeProducer notices, IWizardAsks wizardAsks, TimeProvider clock, ILogger<ScanAttachmentHandler> logger) : IJobHandler<ScanAttachment>
 {
     /// <summary>How often a file is tried before the scanner's errors or missing content leave it unscannable.</summary>
     private const int MAX_FAILURES = 3;
@@ -95,5 +96,13 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
 
         if (scanned.Find(attachment => attachment.ShouldGetSmallCopy) is { StorageKey: { } key })
             await jobs.EnqueueAsync(new MakeSmallCopy(key), cancellationToken);
+
+        List<Attachment> rounds = scanned.Where(attachment => attachment is { Scan: ScanState.Ready, IsOnTaskItself: true } && AttachmentMedia.IsJson(attachment.Name)).ToList();
+        if (rounds.Count == 0)
+            return;
+
+        await changes.SaveSoFarAsync(cancellationToken);
+        foreach (Attachment round in rounds)
+            await wizardAsks.TellNamedAsync(round.Id, cancellationToken);
     }
 }

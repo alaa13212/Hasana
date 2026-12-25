@@ -8,11 +8,13 @@ using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Organisations;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Client;
 using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
@@ -22,6 +24,9 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, ObjectStorageContainers containers)
 {
     private const string UNREACHABLE = "http://127.0.0.1:1";
+
+    /// <summary>How long a link that is about to end still works.</summary>
+    private static readonly TimeSpan LEFT = TimeSpan.FromSeconds(4);
 
     private static readonly HttpClient BROWSER = new();
 
@@ -66,6 +71,27 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
 
         using HttpResponseMessage stranger = await install.DownloadAsync(attachment, install.Outsider);
         Assert.Equal(HttpStatusCode.NotFound, stranger.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_link_an_agent_gets_is_the_signed_one_which_saves_any_file_and_ends_after_60_minutes(bool isS3)
+    {
+        await using Install install = await Install.StartAsync(postgres, isS3 ? containers.S3 : containers.AzureBlob);
+        long attachment = await install.UploadAsync("drawing.svg", [7, 8, 9]);
+
+        AttachmentLink link = await install.LinkAsync(attachment);
+
+        using HttpResponseMessage file = await BROWSER.GetAsync(link.Url, Ct);
+        Assert.Equal([7, 8, 9], await file.Content.ReadAsByteArrayAsync(Ct));
+        Assert.Equal("attachment", file.Content.Headers.ContentDisposition!.DispositionType);
+
+        install.TurnBack(TimeSpan.FromMinutes(60) - LEFT);
+        AttachmentLink ending = await install.LinkAsync(attachment);
+        await Task.Delay(LEFT + TimeSpan.FromSeconds(1), TimeProvider.System, Ct);
+        using HttpResponseMessage late = await BROWSER.GetAsync(ending.Url, Ct);
+        Assert.False(late.IsSuccessStatusCode);
     }
 
     [Theory]
@@ -202,6 +228,16 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
 
         /// <summary>Asks for the file to be saved, as the viewer's Download does.</summary>
         public Task<HttpResponseMessage> SaveAsync(long attachment) => new AttachmentCalls(_workspace, Owner).Client.GetAsync(AttachmentRoutes.DownloadPathOf(attachment), Ct);
+
+        /// <summary>The link that an agent of the owner gets to the file.</summary>
+        public async Task<AttachmentLink> LinkAsync(long attachment)
+        {
+            await using McpClient agent = await _workspace.Server.Agents.OpenMcpAsync((await _workspace.Server.Agents.ConnectAsync(Owner.Browser)).AccessToken);
+            return await agent.ReadAsync<AttachmentLink>("get_attachment_link", new { attachmentId = attachment });
+        }
+
+        /// <summary>Puts the server's clock <paramref name="time" /> behind, so that the links it signs are that old.</summary>
+        public void TurnBack(TimeSpan time) => _workspace.Server.Clock.AdjustTime(TimeProvider.System.GetUtcNow() - time);
 
         /// <summary>Takes the file of an attachment out of the storage, as a file that was never moved to it.</summary>
         public async Task ForgetFileAsync(long attachment)

@@ -291,6 +291,15 @@ public sealed class WizardFileReaderTests
         Assert.Equal(isTaken, round.Takes(new WizardReply(question) { Order = order?.Split(','), Winners = winners.Split(',', StringSplitOptions.RemoveEmptyEntries), Choice = choice, Typed = typed }));
     }
 
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("no json", "NotJson")]
+    [InlineData("[1]", "NotRound")]
+    [InlineData("""{ "config": { "needs_wizard": "new" }, "questions": [] }""", "MissingTitle,WrongVersion,NoQuestions")]
+    [InlineData("""{ "config": { "title": "T" }, "questions": [{ "id": "a", "section": "S", "title": "A" }, { "id": "b", "section": "S", "title": "B", "options": ["One"] }, { "id": "b", "section": "S", "title": "C", "options": ["One"] }] }""", "MissingOptions 1,RepeatedId 3")]
+    public void Everything_that_keeps_a_file_from_being_a_round_is_found_at_once(string text, string found) =>
+        Assert.Equal(found, string.Join(',', WizardFileReader.FindProblems(text.Length > 0 ? text : Round(CHOICE)).Select(problem => problem.QuestionNumber is { } number ? $"{problem.Kind} {number}" : $"{problem.Kind}")));
+
     [Fact]
     public void Orders_and_matches_are_written_as_the_wizard_writes_them_and_read_back()
     {

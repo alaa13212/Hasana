@@ -1,0 +1,11 @@
+@* "[bot]" beside what someone's Agent did, told to a screen reader in words. *@
+<span id="@Id" class="bot-mark" title="@Text"><bdi dir="ltr" aria-hidden="true">[bot]</bdi><span class="sr-only">@Text</span></span>
+
+@code {
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>What the Agent did, in words.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+}

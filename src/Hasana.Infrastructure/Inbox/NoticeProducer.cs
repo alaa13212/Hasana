@@ -482,9 +482,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
     public async Task ProduceWizardRoundAskedAsync(WizardRoundNotice round, CancellationToken cancellationToken)
     {
-        long? makerId = MakerId();
+        long? untoldId = round.ShouldTellMaker ? null : MakerOf(round).PersonId;
         db.InboxItems.RemoveRange(await db.InboxItems
-            .Where(item => item.WizardRoundId == round.RoundId && item.Kind == NoticeKind.WizardRoundAsked && item.RecipientId != makerId && round.PersonIds.Contains(item.RecipientId))
+            .Where(item => item.WizardRoundId == round.RoundId && item.Kind == NoticeKind.WizardRoundAsked && item.RecipientId != untoldId && round.PersonIds.Contains(item.RecipientId))
             .ToListAsync(cancellationToken));
         await ProduceAboutWizardRoundAsync(NoticeKind.WizardRoundAsked, round, cancellationToken);
     }
@@ -494,9 +494,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
     private Task ProduceAboutWizardRoundAsync(NoticeKind kind, WizardRoundNotice round, CancellationToken cancellationToken)
     {
-        Notice notice = new() { Kind = kind, ActorId = MakerId(), TaskId = round.TaskId, WizardRoundId = round.RoundId, At = clock.GetUtcNow() };
-        return DeliverAsync([new Delivery(notice, round.PersonIds)], cancellationToken);
+        Maker maker = MakerOf(round);
+        Notice notice = new() { Kind = kind, ActorId = maker.PersonId, TaskId = round.TaskId, WizardRoundId = round.RoundId, At = clock.GetUtcNow() };
+        return DeliverAsync([new Delivery(notice, round.PersonIds, round.ShouldTellMaker) { MakerKind = maker.Kind }], cancellationToken);
     }
+
+    private Maker MakerOf(WizardRoundNotice round) => round.Maker ?? actor.RequireMaker();
 
     private async Task TellMentionedAsync(Notice notice, IReadOnlyList<MentionLink> mentions, CancellationToken cancellationToken) =>
         await DeliverAsync(await MentionDeliveriesAsync(new Mentioning(notice, mentions, []), cancellationToken), cancellationToken);

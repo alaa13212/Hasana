@@ -18,10 +18,11 @@ public static class AttachmentEndpointExtensions
     /// <summary>What a downloaded file may do when a browser opens it anyway: nothing.</summary>
     private const string DOWNLOAD_POLICY = "default-src 'none'; sandbox";
 
-    /// <summary>Maps the addresses under <see cref="AttachmentRoutes.PREFIX" /> that take files in and give them out, open to signed-in people only.</summary>
+    /// <summary>Maps the addresses under <see cref="AttachmentRoutes.PREFIX" /> that take files in and give them out, open to signed-in people only but for the links that give one file to whoever holds them.</summary>
     public static IEndpointRouteBuilder MapAttachments(this IEndpointRouteBuilder endpoints)
     {
         RouteGroupBuilder group = endpoints.MapGroup("/" + AttachmentRoutes.PREFIX);
+        group.MapGet("/" + AttachmentRoutes.LINKS + "/{token}", OpenLinkAsync).AllowAnonymous();
         group.RequireAuthorization();
         group.MapPost("/" + AttachmentRoutes.UPLOAD, (Delegate)UploadAsync);
         group.MapGet("/{id:long}", DownloadAsync);
@@ -70,6 +71,12 @@ public static class AttachmentEndpointExtensions
     {
         IAttachmentContentService attachments = http.RequestServices.GetRequiredService<IAttachmentContentService>();
         return Serve(http, await attachments.OpenSmallCopyAsync(id, http.RequestAborted));
+    }
+
+    private static async Task<IResult> OpenLinkAsync(string token, HttpContext http)
+    {
+        IAttachmentLinkService links = http.RequestServices.GetRequiredService<IAttachmentLinkService>();
+        return Serve(http, await links.OpenAsync(token, http.RequestAborted));
     }
 
     /// <summary>The answer that gives <paramref name="file" />: its bytes or a redirect to them, or not found for null.</summary>

@@ -45,12 +45,18 @@ public sealed class WizardAnswerSet : ITaskScoped
 
     public WizardReplies ToReplies() => new(Answers.Select(answer => answer.ToReply()));
 
-    /// <summary>Puts <paramref name="reply" />, to a question of <paramref name="round" />, in place of what was said to it before; an empty one clears that.</summary>
+    /// <summary>
+    ///     Whether the person's Agent may say <paramref name="reply" />: they said nothing there themselves, not even a note, and an answer the Agent gave
+    ///     changes only until the set is first finished.
+    /// </summary>
+    public bool TakesFromAgent(WizardReply reply) =>
+        FindAnswer(reply) is not { } standing || standing.ToReply().SaysSameAs(reply) || (standing.IsByAgent && FinishedRevision is null);
+
+    /// <summary>Puts <paramref name="reply" />, to a question of <paramref name="round" />, in place of what was said to it before; an empty one clears that, and one that says the same changes nothing.</summary>
     public void Take(WizardReply reply, WizardRound round)
     {
-        string lineId = reply.LineId ?? string.Empty;
-        WizardAnswer? standing = Answers.SingleOrDefault(answer => answer.QuestionId == reply.QuestionId && answer.LineId == lineId);
-        if (standing is null ? reply.IsEmpty : standing.ToReply() == reply)
+        WizardAnswer? standing = FindAnswer(reply);
+        if (standing is null ? reply.IsEmpty : standing.ToReply().SaysSameAs(reply))
             return;
 
         if (standing is null)
@@ -79,4 +85,8 @@ public sealed class WizardAnswerSet : ITaskScoped
         Answered = file.Answered;
         FinishedRevision = ++Revision;
     }
+
+    /// <summary>What is said where <paramref name="reply" /> goes; null for nothing.</summary>
+    private WizardAnswer? FindAnswer(WizardReply reply) =>
+        Answers.SingleOrDefault(answer => answer.QuestionId == reply.QuestionId && answer.LineId == (reply.LineId ?? string.Empty));
 }

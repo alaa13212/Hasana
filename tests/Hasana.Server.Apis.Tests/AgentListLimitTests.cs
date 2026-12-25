@@ -76,6 +76,8 @@ public sealed class AgentListLimitTests(PostgresContainer postgres) : IAsyncLife
             ("add_comment", "links", 100, new { comment = new { taskId = _task, links } }),
             ("add_attachments", "files", 100, new { attachments = new { taskId = _task, files } }),
             ("add_attachments", "links", 100, new { attachments = new { taskId = _task, links } }),
+            ("add_wizard_round", "personIds", 200, new { round = new { taskId = _task, name = "round.json", content = "{}", personIds = Many(201, _ => _mona.Id) } }),
+            ("answer_wizard_round", "answers", 100, new { answers = new { attachmentId = 1, answers = Many<object>(101, _ => new { questionId = "a", choice = "A" }) } }),
             ("update_portfolio", "addedProjectIds", 100, new { change = new { portfolioId = portfolio, addedProjectIds = ids } }),
             ("update_portfolio", "removedProjectIds", 100, new { change = new { portfolioId = portfolio, removedProjectIds = ids } }),
             ("update_portfolio", "addedPortfolioIds", 100, new { change = new { portfolioId = portfolio, addedPortfolioIds = ids } }),

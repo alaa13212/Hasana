@@ -9912,6 +9912,27 @@
   <data name="WizardActionOn" xml:space="preserve">
     <value>{0}: {1}</value>
   </data>
+  <data name="RefusalWrongWizardRound" xml:space="preserve">
+    <value>في هذا الملف أخطاء، لذا لم يُضف أسئلةً للإجابة.</value>
+  </data>
+  <data name="RefusalWizardAnswerNotOpen" xml:space="preserve">
+    <value>لهذا السؤال إجابة لا يجوز لوكيل تغييرها.</value>
+  </data>
+  <data name="RefusalAttachmentBlocked" xml:space="preserve">
+    <value>ما زال هذا الملف قيد الفحص بحثًا عن برمجيات خبيثة أو حُظر، لذا لا يمكن لأحد فتحه.</value>
+  </data>
+  <data name="WizardProblemKindNotJson" xml:space="preserve">
+    <value>هذا الملف ليس JSON مقروءًا، لذا لا يمكن عرضه أسئلةً.</value>
+  </data>
+  <data name="WizardProblemKindNotRound" xml:space="preserve">
+    <value>لا يحوي هذا الملف أسئلة للإجابة.</value>
+  </data>
+  <data name="ByAgent" xml:space="preserve">
+    <value>أجاب عنه وكيل</value>
+  </data>
+  <data name="WizardFinishedByAgent" xml:space="preserve">
+    <value>أنهاه وكيل</value>
+  </data>
   <data name="WizardFinishedMark" xml:space="preserve">
     <value>انتهى</value>
   </data>
