@@ -7050,6 +7050,9 @@
   <data name="FormIsOfferedOnceOpen" xml:space="preserve">
     <value>يُعرض ضمن طلبات فريق {0} عند فتحه</value>
   </data>
+  <data name="FormIsOfferedOnceProjectResumes" xml:space="preserve">
+    <value>معروض، لكنه لا يظهر ضمن طلبات فريق {0} ما دام المشروع مكتملًا أو مؤرشفًا</value>
+  </data>
   <data name="FormIsNotOffered" xml:space="preserve">
     <value>غير معروض ضمن طلبات فريق {0}</value>
   </data>

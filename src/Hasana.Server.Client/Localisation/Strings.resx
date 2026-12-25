@@ -7050,6 +7050,9 @@
   <data name="FormIsOfferedOnceOpen" xml:space="preserve">
     <value>Offered on {0}'s Intake once it opens</value>
   </data>
+  <data name="FormIsOfferedOnceProjectResumes" xml:space="preserve">
+    <value>Offered, but not on {0}'s Intake while the project is completed or archived</value>
+  </data>
   <data name="FormIsNotOffered" xml:space="preserve">
     <value>Not offered on {0}'s Intake</value>
   </data>

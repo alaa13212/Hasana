@@ -156,7 +156,7 @@ else
     {
         _isSaved = true;
         await ReloadAsync();
-        await Offered.LoadAsync();
+        _ = Offered.LoadAsync();
     }
 
     private void MarkChanged() => _isChangedSinceSent = true;
@@ -212,7 +212,7 @@ else
     private async Task SwitchAsync(Func<Task> change)
     {
         await ActAsync(change);
-        await Offered.LoadAsync();
+        _ = Offered.LoadAsync();
     }
 
     /// <summary>Goes to the first answer <paramref name="marks" /> hold, in the settings that change it.</summary>

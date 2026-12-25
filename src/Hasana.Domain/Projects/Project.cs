@@ -35,6 +35,11 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
 
     private static readonly Func<Project, bool> IS_COMPLETED = COMPLETED.Compile();
 
+    /// <summary>Whether a project's open Forms take answers.</summary>
+    public static readonly Expression<Func<Project, bool>> IS_TAKING_FORM_ANSWERS = COMPLETED.Not().And(project => !project.IsArchived);
+
+    private static readonly Func<Project, bool> TAKES_FORM_ANSWERS = IS_TAKING_FORM_ANSWERS.Compile();
+
     /// <summary>Whether nobody was told yet of the project's Target finish passing.</summary>
     private static readonly Expression<Func<Project, bool>> PAST_TARGET_FINISH_UNTOLD = project => project.PastTargetFinishToldFor != project.TargetFinish;
 
@@ -147,7 +152,7 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     public bool IsCompleted => IS_COMPLETED(this);
 
     /// <summary>Whether the project's open Forms take answers.</summary>
-    public bool IsTakingFormAnswers => !IsCompleted && !IsArchived;
+    public bool IsTakingFormAnswers => TAKES_FORM_ANSWERS(this);
 
     /// <summary>Replaces the Project description.</summary>
     public void Describe(StoredText description) => Description = description.Value;

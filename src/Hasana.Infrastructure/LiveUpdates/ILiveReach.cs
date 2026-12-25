@@ -14,7 +14,7 @@ internal interface ILiveReach
     /// <summary>Resolves the live-update items reached by <paramref name="changes" /> once the save has populated database-generated keys.</summary>
     Task<IReadOnlyList<LiveItem>> ResolveSaveAsync(HasanaDbContext db, IReadOnlyList<PendingChange> changes, CancellationToken cancellationToken);
 
-    /// <summary>The items reached when access to <paramref name="projectId" /> changes: the project list, the project, the portfolios listing it and the goals it is connected to.</summary>
+    /// <summary>The items reached when access to <paramref name="projectId" /> changes: the project list, the project, the portfolios listing it, the goals it is connected to and, when it has an Offered form, the Intake of the team that owns it.</summary>
     Task<IReadOnlyList<LiveItem>> ProjectAccessAsync(HasanaDbContext db, long projectId, CancellationToken cancellationToken);
 
     /// <summary>The items reached when a task and its descendants are handed over to another owning project.</summary>

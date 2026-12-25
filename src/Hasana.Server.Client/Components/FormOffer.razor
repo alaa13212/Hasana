@@ -5,7 +5,7 @@
 
 <div class="flex flex-col items-start gap-2">
     <p id="form-offer-state">@Localizer.WithUserText(StateKey, Form.Project.TeamName)</p>
-    @if (Form.Target == FormTarget.OWN_INTAKE)
+    @if (Form.CanBeOffered)
     {
         <ActionButton Id="form-offer" Class="btn-sm" Text="@Localizer[Form.IsOffered ? "StopOfferingForm" : "OfferForm"]" OnClick="OnToggled"/>
     }
@@ -26,10 +26,17 @@
 
     private string StateKey => Form switch
     {
-        { IsOffered: true } when Target != FormTarget.OWN_INTAKE => "FormOfferEndsOnSave",
-        { IsOffered: true, IsOpen: true } => "FormIsOffered",
-        { IsOffered: true } => "FormIsOfferedOnceOpen",
-        _ when Form.Target != FormTarget.OWN_INTAKE => "FormCannotBeOffered",
+        { IsOffered: true } when Target != Form.Target => "FormOfferEndsOnSave",
+        { IsOffered: true } => OfferedKey(Form.Project, Form.IsOpen),
+        { CanBeOffered: false } => "FormCannotBeOffered",
         _ => "FormIsNotOffered",
+    };
+
+    /// <summary>The name of the string that says whether an Offered form of <paramref name="project" /> is on the Intake now.</summary>
+    public static string OfferedKey(FormProject project, bool isOpen) => (project.IsTakingAnswers, isOpen) switch
+    {
+        (false, _) => "FormIsOfferedOnceProjectResumes",
+        (true, true) => "FormIsOffered",
+        (true, false) => "FormIsOfferedOnceOpen",
     };
 }

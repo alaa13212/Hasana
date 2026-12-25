@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Names;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
@@ -17,8 +18,13 @@ public sealed class Form : INamed, IWorkRecord
     public const int MAX_INTRODUCTION_LENGTH = 20_000;
     public const int MAX_AFTER_SENDING_LENGTH = 2000;
 
+    /// <summary>Whether a form is open and its project lets it take answers.</summary>
+    private static readonly Expression<Func<Form, bool>> TAKING_ANSWERS = Project.IS_TAKING_FORM_ANSWERS.Of((Form form) => form.Project).And(form => form.IsOpen);
+
+    private static readonly Func<Form, bool> IS_TAKING_ANSWERS = TAKING_ANSWERS.Compile();
+
     /// <summary>Whether the owning team offers the form and it takes answers.</summary>
-    public static readonly Expression<Func<Form, bool>> IS_OFFERED_AND_OPEN = form => form.IsOffered && form.IsOpen && form.Project.CompletedAt == null && !form.Project.IsArchived;
+    public static readonly Expression<Func<Form, bool>> IS_OFFERED_AND_OPEN = TAKING_ANSWERS.And(form => form.IsOffered);
 
     public long Id { get; set; }
 
@@ -54,7 +60,7 @@ public sealed class Form : INamed, IWorkRecord
     public int Version { get; set; } = 1;
 
     /// <summary>Whether the form is open and its project, which must be loaded, lets it take answers.</summary>
-    public bool IsTakingAnswers => IsOpen && Project.IsTakingFormAnswers;
+    public bool IsTakingAnswers => IS_TAKING_ANSWERS(this);
 
     /// <summary>Where the tasks are sent.</summary>
     public FormTarget Target => new(IntakeTeamId, IsAssigningNobody);

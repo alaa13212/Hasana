@@ -1,5 +1,6 @@
 using Bunit;
 using Hasana.Application.Forms;
+using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
@@ -9,9 +10,12 @@ using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Layout;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Navigation;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Tests.Extensions;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -25,14 +29,17 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
     private const long FILM = 6;
 
     private static readonly FormBuilderView BANNER_FORM = new(BANNER, new FormProject(DefaultServerAnswers.LAUNCH, "Launch", "Art", IsTakingAnswers: true) { TeamId = ART }, "Banner request",
-        string.Empty, string.Empty, IsOpen: true, [new FormQuestionView(1, FormQuestionKind.ShortText, FormAnswerPlace.Name, "What do you need?", string.Empty, IsRequired: true)], "When?");
+        string.Empty, string.Empty, IsOpen: true, [new FormQuestionView(1, FormQuestionKind.ShortText, FormAnswerPlace.Name, "What do you need?", string.Empty, IsRequired: true)], "When?")
+    { CanBeOffered = true };
 
     private static readonly OfferedForm[] OFFERED = [new(BANNER, "Banner request", ART, "Art"), new(VIDEO, "طلب فيديو", ART, "Art"), new(TRAILER, "Trailer", FILM, "Film")];
 
     private readonly StubChangeFeed _changes = new();
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));
 
     public OfferedFormScreenTests()
     {
+        Services.AddSingleton<TimeProvider>(_clock);
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Services.AddSingleton<IChangeFeed>(_changes);
@@ -134,17 +141,95 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
     [Fact]
     public async Task The_Intake_page_shows_a_form_offered_and_taken_off_while_it_is_open()
     {
-        IRenderedComponent<IntakePage> page = Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, ART));
+        IRenderedComponent<IntakePage> page = ShowIntake();
         Assert.Empty(page.FindAll("#request-work-button"));
 
         Offer(OFFERED[..1]);
-        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Intake, ART)));
+        await RaiseIntakeChangedAsync(page);
         page.Find("#request-work-button").Click();
         Assert.Equal("Banner request", page.Find($"#request-form-{BANNER}").TextContent.Trim());
 
         Offer([]);
-        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Intake, ART)));
+        await RaiseIntakeChangedAsync(page);
         Assert.Empty(page.FindAll("#request-work-button"));
+    }
+
+    [Fact]
+    public void The_team_and_Intake_pages_stand_without_the_menu_when_reading_the_offered_forms_fails()
+    {
+        Server.Fault<IFormService, IReadOnlyList<OfferedForm>>(service => service.GetOfferedFormsAsync(default!, default), new HttpRequestException("offline"));
+
+        AssertStandsWithoutMenu(ShowTeam());
+        AssertStandsWithoutMenu(ShowIntake());
+    }
+
+    [Fact]
+    public async Task The_team_and_Intake_pages_do_not_wait_for_offered_forms_that_never_come()
+    {
+        Server.Hold<IFormService, IReadOnlyList<OfferedForm>>(service => service.GetOfferedFormsAsync(default!, default));
+        IRenderedComponent<TeamPage> team = ShowTeam();
+        IRenderedComponent<IntakePage> intake = ShowIntake();
+        AssertStandsWithoutMenu(team);
+        AssertStandsWithoutMenu(intake);
+
+        await intake.InvokeAsync(() => _clock.Advance(RequestWorkMenu.READ_LIMIT));
+        AssertStandsWithoutMenu(intake);
+
+        Offer(OFFERED[..1]);
+        await RaiseIntakeChangedAsync(intake);
+        Assert.NotEmpty(intake.FindAll("#request-work-button"));
+
+        Server.Hold<IFormService, IReadOnlyList<OfferedForm>>(service => service.GetOfferedFormsAsync(default!, default));
+        await RaiseIntakeChangedAsync(intake);
+        await intake.InvokeAsync(() => _clock.Advance(RequestWorkMenu.READ_LIMIT));
+        intake.WaitForAssertion(() => AssertStandsWithoutMenu(intake));
+    }
+
+    [Fact]
+    public async Task Reading_whether_any_team_offers_a_form_gives_up_and_keeps_what_was_read_before()
+    {
+        IOfferedForms offered = Services.GetRequiredService<IOfferedForms>();
+        Server.Answer<IFormService, bool>(service => service.HasOfferedFormsAsync(default), true);
+        await offered.LoadAsync();
+
+        Server.Hold<IFormService, bool>(service => service.HasOfferedFormsAsync(default));
+        Task read = offered.LoadAsync();
+        Assert.False(read.IsCompleted);
+        _clock.Advance(IOfferedForms.READ_LIMIT);
+
+        await read.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
+        Assert.True(offered.HasAny);
+    }
+
+    [Fact]
+    public void Buttons_that_change_a_form_do_not_wait_for_the_navigation()
+    {
+        Server.Hold<IFormService, bool>(service => service.HasOfferedFormsAsync(default));
+        IRenderedComponent<FormBuilderPage> settings = ShowSettings(BANNER_FORM);
+        settings.Find("#form-offer").Click();
+        settings.Find("#form-toggle").Click();
+
+        Assert.False(settings.Find("#form-offer").HasAttribute("disabled"));
+        Assert.False(settings.Find("#form-toggle").HasAttribute("disabled"));
+
+        IRenderedComponent<ProjectFormsPage> list = ShowForms(new ProjectForms(BANNER_FORM.Project, true, [new FormSummary(BANNER, "Banner request", true)]));
+        list.Find($"#form-actions-{BANNER}-button").Click();
+        list.Find($"#form-toggle-{BANNER}").Click();
+        list.Find($"#form-actions-{BANNER}-button").Click();
+        Assert.False(list.Find($"#form-toggle-{BANNER}").HasAttribute("disabled"));
+    }
+
+    [Theory]
+    [InlineData("en", "Offered, but not on Art's Intake while the project is completed or archived")]
+    [InlineData("ar", "معروض، لكنه لا يظهر ضمن طلبات فريق Art ما دام المشروع مكتملًا أو مؤرشفًا")]
+    public void An_offered_form_of_a_finished_project_is_not_said_to_be_on_the_Intake(string code, string waits)
+    {
+        UseLanguage(code);
+        FormProject finished = BANNER_FORM.Project with { IsTakingAnswers = false };
+
+        Assert.Equal(waits, StateOf(ShowSettings(BANNER_FORM with { Project = finished, IsOffered = true })));
+        IRenderedComponent<ProjectFormsPage> list = ShowForms(new ProjectForms(finished, true, [new FormSummary(BANNER, "Banner request", true) { IntakeTeamName = "Art", IsOffered = true }]));
+        Assert.Equal(waits, Flat(list.Find($"#form-offered-{BANNER}").TextContent).Trim());
     }
 
     [Theory]
@@ -175,7 +260,7 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
     public async Task Only_a_form_that_sends_to_its_own_Intake_can_be_offered(string code, string cannot, string ends)
     {
         UseLanguage(code);
-        IRenderedComponent<FormBuilderPage> page = ShowSettings(BANNER_FORM with { Target = FormTarget.NOBODY });
+        IRenderedComponent<FormBuilderPage> page = ShowSettings(BANNER_FORM with { Target = FormTarget.NOBODY, CanBeOffered = false });
         Assert.Equal(cannot, StateOf(page));
         Assert.Empty(page.FindAll("#form-offer"));
 
@@ -198,16 +283,10 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
             new(BANNER, "Banner request", true) { IntakeTeamName = "Art", IsOffered = true }, new(VIDEO, "Video", false) { IntakeTeamName = "Art", IsOffered = true },
             new(TRAILER, "Trailer", true) { IntakeTeamName = "Art" },
         ];
-        IRenderedComponent<ProjectFormsPage> page = ShowForms(canChange: true);
+        IRenderedComponent<ProjectFormsPage> page = ShowForms(new ProjectForms(BANNER_FORM.Project, true, forms));
 
         Assert.Equal([offered, onceOpen], page.FindAll("[id^=form-offered-]").Select(line => Flat(line.TextContent).Trim()));
-        Assert.Empty(ShowForms(canChange: false).FindAll("[id^=form-offered-]"));
-
-        IRenderedComponent<ProjectFormsPage> ShowForms(bool canChange)
-        {
-            Server.Answer<IFormService, ProjectForms>(service => service.GetFormsAsync(0, default), new ProjectForms(BANNER_FORM.Project, canChange, forms));
-            return Render<ProjectFormsPage>(parameters => parameters.Add(shown => shown.ProjectId, DefaultServerAnswers.LAUNCH));
-        }
+        Assert.Empty(ShowForms(new ProjectForms(BANNER_FORM.Project, false, forms)).FindAll("[id^=form-offered-]"));
     }
 
     [Theory]
@@ -226,6 +305,12 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
         Assert.EndsWith(takenOff, lines[1]);
     }
 
+    private static void AssertStandsWithoutMenu<TPage>(IRenderedComponent<TPage> page) where TPage : IComponent
+    {
+        Assert.NotEmpty(page.FindAll("#team-views"));
+        Assert.Empty(page.FindAll("#request-work-button"));
+    }
+
     private static string StateOf(IRenderedComponent<FormBuilderPage> page) => Flat(page.Find("#form-offer-state").TextContent).Trim();
 
     private void Offer(OfferedForm[] forms) => Server.Answer<IFormService, IReadOnlyList<OfferedForm>>(service => service.GetOfferedFormsAsync(default!, default), forms);
@@ -233,6 +318,20 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
     private void Answer(FormBuilderView form) => Server.Answer<IFormService, FormBuilderView>(service => service.GetFormAsync(0, default), form);
 
     private IRenderedComponent<TeamPage> ShowTeam() => Render<TeamPage>(parameters => parameters.Add(page => page.TeamId, ART));
+
+    private IRenderedComponent<IntakePage> ShowIntake() => Render<IntakePage>(parameters => parameters.Add(page => page.TeamId, ART));
+
+    private Task RaiseIntakeChangedAsync(IRenderedComponent<IntakePage> page)
+    {
+        Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default), [.. DefaultServerAnswers.INTAKE_GROUPS]);
+        return page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Intake, ART)));
+    }
+
+    private IRenderedComponent<ProjectFormsPage> ShowForms(ProjectForms forms)
+    {
+        Server.Answer<IFormService, ProjectForms>(service => service.GetFormsAsync(0, default), forms);
+        return Render<ProjectFormsPage>(parameters => parameters.Add(page => page.ProjectId, DefaultServerAnswers.LAUNCH));
+    }
 
     private IRenderedComponent<FormBuilderPage> ShowSettings(FormBuilderView form)
     {

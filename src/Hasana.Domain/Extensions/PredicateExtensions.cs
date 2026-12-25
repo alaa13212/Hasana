@@ -22,6 +22,10 @@ public static class PredicateExtensions
         return Expression.Lambda<Func<T, bool>>(new Rebinder(predicate.Parameters[1], captured.Body).Visit(predicate.Body), predicate.Parameters[0]);
     }
 
+    /// <summary>Whether <paramref name="predicate" /> holds for what <paramref name="part" /> picks from an item.</summary>
+    public static Expression<Func<T, bool>> Of<T, TPart>(this Expression<Func<TPart, bool>> predicate, Expression<Func<T, TPart>> part) =>
+        Expression.Lambda<Func<T, bool>>(new Rebinder(predicate.Parameters[0], part.Body).Visit(predicate.Body), part.Parameters);
+
     private static Expression<Func<T, bool>> Join<T>(this Expression<Func<T, bool>> first, Expression<Func<T, bool>> second, Func<Expression, Expression, BinaryExpression> operation)
     {
         ParameterExpression item = first.Parameters[0];

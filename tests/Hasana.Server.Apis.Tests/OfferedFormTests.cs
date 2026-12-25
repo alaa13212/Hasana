@@ -97,6 +97,12 @@ public sealed class OfferedFormTests(PostgresContainer postgres) : FormTestsBase
         await Cast.Mona.Projects.SetArchivedAsync(new ProjectArchiveForm { ProjectId = Cast.ProjectId }, Ct);
         Assert.Equal([id], await OfferedToAsync(Cast.Omar));
 
+        await Cast.Workspace.Server.Api<IStatusUpdateService>(Cast.Mona.Browser).PostAsync(
+            new NewStatusUpdateForm { ProjectId = Cast.ProjectId, Value = StatusUpdateValue.Complete, Title = "Done", CurrentProgress = "Shipped" }, Ct);
+        Assert.Empty(await OfferedToAsync(Cast.Omar));
+        await Cast.Mona.Projects.SetCompletedAsync(new ProjectCompletionForm { ProjectId = Cast.ProjectId }, Ct);
+        Assert.Equal([id], await OfferedToAsync(Cast.Omar));
+
         await Cast.Workspace.Server.Api<IDeletionService>(Cast.Sami.Browser).DeleteProjectAsync(Cast.ProjectId, Ct);
         Assert.Empty(await OfferedToAsync(Cast.Omar));
         await deletion.RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Project, Id = Cast.ProjectId }, Ct);

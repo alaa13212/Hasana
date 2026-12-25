@@ -15,7 +15,7 @@
     </span>
     @if (CanChange && Form is { IsOffered: true, IntakeTeamName: { } offering })
     {
-        <span id="@($"form-offered-{Form.Id}")" class="text-muted text-sm">@Localizer.WithUserText(Form.IsOpen ? "FormIsOffered" : "FormIsOfferedOnceOpen", offering)</span>
+        <span id="@($"form-offered-{Form.Id}")" class="text-muted text-sm">@Localizer.WithUserText(FormOffer.OfferedKey(Project, Form.IsOpen), offering)</span>
     }
     @if (CanChange && Form.HasMissingField)
     {
@@ -52,7 +52,7 @@
 
     /// <summary>The project the Form belongs to.</summary>
     [Parameter, EditorRequired]
-    public long ProjectId { get; set; }
+    public FormProject Project { get; set; } = null!;
 
     /// <summary>Whether the row leads to editing the Form, and opens and closes it, instead of to filling it in.</summary>
     [Parameter]
@@ -62,7 +62,7 @@
     [Parameter]
     public EventCallback<bool> OnToggled { get; set; }
 
-    private string EditPath => ProjectLink.FormPathOf(ProjectId, Form.Id);
+    private string EditPath => ProjectLink.FormPathOf(Project.Id, Form.Id);
 
     private string FillPath => FormLink.PathOf(Form.Id);
 
