@@ -5589,6 +5589,9 @@
   <data name="RefusalInvalidWorkloadRange" xml:space="preserve">
     <value>لا يمكن عرض هذه الأسابيع.</value>
   </data>
+  <data name="ProjectActivityMade" xml:space="preserve">
+    <value>أنشأ المشروع</value>
+  </data>
   <data name="ProjectActivityCompleted" xml:space="preserve">
     <value>أكمل المشروع</value>
   </data>
@@ -6863,6 +6866,9 @@
   </data>
   <data name="LeftOutRolePeople" xml:space="preserve">
     <value>لم يظهروا ضمن أدوار المشروع لأنهم لا يستطيعون قراءته: {0}</value>
+  </data>
+  <data name="LeftOutReviewers" xml:space="preserve">
+    <value>لم يُضافوا كمراجعين إلزاميين لأن حساباتهم معطّلة: {0}</value>
   </data>
   <data name="UsualReviewRulesUsed" xml:space="preserve">
     <value>يبدأ المشروع بقواعد المراجعة المعتادة، لأن قواعد القالب لا يضعها إلا قائد فريق المشروع أو قائد فريق أعلى منه.</value>
@@ -10856,6 +10862,9 @@
   </data>
   <data name="RefusalAgentChangeForOneTaskOnly" xml:space="preserve">
     <value>يغيّر الوكيل الاسم والوصف والمهام المرتبطة والتكرار وعلامة المعلم في مهمة واحدة فقط في كل مرة.</value>
+  </data>
+  <data name="RefusalAgentPartNotWithTemplate" xml:space="preserve">
+    <value>لا يحدد الوكيل عند استخدام قالب إلا ما يتركه القالب مفتوحًا.</value>
   </data>
   <data name="RefusalSessionEndedBySecurityChange" xml:space="preserve">
     <value>أُعيد تعيين كلمة مرورك، أو أُضيف رمز المصادقة أو أُزيل، بعد تسجيل دخولك هنا. سجّل الدخول من جديد.</value>

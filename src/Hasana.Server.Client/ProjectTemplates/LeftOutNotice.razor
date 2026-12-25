@@ -25,6 +25,10 @@
         {
             <p id="usual-review-rules">@Localizer["UsualReviewRulesUsed"]</p>
         }
+        @if (Made.LeftOutReviewers.Count > 0)
+        {
+            <p id="not-added-reviewers">@Localizer.WithUserText("LeftOutReviewers", new ListedText(Made.LeftOutReviewers))</p>
+        }
         @if (Made.FormsWithoutTeam.Count > 0)
         {
             <p id="forms-without-team">@Localizer.WithUserText("FormsWithoutTeam", new ListedText(Made.FormsWithoutTeam))</p>

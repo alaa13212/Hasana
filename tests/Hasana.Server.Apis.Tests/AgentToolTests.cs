@@ -239,7 +239,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((StatusCadence.EveryTwoWeeks, false), (first.StatusCadence, first.IsStatusLate));
         Assert.Contains($"[@Omar Haddad](hasana:person/{_omar.Id})", read.Description);
         Assert.Equal(1, await _workspace.ToldAsync(_omar, NoticeKind.MentionedInProject));
-        ProjectActivityView entry = Assert.Single((await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetOverviewAsync(_project, Ct)).Activity);
+        ProjectActivityView entry = Assert.Single((await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetOverviewAsync(_project, Ct)).Activity, item => item.Kind == ProjectActivityKind.DescriptionChanged);
         Assert.Equal("Mona Al-Saud[bot]", entry.Actor.Name);
     }
 

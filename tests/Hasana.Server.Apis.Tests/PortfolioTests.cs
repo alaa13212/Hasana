@@ -75,7 +75,7 @@ public sealed class PortfolioTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([_release], (await Portfolios(_omar).GetPortfolioAsync(portfolio, Ct)).Projects.Select(row => row.ProjectId));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => Projects(_omar).GetProjectAsync(new ProjectQuery { ProjectId = privateArt }, Ct));
         Assert.Equal(_art, (await Projects(_mona).GetProjectAsync(new ProjectQuery { ProjectId = privateArt, IsHeaderOnly = true }, Ct)).TeamId);
-        Assert.Empty(await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetActivityAsync(_release, Ct));
+        Assert.Equal(ProjectActivityKind.Made, Assert.Single(await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetActivityAsync(_release, Ct)).Kind);
     }
 
     [Fact]

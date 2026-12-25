@@ -17,7 +17,7 @@ internal sealed class AgentReadTools(IAgentReader reader, IWorkloadService workl
     public Task<AgentTask> GetTaskAsync([Description("The task's id.")] long taskId, CancellationToken cancellationToken) => reader.GetTaskAsync(taskId, cancellationToken);
 
     [McpServerTool(Name = "get_project", Title = "Get a project", ReadOnly = true, UseStructuredContent = true)]
-    [Description("A project with its team, visibility, Project owner, a Delivery project's dates (start, Target finish, the first Target finish and whether it is late) and Overview text as Markdown; Mentions are links such as [Huda](hasana:person/12), named as you may read them now. " +
+    [Description("A project with its team, visibility, sections in order, Project owner, a Delivery project's dates (start, Target finish, the first Target finish and whether it is late) and Overview text as Markdown; Mentions are links such as [Huda](hasana:person/12), named as you may read them now. " +
                  AgentToolText.INLINE_FILES +
                  "It has the latest Status update in full, with its frozen progress and its likes (how many, and the names), and the earlier ones by title; one with isImported came from Asana and has no progress, and no author when that was a Former Asana user. " +
                  "A Backlog posts none and has backlogHealth instead: its open tasks, the oldest one's age in days, and how many it completed in the last windowDays days, subtasks not counted. " +

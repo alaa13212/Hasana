@@ -225,7 +225,8 @@ public sealed class ProjectTemplateCarryTests(PostgresContainer postgres) : Proj
         CustomFieldSummary risk = (await SetupOfAsync(skipped.ProjectId)).Risk;
         Assert.Equal((risk.Id, (long?)risk.Options[1].Id), (Assert.Single(task.Fields).FieldId, task.Fields[0].OptionId));
         Assert.Equal(["Urgent"], task.Tags.Select(tag => tag.Name));
-        Assert.True(byPerson.IsWhole);
+        Assert.Equal((true, true, false, true), (byPerson.IsWhole, byTeam.IsWhole, byStranger.IsWhole, skipped.IsWhole));
+        Assert.Equal(["Launch"], byStranger.PartialTaskTemplates);
     }
 
     [Fact]

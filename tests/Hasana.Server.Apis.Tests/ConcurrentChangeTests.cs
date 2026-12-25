@@ -438,7 +438,7 @@ public sealed class ConcurrentChangeTests(PostgresContainer postgres) : IAsyncLi
 
         IProjectOverviewService overviews = _workspace.Server.Api<IProjectOverviewService>(nora.Browser);
         Assert.Equal(nora.Id, (await overviews.GetOverviewAsync(_project, Ct)).Owner?.Id);
-        ProjectActivityView named = Assert.Single(await overviews.GetActivityAsync(_project, Ct));
+        ProjectActivityView named = Assert.Single(await overviews.GetActivityAsync(_project, Ct), entry => entry.Kind == ProjectActivityKind.OwnerChanged);
         Assert.Equal(nora.Id, named.ToOwner?.Id);
     }
 

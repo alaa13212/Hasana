@@ -189,22 +189,29 @@ internal sealed class TemplateParts(
         return ids with { NameableFormIds = nameable.ToHashSet() };
     }
 
-    /// <summary>Copies the Task templates, each role they assign to being whoever fills it, and answers the names of those that lost something.</summary>
+    /// <summary>Copies the Task templates, each role they assign to being whoever fills it, and answers the names of those that lost something or have a task that nobody gets although its role is filled.</summary>
     private async Task<IReadOnlyList<string>> MakeTaskTemplatesAsync(SetupCarry carry, CancellationToken cancellationToken)
     {
         (Project project, ProjectTemplate template, SetupIds ids) = carry;
         List<TaskTemplate> held = await db.ReadWithPartsAsync(db.TaskTemplates.Where(item => item.ProjectTemplateId == template.Id), cancellationToken);
         long[] personIds = ids.Fills.Values.Select(fill => fill.PersonId).OfType<long>().ToArray();
         List<TeamMembership> seats = await db.TeamMemberships.AsNoTracking().Where(seat => personIds.Contains(seat.PersonId) && seat.Role != TeamRole.Guest).InPlacingOrder(project.TeamId).ToListAsync(cancellationToken);
+        HashSet<TaskTemplate> unassigned = [];
         foreach (TaskTemplate taskTemplate in held)
         {
             taskTemplate.ProjectTemplate = template;
             foreach (TaskTemplateTask task in taskTemplate.Tasks.Where(task => task.AssigneeKind == TemplateAssigneeKind.Role))
-                task.GiveTo(task.AssigneeRoleId is { } roleId ? AssigneeOf(ids.FillOf(roleId), seats) : TemplateAssignee.NOBODY);
+            {
+                TemplateRoleFill fill = task.AssigneeRoleId is { } roleId ? ids.FillOf(roleId) : default;
+                TemplateAssignee assignee = AssigneeOf(fill, seats);
+                task.GiveTo(assignee);
+                if (fill.IsFilled && assignee == TemplateAssignee.NOBODY)
+                    unassigned.Add(taskTemplate);
+            }
         }
 
         IReadOnlyList<SavedTaskTemplate> copied = await copies.CopyAsync(held, project, cancellationToken);
-        return held.Zip(copied).Where(pair => !pair.Second.LeftOut.IsNothing).Select(pair => pair.First.Name).ToList();
+        return held.Zip(copied).Where(pair => !pair.Second.LeftOut.IsNothing || unassigned.Contains(pair.First)).Select(pair => pair.First.Name).ToList();
     }
 
     /// <summary>The team that fills a role, or the person in the first team of theirs among <paramref name="seats" />; nobody for a person in none and for a skipped role.</summary>

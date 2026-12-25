@@ -129,7 +129,7 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
         CustomFieldSummary field = Assert.Single(await Mona.Fields.GetProjectFieldsAsync(made.ProjectId, Ct));
         Assert.Equal(("Risk", CustomFieldKind.Dropdown), (field.Name, field.Kind));
         Assert.Equal(["Low", "High"], field.Options.Select(option => option.Name));
-        Assert.Empty(await Overviews(Mona).GetActivityAsync(made.ProjectId, Ct));
+        Assert.Equal(ProjectActivityKind.Made, Assert.Single(await Overviews(Mona).GetActivityAsync(made.ProjectId, Ct)).Kind);
     }
 
     [Fact]

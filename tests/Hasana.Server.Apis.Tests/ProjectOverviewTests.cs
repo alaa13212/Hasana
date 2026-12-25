@@ -83,15 +83,15 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(2));
         await DescribeAsync(_mona, "One two");
 
-        ProjectActivityView folded = Assert.Single((await _overviews.GetOverviewAsync(_project, Ct)).Activity);
+        ProjectActivityView folded = Assert.Single((await _overviews.GetOverviewAsync(_project, Ct)).Activity, entry => entry.Kind == ProjectActivityKind.DescriptionChanged);
         DescriptionDiff diff = await _overviews.GetDescriptionChangesAsync(_project, folded.RevisionId!.Value, Ct);
 
-        Assert.Equal((ProjectActivityKind.DescriptionChanged, "Mona Al-Saud"), (folded.Kind, folded.Actor.Name));
+        Assert.Equal("Mona Al-Saud", folded.Actor.Name);
         Assert.True(diff.HasChanges());
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(6));
         await DescribeAsync(_mona, "One two three");
         await DescribeAsync(_lina, "Lina rewrote it");
-        Assert.Equal(["Lina Farouk", "Mona Al-Saud", "Mona Al-Saud"], (await _overviews.GetOverviewAsync(_project, Ct)).Activity.Select(entry => entry.Actor.Name));
+        Assert.Equal(["Lina Farouk", "Mona Al-Saud", "Mona Al-Saud"], (await _overviews.GetOverviewAsync(_project, Ct)).Activity.Where(entry => entry.Kind == ProjectActivityKind.DescriptionChanged).Select(entry => entry.Actor.Name));
     }
 
     [Fact]
@@ -102,16 +102,16 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
         await DescribeAsync(_mona, "One two");
         await DescribeAsync(_mona, "One");
 
-        ProjectActivityView only = Assert.Single((await _overviews.GetOverviewAsync(_project, Ct)).Activity);
+        IReadOnlyList<ProjectActivityView> left = (await _overviews.GetOverviewAsync(_project, Ct)).Activity;
 
-        Assert.Equal(ProjectActivityKind.DescriptionChanged, only.Kind);
+        Assert.Equal([ProjectActivityKind.DescriptionChanged, ProjectActivityKind.Made], left.Select(entry => entry.Kind));
     }
 
     [Fact]
     public async Task A_revision_of_another_project_is_not_found_and_an_outsider_reads_nothing_of_a_private_project()
     {
         await DescribeAsync(_mona, "Open");
-        long revision = (await _overviews.GetOverviewAsync(_project, Ct)).Activity.Single().RevisionId!.Value;
+        long revision = (await _overviews.GetOverviewAsync(_project, Ct)).Activity.Single(entry => entry.Kind == ProjectActivityKind.DescriptionChanged).RevisionId!.Value;
         long secret = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownDescriptionChange, () => _overviews.GetDescriptionChangesAsync(secret, revision, Ct));
@@ -180,7 +180,7 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
 
         IReadOnlyList<ProjectActivityView> activity = (await _overviews.GetOverviewAsync(_project, Ct)).Activity;
 
-        Assert.Equal([ProjectActivityKind.ReviewRulesChanged, ProjectActivityKind.VisibilityChanged], activity.Select(entry => entry.Kind));
+        Assert.Equal([ProjectActivityKind.ReviewRulesChanged, ProjectActivityKind.VisibilityChanged, ProjectActivityKind.Made], activity.Select(entry => entry.Kind));
         Assert.Equal((ItemVisibility.Public, ItemVisibility.Private), (activity[1].FromVisibility, activity[1].ToVisibility));
         Assert.Equal("Lina Farouk", activity[0].Actor.Name);
     }
@@ -197,7 +197,7 @@ public sealed class ProjectOverviewTests(PostgresContainer postgres) : IAsyncLif
         ProjectOverview overview = await _overviews.GetOverviewAsync(_project, Ct);
         IReadOnlyList<ProjectActivityView> all = await _overviews.GetActivityAsync(_project, Ct);
 
-        Assert.Equal((10, true, 12), (overview.Activity.Count, overview.HasMoreActivity, all.Count));
+        Assert.Equal((10, true, 13), (overview.Activity.Count, overview.HasMoreActivity, all.Count));
         Assert.Equal(all.Take(10).Select(entry => entry.At), overview.Activity.Select(entry => entry.At));
         Assert.Equal(all.OrderByDescending(entry => entry.At).Select(entry => entry.At), all.Select(entry => entry.At));
     }

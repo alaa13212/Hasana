@@ -50,6 +50,7 @@ internal sealed class ProjectService(HasanaDbContext db, IWorkChanges changes, I
             Project project = new() { Name = form.Name.Trim(), Kind = form.Kind, Visibility = form.Visibility, TeamId = teamId, CreatedAt = clock.GetUtcNow(), StatusCadenceSetAt = clock.GetUtcNow(), OwnerId = session.RequirePersonId(), ShiftMode = Project.DefaultShiftModeOf(form.Kind) };
             db.ProjectMembers.AddRange(memberIds.Select(personId => new ProjectMember { Project = project, PersonId = personId }));
             await changes.AddProjectAsync(project, cancellationToken);
+            activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.Made));
             foreach (long memberId in memberIds)
                 await notices.ProduceAddedToProjectAsync(project.Id, memberId, cancellationToken);
 

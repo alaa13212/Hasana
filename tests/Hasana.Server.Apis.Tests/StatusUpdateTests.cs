@@ -174,7 +174,7 @@ public sealed class StatusUpdateTests(PostgresContainer postgres) : IAsyncLifeti
         IReadOnlyList<ProjectActivityView> activity = await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetActivityAsync(_project, Ct);
 
         Assert.Equal(
-            [(ProjectActivityKind.StatusUpdateDeleted, "Lina Farouk", "Kick-off, revised", null), (ProjectActivityKind.StatusUpdatePosted, "Mona Al-Saud", null, "Kick-off")],
+            [(ProjectActivityKind.StatusUpdateDeleted, "Lina Farouk", "Kick-off, revised", null), (ProjectActivityKind.StatusUpdatePosted, "Mona Al-Saud", null, "Kick-off"), (ProjectActivityKind.Made, "Mona Al-Saud", null, null)],
             activity.Select(entry => (entry.Kind, entry.Actor.Name, entry.FromLabelOrName, entry.ToLabelOrName)));
     }
 

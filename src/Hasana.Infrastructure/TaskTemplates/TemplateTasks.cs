@@ -85,7 +85,15 @@ internal sealed class TemplateTasks(
             db.TaskFollowers.AddRange(addedIds.Where(id => firstFollowers.GetValueOrDefault(added) != id).Select(id => new TaskFollower { TaskId = added.Id, PersonId = id }));
         }
 
-        return new MadeTasks(made.Select(item => item.Task.Id).ToList(), leftOut.ToLeftOut());
+        return new MadeTasks(made.Select(item => item.Task.Id).ToList(), leftOut.ToLeftOut(), await ReadDivertedAsync(made, cancellationToken));
+    }
+
+    /// <summary>Those of <paramref name="made" />, given to their assignees, that did not go as planned.</summary>
+    private async Task<IReadOnlyList<DivertedTask>> ReadDivertedAsync(IReadOnlyList<PlannedTask> made, CancellationToken cancellationToken)
+    {
+        long[] teamIds = made.Select(planned => planned.Task.AssigneeTeamId).OfType<long>().Distinct().ToArray();
+        await db.Teams.Where(team => teamIds.Contains(team.Id)).LoadAsync(cancellationToken);
+        return made.Select(planned => DivertedTask.From(planned.Task, planned.Plan)).OfType<DivertedTask>().ToList();
     }
 
     /// <summary>Adds the subtasks <paramref name="planned" /> below <paramref name="task" />, each under the last one a step less deep; answers them in the same order.</summary>

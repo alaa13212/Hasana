@@ -180,7 +180,7 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal([("Second, better", RuleTriggerKind.MovedToSection), ("First", RuleTriggerKind.AddedToProject)], read.Select(rule => (rule.Name, rule.Trigger.Kind)));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownRule, () => rules.SetOnAsync(new RuleSwitchForm { RuleId = third, IsOn = true }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownRule, () => rules.SaveRuleAsync(new RuleForm { ProjectId = _cast.ProjectId, RuleId = third, Name = "Back", Trigger = RuleCast.Added, Actions = [RuleCast.MoveTo(doing)] }, Ct));
-        IReadOnlyList<ProjectActivityView> activity = await _cast.Workspace.Server.Api<IProjectOverviewService>(_cast.Omar.Browser).GetActivityAsync(_cast.ProjectId, Ct);
+        List<ProjectActivityView> activity = (await _cast.Workspace.Server.Api<IProjectOverviewService>(_cast.Omar.Browser).GetActivityAsync(_cast.ProjectId, Ct)).Where(entry => entry.Kind != ProjectActivityKind.Made).ToList();
         Assert.Equal(
             [
                 (ProjectActivityKind.RuleDeleted, "Third"),

@@ -14,8 +14,11 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
     [Description("Creates a task in a project, in a section if given, with a Markdown description (Mentions are links such as [Huda](hasana:person/12)). " +
                  AgentToolText.WRITTEN_MARKDOWN +
                  "Give requestToTeamId to ask a team for the work, as assigning a task to a team does in the app: the task then waits in its Intake, which holds no Start date, so a startDate with requestToTeamId is refused. A team that takes work only through its forms refuses with FormRequired and names each form: read one with get_form and send it with send_form instead. Give dueDate, and a startDate on or before it, to plan the dates as the app does; give repeat (a kind such as Weekly with weekdays, or Monthly with an interval) to make the task repeat from its dueDate, which a repeat needs. isMilestone marks it a Milestone, which only a Delivery project owns (MilestoneNeedsDeliveryProject otherwise): its dueDate is then a plain date with no Start date. Everything the call does happens, or nothing does. Files (name and Base64 content) and http or https links are attached to it, at most 100 of each, " +
-                 "under the size limit and the malware scan of the app.")]
-    public async Task<CreatedItem> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken) => new(await writer.CreateTaskAsync(task, cancellationToken));
+                 "under the size limit and the malware scan of the app. " +
+                 "With templateId, a Task template of the project from list_task_templates, the task and its subtasks are made as the template says, its dates counted in Working days from today and a task for whoever uses it given to the person you act for. " +
+                 "It then takes only projectId, name and sectionId beside it, and anything else is refused as AgentPartNotWithTemplate: change the task afterwards with update_task and change_dates. " +
+                 "The answer's fromTemplate names what was left out in leftOut, and in divertedTasks each task that waits in a team's Intake or goes without its planned person, dates or Repeat; tell the person of both.")]
+    public Task<AgentMadeTask> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken) => writer.CreateTaskAsync(task, cancellationToken);
 
     [McpServerTool(Name = "create_subtasks", Title = "Create subtasks", UseStructuredContent = true)]
     [Description("Creates subtasks, at most 100 in one call, under a task in the order sent, in a section among its subtasks if given: last by default, first with place.isAtStart, or after the subtask place.afterSubtaskId.")]

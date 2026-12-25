@@ -109,6 +109,13 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         return document.ShowMentions(markdown, await ReadReaderMentionsAsync([document], cancellationToken));
     }
 
+    public async Task<IReadOnlyList<string>> NameAllForAgentAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken)
+    {
+        ReadText[] read = ReadText.ReadAll(texts, _slowReads, cancellationToken);
+        ReaderMentions mentions = await ReadReaderMentionsAsync(read.Select(text => text.Document).ToArray(), cancellationToken);
+        return read.Select(text => text.IsGivenUp ? text.Markdown : text.Document.ShowMentions(text.Markdown, mentions)).ToList();
+    }
+
     public async Task<IReadOnlyList<string>> ExcerptAsync(IReadOnlyList<ExcerptSource> texts, int length, CancellationToken cancellationToken)
     {
         MarkdownDocument[] documents = ReadText.ReadAll(texts.Select(text => text.Markdown).ToList(), _slowReads, cancellationToken).Select(text => text.Document).ToArray();

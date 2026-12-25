@@ -5589,6 +5589,9 @@
   <data name="RefusalInvalidWorkloadRange" xml:space="preserve">
     <value>Those weeks cannot be shown.</value>
   </data>
+  <data name="ProjectActivityMade" xml:space="preserve">
+    <value>made the project</value>
+  </data>
   <data name="ProjectActivityCompleted" xml:space="preserve">
     <value>completed the project</value>
   </data>
@@ -6863,6 +6866,9 @@
   </data>
   <data name="LeftOutRolePeople" xml:space="preserve">
     <value>Not shown as project roles because they can't read the project: {0}</value>
+  </data>
+  <data name="LeftOutReviewers" xml:space="preserve">
+    <value>Not added as required reviewers because they are deactivated: {0}</value>
   </data>
   <data name="UsualReviewRulesUsed" xml:space="preserve">
     <value>The project starts with the usual review rules, because only a lead of its team, or of a team above it, can set the template's.</value>
@@ -10856,6 +10862,9 @@
   </data>
   <data name="RefusalAgentChangeForOneTaskOnly" xml:space="preserve">
     <value>An agent can change names, descriptions, related tasks, repeats and milestones on one task at a time only.</value>
+  </data>
+  <data name="RefusalAgentPartNotWithTemplate" xml:space="preserve">
+    <value>An agent that uses a template can set only what the template leaves open.</value>
   </data>
   <data name="RefusalSessionEndedBySecurityChange" xml:space="preserve">
     <value>Your password was reset, or your authenticator code added or removed, after you signed in here. Sign in again.</value>
