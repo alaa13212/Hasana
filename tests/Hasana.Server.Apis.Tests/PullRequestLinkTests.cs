@@ -5,7 +5,9 @@ using Hasana.Application.Reviews;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.GitHub;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -64,6 +66,22 @@ public sealed class PullRequestLinkTests(PostgresContainer postgres) : IAsyncLif
         Assert.Equal(Refusal.UnknownPullRequest, await PassTimeUntilAsync(asked));
         Assert.Null((await _mona.Tasks.GetTaskAsync(_task, Ct)).Review);
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    public async Task While_GitHub_does_not_answer_the_refusal_says_so(HttpStatusCode? barred)
+    {
+        GitHub.IsDown = barred is null;
+        if (barred is { } status)
+            GitHub.Barred[REPOSITORY] = status;
+
+        Assert.Equal(Refusal.GitHubUnreachable, await PassTimeUntilAsync(TestWorkspace.OutcomeAsync(() => RequestAsync(_task, Linked(7)))));
+    }
+
+    [Fact]
+    public void GitHub_has_a_bounded_time_to_answer_one_call() =>
+        Assert.Equal(GitHubClient.ANSWER_TIMEOUT, _workspace.Server.Services.GetRequiredService<IHttpClientFactory>().CreateClient(GitHubClient.HTTP_CLIENT_NAME).Timeout);
 
     [Fact]
     public async Task A_refusal_GitHub_was_slow_to_give_waits_for_the_next_step_too()
