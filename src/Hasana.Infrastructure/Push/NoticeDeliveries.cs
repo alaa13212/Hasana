@@ -17,7 +17,7 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
     /// <summary>The most deliveries to one person read at a time.</summary>
     private const int MAX_PER_PERSON = 8;
 
-    /// <summary>The most deliveries read at a time to go in one message.</summary>
+    /// <summary>The most deliveries read beside the one being sent.</summary>
     private const int MAX_BESIDE = 1_000;
 
     private const string UNREADABLE = "The message could not be read.";
@@ -32,7 +32,9 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
         List<NoticeDelivery> due = await db.People
             .SelectMany(person => ready.Where(delivery => delivery.InboxItem.RecipientId == person.Id).OrderBy(delivery => delivery.DueAt).ThenBy(delivery => delivery.Id).Take(MAX_PER_PERSON))
             .OrderBy(delivery => delivery.DueAt).ThenBy(delivery => delivery.Id).Take(BATCH_SIZE).Include(delivery => delivery.InboxItem).AsNoTracking().ToListAsync(cancellationToken);
-        return due.DistinctBy(delivery => (delivery.PushDeviceId, Key: SharedMessageKey.Of(delivery.InboxItem), LoneId: SharedMessageKey.Of(delivery.InboxItem) is null ? delivery.Id : 0)).Select(delivery => delivery.Id).ToList();
+        Dictionary<long, SharedMessageKey> keys = await ReadKeysAsync(due, cancellationToken);
+        HashSet<(long DeviceId, SharedMessageKey Key)> counted = [];
+        return due.Where(delivery => !keys.TryGetValue(delivery.Id, out SharedMessageKey key) || counted.Add((delivery.PushDeviceId, key))).Select(delivery => delivery.Id).ToList();
     }
 
     public async Task SendAsync(long deliveryId, CancellationToken cancellationToken)
@@ -46,28 +48,21 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
             .SingleOrDefaultAsync(target => target.Id == deviceId && db.Organisations.Any(organisation => organisation.IsPushOn), cancellationToken);
         if (device is null || device.IsQuiet(clock.GetUtcNow()))
         {
-            await DeleteAsync(await TakeAsync(new JoinedNotices([deliveryId], beside.Select(delivery => delivery.Id).ToList(), null), deviceId, cancellationToken), cancellationToken);
+            await DeleteAsync(await TakeAsync(new Asked(deviceId, [deliveryId]) { OthersIds = beside.Select(delivery => delivery.Id).ToList() }, cancellationToken), cancellationToken);
             return;
         }
 
         if (await TryJoinAsync(deliveryId, beside, cancellationToken) is not { } joined)
         {
-            await PostponeAsync(await TakeAsync(new JoinedNotices([deliveryId], [], null), deviceId, cancellationToken), new PushOutcome(PushResult.Trouble, Reason: UNREADABLE), cancellationToken);
+            await PostponeAsync(await TakeAsync(new Asked(deviceId, [deliveryId]), cancellationToken), new PushOutcome(PushResult.Trouble, Reason: UNREADABLE), cancellationToken);
             return;
         }
 
-        if (joined.WaitsUntil is { } until && until > clock.GetUtcNow())
-        {
-            await db.NoticeDeliveries.Where(delivery => joined.MemberIds.Contains(delivery.Id) && delivery.DueAt < until)
-                .ExecuteUpdateAsync(set => set.SetProperty(delivery => delivery.DueAt, until), cancellationToken);
-            return;
-        }
-
-        IReadOnlyList<NoticeDelivery> taken = await TakeAsync(joined, deviceId, cancellationToken);
+        IReadOnlyList<NoticeDelivery> taken = await TakeAsync(new Asked(deviceId, joined.MemberIds) { OthersIds = joined.DroppedIds, WaitsUntil = joined.WaitsUntil }, cancellationToken);
         if (taken.Count == 0)
             return;
 
-        PushOutcome outcome = joined.Message is null ? new PushOutcome(PushResult.Refused) : await TrySendAsync(joined.Message, device, cancellationToken);
+        PushOutcome outcome = await TrySendAsync(joined, device, cancellationToken);
         if (outcome.Result == PushResult.Trouble)
         {
             await PostponeAsync(taken, outcome, cancellationToken);
@@ -115,14 +110,58 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
         if (picked.InboxItem.TaskId is { } taskId)
             found.AddRange(await others.Where(delivery => delivery.InboxItem.TaskId == taskId).Take(MAX_BESIDE).ToListAsync(cancellationToken));
 
-        HashSet<SharedMessageKey> keys = found.Select(delivery => SharedMessageKey.Of(delivery.InboxItem)).OfType<SharedMessageKey>().ToHashSet();
-        if (keys.Count == 0)
+        Dictionary<long, SharedMessageKey> foundKeys = await ReadKeysAsync(found, cancellationToken);
+        if (foundKeys.Count == 0)
             return found;
 
-        string[] groupKeys = found.Select(delivery => delivery.InboxItem.GroupKey).OfType<string>().Distinct().ToArray();
-        Guid[] causeIds = found.Select(delivery => delivery.InboxItem.CauseId).OfType<Guid>().Distinct().ToArray();
-        List<NoticeDelivery> alike = await others.Where(delivery => groupKeys.Contains(delivery.InboxItem.GroupKey!) || causeIds.Contains(delivery.InboxItem.CauseId!.Value)).Take(MAX_BESIDE).ToListAsync(cancellationToken);
-        return found.Concat(alike.Where(delivery => SharedMessageKey.Of(delivery.InboxItem) is { } key && keys.Contains(key))).DistinctBy(delivery => delivery.Id).ToList();
+        long[] foundIds = found.Select(delivery => delivery.Id).ToArray();
+        List<InboxItem> keyed = found.Where(delivery => foundKeys.ContainsKey(delivery.Id)).Select(delivery => delivery.InboxItem).ToList();
+        string[] groupKeys = keyed.Select(item => item.GroupKey).OfType<string>().Distinct().ToArray();
+        Guid[] causeIds = keyed.Where(item => item.GroupKey is null).Select(item => item.CauseId).OfType<Guid>().Distinct().ToArray();
+        List<NoticeDelivery> alike = await others
+            .Where(delivery => !foundIds.Contains(delivery.Id) && (groupKeys.Contains(delivery.InboxItem.GroupKey!) || causeIds.Contains(delivery.InboxItem.CauseId!.Value)))
+            .Take(MAX_BESIDE - (found.Count - 1)).ToListAsync(cancellationToken);
+        Dictionary<long, SharedMessageKey> alikeKeys = await ReadKeysAsync(alike, cancellationToken);
+        HashSet<SharedMessageKey> keys = foundKeys.Values.ToHashSet();
+        return [.. found, .. alike.Where(delivery => alikeKeys.TryGetValue(delivery.Id, out SharedMessageKey key) && keys.Contains(key))];
+    }
+
+    /// <summary>
+    ///     What each of <paramref name="deliveries" /> that can go in one message with a count shares with the others of it, by its id; nothing for one on a topic its recipient
+    ///     turned off with something kept behind its item, which goes by itself.
+    /// </summary>
+    private async Task<Dictionary<long, SharedMessageKey>> ReadKeysAsync(IReadOnlyList<NoticeDelivery> deliveries, CancellationToken cancellationToken)
+    {
+        Dictionary<long, SharedMessageKey> keys = [];
+        foreach (NoticeDelivery delivery in deliveries)
+        {
+            if (SharedMessageKey.Of(delivery.InboxItem) is { } key)
+                keys.Add(delivery.Id, key);
+        }
+
+        List<NoticeDelivery> keyed = deliveries.Where(delivery => keys.ContainsKey(delivery.Id)).ToList();
+        if (keyed.Count == 0)
+            return keys;
+
+        Dictionary<long, IReadOnlySet<NoticeTopic>> topics = await ReadTopicsAsync(keyed.Select(delivery => delivery.InboxItem.RecipientId).Distinct().ToArray(), cancellationToken);
+        List<NoticeDelivery> turnedOff = keyed.Where(delivery => !topics[delivery.InboxItem.RecipientId].Contains(delivery.InboxItem.Topic)).ToList();
+        if (turnedOff.Count == 0)
+            return keys;
+
+        long[] itemIds = turnedOff.Select(delivery => delivery.InboxItemId).Distinct().ToArray();
+        List<long> inFront = await db.InboxItems.Where(item => itemIds.Contains(item.InFrontId!.Value)).Select(item => item.InFrontId!.Value).Distinct().ToListAsync(cancellationToken);
+        foreach (NoticeDelivery delivery in turnedOff.Where(delivery => inFront.Contains(delivery.InboxItemId)))
+            keys.Remove(delivery.Id);
+
+        return keys;
+    }
+
+    /// <summary>The topics each of the people with <paramref name="personIds" /> gets through push, by the person's id.</summary>
+    private async Task<Dictionary<long, IReadOnlySet<NoticeTopic>>> ReadTopicsAsync(long[] personIds, CancellationToken cancellationToken)
+    {
+        ILookup<long, PushChoice> chosen = (await db.PushChoices.AsNoTracking().Where(choice => personIds.Contains(choice.PersonId)).ToListAsync(cancellationToken)).ToLookup(choice => choice.PersonId);
+        return personIds.ToDictionary(personId => personId, IReadOnlySet<NoticeTopic> (personId) =>
+            PushChoiceView.ListOf(chosen[personId].ToList()).Where(choice => choice.IsOn).Select(choice => choice.Topic).ToHashSet());
     }
 
     /// <summary>The message that the delivery with <paramref name="deliveryId" /> goes in with those of <paramref name="beside" />; null when it could not be read.</summary>
@@ -131,8 +170,7 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
         try
         {
             long recipientId = beside[0].InboxItem.RecipientId;
-            List<PushChoice> chosen = await db.PushChoices.AsNoTracking().Where(choice => choice.PersonId == recipientId).ToListAsync(cancellationToken);
-            HashSet<NoticeTopic> topics = PushChoiceView.ListOf(chosen).Where(choice => choice.IsOn).Select(choice => choice.Topic).ToHashSet();
+            IReadOnlySet<NoticeTopic> topics = (await ReadTopicsAsync([recipientId], cancellationToken))[recipientId];
             List<WaitingNotice> waiting = beside.Select(delivery => new WaitingNotice(delivery.Id, delivery.InboxItem, delivery.QueuedAt)).ToList();
             return await joiner.JoinAsync(new WaitingNotices(deliveryId, waiting, topics), cancellationToken);
         }
@@ -143,18 +181,26 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
         }
     }
 
-    /// <summary>Keeps the members of <paramref name="joined" /> to the device with <paramref name="deviceId" />, and those dropped with them, from other processes; none when another process took or postponed a member.</summary>
-    private async Task<IReadOnlyList<NoticeDelivery>> TakeAsync(JoinedNotices joined, long deviceId, CancellationToken cancellationToken)
+    /// <summary>Keeps the deliveries <paramref name="asked" /> for from other processes; none when another process took or postponed a member, or when the members wait longer, which then are due at the end of it.</summary>
+    private async Task<IReadOnlyList<NoticeDelivery>> TakeAsync(Asked asked, CancellationToken cancellationToken)
     {
-        long[] ids = joined.MemberIds.Union(joined.DroppedIds).ToArray();
+        long[] ids = asked.MemberIds.Union(asked.OthersIds).ToArray();
         List<NoticeDelivery> taken = [];
-        await db.ChangeHoldingAsync($"SELECT 1 FROM push_devices WHERE id = {deviceId} FOR NO KEY UPDATE", async () =>
+        await db.ChangeHoldingAsync($"SELECT 1 FROM push_devices WHERE id = {asked.DeviceId} FOR NO KEY UPDATE", async () =>
         {
             DateTimeOffset now = clock.GetUtcNow();
             taken = await (await ReadyAsync(cancellationToken)).AsNoTracking().Where(delivery => ids.Contains(delivery.Id)).OrderBy(delivery => delivery.Id).ToListAsync(cancellationToken);
             HashSet<long> readyIds = taken.Select(delivery => delivery.Id).ToHashSet();
-            if (!joined.MemberIds.All(readyIds.Contains) || taken.All(delivery => delivery.DueAt > now))
+            if (!asked.MemberIds.All(readyIds.Contains) || taken.All(delivery => delivery.DueAt > now))
             {
+                taken = [];
+                return;
+            }
+
+            if (asked.WaitsUntil is { } until && until > now)
+            {
+                await Among(taken).Where(delivery => asked.MemberIds.Contains(delivery.Id) && delivery.DueAt < until)
+                    .ExecuteUpdateAsync(set => set.SetProperty(delivery => delivery.DueAt, until), cancellationToken);
                 taken = [];
                 return;
             }
@@ -165,15 +211,19 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
         return taken;
     }
 
-    private async Task<PushOutcome> TrySendAsync(NoticeMessage message, PushDevice device, CancellationToken cancellationToken)
+    /// <summary>Sends the message of <paramref name="joined" /> to <paramref name="device" />; refused when there is none.</summary>
+    private async Task<PushOutcome> TrySendAsync(JoinedNotices joined, PushDevice device, CancellationToken cancellationToken)
     {
+        if (joined.Message is not { } message)
+            return new PushOutcome(PushResult.Refused);
+
         try
         {
             return await sender.SendAsync(device, PushMessage.From(message), cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            logger.LogError(exception, "Message to Push device {DeviceId} failed", device.Id);
+            logger.LogError(exception, "Message of notice deliveries {DeliveryIds} to Push device {DeviceId} failed", joined.MemberIds, device.Id);
             return new PushOutcome(PushResult.Trouble, Reason: exception.Message);
         }
     }
@@ -240,4 +290,14 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
     /// <summary>Drops the address its push service no longer knows, unless the device gave another meanwhile.</summary>
     private Task ForgetAddressAsync(PushDevice device, CancellationToken cancellationToken) =>
         db.PushDevices.Where(gone => gone.Id == device.Id && gone.Address == device.Address).ExecuteUpdateAsync(set => set.SetProperty(gone => gone.Address, (string?)null), cancellationToken);
+
+    /// <summary>The deliveries to the device with <paramref name="DeviceId" /> a process asks for: those with <paramref name="MemberIds" /> all or none.</summary>
+    private sealed record Asked(long DeviceId, IReadOnlyList<long> MemberIds)
+    {
+        /// <summary>The ids of those taken beside the members while no process has them.</summary>
+        public IReadOnlyList<long> OthersIds { get; init; } = [];
+
+        /// <summary>Until when the members wait for others to join; null when they wait for none.</summary>
+        public DateTimeOffset? WaitsUntil { get; init; }
+    }
 }

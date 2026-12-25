@@ -2,12 +2,16 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Hasana.Application.Inbox;
 using Hasana.Application.Localisation;
+using Hasana.Application.Push;
 using Hasana.Application.Selections;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.Push;
 using Hasana.Server.Apis.Tests.Extensions;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 
 namespace Hasana.Server.Apis.Tests;
@@ -35,7 +39,7 @@ public sealed class PushGroupMessageTests(PostgresContainer postgres) : PushTest
 
         JsonObject message = Assert.Single(Service.MessagesOf(Phone));
         IReadOnlyList<InboxItemView> items = await AssignedAsync();
-        Assert.Equal((sentence, string.Empty, $"/inbox?view=all&group={items[0].Id}"), (Plain(Of(message, "title")), Of(message, "body"), Of(message, "url")));
+        Assert.Equal((sentence, string.Empty, $"/inbox?view=all&group={items[0].Id}&group={items[1].Id}&group={items[2].Id}"), (Plain(Of(message, "title")), Of(message, "body"), Of(message, "url")));
         Assert.Equal(items[0].Group!.Text, Of(message, "title"));
     }
 
@@ -136,7 +140,6 @@ public sealed class PushGroupMessageTests(PostgresContainer postgres) : PushTest
         });
 
         await PassAsync(MINUTE);
-        await PassAsync(MINUTE);
 
         Assert.Equal(2, Service.MessagesOf(Phone).Count);
         Assert.All(Titles(), title => Assert.Contains("mentioned you", title, StringComparison.Ordinal));
@@ -163,6 +166,97 @@ public sealed class PushGroupMessageTests(PostgresContainer postgres) : PushTest
 
         JsonObject message = Assert.Single(Service.MessagesOf(Phone));
         Assert.Equal(("Lina Farouk declined 3 tasks", body), (Plain(Of(message, "title")), Of(message, "body")));
+    }
+
+    [Fact]
+    public async Task A_group_of_a_topic_turned_off_sends_nothing_and_waits_no_more()
+    {
+        await AssignNewAsync();
+        await AssignNewAsync();
+        await ChooseAsync(NoticeTopic.AssignedToMe, false);
+
+        await PassAsync(MINUTE);
+        await ChooseAsync(NoticeTopic.AssignedToMe, true);
+        await PassAsync(MINUTE);
+
+        Assert.Equal(0, Service.Asked);
+    }
+
+    [Fact]
+    public async Task A_group_of_private_tasks_names_none_and_does_not_say_they_are_private()
+    {
+        long secret = await Mona.CreateProjectAsync("Quiet work", (ArtId, ItemVisibility.Private));
+        await AssignNewAsync(secret);
+        await AssignNewAsync(secret);
+
+        await PassAsync(MINUTE);
+
+        JsonObject message = Assert.Single(Service.MessagesOf(Phone));
+        Assert.Equal(("Mona Al-Saud assigned you 2 tasks", string.Empty), (Plain(Of(message, "title")), Of(message, "body")));
+    }
+
+    [Fact]
+    public async Task A_deleted_task_is_not_counted()
+    {
+        long deleted = await AssignNewAsync();
+        await AssignNewAsync();
+        await AssignNewAsync();
+        await Workspace.Server.Api<ISelectionService>(Mona.Browser).DeleteAsync([deleted], Ct);
+
+        await PassAsync(MINUTE);
+        await PassAsync(SECOND);
+
+        Assert.Equal(["Mona Al-Saud assigned you 2 tasks"], Titles());
+    }
+
+    [Fact]
+    public async Task One_task_assigned_twice_is_told_as_one_task()
+    {
+        long task = await AssignNewAsync();
+        await Mona.AssignAsync(task, Mona.Id);
+        await PassAsync(SECOND);
+        await Mona.AssignAsync(task, Huda.Id);
+
+        await PassAsync(MINUTE);
+        await PassAsync(MINUTE);
+
+        Assert.Equal(["Mona Al-Saud assigned you Ink the hero"], Titles());
+    }
+
+    [Fact]
+    public async Task Each_device_gets_the_group_once()
+    {
+        using FakePushDevice laptop = new();
+        await Workspace.Server.Api<IPushDeviceService>(Workspace.Server.CreateSessionBrowser(Huda.Id)).TurnOnAsync(laptop.Form, Ct);
+        await AssignNewAsync();
+        await AssignNewAsync();
+
+        await PassAsync(MINUTE);
+        await PassAsync(MINUTE);
+
+        Assert.Equal(["Mona Al-Saud assigned you 2 tasks"], Titles());
+        Assert.Equal("Mona Al-Saud assigned you 2 tasks", Plain(Of(Assert.Single(Service.MessagesOf(laptop)), "title")));
+    }
+
+    [Fact]
+    public async Task A_group_that_could_not_be_read_is_logged_and_tried_again()
+    {
+        await AssignNewAsync();
+        await AssignNewAsync();
+        Workspace.Server.Clock.Advance(MINUTE);
+        ListLogger<NoticeDeliveries> logger = new();
+        await using (AsyncServiceScope scope = Workspace.Server.Services.CreateAsyncScope())
+        {
+            NoticeDeliveries deliveries = ActivatorUtilities.CreateInstance<NoticeDeliveries>(scope.ServiceProvider, Workspace.Server.Clock, logger, new FailingJoiner());
+            long delivery = Assert.Single(await deliveries.ReadDueAsync(Ct));
+            await deliveries.SendAsync(delivery, Ct);
+            Assert.Contains($"delivery {delivery} ", Assert.Single(logger.Messages), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(0, Service.Asked);
+        await PassAsync(MINUTE);
+
+        Assert.Equal(["Mona Al-Saud assigned you 2 tasks"], Titles());
     }
 
     [Fact]
@@ -195,12 +289,17 @@ public sealed class PushGroupMessageTests(PostgresContainer postgres) : PushTest
 
     private List<string> Titles() => Service.MessagesOf(Phone).Select(message => Plain(Of(message, "title"))).ToList();
 
-    private async Task<long> AssignNewAsync()
+    private async Task<long> AssignNewAsync(long? projectId = null)
     {
-        long task = await Mona.QuickAddAsync(ProjectId, "Ink the hero");
+        long task = await Mona.QuickAddAsync(projectId ?? ProjectId, "Ink the hero");
         await Mona.AssignAsync(task, Huda.Id);
         return task;
     }
 
     private Task<IReadOnlyList<InboxItemView>> AssignedAsync() => HudaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct);
+
+    private sealed class FailingJoiner : INoticeJoiner
+    {
+        public Task<JoinedNotices> JoinAsync(WaitingNotices notices, CancellationToken cancellationToken) => throw new InvalidOperationException("No message today.");
+    }
 }

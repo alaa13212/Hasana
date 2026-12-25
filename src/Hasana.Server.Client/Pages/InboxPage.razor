@@ -228,7 +228,7 @@
     private long? _itemsReadFor;
     private long? _openItemId;
 
-    /// <summary>The item whose Inbox group was unfolded because the address named it; null for none.</summary>
+    /// <summary>The first item the address named when its Inbox group was last unfolded; null for none.</summary>
     private long? _unfoldedFor;
     private long? _openTaskId;
     private long? _openProjectId;
@@ -252,9 +252,9 @@
     [Parameter, SupplyParameterFromQuery(Name = InboxLink.WITH_QUERY)]
     public long[]? With { get; set; }
 
-    /// <summary>The id of an item whose Inbox group the address shows unfolded; null for none.</summary>
+    /// <summary>The ids of items whose Inbox group the address shows unfolded, that of the first still listed; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = InboxLink.GROUP_QUERY)]
-    public long? Group { get; set; }
+    public long[]? Group { get; set; }
 
     /// <summary>The id of the Intake task the address opens beside the Intake view; null for none.</summary>
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
@@ -293,7 +293,10 @@
         : _items!.FirstOrDefault(item => item.Id == Item) is { Standing.IsSettled: true };
 
     /// <summary>The item the address opens or whose Inbox group it unfolds; null for none.</summary>
-    private long? NamedId => Item ?? Group;
+    private long? NamedId => Item ?? GroupId;
+
+    /// <summary>The first item whose Inbox group the address shows unfolded; null for none.</summary>
+    private long? GroupId => Group is [long first, ..] ? first : null;
 
     /// <summary>Whether the address names an item that is not listed and that the list was not read for.</summary>
     private bool IsReadOwed => NamedId is { } asked && _itemsReadFor != asked && _items!.All(item => item.Id != asked);
@@ -384,7 +387,7 @@
         if (_openItemId != Item)
             await OpenAsync();
 
-        if (_unfoldedFor != Group)
+        if (_unfoldedFor != GroupId)
             await UnfoldAsync();
 
         if (Shown == InboxView.Intake && _shownIntakeTask != IntakeTask)
@@ -561,16 +564,16 @@
             Navigation.NavigateTo(page);
     }
 
-    /// <summary>Unfolds the Inbox group of the item the address names and moves focus to its row, marking nothing seen; an item left alone is focused itself.</summary>
+    /// <summary>Unfolds the Inbox group of the first item the address names that is listed and moves focus to its row, marking nothing seen; an item left alone is focused itself.</summary>
     private async Task UnfoldAsync()
     {
-        long? asked = Group;
+        long? asked = GroupId;
         _unfoldedFor = asked;
         await ReadOwedAsync();
-        if (Group != asked || asked is not { } itemId || _folded.Find(row => row.Has(itemId)) is not { } named)
+        if (GroupId != asked || Group?.Select(id => _folded.Find(row => row.Has(id))).FirstOrDefault(row => row is not null) is not { } named)
             return;
 
-        _unfolded.Add(itemId);
+        _unfolded.UnionWith(named.Items.Select(item => item.Id));
         ListRows();
         _toFocus = named.LinkId;
     }

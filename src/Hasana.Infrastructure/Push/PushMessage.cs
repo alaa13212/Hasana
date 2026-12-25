@@ -19,16 +19,17 @@ internal sealed record PushMessage(string Title, string Body, string Url, string
     /// <summary>What a device shows for <paramref name="message" />.</summary>
     public static PushMessage From(NoticeMessage message)
     {
-        string[] body = [message.More, message.Words];
         string firstId = message.ItemIds[0].ToInvariantString();
-        return new PushMessage(message.Sentence.CutTo(MAX_TITLE_LENGTH), string.Join('\n', body.Where(line => line.Length > 0)), PathOf(message), message.Language.Code, message.Language.HtmlDirection,
-            message.IsCount ? $"inbox-count-{firstId}" : $"inbox-{firstId}");
+        string?[] body = [message.Text.More, message.Text.Words];
+        return new PushMessage(message.Text.Sentence.CutTo(MAX_TITLE_LENGTH), string.Join('\n', body.Where(line => !string.IsNullOrEmpty(line))), PathOf(message), message.Language.Code, message.Language.HtmlDirection,
+            message.Kind == NoticeMessageKind.Single ? $"inbox-{firstId}" : $"inbox-count-{firstId}");
     }
 
-    private static string PathOf(NoticeMessage message) => message switch
+    private static string PathOf(NoticeMessage message) => message.Kind switch
     {
-        { IsInboxGroup: true } => InboxLink.PathOfGroup(message.ItemIds[0]),
-        { IsCount: true } => InboxLink.PathOf(InboxView.All),
-        _ => InboxLink.PathOfMessage(message.ItemIds),
+        NoticeMessageKind.Single => InboxLink.PathOfMessage(message.ItemIds),
+        NoticeMessageKind.InboxGroup => InboxLink.PathOfGroup(message.ItemIds),
+        NoticeMessageKind.MovedDueDates => InboxLink.PathOf(InboxView.All),
+        _ => throw new ArgumentOutOfRangeException(nameof(message)),
     };
 }

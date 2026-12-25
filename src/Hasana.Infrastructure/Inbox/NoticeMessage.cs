@@ -3,17 +3,18 @@ using Hasana.Domain.Localisation;
 namespace Hasana.Infrastructure.Inbox;
 
 /// <summary>
-///     What a Notice channel sends for one or more Inbox items, in their recipient's <paramref name="Language" />: the <paramref name="Sentence" />, the start of the
-///     <paramref name="Words" /> somebody wrote, empty for none, and the ids of the items in the Inbox, the one it opens with first.
+///     What a Notice channel sends for one or more Inbox items, in their recipient's <paramref name="Language" />: its <paramref name="Text" />, the ids of the items in the
+///     Inbox, the one it opens with first, and what they have in common.
 /// </summary>
-internal sealed record NoticeMessage(Language Language, string Sentence, string Words, IReadOnlyList<long> ItemIds)
+internal sealed record NoticeMessage(Language Language, MessageText Text, IReadOnlyList<long> ItemIds, NoticeMessageKind Kind)
 {
-    /// <summary>What tells how many more notices about the task the message stands for; empty for none.</summary>
-    public string More { get; init; } = string.Empty;
+    /// <summary>The message in which the first of <paramref name="told" />, all about one task, speaks for the others.</summary>
+    public static NoticeMessage Lead(IReadOnlyList<ToldItem> told, MessageText text) =>
+        new(told[0].Item.Recipient.Language, text, IdsOf(told), NoticeMessageKind.Single);
 
-    /// <summary>Whether the sentence counts the items, each about a task of its own, and names none.</summary>
-    public bool IsCount { get; init; }
+    /// <summary>The message that counts <paramref name="told" />, all of one Inbox group or moved by one change.</summary>
+    public static NoticeMessage Count(IReadOnlyList<ToldItem> told, MessageText text) =>
+        new(told[0].Item.Recipient.Language, text, IdsOf(told), told[0].Item.GroupKey is null ? NoticeMessageKind.MovedDueDates : NoticeMessageKind.InboxGroup);
 
-    /// <summary>Whether the items show as one Inbox group.</summary>
-    public bool IsInboxGroup { get; init; }
+    private static long[] IdsOf(IReadOnlyList<ToldItem> told) => told.Select(item => item.ShownId).ToArray();
 }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Hasana.Application.Decisions;
+using Hasana.Application.Inbox;
 using Hasana.Application.Jobs;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
@@ -62,8 +63,10 @@ public sealed class PushReminderTests(PostgresContainer postgres) : PushTestsBas
         Assert.Single(Service.MessagesOf(Phone));
     }
 
-    [Fact]
-    public async Task A_group_of_reminders_goes_out_at_the_Reminder_hour_as_one_message()
+    [Theory]
+    [InlineData(0, "3 tasks in Studio's Intake have passed the triage target")]
+    [InlineData(1, "2 tasks in Studio's Intake have passed the triage target")]
+    public async Task A_group_of_reminders_goes_out_at_the_Reminder_hour_as_one_message_that_counts_those_not_seen_by_then(int seen, string sentence)
     {
         long studio = await Workspace.CreateTeamAsync("Studio");
         await Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = studio, PersonId = Huda.Id, Role = TeamRole.Lead }, Ct);
@@ -76,6 +79,8 @@ public sealed class PushReminderTests(PostgresContainer postgres) : PushTestsBas
         MoveTo(later, new TimeOnly(0, 1));
         await PushOf(Huda).TurnOnAsync(Phone.Form, Ct);
         await Workspace.Server.RunCheckAsync<TriageReminderWorker>();
+        foreach (InboxItemView item in (await HudaInbox.GetItemsAsync(InboxQueue.TeamIntake, Ct)).Where(item => item.Kind == NoticeKind.TriageTargetPassed).Take(seen))
+            await HudaInbox.MarkSeenAsync(item.Id, Ct);
 
         MoveTo(later, new TimeOnly(7, 59));
         await Workspace.Server.SendDueNoticesAsync();
@@ -84,7 +89,7 @@ public sealed class PushReminderTests(PostgresContainer postgres) : PushTestsBas
         await Workspace.Server.SendDueNoticesAsync();
         await PassAsync(MINUTE);
 
-        Assert.Equal("3 tasks in Studio's Intake have passed the triage target", Plain(Of(Assert.Single(Service.MessagesOf(Phone).Skip(before)), "title")));
+        Assert.Equal(sentence, Plain(Of(Assert.Single(Service.MessagesOf(Phone).Skip(before)), "title")));
     }
 
     [Fact]

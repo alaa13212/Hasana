@@ -1,11 +1,14 @@
 using System.Text.Json.Nodes;
 using Hasana.Application.Inbox;
 using Hasana.Application.Localisation;
+using Hasana.Application.Projects;
 using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -30,6 +33,85 @@ public sealed class PushDueDateMessageTests(PostgresContainer postgres) : PushTe
         Assert.Equal((3, true), (rows.Count, rows.All(row => row is { Group: null, IsNew: true })));
         JsonObject message = Assert.Single(Service.MessagesOf(Phone));
         Assert.Equal((sentence, string.Empty, "/inbox?view=all"), (Plain(Of(message, "title")), Of(message, "body"), Of(message, "url")));
+    }
+
+    [Fact]
+    public async Task One_reason_for_moving_every_Due_date_is_added_once_to_its_own_change_only()
+    {
+        List<long> tasks = await RequestAsync(2);
+        await MoveAsync(tasks, (MONDAY, "Client asked"));
+        Workspace.Server.Clock.Advance(SECOND);
+        await MoveAsync(tasks, MONDAY.AddDays(1));
+
+        await PassAsync(MINUTE);
+
+        Assert.Equal([string.Empty, "Client asked"], Service.MessagesOf(Phone).Select(message => Of(message, "body")).Order());
+        Assert.All(Service.MessagesOf(Phone), message => Assert.Equal("Mona Al-Saud changed the Due date on 2 tasks", Plain(Of(message, "title"))));
+    }
+
+    [Fact]
+    public async Task A_reason_not_every_task_carries_is_left_out_nor_is_an_earlier_one_or_that_of_an_undone_change_added()
+    {
+        List<long> tasks = await RequestAsync(2);
+        await MoveAsync(tasks, (MONDAY, "Client asked"));
+        await Workspace.Server.Api<IDependencyService>(Mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = tasks[1], OtherTaskId = tasks[0], Direction = DependencyDirection.BlockedBy }, Ct);
+        await PassAsync(MINUTE);
+        int before = Service.MessagesOf(Phone).Count;
+        SelectionDatesResult moved = await MoveAsync(tasks[..1], (MONDAY.AddDays(7), "Client asked"));
+        await PassAsync(MINUTE);
+        await Mona.Dates.UndoDateChangeAsync(moved.UndoToken!.Value, Ct);
+        await PassAsync(MINUTE);
+
+        Assert.Equal([("Mona Al-Saud changed the Due date on 2 tasks", string.Empty), ("Mona Al-Saud put the Due date on 2 tasks back", string.Empty)],
+            Service.MessagesOf(Phone).Skip(before).Select(message => (Plain(Of(message, "title")), Of(message, "body"))));
+    }
+
+    [Fact]
+    public async Task One_moved_Due_date_goes_without_its_reason()
+    {
+        await MoveAsync(await RequestAsync(1), (MONDAY, "Client asked"));
+
+        await PassAsync(MINUTE);
+
+        Assert.Equal(string.Empty, Of(Assert.Single(Service.MessagesOf(Phone)), "body"));
+    }
+
+    [Theory]
+    [InlineData(true, 3)]
+    [InlineData(false, 2)]
+    public async Task Due_dates_past_the_Requested_date_are_counted_with_the_others_of_their_change_when_their_topic_is_on(bool isOn, int count)
+    {
+        List<long> tasks = await RequestAsync(2);
+        tasks.Add(await AddPastRequestedAsync(ProjectId));
+        await Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = ArtId, PersonId = Huda.Id, Role = TeamRole.Lead }, Ct);
+        await ChooseAsync(NoticeTopic.RestOfActivity, isOn);
+        await MoveAsync(tasks, MONDAY);
+        Assert.Single(await HudaInbox.GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.DueDatePassedRequested);
+
+        await PassAsync(MINUTE);
+        await PassAsync(MINUTE);
+
+        Assert.Equal($"Mona Al-Saud changed the Due date on {count} tasks", Plain(Of(Assert.Single(Service.MessagesOf(Phone)), "title")));
+    }
+
+    [Fact]
+    public async Task A_task_the_person_may_no_longer_read_is_not_counted()
+    {
+        List<long> tasks = await RequestAsync(2);
+        long studio = await Workspace.CreateTeamAsync("Studio");
+        await Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = studio, PersonId = Mona.Id, Role = TeamRole.Member }, Ct);
+        await Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = studio, PersonId = Huda.Id, Role = TeamRole.Lead }, Ct);
+        long closing = await Mona.CreateProjectAsync("Quiet work", studio);
+        tasks.Add(await AddPastRequestedAsync(closing));
+        await ChooseAsync(NoticeTopic.RestOfActivity, true);
+        await MoveAsync(tasks, MONDAY);
+        Assert.Single(await HudaInbox.GetItemsAsync(InboxQueue.Activity, Ct), item => item.Kind == NoticeKind.DueDatePassedRequested);
+        await Workspace.Admin.Teams.RemoveMemberAsync(studio, Huda.Id, Ct);
+        await Mona.Projects.SetVisibilityAsync(new ProjectVisibilityForm { ProjectId = closing, Visibility = ItemVisibility.Private }, Ct);
+
+        await PassAsync(MINUTE);
+
+        Assert.Equal("Mona Al-Saud changed the Due date on 2 tasks", Plain(Of(Assert.Single(Service.MessagesOf(Phone)), "title")));
     }
 
     [Fact]
@@ -101,6 +183,17 @@ public sealed class PushDueDateMessageTests(PostgresContainer postgres) : PushTe
         return tasks;
     }
 
-    private Task<SelectionDatesResult> MoveAsync(List<long> taskIds, DateOnly due) =>
-        Workspace.Server.Api<ISelectionService>(Mona.Browser).ChangeDatesAsync(new SelectionDatesForm { TaskIds = taskIds, Due = new DateUpdate(due) }, Ct);
+    /// <summary>A task of Mona's own in the project, whose Requested date is before Monday.</summary>
+    private async Task<long> AddPastRequestedAsync(long projectId)
+    {
+        long task = await Mona.QuickAddAsync(projectId, "Ink the hero");
+        await Mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = task, Date = MONDAY.AddDays(-4) }, Ct);
+        await Mona.AssignAsync(task, Mona.Id);
+        return task;
+    }
+
+    private Task<SelectionDatesResult> MoveAsync(List<long> taskIds, DateOnly due) => MoveAsync(taskIds, (due, string.Empty));
+
+    private Task<SelectionDatesResult> MoveAsync(List<long> taskIds, (DateOnly Due, string Reason) move) =>
+        Workspace.Server.Api<ISelectionService>(Mona.Browser).ChangeDatesAsync(new SelectionDatesForm { TaskIds = taskIds, Due = new DateUpdate(move.Due), ReasonText = move.Reason }, Ct);
 }
