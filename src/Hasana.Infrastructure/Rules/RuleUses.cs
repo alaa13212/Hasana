@@ -2,6 +2,7 @@ using Hasana.Application.Filtering;
 using Hasana.Application.Rules;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Rules;
+using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Rules;
@@ -21,6 +22,13 @@ internal static class RuleUses
     public static IReadOnlyDictionary<(RuleThing Thing, long Id), bool> ThingsOf(Rule rule, CancellationToken cancellationToken) =>
         Of(rule, cancellationToken).Where(use => use.Part.Id != 0).GroupBy(use => (use.Part.Thing, use.Part.Id), use => use.Part.Step != RuleStepKind.Action)
             .ToDictionary(named => named.Key, named => named.Contains(true));
+
+    /// <summary>The names, lower-cased, and kinds of the Custom fields that conditions of <paramref name="rule" />, one of an Intake, ask for by name.</summary>
+    public static IReadOnlyCollection<(string Name, CustomFieldKind Kind)> FieldNamesOf(Rule rule) =>
+        !rule.Holder.IsIntake
+            ? []
+            : (RuleFilter.Read(rule.ConditionsText)?.AllConditions() ?? []).Where(condition => condition is { Field: FilterField.CustomField, CustomName: not null, CustomKind: not null })
+                .Select(condition => (condition.CustomName!.ToLowerInvariant(), condition.CustomKind!.Value)).ToHashSet();
 
     private static IEnumerable<RuleUse> InTrigger(Rule rule)
     {

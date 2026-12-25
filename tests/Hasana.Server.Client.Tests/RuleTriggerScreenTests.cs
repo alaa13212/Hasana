@@ -268,7 +268,7 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
 
     private static RuleTrigger Coming(RuleDate date, RuleDay day) => Of(RuleTriggerKind.DateComing) with { Date = date, Day = day };
 
-    private static ProjectRules Rules(RuleChoices choices, params RuleTrigger[] triggers) => new(DefaultServerAnswers.LAUNCH, "Launch", CanChange: true, IsPaused: false, choices,
+    private static ProjectRules Rules(RuleChoices choices, params RuleTrigger[] triggers) => new(RuleHolder.OfProject(DefaultServerAnswers.LAUNCH), "Launch", CanChange: true, IsPaused: false, choices,
         triggers.Select((trigger, index) => new RuleView(index + 1, "Watch", IsOn: true, trigger, [new RuleEffect(RuleActionKind.SetStatus, null, WorkStatus.Done)])).ToList());
 
     /// <summary>Picks the item with a name in the picker of one part of the trigger.</summary>

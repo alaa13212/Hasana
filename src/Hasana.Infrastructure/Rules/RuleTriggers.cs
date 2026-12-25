@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Rules;
 
-internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IChangeActor actor) : IRuleTriggers
+internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IRuleIntakeCauses intakeCauses, IChangeActor actor) : IRuleTriggers
 {
     /// <summary>What the saves begun and not yet queued for did: one save, and those another interceptor makes once it is written.</summary>
     private List<NotedHappening> _noted = new();
@@ -56,6 +56,8 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IChange
         List<Rule> rules = await Startable
             .Where(rule => kinds.Contains(rule.TriggerKind) && listings.Any(listing => taskIds.Contains(listing.TaskId) && listing.ProjectId == rule.ProjectId))
             .ToListAsync(cancellationToken);
+        IntakePlace[] landings = events.Where(item => item.Happening is { Kind: RuleTriggerKind.LandedInIntake, TeamId: not null }).Select(item => new IntakePlace(item.TaskId, item.Happening.TeamId!.Value)).Distinct().ToArray();
+        await intakeCauses.KeepAsync(landings, actor.Rule is null ? [] : CauseOf(actor).Led, cancellationToken);
         List<RuleStart> starts = await ReadIntakeStartsAsync(events, cancellationToken);
         if (rules.Count == 0)
         {
@@ -96,10 +98,12 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IChange
         if (rules.Count == 0)
             return [];
 
+        ILookup<IntakePlace, long> causes = await intakeCauses.ReadAsync(rules.Exists(rule => rule.TriggerKind == RuleTriggerKind.TriageTargetPassed) ? taskIds : [], cancellationToken);
         var places = await waiting.Select(task => new { task.Id, TeamId = task.AssigneeTeamId, IsSubtask = task.ParentId != null }).ToListAsync(cancellationToken);
         return places
             .SelectMany(place => rules
                 .Where(rule => rule.TeamId == place.TeamId && (rule.CanRunOnSubtasks || !place.IsSubtask) && happenings[place.Id].Any(happening => IsStartedInIntakeBy(rule, happening)))
+                .Where(rule => rule.TriggerKind != RuleTriggerKind.TriageTargetPassed || MayFollow(rule, causes[new IntakePlace(place.Id, rule.TeamId!.Value)].ToList()))
                 .Select(rule => new RuleStart(place.Id, rule)))
             .ToList();
     }
@@ -139,6 +143,9 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IChange
             .Select(place => new TaskEvent(place.Key.TaskId, new TaskHappening(RuleTriggerKind.AddedToProject, place.Key.ProjectId)))
             .ToList();
     }
+
+    /// <summary>Whether <paramref name="rule" /> may start for what the Rules with <paramref name="causeIds" /> led to: always when there are none.</summary>
+    private static bool MayFollow(Rule rule, IReadOnlyCollection<long> causeIds) => causeIds.Count == 0 || rule.CanBeSetOffByRules && !causeIds.Contains(rule.Id);
 
     private static bool IsStartedBy(Rule rule, TaskHappening happening) => (happening.ProjectId is null || happening.ProjectId == rule.ProjectId) && rule.Trigger.IsMetBy(happening);
 

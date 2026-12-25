@@ -28,7 +28,7 @@ public sealed class RuleRun
     /// <summary>What happened to the task.</summary>
     public RuleTriggerKind Trigger { get; set; }
 
-    /// <summary>What sort of Actor made the change that started the Rule; <see cref="ActorKind.Hasana" /> for a day that came.</summary>
+    /// <summary>What sort of Actor made the change that started the Rule; <see cref="ActorKind.Hasana" /> for a day that came and for a Triage target that passed.</summary>
     public ActorKind SetOffByKind { get; set; }
 
     /// <summary>The id of the person who made that change, or whose agent did; null for none.</summary>

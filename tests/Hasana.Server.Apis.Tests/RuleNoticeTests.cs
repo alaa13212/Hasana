@@ -168,7 +168,7 @@ public sealed class RuleNoticeTests(PostgresContainer postgres) : RuleActionTest
         TestWorkspace.Member lead = await Cast.Workspace.AddPersonToAsync("Nora Hadi", (design, TeamRole.Lead));
         foreach ((string name, RuleTriggerForm trigger) in new[] { ("On arrival", RuleCast.Added), ("Once started", RuleCast.Gets(WorkStatus.InProgress)) })
         {
-            long rule = await Rules.MakeAsync(Cast.Mona, new RuleForm { ProjectId = secret, Name = name, Trigger = trigger, Actions = [RuleCast.SendTo(design)] });
+            long rule = await Rules.MakeAsync(Cast.Mona, new RuleForm { Holder = RuleHolder.OfProject(secret), Name = name, Trigger = trigger, Actions = [RuleCast.SendTo(design)] });
             long task = await Cast.Mona.QuickAddAsync(secret, name);
             await Cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.InProgress }, Ct);
             await Rules.RunAsync();

@@ -97,13 +97,13 @@ internal sealed class RuleCast(ArtTeamCast cast)
 
     /// <summary>Has Mona make a Rule in the cast's project.</summary>
     public Task<long> MakeAsync((string Name, RuleTriggerForm Trigger) rule, params RuleActionForm[] actions) =>
-        MakeAsync(cast.Mona, new RuleForm { ProjectId = cast.ProjectId, Name = rule.Name, Trigger = rule.Trigger, Actions = [.. actions] });
+        MakeAsync(cast.Mona, new RuleForm { Holder = RuleHolder.OfProject(cast.ProjectId), Name = rule.Name, Trigger = rule.Trigger, Actions = [.. actions] });
 
     /// <summary>Has Dina make a Rule in the Intake of Art.</summary>
     public Task<long> MakeInIntakeAsync((string Name, RuleTriggerForm Trigger) rule, params RuleActionForm[] actions) => MakeAsync(cast.Dina, InIntake(rule, actions));
 
     /// <summary>A Rule of the Intake of Art to make.</summary>
-    public RuleForm InIntake((string Name, RuleTriggerForm Trigger) rule, params RuleActionForm[] actions) => new() { TeamId = cast.ArtId, Name = rule.Name, Trigger = rule.Trigger, Actions = [.. actions] };
+    public RuleForm InIntake((string Name, RuleTriggerForm Trigger) rule, params RuleActionForm[] actions) => new() { Holder = RuleHolder.OfIntake(cast.ArtId), Name = rule.Name, Trigger = rule.Trigger, Actions = [.. actions] };
 
     /// <summary>Has Mona add a task to the cast's project and assign it to Art, in whose Intake it lands.</summary>
     public async Task<long> LandAsync(string name)

@@ -2,6 +2,7 @@ using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
@@ -114,7 +115,7 @@ public sealed class RuleFieldConditionTests(PostgresContainer postgres) : IAsync
 
     private Task<long> MakeAsync(FilterCondition condition) => _rules.MakeAsync(_cast.Mona, new RuleForm
     {
-        ProjectId = _cast.ProjectId,
+        Holder = RuleHolder.OfProject(_cast.ProjectId),
         Name = "Close",
         Trigger = RuleCast.Gets(WorkStatus.InProgress),
         Conditions = new FilterGroup { Conditions = [condition] },
@@ -158,7 +159,7 @@ public sealed class RuleFieldConditionTests(PostgresContainer postgres) : IAsync
 
     private Task<SavedRule> SaveAsync(RuleView rule, Action<RuleForm> change)
     {
-        RuleForm form = RuleForm.From(rule, _cast.ProjectId);
+        RuleForm form = RuleForm.From(rule, RuleHolder.OfProject(_cast.ProjectId));
         change(form);
         return _rules.Of(_cast.Mona).SaveRuleAsync(form, Ct);
     }
@@ -167,6 +168,6 @@ public sealed class RuleFieldConditionTests(PostgresContainer postgres) : IAsync
     {
         await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
         await db.Tasks.ExecuteUpdateAsync(setters => setters.SetProperty(task => task.ClosedAt, (DateTimeOffset?)null), Ct);
-        return (await _rules.Of(_cast.Mona).CountMatchesAsync(new RuleMatchForm { ProjectId = _cast.ProjectId, Conditions = new FilterGroup { Conditions = [condition] } }, Ct)).Count;
+        return (await _rules.Of(_cast.Mona).CountMatchesAsync(new RuleMatchForm { Holder = RuleHolder.OfProject(_cast.ProjectId), Conditions = new FilterGroup { Conditions = [condition] } }, Ct)).Count;
     }
 }

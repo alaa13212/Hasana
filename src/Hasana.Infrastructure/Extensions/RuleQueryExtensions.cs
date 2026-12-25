@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Hasana.Domain.Rules;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Rules;
@@ -28,6 +29,31 @@ internal static class RuleQueryExtensions
         (RuleThing thing, long[] ids) = (things.Thing, things.Ids.ToArray());
         return rules.Standing().Where(rule => rule.Namings.Any(naming => naming.Thing == thing && ids.Contains(naming.ThingId)));
     }
+
+    /// <summary>The Rules nobody deleted whose trigger or conditions name any of <paramref name="things" />.</summary>
+    public static IQueryable<Rule> NeedingToRun(this IQueryable<Rule> rules, NamedThings things)
+    {
+        (RuleThing thing, long[] ids) = (things.Thing, things.Ids.ToArray());
+        return rules.Standing().Where(rule => rule.Namings.Any(naming => naming.Thing == thing && naming.IsNeededToRun && ids.Contains(naming.ThingId)));
+    }
+
+    /// <summary>The Rules of Intakes nobody deleted whose conditions ask by name for any of <paramref name="fields" />.</summary>
+    public static IQueryable<Rule> AskingByName(this IQueryable<Rule> rules, IQueryable<CustomField> fields) =>
+        rules.Standing().Where(rule => rule.FieldNamings.Any(naming => fields.Any(field => field.Kind == naming.Kind && field.Name.ToLower() == naming.Name)));
+
+    /// <summary>The Rules of Intakes nobody deleted whose conditions ask for a Custom field of <paramref name="kind" /> by one of <paramref name="names" />, lower-cased.</summary>
+    public static IQueryable<Rule> AskingByName(this IQueryable<Rule> rules, CustomFieldKind kind, IEnumerable<string> names)
+    {
+        string[] meant = names.Distinct().ToArray();
+        return rules.Standing().Where(rule => rule.FieldNamings.Any(naming => naming.Kind == kind && meant.Contains(naming.Name)));
+    }
+
+    /// <summary>The Custom fields on the list of a project that is not deleted.</summary>
+    public static IQueryable<CustomField> OfferedFields(this HasanaDbContext db) => db.CustomFields.Where(field => !field.IsOffList && db.Projects.Any(project => project.Id == field.ProjectId));
+
+    /// <summary>Those of <paramref name="tasks" /> that wait in the Intake of the team with <paramref name="teamId" /> and that its Rules are about, subtasks among them if <paramref name="canRunOnSubtasks" />.</summary>
+    public static IQueryable<TaskItem> WaitingIn(this IQueryable<TaskItem> tasks, long teamId, bool canRunOnSubtasks) =>
+        tasks.Where(TaskItem.IS_IN_INTAKE).Where(task => task.AssigneeTeamId == teamId && (canRunOnSubtasks || task.ParentId == null));
 
     /// <summary>
     ///     The tasks the Rules of each project are about: those the project lists itself or, for Rules that run on subtasks, those below them too. Take it into a local variable before

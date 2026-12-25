@@ -40,7 +40,7 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
 
         ProjectRules read = await ReadAsync(_cast.Mona);
 
-        Assert.Equal(("Spring release", true, false), (read.ProjectName, read.CanChange, read.IsPaused));
+        Assert.Equal(("Spring release", true, false), (read.HolderName, read.CanChange, read.IsPaused));
         Assert.Equal([(doing, "Doing"), (done, "Finished")], read.Choices.Sections.Select(section => (section.Id, section.Name)));
         Assert.Equal([("Start what arrives", true), ("File it", true)], read.Rules.Select(rule => (rule.Name, rule.IsOn)));
         Assert.Equal(new RuleTrigger(RuleTriggerKind.MovedToSection, RuleTriggerChoice.Chosen, doing, null), read.Rules[0].Trigger);
@@ -168,7 +168,7 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
         await rules.MoveRuleAsync(new MoveRuleForm { RuleId = first, Places = 9 }, Ct);
         Assert.Equal([third, second, first], (await ReadAsync(_cast.Mona)).Rules.Select(rule => rule.Id));
 
-        RuleForm changed = new() { ProjectId = _cast.ProjectId, RuleId = second, Version = 1, Name = "Second, better", Trigger = RuleCast.MovedAnywhere, Actions = [RuleCast.MoveTo(doing)] };
+        RuleForm changed = new() { Holder = RuleHolder.OfProject(_cast.ProjectId), RuleId = second, Version = 1, Name = "Second, better", Trigger = RuleCast.MovedAnywhere, Actions = [RuleCast.MoveTo(doing)] };
         Assert.Equal(new SavedRule(second, 2), await rules.SaveRuleAsync(changed, Ct));
         Assert.Equal(new SavedRule(second, 2), await rules.SaveRuleAsync(changed, Ct));
         await rules.SetOnAsync(new RuleSwitchForm { RuleId = second }, Ct);
@@ -179,7 +179,7 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
         IReadOnlyList<RuleView> read = (await ReadAsync(_cast.Mona)).Rules;
         Assert.Equal([("Second, better", RuleTriggerKind.MovedToSection), ("First", RuleTriggerKind.AddedToProject)], read.Select(rule => (rule.Name, rule.Trigger.Kind)));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownRule, () => rules.SetOnAsync(new RuleSwitchForm { RuleId = third, IsOn = true }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownRule, () => rules.SaveRuleAsync(new RuleForm { ProjectId = _cast.ProjectId, RuleId = third, Name = "Back", Trigger = RuleCast.Added, Actions = [RuleCast.MoveTo(doing)] }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownRule, () => rules.SaveRuleAsync(new RuleForm { Holder = RuleHolder.OfProject(_cast.ProjectId), RuleId = third, Name = "Back", Trigger = RuleCast.Added, Actions = [RuleCast.MoveTo(doing)] }, Ct));
         IReadOnlyList<ProjectActivityView> activity = await _cast.Workspace.Server.Api<IProjectOverviewService>(_cast.Omar.Browser).GetActivityAsync(_cast.ProjectId, Ct);
         Assert.Equal(
             [
@@ -219,7 +219,7 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
 
         RuleView read = Assert.Single((await ReadAsync(_cast.Mona)).Rules);
         Assert.Equal((RuleTriggerChoice.Chosen, doing, doing), (read.Trigger.Choice, read.Trigger.SectionId, read.Actions[0].SectionId));
-        RuleForm form = RuleForm.From(read, _cast.ProjectId);
+        RuleForm form = RuleForm.From(read, RuleHolder.OfProject(_cast.ProjectId));
         form.Name = "Renamed";
         await _rules.Of(_cast.Mona).SaveRuleAsync(form, Ct);
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownSection, () => _rules.MakeAsync(("New", RuleCast.Added), RuleCast.MoveTo(doing)));
@@ -232,7 +232,7 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
         long doing = await _rules.AddSectionAsync("Doing");
         RuleForm form = new()
         {
-            ProjectId = _cast.ProjectId,
+            Holder = RuleHolder.OfProject(_cast.ProjectId),
             Name = "First",
             Trigger = RuleCast.MovedTo(doing),
             Conditions = new FilterGroup { Conditions = [new FilterCondition { Field = FilterField.Milestone, Operator = FilterOperator.Is }] },
@@ -249,7 +249,7 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
 
         IReadOnlyList<RuleView> read = (await ReadAsync(_cast.Mona)).Rules;
         Assert.Equal([(first, "First", true), (copy, "First (copy)", false)], read.Take(2).Select(rule => (rule.Id, rule.Name, rule.IsOn)));
-        RuleForm copied = RuleForm.From(read[1], _cast.ProjectId);
+        RuleForm copied = RuleForm.From(read[1], RuleHolder.OfProject(_cast.ProjectId));
         copied.Name = "First";
         Assert.True(copied.IsAsSaved(read[0]));
         Assert.Equal((null, "Sami Nasser"), (read[1].Recent, read[1].LastSave!.Name));
@@ -260,8 +260,8 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_change_of_an_older_version_is_refused_until_it_is_one_of_the_latest()
     {
         long rule = await _rules.MakeAsync(_cast.Mona, Started(_cast.ProjectId));
-        RuleForm mine = RuleForm.From(Assert.Single((await ReadAsync(_cast.Mona)).Rules), _cast.ProjectId);
-        RuleForm theirs = RuleForm.From(Assert.Single((await ReadAsync(_cast.Sami)).Rules), _cast.ProjectId);
+        RuleForm mine = RuleForm.From(Assert.Single((await ReadAsync(_cast.Mona)).Rules), RuleHolder.OfProject(_cast.ProjectId));
+        RuleForm theirs = RuleForm.From(Assert.Single((await ReadAsync(_cast.Sami)).Rules), RuleHolder.OfProject(_cast.ProjectId));
         (mine.Name, theirs.Name) = ("Mine", "Theirs");
         IRuleService rules = _rules.Of(_cast.Mona);
         await _rules.Of(_cast.Sami).SaveRuleAsync(theirs, Ct);
@@ -282,8 +282,8 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await _rules.MakeAsync(_cast.Mona, Started(_cast.ProjectId));
         RuleView read = Assert.Single((await ReadAsync(_cast.Mona)).Rules);
-        RuleForm mine = RuleForm.From(read, _cast.ProjectId);
-        RuleForm theirs = RuleForm.From(read, _cast.ProjectId);
+        RuleForm mine = RuleForm.From(read, RuleHolder.OfProject(_cast.ProjectId));
+        RuleForm theirs = RuleForm.From(read, RuleHolder.OfProject(_cast.ProjectId));
         (mine.Name, theirs.Name) = ("Mine", "Theirs");
 
         Refusal?[] outcomes = await Task.WhenAll(TestWorkspace.OutcomeAsync(() => _rules.MakeAsync(_cast.Mona, mine)), TestWorkspace.OutcomeAsync(() => _rules.MakeAsync(_cast.Sami, theirs)));
@@ -292,7 +292,7 @@ public sealed class RuleTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     private static RuleForm Started(long projectId, string name = "Start it") =>
-        new() { ProjectId = projectId, Name = name, Trigger = RuleCast.Added, Actions = [RuleCast.Set(WorkStatus.InProgress)] };
+        new() { Holder = RuleHolder.OfProject(projectId), Name = name, Trigger = RuleCast.Added, Actions = [RuleCast.Set(WorkStatus.InProgress)] };
 
     private Task<ProjectRules> ReadAsync(TestWorkspace.Member reader) => _rules.Of(reader).GetRulesAsync(_cast.ProjectId, Ct);
 

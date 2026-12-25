@@ -134,7 +134,7 @@ internal sealed class ProjectTemplatePartService(
     public async Task<SavedRule> SaveRuleAsync(TemplateRuleForm form, CancellationToken cancellationToken)
     {
         RuleForm rule = form.Rule;
-        rule.ProjectId = ProjectTemplate.NEW_PROJECT_ID;
+        rule.Holder = RuleHolder.OfProject(ProjectTemplate.NEW_PROJECT_ID);
         RefusalRules.Enforce(form);
         ruleParts.StoreComments(rule.Actions, cancellationToken);
         ProjectTemplatePart? saved = null;

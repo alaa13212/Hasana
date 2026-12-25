@@ -22,5 +22,5 @@
     protected override ReadSource? LoadsFor => Content.HasCompleteConditions ? new ReadSource(Content, FilterAddress.Write(Content.Conditions), Content.CanRunOnSubtasks) : null;
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _count = (await RuleService.CountMatchesAsync(new RuleMatchForm { ProjectId = Content.ProjectId, TeamId = Content.TeamId, Conditions = Content.Conditions, CanRunOnSubtasks = Content.CanRunOnSubtasks }, cancellationToken)).Count;
+        _count = (await RuleService.CountMatchesAsync(new RuleMatchForm { Holder = Content.Holder, Conditions = Content.Conditions, CanRunOnSubtasks = Content.CanRunOnSubtasks }, cancellationToken)).Count;
 }

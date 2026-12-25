@@ -72,7 +72,7 @@ internal static class TemplateAnswers
     }
 
     /// <summary>The Rules of a template that the reader changes.</summary>
-    public static ProjectRules RulesOf(params RuleView[] rules) => new(ProjectTemplate.NEW_PROJECT_ID, "إصدار", CanChange: true, IsPaused: false, CHOICES, rules);
+    public static ProjectRules RulesOf(params RuleView[] rules) => new(RuleHolder.OfProject(ProjectTemplate.NEW_PROJECT_ID), "إصدار", CanChange: true, IsPaused: false, CHOICES, rules);
 
     /// <summary>The template with two Template roles.</summary>
     public static ProjectTemplateDetail WithRoles() => Release() with { Roles = [new TemplateRoleAnswer(DESIGNER, "Designer"), new TemplateRoleAnswer(PRINTERS, "المطبعة")] };

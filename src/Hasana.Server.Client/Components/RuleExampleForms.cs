@@ -17,7 +17,7 @@ public static class RuleExampleForms
     /// <summary>The answers of <paramref name="example" /> for <paramref name="place" />, without a name, a person it needs, and a section where the project has none, left to choose.</summary>
     public static RuleForm Of(RuleExample example, RulePlace place)
     {
-        RuleForm form = new() { ProjectId = place.Holder.ProjectId ?? 0, TeamId = place.Holder.TeamId };
+        RuleForm form = RuleForm.ForNew(place.Holder);
         switch (example)
         {
             case RuleExample.FinishedWork:

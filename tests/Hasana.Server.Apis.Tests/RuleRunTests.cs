@@ -224,7 +224,7 @@ public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
         long task = await _cast.Mona.QuickAddAsync(other, "Shared");
         await AddHomeAsync(task);
         await _rules.MakeAsync(("Listing", RuleCast.Gets(WorkStatus.InProgress)), RuleCast.Set(WorkStatus.Done));
-        await _rules.MakeAsync(_cast.Mona, new RuleForm { ProjectId = other, Name = "Owning", Trigger = RuleCast.Gets(WorkStatus.InProgress), Actions = [RuleCast.Set(WorkStatus.ToDo)] });
+        await _rules.MakeAsync(_cast.Mona, new RuleForm { Holder = RuleHolder.OfProject(other), Name = "Owning", Trigger = RuleCast.Gets(WorkStatus.InProgress), Actions = [RuleCast.Set(WorkStatus.ToDo)] });
 
         await SetAsync(task, WorkStatus.InProgress);
 
@@ -300,7 +300,7 @@ public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task History_names_the_rule_and_who_set_it_off_to_readers_of_its_project_and_says_only_a_rule_to_others()
     {
         long secret = await _cast.Mona.CreateProjectAsync("Secret launch", (_cast.ArtId, ItemVisibility.Private));
-        long rule = await _rules.MakeAsync(_cast.Mona, new RuleForm { ProjectId = secret, Name = "Start the secret", Trigger = RuleCast.Added, Actions = [RuleCast.Set(WorkStatus.InProgress)] });
+        long rule = await _rules.MakeAsync(_cast.Mona, new RuleForm { Holder = RuleHolder.OfProject(secret), Name = "Start the secret", Trigger = RuleCast.Added, Actions = [RuleCast.Set(WorkStatus.InProgress)] });
         long task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch");
         await _cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = secret }, Ct);
         await _rules.RunAsync();
@@ -321,7 +321,7 @@ public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_milestone_a_rule_reaches_is_recorded_as_the_rule_s_and_hides_a_private_one()
     {
         long secret = await _cast.Mona.CreateProjectAsync("Secret launch", (_cast.ArtId, ItemVisibility.Private));
-        await _rules.MakeAsync(_cast.Mona, new RuleForm { ProjectId = secret, Name = "Finish the secret", Trigger = RuleCast.Added, Actions = [RuleCast.Set(WorkStatus.Done)] });
+        await _rules.MakeAsync(_cast.Mona, new RuleForm { Holder = RuleHolder.OfProject(secret), Name = "Finish the secret", Trigger = RuleCast.Added, Actions = [RuleCast.Set(WorkStatus.Done)] });
         long task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Launch");
         await _cast.Mona.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = task, IsMilestone = true }, Ct);
 
@@ -441,7 +441,7 @@ public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
         await _rules.MakeAsync(("File it", RuleCast.Added), RuleCast.MoveTo(_finished));
         long untouched;
         long reopened;
-        await using (await FailingMoves.StartAsync(_cast))
+        await using (await FailingWrites.OfMovesAsync(_cast))
         {
             untouched = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Untouched");
             reopened = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Reopened");
@@ -460,7 +460,7 @@ public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
     {
         await _rules.MakeAsync(("File and close", RuleCast.Added), RuleCast.Set(WorkStatus.InProgress), RuleCast.MoveTo(_finished), RuleCast.Set(WorkStatus.Done));
         long task;
-        await using (await FailingMoves.StartAsync(_cast))
+        await using (await FailingWrites.OfMovesAsync(_cast))
         {
             task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch");
             await _rules.RunUntilFailedAsync(1);
@@ -479,7 +479,7 @@ public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
         long task;
         await using (HasanaDbContext db = _cast.Workspace.OpenDatabase())
         {
-            await using (await FailingMoves.StartAsync(_cast))
+            await using (await FailingWrites.OfMovesAsync(_cast))
             {
                 await _rules.MakeAsync(("File it", RuleCast.Added), RuleCast.MoveTo(_finished));
                 task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch");

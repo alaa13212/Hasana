@@ -34,7 +34,7 @@ public sealed class RuleForm : RuleHolderFormBase, ICompositeForm
 
     /// <summary>Whether every project the Rule adds tasks to is another than its own.</summary>
     [Complete(Refusal.IncompleteRule)]
-    public bool IsAddingToOtherProjects => Actions.All(action => action.Kind != RuleActionKind.AddToProject || action.ProjectId != ProjectId);
+    public bool IsAddingToOtherProjects => Actions.All(action => action.Kind != RuleActionKind.AddToProject || action.ProjectId is null || action.ProjectId != Holder.ProjectId);
 
     /// <summary>Whether what the Rule belongs to can have its trigger and its actions, those still to choose left out.</summary>
     [Complete(Refusal.RuleStepNotAllowed)]
@@ -47,24 +47,13 @@ public sealed class RuleForm : RuleHolderFormBase, ICompositeForm
 
     IEnumerable<object> ICompositeForm.Parts => [Trigger, .. Actions, .. Actions.SelectMany(action => action.NewTasks)];
 
-    /// <summary>The answers of a new Rule of the project with <paramref name="projectId" />, its trigger and its first action still to choose.</summary>
-    public static RuleForm ForNew(long projectId) => new() { ProjectId = projectId, Actions = [new RuleActionForm()] };
+    /// <summary>The answers of a new Rule of <paramref name="holder" />, its trigger and its first action still to choose.</summary>
+    public static RuleForm ForNew(RuleHolder holder) => new() { Holder = holder, Actions = [new RuleActionForm()] };
 
-    /// <summary>The answers of a new Rule of the Intake of the team with <paramref name="teamId" />, its trigger and its first action still to choose.</summary>
-    public static RuleForm ForNewInIntake(long teamId) => new() { TeamId = teamId, Actions = [new RuleActionForm()] };
-
-    /// <summary>The content of <paramref name="rule" /> of the Intake of the team with <paramref name="teamId" />, to be changed.</summary>
-    public static RuleForm FromIntake(RuleView rule, long teamId)
+    /// <summary>The content of <paramref name="rule" /> of <paramref name="holder" />, to be changed.</summary>
+    public static RuleForm From(RuleView rule, RuleHolder holder) => new()
     {
-        RuleForm form = From(rule, 0);
-        form.TeamId = teamId;
-        return form;
-    }
-
-    /// <summary>The content of <paramref name="rule" />, to be changed.</summary>
-    public static RuleForm From(RuleView rule, long projectId) => new()
-    {
-        ProjectId = projectId,
+        Holder = holder,
         RuleId = rule.Id,
         Name = rule.Name,
         Trigger = RuleTriggerForm.From(rule.Trigger),

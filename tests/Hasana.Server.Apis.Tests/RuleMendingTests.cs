@@ -97,7 +97,7 @@ public sealed class RuleMendingTests(PostgresContainer postgres) : RuleFixingTes
         long own = await Cast.Mona.CreateProjectAsync("Own", Cast.ArtId);
         long campaign = await Cast.Mona.QuickAddAsync(own, "Campaign");
         RuleForm about = About(campaign);
-        about.ProjectId = own;
+        about.Holder = RuleHolder.OfProject(own);
         await Rules.MakeAsync(Cast.Mona, about);
         await RemoveSectionAsync(await Rules.AddSectionAsync("Doing"));
 
@@ -114,28 +114,28 @@ public sealed class RuleMendingTests(PostgresContainer postgres) : RuleFixingTes
         long rule = await Rules.MakeAsync(("Assign", RuleCast.Added), RuleCast.AssignTo(Cast.Dina));
         await TeamsAsAdmin.RemoveMemberAsync(Cast.ArtId, Cast.Dina.Id, Ct);
         RuleView broken = await ReadAsync(rule);
-        await Rules.MakeAsync(Cast.Mona, RuleForm.From(broken, Cast.ProjectId));
+        await Rules.MakeAsync(Cast.Mona, RuleForm.From(broken, RuleHolder.OfProject(Cast.ProjectId)));
         Assert.Equal((RuleHealth.SkipsActions, broken.Version), ((await ReadAsync(rule)).Health, (await ReadAsync(rule)).Version));
 
         await SeatAsync(Cast.Dina, Cast.StudioId);
         Assert.Equal((1, 0), await ToldAsync(Cast.Sami));
         Assert.Equal(RuleFaultReason.LeftTeam, Assert.Single((await ReadAsync(rule)).Faults).Reason);
 
-        RuleForm renamed = RuleForm.From(await ReadAsync(rule), Cast.ProjectId);
+        RuleForm renamed = RuleForm.From(await ReadAsync(rule), RuleHolder.OfProject(Cast.ProjectId));
         renamed.Name = "Hand over";
         renamed.Actions.Add(RuleCast.Set(WorkStatus.InProgress));
         await Rules.MakeAsync(Cast.Mona, renamed);
         Assert.Equal(RuleFaultReason.LeftTeam, Assert.Single((await ReadAsync(rule)).Faults).Reason);
 
-        renamed = RuleForm.From(await ReadAsync(rule), Cast.ProjectId);
+        renamed = RuleForm.From(await ReadAsync(rule), RuleHolder.OfProject(Cast.ProjectId));
         renamed.Actions.RemoveAt(1);
         await Rules.MakeAsync(Cast.Mona, renamed);
-        RuleForm chosen = RuleForm.From(await ReadAsync(rule), Cast.ProjectId);
+        RuleForm chosen = RuleForm.From(await ReadAsync(rule), RuleHolder.OfProject(Cast.ProjectId));
         chosen.Actions[0].IsPersonChosen = true;
         await Rules.MakeAsync(Cast.Mona, chosen);
         RuleView mended = await ReadAsync(rule);
         Assert.Empty(mended.Faults);
-        await Rules.MakeAsync(Cast.Mona, RuleForm.From(mended, Cast.ProjectId));
+        await Rules.MakeAsync(Cast.Mona, RuleForm.From(mended, RuleHolder.OfProject(Cast.ProjectId)));
         Assert.Equal(mended.Version, (await ReadAsync(rule)).Version);
         await AddAsync("Sketch");
         Assert.Equal([null], await Rules.SkippedAsync(rule));
@@ -287,7 +287,7 @@ public sealed class RuleMendingTests(PostgresContainer postgres) : RuleFixingTes
             return;
         }
 
-        RuleForm form = RuleForm.From(await ReadAsync(asking.Rule), Cast.ProjectId);
+        RuleForm form = RuleForm.From(await ReadAsync(asking.Rule), RuleHolder.OfProject(Cast.ProjectId));
         form.Conditions = null;
         await Rules.MakeAsync(Cast.Mona, form);
     }

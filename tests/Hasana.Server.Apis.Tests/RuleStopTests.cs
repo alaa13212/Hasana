@@ -1,5 +1,6 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
@@ -64,7 +65,7 @@ public sealed class RuleStopTests(PostgresContainer postgres) : RuleFinishedTest
     /// <summary>Adds a task whose Rules break off at their first move, does <paramref name="meanwhile" />, and lets moves work again.</summary>
     private async Task<long> BreakOffAsync(Func<Task> meanwhile)
     {
-        await using FailingMoves failing = await FailingMoves.StartAsync(Cast);
+        await using FailingWrites failing = await FailingWrites.OfMovesAsync(Cast);
         long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
         await Rules.RunUntilFailedAsync(1);
         await meanwhile();
@@ -87,7 +88,7 @@ public sealed class RuleStopTests(PostgresContainer postgres) : RuleFinishedTest
                     await db.Projects.Where(project => project.Id == Cast.ProjectId).ExecuteUpdateAsync(setters => setters.SetProperty(project => project.CompletedAt, Cast.Workspace.Server.Clock.GetUtcNow()), Ct);
                 break;
             default:
-                RuleForm form = RuleForm.From((await rules.GetRulesAsync(Cast.ProjectId, Ct)).Rules.Single(rule => rule.Id == ruleId), Cast.ProjectId);
+                RuleForm form = RuleForm.From((await rules.GetRulesAsync(Cast.ProjectId, Ct)).Rules.Single(rule => rule.Id == ruleId), RuleHolder.OfProject(Cast.ProjectId));
                 if (act == Act.ChangeTrigger)
                     form.Trigger = RuleCast.Completed;
                 else

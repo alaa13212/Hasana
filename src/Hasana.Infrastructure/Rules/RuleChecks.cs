@@ -17,7 +17,7 @@ internal sealed class RuleChecks(HasanaDbContext db, IJobQueue jobs, IRuleGoneNa
     private List<NamedThings> _things = [];
     private List<long> _ruleIds = [];
     private List<long> _projectIds = [];
-    private bool _hasFieldNews;
+    private List<NamedField> _fields = [];
 
     public async Task NoteAsync(CancellationToken cancellationToken)
     {
@@ -25,7 +25,8 @@ internal sealed class RuleChecks(HasanaDbContext db, IJobQueue jobs, IRuleGoneNa
         await goneNames.KeepSectionsAsync(sections, cancellationToken);
         Note(RuleThing.Section, sections.Select(section => section.Id));
         Note(RuleThing.Field, Entries<CustomField>(entry => IsChanged(entry, nameof(CustomField.IsOffList))).Select(entry => entry.Entity.Id));
-        _hasFieldNews |= Entries<CustomField>(entry => IsChanged(entry, nameof(CustomField.IsOffList)) || IsChanged(entry, nameof(CustomField.Name))).Count > 0;
+        _fields.AddRange(Entries<CustomField>(entry => entry.State == EntityState.Added || IsChanged(entry, nameof(CustomField.IsOffList)) || IsChanged(entry, nameof(CustomField.Name)))
+            .SelectMany(entry => new[] { entry.Property(field => field.Name).OriginalValue, entry.Entity.Name }.Select(name => new NamedField(name.ToLowerInvariant(), entry.Entity.Kind))));
         Note(RuleThing.Tag, Entries<ProjectTag>(entry => entry.State is EntityState.Added or EntityState.Deleted).Select(entry => entry.Entity.TagId));
         Note(RuleThing.Person, Entries<TeamMembership>(entry => entry.State is EntityState.Added or EntityState.Deleted || IsChanged(entry, nameof(TeamMembership.Role))).Select(entry => entry.Entity.PersonId)
             .Concat(Entries<Person>(entry => IsChanged(entry, nameof(Person.DeactivatedAt))).Select(entry => entry.Entity.Id)));
@@ -35,16 +36,16 @@ internal sealed class RuleChecks(HasanaDbContext db, IJobQueue jobs, IRuleGoneNa
 
     public async Task QueueNotedAsync(CancellationToken cancellationToken)
     {
-        if (_things.Count == 0 && _ruleIds.Count == 0 && _projectIds.Count == 0 && !_hasFieldNews)
+        if (_things.Count == 0 && _ruleIds.Count == 0 && _projectIds.Count == 0 && _fields.Count == 0)
             return;
 
-        (List<NamedThings> things, List<long> ruleIds, List<long> projectIds, bool hasFieldNews) = (_things, _ruleIds, _projectIds, _hasFieldNews);
+        (List<NamedThings> things, List<long> ruleIds, List<long> projectIds, List<NamedField> fields) = (_things, _ruleIds, _projectIds, _fields);
         Forget();
         foreach (NamedThings named in things)
             ruleIds.AddRange(await IdsNamingAsync(named, cancellationToken));
 
-        if (hasFieldNews)
-            ruleIds.AddRange(await db.Rules.Standing().Where(rule => rule.TeamId != null && rule.ConditionsText != null).Select(rule => rule.Id).ToListAsync(cancellationToken));
+        foreach (IGrouping<CustomFieldKind, NamedField> ofKind in fields.GroupBy(field => field.Kind))
+            ruleIds.AddRange(await db.Rules.AskingByName(ofKind.Key, ofKind.Select(field => field.Name)).Select(rule => rule.Id).ToListAsync(cancellationToken));
 
         if (projectIds.Count > 0)
             ruleIds.AddRange(await db.Rules.Standing().Where(rule => rule.ProjectId != null && projectIds.Contains(rule.ProjectId.Value)).Select(rule => rule.Id).ToListAsync(cancellationToken));
@@ -52,10 +53,21 @@ internal sealed class RuleChecks(HasanaDbContext db, IJobQueue jobs, IRuleGoneNa
         await QueueAsync(ruleIds, cancellationToken);
     }
 
-    public void Forget() => (_things, _ruleIds, _projectIds, _hasFieldNews) = ([], [], [], false);
+    public void Forget() => (_things, _ruleIds, _projectIds, _fields) = ([], [], [], []);
 
     public async Task QueueUsersAsync(NamedThings things, CancellationToken cancellationToken) =>
         await QueueAsync(await IdsNamingAsync(things, cancellationToken), cancellationToken);
+
+    public async Task QueueUsersOfProjectAsync(long projectId, CancellationToken cancellationToken)
+    {
+        IQueryable<CustomField> fields = db.CustomFields.Where(field => field.ProjectId == projectId);
+        IQueryable<ProjectTag> listings = db.ProjectTags.Where(listing => listing.ProjectId == projectId);
+        List<long> ruleIds = await db.Rules.Standing().Where(rule => rule.TeamId != null && rule.Namings.Any(naming =>
+            naming.Thing == RuleThing.Field && fields.Any(field => field.Id == naming.ThingId) || naming.Thing == RuleThing.Tag && listings.Any(listing => listing.TagId == naming.ThingId))).Select(rule => rule.Id).ToListAsync(cancellationToken);
+        ruleIds.AddRange(await db.Rules.AskingByName(fields).Select(rule => rule.Id).ToListAsync(cancellationToken));
+        ruleIds.AddRange(await IdsNamingAsync(new NamedThings(RuleThing.Project, [projectId]), cancellationToken));
+        await QueueAsync(ruleIds, cancellationToken);
+    }
 
     public async Task QueueOfProjectAsync(long projectId, CancellationToken cancellationToken) =>
         await QueueAsync(await db.Rules.Standing().Where(rule => rule.ProjectId == projectId).Select(rule => rule.Id).ToListAsync(cancellationToken), cancellationToken);

@@ -63,6 +63,56 @@ internal partial class IntakeRules : Migration
             type: "bigint",
             nullable: true);
 
+        migrationBuilder.CreateTable(
+            name: "rule_field_namings",
+            columns: table => new
+            {
+                rule_id = table.Column<long>(type: "bigint", nullable: false),
+                name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                kind = table.Column<int>(type: "integer", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_rule_field_namings", x => new { x.rule_id, x.name, x.kind });
+                table.ForeignKey(
+                    name: "fk_rule_field_namings_rules_rule_id",
+                    column: x => x.rule_id,
+                    principalTable: "rules",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "rule_intake_causes",
+            columns: table => new
+            {
+                task_id = table.Column<long>(type: "bigint", nullable: false),
+                team_id = table.Column<long>(type: "bigint", nullable: false),
+                rule_id = table.Column<long>(type: "bigint", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_rule_intake_causes", x => new { x.task_id, x.team_id, x.rule_id });
+                table.ForeignKey(
+                    name: "fk_rule_intake_causes_rules_rule_id",
+                    column: x => x.rule_id,
+                    principalTable: "rules",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_rule_intake_causes_tasks_task_id",
+                    column: x => x.task_id,
+                    principalTable: "tasks",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_rule_intake_causes_teams_team_id",
+                    column: x => x.team_id,
+                    principalTable: "teams",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
         migrationBuilder.CreateIndex(
             name: "ix_rules_team_id_position",
             table: "rules",
@@ -72,6 +122,21 @@ internal partial class IntakeRules : Migration
             name: "ck_rules_one_holder",
             table: "rules",
             sql: "num_nonnulls(project_id, team_id) = 1");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_rule_field_namings_name",
+            table: "rule_field_namings",
+            column: "name");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_rule_intake_causes_rule_id",
+            table: "rule_intake_causes",
+            column: "rule_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_rule_intake_causes_team_id",
+            table: "rule_intake_causes",
+            column: "team_id");
 
         migrationBuilder.AddForeignKey(
             name: "fk_rules_teams_team_id",
@@ -88,6 +153,12 @@ internal partial class IntakeRules : Migration
         migrationBuilder.DropForeignKey(
             name: "fk_rules_teams_team_id",
             table: "rules");
+
+        migrationBuilder.DropTable(
+            name: "rule_field_namings");
+
+        migrationBuilder.DropTable(
+            name: "rule_intake_causes");
 
         migrationBuilder.DropIndex(
             name: "ix_rules_team_id_position",

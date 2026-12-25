@@ -3,7 +3,6 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Projects;
-using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
@@ -45,7 +44,7 @@ internal sealed class ProjectDeletions(HasanaDbContext db, IWorkChanges changes,
             long[] restoredIds = await BringBackAsync(id, listedIds, cancellationToken);
             await TakeBackOwnershipAsync(id, listedIds, cancellationToken);
             await changes.UpdateInBulkAsync(new BulkUpdate<TaskHome>(homes.Where(home => home.DidOwnTaskWhenProjectDeleted), setters => setters.SetProperty(home => home.DidOwnTaskWhenProjectDeleted, false), []), cancellationToken);
-            await rules.QueueUsersAsync(new NamedThings(RuleThing.Project, [id]), cancellationToken);
+            await rules.QueueUsersOfProjectAsync(id, cancellationToken);
             await rules.QueueOfProjectAsync(id, cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
             await wizardAsks.TellRestoredAsync(restoredIds, cancellationToken);

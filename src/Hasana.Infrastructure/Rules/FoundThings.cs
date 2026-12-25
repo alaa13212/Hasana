@@ -24,6 +24,7 @@ internal sealed record FoundThings
 
     public required HashSet<long> TeamIds { get; init; }
 
+    /// <summary>The Custom fields of projects that are not deleted, by their ids.</summary>
     public required Dictionary<long, CustomField> Fields { get; init; }
 
     /// <summary>The names, lower-cased, and kinds of the Custom fields on the list of any project, of those the Rules of Intakes know by name.</summary>
@@ -31,7 +32,7 @@ internal sealed record FoundThings
 
     public required HashSet<long> OptionIds { get; init; }
 
-    /// <summary>The Tags the Rules' projects list, and for the Rules of Intakes those any project does.</summary>
+    /// <summary>The Tags the Rules' projects list, and for the Rules of Intakes those any project does, deleted projects left out.</summary>
     public required HashSet<(long ProjectId, long TagId)> Tags { get; init; }
 
     /// <summary>The id of the project that owns each task, by the task's id.</summary>

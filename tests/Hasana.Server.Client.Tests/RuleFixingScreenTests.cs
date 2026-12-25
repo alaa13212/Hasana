@@ -210,7 +210,7 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     private void Answer(bool canChange, params RuleView[] rules)
     {
         RuleChoices choices = new([], [], [], [], []);
-        Server.Answer<IRuleService, ProjectRules>(service => service.GetRulesAsync(0, default), new ProjectRules(DefaultServerAnswers.LAUNCH, "Launch", canChange, IsPaused: false, choices, rules));
+        Server.Answer<IRuleService, ProjectRules>(service => service.GetRulesAsync(0, default), new ProjectRules(RuleHolder.OfProject(DefaultServerAnswers.LAUNCH), "Launch", canChange, IsPaused: false, choices, rules));
         Server.Answer<IRuleService, RuleChoices>(service => service.GetRuleChoicesAsync(0, null, default), choices);
     }
 

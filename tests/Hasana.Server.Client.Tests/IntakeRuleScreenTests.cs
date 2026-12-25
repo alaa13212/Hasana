@@ -44,7 +44,7 @@ public sealed class IntakeRuleScreenTests : LocalisedContextBase
     ])
     { Conditions = new FilterGroup { Conditions = [HiddenField()] } };
 
-    private static readonly ProjectRules RULES = new(0, "Art", CanChange: true, IsPaused: false, CHOICES, [ASKS]) { TeamId = ART };
+    private static readonly ProjectRules RULES = new(RuleHolder.OfIntake(ART), "Art", CanChange: true, IsPaused: false, CHOICES, [ASKS]);
 
     private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
 
@@ -109,7 +109,7 @@ public sealed class IntakeRuleScreenTests : LocalisedContextBase
         rule.Find("#rule-builder").Submit();
 
         RuleForm sent = Saved();
-        Assert.Equal((ART, question), (sent.TeamId, Assert.Single(sent.Actions).Comment));
+        Assert.Equal((ART, question), (sent.Holder.TeamId, Assert.Single(sent.Actions).Comment));
         Assert.Equal(FilterField.RequestedDate, Assert.Single(sent.Conditions!.Conditions).Field);
     }
 

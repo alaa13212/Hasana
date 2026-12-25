@@ -449,7 +449,7 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
     private void Answer(bool canChange, params RuleEffect[] effects)
     {
         RuleView[] rules = effects.Length == 0 ? [] : [new RuleView(1, "Act", IsOn: true, new RuleTrigger(RuleTriggerKind.AddedToProject, RuleTriggerChoice.Any, null, null), effects)];
-        Server.Answer<IRuleService, ProjectRules>(service => service.GetRulesAsync(0, default), new ProjectRules(DefaultServerAnswers.LAUNCH, "Launch", canChange, IsPaused: false, CHOICES, rules));
+        Server.Answer<IRuleService, ProjectRules>(service => service.GetRulesAsync(0, default), new ProjectRules(RuleHolder.OfProject(DefaultServerAnswers.LAUNCH), "Launch", canChange, IsPaused: false, CHOICES, rules));
         Server.Answer<IRuleService, RuleChoices>(service => service.GetRuleChoicesAsync(0, null, default), CHOICES);
     }
 

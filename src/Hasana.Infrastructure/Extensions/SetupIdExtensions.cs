@@ -15,7 +15,7 @@ internal static class SetupIdExtensions
     /// <summary>Has <paramref name="rule" /> name everything as <paramref name="ids" /> say, and whoever fills each Template role in its place; a role that cannot be filled there stays named.</summary>
     public static void Follow(this RuleForm rule, SetupIds ids)
     {
-        rule.ProjectId = ids.ToId;
+        rule.Holder = RuleHolder.OfProject(ids.ToId);
         RuleTriggerForm trigger = rule.Trigger;
         (trigger.SectionId, trigger.FieldId, trigger.OptionId) = (ids.SectionOf(trigger.SectionId), ids.FieldOf(trigger.FieldId), ids.OptionOf(trigger.OptionId));
         trigger.Fill(ids);

@@ -183,6 +183,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRuleAccess, RuleAccess>();
         services.AddScoped<ITeamPolicyLog, TeamPolicyLog>();
         services.AddScoped<IRuleTriggers, RuleTriggers>();
+        services.AddScoped<IRuleIntakeCauses, RuleIntakeCauses>();
         services.AddScoped<IRuleQueue, RuleQueue>();
         services.AddScoped<IRuleEffects, RuleEffects>();
         services.AddScoped<IRuleDateSetter, RuleDateSetter>();

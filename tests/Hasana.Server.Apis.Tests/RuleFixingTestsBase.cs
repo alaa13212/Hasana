@@ -3,6 +3,7 @@ using Hasana.Application.Rules;
 using Hasana.Application.Sections;
 using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 
@@ -11,7 +12,7 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>What the tests of Rules that need fixing share, on the cast's project and a server that runs every background worker.</summary>
 public abstract class RuleFixingTestsBase(PostgresContainer postgres) : RuleActionTestsBase(postgres)
 {
-    private protected RuleForm FormOf((string Name, RuleTriggerForm Trigger) rule, params RuleActionForm[] actions) => new() { ProjectId = Cast.ProjectId, Name = rule.Name, Trigger = rule.Trigger, Actions = [.. actions] };
+    private protected RuleForm FormOf((string Name, RuleTriggerForm Trigger) rule, params RuleActionForm[] actions) => new() { Holder = RuleHolder.OfProject(Cast.ProjectId), Name = rule.Name, Trigger = rule.Trigger, Actions = [.. actions] };
 
     /// <summary>A Rule that is about the subtasks of the task with <paramref name="taskId" />.</summary>
     private protected RuleForm About(long taskId)

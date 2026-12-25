@@ -61,15 +61,15 @@ internal sealed class RuleConditions(
 
     public async Task HideAsync(IReadOnlyCollection<FilterGroup> conditions, CancellationToken cancellationToken)
     {
-        List<FilterCondition> named = conditions.SelectMany(group => group.AllConditions()).Where(condition => condition is { Field: FilterField.CustomField, IsUnavailable: false }).ToList();
+        List<FilterCondition> named = conditions.SelectMany(group => group.AllConditions()).Where(condition => condition is { Field: FilterField.CustomField, CustomName: not null }).ToList();
         if (named.Count == 0)
             return;
 
         string[] names = named.Select(condition => condition.CustomName!.ToLowerInvariant()).Distinct().ToArray();
-        IQueryable<Project> readable = db.Projects.Where((await visibility.GetScopeAsync(cancellationToken)).Projects);
-        var known = (await db.CustomFields.Where(field => !field.IsOffList && names.Contains(field.Name.ToLower()) && readable.Any(project => project.Id == field.ProjectId))
+        IQueryable<Project> readable = db.Projects.IgnoreQueryFilters().Where((await visibility.GetScopeAsync(cancellationToken)).Projects);
+        var known = (await db.CustomFields.Where(field => names.Contains(field.Name.ToLower()) && readable.Any(project => project.Id == field.ProjectId))
             .Select(field => new { Name = field.Name.ToLower(), field.Kind }).Distinct().ToListAsync(cancellationToken)).ToHashSet();
-        foreach (FilterCondition condition in named.Where(condition => !known.Contains(new { Name = condition.CustomName!.ToLowerInvariant(), Kind = condition.CustomKind!.Value })))
+        foreach (FilterCondition condition in named.Where(condition => !known.Contains(new { Name = condition.CustomName!.ToLowerInvariant(), Kind = condition.CustomKind ?? default })))
             condition.Hide();
     }
 
@@ -152,8 +152,8 @@ internal sealed class RuleConditions(
     private IQueryable<TaskItem> OpenTasksOf(ConditionsWanted wanted)
     {
         ((long? projectId, long? teamId), _, bool canRunOnSubtasks) = wanted;
-        if (teamId is not null)
-            return db.Tasks.Where(TaskItem.IS_IN_INTAKE).Where(task => task.AssigneeTeamId == teamId && (canRunOnSubtasks || task.ParentId == null));
+        if (teamId is { } intakeTeamId)
+            return db.Tasks.WaitingIn(intakeTeamId, canRunOnSubtasks);
 
         IQueryable<RuleListing> listings = db.RuleListings().Where(listing => listing.ProjectId == projectId && listing.CanRunOnSubtasks == canRunOnSubtasks);
         return db.Tasks.Where(task => task.ClosedAt == null && listings.Any(listing => listing.TaskId == task.Id));
