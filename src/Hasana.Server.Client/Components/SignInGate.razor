@@ -4,7 +4,7 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_shownState is null || IsVisitorGone(_shownState))
+@if (_shownState is null || IsAway(_shownState))
 {
     <p class="p-4">@Localizer["Loading"]</p>
 }
@@ -45,13 +45,17 @@ else
         _state = await SignInService.GetStateAsync(CancellationToken.None);
         string route = RouteOf(_state);
         if (route != Route)
-            Navigation.NavigateTo(route);
+            Navigation.NavigateTo(route, replace: true);
     }
 
+    /// <remarks>Leaves alone who signs out: the sign-in page has a layout of its own, and this one is still drawn as they go there.</remarks>
     protected override void OnParametersSet()
     {
         if (_shownState is null && _state is not null && RouteOf(_state) == Route)
             _shownState = _state;
+
+        if (_shownState is { Person: not null } shown && IsAway(shown) && !IsOn(SignInPage.ROUTE))
+            Navigation.NavigateTo(RouteOf(shown), replace: true);
     }
 
     /// <summary>
@@ -65,12 +69,11 @@ else
         if (state.Person is null)
             return Visitor is null ? SignInPage.ROUTE : Route;
 
-        return state.ShouldAddAuthenticatorCode && !IsOnAuthenticatorCodePage ? AuthenticatorCodePage.ROUTE : Home.ROUTE;
+        return state.ShouldAddAuthenticatorCode && !IsOn(AuthenticatorCodePage.ROUTE) ? AuthenticatorCodePage.ROUTE : Home.ROUTE;
     }
 
-    /// <summary>Whether someone without a session left the page meant for them, for the sign-in page.</summary>
-    private bool IsVisitorGone(SignInState state) => state.Person is null && RouteOf(state) != Route;
+    /// <summary>Whether someone left the page meant for them: without a session for the sign-in page, or before adding the authenticator code they must.</summary>
+    private bool IsAway(SignInState state) => RouteOf(state) != Route;
 
-    private bool IsOnAuthenticatorCodePage =>
-        Navigation.PagePath() == AuthenticatorCodePage.ROUTE.TrimStart('/');
+    private bool IsOn(string route) => Navigation.PagePath() == route.TrimStart('/');
 }

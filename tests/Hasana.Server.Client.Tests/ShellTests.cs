@@ -2,6 +2,8 @@ using System.Globalization;
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
+using Hasana.Application.AuthenticatorCodes;
+using Hasana.Application.Branding;
 using Hasana.Application.Inbox;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Localisation;
@@ -315,42 +317,87 @@ public sealed class ShellTests : LocalisedContextBase
         Assert.Equal(isOpen, shell.FindAll("#admin-menu a.menu-active").Count == 1);
     }
 
-    [Fact]
-    public void A_person_who_must_add_an_authenticator_code_is_sent_to_add_it_before_anything_else()
+    [Theory]
+    [InlineData("en", "Language", "Sign out")]
+    [InlineData("ar", "اللغة", "تسجيل الخروج")]
+    public void A_person_who_must_add_an_authenticator_code_gets_only_the_logo_the_language_and_Sign_out_around_it(string code, string language, string signOut)
     {
-        UseLanguage("en");
-        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
-            new SignInState(true, DefaultServerAnswers.ADMIN, false, ShouldAddAuthenticatorCode: true));
+        UseLanguage(code);
 
-        Render<MainLayout>();
+        IRenderedComponent<MainLayout> shell = RenderHeld();
 
         Assert.Equal(AuthenticatorCodePage.ROUTE, Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History).Uri);
+        Assert.NotNull(shell.Find(".entry-card #start-setup"));
+        Assert.NotNull(shell.Find(".entry > .brand-block"));
+        Assert.Contains(language, shell.Find("label:has(select)").TextContent, StringComparison.Ordinal);
+        Assert.Equal([signOut], shell.FindAll("button:not(#start-setup)").Select(button => button.TextContent.Trim()));
+        Assert.Empty(shell.FindAll("nav, a, dialog, .drawer-side, #search-box"));
+        AssertFitsAPhone(shell);
     }
 
     [Fact]
-    public void A_person_sent_to_add_an_authenticator_code_sees_the_shell_there_without_reloading()
+    public void Nothing_held_back_from_a_person_who_must_add_an_authenticator_code_is_asked_for()
     {
-        UseLanguage("en");
-        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
-            new SignInState(true, DefaultServerAnswers.ADMIN, false, ShouldAddAuthenticatorCode: true));
+        RenderHeld();
 
-        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        int allowed = Server.CallsTo<ISignInService>(service => service.GetStateAsync(default)).Count
+            + Server.CallsTo<IAuthenticatorCodeService>(service => service.GetStatusAsync(default)).Count
+            + Server.CallsTo<IOrganisationBrandingService>(service => service.GetAsync(default)).Count;
+        Assert.Equal(allowed, Server.Routes.Count);
+    }
 
-        Assert.NotNull(shell.Find("nav.navbar"));
+    [Fact]
+    public void Going_back_from_the_authenticator_code_page_does_not_open_the_page_the_person_was_held_from()
+    {
+        RenderHeld();
+
+        Assert.True(Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History).Options.ReplaceHistoryEntry);
+    }
+
+    [Fact]
+    public void An_older_page_opened_again_before_the_authenticator_code_is_added_is_not_drawn()
+    {
+        IRenderedComponent<MainLayout> shell = RenderHeld();
+        BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
+        List<string> drawnAt = [];
+        shell.Render(parameters => parameters.Add(layout => layout.Body, _ => drawnAt.Add(new Uri(navigation.Uri).AbsolutePath)));
+
+        navigation.NavigateTo("/projects");
+
+        Assert.All(drawnAt, path => Assert.Equal(AuthenticatorCodePage.ROUTE, path));
+        NavigationHistory sent = navigation.History.First();
+        Assert.Equal((AuthenticatorCodePage.ROUTE, true), (sent.Uri, sent.Options.ReplaceHistoryEntry));
     }
 
     [Fact]
     public void On_the_authenticator_code_page_a_person_who_must_add_one_stays()
     {
-        UseLanguage("en");
-        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
-            new SignInState(true, DefaultServerAnswers.ADMIN, false, ShouldAddAuthenticatorCode: true));
         Services.GetRequiredService<NavigationManager>().NavigateTo(AuthenticatorCodePage.ROUTE);
 
-        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        IRenderedComponent<MainLayout> shell = RenderHeld();
 
         Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History);
-        Assert.NotNull(shell.Find("nav.navbar"));
+        Assert.NotNull(shell.Find("#start-setup"));
+    }
+
+    [Fact]
+    public void A_person_who_must_add_an_authenticator_code_can_sign_out()
+    {
+        RenderHeld().Find("#sign-out").Click();
+
+        Assert.Single(Server.CallsTo<ISignInService>(service => service.SignOutAsync(default)));
+        Assert.EndsWith("/sign-in", Services.GetRequiredService<NavigationManager>().Uri);
+    }
+
+    [Fact]
+    public void A_person_who_must_add_an_authenticator_code_saves_the_language_they_pick()
+    {
+        IRenderedComponent<MainLayout> shell = RenderHeld();
+
+        shell.Find("select").Change(Language.LISTED.ToList().IndexOf(Language.ARABIC).ToString(CultureInfo.InvariantCulture));
+
+        Assert.Equal([Language.ARABIC], Server.Sent<IPersonLanguageService, Language?>(service => service.SaveAsync(default, default)));
+        Assert.True(Services.GetRequiredService<BunitNavigationManager>().History.First().Options.ForceLoad);
     }
 
     [Fact]
@@ -409,5 +456,19 @@ public sealed class ShellTests : LocalisedContextBase
         NavigationHistory reload = navigation.History.First();
         Assert.Equal(("http://localhost/projects/1", true), (navigation.ToAbsoluteUri(reload.Uri).AbsoluteUri, reload.Options.ForceLoad));
         Assert.DoesNotContain(navigation.History, entry => entry.Uri.Contains(SignInPage.ROUTE.TrimStart('/'), StringComparison.Ordinal));
+    }
+
+    /// <summary>Renders the shell around the authenticator code page for a person who must add a code before they go on.</summary>
+    private IRenderedComponent<MainLayout> RenderHeld()
+    {
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
+            new SignInState(true, DefaultServerAnswers.ADMIN, false, ShouldAddAuthenticatorCode: true));
+        Server.Answer<IAuthenticatorCodeService, AuthenticatorCodeStatus>(service => service.GetStatusAsync(default), new AuthenticatorCodeStatus(true, false, true, true));
+
+        return Render<MainLayout>(parameters => parameters.Add(layout => layout.Body, body =>
+        {
+            body.OpenComponent<AuthenticatorCodePage>(0);
+            body.CloseComponent();
+        }));
     }
 }
