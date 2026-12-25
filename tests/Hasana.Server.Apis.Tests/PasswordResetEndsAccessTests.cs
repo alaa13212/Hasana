@@ -1,14 +1,18 @@
 using System.Net;
+using Hasana.Application.AuthenticatorCodes;
 using Hasana.Application.Invites;
 using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Domain.AuthenticatorCodes;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
 using Hasana.Domain.SignIn;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -148,6 +152,50 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
     }
 
     [Fact]
+    public async Task A_session_from_before_the_reset_adds_no_authenticator_code_however_it_signed_in()
+    {
+        await SignInProviderTests.ConnectAsync(Server, _workspace.Admin.Browser);
+        CookieContainer[] old = [await SignInAsync(), await SignInWithLinkAsync(), await SignInThroughProviderAsync()];
+        await _workspace.ResetPasswordAsync(_huda, new CookieContainer());
+
+        foreach (CookieContainer browser in old)
+            await TestWorkspace.AssertRefusedAsync(Refusal.SessionEndedByPasswordReset, () => AddAuthenticatorCodeAsync(browser));
+
+        await SignInAsync();
+    }
+
+    [Fact]
+    public async Task An_authenticator_code_that_waits_for_a_reset_is_not_added()
+    {
+        CookieContainer old = await SignInWithLinkAsync();
+        RivalChange reset = new($"SELECT 1 FROM people WHERE id = {_huda.Id} FOR UPDATE",
+            db => db.People.Where(person => person.Id == _huda.Id).ExecuteUpdateAsync(setters => setters.SetProperty(person => person.SessionVersion, 1), Ct));
+        Refusal? outcome = null;
+
+        await reset.GoFirstAsync(Server, async () => outcome = await TestWorkspace.OutcomeAsync(() => AddAuthenticatorCodeAsync(old)));
+
+        Assert.Equal(Refusal.SessionEndedByPasswordReset, outcome);
+        await SignInAsync();
+    }
+
+    [Fact]
+    public async Task Signing_in_with_an_old_hash_during_a_reset_does_not_bring_the_old_password_back()
+    {
+        PasswordHasher<Person> outdated = new(Options.Create(new PasswordHasherOptions { CompatibilityMode = PasswordHasherCompatibilityMode.IdentityV2 }));
+        await using HasanaDbContext read = _workspace.OpenDatabase();
+        string old = outdated.HashPassword(new Person(), SetupTests.PASSWORD);
+        await SetHashAsync(read, old);
+        RivalChange reset = new($"SELECT 1 FROM people WHERE id = {_huda.Id} FOR UPDATE", db => SetHashAsync(db, "the hash of the reset"));
+
+        await reset.GoFirstAsync(Server, SignInAsync);
+
+        Assert.Equal("the hash of the reset", await ReadHashAsync(read));
+        await SetHashAsync(read, old);
+        await SignInAsync();
+        Assert.NotEqual(old, await ReadHashAsync(read));
+    }
+
+    [Fact]
     public async Task Accepting_an_invite_ends_nothing()
     {
         await SignInProviderTests.ConnectAsync(Server, _workspace.Admin.Browser);
@@ -160,6 +208,20 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
 
         Server.Clock.Advance(RECHECK);
         Assert.All(await AreLiveAsync(sara, invited), Assert.True);
+    }
+
+    private Task SetHashAsync(HasanaDbContext db, string hash) =>
+        db.People.Where(person => person.Id == _huda.Id).ExecuteUpdateAsync(setters => setters.SetProperty(person => person.PasswordHash, hash), Ct);
+
+    private Task<string?> ReadHashAsync(HasanaDbContext db) => db.People.Where(person => person.Id == _huda.Id).Select(person => person.PasswordHash).SingleAsync(Ct);
+
+    /// <summary>The session of <paramref name="browser" /> adds an authenticator code whose app shows the right code, with the current password.</summary>
+    private async Task AddAuthenticatorCodeAsync(CookieContainer browser)
+    {
+        IAuthenticatorCodeService codes = Server.Api<IAuthenticatorCodeService>(browser);
+        string secret = (await codes.StartSetupAsync(Ct)).Secret;
+        string code = new AuthenticatorSecret(secret).CodeAt(AuthenticatorSecret.StepAt(Server.Clock.GetUtcNow()));
+        await codes.AddAsync(new AddAuthenticatorCodeForm { Secret = secret, Password = SetupTests.PASSWORD, Code = code }, Ct);
     }
 
     private IPushDeviceService PushOn(CookieContainer browser) => Server.Api<IPushDeviceService>(browser);

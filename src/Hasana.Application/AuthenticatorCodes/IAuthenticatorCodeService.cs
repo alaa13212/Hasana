@@ -25,7 +25,7 @@ public interface IAuthenticatorCodeService
 
     /// <summary>
     ///     Saves the secret as the session's person's authenticator code and uses the code up; refuses with <see cref="Refusal.WrongAuthenticatorCode" />,
-    ///     <see cref="Refusal.AuthenticatorCodeAlreadySet" />, <see cref="Refusal.NoPasswordAccount" /> or, in a session started
+    ///     <see cref="Refusal.AuthenticatorCodeAlreadySet" />, <see cref="Refusal.NoPasswordAccount" />, <see cref="Refusal.SessionEndedByPasswordReset" /> or, in a session started
     ///     with a password, <see cref="Refusal.WrongPassword" /> or <see cref="Refusal.TooManyPasswordAttempts" />.
     /// </summary>
     [Authorize(Policy = SessionPolicy.NAME)]
