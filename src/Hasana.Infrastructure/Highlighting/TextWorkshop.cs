@@ -1,3 +1,4 @@
+using Hasana.Infrastructure.Extensions;
 using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Highlighting;
@@ -14,7 +15,13 @@ internal sealed class TextWorkshop(ILogger<TextWorkshop> logger) : ITextWorkshop
     {
         TimeBudget time = new(work.Limit);
         using IHeldTextPlace? held = await TryTakeAsync(work.Asker, work.Limit, cancellationToken);
-        return held is null ? null : await held.TryRunAsync(time.Left, work.Do, cancellationToken);
+        if (held is null)
+            return null;
+
+        if (work.Prepare is { } prepare)
+            await time.PauseForAsync(() => held.PrepareAsync(prepare, cancellationToken));
+
+        return await held.TryRunAsync(time.Left, work.Do, cancellationToken);
     }
 
     public async Task<IHeldTextPlace?> TryTakeAsync(TextAsker asker, TimeSpan limit, CancellationToken cancellationToken)

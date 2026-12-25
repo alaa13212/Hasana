@@ -53,7 +53,6 @@ internal sealed class HeldTextPlace(TextPlace place, Action release, ILogger log
         {
             IsBackground = true,
             Name = THREAD_NAME,
-            Priority = ThreadPriority.BelowNormal,
         };
         thread.Start();
         return answer.Task;
