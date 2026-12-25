@@ -103,6 +103,18 @@ public sealed class TeamCalendarScreenTests : TaskCalendarContextBase
     }
 
     [Fact]
+    public async Task Its_own_tab_keeps_what_it_shows()
+    {
+        UseLanguage("en");
+        IRenderedComponent<TeamCalendarPage> page = Show("?span=week");
+        await page.Find("#filter-menu").ClickAsync();
+        await page.Find("#task-filter-Incomplete").ChangeAsync(true);
+
+        Assert.Contains("show=Incomplete", Navigation.Uri);
+        Assert.Equal(Navigation.Uri, page.Find("#team-calendar").GetAttribute("href"));
+    }
+
+    [Fact]
     public Task An_organisation_calendar_that_cannot_be_read_is_a_failed_load() => AssertFailsWithoutCalendarAsync(() => Show());
 
     [Fact]
