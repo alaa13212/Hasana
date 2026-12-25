@@ -4,7 +4,7 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_shownState is null || IsVisitorGone(_shownState))
+@if (_shownState is null || IsAway(_shownState))
 {
     <p class="p-4">@Localizer["Loading"]</p>
 }
@@ -52,6 +52,10 @@ else
     {
         if (_shownState is null && _state is not null && RouteOf(_state) == Route)
             _shownState = _state;
+
+        // Signing out goes to the sign-in page, which has a layout of its own, while this one is still drawn.
+        if (_shownState is { Person: not null } shown && IsAway(shown) && !IsOn(SignInPage.ROUTE))
+            Navigation.NavigateTo(RouteOf(shown), replace: true);
     }
 
     /// <summary>
@@ -65,12 +69,11 @@ else
         if (state.Person is null)
             return Visitor is null ? SignInPage.ROUTE : Route;
 
-        return state.ShouldAddAuthenticatorCode && !IsOnAuthenticatorCodePage ? AuthenticatorCodePage.ROUTE : Home.ROUTE;
+        return state.ShouldAddAuthenticatorCode && !IsOn(AuthenticatorCodePage.ROUTE) ? AuthenticatorCodePage.ROUTE : Home.ROUTE;
     }
 
-    /// <summary>Whether someone without a session left the page meant for them, for the sign-in page.</summary>
-    private bool IsVisitorGone(SignInState state) => state.Person is null && RouteOf(state) != Route;
+    /// <summary>Whether someone left the page meant for them: without a session for the sign-in page, or before adding the authenticator code they must.</summary>
+    private bool IsAway(SignInState state) => RouteOf(state) != Route;
 
-    private bool IsOnAuthenticatorCodePage =>
-        Navigation.PagePath() == AuthenticatorCodePage.ROUTE.TrimStart('/');
+    private bool IsOn(string route) => Navigation.PagePath() == route.TrimStart('/');
 }

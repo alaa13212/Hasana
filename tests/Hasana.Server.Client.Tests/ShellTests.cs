@@ -317,18 +317,6 @@ public sealed class ShellTests : LocalisedContextBase
         Assert.Equal(isOpen, shell.FindAll("#admin-menu a.menu-active").Count == 1);
     }
 
-    [Fact]
-    public void A_person_who_must_add_an_authenticator_code_is_sent_to_add_it_before_anything_else()
-    {
-        UseLanguage("en");
-        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default),
-            new SignInState(true, DefaultServerAnswers.ADMIN, false, ShouldAddAuthenticatorCode: true));
-
-        Render<MainLayout>();
-
-        Assert.Equal(AuthenticatorCodePage.ROUTE, Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History).Uri);
-    }
-
     [Theory]
     [InlineData("en", "Language", "Sign out")]
     [InlineData("ar", "اللغة", "تسجيل الخروج")]
@@ -364,6 +352,21 @@ public sealed class ShellTests : LocalisedContextBase
         RenderHeld();
 
         Assert.True(Assert.Single(Services.GetRequiredService<BunitNavigationManager>().History).Options.ReplaceHistoryEntry);
+    }
+
+    [Fact]
+    public void An_older_page_opened_again_before_the_authenticator_code_is_added_is_not_drawn()
+    {
+        IRenderedComponent<MainLayout> shell = RenderHeld();
+        BunitNavigationManager navigation = Services.GetRequiredService<BunitNavigationManager>();
+        List<string> drawnAt = [];
+        shell.Render(parameters => parameters.Add(layout => layout.Body, _ => drawnAt.Add(new Uri(navigation.Uri).AbsolutePath)));
+
+        navigation.NavigateTo("/projects");
+
+        Assert.All(drawnAt, path => Assert.Equal(AuthenticatorCodePage.ROUTE, path));
+        NavigationHistory sent = navigation.History.First();
+        Assert.Equal((AuthenticatorCodePage.ROUTE, true), (sent.Uri, sent.Options.ReplaceHistoryEntry));
     }
 
     [Fact]

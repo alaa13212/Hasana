@@ -375,7 +375,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         await install.OmarLanguage.SaveAsync(Language.ARABIC, Ct);
 
         await using HasanaDbContext db = install.Server.OpenDatabase();
-        Assert.Contains(await db.People.Select(person => person.Language).ToListAsync(Ct), language => language == Language.ARABIC);
+        Assert.Equal(Language.ARABIC, await db.People.Where(person => person.Name == "Omar Haddad").Select(person => person.Language).SingleAsync(Ct));
     }
 
     [Fact]
