@@ -173,7 +173,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
         foreach (CommentView view in views)
         {
             string body = view.IsDeleted ? string.Empty : await richText.NameForAgentAsync(bodies[view.Id], task.CanEdit, cancellationToken);
-            read.Add(new AgentComment(view.Id, view.Author.Name, body, view.CreatedAt, view.IsDeleted, (view.Attachments ?? []).Select(AgentAttachment.From).ToList(), AgentLikes.From(view.Likes)));
+            read.Add(new AgentComment(view.Id, view.Author.IsNamed ? view.Author.Name : AgentComment.FORMER_ASANA_USER, body, view.CreatedAt, view.IsDeleted, (view.Attachments ?? []).Select(AgentAttachment.From).ToList(), AgentLikes.From(view.Likes)));
         }
 
         return read;

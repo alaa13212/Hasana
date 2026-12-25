@@ -59,4 +59,7 @@ public enum ImportReportKind
 
     /// <summary>The load brought in status updates without the comments they may have in Asana, which are not crawled; one entry about the whole load says it.</summary>
     StatusUpdateCommentsLeftOut,
+
+    /// <summary>A task arrived with comments whose author Asana did not name; those comments show a Former Asana user.</summary>
+    CommentAuthorMissing,
 }
