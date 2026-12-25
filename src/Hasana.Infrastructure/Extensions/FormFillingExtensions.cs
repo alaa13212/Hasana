@@ -36,7 +36,7 @@ internal static class FormFillingExtensions
     }
 
     /// <summary>
-    ///     <paramref name="answers" /> to <paramref name="form" />, those to long text questions as blocks of code when reading them takes more than <paramref name="work" />. One too
+    ///     <paramref name="answers" /> to <paramref name="form" />, those to long text questions as blocks of code when reading them takes more than <paramref name="work" />. One blank or too
     ///     long for any question is not read.
     /// </summary>
     public static IReadOnlyCollection<SubmittedAnswer> Untangled(this IReadOnlyCollection<SubmittedAnswer> answers, Form form, ParseWork work)
@@ -47,7 +47,7 @@ internal static class FormFillingExtensions
 
         return work.IsOver ? answers.Select(answer => IsRead(answer) ? answer.WithText(answer.Text!.ToCodeBlock()) : answer).ToList() : answers;
 
-        bool IsRead(SubmittedAnswer answer) => longTextIds.Contains(answer.QuestionId) && answer.Text is { Length: > 0 and <= TaskItem.MAX_DESCRIPTION_LENGTH };
+        bool IsRead(SubmittedAnswer answer) => longTextIds.Contains(answer.QuestionId) && !string.IsNullOrWhiteSpace(answer.Text) && answer.Text.Length <= TaskItem.MAX_DESCRIPTION_LENGTH;
     }
 
     /// <summary>The plain words of <paramref name="answer" />, given to a question of a kind that a name can hold, on one line.</summary>

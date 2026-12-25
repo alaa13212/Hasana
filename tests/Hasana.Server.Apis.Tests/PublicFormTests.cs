@@ -389,6 +389,23 @@ public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTest
     }
 
     [Fact]
+    public async Task A_blank_answer_to_a_required_question_is_missing_beside_one_that_takes_too_much_work_to_read()
+    {
+        long id = await OpenToAnyoneAsync(content =>
+        {
+            FormQuestionForm required = FormCast.Question(FormQuestionKind.LongText, "Tell us more");
+            required.IsRequired = true;
+            content.Questions.AddRange([required, FormCast.Question(FormQuestionKind.LongText, "Anything else?")]);
+        });
+        PublicFormSubmission filled = await FillAsync(await Forms.KeyAsync(id), filling => (filling.Answers[2].Text, filling.Answers[3].Text) = ("More", string.Concat(Enumerable.Repeat("[a](", 10_000))));
+        filled.Answers.Answers.Single(answer => answer.Text == "More").Text = "  ";
+
+        AnswersRefusedException refused = await Assert.ThrowsAsync<AnswersRefusedException>(() => Outside.SendPublicFormAsync(filled, Ct));
+
+        Assert.Equal([("Tell us more", Refusal.MissingAnswer)], refused.Answers.Select(answer => (answer.Question, answer.Reason)));
+    }
+
+    [Fact]
     public async Task A_form_changed_or_closed_after_the_answers_were_read_takes_none_of_them()
     {
         long id = await OpenToAnyoneAsync();
