@@ -509,7 +509,7 @@ public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
         HasanaServer next = cast.Workspace.AddServer(HasanaServer.AllInOne);
         next.Clock.SetUtcNow(cast.Workspace.Server.Clock.GetUtcNow());
         _ = next.Services;
-        await rules.RunAsync(next);
+        await CodeWaits.UntilAsync(async () => await rules.CountWaitingAsync() == 0);
 
         Assert.Equal((WorkStatus.InProgress, null), await rules.OutcomeAsync(task));
     }

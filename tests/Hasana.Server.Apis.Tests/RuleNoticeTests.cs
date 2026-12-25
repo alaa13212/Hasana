@@ -133,6 +133,20 @@ public sealed class RuleNoticeTests(PostgresContainer postgres) : RuleActionTest
     }
 
     [Fact]
+    public async Task No_time_passes_for_a_held_notice_while_the_rules_take_long()
+    {
+        long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
+        await Rules.MakeAsync(("Welcome", new RuleTriggerForm { Kind = RuleTriggerKind.AssignedToPerson }), RuleCast.Say("Hello", RuleRoles.Assignee));
+        await Cast.Mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, PersonId = Cast.Dina.Id, IsNoticeHeld = true }, Ct);
+        DateTimeOffset assignedAt = Cast.Workspace.Server.Clock.GetUtcNow();
+
+        await Cast.Workspace.WhileHeldAsync($"SELECT 1 FROM tasks WHERE id = {task} FOR UPDATE", () => Rules.RunAsync());
+
+        Assert.Equal(assignedAt, Cast.Workspace.Server.Clock.GetUtcNow());
+        Assert.Equal(NoticeKind.MentionedYou, Assert.Single(await Rules.InboxAsync(Cast.Dina, task)).Item.Kind);
+    }
+
+    [Fact]
     public async Task What_the_rules_of_a_project_did_is_one_group_named_by_the_project_and_apart_from_a_persons_own_changes()
     {
         await Rules.MakeAsync(("Sketches", RuleCast.Added), RuleCast.AssignTo(Cast.Dina));
