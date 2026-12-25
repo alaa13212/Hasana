@@ -48,7 +48,7 @@ public sealed class SecureCookieTests(PostgresContainer postgres)
         await using TestWorkspace workspace = await StartAsync(ConfiguredAddress.PUBLIC_URL_KEY, string.Empty);
         await SignInProviderTests.ConnectAsync(workspace.Server, workspace.Admin.Browser);
         CookieContainer browser = new();
-        HttpClient client = workspace.Server.CreateDefaultClient(new CookieContainerHandler(browser));
+        HttpClient client = workspace.Server.CreateDefaultClient(new FailureDetailHandler(), new CookieContainerHandler(browser));
         client.BaseAddress = new Uri("https://localhost/");
         using IServiceScope scope = TestApiClientFactory.CreateScope(client);
         ISignInService signIn = scope.ServiceProvider.GetRequiredService<ISignInService>();

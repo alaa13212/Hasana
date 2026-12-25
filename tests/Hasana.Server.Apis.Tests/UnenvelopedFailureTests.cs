@@ -24,8 +24,11 @@ public sealed class UnenvelopedFailureTests(PostgresContainer postgres)
         await AssertNamesCauseAsync(other.Api<IProjectService>(workspace.Admin.Browser));
     }
 
-    private static void BreakGate(IWebHostBuilder builder) =>
+    private static void BreakGate(IWebHostBuilder builder)
+    {
+        HasanaServer.WebOnly(builder);
         builder.ConfigureTestServices(services => services.AddScoped<IAuthenticatorCodeGate, BrokenGate>());
+    }
 
     private static async Task AssertNamesCauseAsync(IProjectService projects)
     {
