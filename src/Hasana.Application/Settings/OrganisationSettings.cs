@@ -42,6 +42,9 @@ public sealed record OrganisationSettings
     /// <summary>Whether a Report shows figures about named people to those above them; off, each person sees only their own.</summary>
     public bool HasNamedFigures { get; init; } = true;
 
+    /// <summary>Whether a Form can be opened to anyone, with or without an account.</summary>
+    public bool CanOpenFormsToAnyone { get; init; }
+
     /// <summary>The install's upload ceiling in megabytes, set in install configuration.</summary>
     public int UploadCeilingMegabytes { get; init; }
 
@@ -57,6 +60,7 @@ public sealed record OrganisationSettings
         IsPushOn = organisation.IsPushOn,
         ReminderHour = organisation.ReminderHour,
         HasNamedFigures = organisation.HasNamedFigures,
+        CanOpenFormsToAnyone = organisation.CanOpenFormsToAnyone,
         UploadCeilingMegabytes = uploadCeilingMegabytes,
     };
 

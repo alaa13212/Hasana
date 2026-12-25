@@ -1,3 +1,4 @@
+using Hasana.Application.Extensions;
 using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Activity;
@@ -26,13 +27,14 @@ internal sealed class FormTasks(
     IChangeActor actor,
     TimeProvider clock) : IFormTasks
 {
-    public async Task<long> MakeAsync(Form form, FormFilling filling, CancellationToken cancellationToken)
+    public async Task<long> MakeAsync(Form form, FormContent content, CancellationToken cancellationToken)
     {
-        FormOutcome outcome = new(await ReadSendingAsync(form, filling, cancellationToken));
+        FormFilling filling = content.Filling;
+        FormOutcome outcome = new(await ReadSendingAsync(form, content, cancellationToken));
         ActivityChange made = new(ActivityKind.CreatedThroughForm, To: form.Name, TargetId: form.Id);
-        TaskItem task = await newTasks.AddAsync(new NewTask(form.ProjectId, outcome.Name, made) { SectionId = outcome.SectionId }, cancellationToken);
+        TaskItem task = await newTasks.AddAsync(new NewTask(form.ProjectId, outcome.Name, made) { SectionId = outcome.SectionId, IsOutside = content.Contact is not null }, cancellationToken);
         task.RequestedDate = filling.AnswerFor(FormAnswerPlace.RequestedDate)?.Date;
-        task.Describe(TextLimit.OF_FORM_ANSWERS.Store(outcome.ToDescription(cancellationToken), markdownText, cancellationToken));
+        task.Describe(content.Description?.TextFor(outcome, cancellationToken) ?? TextLimit.OF_FORM_ANSWERS.Store(outcome.ToDescription(markdown => markdown.ParseMarkdown(cancellationToken)), markdownText, cancellationToken));
         foreach ((long fieldId, FieldAnswer answer) in outcome.Fields)
         {
             TaskFieldValue value = TaskFieldValue.From(fieldId, answer);
@@ -66,30 +68,38 @@ internal sealed class FormTasks(
             return;
         }
 
-        long senderId = actor.RequirePersonId();
-        task.RequesterId = senderId;
-        db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = senderId });
+        if (actor.PersonId is { } senderId)
+        {
+            task.RequesterId = senderId;
+            db.TaskFollowers.Add(new TaskFollower { TaskId = task.Id, PersonId = senderId });
+        }
+
         await notices.ProduceFormTaskUnassignedAsync(task, form.Project.TeamId, cancellationToken);
     }
 
-    /// <summary><paramref name="form" /> as the caller sends it, with the answers of <paramref name="filling" />.</summary>
-    private async Task<FormSending> ReadSendingAsync(Form form, FormFilling filling, CancellationToken cancellationToken)
+    /// <summary><paramref name="form" /> as the caller sends it, with what <paramref name="content" /> holds.</summary>
+    private async Task<FormSending> ReadSendingAsync(Form form, FormContent content, CancellationToken cancellationToken)
+    {
+        string sender = content.Contact?.Name ?? await ReadSenderNameAsync(cancellationToken);
+        List<long> tagIds = await db.ProjectTags.Where(listing => listing.ProjectId == form.ProjectId).Select(listing => listing.TagId).ToListAsync(cancellationToken);
+        return new FormSending(form, content.Filling, sender, tagIds.ToHashSet()) { Contact = content.Contact };
+    }
+
+    private async Task<string> ReadSenderNameAsync(CancellationToken cancellationToken)
     {
         long senderId = actor.RequirePersonId();
-        string sender = await db.People.Where(person => person.Id == senderId).Select(person => person.Name).SingleAsync(cancellationToken);
-        List<long> tagIds = await db.ProjectTags.Where(listing => listing.ProjectId == form.ProjectId).Select(listing => listing.TagId).ToListAsync(cancellationToken);
-        return new FormSending(form, filling, sender, tagIds.ToHashSet());
+        return await db.People.Where(person => person.Id == senderId).Select(person => person.Name).SingleAsync(cancellationToken);
     }
 
     /// <summary>
     ///     The files the sender uploaded for the Form with <paramref name="formId" /> and gave in <paramref name="answers" />; refuses with <see cref="Refusal.AnswerFileGone" />
-    ///     every answer with a file that is not one of those, or that was sent already.
+    ///     every answer with a file that is not one of those, or that was sent already, and every file of someone without an account.
     /// </summary>
     private async Task<IReadOnlyList<Attachment>> FindUploadsAsync(long formId, IReadOnlyList<QuestionAnswer> answers, CancellationToken cancellationToken)
     {
-        long senderId = actor.RequirePersonId();
+        long? senderId = actor.PersonId;
         List<long> ids = answers.SelectMany(answer => answer.Files).Select(file => file.AttachmentId).OfType<long>().Distinct().ToList();
-        List<Attachment> uploads = await db.Attachments.Where(upload => ids.Contains(upload.Id) && upload.IsDraft && upload.FormId == formId && upload.AddedById == senderId).ToListAsync(cancellationToken);
+        List<Attachment> uploads = await db.Attachments.Where(upload => senderId != null && ids.Contains(upload.Id) && upload.IsDraft && upload.FormId == formId && upload.AddedById == senderId).ToListAsync(cancellationToken);
         HashSet<long> found = uploads.Select(upload => upload.Id).ToHashSet();
         List<AnswerRefusal> refused = answers.Where(answer => answer.Files.Any(file => file.AttachmentId is { } id && !found.Contains(id)))
             .Select(answer => new AnswerRefusal(answer.Question.Id, answer.Question.Label, Refusal.AnswerFileGone)).ToList();
@@ -99,7 +109,7 @@ internal sealed class FormTasks(
     private Attachment LinkOf(AnswerFile file)
     {
         Attachment link = file.ToLinkForm().ToLink();
-        link.AddedById = actor.RequirePersonId();
+        link.AddedById = actor.PersonId;
         link.AddedAt = clock.GetUtcNow();
         return link;
     }

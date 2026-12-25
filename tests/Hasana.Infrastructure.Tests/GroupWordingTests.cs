@@ -42,5 +42,11 @@ public sealed class GroupWordingTests
     public void Rules_go_by_their_project_when_the_reader_may_know_it(string code, string project, string words) =>
         Assert.Equal(words, Write(new GroupWording(NoticeKind.Assigned, ActorKind.Rule, project, null, 2), code));
 
+    [Theory]
+    [InlineData("en", "Outside sent 2 tasks to \u2068Art\u2069's Intake")]
+    [InlineData("ar", "وصلت مهمتان إلى طلبات فريق \u2068Art\u2069 من شخص من الخارج")]
+    public void Requests_from_outside_go_by_the_words_for_outside(string code, string words) =>
+        Assert.Equal(words, Write(new GroupWording(NoticeKind.LandedInIntake, ActorKind.Outside, string.Empty, "Art", 2), code));
+
     private static string Write(GroupWording wording, string code) => new NoticeWriter().WriteGroup(wording, Language.Find(code)!);
 }

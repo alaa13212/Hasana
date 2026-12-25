@@ -53,8 +53,11 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
     public async Task ProduceFileInfectedAsync(Attachment file, CancellationToken cancellationToken)
     {
-        Notice notice = new() { Kind = NoticeKind.FileInfected, ActorId = file.AddedById, TaskId = file.TaskId, ProjectId = file.ProjectId, FileName = file.Name, At = clock.GetUtcNow() };
-        await DeliverAsync([new Delivery(notice, [file.AddedById], ShouldIncludeActor: true)], cancellationToken);
+        if (file.AddedById is not { } adderId)
+            return;
+
+        Notice notice = new() { Kind = NoticeKind.FileInfected, ActorId = adderId, TaskId = file.TaskId, ProjectId = file.ProjectId, FileName = file.Name, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, [adderId], ShouldIncludeActor: true)], cancellationToken);
     }
 
     public Task ProduceNamedOwnerAsync(long projectId, long personId, CancellationToken cancellationToken) =>

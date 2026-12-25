@@ -7,6 +7,10 @@
 {
     @Localizer["ARule"]
 }
+else if (Actor.Kind == ActorKind.Outside)
+{
+    @Localizer["SomeoneOutside"]
+}
 else if (!Actor.IsNamed)
 {
     @Localizer["FormerAsanaUser"]
@@ -21,7 +25,7 @@ else
 }
 
 @code {
-    /// <summary>Who is named: a Rule by its name and page, or as a rule when the reader may not know it, and somebody Asana did not name as a Former Asana user.</summary>
+    /// <summary>Who is named: a Rule by its name and page, or as a rule when the reader may not know it, someone without an account as someone outside, and somebody Asana did not name as a Former Asana user.</summary>
     [Parameter, EditorRequired]
     public ActorSummary Actor { get; set; } = null!;
 }

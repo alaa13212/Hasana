@@ -45,9 +45,8 @@ public sealed class Language
     /// <summary>The listed language a language tag such as ar-SA names, or null.</summary>
     public static Language? FromTag(string? tag) => Find(tag?.Split(TAG_SEPARATOR)[0].ToLowerInvariant());
 
-    /// <summary>The member's pick, else the browser's language, else the workspace default.</summary>
-    public static Language Resolve(string? picked, CultureInfo browser) =>
-        Find(picked) ?? FromTag(browser.Name) ?? WORKSPACE_DEFAULT;
+    /// <summary>The member's pick, else the browser's language; null when neither is a listed one.</summary>
+    public static Language? Resolve(string? picked, CultureInfo browser) => Find(picked) ?? FromTag(browser.Name);
 
     /// <summary>
     /// The culture this language formats with: the Gregorian calendar, short dates with the day first and the month's name, and Western digits with a hyphen before a negative number, a point for

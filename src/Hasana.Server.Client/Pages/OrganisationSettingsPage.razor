@@ -38,6 +38,12 @@
                              @bind-Value="_form.IsAuthenticatorCodeRequired"/>
                 <ToggleField Id="push-on" Label="@Localizer.Name(OrganisationSetting.PushMessages)" @bind-Value="_form.IsPushOn"/>
                 <p class="field-hint">@Localizer["PushMessagesHint"]</p>
+                <ToggleField Id="public-forms" Label="@Localizer.Name(OrganisationSetting.PublicForms)" @bind-Value="_form.CanOpenFormsToAnyone"/>
+                <p class="field-hint">@Localizer["PublicFormsHint"]</p>
+                @if (_form.CanOpenFormsToAnyone && _formsBecomingPublic > 0)
+                {
+                    <p id="public-forms-count" class="alert alert-soft alert-warning" role="status">@Localizer["FormsBecomePublic".PluralKey(_formsBecomingPublic), _formsBecomingPublic]</p>
+                }
                 <OptionField TValue="int" Id="reminder-hour" Label="@Localizer.Name(OrganisationSetting.ReminderHour)" Items="HOURS" ItemText="hour => hour.HourOfDay()"
                              @bind-Value="_form.ReminderHour"/>
                 <p class="field-hint">@Localizer["ReminderHourHint"]</p>
@@ -74,6 +80,7 @@
     private int _uploadCeilingMegabytes;
     private IReadOnlyList<SettingChange> _changes = [];
     private bool _isSaved;
+    private int _formsBecomingPublic;
 
     /// <summary>The person signed in, as the shell passes them down.</summary>
     [CascadingParameter]
@@ -87,6 +94,7 @@
         OrganisationSettings settings = await SettingsService.GetAsync(CancellationToken.None);
         _changes = await SettingsService.GetChangesAsync(CancellationToken.None);
         _uploadCeilingMegabytes = settings.UploadCeilingMegabytes;
+        await CountFormsBecomingPublicAsync(settings.CanOpenFormsToAnyone);
         _form = settings.ToForm();
     }
 
@@ -99,8 +107,13 @@
     private async Task ShowSavedAsync()
     {
         await LoadChangesAsync();
+        await CountFormsBecomingPublicAsync(_form!.CanOpenFormsToAnyone);
         _isSaved = true;
     }
+
+    /// <summary>Counts the Forms that turning Public forms on makes public, none while <paramref name="isOn" />.</summary>
+    private async Task CountFormsBecomingPublicAsync(bool isOn) =>
+        _formsBecomingPublic = isOn ? 0 : await SettingsService.CountFormsOpenToAnyoneAsync(CancellationToken.None);
 
     private async Task LoadChangesAsync() => _changes = await SettingsService.GetChangesAsync(CancellationToken.None);
 

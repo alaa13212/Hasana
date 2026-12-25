@@ -67,6 +67,9 @@ public sealed class Organisation
     /// <summary>Whether a Report shows figures about named people to those above them.</summary>
     public bool HasNamedFigures { get; set; } = true;
 
+    /// <summary>Whether a Form can be opened to anyone, with or without an account; while it cannot, one that was asks people to sign in.</summary>
+    public bool CanOpenFormsToAnyone { get; set; }
+
     /// <summary>Where the workspace's team memberships and roles come from.</summary>
     public TeamSource TeamSource { get; set; } = TeamSource.Hasana;
 
@@ -133,6 +136,7 @@ public sealed class Organisation
             (OrganisationSetting.PushMessages, [IsPushOn.ToString()], [settings.IsPushOn.ToString()]),
             (OrganisationSetting.ReminderHour, [ReminderHour.ToInvariantString()], [settings.ReminderHour.ToInvariantString()]),
             (OrganisationSetting.NamedFigures, [HasNamedFigures.ToString()], [settings.HasNamedFigures.ToString()]),
+            (OrganisationSetting.PublicForms, [CanOpenFormsToAnyone.ToString()], [settings.CanOpenFormsToAnyone.ToString()]),
         ];
         MemberCapacity = settings.MemberCapacity;
         BacklogCompletionWindowDays = settings.BacklogCompletionWindowDays;
@@ -143,6 +147,7 @@ public sealed class Organisation
         IsPushOn = settings.IsPushOn;
         ReminderHour = settings.ReminderHour;
         HasNamedFigures = settings.HasNamedFigures;
+        CanOpenFormsToAnyone = settings.CanOpenFormsToAnyone;
         return Changes(values);
     }
 

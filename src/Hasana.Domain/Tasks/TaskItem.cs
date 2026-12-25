@@ -47,6 +47,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     private static readonly Func<TaskItem, DateOnly, bool> HAS_MILESTONE_LATE_NEWS = MILESTONE_LATE_NEWS.Compile();
 
+    /// <summary>The words of the description; null while nobody has read them.</summary>
+    private string? _descriptionWords;
+
     public long Id { get; set; }
 
     /// <summary>The id of the project that owns the task, whose team's rights govern it; a subtask belongs to its parent's project.</summary>
@@ -105,6 +108,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>Whether the task is a Milestone, a point its owning Delivery project reaches, whose <see cref="DueDate" /> is a plain date: no original, push, reason or pause.</summary>
     public bool IsMilestone { get; private set; }
+
+    /// <summary>Whether it is an Outside request, sent through a Public form by someone without an account.</summary>
+    public bool IsOutside { get; init; }
 
     /// <summary>The milestone date whose passing was last told of; null for none.</summary>
     public DateOnly? MilestoneLateToldFor { get; set; }
@@ -588,12 +594,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return copy;
     }
 
-    public void Describe(StoredText description) => Description = description.Value;
+    public void Describe(StoredText description) => (Description, _descriptionWords) = (description.Value, description.Words);
 
     /// <summary>Folds the name and description into <see cref="SearchText" /> and the name into <see cref="NameSearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown)
     {
-        SearchText = SearchFolding.Index(Name, markdown.TextOf(Description));
+        SearchText = SearchFolding.Index(Name, _descriptionWords ?? markdown.TextOf(Description));
         NameSearchText = SearchFolding.Index(Name);
     }
 

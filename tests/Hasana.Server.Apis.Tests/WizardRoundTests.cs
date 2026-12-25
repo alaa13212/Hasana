@@ -124,7 +124,7 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
         long file = await Rounds(_sara).FinishAsync(round, Ct);
 
         AttachmentView added = (await AttachmentsAsync(_mona)).Single(attachment => attachment.Id == file);
-        Assert.Equal(($"checkout.{_sara.Id}.json", _sara.Id, ScanState.Ready), (added.Name, added.AddedBy.Id, added.Scan));
+        Assert.Equal(($"checkout.{_sara.Id}.json", _sara.Id, ScanState.Ready), (added.Name, added.AddedBy!.Id, added.Scan));
         JsonNode written = JsonNode.Parse(await ReadAsync(file))!;
         Assert.Equal(("decision-wizard", 3, 1, 2), ((string)written["meta"]!["tool"]!, (int)written["meta"]!["total"]!, (int)written["meta"]!["answered"]!, (int)written["meta"]!["open"]!));
         Assert.Equal(["open", "picked", "batch"], written["answers"]!.AsArray().Select(answer => (string)answer!["status"]!));

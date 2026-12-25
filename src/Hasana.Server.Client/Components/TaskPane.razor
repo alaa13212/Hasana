@@ -169,6 +169,10 @@
                 {
                     <ActionButton Id="start-task" Class="btn-ghost btn-sm" Text="@Localizer["MarkInProgress"]" OnClick="() => RequestStatusAsync(WorkStatus.InProgress)"/>
                 }
+                @if (titled.IsOutside)
+                {
+                    <span id="task-outside" class="badge badge-soft">@Localizer["OutsideRequest"]</span>
+                }
                 @if (titled.IsMilestone)
                 {
                     <MilestoneBadge Id="task-milestone" IsReached="titled.Status.IsReached()" IsLate="titled.IsLate"/>

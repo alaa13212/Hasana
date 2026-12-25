@@ -19,11 +19,14 @@ public interface IFormService
     /// <summary>A Form as whoever may change it edits it.</summary>
     Task<FormBuilderView> GetFormAsync(long formId, CancellationToken cancellationToken);
 
-    /// <summary>Replaces the texts, questions and target of a Form; answers the ids of its questions and their options, in the order they are asked.</summary>
+    /// <summary>Replaces the texts, questions and target of a Form, and how it asks for a name and email; answers the ids of its questions and their options, in the order they are asked.</summary>
     Task<IReadOnlyList<SavedFormQuestion>> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken);
 
-    /// <summary>Opens or closes a Form.</summary>
-    Task SetOpenAsync(FormOpenForm form, CancellationToken cancellationToken);
+    /// <summary>
+    ///     Opens or closes a Form. To anyone, it refuses with <see cref="Refusal.PublicFormsOff" /> while the organisation does not allow that, and with
+    ///     <see cref="Refusal.PublicFormTargetNotAllowed" /> when it sends to another team.
+    /// </summary>
+    Task SetAudienceAsync(FormAudienceForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Offers a Form as one of the request types of the team that owns its project, or takes it off them. Refuses with <see cref="Refusal.FormNotOfferable" />
@@ -37,8 +40,11 @@ public interface IFormService
     /// <summary>Whether any team has an Offered form that takes answers.</summary>
     Task<bool> HasOfferedFormsAsync(CancellationToken cancellationToken);
 
-    /// <summary>An open Form as anyone signed in fills it in; refuses with <see cref="Refusal.FormClosed" /> while it takes no answers.</summary>
-    Task<OpenFormView> GetOpenFormAsync(long formId, CancellationToken cancellationToken);
+    /// <summary>Gives a Form a new link and has the one before lead nowhere; answers the key of the new one.</summary>
+    Task<Guid> ReplaceLinkAsync(long formId, CancellationToken cancellationToken);
+
+    /// <summary>The open Form whose link has <paramref name="key" />, as anyone signed in fills it in; refuses with <see cref="Refusal.FormClosed" /> while it takes no answers.</summary>
+    Task<OpenFormView> GetOpenFormAsync(Guid key, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Makes a task of the answers and sends it where the Form says. Refuses with <see cref="Refusal.FormChanged" /> answers to an

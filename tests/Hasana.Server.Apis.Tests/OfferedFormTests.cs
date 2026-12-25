@@ -123,12 +123,12 @@ public sealed class OfferedFormTests(PostgresContainer postgres) : FormTestsBase
         foreach (long id in new[] { trailer, clip })
         {
             await OfferAsync(lead, id);
-            await forms.SetOpenAsync(new FormOpenForm { FormId = id, IsOpen = true }, Ct);
+            await forms.SetAudienceAsync(new FormAudienceForm { FormId = id, Audience = FormAudience.Organisation }, Ct);
         }
 
         Assert.Equal(
             [new OfferedForm(banner, "Banner request", Cast.ArtId, "Art"), new OfferedForm(clip, "Clip", film, "Film"), new OfferedForm(trailer, "Trailer", film, "Film")],
-            await Forms.Of(Cast.Omar).GetOfferedFormsAsync(new OfferedFormsQuery(), Ct));
+            (await Forms.Of(Cast.Omar).GetOfferedFormsAsync(new OfferedFormsQuery(), Ct)).Select(form => form with { LinkKey = Guid.Empty }));
         Assert.Equal([clip, trailer], await OfferedToAsync(Cast.Omar, film));
         Assert.Empty(await OfferedToAsync(Cast.Omar, Cast.StudioId));
     }
@@ -141,7 +141,8 @@ public sealed class OfferedFormTests(PostgresContainer postgres) : FormTestsBase
         long id = await OfferNewAsync(hidden);
 
         Assert.True(await Forms.Of(guest).HasOfferedFormsAsync(Ct));
-        Assert.Equal([new OfferedForm(id, "Banner request", Cast.ArtId, "Art")], await Forms.Of(guest).GetOfferedFormsAsync(new OfferedFormsQuery(), Ct));
+        OfferedForm offered = Assert.Single(await Forms.Of(guest).GetOfferedFormsAsync(new OfferedFormsQuery(), Ct));
+        Assert.Equal((id, "Banner request"), (offered.Id, (await Forms.Of(guest).GetOpenFormAsync(offered.LinkKey, Ct)).Name));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => Forms.Of(guest).GetFormsAsync(hidden, Ct));
 
         long task = await Forms.SendAsync((guest, id, "A banner"));
@@ -234,7 +235,7 @@ public sealed class OfferedFormTests(PostgresContainer postgres) : FormTestsBase
 
     private Task TakeOffAsync(TestWorkspace.Member member, long formId) => Forms.Of(member).SetOfferedAsync(new FormOfferForm { FormId = formId }, Ct);
 
-    private Task SetOpenAsync(long formId, bool isOpen) => Forms.Of(Cast.Dina).SetOpenAsync(new FormOpenForm { FormId = formId, IsOpen = isOpen }, Ct);
+    private Task SetOpenAsync(long formId, bool isOpen) => Forms.SetAudienceAsync(formId, isOpen ? FormAudience.Organisation : FormAudience.Nobody);
 
     /// <summary>The ids of the Offered forms <paramref name="member" /> finds, of the team with <paramref name="teamId" /> when it is given.</summary>
     private async Task<IReadOnlyList<long>> OfferedToAsync(TestWorkspace.Member member, long? teamId = null) =>

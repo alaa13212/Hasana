@@ -28,11 +28,17 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
     private const long ART = 1;
     private const long FILM = 6;
 
+    private static readonly Guid BANNER_KEY = Guid.NewGuid();
+    private static readonly Guid VIDEO_KEY = Guid.NewGuid();
+
     private static readonly FormBuilderView BANNER_FORM = new(BANNER, new FormProject(DefaultServerAnswers.LAUNCH, "Launch", "Art", IsTakingAnswers: true) { TeamId = ART }, "Banner request",
-        string.Empty, string.Empty, IsOpen: true, [new FormQuestionView(1, FormQuestionKind.ShortText, FormAnswerPlace.Name, "What do you need?", string.Empty, IsRequired: true)], "When?")
+        string.Empty, string.Empty, FormAudience.Organisation, [new FormQuestionView(1, FormQuestionKind.ShortText, FormAnswerPlace.Name, "What do you need?", string.Empty, IsRequired: true)], "When?")
     { CanBeOffered = true };
 
-    private static readonly OfferedForm[] OFFERED = [new(BANNER, "Banner request", ART, "Art"), new(VIDEO, "طلب فيديو", ART, "Art"), new(TRAILER, "Trailer", FILM, "Film")];
+    private static readonly OfferedForm[] OFFERED =
+    [
+        new(BANNER, "Banner request", ART, "Art") { LinkKey = BANNER_KEY }, new(VIDEO, "طلب فيديو", ART, "Art") { LinkKey = VIDEO_KEY }, new(TRAILER, "Trailer", FILM, "Film") { LinkKey = Guid.NewGuid() },
+    ];
 
     private readonly StubChangeFeed _changes = new();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));
@@ -44,7 +50,7 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Services.AddSingleton<IChangeFeed>(_changes);
         Server.Answer<IFormService>(service => service.SetOfferedAsync(default!, default));
-        Server.Answer<IFormService>(service => service.SetOpenAsync(default!, default));
+        Server.Answer<IFormService>(service => service.SetAudienceAsync(default!, default));
     }
 
     [Theory]
@@ -59,7 +65,7 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
         Assert.Equal(heading, page.Find("h1").TextContent.Trim());
         Assert.Equal(find, page.Find("#find-offered-form").GetAttribute("aria-label"));
         Assert.Equal(["Art", "Film"], page.FindAll("h2").Select(team => team.TextContent));
-        Assert.Equal([$"/forms/{BANNER}", $"/forms/{VIDEO}"], page.FindAll($"#offered-by-{ART} a").Select(link => link.GetAttribute("href")));
+        Assert.Equal([$"/forms/{BANNER_KEY}", $"/forms/{VIDEO_KEY}"], page.FindAll($"#offered-by-{ART} a").Select(link => link.GetAttribute("href")));
         AssertFitsAPhone(page);
 
         Assert.Equal([VIDEO], FindBy("فيديو"));
@@ -132,7 +138,7 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
 
         Assert.Equal(words, page.Find("#request-work-button").TextContent.Trim());
         page.Find("#request-work-button").Click();
-        Assert.Equal([("Banner request", $"/forms/{BANNER}"), ("طلب فيديو", $"/forms/{VIDEO}")],
+        Assert.Equal([("Banner request", $"/forms/{BANNER_KEY}"), ("طلب فيديو", $"/forms/{VIDEO_KEY}")],
             page.FindAll("#request-work-menu a").Select(link => (link.TextContent.Trim(), link.GetAttribute("href")!)));
         Assert.Equal(ART, Server.Sent<IFormService, OfferedFormsQuery>(service => service.GetOfferedFormsAsync(default!, default))[^1].TeamId);
         AssertFitsAPhone(page);
@@ -218,12 +224,12 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
         Server.Hold<IFormService, bool>(service => service.HasOfferedFormsAsync(default));
         IRenderedComponent<FormBuilderPage> settings = ShowSettings(BANNER_FORM);
         settings.Find("#form-offer").Click();
-        settings.Find("#form-toggle").Click();
+        settings.Find("#form-audience-Nobody").Change("on");
 
         Assert.False(settings.Find("#form-offer").HasAttribute("disabled"));
-        Assert.False(settings.Find("#form-toggle").HasAttribute("disabled"));
+        Assert.False(settings.Find("#form-audience-Nobody").HasAttribute("disabled"));
 
-        IRenderedComponent<ProjectFormsPage> list = ShowForms(new ProjectForms(BANNER_FORM.Project, true, [new FormSummary(BANNER, "Banner request", true)]));
+        IRenderedComponent<ProjectFormsPage> list = ShowForms(new ProjectForms(BANNER_FORM.Project, true, [new FormSummary(BANNER, "Banner request", FormAudience.Organisation)]));
         list.Find($"#form-actions-{BANNER}-button").Click();
         list.Find($"#form-toggle-{BANNER}").Click();
         list.Find($"#form-actions-{BANNER}-button").Click();
@@ -239,7 +245,7 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
         FormProject finished = BANNER_FORM.Project with { IsTakingAnswers = false };
 
         Assert.Equal(waits, StateOf(ShowSettings(BANNER_FORM with { Project = finished, IsOffered = true })));
-        IRenderedComponent<ProjectFormsPage> list = ShowForms(new ProjectForms(finished, true, [new FormSummary(BANNER, "Banner request", true) { IntakeTeamName = "Art", IsOffered = true }]));
+        IRenderedComponent<ProjectFormsPage> list = ShowForms(new ProjectForms(finished, true, [new FormSummary(BANNER, "Banner request", FormAudience.Organisation) { IntakeTeamName = "Art", IsOffered = true }]));
         Assert.Equal(waits, Flat(list.Find($"#form-offered-{BANNER}").TextContent).Trim());
     }
 
@@ -256,8 +262,8 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
         page.Find("#form-offer").Click();
 
         Assert.Equal((offered, stop), (StateOf(page), page.Find("#form-offer").TextContent.Trim()));
-        Answer(BANNER_FORM with { IsOffered = true, IsOpen = false });
-        page.Find("#form-toggle").Click();
+        Answer(BANNER_FORM with { IsOffered = true, Audience = FormAudience.Nobody });
+        page.Find("#form-audience-Nobody").Change("on");
         Assert.Equal(onceOpen, StateOf(page));
         page.Find("#form-offer").Click();
         Assert.Equal([(BANNER, true), (BANNER, false)],
@@ -291,8 +297,8 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
         UseLanguage(code);
         FormSummary[] forms =
         [
-            new(BANNER, "Banner request", true) { IntakeTeamName = "Art", IsOffered = true }, new(VIDEO, "Video", false) { IntakeTeamName = "Art", IsOffered = true },
-            new(TRAILER, "Trailer", true) { IntakeTeamName = "Art" },
+            new(BANNER, "Banner request", FormAudience.Organisation) { IntakeTeamName = "Art", IsOffered = true }, new(VIDEO, "Video", FormAudience.Nobody) { IntakeTeamName = "Art", IsOffered = true },
+            new(TRAILER, "Trailer", FormAudience.Organisation) { IntakeTeamName = "Art" },
         ];
         IRenderedComponent<ProjectFormsPage> page = ShowForms(new ProjectForms(BANNER_FORM.Project, true, forms));
 

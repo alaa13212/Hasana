@@ -24,4 +24,10 @@
   <data name="No" xml:space="preserve">
     <value>لا</value>
   </data>
+  <data name="SenderName" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="SenderEmail" xml:space="preserve">
+    <value>البريد الإلكتروني</value>
+  </data>
 </root>

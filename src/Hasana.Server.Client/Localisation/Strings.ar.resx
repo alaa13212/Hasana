@@ -7029,12 +7029,6 @@
   <data name="FormsTakeNothing" xml:space="preserve">
     <value>هذا المشروع مكتمل أو مؤرشف، لذا لا تستقبل نماذجه إجابات.</value>
   </data>
-  <data name="FormIsOpen" xml:space="preserve">
-    <value>مفتوح لكل من في المنظمة</value>
-  </data>
-  <data name="FormIsClosed" xml:space="preserve">
-    <value>مغلق</value>
-  </data>
   <data name="VisitForm" xml:space="preserve">
     <value>فتح النموذج</value>
   </data>
@@ -7255,7 +7249,7 @@
     <value>جعل النموذج «{0}» لا يُسند إلى أحد</value>
   </data>
   <data name="ProjectActivityFormOpened" xml:space="preserve">
-    <value>فتح النموذج «{0}»</value>
+    <value>فتح النموذج «{0}» لكل من في المنظمة</value>
   </data>
   <data name="ProjectActivityFormClosed" xml:space="preserve">
     <value>أغلق النموذج «{0}»</value>
@@ -8450,6 +8444,9 @@
   </data>
   <data name="AnswerMostCharacters" xml:space="preserve">
     <value>بحد أقصى {0} من الأحرف</value>
+  </data>
+  <data name="AnswerMostLinks" xml:space="preserve">
+    <value>بحد أقصى {0} من الروابط</value>
   </data>
   <data name="AnswerMostFiles" xml:space="preserve">
     <value>بحد أقصى {0} من الملفات والروابط</value>
@@ -11090,5 +11087,119 @@
   </data>
   <data name="ReviewersWaitingLate" xml:space="preserve">
     <value>{0}، المتأخر منها: {1}</value>
+  </data>
+  <data name="FormAudienceNobody" xml:space="preserve">
+    <value>مغلق</value>
+  </data>
+  <data name="FormAudienceOrganisation" xml:space="preserve">
+    <value>مفتوح لكل من في المنظمة</value>
+  </data>
+  <data name="FormAudienceAnyone" xml:space="preserve">
+    <value>مفتوح لكل من لديه الرابط</value>
+  </data>
+  <data name="FormAudienceNobodyHint" xml:space="preserve">
+    <value>لا يستقبل إجابات.</value>
+  </data>
+  <data name="FormAudienceOrganisationHint" xml:space="preserve">
+    <value>يسجّل الناس الدخول لتعبئته.</value>
+  </data>
+  <data name="FormAudienceAnyoneHint" xml:space="preserve">
+    <value>لا يحتاج من هم خارج المنظمة إلى حساب لتعبئته.</value>
+  </data>
+  <data name="WhoFillsForm" xml:space="preserve">
+    <value>من يستطيع تعبئته</value>
+  </data>
+  <data name="AnyoneReadsForm" xml:space="preserve">
+    <value>يستطيع كل من لديه الرابط قراءة نص هذا النموذج وأسئلته وخياراته.</value>
+  </data>
+  <data name="PublicFormsAreOff" xml:space="preserve">
+    <value>أوقف مسؤول مساحة العمل النماذج المفتوحة للجميع، لذا يلزم تسجيل الدخول لتعبئة هذا النموذج حاليًا.</value>
+  </data>
+  <data name="PublicFormsNotAllowed" xml:space="preserve">
+    <value>لفتح النماذج لكل من لديه الرابط، يجب أن يسمح مسؤول مساحة العمل بذلك في إعدادات المنظمة.</value>
+  </data>
+  <data name="PublicFormTargets" xml:space="preserve">
+    <value>لا يُرسل النموذج المفتوح للجميع إلا إلى طلبات فريقه، أو لا يُسند إلى أحد.</value>
+  </data>
+  <data name="ReplaceLink" xml:space="preserve">
+    <value>استبدال الرابط</value>
+  </data>
+  <data name="ReplaceLinkTitle" xml:space="preserve">
+    <value>هل تريد استبدال الرابط؟</value>
+  </data>
+  <data name="ReplaceLinkMessage" xml:space="preserve">
+    <value>يتوقف الرابط المستخدم حتى الآن فورًا لدى الجميع. شارك الرابط الجديد مع من لا يزال يحتاج إلى النموذج.</value>
+  </data>
+  <data name="FormContact" xml:space="preserve">
+    <value>الاسم والبريد الإلكتروني</value>
+  </data>
+  <data name="FormContactHint" xml:space="preserve">
+    <value>يُسأل عنهما أولًا، ولا يراهما إلا من ليس لديه حساب. ومن سجّل الدخول يرسل النموذج باسمه.</value>
+  </data>
+  <data name="ContactAskRequired" xml:space="preserve">
+    <value>مطلوب</value>
+  </data>
+  <data name="ContactAskOptional" xml:space="preserve">
+    <value>اختياري</value>
+  </data>
+  <data name="ContactAskNotAsked" xml:space="preserve">
+    <value>لا يُسأل عنه</value>
+  </data>
+  <data name="WhoeverSendsFormSignedIn" xml:space="preserve">
+    <value>من يرسله، ولا أحد إن لم يكن لديه حساب</value>
+  </data>
+  <data name="ContactWritten" xml:space="preserve">
+    <value>اسم من ليس لديه حساب وبريده الإلكتروني، في الأعلى</value>
+  </data>
+  <data name="AnswersKeptHere" xml:space="preserve">
+    <value>تبقى إجاباتك محفوظة في هذا المتصفح حتى ترسلها.</value>
+  </data>
+  <data name="SomeoneOutside" xml:space="preserve">
+    <value>شخص من الخارج</value>
+  </data>
+  <data name="OutsideRequest" xml:space="preserve">
+    <value>خارجي</value>
+  </data>
+  <data name="ProjectActivityFormOpenedToAnyone" xml:space="preserve">
+    <value>فتح النموذج «{0}» لكل من لديه الرابط</value>
+  </data>
+  <data name="ProjectActivityFormLinkReplaced" xml:space="preserve">
+    <value>استبدل رابط النموذج «{0}»</value>
+  </data>
+  <data name="OrganisationSettingPublicForms" xml:space="preserve">
+    <value>النماذج المفتوحة للجميع</value>
+  </data>
+  <data name="PublicFormsHint" xml:space="preserve">
+    <value>يستطيع من ينشئون نماذج المشروع فتح أي منها لكل من لديه رابطه، دون حساب. وعند الإيقاف تطلب هذه النماذج تسجيل الدخول.</value>
+  </data>
+  <data name="FormsBecomePublicZero" xml:space="preserve">
+    <value>لا يصبح أي نموذج مفتوحًا لكل من لديه الرابط عند الحفظ.</value>
+  </data>
+  <data name="FormsBecomePublicOne" xml:space="preserve">
+    <value>يصبح نموذج واحد مفتوحًا لكل من لديه رابطه عند الحفظ.</value>
+  </data>
+  <data name="FormsBecomePublicTwo" xml:space="preserve">
+    <value>يصبح نموذجان مفتوحين لكل من لديه رابطهما عند الحفظ.</value>
+  </data>
+  <data name="FormsBecomePublicFew" xml:space="preserve">
+    <value>تصبح {0} نماذج مفتوحة لكل من لديه رابطها عند الحفظ.</value>
+  </data>
+  <data name="FormsBecomePublicMany" xml:space="preserve">
+    <value>يصبح {0} نموذجًا مفتوحًا لكل من لديه رابطه عند الحفظ.</value>
+  </data>
+  <data name="FormsBecomePublicOther" xml:space="preserve">
+    <value>يصبح {0} نموذج مفتوحًا لكل من لديه رابطه عند الحفظ.</value>
+  </data>
+  <data name="RefusalUnknownFormAudience" xml:space="preserve">
+    <value>اختر من يستطيع تعبئة النموذج.</value>
+  </data>
+  <data name="RefusalPublicFormsOff" xml:space="preserve">
+    <value>لا يمكن فتح النماذج للجميع حتى يسمح مسؤول مساحة العمل بذلك في إعدادات المنظمة.</value>
+  </data>
+  <data name="RefusalPublicFormTargetNotAllowed" xml:space="preserve">
+    <value>لا يُرسل النموذج المفتوح للجميع إلا إلى طلبات فريقه، أو لا يُسند إلى أحد.</value>
+  </data>
+  <data name="RefusalFormNeedsSignIn" xml:space="preserve">
+    <value>سجّل الدخول لتعبئة هذا النموذج.</value>
   </data>
 </root>

@@ -19,7 +19,7 @@ else
             <h2 id="@($"offering-team-{team.Key}")" class="section-title"><UserText Text="@name"/></h2>
             <ItemList TItem="OfferedForm" Label="@name" Items="team.ToList()" ItemKey="form => form.Id" ItemClass="@(_ => "row-linked")" EmptyText="@string.Empty">
                 <ItemTemplate Context="form">
-                    <a id="@($"offered-form-{form.Id}")" class="list-col-grow row-link font-medium wrap-anywhere" href="@FormLink.PathOf(form.Id)"><UserText Text="@form.Name"/></a>
+                    <a id="@($"offered-form-{form.Id}")" class="list-col-grow row-link font-medium wrap-anywhere" href="@FormLink.PathOf(form.LinkKey)"><UserText Text="@form.Name"/></a>
                 </ItemTemplate>
             </ItemList>
         </section>

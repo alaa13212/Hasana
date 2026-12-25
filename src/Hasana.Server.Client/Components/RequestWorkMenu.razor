@@ -11,7 +11,7 @@
     <MoreActionsMenu Id="request-work" ButtonText="@Localizer["RequestWork"]" ButtonIcon="IconName.File" @bind-IsOpen="_isOpen">
         @foreach (OfferedForm form in _forms)
         {
-            <a @key="form.Id" id="@($"request-form-{form.Id}")" class="btn btn-ghost btn-sm justify-start" href="@FormLink.PathOf(form.Id)"><UserText Text="@form.Name"/></a>
+            <a @key="form.Id" id="@($"request-form-{form.Id}")" class="btn btn-ghost btn-sm justify-start" href="@FormLink.PathOf(form.LinkKey)"><UserText Text="@form.Name"/></a>
         }
     </MoreActionsMenu>
 }

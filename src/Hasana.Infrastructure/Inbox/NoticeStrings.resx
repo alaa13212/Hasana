@@ -309,6 +309,9 @@
   <data name="GoalPrivateOfOrganisation" xml:space="preserve">
     <value>a private Organisation goal</value>
   </data>
+  <data name="Outside" xml:space="preserve">
+    <value>Outside</value>
+  </data>
   <data name="ARule" xml:space="preserve">
     <value>A rule</value>
   </data>

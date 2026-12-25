@@ -67,6 +67,9 @@ public sealed record TaskDetail(
     bool CanMarkMilestone = false,
     bool CanFollow = false)
 {
+    /// <summary>Whether it is an Outside request, sent through a Public form by someone without an account.</summary>
+    public bool IsOutside { get; init; }
+
     /// <summary>The Likes of the task.</summary>
     public LikesView Likes { get; init; } = LikesView.NONE;
 
@@ -107,6 +110,7 @@ public sealed record TaskDetail(
         {
             Likes = readout.Likes,
             CompletionRefusal = readout.CompletionRefusal,
+            IsOutside = task.IsOutside,
         };
     }
 

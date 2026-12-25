@@ -4,9 +4,13 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_shownState is null)
+@if (_shownState is null || IsVisitorGone(_shownState))
 {
     <p class="p-4">@Localizer["Loading"]</p>
+}
+else if (_shownState.Person is null && Visitor is { } visitor)
+{
+    @visitor
 }
 else
 {
@@ -25,6 +29,10 @@ else
     /// <summary>The content, shown once the sign-in state is known to belong here.</summary>
     [Parameter, EditorRequired]
     public RenderFragment<SignInState> ChildContent { get; set; } = null!;
+
+    /// <summary>What someone without a session sees here in place of being sent to the sign-in page; null to send them.</summary>
+    [Parameter]
+    public RenderFragment? Visitor { get; set; }
 
     /// <summary>The browser's sign-in state, wherever it belongs; null until it is read.</summary>
     private SignInState? _state;
@@ -55,10 +63,13 @@ else
         if (!state.IsSetUp)
             return SetupPage.ROUTE;
         if (state.Person is null)
-            return SignInPage.ROUTE;
+            return Visitor is null ? SignInPage.ROUTE : Route;
 
         return state.ShouldAddAuthenticatorCode && !IsOnAuthenticatorCodePage ? AuthenticatorCodePage.ROUTE : Home.ROUTE;
     }
+
+    /// <summary>Whether someone without a session left the page meant for them, for the sign-in page.</summary>
+    private bool IsVisitorGone(SignInState state) => state.Person is null && RouteOf(state) != Route;
 
     private bool IsOnAuthenticatorCodePage =>
         Navigation.PagePath() == AuthenticatorCodePage.ROUTE.TrimStart('/');

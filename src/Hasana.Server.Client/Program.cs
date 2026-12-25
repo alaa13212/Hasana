@@ -23,6 +23,7 @@ builder.Services.AddApplicationClient();
 builder.Services.AddServerClient();
 
 WebAssemblyHost host = builder.Build();
-await host.Services.GetRequiredService<LanguageSelection>().StartAsync();
-await host.Services.GetRequiredService<IBrandingState>().LoadAsync();
+IBrandingState branding = host.Services.GetRequiredService<IBrandingState>();
+await branding.LoadAsync();
+await host.Services.GetRequiredService<LanguageSelection>().StartAsync(branding.Current.DefaultLanguage);
 await host.RunAsync();

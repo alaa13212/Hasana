@@ -17,7 +17,7 @@ internal sealed class WizardProgressReader(HasanaDbContext db, ITaskReaders read
             .OrderBy(set => set.Id).ToListAsync(cancellationToken);
         Dictionary<WizardAnswerer, WizardAnswerSet> setOf = begun.ToDictionary(AnswererOf);
         Dictionary<WizardAnswerer, WizardAnswersFile> fileOf = (await db.FinishedWizardFiles(roundIds).ToListAsync(cancellationToken))
-            .ToDictionary(file => new WizardAnswerer(file.RoundId!.Value, file.Attachment.AddedById));
+            .ToDictionary(file => new WizardAnswerer(file.RoundId!.Value, file.Attachment.AddedById!.Value));
         List<WizardAnswerSet> asked = (await ReadAskedAsync(taskId, roundIds, cancellationToken)).Select(ask => setOf.GetValueOrDefault(AnswererOf(ask)) ?? ask).ToList();
         HashSet<WizardAnswerer> askedOf = asked.Select(AnswererOf).ToHashSet();
         return asked.Concat(begun.Where(set => !askedOf.Contains(AnswererOf(set)))).ToLookup(set => set.RoundId, ProgressOf);

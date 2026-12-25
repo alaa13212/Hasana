@@ -21,7 +21,7 @@ internal sealed class WizardAnswerKeeper(HasanaDbContext db, ICurrentPerson pers
             db.WizardAnswerSets.Remove(set);
 
         if (file.Answers!.RoundId is { } roundId)
-            await asks.AskAgainAsync(new WizardAnswerer(roundId, file.AddedById), cancellationToken);
+            await asks.AskAgainAsync(new WizardAnswerer(roundId, file.AddedById!.Value), cancellationToken);
     }
 
     public async Task RestoreAsync(Attachment file, CancellationToken cancellationToken)
@@ -38,7 +38,7 @@ internal sealed class WizardAnswerKeeper(HasanaDbContext db, ICurrentPerson pers
         WizardAnswerSet? set = await FindSetAsync(file, cancellationToken);
         if (set is null)
         {
-            set = WizardAnswerSet.Begin(file.TaskId!.Value, new WizardAnswerer(roundId, file.AddedById));
+            set = WizardAnswerSet.Begin(file.TaskId!.Value, new WizardAnswerer(roundId, file.AddedById!.Value));
             db.WizardAnswerSets.Add(set);
         }
 

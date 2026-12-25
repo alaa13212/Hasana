@@ -19,6 +19,7 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string NAMED_RULE_KEY = "NamedRule";
     private const string PROJECT_RULES_KEY = "RulesOfProject";
     private const string GROUP_PREFIX = "Group";
+    private const string OUTSIDE_KEY = "Outside";
     private const string MORE_KEY = "MoreAboutTask";
 
     private static readonly ResourceManager STRINGS = new(typeof(NoticeStrings));
@@ -44,6 +45,7 @@ internal sealed class NoticeWriter : INoticeWriter
         {
             { ActorKind: ActorKind.Rule, Actor.Length: 0 } => TemplateOf(RULE_KEY, culture),
             { ActorKind: ActorKind.Rule } => string.Format(culture, TemplateOf(PROJECT_RULES_KEY, culture), wording.Actor.Isolated()),
+            { ActorKind: ActorKind.Outside } => TemplateOf(OUTSIDE_KEY, culture),
             _ => wording.Actor.Isolated(),
         };
         return string.Format(culture, TemplateOf(GROUP_PREFIX + wording.Kind + wording.Count.PluralForm(), culture), actor, wording.Count, wording.Team.Isolated());
@@ -55,11 +57,12 @@ internal sealed class NoticeWriter : INoticeWriter
         return string.Format(culture, TemplateOf(MORE_KEY + count.PluralForm(), culture), count);
     }
 
-    /// <summary>The isolated name of who produced a notice, a Rule's in the words for one, or those for a Rule that is not named.</summary>
+    /// <summary>The isolated name of who produced a notice, a Rule's in the words for one, or the words for a Rule that is not named or for someone outside.</summary>
     private static string ActorOf(NoticeWording wording, CultureInfo culture) => wording switch
     {
         { ActorKind: ActorKind.Rule, Actor.Length: 0 } => TemplateOf(RULE_KEY, culture),
         { ActorKind: ActorKind.Rule } => string.Format(culture, TemplateOf(NAMED_RULE_KEY, culture), wording.Actor.Isolated()),
+        { ActorKind: ActorKind.Outside } => TemplateOf(OUTSIDE_KEY, culture),
         _ => wording.Actor.Isolated(),
     };
 

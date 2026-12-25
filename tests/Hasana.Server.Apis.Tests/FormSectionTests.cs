@@ -138,7 +138,7 @@ public sealed class FormSectionTests(PostgresContainer postgres) : FormTestsBase
         long web = await AddSectionAsync("Web");
         long id = await Forms.OpenAsync(content => content.Questions.Add(ChannelQuestion(web, null)));
 
-        FormQuestionView question = (await Forms.Of(Cast.Omar).GetOpenFormAsync(id, Ct)).Questions[CHANNEL];
+        FormQuestionView question = (await Forms.ReadAsync(Cast.Omar, id)).Questions[CHANNEL];
 
         Assert.False(question.IsSectionPicker);
         Assert.All(question.Options, option => Assert.Null(option.SectionId));

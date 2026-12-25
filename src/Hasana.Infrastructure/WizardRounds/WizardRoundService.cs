@@ -215,7 +215,7 @@ internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges change
             activity.Record(task, new ActivityChange(ActivityKind.WizardRoundAsked, To: round.Title, TargetId: personId));
         }
 
-        List<long> finishedIds = await db.FinishedWizardFiles([round.AttachmentId]).Select(file => file.Attachment.AddedById).ToListAsync(cancellationToken);
+        List<long> finishedIds = await db.FinishedWizardFiles([round.AttachmentId]).Select(file => file.Attachment.AddedById!.Value).ToListAsync(cancellationToken);
         await notices.ProduceWizardRoundAskedAsync(new WizardRoundNotice(task.Id, round.AttachmentId, askedIds.Except(finishedIds).ToArray()), cancellationToken);
     }
 
@@ -231,14 +231,14 @@ internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges change
             throw new RefusedException(Refusal.PersonDeactivated);
     }
 
-    /// <summary>Records that the caller finished <paramref name="round" /> and tells whoever asked them, or added the round when nobody did.</summary>
+    /// <summary>Records that the caller finished <paramref name="round" /> and tells whoever asked them, or added the round when nobody did; nobody when someone outside added it.</summary>
     private async Task RecordFinishedAsync(TaskItem task, TaskWizardRound round, CancellationToken cancellationToken)
     {
         long me = session.RequirePersonId();
         activity.Record(task, new ActivityChange(ActivityKind.WizardRoundFinished, To: round.Title));
-        long askerId = await db.WizardAsks.Where(ask => ask.RoundId == round.AttachmentId && ask.PersonId == me).Select(ask => (long?)ask.AskedById).SingleOrDefaultAsync(cancellationToken)
+        long? askerId = await db.WizardAsks.Where(ask => ask.RoundId == round.AttachmentId && ask.PersonId == me).Select(ask => (long?)ask.AskedById).SingleOrDefaultAsync(cancellationToken)
                        ?? await db.Attachments.Where(file => file.Id == round.AttachmentId).Select(file => file.AddedById).SingleAsync(cancellationToken);
-        await notices.ProduceWizardRoundFinishedAsync(new WizardRoundNotice(task.Id, round.AttachmentId, [askerId]), cancellationToken);
+        await notices.ProduceWizardRoundFinishedAsync(new WizardRoundNotice(task.Id, round.AttachmentId, askerId is { } toldId ? [toldId] : []), cancellationToken);
     }
 
     /// <summary>What is kept of <paramref name="round" />, which <paramref name="attachment" /> holds, begun when nothing is yet.</summary>

@@ -8,4 +8,7 @@ public interface IBrowserStorage
 
     /// <summary>Stores <paramref name="value" /> under <paramref name="key" />; false when the browser blocks storage.</summary>
     Task<bool> SetAsync(string key, string value);
+
+    /// <summary>Removes what is stored under <paramref name="key" />, if anything.</summary>
+    Task RemoveAsync(string key);
 }

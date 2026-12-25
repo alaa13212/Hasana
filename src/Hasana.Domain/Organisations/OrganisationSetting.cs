@@ -19,4 +19,5 @@ public enum OrganisationSetting
     PushMessages,
     ReminderHour,
     NamedFigures,
+    PublicForms,
 }

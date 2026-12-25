@@ -29,4 +29,7 @@ public sealed record OrganisationSettingValues
 
     /// <summary>Whether a Report shows figures about named people to those above them.</summary>
     public bool HasNamedFigures { get; init; }
+
+    /// <summary>Whether a Form can be opened to anyone, with or without an account.</summary>
+    public bool CanOpenFormsToAnyone { get; init; }
 }

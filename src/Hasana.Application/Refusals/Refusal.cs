@@ -1432,4 +1432,16 @@ public enum Refusal
 
     /// <summary>The Rule counts from a date that the task does not have.</summary>
     RuleDateMissing,
+
+    /// <summary>A Form is open to nobody, to the organisation or to anyone.</summary>
+    UnknownFormAudience,
+
+    /// <summary>The organisation does not let Forms be opened to anyone.</summary>
+    PublicFormsOff,
+
+    /// <summary>A Form open to anyone sends to the Intake of the team that owns its project, or to nobody.</summary>
+    PublicFormTargetNotAllowed,
+
+    /// <summary>Only people signed in may send the Form.</summary>
+    FormNeedsSignIn,
 }

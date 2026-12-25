@@ -41,6 +41,9 @@ public sealed class OrganisationSettingsForm
     /// <summary>Whether a Report shows figures about named people to those above them; off, each person sees only their own.</summary>
     public bool HasNamedFigures { get; set; } = true;
 
+    /// <summary>Whether a Form can be opened to anyone, with or without an account; while it cannot, one that was asks people to sign in.</summary>
+    public bool CanOpenFormsToAnyone { get; set; }
+
     /// <summary>A form holding <paramref name="settings" />, to be changed.</summary>
     public static OrganisationSettingsForm From(OrganisationSettings settings) => new()
     {
@@ -53,6 +56,7 @@ public sealed class OrganisationSettingsForm
         IsPushOn = settings.IsPushOn,
         ReminderHour = settings.ReminderHour,
         HasNamedFigures = settings.HasNamedFigures,
+        CanOpenFormsToAnyone = settings.CanOpenFormsToAnyone,
     };
 
     /// <summary>The values the form holds.</summary>
@@ -67,5 +71,6 @@ public sealed class OrganisationSettingsForm
         IsPushOn = IsPushOn,
         ReminderHour = ReminderHour,
         HasNamedFigures = HasNamedFigures,
+        CanOpenFormsToAnyone = CanOpenFormsToAnyone,
     };
 }

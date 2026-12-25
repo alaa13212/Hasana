@@ -1,4 +1,3 @@
-using Hasana.Application.Calendar;
 using Hasana.Application.Filtering;
 using Hasana.Application.Forms;
 using Hasana.Application.Localisation;
@@ -20,7 +19,6 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
-using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Forms;
@@ -30,15 +28,12 @@ internal sealed class FormService(
     IWorkChanges changes,
     IProjectAccess projects,
     IProjectActivityLog activity,
-    IFormTasks formTasks,
+    IFormSubmissions submissions,
     ICustomFieldService fields,
-    INewTaskMentions mentions,
     IRichText richText,
     IMarkdownText markdownText,
-    IWorkingCalendarService calendar,
     ICurrentSession session,
-    IPageLanguage pageLanguage,
-    TimeProvider clock) : IFormService
+    IPageLanguage pageLanguage) : IFormService
 {
     private const string NAME_QUESTION_KEY = "WhatDoYouNeed";
     private const string DATE_QUESTION_KEY = "WhenDoYouNeedIt";
@@ -49,7 +44,7 @@ internal sealed class FormService(
         bool canChange = await CanChangeAsync(project, cancellationToken);
         IQueryable<Form> shown = db.Forms.Where(form => form.ProjectId == projectId);
         if (!canChange)
-            shown = shown.Where(form => form.IsOpen && project.IsTakingFormAnswers);
+            shown = shown.Where(form => form.Audience != FormAudience.Nobody && project.IsTakingFormAnswers);
 
         return new ProjectForms(FormProject.From(project), canChange, await shown.OrderBy(form => form.Id).Select(FormSummary.FROM_FORM).ToListAsync(cancellationToken));
     }
@@ -77,7 +72,8 @@ internal sealed class FormService(
         Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project.Team).SingleAsync(item => item.Id == formId, cancellationToken);
         FormStartingWords words = new(InPageLanguage(NAME_QUESTION_KEY), InPageLanguage(DATE_QUESTION_KEY));
         return FormBuilderView.From(new FormBuilderReadout(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken), words, await ReadPlacesAsync(form, cancellationToken),
-            await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FromItem<Team>()).ToListAsync(cancellationToken)));
+            await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FromItem<Team>()).ToListAsync(cancellationToken),
+            await db.CanOpenFormsToAnyoneAsync(cancellationToken)));
     }
 
     public async Task<IReadOnlyList<SavedFormQuestion>> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken)
@@ -103,16 +99,40 @@ internal sealed class FormService(
         return written.Select(question => question.ToSaved()).ToList();
     }
 
-    public Task SetOpenAsync(FormOpenForm form, CancellationToken cancellationToken) =>
-        ChangeFormAsync(form.FormId, changed =>
+    public async Task SetAudienceAsync(FormAudienceForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await ChangeFormAsync(form.FormId, async changed =>
         {
-            if (changed.IsOpen == form.IsOpen)
-                return Task.CompletedTask;
+            if (changed.Audience == form.Audience)
+                return;
 
-            changed.IsOpen = form.IsOpen;
-            Record(changed, form.IsOpen ? ProjectActivityKind.FormOpened : ProjectActivityKind.FormClosed);
+            if (form.Audience == FormAudience.Anyone)
+                await RequireOpenableToAnyoneAsync(changed, cancellationToken);
+
+            changed.Audience = form.Audience;
+            Record(changed, form.Audience switch
+            {
+                FormAudience.Nobody => ProjectActivityKind.FormClosed,
+                FormAudience.Organisation => ProjectActivityKind.FormOpened,
+                FormAudience.Anyone => ProjectActivityKind.FormOpenedToAnyone,
+                _ => throw new ArgumentOutOfRangeException(nameof(form), form.Audience, null),
+            });
+        }, cancellationToken);
+    }
+
+    public async Task<Guid> ReplaceLinkAsync(long formId, CancellationToken cancellationToken)
+    {
+        Guid key = Guid.Empty;
+        await ChangeFormAsync(formId, changed =>
+        {
+            changed.ReplaceLink();
+            key = changed.LinkKey;
+            Record(changed, ProjectActivityKind.FormLinkReplaced);
             return Task.CompletedTask;
         }, cancellationToken);
+        return key;
+    }
 
     public Task SetOfferedAsync(FormOfferForm form, CancellationToken cancellationToken) =>
         ChangeFormAsync(form.FormId, changed =>
@@ -140,36 +160,13 @@ internal sealed class FormService(
 
     public Task<bool> HasOfferedFormsAsync(CancellationToken cancellationToken) => db.Forms.AnyAsync(Form.IS_OFFERED_AND_OPEN, cancellationToken);
 
-    public async Task<OpenFormView> GetOpenFormAsync(long formId, CancellationToken cancellationToken)
+    public async Task<OpenFormView> GetOpenFormAsync(Guid key, CancellationToken cancellationToken)
     {
-        Form form = await db.Forms.FindOpenAsync(formId, cancellationToken);
+        Form form = await db.Forms.FindOpenAsync(key, cancellationToken);
         return OpenFormView.From(form, await richText.RenderAsync(form.Introduction, cancellationToken));
     }
 
-    public async Task<SentForm> SendAsync(FormSubmission submission, CancellationToken cancellationToken)
-    {
-        TextLimit.OF_FORM_ANSWERS.RequireNotTooLongTogether(submission.Answers.Select(answer => answer.Text ?? string.Empty));
-        long projectId = await FindProjectIdAsync(submission.FormId, cancellationToken);
-        DateOnly today = (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today;
-        SentForm? sent = null;
-        await changes.ChangeTogetherAsync(async () =>
-        {
-            await changes.ChangeOnProjectAsync(projectId, async () =>
-            {
-                Form form = await db.Forms.FindOpenAsync(submission.FormId, cancellationToken);
-                if (form.Version != submission.Version)
-                    throw new RefusedException(Refusal.FormChanged);
-
-                FormFilling filling = new(OpenFormView.From(form, string.Empty), today);
-                if (filling.Receive(submission.Answers) is { Count: > 0 } refused)
-                    throw new AnswersRefusedException(refused);
-
-                sent = new SentForm(await formTasks.MakeAsync(form, filling, cancellationToken), form.AfterSending);
-            }, cancellationToken);
-            await mentions.SettleAsync([sent!.TaskId], cancellationToken);
-        }, cancellationToken);
-        return sent!;
-    }
+    public Task<SentForm> SendAsync(FormSubmission submission, CancellationToken cancellationToken) => submissions.SendAsCallerAsync(submission, cancellationToken);
 
     /// <summary>The questions a new Form starts with, in the language of the page: what is needed, and when.</summary>
     private List<FormQuestion> StartingQuestions()
@@ -192,10 +189,15 @@ internal sealed class FormService(
         form.Name = content.Name.Trim();
         form.AfterSending = content.AfterSending.Trim();
         form.SectionId = content.SectionId;
+        form.NameAsk = content.NameAsk;
+        form.EmailAsk = content.EmailAsk;
         return form.WriteQuestions(content);
     }
 
-    /// <summary>Has <paramref name="form" /> send to <paramref name="target" /> and records it, with the end of its offer; false when it does already. Refuses with <see cref="Refusal.UnknownTeam" />.</summary>
+    /// <summary>
+    ///     Has <paramref name="form" /> send to <paramref name="target" /> and records it, with the end of its offer; false when it does already. Refuses a team there is not, and any other team than
+    ///     the project's for a Form open to anyone.
+    /// </summary>
     private async Task<bool> SendToAsync(FormTarget target, Form form, CancellationToken cancellationToken)
     {
         FormTarget before = form.Target;
@@ -204,6 +206,9 @@ internal sealed class FormService(
         form.SendTo(target, owning.Id);
         if (form.Target == before)
             return false;
+
+        if (form.Audience == FormAudience.Anyone && !form.Target.CanTakeFromAnyone)
+            throw new RefusedException(Refusal.PublicFormTargetNotAllowed);
 
         string? intake = form.IsAssigningNobody ? null : owning.Name;
         if (form.IntakeTeamId is { } teamId)
@@ -214,6 +219,16 @@ internal sealed class FormService(
             Record(form, ProjectActivityKind.FormTakenOffIntake);
 
         return true;
+    }
+
+    /// <summary>Refuses unless <paramref name="form" /> may be opened to anyone: the organisation allows that, and it sends to no other team than the one that owns its project.</summary>
+    private async Task RequireOpenableToAnyoneAsync(Form form, CancellationToken cancellationToken)
+    {
+        if (!await db.CanOpenFormsToAnyoneAsync(cancellationToken))
+            throw new RefusedException(Refusal.PublicFormsOff);
+
+        if (!form.Target.CanTakeFromAnyone)
+            throw new RefusedException(Refusal.PublicFormTargetNotAllowed);
     }
 
     /// <summary>

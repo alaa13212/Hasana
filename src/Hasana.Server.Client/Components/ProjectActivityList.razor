@@ -62,6 +62,8 @@
             ? Localizer.WithUserText("ProjectActivityFormSendsTo", entry.FromLabelOrName!, team)
             : Localizer.WithUserText("ProjectActivityFormAssignsNobody", entry.FromLabelOrName!),
         ProjectActivityKind.FormOpened => Localizer.WithUserText("ProjectActivityFormOpened", entry.ToLabelOrName!),
+        ProjectActivityKind.FormOpenedToAnyone => Localizer.WithUserText("ProjectActivityFormOpenedToAnyone", entry.ToLabelOrName!),
+        ProjectActivityKind.FormLinkReplaced => Localizer.WithUserText("ProjectActivityFormLinkReplaced", entry.ToLabelOrName!),
         ProjectActivityKind.FormClosed => Localizer.WithUserText("ProjectActivityFormClosed", entry.ToLabelOrName!),
         ProjectActivityKind.FormOffered => Localizer.WithUserText("ProjectActivityFormOffered", entry.ToLabelOrName!),
         ProjectActivityKind.FormTakenOffIntake => Localizer.WithUserText("ProjectActivityFormTakenOffIntake", entry.ToLabelOrName!),

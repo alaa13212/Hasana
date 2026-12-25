@@ -1,13 +1,21 @@
 @using Hasana.Application.Attachments
 @using Hasana.Server.Client.Formatting
 @inject IFormatter Formatter
+@inject IStringLocalizer<Strings> Localizer
 
 <span class="text-muted flex flex-wrap gap-x-2 text-sm">
     @if (Attachment.Url is null)
     {
         <span dir="ltr">@Formatter.FileSize(Attachment.Size)</span>
     }
-    <UserText Text="@Attachment.AddedBy.Name"/>
+    @if (Attachment.AddedBy is { } adder)
+    {
+        <UserText Text="@adder.Name"/>
+    }
+    else
+    {
+        <span>@Localizer["SomeoneOutside"]</span>
+    }
     <RelativeTime At="Attachment.AddedAt"/>
 </span>
 

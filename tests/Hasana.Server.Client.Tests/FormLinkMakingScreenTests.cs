@@ -33,7 +33,7 @@ public sealed class FormLinkMakingScreenTests : LocalisedContextBase
         [new FormTag(URGENT, "Urgent", IsListed: true), new FormTag(RETIRED, "Old", IsListed: false)], CanAddFields: true);
 
     /// <summary>What names the task, a short text, a long one, a single choice, yes or no for Print, none of them linked.</summary>
-    private static readonly FormBuilderView BANNER_FORM = new(BANNER, LAUNCH, "Banner request", string.Empty, string.Empty, IsOpen: false,
+    private static readonly FormBuilderView BANNER_FORM = new(BANNER, LAUNCH, "Banner request", string.Empty, string.Empty, FormAudience.Nobody,
     [
         new FormQuestionView(1, FormQuestionKind.ShortText, FormAnswerPlace.Name, "What do you need?", string.Empty, IsRequired: true),
         new FormQuestionView(2, FormQuestionKind.ShortText, FormAnswerPlace.Unlinked, "Which brand?", string.Empty, IsRequired: false),
@@ -189,7 +189,7 @@ public sealed class FormLinkMakingScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IFormService, ProjectForms>(service => service.GetFormsAsync(0, default),
-            new ProjectForms(LAUNCH, CanChange: true, [new FormSummary(BANNER, "Banner", true, HasMissingField: true), new FormSummary(72, "Video", true)]));
+            new ProjectForms(LAUNCH, CanChange: true, [new FormSummary(BANNER, "Banner", FormAudience.Organisation, HasMissingField: true), new FormSummary(72, "Video", FormAudience.Organisation)]));
 
         IRenderedComponent<ProjectFormsPage> page = Render<ProjectFormsPage>(parameters => parameters.Add(forms => forms.ProjectId, DefaultServerAnswers.LAUNCH));
 

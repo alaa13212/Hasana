@@ -3,6 +3,7 @@
 @using Hasana.Application.Forms
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
+@using Hasana.Domain.Forms
 @using Hasana.Domain.Names
 @using Hasana.Server.Client.Navigation
 @inject IFormService FormService
@@ -93,7 +94,7 @@ else
 
     private async Task SetOpenAsync(long formId, bool isOpen)
     {
-        await ActAsync(() => FormService.SetOpenAsync(new FormOpenForm { FormId = formId, IsOpen = isOpen }, CancellationToken.None));
+        await ActAsync(() => FormService.SetAudienceAsync(new FormAudienceForm { FormId = formId, Audience = isOpen ? FormAudience.Organisation : FormAudience.Nobody }, CancellationToken.None));
         _ = Offered.LoadAsync();
     }
 }

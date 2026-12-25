@@ -22,7 +22,7 @@ public sealed class FormTargetScreenTests : LocalisedContextBase
     private static readonly FormProject LAUNCH = new(DefaultServerAnswers.LAUNCH, "Launch", "Art", IsTakingAnswers: true) { TeamId = ART };
 
     /// <summary>What names the task, a single choice and yes or no, neither of which picks the section.</summary>
-    private static readonly FormBuilderView BANNER_FORM = new(BANNER, LAUNCH, "Banner request", string.Empty, string.Empty, IsOpen: false,
+    private static readonly FormBuilderView BANNER_FORM = new(BANNER, LAUNCH, "Banner request", string.Empty, string.Empty, FormAudience.Nobody,
     [
         new FormQuestionView(1, FormQuestionKind.ShortText, FormAnswerPlace.Name, "What do you need?", string.Empty, IsRequired: true),
         new FormQuestionView(2, FormQuestionKind.SingleChoice, FormAnswerPlace.Unlinked, "Which channel?", string.Empty, IsRequired: false)
@@ -51,6 +51,83 @@ public sealed class FormTargetScreenTests : LocalisedContextBase
         Answer(BANNER_FORM);
         Server.Answer<IFormService, FormContentForm, IReadOnlyList<SavedFormQuestion>>(service => service.SaveFormAsync(default!, default),
             content => content.Questions.Select((question, place) => new SavedFormQuestion(question.Id ?? 100 + place, new Dictionary<Guid, long>())).ToList());
+    }
+
+    [Theory]
+    [InlineData("en", "Anyone with the link can read this form’s text, questions and options.", "A form open to anyone sends only to its own team’s Intake or to nobody.", "Replace the link?", "The link used until now stops working at once")]
+    [InlineData("ar", "يستطيع كل من لديه الرابط قراءة نص هذا النموذج وأسئلته وخياراته.", "لا يُرسل النموذج المفتوح للجميع إلا إلى طلبات فريقه، أو لا يُسند إلى أحد.", "هل تريد استبدال الرابط؟", "يتوقف الرابط المستخدم حتى الآن فورًا")]
+    public void A_form_open_to_anyone_warns_keeps_its_target_asks_for_name_and_email_and_gets_a_new_link(string code, string warning, string kept, string title, string stops)
+    {
+        UseLanguage(code);
+        Guid replaced = new("5f1c7f0e-52a5-4b52-9b4e-1f1c2f5a7a02");
+        FormBuilderView open = BANNER_FORM with { Audience = FormAudience.Anyone, CanOpenToAnyone = true, LinkKey = new Guid("5f1c7f0e-52a5-4b52-9b4e-1f1c2f5a7a01") };
+        Answer(open);
+        Server.Answer<IFormService, Guid>(service => service.ReplaceLinkAsync(0, default), replaced);
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#form-settings").Click();
+
+        Assert.Equal((warning, kept), (page.Find("#form-public-warning").TextContent, page.Find("#form-target-kept").TextContent));
+        page.Find("#form-target").Click();
+        Assert.Equal(2, page.FindAll("#form-target-options .picker-option").Count);
+        page.Find("#form-name-ask").Change("1");
+        page.Find("#form-email-ask").Change("2");
+        page.Find("#form-builder").Submit();
+        FormContentForm saved = Assert.Single(Server.Sent<IFormService, FormContentForm>(service => service.SaveFormAsync(default!, default)));
+        Assert.Equal((ContactAsk.Optional, ContactAsk.NotAsked), (saved.NameAsk, saved.EmailAsk));
+
+        Assert.Contains(title, page.Find("#replace-form-link-dialog").TextContent);
+        Assert.Contains(stops, page.Find("#replace-form-link-dialog").TextContent);
+        Assert.Null(page.Find("#replace-form-link-dialog").Closest("form"));
+        Answer(open with { LinkKey = replaced });
+        page.Find("#replace-form-link-confirm").Click();
+        page.WaitForAssertion(() => Assert.EndsWith($"/forms/{replaced}", page.Find("#form-link").GetAttribute("value")));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", false, null, "To open forms to anyone with the link, a workspace admin has to allow it in the organisation settings.")]
+    [InlineData("ar", false, null, "لفتح النماذج لكل من لديه الرابط، يجب أن يسمح مسؤول مساحة العمل بذلك في إعدادات المنظمة.")]
+    [InlineData("en", true, FILM, "A form open to anyone sends only to its own team’s Intake or to nobody.")]
+    [InlineData("ar", true, FILM, "لا يُرسل النموذج المفتوح للجميع إلا إلى طلبات فريقه، أو لا يُسند إلى أحد.")]
+    public void Opening_to_anyone_is_offered_only_where_it_is_allowed_and_says_why_not(string code, bool isAllowed, long? teamId, string why)
+    {
+        UseLanguage(code);
+        Answer(BANNER_FORM with { CanOpenToAnyone = isAllowed, Target = new FormTarget(teamId) });
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#form-settings").Click();
+
+        Assert.Empty(page.FindAll("#form-audience-Anyone, #form-public-warning, #form-name-ask"));
+        Assert.Equal(why, page.Find("#form-public-hint").TextContent);
+    }
+
+    [Fact]
+    public void A_form_is_opened_to_anyone_from_its_settings()
+    {
+        Answer(BANNER_FORM with { CanOpenToAnyone = true });
+        Server.Answer<IFormService>(service => service.SetAudienceAsync(default!, default));
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#form-settings").Click();
+        Assert.Empty(page.FindAll("#form-public-hint, #form-public-warning"));
+
+        page.Find("#form-audience-Anyone").Change("on");
+
+        FormAudienceForm sent = Assert.Single(Server.Sent<IFormService, FormAudienceForm>(service => service.SetAudienceAsync(default!, default)));
+        Assert.Equal((BANNER, FormAudience.Anyone), (sent.FormId, sent.Audience));
+    }
+
+    [Theory]
+    [InlineData("en", "A workspace admin turned off forms open to anyone, so for now people must sign in to fill this in.")]
+    [InlineData("ar", "أوقف مسؤول مساحة العمل النماذج المفتوحة للجميع، لذا يلزم تسجيل الدخول لتعبئة هذا النموذج حاليًا.")]
+    public void A_public_form_says_that_people_sign_in_while_the_organisation_has_public_forms_off(string code, string told)
+    {
+        UseLanguage(code);
+        Answer(BANNER_FORM with { Audience = FormAudience.Anyone });
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+
+        page.Find("#form-settings").Click();
+
+        Assert.Equal(told, page.Find("#form-public-warning").TextContent);
+        Assert.True(page.Find("#form-audience-Anyone").HasAttribute("checked"));
     }
 
     [Theory]
