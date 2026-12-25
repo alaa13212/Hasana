@@ -73,8 +73,11 @@ public sealed class InboxItem
     /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>
     public long? PortfolioId { get; set; }
 
-    /// <summary>The id of the goal the recipient was named owner of, added a member of or given access to, or whose description mentions the recipient; null for any other kind.</summary>
+    /// <summary>The id of the goal the recipient was named owner of, added a member of or given access to, whose description or Status update mentions the recipient, or that was closed or reopened; null for any other kind.</summary>
     public long? GoalId { get; set; }
+
+    /// <summary>The result the goal was closed with; null for any other kind.</summary>
+    public GoalStatus? GoalResult { get; set; }
 
     /// <summary>The id of the Access request the item is about; null for any other kind.</summary>
     public long? AccessRequestId { get; set; }
@@ -181,6 +184,7 @@ public sealed class InboxItem
         ProjectId = notice.ProjectId,
         PortfolioId = notice.PortfolioId,
         GoalId = notice.GoalId,
+        GoalResult = notice.GoalResult,
         AccessRequestId = notice.AccessRequestId,
         ReviewRounds = notice.ReviewRounds.Select(LinkOf).ToList(),
         DecisionRounds = notice.DecisionRounds.Select(LinkOf).ToList(),

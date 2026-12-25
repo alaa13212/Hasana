@@ -382,7 +382,7 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
 
     private async Task EditToOnTrackAsync(long statusUpdateId)
     {
-        StatusUpdateContent seen = StatusUpdateContent.Of(await Updates(_cast.Mona).GetStatusUpdateAsync(statusUpdateId, Ct));
+        StatusUpdateContent<StatusUpdateValue> seen = StatusUpdateContent<StatusUpdateValue>.Of(await Updates(_cast.Mona).GetStatusUpdateAsync(statusUpdateId, Ct));
         await Updates(_cast.Mona).EditAsync(new StatusUpdateEditForm { StatusUpdateId = statusUpdateId, Previous = seen, Value = StatusUpdateValue.OnTrack, Title = "Week" }, Ct);
     }
 

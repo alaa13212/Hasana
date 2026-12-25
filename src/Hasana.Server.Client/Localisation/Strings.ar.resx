@@ -5281,7 +5281,7 @@
     <value>تحديثات الحالة لمشاريع التسليم فقط.</value>
   </data>
   <data name="RefusalMissingStatusUpdateValue" xml:space="preserve">
-    <value>اختر كيف يسير المشروع.</value>
+    <value>اختر حالة.</value>
   </data>
   <data name="RefusalUnknownStatusUpdateValue" xml:space="preserve">
     <value>هذه الحالة غير معروفة.</value>
@@ -7685,6 +7685,66 @@
   </data>
   <data name="GoalActivityStartChanged" xml:space="preserve">
     <value>غيّر قيمة البداية من {0} إلى {1}</value>
+  </data>
+  <data name="GoalStatusOnTrack" xml:space="preserve">
+    <value>على المسار</value>
+  </data>
+  <data name="GoalStatusAtRisk" xml:space="preserve">
+    <value>معرّض للخطر</value>
+  </data>
+  <data name="GoalStatusOffTrack" xml:space="preserve">
+    <value>خارج المسار</value>
+  </data>
+  <data name="GoalStatusAchieved" xml:space="preserve">
+    <value>تحقق</value>
+  </data>
+  <data name="GoalStatusPartlyAchieved" xml:space="preserve">
+    <value>تحقق جزئيًا</value>
+  </data>
+  <data name="GoalStatusMissed" xml:space="preserve">
+    <value>لم يتحقق</value>
+  </data>
+  <data name="GoalStatusDropped" xml:space="preserve">
+    <value>متروك</value>
+  </data>
+  <data name="CloseGoal" xml:space="preserve">
+    <value>إغلاق الهدف</value>
+  </data>
+  <data name="ReopenGoal" xml:space="preserve">
+    <value>إعادة فتح الهدف</value>
+  </data>
+  <data name="LatestStatusUpdate" xml:space="preserve">
+    <value>آخر تحديث حالة</value>
+  </data>
+  <data name="GoalProgressLine" xml:space="preserve">
+    <value>خط التقدم</value>
+  </data>
+  <data name="StatusUpdateReopensGoal" xml:space="preserve">
+    <value>الحفظ بهذه الحالة يعيد فتح الهدف.</value>
+  </data>
+  <data name="DeleteClosingUpdateIntro" xml:space="preserve">
+    <value>يُحذف هذا التحديث نهائيًا، ويُعاد فتح الهدف.</value>
+  </data>
+  <data name="GoalActivityClosed" xml:space="preserve">
+    <value>أغلق الهدف بنتيجة «{0}»</value>
+  </data>
+  <data name="GoalActivityReopened" xml:space="preserve">
+    <value>أعاد فتح الهدف</value>
+  </data>
+  <data name="GoalActivityUntitledUpdateDeleted" xml:space="preserve">
+    <value>حذف تحديث الحالة «{0}»</value>
+  </data>
+  <data name="RefusalGoalStatusUpdateNotAllowed" xml:space="preserve">
+    <value>لا ينشر تحديثات حالة هذا الهدف ولا يغيّرها إلا من يحق له تغيير الهدف، ومالك هدف المنظمة.</value>
+  </data>
+  <data name="RefusalGoalClosed" xml:space="preserve">
+    <value>هذا الهدف مغلق. أعد فتحه أولًا.</value>
+  </data>
+  <data name="RefusalGoalStatusNotOpen" xml:space="preserve">
+    <value>لا يأخذ الهدف هذه الحالة إلا عند إغلاقه.</value>
+  </data>
+  <data name="RefusalGoalStatusNotClosing" xml:space="preserve">
+    <value>يُغلق الهدف بإحدى النتائج: تحقق، أو تحقق جزئيًا، أو لم يتحقق، أو متروك.</value>
   </data>
   <data name="RefusalUnknownGoalMeasure" xml:space="preserve">
     <value>يُقاس الهدف بنسبة مئوية أو برقم، أو لا يُقاس.</value>

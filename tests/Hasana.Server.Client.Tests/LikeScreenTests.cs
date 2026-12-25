@@ -197,9 +197,10 @@ public sealed class LikeScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         bool isReadAgain = false;
-        IRenderedComponent<StatusUpdateArticle> article = Render<StatusUpdateArticle>(parameters => parameters
+        IRenderedComponent<StatusUpdateArticle<StatusUpdateValue>> article = Render<StatusUpdateArticle<StatusUpdateValue>>(parameters => parameters
             .Add(shown => shown.View, UPDATE)
-            .Add(shown => shown.Comments, [COMMENT])
+            .Add(shown => shown.Kind, LikedKind.StatusUpdate)
+            .AddChildContent<StatusUpdateComments>(comments => comments.Add(shown => shown.StatusUpdateId, UPDATE.Summary.Id).Add(shown => shown.ProjectId, UPDATE.ProjectId).Add(shown => shown.Comments, [COMMENT]))
             .Add(shown => shown.OnChanged, () => isReadAgain = true));
 
         Assert.Equal((label, "false", "2"), Shown(Assert.Single(article.FindAll(".like-button"))));

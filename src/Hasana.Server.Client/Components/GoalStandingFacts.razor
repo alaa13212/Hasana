@@ -1,0 +1,24 @@
+@using Hasana.Domain.Goals
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Reports
+@inject IStringLocalizer<Strings> Localizer
+
+<p id="@Id" class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+    <ProgressFigure DoneCount="@((int)Math.Clamp(Percent, 0, ChartScale.WHOLE))" Count="ChartScale.WHOLE" Figure="@Localizer.PercentText(Percent)" Text="@Localizer["GoalProgressIs", Localizer.PercentText(Percent)]"/>
+    @if (Standing.Measure.Kind != GoalMeasureKind.Percentage)
+    {
+        <span class="goal-standing-amount">@Localizer.AmountText(Standing.Measure.AmountOf(Standing.Current))</span>
+    }
+</p>
+
+@code {
+    /// <summary>The line's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>How far the goal was.</summary>
+    [Parameter, EditorRequired]
+    public GoalStanding Standing { get; set; } = null!;
+
+    private decimal Percent => Standing.Measure.PercentAt(Standing.Current);
+}

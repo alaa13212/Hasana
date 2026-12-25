@@ -222,6 +222,27 @@
   <data name="AddedToGoal" xml:space="preserve">
     <value>أضافك {0} إلى الهدف {7}</value>
   </data>
+  <data name="GoalClosedAchieved" xml:space="preserve">
+    <value>أغلق {0} هدفك {7} بنتيجة «تحقق»</value>
+  </data>
+  <data name="GoalClosedPartlyAchieved" xml:space="preserve">
+    <value>أغلق {0} هدفك {7} بنتيجة «تحقق جزئيًا»</value>
+  </data>
+  <data name="GoalClosedMissed" xml:space="preserve">
+    <value>أغلق {0} هدفك {7} بنتيجة «لم يتحقق»</value>
+  </data>
+  <data name="GoalClosedDropped" xml:space="preserve">
+    <value>أغلق {0} هدفك {7} بنتيجة «متروك»</value>
+  </data>
+  <data name="GoalReopened" xml:space="preserve">
+    <value>أعاد {0} فتح هدفك {7}</value>
+  </data>
+  <data name="MentionedInGoalStatusUpdate" xml:space="preserve">
+    <value>ذكرك {0} في تحديث حالة للهدف {7}</value>
+  </data>
+  <data name="MentionedYourTeamInGoalStatusUpdate" xml:space="preserve">
+    <value>ذكر {0} فريق {2} في تحديث حالة للهدف {7}</value>
+  </data>
   <data name="FormTaskUnassigned" xml:space="preserve">
     <value>أرسل {0} المهمة {1} عبر نموذج، ولم تُسنَد إلى أحد</value>
   </data>

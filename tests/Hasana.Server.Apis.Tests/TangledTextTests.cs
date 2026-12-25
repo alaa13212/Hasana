@@ -71,7 +71,7 @@ public sealed class TangledTextTests(PostgresContainer postgres) : IAsyncLifetim
             Title = "Week two",
             CurrentProgress = "**Now**",
             NextSteps = "Then",
-            Previous = StatusUpdateContent.Of(shown),
+            Previous = StatusUpdateContent<StatusUpdateValue>.Of(shown),
         }, Ct);
 
         Assert.Contains("<strong>Next</strong>", shown.NextStepsHtml);
@@ -118,7 +118,7 @@ public sealed class TangledTextTests(PostgresContainer postgres) : IAsyncLifetim
             Value = StatusUpdateValue.OnTrack,
             Title = "Week two",
             CurrentProgress = tooLong,
-            Previous = StatusUpdateContent.Of(await updates.GetStatusUpdateAsync(update, Ct)),
+            Previous = StatusUpdateContent<StatusUpdateValue>.Of(await updates.GetStatusUpdateAsync(update, Ct)),
         };
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownStatusUpdate, () => _workspace.Server.Api<IStatusUpdateService>(huda.Browser).EditAsync(edit, Ct));
 

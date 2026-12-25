@@ -13,7 +13,7 @@ public sealed record GoalProgress
     /// <summary>When the line began, at the starting value.</summary>
     public required DateTimeOffset LineStartedAt { get; init; }
 
-    /// <summary>The value set last on the line; the starting value while none is.</summary>
+    /// <summary>The value set last on the line, or for a closed goal the one it closed at; the starting value while none is.</summary>
     public required decimal Current { get; init; }
 
     /// <summary>The values on the line, oldest first.</summary>
@@ -22,7 +22,7 @@ public sealed record GoalProgress
     /// <summary>The values set before the way of measuring or the unit last changed, newest first.</summary>
     public required IReadOnlyList<GoalValueRow> EarlierValues { get; init; }
 
-    /// <summary>Whether the caller may set and remove values.</summary>
+    /// <summary>Whether the caller may set and remove values, which nobody may once the goal is closed.</summary>
     public required bool CanSetValue { get; init; }
 
     /// <summary>The progress of <paramref name="goal" /> with what <paramref name="readout" /> holds.</summary>
@@ -34,7 +34,7 @@ public sealed record GoalProgress
             Measure = goal.Measure,
             Line = goal.Line,
             LineStartedAt = goal.LineStartedAt,
-            Current = values[true].LastOrDefault()?.Number ?? goal.Measure.Start,
+            Current = readout.Standing?.Current ?? goal.Measure.Start,
             Values = values[true].Select(GoalValueRow.From).ToList(),
             EarlierValues = values[false].Reverse().Select(GoalValueRow.From).ToList(),
             CanSetValue = readout.CanSetValue,
@@ -42,5 +42,5 @@ public sealed record GoalProgress
     }
 }
 
-/// <summary>What a goal's progress adds to the goal: every value ever set for it, oldest first, with their people, and whether the caller may set one.</summary>
-public readonly record struct GoalProgressReadout(IReadOnlyList<GoalValue> Values, bool CanSetValue);
+/// <summary>What a goal's progress adds to the goal: every value ever set for it, oldest first, with their people, how far it is, null without a measure, and whether the caller may set one.</summary>
+public readonly record struct GoalProgressReadout(IReadOnlyList<GoalValue> Values, GoalStanding? Standing, bool CanSetValue);

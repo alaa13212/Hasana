@@ -296,7 +296,7 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
         StatusUpdateList list = await Updates.GetStatusUpdatesAsync(project, Ct);
         StatusUpdateView latest = list.Latest!;
 
-        await Updates.EditAsync(new StatusUpdateEditForm { StatusUpdateId = latest.Summary.Id, Value = StatusUpdateValue.AtRisk, Title = "Week twelve", Previous = StatusUpdateContent.Of(latest) }, Ct);
+        await Updates.EditAsync(new StatusUpdateEditForm { StatusUpdateId = latest.Summary.Id, Value = StatusUpdateValue.AtRisk, Title = "Week twelve", Previous = StatusUpdateContent<StatusUpdateValue>.Of(latest) }, Ct);
         await Updates.DeleteAsync(Assert.Single(list.Earlier).Id, Ct);
 
         await AssertCompletedInAsanaAsync();
@@ -427,7 +427,7 @@ public sealed class AsanaStatusUpdateImportTests(PostgresContainer postgres) : I
     private async Task ChangeLatestAsync(long project, StatusUpdateValue value)
     {
         StatusUpdateView latest = (await Updates.GetStatusUpdatesAsync(project, Ct)).Latest!;
-        await Updates.EditAsync(new StatusUpdateEditForm { StatusUpdateId = latest.Summary.Id, Value = value, Title = latest.Summary.Title, CurrentProgress = latest.CurrentProgress, NextSteps = latest.NextSteps, Previous = StatusUpdateContent.Of(latest) }, Ct);
+        await Updates.EditAsync(new StatusUpdateEditForm { StatusUpdateId = latest.Summary.Id, Value = value, Title = latest.Summary.Title, CurrentProgress = latest.CurrentProgress, NextSteps = latest.NextSteps, Previous = StatusUpdateContent<StatusUpdateValue>.Of(latest) }, Ct);
     }
 
     private async Task<long> ProjectIdAsync()

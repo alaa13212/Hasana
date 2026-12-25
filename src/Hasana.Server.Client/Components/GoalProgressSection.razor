@@ -1,4 +1,3 @@
-@inherits ActingComponentBase
 @using Hasana.Application.Goals
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Goals
@@ -7,11 +6,11 @@
 @inject IGoalProgressService ProgressService
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Goal.CanEdit || Measure.IsMeasured || Progress.EarlierValues.Count > 0)
+@if (CanMeasure || Measure.IsMeasured)
 {
     <PageSection Id="goal-progress" Heading="@Localizer["GoalProgress"]" Class="@Class">
         <Actions>
-            @if (Goal.CanEdit)
+            @if (CanMeasure)
             {
                 <FormDialog Id="@MEASURE_DIALOG" Title="@Localizer["ChangeGoalMeasure"]" ButtonIcon="IconName.Pencil" Model="_measure" Send="SetMeasureAsync" OnOpening="FillMeasure" OnAccepted="OnChanged"
                             OnRefused="ShowMeasureAsync">
@@ -35,7 +34,6 @@
             }
         </Actions>
         <ChildContent>
-            <RefusalAlert Refusal="Refusal"/>
             @if (Measure.IsMeasured)
             {
                 <div class="goal-standing">
@@ -57,19 +55,10 @@
                         <span>@Localizer["GoalTargetIs", AmountText(Measure.Target)]</span>
                     </div>
                 </div>
-                @if (Progress.Values.Count > 0)
-                {
-                    <GoalLineChart Progress="Progress" EndsOn="Goal.Period.EndsOn" Today="Goal.Calendar.Today"/>
-                    <GoalValueList Id="goal-values" Heading="@Localizer["GoalValues", Progress.Values.Count]" Values="Progress.Values.Reverse().ToList()" CanRemove="Progress.CanSetValue" OnRemove="RemoveAsync"/>
-                }
             }
             else
             {
-                <EmptyLine Id="goal-unmeasured" Text="@Localizer["GoalUnmeasured"]" Action="@(Goal.CanEdit ? MeasureLink : null)"/>
-            }
-            @if (Progress.EarlierValues.Count > 0)
-            {
-                <GoalValueList Id="goal-earlier-values" Heading="@Localizer["GoalEarlierValues", Progress.EarlierValues.Count]" Values="Progress.EarlierValues" CanRemove="Progress.CanSetValue" OnRemove="RemoveAsync"/>
+                <EmptyLine Id="goal-unmeasured" Text="@Localizer["GoalUnmeasured"]" Action="@(CanMeasure ? MeasureLink : null)"/>
             }
         </ChildContent>
     </PageSection>
@@ -92,9 +81,16 @@
     [Parameter, EditorRequired]
     public GoalProgress Progress { get; set; } = null!;
 
+    /// <summary>Runs after a change was made, so the page reads the goal again.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
     /// <summary>Classes added to the section.</summary>
     [Parameter]
     public string? Class { get; set; }
+
+    /// <summary>Whether the person may change how the goal is measured, which nobody may once it is closed.</summary>
+    private bool CanMeasure => Goal is { CanEdit: true, IsClosed: false };
 
     private GoalMeasure Measure => Progress.Measure;
 
@@ -162,6 +158,4 @@
     private Task SetMeasureAsync(GoalMeasureForm form) => ProgressService.SetMeasureAsync(form, CancellationToken.None);
 
     private Task SetValueAsync(GoalValueForm form) => ProgressService.SetValueAsync(form, CancellationToken.None);
-
-    private Task RemoveAsync(long valueId) => ActAsync(() => ProgressService.RemoveValueAsync(Goal.Id, valueId, CancellationToken.None), shouldReload: false);
 }

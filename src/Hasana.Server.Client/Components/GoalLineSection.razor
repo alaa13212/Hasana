@@ -1,0 +1,36 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Goals
+@inject IGoalProgressService ProgressService
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Progress.Values.Count + Progress.EarlierValues.Count > 0)
+{
+    <PageSection Id="goal-progress-line" Heading="@Localizer["GoalProgressLine"]" Class="@Class">
+        <RefusalAlert Refusal="Refusal"/>
+        @if (Progress.Values.Count > 0)
+        {
+            <GoalLineChart Progress="Progress" EndsOn="Goal.Period.EndsOn" Today="Goal.Calendar.Today"/>
+            <GoalValueList Id="goal-values" Heading="@Localizer["GoalValues", Progress.Values.Count]" Values="Progress.Values.Reverse().ToList()" CanRemove="Progress.CanSetValue" OnRemove="RemoveAsync"/>
+        }
+        @if (Progress.EarlierValues.Count > 0)
+        {
+            <GoalValueList Id="goal-earlier-values" Heading="@Localizer["GoalEarlierValues", Progress.EarlierValues.Count]" Values="Progress.EarlierValues" CanRemove="Progress.CanSetValue" OnRemove="RemoveAsync"/>
+        }
+    </PageSection>
+}
+
+@code {
+    /// <summary>The goal whose values are shown.</summary>
+    [Parameter, EditorRequired]
+    public GoalDetail Goal { get; set; } = null!;
+
+    /// <summary>The values set for the goal.</summary>
+    [Parameter, EditorRequired]
+    public GoalProgress Progress { get; set; } = null!;
+
+    /// <summary>Classes added to the section.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    private Task RemoveAsync(long valueId) => ActAsync(() => ProgressService.RemoveValueAsync(Goal.Id, valueId, CancellationToken.None), shouldReload: false);
+}

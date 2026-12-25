@@ -6,7 +6,8 @@ namespace Hasana.Application.Goals;
 
 /// <summary>
 ///     What is connected to a goal: the goals under it, projects and portfolios, each with a weight. Whoever may change the goal connects, disconnects and reweights
-///     items they may read, which grants nothing on an item, tells nobody and is kept in the goal's activity.
+///     items they may read, which grants nothing on an item, tells nobody and is kept in the goal's activity. A closed
+///     goal keeps its items and their weights as they are, and a change of them is refused with <see cref="Refusal.GoalClosed" />.
 /// </summary>
 [RemoteService]
 public interface IGoalConnectionService

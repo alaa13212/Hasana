@@ -5,7 +5,7 @@ using Hasana.Domain.Projects;
 namespace Hasana.Application.Projects;
 
 /// <summary>A Status update as a line of its project's history; <c>Author</c> is null for a Former Asana user.</summary>
-public sealed record StatusUpdateSummary(long Id, StatusUpdateValue Value, string Title, PersonSummary? Author, DateTimeOffset PostedAt, bool IsEdited)
+public sealed record StatusUpdateSummary(long Id, StatusUpdateValue Value, string Title, PersonSummary? Author, DateTimeOffset PostedAt, bool IsEdited) : IStatusUpdateSummary<StatusUpdateValue>
 {
     /// <summary>The summary of a Status update, as the database reads it without the update's text.</summary>
     public static readonly Expression<Func<StatusUpdate, StatusUpdateSummary>> FROM_STATUS_UPDATE = update =>

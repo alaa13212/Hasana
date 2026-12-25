@@ -1,0 +1,104 @@
+@typeparam TValue where TValue : struct, Enum
+@using Hasana.Application.Projects
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Names
+@using Hasana.Server.Client.Extensions
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="update-page">
+    <PageHeading Text="@Localizer[IsEditing ? "EditStatusUpdate" : "NewStatusUpdate"]" Crumbs="Crumbs"/>
+
+    <RefusalAlert Refusal="Refusal ?? NotAllowed"/>
+
+    @if (NotAllowed is null)
+    {
+        <RefusalForm @key="Form" TModel="StatusUpdateContentBase<TValue>" Id="status-update-form" Model="Form" Send="Send" Class="field-form update-form"
+                     SubmitText="@Localizer[IsEditing ? "Save" : "PostStatusUpdate"]" OnAccepted="Leave" OnRefused="OnRefused">
+            <ChildContent>
+                <FormSection>
+                    <p class="field-name">@Localizer["StatusUpdateValueLabel"]</p>
+                    <OptionField TValue="TValue?" Id="status-update-value" Label="@Localizer["StatusUpdateValueLabel"]" Items="Choices" ItemText="value => Localizer.Name(value!.Value)"
+                                 @bind-Value="Form.Value">
+                        <Control Context="choice">
+                            <ChoiceChips TValue="TValue?" Id="@choice.Id" Class="is-status" Label="@choice.Label" Items="choice.Items" ItemText="choice.ItemText"
+                                         IsPicked="value => Nullable.Equals(value, choice.Value)" ValueChanged="choice.ValueChanged"/>
+                        </Control>
+                    </OptionField>
+                    @AfterValue
+                    <TextField Id="status-update-title" Label="@Localizer["StatusUpdateTitle"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="Form.Title"/>
+                    <RichTextField Id="status-update-current" Label="@Localizer["CurrentProgress"]" CanMention="true" MentionProjectId="MentionProjectId" @bind-Value="Form.CurrentProgress"/>
+                    <RichTextField Id="status-update-next" Label="@Localizer["NextSteps"]" CanMention="true" MentionProjectId="MentionProjectId" @bind-Value="Form.NextSteps"/>
+                    @if (Progress is not null)
+                    {
+                        <div id="status-update-snapshot" class="update-snapshot">
+                            <p class="field-name">@Localizer[IsEditing ? "ProgressAtPosting" : "ProgressNow"]</p>
+                            @Progress
+                        </div>
+                    }
+                </FormSection>
+            </ChildContent>
+            <BesideSubmit>
+                <a id="status-update-cancel" class="btn btn-ghost" href="@BackHref">@Localizer["Cancel"]</a>
+            </BesideSubmit>
+        </RefusalForm>
+    }
+    else
+    {
+        <a id="status-update-cancel" class="btn btn-ghost self-start" href="@BackHref">@Localizer["Cancel"]</a>
+    }
+</div>
+
+@code {
+    /// <summary>What the person writes.</summary>
+    [Parameter, EditorRequired]
+    public StatusUpdateContentBase<TValue> Form { get; set; } = null!;
+
+    /// <summary>The statuses to pick from.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TValue> Values { get; set; } = [];
+
+    /// <summary>Whether an update already posted is edited, rather than a new one posted.</summary>
+    [Parameter, EditorRequired]
+    public bool IsEditing { get; set; }
+
+    /// <summary>The pages above this one, the furthest first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Crumb> Crumbs { get; set; } = [];
+
+    /// <summary>The page of the project or goal, where the person goes back to.</summary>
+    [Parameter, EditorRequired]
+    public string BackHref { get; set; } = string.Empty;
+
+    /// <summary>What reading the page was refused for; null for nothing.</summary>
+    [Parameter]
+    public Refusal? Refusal { get; set; }
+
+    /// <summary>Why the person may not post or edit here, shown in place of the form; null when they may.</summary>
+    [Parameter]
+    public Refusal? NotAllowed { get; set; }
+
+    /// <summary>The id of the project whose people are offered first for a mention; null for none.</summary>
+    [Parameter]
+    public long? MentionProjectId { get; set; }
+
+    /// <summary>Further fields under the status; null for none.</summary>
+    [Parameter]
+    public RenderFragment? AfterValue { get; set; }
+
+    /// <summary>The progress kept with the update; null for none.</summary>
+    [Parameter]
+    public RenderFragment? Progress { get; set; }
+
+    /// <summary>Posts or saves the form.</summary>
+    [Parameter, EditorRequired]
+    public Func<StatusUpdateContentBase<TValue>, Task> Send { get; set; } = null!;
+
+    /// <summary>Runs with the reason the form was refused for.</summary>
+    [Parameter]
+    public EventCallback<Refusal> OnRefused { get; set; }
+
+    private IReadOnlyList<TValue?> Choices => Values.Select(value => (TValue?)value).ToList();
+
+    private void Leave() => Navigation.NavigateTo(BackHref);
+}

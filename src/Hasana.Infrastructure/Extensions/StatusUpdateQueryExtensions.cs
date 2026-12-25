@@ -9,14 +9,14 @@ namespace Hasana.Infrastructure.Extensions;
 internal static class StatusUpdateQueryExtensions
 {
     /// <summary><paramref name="updates" /> newest first: the latest posted first, and of two posted at once the later made.</summary>
-    public static IOrderedQueryable<StatusUpdate> NewestFirst(this IQueryable<StatusUpdate> updates) =>
+    public static IOrderedQueryable<TUpdate> NewestFirst<TUpdate>(this IQueryable<TUpdate> updates) where TUpdate : class, IStatusUpdate =>
         updates.OrderByDescending(update => update.PostedAt).ThenByDescending(update => update.Id);
 
     /// <summary>Those of <paramref name="updates" /> on the projects <paramref name="scope" /> lets the caller read.</summary>
     public static IQueryable<StatusUpdate> ReadableIn(this IQueryable<StatusUpdate> updates, ReadScope scope) => updates.WherePart(update => update.Project, scope.Projects);
 
     /// <summary>The one of <paramref name="updates" /> with <paramref name="statusUpdateId" />; refuses with <see cref="Refusal.UnknownStatusUpdate" /> when none has it.</summary>
-    public static async Task<StatusUpdate> FindStatusUpdateAsync(this IQueryable<StatusUpdate> updates, long statusUpdateId, CancellationToken cancellationToken) =>
+    public static async Task<TUpdate> FindStatusUpdateAsync<TUpdate>(this IQueryable<TUpdate> updates, long statusUpdateId, CancellationToken cancellationToken) where TUpdate : class, IStatusUpdate =>
         await updates.SingleOrDefaultAsync(update => update.Id == statusUpdateId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownStatusUpdate);
 
     /// <summary>How the latest Status update of each project among <paramref name="projectIds" /> says it is going, by the project's id; a project without one is left out.</summary>

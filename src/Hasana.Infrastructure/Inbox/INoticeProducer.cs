@@ -210,6 +210,15 @@ internal interface INoticeProducer
     /// <summary>Tells each person among <paramref name="personIds" />, apart from the caller, that they were added as a Goal member of the goal with <paramref name="goalId" />.</summary>
     Task ProduceAddedToGoalAsync(long goalId, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken);
 
+    /// <summary>Tells the owner of <paramref name="goal" />, apart from the caller, that it was closed with <paramref name="result" />.</summary>
+    Task ProduceGoalClosedAsync(Goal goal, GoalStatus result, CancellationToken cancellationToken);
+
+    /// <summary>Tells the owner of <paramref name="goal" />, apart from the caller, that it was reopened.</summary>
+    Task ProduceGoalReopenedAsync(Goal goal, CancellationToken cancellationToken);
+
+    /// <summary>Tells the people <paramref name="mentions" /> holds, and the leads and Dispatchers of the teams, apart from the caller and whoever is told already.</summary>
+    Task ProduceGoalStatusUpdateMentionsAsync(GoalStatusUpdateMentions mentions, CancellationToken cancellationToken);
+
     /// <summary>Tells the people among <paramref name="mentioned" />, new to <paramref name="goal" />'s description, and the leads and Dispatchers of the teams among them.</summary>
     Task ProduceGoalDescriptionMentionsAsync(Goal goal, IReadOnlyList<MentionLink> mentioned, CancellationToken cancellationToken);
 

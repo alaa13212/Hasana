@@ -1235,6 +1235,18 @@ public enum Refusal
     /// <summary>The goal has no value with this id.</summary>
     UnknownGoalValue,
 
+    /// <summary>The caller may not change the goal, nor own it as an Organisation goal, so they post, edit and delete none of its Status updates.</summary>
+    GoalStatusUpdateNotAllowed,
+
+    /// <summary>The goal is closed: it takes no new Status update, and its measure, value, connections and weights stand still.</summary>
+    GoalClosed,
+
+    /// <summary>The status is one a goal closes with, which only closing the goal gives.</summary>
+    GoalStatusNotOpen,
+
+    /// <summary>The status is not one a goal closes with.</summary>
+    GoalStatusNotClosing,
+
     /// <summary>A Report's own dates are missing, out of order, out of range or too far apart.</summary>
     InvalidReportPeriod,
 

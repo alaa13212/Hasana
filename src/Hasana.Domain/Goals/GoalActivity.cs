@@ -74,6 +74,12 @@ public sealed class GoalActivity : IDescriptionEntry
     /// <summary>The visibility after, for a <see cref="GoalActivityKind.VisibilityChanged" /> entry.</summary>
     public ItemVisibility? ToVisibility { get; set; }
 
+    /// <summary>What the Status update said, for an entry about one, or the result, for a <see cref="GoalActivityKind.Closed" /> entry; null for any other.</summary>
+    public GoalStatus? Status { get; set; }
+
+    /// <summary>The title of the Status update the entry is about, empty for one without; null for an entry about none.</summary>
+    [StringLength(DisplayName.MAX_LENGTH)] public string? StatusUpdateTitle { get; set; }
+
     public Goal Goal { get; set; } = null!;
 
     public Person? Actor { get; set; }

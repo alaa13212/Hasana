@@ -66,6 +66,10 @@
                 <ItemTemplate Context="goal">
                     <span class="item-name">
                         <a class="row-link font-medium" href="@GoalLink.PathOf(goal.Id)" title="@goal.Name"><UserText Text="@goal.Name"/></a>
+                        @if (goal.Status is { } status)
+                        {
+                            <StatusUpdateValueBadge Value="status"/>
+                        }
                         @if (goal.IsOverdue)
                         {
                             <LateBadge Class="goal-overdue" Text="@Localizer["GoalOverdue"]"/>

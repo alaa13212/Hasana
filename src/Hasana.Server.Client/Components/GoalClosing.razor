@@ -1,0 +1,37 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Goals
+@using Hasana.Domain.Goals
+@using Hasana.Server.Client.Extensions
+@inject IGoalStatusUpdateService StatusUpdates
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Goal.IsClosed)
+{
+    <ActionButton Id="reopen-goal" Class="btn-sm" Text="@Localizer["ReopenGoal"]" OnClick="ReopenAsync"/>
+}
+else
+{
+    <MoreActionsMenu Id="@MENU" ButtonIcon="IconName.Check" ButtonText="@Localizer["CloseGoal"]" @bind-IsOpen="_isOpen">
+        @foreach (GoalStatus result in GoalStatusUpdate.CLOSING_VALUES)
+        {
+            <MoreActionsItem @key="result" Id="@($"close-goal-{result}")" MenuId="@MENU" Class="btn-sm justify-start" Text="@Localizer.Name(result)" OnClick="() => CloseAsync(result)">
+                <StatusUpdateValueBadge Value="result"/>
+            </MoreActionsItem>
+        }
+    </MoreActionsMenu>
+}
+<RefusalAlert Refusal="Refusal"/>
+
+@code {
+    private const string MENU = "close-goal";
+
+    private bool _isOpen;
+
+    /// <summary>The goal to close, or to reopen once it is closed.</summary>
+    [Parameter, EditorRequired]
+    public GoalDetail Goal { get; set; } = null!;
+
+    private Task CloseAsync(GoalStatus result) => ActAsync(() => StatusUpdates.CloseAsync(new GoalClosingForm { GoalId = Goal.Id, Result = result }, CancellationToken.None), shouldReload: false);
+
+    private Task ReopenAsync() => ActAsync(() => StatusUpdates.ReopenAsync(Goal.Id, CancellationToken.None), shouldReload: false);
+}

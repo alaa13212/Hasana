@@ -1,6 +1,8 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Projects
 @using Hasana.Application.Comments
+@using Hasana.Domain.Likes
+@using Hasana.Domain.Projects
 @inject IStatusUpdateService StatusUpdates
 @inject IStatusUpdateCommentService StatusUpdateComments
 @inject IStringLocalizer<Strings> Localizer
@@ -21,33 +23,22 @@
     }
     else
     {
-        <StatusUpdateArticle @key="latest.Summary.Id" View="latest" Comments="CommentsOf(latest)" IsStatusLate="_list.IsStatusLate" OnChanged="ReloadAsync" OnDelete="DeleteAsync"/>
+        @ArticleOf(latest, false)
         @if (_list.Earlier.Count > 0)
         {
             <h3 class="section-title mt-2">@Localizer["EarlierStatusUpdates"]</h3>
-            <ItemList TItem="StatusUpdateSummary" Id="status-update-history" Items="_list.Earlier" IsPlain="true" EmptyText="">
-                <ItemTemplate Context="update">
-                    <div class="list-col-grow flex min-w-0 flex-col gap-2">
-                        <button type="button" id="status-update-open-@update.Id" class="btn btn-ghost h-auto justify-start py-2 text-start font-normal"
-                                aria-expanded="@(_openId == update.Id ? "true" : "false")" @onclick="() => ToggleAsync(update.Id)">
-                            <StatusUpdateHeader Summary="update"/>
-                        </button>
-                        @if (_open is { } open && open.Summary.Id == update.Id)
-                        {
-                            <StatusUpdateArticle View="open" IsInHistory="true" Comments="CommentsOf(open)" OnChanged="ReloadAsync" OnDelete="DeleteAsync"/>
-                        }
-                    </div>
-                </ItemTemplate>
-            </ItemList>
+            <StatusUpdateHistory TValue="StatusUpdateValue" TOpen="StatusUpdateView" Earlier="_list.Earlier" Read="StatusUpdates.GetStatusUpdateAsync" OnOpening="ReadOpenedAsync">
+                <Article Context="open">@ArticleOf(open, true)</Article>
+            </StatusUpdateHistory>
         }
     }
 </PageSection>
 
 @code {
     private StatusUpdateList? _list;
-    private StatusUpdateView? _open;
     private IReadOnlyDictionary<long, IReadOnlyList<CommentView>> _comments = new Dictionary<long, IReadOnlyList<CommentView>>();
     private long? _openId;
+
     /// <summary>What the Overview shows of the project; a new one reads the updates again.</summary>
     [Parameter, EditorRequired]
     public ProjectOverview Overview { get; set; } = null!;
@@ -67,32 +58,37 @@
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         _list = await StatusUpdates.GetStatusUpdatesAsync(ProjectId, cancellationToken);
-        await ReadOpenAsync(cancellationToken);
-        long[] shown = new[] { _list.Latest, _open }.OfType<StatusUpdateView>().Select(update => update.Summary.Id).ToArray();
+        await ReadCommentsAsync(cancellationToken);
+    }
+
+    /// <summary>Reads the comments of the earlier update the person opens, before it shows.</summary>
+    private Task ReadOpenedAsync(long? statusUpdateId)
+    {
+        _openId = statusUpdateId;
+        return ActAsync(() => ReadCommentsAsync(CancellationToken.None), shouldReload: false);
+    }
+
+    /// <summary>Reads the comments of the latest update and of the open earlier one in one call.</summary>
+    private async Task ReadCommentsAsync(CancellationToken cancellationToken)
+    {
+        long[] shown = new[] { _list?.Latest?.Summary.Id, _list?.Earlier.FirstOrDefault(update => update.Id == _openId)?.Id }.OfType<long>().ToArray();
         _comments = shown.Length == 0 ? new Dictionary<long, IReadOnlyList<CommentView>>() : await StatusUpdateComments.GetCommentsAsync(shown, cancellationToken);
     }
 
-    private IReadOnlyList<CommentView> CommentsOf(StatusUpdateView update) => _comments.GetValueOrDefault(update.Summary.Id) ?? [];
-
-    /// <summary>Reads the earlier update the person opened, or closes it when it is no longer in the history.</summary>
-    private async Task ReadOpenAsync(CancellationToken cancellationToken)
-    {
-        if (_openId is not { } openId || _list?.Earlier.Any(update => update.Id == openId) != true)
-        {
-            _openId = null;
-            _open = null;
-            return;
-        }
-
-        _open = await StatusUpdates.GetStatusUpdateAsync(openId, cancellationToken);
-    }
-
-    private Task ToggleAsync(long statusUpdateId)
-    {
-        _openId = _openId == statusUpdateId ? null : statusUpdateId;
-        _open = null;
-        return ReloadAsync();
-    }
+    /// <summary>An update in full with its comments; one in the history also shows the progress it was posted at.</summary>
+    private RenderFragment ArticleOf(StatusUpdateView update, bool isInHistory) =>
+        @<StatusUpdateArticle TValue="StatusUpdateValue" @key="update.Summary.Id" View="update" Kind="LikedKind.StatusUpdate" EditHref="@ProjectLink.StatusUpdateEditPathOf(ProjectId, update.Summary.Id)"
+                              IsInHistory="isInHistory" IsStatusLate="!isInHistory && _list!.IsStatusLate" OnChanged="ReloadAsync" OnDelete="DeleteAsync">
+            <Progress>
+                @if (isInHistory && update.Progress is { } progress)
+                {
+                    <ProgressFacts Id="@($"status-update-progress-{update.Summary.Id}")" Progress="progress"/>
+                }
+            </Progress>
+            <ChildContent>
+                <StatusUpdateComments StatusUpdateId="update.Summary.Id" ProjectId="ProjectId" Comments="_comments.GetValueOrDefault(update.Summary.Id) ?? []" OnChanged="ReloadAsync"/>
+            </ChildContent>
+        </StatusUpdateArticle>;
 
     private Task DeleteAsync(long statusUpdateId) => ActAsync(() => StatusUpdates.DeleteAsync(statusUpdateId, CancellationToken.None));
 }

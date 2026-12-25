@@ -5281,7 +5281,7 @@
     <value>Only Delivery projects post status updates.</value>
   </data>
   <data name="RefusalMissingStatusUpdateValue" xml:space="preserve">
-    <value>Choose how the project is going.</value>
+    <value>Choose a status.</value>
   </data>
   <data name="RefusalUnknownStatusUpdateValue" xml:space="preserve">
     <value>That status is not known.</value>
@@ -7685,6 +7685,66 @@
   </data>
   <data name="GoalActivityStartChanged" xml:space="preserve">
     <value>changed the starting value from {0} to {1}</value>
+  </data>
+  <data name="GoalStatusOnTrack" xml:space="preserve">
+    <value>On track</value>
+  </data>
+  <data name="GoalStatusAtRisk" xml:space="preserve">
+    <value>At risk</value>
+  </data>
+  <data name="GoalStatusOffTrack" xml:space="preserve">
+    <value>Off track</value>
+  </data>
+  <data name="GoalStatusAchieved" xml:space="preserve">
+    <value>Achieved</value>
+  </data>
+  <data name="GoalStatusPartlyAchieved" xml:space="preserve">
+    <value>Partly achieved</value>
+  </data>
+  <data name="GoalStatusMissed" xml:space="preserve">
+    <value>Missed</value>
+  </data>
+  <data name="GoalStatusDropped" xml:space="preserve">
+    <value>Dropped</value>
+  </data>
+  <data name="CloseGoal" xml:space="preserve">
+    <value>Close goal</value>
+  </data>
+  <data name="ReopenGoal" xml:space="preserve">
+    <value>Reopen goal</value>
+  </data>
+  <data name="LatestStatusUpdate" xml:space="preserve">
+    <value>Latest status update</value>
+  </data>
+  <data name="GoalProgressLine" xml:space="preserve">
+    <value>Progress line</value>
+  </data>
+  <data name="StatusUpdateReopensGoal" xml:space="preserve">
+    <value>Saving with this status reopens the goal.</value>
+  </data>
+  <data name="DeleteClosingUpdateIntro" xml:space="preserve">
+    <value>This update is deleted for good, and the goal reopens.</value>
+  </data>
+  <data name="GoalActivityClosed" xml:space="preserve">
+    <value>closed the goal as {0}</value>
+  </data>
+  <data name="GoalActivityReopened" xml:space="preserve">
+    <value>reopened the goal</value>
+  </data>
+  <data name="GoalActivityUntitledUpdateDeleted" xml:space="preserve">
+    <value>deleted the status update “{0}”</value>
+  </data>
+  <data name="RefusalGoalStatusUpdateNotAllowed" xml:space="preserve">
+    <value>Only those who may change this goal, and the owner of an Organisation goal, post and change its status updates.</value>
+  </data>
+  <data name="RefusalGoalClosed" xml:space="preserve">
+    <value>This goal is closed. Reopen it first.</value>
+  </data>
+  <data name="RefusalGoalStatusNotOpen" xml:space="preserve">
+    <value>Only closing a goal gives it that status.</value>
+  </data>
+  <data name="RefusalGoalStatusNotClosing" xml:space="preserve">
+    <value>A goal closes as Achieved, Partly achieved, Missed or Dropped.</value>
   </data>
   <data name="RefusalUnknownGoalMeasure" xml:space="preserve">
     <value>A goal is measured by a percentage or a number, or not at all.</value>
