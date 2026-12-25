@@ -124,7 +124,7 @@ public void Pause(DateTimeOffset at)
 
 - Give every number or string that controls behavior a named constant. Use enums for fixed sets of values instead of strings.
 - Define each constant in the type or feature that owns it.
-- A method with three or more data arguments takes one parameter object instead. Use a `readonly struct` for small, short-lived values passed by value. Use a class for long-lived or shared data. Injected constructor dependencies are exempt.
+- A method with three or more data arguments takes one parameter object instead. Use a `readonly struct` for small, short-lived values passed by value. Use a class for long-lived or shared data. Injected constructor dependencies and the methods of agents' tools, whose parameters are the arguments agents send, are exempt.
 
 ```csharp
 Forward(new ForwardRequest(task, toTeam, note: "Needs design input"));

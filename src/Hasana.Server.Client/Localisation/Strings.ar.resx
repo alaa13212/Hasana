@@ -10506,6 +10506,12 @@
   <data name="RefusalAgentListTooLong" xml:space="preserve">
     <value>أرسل الوكيل عناصر كثيرة في طلب واحد. يمكنه إرسال عدد أقل في كل مرة.</value>
   </data>
+  <data name="RefusalAgentTasksUnclear" xml:space="preserve">
+    <value>على الوكيل أن يحدد في طلبه مهمة واحدة أو قائمة مهام، لا كلتيهما.</value>
+  </data>
+  <data name="RefusalAgentChangeForOneTaskOnly" xml:space="preserve">
+    <value>يغيّر الوكيل الاسم والوصف والمهام المرتبطة والتكرار وعلامة المعلم في مهمة واحدة فقط في كل مرة.</value>
+  </data>
   <data name="RefusalSessionEndedByPasswordReset" xml:space="preserve">
     <value>أُعيد تعيين كلمة مرورك بعد تسجيل دخولك هنا. سجّل الدخول من جديد.</value>
   </data>

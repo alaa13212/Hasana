@@ -1406,6 +1406,12 @@ public enum Refusal
     /// <summary>A list in an agent's call holds more entries than one call takes.</summary>
     AgentListTooLong,
 
+    /// <summary>An agent's call names neither one task nor a list of tasks, or both.</summary>
+    AgentTasksUnclear,
+
+    /// <summary>An agent asks a change of several tasks that only one task at a time takes.</summary>
+    AgentChangeForOneTaskOnly,
+
     /// <summary>The person's password was reset since the session started, so it ends at its next re-check.</summary>
     SessionEndedByPasswordReset,
 

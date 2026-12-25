@@ -5,6 +5,7 @@ using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Domain.Projects;
@@ -18,7 +19,7 @@ using Hasana.Infrastructure.Tasks;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyEdits dependencyEdits, IDateShifts shifts, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IStatusUpdateCommentService statusUpdateComments, IPortfolioService portfolios, IPortfolioFieldService portfolioFields, IPortfolioFieldReader portfolioFieldReader, ITaskAccess access, IWorkChanges changes) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyEdits dependencyEdits, IDateShifts shifts, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IStatusUpdateCommentService statusUpdateComments, IPortfolioService portfolios, IPortfolioFieldService portfolioFields, IPortfolioFieldReader portfolioFieldReader, ITaskAccess access, IWorkChanges changes, ISelectionService selections, IAgentTaskListUpdate listUpdate) : IAgentWriter
 {
     /// <summary>Creates the task, sending its Due date and Repeat before any hand-off when the caller may set them then, else after it, and its Start date after, as Intake refuses one.</summary>
     public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
@@ -93,18 +94,26 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
     public async Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken)
     {
+        bool isForSeveral = AgentList.HasSeveralTasks(update.TaskId, update.TaskIds);
+        int maxChanges = isForSeveral ? AgentTaskUpdate.MAX_CHANGES_OF_SEVERAL : AgentList.MAX_ENTRIES;
         AgentList.RequireWithinLimits(
-            new AgentList(nameof(update.AddTags), update.AddTags?.Count),
-            new AgentList(nameof(update.RemoveTags), update.RemoveTags?.Count),
-            new AgentList(nameof(update.Fields), update.Fields?.Count),
+            new AgentList(nameof(update.AddTags), update.AddTags?.Count) { Max = maxChanges },
+            new AgentList(nameof(update.RemoveTags), update.RemoveTags?.Count) { Max = maxChanges },
+            new AgentList(nameof(update.Fields), update.Fields?.Count) { Max = maxChanges },
             new AgentList(nameof(update.AddRelatedTaskIds), update.AddRelatedTaskIds?.Count) { Max = RelatedTask.MAX_PER_TASK },
             new AgentList(nameof(update.RemoveRelatedLinkIds), update.RemoveRelatedLinkIds?.Count) { Max = RelatedTask.MAX_PER_TASK },
             WeekdaysOf(update.Repeat));
-        TaskDetail task = await tasks.GetTaskAsync(update.TaskId, cancellationToken);
+        if (isForSeveral)
+        {
+            await listUpdate.UpdateAsync(update, cancellationToken);
+            return;
+        }
+
+        TaskDetail task = await tasks.GetTaskAsync(update.TaskId!.Value, cancellationToken);
         if (update.TeamId is { } teamId && teamId != task.AssigneeTeam?.Id)
             throw new RefusedException(Refusal.AgentHandOffNotAllowed);
 
-        TaskDescriptionForm? description = DescriptionOf(update);
+        TaskDescriptionForm? description = DescriptionOf(task.Id, update);
         AssignTaskForm? assign = await AssignmentOfAsync(task, update, cancellationToken);
         MoveTaskForm? move = HomeMoveOf(task, update);
         List<SetFieldValueForm> values = (update.Fields ?? []).Select(change => ValueOf(task, change)).ToList();
@@ -142,7 +151,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
                 await overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = update.ProjectId, Description = description, PreviousDescription = update.PreviousDescription ?? string.Empty }, cancellationToken);
 
             if (update.OwnerId is { } ownerId)
-                await projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = update.ProjectId, PersonId = UnlessNone(ownerId) }, cancellationToken);
+                await projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = update.ProjectId, PersonId = ownerId.UnlessNone() }, cancellationToken);
 
             if (update.Start is not null || update.TargetFinish is not null)
                 await projects.SetDatesAsync(new ProjectDatesForm { ProjectId = update.ProjectId, Start = update.Start, TargetFinish = update.TargetFinish }, cancellationToken);
@@ -173,8 +182,10 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
 
     public Task DeleteStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken) => statusUpdates.DeleteAsync(statusUpdateId, cancellationToken);
 
-    public Task<DateChangeResult> ChangeDatesAsync(AgentDatesChange change, CancellationToken cancellationToken) =>
-        dates.ChangeDatesAsync(ChangeDatesForm.From(change), cancellationToken);
+    public async Task<AgentDatesResult> ChangeDatesAsync(AgentDatesChange change, CancellationToken cancellationToken) =>
+        AgentList.HasSeveralTasks(change.TaskId, change.TaskIds)
+            ? AgentDatesResult.From(await selections.ChangeDatesAsync(SelectionDatesForm.From(change), cancellationToken))
+            : AgentDatesResult.From(await dates.ChangeDatesAsync(ChangeDatesForm.From(change.TaskId!.Value, change), cancellationToken));
 
     public Task UndoDateChangeAsync(Guid undoToken, CancellationToken cancellationToken) => dates.UndoDateChangeAsync(undoToken, cancellationToken);
 
@@ -217,8 +228,13 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         return result;
     }
 
-    public Task SetCompletedAsync(long taskId, bool isCompleted, CancellationToken cancellationToken) =>
-        tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = isCompleted ? WorkStatus.Done : WorkStatus.ToDo }, cancellationToken);
+    public Task SetCompletedAsync(AgentCompletion completion, CancellationToken cancellationToken)
+    {
+        WorkStatus status = completion.IsCompleted ? WorkStatus.Done : WorkStatus.ToDo;
+        return AgentList.HasSeveralTasks(completion.TaskId, completion.TaskIds)
+            ? selections.SetStatusAsync(new SelectionStatusForm { TaskIds = [.. completion.TaskIds!], Status = status }, cancellationToken)
+            : tasks.SetStatusAsync(new TaskStatusForm { TaskId = completion.TaskId!.Value, Status = status }, cancellationToken);
+    }
 
     public async Task<long> AddCommentAsync(NewAgentComment comment, CancellationToken cancellationToken)
     {
@@ -303,11 +319,11 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
     private static List<AgentDependencyLink> OncePerLink(IReadOnlyList<AgentDependencyLink>? links) =>
         (links ?? []).GroupBy(link => (link.OtherTaskId, link.Direction)).Select(named => named.Last()).ToList();
 
-    private static TaskDescriptionForm? DescriptionOf(AgentTaskUpdate update) => update.Description is null
+    private static TaskDescriptionForm? DescriptionOf(long taskId, AgentTaskUpdate update) => update.Description is null
         ? null
         : new TaskDescriptionForm
         {
-            TaskId = update.TaskId,
+            TaskId = taskId,
             Description = update.Description,
             PreviousDescription = update.PreviousDescription ?? throw new RefusedException(Refusal.DescriptionChanged),
         };
@@ -323,11 +339,8 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
             return null;
 
         long projectId = update.ProjectId ?? (task.Homes.Count == 1 ? task.Homes[0].ProjectId : throw new RefusedException(Refusal.TaskNotInProject));
-        return new MoveTaskForm { TaskId = task.Id, ProjectId = projectId, SectionId = UnlessNone(sectionId) };
+        return new MoveTaskForm { TaskId = task.Id, ProjectId = projectId, SectionId = sectionId.UnlessNone() };
     }
-
-    /// <summary>The id an agent gave; null for 0, by which it asks for none.</summary>
-    private static long? UnlessNone(long id) => id == 0 ? null : id;
 
     private static SetFieldValueForm ValueOf(TaskDetail task, AgentFieldChange change)
     {

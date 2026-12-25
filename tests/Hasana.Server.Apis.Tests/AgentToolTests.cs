@@ -80,6 +80,9 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
             Named("change_dates", new { dates = new { taskId = _task, due = new { date = "2027-01-15" } } }),
             Named("undo_date_change", new { undoToken = Guid.NewGuid() }),
             Named("set_completed", new { taskId = _task, isCompleted = true }),
+            Named("update_task", new { update = new { taskIds = new[] { _task }, assigneeId = _mona.Id } }),
+            Named("change_dates", new { dates = new { taskIds = new[] { _task }, due = new { date = "2027-01-15" } } }),
+            Named("set_completed", new { taskIds = new[] { _task }, isCompleted = true }),
             Named("add_comment", new { comment = new { taskId = _task, body = "Hello" } }),
             Named("add_attachments", new { attachments = new { taskId = _task, links = new[] { new { url = "https://example.com" } } } }),
         ];
