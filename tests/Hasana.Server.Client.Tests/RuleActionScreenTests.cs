@@ -370,7 +370,7 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "A rule")]
-    [InlineData("ar", "إحدى القواعد")]
+    [InlineData("ar", "إجراء تلقائي")]
     public void A_comment_of_a_rule_the_reader_may_not_know_is_by_a_rule(string code, string name)
     {
         UseLanguage(code);
