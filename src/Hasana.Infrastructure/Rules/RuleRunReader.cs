@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Rules;
 
-internal sealed class RuleRunReader(HasanaDbContext db, IVisibility visibility, TimeProvider clock) : IRuleRunReader
+internal sealed class RuleRunReader(HasanaDbContext db, IVisibility visibility, IRuleActionParts parts, TimeProvider clock) : IRuleRunReader
 {
     /// <summary>The runs still kept.</summary>
     private IQueryable<RuleRun> Kept
@@ -41,8 +41,9 @@ internal sealed class RuleRunReader(HasanaDbContext db, IVisibility visibility, 
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         Dictionary<long, RuleRunTask> tasks = await ReadTasksAsync(scope, runs.Select(run => run.TaskId).Distinct().ToArray(), cancellationToken);
         IReadOnlySet<long> known = await db.ReadKnownRulesAsync(scope, runs.Select(run => run.SetOffByRuleId), cancellationToken);
-        return new RuleRunList(await all.CountAsync(cancellationToken),
-            runs.Select(run => RuleRunView.From(run, new RuleRunReadout(tasks.GetValueOrDefault(run.TaskId, RuleRunTask.PRIVATE), run.SetOffByRuleId is { } ruleId && known.Contains(ruleId)))).ToList());
+        List<RuleRunView> views = runs.Select(run => RuleRunView.From(run, new RuleRunReadout(tasks.GetValueOrDefault(run.TaskId, RuleRunTask.PRIVATE), run.SetOffByRuleId is { } ruleId && known.Contains(ruleId)))).ToList();
+        List<RuleEffect> effects = views.SelectMany(run => run.Actions).Select(action => action.Effect).OfType<RuleEffect>().ToList();
+        return new RuleRunList(await all.CountAsync(cancellationToken), views) { Names = await parts.ReadNamesAsync(effects, cancellationToken) };
     }
 
     /// <summary>Those of the tasks with <paramref name="taskIds" /> that <paramref name="scope" /> may read, or might before they were deleted.</summary>

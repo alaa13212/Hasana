@@ -2,6 +2,7 @@ using Hasana.Application.Extensions;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 
@@ -22,6 +23,8 @@ internal readonly record struct TextLimit(int MaxLength, Refusal TooLong)
     public static readonly TextLimit OF_RECORDED_DECISION_WHY = new(TaskItem.MAX_DESCRIPTION_LENGTH, Refusal.RecordedDecisionWhyTooLong) { IsTrimmed = true };
 
     public static readonly TextLimit OF_FORM_INTRODUCTION = new(Form.MAX_INTRODUCTION_LENGTH, Refusal.FormIntroductionTooLong) { IsTrimmed = true };
+
+    public static readonly TextLimit OF_RULE_COMMENT = new(RuleEffect.MAX_COMMENT_LENGTH, Refusal.RuleCommentTooLong) { IsTrimmed = true };
 
     public static readonly TextLimit OF_FORM_ANSWERS = new(TaskItem.MAX_DESCRIPTION_LENGTH, Refusal.AnswersTooLong);
 

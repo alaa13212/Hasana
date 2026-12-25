@@ -9,14 +9,16 @@ using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Inbox;
 
-/// <summary>A notice in one person's Inbox, new until they see it, and put away by snoozing or archiving it; or one kept out of the Inbox, behind the item of its change that asks more, until the Notice channels are done with that item.</summary>
+/// <summary>A notice in one person's Inbox, new until they see it, and put away by snoozing or archiving it; or one kept out of the Inbox, behind the item of its change that asks more, until the Notice channels are done with that item, or for as long as that item may be taken back.</summary>
 [Index(nameof(RecipientId), nameof(Queue), nameof(CreatedAt))]
+[Index(nameof(CauseId), nameof(TaskId))]
 public sealed class InboxItem
 {
     private static readonly TimeSpan THREE_HOURS = TimeSpan.FromHours(3);
@@ -36,6 +38,12 @@ public sealed class InboxItem
     public long? ActorId { get; set; }
 
     public ActorKind ActorKind { get; set; }
+
+    /// <summary>The id of the Rule whose change produced the notice; null when none did.</summary>
+    public long? RuleId { get; set; }
+
+    /// <summary>What names the change an item about a task goes back to, the same for all that change and the Rules it set off tell of; null for any other item and one kept behind.</summary>
+    public Guid? CauseId { get; set; }
 
     /// <summary>The task the notice is about; null for a notice about a new connection, a departure or a crawl.</summary>
     public long? TaskId { get; set; }
@@ -100,6 +108,8 @@ public sealed class InboxItem
 
     public Person? Actor { get; set; }
 
+    public Rule? Rule { get; set; }
+
     public TaskItem? Task { get; set; }
 
     public AgentConnection? AgentConnection { get; set; }
@@ -160,36 +170,12 @@ public sealed class InboxItem
     public bool IsInDescription => Kind is NoticeKind.MentionedYou or NoticeKind.MentionedYourTeam && CommentId is null;
 
     /// <summary>The item that records <paramref name="notice" /> in the Inbox of the person with <paramref name="recipientId" />.</summary>
-    public static InboxItem Of(Notice notice, long recipientId) => new()
+    public static InboxItem Of(Notice notice, long recipientId)
     {
-        RecipientId = recipientId,
-        Queue = QueueOf(notice.Kind, notice.StakeOf(recipientId)),
-        Kind = notice.Kind,
-        ActorId = notice.ActorId,
-        ActorKind = notice.ActorKind,
-        TaskId = notice.TaskId,
-        AgentConnection = notice.AgentConnection is { Id: 0 } connected ? connected : null,
-        AgentConnectionId = notice.AgentConnection is { Id: not 0 } known ? known.Id : null,
-        Comment = notice.Comment is { Id: 0 } written ? written : null,
-        CommentId = notice.Comment is { Id: not 0 } saved ? saved.Id : null,
-        StatusUpdateComment = notice.StatusUpdateComment is { Id: 0 } added ? added : null,
-        StatusUpdateCommentId = notice.StatusUpdateComment is { Id: not 0 } kept ? kept.Id : null,
-        Verdict = notice.Verdict is { Id: 0 } given ? given : null,
-        VerdictId = notice.Verdict is { Id: not 0 } stored ? stored.Id : null,
-        TeamId = notice.TeamId,
-        FileName = notice.FileName,
-        RefusedItems = notice.RefusedItems,
-        MappingRows = notice.MappingRows,
-        AsanaProjectId = notice.AsanaProjectId,
-        ProjectId = notice.ProjectId,
-        PortfolioId = notice.PortfolioId,
-        GoalId = notice.GoalId,
-        GoalResult = notice.GoalResult,
-        AccessRequestId = notice.AccessRequestId,
-        ReviewRounds = notice.ReviewRounds.Select(LinkOf).ToList(),
-        DecisionRounds = notice.DecisionRounds.Select(LinkOf).ToList(),
-        CreatedAt = notice.At,
-    };
+        InboxItem item = new() { RecipientId = recipientId };
+        item.Tell(notice);
+        return item;
+    }
 
     /// <summary>The item that keeps <paramref name="notice" /> behind <paramref name="inFront" />, for the same recipient.</summary>
     public static InboxItem Behind(InboxItem inFront, Notice notice)
@@ -199,11 +185,48 @@ public sealed class InboxItem
         return behind;
     }
 
+    /// <summary>An item that keeps what <paramref name="item" />, saved before, tells of a task now behind it.</summary>
+    public static InboxItem CopyBehind(InboxItem item)
+    {
+        InboxItem behind = new() { InFront = item, RecipientId = item.RecipientId };
+        behind.ChangeTo(item);
+        return behind;
+    }
+
     /// <summary>The queue a notice of <paramref name="kind" /> lands in for a recipient with <paramref name="stake" /> in its task.</summary>
     public static InboxQueue QueueOf(NoticeKind kind, NoticeStake stake)
     {
         NoticeFacts facts = NoticeFacts.Of(kind);
         return (stake & facts.WaitingStakes) != NoticeStake.None ? InboxQueue.WaitingOnOthers : facts.Queue;
+    }
+
+    /// <summary>Makes the item tell <paramref name="notice" /> instead, new again and back in its queue.</summary>
+    public void ChangeTo(Notice notice)
+    {
+        Tell(notice);
+        Renew(notice.At);
+    }
+
+    /// <summary>Makes the item tell what <paramref name="other" />, saved before, tells the same recipient of a task, seen, snoozed or archived as that one is.</summary>
+    public void ChangeTo(InboxItem other)
+    {
+        Queue = other.Queue;
+        Kind = other.Kind;
+        ActorId = other.ActorId;
+        ActorKind = other.ActorKind;
+        RuleId = other.RuleId;
+        TaskId = other.TaskId;
+        CommentId = other.CommentId;
+        VerdictId = other.VerdictId;
+        TeamId = other.TeamId;
+        FileName = other.FileName;
+        ProjectId = other.ProjectId;
+        ReviewRounds = other.ReviewRounds.Select(link => new InboxItemReviewRound { ReviewRoundId = link.ReviewRoundId }).ToList();
+        DecisionRounds = other.DecisionRounds.Select(link => new InboxItemDecisionRound { DecisionRoundId = link.DecisionRoundId }).ToList();
+        CreatedAt = other.CreatedAt;
+        SeenAt = other.SeenAt;
+        SnoozedUntil = other.SnoozedUntil;
+        ArchivedAt = other.ArchivedAt;
     }
 
     /// <summary>Notes that the recipient saw the item at <paramref name="now" />.</summary>
@@ -232,6 +255,37 @@ public sealed class InboxItem
     {
         SnoozedUntil = null;
         ArchivedAt = null;
+    }
+
+    private void Tell(Notice notice)
+    {
+        Queue = QueueOf(notice.Kind, notice.StakeOf(RecipientId));
+        Kind = notice.Kind;
+        ActorId = notice.ActorId;
+        ActorKind = notice.ActorKind;
+        RuleId = notice.RuleId;
+        TaskId = notice.TaskId;
+        AgentConnection = notice.AgentConnection is { Id: 0 } connected ? connected : null;
+        AgentConnectionId = notice.AgentConnection is { Id: not 0 } known ? known.Id : null;
+        Comment = notice.Comment is { Id: 0 } written ? written : null;
+        CommentId = notice.Comment is { Id: not 0 } saved ? saved.Id : null;
+        StatusUpdateComment = notice.StatusUpdateComment is { Id: 0 } added ? added : null;
+        StatusUpdateCommentId = notice.StatusUpdateComment is { Id: not 0 } kept ? kept.Id : null;
+        Verdict = notice.Verdict is { Id: 0 } given ? given : null;
+        VerdictId = notice.Verdict is { Id: not 0 } stored ? stored.Id : null;
+        TeamId = notice.TeamId;
+        FileName = notice.FileName;
+        RefusedItems = notice.RefusedItems;
+        MappingRows = notice.MappingRows;
+        AsanaProjectId = notice.AsanaProjectId;
+        ProjectId = notice.ProjectId;
+        PortfolioId = notice.PortfolioId;
+        GoalId = notice.GoalId;
+        GoalResult = notice.GoalResult;
+        AccessRequestId = notice.AccessRequestId;
+        ReviewRounds = notice.ReviewRounds.Select(LinkOf).ToList();
+        DecisionRounds = notice.DecisionRounds.Select(LinkOf).ToList();
+        CreatedAt = notice.At;
     }
 
     private static InboxItemReviewRound LinkOf(ReviewRound round) =>

@@ -31,7 +31,7 @@ internal sealed class DateChangeUndoPart(
         if (group.Count == 0)
             return null;
 
-        return new UndoPartInfo(group[0].ActorId, group[0].ExpiresAt, group.Select(item => item.TaskId).Union(group.Select(item => item.HeldBlockingTaskId).OfType<long>()).ToArray());
+        return new UndoPartInfo(group[0].ActorId, group[0].ExpiresAt, group.Select(item => item.TaskId).Union(group.Select(item => item.HeldBlockingTaskId).OfType<long>()).ToArray()) { CauseId = group[0].CauseId };
     }
 
     public async Task UndoAsync(Guid token, CancellationToken cancellationToken)

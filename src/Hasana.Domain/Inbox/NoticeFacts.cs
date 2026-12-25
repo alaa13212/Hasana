@@ -9,6 +9,9 @@ namespace Hasana.Domain.Inbox;
 /// </summary>
 public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake WaitingStakes = NoticeStake.None, InboxSubject Subject = InboxSubject.None, InboxAnswerer Answerer = InboxAnswerer.Nobody, NoticeWeight LeastWeight = NoticeWeight.Other, bool IsMention = false)
 {
+    /// <summary>The kinds that tell of a task waiting for somebody to be assigned, whose items are taken back when it leaves within the change that brought it.</summary>
+    public static readonly NoticeKind[] ARRIVALS = [NoticeKind.LandedInIntake, NoticeKind.FormTaskUnassigned];
+
     private static readonly FrozenDictionary<NoticeKind, NoticeFacts> FACTS = new Dictionary<NoticeKind, NoticeFacts>
     {
         { NoticeKind.Assigned, new NoticeFacts(InboxQueue.AssignedToMe, InboxPlace.Nothing, Subject: InboxSubject.Assignment, Answerer: InboxAnswerer.Reader) },

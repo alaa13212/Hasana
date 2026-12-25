@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Hasana.Application.Rules;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
@@ -32,6 +33,9 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IChange
 
     public void Note()
     {
+        foreach (EntityEntry<UndoableChangeBase> change in db.ChangeTracker.Entries<UndoableChangeBase>().Where(entry => entry.State == EntityState.Added))
+            change.Entity.CauseId = db.ChangeId();
+
         if (!_isStartingNone)
             _noted.AddRange(SavedHappenings.Read(db.ChangeTracker));
     }

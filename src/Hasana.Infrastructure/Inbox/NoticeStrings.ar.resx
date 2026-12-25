@@ -312,6 +312,9 @@
   <data name="ARule" xml:space="preserve">
     <value>إحدى القواعد</value>
   </data>
+  <data name="NamedRule" xml:space="preserve">
+    <value>القاعدة «{0}»</value>
+  </data>
   <data name="MoreAboutTaskOne" xml:space="preserve">
     <value>وإشعار آخر عن هذه المهمة</value>
   </data>

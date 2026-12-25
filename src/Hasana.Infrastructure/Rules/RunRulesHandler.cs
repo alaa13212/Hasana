@@ -2,7 +2,6 @@ using Hasana.Application.Jobs;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
-using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
@@ -28,8 +27,7 @@ internal sealed class RunRulesHandler(
     IChangeActor actor,
     IRuleConditions conditions,
     ILiveReach reach,
-    ITaskService tasks,
-    ITaskHomeService homes,
+    IRuleEffects effects,
     TimeProvider clock,
     ILogger<RunRulesHandler> logger) : IJobHandler<RunRules>
 {
@@ -179,7 +177,7 @@ internal sealed class RunRulesHandler(
                 if (await ReasonToStopAsync(step, cancellationToken) is { } reason)
                     throw new RefusedException(reason);
 
-                await RunAsync(step, cancellationToken);
+                await effects.ApplyAsync(new RuleDeed(step.Turn.Rule, step.Action.Effect, step.Turn.Job.TaskId), cancellationToken);
                 await KeepAsync(step, null, cancellationToken);
             }, cancellationToken);
         }
@@ -256,24 +254,6 @@ internal sealed class RunRulesHandler(
         TaskActivity? last = await db.TaskActivities.AsNoTracking().Where(entry => entry.TaskId == job.TaskId && entry.Kind == ActivityKind.StatusChanged)
             .OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id).FirstOrDefaultAsync(cancellationToken);
         return last is { RuleId: { } ruleId } && job.RuleIds.Contains(ruleId) && WorkStatusExtensions.CLOSED_NAMES.Contains(last.To);
-    }
-
-    private async Task RunAsync(RuleStep step, CancellationToken cancellationToken)
-    {
-        long taskId = step.Turn.Job.TaskId;
-        switch (step.Action.Effect)
-        {
-            case { Kind: RuleActionKind.MoveToSection, SectionId: { } sectionId }:
-                await homes.MoveTaskAsync(new MoveTaskForm { TaskId = taskId, ProjectId = step.Turn.Rule.ProjectId, SectionId = sectionId }, cancellationToken);
-                break;
-            case { Kind: RuleActionKind.MoveToSection }:
-                throw new RefusedException(Refusal.UnknownSection);
-            case { Kind: RuleActionKind.SetStatus, Status: { } status }:
-                await tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = status }, cancellationToken);
-                break;
-            default:
-                throw new InvalidOperationException($"Rule {step.Turn.Rule.Id} has an action of kind {step.Action.Kind} with nothing to do.");
-        }
     }
 
     /// <summary>A run that was begun, of the Rule as its <see cref="Rule.Version" /> then was.</summary>

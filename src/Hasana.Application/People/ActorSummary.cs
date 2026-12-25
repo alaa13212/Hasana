@@ -28,6 +28,10 @@ public sealed record ActorSummary(long? Id, string Name, ActorKind Kind)
     public static ActorSummary OfAuthor(IWrittenComment comment) =>
         comment is { AuthorId: null, AuthorKind: ActorKind.Person } ? FORMER_ASANA_USER : Of(comment.Author, comment.AuthorKind);
 
+    /// <summary>Who added <paramref name="comment" /> to a task, whose author and Rule are loaded, a Rule by name only when <paramref name="isRuleKnown" />.</summary>
+    public static ActorSummary OfCommenter(Comment comment, bool isRuleKnown) =>
+        comment.AuthorKind == ActorKind.Rule ? OfRule(isRuleKnown ? comment.Rule : null) : OfAuthor(comment);
+
     /// <summary>The Actor of <paramref name="entry" />, whose person and Rule are loaded, a Rule by name only when <paramref name="isRuleKnown" />.</summary>
     public static ActorSummary OfEntry(IActorEntry entry, bool isRuleKnown) =>
         entry.ActorKind == ActorKind.Rule ? OfRule(isRuleKnown ? entry.Rule : null) : Of(entry.Actor, entry.ActorKind);

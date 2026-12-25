@@ -45,7 +45,7 @@
                                 {
                                     <span class="sr-only">@Localizer["RuleActionDone"]</span>
                                 }
-                                <span>@(action.Effect is { } effect ? Localizer.Sentence(effect, Choices) : Localizer.WithUserText("RuleActionNumber", action.Position))</span>
+                                <span>@(action.Effect is { } effect ? Localizer.Sentence(effect, Choices.With(runs.Names)) : Localizer.WithUserText("RuleActionNumber", action.Position))</span>
                                 @if (action.IsSkipped)
                                 {
                                     <span class="run-skipped">@Localizer.SkippedFor(action.SkippedFor)</span>
@@ -83,7 +83,7 @@ else if (!IsMissing)
     [Parameter, EditorRequired]
     public long RuleId { get; set; }
 
-    /// <summary>What names the sections the actions used.</summary>
+    /// <summary>What names the sections the actions used; the runs name the rest.</summary>
     [Parameter, EditorRequired]
     public RuleChoices Choices { get; set; } = RuleChoices.NONE;
 

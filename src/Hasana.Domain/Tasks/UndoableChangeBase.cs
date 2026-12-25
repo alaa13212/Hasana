@@ -23,5 +23,8 @@ public abstract class UndoableChangeBase : ITaskScoped
     /// <summary>Whether the change's notices wait until its maker has closed the offer to undo it.</summary>
     public bool IsNoticeHeld { get; set; }
 
+    /// <summary>What the change and the Rules it set off have in common; null when it was saved alone.</summary>
+    public Guid? CauseId { get; set; }
+
     public TaskItem Task { get; set; } = null!;
 }

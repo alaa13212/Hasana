@@ -1,0 +1,68 @@
+@using Hasana.Application.People
+@using Hasana.Application.Rules
+@inject IStringLocalizer<Strings> Localizer
+
+<SegmentedTabs Id="rule-assign-to" Class="self-start" role="group" aria-label="@Localizer["RuleAssignTo"]">
+    <SegmentedTab Id="rule-assign-person" IsActive="!_isTeam" OnClick="() => ShowAsync(false)">@Localizer["RulePerson"]</SegmentedTab>
+    <SegmentedTab Id="rule-assign-team" IsActive="_isTeam" OnClick="() => ShowAsync(true)">@Localizer["RuleTeam"]</SegmentedTab>
+</SegmentedTabs>
+@if (_isTeam)
+{
+    <RuleNamePicker Id="rule-action-team" Label="@Localizer["RuleTeam"]" SearchLabel="@Localizer["FindTeam"]" ChooseText="@Localizer["RuleChooseTeam"]" Names="Offered.Teams" Value="Action.TeamId"
+                    ValueChanged="PickTeamAsync"/>
+}
+else
+{
+    <RuleNamePicker Id="rule-action-person" Label="@Localizer["RulePerson"]" SearchLabel="@Localizer["FindPerson"]" ChooseText="@Localizer["RuleChoosePerson"]" Names="People" Value="Action.PersonId"
+                    ValueChanged="PickPersonAsync"/>
+}
+
+@code {
+    private bool _isTeam;
+
+    /// <summary>The action that assigns, which the choices change.</summary>
+    [Parameter, EditorRequired]
+    public RuleActionForm Action { get; set; } = null!;
+
+    /// <summary>What the action may name.</summary>
+    [Parameter, EditorRequired]
+    public RuleChoices Offered { get; set; } = RuleChoices.NONE;
+
+    /// <summary>Runs once the action is changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    /// <summary>Those a task can be assigned to, and the one picked already.</summary>
+    private IReadOnlyList<PersonSummary> People
+    {
+        get
+        {
+            HashSet<long> assignable = Offered.Assignees.Select(assignee => assignee.PersonId).ToHashSet();
+            return Offered.People.Where(person => person.Id == Action.PersonId || assignable.Contains(person.Id)).ToList();
+        }
+    }
+
+    protected override void OnInitialized() => _isTeam = Action.TeamId is not null;
+
+    /// <summary>Shows the teams or the people to choose from, with none of them chosen yet.</summary>
+    private Task ShowAsync(bool isTeam)
+    {
+        if (isTeam == _isTeam)
+            return Task.CompletedTask;
+
+        _isTeam = isTeam;
+        return isTeam ? PickTeamAsync(null) : PickPersonAsync(null);
+    }
+
+    private Task PickPersonAsync(long? personId)
+    {
+        (Action.PersonId, Action.TeamId) = (personId, null);
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task PickTeamAsync(long? teamId)
+    {
+        (Action.PersonId, Action.TeamId) = (null, teamId);
+        return OnChanged.InvokeAsync();
+    }
+}

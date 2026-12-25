@@ -7,4 +7,10 @@ public readonly record struct CommentReading(string BodyHtml, long CallerId)
 {
     /// <summary>The Likes of the comment; null for a comment that takes none.</summary>
     public LikesView? Likes { get; init; }
+
+    /// <summary>Whether the reader may know by name the Rule that added the comment.</summary>
+    public bool IsRuleKnown { get; init; }
+
+    /// <summary>Whether a Rule added the comment and the reader works on the projects of its team.</summary>
+    public bool IsOfTheirRule { get; init; }
 }

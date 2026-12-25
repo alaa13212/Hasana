@@ -312,6 +312,9 @@
   <data name="ARule" xml:space="preserve">
     <value>A rule</value>
   </data>
+  <data name="NamedRule" xml:space="preserve">
+    <value>The rule “{0}”</value>
+  </data>
   <data name="MoreAboutTaskOne" xml:space="preserve">
     <value>and 1 more about this task</value>
   </data>

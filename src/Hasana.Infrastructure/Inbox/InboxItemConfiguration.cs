@@ -17,6 +17,7 @@ internal sealed class InboxItemConfiguration : IEntityTypeConfiguration<InboxIte
         builder.Property(item => item.Kind).HasConversion<string>().HasMaxLength(MAX_KIND_LENGTH);
         builder.Property(item => item.GoalResult).HasGoalStatus();
         builder.HasOne(item => item.Actor).WithMany().OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(item => item.Rule).WithMany().OnDelete(DeleteBehavior.SetNull);
         builder.HasOne(item => item.Task).WithMany().OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(item => item.Comment).WithMany().OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(item => item.Team).WithMany().OnDelete(DeleteBehavior.Cascade);

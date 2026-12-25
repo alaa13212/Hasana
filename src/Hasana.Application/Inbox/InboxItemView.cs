@@ -1,6 +1,7 @@
 using Hasana.Application.AccessRequests;
 using Hasana.Application.People;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.People;
 
 namespace Hasana.Application.Inbox;
 
@@ -14,9 +15,9 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
     /// <summary>The name of the task, project, portfolio or goal the item is about, as <c>Text</c> holds it; null where the text names none.</summary>
     public string? Subject { get; init; }
 
-    /// <summary>The view of <paramref name="item" />, which needs its actor loaded, with what <paramref name="readout" /> read beside it; an item about a project links to that project.</summary>
+    /// <summary>The view of <paramref name="item" />, which needs its actor and Rule loaded, with what <paramref name="readout" /> read beside it; an item about a project links to that project.</summary>
     public static InboxItemView From(InboxItem item, InboxItemReadout readout) =>
-        new(item.Id, item.Kind, ActorSummary.Of(item.Actor, item.ActorKind), item.TaskId, item.ProjectId ?? readout.PageProjectId, readout.Text, item.CreatedAt, item.IsNew,
+        new(item.Id, item.Kind, item.ActorKind == ActorKind.Rule ? ActorSummary.OfRule(readout.IsRuleKnown ? item.Rule : null) : ActorSummary.Of(item.Actor, item.ActorKind), item.TaskId, item.ProjectId ?? readout.PageProjectId, readout.Text, item.CreatedAt, item.IsNew,
             item.SnoozedUntil, item.TeamId, item.PortfolioId, readout.AccessRequest, readout.Asked, readout.Standing)
         {
             Subject = readout.Subject,

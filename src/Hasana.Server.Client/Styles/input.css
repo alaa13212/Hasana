@@ -2998,7 +2998,7 @@
         overflow-wrap: anywhere;
     }
 
-    .rule-step-order {
+    :is(.rule-step-order, .rule-step-hint) {
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
         font-size: 0.8125rem;
     }

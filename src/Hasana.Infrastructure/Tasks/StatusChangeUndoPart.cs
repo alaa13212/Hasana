@@ -39,7 +39,7 @@ internal sealed class StatusChangeUndoPart(
     public async Task<UndoPartInfo?> FindAsync(Guid token, CancellationToken cancellationToken)
     {
         StatusChange? change = await db.StatusChanges.AsNoTracking().SingleOrDefaultAsync(item => item.Token == token, cancellationToken);
-        return change is null ? null : new UndoPartInfo(change.ActorId, change.ExpiresAt, [change.TaskId]);
+        return change is null ? null : new UndoPartInfo(change.ActorId, change.ExpiresAt, [change.TaskId]) { CauseId = change.CauseId };
     }
 
     public async Task UndoAsync(Guid token, CancellationToken cancellationToken)

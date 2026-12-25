@@ -29,7 +29,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
 
     public async Task<IReadOnlyList<InboxItemView>> ReadAsync(ReadScope scope, IQueryable<InboxItem> items, CancellationToken cancellationToken)
     {
-        List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Task).Include(item => item.Team).Include(item => item.AsanaProject).Include(item => item.Project).Include(item => item.Portfolio).Include(item => item.Goal)
+        List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Rule).Include(item => item.Task).Include(item => item.Team).Include(item => item.AsanaProject).Include(item => item.Project).Include(item => item.Portfolio).Include(item => item.Goal)
             .Include(item => item.AccessRequest!.Project!.Team).Include(item => item.AccessRequest!.Portfolio!.Team).Include(item => item.AccessRequest!.Goal!.Team).Include(item => item.AccessRequest!.AnsweredBy)
             .Include(item => item.AgentConnection!.AgentClient).AsNoTracking().ToListAsync(cancellationToken);
         Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, read.Select(item => item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken))
@@ -37,7 +37,11 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         Language language = pageLanguage.Current ?? await db.People.Where(person => person.Id == scope.PersonId).Select(person => person.Language).SingleAsync(cancellationToken);
         IReadOnlySet<AccessItem> readable = await visibility.ReadableAmongAsync(scope, read.Select(item => item.AccessRequest?.Item).OfType<AccessItem>().ToList(), cancellationToken);
         IReadOnlyDictionary<long, AskedStanding> asked = await standings.ReadAsync(scope.PersonId, read, cancellationToken);
-        return read.Select(item => ViewOf(new Placed(item, item.TaskId is { } taskId ? pages.GetValueOrDefault(taskId) : null, readable, asked[item.Id]), language)).ToList();
+        IReadOnlySet<long> rules = await db.ReadKnownRulesAsync(scope, read.Select(item => item.RuleId), cancellationToken);
+        return read.Select(item => ViewOf(new Placed(item, item.TaskId is { } taskId ? pages.GetValueOrDefault(taskId) : null, readable, asked[item.Id])
+        {
+            IsRuleKnown = item.RuleId is { } ruleId && rules.Contains(ruleId),
+        }, language)).ToList();
     }
 
     private InboxItemView ViewOf(Placed placed, Language language)
@@ -45,12 +49,13 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         InboxItem item = placed.Item;
         AccessRequest? request = item.AccessRequest;
         NoticeWording wording = request is null
-            ? new NoticeWording(item.Kind, item.ActorKind, item.ActorKind.NameOf(item.Actor), item.Task?.Name, item.Team?.Name, item.IsInDescription,
+            ? new NoticeWording(item.Kind, item.ActorKind, placed.IsRuleKnown ? item.Rule!.Name : item.ActorKind.NameOf(item.Actor), item.Task?.Name, item.Team?.Name, item.IsInDescription,
                 item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Project?.Name ?? item.Portfolio?.Name ?? item.Goal?.Name,
                 GoalResult: item.GoalResult)
             : AccessWordingOf(item, placed.ReadableAskedFor.Contains(request.Item));
         return InboxItemView.From(item, new InboxItemReadout(writer.Write(wording, language), placed.ProjectId, request is null ? null : AccessRequestView.From(request), placed.Standing.Asked, placed.Standing.Standing,
-            wording.Task ?? wording.Project));
+            wording.Task ?? wording.Project)
+        { IsRuleKnown = placed.IsRuleKnown });
     }
 
     /// <summary>The wording of an item about an Access request, naming the item asked for only when <paramref name="isReadable" />.</summary>
@@ -61,5 +66,9 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
             AccessKind: request.Item.Kind);
     }
 
-    private sealed record Placed(InboxItem Item, long? ProjectId, IReadOnlySet<AccessItem> ReadableAskedFor, AskedStanding Standing);
+    private sealed record Placed(InboxItem Item, long? ProjectId, IReadOnlySet<AccessItem> ReadableAskedFor, AskedStanding Standing)
+    {
+        /// <summary>Whether the reader may know by name the Rule whose change the item tells of.</summary>
+        public bool IsRuleKnown { get; init; }
+    }
 }

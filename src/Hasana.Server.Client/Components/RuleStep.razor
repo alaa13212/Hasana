@@ -31,6 +31,10 @@
     [Parameter, EditorRequired]
     public RenderFragment Sentence { get; set; } = null!;
 
+    /// <summary>What will come of the step; null for nothing the sentence does not say.</summary>
+    [Parameter]
+    public RenderFragment? Hint { get; set; }
+
     /// <summary>Whether the step's choices are open.</summary>
     [Parameter]
     public bool IsSelected { get; set; }
@@ -57,6 +61,10 @@
             <span class="rule-step-text">
                 <span class="rule-step-order">@Order</span>
                 <span>@Sentence</span>
+                @if (Hint is not null)
+                {
+                    <span id="@($"{Id}-hint")" class="rule-step-hint">@Hint</span>
+                }
             </span>
         </text>;
 }

@@ -1,6 +1,7 @@
 @using Hasana.Application.Comments
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Likes
+@using Hasana.Domain.People
 @using Hasana.Server.Client.Formatting
 @inject IStringLocalizer<Strings> Localizer
 @inject IFormatter Formatter
@@ -52,14 +53,19 @@ else if (Comment.IsOwn)
     [Parameter]
     public EventCallback OnLiked { get; set; }
 
-    /// <summary>Runs with the comment's id when its author deletes it.</summary>
+    /// <summary>Runs with the comment's id when someone who may deletes it.</summary>
     [Parameter]
     public EventCallback<long> OnDelete { get; set; }
 
-    /// <summary>Runs with the comment's id when its author restores it.</summary>
+    /// <summary>Runs with the comment's id when someone who may restores it.</summary>
     [Parameter]
     public EventCallback<long> OnRestore { get; set; }
 
     /// <summary>What the author is called.</summary>
-    private string AuthorName => Comment.Author.IsNamed ? Comment.Author.Name : Localizer["FormerAsanaUser"];
+    private string AuthorName => Comment.Author switch
+    {
+        { IsNamed: true } author => author.Name,
+        { Kind: ActorKind.Rule } => Localizer["ARule"],
+        _ => Localizer["FormerAsanaUser"],
+    };
 }

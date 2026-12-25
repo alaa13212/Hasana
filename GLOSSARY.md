@@ -332,7 +332,7 @@ A link in a text that names a person, task, team, project or portfolio and shows
 _Avoid_: Tag, @-name
 
 **Comment**:
-What a person writes on a task, with Attachments, or on a Status update, without them. Anyone who can read the task or the update's project may add one; only those on a task record their Mentions and make Followers.
+What a person or a Rule writes on a task, with Attachments, or on a Status update, without them. Anyone who can read the task or the update's project may add one; only those on a task record their Mentions and make Followers.
 _Avoid_: Reply, Note
 
 **Like**:
@@ -449,7 +449,7 @@ The hour, in the organisation's time zone, from which reminders tied to a date a
 _Avoid_: Quiet hours
 
 **Inbox**:
-A member's own list of notices, split into Inbox queues, which nobody else reads. When one change concerns a member in several ways on one task, they get one item, for what asks most of them.
+A member's own list of notices, split into Inbox queues, which nobody else reads. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them.
 
 **My Tasks**:
 A member's own page of the tasks assigned to them and the tasks whose Work review verdict, decision or Wizard round answers they owe, grouped into Recently assigned and the member's own My Tasks sections.

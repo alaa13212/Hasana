@@ -3,6 +3,7 @@ using Hasana.Application.Likes;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
+using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Tasks;
@@ -11,26 +12,34 @@ using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Likes;
+using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Comments;
 
-internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, IQuestionAnswers answers, IGivenLikes likes, ICurrentSession session, TimeProvider clock) : ICommentService
+internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ICommentWriter writer, IDraftClearing drafts, IRichText richText, IQuestionAnswers answers, IGivenLikes likes, IProjectAccess projects, IVisibility visibility, ICurrentSession session, TimeProvider clock) : ICommentService
 {
     public async Task<IReadOnlyList<CommentView>> GetCommentsAsync(long taskId, CancellationToken cancellationToken)
     {
         await tasks.RequireReadAsync(taskId, cancellationToken);
         long me = session.RequirePersonId();
-        List<Comment> comments = await db.Comments.AsNoTrackingWithIdentityResolution().Include(comment => comment.Author)
+        long[] theirRules = await ReadOwnRulesAsync(db.Comments.Where(comment => comment.TaskId == taskId), cancellationToken);
+        List<Comment> comments = await db.Comments.AsNoTrackingWithIdentityResolution().Include(comment => comment.Author).Include(comment => comment.Rule)
             .Include(comment => comment.Attachments).ThenInclude(attachment => attachment.AddedBy)
-            .Where(comment => comment.TaskId == taskId && (comment.DeletedAt == null || comment.AuthorId == me))
+            .Where(comment => comment.TaskId == taskId && (comment.DeletedAt == null || comment.AuthorId == me || theirRules.Contains(comment.RuleId!.Value)))
             .OrderBy(comment => comment.CreatedAt).ThenBy(comment => comment.Id)
             .ToListAsync(cancellationToken);
         IReadOnlyDictionary<long, LikesView> given = await likes.ReadOfCommentsAsync(comments.Select(comment => comment.Id).ToArray(), cancellationToken);
         IReadOnlyList<string> htmls = await richText.RenderAllAsync(comments.Select(comment => comment.Body).ToList(), cancellationToken);
-        return comments.Zip(htmls, (comment, html) => CommentView.OnTask(comment, new CommentReading(html, me) { Likes = given[comment.Id] })).ToList();
+        IReadOnlySet<long> known = await db.ReadKnownRulesAsync(await visibility.GetScopeAsync(cancellationToken), comments.Select(comment => comment.RuleId), cancellationToken);
+        return comments.Zip(htmls, (comment, html) => CommentView.OnTask(comment, new CommentReading(html, me)
+        {
+            Likes = given[comment.Id],
+            IsRuleKnown = comment.RuleId is { } ruleId && known.Contains(ruleId),
+            IsOfTheirRule = comment.RuleId is { } theirs && theirRules.Contains(theirs),
+        })).ToList();
     }
 
     public async Task<long> AddCommentAsync(NewCommentForm form, CancellationToken cancellationToken)
@@ -72,14 +81,22 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
         await answers.TakeAsync(task, comment, cancellationToken);
     }
 
-    /// <summary>Changes a comment the caller wrote, refused as <see cref="FindOwnAsync" /> refuses.</summary>
+    /// <summary>The ids of those Rules that added any of <paramref name="comments" /> whose team's projects the caller works on.</summary>
+    private async Task<long[]> ReadOwnRulesAsync(IQueryable<Comment> comments, CancellationToken cancellationToken)
+    {
+        var rules = await comments.Where(comment => comment.RuleId != null).Select(comment => new { RuleId = comment.RuleId!.Value, comment.Rule!.Project.TeamId }).Distinct().ToListAsync(cancellationToken);
+        IReadOnlySet<long> worked = await projects.WorkedAmongAsync(rules.Select(rule => rule.TeamId).Distinct(), cancellationToken);
+        return rules.Where(rule => worked.Contains(rule.TeamId)).Select(rule => rule.RuleId).ToArray();
+    }
+
+    /// <summary>Changes a comment of the caller, refused as <see cref="FindOwnAsync" /> refuses.</summary>
     private async Task ChangeOwnAsync(long commentId, Action<Comment> change, CancellationToken cancellationToken)
     {
         long taskId = (await FindOwnAsync(commentId, cancellationToken)).TaskId;
         await changes.ChangeTasksAsync([taskId], async () => change(await FindOwnAsync(commentId, cancellationToken)), cancellationToken);
     }
 
-    /// <summary>The comment the caller wrote; refuses with <see cref="Refusal.UnknownComment" /> for a comment they may not see and <see cref="Refusal.CommentChangeNotAllowed" /> for another's.</summary>
+    /// <summary>The comment the caller wrote, or that a Rule of a team whose projects they work on added; refuses with <see cref="Refusal.UnknownComment" /> for a comment they may not see and <see cref="Refusal.CommentChangeNotAllowed" /> for another's.</summary>
     private async Task<Comment> FindOwnAsync(long commentId, CancellationToken cancellationToken)
     {
         Comment comment = await db.Comments.SingleOrDefaultAsync(candidate => candidate.Id == commentId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownComment);
@@ -93,7 +110,7 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
             throw new RefusedException(Refusal.UnknownComment);
         }
 
-        if (comment.AuthorId == me)
+        if (comment.AuthorId == me || (await ReadOwnRulesAsync(db.Comments.Where(candidate => candidate.Id == commentId), cancellationToken)).Length > 0)
             return comment;
 
         throw new RefusedException(comment.IsDeleted ? Refusal.UnknownComment : Refusal.CommentChangeNotAllowed);
