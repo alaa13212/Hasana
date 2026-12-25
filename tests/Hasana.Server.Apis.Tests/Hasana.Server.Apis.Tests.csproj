@@ -13,6 +13,7 @@
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Hasana.Demo\Hasana.Demo.csproj" />
     <ProjectReference Include="..\..\src\Hasana.Server\Hasana.Server.csproj" />
   </ItemGroup>
 </Project>

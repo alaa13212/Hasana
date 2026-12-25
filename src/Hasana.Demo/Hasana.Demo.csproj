@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Hasana.Infrastructure\Hasana.Infrastructure.csproj" />
+    <ProjectReference Include="..\Hasana.Server\Hasana.Server.csproj" />
+    <ProjectReference Include="..\Hasana.Server.Client\Hasana.Server.Client.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Site\demo.css;Site\demo.js" />
+    <Content Update="sample.json" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Hasana.Server.Apis.Tests" />
+  </ItemGroup>
+</Project>

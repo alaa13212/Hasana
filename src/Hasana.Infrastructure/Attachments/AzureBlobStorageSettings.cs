@@ -14,12 +14,21 @@ internal sealed record AzureBlobStorageSettings(BlobServiceClient Account, BlobC
     /// <summary>The account's blob address, for signing in with the host's own identity.</summary>
     public const string ACCOUNT_URL_KEY = "Hasana:AzureBlob:AccountUrl";
 
+    /// <summary>The address browsers reach the account's blobs at, when it is not the one Hasana uses.</summary>
+    public const string PUBLIC_URL_KEY = "Hasana:AzureBlob:PublicUrl";
+
+    private Uri? PublicAddress { get; init; }
+
     public static AzureBlobStorageSettings Read(IConfiguration configuration)
     {
         string container = configuration.RequireSetting(CONTAINER_KEY);
         BlobServiceClient account = Connect(configuration);
-        return new AzureBlobStorageSettings(account, account.GetBlobContainerClient(container));
+        return new AzureBlobStorageSettings(account, account.GetBlobContainerClient(container)) { PublicAddress = configuration.FindAddressSetting(PUBLIC_URL_KEY) };
     }
+
+    /// <summary><paramref name="link" /> to a blob of the account, at the address browsers reach it.</summary>
+    public Uri ToPublic(Uri link) =>
+        PublicAddress is null ? link : new Uri(PublicAddress.AbsoluteUri.TrimEnd('/') + link.AbsoluteUri[Account.Uri.AbsoluteUri.TrimEnd('/').Length..]);
 
     private static BlobServiceClient Connect(IConfiguration configuration)
     {
