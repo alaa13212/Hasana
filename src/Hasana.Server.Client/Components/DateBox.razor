@@ -1,0 +1,74 @@
+@inherits KeyHandlingBase
+
+<div class="@($"date-end {(IsPicked ? "is-picked" : null)}")">
+    <label class="@(IsLabelHidden ? "sr-only" : "text-muted")" for="@Id">@Label</label>
+    <div class="date-end-line">
+        <input id="@Id" type="text" form="" autocomplete="off" enterkeyhint="done" value="@Text" placeholder="@Placeholder" aria-describedby="@DescribedBy" aria-invalid="@(IsWrong ? "true" : null)" @ref="KeyTarget"
+               @onfocus="OnFocus" @oninput="TypeAsync" @onkeydown="OnKey"/>
+        @if (ClearText is not null)
+        {
+            <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-xs btn-square" Icon="IconName.Close" Text="@ClearText" AriaLabel="@ClearText" OnClick="OnClear"/>
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>The keys that act on the picker in place of what the browser does with them.</summary>
+    private static readonly string[] PICKER_KEYS = ["Enter", "ArrowDown"];
+
+    /// <summary>The element id of the box.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words that name the date.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>Whether the label is kept only for screen readers.</summary>
+    [Parameter]
+    public bool IsLabelHidden { get; set; }
+
+    /// <summary>What the box holds: the text typed, or the date in words.</summary>
+    [Parameter, EditorRequired]
+    public string? Text { get; set; }
+
+    /// <summary>What an empty box shows.</summary>
+    [Parameter]
+    public string? Placeholder { get; set; }
+
+    /// <summary>The element id of the line that says what was understood.</summary>
+    [Parameter]
+    public string? DescribedBy { get; set; }
+
+    /// <summary>Whether the next day picked goes to this box.</summary>
+    [Parameter]
+    public bool IsPicked { get; set; }
+
+    /// <summary>Whether the text cannot be taken for a date here.</summary>
+    [Parameter]
+    public bool IsWrong { get; set; }
+
+    /// <summary>The name of the button that clears the date; null for no button.</summary>
+    [Parameter]
+    public string? ClearText { get; set; }
+
+    /// <summary>Runs when the person goes to the box.</summary>
+    [Parameter]
+    public EventCallback OnFocus { get; set; }
+
+    /// <summary>Runs with all the text of the box as it is typed.</summary>
+    [Parameter]
+    public EventCallback<string> OnType { get; set; }
+
+    /// <summary>Runs with each key pressed in the box.</summary>
+    [Parameter]
+    public EventCallback<KeyboardEventArgs> OnKey { get; set; }
+
+    /// <summary>Runs when the person clears the date.</summary>
+    [Parameter]
+    public EventCallback OnClear { get; set; }
+
+    protected override IReadOnlyList<string> HandledKeys => PICKER_KEYS;
+
+    private Task TypeAsync(ChangeEventArgs typed) => OnType.InvokeAsync(typed.Value?.ToString() ?? string.Empty);
+}

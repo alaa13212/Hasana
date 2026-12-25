@@ -15,6 +15,11 @@ export function isNarrow() {
     return matchMedia(NARROW).matches;
 }
 
+/** Whether the screen is a phone's. */
+export function isPhone() {
+    return matchMedia(PHONE).matches;
+}
+
 /** How long after a press the place of the text still says where its editor opens. */
 const OPENING_MS = 3000;
 

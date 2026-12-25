@@ -82,7 +82,7 @@ public sealed class TimelineDragTests(PostgresContainer postgres) : IAsyncLifeti
 
         Assert.Equal(new TaskDateRights(beta, true, false, "Art"), await RightAsync(_huda, beta));
         Assert.Equal(new TaskDateRights(beta, false, false, "Art"), await RightAsync(_cast.Omar, beta));
-        Assert.Equal(new TaskDateRights(asked, true, false, "Studio"), await RightAsync(_cast.Lina, asked));
+        Assert.Equal(new TaskDateRights(asked, true, false, "Studio") { Stakes = new TaskDateStakes { IsRequesterTold = true } }, await RightAsync(_cast.Lina, asked));
         Assert.Equal(new TaskDateRights(asked, false, false, "Studio"), await RightAsync(_cast.Mona, asked));
     }
 

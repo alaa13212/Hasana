@@ -11928,4 +11928,34 @@
   <data name="TurnstileRemoveMessage" xml:space="preserve">
     <value>People without an account will send forms without Cloudflare’s check. Hasana’s own checks stay.</value>
   </data>
+  <data name="DatesDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="DateExamples" xml:space="preserve">
+    <value>28 dec or fri</value>
+  </data>
+  <data name="DateRangeExamples" xml:space="preserve">
+    <value>fri or 20 - 28 dec</value>
+  </data>
+  <data name="DateNotUnderstood" xml:space="preserve">
+    <value>Hasana doesn’t understand this date. Try 28 dec, friday or +3.</value>
+  </data>
+  <data name="DatesTaking" xml:space="preserve">
+    <value>{0} – {1}, {2}</value>
+  </data>
+  <data name="ClearDateStopsRepeat" xml:space="preserve">
+    <value>Clearing the date also stops the Repeat.</value>
+  </data>
+  <data name="DueDateClockStopped" xml:space="preserve">
+    <value>The clock is stopped while a review or a decision is waited for. The Due date moves out by itself afterwards.</value>
+  </data>
+  <data name="PastRequestedTellsBoth" xml:space="preserve">
+    <value>After the Requested date, {0}, the Requester and the team’s leads are told.</value>
+  </data>
+  <data name="PastRequestedTellsLeads" xml:space="preserve">
+    <value>After the Requested date, {0}, the team’s leads are told.</value>
+  </data>
+  <data name="PastRequestedTellsRequester" xml:space="preserve">
+    <value>After the Requested date, {0}, the Requester is told.</value>
+  </data>
 </root>

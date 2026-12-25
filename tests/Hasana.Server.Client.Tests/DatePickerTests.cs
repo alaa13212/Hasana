@@ -116,12 +116,13 @@ public sealed class DatePickerTests : LocalisedContextBase
     {
         IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
         picker.Find("#due-date").Click();
+        List<string?> shownBefore = Days(picker).Select(shown => shown.GetAttribute("blazor:elementReference")).ToList();
 
         FocusedDay(picker).KeyDown(key);
 
-        IReadOnlyList<JSRuntimeInvocation> focused = JSInterop.VerifyFocusAsyncInvoke(2);
+        JSRuntimeInvocation focused = JSInterop.VerifyFocusAsyncInvoke();
         Assert.Equal(day, FocusedDay(picker).GetAttribute("data-date"));
-        Assert.Equal(FocusedDay(picker).GetAttribute("blazor:elementReference"), Assert.IsType<ElementReference>(focused[^1].Arguments[0]).Id);
+        Assert.DoesNotContain(Assert.IsType<ElementReference>(focused.Arguments[0]).Id, shownBefore);
     }
 
     [Fact]
@@ -149,18 +150,20 @@ public sealed class DatePickerTests : LocalisedContextBase
     }
 
     [Fact]
-    public void The_open_picker_stops_its_arrow_and_page_keys_from_scrolling_the_page()
+    public void The_open_picker_keeps_its_keys_from_scrolling_the_page_and_from_pressing_the_button_it_goes_back_to()
     {
         BunitJSModuleInterop keyboard = JSInterop.SetupModule(KEYBOARD_MODULE);
         IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
 
         picker.Find("#due-date").Click();
 
-        JSRuntimeInvocation call = keyboard.VerifyInvoke("preventKeyDefaults");
-        Assert.Equal(picker.Find("[role=dialog]").GetAttribute("blazor:elementReference"), Assert.IsType<ElementReference>(call.Arguments[0]).Id);
-        Assert.Equal(
-            ["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "End", "Home", "PageDown", "PageUp"],
-            Assert.IsAssignableFrom<IEnumerable<string>>(call.Arguments[1]).Order());
+        Assert.Equal(["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "End", "Home", "PageDown", "PageUp"], KeptFrom(picker.Find("table")));
+        Assert.Equal(["ArrowDown", "Enter"], KeptFrom(picker.Find("#due-date-end")));
+
+        IEnumerable<string> KeptFrom(IElement element) => keyboard.Invocations["preventKeyDefaults"]
+            .Where(call => Assert.IsType<ElementReference>(call.Arguments[0]).Id == element.GetAttribute("blazor:elementReference"))
+            .SelectMany(call => Assert.IsAssignableFrom<IEnumerable<string>>(call.Arguments[1]))
+            .Order();
     }
 
     [Fact]
@@ -172,7 +175,7 @@ public sealed class DatePickerTests : LocalisedContextBase
 
         FocusedDay(picker).KeyDown("Escape");
 
-        keyboard.VerifyInvoke("remove");
+        keyboard.VerifyInvoke("remove", keyboard.Invocations["preventKeyDefaults"].Count);
     }
 
     [Fact]
@@ -184,7 +187,7 @@ public sealed class DatePickerTests : LocalisedContextBase
 
         await DisposeComponentsAsync();
 
-        keyboard.VerifyInvoke("remove");
+        keyboard.VerifyInvoke("remove", keyboard.Invocations["preventKeyDefaults"].Count);
     }
 
     [Theory]
@@ -309,9 +312,9 @@ public sealed class DatePickerTests : LocalisedContextBase
         picker.Find("#due-date").Click();
 
         picker.WaitForAssertion(() => Assert.Single(elements.Shown));
-        Assert.DoesNotContain(JSInterop.Invocations, invocation => invocation.Identifier.EndsWith(".focus", StringComparison.Ordinal));
+        Assert.Empty(elements.Written);
         placing.SetResult();
-        picker.WaitForAssertion(() => JSInterop.VerifyFocusAsyncInvoke());
+        picker.WaitForAssertion(() => Assert.Equal(["due-date-end"], elements.Written));
     }
 
     private static IElement FocusedDay(IRenderedComponent<DatePicker> picker) => picker.Find("[data-date][tabindex='0']");

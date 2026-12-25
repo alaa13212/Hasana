@@ -129,6 +129,46 @@ public sealed class AssignmentUndoTests(PostgresContainer postgres) : IAsyncLife
     }
 
     [Fact]
+    public async Task Accepting_from_Intake_sets_a_Start_date_beside_the_Due_date_and_undoing_it_takes_both_back()
+    {
+        await _mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = _task, Date = REQUESTED }, Ct);
+        await _mona.AssignTeamAsync(_task, _engineering);
+
+        AssignmentChangeResult accepted = await _lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _omar.Id, StartDate = START, DueDate = DUE, IsNoticeHeld = true }, Ct);
+
+        TaskDetail planned = await _lina.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal((START, DUE), (planned.StartDate, planned.DueDate));
+        Assert.Equal((null, START), (accepted.Dates!.Start.From, accepted.Dates.Start.To));
+        await _lina.Undo.UndoAsync(accepted.UndoToken!.Value, Ct);
+        TaskDetail undone = await _lina.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal((null, null, null), (undone.Assignee, undone.StartDate, undone.DueDate));
+    }
+
+    [Fact]
+    public async Task Accepting_from_Intake_with_a_Start_date_after_the_Due_date_changes_nothing()
+    {
+        await _mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = _task, Date = REQUESTED }, Ct);
+        await _mona.AssignTeamAsync(_task, _engineering);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.StartDateAfterDueDate,
+            () => _lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _omar.Id, StartDate = REQUESTED.AddDays(1) }, Ct));
+        await _lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _omar.Id, StartDate = REQUESTED }, Ct);
+
+        TaskDetail planned = await _lina.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal((REQUESTED, REQUESTED), (planned.StartDate, planned.DueDate));
+    }
+
+    [Fact]
+    public async Task Someone_who_may_assign_but_not_change_the_dates_sets_no_Start_date_with_an_assignment()
+    {
+        await _mona.AssignAsync(_task, _mona.Id);
+        await _mona.Dates.ChangeDatesAsync(ChangeDatesForm.ForDueDate(_task, DUE), Ct);
+        await _mona.AssignAsync(_task, _tariq.Id);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.DueDateNotAllowed, () => _mona.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _tariq.Id, StartDate = START }, Ct));
+    }
+
+    [Fact]
     public async Task Assigning_as_a_hand_off_restores_request_chain_requester_dropped_start_date_and_holds_Intake_notice()
     {
         await _mona.AssignAsync(_task, _mona.Id);

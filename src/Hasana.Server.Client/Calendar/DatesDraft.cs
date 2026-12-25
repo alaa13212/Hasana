@@ -1,0 +1,189 @@
+using Hasana.Server.Client.Components;
+
+namespace Hasana.Server.Client.Calendar;
+
+/// <summary>The dates an open picker holds until it closes: the Due date or single date, and the Start date where there is one.</summary>
+internal sealed class DatesDraft
+{
+    private readonly bool _canHaveStart;
+    private DateRange _held;
+    private DateBox _startBox = new();
+    private DateBox _endBox = new();
+
+    /// <summary>The dates as they stood before the text now being typed, and whether there was a Start date box.</summary>
+    private (DateRange Dates, bool HasStartBox)? _beforeText;
+
+    /// <summary>The dates as picked and typed so far.</summary>
+    public DateRange Dates { get; private set; }
+
+    /// <summary>Whether the Start date has a box.</summary>
+    public bool HasStartBox { get; private set; }
+
+    /// <summary>Whether the next day picked is the Start date.</summary>
+    public bool IsPickingStart { get; private set; }
+
+    /// <summary>What is wrong with a text typed; null while both are understood.</summary>
+    public DateFault? Fault => _startBox.Fault ?? _endBox.Fault;
+
+    /// <summary>Whether the dates differ from those held.</summary>
+    public bool IsChanged => Dates != _held;
+
+    /// <summary>The last day that can be picked for the date being picked; null for any.</summary>
+    public DateOnly? LatestDay => IsPickingStart ? Dates.End : null;
+
+    /// <summary>A draft of <paramref name="held" />, which can be given a Start date where <paramref name="canHaveStart" />.</summary>
+    public DatesDraft(DateRange held, bool canHaveStart)
+    {
+        _canHaveStart = canHaveStart;
+        Dates = _held = held;
+        HasStartBox = held.Start is not null;
+    }
+
+    /// <summary>The text of the Start date's box or the other as typed; null once it is only the date.</summary>
+    public string? TextOf(bool isStart) => BoxOf(isStart).Text;
+
+    /// <summary>What is wrong with the text of the Start date's box or the other; null for nothing.</summary>
+    public DateFault? FaultOf(bool isStart) => BoxOf(isStart).Fault;
+
+    /// <summary>Whether the dates can be saved: every text is understood, a Start date has its Due date, and a date is there unless <paramref name="canClear" />.</summary>
+    public bool CanSave(bool canClear) => Fault is null && (Dates.End is not null || (Dates.Start is null && canClear));
+
+    /// <summary>Takes over what changed of the dates held, but for what the person changed.</summary>
+    public void Follow(DateRange held)
+    {
+        if (held == _held)
+            return;
+
+        DateRange dates = _beforeText?.Dates ?? Dates;
+        DateRange followed = new(dates.Start == _held.Start ? held.Start : dates.Start, dates.End == _held.End ? held.End : dates.End);
+        _held = held;
+        if (_beforeText is { } before)
+            _beforeText = before with { Dates = followed };
+        else
+            Dates = followed;
+
+        HasStartBox = HasStartBox || followed.Start is not null;
+    }
+
+    /// <summary>Makes the next day picked the Start date or the other, whose box shows its date unless its text is not understood.</summary>
+    public void TurnTo(bool isStart)
+    {
+        if (isStart == IsPickingStart)
+            return;
+
+        IsPickingStart = isStart;
+        EndText();
+    }
+
+    /// <summary>Opens the box of the Start date and picks it next.</summary>
+    public void AddStart()
+    {
+        HasStartBox = true;
+        TurnTo(true);
+    }
+
+    /// <summary>Takes the Start date and its box away and keeps the other date.</summary>
+    public void RemoveStart()
+    {
+        TurnTo(false);
+        EndText();
+        _startBox = new DateBox();
+        Dates = Dates with { Start = null };
+        HasStartBox = false;
+    }
+
+    /// <summary>The dates once <paramref name="day" /> is picked; a Due date before the Start date takes it back with it.</summary>
+    public DateRange With(DateOnly day)
+    {
+        if (IsPickingStart)
+            return Dates with { Start = day };
+
+        DateOnly? start = Dates.Start;
+        if (day < start)
+            start = Dates.End is { } end ? start.Value.AddDays(day.DayNumber - end.DayNumber) : day;
+
+        return new DateRange(start, day);
+    }
+
+    /// <summary>Picks <paramref name="day" /> and turns to the date still missing, from the Start date always to the other.</summary>
+    public void Pick(DateOnly day)
+    {
+        if (day > LatestDay)
+            return;
+
+        Dates = With(day);
+        BoxOf(IsPickingStart) = new DateBox();
+        EndText();
+        TurnTo(!IsPickingStart && HasStartBox && Dates.Start is null);
+    }
+
+    /// <summary>Takes <paramref name="text" /> as all that is typed in the box being picked, a range too where there can be a Start date; one not understood leaves the dates as they were before it.</summary>
+    public void Type(string text, TypedDates reader)
+    {
+        _beforeText ??= (Dates, HasStartBox);
+        (Dates, HasStartBox) = _beforeText.Value;
+        BoxOf(IsPickingStart) = new DateBox { Text = text, Fault = IsPickingStart ? TypeStart(text, reader) : TypeEnd(text, reader) };
+    }
+
+    private DateFault? TypeStart(string text, TypedDates reader)
+    {
+        DateOnly? day = string.IsNullOrWhiteSpace(text) ? null : reader.ReadStart(text, Dates.End);
+        if (day is null && !string.IsNullOrWhiteSpace(text))
+            return DateFault.NotUnderstood;
+
+        if (day > Dates.End)
+            return DateFault.AfterDueDate;
+
+        Dates = Dates with { Start = day };
+        return null;
+    }
+
+    private DateFault? TypeEnd(string text, TypedDates reader)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            Dates = Dates with { End = null };
+            return null;
+        }
+
+        if (reader.Read(text) is not { End: { } end } typed || (typed.Start is not null && !_canHaveStart))
+            return DateFault.NotUnderstood;
+
+        if (typed.Start is null)
+        {
+            Dates = With(end);
+            return null;
+        }
+
+        _startBox = new DateBox();
+        Dates = typed;
+        HasStartBox = true;
+        return null;
+    }
+
+    /// <summary>Settles the text typed last, whose box shows its date again if it was understood.</summary>
+    private void EndText()
+    {
+        _beforeText = null;
+        if (_startBox.Fault is null)
+            _startBox = new DateBox();
+
+        if (_endBox.Fault is null)
+            _endBox = new DateBox();
+    }
+
+    private ref DateBox BoxOf(bool isStart) => ref isStart ? ref _startBox : ref _endBox;
+
+    /// <summary>The text typed in a box and what is wrong with it.</summary>
+    private readonly record struct DateBox(string? Text, DateFault? Fault);
+}
+
+/// <summary>What is wrong with a date typed.</summary>
+internal enum DateFault
+{
+    /// <summary>The text says no day Hasana understands.</summary>
+    NotUnderstood,
+
+    /// <summary>The text says a Start date after the Due date.</summary>
+    AfterDueDate,
+}

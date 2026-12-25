@@ -40,6 +40,12 @@ internal sealed class StubBrowserElements : IBrowserElements
     /// <summary>The ids of the elements the page pressed.</summary>
     public List<string> Pressed { get; } = new();
 
+    /// <summary>The ids of the text inputs the page moved focus to where no phone's keyboard would open.</summary>
+    public List<string> Written { get; } = new();
+
+    /// <summary>Whether the screen is a phone's.</summary>
+    public bool IsPhone { get; init; }
+
     /// <summary>Ends once a menu that is shown stands in its place.</summary>
     public Task MenuPlaced { get; init; } = Task.CompletedTask;
 
@@ -47,6 +53,15 @@ internal sealed class StubBrowserElements : IBrowserElements
     {
         Selections++;
         return Task.CompletedTask;
+    }
+
+    public Task<bool> WriteUnlessPhoneAsync(string elementId)
+    {
+        if (IsPhone)
+            return Task.FromResult(false);
+
+        Written.Add(elementId);
+        return Task.FromResult(true);
     }
 
     public Task SubmitOnEnterAsync(string elementId) => Task.CompletedTask;

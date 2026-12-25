@@ -174,6 +174,9 @@ public sealed class WorkingCalendar
         return day.AddDays(-(((int)day.DayOfWeek - (int)first + DAYS_IN_WEEK) % DAYS_IN_WEEK));
     }
 
+    /// <summary>The first working day of next week in the organisation's time zone.</summary>
+    public DateOnly NextWeek() => AddWorkingDays(EndOfWeek(StartOfWeek(Today)), 1);
+
     /// <summary>The last working day of the current week in the organisation's time zone.</summary>
     public DateOnly LastWorkingDayOfWeek()
     {

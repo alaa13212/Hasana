@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
 @using Hasana.Server.Client.Undo
 @inject ITaskService TaskService
@@ -22,7 +23,7 @@ else
             <div class="due-date-line">
                 <DateField Id="@DUE_DATE_ID" Shortcut="Shortcut.SetTaskDates" Label="@Localizer[DateKey]" CanEdit="Detail.CanEditDueDate" IsIconShown="true" HasShortcuts="true"
                            Placeholder="@Localizer["NoDueDate"]" IsLate="Detail.IsLate" IsMuted="Detail.Pause is not null" Value="Detail.DueDate" ValueChanged="SetDueDateAsync"
-                           HasStart="Dated.CanHaveStart" Start="Detail.StartDate" RangeChanged="SetDatesAsync"/>
+                           HasStart="Dated.CanHaveStart" Start="Detail.StartDate" RangeChanged="SetDatesAsync" Notes="DateNotes.From(Detail, Me?.Id)"/>
                 @if (Detail.Pause is not null && Detail.DueDate is not null)
                 {
                     <span id="task-due-paused" class="text-muted text-sm">@Localizer["DueDatePaused"]</span>
@@ -72,6 +73,9 @@ else
     /// <summary>Whether only the button that sets a Requested date shows, and only while the task has none.</summary>
     [Parameter]
     public bool IsAdding { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
 
     private DatedTask Dated => DatedTask.From(Detail);
 

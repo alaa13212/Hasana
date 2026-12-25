@@ -8,6 +8,7 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string IMPORT = "import";
     private const string MODULE = "./js/elements.js";
     private const string SELECT_TEXT = "selectText";
+    private const string WRITE_UNLESS_PHONE = "writeUnlessPhone";
     private const string SUBMIT_ON_ENTER = "submitOnEnter";
     private const string AUTO_SAVE = "autoSave";
     private const string OPEN_ON_CLICK = "openOnClick";
@@ -28,6 +29,8 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
 
     public Task SelectTextAsync(string elementId) => CallAsync(SELECT_TEXT, elementId);
 
+    public Task<bool> WriteUnlessPhoneAsync(string elementId) => AskAsync(WRITE_UNLESS_PHONE, elementId);
+
     public Task SubmitOnEnterAsync(string elementId) => CallAsync(SUBMIT_ON_ENTER, elementId);
 
     public Task AutoSaveAsync(string elementId) => CallAsync(AUTO_SAVE, elementId);
@@ -38,18 +41,7 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
 
     public Task FocusAsync(string elementId) => CallAsync(FOCUS, elementId);
 
-    public async Task<bool> PressAsync(string elementId)
-    {
-        try
-        {
-            await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
-            return await module.InvokeAsync<bool>(PRESS, elementId);
-        }
-        catch (JSException)
-        {
-            return false;
-        }
-    }
+    public Task<bool> PressAsync(string elementId) => AskAsync(PRESS, elementId);
 
     public Task FocusIfLostAsync(string elementId) => CallAsync(FOCUS_IF_LOST, elementId);
 
@@ -72,6 +64,19 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     public Task LeaveDialogsAsync() => CallAsync(LEAVE_DIALOGS);
 
     public Task EnableResizingAsync(string elementId) => CallAsync(ENABLE_RESIZING, elementId);
+
+    private async Task<bool> AskAsync(string function, string elementId)
+    {
+        try
+        {
+            await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
+            return await module.InvokeAsync<bool>(function, elementId);
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
 
     private async Task CallAsync(string function, params object[] arguments)
     {

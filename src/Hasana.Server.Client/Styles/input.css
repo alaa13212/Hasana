@@ -5559,6 +5559,8 @@
 
     .date-menu {
         --day: 2.25rem;
+        display: flex;
+        flex-direction: column;
         inline-size: calc(7 * var(--day) + 1.5rem + 2px);
         margin-block-start: 0.375rem;
         padding: 0.75rem;
@@ -5587,65 +5589,197 @@
         margin-inline-start: -0.25rem;
     }
 
-    /* The two ends of a range, the one the next day picked goes to outlined. */
+    /* The boxes a date is typed in: one, or the two ends of a range, the one the next day picked goes to outlined. */
     .date-ends {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: 0.5rem;
-        margin-block-end: 0.5rem;
     }
 
     .date-end {
         display: flex;
         flex-direction: column;
-        grid-row: 1;
+        justify-content: center;
         min-inline-size: 0;
-        padding: 0.35rem 0.625rem;
+        padding: 0.35rem 0.3rem 0.35rem 0.625rem;
         border: 1px solid var(--color-base-300);
         border-radius: var(--radius-field);
         font-size: 0.875rem;
-        font-weight: 500;
         text-align: start;
-        white-space: nowrap;
-        cursor: pointer;
     }
 
-    .date-end:first-child {
-        grid-column: 1;
+    [dir=rtl] .date-end {
+        padding: 0.35rem 0.625rem 0.35rem 0.3rem;
     }
 
     .date-end > .text-muted {
         font-size: 0.75rem;
+    }
+
+    .date-end-line {
+        display: flex;
+        align-items: center;
+        min-block-size: 1.5rem;
+    }
+
+    .date-end input {
+        flex: 1;
+        min-inline-size: 0;
+        outline: none;
+        background: transparent;
+        font-weight: 500;
+        text-overflow: ellipsis;
+    }
+
+    .date-end input::placeholder {
+        color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
         font-weight: 400;
+    }
+
+    .date-end .btn {
+        flex: none;
+        opacity: 0.7;
+    }
+
+    .date-end .btn > svg {
+        inline-size: 0.8rem;
+        block-size: 0.8rem;
     }
 
     .date-end:hover {
         border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
     }
 
-    .date-end[aria-pressed=true] {
+    .date-end:is(.is-picked, :focus-within) {
         border-color: var(--color-primary);
+    }
+
+    .date-ends > .date-end.is-picked {
         background: color-mix(in oklab, var(--color-primary) 8%, transparent);
     }
 
-    /* What clears the Start date sits in the corner of its box. */
-    .date-ends > .btn {
-        grid-area: 1 / 1;
-        place-self: start end;
-        inline-size: 1.375rem;
-        block-size: 1.375rem;
-        margin: 0.2rem;
-        opacity: 0.7;
+    .date-end:focus-within {
+        box-shadow: 0 0 0 1px var(--color-primary);
     }
 
-    .date-ends > .btn > svg {
-        inline-size: 0.8rem;
-        block-size: 0.8rem;
+    .date-end:has([aria-invalid=true]) {
+        border-color: var(--color-error);
+        box-shadow: none;
+    }
+
+    /* What adds a Start date holds the place its box will take. */
+    .date-end-add {
+        border-style: dashed;
+        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+        cursor: pointer;
+    }
+
+    /* What was understood of the dates and what saving them does, which keeps a line of room while it says nothing. */
+    .date-saying {
+        min-block-size: 1.25rem;
+        margin-block: 0.5rem;
+        font-size: 0.8125rem;
+        line-height: 1.25rem;
+    }
+
+    /* What is said changes its height with the day pointed at, so it stands on the side the menu grows to and no day moves. */
+    @media (width >= 40rem) {
+        .date-menu .date-saying {
+            order: 1;
+        }
+
+        .date-menu .date-foot {
+            order: 2;
+            margin-block-start: 0;
+        }
+
+        .date-menu.is-above .date-saying {
+            order: -1;
+            min-block-size: 0;
+            margin-block-start: 0;
+        }
+
+        .date-menu.is-above .date-saying:not(:has(> div:not(:empty))) {
+            margin: 0;
+        }
+
+        .date-menu.is-above .date-foot {
+            margin-block-start: 0.625rem;
+        }
+
+        .date-menu .date-month {
+            margin-block-start: 0.625rem;
+        }
+    }
+
+    .date-saying > div + div {
+        margin-block-start: 0.25rem;
+    }
+
+    .date-warning {
+        padding-inline-start: 0.5rem;
+        border-inline-start: 3px solid var(--color-warning);
+    }
+
+    .date-marks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.125rem 0.75rem;
+        font-size: 0.75rem;
+    }
+
+    .date-mark {
+        display: inline-block;
+        inline-size: 0.7rem;
+        block-size: 0.7rem;
+        margin-inline-end: 0.3rem;
+        border-radius: 9999px;
+        vertical-align: -0.05rem;
+    }
+
+    .date-mark.original-day,
+    .date-day.original-day::after {
+        border: 1.5px dashed color-mix(in oklab, var(--color-base-content) 60%, transparent);
+    }
+
+    .date-mark.requested-day {
+        inline-size: 0.4rem;
+        block-size: 0.4rem;
+        margin-inline: 0.15rem 0.45rem;
+        background: var(--color-accent);
+        vertical-align: 0.1rem;
+    }
+
+    .date-day.original-day::after {
+        content: "";
+        position: absolute;
+        inset: -1px;
+        border-radius: 9999px;
+        pointer-events: none;
+    }
+
+    .date-day.requested-day::before {
+        content: "";
+        position: absolute;
+        inset-block-end: 0.15rem;
+        inset-inline: calc(50% - 0.175rem);
+        block-size: 0.35rem;
+        border-radius: 9999px;
+        background: var(--color-accent);
+    }
+
+    .date-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-block-start: 0.625rem;
     }
 
     .date-shortcuts {
         display: flex;
         gap: 0.375rem;
+        margin-block-start: 0.5rem;
     }
 
     .date-shortcuts > .btn {
@@ -5672,10 +5806,6 @@
         justify-content: space-between;
         font-size: 0.9375rem;
         font-weight: 600;
-    }
-
-    :is(.date-ends, .date-shortcuts) + .date-month {
-        margin-block-start: 0.625rem;
     }
 
     .date-menu table {
@@ -5788,10 +5918,58 @@
         background: transparent;
     }
 
-    /* On a phone the calendar reaches back under the property's name to stay on the screen. */
+    .date-day:disabled {
+        background: transparent;
+        color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
+        text-decoration: line-through;
+    }
+
+    /* On a phone the picker is a sheet from the bottom, with days wide enough for a thumb. */
     @media (width < 40rem) {
-        .task-property .date-menu {
-            margin-inline-start: -4rem;
+        .dropdown-content.date-menu:popover-open {
+            --day: 2.95rem;
+            position: fixed;
+            inset: auto 0 0;
+            inline-size: 100%;
+            max-inline-size: none;
+            max-block-size: 90dvh;
+            margin: 0;
+            padding-block-end: calc(0.75rem + env(safe-area-inset-bottom));
+            border-width: 1px 0 0;
+            border-end-start-radius: 0;
+            border-end-end-radius: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }
+
+        .date-menu::backdrop {
+            background: rgb(0 0 0 / 0.4);
+        }
+
+        .date-menu .date-day {
+            inline-size: min(100%, calc(var(--day) - 0.25rem));
+        }
+
+        .date-menu .date-end input {
+            font-size: 1rem;
+        }
+
+        .date-ends > .date-end > .date-end-line {
+            min-block-size: 2.25rem;
+        }
+
+        .date-menu .date-end .btn {
+            inline-size: 2.25rem;
+            block-size: 2.25rem;
+        }
+
+        .date-menu :is(.date-shortcuts > .btn, .date-month .btn, .date-foot > .btn) {
+            block-size: 2.75rem;
+        }
+
+        .date-menu .date-foot {
+            flex-direction: column;
+            align-items: stretch;
         }
     }
 

@@ -1,10 +1,22 @@
-import { keepOpening } from "./page.js";
+import { isPhone, keepOpening } from "./page.js";
 
 /** What a click acts on itself. */
 const INTERACTIVE = "a, button, input, summary, audio, video";
 
 /** A dialog that stands over what is being written and gives focus back to it. */
 export const INTERLUDE = "[data-interlude]";
+
+/** Marks a menu that is a sheet from the bottom on a phone. */
+const PHONE_SHEET = "data-phone-sheet";
+
+/** Moves focus to the text input with this id and selects all its text, unless on a phone; returns whether it did. */
+export function writeUnlessPhone(elementId) {
+    if (isPhone() || !document.getElementById(elementId))
+        return false;
+
+    selectText(elementId);
+    return true;
+}
 
 /** Moves focus to the text input with this id and selects all its text. */
 export function selectText(elementId) {
@@ -148,10 +160,16 @@ export function focus(elementId) {
 
 /**
  * Shows the whole menu with this id: above what opened it when only that side has the room, and below it otherwise, and lined up with the end
- * of what opened it when it would run off the window from its start.
+ * of what opened it when it would run off the window from its start. One marked for it is a sheet over everything on a phone.
  */
 export function showMenu(elementId) {
     const menu = document.getElementById(elementId);
+    if (menu?.hasAttribute(PHONE_SHEET) && isPhone()) {
+        menu.popover = "manual";
+        menu.togglePopover(true);
+        return;
+    }
+
     const opener = menu?.parentElement.getBoundingClientRect();
     if (!opener)
         return;
