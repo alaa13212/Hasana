@@ -67,8 +67,8 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     public async Task ChangeRequestAsync(RequestApprovalForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        int linking = form.Deliverables.Count(deliverable => deliverable is { Id: null, IsPullRequest: true });
-        IReadOnlyDictionary<PullRequestAddress, PullRequestSnapshot> read = await ReadLinksAsync(new LinkAsking(form.TaskId, linking), async task =>
+        int linkCount = form.Deliverables.Count(deliverable => deliverable is { Id: null, IsPullRequest: true });
+        IReadOnlyDictionary<PullRequestAddress, PullRequestSnapshot> read = await ReadLinksAsync(new LinkAsking(form.TaskId, linkCount), async task =>
             (await CheckChangeAsync(new Asking(task, await reviews.FindStateAsync(task, cancellationToken), form), cancellationToken)).Links, cancellationToken);
         await changes.ChangeTaskAsync(form.TaskId, async task =>
         {

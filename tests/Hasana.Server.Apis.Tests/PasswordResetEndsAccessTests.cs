@@ -1,5 +1,7 @@
 using System.Net;
 using Hasana.Application.Invites;
+using Hasana.Application.PasswordResets;
+using Hasana.Application.People;
 using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
@@ -147,6 +149,35 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
 
         Server.Clock.Advance(RECHECK);
         Assert.True(await _browsers.IsLiveAsync(_huda.Browser));
+    }
+
+    [Fact]
+    public async Task With_an_authenticator_code_a_reset_does_not_put_off_the_next_re_check_of_its_session()
+    {
+        CookieContainer here = await _browsers.SignInWithLinkAsync();
+        await GiveAuthenticatorCodeAsync();
+        Server.Clock.Advance(RECHECK - SECOND);
+
+        await _workspace.ResetPasswordAsync(_huda, here);
+
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        await db.People.Where(person => person.Id == _huda.Id).ExecuteUpdateAsync(setters => setters.SetProperty(person => person.SessionVersion, person => person.SessionVersion + 1), Ct);
+        Assert.True(await _browsers.IsLiveAsync(here));
+        Server.Clock.Advance(SECOND);
+        Assert.False(await _browsers.IsLiveAsync(here));
+    }
+
+    [Fact]
+    public async Task A_reset_that_waits_for_its_person_to_be_deactivated_is_refused_and_starts_no_session()
+    {
+        CookieContainer here = new();
+        PasswordResetForm form = new() { Token = await _workspace.CreateResetLinkAsync(_huda), Password = SetupTests.PASSWORD };
+
+        (Refusal?, Refusal?) outcomes = await Server.InTurnAsync($"SELECT 1 FROM people WHERE id = {_huda.Id} FOR NO KEY UPDATE",
+            (() => Server.Api<IPersonService>(_workspace.Admin.Browser).DeactivateAsync(_huda.Id, Ct), () => Server.Api<IPasswordResetService>(here).ResetAsync(form, Ct)));
+
+        Assert.Equal((null, Refusal.PersonDeactivated), outcomes);
+        Assert.False(await _browsers.IsLiveAsync(here));
     }
 
     [Fact]

@@ -179,9 +179,10 @@ public sealed class PullRequestLinkTests(PostgresContainer postgres) : IAsyncLif
         await db.People.Where(person => person.Id == _mona.Id)
             .ExecuteUpdateAsync(update => update.SetProperty(person => person.PullRequestReads, 29).SetProperty(person => person.PullRequestReadsSince, now), Ct);
 
+        IReviewService reviewsOnSecond = second.Api<IReviewService>(_mona.Browser);
         Refusal?[] outcomes = await Task.WhenAll(
             TestWorkspace.OutcomeAsync(() => RequestAsync(ids[0], Linked(7))),
-            TestWorkspace.OutcomeAsync(() => second.Api<IReviewService>(_mona.Browser).RequestApprovalAsync(FormOf(ids[1], Linked(7)), Ct)));
+            TestWorkspace.OutcomeAsync(() => reviewsOnSecond.RequestApprovalAsync(FormOf(ids[1], Linked(7)), Ct)));
 
         Assert.Equal([null, Refusal.TooManyPullRequestReads], outcomes.Order());
     }
