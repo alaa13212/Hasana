@@ -5,6 +5,8 @@ namespace Hasana.Server.Client.Tests;
 /// <summary>An <see cref="IBrowserClipboard" /> that records what was copied.</summary>
 internal sealed class StubBrowserClipboard : IBrowserClipboard
 {
+    private readonly Dictionary<string, Func<string, Task>> _lineWatchers = new();
+
     /// <summary>Whether the browser blocks copying.</summary>
     public bool IsBlocked { get; set; }
 
@@ -25,4 +27,13 @@ internal sealed class StubBrowserClipboard : IBrowserClipboard
         Links = links;
         return Task.FromResult(!IsBlocked);
     }
+
+    public Task<IAsyncDisposable> WatchLinesAsync(string elementId, Func<string, Task> pasted)
+    {
+        _lineWatchers[elementId] = pasted;
+        return Task.FromResult<IAsyncDisposable>(new StopWatching(() => _lineWatchers.Remove(elementId)));
+    }
+
+    /// <summary>Pastes <paramref name="lines" /> into the empty text box with <paramref name="elementId" />.</summary>
+    public Task PasteLinesAsync(string elementId, string lines) => _lineWatchers[elementId](lines);
 }

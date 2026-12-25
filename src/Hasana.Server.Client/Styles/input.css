@@ -5381,6 +5381,7 @@
     @media (pointer: coarse) {
         .field-form :is(.input, .select),
         .field-form > :is(.form-submit, .form-buttons > .btn),
+        .pasted-lines > .btn,
         .dialog-actions > .btn {
             block-size: 2.95rem;
         }
@@ -9331,6 +9332,31 @@
     .inline-add > .dropdown {
         order: 1;
         color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+    }
+
+    /* What pasted lines can become, under the box they were pasted into. */
+    .pasted-lines {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.5rem;
+        padding-block: 0.5rem;
+    }
+
+    .pasted-lines .form-buttons {
+        margin-block-start: 0;
+    }
+
+    .task-table .pasted-lines {
+        padding-inline-start: calc(var(--task-fold-lane) + var(--task-check-lane));
+    }
+
+    .board-column > .pasted-lines {
+        padding-inline-start: 0.8rem;
+    }
+
+    #subtask-drag > .pasted-lines {
+        padding-inline-start: calc(var(--tick) + var(--tick-gap));
     }
 
     .template-menu-list {

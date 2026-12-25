@@ -11,4 +11,10 @@ public interface IBrowserClipboard
     ///     when the browser blocks it.
     /// </summary>
     Task<bool> CopyLinksAsync(IReadOnlyList<CopiedLink> links);
+
+    /// <summary>
+    ///     Runs <paramref name="pasted" /> whenever several lines are pasted into the one-line text box with <paramref name="elementId" />, until the returned handle is disposed:
+    ///     with all the box then says, its lines kept apart, once the box shows them joined into one.
+    /// </summary>
+    Task<IAsyncDisposable> WatchLinesAsync(string elementId, Func<string, Task> pasted);
 }

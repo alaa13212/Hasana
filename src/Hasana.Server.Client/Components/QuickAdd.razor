@@ -1,3 +1,4 @@
+@inherits TaskAddingBase<QuickAddManyForm>
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
@@ -6,7 +7,7 @@
 @inject ITaskService TaskService
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm Id="@($"quick-add-form-{Key}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="OnAdded" IsInline="true">
+<RefusalForm Id="@($"quick-add-form-{Key}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="AddedAsync" OnTyped="CloseOffer" IsInline="true">
     <Icon Name="IconName.Plus" Class="inline-add-icon"/>
     <FormSection>
         <TextField Id="@InputIdOf(SectionId)" Label="@Localizer["QuickAddTask"]" IsLabelHidden="true" Placeholder="@Localizer["AddTaskPlaceholder"]"
@@ -17,6 +18,7 @@
         <TaskTemplateMenu Id="@($"quick-add-template-{Key}")" ProjectId="ProjectId" Label="@TemplateMenuLabel" OnPick="template => _dialog?.Open(template)"/>
     }
 </RefusalForm>
+<PastedTasksOffer @ref="Offer" TForm="QuickAddManyForm" BoxId="@InputIdOf(SectionId)" Label="@PastedLinesLabel" Send="AddManyAsync" OnAdded="AddedAsync"/>
 @if (OwnDueDate is null)
 {
     <TaskFromTemplateDialog @ref="_dialog" Id="@($"quick-add-from-template-{Key}")" SectionId="SectionId" OnAdded="OnAdded" OnOpen="OnOpen"/>
@@ -42,10 +44,6 @@
     [Parameter]
     public DateOnly? OwnDueDate { get; set; }
 
-    /// <summary>Runs once a task was added.</summary>
-    [Parameter]
-    public EventCallback OnAdded { get; set; }
-
     /// <summary>Runs with the id of a task made from a template, to open it.</summary>
     [Parameter]
     public EventCallback<long> OnOpen { get; set; }
@@ -57,12 +55,27 @@
 
     private string TemplateMenuLabel => SectionName is { } section ? Localizer["AddFromTemplateTo", section.Isolated()] : Localizer["AddFromTemplateToNoSection"];
 
+    private string PastedLinesLabel => SectionName is { } section ? Localizer["PastedLinesIn", section.Isolated()] : Localizer["PastedLinesInNoSection"];
+
     private async Task AddAsync(QuickAddForm form)
     {
-        form.ProjectId = ProjectId;
-        form.SectionId = SectionId;
-        form.OwnDueDate = OwnDueDate;
+        Place();
         await TaskService.QuickAddAsync(form, CancellationToken.None);
         form.Name = string.Empty;
+    }
+
+    private async Task AddManyAsync(QuickAddManyForm form)
+    {
+        Place();
+        await TaskService.QuickAddManyAsync(QuickAddManyForm.Of(_form, form.Names), CancellationToken.None);
+        _form.Name = string.Empty;
+    }
+
+    /// <summary>Sets where what is added goes.</summary>
+    private void Place()
+    {
+        _form.ProjectId = ProjectId;
+        _form.SectionId = SectionId;
+        _form.OwnDueDate = OwnDueDate;
     }
 }

@@ -1606,4 +1606,10 @@ public enum Refusal
 
     /// <summary>Another person is linked to the Slack account.</summary>
     SlackAccountTaken,
+
+    /// <summary>More tasks are named than are added at once.</summary>
+    TooManyTaskLines,
+
+    /// <summary>One of the names of several new tasks is empty or longer than the limit.</summary>
+    InvalidTaskLine,
 }
