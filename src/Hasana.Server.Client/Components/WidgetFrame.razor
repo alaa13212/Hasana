@@ -4,7 +4,7 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<PageSection Id="@Id" Heading="@Name" Class="is-tabled">
+<PageSection Id="@Id" Heading="@Name" HeadingHref="@HeadingHref" HeadingTitle="@HeadingTitle" Class="is-tabled">
     <Lead>
         <DragHandle Id="@HandleId" Name="@Name" OnKeyDown="NudgeByKeyAsync"/>
     </Lead>
@@ -13,6 +13,7 @@
         {
             <span class="section-count">@Count.ToString(CultureInfo.CurrentCulture)</span>
         }
+        @Choice
     </Facts>
     <Actions>
         <div class="widget-menu">
@@ -38,6 +39,18 @@
     /// <summary>How many things the Widget lists in all; 0 shows no number.</summary>
     [Parameter]
     public int Count { get; set; }
+
+    /// <summary>The address the Widget's name leads to; null for a name that leads nowhere.</summary>
+    [Parameter]
+    public string? HeadingHref { get; set; }
+
+    /// <summary>What the address under the Widget's name holds, shown on hover; null for none.</summary>
+    [Parameter]
+    public string? HeadingTitle { get; set; }
+
+    /// <summary>What picks what the Widget is about, beside its name; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Choice { get; set; }
 
     /// <summary>What the Widget holds.</summary>
     [Parameter, EditorRequired]

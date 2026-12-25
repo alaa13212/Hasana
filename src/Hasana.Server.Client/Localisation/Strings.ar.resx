@@ -10284,4 +10284,73 @@
   <data name="OwedKindWizardRoundOther" xml:space="preserve">
     <value>{0} مجموعة أسئلة تنتظر إجابتك</value>
   </data>
+  <data name="WidgetKindMyNumbers" xml:space="preserve">
+    <value>أرقامي</value>
+  </data>
+  <data name="WidgetKindTeamNumbers" xml:space="preserve">
+    <value>أرقام الفريق</value>
+  </data>
+  <data name="AboutWidgetKindMyNumbers" xml:space="preserve">
+    <value>مهامك المفتوحة والمتأخرة والمكتملة، والردود المستحقة عليك</value>
+  </data>
+  <data name="AboutWidgetKindTeamNumbers" xml:space="preserve">
+    <value>الأرقام نفسها لفرقك، أو لأي فرق أخرى تختارها</value>
+  </data>
+  <data name="NumberOpen" xml:space="preserve">
+    <value>المهام المفتوحة</value>
+  </data>
+  <data name="NumberLate" xml:space="preserve">
+    <value>المتأخرة</value>
+  </data>
+  <data name="NumberCompleted" xml:space="preserve">
+    <value>المكتملة خلال {0} يومًا</value>
+  </data>
+  <data name="NumberOwed" xml:space="preserve">
+    <value>مراجعات وقرارات مستحقة عليك</value>
+  </data>
+  <data name="NumberWaiting" xml:space="preserve">
+    <value>بانتظار الآخرين</value>
+  </data>
+  <data name="NumberInIntake" xml:space="preserve">
+    <value>بانتظار الفرز في طلبات الفريق</value>
+  </data>
+  <data name="NumberUnderReview" xml:space="preserve">
+    <value>قيد المراجعة أو بانتظار قرار</value>
+  </data>
+  <data name="NumberActiveProjects" xml:space="preserve">
+    <value>المشاريع النشطة</value>
+  </data>
+  <data name="TeamNumberLink" xml:space="preserve">
+    <value>{0}، {1}: {2}</value>
+  </data>
+  <data name="NoTeamsForNumbers" xml:space="preserve">
+    <value>لست في أي فريق بعد. اختر فرقًا لترى أرقامها هنا.</value>
+  </data>
+  <data name="WidgetTeamsOf" xml:space="preserve">
+    <value>فرق {0}: {1}</value>
+  </data>
+  <data name="AllMyTeams" xml:space="preserve">
+    <value>كل فرقي</value>
+  </data>
+  <data name="PickTeams" xml:space="preserve">
+    <value>اختر فرقًا</value>
+  </data>
+  <data name="MyTeams" xml:space="preserve">
+    <value>فرقي</value>
+  </data>
+  <data name="OtherTeams" xml:space="preserve">
+    <value>فرق أخرى</value>
+  </data>
+  <data name="PickedTeamsTwo" xml:space="preserve">
+    <value>فريقان</value>
+  </data>
+  <data name="PickedTeamsFew" xml:space="preserve">
+    <value>{0} فرق</value>
+  </data>
+  <data name="PickedTeamsMany" xml:space="preserve">
+    <value>{0} فريقًا</value>
+  </data>
+  <data name="PickedTeamsOther" xml:space="preserve">
+    <value>{0} فريق</value>
+  </data>
 </root>

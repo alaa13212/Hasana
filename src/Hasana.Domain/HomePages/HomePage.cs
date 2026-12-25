@@ -16,7 +16,7 @@ public sealed class HomePage
 
     /// <summary>Its Widgets in order.</summary>
     public WidgetArrangement ToArrangement() =>
-        new(Widgets.OrderBy(widget => widget.Position).Select(widget => new WidgetPlace(widget.Kind, widget.IsFullWidth)).ToList(), true);
+        new(Widgets.OrderBy(widget => widget.Position).Select(widget => new WidgetPlace(widget.Kind, widget.IsFullWidth, widget.TeamIds)).ToList(), true);
 
     /// <summary>Puts the Widgets as <paramref name="arrangement" /> has them.</summary>
     public void Arrange(WidgetArrangement arrangement)
@@ -33,6 +33,7 @@ public sealed class HomePage
 
             widget.Position = index + 1;
             widget.IsFullWidth = place.IsFullWidth;
+            widget.TeamIds = place.TeamIds?.ToList();
         }
     }
 }

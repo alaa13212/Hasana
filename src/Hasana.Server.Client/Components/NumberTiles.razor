@@ -1,0 +1,21 @@
+@using System.Globalization
+
+<div id="@Id" class="number-tiles">
+    @foreach (CountedNumber number in Numbers)
+    {
+        <a @key="number.Key" id="@($"{Id}-{number.Key}")" class="@($"number-tile {(number.IsLate ? "is-late" : null)}".TrimEnd())" href="@number.Href">
+            <span class="number-value">@number.Count.ToString("N0", CultureInfo.CurrentCulture)</span>
+            <span class="number-name">@number.Label</span>
+        </a>
+    }
+</div>
+
+@code {
+    /// <summary>The element id of the tiles; each tile's starts with it.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The numbers, in order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CountedNumber> Numbers { get; set; } = [];
+}

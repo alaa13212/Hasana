@@ -2,7 +2,9 @@ using Hasana.Application.HomePages;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.HomePages;
+using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +21,28 @@ internal sealed class HomePageService(HasanaDbContext db, ICurrentSession sessio
 
     public Task SizeWidgetAsync(SizeWidgetForm form, CancellationToken cancellationToken) =>
         ChangeHeldAsync(form, held => held.Sized(form.Kind, form.IsFullWidth), cancellationToken);
+
+    public async Task ChooseTeamsAsync(WidgetTeamsForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        if (!form.Kind.IsAboutTeams())
+            throw new RefusedException(Refusal.UnknownWidget);
+
+        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
+        long[] teamIds = form.TeamIds.Distinct().ToArray();
+        if (!teamIds.All(tree.Contains))
+            throw new RefusedException(Refusal.UnknownTeam);
+
+        bool isInNoTeam = tree.TeamsWith(TeamRight.WorkOnProjects, await db.ReadStandingAsync(session.RequirePersonId(), cancellationToken)).Length == 0;
+        await ChangeHeldAsync(form, held =>
+        {
+            if (teamIds.Length == 0)
+                return held.WithTeams(form.Kind, null);
+
+            bool isFirstPick = held.Places.Single(place => place.Kind == form.Kind).TeamIds is null;
+            return isInNoTeam && isFirstPick ? held.WithTeamsWhereNoneTicked(teamIds) : held.WithTeams(form.Kind, teamIds);
+        }, cancellationToken);
+    }
 
     public Task AddWidgetAsync(WidgetForm form, CancellationToken cancellationToken)
     {

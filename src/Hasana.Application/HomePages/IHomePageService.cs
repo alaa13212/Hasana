@@ -17,6 +17,12 @@ public interface IHomePageService
     /// <summary>Sets a Widget to half or full width. Refuses with <see cref="Refusal.UnknownWidget" /> or <see cref="Refusal.WidgetNotOnHomePage" />.</summary>
     Task SizeWidgetAsync(SizeWidgetForm form, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Sets which teams a Widget is about. For a person in no team, the first pick in a Widget also sets the others that have none ticked. Refuses with
+    ///     <see cref="Refusal.UnknownWidget" />, for a Widget that is not about teams too, <see cref="Refusal.WidgetNotOnHomePage" /> or <see cref="Refusal.UnknownTeam" />.
+    /// </summary>
+    Task ChooseTeamsAsync(WidgetTeamsForm form, CancellationToken cancellationToken);
+
     /// <summary>Adds a Widget last, at half width; nothing happens when it is there. Refuses with <see cref="Refusal.UnknownWidget" />.</summary>
     Task AddWidgetAsync(WidgetForm form, CancellationToken cancellationToken);
 

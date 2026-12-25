@@ -10284,4 +10284,73 @@
   <data name="OwedKindWizardRoundOther" xml:space="preserve">
     <value>{0} sets of questions to answer</value>
   </data>
+  <data name="WidgetKindMyNumbers" xml:space="preserve">
+    <value>My numbers</value>
+  </data>
+  <data name="WidgetKindTeamNumbers" xml:space="preserve">
+    <value>Team numbers</value>
+  </data>
+  <data name="AboutWidgetKindMyNumbers" xml:space="preserve">
+    <value>Your open, late and completed tasks, and the answers you owe</value>
+  </data>
+  <data name="AboutWidgetKindTeamNumbers" xml:space="preserve">
+    <value>The same counts for your teams, or for any others you pick</value>
+  </data>
+  <data name="NumberOpen" xml:space="preserve">
+    <value>Open tasks</value>
+  </data>
+  <data name="NumberLate" xml:space="preserve">
+    <value>Late</value>
+  </data>
+  <data name="NumberCompleted" xml:space="preserve">
+    <value>Completed in {0} days</value>
+  </data>
+  <data name="NumberOwed" xml:space="preserve">
+    <value>Reviews and decisions owed</value>
+  </data>
+  <data name="NumberWaiting" xml:space="preserve">
+    <value>Waiting on others</value>
+  </data>
+  <data name="NumberInIntake" xml:space="preserve">
+    <value>Waiting in Intake</value>
+  </data>
+  <data name="NumberUnderReview" xml:space="preserve">
+    <value>In review or awaiting a decision</value>
+  </data>
+  <data name="NumberActiveProjects" xml:space="preserve">
+    <value>Active projects</value>
+  </data>
+  <data name="TeamNumberLink" xml:space="preserve">
+    <value>{0}, {1}: {2}</value>
+  </data>
+  <data name="NoTeamsForNumbers" xml:space="preserve">
+    <value>You are in no team yet. Pick teams to see their numbers here.</value>
+  </data>
+  <data name="WidgetTeamsOf" xml:space="preserve">
+    <value>Teams of {0}: {1}</value>
+  </data>
+  <data name="AllMyTeams" xml:space="preserve">
+    <value>All my teams</value>
+  </data>
+  <data name="PickTeams" xml:space="preserve">
+    <value>Pick teams</value>
+  </data>
+  <data name="MyTeams" xml:space="preserve">
+    <value>My teams</value>
+  </data>
+  <data name="OtherTeams" xml:space="preserve">
+    <value>Other teams</value>
+  </data>
+  <data name="PickedTeamsTwo" xml:space="preserve">
+    <value>{0} teams</value>
+  </data>
+  <data name="PickedTeamsFew" xml:space="preserve">
+    <value>{0} teams</value>
+  </data>
+  <data name="PickedTeamsMany" xml:space="preserve">
+    <value>{0} teams</value>
+  </data>
+  <data name="PickedTeamsOther" xml:space="preserve">
+    <value>{0} teams</value>
+  </data>
 </root>

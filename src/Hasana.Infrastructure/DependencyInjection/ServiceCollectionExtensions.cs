@@ -351,6 +351,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMyWorkService, MyWorkService>();
         services.AddJob<MyTaskSectionExpiry, MyTaskSectionExpiryHandler>();
         services.AddScoped<IHomePageService, HomePageService>();
+        services.AddScoped<IWidgetNumbersService, WidgetNumbersService>();
         services.AddScoped<IComputedFilters, ComputedFilters>();
         services.AddScoped<IFieldFilters, FieldFilters>();
         services.AddScoped<ITaskFiltering, TaskFiltering>();
