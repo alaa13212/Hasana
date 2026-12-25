@@ -261,6 +261,27 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Last started", "Stopped: started too often", "Stopped: other rules started it too often after one change.")]
+    [InlineData("ar", "آخر محاولة تشغيل", "أُلغي التشغيل: تكرر أكثر من اللازم", "أُلغي التشغيل: كررت قواعد أخرى تشغيل هذه القاعدة أكثر من اللازم بعد تغيير واحد.")]
+    public void A_stopped_run_is_marked_in_the_list_and_says_why_among_the_runs(string code, string started, string mark, string reason)
+    {
+        UseLanguage(code);
+        Answer(RULES with { Rules = [CLOSING with { Recent = new RecentRuns(NOW.AddHours(-3), HasLastSkipped: false, 6) { IsLastStopped = true } }] });
+        IRenderedComponent<ProjectRulesPage> list = ShowRules();
+        Assert.Equal(mark, list.Find($"#rule-stopped-{CLOSES}.badge-warning").TextContent);
+        Assert.StartsWith(started, list.Find("#rules .rule-ran").TextContent.Trim());
+        Assert.Empty(list.FindAll($"#rule-skipped-{CLOSES}"));
+        AssertFitsAPhone(list);
+
+        RuleRunView stopped = new(3, NOW, RuleRunTask.PRIVATE, RuleTriggerKind.StatusSet, null, []) { IsStopped = true };
+        Server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(1, [stopped]));
+        Navigation.NavigateTo(RUNS_ADDRESS);
+        IRenderedComponent<RulePage> page = ShowRule(CLOSES);
+        Assert.Equal(reason, page.Find("#rule-runs .run-did").TextContent.Trim());
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [InlineData("en", "Only the newest 2 runs are listed.")]
     [InlineData("ar", "لا تُعرض إلا أحدث 2 مرة.")]
     public void Older_runs_are_offered_up_to_a_limit_that_is_told(string code, string newest)

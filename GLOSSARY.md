@@ -207,7 +207,7 @@ Something a project, a team's Intake or a person's My Tasks does by itself: one 
 _Avoid_: Automation, workflow, Review rules (what a project says about its reviews), Approval rule
 
 **Rule run**:
-One time a Rule ran on a task: when, what set it off, and which actions were done or skipped and why. A change that missed the rule's conditions is no run. Kept for 30 days on the rule; whoever may not read the task sees a private task with its actions only numbered. The task's Activity history keeps the changes themselves.
+One time a Rule ran on a task: when, what set it off, and which actions were done or skipped and why. When other Rules start a rule on a task a sixth time after one change, it does nothing and one stopped run says so, however many more starts follow; as its latest run it marks the rule in the list until a later run goes through; the rule itself goes on, unlike one that Needs fixing. A change that missed the rule's conditions is no run. Kept for 30 days on the rule; whoever may not read the task sees a private task with its actions only numbered. The task's Activity history keeps the changes themselves.
 _Avoid_: Execution, log
 
 **Needs fixing**:

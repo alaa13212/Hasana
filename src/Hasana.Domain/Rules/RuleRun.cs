@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Rules;
 
-/// <summary>One time a <see cref="Rule" /> ran on a task, with what set it off and what became of each action.</summary>
+/// <summary>One time a <see cref="Rule" /> ran on a task, or was stopped before its first action, with what set it off and what became of each action.</summary>
 [Index(nameof(RuleId), nameof(At))]
 [Index(nameof(TaskId))]
 [Index(nameof(At))]
@@ -40,6 +40,9 @@ public sealed class RuleRun
     /// <summary>What every run that goes back to one change has in common.</summary>
     public Guid CauseId { get; set; }
 
+    /// <summary>Whether the Rule did nothing, set off by other Rules more than <see cref="MAX_SET_OFF_BY_RULES" /> times.</summary>
+    public bool IsStopped { get; set; }
+
     public Rule Rule { get; set; } = null!;
 
     public TaskItem Task { get; set; } = null!;
@@ -48,7 +51,7 @@ public sealed class RuleRun
 
     public Rule? SetOffByRule { get; set; }
 
-    /// <summary>What became of each action, by <see cref="RuleEffectBase.Position" />.</summary>
+    /// <summary>What became of each action, by <see cref="RuleEffectBase.Position" />; empty for a stopped run.</summary>
     public List<RuleRunAction> Actions { get; set; } = new();
 
     /// <summary>The start of the time whose runs are kept at <paramref name="now" />.</summary>

@@ -2856,6 +2856,13 @@
         gap: 0.25rem;
     }
 
+    .rule-table .rule-ran > .badge {
+        block-size: auto;
+        max-inline-size: 100%;
+        padding-block: 0.1rem;
+        white-space: normal;
+    }
+
     /* A narrow list stacks each Rule: its name, switch and menu on one line, then when, then. */
     @container item-table (width < 38rem) {
         .rule-table .row-linked .drag-handle {

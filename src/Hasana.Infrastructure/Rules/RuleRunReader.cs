@@ -27,11 +27,10 @@ internal sealed class RuleRunReader(HasanaDbContext db, IVisibility visibility, 
         {
             rule.Id,
             Count = kept.Count(run => run.RuleId == rule.Id),
-            Last = kept.Where(run => run.RuleId == rule.Id).OrderByDescending(run => run.At).ThenByDescending(run => run.Id)
-                .Select(run => new { run.At, HasSkipped = run.Actions.Any(action => action.SkippedFor != null) }).FirstOrDefault(),
+            Last = kept.Include(run => run.Actions).Where(run => run.RuleId == rule.Id).OrderByDescending(run => run.At).ThenByDescending(run => run.Id).FirstOrDefault(),
         }).ToListAsync(cancellationToken))
             .Where(rule => rule.Last is not null)
-            .ToDictionary(rule => rule.Id, rule => new RecentRuns(rule.Last!.At, rule.Last.HasSkipped, rule.Count));
+            .ToDictionary(rule => rule.Id, rule => RecentRuns.From(rule.Last!, rule.Count));
     }
 
     public async Task<RuleRunList> ReadAsync(RuleRunsQuery query, CancellationToken cancellationToken)
