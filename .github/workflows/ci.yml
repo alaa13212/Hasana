@@ -29,6 +29,8 @@ jobs:
         run: sh scripts/check-logical-css.sh && sh scripts/check-logical-css.test.sh
       - name: No ponytail comments
         run: sh scripts/no-ponytail.sh
+      - name: Glossary entries
+        run: sh scripts/check-glossary.sh && sh scripts/check-glossary.test.sh
       - name: Release versioning
         run: sh scripts/next-version.test.sh
       - name: Affected projects

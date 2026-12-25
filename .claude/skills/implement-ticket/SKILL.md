@@ -10,10 +10,12 @@ You build one ticket yourself, with no subagents. The task names the ticket, you
 ## 1. Start
 
 1. Create your branch from the base in your own worktree: `git fetch origin`, then `git switch -c <branch> origin/<base>`. When another worktree holds a branch you must fix, work on a local branch made from `origin/<branch>` and push with `git push origin HEAD:<branch>`.
-2. Read `CODE_STANDARDS.md` (every rule binds), `GLOSSARY.md`, the ADRs near your area, the ticket with its comments, and, in its parent spec, the user stories it names. The spec settles what the ticket leaves open.
-3. Read how the closest existing feature was built, and its pull request, before writing your own.
+2. Read `CODE_STANDARDS.md` (every rule binds), the ticket with its comments, in its parent spec the user stories it names, the ADRs near your area, and the ticket's terms in `GLOSSARY.md`, looked up as [Look up a term](../../../docs/agents/domain.md#look-up-a-term) shows. The spec settles what the ticket leaves open.
+3. Locate the code with `grep -n`, then read the parts you will change and the one closest existing feature. Write the first failing test as soon as you can name the tests below, and read anything else when the test or the change in hand needs it.
 
-A fix round replaces 2 and 3: read the findings, the files and lines they name, and the branch's diff against its base. The coordinator has already checked each finding against the standards and the spec, so open `GLOSSARY.md` or `CODE_STANDARDS.md` only for a term or rule a finding cites.
+Keep each command's output under 30,000 characters: a longer one comes back as a short preview and has to be read again. Check sizes with `wc -c` before you `cat` several files, and read a large file by line range.
+
+A fix round replaces 2 and 3: read the findings, the files and lines they name, and the branch's diff against its base. The coordinator has already checked each finding against the standards and the spec, so look in `GLOSSARY.md` or `CODE_STANDARDS.md` only for a term or rule a finding cites.
 
 Done when you can name, for each acceptance criterion, the test that will prove it; for a fix round, the change and test for each finding. A product rule that neither ticket nor spec settles goes in your final report with the choice you made.
 
@@ -24,7 +26,7 @@ Done when you can name, for each acceptance criterion, the test that will prove 
 - Build exactly what the ticket and spec ask for. Work that belongs to another ticket gets no placeholder, link or hook.
 - Screens are low-friction and Asana-like: large click targets, drag to reorder, dialogs for creating things, and create buttons in the same place on every page. Arabic strings are real Arabic in the tone of the existing ones.
 - Migrations change the schema only, because Hasana has no release and so no old rows. One migration per ticket, generated once the model is final.
-- New domain terms go in `GLOSSARY.md`.
+- New domain terms go in `GLOSSARY.md`, in one or two sentences on what the term is, not how the feature behaves. [Write an entry](../../../docs/agents/domain.md#write-an-entry) says which terms stay out.
 
 Done when every acceptance criterion and every rule under [Where reviews find mistakes](../../../CODE_STANDARDS.md#where-reviews-find-mistakes) has been checked against your diff; for a fix round, when every finding has its change.
 
