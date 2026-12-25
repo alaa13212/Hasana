@@ -13,14 +13,11 @@ namespace Hasana.Infrastructure.Forms;
 
 internal sealed class FormRequirement(HasanaDbContext db, IChangeActor actor, ITriageGate triage, ISharedReads reads) : IFormRequirement
 {
+    public async Task<bool> IsHeldToFormByAsync(long teamId, CancellationToken cancellationToken) => (await FindHoldingTeamsAsync(cancellationToken)).Contains(teamId);
+
     public async Task<IReadOnlySet<long>> FindRequiringTeamsAsync(IReadOnlyCollection<TaskItem> tasks, CancellationToken cancellationToken)
     {
-        IReadOnlyList<long> teamIds = await ReadRequiringTeamsAsync(cancellationToken);
-        if (teamIds.Count == 0 || actor.PersonId is null)
-            return new HashSet<long>();
-
-        IReadOnlyDictionary<long, TeamRights> rights = await actor.RightsInEachAsync(teamIds, cancellationToken);
-        long[] requiring = teamIds.Where(teamId => AssignmentRule.NeedsForm(rights[teamId], actor.IsAgent)).ToArray();
+        long[] requiring = await FindHoldingTeamsAsync(cancellationToken);
         if (requiring.Length == 0)
             return new HashSet<long>();
 
@@ -36,8 +33,19 @@ internal sealed class FormRequirement(HasanaDbContext db, IChangeActor actor, IT
         if (!(await FindRequiringTeamsAsync([task], cancellationToken)).Contains(placement.TeamId))
             return [];
 
-        List<OfferedForm> forms = await db.Forms.OfferedBy(placement.TeamId).OrderBy(form => form.Name).ThenBy(form => form.Id).Select(OfferedForm.FROM_FORM).ToListAsync(cancellationToken);
+        IReadOnlyList<OfferedForm> forms = await db.Forms.ListOfferedAsync(placement.TeamId, cancellationToken);
         return forms.Select(form => form.AsRequired()).ToList();
+    }
+
+    /// <summary>The ids of the teams that take tasks from the Actor only through a Form.</summary>
+    private async Task<long[]> FindHoldingTeamsAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<long> teamIds = await ReadRequiringTeamsAsync(cancellationToken);
+        if (teamIds.Count == 0 || actor.PersonId is null)
+            return [];
+
+        IReadOnlyDictionary<long, TeamRights> rights = await actor.RightsInEachAsync(teamIds, cancellationToken);
+        return teamIds.Where(teamId => AssignmentRule.NeedsForm(rights[teamId], actor.IsAgent)).ToArray();
     }
 
     /// <summary>The ids of the teams whose Form requirement has effect: they have an Offered form that takes answers.</summary>

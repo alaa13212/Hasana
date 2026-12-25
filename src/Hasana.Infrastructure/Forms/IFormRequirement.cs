@@ -6,6 +6,9 @@ namespace Hasana.Infrastructure.Forms;
 /// <summary>Which teams take tasks from the Actor only through their Offered forms.</summary>
 internal interface IFormRequirement
 {
+    /// <summary>Whether the team with <paramref name="teamId" /> takes tasks from the Actor only through a Form.</summary>
+    Task<bool> IsHeldToFormByAsync(long teamId, CancellationToken cancellationToken);
+
     /// <summary>
     ///     The ids of the teams that take some of <paramref name="tasks" /> from the Actor only through a Form. A person passes on without one a task assigned to them or waiting in an Intake
     ///     they triage, and nobody needs one for a Milestone.

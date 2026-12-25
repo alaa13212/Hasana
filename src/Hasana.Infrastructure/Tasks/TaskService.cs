@@ -377,9 +377,14 @@ internal sealed class TaskService(
             {
                 activity.Record(task, new ActivityChange(ActivityKind.MilestoneUnmarked));
                 projectActivity.Record(task.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneUnmarked, task));
-                if (task.UnmarkMilestone(clock.GetUtcNow()))
-                    await notices.ProduceLandedAsync(task, task.AssigneeTeamId!.Value, cancellationToken);
+                if (!task.UnmarkMilestone(clock.GetUtcNow()))
+                    return;
 
+                long teamId = task.AssigneeTeamId!.Value;
+                if (await requirement.IsHeldToFormByAsync(teamId, cancellationToken))
+                    throw new RefusedException(Refusal.FormRequiredForMilestone);
+
+                await notices.ProduceLandedAsync(task, teamId, cancellationToken);
                 return;
             }
 

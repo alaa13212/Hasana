@@ -45,7 +45,7 @@ internal interface ITaskHands
 
     /// <summary>
     ///     Where assigning as <paramref name="form" /> asks places <paramref name="task" />: on the person, or in their team's Intake with them as its Suggested
-    ///     assignee; refuses as assigning does.
+    ///     assignee; refuses as assigning does, except for want of a Form.
     /// </summary>
     Task<AssignmentPlacement> PlaceAsync(TaskItem task, AssignTaskForm form, CancellationToken cancellationToken);
 
@@ -60,7 +60,7 @@ internal interface ITaskHands
 
     /// <summary>
     ///     Sends <paramref name="task" />, within the open change that holds it, to the Intake of the team <paramref name="form" /> names, with the person named, even one the
-    ///     caller could assign, as its Suggested assignee. Refuses as assigning does.
+    ///     caller could assign, as its Suggested assignee. Refuses as assigning does, except for want of a Form.
     /// </summary>
     Task SendToIntakeAsync(TaskItem task, AssignTaskForm form, CancellationToken cancellationToken);
 

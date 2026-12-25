@@ -1,3 +1,5 @@
+using Hasana.Domain.Teams;
+
 namespace Hasana.Application.Teams;
 
 /// <summary>A team's current policies and its policy change list, newest first, and the Review types and deliverable kinds it offers, its own and those inherited.</summary>
@@ -17,6 +19,21 @@ public sealed record TeamPolicies(
     /// <summary>Whether the team has an Offered form that takes answers, without which requiring one has no effect.</summary>
     public bool HasOpenForm { get; init; }
 
+    /// <summary>The policies of <paramref name="team" /> with what <paramref name="readout" /> holds.</summary>
+    public static TeamPolicies From(Team team, TeamPoliciesReadout readout) => new(
+        team.Id,
+        team.IsLeadOnly,
+        team.IsClaimingAllowed,
+        team.TriageTargetWorkingDays,
+        readout.Dispatchers.OrderBy(member => member.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(member => member.PersonId).ToList(),
+        readout.Changes.Select(PolicyChange.FromEntity).ToList(),
+        readout.ReviewTypes,
+        readout.DeliverableKinds)
+    {
+        IsFormRequired = team.IsFormRequired,
+        HasOpenForm = readout.HasOpenForm,
+    };
+
     /// <summary>A form prefilled with the team's current policies.</summary>
     public TeamPoliciesForm ToForm() => new()
     {
@@ -28,3 +45,11 @@ public sealed record TeamPolicies(
         DispatcherIds = Dispatchers.Select(dispatcher => dispatcher.PersonId).ToList(),
     };
 }
+
+/// <summary>What is read beside a team for its policies: its Dispatchers, its policy changes, newest first, the Review types and deliverable kinds it offers, and whether it has an Offered form that takes answers.</summary>
+public readonly record struct TeamPoliciesReadout(
+    IReadOnlyList<TeamMember> Dispatchers,
+    IReadOnlyList<TeamPolicyChange> Changes,
+    IReadOnlyList<ReviewTypeView> ReviewTypes,
+    IReadOnlyList<DeliverableKindView> DeliverableKinds,
+    bool HasOpenForm);

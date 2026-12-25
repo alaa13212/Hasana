@@ -1,6 +1,7 @@
 @implements IDisposable
 @using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
+@using Hasana.Server.Client.Extensions
 @using Microsoft.Extensions.Logging
 @inject ITaskService TaskService
 @inject TimeProvider Clock
@@ -109,7 +110,7 @@
     private string? GroupOf(AssigneeChoice? choice) =>
         choice is not { } picked ? null : picked.TeamId is { } teamId ? TeamText(teamId) : Detail!.AssigneeTeam?.Name;
 
-    private string? NoteOf(AssigneeChoice? choice) => Candidates.IsFormRequiredBy(choice?.TeamId) ? Localizer["NeedsForm"].Value : null;
+    private string? NoteOf(AssigneeChoice? choice) => Localizer.NeedsFormNote(Candidates.Destinations, choice?.TeamId);
 
     private string TeamText(long teamId) => Candidates.TeamNameOf(teamId) ?? Localizer["NoTeam"];
 

@@ -39,9 +39,6 @@ public sealed record AssigneeCandidates(IReadOnlyList<PersonSummary> People, IRe
         ?? Destinations.SelectMany(team => team.People).FirstOrDefault(person => person.Id == choice.PersonId)?.Name
         ?? string.Empty;
 
-    /// <summary>Whether the team with <paramref name="teamId" /> takes the task only through one of its Offered forms.</summary>
-    public bool IsFormRequiredBy(long? teamId) => Destinations.Any(team => team.Id == teamId && team.IsFormRequired);
-
     /// <summary>The name of the team with <paramref name="teamId" />; null for none and for one not offered.</summary>
     public string? TeamNameOf(long? teamId) => Destinations.FirstOrDefault(team => team.Id == teamId)?.Name;
 }

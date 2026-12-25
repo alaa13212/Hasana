@@ -137,19 +137,12 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
             .OrderByDescending(change => change.ChangedAt)
             .ThenByDescending(change => change.Id)
             .ToListAsync(cancellationToken);
-        return new TeamPolicies(
-            team.Id,
-            team.IsLeadOnly,
-            team.IsClaimingAllowed,
-            team.TriageTargetWorkingDays,
-            dispatchers.OrderBy(member => member.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(member => member.PersonId).ToList(),
-            changes.Select(PolicyChange.FromEntity).ToList(),
+        return TeamPolicies.From(team, new TeamPoliciesReadout(
+            dispatchers,
+            changes,
             await ReadReviewTypesAsync(teamId, cancellationToken),
-            await ReadDeliverableKindsAsync(teamId, cancellationToken))
-        {
-            IsFormRequired = team.IsFormRequired,
-            HasOpenForm = await db.Forms.OfferedBy(teamId).AnyAsync(cancellationToken),
-        };
+            await ReadDeliverableKindsAsync(teamId, cancellationToken),
+            await db.Forms.OfferedBy(teamId).AnyAsync(cancellationToken)));
     }
 
     public async Task ChangePoliciesAsync(TeamPoliciesForm form, CancellationToken cancellationToken)

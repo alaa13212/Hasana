@@ -116,8 +116,8 @@
     </text>;
 
     /// <summary>
-    ///     Makes the assignment <paramref name="asked" />, first opening the Forms the team it goes to offers, if any, for the person to fill one in, go on without one, or cancel; after
-    ///     the dialog of an earlier assignment, if that is open.
+    ///     Makes the assignment <paramref name="asked" />, first opening the Forms the team it goes to offers, if any, for the person to fill one in, go on without one unless the
+    ///     team requires one, or cancel; after the dialog of an earlier assignment, if that is open.
     /// </summary>
     public async Task AssignAsync(TaskAssignment asked)
     {

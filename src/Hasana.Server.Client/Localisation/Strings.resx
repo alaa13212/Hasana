@@ -11961,4 +11961,7 @@
   <data name="RefusalFormRequiredOneByOne" xml:space="preserve">
     <value>This team takes work from other teams only with a form. Assign the tasks one by one.</value>
   </data>
+  <data name="RefusalFormRequiredForMilestone" xml:space="preserve">
+    <value>This team takes work from other teams only with a form. The milestone must be taken off the team before it can become a task.</value>
+  </data>
 </root>

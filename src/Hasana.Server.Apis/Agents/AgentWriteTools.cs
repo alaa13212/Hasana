@@ -28,7 +28,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
     [McpServerTool(Name = "update_task", Title = "Update tasks")]
     [Description("Changes a task's name, description, assignee, section, tags, custom field values, Repeat (repeat with no kind stops it), Related tasks and Milestone mark; what you leave out stays. Each list takes at most 100 entries in one call. " +
                  AgentToolText.WRITTEN_MARKDOWN +
-                 "isMilestone true marks the task a Milestone, dropping its Start date and Original due date, which only a Delivery project owns (MilestoneNeedsDeliveryProject otherwise); false makes it an ordinary task again, its date becoming its Due date. " +
+                 "isMilestone true marks the task a Milestone, dropping its Start date and Original due date, which only a Delivery project owns (MilestoneNeedsDeliveryProject otherwise); false makes it an ordinary task again, its date becoming its Due date, but not while it is assigned to a team, with no person, that takes work only through its forms (FormRequiredForMilestone). " +
                  "addRelatedTaskIds and removeRelatedLinkIds (the linkId of a related task) relate and unrelate tasks as the person could: it never blocks or moves anything, it is refused with a task or its own parent or subtask, and over 100 per task. " +
                  "A new description replaces whatever it says now, so read it with get_task first; what it replaces stays in the task's Activity history. " +
                  AgentToolText.ONE_OR_SEVERAL_TASKS +

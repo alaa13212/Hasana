@@ -210,11 +210,59 @@ public sealed class FormRequirementTests(PostgresContainer postgres) : IAsyncLif
     public async Task A_Milestone_no_form_can_be_filled_in_on_goes_through()
     {
         await RequireAsync(true);
-        await _huda.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = _task, IsMilestone = true }, Ct);
+        await MarkMilestoneAsync(_huda, true);
 
         await _huda.AssignTeamAsync(_task, _cast.ArtId);
 
         Assert.Equal("Art", (await _huda.Tasks.GetTaskAsync(_task, Ct)).AssigneeTeam!.Name);
+    }
+
+    [Fact]
+    public async Task A_Milestone_becomes_no_task_in_the_Intake_of_a_team_that_holds_the_person_to_a_form()
+    {
+        await RequireAsync(true);
+        TestWorkspace.Member both = await AddStoreMemberAsync("Rami Aziz", (_cast.ArtId, TeamRole.Member));
+        await MarkMilestoneAsync(_huda, true);
+        await _huda.AssignTeamAsync(_task, _cast.ArtId);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.FormRequiredForMilestone, () => MarkMilestoneAsync(_huda, false));
+        TaskDetail kept = await _huda.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal((true, "Art"), (kept.IsMilestone, kept.AssigneeTeam?.Name));
+
+        await both.AssignTeamAsync(_task, _storeId);
+        await MarkMilestoneAsync(_huda, false);
+        Assert.False((await _huda.Tasks.GetTaskAsync(_task, Ct)).IsMilestone);
+    }
+
+    [Fact]
+    public async Task Someone_of_the_team_makes_its_Milestone_a_task_in_its_Intake()
+    {
+        await RequireAsync(true);
+        TestWorkspace.Member both = await AddStoreMemberAsync("Rami Aziz", (_cast.ArtId, TeamRole.Member));
+        await MarkMilestoneAsync(_huda, true);
+        await _huda.AssignTeamAsync(_task, _cast.ArtId);
+
+        await MarkMilestoneAsync(both, false);
+
+        TaskDetail made = await _huda.Tasks.GetTaskAsync(_task, Ct);
+        Assert.Equal((false, "Art"), (made.IsMilestone, made.AssigneeTeam?.Name));
+    }
+
+    [Fact]
+    public async Task An_agent_makes_no_task_of_a_Milestone_it_gave_the_team()
+    {
+        await RequireAsync(true);
+        await using McpClient agent = await OpenAgentAsync();
+        CallToolResult created = await agent.CallToolAsync("create_task",
+            new Dictionary<string, object?> { ["task"] = new { projectId = _cast.ProjectId, name = "Mural", requestToTeamId = _cast.ArtId, isMilestone = true } }, cancellationToken: Ct);
+        Assert.NotEqual(true, created.IsError);
+        long mural = await FindTaskAsync("Mural");
+
+        CallToolResult refused = await agent.CallToolAsync("update_task", new Dictionary<string, object?> { ["update"] = new { taskId = mural, isMilestone = false } }, cancellationToken: Ct);
+
+        Assert.True(refused.IsError);
+        Assert.StartsWith("Refused: FormRequiredForMilestone.", Assert.IsType<TextContentBlock>(Assert.Single(refused.Content)).Text);
+        Assert.True((await _cast.Mona.Tasks.GetTaskAsync(mural, Ct)).IsMilestone);
     }
 
     [Fact]
@@ -241,7 +289,7 @@ public sealed class FormRequirementTests(PostgresContainer postgres) : IAsyncLif
     public async Task An_agent_is_refused_with_links_to_the_forms_even_for_a_person_of_the_team()
     {
         await RequireAsync(true);
-        await using McpClient agent = await _cast.Workspace.Server.Agents.OpenMcpAsync((await _cast.Workspace.Server.Agents.ConnectAsync(_cast.Mona.Browser, AgentAccess.ReadAndChange)).AccessToken);
+        await using McpClient agent = await OpenAgentAsync();
 
         CallToolResult refused = await agent.CallToolAsync("create_task",
             new Dictionary<string, object?> { ["task"] = new { projectId = _cast.ProjectId, name = "Mural", requestToTeamId = _cast.ArtId } }, cancellationToken: Ct);
@@ -260,6 +308,19 @@ public sealed class FormRequirementTests(PostgresContainer postgres) : IAsyncLif
         await _cast.Workspace.Admin.Teams.SetMemberAsync(new MembershipForm { TeamId = other.TeamId, PersonId = person.Id, Role = other.Role }, Ct);
         return person;
     }
+
+    /// <summary>An agent of Mona, who is of the Art team, that may change what she may.</summary>
+    private async Task<McpClient> OpenAgentAsync() =>
+        await _cast.Workspace.Server.Agents.OpenMcpAsync((await _cast.Workspace.Server.Agents.ConnectAsync(_cast.Mona.Browser, AgentAccess.ReadAndChange)).AccessToken);
+
+    private async Task<long> FindTaskAsync(string name)
+    {
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        return await db.Tasks.Where(task => task.Name == name).Select(task => task.Id).SingleAsync(Ct);
+    }
+
+    private Task MarkMilestoneAsync(TestWorkspace.Member member, bool isMilestone) =>
+        member.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = _task, IsMilestone = isMilestone }, Ct);
 
     private Task RequireAsync(bool isRequired, TestWorkspace.Member? by = null) =>
         (by ?? _cast.Sami).Teams.ChangePoliciesAsync(new TeamPoliciesForm { TeamId = _cast.ArtId, IsFormRequired = isRequired, DispatcherIds = null }, Ct);

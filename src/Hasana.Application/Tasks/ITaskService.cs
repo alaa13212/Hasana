@@ -51,7 +51,7 @@ public interface ITaskService
     /// <summary>
     ///     Assigns a task to a person or a team, for whoever may assign in the team it is assigned to, else its owning team, and answers what changed with the token that undoes it.
     ///     A person the caller cannot assign directly gets their team's Intake the task, as its Suggested assignee.
-    ///     Refuses with <see cref="Refusal.AssignmentNotAllowed" />, <see cref="Refusal.GuestCannotBeAssigned" />, <see cref="Refusal.AssigneeNotInTeam" />, <see cref="Refusal.UnknownPerson" /> <see cref="Refusal.UnknownTeam" />, or with a <see cref="FormRequiredException" /> a team that takes the task from the caller only through one of its Offered forms.
+    ///     Refuses with <see cref="Refusal.AssignmentNotAllowed" />, <see cref="Refusal.GuestCannotBeAssigned" />, <see cref="Refusal.AssigneeNotInTeam" />, <see cref="Refusal.UnknownPerson" /> or <see cref="Refusal.UnknownTeam" />, and with a <see cref="FormRequiredException" /> a team that takes the task from the caller only through one of its Offered forms.
     /// </summary>
     Task<AssignmentChangeResult> AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken);
 
@@ -100,9 +100,8 @@ public interface ITaskService
     Task ChangeRepeatAsync(RepeatForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Marks a task a Milestone, or makes a Milestone an ordinary task again, for whoever may change the task. Marking drops its Start date, any Due date
-    ///     pause and its Original due date, and takes it out of Intake to belong to the owning team; unmarking makes its plain date its Due date and Original
-    ///     due date. Refuses a task a Backlog owns with <see cref="Refusal.MilestoneNeedsDeliveryProject" />.
+    ///     Marks a task a Milestone, or makes a Milestone an ordinary task again, for whoever may change the task. Marking drops its Start date, any Due date pause and its Original due date, and takes it out of Intake to belong to the owning team; unmarking makes its plain date its Due date and Original due date.
+    ///     Refuses to mark a task a Backlog owns with <see cref="Refusal.MilestoneNeedsDeliveryProject" />, and with <see cref="Refusal.FormRequiredForMilestone" /> to unmark one that would enter the Intake of a team that takes tasks from the caller only through a Form.
     /// </summary>
     Task SetMilestoneAsync(MilestoneForm form, CancellationToken cancellationToken);
 }

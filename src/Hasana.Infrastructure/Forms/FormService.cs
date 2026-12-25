@@ -145,15 +145,7 @@ internal sealed class FormService(
             return Task.CompletedTask;
         }, cancellationToken);
 
-    public async Task<IReadOnlyList<OfferedForm>> GetOfferedFormsAsync(OfferedFormsQuery query, CancellationToken cancellationToken)
-    {
-        IQueryable<Form> offered = db.Forms.Where(Form.IS_OFFERED_AND_OPEN);
-        if (query.TeamId is { } teamId)
-            offered = offered.Where(form => form.Project.TeamId == teamId);
-
-        return await offered.OrderBy(form => form.Project.Team.Name).ThenBy(form => form.Project.TeamId).ThenBy(form => form.Name).ThenBy(form => form.Id)
-            .Select(OfferedForm.FROM_FORM).ToListAsync(cancellationToken);
-    }
+    public Task<IReadOnlyList<OfferedForm>> GetOfferedFormsAsync(OfferedFormsQuery query, CancellationToken cancellationToken) => db.Forms.ListOfferedAsync(query.TeamId, cancellationToken);
 
     public Task<bool> HasOfferedFormsAsync(CancellationToken cancellationToken) => db.Forms.AnyAsync(Form.IS_OFFERED_AND_OPEN, cancellationToken);
 

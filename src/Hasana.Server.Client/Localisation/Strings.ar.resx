@@ -11961,4 +11961,7 @@
   <data name="RefusalFormRequiredOneByOne" xml:space="preserve">
     <value>لا يستقبل هذا الفريق العمل من الفرق الأخرى إلا بنموذج. أسند المهام واحدة تلو الأخرى.</value>
   </data>
+  <data name="RefusalFormRequiredForMilestone" xml:space="preserve">
+    <value>لا يستقبل هذا الفريق العمل من الفرق الأخرى إلا بنموذج. يجب رفع المعلم عن الفريق قبل إعادته مهمة عادية.</value>
+  </data>
 </root>

@@ -83,7 +83,7 @@
 
     private string? TeamNameOf(SelectionHands choice) => _teams.FirstOrDefault(team => team.Id == choice.TeamId)?.Name;
 
-    private string? NoteOf(SelectionHands choice) => _teams.Any(team => team.Id == choice.TeamId && team.IsFormRequired) ? Localizer["NeedsForm"].Value : null;
+    private string? NoteOf(SelectionHands choice) => Localizer.NeedsFormNote(_teams, choice.TeamId);
 
     private Task PickAsync(SelectionHands choice) => OnPick.InvokeAsync(choice);
 }
