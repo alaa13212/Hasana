@@ -139,7 +139,7 @@ public sealed class AgentSignInTests(PostgresContainer postgres)
     }
 
     /// <summary>Allows the request of <paramref name="approval" />, signing <paramref name="account" /> in at the provider when sent there; the code.</summary>
-    private static async Task<string> ApproveThroughProviderAsync(Approval approval, ProviderAccount account)
+    internal static async Task<string> ApproveThroughProviderAsync(Approval approval, ProviderAccount account)
     {
         (TestWorkspace workspace, CookieContainer browser, Attempt attempt) = approval;
         ApproveAgentForm form = new() { Request = attempt.Query, HasanaAddress = HasanaServer.BROWSER_ADDRESS };
@@ -148,5 +148,5 @@ public sealed class AgentSignInTests(PostgresContainer postgres)
         return ParameterOf(finished.AgentReturnAddress!, "code");
     }
 
-    private sealed record Approval(TestWorkspace Workspace, CookieContainer Browser, Attempt Attempt);
+    internal sealed record Approval(TestWorkspace Workspace, CookieContainer Browser, Attempt Attempt);
 }

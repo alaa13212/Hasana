@@ -24,4 +24,7 @@ public sealed class ProviderTokenTrade
     public string EncryptedGivenToken { get; set; } = string.Empty;
 
     public DateTimeOffset TradedAt { get; set; }
+
+    /// <summary>When the trade read the person's groups and set their roles from them, or null when it did not.</summary>
+    public DateTimeOffset? GroupsReadAt { get; set; }
 }

@@ -1,11 +1,12 @@
 namespace Hasana.Application.SignIn;
 
-/// <summary>Re-checks sessions, each at its first use <see cref="SessionRecheck.INTERVAL" /> after its last re-check or up to <see cref="SessionRecheck.EARLY_WINDOW" /> sooner; on the server only, never called over HTTP.</summary>
+/// <summary>Re-checks sessions, each at its first use <see cref="SessionRecheck.INTERVAL" /> after its last re-check or <see cref="SessionSignIn.GROUPS_LIFETIME" /> after its groups were last read when that comes first, or up to <see cref="SessionRecheck.EARLY_WINDOW" /> sooner; on the server only, never called over HTTP.</summary>
 public interface ISessionRechecks
 {
     /// <summary>
-    ///     Checks that the session's person still exists and is active, that password sign-in is not off when the session
-    ///     came from a password and, when the session holds a provider refresh token, that the provider still honours it.
+    ///     Ends the session of a person who is not active, one whose sign-in no longer stands, and, while the provider's groups are
+    ///     the Team source, one from the provider whose groups were last read <see cref="SessionSignIn.GROUPS_LIFETIME" /> ago or
+    ///     never. Sets the person's roles first when the provider sends their groups again.
     /// </summary>
     Task<SessionRecheck> RecheckAsync(SessionToRecheck session, CancellationToken cancellationToken);
 }

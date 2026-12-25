@@ -5,7 +5,6 @@ using Hasana.Application.Agents;
 using Hasana.Application.SignIn;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Extensions;
-using Hasana.Domain.SignIn;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
@@ -107,15 +106,22 @@ internal sealed class AgentTokenService(
         Encoding.ASCII.GetBytes(Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)))),
         Encoding.ASCII.GetBytes(challenge));
 
-    /// <summary>Gives the connection a new access token and a new refresh token of the family <paramref name="family" />.</summary>
-    private IssuedTokens IssueTokens(AgentConnection connection, string family)
+    /// <summary>
+    ///     Has the connection of <paramref name="issue" /> hold its sign-in and gives it a new refresh token of its family
+    ///     and a new access token, which works no longer than the sign-in's groups stay current.
+    /// </summary>
+    private IssuedTokens IssueTokens(TokenIssue issue)
     {
+        (AgentConnection connection, SessionSignIn signIn, string family) = issue;
+        DateTimeOffset now = clock.GetUtcNow();
         string access = RandomTokens.Create();
         string secret = RandomTokens.Create();
         connection.AccessTokenHash = TokenHashes.Of(access);
-        connection.AccessExpiresAt = clock.GetUtcNow() + AgentConnection.ACCESS_TOKEN_LIFETIME;
+        connection.AccessExpiresAt = signIn.NoLaterThanGroups(now + AgentConnection.ACCESS_TOKEN_LIFETIME);
         connection.RefreshSecretHash = TokenHashes.Of(secret);
-        return new IssuedTokens(access, AgentConnection.ACCESS_TOKEN_LIFETIME, $"{family}{FAMILY_SEPARATOR}{secret}", AgentScopes.Of(connection.Access));
+        connection.EncryptedProviderToken = signIn.ProviderRefreshToken is { } token ? secrets.Encrypt(token) : null;
+        connection.GroupsReadAt = signIn.GroupsReadAt;
+        return new IssuedTokens(access, connection.AccessExpiresAt - now, $"{family}{FAMILY_SEPARATOR}{secret}", AgentScopes.Of(connection.Access));
     }
 
     /// <summary>The tokens of a new connection for the code with <paramref name="hash" />; null when the code is good for none.</summary>
@@ -141,7 +147,7 @@ internal sealed class AgentTokenService(
         if (code.ExpiresAt <= now || await clients.IsBlockedAsync(code.AgentClient, cancellationToken))
             return null;
 
-        SessionRecheck recheck = await RecheckAsync(code.PersonId, SignInOf(code.SignInMethod, code.EncryptedProviderToken), cancellationToken);
+        SessionRecheck recheck = await RecheckAsync(code.PersonId, new SessionSignIn(code.SignInMethod, Decrypted(code.EncryptedProviderToken), code.GroupsReadAt), cancellationToken);
         if (!recheck.IsLive)
             return null;
 
@@ -157,9 +163,8 @@ internal sealed class AgentTokenService(
             LastUsedAt = now,
             RefreshFamilyHash = TokenHashes.Of(family),
             SignInMethod = code.SignInMethod,
-            EncryptedProviderToken = Encrypted(recheck.ProviderRefreshToken),
         };
-        IssuedTokens issued = IssueTokens(connection, family);
+        IssuedTokens issued = IssueTokens(new TokenIssue(connection, recheck.SignIn, family));
         db.AgentConnections.Add(connection);
         code.Connection = connection;
         code.EncryptedProviderToken = null;
@@ -190,7 +195,7 @@ internal sealed class AgentTokenService(
 
         SessionRecheck recheck = await clients.IsBlockedAsync(connection.AgentClient, cancellationToken)
             ? SessionRecheck.ENDED
-            : await RecheckAsync(connection.PersonId, SignInOf(connection.SignInMethod, connection.EncryptedProviderToken), cancellationToken);
+            : await RecheckAsync(connection.PersonId, new SessionSignIn(connection.SignInMethod, Decrypted(connection.EncryptedProviderToken), connection.GroupsReadAt), cancellationToken);
         if (!recheck.IsLive)
         {
             connection.End(now);
@@ -198,8 +203,7 @@ internal sealed class AgentTokenService(
             return null;
         }
 
-        connection.EncryptedProviderToken = Encrypted(recheck.ProviderRefreshToken);
-        IssuedTokens issued = IssueTokens(connection, attempt.Family);
+        IssuedTokens issued = IssueTokens(new TokenIssue(connection, recheck.SignIn, attempt.Family));
         await db.SaveChangesAsync(cancellationToken);
         return issued;
     }
@@ -208,10 +212,9 @@ internal sealed class AgentTokenService(
     private Task<SessionRecheck> RecheckAsync(long personId, SessionSignIn signIn, CancellationToken cancellationToken) =>
         rechecks.RecheckAsync(new SessionToRecheck(personId, signIn), cancellationToken);
 
-    private SessionSignIn SignInOf(SignInMethod method, string? encryptedProviderToken) =>
-        new(method, encryptedProviderToken is null ? null : secrets.Decrypt(encryptedProviderToken));
-
-    private string? Encrypted(string? providerRefreshToken) => providerRefreshToken is null ? null : secrets.Encrypt(providerRefreshToken);
+    private string? Decrypted(string? encryptedProviderToken) => encryptedProviderToken is null ? null : secrets.Decrypt(encryptedProviderToken);
 
     private readonly record struct RefreshAttempt(string Family, string Secret, TokenRefresh Request);
+
+    private readonly record struct TokenIssue(AgentConnection Connection, SessionSignIn SignIn, string Family);
 }

@@ -79,7 +79,7 @@ _Avoid_: 2FA code, MFA token, one-time password
 An organisation setting that makes every password account add an authenticator code before it continues; off by default, and moot while password sign-in is off.
 
 **Session**:
-A browser's signed-in state for one person; a session ends after 30 days without use, and is re-checked every 30 minutes of use, or up to 5 minutes sooner while a page is open. An open page's live updates alone are no use of it.
+A browser's signed-in state for one person; a session ends after 30 days without use, and is re-checked every 30 minutes of use, or up to 5 minutes sooner while a page is open. An open page's live updates alone are no use of it. While the provider's groups are the Team source, a session from the sign-in provider also ends 24 hours after its person's groups were last read.
 _Avoid_: Login (for the state; "sign in" is the act)
 
 **Sign-in method**:
@@ -87,7 +87,7 @@ How a session's person signed in: with a password, through the sign-in provider 
 _Avoid_: Authentication type
 
 **Re-check**:
-The silent check, 30 minutes after the last one or, by an open page's live updates, up to 5 minutes sooner, that a session's person is still active, that password sign-in is not off when the session came from a password and, for a provider session, that the sign-in provider still honours it; a failed re-check ends the session and sends the member to sign-in, from an open page also without a click. There is no idle sign-out short of the session's 30 days.
+The silent check, 30 minutes after the last one or, by an open page's live updates, up to 5 minutes sooner, that a session's person is still active, that password sign-in is not off when the session came from a password and, for a provider session, that the sign-in provider still honours it; while the provider's groups are the Team source, it also sets the person's roles from the groups the provider sends again, and fails when it sends another person's or none for 24 hours. A failed re-check ends the session and sends the member to sign-in, from an open page also without a click. There is no idle sign-out short of the session's 30 days.
 
 **Deactivated person**:
 A person a workspace admin turned off: they can no longer sign in or act as a workspace admin from that moment, and their sessions end at the next re-check, within 30 minutes; their work and history stay.
@@ -110,7 +110,7 @@ A group of people that owns work; a person may belong to several teams, all equa
 _Avoid_: Home team, group (a group is the sign-in provider's)
 
 **Team source**:
-Where a workspace's team memberships and roles come from: managed in Hasana by default, or the sign-in provider's groups through a group mapping; one per workspace.
+Where a workspace's team memberships and roles come from: managed in Hasana by default, or the sign-in provider's groups through a group mapping, read at every provider sign-in and Re-check; one per workspace. When the groups become the source, a session or Agent connection from the provider that is already open goes on only if its next re-check reads them.
 
 **Group mapping**:
 A workspace admin's rule that members of one sign-in provider group hold a given role in a given team, or are workspace admins.
@@ -537,7 +537,7 @@ The program that connects as a person's Agent, known by the address of its metad
 _Avoid_: App, integration
 
 **Agent connection**:
-One person's consent for one Agent client to act as them, either Read only or Read and change. It keeps the Sign-in method of the session it was allowed from and is re-checked like that session, so turning password sign-in off ends one that came from a password; it ends after 30 days without a call, ends with its person's deactivation, and its person or a workspace admin revokes it at once; its person is told of every new one in the Inbox.
+One person's consent for one Agent client to act as them, either Read only or Read and change. It keeps the Sign-in method of the session it was allowed from and is re-checked like that session, so turning password sign-in off ends one that came from a password, and one from the sign-in provider follows its groups and ends 24 hours after they were last read, for itself or for that session, while they are the Team source; it ends after 30 days without a call, ends with its person's deactivation, and its person or a workspace admin revokes it at once; its person is told of every new one in the Inbox.
 _Avoid_: Grant, token
 
 **Attachment**:

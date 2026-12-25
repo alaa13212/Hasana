@@ -34,6 +34,12 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
     /// <summary>Whether the provider answers nothing, as when it is down.</summary>
     public bool IsDown { get; set; }
 
+    /// <summary>The account the ID token of a refresh answer names, or null when a refresh answers no ID token.</summary>
+    public ProviderAccount? RefreshedAccount { get; set; }
+
+    /// <summary>Changes the ID token of a refresh answer before it is signed.</summary>
+    public Action<SecurityTokenDescriptor>? ChangeRefreshedIdToken { get; set; }
+
     /// <summary>What happens while Hasana waits for the provider's configuration, or null for nothing.</summary>
     public Func<Task>? WhileConfigurationIsRead { get; set; }
 
@@ -58,6 +64,8 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
         HasRefreshTokens = true;
         IsDown = false;
         WhileConfigurationIsRead = null;
+        RefreshedAccount = null;
+        ChangeRefreshedIdToken = null;
         ShouldSendEmailVerifiedAsText = false;
         _refreshCount = 0;
     }
@@ -128,19 +136,31 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
             grant.RedirectUri != form["redirect_uri"] || grant.CodeChallenge != ChallengeOf(form["code_verifier"]!))
             return new HttpResponseMessage(HttpStatusCode.BadRequest);
 
+        return Json(new
+        {
+            access_token = "fake-access-token",
+            token_type = "Bearer",
+            expires_in = 300,
+            id_token = IdTokenOf(grant.Account, token => token.Claims["nonce"] = grant.Nonce),
+            refresh_token = HasRefreshTokens ? IssueRefreshToken(grant.Account.Subject) : null,
+        });
+    }
+
+    /// <summary>A signed ID token that names <paramref name="account" />, changed by <paramref name="change" /> before it is signed.</summary>
+    private string IdTokenOf(ProviderAccount account, Action<SecurityTokenDescriptor>? change)
+    {
         DateTime now = clock().GetUtcNow().UtcDateTime;
         Dictionary<string, object> claims = new()
         {
-            ["sub"] = grant.Account.Subject,
-            ["email"] = grant.Account.Email,
-            ["email_verified"] = ShouldSendEmailVerifiedAsText ? grant.Account.IsEmailVerified.ToString().ToLowerInvariant() : grant.Account.IsEmailVerified,
-            ["name"] = grant.Account.Name ?? grant.Account.Email,
-            ["nonce"] = grant.Nonce,
+            ["sub"] = account.Subject,
+            ["email"] = account.Email,
+            ["email_verified"] = ShouldSendEmailVerifiedAsText ? account.IsEmailVerified.ToString().ToLowerInvariant() : account.IsEmailVerified,
+            ["name"] = account.Name ?? account.Email,
         };
-        if (grant.Account.Groups is { } groups)
+        if (account.Groups is { } groups)
             claims["groups"] = groups.ToArray();
 
-        string idToken = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        SecurityTokenDescriptor token = new()
         {
             Issuer = ISSUER,
             Audience = CLIENT_ID,
@@ -149,15 +169,9 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
             Expires = now + TOKEN_LIFETIME,
             SigningCredentials = new SigningCredentials(SIGNING_KEY, SecurityAlgorithms.RsaSha256),
             Claims = claims,
-        });
-        return Json(new
-        {
-            access_token = "fake-access-token",
-            token_type = "Bearer",
-            expires_in = 300,
-            id_token = idToken,
-            refresh_token = HasRefreshTokens ? IssueRefreshToken(grant.Account.Subject) : null,
-        });
+        };
+        change?.Invoke(token);
+        return new JsonWebTokenHandler().CreateToken(token);
     }
 
     private HttpResponseMessage Refresh(HttpRequestMessage request, string refreshToken)
@@ -166,7 +180,8 @@ public sealed class FakeSignInProvider(Func<TimeProvider> clock) : HttpMessageHa
             return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = JsonContent.Create(new { error = "invalid_grant" }) };
 
         Interlocked.Increment(ref _refreshCount);
-        return Json(new { access_token = "fake-access-token", token_type = "Bearer", expires_in = 300, refresh_token = IssueRefreshToken(subject) });
+        string? idToken = RefreshedAccount is { } account ? IdTokenOf(account, ChangeRefreshedIdToken) : null;
+        return Json(new { access_token = "fake-access-token", token_type = "Bearer", expires_in = 300, id_token = idToken, refresh_token = IssueRefreshToken(subject) });
     }
 
     private string IssueRefreshToken(string subject)
