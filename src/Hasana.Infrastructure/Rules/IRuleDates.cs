@@ -26,4 +26,7 @@ internal interface IRuleDates
     ///     none of them starts for one. Nothing for a change no Rule makes.
     /// </summary>
     Task NoteCausesAsync(IReadOnlyCollection<TaskItem> tasks, IReadOnlyCollection<RuleDate> dates, CancellationToken cancellationToken);
+
+    /// <summary>Makes <paramref name="change" /> to the task with <paramref name="taskId" />, and notes the causes of the dates it changed as <see cref="NoteCausesAsync" /> does.</summary>
+    Task ChangeNotingCausesAsync(long taskId, Func<Task> change, CancellationToken cancellationToken);
 }

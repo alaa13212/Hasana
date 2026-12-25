@@ -24,11 +24,8 @@ internal sealed class RuleDateSetter(
         shifts.ChangeWithDependentsAsync(new ShiftRoots([deed.TaskId], () => Task.FromResult(true)), async _ =>
         {
             TaskItem task = await access.RequireReadAsync(deed.TaskId, cancellationToken);
-            Dictionary<RuleDate, DateOnly?> before = Enum.GetValues<RuleDate>().ToDictionary(date => date, date => date.Of(task));
             DateOnly? day = deed.Effect.Kind == RuleActionKind.ClearDate ? null : await CountAsync(deed.Effect, task, cancellationToken);
-            await ChangeAsync(deed.Effect.Date, new TaskDateForm { TaskId = task.Id, Date = day }, cancellationToken);
-            TaskItem changed = await access.RequireReadAsync(deed.TaskId, cancellationToken);
-            await waiting.NoteCausesAsync([changed], before.Where(pair => pair.Key.Of(changed) != pair.Value).Select(pair => pair.Key).ToList(), cancellationToken);
+            await waiting.ChangeNotingCausesAsync(task.Id, () => ChangeAsync(deed.Effect.Date, new TaskDateForm { TaskId = task.Id, Date = day }, cancellationToken), cancellationToken);
         }, cancellationToken);
 
     /// <summary>Makes <paramref name="change" /> to the task's <paramref name="date" />.</summary>

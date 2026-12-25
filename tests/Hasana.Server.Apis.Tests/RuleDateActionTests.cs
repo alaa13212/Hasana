@@ -277,6 +277,23 @@ public sealed class RuleDateActionTests(PostgresContainer postgres) : RuleAction
     }
 
     [Fact]
+    public async Task A_rule_does_not_start_for_a_due_date_its_own_assignment_took_from_the_requested_date()
+    {
+        await Rules.MakeAsync(("Pass on", RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE)),
+            RuleCast.Say("Passed on"), RuleCast.SetDate(RuleDate.Requested, new RuleDay(1, RuleDayUnit.Days)), RuleCast.SendTo(Cast.ArtId), RuleCast.AssignTo(Cast.Mona));
+        long task = await DatedAsync((9, null));
+
+        await ComeAsync(9);
+        Assert.Equal(Day(10), (await DatesAsync(task)).Due);
+        await ComeAsync(10);
+        Assert.Equal(1, await CountCommentsAsync(task));
+
+        await SetAsync(RuleDate.Due, (task, 13));
+        await ComeAsync(13);
+        Assert.Equal(2, await CountCommentsAsync(task));
+    }
+
+    [Fact]
     public async Task A_rule_that_moved_the_date_it_waits_for_does_no_more_once_a_shift_moved_it_on()
     {
         await Cast.Mona.Projects.SetShiftModeAsync(new ShiftModeForm { ProjectId = Cast.ProjectId, ShiftMode = ShiftMode.MaintainBuffer }, Ct);

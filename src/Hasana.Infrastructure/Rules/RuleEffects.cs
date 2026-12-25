@@ -22,6 +22,7 @@ internal sealed class RuleEffects(
     ICustomFieldService fields,
     ITagService tags,
     IRuleDateSetter dates,
+    IRuleDates waiting,
     IRuleTaskMaker maker,
     ITaskAccess access,
     ITaskFollowing following,
@@ -41,7 +42,7 @@ internal sealed class RuleEffects(
                 await tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = status }, cancellationToken);
                 break;
             case { Kind: RuleActionKind.Assign }:
-                await tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = effect.PersonId, TeamId = effect.TeamId }, cancellationToken);
+                await waiting.ChangeNotingCausesAsync(taskId, () => tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = effect.PersonId, TeamId = effect.TeamId }, cancellationToken), cancellationToken);
                 break;
             case { Kind: RuleActionKind.AddComment, Comment: { } comment }:
                 await CommentAsync(effect with { Comment = comment }, taskId, cancellationToken);

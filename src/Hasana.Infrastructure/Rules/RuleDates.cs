@@ -77,4 +77,17 @@ internal sealed class RuleDates(HasanaDbContext db, IWorkChanges changes, IRuleQ
             where !noted.Contains((ruleId, task.Id, date, day.Value))
             select new RuleDateCause { RuleId = ruleId, TaskId = task.Id, Date = date, On = day.Value });
     }
+
+    public Task ChangeNotingCausesAsync(long taskId, Func<Task> change, CancellationToken cancellationToken) => changes.ChangeTogetherAsync(async () =>
+    {
+        TaskItem? before = await ReadAsync();
+        await change();
+        await changes.ChangeTasksAsync([taskId], async () =>
+        {
+            if (before is not null && await ReadAsync() is { } after)
+                await NoteCausesAsync([after], Enum.GetValues<RuleDate>().Where(date => date.Of(after) != date.Of(before)).ToList(), cancellationToken);
+        }, cancellationToken);
+
+        Task<TaskItem?> ReadAsync() => db.Tasks.AsNoTracking().SingleOrDefaultAsync(task => task.Id == taskId, cancellationToken);
+    }, cancellationToken);
 }
