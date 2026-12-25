@@ -15,7 +15,7 @@ public interface ISavedSearchService
     /// <summary>
     ///     Saves a search at the end of the caller's saved searches, telling nobody and recording nothing, and returns its id. The same
     ///     name may be used again. Refuses with <see cref="Refusal.InvalidSavedSearchName" />, <see cref="Refusal.SearchTooLong" />,
-    ///     <see cref="Refusal.InvalidFilter" /> or <see cref="Refusal.EmptySavedSearch" /> (no words, filter, scope or number of a Report), and for an agent with <see cref="Refusal.UnknownSavedSearch" />.
+    ///     <see cref="Refusal.InvalidFilter" />, <see cref="Refusal.ReportNumberNotShown" /> or <see cref="Refusal.EmptySavedSearch" /> (no words, filter, scope or number of a Report), and for an agent with <see cref="Refusal.UnknownSavedSearch" />.
     /// </summary>
     Task<long> SaveSearchAsync(NewSavedSearchForm form, CancellationToken cancellationToken);
 

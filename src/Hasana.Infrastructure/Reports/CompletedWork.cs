@@ -15,6 +15,16 @@ internal readonly record struct CompletedWork(IQueryable<TaskItem> Tasks, DateTi
     /// <summary>Whether the part of each team is measured too.</summary>
     public bool IsByTeam { get; init; }
 
+    /// <summary>The tasks themselves, less Milestones and Rejected ones, whoever had them.</summary>
+    public IQueryable<TaskItem> Completed
+    {
+        get
+        {
+            (DateTimeOffset from, DateTimeOffset until) = (From, Until);
+            return Tasks.Where(task => task.ClosedAt >= from && task.ClosedAt < until && task.Status != WorkStatus.Rejected && !task.IsMilestone);
+        }
+    }
+
     /// <summary>Whether <paramref name="course" /> is that of a task the work holds.</summary>
     public bool Holds(TaskCourse course) => (AssigneeId is null || course.AssigneeId == AssigneeId) && (TeamIds is null || course.WasWithAny(TeamIds));
 }

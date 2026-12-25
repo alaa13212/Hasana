@@ -26,9 +26,9 @@ public sealed class ReportNumberScreenTests : LocalisedContextBase
 
     private static readonly ReportGroupBy BY_TAG = new(ReportGrouping.Tag);
 
-    private static readonly CycleFigures TASKS = new() { Completed = 12, Typical = TimeSpan.FromDays(3), SlowestTenth = TimeSpan.FromDays(11), ReviewShare = 0.25, TypicalIntakeWait = TimeSpan.FromHours(6) };
+    private static readonly CycleFigures TASKS = new() { Completed = 12, Typical = TimeSpan.FromDays(3), SlowestTenth = TimeSpan.FromDays(11), ReviewShare = 0.25, TypicalIntakeWait = TimeSpan.FromHours(6), Listed = ReportNumberSet.Of(ReportNumber.Completed, ReportNumber.SlowestTenth, ReportNumber.ReviewWait, ReportNumber.IntakeWait) };
 
-    private static readonly ReviewFigures REVIEWS = new() { Asked = 15, Late = 3 };
+    private static readonly ReviewFigures REVIEWS = new() { Asked = 15, Late = 3, Listed = ReportNumberSet.Of(ReportNumber.Asked, ReportNumber.Late) };
 
     private static readonly WorkReport REPORT = new(DATES, TASKS, TASKS, REVIEWS, REVIEWS)
     {
@@ -36,18 +36,21 @@ public sealed class ReportNumberScreenTests : LocalisedContextBase
         Points = [new ReportPoint(WEEK, TASKS, REVIEWS)],
         Breakdown = new ReportBreakdown(BY_TAG,
         [
-            new ReportRow(ReportRowKey.Of(5), "Urgent", new CycleFigures { Completed = 2, Typical = TimeSpan.FromDays(2), ReviewShare = 0 }, new ReviewFigures { Asked = 1, Late = 1, Unlisted = new UnlistedNumbers(true, true, false, false) }),
+            new ReportRow(ReportRowKey.Of(5), "Urgent", new CycleFigures { Completed = 2, Typical = TimeSpan.FromDays(2), ReviewShare = 0, Listed = ReportNumberSet.Of(ReportNumber.Completed) }, new ReviewFigures { Asked = 1, Late = 1 }),
             new ReportRow(ReportRowKey.NONE, null, TASKS, REVIEWS),
             new ReportRow(ReportRowKey.PRIVATE, null, new CycleFigures { Completed = 1, Typical = TimeSpan.FromDays(1) }, new ReviewFigures()),
         ], [new ReportGroupBy(ReportGrouping.ReviewType), BY_TAG, new ReportGroupBy(ReportGrouping.Field, "Size")]),
         Awaited = new ReviewerTable(
         [
             new ReviewerRow(new Reviewer(ReviewerKind.Person, 8, "Mona Al-Saud"), REVIEWS),
-            new ReviewerRow(new Reviewer(ReviewerKind.Others, null, null), REVIEWS with { Unlisted = new UnlistedNumbers(true, true, true, true) }),
+            new ReviewerRow(new Reviewer(ReviewerKind.Others, null, null), REVIEWS with { Listed = default }),
         ], REVIEWS),
     };
 
     private static readonly ReportCondition LATE = new() { Subject = new ReportSubject(ReportSubjectKind.Project, LAUNCH), Dates = DATES, Number = ReportNumber.Late, By = BY_TAG };
+
+    /// <summary>A number of Mona's own Report.</summary>
+    private static readonly ReportCondition OWN = new() { PersonId = 8, Dates = DATES, Number = ReportNumber.Late };
 
     private string Address => Services.GetRequiredService<NavigationManager>().Uri;
 
@@ -82,6 +85,7 @@ public sealed class ReportNumberScreenTests : LocalisedContextBase
         Assert.Equal(rows, page.FindAll("#report-breakdown tr").Select(row => string.Join('|', row.Children.Select(cell => Plain(cell.TextContent)))));
         Assert.Equal("report-left-out", page.Find("#report-breakdown").NextElementSibling!.Id);
         Assert.All(page.FindAll("#report-breakdown td"), cell => Assert.NotEmpty(cell.GetAttribute("data-title")!));
+        Assert.Equal(["--share: 0%", "--share: 25%", "--share: 25%"], page.FindAll("#report-breakdown .report-split-review").Select(part => part.GetAttribute("style")!.TrimEnd(';')));
         AssertFitsAPhone(page);
     }
 
@@ -125,9 +129,9 @@ public sealed class ReportNumberScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Time to answer", "11 Nov – 8 Dec, longest first.|Back to the report", "Mona Al-Saud asked 1 Dec answered in 2 days, 1 working day late", "Sara Nasser asked 6 Dec waiting for 3 h",
+    [InlineData("en", "Time to answer", "From the report on Product: Late reviews|11 Nov – 8 Dec, longest first.|Back to the report", "Mona Al-Saud asked 1 Dec answered in 2 days, 1 working day late", "Sara Nasser asked 6 Dec waiting for 3 h",
         "Tasks left out because they are private to others: 2", "Reviews left out because they are by other reviewers: 1")]
-    [InlineData("ar", "مدة الإجابة", "11 نوفمبر – 8 ديسمبر، الأطول أولاً.|العودة إلى التقرير", "Mona Al-Saud طُلبت 1 ديسمبر أُجيبت خلال يومين، متأخرة يوم عمل واحد", "Sara Nasser طُلبت 6 ديسمبر بالانتظار منذ 3 ساعات",
+    [InlineData("ar", "مدة الإجابة", "من تقرير Product: مراجعات متأخرة|11 نوفمبر – 8 ديسمبر، الأطول أولاً.|العودة إلى التقرير", "Mona Al-Saud طُلبت 1 ديسمبر أُجيبت خلال يومين، متأخرة يوم عمل واحد", "Sara Nasser طُلبت 6 ديسمبر بالانتظار منذ 3 ساعات",
         "مهام مستبعدة لأنها خاصة بآخرين: 2", "مراجعات مستبعدة لأنها لمراجعين آخرين: 1")]
     public void The_list_shows_each_review_counted_and_ends_with_what_it_leaves_out(string code, string column, string note, string answered, string waiting, string hidden, string others)
     {
@@ -139,7 +143,7 @@ public sealed class ReportNumberScreenTests : LocalisedContextBase
         ];
         AnswerSearch(SearchResults.Empty with
         {
-            Tasks = new SearchGroup<TaskResult>([new TaskResult(21, "Set up the rig", WorkStatus.ToDo, 1, "Product").ReportedAs(new ReportedTask(TimeSpan.FromDays(2), reviews))], 1),
+            Tasks = new SearchGroup<TaskResult>([new TaskResult(21, "Set up the rig", WorkStatus.ToDo, 1, "Product") { Reported = ReportedTask.From(reviews) }], 1),
             Remainder = new ReportRemainder(2, 1),
         });
 
@@ -164,16 +168,17 @@ public sealed class ReportNumberScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "From the report on Product: Late reviews", "From the report on Product: Late reviews, Urgent", "From the report on Product: Late reviews, Mona Al-Saud", "From my report: Late reviews")]
-    [InlineData("ar", "من تقرير Product: مراجعات متأخرة", "من تقرير Product: مراجعات متأخرة، Urgent", "من تقرير Product: مراجعات متأخرة، Mona Al-Saud", "من تقريري: مراجعات متأخرة")]
-    public void One_chip_names_the_report_and_the_number(string code, string whole, string row, string reviewer, string mine)
+    [InlineData("en", "From the report on Product: Late reviews", "From the report on Product: Late reviews, Urgent", "From the report on Product: Late reviews, Mona Al-Saud", "From my report: Late reviews", "From another person’s report: Late reviews")]
+    [InlineData("ar", "من تقرير Product: مراجعات متأخرة", "من تقرير Product: مراجعات متأخرة، Urgent", "من تقرير Product: مراجعات متأخرة، Mona Al-Saud", "من تقريري: مراجعات متأخرة", "من تقرير شخص آخر: مراجعات متأخرة")]
+    public void One_chip_names_the_report_and_the_number(string code, string whole, string row, string reviewer, string mine, string another)
     {
         UseLanguage(code);
 
         Assert.Equal(whole, ChipOf(LATE));
         Assert.Equal(row, ChipOf(LATE with { Row = ReportRowKey.Of(5) }));
         Assert.Equal(reviewer, ChipOf(LATE with { Reviewer = new Reviewer(ReviewerKind.Person, 8, null) }));
-        Assert.Equal(mine, ChipOf(new ReportCondition { PersonId = 8, Dates = DATES, Number = ReportNumber.Late }));
+        Assert.Equal(mine, ChipOf(OWN with { PersonId = DefaultServerAnswers.ADMIN.Id }));
+        Assert.Equal(another, ChipOf(OWN));
 
         string ChipOf(ReportCondition condition)
         {
@@ -181,6 +186,59 @@ public sealed class ReportNumberScreenTests : LocalisedContextBase
             box.WaitForAssertion(() => Assert.DoesNotContain(ConditionNaming.NAME_NOT_READ_YET, box.Find("#search-chip-report").TextContent));
             return Plain(box.Find("#search-chip-report").TextContent);
         }
+    }
+
+    [Fact]
+    public void A_list_from_someone_elses_own_report_has_no_link_to_the_readers()
+    {
+        UseLanguage("en");
+        Server.Refuse<ISearchService, SearchResults>(service => service.SearchAsync(default!, default), Refusal.ReportNumberNotShown);
+
+        Assert.Single(ShowSearch(OWN with { PersonId = DefaultServerAnswers.ADMIN.Id }).FindAll("#search-report-back"));
+        IRenderedComponent<SearchPage> page = ShowSearch(OWN);
+
+        Assert.Empty(page.FindAll("#search-report-back"));
+        Assert.Equal("From another person’s report: Late reviews", Plain(page.Find("#search-report-number").TextContent));
+    }
+
+    [Theory]
+    [InlineData("en", 2, 0, "Every task this number counts is private to others.")]
+    [InlineData("en", 0, 1, "Every review this number counts is by other reviewers.")]
+    [InlineData("en", 2, 1, "Everything this number counts is private to others or by other reviewers.")]
+    [InlineData("en", 0, 0, "This number no longer counts any task.")]
+    [InlineData("ar", 2, 0, "كل المهام التي يحسبها هذا الرقم خاصة بآخرين.")]
+    [InlineData("ar", 0, 1, "كل المراجعات التي يحسبها هذا الرقم لمراجعين آخرين.")]
+    [InlineData("ar", 2, 1, "كل ما يحسبه هذا الرقم خاص بآخرين أو لمراجعين آخرين.")]
+    [InlineData("ar", 0, 0, "لم يعد هذا الرقم يحسب أي مهمة.")]
+    public void A_list_with_nothing_to_show_says_why(string code, int hidden, int others, string message)
+    {
+        UseLanguage(code);
+        AnswerSearch(SearchResults.Empty with { Remainder = new ReportRemainder(hidden, others) });
+
+        Assert.Equal(message, ShowSearch(LATE).Find("#search-empty").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("en", "Show more")]
+    [InlineData("ar", "عرض المزيد")]
+    public void A_long_list_shows_more_until_every_task_counted_stands_in_it(string code, string more)
+    {
+        UseLanguage(code);
+        AnswerSearch(PageOf(1, 100));
+        IRenderedComponent<SearchPage> page = ShowSearch(LATE);
+        Assert.Equal(more, page.Find("#search-task-more").TextContent.Trim());
+
+        AnswerSearch(PageOf(101, 17));
+        page.Find("#search-task-more").Click();
+
+        page.WaitForAssertion(() => Assert.Equal(117, page.FindAll("#search-task .list-row").Count));
+        Assert.Equal(100, Server.Sent<ISearchService, SearchForm>(service => service.SearchAsync(default!, default))[^1].Offset);
+        Assert.Empty(page.FindAll("#search-task-more"));
+
+        SearchResults PageOf(int first, int count) => SearchResults.Empty with
+        {
+            Tasks = new SearchGroup<TaskResult>(Enumerable.Range(first, count).Select(id => new TaskResult(id, $"Task {id}", WorkStatus.Done, 1, "Product") { Reported = ReportedTask.From(TimeSpan.FromDays(1)) }).ToList(), 117),
+        };
     }
 
     [Fact]
@@ -211,12 +269,12 @@ public sealed class ReportNumberScreenTests : LocalisedContextBase
     private IRenderedComponent<SearchPage> ShowSearch(ReportCondition condition)
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo(SearchAddress.Write(new SearchQuery(string.Empty, Report: condition)));
-        return Render<SearchPage>();
+        return RenderSignedIn<SearchPage>(DefaultServerAnswers.ADMIN);
     }
 
     private IRenderedComponent<SearchBox> ShowBox(SearchQuery query)
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo(SearchAddress.Write(query));
-        return Render<SearchBox>();
+        return RenderSignedIn<SearchBox>(DefaultServerAnswers.ADMIN);
     }
 }

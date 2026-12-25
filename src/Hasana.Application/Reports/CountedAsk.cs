@@ -6,6 +6,9 @@ namespace Hasana.Application.Reports;
 /// <param name="Asked">Whom it waited on last, by name; null for a person whose figures the reader may not see.</param>
 public readonly record struct CountedAsk(long TaskId, AskTimes Times, Reviewer? Asked)
 {
+    /// <summary>The times of the last ask alone, which start when the review or decision reached <see cref="Asked" />.</summary>
+    public AskTimes LastTimes { get; init; } = Times;
+
     /// <summary>The review or decision that <paramref name="asks" />, those it passed through, make: asked when it was first, and due, ended and answered as its last ask was.</summary>
     public static CountedAsk Joined(IEnumerable<ReviewerAsk> asks)
     {

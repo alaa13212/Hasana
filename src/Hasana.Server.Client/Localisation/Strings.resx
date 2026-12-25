@@ -11964,13 +11964,13 @@
   <data name="ReportPrivateProjects" xml:space="preserve">
     <value>Private projects</value>
   </data>
-  <data name="ReviewSortWorkReview" xml:space="preserve">
+  <data name="ReportUntypedWorkReview" xml:space="preserve">
     <value>Review</value>
   </data>
-  <data name="ReviewSortDecisionRequest" xml:space="preserve">
+  <data name="ReportUntypedDecisionRequest" xml:space="preserve">
     <value>Decision request</value>
   </data>
-  <data name="ReviewSortWithKind" xml:space="preserve">
+  <data name="ReportTypeWithKind" xml:space="preserve">
     <value>{0}: {1}</value>
   </data>
   <data name="ReportBreakdown" xml:space="preserve">
@@ -11986,10 +11986,10 @@
     <value>All</value>
   </data>
   <data name="ReportNumberFrom" xml:space="preserve">
-    <value>From the report on {0}: {1}</value>
+    <value>From the report on {0}:</value>
   </data>
   <data name="ReportNumberFromMine" xml:space="preserve">
-    <value>From my report: {0}</value>
+    <value>From my report:</value>
   </data>
   <data name="ReportNumberOf" xml:space="preserve">
     <value>{0}, {1}</value>
@@ -12039,7 +12039,7 @@
   <data name="ReportIntakeTime" xml:space="preserve">
     <value>Wait in Intake</value>
   </data>
-  <data name="ReportReviewTime" xml:space="preserve">
+  <data name="ReportAnswerTime" xml:space="preserve">
     <value>Time to answer</value>
   </data>
   <data name="ReportedReviewAsked" xml:space="preserve">
@@ -12062,6 +12062,24 @@
   </data>
   <data name="ReportListBack" xml:space="preserve">
     <value>Back to the report</value>
+  </data>
+  <data name="ReportNumberFromAnother" xml:space="preserve">
+    <value>From another person’s report:</value>
+  </data>
+  <data name="SearchShowMore" xml:space="preserve">
+    <value>Show more</value>
+  </data>
+  <data name="ReportListOnlyPrivate" xml:space="preserve">
+    <value>Every task this number counts is private to others.</value>
+  </data>
+  <data name="ReportListOnlyOthers" xml:space="preserve">
+    <value>Every review this number counts is by other reviewers.</value>
+  </data>
+  <data name="ReportListOnlyHidden" xml:space="preserve">
+    <value>Everything this number counts is private to others or by other reviewers.</value>
+  </data>
+  <data name="ReportListNothing" xml:space="preserve">
+    <value>This number no longer counts any task.</value>
   </data>
   <data name="ReportListPrivate" xml:space="preserve">
     <value>Tasks left out because they are private to others: {0}</value>

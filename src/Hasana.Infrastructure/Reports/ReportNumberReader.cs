@@ -12,7 +12,7 @@ internal sealed class ReportNumberReader(ICurrentSession session, IReportReader 
     public async Task<ReportNumberReading> ReadAsync(ReportCondition condition, CancellationToken cancellationToken)
     {
         ReportCondition.Enforce(condition);
-        if (condition.PersonId is { } personId && personId != session.RequirePersonId())
+        if (condition.IsOfAnother(session.RequirePersonId()))
             throw NotShown();
 
         ReportWindow window = await reader.ReadWindowAsync(new ReportQuery { Period = ReportPeriod.OwnDates, From = condition.Dates!.From, To = condition.Dates.To }, cancellationToken);
@@ -26,11 +26,11 @@ internal sealed class ReportNumberReader(ICurrentSession session, IReportReader 
 
         CountedWork counted = reading.In(window);
         ReportGroup group = condition is { By: { } by, Row: { } row }
-            ? await RowAsync(new GroupedWork(work, counted), (by, row), cancellationToken)
+            ? await RowAsync(new GroupedWork(work, window, counted), (by, row), cancellationToken)
             : new ReportGroup(ReportRowKey.NONE, null, counted.Tasks, counted.Reviews);
         return condition.Number.IsOfReviews
             ? OfReviews(group.Reviews, new NumberIn(condition.Number, window))
-            : new ReportNumberReading(CycleFigures.CountedIn(condition.Number, group.Tasks).ToDictionary(counting => counting.Task.TaskId, counting => new ReportedTask(counting.Time, [])), 0);
+            : new ReportNumberReading(CycleFigures.CountedIn(condition.Number, group.Tasks).ToDictionary(counting => counting.Task.TaskId, counting => ReportedTask.From(counting.Time)), 0);
     }
 
     private static RefusedException NotShown() => new(Refusal.ReportNumberNotShown);
@@ -52,7 +52,7 @@ internal sealed class ReportNumberReader(ICurrentSession session, IReportReader 
         List<CountedAsk> counted = reviews.Where(ask => ask.IsIn(number, window.Moment)).ToList();
         Dictionary<long, ReportedTask> tasks = counted.Where(ask => ask.Asked is not null)
             .GroupBy(ask => ask.TaskId, ask => ReportedReview.From(ask, calendar)!)
-            .ToDictionary(task => task.Key, task => new ReportedTask(task.Max(review => review.Time), task.OrderByDescending(review => review.Time).ToList()));
+            .ToDictionary(task => task.Key, ReportedTask.From);
         return new ReportNumberReading(tasks, counted.Count(ask => ask.Asked is null));
     }
 

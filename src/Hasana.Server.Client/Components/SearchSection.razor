@@ -20,6 +20,10 @@
             @if (SeeAllHref is null && Group.Total > Group.Items.Count)
             {
                 <p class="text-muted text-sm">@Localizer["SearchShowingFirst", Group.Items.Count, Group.Total]</p>
+                @if (OnShowMore.HasDelegate)
+                {
+                    <ActionButton Id="@($"{SectionId}-more")" Class="btn-ghost btn-sm self-start" Text="@Localizer["SearchShowMore"]" OnClick="OnShowMore"/>
+                }
             }
         </ChildContent>
     </PageSection>
@@ -41,6 +45,10 @@
     /// <summary>The address of the page that shows the most results of this kind; null on that page.</summary>
     [Parameter]
     public string? SeeAllHref { get; set; }
+
+    /// <summary>Runs when more of the results are asked for; without it the section offers none.</summary>
+    [Parameter]
+    public EventCallback OnShowMore { get; set; }
 
     /// <summary>What else the section offers, after the link to all its results; null for nothing.</summary>
     [Parameter]

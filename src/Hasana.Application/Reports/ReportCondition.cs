@@ -11,7 +11,7 @@ namespace Hasana.Application.Reports;
 public sealed record ReportCondition
 {
     /// <summary>The longest text that writes one.</summary>
-    public const int MAX_TEXT_LENGTH = 4000;
+    private const int MAX_TEXT_LENGTH = 4000;
 
     private static readonly JsonSerializerOptions OPTIONS = new(JsonSerializerDefaults.Web)
     {
@@ -52,7 +52,7 @@ public sealed record ReportCondition
 
     private bool IsOnOne => Subject is { } subject ? PersonId is null && Enum.IsDefined(subject.Kind) : PersonId is not null;
 
-    private bool IsRowValid => By is { } by ? by.IsValid && (Row is null || (Enum.IsDefined(Row.Kind) && Row.Sort is null or { TypeName: not null, KindName: not null })) : Row is null;
+    private bool IsRowValid => By is { } by ? by.IsValid && (Row is null || (Enum.IsDefined(Row.Kind) && Row.TypeAndKind is null or { TypeName: not null, KindName: not null })) : Row is null;
 
     private bool IsReviewerValid => (!IsGiven && Reviewer is null)
                                     || (Number.IsOfReviews && Row is null && Subject is { } subject && (!IsGiven || subject.Kind == ReportSubjectKind.Team)
@@ -80,6 +80,9 @@ public sealed record ReportCondition
         if (condition is { IsValid: false })
             throw new RefusedException(Refusal.ReportNumberNotShown);
     }
+
+    /// <summary>Whether it is a number of the own Report of someone other than the person with <paramref name="readerId" />, null for an unknown reader.</summary>
+    public bool IsOfAnother(long? readerId) => PersonId is { } personId && personId != readerId;
 
     /// <summary>The number as an address writes it.</summary>
     public string Write() => JsonSerializer.Serialize(this, OPTIONS);

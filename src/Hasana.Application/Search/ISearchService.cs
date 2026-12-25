@@ -22,7 +22,7 @@ public interface ISearchService
 
     /// <summary>
     ///     The names the filter, scope and number of a Report of <paramref name="form" /> give to the people, teams, projects, portfolios, sections and tags they point at,
-    ///     the name of one that is gone or that the caller may not read left empty. Refuses with <see cref="Refusal.InvalidFilter" />.
+    ///     the name of one that is gone or that the caller may not read left empty. Refuses with <see cref="Refusal.InvalidFilter" /> and <see cref="Refusal.ReportNumberNotShown" />.
     /// </summary>
     Task<SearchNames> NameAsync(SearchNameForm form, CancellationToken cancellationToken);
 }

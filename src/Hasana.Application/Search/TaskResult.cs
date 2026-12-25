@@ -19,11 +19,9 @@ public sealed record TaskResult(long Id, string Name, WorkStatus Status, long? P
         new(task.Id, task.Name, task.Status, readout.Page?.Id, readout.Page?.Name, task.PendingTypeName)
         {
             Row = readout.Row,
+            Reported = readout.Reported,
         };
-
-    /// <summary>The same with what a number of a Report counted the task for.</summary>
-    public TaskResult ReportedAs(ReportedTask reported) => this with { Reported = reported };
 }
 
-/// <summary>What a search reads beside a task it found: the project whose page shows it to the searcher, or null when no readable project page does, and its row.</summary>
-public readonly record struct TaskResultReadout(Project? Page, TaskRow? Row);
+/// <summary>What a search reads beside a task it found: the project whose page shows it to the searcher, or null when no readable project page does, its row, and what a number of a Report counted it for, or null for a search from no Report.</summary>
+public readonly record struct TaskResultReadout(Project? Page, TaskRow? Row, ReportedTask? Reported);

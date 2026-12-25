@@ -42,7 +42,7 @@ internal sealed class ReportService(IReportReader reader, IReportAskReader asks,
             LeftOut = reading.Tasks.LeftOut.Count(window.Holds),
             Points = window.Parts().Select(part => new ReportPoint(part.Dates, CycleFigures.From(now.Tasks.Where(task => part.Holds(task.CompletedAt)).ToList()),
                 ReviewFigures.From(now.Reviews.Where(ask => part.Holds(ask.Times.AskedAt)).ToList(), window.Moment))).ToList(),
-            Breakdown = await BreakDownAsync(new GroupedWork(work, now), shown, cancellationToken),
+            Breakdown = await BreakDownAsync(new GroupedWork(work, window, now), shown, cancellationToken),
             Awaited = reading.IsOfOnePerson ? null : new ReviewerTable(ReviewerRow.ListOf(reading.Asks.Where(ask => counted.Contains(ask.FirstAskId)), window.Moment), reviews),
             Given = work.TeamIds is { } teamIds ? ReviewerTable.From(await asks.ReadGivenAsync(teamIds, window, cancellationToken), window.Moment) : null,
         };
@@ -51,9 +51,8 @@ internal sealed class ReportService(IReportReader reader, IReportAskReader asks,
     /// <summary>The figures of <paramref name="work" /> by the grouping picked, or the one it starts with when that does not fit.</summary>
     private async Task<ReportBreakdown> BreakDownAsync(GroupedWork work, ShownReport shown, CancellationToken cancellationToken)
     {
-        IReadOnlyList<ReportGroupBy> groupings = await grouper.OfferAsync(work, cancellationToken);
-        ReportGroupBy by = groupings.Where(offered => offered.Folded == shown.By?.Folded).DefaultIfEmpty(groupings[0]).First();
-        return new ReportBreakdown(by, ReportRow.ListOf(await grouper.GroupAsync(work, by, cancellationToken), shown.Window.Moment), groupings);
+        GroupingChoice choice = GroupingChoice.From(await grouper.OfferAsync(work, cancellationToken), shown.By);
+        return ReportBreakdown.From(choice, ReportRow.ListOf(await grouper.GroupAsync(work, choice.By, cancellationToken), shown.Window.Moment));
     }
 
     /// <summary>The days a Report is opened on and the grouping its reader picked, null for none.</summary>

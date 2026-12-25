@@ -125,7 +125,7 @@ public sealed class ReportBreakdownTests(PostgresContainer postgres) : IAsyncLif
         IReadOnlyList<ReportRow> rows = (await ReadAsync(Cast.Mona, Project)).Breakdown!.Rows;
 
         Assert.Equal([(ReviewKind.WorkReview, 0, 1), (ReviewKind.DecisionRequest, 0, 1), (null, 1, 0)],
-            rows.OrderBy(row => row.Key.Kind).ThenBy(row => row.Key.Sort?.Kind).Select(row => (row.Key.Sort?.Kind, row.Tasks.Completed, row.Reviews.Asked)));
+            rows.OrderBy(row => row.Key.Kind).ThenBy(row => row.Key.TypeAndKind?.Kind).Select(row => (row.Key.TypeAndKind?.Kind, row.Tasks.Completed, row.Reviews.Asked)));
     }
 
     [Fact]
@@ -147,6 +147,24 @@ public sealed class ReportBreakdownTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
+    public async Task A_review_routed_on_tells_when_it_reached_the_person_named_and_counts_from_when_it_was_first_asked()
+    {
+        long task = await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Sketch the hero");
+        await Cast.Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = task, Deliverables = [new DeliverableForm { TeamId = Cast.ArtId }] }, Ct);
+        GoTo(13);
+        await Cast.Lina.Reviews.RouteDeliverableAsync(new RouteDeliverableForm { TaskId = task, DeliverableId = await Cast.Lina.FirstDeliverableIdAsync(task), TargetId = Cast.Sara.Id }, Ct);
+        GoTo(14);
+        await ApproveAsync(Cast.Sara, task);
+
+        WorkReport report = await ReadAsync(Cast.Lina, Project);
+        SearchResults answered = await ListAsync(Cast.Lina, Of(Project, report) with { Number = ReportNumber.Answered });
+
+        ReportedReview review = Assert.Single(Assert.Single(answered.Tasks.Items).Reported!.Reviews);
+        Assert.Equal(("Sara Nasser", HasanaServer.START.AddDays(5), TimeSpan.FromDays(1)), (review.Asked.Name, review.AskedAt, review.Time));
+        Assert.Equal((1, TimeSpan.FromDays(4)), (report.Reviews.Asked, report.Reviews.TypicalAnswer));
+    }
+
+    [Fact]
     public async Task Reviews_of_other_reviewers_are_left_out_of_the_list_and_counted_and_their_own_row_is_refused()
     {
         long task = await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Sketch the hero");
@@ -157,8 +175,8 @@ public sealed class ReportBreakdownTests(PostgresContainer postgres) : IAsyncLif
         ReportCondition late = Of(Project, report) with { Number = ReportNumber.Late };
         SearchResults list = await ListAsync(Cast.Sara, late);
 
-        Assert.Equal((2, false), (report.Reviews.Late, report.Reviews.Unlisted.IsLate));
-        Assert.True(report.Awaited!.Rows.Single(row => row.Reviewer.Kind == ReviewerKind.Others).Figures.Unlisted.IsLate);
+        Assert.Equal((2, true), (report.Reviews.Late, report.Reviews.Listed.Holds(ReportNumber.Late)));
+        Assert.Equal(default, report.Awaited!.Rows.Single(row => row.Reviewer.Kind == ReviewerKind.Others).Figures.Listed);
         Assert.Equal(("Sara Nasser", 1), (Assert.Single(Assert.Single(list.Tasks.Items).Reported!.Reviews).Asked.Name, list.Remainder!.OtherReviews));
         Assert.Single((await ListAsync(Cast.Sara, late with { Reviewer = Named(Cast.Sara) })).Tasks.Items);
         await AssertNotShownAsync(Cast.Sara, late with { Reviewer = Named(Cast.Huda) });

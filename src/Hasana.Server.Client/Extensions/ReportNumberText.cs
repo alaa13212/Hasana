@@ -17,7 +17,7 @@ public static class ReportNumberText
     {
         { Kind: ReportRowKind.None } => localizer[$"ReportNone{grouping}"],
         { Kind: ReportRowKind.Private } => localizer[grouping == ReportGrouping.Project ? "ReportPrivateProjects" : "SearchPrivate"],
-        { Sort: { } sort } => localizer.SortName(sort),
+        { TypeAndKind: { } typeAndKind } => localizer.TypeAndKindName(typeAndKind),
         _ => row.Name ?? row.Key.Option ?? localizer["SearchPrivate"],
     };
 
@@ -29,11 +29,13 @@ public static class ReportNumberText
         _ => localizer.Name(reviewer.Kind),
     };
 
-    /// <summary>Which number of which Report <paramref name="condition" /> names, such as "From the report on Product: Late reviews", where <paramref name="nameOf" /> tells what things are called.</summary>
-    public static string ReportNumber(this IStringLocalizer<Strings> localizer, ReportCondition condition, Func<FilterValueType, long, string> nameOf)
+    /// <summary>Which number of which Report <paramref name="condition" /> names, by what <paramref name="naming" /> calls things.</summary>
+    public static ReportNumberWords ReportNumber(this IStringLocalizer<Strings> localizer, ReportCondition condition, ReportNaming naming)
     {
         if (!condition.IsValid)
-            return localizer["ReportNumberUnknown"];
+            return new ReportNumberWords(string.Empty, localizer["ReportNumberUnknown"]);
+
+        Func<FilterValueType, long, string> nameOf = naming.NameOf;
 
         string number = localizer[condition.IsGiven ? $"ReportGivenNumber{condition.Number}" : $"ReportNumber{condition.Number}"];
         if (condition is { By: { } by, Row: { } row })
@@ -41,7 +43,8 @@ public static class ReportNumberText
         else if (condition.Reviewer is { } reviewer)
             number = localizer["ReportNumberOf", number.Isolated(), localizer.ReviewerName(reviewer with { Name = NameOfReviewer(reviewer) }).Isolated()];
 
-        return NameOfSubject() is { } subject ? localizer["ReportNumberFrom", subject.Isolated(), number.Isolated()] : localizer["ReportNumberFromMine", number.Isolated()];
+        string source = NameOfSubject() is { } subject ? localizer["ReportNumberFrom", subject.Isolated()] : localizer[condition.IsOfAnother(naming.ReaderId) ? "ReportNumberFromAnother" : "ReportNumberFromMine"];
+        return new ReportNumberWords(source, number);
 
         string? NameOfSubject() => condition.Subject is not { } on ? null
             : on.TeamId is { } teamId ? nameOf(FilterValueType.Team, teamId)
@@ -60,17 +63,17 @@ public static class ReportNumberText
     }
 
     /// <summary>How long <paramref name="review" /> took or has waited and how late it is, such as "answered in 2 days, 1 working day late".</summary>
-    public static string ReviewTime(this IStringLocalizer<Strings> localizer, ReportedReview review)
+    public static string AnswerTime(this IStringLocalizer<Strings> localizer, ReportedReview review)
     {
         string kind = review.IsAnswered ? "Answered" : review.IsWaiting ? "Waiting" : "Ended";
         string time = localizer[$"ReportedReview{kind}", localizer.DurationInPhrase(review.Time.ToShownHours()).Isolated()];
         return review.DaysLate == 0 ? time : localizer["ReportedReviewLate", time.Isolated(), localizer.WorkingDays(review.DaysLate)];
     }
 
-    private static string SortName(this IStringLocalizer<Strings> localizer, ReviewSort sort)
+    private static string TypeAndKindName(this IStringLocalizer<Strings> localizer, ReviewTypeAndKind typeAndKind)
     {
-        string type = localizer.WordOr(sort.TypeName, $"ReviewSort{sort.Kind}");
-        string? kind = sort.Carries is { } carries ? localizer.KindName(carries, sort.KindName) : null;
-        return kind is null ? type : localizer["ReviewSortWithKind", type.Isolated(), kind.Isolated()];
+        string type = localizer.WordOr(typeAndKind.TypeName, $"ReportUntyped{typeAndKind.Kind}");
+        string? kind = typeAndKind.Carries is { } carries ? localizer.KindName(carries, typeAndKind.KindName) : null;
+        return kind is null ? type : localizer["ReportTypeWithKind", type.Isolated(), kind.Isolated()];
     }
 }

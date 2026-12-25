@@ -8,9 +8,9 @@
     @foreach (ReportedReview review in Reviews)
     {
         <li>
-            <span class="reported-reviewer">@Localizer.ReviewerName(review.Asked)</span>
+            <span class="reported-reviewer"><ReviewerName Reviewer="review.Asked"/></span>
             <span>@Localizer["ReportedReviewAsked", Localizer.ShortDate(DayOf(review), Calendar).Isolated()]</span>
-            <span class="@(review.DaysLate > 0 ? "is-late" : null)">@Localizer.ReviewTime(review)</span>
+            <span class="@(review.DaysLate > 0 ? "is-late" : null)">@Localizer.AnswerTime(review)</span>
         </li>
     }
 </ul>

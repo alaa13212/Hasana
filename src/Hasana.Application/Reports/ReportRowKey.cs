@@ -18,11 +18,11 @@ public sealed record ReportRowKey(ReportRowKind Kind)
     public string? Option { get; init; }
 
     /// <summary>The Review type and Deliverable kind; null for any other row.</summary>
-    public ReviewSort? Sort { get; init; }
+    public ReviewTypeAndKind? TypeAndKind { get; init; }
 
     /// <summary>The key two rows share when their names differ only in case.</summary>
     [JsonIgnore]
-    public ReportRowKey Folded => this with { Option = Option?.ToLowerInvariant(), Sort = Sort?.Folded };
+    public ReportRowKey Folded => this with { Option = Option?.ToLowerInvariant(), TypeAndKind = TypeAndKind?.Folded };
 
     /// <summary>The row of the team, project or Tag with <paramref name="id" />.</summary>
     public static ReportRowKey Of(long id) => new(ReportRowKind.Named) { Id = id };
@@ -30,6 +30,6 @@ public sealed record ReportRowKey(ReportRowKind Kind)
     /// <summary>The row of the option called <paramref name="option" />.</summary>
     public static ReportRowKey Of(string option) => new(ReportRowKind.Named) { Option = option };
 
-    /// <summary>The row of <paramref name="sort" />.</summary>
-    public static ReportRowKey Of(ReviewSort sort) => new(ReportRowKind.Named) { Sort = sort };
+    /// <summary>The row of <paramref name="typeAndKind" />.</summary>
+    public static ReportRowKey Of(ReviewTypeAndKind typeAndKind) => new(ReportRowKind.Named) { TypeAndKind = typeAndKind };
 }

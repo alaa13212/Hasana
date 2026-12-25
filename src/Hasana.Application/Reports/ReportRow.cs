@@ -14,8 +14,8 @@ public sealed record ReportRow(ReportRowKey Key, string? Name, CycleFigures Task
         .OrderBy(row => row.Key.Kind)
         .ThenByDescending(row => row.Tasks.Completed)
         .ThenBy(row => row.Name, StringComparer.InvariantCultureIgnoreCase)
-        .ThenBy(row => row.Key.Sort?.TypeName, StringComparer.InvariantCultureIgnoreCase)
-        .ThenBy(row => row.Key.Sort?.KindName, StringComparer.InvariantCultureIgnoreCase)
+        .ThenBy(row => row.Key.TypeAndKind?.TypeName, StringComparer.InvariantCultureIgnoreCase)
+        .ThenBy(row => row.Key.TypeAndKind?.KindName, StringComparer.InvariantCultureIgnoreCase)
         .ThenBy(row => row.Key.Id)
         .ToList();
 }

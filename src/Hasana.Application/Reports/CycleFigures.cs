@@ -5,7 +5,7 @@ using Hasana.Domain.Reports;
 namespace Hasana.Application.Reports;
 
 /// <summary>How long the tasks completed in a period took.</summary>
-public sealed record CycleFigures
+public sealed record CycleFigures : IReportFigures
 {
     /// <summary>The fewest completed tasks a slowest tenth is told of.</summary>
     public const int LEAST_FOR_SLOWEST_TENTH = 10;
@@ -36,15 +36,8 @@ public sealed record CycleFigures
     /// <summary>Whether so few tasks were completed that the typical time says little.</summary>
     public bool IsFromFew => Completed < LEAST_FOR_TYPICAL;
 
-    /// <summary>Whether <paramref name="number" />, one of tasks, counts any.</summary>
-    public bool Counts(ReportNumber number) => number switch
-    {
-        ReportNumber.Completed => Completed > 0,
-        ReportNumber.SlowestTenth => SlowestTenth is not null,
-        ReportNumber.ReviewWait => ReviewShare > 0,
-        ReportNumber.IntakeWait => TypicalIntakeWait is not null,
-        _ => false,
-    };
+    /// <inheritdoc />
+    public ReportNumberSet Listed { get; init; }
 
     /// <summary>The tasks among <paramref name="times" /> that <paramref name="number" /> counts, each with the time it counts of it.</summary>
     public static IReadOnlyList<(CycleTime Task, TimeSpan Time)> CountedIn(ReportNumber number, IReadOnlyCollection<CycleTime> times)
@@ -76,6 +69,7 @@ public sealed record CycleFigures
             Longest = tasks.Count == 0 ? null : tasks.Max(task => task.Whole),
             ReviewShare = all > 0 ? tasks.Sum(task => task.ReviewWait.TotalHours) / all : null,
             TypicalIntakeWait = times.Where(task => task.IntakeWait > TimeSpan.Zero).Select(task => task.IntakeWait.TotalHours).Median().HoursToTime(),
+            Listed = ReportNumberSet.Where(number => CountedIn(number, times).Count > 0),
         };
     }
 

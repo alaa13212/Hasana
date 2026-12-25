@@ -50,13 +50,7 @@
 
             @if (Query.Report is { IsValid: true } report)
             {
-                <p id="search-report" class="text-muted flex flex-wrap gap-x-2 text-sm">
-                    @if (report.Dates is { } dates)
-                    {
-                        <span>@Localizer["ReportListDates", Localizer.ShortDates(dates, Calendar).Isolated()]</span>
-                    }
-                    <a id="search-report-back" class="link" href="@report.ReportPath(Navigation)">@Localizer["ReportListBack"]</a>
-                </p>
+                <ReportListNote Report="report"/>
             }
 
             @foreach (string unpicked in UnpickedOperators)
@@ -85,6 +79,10 @@
                         {
                             @Localizer["NoProjectFilterResults"]
                         }
+                        else if (Query is { Report: not null, Where: null, Scope: null, Text.Length: 0 })
+                        {
+                            @Localizer[NothingListedKey]
+                        }
                         else if (IsTasksOnly)
                         {
                             @Localizer["NoFilterResults"]
@@ -97,7 +95,7 @@
                 }
 
                 <SearchSection TItem="TaskResult" Kind="SearchKind.Task" Group="_results.Tasks" SeeAllHref="@(IsTasksOnly ? null : SeeAllOf(SearchKind.Task))" TableClass="@(Query.Report is null ? "found-task-table" : "found-task-table is-reported")" Columns="TaskColumns"
-                               ItemId="task => TaskRowId(task.Id)" ItemClass="TaskRowClass">
+                               ItemId="task => TaskRowId(task.Id)" ItemClass="TaskRowClass" OnShowMore="ShowMore">
                     <Tools><SelectTasksMenu Id="select-found-tasks" Name="@Localizer.Name(SearchKind.Task)" Group="@TASKS_GROUP"/></Tools>
                     <ItemTemplate Context="task">
                         <span class="item-name">
@@ -289,8 +287,20 @@
         ReportNumber.Completed or ReportNumber.SlowestTenth => "ReportCycleTime",
         ReportNumber.ReviewWait => "ReportReviewWait",
         ReportNumber.IntakeWait => "ReportIntakeTime",
-        _ => "ReportReviewTime",
+        _ => "ReportAnswerTime",
     }];
+
+    /// <summary>The words for a number of a Report with no task to list, by what it leaves out.</summary>
+    private string NothingListedKey => _results?.Remainder switch
+    {
+        { PrivateTasks: > 0, OtherReviews: > 0 } => "ReportListOnlyHidden",
+        { PrivateTasks: > 0 } => "ReportListOnlyPrivate",
+        { OtherReviews: > 0 } => "ReportListOnlyOthers",
+        _ => "ReportListNothing",
+    };
+
+    /// <summary>What shows more of the tasks behind a number of a Report; nothing for another search, which ends at the most it shows at once.</summary>
+    private EventCallback ShowMore => Query.Report is null ? default : EventCallback.Factory.Create(this, ShowMoreAsync);
 
     private SearchKind? ShownKind => Query.Kind;
 
@@ -376,9 +386,37 @@
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         string address = SearchAddress.Write(Query);
-        _results = await Search.SearchAsync(Query.ToForm(), cancellationToken);
+        SearchForm form = Query.ToForm();
+        int shown = form.Report is not null && _resultsAddress == address ? _results?.Tasks.Items.Count ?? 0 : 0;
+        SearchResults results = await Search.SearchAsync(form, cancellationToken);
+        while (results.Tasks.Items.Count < Math.Min(shown, results.Tasks.Total))
+        {
+            SearchResults longer = await WithNextTasksAsync(results, form, cancellationToken);
+            if (longer.Tasks.Items.Count == results.Tasks.Items.Count)
+                break;
+
+            results = longer;
+        }
+
+        _results = results;
         _resultsAddress = address;
     }
+
+    /// <summary><paramref name="results" /> of <paramref name="form" /> with the tasks after those they hold.</summary>
+    private async Task<SearchResults> WithNextTasksAsync(SearchResults results, SearchForm form, CancellationToken cancellationToken)
+    {
+        form.Offset = results.Tasks.Items.Count;
+        SearchResults next = await Search.SearchAsync(form, cancellationToken);
+        return next with { Tasks = next.Tasks with { Items = results.Tasks.Items.Concat(next.Tasks.Items).DistinctBy(task => task.Id).ToList() } };
+    }
+
+    private Task ShowMoreAsync() => ActAsync(async () =>
+    {
+        string? address = _resultsAddress;
+        SearchResults longer = await WithNextTasksAsync(_results!, Query.ToForm(), CancellationToken.None);
+        if (_resultsAddress == address)
+            _results = longer;
+    }, shouldReload: false);
 
     private async Task ReadSavedAsync()
     {

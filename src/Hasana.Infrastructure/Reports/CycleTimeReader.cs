@@ -1,6 +1,5 @@
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Reports;
-using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,14 +36,9 @@ internal sealed class CycleTimeReader(HasanaDbContext db) : ICycleTimeReader
         }
     }
 
-    /// <summary>The next completed tasks of <paramref name="work" /> after the one with the id <paramref name="after" />, less Milestones and Rejected ones.</summary>
-    private Task<List<CompletedTask>> PageAsync(CompletedWork work, long after, CancellationToken cancellationToken)
-    {
-        DateTimeOffset from = work.From;
-        DateTimeOffset until = work.Until;
-        return work.Tasks.Where(task => task.Id > after && task.ClosedAt >= from && task.ClosedAt < until && task.Status != WorkStatus.Rejected && !task.IsMilestone)
-            .OrderBy(task => task.Id).Select(CompletedTask.FROM_TASK).Take(TASKS_PER_PAGE).ToListAsync(cancellationToken);
-    }
+    /// <summary>The next completed tasks of <paramref name="work" /> after the one with the id <paramref name="after" />.</summary>
+    private Task<List<CompletedTask>> PageAsync(CompletedWork work, long after, CancellationToken cancellationToken) =>
+        work.Completed.Where(task => task.Id > after).OrderBy(task => task.Id).Select(CompletedTask.FROM_TASK).Take(TASKS_PER_PAGE).ToListAsync(cancellationToken);
 
     private async Task<IEnumerable<TaskCourse>> CoursesAsync(IReadOnlyList<CompletedTask> tasks, CancellationToken cancellationToken)
     {

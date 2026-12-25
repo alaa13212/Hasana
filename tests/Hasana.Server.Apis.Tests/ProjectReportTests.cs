@@ -41,7 +41,7 @@ public sealed class ProjectReportTests(PostgresContainer postgres) : IAsyncLifet
 
         CycleFigures tasks = (await ReadAsync()).Tasks;
 
-        Assert.Equal(new CycleFigures { Completed = 1, Typical = TimeSpan.FromDays(3), Longest = TimeSpan.FromDays(3), ReviewShare = 0 }, tasks);
+        Assert.Equal(new CycleFigures { Completed = 1, Typical = TimeSpan.FromDays(3), Longest = TimeSpan.FromDays(3), ReviewShare = 0, Listed = ReportNumberSet.Of(ReportNumber.Completed) }, tasks);
     }
 
     [Fact]

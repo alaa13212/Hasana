@@ -103,7 +103,7 @@ public sealed class TeamReportTests(PostgresContainer postgres) : IAsyncLifetime
         CycleFigures art = (await ReadAsync(Cast.Mona, Cast.ArtId)).Tasks;
         CycleFigures engineering = (await ReadAsync(Omar, EngineeringId)).Tasks;
 
-        Assert.Equal(new CycleFigures { TypicalIntakeWait = TimeSpan.FromDays(1) }, art);
+        Assert.Equal(new CycleFigures { TypicalIntakeWait = TimeSpan.FromDays(1), Listed = ReportNumberSet.Of(ReportNumber.IntakeWait) }, art);
         Assert.Equal((1, TimeSpan.FromDays(1), TimeSpan.FromDays(2)), (engineering.Completed, engineering.Typical, engineering.TypicalIntakeWait));
     }
 

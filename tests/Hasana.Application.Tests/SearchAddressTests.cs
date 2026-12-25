@@ -29,7 +29,7 @@ public sealed class SearchAddressTests
             Dates = new ReportDates(new DateOnly(2026, 9, 9), new DateOnly(2026, 12, 8)),
             Number = ReportNumber.Late,
             By = new ReportGroupBy(ReportGrouping.ReviewType),
-            Row = ReportRowKey.Of(new ReviewSort(ReviewKind.WorkReview, "Art & sound", string.Empty, DeliverableCarries.Link)),
+            Row = ReportRowKey.Of(new ReviewTypeAndKind(ReviewKind.WorkReview, "Art & sound", string.Empty, DeliverableCarries.Link)),
         };
 
         Assert.Equal(number, SearchAddress.Read(new Uri("https://hasana.test" + SearchAddress.Write(new SearchQuery("rig", Report: number))).Query).Report);

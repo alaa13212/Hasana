@@ -39,7 +39,7 @@ public sealed class MyReportTests(PostgresContainer postgres) : IAsyncLifetime
 
         WorkReport report = await ReadAsync(_cast.Sara);
 
-        Assert.Equal(new ReviewFigures { Asked = 3, Late = 2, TypicalAnswer = TimeSpan.FromHours(38), TypicalDaysLate = 1.5, Waiting = 1, WaitingLate = 1 }, report.Reviews);
+        Assert.Equal(new ReviewFigures { Asked = 3, Late = 2, TypicalAnswer = TimeSpan.FromHours(38), TypicalDaysLate = 1.5, Waiting = 1, WaitingLate = 1, Listed = ReportNumberSet.Of(ReportNumber.Asked, ReportNumber.Late, ReportNumber.Answered, ReportNumber.Waiting) }, report.Reviews);
         Assert.Equal(new ReviewFigures(), (await ReadAsync(_cast.Huda)).Reviews);
     }
 
@@ -92,7 +92,7 @@ public sealed class MyReportTests(PostgresContainer postgres) : IAsyncLifetime
         GoTo(14);
         await AnswerAsync(_cast.Sara, task);
 
-        Assert.Equal(new ReviewFigures { Asked = 1, TypicalAnswer = TimeSpan.FromDays(4) }, (await ReadAsync(_cast.Sara)).Reviews);
+        Assert.Equal(new ReviewFigures { Asked = 1, TypicalAnswer = TimeSpan.FromDays(4), Listed = ReportNumberSet.Of(ReportNumber.Asked, ReportNumber.Answered) }, (await ReadAsync(_cast.Sara)).Reviews);
     }
 
     [Fact]

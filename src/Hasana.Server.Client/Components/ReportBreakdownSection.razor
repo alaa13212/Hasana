@@ -11,32 +11,15 @@
     }
     else
     {
-        <table class="report-table reviewer-table breakdown-table" role="table" aria-label="@Localizer["ReportBreakdown"]">
-            <thead role="rowgroup">
-                <tr role="row">
-                    <th scope="col" role="columnheader"><UserText Text="@Localizer.GroupingName(Breakdown.By)"/></th>
-                    @foreach (string title in Titles)
-                    {
-                        <th @key="title" scope="col" role="columnheader">@title</th>
-                    }
-                </tr>
-            </thead>
-            <tbody role="rowgroup">
-                @foreach (ReportRow row in Breakdown.Rows)
+        <FigureTable TFigures="BreakdownFigures" Class="breakdown-table" Label="@Localizer["ReportBreakdown"]" Columns="Columns" Rows="Breakdown.Rows.Select(RowOf)" Total="All">
+            <Headings>
+                <th scope="col" role="columnheader"><UserText Text="@Localizer.GroupingName(Breakdown.By)"/></th>
+                @foreach (FigureColumn<BreakdownFigures> column in Columns)
                 {
-                    <tr @key="row.Key" role="row">
-                        <th scope="row" role="rowheader"><UserText Text="@Localizer.RowName(Breakdown.By.Grouping, (row.Key, row.Name))"/></th>
-                        @FiguresOf((row.Tasks, row.Reviews), (Localizer.RowName(Breakdown.By.Grouping, (row.Key, row.Name)), Counted with { Row = row.Key }))
-                    </tr>
+                    <th @key="column.Title" scope="col" role="columnheader">@column.Title</th>
                 }
-            </tbody>
-            <tfoot role="rowgroup">
-                <tr role="row">
-                    <th scope="row" role="rowheader">@Localizer["ReportBreakdownAll"]</th>
-                    @FiguresOf((Report.Tasks, Report.Reviews), (Localizer["ReportBreakdownAll"], Counted))
-                </tr>
-            </tfoot>
-        </table>
+            </Headings>
+        </FigureTable>
     }
 </PageSection>
 
@@ -53,34 +36,46 @@
     [Parameter, EditorRequired]
     public ReportCondition Counted { get; set; } = null!;
 
-    /// <summary>The headings of the figures, in the order the cells stand in.</summary>
-    private IReadOnlyList<string> Titles =>
+    private IReadOnlyList<FigureColumn<BreakdownFigures>> Columns =>
     [
-        Localizer["ReportCompleted"], Localizer["ReportTypical"], Localizer["ReportOneInTenOver"], Localizer["ReportWaitingForReviews"], Localizer["ReportIntakeWait"], Localizer["ReportLateReviews"],
+        OfTasks("ReportCompleted", ReportNumber.Completed, tasks => ((double)tasks.Completed).ToCountText()),
+        OfTasks("ReportTypical", ReportNumber.Completed, tasks => TimeText(tasks.Typical)),
+        OfTasks("ReportOneInTenOver", ReportNumber.SlowestTenth, tasks => TimeText(tasks.SlowestTenth)),
+        OfTasks("ReportWaitingForReviews", ReportNumber.ReviewWait, tasks => tasks.ReviewShare?.ToShownShare().ToShareText() ?? ReportText.NO_FIGURE) with { Drawing = SplitOf },
+        OfTasks("ReportIntakeWait", ReportNumber.IntakeWait, tasks => TimeText(tasks.TypicalIntakeWait)),
+        new(Localizer["ReportLateReviews"], ReportNumber.Late, figures => figures.Reviews.LateText().Isolated()) { CountedIn = figures => figures.Reviews },
     ];
 
-    /// <summary>The cells of a row after its name, each with its heading for a phone.</summary>
-    private RenderFragment FiguresOf((CycleFigures Tasks, ReviewFigures Reviews) figures, (string Name, ReportCondition Counted) row)
+    private FigureRow<BreakdownFigures> All => new()
     {
-        (string name, ReportCondition counted) = row;
-        (CycleFigures tasks, ReviewFigures reviews) = figures;
-        string? completed = counted.HrefOf(ReportNumber.Completed, tasks);
-        IReadOnlyList<(string Text, string? Href)> cells =
-        [
-            (((double)tasks.Completed).ToCountText(), completed),
-            (TimeText(tasks.Typical), completed),
-            (TimeText(tasks.SlowestTenth), counted.HrefOf(ReportNumber.SlowestTenth, tasks)),
-            (tasks.ReviewShare is { } share ? share.ToShownShare().ToShareText() : ReportText.NO_FIGURE, counted.HrefOf(ReportNumber.ReviewWait, tasks)),
-            (TimeText(tasks.TypicalIntakeWait), counted.HrefOf(ReportNumber.IntakeWait, tasks)),
-            (reviews.LateText().Isolated(), counted.HrefOf(ReportNumber.Late, reviews)),
-        ];
-        return
-            @<text>
-                @foreach (((string text, string? href), string title) in cells.Zip(Titles))
-                {
-                    <td @key="title" role="cell" data-title="@title"><ReportNumberLink Text="@text" Label="@title" Href="@href" Row="@name"/></td>
-                }
-            </text>;
+        Key = nameof(All),
+        Name = Localizer["ReportBreakdownAll"],
+        Heading = @<text>@Localizer["ReportBreakdownAll"]</text>,
+        Figures = new BreakdownFigures(Report.Tasks, Report.Reviews),
+        Counted = Counted,
+    };
+
+    private static RenderFragment SplitOf(BreakdownFigures figures) => @<text>
+        @if (figures.Tasks.ReviewShare is { } share)
+        {
+            <ReviewSplit Share="share.ToShownShare()"/>
+        }
+    </text>;
+
+    private FigureColumn<BreakdownFigures> OfTasks(string titleKey, ReportNumber number, Func<CycleFigures, string> textOf) =>
+        new(Localizer[titleKey], number, figures => textOf(figures.Tasks)) { CountedIn = figures => figures.Tasks };
+
+    private FigureRow<BreakdownFigures> RowOf(ReportRow row)
+    {
+        string name = Localizer.RowName(Breakdown.By.Grouping, (row.Key, row.Name));
+        return new FigureRow<BreakdownFigures>
+        {
+            Key = row.Key,
+            Name = name,
+            Heading = @<UserText Text="@name"/>,
+            Figures = new BreakdownFigures(row.Tasks, row.Reviews),
+            Counted = Counted with { Row = row.Key },
+        };
     }
 
     private string TimeText(TimeSpan? time) => time is { } known ? Localizer.Duration(known.ToShownHours()) : ReportText.NO_FIGURE;

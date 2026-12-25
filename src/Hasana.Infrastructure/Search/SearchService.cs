@@ -121,7 +121,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         IOrderedQueryable<TaskItem> found = new TaskSearch(db).Find(request);
         int total = await found.CountAsync(cancellationToken);
         long[] shownIds = await found.Skip(request.Skip).Take(request.Take).Select(task => task.Id).ToArrayAsync(cancellationToken);
-        List<TaskResult> results = await ReadResultsAsync(shownIds, request.Scope, cancellationToken);
+        List<TaskResult> results = await ReadResultsAsync(new ShownTasks(shownIds, null), request.Scope, cancellationToken);
         return new SearchGroup<TaskResult>(results, total - (shownIds.Length - results.Count));
     }
 
@@ -139,17 +139,18 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         }
 
         long[] shownIds = foundIds.OrderByDescending(id => reading.Tasks[id].Time).ThenBy(id => id).Skip(request.Skip).Take(request.Take).ToArray();
-        List<TaskResult> results = await ReadResultsAsync(shownIds, request.Scope, cancellationToken);
+        List<TaskResult> results = await ReadResultsAsync(new ShownTasks(shownIds, reading.Tasks), request.Scope, cancellationToken);
         return SearchResults.Empty with
         {
-            Tasks = new SearchGroup<TaskResult>(results.Select(result => result.ReportedAs(reading.Tasks[result.Id])).ToList(), foundIds.Count - (shownIds.Length - results.Count)),
-            Remainder = new ReportRemainder(reading.Tasks.Count - readable, reading.OtherReviews),
+            Tasks = new SearchGroup<TaskResult>(results, foundIds.Count - (shownIds.Length - results.Count)),
+            Remainder = ReportRemainder.From(new ReportRemainderReadout(reading.Tasks.Count, readable, reading.OtherReviews)),
         };
     }
 
-    /// <summary>The tasks with <paramref name="shownIds" />, in that order, less those gone since they were found.</summary>
-    private async Task<List<TaskResult>> ReadResultsAsync(long[] shownIds, ReadScope scope, CancellationToken cancellationToken)
+    /// <summary>The tasks of <paramref name="tasks" />, in that order, less those gone since they were found.</summary>
+    private async Task<List<TaskResult>> ReadResultsAsync(ShownTasks tasks, ReadScope scope, CancellationToken cancellationToken)
     {
+        long[] shownIds = tasks.Ids;
         Dictionary<long, TaskItem> shown = await db.Tasks.AsNoTracking().Where(task => shownIds.Contains(task.Id)).ToDictionaryAsync(task => task.Id, cancellationToken);
         Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, shownIds, cancellationToken)).ToDictionary(page => page.Id, page => page.PageProjectId);
         long[] projectIds = pages.Values.OfType<long>().Distinct().ToArray();
@@ -157,7 +158,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
         Dictionary<long, TaskRow> rows = (await taskRows.ReadRowsAsync(db.Tasks.AsNoTracking().Where(task => shownIds.Contains(task.Id)), today, cancellationToken)).ToDictionary(row => row.Id);
         return shownIds.Where(id => shown.ContainsKey(id) && pages.ContainsKey(id))
-            .Select(id => TaskResult.From(shown[id], new TaskResultReadout(pages[id] is { } projectId ? projects.GetValueOrDefault(projectId) : null, rows.GetValueOrDefault(id)))).ToList();
+            .Select(id => TaskResult.From(shown[id], new TaskResultReadout(pages[id] is { } projectId ? projects.GetValueOrDefault(projectId) : null, rows.GetValueOrDefault(id), tasks.Reported?[id]))).ToList();
     }
 
     /// <summary>The projects the searcher may read that have every word and pass <paramref name="passing" />, null passing every one.</summary>
@@ -231,4 +232,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         List<TRow> shown = await found.AsNoTracking().Skip(request.Skip).Take(request.Take).ToListAsync(cancellationToken);
         return new SearchGroup<TResult>(shown.Select(source.Show).ToList(), total);
     }
+
+    /// <summary>The ids of the tasks a search shows, in order, and what a number of a Report counted each for, null for a search from no Report.</summary>
+    private readonly record struct ShownTasks(long[] Ids, IReadOnlyDictionary<long, ReportedTask>? Reported);
 }

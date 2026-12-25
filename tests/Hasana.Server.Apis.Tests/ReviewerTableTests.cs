@@ -48,10 +48,10 @@ public sealed class ReviewerTableTests(PostgresContainer postgres) : IAsyncLifet
 
         ReviewerTable table = report.Awaited!;
         Assert.Equal([
-            ("Sara Nasser", new ReviewFigures { Asked = 1, TypicalAnswer = TimeSpan.FromDays(1) }),
-            ("Huda Karim", new ReviewFigures { Asked = 1, Late = 1, TypicalDaysLate = 2, Waiting = 1, WaitingLate = 1 }),
+            ("Sara Nasser", new ReviewFigures { Asked = 1, TypicalAnswer = TimeSpan.FromDays(1), Listed = ReportNumberSet.Of(ReportNumber.Asked, ReportNumber.Answered) }),
+            ("Huda Karim", new ReviewFigures { Asked = 1, Late = 1, TypicalDaysLate = 2, Waiting = 1, WaitingLate = 1, Listed = ReportNumberSet.Of(ReportNumber.Asked, ReportNumber.Late, ReportNumber.Waiting) }),
         ], table.Rows.Select(row => (row.Reviewer.Name, row.Figures)));
-        Assert.Equal(new ReviewFigures { Asked = 2, Late = 1, TypicalAnswer = TimeSpan.FromDays(1), TypicalDaysLate = 2, Waiting = 1, WaitingLate = 1 }, table.Everyone);
+        Assert.Equal(new ReviewFigures { Asked = 2, Late = 1, TypicalAnswer = TimeSpan.FromDays(1), TypicalDaysLate = 2, Waiting = 1, WaitingLate = 1, Listed = ReportNumberSet.Of(ReportNumber.Asked, ReportNumber.Late, ReportNumber.Answered, ReportNumber.Waiting) }, table.Everyone);
         Assert.Equal(report.Reviews, table.Everyone);
         Assert.Null(report.Given);
     }
@@ -250,9 +250,9 @@ public sealed class ReviewerTableTests(PostgresContainer postgres) : IAsyncLifet
         ReviewerTable named = (await ReadProjectAsync(Cast.Lina)).Awaited!;
         ReviewerTable unnamed = (await ReadProjectAsync(Omar)).Awaited!;
 
-        ReviewFigures waiting = new() { Asked = 1, Late = 1, TypicalDaysLate = 2, Waiting = 1, WaitingLate = 1 };
-        Assert.Equal([("Sara Nasser", waiting), ("Huda Karim", new ReviewFigures { Asked = 1 })], named.Rows.Select(row => (row.Reviewer.Name, row.Figures)));
-        Assert.Equal([(ReviewerKind.Others, waiting)], unnamed.Rows.Select(row => (row.Reviewer.Kind, row.Figures with { Unlisted = default })));
+        ReviewFigures waiting = new() { Asked = 1, Late = 1, TypicalDaysLate = 2, Waiting = 1, WaitingLate = 1, Listed = ReportNumberSet.Of(ReportNumber.Asked, ReportNumber.Late, ReportNumber.Waiting) };
+        Assert.Equal([("Sara Nasser", waiting), ("Huda Karim", new ReviewFigures { Asked = 1, Listed = ReportNumberSet.Of(ReportNumber.Asked) })], named.Rows.Select(row => (row.Reviewer.Name, row.Figures)));
+        Assert.Equal([(ReviewerKind.Others, waiting with { Listed = default })], unnamed.Rows.Select(row => (row.Reviewer.Kind, row.Figures)));
 
         await ApproveAsync(Cast.Sara);
         ReviewerTable answered = (await ReadProjectAsync(Omar)).Awaited!;

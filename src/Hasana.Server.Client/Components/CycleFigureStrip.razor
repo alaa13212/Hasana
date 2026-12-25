@@ -12,9 +12,7 @@
                   TextOf="ReportText.ToShareText" DifferenceOf="Localizer.PercentagePoints" IsLessBetter="true" Href="@Counted.HrefOf(ReportNumber.ReviewWait, Report.Tasks)">
         @if (ReviewShare is { } share)
         {
-            <span class="report-split" aria-hidden="true">
-                <span class="report-split-review" style="@ChartScale.ShareStyle(share * ChartScale.WHOLE)"></span>
-            </span>
+            <ReviewSplit Share="share"/>
             <span class="report-legend">
                 <span class="report-key is-working">@Localizer["ReportWorkingTime"]</span>
                 <span class="report-key is-review">@Localizer["ReportReviewWait"]</span>

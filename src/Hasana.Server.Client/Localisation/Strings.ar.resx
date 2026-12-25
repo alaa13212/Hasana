@@ -11964,13 +11964,13 @@
   <data name="ReportPrivateProjects" xml:space="preserve">
     <value>مشاريع خاصة</value>
   </data>
-  <data name="ReviewSortWorkReview" xml:space="preserve">
+  <data name="ReportUntypedWorkReview" xml:space="preserve">
     <value>مراجعة</value>
   </data>
-  <data name="ReviewSortDecisionRequest" xml:space="preserve">
+  <data name="ReportUntypedDecisionRequest" xml:space="preserve">
     <value>طلب قرار</value>
   </data>
-  <data name="ReviewSortWithKind" xml:space="preserve">
+  <data name="ReportTypeWithKind" xml:space="preserve">
     <value>{0}: {1}</value>
   </data>
   <data name="ReportBreakdown" xml:space="preserve">
@@ -11986,10 +11986,10 @@
     <value>الكل</value>
   </data>
   <data name="ReportNumberFrom" xml:space="preserve">
-    <value>من تقرير {0}: {1}</value>
+    <value>من تقرير {0}:</value>
   </data>
   <data name="ReportNumberFromMine" xml:space="preserve">
-    <value>من تقريري: {0}</value>
+    <value>من تقريري:</value>
   </data>
   <data name="ReportNumberOf" xml:space="preserve">
     <value>{0}، {1}</value>
@@ -12039,7 +12039,7 @@
   <data name="ReportIntakeTime" xml:space="preserve">
     <value>الانتظار في طلبات الفريق</value>
   </data>
-  <data name="ReportReviewTime" xml:space="preserve">
+  <data name="ReportAnswerTime" xml:space="preserve">
     <value>مدة الإجابة</value>
   </data>
   <data name="ReportedReviewAsked" xml:space="preserve">
@@ -12062,6 +12062,24 @@
   </data>
   <data name="ReportListBack" xml:space="preserve">
     <value>العودة إلى التقرير</value>
+  </data>
+  <data name="ReportNumberFromAnother" xml:space="preserve">
+    <value>من تقرير شخص آخر:</value>
+  </data>
+  <data name="SearchShowMore" xml:space="preserve">
+    <value>عرض المزيد</value>
+  </data>
+  <data name="ReportListOnlyPrivate" xml:space="preserve">
+    <value>كل المهام التي يحسبها هذا الرقم خاصة بآخرين.</value>
+  </data>
+  <data name="ReportListOnlyOthers" xml:space="preserve">
+    <value>كل المراجعات التي يحسبها هذا الرقم لمراجعين آخرين.</value>
+  </data>
+  <data name="ReportListOnlyHidden" xml:space="preserve">
+    <value>كل ما يحسبه هذا الرقم خاص بآخرين أو لمراجعين آخرين.</value>
+  </data>
+  <data name="ReportListNothing" xml:space="preserve">
+    <value>لم يعد هذا الرقم يحسب أي مهمة.</value>
   </data>
   <data name="ReportListPrivate" xml:space="preserve">
     <value>مهام مستبعدة لأنها خاصة بآخرين: {0}</value>
