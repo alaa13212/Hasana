@@ -36,7 +36,7 @@ public sealed class AppreciationNoticeTests(PostgresContainer postgres) : IAsync
 
     [Theory]
     [InlineData("en", "Dina Saleh appreciated Sketch|Sami Nasser and Dina Saleh appreciated Sketch|Lina Farouk, Sami Nasser and Dina Saleh appreciated Sketch|Omar Haddad, Lina Farouk and 2 others appreciated Sketch")]
-    [InlineData("ar", "وصلك شكر على Sketch من Dina Saleh|وصلك شكر على Sketch من Sami Nasser وDina Saleh|وصلك شكر على Sketch من Lina Farouk وSami Nasser وDina Saleh|وصلك شكر على Sketch من Omar Haddad وLina Farouk وشخصين آخرين")]
+    [InlineData("ar", "وصلك شكر على Sketch من Dina Saleh|وصلك شكر على Sketch من Sami Nasser وDina Saleh|وصلك شكر على Sketch من Lina Farouk، Sami Nasser وDina Saleh|وصلك شكر على Sketch من Omar Haddad، Lina Farouk وشخصين آخرين")]
     public async Task One_item_names_up_to_three_givers_or_two_and_a_count_newest_first(string language, string sentences)
     {
         await _cast.Workspace.Server.Api<IPersonLanguageService>(_cast.Mona.Browser).SaveAsync(Language.Find(language)!, Ct);

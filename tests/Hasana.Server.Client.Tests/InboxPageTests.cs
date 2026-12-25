@@ -86,7 +86,7 @@ public sealed class InboxPageTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "\u2068Huda\u2069, \u2068سارة\u2069 and 2 others appreciated \u2068Sketch\u2069")]
-    [InlineData("ar", "وصلك شكر على \u2068Sketch\u2069 من \u2068Huda\u2069 و\u2068سارة\u2069 وشخصين آخرين")]
+    [InlineData("ar", "وصلك شكر على \u2068Sketch\u2069 من \u2068Huda\u2069، \u2068سارة\u2069 وشخصين آخرين")]
     public void Appreciations_show_every_giver_they_name_as_who(string code, string text)
     {
         UseLanguage(code);
