@@ -60,7 +60,7 @@ public sealed class InvitePageTests : LocalisedContextBase
 
     [Theory]
     [InlineData(Refusal.InviteExpired, "This invite expired. Ask a workspace admin to send it again.")]
-    [InlineData(Refusal.InvalidInviteLink, "This invite link does not work. It was used, or replaced by a newer one. Ask a workspace admin to send it again.")]
+    [InlineData(Refusal.InvalidInviteLink, "This invite link no longer works. Ask a workspace admin to send it again.")]
     public void An_unusable_link_says_why_and_shows_no_form(Refusal refusal, string expected)
     {
         UseLanguage("en");

@@ -454,7 +454,7 @@
     <value>قُبلت هذه الدعوة بالفعل.</value>
   </data>
   <data name="RefusalInvalidInviteLink" xml:space="preserve">
-    <value>رابط الدعوة هذا لا يعمل، فقد استُخدم أو استُبدل برابط أحدث. اطلب من مسؤول مساحة العمل إرساله مجددًا.</value>
+    <value>لم يعد رابط الدعوة هذا يعمل. اطلب من مسؤول مساحة العمل إرساله مجددًا.</value>
   </data>
   <data name="RefusalInviteExpired" xml:space="preserve">
     <value>انتهت صلاحية هذه الدعوة. اطلب من مسؤول مساحة العمل إرسالها مجددًا.</value>

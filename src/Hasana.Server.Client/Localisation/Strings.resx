@@ -376,7 +376,7 @@
     <value>This invite was already accepted.</value>
   </data>
   <data name="RefusalInvalidInviteLink" xml:space="preserve">
-    <value>This invite link does not work. It was used, or replaced by a newer one. Ask a workspace admin to send it again.</value>
+    <value>This invite link no longer works. Ask a workspace admin to send it again.</value>
   </data>
   <data name="RefusalInviteExpired" xml:space="preserve">
     <value>This invite expired. Ask a workspace admin to send it again.</value>

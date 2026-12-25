@@ -63,7 +63,7 @@ public enum Refusal
     /// <summary>No invite waits under this id; it was accepted, or never sent.</summary>
     UnknownInvite,
 
-    /// <summary>The invite link is not one Hasana sent, or it was used or replaced by a newer one.</summary>
+    /// <summary>The invite link is not one Hasana sent, it was used or replaced by a newer one, or the admin who sent it is no longer an active workspace admin.</summary>
     InvalidInviteLink,
 
     /// <summary>The invite went unused for <see cref="InviteLink.LIFETIME" />; a workspace admin can resend it.</summary>
