@@ -49,7 +49,14 @@ internal sealed class PortfolioRows(HasanaDbContext db, IRawCrawl crawl, ILiveRe
         }
 
         await KeepHeldAsync(unavailable, known, cancellationToken);
-        db.AsanaPortfolios.RemoveRange(known.Values);
+        if (!await db.RawItems.AnyAsync(item => item.ProjectId == null && item.Kind == RawItemKind.Portfolios && item.IsRefused, cancellationToken))
+        {
+            db.AsanaPortfolios.RemoveRange(known.Values);
+            return;
+        }
+
+        foreach (AsanaPortfolio portfolio in known.Values)
+            portfolio.IsUnavailable = true;
     }
 
     public async Task<IReadOnlyList<PortfolioTeam>> ReadAsync(IQueryable<AsanaPortfolio> portfolios, CancellationToken cancellationToken)

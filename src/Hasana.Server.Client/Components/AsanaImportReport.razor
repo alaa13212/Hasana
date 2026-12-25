@@ -54,7 +54,7 @@
         }
         @if (report.Entries.Count < report.Count)
         {
-            <ActionButton Id="show-more-report" Class="btn-ghost btn-sm" Text="@Localizer["AsanaShowMore"]" OnClick="ShowMoreAsync"/>
+            <ActionButton Id="show-more-report" Class="btn-ghost btn-sm" Text="@Localizer["AsanaShowMore"]" AriaLabel="@Localizer["AsanaShowMoreOf", Localizer["ImportReport"]]" OnClick="ShowMoreAsync"/>
         }
     </PageSection>
 }

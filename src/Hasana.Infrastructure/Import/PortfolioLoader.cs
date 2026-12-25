@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using Hasana.Application.Teams;
 using Hasana.Domain;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Import;
 using Hasana.Domain.Names;
 using Hasana.Domain.Portfolios;
@@ -15,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported, IImportPeople people, IRawCrawl crawl, ITeamRights teamRights, TimeProvider clock) : IPortfolioLoader
+internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported, IImportPeople people, IImportShares shares, IRawCrawl crawl, ITeamRights teamRights, TimeProvider clock) : IPortfolioLoader
 {
     public async Task LoadAsync(PortfolioLoad load, CancellationToken cancellationToken)
     {
@@ -25,7 +24,7 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
         string name = planned.Portfolio.Name.AsPlainName(DisplayName.MAX_LENGTH);
         PortfolioFacts? facts = planned.TeamId is null ? null : await ReadFactsAsync(load.LoadId, planned.Portfolio.Gid, cancellationToken);
         if (facts is { Visibility: ItemVisibility.Private })
-            await people.EnsureAsync(facts.Shares.Where(share => !share.IsTeam).Select(share => share.Member).ToList(), cancellationToken);
+            await people.EnsureAsync(facts.Shares.People, cancellationToken);
 
         IReadOnlyDictionary<string, JsonObject> definitions = await crawl.ReadDefinitionsAsync(RawItemKind.CustomFields, cancellationToken);
         await db.ChangeHoldingImportAsync(async () =>
@@ -62,11 +61,8 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
         StoredRawItems items = crawl.SharedItems;
         JsonObject record = await crawl.Portfolios.ReadAsync(gid, cancellationToken) ?? throw new InvalidOperationException($"The crawl holds no record of the portfolio {gid}.");
         JsonNode listed = await items.ReadAsync(RawItemKind.PortfolioItems, gid, cancellationToken) ?? throw new InvalidOperationException($"The crawl holds no items of the portfolio {gid}.");
-        IEnumerable<PortfolioShare?> shares = await items.ReadLatestAsync(RawItemKind.PortfolioMembers, gid, cancellationToken) is { } memberships
-            ? memberships.RecordsOf().Select(PortfolioShare.Of)
-            : record["members"].RecordsOf().Select(PortfolioShare.OfListed);
         List<JsonObject> held = listed.RecordsOf().Where(item => item.GidOf() is not null).DistinctBy(item => item.GidOf()).ToList();
-        return new PortfolioFacts(record, held, shares.Prepend(PortfolioShare.OfOwner(record)).OfType<PortfolioShare>().DistinctBy(share => share.Member.Gid).ToList())
+        return new PortfolioFacts(record, held, AsanaShares.Of(record, await items.ReadLatestAsync(RawItemKind.PortfolioMembers, gid, cancellationToken)))
         {
             ItemRecords = record["custom_field_settings"].RecordsOf().Any() ? await ReadItemRecordsAsync(loadId, held, cancellationToken) : new Dictionary<string, JsonObject>(),
         };
@@ -94,55 +90,20 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
     {
         FieldPlan<PortfolioField, PortfolioFieldOption> fields = new(arrival.Facts.Record, definitions);
         arrival.Portfolio.Fields.AddRange(fields.Fields);
-        List<FoundShare> shares = new();
-        foreach (PortfolioShare share in arrival.Facts.Shares)
-            shares.Add(new FoundShare(share, share.IsTeam ? null : await people.FindAsync(share.Member, cancellationToken)));
-
-        await db.HoldPeopleAsync(shares.Select(found => found.PersonId).OfType<long>().ToArray(), cancellationToken);
-        foreach (FoundShare found in shares)
-            await ShareAsync(arrival, found, cancellationToken);
-
+        ShareTarget target = new()
+        {
+            Visibility = arrival.Portfolio.Visibility,
+            TeamId = arrival.Portfolio.TeamId,
+            CanChangeAsync = async personId => (await teamRights.GetAsync(personId, arrival.Portfolio.TeamId, cancellationToken)).Has(TeamRight.WorkOnProjects),
+            EditingLost = ImportReportKind.PortfolioEditingLost,
+            TeamDropped = ImportReportKind.PortfolioTeamDropped,
+            Report = arrival.Report,
+        };
+        IReadOnlyList<long> memberIds = await shares.SettleAsync(await shares.HoldAsync(arrival.Facts.Shares, cancellationToken), target, cancellationToken);
+        arrival.Portfolio.Members.AddRange(memberIds.Select(personId => new PortfolioMember { PersonId = personId }));
         db.Portfolios.Add(arrival.Portfolio);
         await db.SaveChangesAsync(cancellationToken);
         await AddItemsAsync(arrival, fields.ReadIds(), cancellationToken);
-    }
-
-    /// <summary>Makes a user of a private portfolio who does not work on the owning team's projects a Portfolio member, and reports the editing or, for an Asana team, the access lost.</summary>
-    private async Task ShareAsync(Arrival arrival, FoundShare found, CancellationToken cancellationToken)
-    {
-        (PortfolioFacts _, Portfolio portfolio, ImportReport report) = arrival;
-        PortfolioShare share = found.Share;
-        bool isPrivate = portfolio.Visibility == ItemVisibility.Private;
-        if (share.IsTeam)
-        {
-            if ((isPrivate || share.CanEdit) && !await BecameAsync(share.Member, portfolio.TeamId, cancellationToken))
-                report.Add(new ReportedLoss(isPrivate ? ImportReportKind.PortfolioTeamDropped : ImportReportKind.PortfolioEditingLost, share.Member.Name));
-
-            return;
-        }
-
-        if (found.PersonId is { } personId)
-        {
-            if ((await teamRights.GetAsync(personId, portfolio.TeamId, cancellationToken)).Has(TeamRight.WorkOnProjects))
-                return;
-
-            if (isPrivate && portfolio.Members.All(member => member.PersonId != personId))
-                portfolio.Members.Add(new PortfolioMember { PersonId = personId });
-        }
-
-        if (share.CanEdit)
-            report.Add(new ReportedLoss(ImportReportKind.PortfolioEditingLost, share.Member.Name));
-    }
-
-    /// <summary>Whether most of the crawled projects of the Asana team <paramref name="asanaTeam" /> go to the team with <paramref name="teamId" />, or, when none goes to a team, that team's name matches best.</summary>
-    private async Task<bool> BecameAsync(AsanaPerson asanaTeam, long teamId, CancellationToken cancellationToken)
-    {
-        string? name = asanaTeam.Name?.CutTo(AsanaImport.MAX_NAME_LENGTH);
-        Dictionary<long, int> projectsByTeam = await db.ProjectMappings.Crawled().Where(row => row.TeamId != null && row.AsanaTeamName == name)
-            .GroupBy(row => row.TeamId!.Value).Select(team => new { team.Key, Count = team.Count() }).ToDictionaryAsync(team => team.Key, team => team.Count, cancellationToken);
-        return projectsByTeam.Count > 0
-            ? projectsByTeam.KeyWithMost() == teamId
-            : TeamNameMatch.Best(name, await db.Teams.AsNoTracking().ToListAsync(cancellationToken))?.Id == teamId;
     }
 
     /// <summary>Lists what the load brought in of the portfolio's items, in Asana's order, and reports the others.</summary>
@@ -186,7 +147,4 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
 
     /// <summary>A portfolio being made, from what, and the report of what it loses.</summary>
     private readonly record struct Arrival(PortfolioFacts Facts, Portfolio Portfolio, ImportReport Report);
-
-    /// <summary>A share of a portfolio with the id of the person it names; null for an Asana team and for someone Hasana does not know.</summary>
-    private readonly record struct FoundShare(PortfolioShare Share, long? PersonId);
 }

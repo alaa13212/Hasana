@@ -5,9 +5,9 @@ namespace Hasana.Application.Import;
 /// <param name="UnmadeLinks">The links its failed link step could not make; none for any other load.</param>
 public readonly record struct ImportLoadReadout(ImportAdded Added, UnmadeImportLinks UnmadeLinks)
 {
-    /// <summary>How many portfolios the load brings in, those it leaves out not counted.</summary>
-    public int PortfolioCount { get; init; }
+    /// <summary>The portfolios it brings in, those it leaves out not counted.</summary>
+    public ImportLoadTally Portfolios { get; init; }
 
-    /// <summary>How many of those are in.</summary>
-    public int DonePortfolios { get; init; }
+    /// <summary>The goals it brings in.</summary>
+    public ImportLoadTally Goals { get; init; }
 }

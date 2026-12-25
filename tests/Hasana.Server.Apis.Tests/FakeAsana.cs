@@ -38,7 +38,7 @@ internal sealed class FakeAsana : HttpMessageHandler
     /// <summary>Recorded replies replaced for one test, by the path asked.</summary>
     public ConcurrentDictionary<string, string> Changed { get; } = new();
 
-    /// <summary>The paths Asana answers with an error reply, by the status of the reply.</summary>
+    /// <summary>The status of the reply for each path Asana answers with an error, or for one page of it after <c>?offset=</c>.</summary>
     public ConcurrentDictionary<string, HttpStatusCode> Errors { get; } = new();
 
     /// <summary>Whether Asana answers every call with a server error.</summary>
@@ -120,7 +120,9 @@ internal sealed class FakeAsana : HttpMessageHandler
         string asked = address.AbsolutePath[API_PATH.Length..];
         if (query["parent"] is { } parent)
             asked = $"{asked}/{parent}";
-        if (asked is "users" or "portfolios" && query["workspace"] is { } workspaceGid)
+        if (query["supported_goal"] is { } goal)
+            asked = $"{asked}/{goal}";
+        if (asked is "users" or "portfolios" or "goals" && query["workspace"] is { } workspaceGid)
             asked = $"workspaces/{workspaceGid}/{asked}";
         else if (asked.EndsWith("/users", StringComparison.Ordinal) && query["limit"] is not null)
             return Reply(HttpStatusCode.BadRequest, """{"errors":[]}""");
@@ -141,7 +143,7 @@ internal sealed class FakeAsana : HttpMessageHandler
             return limited;
         }
 
-        if (Errors.TryGetValue(asked, out HttpStatusCode error))
+        if (Errors.TryGetValue(asked, out HttpStatusCode error) || Errors.TryGetValue(page, out error))
             return Reply(error, """{"errors":[]}""");
         Changed.TryGetValue(page, out string? changed);
         if (changed is null && asked.EndsWith("/custom_fields", StringComparison.Ordinal))

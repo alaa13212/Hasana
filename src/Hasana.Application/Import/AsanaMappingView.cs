@@ -11,6 +11,11 @@ public sealed record AsanaMappingView(IReadOnlyList<ProjectMappingRow> Projects,
 
     public int PortfolioCount { get; init; }
 
+    /// <summary>The first Goal team rows, of which there are <see cref="GoalTeamCount" />; none for a caller who is not a workspace admin.</summary>
+    public IReadOnlyList<GoalTeamMappingRow> GoalTeams { get; init; } = [];
+
+    public int GoalTeamCount { get; init; }
+
     /// <summary>Whether the import was closed, which leaves the mapping read only.</summary>
     public bool IsClosed { get; init; }
 
@@ -20,6 +25,8 @@ public sealed record AsanaMappingView(IReadOnlyList<ProjectMappingRow> Projects,
         {
             Portfolios = adminPart.Portfolios,
             PortfolioCount = adminPart.PortfolioCount,
+            GoalTeams = adminPart.GoalTeams,
+            GoalTeamCount = adminPart.GoalTeamCount,
             IsClosed = projects.IsClosed,
         };
 }

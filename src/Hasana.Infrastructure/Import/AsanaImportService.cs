@@ -87,6 +87,8 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
                 await items.RemoveAsync(db.RawItems, cancellationToken);
                 db.AsanaProjects.RemoveRange(await db.AsanaProjects.ToListAsync(cancellationToken));
                 db.AsanaPortfolios.RemoveRange(await db.AsanaPortfolios.ToListAsync(cancellationToken));
+                db.AsanaGoals.RemoveRange(await db.AsanaGoals.ToListAsync(cancellationToken));
+                db.AsanaGoalTeams.RemoveRange(await db.AsanaGoalTeams.ToListAsync(cancellationToken));
                 db.AsanaUsers.RemoveRange(await db.AsanaUsers.ToListAsync(cancellationToken));
                 await db.SaveChangesAsync(cancellationToken);
                 import.State = CrawlState.NotStarted;
@@ -278,9 +280,11 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
 
         HashSet<long> imported = (await db.ImportedProjectIds().ToListAsync(cancellationToken)).ToHashSet();
         List<AsanaProjectView> views = projects.Select(project => AsanaProjectView.From(project, new AsanaProjectReadout(counts.GetValueOrDefault(project.Id), imported.Contains(project.Id)))).ToList();
+        RawItemKind[] planLists = AsanaKinds.PlanLists;
         CrawlTally tally = new(fetched, waiting, counts.Values.Any(count => count.Stored > 0), clock.GetUtcNow())
         {
             Refused = await items.Refused(round).CountAsync(cancellationToken),
+            RefusedLists = await items.Refused(round).Where(item => planLists.Contains(item.Kind)).Select(item => item.Kind).Order().ToListAsync(cancellationToken),
             HasSharedData = await db.RawItems.Where(AsanaKinds.IS_ZIPPED).AnyAsync(item => item.ProjectId == null && item.IsStored, cancellationToken),
         };
         return AsanaImportView.From(import, new AsanaImportReadout(
@@ -304,15 +308,17 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
             await db.Attachments.CountAsync(attachment => attachment.Task!.ImportLoadId == load.Id, cancellationToken))
         {
             Portfolios = await db.Portfolios.CountAsync(portfolio => portfolio.ImportLoadId == load.Id, cancellationToken),
+            Goals = await db.Goals.CountAsync(goal => goal.ImportLoadId == load.Id, cancellationToken),
         };
         UnmadeImportLinks unmade = load is { State: ImportLoadState.Failed, IsKept: true }
             ? await links.UnmadeAsync(load.Id, await visibility.GetScopeAsync(cancellationToken), cancellationToken)
             : UnmadeImportLinks.NONE;
         IQueryable<ImportLoadPortfolio> brought = db.ImportLoadPortfolios.Where(portfolio => portfolio.LoadId == load.Id && portfolio.TeamId != null);
+        IQueryable<ImportLoadGoal> goals = db.ImportLoadGoals.Where(goal => goal.LoadId == load.Id);
         return ImportLoadView.From(load, new ImportLoadReadout(added, unmade)
         {
-            PortfolioCount = await brought.CountAsync(cancellationToken),
-            DonePortfolios = await brought.CountAsync(portfolio => portfolio.IsDone, cancellationToken),
+            Portfolios = new ImportLoadTally(await brought.CountAsync(cancellationToken), await brought.CountAsync(portfolio => portfolio.IsDone, cancellationToken)),
+            Goals = new ImportLoadTally(await goals.CountAsync(cancellationToken), await goals.CountAsync(goal => goal.IsDone, cancellationToken)),
         });
     }
 
@@ -341,7 +347,7 @@ internal sealed class AsanaImportService(HasanaDbContext db, IAsanaClient asana,
         }
         catch (AsanaException exception)
         {
-            throw new RefusedException(exception.Fault is AsanaFault.TokenRefused or AsanaFault.Unavailable ? Refusal.AsanaTokenRefused : Refusal.AsanaUnreachable);
+            throw new RefusedException(exception.Fault is AsanaFault.TokenRefused or AsanaFault.Unavailable or AsanaFault.NotInPlan ? Refusal.AsanaTokenRefused : Refusal.AsanaUnreachable);
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {

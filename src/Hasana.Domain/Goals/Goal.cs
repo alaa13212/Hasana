@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Deletion;
+using Hasana.Domain.Import;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
 using Hasana.Domain.Search;
@@ -14,7 +15,8 @@ namespace Hasana.Domain.Goals;
 /// <summary>A result aimed for in a period, belonging to one team, or to none as an Organisation goal.</summary>
 [Index(nameof(TeamId))]
 [Index(nameof(OwnerId))]
-public sealed class Goal : DeletableBase, INamed, IDescribed, ISearchable
+[Index(nameof(ImportLoadId), nameof(AsanaGid))]
+public sealed class Goal : DeletableBase, INamed, IDescribed, ISearchable, IImported
 {
     public long Id { get; set; }
 
@@ -64,7 +66,13 @@ public sealed class Goal : DeletableBase, INamed, IDescribed, ISearchable
     /// <summary>Whether the goal is closed.</summary>
     public bool IsClosed => ClosingUpdateId is not null;
 
+    public long? ImportLoadId { get; set; }
+
+    [StringLength(AsanaImport.MAX_GID_LENGTH)] public string? AsanaGid { get; set; }
+
     public Team? Team { get; set; }
+
+    public ImportLoad? ImportLoad { get; set; }
 
     [DeleteBehavior(DeleteBehavior.Restrict)] public Person? Owner { get; set; }
 

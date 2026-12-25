@@ -1,12 +1,16 @@
 @using Hasana.Application.Teams
 @inject IStringLocalizer<Strings> Localizer
 
-<OptionPicker TValue="long?" Id="@Id" Class="select-sm select-wrap w-44" Label="@Localizer["Team"]" IsLabelHidden="true" Items="Choices" ItemText="TextOf" Value="TeamId" IsDisabled="IsDisabled" ValueChanged="OnChoose"/>
+<OptionPicker TValue="long?" Id="@Id" Class="select-sm select-wrap w-44" Label="@Label" IsLabelHidden="true" Items="Choices" ItemText="TextOf" Value="TeamId" IsDisabled="IsDisabled" ValueChanged="OnChoose"/>
 
 @code {
     /// <summary>The picker's element id.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
+
+    /// <summary>What a screen reader calls the picker, which names its row.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
 
     /// <summary>The id of the team the row goes to; null while it has none, which the picker then offers as its first option.</summary>
     [Parameter, EditorRequired]

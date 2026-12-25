@@ -22,6 +22,16 @@ public sealed record GoalPeriod(GoalPeriodKind Kind, int Number, DateOnly Starts
     /// <summary>The period from <paramref name="startsOn" /> to <paramref name="endsOn" />, both included.</summary>
     public static GoalPeriod Between(DateOnly startsOn, DateOnly endsOn) => new(GoalPeriodKind.Custom, NO_NUMBER, startsOn, endsOn);
 
+    /// <summary>The year, half or quarter with the same dates while goal years start in <paramref name="yearStartMonth" />, else this period.</summary>
+    public GoalPeriod NamedInYearsFrom(int yearStartMonth)
+    {
+        if (StartsOn.Day != 1 || StartsOn.Year == DateOnly.MinValue.Year || EndsOn.Year == DateOnly.MaxValue.Year)
+            return this;
+
+        GoalYear year = GoalYear.Of(StartsOn, yearStartMonth);
+        return new[] { GoalPeriodKind.Year, GoalPeriodKind.Half, GoalPeriodKind.Quarter }.SelectMany(year.PeriodsOf).FirstOrDefault(period => period.StartsOn == StartsOn && period.EndsOn == EndsOn) ?? this;
+    }
+
     /// <summary>Whether the period can be picked while goal years start in <paramref name="yearStartMonth" />, as own dates always can.</summary>
     public bool FitsYearsFrom(int yearStartMonth) => Year is not { } year || year.StartsOn.Month == yearStartMonth;
 

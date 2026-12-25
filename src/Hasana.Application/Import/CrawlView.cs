@@ -14,6 +14,9 @@ public sealed record CrawlView(CrawlState State, int FetchedItems, int WaitingIt
     /// <summary>The items Asana did not share with the latest crawl.</summary>
     public int RefusedItems { get; init; }
 
+    /// <summary>The kinds, goals or portfolios, whose whole list is among them; an import then reads the one an earlier crawl stored.</summary>
+    public IReadOnlyList<RawItemKind> RefusedLists { get; init; } = [];
+
     /// <summary>Whether data every project uses is stored, which gives each project a zip.</summary>
     public bool HasSharedData { get; init; }
 
@@ -21,6 +24,7 @@ public sealed record CrawlView(CrawlState State, int FetchedItems, int WaitingIt
         import.WaitsUntil > tally.Now ? import.WaitsUntil : null, import.EndedAt, import.Problem, tally.HasData)
     {
         RefusedItems = tally.Refused,
+        RefusedLists = tally.RefusedLists,
         HasSharedData = tally.HasSharedData,
     };
 }

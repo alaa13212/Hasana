@@ -3874,7 +3874,7 @@
     <value>Choose a team for the project first.</value>
   </data>
   <data name="RefusalUnknownAsanaTeam" xml:space="preserve">
-    <value>No Asana team of that name is waiting for a team.</value>
+    <value>That Asana team is no longer in the list, or it has a team already.</value>
   </data>
   <data name="RefusalMissingSendBackNote" xml:space="preserve">
     <value>Write a note, at most 1,000 characters, to send the row back.</value>
@@ -4498,7 +4498,7 @@
     <value>Import into Hasana</value>
   </data>
   <data name="AsanaImportHint" xml:space="preserve">
-    <value>Load the crawl into Hasana. A trial of a few projects, with the portfolios holding them, can be removed with everything it added; the bulk import runs once, in a workspace with no tasks.</value>
+    <value>Load the crawl into Hasana. A trial of a few projects, with the portfolios holding them and the goals those are connected to, can be removed with everything it added; the bulk import runs once, in a workspace with no tasks.</value>
   </data>
   <data name="AsanaImportStartTrial" xml:space="preserve">
     <value>Start trial import</value>
@@ -4513,7 +4513,7 @@
     <value>Remove trial</value>
   </data>
   <data name="AsanaImportRemoveTrialMessage" xml:space="preserve">
-    <value>This removes the trial's projects, tasks, comments, attachments, tags and Import report. The people it brought in stay.</value>
+    <value>This removes the trial's projects, portfolios, goals, tasks, comments, attachments, tags and Import report. The people it brought in stay.</value>
   </data>
   <data name="AsanaImportStopMessage" xml:space="preserve">
     <value>This stops the import and removes everything it has added so far. The people it brought in stay.</value>
@@ -4549,7 +4549,7 @@
     <value>{0} of {1} projects imported</value>
   </data>
   <data name="AsanaImportAdded" xml:space="preserve">
-    <value>Added: {0}, {1}, {2}, {3}, {4}</value>
+    <value>Added: {0}, {1}, {2}, {3}, {4}, {5}</value>
   </data>
   <data name="AsanaImportLinksFailed" xml:space="preserve">
     <value>The tasks were kept, but the links between them could not be written as mentions. These tasks still hold their Asana links:</value>
@@ -5379,7 +5379,7 @@
   <data name="StatusUpdateEdited" xml:space="preserve">
     <value>Edited</value>
   </data>
-  <data name="StatusUpdateImported" xml:space="preserve">
+  <data name="FromAsana" xml:space="preserve">
     <value>From Asana</value>
   </data>
   <data name="FormerAsanaUser" xml:space="preserve">
@@ -6538,7 +6538,7 @@
     <value>Import report</value>
   </data>
   <data name="ImportReportHint" xml:space="preserve">
-    <value>What the import dropped or changed, overall and in each project and portfolio.</value>
+    <value>What the import dropped or changed, overall and in each project, portfolio and goal.</value>
   </data>
   <data name="ImportReportEmpty" xml:space="preserve">
     <value>This import dropped and changed nothing.</value>
@@ -11438,5 +11438,107 @@
   </data>
   <data name="RefusalInvitedPersonChanged" xml:space="preserve">
     <value>The person you confirmed no longer has this email, so nothing was sent. Send the invite again to see whose it is now.</value>
+  </data>
+  <data name="AsanaMappingGoalTeams" xml:space="preserve">
+    <value>Goals and teams</value>
+  </data>
+  <data name="AsanaMappingGoalTeamsHint" xml:space="preserve">
+    <value>The goals of each Asana team go to the team most of its projects go to, or else the one its name matches, unless you choose another. Choose one where neither leads to a team: an import that brings the goals cannot start without it. Company goals become Organisation goals.</value>
+  </data>
+  <data name="AsanaImportGoalTeamsNoTeam" xml:space="preserve">
+    <value>The goals of these Asana teams have no team yet:</value>
+  </data>
+  <data name="RefusalImportGoalTeamsHaveNoTeam" xml:space="preserve">
+    <value>Some goals to import have no team yet. Choose a team for the goals of each Asana team first.</value>
+  </data>
+  <data name="ImportReportKindGoalPeriodGiven" xml:space="preserve">
+    <value>Had no dates in Asana, so it was given a goal year</value>
+  </data>
+  <data name="ImportReportKindGoalMeasuredByProjectTasks" xml:space="preserve">
+    <value>Now set by hand: Asana worked it out from its projects' tasks, and it was at</value>
+  </data>
+  <data name="ImportReportKindGoalMeasuredByTasks" xml:space="preserve">
+    <value>Now set by hand: Asana worked it out from its tasks, and it was at</value>
+  </data>
+  <data name="ImportReportKindGoalMeasuredOutside" xml:space="preserve">
+    <value>Now set by hand: another tool measured it in Asana, and it was at</value>
+  </data>
+  <data name="ImportReportKindGoalByHandDropped" xml:space="preserve">
+    <value>Arrived with no measure: it was set by hand in Asana with no usable start and target</value>
+  </data>
+  <data name="ImportReportKindGoalOwnerDropped" xml:space="preserve">
+    <value>Not made Goal owner</value>
+  </data>
+  <data name="ImportReportKindGoalEditingLost" xml:space="preserve">
+    <value>Can no longer edit the goal</value>
+  </data>
+  <data name="ImportReportKindGoalSharedTeamDropped" xml:space="preserve">
+    <value>Team not added to the goal</value>
+  </data>
+  <data name="AsanaImportAddedGoalsZero" xml:space="preserve">
+    <value>{0} goals</value>
+  </data>
+  <data name="AsanaImportAddedGoalsOne" xml:space="preserve">
+    <value>{0} goal</value>
+  </data>
+  <data name="AsanaImportAddedGoalsTwo" xml:space="preserve">
+    <value>{0} goals</value>
+  </data>
+  <data name="AsanaImportAddedGoalsFew" xml:space="preserve">
+    <value>{0} goals</value>
+  </data>
+  <data name="AsanaImportAddedGoalsMany" xml:space="preserve">
+    <value>{0} goals</value>
+  </data>
+  <data name="AsanaImportAddedGoalsOther" xml:space="preserve">
+    <value>{0} goals</value>
+  </data>
+  <data name="AsanaImportGoalProgressZero" xml:space="preserve">
+    <value>{0} of {1} goals imported</value>
+  </data>
+  <data name="AsanaImportGoalProgressOne" xml:space="preserve">
+    <value>{0} of {1} goal imported</value>
+  </data>
+  <data name="AsanaImportGoalProgressTwo" xml:space="preserve">
+    <value>{0} of {1} goals imported</value>
+  </data>
+  <data name="AsanaImportGoalProgressFew" xml:space="preserve">
+    <value>{0} of {1} goals imported</value>
+  </data>
+  <data name="AsanaImportGoalProgressMany" xml:space="preserve">
+    <value>{0} of {1} goals imported</value>
+  </data>
+  <data name="AsanaImportGoalProgressOther" xml:space="preserve">
+    <value>{0} of {1} goals imported</value>
+  </data>
+  <data name="AsanaShowMoreOf" xml:space="preserve">
+    <value>Show more: {0}</value>
+  </data>
+  <data name="AsanaTeamOfProject" xml:space="preserve">
+    <value>Team for the project {0}</value>
+  </data>
+  <data name="AsanaTeamOfPortfolio" xml:space="preserve">
+    <value>Team for the portfolio {0}</value>
+  </data>
+  <data name="AsanaTeamOfGoals" xml:space="preserve">
+    <value>Team for the goals of {0}</value>
+  </data>
+  <data name="AsanaRefusedListGoals" xml:space="preserve">
+    <value>Asana did not share the list of goals. An import uses the goals an earlier crawl read, or brings none.</value>
+  </data>
+  <data name="AsanaRefusedListPortfolios" xml:space="preserve">
+    <value>Asana did not share the list of portfolios. An import uses the portfolios an earlier crawl read, or brings none.</value>
+  </data>
+  <data name="ImportReportKindGoalByProjectTasksDropped" xml:space="preserve">
+    <value>Arrived with no measure: Asana worked it out from its projects' tasks and gave no usable start and target</value>
+  </data>
+  <data name="ImportReportKindGoalByTasksDropped" xml:space="preserve">
+    <value>Arrived with no measure: Asana worked it out from its tasks and gave no usable start and target</value>
+  </data>
+  <data name="ImportReportKindGoalByOutsideDropped" xml:space="preserve">
+    <value>Arrived with no measure: another tool measured it in Asana, which gave no usable start and target</value>
+  </data>
+  <data name="ImportReportKindGoalSumMadeAverage" xml:space="preserve">
+    <value>Now the average of its sub-goals: Asana added them up but gave no usable target, and it was at</value>
   </data>
 </root>

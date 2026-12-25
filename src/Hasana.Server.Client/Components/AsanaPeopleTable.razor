@@ -60,7 +60,7 @@
     </ItemList>
     @if (Users.Count < TotalCount)
     {
-        <ActionButton Id="show-more-users" Class="btn-ghost btn-sm" Text="@Localizer["AsanaShowMore"]" OnClick="OnShowMore"/>
+        <ActionButton Id="show-more-users" Class="btn-ghost btn-sm" Text="@Localizer["AsanaShowMore"]" AriaLabel="@Localizer["AsanaShowMoreOf", Localizer["AsanaPeople"]]" OnClick="OnShowMore"/>
     }
 </PageSection>
 

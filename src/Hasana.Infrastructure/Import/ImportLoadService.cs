@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson currentPerson, IImportProgress progress, IImportedWork imported, IPortfolioRows portfolioRows, IJobQueue jobs, TimeProvider clock) : IImportLoadService
+internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson currentPerson, IImportProgress progress, IImportedWork imported, IPortfolioRows portfolioRows, IGoalRows goalRows, IJobQueue jobs, TimeProvider clock) : IImportLoadService
 {
     public async Task StartAsync(ImportLoadForm form, CancellationToken cancellationToken)
     {
@@ -29,6 +29,10 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
             if (portfolios.Any(row => row.IsTeamMissing))
                 throw new RefusedException(Refusal.ImportPortfoliosHaveNoTeam);
 
+            IReadOnlyList<ChosenGoal> goals = await goalRows.ChooseAsync(form, portfolios, cancellationToken);
+            if (goals.Any(goal => goal.IsTeamMissing))
+                throw new RefusedException(Refusal.ImportGoalTeamsHaveNoTeam);
+
             db.ImportLoads.RemoveRange(await db.ImportLoads.Where(load => !load.IsKept).ToListAsync(cancellationToken));
             ImportLoad load = new() { Kind = form.Kind, State = ImportLoadState.Running, StartedById = admin.Id, StartedAt = clock.GetUtcNow() };
             load.Projects.AddRange(rows.Select((row, index) => new ImportLoadProject { ProjectId = row.ProjectId, Position = index + 1 }));
@@ -38,6 +42,7 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
                 TeamId = row.Portfolio.IsLeftOut ? null : row.TeamId,
                 Position = index + 1,
             }));
+            load.Goals.AddRange(goals.Select((goal, index) => new ImportLoadGoal { GoalId = goal.Goal.Id, TeamId = goal.TeamId, Position = index + 1 }));
             db.ImportLoads.Add(load);
             await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
             await jobs.EnqueueAsync(new ImportSlice(load.Id, load.Slice), cancellationToken);
@@ -48,6 +53,13 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         return (await portfolioRows.ChooseAsync(form, cancellationToken)).Where(row => row.IsTeamMissing).Select(row => row.Portfolio.Name).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    public async Task<IReadOnlyList<string>> GetGoalTeamsWithoutTeamAsync(ImportLoadForm form, CancellationToken cancellationToken)
+    {
+        await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        IReadOnlyList<ChosenGoal> goals = await goalRows.ChooseAsync(form, await portfolioRows.ChooseAsync(form, cancellationToken), cancellationToken);
+        return goals.Where(goal => goal.IsTeamMissing).DistinctBy(goal => goal.Goal.GoalTeamId).Select(goal => goal.Goal.GoalTeam!.Name).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     public async Task<ImportReportView> GetReportAsync(ImportReportQuery query, CancellationToken cancellationToken)
