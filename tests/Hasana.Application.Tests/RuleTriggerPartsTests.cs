@@ -13,6 +13,7 @@ public sealed class RuleTriggerPartsTests
     {
         PersonId = 2,
         TeamId = 3,
+        RoleId = 12,
         FieldId = 4,
         OptionId = 5,
         TagId = 6,
