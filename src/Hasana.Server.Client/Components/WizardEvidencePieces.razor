@@ -1,0 +1,93 @@
+@using Hasana.Domain.WizardRounds
+@inject IStringLocalizer<Strings> Localizer
+
+@foreach ((int index, WizardEvidence piece) in Evidence.Index())
+{
+    string id = $"{IdStart}-{index + 1}";
+    @switch (piece.Kind)
+    {
+        case WizardEvidenceKind.Quote:
+            <figure class="wizard-quote">
+                @SourceOf(piece)
+                <blockquote><UserText Text="@piece.Text" IsBlock="true"/></blockquote>
+            </figure>
+            break;
+        case WizardEvidenceKind.Code:
+            <figure class="wizard-code">
+                @SourceOf(piece)
+                <pre dir="ltr" tabindex="0"><code>@piece.Text</code></pre>
+            </figure>
+            break;
+        case WizardEvidenceKind.Table:
+            @if (piece.Text.Length > 0)
+            {
+                <p id="@id" class="wizard-source"><UserText Text="@piece.Text"/></p>
+            }
+            <div class="wizard-table" role="region" tabindex="0" aria-labelledby="@(piece.Text.Length > 0 ? id : null)" aria-label="@(piece.Text.Length > 0 ? null : Localizer["WizardTable"].Value)">
+                <table class="text-table" dir="@Language.Current.HtmlDirection">
+                    <thead>
+                        <tr>
+                            @foreach (string column in piece.Columns)
+                            {
+                                <th scope="col"><UserText Text="@column"/></th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (IReadOnlyList<string> row in piece.Rows)
+                        {
+                            <tr>
+                                @foreach (string cell in row)
+                                {
+                                    <td><UserText Text="@cell"/></td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            break;
+        case WizardEvidenceKind.Picture when piece.Picture is { } picture:
+            <figure class="wizard-picture">
+                <img src="@picture" alt="@(piece.Text.Length > 0 ? piece.Text : Localizer["WizardPicture"])"/>
+                @if (piece.Text.Length > 0)
+                {
+                    <figcaption class="wizard-source" aria-hidden="true"><UserText Text="@piece.Text"/></figcaption>
+                }
+            </figure>
+            break;
+        case WizardEvidenceKind.Picture:
+            <p class="wizard-context">
+                @Localizer["WizardPictureElsewhere"]
+                <a class="link" href="@piece.Address" target="_blank" rel="noopener noreferrer"><UserText Text="@(piece.Text.Length > 0 ? piece.Text : piece.Address!)"/></a>
+            </p>
+            break;
+        case WizardEvidenceKind.Stake:
+            <div class="wizard-stake">
+                <p class="wizard-source">@Localizer["WizardStake"]</p>
+                <UserText Text="@piece.Text" IsBlock="true"/>
+            </div>
+            break;
+        default:
+            <UserText Text="@piece.Text" IsBlock="true" Class="@(piece.Kind == WizardEvidenceKind.Note ? "wizard-remark" : "wizard-asked")"/>
+            break;
+    }
+}
+
+@code {
+    /// <summary>The pieces of evidence, in order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<WizardEvidence> Evidence { get; set; } = [];
+
+    /// <summary>What the element ids of the pieces start with.</summary>
+    [Parameter, EditorRequired]
+    public string IdStart { get; set; } = string.Empty;
+
+    /// <summary>The line above a piece that says where it is from; nothing when the file does not say.</summary>
+    private static RenderFragment SourceOf(WizardEvidence piece) => @<text>
+        @if (piece.Source is { } source)
+        {
+            <figcaption class="wizard-source"><UserText Text="@source"/></figcaption>
+        }
+    </text>;
+}

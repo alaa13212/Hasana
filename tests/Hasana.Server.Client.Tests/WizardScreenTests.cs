@@ -41,11 +41,24 @@ public sealed class WizardScreenTests : LocalisedContextBase
         ] }
         """).Round!;
 
+    private static readonly WizardRound LAUNCH = WizardFileReader.Read("""
+        { "config": { "title": "Launch" }, "questions": [
+          { "id": "fixes", "section": "Work", "title": "Fixes", "type": "rank", "recommend": ["Mail", "Tax", "سلة"], "options": [{ "label": "Tax", "text": "On orders abroad" }, "Mail", "سلة"],
+            "detail": [{ "kind": "quote", "src": "Memo", "text": "<script>alert(1)</script>" }, { "kind": "code", "src": "a.js", "text": "<b>1</b>" }, { "kind": "stake", "text": "A year" }, { "kind": "note", "text": "All block" },
+                       { "kind": "table", "title": "Costs", "columns": ["Fix", "Days"], "rows": [["<img src=x>", 2]] },
+                       { "kind": "image", "src": "data:image/png;base64,iVBORw0KGgo=", "text": "The cart" }, { "kind": "image", "src": "https://art.example/1.png", "text": "Another" }] },
+          { "id": "name", "section": "Work", "title": "Name", "type": "bracket", "recommend": "C", "options": ["A", "B", "C", "D"],
+            "extra": [{ "label": "Names", "blocks": [{ "kind": "text", "text": "Long" }] }, { "blocks": [{ "kind": "table", "columns": ["Name"], "rows": [["A"]] }] }] },
+          { "id": "last", "section": "Work", "title": "Last", "options": ["Yes"] }
+        ] }
+        """).Round!;
+
     private static readonly WizardRoundSummary CHECKOUT = new(ROUND_FILE, "Checkout") { Total = 3 };
 
     private readonly StubBrowserViewer _browser = new();
     private readonly StubBrowserElements _elements = new();
     private readonly StubChangeFeed _feed = new();
+    private readonly StubBrowserDragging _dragging = new();
     private readonly FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED);
 
     public WizardScreenTests()
@@ -54,7 +67,7 @@ public sealed class WizardScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserViewer>(_browser);
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
-        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
+        Services.AddSingleton<IBrowserDragging>(_dragging);
         Services.AddSingleton<IBrowserStorage>(new StubBrowserStorage());
         Services.AddSingleton<IChangeFeed>(_feed);
         Services.AddSingleton<TimeProvider>(_clock);
@@ -218,7 +231,7 @@ public sealed class WizardScreenTests : LocalisedContextBase
         Assert.Equal(new WizardReply("themes") { Note = "All but one" }, Sent()[^1]);
         AssertFitsAPhone(viewer);
 
-        string Plain(string selector) => string.Concat(TextOf(viewer, selector).Where(character => character is not ('\u2066' or '\u2067' or '\u2068' or '\u2069')));
+        string Plain(string selector) => WithoutIsolates(TextOf(viewer, selector));
     }
 
     [Theory]
@@ -336,12 +349,12 @@ public sealed class WizardScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Question 2: rankings do not show in Hasana, so the file shows as code.")]
-    [InlineData("ar", "السؤال 2: لا تعرض حسنة أسئلة الترتيب، لذا يُعرض الملف شيفرةً.")]
+    [InlineData("en", "Question 2: a ranking needs 2 to 10 options, so the file shows as code.")]
+    [InlineData("ar", "السؤال 2: يحتاج سؤال الترتيب إلى ما بين خيارين و10 خيارات، لذا يُعرض الملف شيفرةً.")]
     public async Task A_file_that_is_no_round_shows_as_code_with_the_reason(string code, string reason)
     {
         UseLanguage(code);
-        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(new WizardFileView(null, null, new WizardProblem(WizardProblemKind.Ranking, 2)));
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(new WizardFileView(null, null, new WizardProblem(WizardProblemKind.WrongRanking, 2)));
 
         Assert.Equal(reason, TextOf(viewer, "#viewer-notice"));
         Assert.Single(viewer.FindAll("#viewer-text [data-line]"));
@@ -401,6 +414,133 @@ public sealed class WizardScreenTests : LocalisedContextBase
         await viewer.InvokeAsync(() => _browser.Actions.Close());
         await viewer.InvokeAsync(() => _browser.Actions.Open(ROUND_FILE));
         Assert.Contains(unknown, TextOf(viewer, "#wizard-from"));
+    }
+
+    [Theory]
+    [InlineData("en", "Keep this order", "Mail is now 2 of 3", "Move down: Tax")]
+    [InlineData("ar", "اعتماد هذا الترتيب", "Mail الآن في المرتبة 2 من 3", "نقل لأسفل: Tax")]
+    public async Task A_ranking_starts_as_recommended_and_moves_by_dragging_buttons_and_arrow_keys(string code, string keep, string moved, string down)
+    {
+        UseLanguage(code);
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(new WizardFileView(LAUNCH, null, null));
+        Assert.Equal(["Mail", "Tax", "سلة"], Order());
+        Assert.Equal(keep, TextOf(viewer, "#wizard-question-keep"));
+        Assert.Equal(down, WithoutIsolates(viewer.Find("#wizard-question-rank-1-down").GetAttribute("aria-label")!));
+        Assert.True(viewer.Find("#wizard-question-rank-2-up").HasAttribute("disabled"));
+        AssertFitsAPhone(viewer);
+
+        viewer.Find("#wizard-question-rank-2-handle").KeyDown("ArrowUp");
+        Assert.Empty(Sent());
+        viewer.Find("#wizard-question-rank-2-handle").KeyDown("ArrowDown");
+        Assert.Equal(["Tax", "Mail", "سلة"], Order());
+        Assert.Equal(moved, WithoutIsolates(TextOf(viewer, "#wizard-question-moved")));
+        Assert.Equal("wizard-question-rank-2-handle", _elements.Focused[^1]);
+
+        viewer.Find("#wizard-question-rank-2-down").Click();
+        Assert.Equal(["Tax", "سلة", "Mail"], Order());
+        Assert.Equal("wizard-question-rank-2-up", _elements.Focused[^1]);
+        await viewer.InvokeAsync(() => _dragging.DropAsync(new ItemDrop(2, null, 1)));
+        Assert.Equal(["Mail", "Tax", "سلة"], Order());
+
+        Assert.Equal([["Tax", "Mail", "سلة"], ["Tax", "سلة", "Mail"], ["Mail", "Tax", "سلة"]], Sent().Select(reply => reply.Order!));
+        Assert.Contains("is-answered", viewer.Find("#wizard-go-1").ClassList);
+        Assert.Equal("Fixes", TextOf(viewer, "#wizard-title"));
+        Assert.Empty(viewer.FindAll("#wizard-question-keep"));
+
+        List<string> Order() => viewer.FindAll(".wizard-rank .wizard-option-label > bdi").Select(label => label.TextContent).ToList();
+    }
+
+    [Fact]
+    public async Task Keeping_the_order_that_shows_answers_a_ranking_and_moves_on_and_the_recommended_one_can_be_taken_back_up()
+    {
+        UseLanguage("en");
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(new WizardFileView(LAUNCH, null, null));
+        viewer.Find("#wizard-question-keep").Click();
+        Assert.Equal("Name", TextOf(viewer, "#wizard-title"));
+
+        viewer.Find("#wizard-go-1").Click();
+        viewer.Find("#wizard-question-rank-1-up").Click();
+        viewer.Find("#wizard-question-recommended").Click();
+        Assert.Empty(viewer.FindAll("#wizard-question-recommended"));
+        viewer.Find("#wizard-question-clear").Click();
+
+        string[] recommended = ["Mail", "Tax", "سلة"];
+        Assert.Equal([recommended, ["Tax", "Mail", "سلة"], recommended, null], Sent().Select(reply => reply.Order));
+    }
+
+    [Theory]
+    [InlineData("en", "Pick the better one. Match 1 of 3, round 1 of 2", "Winner: C", "Round 2: C won over B")]
+    [InlineData("ar", "اختر الأفضل. المواجهة 1 من 3، الجولة 1 من 2", "الفائز: C", "الجولة 2: فاز C على B")]
+    public async Task A_bracket_goes_match_by_match_until_one_is_left_and_the_last_pick_can_be_taken_back(string code, string match, string winner, string final)
+    {
+        UseLanguage(code);
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(new WizardFileView(LAUNCH, null, null));
+        viewer.Find("#wizard-go-2").Click();
+        Assert.Equal(match, TextOf(viewer, "#wizard-question-match"));
+        AssertFitsAPhone(viewer);
+
+        viewer.Find("#wizard-question-first").Click();
+        viewer.Find("#wizard-question-undo").Click();
+        viewer.Find("#wizard-question-second").Click();
+        Assert.Single(viewer.FindAll("#wizard-question-first .badge"));
+        viewer.Find("#wizard-question-first").Click();
+        Assert.Equal("Name", TextOf(viewer, "#wizard-title"));
+        viewer.Find("#wizard-question-second").Click();
+
+        Assert.Equal("Last", TextOf(viewer, "#wizard-title"));
+        Assert.Equal([["A"], [], ["B"], ["B", "C"], ["B", "C", "C"]], Sent().Select(reply => reply.Winners));
+        Assert.Equal([null, null, null, null, "C"], Sent().Select(reply => reply.Choice));
+        viewer.Find("#wizard-go-2").Click();
+        Assert.Equal(winner, TextOf(viewer, "#wizard-question-match"));
+        Assert.Empty(viewer.FindAll("#wizard-question-first"));
+        Assert.Equal(final, viewer.FindAll(".wizard-matches li")[^1].TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "At stake", "More details")]
+    [InlineData("ar", "ما على المحك", "تفاصيل أخرى")]
+    public async Task Evidence_shows_as_words_and_only_a_picture_in_the_file_is_drawn(string code, string stake, string more)
+    {
+        UseLanguage(code);
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(new WizardFileView(LAUNCH, null, null) { IsClosed = true });
+
+        Assert.Equal(("<script>alert(1)</script>", "<b>1</b>", stake), (TextOf(viewer, ".wizard-quote blockquote"), TextOf(viewer, ".wizard-code pre"), TextOf(viewer, ".wizard-stake .wizard-source")));
+        Assert.Equal("ltr", viewer.Find(".wizard-code pre").GetAttribute("dir"));
+        Assert.Equal(["<img src=x>", "2"], viewer.FindAll(".wizard-table td").Select(cell => cell.TextContent));
+        IElement picture = Assert.Single(viewer.FindAll("#wizard-question img"));
+        Assert.Equal(("data:image/png;base64,iVBORw0KGgo=", "The cart"), (picture.GetAttribute("src"), picture.GetAttribute("alt")));
+        Assert.Contains(viewer.FindAll("#wizard-question a"), link => link.GetAttribute("href") == "https://art.example/1.png" && link.TextContent == "Another");
+        Assert.Empty(viewer.FindAll("#wizard-question script, .drag-handle, #wizard-question-keep"));
+        AssertFitsAPhone(viewer);
+
+        viewer.Find("#wizard-go-2").Click();
+        IReadOnlyList<IElement> popups = viewer.FindAll(".wizard-popups button");
+        Assert.Equal(["Names", more], popups.Select(button => button.TextContent.Trim()));
+        Assert.All(popups, button => Assert.Null(button.Closest("fieldset")));
+        Assert.Contains("Long", viewer.Find($"#{popups[0].GetAttribute("commandfor")}").TextContent);
+        AssertFitsAPhone(viewer);
+    }
+
+    [Theory]
+    [InlineData("en", "In order, best first", "Winner: C", "Round 1: C won over D")]
+    [InlineData("ar", "بالترتيب، والأفضل أولًا", "الفائز: C", "الجولة 1: فاز C على D")]
+    public async Task Answers_read_back_say_the_order_and_the_winner_in_words(string code, string order, string winner, string match)
+    {
+        UseLanguage(code);
+        WizardReading reading = new("Launch", [
+            new WizardReadAnswer("Fixes", WizardAnswerState.Ranked) { Order = ["Mail", "Tax"] },
+            new WizardReadAnswer("Name", WizardAnswerState.Answered) { Words = "C", Matches = [new WizardMatch(1, "C", "D", "C")] },
+            new WizardReadAnswer("Half", WizardAnswerState.Open) { Matches = [new WizardMatch(1, "C", "D", "C")] },
+        ]);
+
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(new WizardFileView(null, reading, null));
+
+        Assert.Equal(order, TextOf(viewer, ".wizard-read .wizard-context"));
+        Assert.Equal(["Mail", "Tax"], viewer.FindAll("ol.wizard-read-order li").Select(item => item.TextContent));
+        Assert.Equal([winner], viewer.FindAll(".wizard-read-words").Select(words => words.TextContent));
+        Assert.Equal([match, match], viewer.FindAll(".wizard-matches li").Select(item => item.TextContent));
+        Assert.Single(viewer.FindAll(".wizard-read-open"));
+        AssertFitsAPhone(viewer);
     }
 
     [Fact]
@@ -561,6 +701,8 @@ public sealed class WizardScreenTests : LocalisedContextBase
     }
 
     private static string TextOf<TComponent>(IRenderedComponent<TComponent> screen, string selector) where TComponent : Microsoft.AspNetCore.Components.IComponent => screen.Find(selector).TextContent.Trim();
+
+    private static string WithoutIsolates(string text) => string.Concat(text.Where(character => character is not ('\u2066' or '\u2067' or '\u2068' or '\u2069')));
 
     /// <summary>The reader's own progress, finished at <paramref name="finishedAt" /> or not yet.</summary>
     private static WizardProgress Mine(DateTimeOffset? finishedAt) => new(HUDA) { Answered = 1, IsMine = true, FinishedAt = finishedAt, FileId = finishedAt is null ? null : 2 };

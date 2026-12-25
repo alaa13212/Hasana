@@ -22,6 +22,7 @@
     {
         <UserText Text="@context" IsBlock="true" Class="wizard-context"/>
     }
+    <WizardEvidencePieces Evidence="Question.Evidence" IdStart="@($"{Id}-evidence")"/>
     @if (Question.Links is [_, ..])
     {
         <ul class="wizard-links">
@@ -40,33 +41,32 @@
             }
         </ul>
     }
-
-    @if (Question.Kind == WizardQuestionKind.Table)
+    @if (Question.Popups is [_, ..])
     {
-        <WizardLines Question="Question" Sheet="Sheet" IdStart="@Id" OnPicked="OnPicked"/>
+        <WizardPopups Popups="Question.Popups" IdStart="@Id"/>
     }
-    else
-    {
-        @if (Question.Options is [_, ..])
+
+    <fieldset class="wizard-given" disabled="@IsClosed">
+        @if (Question.Kind == WizardQuestionKind.Table)
+        {
+            <WizardLines Question="Question" Sheet="Sheet" IdStart="@Id" OnPicked="OnPicked"/>
+        }
+        else if (Question.Kind == WizardQuestionKind.Ranking)
+        {
+            <WizardRanking Question="Question" Sheet="Sheet" IdStart="@Id" LabelledBy="@TitleId" IsClosed="IsClosed" OnPicked="OnPicked"/>
+        }
+        else if (Question.Kind == WizardQuestionKind.Bracket)
+        {
+            <WizardPairs Question="Question" Sheet="Sheet" IdStart="@Id" LabelledBy="@TitleId" IsClosed="IsClosed" OnPicked="OnPicked"/>
+        }
+        else if (Question.Options is [_, ..])
         {
             <div class="wizard-options" role="group" aria-labelledby="@TitleId">
                 @foreach ((int index, WizardOption option) in Question.Options.Index())
                 {
                     <button id="@($"{Id}-option-{index + 1}")" type="button" class="wizard-option" aria-pressed="@(Reply.Choice == option.Label ? "true" : "false")" @onclick="() => PickAsync(option)">
                         <span class="wizard-radio" aria-hidden="true"></span>
-                        <span class="wizard-option-words">
-                            <span class="wizard-option-label">
-                                <UserText Text="@option.Label"/>
-                                @if (option.Label == Question.Recommended)
-                                {
-                                    <span class="badge badge-primary badge-sm">@Localizer["WizardRecommended"]</span>
-                                }
-                            </span>
-                            @if (option.Text is { } text)
-                            {
-                                <UserText Text="@text" IsBlock="true" Class="wizard-option-text"/>
-                            }
-                        </span>
+                        <WizardOptionWords Option="option" IsRecommended="option.Label == Question.Recommended"/>
                     </button>
                 }
             </div>
@@ -79,26 +79,26 @@
                 <ActionButton Id="@($"{Id}-recommended")" Class="btn-sm self-start" Text="@Localizer["WizardUseRecommended", $"{wanted.ToGroupedString(CultureInfo.CurrentCulture)} {range.Unit}".Trim().Isolated()]" OnClick="() => Sheet.AnswerAsync(Blank with { Number = wanted })"/>
             }
         }
-    }
-    @if (Question.Because is { } because)
-    {
-        <p class="wizard-because">@Localizer.WithUserText("WizardBecause", because)</p>
-    }
-    @if (Question.IsTypingAllowed)
-    {
-        <WizardTextBox Id="@($"{Id}-typed")" Label="@(Question.TypedLabel ?? Localizer["WizardOwnAnswer"])" IsLabelTyped="Question.TypedLabel is not null" LabelledBy="@TitleId" Value="@(Reply.Typed ?? string.Empty)" OnTyped="TypeAsync"/>
-    }
+        @if (Question.Because is { } because)
+        {
+            <p class="wizard-because">@Localizer.WithUserText("WizardBecause", because)</p>
+        }
+        @if (Question.IsTypingAllowed)
+        {
+            <WizardTextBox Id="@($"{Id}-typed")" Label="@(Question.TypedLabel ?? Localizer["WizardOwnAnswer"])" IsLabelTyped="Question.TypedLabel is not null" LabelledBy="@TitleId" Value="@(Reply.Typed ?? string.Empty)" OnTyped="TypeAsync"/>
+        }
+    </fieldset>
     @foreach (WizardQuestion followUp in Sheet.Replies.OpenedBy(Question))
     {
-        <WizardQuestionFields @key="followUp.Id" Question="followUp" Sheet="Sheet" IdStart="@($"{Id}-{Question.FollowUps.Index().First(entry => entry.Item == followUp).Index + 1}")" OnPicked="OnPicked"/>
+        <WizardQuestionFields @key="followUp.Id" Question="followUp" Sheet="Sheet" IdStart="@($"{Id}-{Question.FollowUps.Index().First(entry => entry.Item == followUp).Index + 1}")" IsClosed="IsClosed" OnPicked="OnPicked"/>
     }
-    <div class="wizard-extras">
+    <fieldset class="wizard-extras" disabled="@IsClosed">
         <WizardNote Id="@($"{Id}-note")" LabelledBy="@TitleId" Value="@Reply.Note" OnTyped="NoteAsync"/>
-        @if (Reply.IsAnswered)
+        @if (Reply.IsAnswered || Reply.Winners.Count > 0)
         {
             <ActionButton Id="@($"{Id}-clear")" Class="btn-ghost btn-sm self-start" Text="@Localizer["WizardClear"]" AriaLabel="@Localizer["WizardActionOn", Localizer["WizardClear"], Question.Title.Isolated()]" OnClick="() => Sheet.AnswerAsync(Blank)"/>
         }
-    </div>
+    </fieldset>
 </section>
 
 @code {
@@ -116,6 +116,10 @@
     /// <summary>The section's element id, which those of its controls start with.</summary>
     [Parameter]
     public string IdStart { get; set; } = "wizard-question";
+
+    /// <summary>Whether the round takes no answers.</summary>
+    [Parameter]
+    public bool IsClosed { get; set; }
 
     /// <summary>Called when an option was picked.</summary>
     [Parameter]

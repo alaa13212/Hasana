@@ -1,0 +1,22 @@
+@using Hasana.Domain.WizardRounds
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Matches is [_, ..])
+{
+    <details class="wizard-matches">
+        <summary>@Localizer["WizardMatches"]</summary>
+        <ol>
+            @foreach (WizardMatch match in Matches)
+            {
+                <li>@Localizer.WithUserText("WizardMatch", match.Round, match.Winner, match.Loser)</li>
+            }
+        </ol>
+    </details>
+}
+
+@code {
+    /// <summary>The matches played, in order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<WizardMatch> Matches { get; set; } = [];
+}

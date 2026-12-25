@@ -1,0 +1,40 @@
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.WizardRounds
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="wizard-popups">
+    @foreach ((int index, WizardPopup popup) in Popups.Index())
+    {
+        <button id="@IdOf(index)" type="button" class="btn btn-sm" commandfor="@DialogIdOf(index)" command="show-modal" aria-haspopup="dialog">
+            @if (popup.Label is { } label)
+            {
+                <UserText Text="@label"/>
+            }
+            else
+            {
+                @Localizer["WizardMore"]
+            }
+        </button>
+    }
+</div>
+@foreach ((int index, WizardPopup popup) in Popups.Index())
+{
+    <Modal Id="@DialogIdOf(index)" Title="@(popup.Label?.Isolated() ?? Localizer["WizardMore"])" BoxClass="is-wide">
+        <div class="wizard-popup">
+            <WizardEvidencePieces Evidence="popup.Evidence" IdStart="@($"{IdOf(index)}-piece")"/>
+        </div>
+    </Modal>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<WizardPopup> Popups { get; set; } = [];
+
+    /// <summary>What the element ids of the buttons and dialogs start with.</summary>
+    [Parameter, EditorRequired]
+    public string IdStart { get; set; } = string.Empty;
+
+    private string IdOf(int index) => $"{IdStart}-popup-{index + 1}";
+
+    private string DialogIdOf(int index) => $"{IdOf(index)}-dialog";
+}

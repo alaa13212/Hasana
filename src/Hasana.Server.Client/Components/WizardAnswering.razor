@@ -68,9 +68,7 @@
                 @if (Current is { } current)
                 {
                     <p class="wizard-section"><UserText Text="@current.Section"/></p>
-                    <fieldset class="wizard-given" disabled="@IsClosed">
-                        <WizardQuestionFields Question="current" Sheet="Sheet" HeadingId="@HEADING_ID" OnPicked="MoveOnIfWholeAsync"/>
-                    </fieldset>
+                    <WizardQuestionFields Question="current" Sheet="Sheet" HeadingId="@HEADING_ID" IsClosed="IsClosed" OnPicked="MoveOnIfWholeAsync"/>
                     <div class="wizard-moves">
                         <ActionButton Id="wizard-back" Class="btn-ghost" Text="@Localizer["WizardBack"]" IsDisabled="_place == 0" OnClick="() => GoAsync(_place - 1)"/>
                         <ActionButton Id="wizard-next" Text="@Localizer[!IsClosed && current.IsSkippable && !Sheet.Replies.IsAnswered(current) ? "WizardSkip" : "WizardNext"]" OnClick="() => GoAsync(_place + 1)"/>

@@ -72,6 +72,37 @@ public sealed class WizardRoundTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task An_order_and_a_half_played_bracket_are_kept_and_go_into_the_answers_file()
+    {
+        long round = await UploadAsync("""
+            { "config": { "title": "Launch" }, "questions": [
+              { "id": "fixes", "section": "Work", "title": "Fixes", "type": "rank", "options": ["Tax", "Mail", "Cart"], "detail": [{ "kind": "note", "text": "All block" }] },
+              { "id": "name", "section": "Work", "title": "Name", "type": "bracket", "options": ["A", "B", "C", "D"], "extra": { "label": "More", "blocks": [{ "kind": "text", "text": "Long" }] } }
+            ] }
+            """);
+        await AnswerAsync(_guest, WizardAnswerForm.Of(round, new WizardReply("fixes") { Order = ["Mail", "Cart", "Tax"] }));
+        await AnswerAsync(_guest, WizardAnswerForm.Of(round, new WizardReply("fixes") { Order = ["Mail", "Tax", "Cart"] }));
+        await AnswerAsync(_guest, WizardAnswerForm.Of(round, new WizardReply("name") { Winners = ["B"] }));
+        await AnswerAsync(_guest, WizardAnswerForm.Of(round, new WizardReply("name") { Winners = ["B", "C"] }));
+
+        WizardFileView own = await Rounds(_guest).GetFileAsync(round, Ct);
+        Assert.Equal(("All block", "More", 1), (own.Round!.Questions[0].Evidence[0].Text, own.Round.Questions[1].Popups[0].Label, own.Mine!.Answered));
+        Assert.Equal([new WizardReply("fixes") { Order = ["Mail", "Tax", "Cart"] }, new WizardReply("name") { Winners = ["B", "C"] }], own.Replies.OrderBy(reply => reply.QuestionId, StringComparer.Ordinal));
+        foreach (WizardReply wrong in new[] { new WizardReply("fixes") { Order = ["Mail"] }, new WizardReply("name") { Winners = ["B", "C"], Choice = "B" }, new WizardReply("name") { Winners = ["Z"] } })
+            Assert.Equal(Refusal.InvalidWizardAnswer, (await Assert.ThrowsAsync<RefusedException>(() => AnswerAsync(_guest, WizardAnswerForm.Of(round, wrong)))).Reason);
+
+        long file = await Rounds(_guest).FinishAsync(round, Ct);
+        await AnswerAsync(_guest, WizardAnswerForm.Of(round, new WizardReply("fixes")));
+        IReadOnlyList<WizardReadAnswer> read = (await Rounds(_mona).GetFileAsync(file, Ct)).Answers!.Answers;
+        Assert.Equal(["Mail", "Tax", "Cart"], read[0].Order);
+        Assert.Equal((WizardAnswerState.Open, 2), (read[1].State, read[1].Matches.Count));
+
+        await Files(_guest).Service.RemoveAsync(file, Ct);
+        await RestoreAsync(file);
+        Assert.Equal(["Mail", "Tax", "Cart"], (await Rounds(_guest).GetFileAsync(round, Ct)).Replies.Single(reply => reply.QuestionId == "fixes").Order);
+    }
+
+    [Fact]
     public async Task An_empty_answer_leaves_the_question_open_again_and_the_person_as_not_begun()
     {
         long round = await UploadAsync(ROUND);

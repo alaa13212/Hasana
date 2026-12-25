@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Text.RegularExpressions;
 
 namespace Hasana.Domain.Extensions;
@@ -9,11 +10,17 @@ public static class WebAddressExtensions
     private const string OPENING_BRACKETS = "([{";
     private const string CLOSING_BRACKETS = ")]}";
 
+    private static readonly string[] PICTURE_DATA = ["data:image/png;base64,", "data:image/jpeg;base64,", "data:image/gif;base64,", "data:image/webp;base64,"];
+
     private static readonly Regex WEB_ADDRESS = new(@"(?<![A-Za-z0-9])(?:https?://|www\.)[\p{L}\p{N}\[][^\s<>""«»“”،؛؟]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     /// <summary>Whether <paramref name="text" />, trimmed, is a whole http or https address.</summary>
     public static bool IsWebAddress(this string text) =>
         Uri.TryCreate(text.Trim(), UriKind.Absolute, out Uri? address) && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
+
+    /// <summary>Whether <paramref name="text" /> is the address of data that holds a whole PNG, JPEG, GIF or WebP picture.</summary>
+    public static bool IsPictureData(this string text) =>
+        Array.Find(PICTURE_DATA, start => text.StartsWith(start, StringComparison.OrdinalIgnoreCase)) is { } start && Base64.IsValid(text.AsSpan(start.Length), out int length) && length > 0;
 
     /// <summary>Where the web addresses in <paramref name="text" /> stand, in order, each with the marks written right after it.</summary>
     public static IReadOnlyList<Range> WebAddresses(this string text) =>

@@ -9699,18 +9699,6 @@
   <data name="WizardProblemKindUnknownType" xml:space="preserve">
     <value>نوعه غير معروف، لذا يُعرض الملف شيفرةً.</value>
   </data>
-  <data name="WizardProblemKindRanking" xml:space="preserve">
-    <value>لا تعرض حسنة أسئلة الترتيب، لذا يُعرض الملف شيفرةً.</value>
-  </data>
-  <data name="WizardProblemKindBracket" xml:space="preserve">
-    <value>لا تعرض حسنة أسئلة التصفيات، لذا يُعرض الملف شيفرةً.</value>
-  </data>
-  <data name="WizardProblemKindEvidence" xml:space="preserve">
-    <value>لا تعرض حسنة الأدلة المرفقة بالأسئلة، لذا يُعرض الملف شيفرةً.</value>
-  </data>
-  <data name="WizardProblemKindPopup" xml:space="preserve">
-    <value>لا تعرض حسنة التفاصيل المنبثقة، لذا يُعرض الملف شيفرةً.</value>
-  </data>
   <data name="WizardProblemKindMissingOptions" xml:space="preserve">
     <value>لا خيارات فيه، أو في أحدها اسم مفقود، لذا يُعرض الملف شيفرةً.</value>
   </data>
@@ -10283,5 +10271,65 @@
   </data>
   <data name="OwedKindWizardRoundOther" xml:space="preserve">
     <value>{0} مجموعة أسئلة تنتظر إجابتك</value>
+  </data>
+  <data name="WizardProblemKindWrongRanking" xml:space="preserve">
+    <value>يحتاج سؤال الترتيب إلى ما بين خيارين و10 خيارات، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindWrongBracket" xml:space="preserve">
+    <value>يحتاج سؤال التصفيات إلى ما بين 4 خيارات و32 خيارًا، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardProblemKindWrongEvidence" xml:space="preserve">
+    <value>فيه دليل من نوع غير معروف أو غير مكتمل، لذا يُعرض الملف شيفرةً.</value>
+  </data>
+  <data name="WizardMore" xml:space="preserve">
+    <value>تفاصيل أخرى</value>
+  </data>
+  <data name="WizardStake" xml:space="preserve">
+    <value>ما على المحك</value>
+  </data>
+  <data name="WizardTable" xml:space="preserve">
+    <value>جدول</value>
+  </data>
+  <data name="WizardPicture" xml:space="preserve">
+    <value>صورة</value>
+  </data>
+  <data name="WizardPictureElsewhere" xml:space="preserve">
+    <value>هذه الصورة على موقع آخر، لذا لا تعرضها حسنة هنا:</value>
+  </data>
+  <data name="WizardRankingHint" xml:space="preserve">
+    <value>اسحب الخيارات لترتيبها، والأفضل أولًا.</value>
+  </data>
+  <data name="WizardRankingRecommended" xml:space="preserve">
+    <value>هذا هو الترتيب الموصى به، والأفضل أولًا. اسحب لتغييره.</value>
+  </data>
+  <data name="WizardRankingRead" xml:space="preserve">
+    <value>بالترتيب، والأفضل أولًا</value>
+  </data>
+  <data name="WizardKeepOrder" xml:space="preserve">
+    <value>اعتماد هذا الترتيب</value>
+  </data>
+  <data name="WizardUseRecommendedOrder" xml:space="preserve">
+    <value>استخدام الترتيب الموصى به</value>
+  </data>
+  <data name="WizardRankMoved" xml:space="preserve">
+    <value>{0} الآن في المرتبة {1} من {2}</value>
+  </data>
+  <data name="WizardMatchPlace" xml:space="preserve">
+    <value>اختر الأفضل. المواجهة {0} من {1}، الجولة {2} من {3}</value>
+  </data>
+  <data name="WizardVersus" xml:space="preserve">
+    <value>أو</value>
+  </data>
+  <data name="WizardWinner" xml:space="preserve">
+    <value>الفائز: {0}</value>
+  </data>
+  <data name="WizardMatches" xml:space="preserve">
+    <value>المواجهات السابقة</value>
+  </data>
+  <data name="WizardMatch" xml:space="preserve">
+    <value>الجولة {0}: فاز {1} على {2}</value>
+  </data>
+  <data name="WizardTakeBack" xml:space="preserve">
+    <value>التراجع عن آخر اختيار</value>
   </data>
 </root>

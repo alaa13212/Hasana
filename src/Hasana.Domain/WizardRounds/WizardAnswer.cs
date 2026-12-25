@@ -24,6 +24,12 @@ public sealed class WizardAnswer : IWorkRecord
 
     public decimal? Number { get; set; }
 
+    /// <summary>The labels of the options of a ranking, best first; null for no order.</summary>
+    public List<string>? Order { get; set; }
+
+    /// <summary>The winners of the matches of a bracket played so far, in order.</summary>
+    public List<string> Winners { get; set; } = [];
+
     public string Note { get; set; } = string.Empty;
 
     public WizardAnswerSet Set { get; set; } = null!;
@@ -37,7 +43,16 @@ public sealed class WizardAnswer : IWorkRecord
     }
 
     /// <summary>Puts what <paramref name="reply" /> says in place of what was said.</summary>
-    public void Take(WizardReply reply) => (Choice, Typed, Number, Note) = (reply.Choice, reply.Typed, reply.Number, reply.Note);
+    public void Take(WizardReply reply) =>
+        (Choice, Typed, Number, Order, Winners, Note) = (reply.Choice, reply.Typed, reply.Number, reply.Order?.ToList(), reply.Winners.ToList(), reply.Note);
 
-    public WizardReply ToReply() => new(QuestionId, LineId.Length == 0 ? null : LineId) { Choice = Choice, Typed = Typed, Number = Number, Note = Note };
+    public WizardReply ToReply() => new(QuestionId, LineId.Length == 0 ? null : LineId)
+    {
+        Choice = Choice,
+        Typed = Typed,
+        Number = Number,
+        Order = Order,
+        Winners = Winners,
+        Note = Note,
+    };
 }

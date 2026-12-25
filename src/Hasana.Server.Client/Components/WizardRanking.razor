@@ -1,0 +1,128 @@
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.WizardRounds
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Viewing
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<p class="wizard-context">@Localizer[IsRecommended ? "WizardRankingRecommended" : "WizardRankingHint"]</p>
+@if (IsClosed)
+{
+    @Rows
+}
+else
+{
+    <DragByHandle Id="@($"{IdStart}-drag")" OnDropped="drop => MoveAsync((int)drop.ItemId, drop.Position - 1)">
+        @Rows
+    </DragByHandle>
+    <p id="@($"{IdStart}-moved")" class="sr-only" role="status">@_moved</p>
+    <div class="wizard-popups">
+        @if (Reply.Order is null)
+        {
+            <ActionButton Id="@($"{IdStart}-keep")" Class="btn-sm btn-primary btn-soft" Text="@Localizer["WizardKeepOrder"]" OnClick="KeepAsync"/>
+        }
+        @if (Question.RecommendedOrder is { } recommended && !IsRecommended)
+        {
+            <ActionButton Id="@($"{IdStart}-recommended")" Class="btn-sm" Text="@Localizer["WizardUseRecommendedOrder"]" OnClick="() => Sheet.AnswerAsync(Ordered(recommended))"/>
+        }
+    </div>
+}
+
+@code {
+    private string _moved = string.Empty;
+    private string? _focusOwed;
+
+    /// <summary>The question whose options are put in order.</summary>
+    [Parameter, EditorRequired]
+    public WizardQuestion Question { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public WizardSheet Sheet { get; set; } = null!;
+
+    /// <summary>What the element ids of the rows start with.</summary>
+    [Parameter, EditorRequired]
+    public string IdStart { get; set; } = string.Empty;
+
+    /// <summary>The id of the element that names the list.</summary>
+    [Parameter, EditorRequired]
+    public string LabelledBy { get; set; } = string.Empty;
+
+    /// <summary>Whether the round takes no answers.</summary>
+    [Parameter]
+    public bool IsClosed { get; set; }
+
+    /// <summary>Called when the order that shows was kept as it is.</summary>
+    [Parameter]
+    public EventCallback OnPicked { get; set; }
+
+    private WizardReply Reply => Sheet.Replies.Of(Question.Id);
+
+    /// <summary>The labels as they stand: as the reader put them, or else as recommended or listed.</summary>
+    private IReadOnlyList<string> Order => Reply.Order ?? Question.RecommendedOrder ?? Question.Options.Select(option => option.Label).ToList();
+
+    private bool IsRecommended => Question.RecommendedOrder?.SequenceEqual(Order) == true;
+
+    private RenderFragment Rows => @<ol id="@($"{IdStart}-order")" class="wizard-ranking" aria-labelledby="@LabelledBy" data-drop-list>
+        @foreach ((int place, string label) in Order.Index())
+        {
+            WizardOption option = Question.Options.First(offered => offered.Label == label);
+            string id = IdOf(label);
+            <li @key="label" id="@id" class="wizard-rank" data-drag-id="@place">
+                @if (!IsClosed)
+                {
+                    <DragHandle Id="@($"{id}-handle")" Name="@label" OnNudged="@(places => StepAsync(place, places, $"{id}-handle"))"/>
+                }
+                <span class="wizard-place">@((place + 1).ToInvariantString())</span>
+                <WizardOptionWords Option="option"/>
+                @if (!IsClosed)
+                {
+                    <button id="@($"{id}-up")" type="button" class="btn btn-ghost btn-square btn-sm" disabled="@(place == 0)" title="@Localizer["MoveUp"]" aria-label="@Localizer["WizardActionOn", Localizer["MoveUp"], label.Isolated()]"
+                            @onclick="@(() => StepAsync(place, -1, place == 1 ? $"{id}-down" : $"{id}-up"))"><Icon Name="IconName.ArrowUp" Class="size-4"/></button>
+                    <button id="@($"{id}-down")" type="button" class="btn btn-ghost btn-square btn-sm" disabled="@(place == Order.Count - 1)" title="@Localizer["MoveDown"]" aria-label="@Localizer["WizardActionOn", Localizer["MoveDown"], label.Isolated()]"
+                            @onclick="@(() => StepAsync(place, 1, place == Order.Count - 2 ? $"{id}-up" : $"{id}-down"))"><Icon Name="IconName.ArrowDown" Class="size-4"/></button>
+                }
+            </li>
+        }
+    </ol>;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusOwed is not { } elementId)
+            return;
+
+        _focusOwed = null;
+        await Elements.FocusAsync(elementId);
+    }
+
+    /// <summary>The element id of the row of the option with <paramref name="label" />, the same wherever it stands.</summary>
+    private string IdOf(string label) => $"{IdStart}-rank-{Question.Options.Index().First(entry => entry.Item.Label == label).Index + 1}";
+
+    private WizardReply Ordered(IReadOnlyList<string> order) => new(Question.Id) { Order = order, Note = Reply.Note };
+
+    private async Task KeepAsync()
+    {
+        Task saving = Sheet.AnswerAsync(Ordered(Order));
+        await OnPicked.InvokeAsync();
+        await saving;
+    }
+
+    /// <summary>Moves the option at <paramref name="place" /> by one and gives focus to the element with <paramref name="focusId" />; does nothing at either end of the list.</summary>
+    private Task StepAsync(int place, int places, string focusId)
+    {
+        if (!new ListNudge(place, places, Order.Count) { HandleId = focusId }.IsWithinList)
+            return Task.CompletedTask;
+
+        _focusOwed = focusId;
+        return MoveAsync(place, place + places);
+    }
+
+    private Task MoveAsync(int from, int to)
+    {
+        List<string> order = Order.ToList();
+        string moved = order[from];
+        order.RemoveAt(from);
+        order.Insert(to, moved);
+        _moved = Localizer["WizardRankMoved", moved.Isolated(), to + 1, order.Count];
+        return Sheet.AnswerAsync(Ordered(order));
+    }
+}

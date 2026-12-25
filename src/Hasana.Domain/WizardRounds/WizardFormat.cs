@@ -20,6 +20,23 @@ internal static class WizardFormat
 
     public const string TYPE_BRACKET = "bracket";
 
+    /// <summary>The most options a bracket has.</summary>
+    public const int MAX_BRACKET = 32;
+
+    public const string EVIDENCE_TEXT = "text";
+
+    public const string EVIDENCE_QUOTE = "quote";
+
+    public const string EVIDENCE_NOTE = "note";
+
+    public const string EVIDENCE_CODE = "code";
+
+    public const string EVIDENCE_STAKE = "stake";
+
+    public const string EVIDENCE_TABLE = "table";
+
+    public const string EVIDENCE_PICTURE = "image";
+
     public const string STATUS_PICKED = "picked";
 
     public const string STATUS_TYPED = "custom";
