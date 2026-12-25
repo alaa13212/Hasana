@@ -3,7 +3,7 @@ using Hasana.Application.Sections;
 namespace Hasana.Application.Selections;
 
 /// <summary>What moving a Selection within a project asks: its tasks in the order they keep, the project and the section they go to.</summary>
-public sealed class SelectionMoveForm : INeighbourMove
+public sealed class SelectionMoveForm : ISelectionForm, INeighbourMove
 {
     public List<long> TaskIds { get; set; } = [];
 

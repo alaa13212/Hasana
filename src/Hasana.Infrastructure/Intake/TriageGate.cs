@@ -1,12 +1,13 @@
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Intake;
 
-internal sealed class TriageGate(HasanaDbContext db, IChangeActor actor) : ITriageGate
+internal sealed class TriageGate(HasanaDbContext db, IChangeActor actor, ISharedReads reads) : ITriageGate
 {
     public async Task<bool> MayTriageAsync(TaskItem task, CancellationToken cancellationToken) =>
         task.IsInIntake && TriageRule.MayTriage(await actor.RightsInAsync(task.AssigneeTeamId!.Value, cancellationToken));
@@ -17,7 +18,8 @@ internal sealed class TriageGate(HasanaDbContext db, IChangeActor actor) : ITria
             return false;
 
         long teamId = task.AssigneeTeamId!.Value;
-        bool isClaimingAllowed = await db.Teams.Where(team => team.Id == teamId).Select(team => team.IsClaimingAllowed).SingleAsync(cancellationToken);
+        bool isClaimingAllowed = await reads.OnceAsync((nameof(Team.IsClaimingAllowed), teamId),
+            () => db.Teams.Where(team => team.Id == teamId).Select(team => team.IsClaimingAllowed).SingleAsync(cancellationToken));
         return TriageRule.MayClaim(await actor.RightsInAsync(teamId, cancellationToken), isClaimingAllowed);
     }
 

@@ -119,13 +119,18 @@ internal sealed class SelectionReader(HasanaDbContext db, IVisibility visibility
         return (await db.Dependencies.Where(Dependency.IS_HOLDING).Where(link => ids.Contains(link.BlockedTaskId)).Select(link => link.BlockedTaskId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
     }
 
+    public async Task<IReadOnlySet<long>> FindCoveredIdsAsync(SelectedTasks tasks, CancellationToken cancellationToken)
+    {
+        long[] ids = tasks.Readable.Keys.ToArray();
+        return (await db.TaskAncestors.Where(above => ids.Contains(above.TaskId) && ids.Contains(above.AncestorId)).Select(above => above.TaskId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+    }
+
     public async Task<SelectedRemoval> ReadRemovalAsync(SelectedTasks tasks, CancellationToken cancellationToken)
     {
         long[] ids = tasks.Readable.Keys.ToArray();
         IQueryable<TaskItem> below = db.Tasks.Where(task => task.Ancestors.Any(above => ids.Contains(above.AncestorId)));
-        List<long> coveredIds = await below.Where(task => ids.Contains(task.Id)).Select(task => task.Id).ToListAsync(cancellationToken);
         int subtaskCount = await below.CountAsync(task => !ids.Contains(task.Id), cancellationToken);
-        return new SelectedRemoval(coveredIds.ToHashSet(), await deletionRights.FindDeletableAsync(tasks.Readable.Values.ToList(), cancellationToken), subtaskCount);
+        return new SelectedRemoval(await FindCoveredIdsAsync(tasks, cancellationToken), await deletionRights.FindDeletableAsync(tasks.Readable.Values.ToList(), cancellationToken), subtaskCount);
     }
 
     /// <summary>A selected task as a project of a team lists it.</summary>

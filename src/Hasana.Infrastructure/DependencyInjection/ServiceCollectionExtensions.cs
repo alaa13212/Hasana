@@ -283,6 +283,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectDescriptionHistory, ProjectDescriptionHistory>();
         services.AddScoped<ITaskAccess, TaskAccess>();
         services.AddScoped<IWorkChanges, WorkChanges>();
+        services.AddScoped<ISharedReads, SharedReads>();
         services.AddScoped<ICommentWriter, CommentWriter>();
         services.AddScoped<IDraftClearing, DraftClearing>();
         services.AddScoped<IDraftService, DraftService>();
@@ -307,6 +308,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskUndoCoordinator, TaskUndoService>();
         services.AddJob<TaskUndoExpiry, TaskUndoExpiryHandler>();
         services.AddScoped<ITaskHomeService, TaskHomeService>();
+        services.AddScoped<ITaskHomeMoves, TaskHomeService>();
         services.AddScoped<IDependencyService, DependencyService>();
         services.AddScoped<IDependencyLinks, DependencyLinks>();
         services.AddScoped<IDependencyEdits, DependencyEdits>();

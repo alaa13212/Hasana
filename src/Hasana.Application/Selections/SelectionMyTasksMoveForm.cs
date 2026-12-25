@@ -1,7 +1,7 @@
 namespace Hasana.Application.Selections;
 
 /// <summary>What moving a Selection on one's own My Tasks asks: its tasks in the order they keep, and the person's own section they go into, null for Recently assigned.</summary>
-public sealed class SelectionMyTasksMoveForm
+public sealed class SelectionMyTasksMoveForm : ISelectionForm
 {
     public List<long> TaskIds { get; set; } = [];
 

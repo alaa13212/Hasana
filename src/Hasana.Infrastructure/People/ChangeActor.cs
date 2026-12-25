@@ -1,12 +1,13 @@
 using Hasana.Application.SignIn;
 using Hasana.Domain.People;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.People;
 
-internal sealed class ChangeActor(HasanaDbContext db, ICurrentSession session) : IChangeActor
+internal sealed class ChangeActor(HasanaDbContext db, ICurrentSession session, ISharedReads reads) : IChangeActor
 {
     private long? _recordedId;
     private SystemActor? _system;
@@ -43,14 +44,20 @@ internal sealed class ChangeActor(HasanaDbContext db, ICurrentSession session) :
 
     public Maker RequireMaker() => new(Kind, _system is null ? RequirePersonId() : null);
 
-    public async Task<WorkspaceStanding> ReadStandingAsync(CancellationToken cancellationToken) =>
-        _system?.Standing ?? await db.ReadStandingAsync(RequirePersonId(), cancellationToken);
+    public async Task<WorkspaceStanding> ReadStandingAsync(CancellationToken cancellationToken)
+    {
+        if (_system is not null)
+            return _system.Standing;
+
+        long personId = RequirePersonId();
+        return await reads.OnceAsync(personId, () => db.ReadStandingAsync(personId, cancellationToken));
+    }
 
     public async Task<TeamRights> RightsInAsync(long teamId, CancellationToken cancellationToken) =>
-        await db.ReadRightsAsync(await ReadStandingAsync(cancellationToken), teamId, cancellationToken);
+        (await reads.ReadTeamTreeAsync(db, cancellationToken)).RightsIn(teamId, await ReadStandingAsync(cancellationToken));
 
     public async Task<IReadOnlyDictionary<long, TeamRights>> RightsInEachAsync(IEnumerable<long> teamIds, CancellationToken cancellationToken) =>
-        await db.ReadRightsAsync(await ReadStandingAsync(cancellationToken), teamIds, cancellationToken);
+        (await reads.ReadTeamTreeAsync(db, cancellationToken)).RightsInEach(teamIds, await ReadStandingAsync(cancellationToken));
 
     public void ActAs(SystemActor system) => (_system, _recordedId) = (system, null);
 

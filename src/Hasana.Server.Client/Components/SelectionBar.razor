@@ -338,7 +338,7 @@
             UndoOffers.Offer(UndoOffer.OfDates(Localizer["SelectionDatesChanged".PluralKey(changed.MovedCount), changed.MovedCount], changed));
     }
 
-    private Task MoveToAsync(long? sectionId) => Place?.Project is { Id: var projectId }
+    private Task MoveToAsync(long? sectionId) => Place?.ProjectId is { } projectId
         ? ChangeUnlessBlockedAsync(() => StandingIn(projectId)?.BlockingMove ?? [],
             () => Selections.MoveAsync(new SelectionMoveForm { TaskIds = [.. TaskIds], ProjectId = projectId, SectionId = sectionId }, CancellationToken.None))
         : ChangeUnlessBlockedAsync(() => [], () => Selections.MoveMyTasksAsync(new SelectionMyTasksMoveForm { TaskIds = [.. TaskIds], SectionId = sectionId }, CancellationToken.None));

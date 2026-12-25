@@ -67,12 +67,6 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
         }
     }
 
-    public async Task NoteDueDateChangedAsync(TaskItem task, CancellationToken cancellationToken)
-    {
-        if (await FindOpenAsync(task.Id, cancellationToken) is { } pause)
-            pause.DueDateChangedAt = clock.GetUtcNow();
-    }
-
     /// <summary>
     ///     Gives the task back to the person who handed it off, or to their team's Intake when they are deactivated or no longer in it,
     ///     and closes their link of the Request chain and every later one.

@@ -25,6 +25,15 @@ internal interface ITaskHands
     Task<IReadOnlyList<TeamChoice>> ListDestinationsAsync(CancellationToken cancellationToken);
 
     /// <summary>
+    ///     Every team, by name, with those of its people whom the caller may give each of <paramref name="given" /> at once, rather than only suggest them; none when they may not
+    ///     assign one of the tasks.
+    /// </summary>
+    Task<IReadOnlyList<TeamChoice>> ListChoicesForAllAsync(IReadOnlyCollection<TaskItem> given, CancellationToken cancellationToken);
+
+    /// <summary>Whether one of <paramref name="given" /> waits in an Intake and gets a span, or a later Start date or Due date, when it is accepted with no Due date named.</summary>
+    Task<bool> MayAcceptingPushLaterAsync(IReadOnlyCollection<TaskItem> given, CancellationToken cancellationToken);
+
+    /// <summary>
     ///     The other people the caller last assigned tasks to and may assign to a task of <paramref name="teamId" />, most recent first, a handful at most;
     ///     only people of that team when <paramref name="isTeamOnly" />.
     /// </summary>

@@ -1,9 +1,9 @@
-@using Hasana.Application.Refusals
 @using Hasana.Application.Selections
 @using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
+@using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Selecting
-@inject ITaskService TaskService
+@inject ISelectionService Selections
 @inject IStringLocalizer<Strings> Localizer
 
 <PropertyPicker TValue="SelectionHands" Id="selection-assign" Label="@Localizer["Assignee"]" Items="Choices" ItemText="TextOf" GroupText="GroupOf" SearchLabel="@Localizer["FindAssignee"]" Value="NONE_YET"
@@ -42,7 +42,7 @@
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
-    /// <summary>Nobody, then the signed-in person, then the people of each team, then each team alone.</summary>
+    /// <summary>Nobody, then the signed-in person, then the people of each team, then each team alone; no one whom one of the tasks may not be given to.</summary>
     private IReadOnlyList<SelectionHands> Choices
     {
         get
@@ -61,11 +61,7 @@
         _isReading = _teams.Count == 0;
         try
         {
-            _teams = await TaskService.GetDestinationsAsync(TaskIds[0], CancellationToken.None);
-        }
-        catch (RefusedException)
-        {
-            _teams = [];
+            _teams = await Selections.GetAssigneesAsync(TaskIds, CancellationToken.None).OrIfRefusedAsync([]);
         }
         finally
         {

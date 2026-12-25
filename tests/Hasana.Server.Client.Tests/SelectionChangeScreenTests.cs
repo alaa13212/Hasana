@@ -9,8 +9,10 @@ using Hasana.Application.Settings;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
+using Hasana.Application.Teams;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
@@ -52,8 +54,11 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserDocument>(new StubBrowserDocument());
         Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
         Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default), LAUNCH);
-        Server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default),
+        Server.Answer<ISelectionService, IReadOnlyList<TeamChoice>>(service => service.GetAssigneesAsync(default!, default),
             [new TeamChoice(1, "Art", [new PersonSummary(1, "Huda Zaid", "Huda@example.com"), new PersonSummary(2, "Omar Salem", "Omar@example.com")]), new TeamChoice(2, "Engineering", [new PersonSummary(3, "Lina Haddad", "Lina@example.com")])]);
+        Server.Answer<ITaskService, IReadOnlyList<TeamChoice>>(service => service.GetDestinationsAsync(0, default), [new TeamChoice(1, "Art", []), new TeamChoice(2, "Engineering", [])]);
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.TeamListWithRights(team => new TeamRights(null, team.Id == DefaultServerAnswers.ART ? TeamRight.WorkOnProjects : TeamRight.None)));
         AnswerStanding(new SelectionStanding([], [], 0) { Links = [LinkOf(12), LinkOf(13)] });
     }
 
@@ -80,6 +85,7 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
         IReadOnlyList<SelectionAssignmentForm> sent = Server.Sent<ISelectionService, SelectionAssignmentForm>(service => service.AssignAsync(default!, default));
         Assert.Equal([(3, 2), (null, 2), (null, null)], sent.Select(form => (form.PersonId, form.TeamId)));
         Assert.All(sent, form => Assert.Equal([12L, 13L], form.TaskIds));
+        Assert.All(Server.Sent<ISelectionService, IReadOnlyList<long>>(service => service.GetAssigneesAsync(default!, default)), taskIds => Assert.Equal([12L, 13L], taskIds));
         Assert.Equal(["task-12", "task-13"], _mouse.SelectedIds);
     }
 
@@ -151,11 +157,16 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
         IRenderedComponent<ProjectPage> page = await SelectAsync();
         await OpenAsync(page, "more");
         await page.Find("#selection-changedates").ClickAsync();
+        await page.Find("#selection-form-startdate-form").SubmitAsync();
+        Assert.Single(page.FindAll("#selection-form-startdate-form [role=alert]"));
         await page.Find("#selection-startdate").ClickAsync();
         await page.Find("[data-date='2026-12-17']").ClickAsync();
+        Assert.Empty(page.FindAll("#selection-form-startdate-form [role=alert]"));
         await page.Find("#selection-form-startdate-form").SubmitAsync();
         await OpenAsync(page, "more");
         await page.Find("#selection-setrequesteddate").ClickAsync();
+        await page.Find("#selection-requesteddate").ClickAsync();
+        await page.Find("[data-date='2026-12-18']").ClickAsync();
         await page.Find("#selection-form-requesteddate-form").SubmitAsync();
         await OpenAsync(page, "more");
         await page.Find("#selection-clear-due-date").ClickAsync();
@@ -165,10 +176,57 @@ public sealed class SelectionChangeScreenTests : LocalisedContextBase
         Assert.Equal((null, THURSDAY), (dates[0].Due, dates[0].Start!.Date!.Value));
         Assert.Equal((null, null), (dates[1].Due!.Date, dates[1].Start));
         SelectionRequestedDateForm requested = Assert.Single(Server.Sent<ISelectionService, SelectionRequestedDateForm>(service => service.SetRequestedDateAsync(default!, default)));
-        Assert.Null(requested.Date);
+        Assert.Equal(THURSDAY.AddDays(1), requested.Date);
         Assert.Equal([12L, 13L], requested.TaskIds);
         Assert.Equal(["selection-form-startdate", "selection-form-requesteddate"], _elements.OpenedDialogs);
         AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Choose a value, or clear it on every task.", "Clear on every task")]
+    [InlineData("ar", "اختر قيمة، أو امسحها من كل المهام.", "مسح من كل المهام")]
+    public async Task A_date_or_a_field_left_empty_is_not_saved_and_only_Clear_clears_it(string code, string refusal, string clear)
+    {
+        UseLanguage(code);
+        AnswerStanding(new SelectionStanding([], [], 0)
+        {
+            Links = [LinkOf(12), LinkOf(13)],
+            Fields = [new SelectionField("Launch", new CustomFieldSummary(8, "Client", CustomFieldKind.Text, []))],
+        });
+        IRenderedComponent<ProjectPage> page = await SelectAsync();
+
+        foreach ((string item, string form, string button) in new[]
+                 {
+                     ("changedates", "startdate", "startdate"), ("setrequesteddate", "requesteddate", "requesteddate"), ("field-8", "field", "field"),
+                 })
+        {
+            await OpenAsync(page, "more");
+            await page.Find($"#selection-{item}").ClickAsync();
+            await page.Find($"#selection-form-{form}-form").SubmitAsync();
+            Assert.Contains(refusal, page.Find($"#selection-form-{form}-form").TextContent, StringComparison.Ordinal);
+            Assert.DoesNotContain($"selection-form-{form}", _elements.ClosedDialogs);
+
+            Assert.Equal(clear, page.Find($"#selection-{button}-empty").TextContent);
+            await page.Find($"#selection-{button}-empty").ClickAsync();
+            await page.Find($"#selection-form-{form}-form").SubmitAsync();
+            Assert.Contains($"selection-form-{form}", _elements.ClosedDialogs);
+        }
+
+        SelectionDatesForm dates = Assert.Single(Server.Sent<ISelectionService, SelectionDatesForm>(service => service.ChangeDatesAsync(default!, default)));
+        Assert.Equal((null, null), (dates.Due, dates.Start!.Date));
+        Assert.Null(Assert.Single(Server.Sent<ISelectionService, SelectionRequestedDateForm>(service => service.SetRequestedDateAsync(default!, default))).Date);
+        Assert.Equal(string.Empty, Assert.Single(Server.Sent<ISelectionService, SelectionFieldForm>(service => service.SetFieldValueAsync(default!, default))).Text);
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public async Task Only_the_projects_the_person_may_work_on_are_offered()
+    {
+        IRenderedComponent<ProjectPage> page = await SelectAsync();
+        await OpenAsync(page, "move");
+        await page.Find("#selection-add-to-project").ClickAsync();
+
+        Assert.Equal(["Choose a project", DefaultServerAnswers.PROJECTS[0].Name], page.FindAll("#selection-project option").Select(option => option.TextContent.Trim()));
     }
 
     [Theory]

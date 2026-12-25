@@ -3,13 +3,15 @@ using Hasana.Domain.AccessRequests;
 using Hasana.Domain.People;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Visibility;
 
-internal sealed class VisibilityService(HasanaDbContext db, IChangeActor actor) : IVisibility
+internal sealed class VisibilityService(HasanaDbContext db, IChangeActor actor, ISharedReads reads) : IVisibility
 {
     private static readonly TeamTree NO_TEAMS = new([]);
 
@@ -47,7 +49,7 @@ internal sealed class VisibilityService(HasanaDbContext db, IChangeActor actor) 
 
     /// <summary>What a person with <paramref name="personId" />, or an Actor that is no person, may read with <paramref name="standing" />.</summary>
     private async Task<ReadScope> ScopeOfAsync(long personId, WorkspaceStanding standing, CancellationToken cancellationToken) =>
-        new(personId, ReachIn(standing.Roles.Count == 0 ? NO_TEAMS : await db.ReadTeamTreeAsync(cancellationToken), standing));
+        new(personId, ReachIn(standing.Roles.Count == 0 ? NO_TEAMS : await reads.ReadTeamTreeAsync(db, cancellationToken), standing));
 
     /// <summary>What <paramref name="standing" /> lets a person read through the teams of <paramref name="tree" />.</summary>
     private static ReadReach ReachIn(TeamTree tree, WorkspaceStanding standing)

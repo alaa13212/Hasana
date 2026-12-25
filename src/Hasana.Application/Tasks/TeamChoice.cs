@@ -8,4 +8,7 @@ public sealed record TeamChoice(long Id, string Name, IReadOnlyList<PersonSummar
 {
     /// <summary><paramref name="team" /> with the <paramref name="people" /> of it who can be named.</summary>
     public static TeamChoice From(Team team, IEnumerable<PersonSummary> people) => new(team.Id, team.Name, people.ToList());
+
+    /// <summary>The team with none of its people named.</summary>
+    public TeamChoice WithNobody() => this with { People = [] };
 }

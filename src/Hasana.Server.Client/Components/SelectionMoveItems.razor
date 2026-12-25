@@ -16,10 +16,10 @@
     </div>
 }
 <MoreActionsItem Id="selection-add-to-project" MenuId="@MenuId" Text="@Localizer["AddTaskToProject"]" Icon="IconName.Plus" IsBlocked="Standing?.BlockingOf(SelectionAction.AddToProject).Count > 0" OnClick="OnAdd"/>
-@if (Place?.Project is { } project)
+@if (Place?.ProjectId is { } projectId)
 {
     <MoreActionsItem Id="selection-remove-from-project" MenuId="@MenuId" Text="@Localizer["SelectionRemoveFromProject"]" Icon="IconName.Close" IsBlocked="ProjectStanding?.BlockingRemove.Count > 0"
-                     OnClick="() => OnRemove.InvokeAsync(project.Id)"/>
+                     OnClick="() => OnRemove.InvokeAsync(projectId)"/>
 }
 
 @code {
@@ -47,5 +47,5 @@
     [Parameter, EditorRequired]
     public EventCallback<long> OnRemove { get; set; }
 
-    private SelectionProject? ProjectStanding => Standing?.Projects.FirstOrDefault(standing => standing.ProjectId == Place?.Project?.Id);
+    private SelectionProject? ProjectStanding => Standing?.Projects.FirstOrDefault(standing => standing.ProjectId == Place?.ProjectId);
 }

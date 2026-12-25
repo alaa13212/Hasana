@@ -5,7 +5,7 @@ using Hasana.Application.Validation;
 namespace Hasana.Application.Selections;
 
 /// <summary>A change of the Start date, the Due date or both of every task of a Selection.</summary>
-public sealed class SelectionDatesForm
+public sealed class SelectionDatesForm : ISelectionForm
 {
     public List<long> TaskIds { get; set; } = [];
 

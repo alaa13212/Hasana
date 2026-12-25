@@ -5,12 +5,11 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
-using Hasana.Infrastructure.Reviews;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Shifting;
 
-internal sealed class DueDateMoves(HasanaDbContext db, IDateShifts shifts, IActivityLog activity, IReviewFollowUp followUp, IDateChangeRecorder recorder) : IDueDateMoves
+internal sealed class DueDateMoves(HasanaDbContext db, IDateShifts shifts, IActivityLog activity, IDateChangeRecorder recorder, TimeProvider clock) : IDueDateMoves
 {
     public async Task<DateChangeResult> MoveAsync(DueDateMove move, CancellationToken cancellationToken)
     {
@@ -26,10 +25,12 @@ internal sealed class DueDateMoves(HasanaDbContext db, IDateShifts shifts, IActi
         List<DateChangeResult> results = [];
         List<MadeDateChange> made = [];
         Dictionary<long, SpanMove> spans = [];
+        long[] taskIds = group.Moves.Select(move => move.Task.Id).ToArray();
+        Dictionary<long, DueDatePause> pauses = await db.OpenDueDatePauses.Where(pause => taskIds.Contains(pause.TaskId)).ToDictionaryAsync(pause => pause.TaskId, cancellationToken);
         foreach (DueDateMove move in group.Moves)
         {
             TaskSpan? before = TaskSpan.Of(move.Task);
-            (DateChangeResult result, MadeDateChange? change) = await MakeAsync(move, group.Ticket, cancellationToken);
+            (DateChangeResult result, MadeDateChange? change) = Make(move with { Ticket = group.Ticket }, pauses.GetValueOrDefault(move.Task.Id));
             results.Add(result);
             if (change is null)
                 continue;
@@ -46,15 +47,18 @@ internal sealed class DueDateMoves(HasanaDbContext db, IDateShifts shifts, IActi
         return new MovedTogether(results, await shifts.ShiftAsync(cause, cancellationToken));
     }
 
-    /// <summary>Changes the task of <paramref name="move" /> and writes its activity; answers what moved, and the change to record, null when nothing did.</summary>
-    private async Task<(DateChangeResult Result, MadeDateChange? Made)> MakeAsync(DueDateMove move, DateChangeTicket? ticket, CancellationToken cancellationToken)
+    /// <summary>
+    ///     Changes the task of <paramref name="move" />, writes its activity and notes a new Due date on <paramref name="pause" />, the open pause it is in, if any; answers what
+    ///     moved, and the change to record, null when nothing did.
+    /// </summary>
+    private (DateChangeResult Result, MadeDateChange? Made) Make(DueDateMove move, DueDatePause? pause)
     {
         TaskItem task = move.Task;
         DateOnly? dueBefore = task.DueDate;
         DateOnly? startBefore = task.StartDate;
         Repeat? repeatBefore = task.Repeat;
         int pushesBefore = task.PushCount;
-        DateChange? change = ticket is { } issued ? await StartChangeAsync(task, issued, cancellationToken) : null;
+        DateChange? change = StartChange(move, pause);
 
         DueDateChange due = ChangeDueDate(move);
         if (move.Start is { } start && task.SetStartDate(start.Date).ToRefusal() is { } refusal)
@@ -71,8 +75,8 @@ internal sealed class DueDateMoves(HasanaDbContext db, IDateShifts shifts, IActi
             return (result, null);
 
         List<TaskActivity> entries = RecordActivity(move, result);
-        if (result.Due.IsMoved)
-            await followUp.NoteDueDateChangedAsync(task, cancellationToken);
+        if (result.Due.IsMoved && pause is not null)
+            pause.DueDateChangedAt = clock.GetUtcNow();
 
         if (change is not null)
         {
@@ -87,12 +91,14 @@ internal sealed class DueDateMoves(HasanaDbContext db, IDateShifts shifts, IActi
         return (result, new MadeDateChange(task, due, change, entries));
     }
 
-    /// <summary>The Date change of <paramref name="task" /> under <paramref name="ticket" />, holding what undoing it puts back beside the dates.</summary>
-    private async Task<DateChange> StartChangeAsync(TaskItem task, DateChangeTicket ticket, CancellationToken cancellationToken)
+    /// <summary>The Date change that <paramref name="move" /> makes under its ticket, holding what undoing it puts back beside the dates, on <paramref name="pause" /> too; null without a ticket.</summary>
+    private static DateChange? StartChange(DueDateMove move, DueDatePause? pause)
     {
-        DueDatePause? pause = await db.OpenDueDatePauses.SingleOrDefaultAsync(item => item.TaskId == task.Id, cancellationToken);
-        DateChange change = ticket.ChangeOf(task.Id);
-        change.OriginalDueDateBefore = task.OriginalDueDate;
+        if (move.Ticket is not { } ticket)
+            return null;
+
+        DateChange change = ticket.ChangeOf(move.Task.Id);
+        change.OriginalDueDateBefore = move.Task.OriginalDueDate;
         change.PauseId = pause?.Id;
         change.PauseDueDateChangedAtBefore = pause?.DueDateChangedAt;
         return change;

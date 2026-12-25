@@ -1,7 +1,7 @@
 namespace Hasana.Application.Selections;
 
 /// <summary>What assigning a Selection asks: its tasks and the person, the team, or both to name a person of one of their teams; with neither, nobody.</summary>
-public sealed class SelectionAssignmentForm
+public sealed class SelectionAssignmentForm : ISelectionForm
 {
     public List<long> TaskIds { get; set; } = [];
 

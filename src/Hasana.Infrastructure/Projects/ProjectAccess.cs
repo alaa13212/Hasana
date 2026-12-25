@@ -3,13 +3,14 @@ using Hasana.Application.Visibility;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectAccess(HasanaDbContext db, IVisibility visibility, IChangeActor actor) : IProjectAccess
+internal sealed class ProjectAccess(HasanaDbContext db, IVisibility visibility, IChangeActor actor, ISharedReads reads) : IProjectAccess
 {
     public Task<bool> CanWorkAsync(long teamId, CancellationToken cancellationToken) => HasAsync(TeamRight.WorkOnProjects, teamId, cancellationToken);
 
@@ -44,7 +45,7 @@ internal sealed class ProjectAccess(HasanaDbContext db, IVisibility visibility, 
 
     public async Task<Project> RequireWorkOnProjectAsync(long projectId, CancellationToken cancellationToken)
     {
-        Project project = await RequireReadAsync(projectId, cancellationToken);
+        Project project = await reads.OnceAsync(projectId, () => RequireReadAsync(projectId, cancellationToken));
         await RequireWorkAsync(project.TeamId, cancellationToken);
         return project;
     }

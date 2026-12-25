@@ -9801,6 +9801,9 @@
   <data name="RefusalNotOnMyTasks" xml:space="preserve">
     <value>لم تعد المهمة ضمن مهامك. أعد تحميل الصفحة.</value>
   </data>
+  <data name="RefusalMissingValue" xml:space="preserve">
+    <value>اختر قيمة، أو امسحها من كل المهام.</value>
+  </data>
   <data name="Selection" xml:space="preserve">
     <value>المهام المحددة</value>
   </data>
@@ -9936,8 +9939,8 @@
   <data name="SelectionFieldsOf" xml:space="preserve">
     <value>حقول {0}</value>
   </data>
-  <data name="SelectionEmptyClears" xml:space="preserve">
-    <value>اتركه فارغًا لمسحه من كل المهام المحددة.</value>
+  <data name="SelectionClearValue" xml:space="preserve">
+    <value>مسح من كل المهام</value>
   </data>
   <data name="SelectionDatesChangedOne" xml:space="preserve">
     <value>تغيّرت تواريخ مهمة واحدة</value>

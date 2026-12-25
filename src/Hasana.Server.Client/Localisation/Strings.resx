@@ -9801,6 +9801,9 @@
   <data name="RefusalNotOnMyTasks" xml:space="preserve">
     <value>The task is not on your My Tasks any more. Reload the page.</value>
   </data>
+  <data name="RefusalMissingValue" xml:space="preserve">
+    <value>Choose a value, or clear it on every task.</value>
+  </data>
   <data name="Selection" xml:space="preserve">
     <value>Selected tasks</value>
   </data>
@@ -9936,8 +9939,8 @@
   <data name="SelectionFieldsOf" xml:space="preserve">
     <value>Fields of {0}</value>
   </data>
-  <data name="SelectionEmptyClears" xml:space="preserve">
-    <value>Leave it empty to clear it on every selected task.</value>
+  <data name="SelectionClearValue" xml:space="preserve">
+    <value>Clear on every task</value>
   </data>
   <data name="SelectionDatesChangedOne" xml:space="preserve">
     <value>Dates changed on {0} task</value>

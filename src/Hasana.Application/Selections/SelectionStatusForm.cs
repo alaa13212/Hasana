@@ -5,7 +5,7 @@ using Hasana.Domain.Tasks;
 namespace Hasana.Application.Selections;
 
 /// <summary>What setting the status of a Selection asks: its tasks and To do, In progress or Done.</summary>
-public sealed class SelectionStatusForm
+public sealed class SelectionStatusForm : ISelectionForm
 {
     public List<long> TaskIds { get; set; } = [];
 

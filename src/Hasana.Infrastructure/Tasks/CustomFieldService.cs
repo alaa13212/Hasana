@@ -18,7 +18,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IActivityLog activity) : ICustomFieldService
+internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IActivityLog activity, ISharedReads reads) : ICustomFieldService
 {
     public async Task<IReadOnlyList<CustomFieldSummary>> GetProjectFieldsAsync(long projectId, CancellationToken cancellationToken)
     {
@@ -109,7 +109,7 @@ internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges change
         RefusalRules.Enforce(form);
         await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
-            CustomField field = await FindReadableAsync(form.FieldId, cancellationToken);
+            CustomField field = await reads.OnceAsync(form.FieldId, () => FindReadableAsync(form.FieldId, cancellationToken));
             if (field.IsOffList || !await db.HomesOf(task.Id).AnyAsync(home => home.ProjectId == field.ProjectId, cancellationToken))
                 throw new RefusedException(Refusal.FieldNotOnTask);
 

@@ -353,6 +353,7 @@ internal static class DefaultServerAnswers
         server.Answer<ILetterShortcutService>(service => service.SaveAsync(default, default));
 
         server.Answer<ISelectionService, SelectionStanding>(service => service.GetStandingAsync(default!, default), new SelectionStanding([], [], 0));
+        server.Answer<ISelectionService, IReadOnlyList<TeamChoice>>(service => service.GetAssigneesAsync(default!, default), []);
         server.Answer<ISelectionService>(service => service.SetStatusAsync(default!, default));
         server.Answer<ISelectionService>(service => service.AddTagAsync(default!, default));
         server.Answer<ISelectionService>(service => service.RemoveTagAsync(default!, default));

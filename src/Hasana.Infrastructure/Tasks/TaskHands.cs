@@ -30,6 +30,7 @@ internal sealed class TaskHands(
     IJobQueue jobs,
     ITaskAccess tasks,
     IChangeActor actor,
+    ISharedReads reads,
     TimeProvider clock) : ITaskHands
 {
     private const int MAX_RECENT_ASSIGNEES = 5;
@@ -74,6 +75,29 @@ internal sealed class TaskHands(
         return teams.Select(team => TeamChoice.From(team, people[team.Id])).ToList();
     }
 
+    public async Task<IReadOnlyList<TeamChoice>> ListChoicesForAllAsync(IReadOnlyCollection<TaskItem> given, CancellationToken cancellationToken)
+    {
+        HashSet<long> assigning = (await ReadAssigningTeamsAsync(cancellationToken)).ToHashSet();
+        if (given.Any(task => !assigning.Contains(task.AssigningTeamId)))
+            return [];
+
+        IntakeRights intake = await triage.ReadRightsAsync(given, cancellationToken);
+        bool canGiveAtOnce = given.All(task => !task.IsInIntake || intake.TriagedIds.Contains(task.Id));
+        return (await ListDestinationsAsync(cancellationToken))
+            .Select(team => canGiveAtOnce && assigning.Contains(team.Id) && given.All(task => MayMoveTo(task, team.Id)) ? team : team.WithNobody())
+            .ToList();
+    }
+
+    public async Task<bool> MayAcceptingPushLaterAsync(IReadOnlyCollection<TaskItem> given, CancellationToken cancellationToken)
+    {
+        List<TaskItem> waiting = given.Where(task => task.IsInIntake).ToList();
+        if (waiting.Count == 0)
+            return false;
+
+        IReadOnlySet<long> copies = await db.FindRepeatCopiesAsync(waiting.Select(task => task.Id).ToList(), cancellationToken);
+        return waiting.Any(task => SpanMove.Of(new DueDateMove(task, DueDateMoveKind.Accepting) { Due = new DateUpdate(DueWhenAccepted(task, copies.Contains(task.Id))) }).IsLater);
+    }
+
     public async Task<IReadOnlyList<RecentAssignee>> ListRecentAssigneesAsync(long teamId, bool isTeamOnly, CancellationToken cancellationToken)
     {
         if (!await MayAssignAsync(teamId, cancellationToken))
@@ -101,7 +125,7 @@ internal sealed class TaskHands(
     public async Task<AssignmentPlacement> PlaceAsync(TaskItem task, AssignTaskForm form, CancellationToken cancellationToken)
     {
         AssignmentPlacement placement = await KeepWaitingUnlessTriagedAsync(task, await PlaceInTeamAsync(task.AssigningTeamId, form, cancellationToken), cancellationToken);
-        if (task.IsClosed && (placement.AssigneeId is null || placement.TeamId != task.AssigningTeamId))
+        if ((task.IsClosed && placement.AssigneeId is null) || !MayMoveTo(task, placement.TeamId))
             throw new RefusedException(Refusal.ClosedTaskNotSentToTeam);
 
         return placement;
@@ -185,6 +209,12 @@ internal sealed class TaskHands(
     /// <summary>Memberships in the order a person's teams are tried for a task of <paramref name="taskTeamId" />: that team, then the others by name.</summary>
     private static IQueryable<TeamMembership> InPlacingOrder(IQueryable<TeamMembership> memberships, long taskTeamId) =>
         memberships.OrderByDescending(membership => membership.TeamId == taskTeamId).ThenBy(membership => membership.Team.Name).ThenBy(membership => membership.TeamId);
+
+    /// <summary>Whether <paramref name="task" /> may go to a person of the team with <paramref name="teamId" />: a closed one stays in its own team.</summary>
+    private static bool MayMoveTo(TaskItem task, long teamId) => !task.IsClosed || teamId == task.AssigningTeamId;
+
+    /// <summary>The Due date <paramref name="task" /> gets when it is accepted from Intake with none named; null for none.</summary>
+    private static DateOnly? DueWhenAccepted(TaskItem task, bool isRepeatCopy) => new AcceptDates(task.RequestedDate, task.DueDate, isRepeatCopy).DueDateWhenNoneNamed;
 
     /// <summary>The ids of the teams the Actor assigns in.</summary>
     private async Task<long[]> ReadAssigningTeamsAsync(CancellationToken cancellationToken)
@@ -350,7 +380,7 @@ internal sealed class TaskHands(
             if (actor.PersonId is not { } claimerId)
                 throw new RefusedException(Refusal.ClaimNotAllowed);
 
-            await db.HoldPersonSharedAsync(claimerId, cancellationToken);
+            await HoldPersonAsync(claimerId, cancellationToken);
             if (!task.IsInIntake)
                 throw new RefusedException(Refusal.NotInIntake);
 
@@ -406,7 +436,7 @@ internal sealed class TaskHands(
     {
         DateOnly? due = assignment.DueDate;
         if (due is null && assignment.IsInIntake)
-            due = new AcceptDates(task.RequestedDate, task.DueDate, await db.IsRepeatCopyAsync(task.Id, cancellationToken)).DueDateWhenNoneNamed;
+            due = DueWhenAccepted(task, await db.IsRepeatCopyAsync(task.Id, cancellationToken));
 
         if (due is null)
             return null;
@@ -512,9 +542,11 @@ internal sealed class TaskHands(
     ///     Where a task goes that <paramref name="wish" /> wants done by a person, whose teams and account it holds: to the person when the Actor may assign them, else to the Intake
     ///     of the first of their teams they are no Guest in, with them as Suggested assignee.
     /// </summary>
-    private async Task<PersonPlace> FindPlaceAsync(AssigneeWish wish, CancellationToken cancellationToken)
+    private Task<PersonPlace> FindPlaceAsync(AssigneeWish wish, CancellationToken cancellationToken) => reads.OnceAsync(wish, () => ReadPlaceAsync(wish, cancellationToken));
+
+    private async Task<PersonPlace> ReadPlaceAsync(AssigneeWish wish, CancellationToken cancellationToken)
     {
-        await db.HoldPersonSharedAsync(wish.PersonId, cancellationToken);
+        await HoldPersonAsync(wish.PersonId, cancellationToken);
         if (!await db.People.AnyAsync(person => person.Id == wish.PersonId && person.DeactivatedAt == null, cancellationToken))
             return new PersonPlace(false, false, null);
 
@@ -580,9 +612,7 @@ internal sealed class TaskHands(
     {
         long toTeamId = to.TeamId;
         long fromId = task.AssigneeTeamId!.Value;
-        Dictionary<long, string> names = await db.Teams.Where(team => team.Id == fromId || team.Id == toTeamId)
-            .ToDictionaryAsync(team => team.Id, team => team.Name, cancellationToken);
-        return activity.Record(task, new ActivityChange(ActivityKind.HandedOff, names[fromId], names[toTeamId], toTeamId) { AssigneeId = to.AssigneeId, AssigneeTeamId = toTeamId });
+        return activity.Record(task, new ActivityChange(ActivityKind.HandedOff, await TeamNameAsync(fromId, cancellationToken), await TeamNameAsync(toTeamId, cancellationToken), toTeamId) { AssigneeId = to.AssigneeId, AssigneeTeamId = toTeamId });
     }
 
     /// <summary>Adds <paramref name="personId" /> as a follower of <paramref name="task" /> when not already following; answers whether they were added.</summary>
@@ -595,21 +625,30 @@ internal sealed class TaskHands(
         return true;
     }
 
+    /// <summary>Keeps the teams and account of the person with <paramref name="personId" /> from changing until the open change ends, and has the Actor's standing read again after the wait.</summary>
+    private Task HoldPersonAsync(long personId, CancellationToken cancellationToken) => reads.OnceAsync(personId, async () =>
+    {
+        await db.HoldPersonSharedAsync(personId, cancellationToken);
+        reads.Forget<WorkspaceStanding>();
+        return new PersonHold(personId);
+    });
+
     private async Task RequireTeamExistsAsync(long teamId, CancellationToken cancellationToken)
     {
-        if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
+        if (!await reads.OnceAsync((nameof(Team), teamId), () => db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken)))
             throw new RefusedException(Refusal.UnknownTeam);
     }
 
     private async Task<AssignmentAttempt> AttemptAsync(long teamId, TeamRole? assigneeRole, CancellationToken cancellationToken)
     {
         TeamRights assigner = await actor.RightsInAsync(teamId, cancellationToken);
-        bool isLeadOnly = await db.Teams.Where(team => team.Id == teamId).Select(team => team.IsLeadOnly).SingleAsync(cancellationToken);
+        bool isLeadOnly = await reads.OnceAsync((nameof(Team.IsLeadOnly), teamId),
+            () => db.Teams.Where(team => team.Id == teamId).Select(team => team.IsLeadOnly).SingleAsync(cancellationToken));
         return new AssignmentAttempt(assigner, isLeadOnly, assigneeRole);
     }
 
     private Task<string> TeamNameAsync(long teamId, CancellationToken cancellationToken) =>
-        db.Teams.Where(team => team.Id == teamId).Select(team => team.Name).SingleAsync(cancellationToken);
+        reads.OnceAsync((nameof(Team), teamId), () => db.Teams.Where(team => team.Id == teamId).Select(team => team.Name).SingleAsync(cancellationToken));
 
     private Task<string> PersonNameAsync(long personId, CancellationToken cancellationToken) =>
         db.People.Where(person => person.Id == personId).Select(person => person.Name).SingleAsync(cancellationToken);
@@ -650,6 +689,9 @@ internal sealed class TaskHands(
 
     /// <summary>A team placement with the trace recording what an undoable assignment changes.</summary>
     private readonly record struct IntakeArrival(AssignmentPlacement Placement, AssignmentTrace? Trace = null);
+
+    /// <summary>That the person with <paramref name="PersonId" /> is held until the open change ends.</summary>
+    private readonly record struct PersonHold(long PersonId);
 
     /// <summary>Whether a person is active, whether they have a seat in the teams looked in, and where a task for them goes; null for nowhere.</summary>
     private readonly record struct PersonPlace(bool IsActive, bool HasSeat, AssignmentPlacement? Placement);

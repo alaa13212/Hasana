@@ -54,9 +54,7 @@ internal sealed class TaskDateService(HasanaDbContext db, IWorkChanges changes, 
         await changes.ChangeTasksAsync(movedIds, async () =>
         {
             IReadOnlyList<DateChange> group = await RequireOwnAsync(form.UndoToken, cancellationToken);
-            foreach (long taskId in MovedByHand(group))
-                await tasks.RequireMayChangeDatesAsync(await tasks.RequireReadAsync(taskId, cancellationToken), cancellationToken);
-
+            await tasks.RequireMayChangeDatesOfAllAsync(MovedByHand(group), cancellationToken);
             string? reason = await reasons.WriteAsync(form.ReasonPreset, form.ReasonText, cancellationToken);
             long[] entryIds = group.Where(change => !change.IsShift).SelectMany(change => change.ActivityIds).ToArray();
             foreach (TaskActivity entry in await db.TaskActivities.Where(item => entryIds.Contains(item.Id) && item.Kind == ActivityKind.DueDateChanged).ToListAsync(cancellationToken))

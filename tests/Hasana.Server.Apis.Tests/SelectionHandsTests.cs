@@ -5,6 +5,10 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Database;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -13,6 +17,7 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private readonly DeadlockCount _deadlocks = new();
     private ArtAndEngineeringCast _cast = null!;
     private long _sketch;
     private long _ink;
@@ -23,7 +28,11 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
 
     public async ValueTask InitializeAsync()
     {
-        _cast = await ArtAndEngineeringCast.StartAsync(await TestWorkspace.StartIsolatedAsync(postgres));
+        _cast = await ArtAndEngineeringCast.StartAsync(await TestWorkspace.StartIsolatedAsync(postgres, builder =>
+        {
+            HasanaServer.WebOnly(builder);
+            builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(_deadlocks)));
+        }));
         _sketch = await Mona.QuickAddAsync(_cast.ProjectId, "Sketch");
         _ink = await Mona.QuickAddAsync(_cast.ProjectId, "Ink");
     }
@@ -65,6 +74,19 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
     }
 
     [Fact]
+    public async Task Only_people_every_task_can_be_given_to_are_offered_beside_each_team()
+    {
+        await SendAsync(_sketch);
+
+        Assert.Equal([("Art", "Mona Al-Saud"), ("Engineering", "")], await OfferedAsync(Mona, _ink));
+        Assert.Equal([("Art", ""), ("Engineering", "Lina Haddad, Omar Salem")], await OfferedAsync(Lina, _sketch));
+        Assert.Empty(await OfferedAsync(Lina, _sketch, _ink));
+
+        await AssignAsync(Mona, new SelectionAssignmentForm { TaskIds = [_ink], PersonId = Mona.Id });
+        await AssignAsync(Lina, new SelectionAssignmentForm { TaskIds = [_sketch], PersonId = _cast.Omar.Id });
+    }
+
+    [Fact]
     public async Task A_team_alone_puts_all_in_its_Intake_and_nobody_leaves_each_with_its_own_team()
     {
         await Mona.AssignAsync(_sketch, Mona.Id);
@@ -78,6 +100,45 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
         Assert.Equal((null, "Engineering"), await HandsAsync(_sketch));
         Assert.Equal((null, "Engineering"), await HandsAsync(_ink));
         Assert.Equal(2, await _cast.Workspace.ToldAsync(Lina, NoticeKind.LandedInIntake));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_team_alone_or_nobody_also_takes_off_the_Suggested_assignee(bool isTeamNamed)
+    {
+        await Mona.AssignAsync(_ink, _cast.Omar.Id);
+        Assert.Equal(_cast.Omar.Id, (await Mona.Tasks.GetTaskAsync(_ink, Ct)).SuggestedAssignee?.Id);
+
+        await AssignAsync(Lina, new SelectionAssignmentForm { TaskIds = [_ink], TeamId = isTeamNamed ? _cast.EngineeringId : null });
+
+        Assert.Equal((null, "Engineering"), await HandsAsync(_ink));
+        Assert.Null((await Mona.Tasks.GetTaskAsync(_ink, Ct)).SuggestedAssignee);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Accepting_tasks_never_waits_in_a_circle_with_a_Date_change_of_a_task_one_of_them_blocks(bool isClaimed)
+    {
+        long rig = await Mona.QuickAddAsync(_cast.ProjectId, "Rig");
+        long walk = await Mona.QuickAddAsync(_cast.ProjectId, "Walk");
+        long run = await Mona.QuickAddAsync(_cast.ProjectId, "Run");
+        DateOnly today = DateOnly.FromDateTime(_cast.Workspace.Server.Clock.GetUtcNow().Date);
+        await _cast.Workspace.Server.Api<IDependencyService>(Mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = walk, OtherTaskId = rig, Direction = DependencyDirection.BlockedBy }, Ct);
+        await Mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = rig, Date = today.AddDays(7) }, Ct);
+        await SendAsync(rig, walk, run);
+        await _cast.Workspace.AllowClaimingAsync(_cast.EngineeringId);
+
+        (Refusal? dated, Refusal? accepted) = await _cast.Workspace.Server.InTurnAsync($"SELECT 1 FROM tasks WHERE id = {walk} FOR NO KEY UPDATE",
+            (() => Of(Lina).ChangeDatesAsync(new SelectionDatesForm { TaskIds = [walk, run], Due = new DateUpdate(today.AddDays(30)) }, Ct),
+                () => isClaimed ? Of(_cast.Omar).ClaimAsync([rig, run], Ct) : AssignAsync(Lina, new SelectionAssignmentForm { TaskIds = [rig, run], PersonId = _cast.Omar.Id })));
+
+        Assert.Equal((null, null), (dated, accepted));
+        Assert.Equal(0, _deadlocks.Count);
+        Assert.Equal((_cast.Omar.Id, "Engineering"), await HandsAsync(rig));
+        Assert.Equal((_cast.Omar.Id, "Engineering"), await HandsAsync(run));
+        Assert.Equal(today.AddDays(7), (await Mona.Tasks.GetTaskAsync(rig, Ct)).DueDate);
     }
 
     [Fact]
@@ -171,6 +232,10 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
     private static Task<SelectionRefusedException> RefusedAsync(Func<Task> call) => Assert.ThrowsAsync<SelectionRefusedException>(call);
 
     private ISelectionService Of(TestWorkspace.Member member) => _cast.Workspace.Server.Api<ISelectionService>(member.Browser);
+
+    /// <summary>Each team <paramref name="member" /> is offered for the tasks, with the names of its people.</summary>
+    private async Task<IEnumerable<(string Team, string People)>> OfferedAsync(TestWorkspace.Member member, params long[] taskIds) =>
+        (await Of(member).GetAssigneesAsync(taskIds, Ct)).Select(team => (team.Name, string.Join(", ", team.People.Select(person => person.Name))));
 
     private Task AssignAsync(TestWorkspace.Member member, SelectionAssignmentForm form) => Of(member).AssignAsync(form, Ct);
 

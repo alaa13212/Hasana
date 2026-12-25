@@ -1,10 +1,14 @@
+using Hasana.Application.Activity;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Activity;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -90,6 +94,40 @@ public sealed class SelectionPlaceTests(PostgresContainer postgres) : IAsyncLife
         Assert.Equal([new BlockingTask(_ink, "Ink", Refusal.TaskNeedsAHome)], refused.Tasks);
         Assert.Equal([_sketch, _ink, _paint], await ListedAsync(_cast.ProjectId));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProject, () => Selections.AddToProjectAsync(new SelectionHomeForm { TaskIds = [_ink], ProjectId = TestWorkspace.UNKNOWN_ID }, Ct));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_subtask_selected_with_a_task_above_it_is_added_only_through_that_one(bool isParentFirst)
+    {
+        long ideas = await Mona.CreateProjectAsync("Ideas", _cast.ArtId);
+        long line = await Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = _sketch, Name = "Line" }, Ct);
+        long dash = await Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = line, Name = "Dash" }, Ct);
+
+        await Selections.AddToProjectAsync(new SelectionHomeForm { TaskIds = isParentFirst ? [_sketch, dash, _ink] : [dash, _sketch, _ink], ProjectId = ideas }, Ct);
+
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        Assert.Equal([_sketch, _ink], await db.TaskHomes.Where(home => home.ProjectId == ideas).OrderBy(home => home.Position).Select(home => home.TaskId).ToListAsync(Ct));
+        await Selections.AddToProjectAsync(new SelectionHomeForm { TaskIds = [line], ProjectId = ideas }, Ct);
+        Assert.False(await db.TaskHomes.AnyAsync(home => home.TaskId == line, Ct));
+    }
+
+    [Fact]
+    public async Task Tasks_that_move_from_several_sections_leave_no_gap_and_get_one_entry_each()
+    {
+        long frame = await Mona.QuickAddAsync(_cast.ProjectId, "Frame");
+        long sand = await Mona.QuickAddAsync(_cast.ProjectId, "Sand");
+        await MoveAsync(new SelectionMoveForm { TaskIds = [frame, sand], SectionId = _review });
+
+        await MoveAsync(new SelectionMoveForm { TaskIds = [sand, _sketch], SectionId = _review, IsDropped = true, NeighbourId = frame });
+
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        List<(long, long?, int)> homes = (await db.TaskHomes.Where(home => home.ProjectId == _cast.ProjectId).OrderBy(home => home.SectionId).ThenBy(home => home.Position).ToListAsync(Ct))
+            .Select(home => (home.TaskId, home.SectionId, home.Position)).ToList();
+        Assert.Equal([(sand, _review, 1), (_sketch, _review, 2), (frame, _review, 3), (_ink, null, 1), (_paint, null, 2)], homes);
+        ActivityView entry = Assert.Single(await _cast.Workspace.Server.Api<ITaskActivityService>(Mona.Browser).GetActivityAsync(_sketch, Ct), item => item.Kind == ActivityKind.HomeMoved);
+        Assert.Equal(("Spring release", "Review"), (entry.From, entry.To));
     }
 
     [Fact]

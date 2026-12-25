@@ -1358,6 +1358,9 @@ public enum Refusal
     /// <summary>The task is not on the caller's My Tasks.</summary>
     NotOnMyTasks,
 
+    /// <summary>Nothing was chosen for the tasks of a Selection to get, and they were not asked to be cleared of it either.</summary>
+    MissingValue,
+
     /// <summary>Someone saved the Rule after the caller opened it.</summary>
     RuleSavedMeanwhile,
 

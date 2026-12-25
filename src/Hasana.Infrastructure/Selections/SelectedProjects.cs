@@ -34,14 +34,18 @@ internal sealed record SelectedProjects(SelectedTasks Tasks, IReadOnlyList<TaskH
             throw new RefusedException(Refusal.InheritsProject);
     }
 
+    /// <summary>Why the task has no place of its own in the project that can change; null when it has one.</summary>
+    public Refusal? RefusalOfPlace(TaskItem task, long projectId) =>
+        IsInherited(task.Id, projectId) ? Refusal.InheritsProject
+        : HomeOf(task.Id, projectId) is null ? Refusal.TaskNotInProject
+        : null;
+
     /// <summary>Whether the task is in the project only through a task above it.</summary>
     private bool IsInherited(long taskId, long projectId) => IsListed(taskId, projectId) && HomeOf(taskId, projectId) is null;
 
     private Refusal? RefusalToMove(TaskItem task, long projectId) =>
         !WorkedIds.Contains(projectId) ? Refusal.ProjectChangeNotAllowed
-        : IsInherited(task.Id, projectId) ? Refusal.InheritsProject
-        : HomeOf(task.Id, projectId) is null ? Refusal.TaskNotInProject
-        : null;
+        : RefusalOfPlace(task, projectId);
 
     private Refusal? RefusalToRemove(TaskItem task, long projectId)
     {

@@ -7,12 +7,12 @@ namespace Hasana.Server.Client.Selecting;
 /// <param name="Sections">The sections, by the names they show.</param>
 public sealed record SelectionPlace(IReadOnlyList<PlaceSection> Sections)
 {
-    /// <summary>The project the page shows; null on My Tasks, whose sections are the person's own.</summary>
-    public PlaceProject? Project { get; init; }
+    /// <summary>The id of the project the page shows; null on My Tasks, whose sections are the person's own.</summary>
+    public long? ProjectId { get; init; }
 
     /// <summary>The page of the project <paramref name="detail" />, whose tasks in no section are under <paramref name="noSection" />.</summary>
     public static SelectionPlace Of(ProjectDetail detail, string noSection) =>
-        new([new PlaceSection(null, noSection), .. detail.Sections.Where(section => section.Id is not null).Select(PlaceSectionOf)]) { Project = new PlaceProject(detail.Id, detail.Name) };
+        new([new PlaceSection(null, noSection), .. detail.Sections.Where(section => section.Id is not null).Select(PlaceSectionOf)]) { ProjectId = detail.Id };
 
     private static PlaceSection PlaceSectionOf(SectionView section) => new(section.Id, section.Name!);
 }

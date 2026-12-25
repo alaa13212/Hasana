@@ -5,22 +5,31 @@
 @using Hasana.Application.Sections
 @using Hasana.Application.Selections
 @using Hasana.Application.Tasks
+@using Hasana.Application.Teams
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Selecting
 @inject ISelectionService Selections
 @inject IProjectService ProjectService
+@inject ITeamService TeamService
 @inject ITaskService TaskService
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<FormDialog Id="@IdOf(SelectionFormKind.StartDate)" Title="@Localizer["StartDate"]" SubmitText="@Localizer["Save"]" IsOpenedElsewhere="true" Model="_start" Send="form => SendAsync(form, (start, _) => SendDates(DatesOf(start)))" OnAccepted="SentAsync">
-    @DateOf(SelectionFormKind.StartDate, _start)
+<FormDialog Id="@IdOf(SelectionFormKind.StartDate)" Title="@Localizer["StartDate"]" SubmitText="@Localizer["Save"]" IsOpenedElsewhere="true" Model="_start"
+            Send="form => SendValueAsync(form, form.Start?.Date is not null, (dates, _) => SendDates(dates))" OnAccepted="SentAsync">
+    <BesideSubmit>@ClearButton("selection-startdate-empty", () => _start.Start = new DateUpdate(null))</BesideSubmit>
+    <ChildContent>
+        <SelectionDateField Id="selection-startdate" Label="@Localizer["StartDate"]" Value="_start.Start?.Date" ValueChanged="date => _start.Start = new DateUpdate(date)"/>
+    </ChildContent>
 </FormDialog>
 <FormDialog Id="@IdOf(SelectionFormKind.RequestedDate)" Title="@Localizer["RequestedDate"]" SubmitText="@Localizer["Save"]" IsOpenedElsewhere="true" Model="_requested"
-            Send="form => SendAsync(form, Selections.SetRequestedDateAsync)" OnAccepted="SentAsync">
-    @DateOf(SelectionFormKind.RequestedDate, _requested)
+            Send="form => SendValueAsync(form, form.Date is not null, Selections.SetRequestedDateAsync)" OnAccepted="SentAsync">
+    <BesideSubmit>@ClearButton("selection-requesteddate-empty", () => _requested.Date = null)</BesideSubmit>
+    <ChildContent>
+        <SelectionDateField Id="selection-requesteddate" Label="@Localizer["RequestedDate"]" @bind-Value="_requested.Date"/>
+    </ChildContent>
 </FormDialog>
 <FormDialog Id="@IdOf(SelectionFormKind.Project)" Title="@Localizer["AddTaskToProject"]" IsOpenedElsewhere="true" Model="_home" Send="form => SendAsync(form, Selections.AddToProjectAsync)" OnAccepted="SentAsync">
     <OptionField TValue="long?" Id="selection-project" Label="@Localizer["TaskProject"]" Items="[null, .. _projects.Select(project => (long?)project.Id)]"
@@ -47,28 +56,30 @@
 </FormDialog>
 @if (_field is { } field)
 {
-    <FormDialog Id="@FIELD_ID" Title="@field.Name" SubmitText="@Localizer["Save"]" IsOpenedElsewhere="true" Model="_answer" Send="form => SendAsync(form, Selections.SetFieldValueAsync)" OnAccepted="SentAsync">
-        @switch (field.Kind)
-        {
-            case CustomFieldKind.Dropdown:
-                <OptionField TValue="long?" Id="selection-field-value" Label="@field.Name" Items="[null, .. field.Options.Select(option => (long?)option.Id)]"
-                             ItemText="@(id => field.Options.NameOf(id) ?? Localizer["FieldNone"])" @bind-Value="_answer.OptionId"/>
-                break;
-            case CustomFieldKind.Number:
-                <NumberField TValue="decimal?" Id="selection-field-value" Label="@field.Name" IsWhole="false" Placeholder="@Localizer["EmptyField"]" @bind-Value="_answer.Number"/>
-                break;
-            default:
-                <TextField Id="selection-field-value" Label="@field.Name" Placeholder="@Localizer["EmptyField"]" MaxLength="CustomField.MAX_TEXT_LENGTH" @bind-Value="_answer.Text"/>
-                break;
-        }
-        <p class="text-muted text-sm">@Localizer["SelectionEmptyClears"]</p>
+    <FormDialog Id="@FIELD_ID" Title="@field.Name" SubmitText="@Localizer["Save"]" IsOpenedElsewhere="true" Model="_answer" Send="form => SendValueAsync(form, HasValue(form), Selections.SetFieldValueAsync)" OnAccepted="SentAsync">
+        <BesideSubmit>@ClearButton("selection-field-empty", () => (_answer.OptionId, _answer.Number, _answer.Text) = (null, null, string.Empty))</BesideSubmit>
+        <ChildContent>
+            @switch (field.Kind)
+            {
+                case CustomFieldKind.Dropdown:
+                    <OptionField TValue="long?" Id="selection-field-value" Label="@field.Name" Items="[null, .. field.Options.Select(option => (long?)option.Id)]"
+                                 ItemText="@(id => field.Options.NameOf(id) ?? Localizer["FieldNone"])" @bind-Value="_answer.OptionId"/>
+                    break;
+                case CustomFieldKind.Number:
+                    <NumberField TValue="decimal?" Id="selection-field-value" Label="@field.Name" IsWhole="false" Placeholder="@Localizer["EmptyField"]" @bind-Value="_answer.Number"/>
+                    break;
+                default:
+                    <TextField Id="selection-field-value" Label="@field.Name" Placeholder="@Localizer["EmptyField"]" MaxLength="CustomField.MAX_TEXT_LENGTH" @bind-Value="_answer.Text"/>
+                    break;
+            }
+        </ChildContent>
     </FormDialog>
 }
 
 @code {
     private const string FIELD_ID = "selection-form-field";
 
-    private SelectionRequestedDateForm _start = new();
+    private SelectionDatesForm _start = new();
     private SelectionRequestedDateForm _requested = new();
     private SelectionHomeForm _home = new();
     private SelectionTeamForm _forward = new();
@@ -76,6 +87,10 @@
     private SelectionDeclineForm _decline = new();
     private SelectionReturnForm _return = new();
     private SelectionFieldForm _answer = new();
+
+    /// <summary>Whether the form being sent clears what the tasks have instead of giving them a value.</summary>
+    private bool _isClearing;
+
     private CustomFieldSummary? _field;
     private IReadOnlyList<TeamChoice> _teams = [];
     private IReadOnlyList<ProjectSummary> _projects = [];
@@ -107,8 +122,9 @@
         if (kind is SelectionFormKind.Forward or SelectionFormKind.HandOff)
             _teams = await TaskService.GetDestinationsAsync(TaskIds[0], CancellationToken.None).OrIfRefusedAsync([]);
         else if (kind == SelectionFormKind.Project)
-            _projects = await ProjectService.GetActiveProjectsAsync(CancellationToken.None).OrIfRefusedAsync([]);
+            _projects = await ProjectService.GetWorkedProjectsAsync(TeamService).OrIfRefusedAsync([]);
 
+        _isClearing = false;
         StateHasChanged();
         await Elements.ShowDialogAsync(IdOf(kind));
     }
@@ -120,20 +136,24 @@
             _answer = new SelectionFieldForm { FieldId = field.Id };
 
         _field = field;
+        _isClearing = false;
         StateHasChanged();
         await Elements.ShowDialogAsync(FIELD_ID);
     }
 
     private static string IdOf(SelectionFormKind kind) => $"selection-form-{kind.ToString().ToLowerInvariant()}";
 
-    /// <summary>What picks the date of <paramref name="form" />, which clears the date when it is left empty.</summary>
-    private RenderFragment DateOf(SelectionFormKind kind, SelectionRequestedDateForm form) =>
-        @<text>
-            <DatePicker Id="@($"selection-{kind.ToString().ToLowerInvariant()}")" Label="@Localizer[kind.ToString()]" HasShortcuts="true" IsClearable="true" @bind-Value="form.Date"/>
-            <p class="text-muted text-sm">@Localizer["SelectionEmptyClears"]</p>
-        </text>;
+    /// <summary>What sends the form with nothing in it, once <paramref name="empty" /> emptied it, which clears what every task has.</summary>
+    private RenderFragment ClearButton(string id, Action empty) =>
+        @<button id="@id" type="submit" class="btn btn-ghost" @onclick="() => ClearWith(empty)">@Localizer["SelectionClearValue"]</button>;
 
-    private static SelectionDatesForm DatesOf(SelectionRequestedDateForm form) => new() { TaskIds = form.TaskIds, Start = new DateUpdate(form.Date) };
+    private void ClearWith(Action empty)
+    {
+        empty();
+        _isClearing = true;
+    }
+
+    private static bool HasValue(SelectionFieldForm answer) => answer.OptionId is not null || answer.Number is not null || !string.IsNullOrWhiteSpace(answer.Text);
 
     private string TeamText(long? teamId) => _teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? Localizer["PickTeam"];
 
@@ -142,6 +162,17 @@
         _home.ProjectId = projectId;
         _home.SectionId = null;
         _sections = projectId is { } picked ? await ProjectService.GetSectionChoicesAsync(picked, CancellationToken.None) : [];
+    }
+
+    /// <summary>Sends <paramref name="form" /> as <see cref="SendAsync" /> does, unless it neither has a value nor clears it.</summary>
+    private async Task SendValueAsync<TForm>(TForm form, bool hasValue, Func<TForm, CancellationToken, Task> change) where TForm : ISelectionForm
+    {
+        bool isClearing = _isClearing;
+        _isClearing = false;
+        if (!hasValue && !isClearing)
+            throw new RefusedException(Refusal.MissingValue);
+
+        await SendAsync(form, change);
     }
 
     /// <summary>Has <paramref name="change" /> give every task what <paramref name="form" /> asks, and keeps the tasks in its way, if any.</summary>
@@ -171,7 +202,7 @@
 
     private void Empty()
     {
-        _start = new SelectionRequestedDateForm();
+        _start = new SelectionDatesForm();
         _requested = new SelectionRequestedDateForm();
         _home = new SelectionHomeForm();
         _forward = new SelectionTeamForm();

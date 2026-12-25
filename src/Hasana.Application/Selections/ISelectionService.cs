@@ -36,6 +36,11 @@ public interface ISelectionService
     Task DeleteAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
 
     /// <summary>
+    ///     Every team, by name, with those of its people whom <see cref="AssignAsync" /> can give all the tasks; none when the caller may not assign one of them.
+    /// </summary>
+    Task<IReadOnlyList<TeamChoice>> GetAssigneesAsync(IReadOnlyList<long> taskIds, CancellationToken cancellationToken);
+
+    /// <summary>
     ///     Assigns the tasks to a person, a team or nobody, each as when it is assigned alone and with no offer to undo it. A person must be given every task at once:
     ///     one they could only be suggested for refuses with <see cref="Refusal.AssigneeOnlySuggested" />. With nobody, each task goes back to its own team.
     /// </summary>
@@ -62,7 +67,7 @@ public interface ISelectionService
     /// <summary>Moves the tasks to a section of the caller's own My Tasks, keeping their order; one that is not there refuses with <see cref="Refusal.NotOnMyTasks" />.</summary>
     Task MoveMyTasksAsync(SelectionMyTasksMoveForm form, CancellationToken cancellationToken);
 
-    /// <summary>Adds the tasks to a project, after its section's last task and in their order.</summary>
+    /// <summary>Adds the tasks to a project, after its section's last task and in their order; one below another of them, or below a task of the project, is in it through that one and is left as it is.</summary>
     Task AddToProjectAsync(SelectionHomeForm form, CancellationToken cancellationToken);
 
     /// <summary>Takes the tasks out of a project; refuses each as <see cref="ITaskHomeService.RemoveHomeAsync" /> does, or with <see cref="Refusal.InheritsProject" />.</summary>
