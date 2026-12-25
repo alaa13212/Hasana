@@ -36,12 +36,27 @@ public sealed class WizardFileReaderTests
     }
 
     [Theory]
-    [InlineData("""{ "id": "b", "section": "S", "title": "T", "type": "rank", "options": ["A", "B"] }""", WizardProblemKind.Ranking)]
-    [InlineData("""{ "id": "b", "section": "S", "title": "T", "type": "bracket", "options": ["A", "B", "C", "D"] }""", WizardProblemKind.Bracket)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "type": "rank", "options": ["A"] }""", WizardProblemKind.WrongRanking)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "type": "rank", "options": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"] }""", WizardProblemKind.WrongRanking)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "type": "rank", "options": ["A", "B"], "recommend": ["A"] }""", WizardProblemKind.WrongRecommendation)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "type": "rank", "options": ["A", "B"], "recommend": ["A", "A"] }""", WizardProblemKind.WrongRecommendation)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "type": "rank", "options": ["A", "B"], "recommend": "A" }""", WizardProblemKind.WrongPart)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "type": "rank", "options": ["A", "B"], "followups": [{ "id": "f", "title": "F", "options": ["A"] }] }""", WizardProblemKind.WrongFollowUp)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "type": "bracket", "options": ["A", "B", "C"] }""", WizardProblemKind.WrongBracket)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "type": "bracket", "options": ["A", "B", "C", "D"], "recommend": "Z" }""", WizardProblemKind.WrongRecommendation)]
     [InlineData("""{ "id": "b", "section": "S", "title": "T", "type": "slider", "options": ["A"] }""", WizardProblemKind.UnknownType)]
-    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "quote", "text": "Q" }] }""", WizardProblemKind.Evidence)]
-    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "extra": { "label": "More", "blocks": [] } }""", WizardProblemKind.Popup)]
-    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "followups": [{ "id": "f", "title": "F", "options": ["A"], "extra": [{ "label": "More" }] }] }""", WizardProblemKind.Popup)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "video", "text": "Q" }] }""", WizardProblemKind.WrongEvidence)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "quote", "src": "Memo" }] }""", WizardProblemKind.WrongEvidence)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "table", "columns": ["A", "B"], "rows": [["1"]] }] }""", WizardProblemKind.WrongEvidence)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "table", "rows": [] }] }""", WizardProblemKind.WrongEvidence)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "image", "src": "javascript:alert(1)" }] }""", WizardProblemKind.WrongEvidence)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "image", "text": "No picture" }] }""", WizardProblemKind.WrongEvidence)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "clip", "text": "" }] }""", WizardProblemKind.WrongEvidence)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "image", "src": "data:image/svg+xml;base64,PHN2Zy8+" }] }""", WizardProblemKind.WrongEvidence)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "image", "src": "data:text/html;base64,PGI+" }] }""", WizardProblemKind.WrongEvidence)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": [{ "kind": "image", "src": "data:image/png;base64,not data" }] }""", WizardProblemKind.WrongEvidence)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "detail": { "kind": "note", "text": "N" } }""", WizardProblemKind.WrongPart)]
+    [InlineData("""{ "id": "b", "section": "S", "title": "T", "options": ["A"], "extra": [{ "label": "More", "blocks": [{ "kind": "clip" }] }] }""", WizardProblemKind.WrongEvidence)]
     [InlineData("""{ "id": "b", "section": "S", "options": ["A"] }""", WizardProblemKind.MissingWords)]
     [InlineData("""{ "id": " ", "section": "S", "title": "T", "options": ["A"] }""", WizardProblemKind.MissingWords)]
     [InlineData("""{ "id": "a", "section": "S", "title": "T", "options": ["A"] }""", WizardProblemKind.RepeatedId)]
@@ -87,8 +102,9 @@ public sealed class WizardFileReaderTests
     [InlineData("""{ "meta": { "kind": "brainstorm" } }""", WizardProblemKind.Brainstorm)]
     [InlineData("""{ "meta": { "kind": "backup" }, "rounds": [] }""", WizardProblemKind.Backup)]
     [InlineData("""[{ "id": "a", "section": "S", "title": "T", "options": ["A"] }]""", WizardProblemKind.BareList)]
-    [InlineData("""{ "meta": { "tool": "decision-wizard" }, "answers": [{ "issue": "T", "status": "ranked", "answer": ["A", "B"] }] }""", WizardProblemKind.Ranking)]
-    [InlineData("""{ "meta": { "tool": "decision-wizard" }, "answers": [{ "issue": "T", "status": "picked", "answer": "A", "matches": [] }] }""", WizardProblemKind.Bracket)]
+    [InlineData("""{ "meta": { "tool": "decision-wizard" }, "answers": [{ "issue": "T", "status": "ranked", "answer": "A" }] }""", WizardProblemKind.WrongPart)]
+    [InlineData("""{ "meta": { "tool": "decision-wizard" }, "answers": [{ "issue": "T", "status": "picked", "answer": "A", "matches": [{ "round": 1, "pair": ["A", "B"], "winner": "C" }] }] }""", WizardProblemKind.WrongPart)]
+    [InlineData("""{ "meta": { "tool": "decision-wizard" }, "answers": [{ "issue": "T", "status": "picked", "answer": "A", "matches": [{ "round": 6, "pair": ["A", "B"], "winner": "A" }] }] }""", WizardProblemKind.WrongPart)]
     [InlineData("""{ "meta": { "tool": "decision-wizard" }, "answers": [{ "status": "picked" }] }""", WizardProblemKind.WrongPart)]
     public void A_file_that_looks_like_a_round_says_why_it_is_not_one(string text, WizardProblemKind problem) =>
         Assert.Equal(problem, WizardFileReader.Read(text).Problem?.Kind);
@@ -163,6 +179,152 @@ public sealed class WizardFileReaderTests
         Assert.Equal(0, Count(new WizardReply("d") { Note = "Later" }));
 
         int Count(params WizardReply[] replies) => new WizardReplies(replies).CountIn(round);
+    }
+
+    [Fact]
+    public void Evidence_and_popups_are_read_whole_and_only_a_picture_in_the_file_is_one_to_show()
+    {
+        WizardQuestion question = WizardFileReader.Read(Round("""
+            { "id": "a", "section": "S", "title": "A", "options": ["Yes"],
+              "detail": [{ "kind": "quote", "src": "Memo", "text": "Ship it" }, { "kind": "code", "src": "src/App.cs", "text": "  a < b;" }, { "kind": "stake", "text": "A year" },
+                         { "kind": "image", "src": "data:image/png;base64,iVBORw0KGgo=", "text": "The cart" }, { "kind": "image", "src": "https://art.example/1.png" }],
+              "extra": [{ "label": "Costs", "blocks": [{ "kind": "table", "title": "Fees", "columns": ["Name", "Fee"], "rows": [["PayA", 2.90], ["PayB", null]] }, { "kind": "text", "text": "Yearly" }] }, { "label": "Nothing", "blocks": [] }],
+              "followups": [{ "id": "a1", "title": "F", "options": ["Yes"], "extra": { "blocks": [{ "kind": "note", "text": "Later" }] } }] }
+            """)).Round!.Questions[0];
+
+        Assert.Equal([WizardEvidenceKind.Quote, WizardEvidenceKind.Code, WizardEvidenceKind.Stake, WizardEvidenceKind.Picture, WizardEvidenceKind.Picture], question.Evidence.Select(piece => piece.Kind));
+        Assert.Equal([("Memo", "Ship it"), ("src/App.cs", "  a < b;")], question.Evidence.Take(2).Select(piece => (piece.Source!, piece.Text)));
+        Assert.Equal([("data:image/png;base64,iVBORw0KGgo=", null), (null, "https://art.example/1.png")], question.Evidence.Skip(3).Select(piece => (piece.Picture, piece.Address)));
+        WizardPopup popup = Assert.Single(question.Popups);
+        Assert.Equal(("Costs", "Fees", "Yearly"), (popup.Label, popup.Evidence[0].Text, popup.Evidence[1].Text));
+        Assert.Equal(["Name", "Fee"], popup.Evidence[0].Columns);
+        Assert.Equal<IEnumerable<string>>([["PayA", "2.90"], ["PayB", ""]], popup.Evidence[0].Rows);
+        WizardPopup inFollowUp = Assert.Single(question.FollowUps[0].Popups);
+        Assert.Equal((null, "Later"), (inFollowUp.Label, inFollowUp.Evidence[0].Text));
+    }
+
+    [Fact]
+    public void Evidence_with_nothing_in_it_is_left_out()
+    {
+        WizardQuestion question = WizardFileReader.Read(Round("""
+            { "id": "a", "section": "S", "title": "A", "options": ["Yes"],
+              "detail": [{ "kind": "note", "text": "" }, { "kind": "text", "text": "Kept" }, { "kind": "code" }, { "kind": "quote", "text": " ", "src": "" }, { "kind": "image", "text": "" }],
+              "extra": [{ "label": "Nothing", "blocks": [{ "kind": "stake", "text": "" }] }] }
+            """)).Round!.Questions[0];
+
+        Assert.Equal("Kept", Assert.Single(question.Evidence).Text);
+        Assert.Empty(question.Popups);
+    }
+
+    [Theory]
+    [InlineData(1_000, 1, true)]
+    [InlineData(1_001, 1, false)]
+    [InlineData(199, 1_000, true)]
+    [InlineData(200, 1_000, false)]
+    public void A_table_larger_than_the_viewer_shows_is_wrong_evidence(int rows, int columns, bool isRead)
+    {
+        string row = $"[{string.Join(',', Enumerable.Repeat("1", columns))}]";
+        string table = $$"""{ "kind": "table", "columns": {{row}}, "rows": [{{string.Join(',', Enumerable.Repeat(row, rows))}}] }""";
+
+        AssertReads(isRead, $$""" "detail": [{{table}}] """);
+        AssertReads(isRead, $$""" "extra": { "blocks": [{{table}}] } """);
+    }
+
+    [Theory]
+    [InlineData(25, true)]
+    [InlineData(26, false)]
+    public void A_question_holds_only_so_many_pieces_of_evidence_with_those_of_its_popups(int inPopup, bool isRead) =>
+        AssertReads(isRead, $$""" "detail": [{{Notes(25)}}], "extra": { "blocks": [{{Notes(inPopup)}}] } """);
+
+    [Theory]
+    [InlineData(4, "", 3, "A-B")]
+    [InlineData(4, "B,C", 3, "B-C")]
+    [InlineData(4, "B,C,B", 3, "B")]
+    [InlineData(5, "", 4, "D-E")]
+    [InlineData(5, "E", 4, "A-E")]
+    [InlineData(5, "E,E", 4, "B-C")]
+    [InlineData(5, "E,E,C", 4, "E-C")]
+    [InlineData(6, "C", 5, "E-F")]
+    [InlineData(6, "C,F", 5, "A-C")]
+    [InlineData(6, "C,F,A", 5, "B-F")]
+    [InlineData(6, "C,F,A,B,B", 5, "B")]
+    [InlineData(7, "B,D,F", 6, "A-B")]
+    [InlineData(4, "C", 0, null)]
+    [InlineData(4, "A,C,A,A", 0, null)]
+    public void A_bracket_pairs_options_in_their_order_and_the_first_skip_round_one_when_they_are_no_power_of_two(int count, string winners, int matches, string? standing)
+    {
+        List<WizardOption> options = Enumerable.Range(0, count).Select(index => new WizardOption(((char)('A' + index)).ToString(), null)).ToList();
+
+        WizardBracket? bracket = WizardBracket.Play(options, winners.Split(',', StringSplitOptions.RemoveEmptyEntries));
+
+        Assert.Equal((matches, standing), (bracket?.Matches ?? 0, bracket?.Winner ?? (bracket?.Next is { } next ? $"{next.First}-{next.Second}" : null)));
+    }
+
+    [Theory]
+    [InlineData("r", "A,B,C", "", null, null, true)]
+    [InlineData("r", "C,A,B", "", null, null, true)]
+    [InlineData("r", "A,B", "", null, null, false)]
+    [InlineData("r", "A,B,B", "", null, null, false)]
+    [InlineData("r", "A,B,C", "", null, "Mine", false)]
+    [InlineData("r", null, "", "A", null, false)]
+    [InlineData("r", null, "", null, "Mine", true)]
+    [InlineData("k", null, "A", null, null, true)]
+    [InlineData("k", null, "A,D,D", "D", null, true)]
+    [InlineData("k", null, "A,D,D", "A", null, false)]
+    [InlineData("k", null, "A,D,D", null, null, false)]
+    [InlineData("k", null, "A", "A", null, false)]
+    [InlineData("k", null, "", "A", null, false)]
+    [InlineData("k", null, "C", null, null, false)]
+    [InlineData("k", null, "A", null, "Mine", false)]
+    [InlineData("k", null, "", null, "Mine", true)]
+    [InlineData("k", "A,B,C,D", "", null, null, false)]
+    [InlineData("a", "A,B", "", null, null, false)]
+    [InlineData("a", null, "A", "A", null, false)]
+    public void An_order_is_taken_only_whole_and_a_bracket_only_as_far_as_its_matches_go(string question, string? order, string winners, string? choice, string? typed, bool isTaken)
+    {
+        WizardRound round = WizardFileReader.Read(Round("""
+            { "id": "a", "section": "S", "title": "A", "options": ["A", "B"] },
+            { "id": "r", "section": "S", "title": "R", "type": "rank", "options": ["A", "B", "C"] },
+            { "id": "k", "section": "S", "title": "K", "type": "bracket", "options": ["A", "B", "C", "D"] }
+            """)).Round!;
+
+        Assert.Equal(isTaken, round.Takes(new WizardReply(question) { Order = order?.Split(','), Winners = winners.Split(',', StringSplitOptions.RemoveEmptyEntries), Choice = choice, Typed = typed }));
+    }
+
+    [Fact]
+    public void Orders_and_matches_are_written_as_the_wizard_writes_them_and_read_back()
+    {
+        const string bracket = """ "section": "S", "type": "bracket", "options": ["A", "B", "C", "D", "E"] }""";
+        string source = Round($$"""
+            { "id": "r", "section": "S", "title": "R", "type": "rank", "options": [{ "label": "A", "text": "First" }, "B"], "recommend": ["B", "A"] },
+            { "id": "o", "section": "S", "title": "O", "type": "rank", "options": ["A", "B"] },
+            { "id": "k", "title": "K", "recommend": "A", {{bracket}},
+            { "id": "h", "title": "H", {{bracket}}
+            """);
+        WizardRound round = WizardFileReader.Read(source).Round!;
+        WizardReplies replies = new([
+            new WizardReply("r") { Order = ["B", "A"], Note = "Sure" }, new WizardReply("k") { Winners = ["E", "E", "C", "C"], Choice = "C" }, new WizardReply("h") { Winners = ["D"], Note = "Not done" },
+        ]);
+
+        string written = WizardAnswersWriter.Write(new WizardFinish(round, replies, source) { PersonId = 42, PersonName = "Mona", At = DateTimeOffset.UnixEpoch });
+
+        Assert.Equal(["B", "A"], round.Questions[0].RecommendedOrder);
+        Assert.Equal(2, replies.CountIn(round));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""
+            [
+              { "id": "r", "section": "S", "issue": "R", "status": "ranked", "answer": ["B", "A"], "comment": "Sure" },
+              { "id": "o", "section": "S", "issue": "O", "status": "open", "answer": "" },
+              { "id": "k", "section": "S", "issue": "K", "status": "picked", "answer": "C", "matches": [{ "round": 1, "pair": ["D", "E"], "winner": "E" }, { "round": 2, "pair": ["A", "E"], "winner": "E" },
+                { "round": 2, "pair": ["B", "C"], "winner": "C" }, { "round": 3, "pair": ["E", "C"], "winner": "C" }] },
+              { "id": "h", "section": "S", "issue": "H", "status": "open", "answer": "", "matches": [{ "round": 1, "pair": ["D", "E"], "winner": "D" }], "comment": "Not done" }
+            ]
+            """), JsonNode.Parse(written)!["answers"]), written);
+        WizardReading read = WizardFileReader.Read(written).Answers!;
+        Assert.Equal((2, 4), (read.Answered, read.Total));
+        Assert.Equal((WizardAnswerState.Ranked, "", "Sure"), (read.Answers[0].State, read.Answers[0].Words, read.Answers[0].Note));
+        Assert.Equal(["B", "A"], read.Answers[0].Order);
+        Assert.Equal(("C", new WizardMatch(3, "E", "C", "C"), "E"), (read.Answers[2].Words, read.Answers[2].Matches[^1], read.Answers[2].Matches[^1].Loser));
+        Assert.Equal((WizardAnswerState.Open, 1), (read.Answers[3].State, read.Answers[3].Matches.Count));
     }
 
     [Theory]
@@ -248,6 +410,12 @@ public sealed class WizardFileReaderTests
         string cut = WizardAnswersFile.NameFor(new string('a', 246) + "😀.json", 42);
         Assert.Equal(new string('a', 246) + ".42.json", cut);
     }
+
+    private static string Notes(int count) => string.Join(',', Enumerable.Repeat("""{ "kind": "note", "text": "N" }""", count));
+
+    /// <summary>Checks that a question with <paramref name="parts" /> is read, or else refused as wrong evidence.</summary>
+    private static void AssertReads(bool isRead, string parts) =>
+        Assert.Equal(isRead ? null : WizardProblemKind.WrongEvidence, WizardFileReader.Read(Round($$"""{ "id": "a", "section": "S", "title": "A", "options": ["Yes"], {{parts}} }""")).Problem?.Kind);
 
     private static string Round(string questions) => $$"""{ "config": { "title": "Checkout", "needs_wizard": "0.4.0" }, "questions": [{{questions}}] }""";
 }

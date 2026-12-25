@@ -94,16 +94,59 @@ public sealed class WizardAnswersWriter
 
     private void WriteAnswer(WizardQuestion question, WizardReply reply)
     {
-        _json.WriteString("status", reply.Typed is not null ? WizardFormat.STATUS_TYPED : reply.IsAnswered ? WizardFormat.STATUS_PICKED : WizardFormat.STATUS_OPEN);
+        _json.WriteString("status", StatusOf(reply));
+        if (reply.Order is { } order)
+        {
+            WriteLabels("answer", order);
+            return;
+        }
+
         if (reply.Number is not { } number)
         {
             _json.WriteString("answer", reply.Words ?? string.Empty);
+            WriteMatches(question, reply);
             return;
         }
 
         _json.WriteNumber("answer", number);
         if (question.Range?.Unit is { } unit)
             _json.WriteString("unit", unit);
+    }
+
+    private static string StatusOf(WizardReply reply) => reply switch
+    {
+        { Typed: not null } => WizardFormat.STATUS_TYPED,
+        { Order: not null } => WizardFormat.STATUS_RANKED,
+        { IsAnswered: true } => WizardFormat.STATUS_PICKED,
+        _ => WizardFormat.STATUS_OPEN,
+    };
+
+    /// <summary>Writes the matches of a bracket that <paramref name="reply" /> played, to its end or not.</summary>
+    private void WriteMatches(WizardQuestion question, WizardReply reply)
+    {
+        if (reply.Winners.Count == 0)
+            return;
+
+        _json.WriteStartArray("matches");
+        foreach (WizardMatch match in WizardBracket.Play(question.Options, reply.Winners)!.Played)
+        {
+            _json.WriteStartObject();
+            _json.WriteNumber("round", match.Round);
+            WriteLabels("pair", [match.First, match.Second]);
+            _json.WriteString("winner", match.Winner);
+            _json.WriteEndObject();
+        }
+
+        _json.WriteEndArray();
+    }
+
+    private void WriteLabels(string name, IEnumerable<string> labels)
+    {
+        _json.WriteStartArray(name);
+        foreach (string label in labels)
+            _json.WriteStringValue(label);
+
+        _json.WriteEndArray();
     }
 
     private void WriteLines(WizardQuestion question)

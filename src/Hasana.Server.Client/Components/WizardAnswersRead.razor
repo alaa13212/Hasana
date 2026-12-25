@@ -78,10 +78,25 @@
                 }
             </dl>
         }
+        else if (answer.State == WizardAnswerState.Ranked)
+        {
+            <p class="wizard-context">@Localizer["WizardRankingRead"]</p>
+            <ol class="wizard-read-order">
+                @foreach (string label in answer.Order)
+                {
+                    <li><UserText Text="@label"/></li>
+                }
+            </ol>
+        }
+        else if (answer is { State: WizardAnswerState.Answered, Matches.Count: > 0 })
+        {
+            <p class="wizard-read-words">@Localizer.WithUserText("WizardWinner", answer.Words)</p>
+        }
         else
         {
             @WordsOf(answer.Words, answer.Unit)
         }
+        <WizardMatches Matches="answer.Matches"/>
         @if (answer.Note is { } note)
         {
             <UserText Text="@note" IsBlock="true" Class="wizard-read-note"/>

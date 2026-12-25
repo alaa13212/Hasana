@@ -29,13 +29,14 @@ public enum WizardProblemKind
     /// <summary>A question is of a type nobody knows.</summary>
     UnknownType,
 
-    Ranking,
+    /// <summary>A ranking has fewer or more options than the format allows.</summary>
+    WrongRanking,
 
-    Bracket,
+    /// <summary>A bracket has fewer or more options than the format allows.</summary>
+    WrongBracket,
 
-    Evidence,
-
-    Popup,
+    /// <summary>A piece of evidence is of a kind nobody knows, has a source but no words, is a table too large to show or whose rows do not fit its columns, or is a picture that cannot show; or a question has too many pieces.</summary>
+    WrongEvidence,
 
     MissingOptions,
 
@@ -53,7 +54,7 @@ public enum WizardProblemKind
     /// <summary>A follow-up is on another kind of question than one with options, has follow-ups of its own, or waits for an option its question has not.</summary>
     WrongFollowUp,
 
-    /// <summary>A question or row recommends an answer it does not offer, or a question with rows recommends one itself.</summary>
+    /// <summary>A question or row recommends an answer it does not offer, a ranking an order without each option once, or a question with rows an answer itself.</summary>
     WrongRecommendation,
 
     /// <summary>The file is over the size read for the wizard.</summary>

@@ -9909,18 +9909,6 @@
   <data name="WizardProblemKindUnknownType" xml:space="preserve">
     <value>its type is unknown, so the file shows as code.</value>
   </data>
-  <data name="WizardProblemKindRanking" xml:space="preserve">
-    <value>rankings do not show in Hasana, so the file shows as code.</value>
-  </data>
-  <data name="WizardProblemKindBracket" xml:space="preserve">
-    <value>brackets do not show in Hasana, so the file shows as code.</value>
-  </data>
-  <data name="WizardProblemKindEvidence" xml:space="preserve">
-    <value>attached evidence does not show in Hasana, so the file shows as code.</value>
-  </data>
-  <data name="WizardProblemKindPopup" xml:space="preserve">
-    <value>extra pop-up details do not show in Hasana, so the file shows as code.</value>
-  </data>
   <data name="WizardProblemKindMissingOptions" xml:space="preserve">
     <value>it has no options to pick, or an option has no label, so the file shows as code.</value>
   </data>
@@ -10829,5 +10817,68 @@
   </data>
   <data name="RuleGroupTasks" xml:space="preserve">
     <value>New tasks</value>
+  </data>
+  <data name="WizardProblemKindWrongRanking" xml:space="preserve">
+    <value>a ranking needs 2 to 10 options, so the file shows as code.</value>
+  </data>
+  <data name="WizardProblemKindWrongBracket" xml:space="preserve">
+    <value>a bracket needs 4 to 32 options, so the file shows as code.</value>
+  </data>
+  <data name="WizardProblemKindWrongEvidence" xml:space="preserve">
+    <value>its evidence is of an unknown kind, incomplete or too large, so the file shows as code.</value>
+  </data>
+  <data name="WizardMore" xml:space="preserve">
+    <value>More details</value>
+  </data>
+  <data name="WizardStake" xml:space="preserve">
+    <value>At stake</value>
+  </data>
+  <data name="WizardNumbered" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="WizardTable" xml:space="preserve">
+    <value>Table</value>
+  </data>
+  <data name="WizardPicture" xml:space="preserve">
+    <value>Picture</value>
+  </data>
+  <data name="WizardPictureElsewhere" xml:space="preserve">
+    <value>This picture is on another website, so Hasana does not show it here:</value>
+  </data>
+  <data name="WizardRankingHint" xml:space="preserve">
+    <value>Drag the options into order, best first.</value>
+  </data>
+  <data name="WizardRankingRecommended" xml:space="preserve">
+    <value>This is the recommended order, best first. Drag to change it.</value>
+  </data>
+  <data name="WizardRankingRead" xml:space="preserve">
+    <value>In order, best first</value>
+  </data>
+  <data name="WizardKeepOrder" xml:space="preserve">
+    <value>Keep this order</value>
+  </data>
+  <data name="WizardUseRecommendedOrder" xml:space="preserve">
+    <value>Use the recommended order</value>
+  </data>
+  <data name="WizardRankMoved" xml:space="preserve">
+    <value>{0} is now {1} of {2}</value>
+  </data>
+  <data name="WizardMatchPlace" xml:space="preserve">
+    <value>Pick the better one. Match {0} of {1}, round {2} of {3}</value>
+  </data>
+  <data name="WizardVersus" xml:space="preserve">
+    <value>or</value>
+  </data>
+  <data name="WizardWinner" xml:space="preserve">
+    <value>Winner: {0}</value>
+  </data>
+  <data name="WizardMatches" xml:space="preserve">
+    <value>Matches played</value>
+  </data>
+  <data name="WizardMatch" xml:space="preserve">
+    <value>Round {0}: {1} won over {2}</value>
+  </data>
+  <data name="WizardTakeBack" xml:space="preserve">
+    <value>Take back the last pick</value>
   </data>
 </root>

@@ -1,4 +1,5 @@
 using System.Text;
+using Hasana.Domain.Attachments;
 
 namespace Hasana.Infrastructure.Attachments;
 
@@ -27,7 +28,7 @@ internal static class SeparatedValues
             cancellationToken.ThrowIfCancellationRequested();
             rows.Add(row);
             width = Math.Max(width, row.Count);
-            if (rows.Count > limits.Rows || (long)width * rows.Count > limits.Cells)
+            if (!limits.Allows(rows.Count, width))
                 return null;
         }
 

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225074238_RulesSetFieldsDatesAndMakeTasks";
+    public override string LastMigrationId => "20261225074403_KeepWizardOrders";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -8205,9 +8205,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric")
                     .HasColumnName("number");
 
+                b.PrimitiveCollection<List<string>>("Order")
+                    .HasColumnType("text[]")
+                    .HasColumnName("order");
+
                 b.Property<string>("Typed")
                     .HasColumnType("text")
                     .HasColumnName("typed");
+
+                b.PrimitiveCollection<List<string>>("Winners")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("winners");
 
                 b.HasKey("SetId", "QuestionId", "LineId")
                     .HasName("pk_wizard_answers");
