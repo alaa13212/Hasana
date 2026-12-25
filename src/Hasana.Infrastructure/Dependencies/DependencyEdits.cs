@@ -33,16 +33,12 @@ internal sealed class DependencyEdits(HasanaDbContext db, ITaskAccess tasks, IDe
                 continue;
 
             Dependency link = existing ?? Add(read.NewLink(form), room!);
-            if (existing is null)
-                read.Existing.Add((link.BlockingTaskId, link.BlockedTaskId), link);
-
             if (form.Type == DependencyType.FinishToStart)
                 nowFinishToStart.Add(link);
 
             link.Type = form.Type;
             Record(link, existing is null ? DependencyEdit.Added : DependencyEdit.TypeChanged);
-            if (!set.Contains(link))
-                set.Add(link);
+            set.Add(link);
         }
 
         await MakeWaitAsync(nowFinishToStart, cancellationToken);
@@ -61,7 +57,6 @@ internal sealed class DependencyEdits(HasanaDbContext db, ITaskAccess tasks, IDe
             if (read.Find(form) is not { } existing)
                 continue;
 
-            read.Existing.Remove((existing.BlockingTaskId, existing.BlockedTaskId));
             Record(existing, DependencyEdit.Removed);
             db.Dependencies.Remove(existing);
         }

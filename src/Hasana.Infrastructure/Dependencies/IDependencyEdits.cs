@@ -4,7 +4,7 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Dependencies;
 
-/// <summary>Adds, retypes and removes dependencies, within an open change holding their tasks, in the same queries however many there are.</summary>
+/// <summary>Adds, retypes and removes dependencies, within an open change holding their tasks, in the same queries however many there are; no two forms of a call name the same dependency.</summary>
 internal interface IDependencyEdits
 {
     /// <summary>
