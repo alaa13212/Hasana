@@ -30,7 +30,7 @@ export async function start({ elementId, siteKey, language }) {
         if (check !== started || !place)
             return;
 
-        started.widget = turnstile.render(place, {
+        started.widget = render(turnstile, started, place, {
             sitekey: siteKey,
             language,
             size: place.clientWidth < FLEXIBLE_WIDTH ? "compact" : "flexible",
@@ -48,6 +48,17 @@ export async function start({ elementId, siteKey, language }) {
     } catch (error) {
         started.isUnreachable = true;
         console.warn("Turnstile could not be loaded.", error);
+    }
+}
+
+/** Turnstile's widget in the place; null when it refuses to make one, as it does for a site key that is not formed as one. */
+function render(turnstile, started, place, options) {
+    try {
+        return turnstile.render(place, options);
+    } catch (error) {
+        Object.assign(started, { isUnreachable: true, isSiteKeyRefused: true });
+        console.warn("Turnstile refused the site key.", error);
+        return null;
     }
 }
 
