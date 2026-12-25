@@ -1,4 +1,3 @@
-using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,15 +15,10 @@ public sealed class GoalStatusUpdate : StatusUpdateBase<GoalStatus>
 
     public long GoalId { get; set; }
 
-    /// <summary>The id of the person who posted the update.</summary>
-    public long AuthorId { get; set; }
-
-    /// <summary>How far the goal was when the update was posted; null for a goal without a measure.</summary>
+    /// <summary>How far the goal was when the update was posted; null for a goal without a measure and for an imported update that did not close the goal.</summary>
     public GoalStanding? Progress { get; set; }
 
     public Goal Goal { get; set; } = null!;
-
-    [DeleteBehavior(DeleteBehavior.Restrict)] public Person Author { get; set; } = null!;
 
     /// <summary>Whether <paramref name="status" /> is one of an open goal, rather than one a goal closes with.</summary>
     public static bool IsOpen(GoalStatus status) => OPEN_VALUES.Contains(status);

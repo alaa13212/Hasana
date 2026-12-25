@@ -11,47 +11,31 @@ using Hasana.Infrastructure.RichText;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>Builds the Status updates of a saved Delivery project from those Asana held, adding nothing to the database.</summary>
-internal sealed class StatusUpdateBuilder(ProjectStructure structure, WorkingCalendar calendar, IMarkdownText markdown)
+/// <summary>Builds the Status updates of one project or goal from those Asana held, adding nothing to the database; what does not arrive as Asana held it goes into <paramref name="report" />.</summary>
+/// <typeparam name="TUpdate">The Status updates to build.</typeparam>
+/// <typeparam name="TValue">Their statuses.</typeparam>
+internal sealed class StatusUpdateBuilder<TUpdate, TValue>(ImportReport report, WorkingCalendar calendar, IMarkdownText markdown) where TUpdate : StatusUpdateBase<TValue>, new() where TValue : struct, Enum
 {
-    /// <summary>The Hasana value of each status Asana gives a project's update.</summary>
-    private static readonly Dictionary<string, StatusUpdateValue> VALUES = new()
-    {
-        ["on_track"] = StatusUpdateValue.OnTrack,
-        ["at_risk"] = StatusUpdateValue.AtRisk,
-        ["off_track"] = StatusUpdateValue.OffTrack,
-        ["on_hold"] = StatusUpdateValue.OnHold,
-        ["complete"] = StatusUpdateValue.Complete,
-        ["dropped"] = StatusUpdateValue.Dropped,
-    };
-
     /// <summary>The culture of the language the import writes its own texts in.</summary>
     private static readonly CultureInfo WRITTEN_IN = Language.ENGLISH.CreateCulture();
 
-    private readonly List<StatusUpdate> _updates = new();
-
     private readonly HashSet<string> _formerAuthors = new();
 
-    private readonly ImportReport _report = new(structure.Source);
+    /// <summary>The Hasana status of each one Asana gives.</summary>
+    public required IReadOnlyDictionary<string, TValue> Values { get; init; }
 
-    /// <summary>The updates built so far.</summary>
-    public IReadOnlyList<StatusUpdate> Updates => _updates;
+    /// <summary>The people the authors and likers are.</summary>
+    public required StatusUpdatePeople People { get; init; }
 
-    /// <summary>What did not arrive as Asana held it among what was built so far.</summary>
-    public IReadOnlyList<ImportReportEntry> Report => _report.Entries;
-
-    /// <summary>The ids of the people the authors are, by their Asana ids; an author not among them is a Former Asana user.</summary>
-    public required IReadOnlyDictionary<string, long> Authors { get; init; }
-
-    /// <summary>Builds the update <paramref name="posted" />, one with no title taking its day as one; reports it dropped when its status is none of Hasana's.</summary>
-    public void Add(PostedStatusUpdate posted)
+    /// <summary>The update <paramref name="posted" />, one with no title taking its day as one; null, reported dropped, when its status is none of <see cref="Values" />.</summary>
+    public TUpdate? Build(PostedStatusUpdate posted)
     {
         DateOnly day = calendar.DayOf(posted.At);
         string title = posted.Record["title"].AsText().AsPlainName();
-        if (!VALUES.TryGetValue(posted.Record["status_type"].AsText() ?? string.Empty, out StatusUpdateValue value))
+        if (!Values.TryGetValue(posted.Record["status_type"].AsText() ?? string.Empty, out TValue value))
         {
-            _report.Add(new ReportedLoss(ImportReportKind.StatusUpdateDropped, title, day));
-            return;
+            report.Add(new ReportedLoss(ImportReportKind.StatusUpdateDropped, title, day));
+            return null;
         }
 
         AsanaStatusText text = AsanaStatusText.Of(posted.Record["text"].AsText(), posted.Record["html_text"].AsText());
@@ -59,11 +43,10 @@ internal sealed class StatusUpdateBuilder(ProjectStructure structure, WorkingCal
         (string currentProgress, bool isCurrentProgressCut) = text.CurrentProgress.Cut(TextLimit.OF_STATUS_UPDATE_TEXT.MaxLength);
         (string nextSteps, bool isNextStepsCut) = text.NextSteps.Cut(TextLimit.OF_STATUS_UPDATE_TEXT.MaxLength);
         if (isTitleCut || isCurrentProgressCut || isNextStepsCut)
-            _report.Add(new ReportedLoss(ImportReportKind.StatusUpdateShortened, title, day));
+            report.Add(new ReportedLoss(ImportReportKind.StatusUpdateShortened, title, day));
 
-        _updates.Add(new StatusUpdate
+        return new TUpdate
         {
-            ProjectId = structure.Project.Id,
             Value = value,
             Title = shortTitle.Length == 0 ? day.ToString("d", WRITTEN_IN) : shortTitle,
             CurrentProgress = StoredText.Of(currentProgress, markdown).Value,
@@ -71,8 +54,11 @@ internal sealed class StatusUpdateBuilder(ProjectStructure structure, WorkingCal
             AuthorId = AuthorOf(posted),
             PostedAt = posted.At,
             IsImported = true,
-        });
+        };
     }
+
+    /// <summary>The ids of the people who liked <paramref name="posted" />, each once.</summary>
+    public IEnumerable<long> LikersOf(PostedStatusUpdate posted) => posted.Likers.Select(liker => People.Likers[liker.Gid]).Distinct();
 
     /// <summary>The id of the update's author; null, its name reported once, for a Former Asana user.</summary>
     private long? AuthorOf(PostedStatusUpdate posted)
@@ -80,11 +66,11 @@ internal sealed class StatusUpdateBuilder(ProjectStructure structure, WorkingCal
         if (posted.Author is not { } author)
             return null;
 
-        if (Authors.TryGetValue(author.Gid, out long id))
+        if (People.Authors.TryGetValue(author.Gid, out long id))
             return id;
 
         if (!string.IsNullOrWhiteSpace(author.Name) && _formerAuthors.Add(author.Gid))
-            _report.Add(new ReportedLoss(ImportReportKind.StatusUpdateAuthorDropped, author.Name));
+            report.Add(new ReportedLoss(ImportReportKind.StatusUpdateAuthorDropped, author.Name));
 
         return null;
     }

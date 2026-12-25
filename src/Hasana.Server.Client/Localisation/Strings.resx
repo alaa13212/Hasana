@@ -12024,4 +12024,46 @@
   <data name="RefusalFormRequiredForMilestone" xml:space="preserve">
     <value>This team takes work from other teams only with a form. The milestone must be taken off the team before it can become a task.</value>
   </data>
+  <data name="ImportReportKindGoalItemDropped" xml:space="preserve">
+    <value>Left out of the goal</value>
+  </data>
+  <data name="ImportReportKindGoalCircleDropped" xml:space="preserve">
+    <value>Left out of the goal, which would sit under itself</value>
+  </data>
+  <data name="ImportReportKindGoalTaskDropped" xml:space="preserve">
+    <value>Task not connected: a goal takes no tasks</value>
+  </data>
+  <data name="ImportReportKindGoalItemsUnavailable" xml:space="preserve">
+    <value>Nothing connected: Asana did not show what was</value>
+  </data>
+  <data name="ImportReportKindGoalBacklogNotCounted" xml:space="preserve">
+    <value>Not counted: the project arrived as a Backlog</value>
+  </data>
+  <data name="ImportReportKindGoalFigureChanged" xml:space="preserve">
+    <value>No longer counts all it did in Asana:</value>
+  </data>
+  <data name="ImportReportKindGoalCommentsLeftOut" xml:space="preserve">
+    <value>Comments and history of Asana goals are not brought in</value>
+  </data>
+  <data name="ImportReportFigures" xml:space="preserve">
+    <value>{0} in Asana, {1} in Hasana</value>
+  </data>
+  <data name="ImportReportNoFigure" xml:space="preserve">
+    <value>no figure</value>
+  </data>
+  <data name="ImportReportKindGoalItemWithheld" xml:space="preserve">
+    <value>One connected item left out: Asana did not show it</value>
+  </data>
+  <data name="ImportReportKindGoalSubgoalUnmeasured" xml:space="preserve">
+    <value>Not counted: the sub-goal arrived with no measure</value>
+  </data>
+  <data name="ImportReportKindGoalSubgoalChanged" xml:space="preserve">
+    <value>Sub-goal no longer at its figure in Asana</value>
+  </data>
+  <data name="ImportReportKindGoalClosingDayMissing" xml:space="preserve">
+    <value>Closed on the day of the import: Asana did not give its closing day</value>
+  </data>
+  <data name="StatusUpdateMadeByImport" xml:space="preserve">
+    <value>Made by the import</value>
+  </data>
 </root>

@@ -63,6 +63,39 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
         page.WaitForAssertion(() => Assert.Empty(page.FindAll($"#status-update-{EARLIER}")));
     }
 
+    [Theory]
+    [InlineData("en", "From Asana", "Former Asana user")]
+    [InlineData("ar", "من Asana", "مستخدم سابق في Asana")]
+    public void An_imported_update_is_marked_From_Asana_without_progress_and_one_that_names_nobody_is_by_a_former_user(string code, string mark, string author)
+    {
+        UseLanguage(code);
+        GoalStatusUpdateView imported = Update(LATEST, GoalStatus.AtRisk) with { Progress = null };
+        AnswerUpdates(new GoalStatusUpdateList(true, imported with { Summary = imported.Summary with { Author = null, IsImported = true } }, []));
+
+        IRenderedComponent<GoalPage> page = Show(DefaultServerAnswers.GROWTH_DETAIL);
+
+        IElement latest = page.Find($"#status-update-{LATEST}");
+        Assert.Equal((mark, author), (latest.QuerySelector(".status-update-imported")!.TextContent, latest.QuerySelector(".status-update-former")!.TextContent));
+        Assert.Empty(page.FindAll($"#status-update-progress-{LATEST}"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Made by the import")]
+    [InlineData("ar", "أنشأه الاستيراد")]
+    public void The_update_an_import_made_to_close_a_goal_names_no_former_user(string code, string made)
+    {
+        UseLanguage(code);
+        GoalStatusUpdateView closing = Update(LATEST, GoalStatus.Achieved);
+        AnswerUpdates(new GoalStatusUpdateList(true, closing with { Summary = closing.Summary with { Author = null } }, []));
+
+        IRenderedComponent<GoalPage> page = Show(DefaultServerAnswers.GROWTH_DETAIL);
+
+        Assert.Equal(made, page.Find($"#status-update-{LATEST} .status-update-made").TextContent);
+        Assert.Empty(page.FindAll(".status-update-former, .status-update-imported"));
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public void On_a_phone_the_latest_update_stands_between_the_progress_and_its_line()
     {

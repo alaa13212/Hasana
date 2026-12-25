@@ -10,13 +10,12 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Import;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>The goals of the crawl: the team those of each Asana team go to, and how a trial and the bulk import bring them in.</summary>
-public sealed class AsanaGoalImportTests(PostgresContainer postgres) : AsanaTeamRowImportTestsBase(postgres)
+public sealed class AsanaGoalImportTests(PostgresContainer postgres) : AsanaGoalImportTestsBase(postgres)
 {
     [Fact]
     public async Task The_goals_of_an_Asana_team_go_to_the_team_most_of_its_projects_go_to_else_the_one_its_name_matches_until_an_admin_chooses()
@@ -106,7 +105,7 @@ public sealed class AsanaGoalImportTests(PostgresContainer postgres) : AsanaTeam
         Assert.Equal([("6001", "Paint", "Art", true), ("6002", "Grow", null, true), ("6003", "Shine", "Art", true), ("6004", "Loose", null, true)],
             goals.Select(goal => (goal.AsanaGid!, goal.Name, goal.Team, goal.IsStamped)));
         Assert.Equal(told + 1, await db.InboxItems.CountAsync(Ct));
-        Assert.Empty(await GoalEntriesAsync());
+        Assert.Equal([("Shine", ImportReportKind.GoalClosingDayMissing, null)], await GoalEntriesAsync());
     }
 
     [Fact]
@@ -122,7 +121,7 @@ public sealed class AsanaGoalImportTests(PostgresContainer postgres) : AsanaTeam
         Crawl.DescribeGoal("6004", """{"start_on":null,"due_on":null,"time_period":{"gid":"8001","start_on":"2026-04-01","end_on":"2027-03-31","period":"FY"}}""");
         Crawl.DescribeGoal("6005", """{"start_on":null,"due_on":null}""");
         Crawl.DescribeGoal("6006", """{"start_on":null,"due_on":null}""");
-        Crawl.Asana.Changed["status_updates/6005"] = """{"data":[{"gid":"7001","created_at":"2025-03-20T09:00:00.000Z"},{"gid":"7002","created_at":"2025-04-02T09:00:00.000Z"},{"gid":"7003","created_at":"2024-05-02T09:00:00.000Z"}]}""";
+        Crawl.Asana.Changed["status_updates/6005"] = """{"data":[{"gid":"7001","status_type":"on_track","created_at":"2025-03-20T09:00:00.000Z"},{"gid":"7002","status_type":"on_track","created_at":"2025-04-02T09:00:00.000Z"},{"gid":"7003","status_type":"on_track","created_at":"2024-05-02T09:00:00.000Z"}]}""";
         await Crawl.CrawlAsync();
 
         await Crawl.LoadEverythingAsync();
@@ -544,38 +543,10 @@ public sealed class AsanaGoalImportTests(PostgresContainer postgres) : AsanaTeam
 
     private static GoalTeamChoice Choice(long row, long teamId) => new() { GoalTeamId = row, TeamId = teamId };
 
-    private void Measure(string gid, string metric) => Crawl.DescribeGoal(gid, $$"""{"metric":{{metric}}}""");
-
-    /// <summary>Makes the finished load one that runs with only the goal <paramref name="name" /> left to load, and returns the slice it waits for.</summary>
-    private async Task<ImportSlice> BreakOffAsync(string name)
-    {
-        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
-        await db.ImportLoads.ExecuteUpdateAsync(set => set.SetProperty(load => load.State, ImportLoadState.Running), Ct);
-        await db.ImportLoadGoals.Where(row => row.Goal.Name == name).ExecuteUpdateAsync(set => set.SetProperty(row => row.IsDone, false), Ct);
-        return await db.ImportLoads.Select(load => new ImportSlice(load.Id, load.Slice)).SingleAsync(Ct);
-    }
-
     private async Task<GoalTeamMappingRow> RowAsync(string name) => (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).GoalTeams.Single(row => row.Name == name);
 
     private async Task<IReadOnlyList<(string Name, string? Team)>> TeamsOfRowsAsync() =>
         (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).GoalTeams.Select(row => (row.Name, row.TeamName)).OrderBy(row => row.Name, StringComparer.Ordinal).ToList();
 
     private async Task ChooseTeamAsync(string name, long teamId) => await Mapping.ChangeGoalTeamAsync(Choice((await RowAsync(name)).GoalTeamId, teamId), Ct);
-
-    private async Task<long> GoalIdAsync(string name)
-    {
-        await using HasanaDbContext db = Workspace.Server.OpenDatabase();
-        return await db.Goals.Where(goal => goal.Name == name).Select(goal => goal.Id).SingleAsync(Ct);
-    }
-
-    /// <summary>How the goal <paramref name="name" /> is measured and how far it is, as its page shows.</summary>
-    private async Task<(GoalMeasure Measure, decimal? Current)> ProgressAsync(string name)
-    {
-        GoalProgress progress = await Workspace.Server.Api<IGoalProgressService>(Workspace.Admin.Browser).GetProgressAsync(await GoalIdAsync(name), Ct);
-        return (progress.Measure, progress.Current);
-    }
-
-    /// <summary>The entries about goals in the latest Import report, in its order, those of one kind by what they name.</summary>
-    private async Task<IReadOnlyList<(string Goal, ImportReportKind Kind, string? Subject)>> GoalEntriesAsync() =>
-        (await Crawl.ReportAsync()).Entries.Where(entry => entry.SourceGid.StartsWith('6')).Select(entry => (entry.SourceName, entry.Kind, entry.Subject)).ToList();
 }

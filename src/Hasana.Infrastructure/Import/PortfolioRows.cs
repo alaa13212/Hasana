@@ -83,30 +83,7 @@ internal sealed class PortfolioRows(HasanaDbContext db, IRawCrawl crawl, ILiveRe
             .ToLookup(item => item.PortfolioId, item => item.Gid);
         List<PortfolioTeam> named = (await ReadAsync(chosen, cancellationToken)).OrderBy(row => row.Portfolio.Name, StringComparer.Ordinal).ThenBy(row => row.Portfolio.Id).ToList();
         HashSet<string> listed = nested.SelectMany(gids => gids).ToHashSet();
-        return [.. InnermostFirst(named.Where(row => !row.Portfolio.IsLeftOut).ToList(), nested), .. named.Where(row => row.Portfolio.IsLeftOut && !listed.Contains(row.Portfolio.Gid))];
-    }
-
-    /// <summary><paramref name="portfolios" /> with each after those of them it lists, as <paramref name="nested" /> gives their Asana ids by its id; portfolios holding each other come in either order.</summary>
-    private static List<PortfolioTeam> InnermostFirst(List<PortfolioTeam> portfolios, ILookup<long, string> nested)
-    {
-        Dictionary<string, PortfolioTeam> byGid = portfolios.ToDictionary(row => row.Portfolio.Gid);
-        HashSet<string> visited = new();
-        List<PortfolioTeam> ordered = new();
-        foreach (PortfolioTeam row in portfolios)
-            Visit(row);
-
-        return ordered;
-
-        void Visit(PortfolioTeam row)
-        {
-            if (!visited.Add(row.Portfolio.Gid))
-                return;
-
-            foreach (string gid in nested[row.Portfolio.Id].Where(byGid.ContainsKey))
-                Visit(byGid[gid]);
-
-            ordered.Add(row);
-        }
+        return [.. named.Where(row => !row.Portfolio.IsLeftOut).ToList().InnermostFirst(row => row.Portfolio.Gid, row => nested[row.Portfolio.Id]), .. named.Where(row => row.Portfolio.IsLeftOut && !listed.Contains(row.Portfolio.Gid))];
     }
 
     /// <summary>The portfolios that hold one of the crawled projects with the ids <paramref name="projectIds" />, directly or in a portfolio inside them that is not left out.</summary>

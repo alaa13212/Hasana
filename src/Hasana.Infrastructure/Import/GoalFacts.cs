@@ -7,12 +7,30 @@ using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Import;
 
-/// <summary>What Asana holds of a goal to make: its record, whom it is shared with and its Status updates.</summary>
+/// <summary>What Asana holds of a goal to make: its record, whom it is shared with, its Status updates and what is connected to it.</summary>
 internal sealed record GoalFacts(JsonObject Record, AsanaShares Shares, IReadOnlyList<JsonObject> StatusUpdates)
 {
     private const string PUBLIC = "public_to_workspace";
 
     private const string PARAGRAPH_BREAK = "\n\n";
+
+    /// <summary>The Hasana status of each one Asana gives a goal's update, and of each a goal closes with there.</summary>
+    public static readonly IReadOnlyDictionary<string, GoalStatus> STATUSES = new Dictionary<string, GoalStatus>
+    {
+        ["on_track"] = GoalStatus.OnTrack,
+        ["at_risk"] = GoalStatus.AtRisk,
+        ["off_track"] = GoalStatus.OffTrack,
+        ["achieved"] = GoalStatus.Achieved,
+        ["partial"] = GoalStatus.PartlyAchieved,
+        ["missed"] = GoalStatus.Missed,
+        ["dropped"] = GoalStatus.Dropped,
+    };
+
+    /// <summary>What is connected to the goal; null when Asana did not share it.</summary>
+    public required AsanaGoalItems? Items { get; init; }
+
+    /// <summary>What the goal closed as; null for an open one.</summary>
+    public GoalStatus? Result => STATUSES.TryGetValue(Record["status"].AsText() ?? string.Empty, out GoalStatus status) && !GoalStatusUpdate.IsOpen(status) ? status : null;
 
     public string Gid => Record.GidOf()!;
 

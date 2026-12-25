@@ -12024,4 +12024,46 @@
   <data name="RefusalFormRequiredForMilestone" xml:space="preserve">
     <value>لا يستقبل هذا الفريق العمل من الفرق الأخرى إلا بنموذج. يجب رفع المعلم عن الفريق قبل إعادته مهمة عادية.</value>
   </data>
+  <data name="ImportReportKindGoalItemDropped" xml:space="preserve">
+    <value>لم يُربط بالهدف</value>
+  </data>
+  <data name="ImportReportKindGoalCircleDropped" xml:space="preserve">
+    <value>لم يُربط بالهدف لأن الهدف سيقع تحت نفسه</value>
+  </data>
+  <data name="ImportReportKindGoalTaskDropped" xml:space="preserve">
+    <value>مهمة لم تُربط: لا تُربط المهام بالأهداف</value>
+  </data>
+  <data name="ImportReportKindGoalItemsUnavailable" xml:space="preserve">
+    <value>لم يُربط به شيء لأن Asana لم تعرض ما كان مرتبطًا به</value>
+  </data>
+  <data name="ImportReportKindGoalBacklogNotCounted" xml:space="preserve">
+    <value>لا يُحتسب لأن المشروع وصل قائمة أعمال مؤجلة</value>
+  </data>
+  <data name="ImportReportKindGoalFigureChanged" xml:space="preserve">
+    <value>لم يعد يحتسب كل ما كان يحتسبه في Asana:</value>
+  </data>
+  <data name="ImportReportKindGoalCommentsLeftOut" xml:space="preserve">
+    <value>لا تُستورد التعليقات على الأهداف في Asana ولا سجلها</value>
+  </data>
+  <data name="ImportReportFigures" xml:space="preserve">
+    <value>{0} في Asana، و{1} في Hasana</value>
+  </data>
+  <data name="ImportReportNoFigure" xml:space="preserve">
+    <value>بلا رقم</value>
+  </data>
+  <data name="ImportReportKindGoalItemWithheld" xml:space="preserve">
+    <value>عنصر مرتبط لم يُستورد لأن Asana لم تعرضه</value>
+  </data>
+  <data name="ImportReportKindGoalSubgoalUnmeasured" xml:space="preserve">
+    <value>لا يُحتسب لأن الهدف الفرعي وصل بلا قياس</value>
+  </data>
+  <data name="ImportReportKindGoalSubgoalChanged" xml:space="preserve">
+    <value>هدف فرعي تغيّر رقمه عما كان في Asana</value>
+  </data>
+  <data name="ImportReportKindGoalClosingDayMissing" xml:space="preserve">
+    <value>أُغلق في يوم الاستيراد لأن Asana لم تعطِ يوم إغلاقه</value>
+  </data>
+  <data name="StatusUpdateMadeByImport" xml:space="preserve">
+    <value>أنشأه الاستيراد</value>
+  </data>
 </root>

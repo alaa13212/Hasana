@@ -31,7 +31,7 @@ public sealed class GoalStatusUpdateTests(PostgresContainer postgres) : GoalStat
         GoalStatusUpdateList list = await Updates(Huda).GetStatusUpdatesAsync(Goal, Ct);
         Assert.Equal((latest, 60m, false, false), (list.Latest!.Summary.Id, list.Latest.Progress!.Current, list.Latest.CanEdit, list.CanPost));
         GoalStatusUpdateSummary earlier = Assert.Single(list.Earlier);
-        Assert.Equal(("Week one", GoalStatus.OnTrack, "Lina Haddad", TimeSpan.FromDays(7)), (earlier.Title, earlier.Value, earlier.Author.Name, list.Latest.Summary.PostedAt - earlier.PostedAt));
+        Assert.Equal(("Week one", GoalStatus.OnTrack, "Lina Haddad", TimeSpan.FromDays(7)), (earlier.Title, earlier.Value, earlier.Author!.Name, list.Latest.Summary.PostedAt - earlier.PostedAt));
         GoalStatusUpdateView opened = await Updates(Huda).GetStatusUpdateAsync(earlier.Id, Ct);
         Assert.Equal(new GoalStanding(new GoalMeasure(GoalMeasureKind.Number, "hours", 0, 200), 50), opened.Progress);
         Assert.Equal((string.Empty, true), (opened.CurrentProgress, opened.CurrentProgressHtml.Contains("<strong>Half</strong>", StringComparison.Ordinal)));
@@ -79,7 +79,7 @@ public sealed class GoalStatusUpdateTests(PostgresContainer postgres) : GoalStat
         Workspace.Server.Clock.Advance(TimeSpan.FromDays(1));
         await Updates(Omar).EditAsync(await EditingAsync(Omar, (ofOrganisation, GoalStatus.OffTrack)), Ct);
         GoalStatusUpdateSummary edited = (await Updates(Huda).GetStatusUpdateAsync(ofOrganisation, Ct)).Summary;
-        Assert.Equal((GoalStatus.OffTrack, true, postedAt, Workspace.Admin.Id), (edited.Value, edited.IsEdited, edited.PostedAt, edited.Author.Id));
+        Assert.Equal((GoalStatus.OffTrack, true, postedAt, Workspace.Admin.Id), (edited.Value, edited.IsEdited, edited.PostedAt, edited.Author!.Id));
 
         await Updates(Omar).DeleteAsync(ofOrganisation, Ct);
         await Updates(Mona).DeleteAsync(ofTeam, Ct);

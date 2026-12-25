@@ -41,7 +41,7 @@ public sealed class ImportLoad
     /// <summary>The portfolios the load brings in after its projects, in the order it brings them.</summary>
     public List<ImportLoadPortfolio> Portfolios { get; set; } = new();
 
-    /// <summary>The goals the load brings in after its portfolios, in the order it brings them.</summary>
+    /// <summary>The goals the load brings in after its portfolios, in the order it brings them: each after its sub-goals among them.</summary>
     public List<ImportLoadGoal> Goals { get; set; } = new();
 
     /// <summary>Ends the running load in <paramref name="state" />, keeping what it added only when it finished.</summary>

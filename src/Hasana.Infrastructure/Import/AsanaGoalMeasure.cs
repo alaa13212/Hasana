@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
 using Hasana.Infrastructure.Extensions;
@@ -6,7 +7,7 @@ using Hasana.Infrastructure.Extensions;
 namespace Hasana.Infrastructure.Import;
 
 /// <summary>How a crawled goal is measured in Hasana.</summary>
-/// <param name="Value">The number it is at by hand; null for one that is not measured by hand or at no number yet.</param>
+/// <param name="Value">The number it is at in Asana, in <paramref name="Measure" />; null for none.</param>
 /// <param name="Loss">What the Import report says of the measure; null when it arrives as it was.</param>
 internal sealed record AsanaGoalMeasure(GoalMeasure Measure, decimal? Value = null, ReportedLoss? Loss = null)
 {
@@ -24,20 +25,26 @@ internal sealed record AsanaGoalMeasure(GoalMeasure Measure, decimal? Value = nu
 
     private const string BY_TASKS = "task_completion";
 
-    /// <summary>The measure of a goal whose record holds <paramref name="metric" />, null for one without.</summary>
-    public static AsanaGoalMeasure Of(JsonNode? metric)
-    {
-        if (metric is null)
-            return new AsanaGoalMeasure(GoalMeasure.NONE);
+    /// <summary>The figure Asana shows for the goal; null when it shows none.</summary>
+    public string? FigureText { get; private init; }
 
+    /// <summary>How far the goal is in Asana, one by hand with no number standing at its start; null for nowhere.</summary>
+    public GoalStanding? Standing => (Value ?? (Measure.Kind.IsByHand() ? Measure.Start : null)) is { } current ? new GoalStanding(Measure, current) : null;
+
+    /// <summary>The measure of a goal whose record holds <paramref name="metric" />, null for one without.</summary>
+    public static AsanaGoalMeasure Of(JsonNode? metric) => metric is null ? new AsanaGoalMeasure(GoalMeasure.NONE) : Read(metric) with { FigureText = metric["current_display_value"].AsText().NullIfBlank() };
+
+    private static AsanaGoalMeasure Read(JsonNode metric)
+    {
         bool isPercentage = metric["unit"].AsText() == PERCENTAGE;
+        decimal? current = NumberOf(metric["current_number_value"], isPercentage);
         string? source = metric["progress_source"].AsText();
         if (source == BY_MILESTONES)
-            return new AsanaGoalMeasure(GoalMeasure.AverageOf(GoalMeasureKind.Milestones));
+            return new AsanaGoalMeasure(GoalMeasure.AverageOf(GoalMeasureKind.Milestones), isPercentage ? current : null);
 
         bool isSubgoals = source == BY_SUBGOALS;
         if (isSubgoals && isPercentage)
-            return new AsanaGoalMeasure(GoalMeasure.AverageOf(GoalMeasureKind.SubgoalAverage));
+            return new AsanaGoalMeasure(GoalMeasure.AverageOf(GoalMeasureKind.SubgoalAverage), current);
 
         string? figure = metric["current_display_value"].AsText();
         decimal? start = NumberOf(metric["initial_number_value"], isPercentage) ?? (isPercentage ? 0 : null);
@@ -51,10 +58,10 @@ internal sealed record AsanaGoalMeasure(GoalMeasure Measure, decimal? Value = nu
 
         string unit = metric["unit"].AsText() == CURRENCY ? metric["currency_code"].AsName(GoalMeasure.MAX_UNIT_LENGTH) : string.Empty;
         if (isSubgoals)
-            return new AsanaGoalMeasure(new GoalMeasure(GoalMeasureKind.SubgoalSum, unit, from, to));
+            return new AsanaGoalMeasure(new GoalMeasure(GoalMeasureKind.SubgoalSum, unit, from, to), current);
 
         GoalMeasure measure = new(isPercentage ? GoalMeasureKind.Percentage : GoalMeasureKind.Number, unit, from, to);
-        return new AsanaGoalMeasure(measure, NumberOf(metric["current_number_value"], isPercentage), loss is { } kind ? new ReportedLoss(kind, figure) : null);
+        return new AsanaGoalMeasure(measure, current, loss is { } kind ? new ReportedLoss(kind, figure) : null);
     }
 
     /// <summary>What the Import report says of a goal Asana measured by <paramref name="source" /> when it arrives measured by hand, null for nothing, and when Asana gave no start and target to measure between.</summary>
