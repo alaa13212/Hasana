@@ -5,6 +5,7 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Comments
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Undo
 @using Microsoft.Extensions.Logging
@@ -13,6 +14,7 @@
 @inject IUndoOffers UndoOffers
 @inject TimeProvider Clock
 @inject ILogger<TaskTriage> Logger
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
@@ -109,6 +111,7 @@
     private IReadOnlyList<PersonSummary> _assignable = [];
     private IReadOnlyList<OriginalChoice> _originals = [];
     private bool _areAssignableRead;
+    private bool _isAcceptPressed;
     private bool _isMenuOpen;
     private MoreActionsMenu? _menu;
 
@@ -154,8 +157,27 @@
     /// <summary>Presses the choice with <paramref name="controlId" /> in the menu of further choices; false when there is no menu.</summary>
     public async Task<bool> PressInMenuAsync(string controlId) => _menu is not null && await _menu.PressAsync(controlId);
 
+    /// <summary>Presses the choice to accept the task, once whom it could be accepted for is read; false when there is none.</summary>
+    public async Task<bool> PressAcceptAsync()
+    {
+        if (_areAssignableRead)
+            return await Elements.PressAsync(FormDialog<object>.OpenIdOf(ACCEPT_ID));
+
+        _isAcceptPressed = true;
+        return true;
+    }
+
     protected override void OnInitialized() =>
         _assigneeReads = new AssigneePickerReads(TaskService, true, Clock, Logger, () => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isAcceptPressed || !_areAssignableRead)
+            return;
+
+        _isAcceptPressed = false;
+        await Elements.PressAsync(FormDialog<object>.OpenIdOf(ACCEPT_ID));
+    }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {

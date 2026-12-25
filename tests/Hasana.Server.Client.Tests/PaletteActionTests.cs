@@ -2,10 +2,14 @@ using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.Decisions;
 using Hasana.Application.Deletion;
+using Hasana.Application.Inbox;
+using Hasana.Application.Intake;
 using Hasana.Application.Likes;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.Palette;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
@@ -14,8 +18,10 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Palette;
+using Hasana.Server.Client.Shortcuts;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -28,8 +34,8 @@ public sealed class PaletteActionTests : ShortcutContextBase
     private const string PALETTE = "#command-palette";
     private const string FIELD = "#palette-text";
 
-    /// <summary>A task to do that the person may delete too.</summary>
-    private static readonly TaskDetail TO_DO = MINE_TO_CHANGE with { Status = WorkStatus.ToDo, CanDelete = true };
+    /// <summary>A task to do that the person may delete and mark as a milestone too.</summary>
+    private static readonly TaskDetail TO_DO = MINE_TO_CHANGE with { Status = WorkStatus.ToDo, CanDelete = true, CanMarkMilestone = true };
 
     private readonly StubBrowserClipboard _clipboard = new();
     private readonly FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED);
@@ -228,21 +234,187 @@ public sealed class PaletteActionTests : ShortcutContextBase
         page.WaitForElement("#task-pane #task-assignee-menu");
     }
 
+    [Theory]
+    [InlineData("en", "Mark complete", "The task has changed since, so nothing was done.")]
+    [InlineData("ar", "تحديد كمكتملة", "تغيّرت المهمة في هذه الأثناء، فلم يُنفَّذ شيء.")]
+    [InlineData("en", "Mark as milestone", "The task has changed since, so nothing was done.")]
+    public async Task An_action_does_nothing_once_the_row_is_no_longer_as_its_name_says(string code, string action, string said)
+    {
+        UseLanguage(code);
+        await ShowRowAsync();
+        await OpenAsync();
+        Answer(TO_DO with { Status = WorkStatus.Done, IsMilestone = true });
+
+        await PickFirstAsync(action);
+
+        Assert.Equal(said, Said);
+        AssertNothingChanged();
+    }
+
+    [Theory]
+    [InlineData("Mark complete")]
+    [InlineData("Mark as milestone")]
+    public async Task An_action_does_nothing_once_the_open_task_is_no_longer_as_its_name_says(string action)
+    {
+        StubChangeFeed feed = new();
+        Services.AddSingleton<IChangeFeed>(feed);
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        await OpenAsync();
+        Answer(TO_DO with { Status = WorkStatus.Done, IsMilestone = true });
+        await pane.InvokeAsync(() => feed.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+
+        await PickFirstAsync(action);
+
+        Assert.Equal("The task has changed since, so nothing was done.", Said);
+        AssertNothingChanged();
+    }
+
+    [Theory]
+    [InlineData("Accept", "accept-task-open")]
+    [InlineData("Ask requester", "ask-requester-open")]
+    [InlineData("Forward", "forward-task-open")]
+    [InlineData("Merge", "merge-task-open")]
+    [InlineData("Decline", "decline-task-open")]
+    public async Task Each_triage_choice_of_a_highlighted_row_opens_its_dialog_once_its_people_are_read(string action, string button)
+    {
+        Answer(TO_DO with { Triage = new TriageRights(CanTriage: true, CanClaim: true), Requester = DefaultServerAnswers.OMAR, Assignee = null });
+        TaskCompletionSource<IReadOnlyList<OriginalChoice>> originals = Server.HoldNext<IIntakeService, IReadOnlyList<OriginalChoice>>(service => service.GetOriginalsAsync(0, default));
+        IRenderedComponent<ProjectPage> page = await ShowRowAsync();
+        await OpenAsync();
+        await PickFirstAsync(action);
+        page.WaitForElement("#task-triage");
+        TaskCompletionSource<IReadOnlyList<PersonSummary>> people = Server.HoldNext<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default));
+        originals.SetResult([]);
+
+        people.SetResult([MYSELF]);
+
+        page.WaitForAssertion(() => Assert.Equal(button, Elements.Pressed[^1]));
+        page.WaitForElement($"#{button}");
+        Assert.Empty(Said);
+    }
+
     [Fact]
-    public async Task Nothing_is_listed_or_picked_until_the_highlighted_task_is_read()
+    public async Task The_actions_of_the_project_and_the_pages_show_while_the_highlighted_task_is_read()
+    {
+        await ShowRowAsync();
+        TaskCompletionSource<TaskDetail> reading = Server.HoldNext<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+
+        Task opening = OpenAsync();
+
+        Assert.Equal(["Project: Launch", "Pages"], Headings);
+        Assert.NotEmpty(_palette.FindAll(".palette-waiting"));
+        Assert.Empty(_palette.FindAll("[aria-selected=true]"));
+        reading.SetResult(TO_DO);
+        await opening;
+        Assert.Equal(["Task: Set up the rig", "Project: Launch", "Pages"], Headings);
+        Assert.Empty(_palette.FindAll(".palette-waiting"));
+    }
+
+    [Fact]
+    public async Task Enter_pressed_before_the_highlighted_task_is_read_runs_no_action()
     {
         await ShowRowAsync();
         TaskCompletionSource<TaskDetail> reading = Server.HoldNext<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
         Task opening = OpenAsync();
-        Assert.Empty(Names);
-        Assert.NotEmpty(_palette.FindAll(".palette-waiting"));
         await PressEnterAsync();
-        Assert.Empty(Statuses());
 
         reading.SetResult(TO_DO);
         await opening;
 
+        AssertNothingChanged();
+        Assert.Equal("Mark complete", Names[0]);
+        await PressEnterAsync();
         Assert.Equal([WorkStatus.Done], Statuses());
+    }
+
+    [Fact]
+    public async Task A_task_that_cannot_be_read_leaves_the_actions_of_its_item_in_the_Inbox()
+    {
+        ShowInbox(InboxView.All);
+        await Keyboard.PressAsync(Shortcut.NextRow);
+        Server.Refuse<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), Refusal.UnknownTask);
+
+        await OpenAsync();
+
+        Assert.Equal(["Highlighted item", "Pages"], Headings);
+        Assert.Equal(["Archive", "Snooze"], Names.Take(2));
+        Assert.Empty(_palette.FindAll(".palette-none"));
+    }
+
+    [Fact]
+    public async Task An_open_task_that_cannot_be_read_leaves_the_actions_of_the_project()
+    {
+        ShowKeys();
+        Server.Refuse<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), Refusal.UnknownTask);
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        page.Find("#task-name-21").Click();
+        page.WaitForElement("#task-pane");
+
+        await OpenAsync();
+
+        Assert.Equal(["Project: Launch", "Pages"], Headings);
+    }
+
+    [Theory]
+    [InlineData("en", "Couldn't read everything just now, so something may be missing here.")]
+    [InlineData("ar", "تعذّرت قراءة كل شيء الآن، وقد تكون القائمة ناقصة.")]
+    public async Task A_task_that_is_never_read_is_said_and_leaves_the_rest(string code, string failed)
+    {
+        UseLanguage(code);
+        ShowInbox(InboxView.All);
+        await Keyboard.PressAsync(Shortcut.NextRow);
+        Server.HoldNext<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+        Task opening = OpenAsync();
+        IReadOnlyList<string> before = Names;
+        Assert.NotEmpty(before);
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        await opening;
+
+        Assert.Equal(before, Names);
+        Assert.Empty(_palette.FindAll(".palette-waiting"));
+        Assert.Equal(failed, _palette.Find(".palette-none").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task What_can_be_created_is_found_while_the_highlighted_task_is_read()
+    {
+        await ShowRowAsync();
+        Server.HoldNext<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+        _ = OpenAsync();
+
+        await SearchAsync("create");
+
+        Assert.Equal(["Create task", "Create project", "Create portfolio"], Names.SkipLast(1));
+    }
+
+    [Fact]
+    public async Task A_project_that_became_unreadable_while_open_is_no_longer_listed()
+    {
+        StubChangeFeed feed = new();
+        Services.AddSingleton<IChangeFeed>(feed);
+        ShowKeys();
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        Server.Refuse<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default), Refusal.UnknownProject);
+        await page.InvokeAsync(() => feed.RaiseAsync(new LiveItem(LiveItemKind.Project, DefaultServerAnswers.LAUNCH)));
+
+        await OpenAsync();
+
+        Assert.Equal(["Pages"], Headings);
+    }
+
+    [Theory]
+    [InlineData("Mark not started", true)]
+    [InlineData("Mark complete", false)]
+    public async Task An_arrow_is_marked_to_point_the_other_way_in_Arabic(string action, bool isMarked)
+    {
+        Answer(TO_DO with { Status = WorkStatus.InProgress });
+        ShowPane();
+        await OpenAsync();
+
+        await SearchAsync(action);
+
+        Assert.Equal(isMarked, _palette.FindAll("[aria-selected=true] .is-directed").Count > 0);
     }
 
     [Fact]
@@ -400,6 +572,12 @@ public sealed class PaletteActionTests : ShortcutContextBase
 
         page.WaitForAssertion(() => Assert.Equal(["create-portfolio-open"], Elements.Pressed));
         Assert.Equal("portfolios", Address);
+    }
+
+    private void AssertNothingChanged()
+    {
+        Assert.Empty(Statuses());
+        Assert.Empty(Server.CallsTo<ITaskService>(service => service.SetMilestoneAsync(default!, default)));
     }
 
     private static string Plain(string text) => text.Replace("\u2068", string.Empty, StringComparison.Ordinal).Replace("\u2069", string.Empty, StringComparison.Ordinal).Trim();

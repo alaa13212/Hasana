@@ -94,5 +94,19 @@ public sealed record TaskAction(Func<TaskStanding, string> NameKeyOf, Func<TaskS
     /// <summary>The action <paramref name="shortcut" /> runs; null when it runs none on a task.</summary>
     public static TaskAction? Of(Shortcut shortcut) => ALL.FirstOrDefault(action => action.Shortcut == shortcut);
 
+    /// <summary>Whether this is <paramref name="other" />, offered by a name or not.</summary>
+    public bool Is(TaskAction other) => NameKeyOf == other.NameKeyOf;
+
+    /// <summary>The action as <paramref name="standing" /> names it, not allowed once the task stands so that it has another name.</summary>
+    public TaskAction NamedFor(TaskStanding standing)
+    {
+        string nameKey = NameKeyOf(standing);
+        return this with
+        {
+            IsAllowed = now => IsAllowed(now) && NameKeyOf(now) == nameKey,
+            ReasonKeyAgainst = now => NameKeyOf(now) == nameKey ? ReasonKeyAgainst(now) : "TaskChangedSince",
+        };
+    }
+
     private static string OpenerOf(string dialogId) => FormDialog<object>.OpenIdOf(dialogId);
 }

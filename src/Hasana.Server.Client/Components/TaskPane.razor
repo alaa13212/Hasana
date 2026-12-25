@@ -84,7 +84,7 @@
         @Steps
         @if (_task is { } linked)
         {
-            <CopyButton Id="copy-task-link" Class="btn-ghost btn-sm btn-square" Icon="IconName.Link" Text="@Localizer["CopyTaskLink"]" Content="@LinkOf(linked)"/>
+            <CopyButton Id="copy-task-link" Class="btn-ghost btn-sm btn-square" Icon="IconName.Link" Text="@Localizer["CopyTaskLink"]" Content="@Navigation.TaskAddressOf(linked)"/>
         }
         @if (_task is { } menued && Standing is { } standing && HasMenu(standing))
         {
@@ -104,18 +104,18 @@
                 }
                 @if (menued.CanReturn)
                 {
-                    <FormDialog Id="@RETURN_ID" Title="@Localizer["ReturnToIntake"]" ButtonIcon="IconName.ArrowBackUp" ButtonClass="btn-ghost btn-sm justify-start" Model="_return"
+                    <FormDialog Id="@RETURN_ID" Title="@Localizer["ReturnToIntake"]" ButtonIcon="IconName.ArrowBackUp" ButtonClass="btn-ghost btn-sm justify-start is-directed" Model="_return"
                                 Send="ReturnAsync" OnAccepted="ReturnedAsync">
                         <TextField Id="return-note" Label="@Localizer["ReturnNote"]" MaxLength="ReturnTaskForm.MAX_NOTE_LENGTH" IsWrapping="true" @bind-Value="_return.Note"/>
                     </FormDialog>
                 }
                 @if (standing.CanStart && IsAttentionAwaited(menued))
                 {
-                    <ActionButton Id="start-task" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronRight" Text="@Localizer["MarkInProgress"]" OnClick="() => MenuStatusAsync(WorkStatus.InProgress)"/>
+                    <ActionButton Id="start-task" Class="btn-ghost btn-sm justify-start is-directed" LeadingIcon="IconName.ChevronRight" Text="@Localizer["MarkInProgress"]" OnClick="() => MenuStatusAsync(WorkStatus.InProgress)"/>
                 }
                 @if (standing.CanStop)
                 {
-                    <ActionButton Id="stop-task" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ArrowBackUp" Text="@Localizer["MarkNotStarted"]" OnClick="() => MenuStatusAsync(WorkStatus.ToDo)"/>
+                    <ActionButton Id="stop-task" Class="btn-ghost btn-sm justify-start is-directed" LeadingIcon="IconName.ArrowBackUp" Text="@Localizer["MarkNotStarted"]" OnClick="() => MenuStatusAsync(WorkStatus.ToDo)"/>
                 }
                 @if (menued.CanMarkMilestone)
                 {
@@ -386,8 +386,10 @@
     /// <summary>The element id of the button that deletes the task.</summary>
     public const string DELETE_ID = "delete-task";
 
+    /// <summary>The element id of the pane.</summary>
+    public const string PANE_ID = "task-pane";
+
     private const string NAME_ID = "task-name";
-    private const string PANE_ID = "task-pane";
     private const string REVIEW_KEY = "review";
     private const string DECISIONS_KEY = "decisions";
 
@@ -585,7 +587,7 @@
             case { StatusOf: { } statusOf }:
                 await RequestStatusAsync(statusOf(standing));
                 return true;
-            case { ControlId: null } when action == TaskAction.COPY_LINK:
+            case { ControlId: null } when action.Is(TaskAction.COPY_LINK):
                 await QuickActions.RunAsync(action, standing);
                 return true;
             case { ControlId: null }:
@@ -615,6 +617,8 @@
                 return (_task!.Tags.Count == 0 ? _firstTag : _tags) is { } tags && await tags.OpenAsync();
             case { ControlId: TaskProjects.ADD_ID }:
                 return _projects is not null && await _projects.OpenAsync();
+            case { ControlId: var controlId } when controlId == FormDialog<object>.OpenIdOf(TaskTriage.ACCEPT_ID):
+                return _triage is not null && await _triage.PressAcceptAsync();
             case { MenuId: TaskTriage.MENU_ID }:
                 return _triage is not null && await _triage.PressInMenuAsync(action.ControlId);
             case { MenuId: MENU_ID } when action.ControlId != FormDialog<object>.OpenIdOf(RequestApproval.ID) || IsAttentionAwaited(standing.Task):
@@ -666,9 +670,11 @@
     {
         try
         {
-            _task = await TaskService.GetTaskAsync(TaskId, CancellationToken.None);
-            _parent = await FetchParentAsync();
-            _candidates = await AssigneeCandidates.ReadAsync(TaskService, _task);
+            TaskDetail task = await TaskService.GetTaskAsync(TaskId, CancellationToken.None);
+            TaskDetail? parent = await FetchParentAsync(task);
+            _candidates = await AssigneeCandidates.ReadAsync(TaskService, task);
+            _parent = parent;
+            _task = task;
         }
         catch (RefusedException)
         {
@@ -688,10 +694,10 @@
         return true;
     }
 
-    /// <summary>The task's parent; null when it has none or the person may not read it.</summary>
-    private async Task<TaskDetail?> FetchParentAsync()
+    /// <summary>The parent of <paramref name="task" />; null when it has none or the person may not read it.</summary>
+    private async Task<TaskDetail?> FetchParentAsync(TaskDetail task)
     {
-        if (_task!.ParentId is not { } parentId)
+        if (task.ParentId is not { } parentId)
             return null;
 
         try
@@ -731,9 +737,6 @@
         _isMenuOpen = false;
         return ChangeAsync(() => Deletion.DeleteTaskAsync(TaskId, CancellationToken.None));
     }
-
-    /// <summary>The address that opens the task, to paste elsewhere.</summary>
-    private string LinkOf(TaskDetail task) => Navigation.ToAbsoluteUri(ProjectLink.TaskPathOf(task.ProjectId, task.Id)).ToString();
 
     private Task MarkMilestoneAsync(bool isMilestone)
     {

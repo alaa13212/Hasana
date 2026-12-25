@@ -8128,7 +8128,7 @@
     <value>لا يوجد هنا ما يحمل {0} في اسمه.</value>
   </data>
   <data name="PaletteFailed" xml:space="preserve">
-    <value>تعذّر البحث عن الأسماء الآن. قد يجد البحث ما تريده.</value>
+    <value>تعذّرت قراءة كل شيء الآن، وقد تكون القائمة ناقصة.</value>
   </data>
   <data name="ShortcutsAnywhere" xml:space="preserve">
     <value>في أي مكان</value>
@@ -10337,6 +10337,9 @@
   </data>
   <data name="NoProjectsToPick" xml:space="preserve">
     <value>لا يوجد هنا مشروع يمكنك إضافة مهام إليه.</value>
+  </data>
+  <data name="TaskChangedSince" xml:space="preserve">
+    <value>تغيّرت المهمة في هذه الأثناء، فلم يُنفَّذ شيء.</value>
   </data>
   <data name="PaletteTaskActions" xml:space="preserve">
     <value>المهمة: {0}</value>

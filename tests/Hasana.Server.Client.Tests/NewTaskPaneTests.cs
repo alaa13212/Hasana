@@ -1,5 +1,7 @@
 using Bunit;
 using Bunit.TestDoubles;
+using Hasana.Application.People;
+using Hasana.Application.Projects;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
@@ -144,6 +146,83 @@ public sealed class NewTaskPaneTests : LocalisedContextBase
         page.WaitForElement("#task-pane");
         Assert.Empty(page.FindAll(PANE));
     }
+
+    [Fact]
+    public async Task Creating_waits_for_the_projects_to_be_read()
+    {
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        TaskCompletionSource<IReadOnlyList<ProjectSummary>> reading = HoldProjects();
+        await BeginAsync(page);
+        page.Find("#new-task-name").Change("Draw the map");
+        page.Find("#new-task-form").Submit();
+        Assert.Empty(Sent());
+        Assert.DoesNotContain("Choose the project the task goes in.", page.Find(PANE).TextContent, StringComparison.Ordinal);
+
+        reading.SetResult(DefaultServerAnswers.PROJECTS);
+
+        page.WaitForAssertion(() => Assert.Equal(DefaultServerAnswers.LAUNCH, Assert.Single(Sent()).ProjectId));
+    }
+
+    [Fact]
+    public async Task Creating_in_a_project_the_person_may_not_add_to_asks_for_another()
+    {
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => TeamRights.NONE));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        TaskCompletionSource<IReadOnlyList<ProjectSummary>> reading = HoldProjects();
+        await BeginAsync(page);
+        page.Find("#new-task-name").Change("Draw the map");
+        page.Find("#new-task-form").Submit();
+
+        reading.SetResult(DefaultServerAnswers.PROJECTS);
+
+        page.WaitForAssertion(() => Assert.Contains("Choose the project the task goes in.", page.Find(PANE).TextContent, StringComparison.Ordinal));
+        Assert.Empty(Sent());
+    }
+
+    [Fact]
+    public async Task The_pane_of_the_created_task_takes_the_focus()
+    {
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        page.Find("#task-name-21").Click();
+        page.WaitForElement("#task-pane");
+        Assert.DoesNotContain("task-pane", _elements.Focused);
+        await BeginAsync(page);
+        page.Find("#new-task-name").Change("Draw the map");
+
+        page.Find("#new-task-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Single(_elements.Focused, "task-pane"));
+        Assert.Equal("-1", page.Find("#task-pane").GetAttribute("tabindex"));
+    }
+
+    [Fact]
+    public async Task A_task_begun_while_the_project_is_read_is_the_projects()
+    {
+        TaskCompletionSource<ProjectDetail> reading = Server.HoldNext<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await BeginAsync(page);
+        page.Find("#new-task-name").Change("Draw the map");
+
+        reading.SetResult(DefaultServerAnswers.LAUNCH_DETAIL);
+        page.WaitForElement("#view-tabs");
+        page.Find("#new-task-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal(("Draw the map", DefaultServerAnswers.LAUNCH), (Assert.Single(Sent()).Name, Sent()[0].ProjectId)));
+    }
+
+    [Fact]
+    public async Task A_task_begun_while_a_persons_page_is_read_opens_there()
+    {
+        Server.HoldNext<IPersonPageService, PersonDetail>(service => service.GetPageAsync(default!, default));
+        IRenderedComponent<PersonPage> page = RenderSignedIn<PersonPage>(ME, parameters => parameters.Add(shown => shown.PersonId, 5));
+
+        await BeginAsync(page);
+
+        Assert.NotEmpty(page.FindAll(".placeholder"));
+    }
+
+    private TaskCompletionSource<IReadOnlyList<ProjectSummary>> HoldProjects() =>
+        Server.HoldNext<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default));
 
     private IReadOnlyList<NewTaskForm> Sent() => Server.Sent<ITaskService, NewTaskForm>(service => service.CreateTaskAsync(default!, default));
 

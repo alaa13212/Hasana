@@ -1,5 +1,4 @@
 using Bunit;
-using Bunit.TestDoubles;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.Likes;
@@ -523,11 +522,4 @@ public sealed class TaskShortcutTests : ShortcutContextBase
     }
 
     private static TaskDependencies Blocked() => TaskDependencies.None with { OpenBlockingCount = 1 };
-
-    private IRenderedComponent<InboxPage> ShowInbox(InboxView view)
-    {
-        ShowKeys();
-        Services.GetRequiredService<BunitNavigationManager>().NavigateTo(InboxLink.PathOf(view));
-        return Clicking(RenderSignedIn<InboxPage>(ME));
-    }
 }

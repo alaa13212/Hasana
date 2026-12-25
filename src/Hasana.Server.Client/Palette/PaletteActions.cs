@@ -1,4 +1,5 @@
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Projects;
@@ -16,15 +17,30 @@ namespace Hasana.Server.Client.Palette;
 /// <summary><see cref="IPaletteActions" /> from what Shortcuts act on and the page on the screen.</summary>
 internal sealed class PaletteActions(IShortcuts shortcuts, IPageInView page, ITaskService tasks, ITeamService teams, IStringLocalizer<Strings> localizer) : IPaletteActions
 {
+    /// <summary>How many entries hold the place of a task's actions while it is read.</summary>
+    private const int AWAITED_COUNT = 3;
+
+    public IReadOnlyList<PaletteGroup> ListActs()
+    {
+        PaletteTarget target = PaletteTarget.Of(shortcuts);
+        if (target.TaskId is null || target.Open?.Standing is not null)
+            return GroupsOf(target, target.Open?.Standing);
+
+        List<PaletteEntry> own = OwnEntriesOf(target).ToList();
+        return [new PaletteGroup(own.Count > 0 ? "PaletteItemActions" : "TaskPane", own) { AwaitedCount = AWAITED_COUNT }, .. ProjectGroups()];
+    }
+
     public async Task<IReadOnlyList<PaletteGroup>> ReadActsAsync(long personId)
     {
-        List<PaletteGroup> groups = [];
-        if (await ReadTaskGroupAsync(personId) is { } onTask)
-            groups.Add(onTask);
-        if (page.Project is { Detail: { } detail } project)
-            groups.Add(new PaletteGroup("PaletteProjectActions", EntriesOf(project, detail).ToList()) { ItemName = detail.Name });
-
-        return groups;
+        PaletteTarget target = PaletteTarget.Of(shortcuts);
+        try
+        {
+            return GroupsOf(target, target.TaskId is { } taskId ? target.Open?.Standing ?? await tasks.ReadStandingAsync(taskId, personId) : null);
+        }
+        catch (RefusedException)
+        {
+            return GroupsOf(target, null);
+        }
     }
 
     public async Task<IReadOnlyList<PaletteEntry>> ReadCreatesAsync(CancellationToken cancellationToken)
@@ -43,26 +59,29 @@ internal sealed class PaletteActions(IShortcuts shortcuts, IPageInView page, ITa
         return entries;
     }
 
-    /// <summary>The actions on the task in the pane, else on the row highlighted; null while there is neither.</summary>
-    private async Task<PaletteGroup?> ReadTaskGroupAsync(long personId)
+    /// <summary>The actions on <paramref name="target" />, whose task stands as <paramref name="standing" /> says, then those on the open project; <paramref name="standing" /> is null when there is no task the person may read.</summary>
+    private IReadOnlyList<PaletteGroup> GroupsOf(PaletteTarget target, TaskStanding? standing)
     {
-        IShortcutTask? open = shortcuts.OpenTask;
-        IShortcutRows? rows = shortcuts.Rows;
-        ShortcutTarget? row = rows?.Current;
-        IEnumerable<PaletteEntry> own = rows is null || row is null || (open is not null && row.TaskId != open.TaskId) ? [] : OwnEntriesOf(rows, row);
-        if ((open?.TaskId ?? row?.TaskId) is not { } taskId)
-            return new PaletteGroup("PaletteItemActions", own.ToList());
-
-        TaskStanding standing = open?.Standing ?? await tasks.ReadStandingAsync(taskId, personId);
-        IEnumerable<PaletteEntry> onTask = TaskAction.ALL.Where(action => action.IsAllowed(standing) && (open is not null || !action.IsForOpenTaskOnly))
-            .Select(action => EntryOf(action.NameKeyOf(standing), action.Shortcut) with { Icon = action.Icon, ActAsync = () => open is not null ? open.ActAsync(action) : rows!.ActAsync(action) });
-        return new PaletteGroup("PaletteTaskActions", [.. own, .. onTask]) { ItemName = standing.Task.Name };
+        IEnumerable<PaletteEntry> own = OwnEntriesOf(target);
+        PaletteGroup onItem = standing is null
+            ? new PaletteGroup("PaletteItemActions", own.ToList())
+            : new PaletteGroup("PaletteTaskActions", [.. own, .. TaskEntriesOf(target, standing)]) { ItemName = standing.Task.Name };
+        return [onItem, .. ProjectGroups()];
     }
 
-    /// <summary>The actions of <paramref name="row" /> itself, such as archiving an item of the Inbox.</summary>
-    private IEnumerable<PaletteEntry> OwnEntriesOf(IShortcutRows rows, ShortcutTarget row) =>
-        row.Actions.Where(action => action.IsAllowed)
-            .Select(action => EntryOf(EnumStringExtensions.KeyOf(action.Shortcut), action.Shortcut) with { Icon = IconOf(action.Shortcut), ActAsync = () => rows.ActAsync(action.Shortcut) });
+    private IEnumerable<PaletteGroup> ProjectGroups() =>
+        page.Project is { Detail: { } detail } project ? [new PaletteGroup("PaletteProjectActions", EntriesOf(project, detail).ToList()) { ItemName = detail.Name }] : [];
+
+    private IEnumerable<PaletteEntry> TaskEntriesOf(PaletteTarget target, TaskStanding standing) =>
+        TaskAction.ALL.Where(action => action.IsAllowed(standing) && (target.Open is not null || !action.IsForOpenTaskOnly))
+            .Select(action => EntryOf(action.NameKeyOf(standing), action.Shortcut) with { Icon = action.Icon, ActAsync = () => target.ActAsync(action.NamedFor(standing)) });
+
+    /// <summary>The actions of the highlighted row itself, such as archiving an item of the Inbox.</summary>
+    private IEnumerable<PaletteEntry> OwnEntriesOf(PaletteTarget target) =>
+        target is not { Rows: { } rows, Row: { } row }
+            ? []
+            : row.Actions.Where(action => action.IsAllowed)
+                .Select(action => EntryOf(EnumStringExtensions.KeyOf(action.Shortcut), action.Shortcut) with { Icon = IconOf(action.Shortcut), ActAsync = () => rows.ActAsync(action.Shortcut) });
 
     private IEnumerable<PaletteEntry> EntriesOf(IOpenProject project, ProjectDetail detail)
     {

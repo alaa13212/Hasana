@@ -79,7 +79,7 @@
         { Shortcut: Shortcut.LikeTask } => standing.Task.Likes.IsLiked ? "LikeTakenBackNamed" : "LikedNamed",
         { Shortcut: Shortcut.AssignToMe } when standing.Task.Triage.CanClaim => "ClaimedNamed",
         { Shortcut: null, StatusOf: { } statusOf } => statusOf(standing) == WorkStatus.InProgress ? "InProgressNamed" : "NotStartedNamed",
-        _ when action == TaskAction.MARK_MILESTONE => standing.Task.IsMilestone ? "NoMilestoneNamed" : "MilestoneNamed",
+        _ when action.Is(TaskAction.MARK_MILESTONE) => standing.Task.IsMilestone ? "NoMilestoneNamed" : "MilestoneNamed",
         _ => null,
     };
 }

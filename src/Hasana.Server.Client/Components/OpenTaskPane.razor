@@ -1,7 +1,9 @@
 @implements INewTaskPlace
 @implements IDisposable
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Navigation
 @inject IPageInView Page
+@inject IBrowserElements Elements
 
 @if (_isNaming)
 {
@@ -20,6 +22,7 @@ else
     private long? _shownTaskId;
     private bool _isNaming;
     private bool _isOwn;
+    private bool _isFocusOwed;
 
     /// <summary>The task whose pane is open beside a page's tasks; null for none.</summary>
     [Parameter, EditorRequired]
@@ -91,10 +94,20 @@ else
         _shownTaskId = TaskId;
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isFocusOwed || _isNaming || TaskId is null)
+            return;
+
+        _isFocusOwed = false;
+        await Elements.FocusIfLostAsync(TaskPane.PANE_ID);
+    }
+
     private void StopNaming() => _isNaming = false;
 
     private async Task ShowCreatedAsync(long taskId)
     {
+        _isFocusOwed = true;
         await OnOpen.InvokeAsync(taskId);
         await OnChanged.InvokeAsync();
     }

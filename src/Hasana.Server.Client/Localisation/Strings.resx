@@ -8128,7 +8128,7 @@
     <value>Nothing here has {0} in its name.</value>
   </data>
   <data name="PaletteFailed" xml:space="preserve">
-    <value>Couldn't look up names just now. Search may still find what you need.</value>
+    <value>Couldn't read everything just now, so something may be missing here.</value>
   </data>
   <data name="ShortcutsAnywhere" xml:space="preserve">
     <value>Anywhere</value>
@@ -10337,6 +10337,9 @@
   </data>
   <data name="NoProjectsToPick" xml:space="preserve">
     <value>No project here takes your tasks.</value>
+  </data>
+  <data name="TaskChangedSince" xml:space="preserve">
+    <value>The task has changed since, so nothing was done.</value>
   </data>
   <data name="PaletteTaskActions" xml:space="preserve">
     <value>Task: {0}</value>

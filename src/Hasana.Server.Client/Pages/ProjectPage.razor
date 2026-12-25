@@ -34,14 +34,16 @@
 {
     <PageHeading Text="@Localizer["ProjectNotFound"]"/>
 }
-else if (_detail is not { } detail)
-{
-    <Loading Shape="ShapeShown" RowCount="8" HasHeading="true" TabCount="PROJECT_TAB_COUNT" HasToolbar="@(!IsOverview)"/>
-}
 else
 {
     <PaneLayout @key="ProjectId">
         <ChildContent>
+            @if (_detail is not { } detail)
+            {
+                <Loading Shape="ShapeShown" RowCount="8" HasHeading="true" TabCount="PROJECT_TAB_COUNT" HasToolbar="@(!IsOverview)"/>
+                return;
+            }
+
             <PageHeading Text="@detail.Name" IsTyped="true" TileId="detail.Id">
                 <Beside>
                     <PinButton ProjectId="ProjectId" Name="@detail.Name" IsPinned="detail.IsPinned" OnChanged="ReloadAsync"/>
@@ -259,7 +261,7 @@ else
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
-    public ProjectDetail? Detail => _detail;
+    public ProjectDetail? Detail => IsMissing ? null : _detail;
 
     public IReadOnlyList<ProjectTab> Tabs =>
     [

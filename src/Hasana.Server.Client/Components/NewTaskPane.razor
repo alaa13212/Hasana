@@ -1,10 +1,11 @@
 @using Hasana.Application.Projects
+@using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Application.Teams
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Tasks
-@using Hasana.Domain.Teams
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @inject ITaskService Tasks
 @inject IProjectService Projects
 @inject ITeamService Teams
@@ -30,7 +31,7 @@
                                 <span class="assignee-field-label">@choice.Label</span>
                                 <PropertyPicker TValue="long?" Id="@choice.Id" Label="@choice.Label" Items="choice.Items" ItemText="choice.ItemText" SearchLabel="@Localizer["FindProjectToPick"]"
                                                 ButtonLabel="@Localizer["SettingValue", Localizer["TaskProject"], ProjectText(choice.Value).Isolated()]" EmptyIcon="IconName.Projects" EmptyText="@Localizer["NoProjectsToPick"]"
-                                                IsReading="_projects is null" Class="assignee-field-picker" Value="choice.Value" ValueChanged="choice.ValueChanged">
+                                                IsReading="_projects is null" Class="assignee-field-picker" Value="@(_projects is null ? null : choice.Value)" ValueChanged="choice.ValueChanged">
                                     <Leading Context="projectId">
                                         <NameTile ItemId="projectId!.Value" Name="@ProjectText(projectId)" IsSmall="true"/>
                                     </Leading>
@@ -49,6 +50,7 @@
 
     private readonly NewTaskForm _form = new();
     private IReadOnlyList<ProjectSummary>? _projects;
+    private Task _reading = Task.CompletedTask;
 
     /// <summary>The id of the project picked at first, when the person may add a task to it; null for none.</summary>
     [Parameter]
@@ -68,13 +70,11 @@
 
     private IReadOnlyList<long?> ProjectIds => (_projects ?? []).Select(project => (long?)project.Id).ToList();
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync()
     {
-        TeamList teams = await Teams.GetTeamsAsync(CancellationToken.None);
-        HashSet<long> workedIds = teams.Teams.Where(team => team.Rights.Has(TeamRight.WorkOnProjects)).Select(team => team.Id).ToHashSet();
-        _projects = (await Projects.GetActiveProjectsAsync(CancellationToken.None)).Where(project => workedIds.Contains(project.TeamId)).ToList();
-        if (_form.ProjectId is null && ProjectIds.Contains(ProjectId))
-            _form.ProjectId = ProjectId;
+        _form.ProjectId = ProjectId;
+        _reading = ReadProjectsAsync();
+        return _reading;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -86,10 +86,22 @@
         await Elements.FocusAsync(NAME_ID);
     }
 
+    /// <summary>Reads the projects to pick from, and leaves none picked when the person may not add tasks to the one picked at first.</summary>
+    private async Task ReadProjectsAsync()
+    {
+        _projects = await Projects.GetWorkedProjectsAsync(Teams);
+        if (!ProjectIds.Contains(_form.ProjectId))
+            _form.ProjectId = null;
+    }
+
     private string ProjectText(long? projectId) => _projects?.FirstOrDefault(project => project.Id == projectId)?.Name ?? Localizer["ChooseProject"];
 
     private async Task CreateAsync(NewTaskForm form)
     {
+        await _reading;
+        if (form.ProjectId is null)
+            throw new RefusedException(Refusal.MissingProject);
+
         form.IsOwnWhereAllowed = IsOwn;
         await OnCreated.InvokeAsync(await Tasks.CreateTaskAsync(form, CancellationToken.None));
     }

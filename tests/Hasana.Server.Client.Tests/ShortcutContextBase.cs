@@ -1,5 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
+using Bunit.TestDoubles;
+using Hasana.Application.Inbox;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Sections;
@@ -8,6 +10,7 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Shortcuts;
 using Microsoft.AspNetCore.Components;
@@ -81,6 +84,14 @@ public abstract class ShortcutContextBase : LocalisedContextBase
         Server.Answer<IProjectService, ProjectDetail>(service => service.GetProjectAsync(default!, default),
             (detail ?? DefaultServerAnswers.LAUNCH_DETAIL) with { Sections = [new SectionView(null, null, [new TaskRow(TASK, "Set up the rig", WorkStatus.ToDo, 0)])] });
         return Clicking(RenderSignedIn<ProjectPage>(ME, parameters => parameters.Add(page => page.ProjectId, DefaultServerAnswers.LAUNCH)));
+    }
+
+    /// <summary>Shows a view of the Inbox with no item highlighted.</summary>
+    private protected IRenderedComponent<InboxPage> ShowInbox(InboxView view)
+    {
+        ShowKeys();
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo(InboxLink.PathOf(view));
+        return Clicking(RenderSignedIn<InboxPage>(ME));
     }
 
     /// <summary>Shows a project with its one task highlighted and no pane open.</summary>

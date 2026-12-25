@@ -1,6 +1,5 @@
 using Hasana.Application.Intake;
 using Hasana.Application.Likes;
-using Hasana.Application.Projects;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Likes;
 using Hasana.Server.Client.Browser;
@@ -37,15 +36,15 @@ internal sealed class QuickTaskActions(
             { Shortcut: Shortcut.FollowTask } when task.IsFollowing => followers.UnfollowTaskAsync(task.Id, CancellationToken.None),
             { Shortcut: Shortcut.FollowTask } => followers.FollowTaskAsync(task.Id, CancellationToken.None),
             { Shortcut: Shortcut.LikeTask } => likes.SetLikeAsync(new LikeForm { Kind = LikedKind.Task, ItemId = task.Id, IsLiked = !task.Likes.IsLiked }, CancellationToken.None),
-            _ when action == TaskAction.MARK_MILESTONE => tasks.SetMilestoneAsync(new MilestoneForm { TaskId = task.Id, IsMilestone = !task.IsMilestone }, CancellationToken.None),
-            _ when action == TaskAction.COPY_LINK => CopyLinkAsync(task),
+            _ when action.Is(TaskAction.MARK_MILESTONE) => tasks.SetMilestoneAsync(new MilestoneForm { TaskId = task.Id, IsMilestone = !task.IsMilestone }, CancellationToken.None),
+            _ when action.Is(TaskAction.COPY_LINK) => CopyLinkAsync(task),
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
         };
     }
 
     private async Task CopyLinkAsync(TaskDetail task)
     {
-        bool isCopied = await clipboard.CopyAsync(navigation.ToAbsoluteUri(ProjectLink.TaskPathOf(task.ProjectId, task.Id)).ToString());
+        bool isCopied = await clipboard.CopyAsync(navigation.TaskAddressOf(task));
         shortcuts.Say(localizer[isCopied ? "TaskLinkCopied" : "LinksNotCopied"]);
     }
 }
