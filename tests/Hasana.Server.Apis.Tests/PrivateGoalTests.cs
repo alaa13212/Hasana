@@ -148,9 +148,9 @@ public sealed class PrivateGoalTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task A_Private_goal_is_named_nowhere_to_whoever_may_not_read_it()
     {
-        long growth = await Goals(_huda).CreateGoalAsync(new NewGoalForm { Name = "Growth", TeamId = _air, Period = PERIOD }, Ct);
+        long growth = await MakeAirGoalAsync("Growth");
         await SetVisibilityAsync(ItemVisibility.Public);
-        await Connections(_huda).ConnectAsync(new GoalItemForm { GoalId = growth, Kind = GoalItemKind.Goal, ItemId = _runway }, Ct);
+        await ConnectAsync(_huda, (growth, _runway));
         await SetVisibilityAsync(ItemVisibility.Private);
 
         GoalConnections seen = await Connections(_huda).GetConnectionsAsync(growth, Ct);
@@ -224,7 +224,7 @@ public sealed class PrivateGoalTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task Coming_to_read_a_goal_reaches_the_lists_of_goals_and_the_page_of_one_it_sits_under(string change)
     {
         long growth = await Goals(_lina).CreateGoalAsync(new NewGoalForm { Name = "Growth", TeamId = _art, Period = PERIOD }, Ct);
-        await Connections(_lina).ConnectAsync(new GoalItemForm { GoalId = growth, Kind = GoalItemKind.Goal, ItemId = _runway }, Ct);
+        await ConnectAsync(_lina, (growth, _runway));
         ChangeSignal list = new();
         ChangeSignal page = new();
         await using IAsyncDisposable listWatch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(LiveItem.GoalList, list.SignalAsync);

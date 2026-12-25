@@ -24,7 +24,7 @@ public interface IGoalConnectionService
     /// <summary>
     ///     Connects an item with a weight of 1; one connected already stays as it is. Refuses with <see cref="Refusal.GoalChangeNotAllowed" />, <see cref="Refusal.GoalChangeNotForAgents" />, <see cref="Refusal.UnknownGoalItemKind" />,
     ///     with <see cref="Refusal.UnknownGoal" />, <see cref="Refusal.UnknownProject" /> or <see cref="Refusal.UnknownPortfolio" /> for what the caller may not read, with <see cref="Refusal.GoalCycle" /> for a goal that is this one or
-    ///     that it sits under at any depth, and with <see cref="Refusal.GoalNotConnectable" /> instead when it sits under that goal only through goals the caller may not read.
+    ///     that it sits under at any depth, and with <see cref="Refusal.GoalNotConnectable" /> instead when every such way up passes a goal the caller may not read.
     /// </summary>
     Task ConnectAsync(GoalItemForm form, CancellationToken cancellationToken);
 
