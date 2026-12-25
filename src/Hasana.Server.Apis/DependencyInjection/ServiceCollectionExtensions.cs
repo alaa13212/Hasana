@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.HostFiltering;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
@@ -28,6 +29,12 @@ namespace Hasana.Server.Apis.DependencyInjection;
 
 public static class ServiceCollectionExtensions
 {
+    /// <summary>ASP.NET Core's setting of the host names requests may name, separated by semicolons.</summary>
+    private const string ALLOWED_HOSTS_KEY = "AllowedHosts";
+
+    /// <summary>The names a browser on the server itself reaches it by.</summary>
+    private static readonly string[] LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+
     /// <summary>
     ///     Registers what a server process needs: with <paramref name="shouldServePages" /> the HTTP API, sessions, the hub and the MCP
     ///     server, and without it only a publisher to browsers, when <paramref name="configuration" /> sets a Redis server.
@@ -52,6 +59,9 @@ public static class ServiceCollectionExtensions
             options.AddPolicy(AgentPolicy.NAME, AgentPolicy.Configure);
         });
         services.AddOptions<CookiePolicyOptions>().Configure<IConfiguredAddress>(ConfigureCookiePolicy);
+        if (string.IsNullOrWhiteSpace(configuration[ALLOWED_HOSTS_KEY]))
+            services.AddOptions<HostFilteringOptions>().Configure<IConfiguredAddress>(ConfigureHostFiltering);
+
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentSession, CookieSession>();
         services.AddScoped<IPageLanguage, AcceptLanguagePage>();
@@ -65,6 +75,25 @@ public static class ServiceCollectionExtensions
     /// <summary>Makes every cookie Secure when the address set for the install is https, and otherwise when its request is.</summary>
     private static void ConfigureCookiePolicy(CookiePolicyOptions options, IConfiguredAddress address) =>
         options.Secure = address.IsHttps ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+
+    /// <summary>
+    ///     Refuses requests that name a host other than the address set for the install or a loopback name, and none when no
+    ///     address is set.
+    /// </summary>
+    private static void ConfigureHostFiltering(HostFilteringOptions options, IConfiguredAddress address)
+    {
+        if (address.Root is { } root)
+            options.AllowedHosts = [HostOf(root), .. LOOPBACK_HOSTS];
+    }
+
+    /// <summary>The host of <paramref name="address" /> as a browser names it in the <c>Host</c> header, without the port.</summary>
+    private static string HostOf(string address)
+    {
+        if (!Uri.TryCreate(address, UriKind.Absolute, out Uri? uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            throw new InvalidOperationException($"Set Hasana__PublicUrl (or Hasana__Email__PublicUrl) to an address that starts with http:// or https://, not '{address}'.");
+
+        return uri.HostNameType == UriHostNameType.IPv6 ? uri.Host : uri.IdnHost;
+    }
 
     private static void AddAgentServer(IServiceCollection services)
     {

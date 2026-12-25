@@ -4,7 +4,7 @@ Hasana is one container image plus PostgreSQL 16 or later. The `compose.yaml` at
 
 ## Before you start
 
-- Docker with the Compose plugin.
+- Docker with the Compose plugin. Use Docker Engine 28 or later: older releases let other machines on the same network reach a port published on `127.0.0.1`.
 - A machine that keeps running, and a place to keep backups. See [Back up Hasana](backups.md).
 - For people other than you to reach Hasana: a name for it and a reverse proxy that serves it over HTTPS. The `hasana` container speaks plain HTTP on port 8080.
 
@@ -22,6 +22,7 @@ Hasana is one container image plus PostgreSQL 16 or later. The `compose.yaml` at
    - `POSTGRES_PASSWORD` is the database password. Without it `compose.yaml` falls back to `hasana`, so set it before the database holds anything. The password is fixed when the `db` volume is first created; changing it later means changing it in PostgreSQL too.
    - `HASANA_SECRET_KEY` becomes `Hasana__SecretKey`. Make it at least 32 random characters, for example the output of `openssl rand -base64 32`. It encrypts organisation secrets such as the sign-in provider's client secret and the Asana token, and the key pair that signs [push messages](#push-messages). Hasana connects neither, and offers no push, until it is set. Keep it with your backups: without it a stored secret cannot be read.
    - `HASANA_PORT` is the port the host publishes; it defaults to `8080`.
+   - `HASANA_BIND` is the address of the server the port is published on. It defaults to `127.0.0.1`, so only the server itself reaches Hasana, such as a reverse proxy that runs on it. `HASANA_BIND=0.0.0.0` publishes the port to every machine that can reach the server, over plain HTTP.
 3. Start it:
 
    ```sh
@@ -29,18 +30,21 @@ Hasana is one container image plus PostgreSQL 16 or later. The `compose.yaml` at
    ```
 
    The `hasana` service waits for the `db` service's health check, migrates the database and then serves pages.
-4. Open `http://localhost:8080` (or your port). A new install offers the setup page, `/setup`: name your organisation, set the time zone, the work week and the default language, create the first workspace admin (you), and optionally connect a [sign-in provider](sign-in-google-workspace.md). Setup works once.
+4. **Finish setup before others can reach the server.** Setup asks for no proof of who you are: whoever opens a new install first creates its first workspace admin and owns the install. So leave `HASANA_BIND` unset, and do not point a reverse proxy at Hasana, until you have finished it. To reach a remote server from your own computer, open an SSH tunnel with `ssh -L 8080:127.0.0.1:8080 you@your-server`.
+
+   Then open `http://localhost:8080` (or your port). A new install offers the setup page, `/setup`: name your organisation, set the time zone, the work week and the default language, create the first workspace admin (you), and optionally connect a [sign-in provider](sign-in-google-workspace.md). Setup works once.
 
 The image is `ghcr.io/alaa13212/hasana:0`: it tracks the major version, so minor and patch releases arrive when you pull and restart. Moving to a new major version is a deliberate edit of the tag in `compose.yaml`.
 
 ## Put it behind HTTPS
 
-Point your reverse proxy at the published port. Then:
+Point your reverse proxy at the published port, `127.0.0.1:8080` when the proxy runs on the same server. A proxy on another machine needs `HASANA_BIND` set to an address it can reach; let only the proxy reach that port. Then:
 
 - Set `Hasana__PublicUrl` to the address people open, such as `https://hasana.example.com`. Behind a proxy that ends TLS, requests reach Hasana as `http`, and AI agents' tokens are bound to this address.
 - Once `Hasana__PublicUrl` (without it, `Hasana__Email__PublicUrl`) is an `https` address, people can sign in only through that address: every cookie is `Secure`, and a browser drops such a cookie on plain `http`. Have the proxy send HSTS (`Strict-Transport-Security`), so browsers never try plain `http`.
+- With the address set, Hasana answers only requests whose `Host` header names that address's host, or `localhost`, `127.0.0.1` or `[::1]`, and refuses others with `400 Bad Request`. Have the proxy pass the `Host` header on (nginx: `proxy_set_header Host $host;`, since it sends the upstream's name unless set). A health check or another container that calls Hasana by another name, such as `hasana:8080` or an IP address, is refused too. To allow more names, set `AllowedHosts` to every host Hasana should answer, without ports and separated by semicolons, such as `hasana.example.com;hasana;localhost`: it replaces the whole list, so keep the public name in it. `*` allows any.
 - A proxy must pass `/mcp`, `/oauth/` and `/.well-known/` along with everything else, keep the `Authorization` header and not buffer responses on `/mcp`. It must also let large requests through: up to 25 MB, and more for attachments when your attachment size limit is higher (nginx: `client_max_body_size`, 1 MB unless set).
-- Add the variable under `environment:` of the `hasana` service in `compose.yaml`.
+- Add these variables under `environment:` of the `hasana` service in `compose.yaml`.
 
 ## Configure it
 
