@@ -207,7 +207,7 @@ public sealed class OfferedFormScreenTests : LocalisedContextBase
         Offer(OFFERED);
         Server.Hold<IFormService, bool>(service => service.HasOfferedFormsAsync(default));
 
-        Assert.NotEmpty(Render<RequestWorkPage>().FindAll($"#request-form-{BANNER}"));
+        Assert.NotEmpty(Render<RequestWorkPage>().FindAll($"#offered-form-{BANNER}"));
     }
 
     [Fact]
