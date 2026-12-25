@@ -112,7 +112,7 @@ internal static class EntityReach
     /// <summary>
     ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, Push devices, what is on its way to them and what people choose to have sent there, the histories of settings and team policies, the
     ///     workings of an import, Project templates, Task templates, when a person last opened a Report, the
-    ///     dates a Rule started for, and what only the choices of a form being filled in show.
+    ///     dates a Rule started for, what only the choices of a form being filled in show, and what limits Outside requests.
     /// </summary>
     private static readonly HashSet<Type> UNSEEN =
     [
@@ -133,6 +133,8 @@ internal static class EntityReach
         typeof(NoticeDelivery),
         typeof(OpenedReport),
         typeof(OrganisationSettingChange),
+        typeof(OutsideDay),
+        typeof(OutsideSending),
         typeof(PasswordReset),
         typeof(ProjectTemplate),
         typeof(ProjectTemplateField),
@@ -155,6 +157,7 @@ internal static class EntityReach
         typeof(TemplateTaskFollower),
         typeof(TemplateTaskProject),
         typeof(TemplateTaskTag),
+        typeof(UsedSum),
     ];
 
     /// <summary>The entities whose every change a screen shows is saved with a row that reaches the screen, each with the entity of that row.</summary>

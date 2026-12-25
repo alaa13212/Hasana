@@ -10329,6 +10329,18 @@
   <data name="RefusalPublicFormTargetNotAllowed" xml:space="preserve">
     <value>لا يُرسل النموذج المفتوح للجميع إلا إلى طلبات فريقه، أو لا يُسند إلى أحد.</value>
   </data>
+  <data name="HiddenQuestion" xml:space="preserve">
+    <value>الموضوع (اترك هذا الحقل فارغًا)</value>
+  </data>
+  <data name="RefusalSendingNotChecked" xml:space="preserve">
+    <value>تعذّر على Hasana التحقق من أن شخصًا يرسل هذا. أرسله من جديد.</value>
+  </data>
+  <data name="RefusalTooManyFromConnection" xml:space="preserve">
+    <value>وصلت طلبات كثيرة من اتصالك بالإنترنت. حاول مرة أخرى لاحقًا.</value>
+  </data>
+  <data name="RefusalFormFullToday" xml:space="preserve">
+    <value>لا يستقبل هذا النموذج مزيدًا من الطلبات اليوم. حاول مرة أخرى غدًا.</value>
+  </data>
   <data name="RefusalFormNeedsSignIn" xml:space="preserve">
     <value>سجّل الدخول لتعبئة هذا النموذج.</value>
   </data>

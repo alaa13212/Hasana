@@ -11,7 +11,7 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
     /// <summary>The id of the goal the item is about, if any.</summary>
     public long? GoalId { get; init; }
 
-    /// <summary>The name of the task, project, portfolio or goal the item is about, as <c>Text</c> holds it; null where the text names none.</summary>
+    /// <summary>The name of the task, project, Form, portfolio or goal the item is about, as <c>Text</c> holds it; null where the text names none.</summary>
     public string? Subject { get; init; }
 
     /// <summary>The view of <paramref name="item" />, which needs its actor loaded, with what <paramref name="readout" /> read beside it; an item about a project links to that project.</summary>

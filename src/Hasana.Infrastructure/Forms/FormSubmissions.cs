@@ -18,6 +18,7 @@ internal sealed class FormSubmissions(
     IWorkChanges changes,
     IFormTasks formTasks,
     INewTaskMentions mentions,
+    IOutsideLimits limits,
     IWorkingCalendarService calendar,
     IChangeActor actor,
     TimeProvider clock) : IFormSubmissions
@@ -37,7 +38,7 @@ internal sealed class FormSubmissions(
     public Task<SentForm> SendFromOutsideAsync(FormSubmission submission, SentContact? contact, CancellationToken cancellationToken)
     {
         actor.ActAs(SystemActor.OUTSIDE);
-        Sender outsider = new(Refusal.FormClosed, () => db.FindPublicFormAsync(submission.Key, cancellationToken), form => Receive(contact, form));
+        Sender outsider = new(Refusal.FormClosed, () => OpenToOutsideAsync(submission.Key, cancellationToken), form => Receive(contact, form));
         return SendAsync(submission, outsider, cancellationToken);
     }
 
@@ -63,6 +64,14 @@ internal sealed class FormSubmissions(
             sent = new SentForm(await formTasks.MakeAsync(form, new FormContent(filling, contact), cancellationToken), form.AfterSending);
         }, cancellationToken);
         return sent!;
+    }
+
+    /// <summary>The Public form whose link has <paramref name="key" />, with a place taken for one more Outside request.</summary>
+    private async Task<Form> OpenToOutsideAsync(Guid key, CancellationToken cancellationToken)
+    {
+        Form form = await db.FindPublicFormAsync(key, cancellationToken);
+        await limits.TakePlaceAsync(form, cancellationToken);
+        return form;
     }
 
     /// <summary>The name and email of <paramref name="contact" /> that <paramref name="form" /> asks for; refuses one that is missing or wrong.</summary>

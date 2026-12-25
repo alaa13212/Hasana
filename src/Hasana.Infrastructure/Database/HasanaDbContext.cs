@@ -200,6 +200,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<FormNamePart> FormNameParts => Set<FormNamePart>();
 
+    public DbSet<OutsideDay> OutsideDays => Set<OutsideDay>();
+
+    public DbSet<OutsideSending> OutsideSendings => Set<OutsideSending>();
+
+    public DbSet<UsedSum> UsedSums => Set<UsedSum>();
+
     public DbSet<Rule> Rules => Set<Rule>();
 
     public DbSet<RuleAction> RuleActions => Set<RuleAction>();

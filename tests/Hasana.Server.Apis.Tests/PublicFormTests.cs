@@ -25,17 +25,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Forms open to anyone with their link: who may open them, what they show and ask without an account, and the Outside requests they make.</summary>
-public sealed class PublicFormTests(PostgresContainer postgres) : FormTestsBase(postgres)
+public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTestsBase(postgres)
 {
-    private const string NADA_EMAIL = "nada@client.example";
-
-    private static readonly SentContact NADA = new("Nada Karim", NADA_EMAIL);
-
-    /// <summary>Public forms as someone without an account calls them.</summary>
-    private IPublicFormService Outside => Cast.Workspace.Server.Api<IPublicFormService>();
-
-    private IOrganisationSettingsService Settings => Cast.Workspace.Server.Api<IOrganisationSettingsService>(Cast.Workspace.Admin.Browser);
-
     [Fact]
     public async Task Public_forms_are_off_until_a_workspace_admin_allows_them_and_every_change_is_listed()
     {
@@ -63,7 +54,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : FormTestsBase(
         await AllowAsync(false);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.FormNeedsSignIn, () => Outside.GetPublicFormAsync(key, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.FormNeedsSignIn, () => Outside.SendPublicFormAsync(filled, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.FormNeedsSignIn, () => SendFilledAsync(filled));
         Assert.Equal("Banner request", (await Forms.ReadAsync(Cast.Omar, id)).Name);
 
         await AllowAsync(true);
@@ -138,7 +129,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : FormTestsBase(
         Assert.NotEqual(old, replaced);
         Assert.Equal(replaced, await Forms.KeyAsync(id));
         await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => Outside.GetPublicFormAsync(old, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => Outside.SendPublicFormAsync(filled, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => SendFilledAsync(filled));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownForm, () => Forms.Of(Cast.Omar).GetOpenFormAsync(old, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownForm, () => Forms.Of(Cast.Omar).SendAsync(filled.Answers, Ct));
         Assert.Equal("Banner request", (await Outside.GetPublicFormAsync(replaced, Ct)).Form.Name);
@@ -168,7 +159,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : FormTestsBase(
         filled.Contact = new SentContact(name, email);
 
         Assert.Equal((ask, ask), (form.NameAsk, form.EmailAsk));
-        Assert.Equal(refused, await TestWorkspace.OutcomeAsync(() => Outside.SendPublicFormAsync(filled, Ct)));
+        Assert.Equal(refused, await TestWorkspace.OutcomeAsync(() => SendFilledAsync(filled)));
     }
 
     [Fact]
@@ -181,7 +172,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : FormTestsBase(
 
         await Forms.ChangeAsync(id, content => content.EmailAsk = ContactAsk.NotAsked);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.FormChanged, () => Outside.SendPublicFormAsync(filled, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.FormChanged, () => SendFilledAsync(filled));
     }
 
     [Fact]
@@ -237,7 +228,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : FormTestsBase(
         (filling.Contact.Name, filling.Contact.Email) = (typed, NADA_EMAIL);
         filling.Answers.Answers[0].Line = "A banner";
 
-        await Outside.SendPublicFormAsync(filling.ToSubmission(), Ct);
+        await SendFilledAsync(filling.ToSubmission());
 
         Assert.Equal(expected, (await OnlyTaskAsync()).Name);
     }
@@ -278,7 +269,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : FormTestsBase(
         Guid key = await Forms.KeyAsync(id);
         PublicFormView form = await Outside.GetPublicFormAsync(key, Ct);
         string shown = JsonSerializer.Serialize(form);
-        PublicFormReceipt receipt = await Outside.SendPublicFormAsync(await FillAsync(key), Ct);
+        PublicFormReceipt receipt = await SendFilledAsync(await FillAsync(key));
 
         foreach (string kept in new[] { "Secret launch", "Merge teams", "Mona", "Dina", "Art\"", "sign-in" })
             Assert.DoesNotContain(kept, shown);
@@ -306,7 +297,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : FormTestsBase(
         {
             await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => Outside.GetPublicFormAsync(key, Ct));
             PublicFormSubmission sent = new() { Answers = new FormSubmission { Key = key }, Contact = NADA };
-            await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => Outside.SendPublicFormAsync(sent, Ct));
+            await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => SendFilledAsync(sent));
         }
     }
 
@@ -316,7 +307,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : FormTestsBase(
         Guid key = await Forms.KeyAsync(await Forms.OpenAsync());
 
         await TestWorkspace.AssertRefusedAsync(Refusal.FormNeedsSignIn, () => Outside.GetPublicFormAsync(key, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.FormNeedsSignIn, () => Outside.SendPublicFormAsync(new PublicFormSubmission { Answers = new FormSubmission { Key = key } }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.FormNeedsSignIn, () => SendFilledAsync(new PublicFormSubmission { Answers = new FormSubmission { Key = key } }));
     }
 
     [Theory]
@@ -331,7 +322,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : FormTestsBase(
         foreach (SentContact? contact in new[] { null, new SentContact(null, null) })
         {
             filled.Contact = contact;
-            await TestWorkspace.AssertRefusedAsync(reason, () => Outside.SendPublicFormAsync(filled, Ct));
+            await TestWorkspace.AssertRefusedAsync(reason, () => SendFilledAsync(filled));
         }
 
         Assert.Empty(await TaskIdsAsync());
@@ -382,7 +373,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : FormTestsBase(
         await Settings.ChangeAsync(form, Ct);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.AuthenticatorCodeNotSet, () => Cast.Workspace.Server.Api<IPublicFormService>(Cast.Omar.Browser).SendPublicFormAsync(filled, Ct));
-        await Outside.SendPublicFormAsync(filled, Ct);
+        await SendFilledAsync(filled);
 
         await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
         Assert.True((await db.Tasks.SingleAsync(Ct)).IsOutside);
@@ -427,39 +418,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : FormTestsBase(
         Assert.DoesNotContain(stored.ParseMarkdown(Ct).Descendants<LinkInline>(), link => MentionLink.TryParseKind(link.Url, out _));
     }
 
-    private async Task AllowAsync(bool isAllowed)
-    {
-        OrganisationSettingsForm form = (await Settings.GetAsync(Ct)).ToForm();
-        form.CanOpenFormsToAnyone = isAllowed;
-        await Settings.ChangeAsync(form, Ct);
-    }
-
-    /// <summary>Opens a Form as <see cref="FormCast.OpenAsync" /> does, to anyone, allowing that first.</summary>
-    private async Task<long> OpenToAnyoneAsync(Action<FormContentForm>? change = null, long? projectId = null)
-    {
-        await AllowAsync(true);
-        long id = await Forms.OpenAsync(change, projectId);
-        await Forms.SetAudienceAsync(id, FormAudience.Anyone);
-        return id;
-    }
-
-    /// <summary>The Public form filled in by Nada, the task named and the rest given by <paramref name="answer" />.</summary>
-    private async Task<PublicFormSubmission> FillAsync(Guid key, Action<FormFilling>? answer = null)
-    {
-        PublicFormFilling filling = new(await Outside.GetPublicFormAsync(key, Ct), DateOnly.MinValue);
-        filling.Contact.Take(NADA);
-        filling.Answers.AnswerFor(FormAnswerPlace.Name)!.Line = "A banner";
-        answer?.Invoke(filling.Answers);
-        return filling.ToSubmission();
-    }
-
-    private async Task<PublicFormReceipt> SendAsync(long formId, Action<FormFilling>? answer = null) =>
-        await Outside.SendPublicFormAsync(await FillAsync(await Forms.KeyAsync(formId), answer), Ct);
-
     private async Task<TaskDetail> OnlyTaskAsync() => await Cast.Dina.Tasks.GetTaskAsync(Assert.Single(await TaskIdsAsync()), Ct);
 
     private async Task<long> NewestTaskIdAsync() => (await TaskIdsAsync()).Max();
-
-    private async Task<IReadOnlyList<long>> TaskIdsAsync() =>
-        (await Cast.Mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = Cast.ProjectId }, Ct)).Sections.SelectMany(section => section.Tasks).Select(task => task.Id).ToList();
 }

@@ -1,6 +1,7 @@
 using System.Net;
 using Hasana.Application.Agents;
 using Hasana.Application.DependencyInjection;
+using Hasana.Application.Forms;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Localisation;
 using Hasana.Application.Push;
@@ -8,6 +9,7 @@ using Hasana.Application.SignIn;
 using Hasana.RemoteService.Server.DependencyInjection;
 using Hasana.Server.Apis.Agents;
 using Hasana.Server.Apis.AuthenticatorCodes;
+using Hasana.Server.Apis.Forms;
 using Hasana.Server.Apis.LiveUpdates;
 using Hasana.Server.Apis.Localisation;
 using Hasana.Server.Apis.Push;
@@ -21,6 +23,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 using StackExchange.Redis.Configuration;
 
@@ -28,6 +31,9 @@ namespace Hasana.Server.Apis.DependencyInjection;
 
 public static class ServiceCollectionExtensions
 {
+    /// <summary>Where the reading of forwarded headers logs visitors' addresses.</summary>
+    private const string FORWARDING_LOG_CATEGORY = "Microsoft.AspNetCore.HttpOverrides";
+
     /// <summary>
     ///     Registers what a server process needs: with <paramref name="shouldServePages" /> the HTTP API, sessions, the hub and the MCP
     ///     server, and without it only a publisher to browsers, when <paramref name="configuration" /> sets a Redis server.
@@ -56,6 +62,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICurrentSession, CookieSession>();
         services.AddScoped<IPageLanguage, AcceptLanguagePage>();
         services.AddScoped<ICurrentBrowser, CookieBrowser>();
+        services.AddSingleton(_ => HttpVisitorConnection.LimitReads());
+        services.AddScoped<IVisitorConnection, HttpVisitorConnection>();
+        services.AddLogging(logging => logging.AddFilter(FORWARDING_LOG_CATEGORY, LogLevel.None));
         services.AddScoped<IPendingProviderSignIn, CookiePendingProviderSignIn>();
         AddHubPublisher(services, settings);
         AddAgentServer(services);

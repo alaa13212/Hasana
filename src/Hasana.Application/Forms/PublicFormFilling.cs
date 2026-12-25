@@ -11,6 +11,9 @@ public sealed class PublicFormFilling(PublicFormView form, DateOnly today) : ICo
     /// <summary>The answers they give.</summary>
     public FormFilling Answers { get; } = new(form.Form, today);
 
+    /// <summary>What was typed in the question people do not see.</summary>
+    public string HiddenAnswer { get; set; } = string.Empty;
+
     IEnumerable<object> ICompositeForm.Parts => ((ICompositeForm)Answers).Parts.Prepend(Contact);
 
     /// <summary>Takes over what was filled in at <paramref name="earlier" />, the Form as it was.</summary>
@@ -27,6 +30,15 @@ public sealed class PublicFormFilling(PublicFormView form, DateOnly today) : ICo
         Answers.Restore(kept.Answers.Answers);
     }
 
-    /// <summary>What was filled in, to be sent.</summary>
+    /// <summary>What was filled in, to be kept.</summary>
     public PublicFormSubmission ToSubmission() => new() { Answers = Answers.ToSubmission(), Contact = Contact.ToSent() };
+
+    /// <summary>What was filled in, to be sent with the answer to <paramref name="sum" />.</summary>
+    public async Task<PublicFormSubmission> ToSendingAsync(SendingSum sum)
+    {
+        PublicFormSubmission sending = ToSubmission();
+        sending.HiddenAnswer = HiddenAnswer;
+        sending.Sum = await sum.SolveAsync();
+        return sending;
+    }
 }

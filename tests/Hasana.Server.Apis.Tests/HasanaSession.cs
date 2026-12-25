@@ -39,6 +39,13 @@ internal sealed class HasanaSession : IAsyncDisposable
 
     public RoutedAgentClientDocuments Documents => _server.Documents;
 
+    /// <summary>The address every request to this session's server comes from.</summary>
+    public IPAddress VisitorAddress
+    {
+        get => _server.VisitorAddress;
+        set => _server.VisitorAddress = value;
+    }
+
     public string Database => _server.ConnectionString;
 
     public IServiceProvider Services => _server.Services;

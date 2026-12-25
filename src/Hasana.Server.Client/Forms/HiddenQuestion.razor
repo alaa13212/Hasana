@@ -1,0 +1,18 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="sr-only" aria-hidden="true">
+    <label for="@ID">@Localizer["HiddenQuestion"]</label>
+    <InputText id="@ID" name="topic" type="text" tabindex="-1" autocomplete="off" Value="@Value" ValueChanged="ValueChanged" ValueExpression="() => Value"/>
+</div>
+
+@code {
+    /// <summary>The input's element id.</summary>
+    public const string ID = "form-topic";
+
+    /// <summary>What was typed in the question, which people neither see nor reach.</summary>
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+}
