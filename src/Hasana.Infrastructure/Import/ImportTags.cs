@@ -54,7 +54,7 @@ internal sealed class ImportTags(HasanaDbContext db, IImportedWork imported, IRa
         TagsOf(nodes).Select(tag => tag.GidOf()).OfType<string>().Where(_tagIds.ContainsKey).Select(gid => _tagIds[gid]).Distinct()
             .Where(tagId => _listed.Add((projectId, tagId))).Select(tagId => new ProjectTag { ProjectId = projectId, TagId = tagId });
 
-    private static IEnumerable<JsonObject> TagsOf(IReadOnlyList<TaskNode> nodes) => nodes.SelectMany(node => node.WithDescendants()).SelectMany(node => node.Tags);
+    private static IEnumerable<JsonObject> TagsOf(IReadOnlyList<TaskNode> nodes) => nodes.SelectMany(node => node.Tags);
 
     private static Tag NewTag(TagFacts facts, Dictionary<TagColour, int> colours)
     {
