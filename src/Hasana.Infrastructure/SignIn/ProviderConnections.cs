@@ -45,14 +45,17 @@ internal sealed class ProviderConnections(
         else if (provider.Issuer != configuration.Issuer)
         {
             await db.People.Where(person => person.ProviderSubject != null)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(person => person.ProviderSubject, (string?)null).SetProperty(person => person.ProviderEmail, (string?)null), cancellationToken);
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(person => person.ProviderSubject, (string?)null)
+                    .SetProperty(person => person.ProviderEmail, (string?)null)
+                    .SetProperty(person => person.DidProviderGiveRefreshToken, (bool?)null), cancellationToken);
         }
 
         provider.Issuer = configuration.Issuer;
         provider.ClientId = form.ClientId.Trim();
         provider.EncryptedClientSecret = encryptedSecret;
         provider.AllowedDomains = EmailDomain.ParseList(form.AllowedDomains).ToArray();
-        provider.HasRefreshTokens = ProviderClient.OffersRefreshTokens(configuration);
+        provider.HasListedRefreshTokens = ProviderClient.OffersRefreshTokens(configuration);
         provider.ConnectedAt = clock.GetUtcNow();
         return provider;
     }

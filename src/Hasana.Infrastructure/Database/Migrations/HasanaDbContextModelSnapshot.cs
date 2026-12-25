@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225034923_LimitPullRequestReads";
+    public override string LastMigrationId => "20261225041755_RememberRefreshTokens";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3026,6 +3026,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("deactivated_at");
 
+                b.Property<bool?>("DidProviderGiveRefreshToken")
+                    .HasColumnType("boolean")
+                    .HasColumnName("did_provider_give_refresh_token");
+
                 b.Property<string>("Email")
                     .IsRequired()
                     .HasMaxLength(320)
@@ -5897,9 +5901,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("encrypted_client_secret");
 
-                b.Property<bool>("HasRefreshTokens")
+                b.Property<bool>("HasListedRefreshTokens")
                     .HasColumnType("boolean")
-                    .HasColumnName("has_refresh_tokens");
+                    .HasColumnName("has_listed_refresh_tokens");
 
                 b.Property<bool>("IsPasswordSignInOff")
                     .HasColumnType("boolean")

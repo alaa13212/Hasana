@@ -433,7 +433,7 @@
     <value>I sign in with the provider, not a password</value>
   </data>
   <data name="LeaverNotice" xml:space="preserve">
-    <value>Your provider gives Hasana no refresh tokens, so Hasana cannot ask it whether someone has left. When someone leaves, deactivate them in Hasana: that is the fast way to end their access.</value>
+    <value>Your provider does not give Hasana a refresh token at every sign-in, so Hasana cannot ask it about everyone who leaves. When someone leaves, deactivate them in Hasana: that is the fast way to end their access.</value>
   </data>
   <data name="Continue" xml:space="preserve">
     <value>Continue</value>

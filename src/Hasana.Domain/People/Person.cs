@@ -49,6 +49,9 @@ public sealed class Person : INamed, ISearchable
     /// </summary>
     [StringLength(EmailAddress.MAX_LENGTH)] public string? ProviderEmail { get; set; }
 
+    /// <summary>Whether the person's last sign-in through the connected sign-in provider brought a refresh token; null until one.</summary>
+    public bool? DidProviderGiveRefreshToken { get; set; }
+
     /// <summary>The person's authenticator code's secret, sealed so only Hasana reads it, or null when they have no authenticator code.</summary>
     public string? EncryptedAuthenticatorSecret { get; set; }
 

@@ -45,6 +45,10 @@ Otherwise press **Sign in with it now** and sign in as yourself.
 
 Only after you have signed in with Google, turn Password account sign-in off, if you want everyone to use Google. Hasana will not turn it off before a workspace admin has signed in with the provider. Sessions that people started with a password then end at their next re-check, within 30 minutes, and so do the agents they allowed from one. Keep `admin-link` in mind ([Install](install.md#when-nobody-can-sign-in)) in case the provider fails.
 
+## What people see at each sign-in
+
+Google shows its consent screen at every sign-in to Hasana, also to someone who has agreed before. Hasana asks for it because Google otherwise gives an app a refresh token only the first time a person signs in to it ([Google's guide to OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect#refresh-tokens)), and Hasana needs one for each session to ask Google later whether that session is still allowed.
+
 ## How people join
 
 - A person signs in with Google. Hasana needs Google to say the email is verified and the domain to be on the allowed list; otherwise it refuses.
@@ -55,6 +59,8 @@ Only after you have signed in with Google, turn Password account sign-in off, if
 
 ## Leavers and teams
 
-- Deactivate people who leave in Hasana. It ends their sessions at the next re-check, within 30 minutes. Hasana can ask a provider whether a session is still honoured only when the provider gave it a refresh token; if the sign-in provider page shows the notice that your provider gives no refresh tokens, deactivating in Hasana is the only way to end one person's access.
+- Deactivate people who leave in Hasana. It ends their sessions at the next re-check, within 30 minutes.
+- Every 30 minutes Hasana also asks Google whether each session in use is still allowed, with the refresh token its sign-in brought, and ends the session once Google refuses that token. Google does so when, for example, the person removes Hasana's access to their account; see [Google's list of reasons](https://developers.google.com/identity/protocols/oauth2#expiration). Google also keeps at most 100 refresh tokens for one account and one client, and ends the oldest beyond that, so someone's oldest sessions can end that way.
+- Hasana cannot ask about a session whose sign-in brought no refresh token. The **Sign-in provider** page shows a notice while that is so for the last sign-in of any active person; for them, deactivating in Hasana is the way to end their access. The notice goes once each of them has signed in again with a refresh token, or is deactivated.
 - When a workspace admin is deactivated or loses the role, the links of the invites they sent stop working. The invites stay on **Invite people** (`/invites`), where another admin can resend them with a new link. If the person becomes an admin again, their links that were not resent and have not expired work again.
 - Choose **Managed in Hasana** under **Team source** because Google's [list of ID token claims](https://developers.google.com/identity/openid-connect/reference) has no groups claim.
