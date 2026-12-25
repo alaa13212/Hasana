@@ -34,7 +34,8 @@ internal sealed class AuthenticatorCodeService(
         RequirePasswordAccount(person);
         Organisation organisation = await db.Organisations.AsNoTracking().SingleAsync(cancellationToken);
         AuthenticatorSecret secret = AuthenticatorSecret.Create();
-        return new AuthenticatorSetup(secret.Text, secret.AddressFor(organisation.Name, person.Email));
+        string address = secret.AddressFor(organisation.Name, person.Email);
+        return new AuthenticatorSetup(secret.Text, address, address.ToQrCode());
     }
 
     public async Task AddAsync(AddAuthenticatorCodeForm form, CancellationToken cancellationToken)

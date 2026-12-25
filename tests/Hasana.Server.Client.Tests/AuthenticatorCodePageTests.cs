@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 using Hasana.Application.AuthenticatorCodes;
@@ -39,6 +40,21 @@ public sealed class AuthenticatorCodePageTests : LocalisedContextBase
 
         AddAuthenticatorCodeForm sent = Assert.Single(Server.Sent<IAuthenticatorCodeService, AddAuthenticatorCodeForm>(service => service.AddAsync(default!, default)));
         Assert.Equal((DefaultServerAnswers.AUTHENTICATOR_SETUP.Secret, "correct horse battery staple", "123456"), (sent.Secret, sent.Password, sent.Code.Trim()));
+    }
+
+    [Theory]
+    [InlineData("en", "QR code of the secret for your authenticator app")]
+    [InlineData("ar", "رمز QR للسر، لتطبيق المصادقة")]
+    public void Setting_up_shows_a_QR_code_to_scan(string code, string label)
+    {
+        UseLanguage(code);
+        IRenderedComponent<AuthenticatorCodePage> page = Render<AuthenticatorCodePage>();
+
+        page.Find("#start-setup").Click();
+
+        IElement drawn = page.Find("#setup-qr");
+        Assert.Equal(("img", label, "0 0 2 2"), (drawn.GetAttribute("role"), drawn.GetAttribute("aria-label"), drawn.GetAttribute("viewBox")));
+        Assert.Equal(DefaultServerAnswers.AUTHENTICATOR_SETUP.QrCode.Path, page.Find("#setup-qr path").GetAttribute("d"));
     }
 
     [Fact]
@@ -94,8 +110,8 @@ public sealed class AuthenticatorCodePageTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Add this secret to your authenticator app, then type the code it shows.")]
-    [InlineData("ar", "أضف هذا السر إلى تطبيق المصادقة، ثم اكتب الرمز الذي يعرضه.")]
+    [InlineData("en", "Scan the QR code with your authenticator app, or add the secret below to it, then type the code it shows.")]
+    [InlineData("ar", "امسح رمز QR بتطبيق المصادقة، أو أضف إليه السر أدناه، ثم اكتب الرمز الذي يعرضه.")]
     public void A_session_started_without_a_password_is_asked_only_for_the_code(string code, string steps)
     {
         UseLanguage(code);
