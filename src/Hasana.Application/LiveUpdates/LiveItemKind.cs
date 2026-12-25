@@ -42,6 +42,9 @@ public enum LiveItemKind
     /// <summary>A team's Workload, named by the team's id.</summary>
     Workload,
 
+    /// <summary>The calendar of a team and those below it, named by the team's id.</summary>
+    TeamCalendar,
+
     /// <summary>The workspace's list of portfolios.</summary>
     PortfolioList,
 

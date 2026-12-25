@@ -47,5 +47,12 @@ public readonly record struct CalendarPlace
         return week.DayOfWeek.WeeksOfMonth(Day).Select(days => days[0]).Where(first => first < next);
     }
 
+    /// <summary>The first and last days shown, in the weeks of <paramref name="calendar" />.</summary>
+    public (DateOnly First, DateOnly Last) DaysIn(WorkingCalendar calendar)
+    {
+        List<DateOnly> weeks = WeeksIn(calendar).ToList();
+        return (weeks[0], WorkingCalendar.EndOfWeek(weeks[^1]));
+    }
+
     private static bool IsSameMonth(DateOnly day, DateOnly other) => (day.Year, day.Month) == (other.Year, other.Month);
 }

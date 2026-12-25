@@ -1,4 +1,3 @@
-@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Timelines
 @inject IStringLocalizer<Strings> Localizer
 
@@ -14,8 +13,8 @@
         @foreach (AgendaEntry entry in Entries)
         {
             long taskId = entry.Task.Row.Id;
-            <li @key="taskId">
-                <TimelineAgendaTask Id="@($"{Id}-task-{taskId.ToInvariantString()}")" Task="entry.Task" Span="entry.Span" IsInConflict="TaskIdsInConflict.Contains(taskId)" IsOpen="taskId == OpenTaskId" OnOpen="OnOpen"/>
+            <li @key="entry.Task.Key">
+                <TimelineAgendaTask Id="@($"{Id}-task-{entry.Task.Key}")" Task="entry.Task" Span="entry.Span" IsInConflict="entry.Task.Owed is null && TaskIdsInConflict.Contains(taskId)" IsOpen="taskId == OpenTaskId" OnOpen="OnOpen"/>
             </li>
         }
     </ul>

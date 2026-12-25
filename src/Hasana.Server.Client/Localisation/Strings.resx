@@ -5550,6 +5550,9 @@
   <data name="Workload" xml:space="preserve">
     <value>Workload</value>
   </data>
+  <data name="CalendarOf" xml:space="preserve">
+    <value>Calendar of {0}</value>
+  </data>
   <data name="WorkloadOf" xml:space="preserve">
     <value>Workload of {0}</value>
   </data>

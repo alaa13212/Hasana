@@ -1,4 +1,6 @@
+using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
+using Hasana.Application.TaskCalendars;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Extensions;
 using Hasana.Server.Client.Browser;
@@ -28,14 +30,32 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
     /// <summary>Whether the task's parent stands above it on the chart, which one with no Due date does not.</summary>
     public bool IsUnderParent { get; init; }
 
-    /// <summary>Whether the task has a Due date, without which it has no place on a Timeline's chart or in a Calendar view.</summary>
-    public bool IsDated => Row.DueDate is not null;
+    /// <summary>Whether the reader may complete or reopen the task where it is shown.</summary>
+    public bool CanComplete { get; init; }
+
+    /// <summary>Whether the task stands among those of other projects, where it names <see cref="ProjectName" /> in place of its assignee.</summary>
+    public bool IsAcrossProjects { get; init; }
+
+    /// <summary>The reviews or decisions the reader owes on the task that a Calendar view shows in place of the task itself, on their own date; null for the task.</summary>
+    public OwedOfKind? Owed { get; private init; }
+
+    /// <summary>Whether what is owed on the task was wanted by a day now past.</summary>
+    private bool IsOwedLate { get; init; }
+
+    /// <summary>What tells the task, or what is owed on it, from everything else a calendar shows.</summary>
+    public string Key => Owed is { DueDate: { } date } owed ? $"{Row.Id.ToInvariantString()}-{owed.Kind.ToString().ToLowerInvariant()}-{date.ToIsoDate()}" : Row.Id.ToInvariantString();
+
+    /// <summary>Whether the task has a Due date, or what is owed on it a date, without which it has no place on a Timeline's chart or in a Calendar view.</summary>
+    public bool IsDated => Row.DueDate is not null || Owed is not null;
 
     /// <summary>Whether the task's dates are changed in another project: on a Timeline, one that is in other projects only; in a Calendar view, one that another project owns.</summary>
     public bool IsOutside { get; init; }
 
-    /// <summary>The name of the project a task of others is in; null for one the project shown lists, or when the reader may read none it is in.</summary>
+    /// <summary>The name of the project a task of others, or one among those of other projects, is in; null for one the project shown lists, or when the reader may read none it is in.</summary>
     public string? ProjectName { get; init; }
+
+    /// <summary>The id of the project named by <see cref="ProjectName" /> of a task among those of other projects; null for none.</summary>
+    public long? ProjectId { get; private init; }
 
     /// <summary>The start date; null when the task has a Due date alone.</summary>
     public DateOnly? StartDate { get; private init; } = Row.StartDate;
@@ -65,11 +85,14 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
     /// <summary>Whether the task runs for longer than <see cref="TimelineScale.MAX_YEARS" />.</summary>
     public bool IsTooLong => Start.Year + TimelineScale.MAX_YEARS <= DateOnly.MaxValue.Year && Start.AddYears(TimelineScale.MAX_YEARS) < Due;
 
-    /// <summary>The classes that draw a milestone, reached or not, and a late, paused or completed task.</summary>
+    /// <summary>The classes that draw a milestone, reached or not, a late, paused or completed task, and what is owed on one.</summary>
     public string Class
     {
         get
         {
+            if (Owed is not null)
+                return IsOwedLate ? "is-owed is-late" : "is-owed";
+
             bool isReached = Row.IsMilestone && Row.Status.IsReached();
             (bool Is, string Class)[] states =
             [
@@ -82,6 +105,29 @@ public sealed record TimelineTask(TaskRow Row, TaskDateRights? Rights = null)
             return string.Join(' ', states.Where(state => state.Is).Select(state => state.Class));
         }
     }
+
+    /// <summary>The task <paramref name="shown" /> as a calendar across projects shows it.</summary>
+    public static TimelineTask From(CalendarTaskView shown) => new(shown.Task, shown.DateRights)
+    {
+        ParentName = shown.ParentName,
+        ProjectId = shown.ProjectId,
+        ProjectName = shown.ProjectName,
+        IsAcrossProjects = true,
+        CanComplete = shown.CanChange,
+    };
+
+    /// <summary>What the reader owes on a task by one day, which nobody moves.</summary>
+    public static TimelineTask From(OwedOnDay owed) => new(owed.OnTask.Task)
+    {
+        ParentName = owed.OnTask.ParentName,
+        ProjectId = owed.OnTask.ProjectId,
+        ProjectName = owed.OnTask.ProjectName,
+        IsAcrossProjects = true,
+        Owed = owed.Owed,
+        StartDate = null,
+        Due = owed.Owed.DueDate!.Value,
+        IsOwedLate = owed.IsLate,
+    };
 
     /// <summary>The edges of the bar on <paramref name="scale" />, or the middle of the Due date for a milestone.</summary>
     public TimelineEdges EdgesOn(TimelineScale scale) =>

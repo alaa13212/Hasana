@@ -6,5 +6,6 @@ public enum TeamView
     Overview,
     Intake,
     Workload,
+    Calendar,
     Report,
 }

@@ -51,6 +51,9 @@ internal sealed class TaskHands(
     public async Task<IReadOnlySet<long>> ListAssigningTeamsAsync(CancellationToken cancellationToken) =>
         (await ReadAssigningTeamsAsync(cancellationToken)).ToHashSet();
 
+    public Task<IReadOnlyList<long>> ListTeamsTakingCallerAsync(CancellationToken cancellationToken) =>
+        ReadTeamsWhereAsync(attempt => AssignmentRule.Check(attempt with { AssigneeRole = attempt.Assigner.Role }) is null, cancellationToken);
+
     public async Task<IReadOnlyList<PersonSummary>> ListAssignableAsync(long teamId, CancellationToken cancellationToken)
     {
         AssignmentAttempt attempt = await AttemptAsync(teamId, null, cancellationToken);
@@ -269,12 +272,16 @@ internal sealed class TaskHands(
     private static DateOnly? DueWhenAccepted(TaskItem task, bool isRepeatCopy) => new AcceptDates(task.RequestedDate, task.DueDate, isRepeatCopy).DueDateWhenNoneNamed;
 
     /// <summary>The ids of the teams the Actor assigns in.</summary>
-    private async Task<long[]> ReadAssigningTeamsAsync(CancellationToken cancellationToken)
+    private async Task<long[]> ReadAssigningTeamsAsync(CancellationToken cancellationToken) =>
+        [.. await ReadTeamsWhereAsync(attempt => AssignmentRule.MayAssign(attempt.Assigner, attempt.IsLeadOnly), cancellationToken)];
+
+    /// <summary>The ids of the teams where <paramref name="isAllowed" /> says yes to an attempt of the Actor to assign, with nobody named.</summary>
+    private async Task<IReadOnlyList<long>> ReadTeamsWhereAsync(Func<AssignmentAttempt, bool> isAllowed, CancellationToken cancellationToken)
     {
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
         WorkspaceStanding standing = await actor.ReadStandingAsync(cancellationToken);
         List<long> leadOnly = await db.Teams.Where(team => team.IsLeadOnly).Select(team => team.Id).ToListAsync(cancellationToken);
-        return tree.TeamIds.Where(id => AssignmentRule.MayAssign(tree.RightsIn(id, standing), leadOnly.Contains(id))).ToArray();
+        return tree.TeamIds.Where(id => isAllowed(new AssignmentAttempt(tree.RightsIn(id, standing), leadOnly.Contains(id), null))).ToArray();
     }
 
     /// <summary>The trace of an assignment of <paramref name="task" />, whose record holds how it stands before and is added to be saved with it.</summary>

@@ -1,0 +1,48 @@
+@using Hasana.Application.Projects
+@using Hasana.Application.Refusals
+@using Hasana.Application.TaskCalendars
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.CalendarViews
+@inject ITaskCalendarService Calendars
+@inject ITaskService Tasks
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<CalendarAddCard Adding="Adding">
+    <RefusalForm Id="calendar-own-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="Adding.OnAdded" Class="field-form" IsMarkedOnSend="true">
+        <FormSection>
+            <TextField Id="@NAME_ID" Label="@Localizer["TaskName"]" IsLabelHidden="true" Placeholder="@Localizer["TaskName"]" MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
+            <ProjectPickField Id="calendar-own-project" Projects="_projects" @bind-Value="_form.ProjectId"/>
+        </FormSection>
+    </RefusalForm>
+</CalendarAddCard>
+
+@code {
+    private const string NAME_ID = "calendar-own-name";
+
+    private readonly NewTaskForm _form = new();
+    private IReadOnlyList<ProjectChoice>? _projects;
+
+    /// <summary>The task being added, and its day.</summary>
+    [Parameter, EditorRequired]
+    public CalendarAdding Adding { get; set; } = null!;
+
+    protected override async Task OnInitializedAsync() => _projects = await Calendars.GetProjectsTakingOwnAsync(CancellationToken.None);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await Elements.FocusAsync(NAME_ID);
+    }
+
+    /// <summary>Adds the task to the project picked, the reader's own and due on the day.</summary>
+    private Task AddAsync(NewTaskForm form)
+    {
+        if (form.ProjectId is not { } projectId)
+            throw new RefusedException(Refusal.MissingProject);
+
+        return Tasks.QuickAddAsync(new QuickAddForm { ProjectId = projectId, Name = form.Name, OwnDueDate = Adding.Day }, CancellationToken.None);
+    }
+}

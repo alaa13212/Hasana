@@ -429,7 +429,7 @@ internal static class EntityReach
         if (view.ProjectId is { } projectId)
             reach.LoneItems.Add(new LiveItem(LiveItemKind.Project, projectId));
         else if (view.TeamId is { } teamId)
-            reach.LoneItems.Add(new LiveItem(LiveItemKind.Intake, teamId));
+            reach.LoneItems.Add(new LiveItem(view.Page == SavedViewPage.TeamCalendar ? LiveItemKind.TeamCalendar : LiveItemKind.Intake, teamId));
         else if (view.OwnerId is { } ownerId)
             reach.LoneItems.Add(new LiveItem(view.Page == SavedViewPage.Inbox ? LiveItemKind.Inbox : LiveItemKind.MyWork, ownerId));
     }

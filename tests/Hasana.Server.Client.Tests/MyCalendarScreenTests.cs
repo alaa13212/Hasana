@@ -1,0 +1,210 @@
+using Bunit;
+using Hasana.Application.Filtering;
+using Hasana.Application.LiveUpdates;
+using Hasana.Application.MyWork;
+using Hasana.Application.Projects;
+using Hasana.Application.TaskCalendars;
+using Hasana.Application.Tasks;
+using Hasana.Application.Views;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Views;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Pages;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class MyCalendarScreenTests : TaskCalendarContextBase
+{
+    private const long WALK = 24;
+    private const string CALENDAR = $"{MyTasksPage.ROUTE}?view=calendar";
+    private const string ADD_TENTH = "#calendar-add-2026-12-10";
+    private const string FORM = "#calendar-own-form";
+
+    private static readonly CalendarTaskView JUDGED = Shown(new TaskRow(WALK, "Judge the walk", WorkStatus.InReview, 0, DueDate: new DateOnly(2026, 12, 30)));
+
+    private static readonly MyCalendar MINE = new(TASKS,
+    [
+        new OwedOnDay(JUDGED, new OwedOfKind(OwedKind.Review, 1, new DateOnly(2026, 12, 7)), IsLate: true),
+        new OwedOnDay(JUDGED, new OwedOfKind(OwedKind.Decision, 2, TENTH), IsLate: false),
+    ]);
+
+    public MyCalendarScreenTests()
+    {
+        Server.Answer<ITaskCalendarService, MyCalendar>(service => service.GetMineAsync(default!, default), MINE);
+        Server.Answer<ITaskCalendarService, IReadOnlyList<ProjectChoice>>(service => service.GetProjectsTakingOwnAsync(default), [new ProjectChoice(SPRING, "Spring release"), new ProjectChoice(72, "الحملة")]);
+    }
+
+    [Theory]
+    [InlineData("en", "Calendar", "December 2026", "Subtask of Hero costume")]
+    [InlineData("ar", "تقويم", "ديسمبر 2026", "مهمة فرعية من Hero costume")]
+    public void My_Tasks_has_a_Calendar_whose_tasks_name_their_project_and_parent(string code, string tab, string month, string parent)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<MyTasksPage> page = ShowCalendar();
+
+        Assert.Equal(tab, page.Find("#view-calendar[aria-selected=true]").TextContent.Trim());
+        Assert.Equal(month, page.Find("#calendar-heading").TextContent);
+        Assert.Equal(["Spring release", "الحملة", "Spring release"], page.FindAll($"#{THIS_WEEK} [data-calendar-task] .task-project-mark").Select(mark => mark.TextContent.Trim()));
+        Assert.Equal(parent, page.Find($"#{THIS_WEEK}-task-{CAPE} .calendar-parent").TextContent.Trim());
+        Assert.Empty(page.FindAll("#calendar .avatar-initials, .task-section, #my-board"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Review you owe", "2 decisions you owe")]
+    [InlineData("ar", "مراجعة مطلوبة منك", "قراران مطلوبان منك")]
+    public async Task What_the_reader_owes_stands_on_its_own_date_marked_and_never_drags_and_opens_the_task(string code, string review, string decisions)
+    {
+        UseLanguage(code);
+        IRenderedComponent<MyTasksPage> page = ShowCalendar();
+
+        Assert.Equal([review, decisions], page.FindAll("#calendar .is-owed .calendar-owed").Select(owed => owed.TextContent.Trim()));
+        Assert.Equal(["--day: 1", "--day: 4"], page.FindAll("#calendar .is-owed").Select(owed => owed.Closest("li")!.GetAttribute("style")![..8]));
+        Assert.Equal([true, false], page.FindAll("#calendar .is-owed").Select(owed => owed.ClassList.Contains("is-late")));
+        Assert.Empty(page.FindAll("#calendar .is-owed .check-circle, #calendar .is-owed[data-calendar-task], #calendar .is-owed:not([data-timeline-fixed])"));
+
+        await DragAsync(page, new CalendarDrag(WALK, TimelineDragStage.Dropped, NINTH.DayNumber, TENTH.DayNumber, new TimelinePoint(500, 300)));
+        Assert.Empty(SentDates());
+
+        await page.Find($"#{THIS_WEEK}-task-{WALK}-decision-2026-12-10").ClickAsync();
+        Assert.Contains($"task={WALK}", Navigation.Uri);
+    }
+
+    [Fact]
+    public async Task A_task_drags_wherever_the_reader_may_change_its_date_and_Unscheduled_gives_one()
+    {
+        UseLanguage("en");
+        IRenderedComponent<MyTasksPage> page = ShowCalendar();
+        Assert.Equal(["20", "21"], Draggable(page).Order());
+
+        await DragAsync(page, Drop(CAPE, TENTH));
+        await page.Find("#calendar-unscheduled-toggle").ClickAsync();
+        Assert.Equal(["Someday"], Names(page, "#calendar-unscheduled"));
+        await DragAsync(page, Drop(SOMEDAY, TENTH));
+
+        Assert.Equal([(CAPE, TENTH), (SOMEDAY, TENTH)], SentDates().Select(form => (form.TaskId, form.Due!.Date!.Value)));
+    }
+
+    [Theory]
+    [InlineData("en", "Choose a project", "Choose the project the task goes in.")]
+    [InlineData("ar", "اختر مشروعًا", "اختر المشروع الذي توضع فيه المهمة.")]
+    public async Task The_plus_on_a_day_asks_for_a_name_and_a_project_and_adds_the_readers_own_task_due_then(string code, string choose, string missing)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskService, long>(service => service.QuickAddAsync(default!, default), 50);
+        IRenderedComponent<MyTasksPage> page = ShowCalendar();
+
+        await page.Find(ADD_TENTH).ClickAsync();
+        Assert.Equal("calendar-own-name", Elements.Focused[^1]);
+        Assert.Contains(choose, page.Find("#calendar-own-project").TextContent);
+        await page.Find("#calendar-own-name").ChangeAsync("Ink the hero");
+        await page.Find(FORM).SubmitAsync();
+        Assert.Contains(missing, page.Find(FORM).TextContent);
+        Assert.Empty(Added());
+
+        await page.Find("#calendar-own-project").ClickAsync();
+        Assert.Equal(2, page.FindAll("#calendar-own-project-menu [role=option]").Count);
+        await page.FindAll("#calendar-own-project-menu [role=option] button")[0].ClickAsync();
+        await page.Find(FORM).SubmitAsync();
+
+        QuickAddForm form = Assert.Single(Added());
+        Assert.Equal((SPRING, "Ink the hero", TENTH), (form.ProjectId, form.Name, form.OwnDueDate));
+        Assert.Empty(page.FindAll(FORM));
+
+        await page.Find(ADD_TENTH).ClickAsync();
+        Assert.Contains(choose, page.Find("#calendar-own-project").TextContent);
+        await page.Find("#calendar-own-name").KeyDownAsync("Escape");
+        Assert.Empty(page.FindAll(FORM));
+    }
+
+    [Theory]
+    [InlineData("en", "Incomplete tasks")]
+    [InlineData("ar", "المهام غير المكتملة")]
+    public async Task It_starts_on_Incomplete_and_reads_the_weeks_shown_through_the_Filter(string code, string incomplete)
+    {
+        UseLanguage(code);
+        string late = FilterAddress.Write(ReadyFilters.Of(ReadyFilter.Late))!;
+        IRenderedComponent<MyTasksPage> page = ShowCalendar($"&filter={Uri.EscapeDataString(late)}");
+        Assert.Contains(incomplete, page.Find("#filter-menu").TextContent);
+
+        await page.Find("[data-calendar-turn='1'] button").ClickAsync();
+        await page.Find("#filter-menu").ClickAsync();
+        await page.Find("#task-filter-All").ChangeAsync(true);
+
+        IReadOnlyList<CalendarQuery> asked = Asked();
+        Assert.Equal((new DateOnly(2026, 11, 29), new DateOnly(2027, 1, 2), true), (asked[0].From, asked[0].To, asked[0].IsOpenOnly));
+        Assert.Equal((new DateOnly(2026, 12, 27), false), (asked[^1].From, asked[^1].IsOpenOnly));
+        Assert.All(asked, query => Assert.Equal(late, FilterAddress.Write(query.Where)));
+        Assert.Empty(Server.Sent<IMyWorkService, MyTasksQuery>(service => service.GetMyTasksAsync(default!, default)));
+    }
+
+    [Fact]
+    public async Task A_personal_Named_view_holds_the_Calendar_its_week_and_what_it_shows_but_no_day()
+    {
+        UseLanguage("en");
+        IRenderedComponent<MyTasksPage> page = ShowCalendar("&span=week&day=2026-12-15");
+        await page.Find("#filter-menu").ClickAsync();
+        await page.Find("#task-filter-All").ChangeAsync(true);
+
+        OpenViewMenu(page);
+        await page.Find("#new-view-name").ChangeAsync("My week");
+        await page.Find("#new-view-form").SubmitAsync();
+
+        SavedViewSettings saved = Assert.Single(Server.Sent<ISavedViewService, NewViewForm>(service => service.CreateViewAsync(default!, default))).Settings;
+        Assert.Equal((ViewLayout.Calendar, CalendarSpan.Week, TaskFilter.All), (saved.Layout, saved.CalendarSpan, saved.CompletionFilter));
+    }
+
+    [Fact]
+    public void My_Tasks_opens_on_its_default_Calendar()
+    {
+        UseLanguage("en");
+        SavedViewSettings settings = new() { Layout = ViewLayout.Calendar, CalendarSpan = CalendarSpan.Week, CompletionFilter = TaskFilter.All };
+        Server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default), new PageDefault(new SavedViewSummary(5, "My week", true, settings), true));
+        Navigation.NavigateTo(MyTasksPage.ROUTE);
+
+        IRenderedComponent<MyTasksPage> page = ShowPage<MyTasksPage>();
+
+        Assert.Single(page.FindAll("#calendar.is-week"));
+        Assert.False(Asked()[^1].IsOpenOnly);
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_phone_has_the_small_month_and_the_days_list_and_nothing_to_drag_or_add(string code)
+    {
+        UseLanguage(code);
+        Document.IsPhone = true;
+
+        IRenderedComponent<MyTasksPage> page = ShowCalendar("&day=2026-12-10");
+
+        Assert.Equal(["view-list", "view-calendar"], page.FindAll("#view-tabs [role=tab]").Select(tab => tab.Id));
+        Assert.Contains("Judge the walk", page.Find("#calendar-phone").TextContent);
+        Assert.Contains("Someday", page.Find("#calendar-phone").TextContent);
+        Assert.Empty(page.FindAll("#calendar-phone :is([data-calendar-task], .calendar-add)"));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public async Task It_reads_again_when_the_readers_work_changes()
+    {
+        UseLanguage("en");
+        IRenderedComponent<MyTasksPage> page = ShowCalendar();
+
+        Server.Answer<ITaskCalendarService, MyCalendar>(service => service.GetMineAsync(default!, default), new MyCalendar([TASKS[1]], []));
+        await page.InvokeAsync(() => Feed.RaiseAsync(Feed.Watching.Single(item => item.Kind == LiveItemKind.MyWork)));
+
+        page.WaitForAssertion(() => Assert.Equal(["Cape"], Names(page, "#calendar")));
+    }
+
+    private IRenderedComponent<MyTasksPage> ShowCalendar(string query = "")
+    {
+        Navigation.NavigateTo(CALENDAR + query);
+        return ShowPage<MyTasksPage>();
+    }
+
+    private IReadOnlyList<CalendarQuery> Asked() => Server.Sent<ITaskCalendarService, CalendarQuery>(service => service.GetMineAsync(default!, default));
+
+    private IReadOnlyList<QuickAddForm> Added() => Server.Sent<ITaskService, QuickAddForm>(service => service.QuickAddAsync(default!, default));
+}

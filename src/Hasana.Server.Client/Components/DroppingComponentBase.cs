@@ -1,9 +1,10 @@
+using Hasana.Application.LiveUpdates;
 using Hasana.Domain.Views;
 using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Components;
 
-/// <summary>A part of a project's page that saves dates by dropping what has them on a day.</summary>
+/// <summary>A part of a page that saves dates by dropping what has them on a day.</summary>
 public abstract class DroppingComponentBase : ActingComponentBase
 {
     /// <summary>The layout whose view this is a part of, which the log names when a save fails.</summary>
@@ -12,8 +13,8 @@ public abstract class DroppingComponentBase : ActingComponentBase
     [Inject]
     private ILogger<DroppingComponentBase> Logger { get; set; } = null!;
 
-    /// <summary>Runs <paramref name="save" />, which saves what was dropped in the project with <paramref name="projectId" />, and answers false when the server never took it; a refusal it keeps, as <see cref="ActingComponentBase.ActAsync" /> does.</summary>
-    protected async Task<bool> TrySaveAsync(long projectId, Func<Task> save)
+    /// <summary>Runs <paramref name="save" />, which saves the dates dropped on <paramref name="item" />, and answers false when the server never took it; a refusal it keeps, as <see cref="ActingComponentBase.ActAsync" /> does.</summary>
+    protected async Task<bool> TrySaveAsync(LiveItem item, Func<Task> save)
     {
         bool isSaved = false;
         try
@@ -27,7 +28,7 @@ public abstract class DroppingComponentBase : ActingComponentBase
         }
         catch (Exception exception) when (!isSaved)
         {
-            Logger.LogWarning(exception, "{Layout}: saving the dates something was dropped on failed for ProjectId={ProjectId}.", Layout, projectId);
+            Logger.LogWarning(exception, "{Layout}: saving the dates something was dropped on failed for {Kind} {Id}.", Layout, item.Kind, item.Id);
             return false;
         }
     }

@@ -7,25 +7,33 @@
 <button id="@Id" type="button" class="@($"agenda-task {Task.Class}")" aria-current="@(IsOpen ? "true" : null)" @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
     <span class="agenda-line">
         <span class="agenda-label">
-            @if (Task.Row.IsMilestone)
+            @if (Task.Owed is { } marked)
+            {
+                <Icon Name="marked.Kind.IconOf()" Class="calendar-owed-icon size-4"/>
+            }
+            else if (Task.Row.IsMilestone)
             {
                 <MilestoneBadge IsReached="Task.Row.Status.IsReached()" IsLate="Task.Row.IsLate" IsIconOnly="true"/>
             }
             <span class="timeline-task-name" @onclick="OpenNameAsync" @onclick:stopPropagation><UserText Text="@Task.Row.Name"/></span>
-            <TimelineBadges Task="Task.Row"/>
+            @if (Task.Owed is null)
+            {
+                <TimelineBadges Task="Task.Row"/>
+            }
         </span>
-        @if (Task.Row.Assignee is { } assignee)
-        {
-            <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
-        }
+        <TaskPlaceMark Task="Task"/>
     </span>
+    @if (Task.Owed is { } owed)
+    {
+        <span class="calendar-owed">@Localizer.Owed(owed)</span>
+    }
     @if (Task.ParentName is { } parent)
     {
         <span class="agenda-parent text-muted">@Localizer.WithUserText("SubtaskOf", parent)</span>
     }
     @if (Task.IsDated)
     {
-        <span class="agenda-dates text-muted"><WrittenDates Range="Task.Dates" IsLate="Task.Row.IsLate"/></span>
+        <span class="agenda-dates text-muted"><WrittenDates Range="Task.Dates" IsLate="Task.Owed is null && Task.Row.IsLate"/></span>
         @if (IsInConflict)
         {
             <span class="agenda-conflict text-error"><Icon Name="IconName.ExclamationMark" Class="size-3.5"/>@Localizer["DatesBreakDependency"]</span>

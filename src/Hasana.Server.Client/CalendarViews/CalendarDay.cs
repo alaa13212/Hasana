@@ -3,7 +3,7 @@ using Hasana.Server.Client.Timelines;
 namespace Hasana.Server.Client.CalendarViews;
 
 /// <summary>One day of a Calendar view.</summary>
-/// <param name="Tasks">The tasks that run on the day, those of several days first and then in the project's order.</param>
+/// <param name="Tasks">The tasks that run on the day and what the reader owes by it, those of several days first and then in the calendar's order.</param>
 /// <param name="HiddenCount">How many of them the day has no room to show.</param>
 public sealed record CalendarDay(DateOnly Date, IReadOnlyList<TimelineTask> Tasks, int HiddenCount)
 {
