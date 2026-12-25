@@ -29,6 +29,9 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
         reviewRequests(first: 100) { nodes { requestedReviewer { __typename ... on User { login } ... on Bot { login } ... on Mannequin { login } ... on Team { name } } } }
         """;
 
+    /// <summary>How long GitHub may take to answer one call; it ends its own queries after 10 seconds.</summary>
+    public static readonly TimeSpan ANSWER_TIMEOUT = TimeSpan.FromSeconds(15);
+
     private static readonly TimeSpan JWT_CLOCK_DRIFT = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan JWT_LIFETIME = TimeSpan.FromMinutes(9);
 
