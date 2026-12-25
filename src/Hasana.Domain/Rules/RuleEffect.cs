@@ -22,11 +22,17 @@ public readonly record struct RuleEffect(RuleActionKind Kind, long? SectionId, W
     /// <summary>The id of the team whose Intake to send to; null for another kind and for a person.</summary>
     public long? TeamId { get; init; }
 
+    /// <summary>The id of the Template role whose filler to assign to; null for another kind, for a person and for a team.</summary>
+    public long? RoleId { get; init; }
+
     /// <summary>The comment to add, as Markdown; null for another kind.</summary>
     public string? Comment { get; init; }
 
-    /// <summary>The people who are to follow; null for another kind and when only <see cref="Roles" /> are.</summary>
+    /// <summary>The people who are to follow; null for another kind and when none is named.</summary>
     public RulePeople? People { get; init; }
+
+    /// <summary>The Template roles whose fillers are to follow; null for another kind and when none is named.</summary>
+    public RulePeople? RolePeople { get; init; }
 
     /// <summary>Whom a comment mentions, or who is to follow, by what they are to the task.</summary>
     public RuleRoles Roles { get; init; }
@@ -60,9 +66,10 @@ public readonly record struct RuleEffect(RuleActionKind Kind, long? SectionId, W
     {
         RuleActionKind.MoveToSection => SectionId is not null && this == Of(Kind) with { SectionId = SectionId },
         RuleActionKind.SetStatus => Status is { } status && RuleStatuses.Settable.Contains(status) && this == Of(Kind) with { Status = status },
-        RuleActionKind.Assign => PersonId is null != TeamId is null && this == Of(Kind) with { PersonId = PersonId, TeamId = TeamId },
+        RuleActionKind.Assign => new[] { PersonId, TeamId, RoleId }.Count(id => id is not null) == 1 && this == Of(Kind) with { PersonId = PersonId, TeamId = TeamId, RoleId = RoleId },
         RuleActionKind.AddComment => !string.IsNullOrWhiteSpace(Comment) && HasOnly(MENTIONED_ROLES) && this == Of(Kind) with { Comment = Comment, Roles = Roles },
-        RuleActionKind.AddFollowers => (People is not null || Roles != RuleRoles.None) && HasOnly(FOLLOWING_ROLES) && this == Of(Kind) with { People = People, Roles = Roles },
+        RuleActionKind.AddFollowers => (People is not null || RolePeople is not null || Roles != RuleRoles.None) && HasOnly(FOLLOWING_ROLES)
+                                                                                                                 && this == Of(Kind) with { People = People, RolePeople = RolePeople, Roles = Roles },
         RuleActionKind.SetField => FieldId is not null && Value is { HasOnePart: true } && this == Of(Kind) with { FieldId = FieldId, Value = Value },
         RuleActionKind.ClearField => FieldId is not null && this == Of(Kind) with { FieldId = FieldId },
         RuleActionKind.AddTag or RuleActionKind.RemoveTag => TagId is not null && this == Of(Kind) with { TagId = TagId },
@@ -75,6 +82,10 @@ public readonly record struct RuleEffect(RuleActionKind Kind, long? SectionId, W
                                                           && this == Of(Kind) with { ProjectId = ProjectId, SectionId = SectionId, NewTasks = NewTasks },
         _ => false,
     };
+
+    /// <summary>The ids of the Template roles the effect names, each once.</summary>
+    public IReadOnlyList<long> RoleIds =>
+        (RolePeople?.Ids ?? []).Select(id => (long?)id).Concat(NewTasks?.Tasks.Select(task => task.RoleId) ?? []).Prepend(RoleId).OfType<long>().Distinct().ToList();
 
     /// <summary>Whether a date and a day for it are named, and that day is not the date itself.</summary>
     private bool HasDayToSet => Date is { } date && Enum.IsDefined(date) && (CountedFrom is not { } from || Enum.IsDefined(from))

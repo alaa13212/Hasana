@@ -2112,6 +2112,9 @@
   <data name="ReviewRules" xml:space="preserve">
     <value>Review rules</value>
   </data>
+  <data name="TemplateReviewRulesHint" xml:space="preserve">
+    <value>A new project starts with these when its team is the template's or below it, or when whoever makes the project may set them. Otherwise it starts with the usual rules.</value>
+  </data>
   <data name="EditReviewRules" xml:space="preserve">
     <value>Edit review rules</value>
   </data>
@@ -4854,6 +4857,15 @@
   <data name="IntakeOf" xml:space="preserve">
     <value>{0} intake</value>
   </data>
+  <data name="RoleAsAssignee" xml:space="preserve">
+    <value>{0} (role)</value>
+  </data>
+  <data name="IntakeOfRole" xml:space="preserve">
+    <value>{0} (role) intake</value>
+  </data>
+  <data name="IntakeOfProjectTeam" xml:space="preserve">
+    <value>Intake of the project's team</value>
+  </data>
   <data name="InboxViewAll" xml:space="preserve">
     <value>Everything</value>
   </data>
@@ -6843,6 +6855,21 @@
   <data name="LeftOutPortfolios" xml:space="preserve">
     <value>Not added to portfolios you can't change: {0}</value>
   </data>
+  <data name="LeftOutRolePeople" xml:space="preserve">
+    <value>Not shown as project roles because they can't read the project: {0}</value>
+  </data>
+  <data name="UsualReviewRulesUsed" xml:space="preserve">
+    <value>The project starts with the usual review rules, because only a lead of its team, or of a team above it, can set the template's.</value>
+  </data>
+  <data name="FormsWithoutTeam" xml:space="preserve">
+    <value>Forms that assign nobody until you set their place: {0}</value>
+  </data>
+  <data name="RulesToFix" xml:space="preserve">
+    <value>Rules that need fixing: {0}</value>
+  </data>
+  <data name="PartialTaskTemplates" xml:space="preserve">
+    <value>Task templates that came without everything they hold: {0}</value>
+  </data>
   <data name="PrivatePortfoliosZero" xml:space="preserve">
     <value>No private portfolios</value>
   </data>
@@ -6948,6 +6975,57 @@
   <data name="NoTemplateSections" xml:space="preserve">
     <value>This template has no sections.</value>
   </data>
+  <data name="TemplateRoles" xml:space="preserve">
+    <value>Roles</value>
+  </data>
+  <data name="TemplateRolesHint" xml:space="preserve">
+    <value>Whoever makes a project from this template says who fills each role. Forms, rules and task templates can name a role instead of a person or team.</value>
+  </data>
+  <data name="NoTemplateRoles" xml:space="preserve">
+    <value>This template has no roles.</value>
+  </data>
+  <data name="TemplateRoleNumber" xml:space="preserve">
+    <value>Role {0}</value>
+  </data>
+  <data name="AddTemplateRole" xml:space="preserve">
+    <value>Add role</value>
+  </data>
+  <data name="TemplateFormsHint" xml:space="preserve">
+    <value>Each arrives closed in a new project, with a link of its own.</value>
+  </data>
+  <data name="TemplateFormsFull" xml:space="preserve">
+    <value>A template can have at most 20 forms.</value>
+  </data>
+  <data name="NoTemplateForms" xml:space="preserve">
+    <value>This template has no forms.</value>
+  </data>
+  <data name="TemplateRulesHint" xml:space="preserve">
+    <value>Those switched on run in a new project from the start, but not on what making it does.</value>
+  </data>
+  <data name="TemplateRulesFull" xml:space="preserve">
+    <value>A template can have at most 50 rules.</value>
+  </data>
+  <data name="NoTemplateRules" xml:space="preserve">
+    <value>This template has no rules.</value>
+  </data>
+  <data name="TemplateTaskTemplatesHint" xml:space="preserve">
+    <value>A new project gets its own copy of each.</value>
+  </data>
+  <data name="NoTemplateTaskTemplates" xml:space="preserve">
+    <value>This template has no task templates.</value>
+  </data>
+  <data name="RemoveTemplateForm" xml:space="preserve">
+    <value>Delete form</value>
+  </data>
+  <data name="RemoveTemplatePartIntro" xml:space="preserve">
+    <value>“{0}” can't be brought back. Projects already made from this template keep theirs.</value>
+  </data>
+  <data name="RoleSkipped" xml:space="preserve">
+    <value>Nobody for now</value>
+  </data>
+  <data name="FillTemplateRolesHint" xml:space="preserve">
+    <value>Skip a role to leave it empty. Rules and forms that name it do nothing with it until you choose someone.</value>
+  </data>
   <data name="NewProjectVisibility" xml:space="preserve">
     <value>Who can see new projects</value>
   </data>
@@ -7014,6 +7092,24 @@
   <data name="RefusalProjectTemplateSavedMeanwhile" xml:space="preserve">
     <value>This template was saved after you opened it.</value>
   </data>
+  <data name="RefusalMissingTemplateRole" xml:space="preserve">
+    <value>Name each role.</value>
+  </data>
+  <data name="RefusalDuplicateTemplateRole" xml:space="preserve">
+    <value>This template already has a role with that name.</value>
+  </data>
+  <data name="RefusalUnknownTemplateRole" xml:space="preserve">
+    <value>This role is no longer in the template. Reload the page.</value>
+  </data>
+  <data name="RefusalInvalidTemplateRoleFill" xml:space="preserve">
+    <value>Choose one person or one team for each role.</value>
+  </data>
+  <data name="RefusalUnknownTemplatePart" xml:space="preserve">
+    <value>This was deleted from the template, or you can't see it.</value>
+  </data>
+  <data name="RefusalTemplatePartSavedMeanwhile" xml:space="preserve">
+    <value>Someone saved this since you opened it. Reload the page.</value>
+  </data>
   <data name="Forms" xml:space="preserve">
     <value>Forms</value>
   </data>
@@ -7064,6 +7160,36 @@
   </data>
   <data name="FormOfferEndsOnSave" xml:space="preserve">
     <value>Once saved, it sends elsewhere and {0} no longer offers it.</value>
+  </data>
+  <data name="TemplateFormOffered" xml:space="preserve">
+    <value>Offered on the Intake of the project's team once it opens</value>
+  </data>
+  <data name="TemplateFormOfferedByRole" xml:space="preserve">
+    <value>Offered on the Intake of the project's team once it opens, if that team fills the role</value>
+  </data>
+  <data name="TemplateFormOfferedOnceOpen" xml:space="preserve">
+    <value>Offered once it opens</value>
+  </data>
+  <data name="TemplateFormNotOffered" xml:space="preserve">
+    <value>Not offered on the Intake of the project's team</value>
+  </data>
+  <data name="TemplateFormCannotBeOffered" xml:space="preserve">
+    <value>A team can offer only a form that sends to its own Intake.</value>
+  </data>
+  <data name="TemplateFormOfferEndsOnSave" xml:space="preserve">
+    <value>Once saved, it sends elsewhere and is no longer offered.</value>
+  </data>
+  <data name="TemplateFormArrivesClosed" xml:space="preserve">
+    <value>Arrives closed in each new project, with a link of its own</value>
+  </data>
+  <data name="TemplateFormRoleHint" xml:space="preserve">
+    <value>Only a team can take what a form sends. When a person fills the role or it is skipped, the form assigns nobody until its place is set.</value>
+  </data>
+  <data name="TemplateUnassignedTaskTold" xml:space="preserve">
+    <value>The lead and Dispatchers of the project's team are told of each task in their Inbox.</value>
+  </data>
+  <data name="TemplateFormSavedBy" xml:space="preserve">
+    <value>{0} saved this form</value>
   </data>
   <data name="OfferForm" xml:space="preserve">
     <value>Offer on the Intake</value>
@@ -9003,6 +9129,9 @@
   <data name="RuleFollowingPeople" xml:space="preserve">
     <value>People who follow</value>
   </data>
+  <data name="RuleFollowingRoles" xml:space="preserve">
+    <value>Whoever fills these roles</value>
+  </data>
   <data name="RuleAlsoFollowing" xml:space="preserve">
     <value>Also add</value>
   </data>
@@ -9384,6 +9513,21 @@
   <data name="RuleTeam" xml:space="preserve">
     <value>Team</value>
   </data>
+  <data name="TemplateRole" xml:space="preserve">
+    <value>Role</value>
+  </data>
+  <data name="FindTemplateRole" xml:space="preserve">
+    <value>Find a role</value>
+  </data>
+  <data name="RuleChooseRole" xml:space="preserve">
+    <value>Choose a role</value>
+  </data>
+  <data name="RuleRoleHint" xml:space="preserve">
+    <value>Goes to the person or team that fills the role when a project is made.</value>
+  </data>
+  <data name="RuleOrRole" xml:space="preserve">
+    <value>Or whoever fills a role</value>
+  </data>
   <data name="RuleTag" xml:space="preserve">
     <value>Tag</value>
   </data>
@@ -9450,6 +9594,12 @@
   <data name="RuleFaultLeftTeam" xml:space="preserve">
     <value>{0} (left the team)</value>
   </data>
+  <data name="RuleFaultNotFilled" xml:space="preserve">
+    <value>{0} (nobody fills it)</value>
+  </data>
+  <data name="RuleFaultTeamCannotFollow" xml:space="preserve">
+    <value>{0} (a team fills it, and a team cannot follow)</value>
+  </data>
   <data name="RuleNeedsFixing" xml:space="preserve">
     <value>Needs fixing</value>
   </data>
@@ -9491,6 +9641,9 @@
   </data>
   <data name="RuleMissingTask" xml:space="preserve">
     <value>The task {0}</value>
+  </data>
+  <data name="RuleMissingRole" xml:space="preserve">
+    <value>The role {0}</value>
   </data>
   <data name="RuleUseTitle" xml:space="preserve">
     <value>{0} is used by rules</value>
@@ -9689,6 +9842,9 @@
   </data>
   <data name="RuleTheTeam" xml:space="preserve">
     <value>the team “{0}”</value>
+  </data>
+  <data name="RuleTheRole" xml:space="preserve">
+    <value>whoever fills “{0}”</value>
   </data>
   <data name="RuleTheTag" xml:space="preserve">
     <value>the tag “{0}”</value>
@@ -10511,6 +10667,9 @@
   </data>
   <data name="RuleSkippedUnknownTeam" xml:space="preserve">
     <value>The team was removed.</value>
+  </data>
+  <data name="RuleSkippedUnknownTemplateRole" xml:space="preserve">
+    <value>Nobody fills the role, or a team does, and a team cannot follow.</value>
   </data>
   <data name="RuleSkippedAssigneeNotInTeam" xml:space="preserve">
     <value>The person is in no team the task can go to.</value>

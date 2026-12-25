@@ -36,14 +36,7 @@
     </dd>
     <dt>@Localizer["Assignee"]</dt>
     <dd id="form-task-assignee">
-        @if (Content.Target.IsNobody)
-        {
-            <span>@Localizer["NobodyYet"]</span>
-        }
-        else
-        {
-            <span>@Localizer.WithUserText("IntakeOf", Form.TeamNameOf(Content.Target))</span>
-        }
+        <span>@Localizer.TargetName(Content.Target, Form)</span>
         <ActionButton Id="change-task-target" Class="btn-ghost btn-sm ask-for" LeadingIcon="IconName.Pencil" Text="@Localizer["ChangeTaskTarget"]"
                       OnClick="() => OnSettingsOpened.InvokeAsync(FormDestination.TARGET_ID)"/>
     </dd>

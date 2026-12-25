@@ -18,12 +18,15 @@ public sealed class RuleNewTaskForm
     /// <summary>The team whose Intake it goes to; null for a person and for nobody.</summary>
     public long? TeamId { get; set; }
 
+    /// <summary>The Template role whose filler it is assigned to; null for none.</summary>
+    public long? RoleId { get; set; }
+
     /// <summary>The day it is due, counted from the day the Rule runs; null for none.</summary>
     public RuleDay? Due { get; set; }
 
     /// <summary>The task as chosen.</summary>
-    public RuleNewTask ToTask() => new(Name.Trim(), PersonId, TeamId, Due);
+    public RuleNewTask ToTask() => new(Name.Trim(), PersonId, TeamId, Due) { RoleId = RoleId };
 
     /// <summary>The answers of <paramref name="task" />, to be changed.</summary>
-    public static RuleNewTaskForm From(RuleNewTask task) => new() { Name = task.Name, PersonId = task.PersonId, TeamId = task.TeamId, Due = task.Due };
+    public static RuleNewTaskForm From(RuleNewTask task) => new() { Name = task.Name, PersonId = task.PersonId, TeamId = task.TeamId, RoleId = task.RoleId, Due = task.Due };
 }

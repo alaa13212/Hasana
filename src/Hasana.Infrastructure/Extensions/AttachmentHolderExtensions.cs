@@ -6,12 +6,21 @@ namespace Hasana.Infrastructure.Extensions;
 /// <summary>Changes to attachments, made while what holds them is held.</summary>
 internal static class AttachmentHolderExtensions
 {
-    /// <summary>Makes a change to the attachments of <paramref name="holders" />, all projects, all tasks, or all on Forms or Task templates of one project.</summary>
+    /// <summary>Makes a change to the attachments of <paramref name="holders" />, all projects, all tasks, or all on Forms or Task templates of one project, or all in project templates.</summary>
     public static Task ChangeHoldersAsync(this IWorkChanges changes, IReadOnlyCollection<AttachmentHolder> holders, Func<Task> decide, CancellationToken cancellationToken)
     {
         long[] heldProjectIds = holders.Select(holder => holder.HeldProjectId).OfType<long>().ToArray();
         if (heldProjectIds.Length > 0)
             return changes.ChangeOnProjectAsync(heldProjectIds[0], decide, cancellationToken);
+
+        if (holders.All(holder => holder.ProjectTemplateId is not null))
+        {
+            return changes.ChangeTogetherAsync(async () =>
+            {
+                await decide();
+                await changes.SaveSoFarAsync(cancellationToken);
+            }, cancellationToken);
+        }
 
         long[] projectIds = holders.Select(holder => holder.ProjectId).OfType<long>().Distinct().ToArray();
         return projectIds.Length > 0

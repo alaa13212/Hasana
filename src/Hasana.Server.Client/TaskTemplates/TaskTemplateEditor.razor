@@ -113,6 +113,9 @@
 
     private async Task<ProjectLists> ReadListsOfAsync(long projectId)
     {
+        if (Template.Own is { } own && projectId == Template.Project.Id)
+            return new ProjectLists(own.Fields, own.Tags);
+
         Task<IReadOnlyList<CustomFieldSummary>> fields = FieldService.GetProjectFieldsAsync(projectId, CancellationToken.None).OrIfRefusedAsync([]);
         Task<IReadOnlyList<ProjectTagView>> tags = TagService.GetProjectTagsAsync(projectId, CancellationToken.None).OrIfRefusedAsync([]);
         return new ProjectLists(await fields, await tags);

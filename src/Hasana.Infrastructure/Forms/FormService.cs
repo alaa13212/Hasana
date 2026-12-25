@@ -6,10 +6,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
-using Hasana.Domain.Localisation;
-using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
@@ -37,9 +34,6 @@ internal sealed class FormService(
     IPageLanguage pageLanguage,
     MalwareScanSettings scanning) : IFormService
 {
-    private const string NAME_QUESTION_KEY = "WhatDoYouNeed";
-    private const string DATE_QUESTION_KEY = "WhenDoYouNeedIt";
-
     public async Task<ProjectForms> GetFormsAsync(long projectId, CancellationToken cancellationToken)
     {
         Project project = await projects.RequireReadAsync(projectId, cancellationToken);
@@ -61,7 +55,8 @@ internal sealed class FormService(
             if (await db.Forms.CountAsync(item => item.ProjectId == project.Id, cancellationToken) >= Form.MAX_PER_PROJECT)
                 throw new RefusedException(Refusal.TooManyForms);
 
-            added = new Form { ProjectId = project.Id, Name = form.Name.Trim(), Questions = StartingQuestions() };
+            added = new Form { ProjectId = project.Id };
+            added.Write(FormContentForm.ForNew(form.Name.Trim(), FormStrings.StartingWords(pageLanguage)));
             db.Forms.Add(added);
             Record(added, ProjectActivityKind.FormMade);
         }, cancellationToken);
@@ -72,7 +67,7 @@ internal sealed class FormService(
     {
         await RequireChangeAsync(formId, cancellationToken);
         Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project.Team).SingleAsync(item => item.Id == formId, cancellationToken);
-        FormStartingWords words = new(InPageLanguage(NAME_QUESTION_KEY), InPageLanguage(DATE_QUESTION_KEY));
+        FormStartingWords words = FormStrings.StartingWords(pageLanguage);
         return FormBuilderView.From(new FormBuilderReadout(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken), words, await ReadPlacesAsync(form, cancellationToken),
             await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FromItem<Team>()).ToListAsync(cancellationToken),
             await db.CanOpenFormsToAnyoneAsync(cancellationToken), scanning.IsEnabled));
@@ -88,7 +83,7 @@ internal sealed class FormService(
         {
             await RequireValidAsync(form, saved, cancellationToken);
             saved.Introduce(introduction);
-            written = Write(form, saved);
+            written = saved.Write(form);
             bool isContentChanged = db.ChangeTracker.HasChanges();
             bool isTargetChanged = await SendToAsync(form.Target, saved, cancellationToken);
             if (!isContentChanged && !isTargetChanged)
@@ -170,32 +165,6 @@ internal sealed class FormService(
 
     public Task<SentForm> SendAsync(FormSubmission submission, CancellationToken cancellationToken) => submissions.SendAsCallerAsync(submission, cancellationToken);
 
-    /// <summary>The questions a new Form starts with, in the language of the page: what is needed, and when.</summary>
-    private List<FormQuestion> StartingQuestions()
-    {
-        List<FormQuestion> questions =
-        [
-            new() { Kind = FormQuestionKind.ShortText, Fills = FormAnswerPlace.Name, Label = InPageLanguage(NAME_QUESTION_KEY), IsRequired = true },
-            new() { Kind = FormQuestionKind.Date, Fills = FormAnswerPlace.RequestedDate, Label = InPageLanguage(DATE_QUESTION_KEY) },
-        ];
-        PositionedList.Number(questions);
-        return questions;
-    }
-
-    /// <summary>The words <paramref name="key" /> names, in the language of the page.</summary>
-    private string InPageLanguage(string key) => FormStrings.Get(key, pageLanguage.Current ?? Language.WORKSPACE_DEFAULT);
-
-    /// <summary>Gives <paramref name="form" /> the plain texts, questions and section of <paramref name="content" />.</summary>
-    private static IReadOnlyList<WrittenQuestion> Write(FormContentForm content, Form form)
-    {
-        form.Name = content.Name.Trim();
-        form.AfterSending = content.AfterSending.Trim();
-        form.SectionId = content.SectionId;
-        form.NameAsk = content.NameAsk;
-        form.EmailAsk = content.EmailAsk;
-        return form.WriteQuestions(content);
-    }
-
     /// <summary>
     ///     Has <paramref name="form" /> send to <paramref name="target" /> and records it, with the end of its offer; false when it does already. Refuses a team there is not, and any other team than
     ///     the project's for a Form open to anyone.
@@ -240,27 +209,11 @@ internal sealed class FormService(
     private async Task RequireValidAsync(FormContentForm content, Form saved, CancellationToken cancellationToken)
     {
         IReadOnlyList<CustomFieldSummary> offered = await fields.GetProjectFieldsAsync(saved.ProjectId, cancellationToken);
-        content.Follow(offered);
-        List<FormQuestionShape> shapes = content.Questions.Select(question => question.ToShape()).ToList();
-        if (!Form.AreQuestionsValid(shapes, content.IsNamedByPattern) || (content.IsNamedByPattern && !content.HasValidNameParts))
-            throw new RefusedException(Refusal.InvalidFormQuestions);
+        content.RequireValid(new FormTaskPlaces(offered, await ReadTagsAsync(saved.ProjectId, cancellationToken)));
+        long[] sectionIds = content.SectionIds();
+        if (content.Target.RoleId is not null)
+            throw new RefusedException(Refusal.UnknownTemplateRole);
 
-        if (!Form.AreConditionsValid(shapes))
-            throw new RefusedException(Refusal.InvalidCondition);
-
-        foreach (FormQuestionForm question in content.Questions.Where(question => question.CustomFieldId is not null))
-        {
-            CustomFieldSummary field = offered.FirstOrDefault(item => item.Id == question.CustomFieldId) ?? throw new RefusedException(Refusal.UnknownField);
-            if (field.Kind != question.Kind.FieldKind() || question.Options.Any(option => field.Options.All(item => item.Id != option.FieldOptionId)))
-                throw new RefusedException(Refusal.InvalidFormQuestions);
-        }
-
-        HashSet<long> tagIds = (await ReadTagsAsync(saved.ProjectId, cancellationToken)).Select(tag => tag.Id).ToHashSet();
-        if (content.Questions.SelectMany(question => question.Options).Any(option => option.TagId is { } id && !tagIds.Contains(id)))
-            throw new RefusedException(Refusal.UnknownTag);
-
-        long[] sectionIds = content.Questions.Where(question => question.IsSectionPicker).SelectMany(question => question.Options).Select(option => option.SectionId)
-            .Append(content.SectionId).OfType<long>().Distinct().ToArray();
         if (await db.Sections.CountAsync(section => section.ProjectId == saved.ProjectId && sectionIds.Contains(section.Id), cancellationToken) != sectionIds.Length)
             throw new RefusedException(Refusal.UnknownSection);
     }

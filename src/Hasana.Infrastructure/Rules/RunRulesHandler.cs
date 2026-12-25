@@ -255,21 +255,7 @@ internal sealed class RunRulesHandler(
     private async Task<Refusal?> FindFaultAsync(Rule rule, int position, CancellationToken cancellationToken)
     {
         RuleFault? fault = (await faults.ReadAsync([rule], reader: null, cancellationToken))[rule].FirstOrDefault(item => item.Part.ActionPosition == position);
-        if (fault is null)
-            return null;
-
-        return fault.Part.Thing switch
-        {
-            RuleThing.Person when fault.Reason == RuleFaultReason.LeftTeam => Refusal.AssigneeNotInTeam,
-            RuleThing.Section => Refusal.UnknownSection,
-            RuleThing.Person => Refusal.UnknownPerson,
-            RuleThing.Team => Refusal.UnknownTeam,
-            RuleThing.Field => Refusal.UnknownField,
-            RuleThing.Option => Refusal.UnknownOption,
-            RuleThing.Tag => Refusal.UnknownTag,
-            RuleThing.Project => Refusal.UnknownProject,
-            _ => throw new InvalidOperationException($"No action names a {fault.Part.Thing}."),
-        };
+        return fault?.ToRefusal();
     }
 
     /// <summary>

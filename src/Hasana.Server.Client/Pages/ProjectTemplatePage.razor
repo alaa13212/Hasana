@@ -31,12 +31,17 @@
 
     @if (template.CanChange)
     {
-        <ProjectTemplateEditor Template="template" OnSaved="LoadAsync" OnDescribed="NoteChange"/>
+        <LeaveUnsaved Id="leave-template" IsUnsaved="() => !_isDeleted && _editor is { IsChanged: true }"/>
+        <ProjectTemplateEditor @ref="_editor" Template="template" OnSaved="LoadAsync" OnDescribed="NoteChange"/>
+        <TemplatePartSections Template="template" OnChanged="NoteChange"/>
+        <ReviewRulesSection TemplateId="template.Id" TeamName="@template.TeamName" OnChanged="NoteChange"/>
         <DeleteTemplateSection OnConfirm="DeleteAsync">@Localizer.WithUserText("DeleteTemplateIntro", template.Name)</DeleteTemplateSection>
     }
     else
     {
         <ProjectTemplateContents Template="template"/>
+        <TemplatePartSections Template="template"/>
+        <ReviewRulesSection TemplateId="template.Id" TeamName="@template.TeamName"/>
     }
 </TemplatePageBody>
 
@@ -45,6 +50,8 @@
     public const string ROUTE = "/project-templates/{TemplateId:long}";
 
     private ProjectFromTemplate? _made;
+    private ProjectTemplateEditor? _editor;
+    private bool _isDeleted;
 
     protected override Task<ProjectTemplateDetail> ReadTemplateAsync(CancellationToken cancellationToken) => Templates.GetTemplateAsync(TemplateId, cancellationToken);
 
@@ -52,7 +59,8 @@
     {
         long teamId = Template!.TeamId;
         await ActAsync(() => Templates.DeleteTemplateAsync(TemplateId, CancellationToken.None), shouldReload: false);
-        if (Refusal is null)
+        _isDeleted = Refusal is null;
+        if (_isDeleted)
             Navigation.NavigateTo(TeamPage.RouteOf(teamId));
     }
 }

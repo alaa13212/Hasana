@@ -1,7 +1,7 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Filtering
 @using Hasana.Application.Rules
-@inject ITaskFilterService Filters
+@using Hasana.Server.Client.Homes
 @inject IStringLocalizer<Strings> Localizer
 
 <SidePane Id="rule-pane" IsSheet="true" Label="@Localizer["RuleOnlyIf"]" CloseId="close-rule-pane" CloseText="@Localizer["Close"]" OnClose="OnClose">
@@ -15,7 +15,10 @@
             @if (_choices is { } choices)
             {
                 <FilterGroupEditor Id="rule-filter" Group="_group" Setup="new FilterEditorSetup(choices, IsInProject: true, HasReader: false)" OnChanged="TellAsync"/>
-                <RuleMatchCount Content="Content"/>
+                @if (!Home.IsTemplate)
+                {
+                    <RuleMatchCount Content="Content"/>
+                }
             }
             else if (!IsMissing)
             {
@@ -32,6 +35,14 @@
     /// <summary>The Rule whose conditions the pane changes.</summary>
     [Parameter, EditorRequired]
     public RuleForm Content { get; set; } = null!;
+
+    /// <summary>What the Rule belongs to.</summary>
+    [Parameter, EditorRequired]
+    public IRuleHome Home { get; set; } = null!;
+
+    /// <summary>What the Rule may name.</summary>
+    [Parameter, EditorRequired]
+    public RuleChoices Offered { get; set; } = RuleChoices.NONE;
 
     /// <summary>Closes the pane.</summary>
     [Parameter, EditorRequired]
@@ -54,7 +65,7 @@
         return base.OnParametersSetAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _choices = await Filters.GetChoicesAsync(Content.ProjectId, cancellationToken);
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _choices = await Home.ReadConditionChoicesAsync(Offered, cancellationToken);
 
     /// <summary>Hands the conditions to the Rule, takes away what they were refused for and tells the page of the change.</summary>
     private Task TellAsync()

@@ -1,9 +1,8 @@
-@using Hasana.Application.Projects
 @using Hasana.Application.TaskTemplates
 @inject IStringLocalizer<Strings> Localizer
 
 <span class="list-col-grow flex flex-col">
-    <a id="@($"task-template-{Template.Id}")" class="row-link font-medium wrap-anywhere" href="@ProjectLink.TaskTemplatePathOf(ProjectId, Template.Id)"><UserText Text="@Template.Name"/></a>
+    <a id="@($"task-template-{Template.Id}")" class="row-link font-medium wrap-anywhere" href="@Path"><UserText Text="@Template.Name"/></a>
     @if (Template.TaskName != Template.Name)
     {
         <span class="text-muted text-sm wrap-anywhere"><UserText Text="@Template.TaskName"/></span>
@@ -19,7 +18,7 @@
     [Parameter, EditorRequired]
     public TaskTemplateSummary Template { get; set; } = null!;
 
-    /// <summary>The id of the project the template belongs to.</summary>
+    /// <summary>The path of the template's page.</summary>
     [Parameter, EditorRequired]
-    public long ProjectId { get; set; }
+    public string Path { get; set; } = string.Empty;
 }

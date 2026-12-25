@@ -14,17 +14,25 @@
         }
         <SegmentedTab Id="@($"{Id}-to-person")" IsActive="_side == Side.Person" OnClick="() => ShowAsync(Side.Person)">@Localizer["RulePerson"]</SegmentedTab>
         <SegmentedTab Id="@($"{Id}-to-team")" IsActive="_side == Side.Team" OnClick="() => ShowAsync(Side.Team)">@Localizer["RuleTeam"]</SegmentedTab>
+        @if (Offered.Roles.Count > 0 || Value.RoleId is not null)
+        {
+            <SegmentedTab Id="@($"{Id}-to-role")" IsActive="_side == Side.Role" OnClick="() => ShowAsync(Side.Role)">@Localizer["TemplateRole"]</SegmentedTab>
+        }
     </SegmentedTabs>
 </div>
 @if (_side == Side.Team)
 {
-    <RuleNamePicker Id="@($"{Id}-team")" Label="@Localizer["RuleTeam"]" SearchLabel="@Localizer["FindTeam"]" ChooseText="@Localizer["RuleChooseTeam"]" Names="Offered.Teams" Value="TeamId"
-                    ValueChanged="teamId => OnPicked.InvokeAsync((null, teamId))"/>
+    <RuleNamePicker Id="@($"{Id}-team")" Label="@Localizer["RuleTeam"]" SearchLabel="@Localizer["FindTeam"]" ChooseText="@Localizer["RuleChooseTeam"]" Names="Offered.Teams" Value="Value.TeamId"
+                    ValueChanged="teamId => ValueChanged.InvokeAsync(new RuleAssigneePick(TeamId: teamId))"/>
 }
 else if (_side == Side.Person)
 {
-    <RuleNamePicker Id="@($"{Id}-person")" Label="@Localizer["RulePerson"]" SearchLabel="@Localizer["FindPerson"]" ChooseText="@Localizer["RuleChoosePerson"]" Names="People" Value="PersonId"
-                    ValueChanged="personId => OnPicked.InvokeAsync((personId, null))"/>
+    <RuleNamePicker Id="@($"{Id}-person")" Label="@Localizer["RulePerson"]" SearchLabel="@Localizer["FindPerson"]" ChooseText="@Localizer["RuleChoosePerson"]" Names="People" Value="Value.PersonId"
+                    ValueChanged="personId => ValueChanged.InvokeAsync(new RuleAssigneePick(PersonId: personId))"/>
+}
+else if (_side == Side.Role)
+{
+    <TemplateRolePicker Id="@($"{Id}-role")" Label="@Localizer["TemplateRole"]" Offered="Offered" Value="Value.RoleId" ValueChanged="roleId => ValueChanged.InvokeAsync(new RuleAssigneePick(RoleId: roleId))"/>
 }
 
 @code {
@@ -38,21 +46,16 @@ else if (_side == Side.Person)
     [Parameter, EditorRequired]
     public RuleChoices Offered { get; set; } = RuleChoices.NONE;
 
-    /// <summary>The id of the person picked; null for none.</summary>
-    [Parameter]
-    public long? PersonId { get; set; }
+    /// <summary>Whom the task is assigned to.</summary>
+    [Parameter, EditorRequired]
+    public RuleAssigneePick Value { get; set; }
 
-    /// <summary>The id of the team picked; null for none.</summary>
     [Parameter]
-    public long? TeamId { get; set; }
+    public EventCallback<RuleAssigneePick> ValueChanged { get; set; }
 
     /// <summary>Whether the task may be assigned to nobody.</summary>
     [Parameter]
     public bool CanBeNobody { get; set; }
-
-    /// <summary>Runs with the person or the team picked, both null once neither is.</summary>
-    [Parameter]
-    public EventCallback<(long? PersonId, long? TeamId)> OnPicked { get; set; }
 
     /// <summary>Those a task can be assigned to, and the one picked already.</summary>
     private IReadOnlyList<PersonSummary> People
@@ -60,25 +63,26 @@ else if (_side == Side.Person)
         get
         {
             HashSet<long> assignable = Offered.Assignees.Select(assignee => assignee.PersonId).ToHashSet();
-            return Offered.People.Where(person => person.Id == PersonId || assignable.Contains(person.Id)).ToList();
+            return Offered.People.Where(person => person.Id == Value.PersonId || assignable.Contains(person.Id)).ToList();
         }
     }
 
-    protected override void OnInitialized() => _side = (PersonId, TeamId) switch
+    protected override void OnInitialized() => _side = Value switch
     {
-        (_, not null) => Side.Team,
-        (null, null) when CanBeNobody => Side.Nobody,
+        { TeamId: not null } => Side.Team,
+        { RoleId: not null } => Side.Role,
+        { PersonId: null } when CanBeNobody => Side.Nobody,
         _ => Side.Person,
     };
 
-    /// <summary>Shows the teams or the people to choose from, or neither, with none of them chosen yet.</summary>
+    /// <summary>Shows the people, teams or roles to choose from, or none for nobody, with none of them chosen yet.</summary>
     private Task ShowAsync(Side side)
     {
         if (side == _side)
             return Task.CompletedTask;
 
         _side = side;
-        return OnPicked.InvokeAsync((null, null));
+        return ValueChanged.InvokeAsync(default);
     }
 
     /// <summary>Whom the task is assigned to.</summary>
@@ -92,5 +96,8 @@ else if (_side == Side.Person)
 
         /// <summary>A team, whose Intake the task goes to.</summary>
         Team,
+
+        /// <summary>Whoever fills a Template role.</summary>
+        Role,
     }
 }

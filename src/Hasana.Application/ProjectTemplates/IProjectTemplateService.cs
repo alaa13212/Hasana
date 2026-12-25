@@ -1,4 +1,5 @@
 using Hasana.Application.People;
+using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
 using Hasana.RemoteService;
@@ -29,7 +30,8 @@ public interface IProjectTemplateService
     Task<long> CreateTemplateAsync(NewProjectTemplateForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes a project template of a project's setup, without its tasks, dates, Key resources, attached files or history, and answers its id; refuses as
+    ///     Makes a project template of a project's setup, without its tasks, dates, Key resources, attached files or history, and answers its id. Its review rules come along when the template's
+    ///     team is the project's or below it, or the caller may set them there. Refuses as
     ///     <see cref="CreateTemplateAsync" /> does and with <see cref="Refusal.UnknownProject" /> for a project the caller may not read.
     /// </summary>
     Task<long> SaveProjectAsTemplateAsync(ProjectAsTemplateForm form, CancellationToken cancellationToken);
@@ -47,6 +49,15 @@ public interface IProjectTemplateService
     /// </summary>
     Task<SavedDescription> DescribeTemplateAsync(ProjectTemplateDescriptionForm form, CancellationToken cancellationToken);
 
+    /// <summary>The review rules of a project template, and whether the caller may change them; refuses with <see cref="Refusal.UnknownProjectTemplate" />.</summary>
+    Task<ProjectReviewRules> GetReviewRulesAsync(long templateId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Replaces the review rules of a project template; refuses as <see cref="DeleteTemplateAsync" /> does, with <see cref="Refusal.ReviewRulesNotAllowed" /> unless the caller leads the owning
+    ///     team or a team above it, and with <see cref="Refusal.UnknownPerson" /> for a deactivated person it adds.
+    /// </summary>
+    Task SetReviewRulesAsync(TemplateReviewRulesForm form, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Deletes a project template for good, leaving the projects made from it as they are; refuses with <see cref="Refusal.UnknownProjectTemplate" /> and with
     ///     <see cref="Refusal.ProjectTemplateChangeNotAllowed" /> unless the caller works on the owning team's projects.
@@ -54,7 +65,8 @@ public interface IProjectTemplateService
     Task DeleteTemplateAsync(long templateId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes a project from a project template, leaving out deactivated members and portfolios the caller may not change, and tells its owner and members. Refuses with
+    ///     Makes a project from a project template, tells its owner and members, and answers what was left out. Refuses with <see cref="Refusal.UnknownTemplateRole" />
+    ///     for a role that is not of the template, with <see cref="Refusal.InvalidTemplateRoleFill" /> for whoever cannot fill one, with
     ///     <see cref="Refusal.UnknownProjectTemplate" /> and as making a project, naming its Project owner and setting its dates do.
     /// </summary>
     Task<ProjectFromTemplate> CreateProjectAsync(ProjectFromTemplateForm form, CancellationToken cancellationToken);

@@ -28,6 +28,10 @@
         <NameListField TItem="TemplateSectionAnswer" Id="template-sections" Legend="@Localizer["TemplateSections"]" AddText="@Localizer["AddSection"]" RowLabel="SectionLabel"
                        MaxLength="DisplayName.MAX_LENGTH" NameOf="section => section.Name" Rename="(section, name) => section with { Name = name }"
                        NewItem="() => new TemplateSectionAnswer(null, string.Empty)" @bind-Value="Form.Sections"/>
+        <NameListField TItem="TemplateRoleAnswer" Id="template-roles" Legend="@Localizer["TemplateRoles"]" AddText="@Localizer["AddTemplateRole"]" RowLabel="@(number => Localizer["TemplateRoleNumber", number])"
+                       MaxLength="ProjectRole.MAX_LABEL_LENGTH" NameOf="role => role.Name" Rename="(role, name) => role with { Name = name }" NewItem="() => new TemplateRoleAnswer(null, string.Empty)"
+                       @bind-Value="Form.Roles"/>
+        <p class="field-hint">@Localizer["TemplateRolesHint"]</p>
         <EnumField TEnum="ItemVisibility" Id="template-project-visibility" Label="@Localizer["NewProjectVisibility"]" @bind-Value="Form.ProjectVisibility"/>
         @if (Form.ProjectVisibility == ItemVisibility.Private || Form.MemberIds.Count > 0)
         {

@@ -125,7 +125,7 @@ A person in another team named when assigning that team, or asked for by someone
 How many Working days a team aims to triage an Intake item within; set by its lead as a Team policy.
 
 **Form**:
-A set of questions that belongs to one project and turns each submission into a task there, or, filled in when a team is assigned, puts its answers on the task at hand. It assigns a team's Intake or nobody, never a person. The task's name comes from one required question or a **name pattern**: answers, the sender's name and the Form's name put together.
+A set of questions of one project, or of a Project template that copies them to new projects. It turns each submission into a task, or, filled in when a team is assigned, puts its answers on the task at hand. It assigns a team's Intake or nobody, never a person. The task's name comes from one required question or a **name pattern**: answers, the sender's name and the Form's name put together.
 _Avoid_: Intake form (a Form a team offers is still a Form), survey, template
 
 **Public form**:
@@ -153,7 +153,7 @@ One time a Rule ran on a task: when, what set it off, and which actions were don
 _Avoid_: Execution, log
 
 **Needs fixing**:
-The mark on a Rule that names something no longer there, such as a removed Section or a person who left the team. Missing actions are skipped while the rest runs; a missing trigger or condition stops the Rule until it is fixed.
+The mark on a Rule that names something no longer there, such as a removed Section, a person who left the team or a Template role nobody filled. Missing actions are skipped while the rest runs; a missing trigger or condition stops the Rule until it is fixed.
 _Avoid_: Broken rule, failed rule
 
 ## Tasks
@@ -404,7 +404,7 @@ The date a Repeat's pattern last gave: the task's Due date when the Repeat is se
 The pattern that dates a Recurring task's next copy, counted from the Scheduled date (the next occurrence strictly after the completion day) or, for after completion, from the completion day. It needs a Due date.
 
 **Task template**:
-A saved task of one project, with its subtasks, that new tasks are made from; its Start and Due dates count Working days from the day it is used. A task made from one keeps no tie to it.
+A saved task of one project or Project template, with its subtasks, that new tasks are made from; its Start and Due dates count Working days from the day it is used. A task made from one keeps no tie to it.
 _Avoid_: Recurring task (that makes its own next copy), Draft
 
 **Request chain**:

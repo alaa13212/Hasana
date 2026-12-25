@@ -1,15 +1,19 @@
 @attribute [Route(FormBuilderPage.ROUTE)]
-@inherits AddressedPageBase<long>
+@attribute [Route(FormBuilderPage.TEMPLATE_ROUTE)]
+@inherits AddressedPageBase<(long? TemplateId, long FormId)>
 @using Hasana.Application.Forms
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
+@using Hasana.Application.ProjectTemplates
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Forms
 @using Hasana.Domain.Names
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Homes
 @using Hasana.Server.Client.Navigation
 @using Microsoft.AspNetCore.Components.Sections
 @inject IFormService FormService
+@inject IProjectTemplatePartService Parts
 @inject IOfferedForms Offered
 
 @if (IsMissing || _form is not { } form || _content is not { } content)
@@ -18,14 +22,14 @@
 }
 else
 {
-    <RefusalForm @key="content" Id="form-builder" Model="content" Send="SaveAsync" SubmitText="@Localizer["Save"]" Class="form-builder" OnAnswerChanged="MarkChanged"
+    <RefusalForm @ref="_builder" @key="content" Id="form-builder" Model="content" Send="SaveAsync" SubmitText="@Localizer["Save"]" Class="form-builder" OnAnswerChanged="MarkChanged"
                  OnTyped="MarkChanged" OnMarked="OpenFirstMark" OnAccepted="ShowSaved">
         <Frame Context="ending">
             <PaneLayout>
                 <ChildContent>
                     <PageHeading Text="@form.Name" IsTyped="true" Crumbs="Crumbs(form.Project)">
                         <Facts>
-                            <span id="form-is-open">@Localizer.Name(form.Audience)</span>
+                            <span id="form-is-open">@(form.IsInTemplate ? Localizer["TemplateFormArrivesClosed"] : Localizer.Name(form.Audience))</span>
                         </Facts>
                         <Actions>
                             @if (form.IsOpen)
@@ -63,7 +67,14 @@ else
                         </div>
                     </div>
                     <div class="form-save-bar">
-                        @ending
+                        @if (_theirs is { LastSave: { } save })
+                        {
+                            <SavedMeanwhileAlert Id="form-saved-meanwhile" At="save.At" OnSaveMine="SaveMineAsync" OnSeeTheirs="SeeTheirs">@Localizer.WithUserText("TemplateFormSavedBy", save.Name)</SavedMeanwhileAlert>
+                        }
+                        else
+                        {
+                            @ending
+                        }
                         @if (_isSaved && !_isChangedSinceSent)
                         {
                             <p id="form-saved" class="text-success text-sm" role="status">@Localizer["ChangesSaved"]</p>
@@ -94,6 +105,9 @@ else
     /// <summary>Where a Form is made and changed.</summary>
     public const string ROUTE = "/projects/{ProjectId:long}/" + ProjectLink.FORMS_SEGMENT + "/{FormId:long}";
 
+    /// <summary>Where a Form of a project template is made and changed.</summary>
+    public const string TEMPLATE_ROUTE = ProjectTemplatePage.ROUTE + "/" + ProjectTemplateLink.FORMS_SEGMENT + "/{FormId:long}";
+
     private const string NAME_ID = "form-name";
     private const string AFTER_SENDING_ID = "form-after-sending";
 
@@ -106,26 +120,36 @@ else
     private bool _isTaskShown;
     private bool _isSaved;
     private bool _isChangedSinceSent;
+    private RefusalForm<FormContentForm>? _builder;
+    private EditedForm? _theirs;
+    private int _version;
 
-    /// <summary>The id of the project the Form belongs to.</summary>
+    /// <summary>The id of the project the Form belongs to, unless <see cref="TemplateId" /> is set.</summary>
     [Parameter]
     public long ProjectId { get; set; }
+
+    /// <summary>The id of the project template the Form belongs to; null for a Form of a project.</summary>
+    [Parameter]
+    public long? TemplateId { get; set; }
 
     /// <summary>The id of the Form.</summary>
     [Parameter]
     public long FormId { get; set; }
 
-    protected override long Address => FormId;
+    protected override (long? TemplateId, long FormId) Address => (TemplateId, FormId);
 
-    protected override IEnumerable<LiveItem> Watching => _form is not null ? WATCHED.Select(kind => new LiveItem(kind, ProjectId)) : [];
+    protected override IEnumerable<LiveItem> Watching => _form is { IsInTemplate: false } ? WATCHED.Select(kind => new LiveItem(kind, ProjectId)) : [];
+
+    /// <summary>What the Form belongs to.</summary>
+    private IFormHome Home => TemplateId is { } templateId ? new TemplateFormHome(templateId, Parts) : new ProjectFormHome(ProjectId, FormService);
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        FormBuilderView form = await FormService.GetFormAsync(FormId, cancellationToken);
-        if (form.Project.Id != ProjectId)
-            throw new RefusedException(Application.Refusals.Refusal.UnknownForm);
+        EditedForm read = await Home.ReadAsync(FormId, cancellationToken);
+        FormBuilderView form = read.View;
+        if (_content is null)
+            (_content, _version) = (read.Content, read.Version);
 
-        _content ??= FormContentForm.From(form);
         if (_form is not null)
             _content.FollowDestination(_form, form);
         _content.Follow(form.Places.Fields);
@@ -138,6 +162,7 @@ else
     {
         _form = null;
         _content = null;
+        _theirs = null;
         _isTaskShown = false;
         _isSaved = false;
         ClosePane();
@@ -145,26 +170,48 @@ else
 
     private static string SideClass(bool isBehind) => isBehind ? "form-side is-behind" : "form-side";
 
-    private IReadOnlyList<Crumb> Crumbs(FormProject project) =>
+    private IReadOnlyList<Crumb> Crumbs(FormProject project) => TemplateId is { } templateId ? [new(ProjectTemplateLink.PathOf(templateId), project.Name, IsTyped: true)] :
     [
         new(ProjectsPage.ROUTE, Localizer["Projects"], IsTyped: false),
         new(ProjectLink.PathOf(project.Id), project.Name, IsTyped: true),
         new(ProjectLink.FormsPathOf(project.Id), Localizer["Forms"], IsTyped: false),
     ];
 
-    /// <summary>Saves the Form, and takes the ids its new questions and options were given.</summary>
+    /// <summary>Saves the Form, or reads what someone else saved since it was read.</summary>
     private async Task SaveAsync(FormContentForm content)
     {
         _isSaved = false;
         _isChangedSinceSent = false;
-        List<FormQuestionForm> sent = content.Questions.ToList();
-        IReadOnlyList<SavedFormQuestion> saved = await FormService.SaveFormAsync(content, CancellationToken.None);
-        foreach ((FormQuestionForm question, SavedFormQuestion ids) in sent.Zip(saved))
-            question.Take(ids);
+        try
+        {
+            _version = await Home.SaveAsync(content, _version);
+        }
+        catch (RefusedException refused) when (refused.Reason == Application.Refusals.Refusal.TemplatePartSavedMeanwhile)
+        {
+            _theirs = await Home.ReadAsync(FormId, CancellationToken.None);
+        }
+    }
+
+    /// <summary>Saves the answers over what someone else saved, unless the Form was saved once more since that was shown.</summary>
+    private Task SaveMineAsync()
+    {
+        _version = _theirs!.Version;
+        _theirs = null;
+        return _builder!.SubmitAsync();
+    }
+
+    /// <summary>Drops the answers for the Form as it is saved now.</summary>
+    private Task SeeTheirs()
+    {
+        Forget();
+        return ReloadAsync();
     }
 
     private async Task ShowSaved()
     {
+        if (_theirs is not null)
+            return;
+
         _isSaved = true;
         await ReloadAsync();
         _ = Offered.LoadAsync();
@@ -220,7 +267,7 @@ else
 
     private Task ReplaceLinkAsync() => ActAsync(() => FormService.ReplaceLinkAsync(FormId, CancellationToken.None));
 
-    private Task ToggleOfferAsync() => SwitchAsync(() => FormService.SetOfferedAsync(new FormOfferForm { FormId = FormId, IsOffered = !_form!.IsOffered }, CancellationToken.None));
+    private Task ToggleOfferAsync() => SwitchAsync(() => Home.SetOfferedAsync(FormId, !_form!.IsOffered));
 
     /// <summary>Runs <paramref name="change" />, which opens, closes or offers the Form, and has the navigation follow.</summary>
     private async Task SwitchAsync(Func<Task> change)

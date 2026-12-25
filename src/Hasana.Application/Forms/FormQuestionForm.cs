@@ -126,6 +126,9 @@ public sealed class FormQuestionForm
         return question;
     }
 
+    /// <summary>A question that asks for the name of the task with <paramref name="words" />.</summary>
+    public static FormQuestionForm ForName(string words) => new() { Kind = FormQuestionKind.ShortText, Fills = FormAnswerPlace.Name, Label = words, IsRequired = true };
+
     /// <summary>A question that asks for the Requested date with <paramref name="words" />.</summary>
     public static FormQuestionForm ForRequestedDate(string words) => new() { Kind = FormQuestionKind.Date, Fills = FormAnswerPlace.RequestedDate, Label = words };
 

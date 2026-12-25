@@ -20,14 +20,14 @@ public sealed class RuleTriggerForm : RuleStepFormBase
     public void Start(RuleTriggerKind kind, RuleTriggerChoice choice)
     {
         (Kind, Choice) = (kind, choice);
-        (SectionId, Status, PersonId, TeamId, FieldId, OptionId, TagId) = (null, null, null, null, null, null, null);
+        (SectionId, Status, PersonId, TeamId, RoleId, FieldId, OptionId, TagId) = (null, null, null, null, null, null, null, null);
         Date = kind is RuleTriggerKind.DateChanged or RuleTriggerKind.DateComing ? RuleDate.Due : null;
         Day = kind == RuleTriggerKind.DateComing ? RuleDay.ON_THE_DATE : null;
     }
 
     /// <summary>The trigger as chosen; null until its kind is.</summary>
     public RuleTrigger? ToTrigger() => Kind is { } kind
-        ? new RuleTrigger(kind, Choice, SectionId, Status) { PersonId = PersonId, TeamId = TeamId, FieldId = FieldId, OptionId = OptionId, TagId = TagId, Date = Date, Day = Day }
+        ? new RuleTrigger(kind, Choice, SectionId, Status) { PersonId = PersonId, TeamId = TeamId, RoleId = RoleId, FieldId = FieldId, OptionId = OptionId, TagId = TagId, Date = Date, Day = Day }
         : null;
 
     /// <summary>The answers of <paramref name="trigger" />, to be changed.</summary>
@@ -39,6 +39,7 @@ public sealed class RuleTriggerForm : RuleStepFormBase
         Status = trigger.Status,
         PersonId = trigger.PersonId,
         TeamId = trigger.TeamId,
+        RoleId = trigger.RoleId,
         FieldId = trigger.FieldId,
         OptionId = trigger.OptionId,
         TagId = trigger.TagId,

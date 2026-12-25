@@ -1,11 +1,18 @@
-@using Hasana.Application.People
+@using Hasana.Application.Extensions
+@using Hasana.Application.Filtering
 @using Hasana.Application.Rules
 @using Hasana.Domain.Rules
 @inject IStringLocalizer<Strings> Localizer
 
 <div class="field">
-    <PeopleField Id="rule-action-followers" Label="@Localizer["RuleFollowingPeople"]" People="People" Value="Action.FollowerIds" ValueChanged="PickPeopleAsync"/>
+    <PeopleField Id="rule-action-followers" Label="@Localizer["RuleFollowingPeople"]" People="Offered.People" Value="Action.FollowerIds" ValueChanged="PickPeopleAsync"/>
 </div>
+@if (Offered.Roles.Count > 0)
+{
+    <div class="field">
+        <PickedField TItem="FilterChoice" Id="rule-action-follower-roles" Label="@Localizer["RuleFollowingRoles"]" Items="Offered.Roles" ItemText="RoleText" Value="Action.FollowerRoleIds" ValueChanged="PickFollowerRolesAsync"/>
+    </div>
+}
 <RuleRolePicker Id="rule-action-following" Label="@Localizer["RuleAlsoFollowing"]" Allowed="RuleEffect.FOLLOWING_ROLES" Value="Action.Roles" ValueChanged="PickRolesAsync"/>
 
 @code {
@@ -13,17 +20,25 @@
     [Parameter, EditorRequired]
     public RuleActionForm Action { get; set; } = null!;
 
-    /// <summary>Everyone who can be chosen, in the order they are listed.</summary>
+    /// <summary>What may be named, the people and Template roles among it.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<PersonSummary> People { get; set; } = [];
+    public RuleChoices Offered { get; set; } = RuleChoices.NONE;
 
     /// <summary>Runs once the action is changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
+    private string RoleText(long? roleId) => Offered.Roles.NameOf(roleId) ?? Localizer["RuleChooseRole"];
+
     private Task PickPeopleAsync(IReadOnlyList<long> personIds)
     {
         Action.FollowerIds = personIds.ToList();
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task PickFollowerRolesAsync(IReadOnlyList<long> roleIds)
+    {
+        Action.FollowerRoleIds = roleIds.ToList();
         return OnChanged.InvokeAsync();
     }
 

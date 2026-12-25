@@ -1,4 +1,5 @@
 using Hasana.Application.Filtering;
+using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -18,7 +19,7 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
             type => db.NamedThings(type, bounds).Select(thing => thing.Id),
             fields.Select(field => new HeldField { Name = field.Name, Kind = field.Kind }))
         {
-            Followed = inProject == null ? null : fields,
+            Followed = inProject == null ? null : ids => fields.AsNoTracking().Include(field => field.Options).Where(field => ids.Contains(field.Id)).ToListAsync(cancellationToken),
         }, cancellationToken);
     }
 
@@ -31,9 +32,15 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
                 FilterValueType.Section => db.ProjectTemplateSections.Where(section => section.ProjectTemplateId == templateId).Select(section => section.Id),
                 FilterValueType.Tag => db.ProjectTemplateTags.Where(tag => tag.ProjectTemplateId == templateId).Select(tag => tag.TagId),
                 FilterValueType.Task => db.Tasks.Where(_ => false).Select(task => task.Id),
+                FilterValueType.Project => db.NamedThings(type, new ThingBounds(scope, null)).Select(thing => thing.Id)
+                    .Concat(db.ProjectTemplates.Where(template => template.Id == templateId).Select(_ => ProjectTemplate.NEW_PROJECT_ID)),
                 _ => db.NamedThings(type, new ThingBounds(scope, null)).Select(thing => thing.Id),
             },
-            db.ProjectTemplateFields.Where(field => field.ProjectTemplateId == templateId).Select(field => new HeldField { Name = field.Name, Kind = field.Kind })), cancellationToken);
+            db.ProjectTemplateFields.Where(field => field.ProjectTemplateId == templateId).Select(field => new HeldField { Name = field.Name, Kind = field.Kind }))
+        {
+            Followed = async ids => (await db.ProjectTemplateFields.AsNoTracking().Include(field => field.Options).Where(field => field.ProjectTemplateId == templateId && ids.Contains(field.Id)).ToListAsync(cancellationToken))
+                .Select(field => field.ToCustomField()).ToList(),
+        }, cancellationToken);
     }
 
     private static async Task MarkAsync(FilterGroup? filter, Holders holders, CancellationToken cancellationToken)
@@ -47,7 +54,7 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
             live[type] = await LiveIdsAsync(holders.IdsOf(type), filter.NamedIds(type), cancellationToken);
 
         Live found = new(live, await LiveFieldsAsync(conditions, holders.Fields, cancellationToken));
-        List<CustomField> followed = await FollowedFieldsAsync(conditions, holders.Followed, cancellationToken);
+        List<CustomField> followed = await FollowedFieldsAsync(conditions, holders.Followed);
         foreach (FilterCondition condition in conditions)
         {
             condition.GoneOptions = null;
@@ -128,11 +135,11 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
             .ToListAsync(cancellationToken)).ToHashSet();
     }
 
-    /// <summary>Those of <paramref name="fields" /> that <paramref name="conditions" /> keep the id of, with their options.</summary>
-    private static async Task<List<CustomField>> FollowedFieldsAsync(List<FilterCondition> conditions, IQueryable<CustomField>? fields, CancellationToken cancellationToken)
+    /// <summary>The Custom fields <paramref name="conditions" /> keep the id of, with their options, as <paramref name="read" /> answers them.</summary>
+    private static async Task<List<CustomField>> FollowedFieldsAsync(List<FilterCondition> conditions, Func<long[], Task<List<CustomField>>>? read)
     {
         long[] ids = conditions.Where(condition => condition.Field == FilterField.CustomField).Select(condition => condition.FieldId).OfType<long>().Distinct().ToArray();
-        return fields is null || ids.Length == 0 ? [] : await fields.AsNoTracking().Include(field => field.Options).Where(field => ids.Contains(field.Id)).ToListAsync(cancellationToken);
+        return read is null || ids.Length == 0 ? [] : await read(ids);
     }
 
     /// <summary>A Custom field's name, lower-cased, and kind.</summary>
@@ -150,8 +157,8 @@ internal sealed class StaleConditions(HasanaDbContext db) : IStaleConditions
     /// <summary>What a condition may name and stay unmarked: the ids of the things of a type, and the Custom fields.</summary>
     private readonly record struct Holders(Func<FilterValueType, IQueryable<long>> IdsOf, IQueryable<HeldField> Fields)
     {
-        /// <summary>The Custom fields a condition may keep the id of; null where it goes by name alone.</summary>
-        public IQueryable<CustomField>? Followed { get; init; }
+        /// <summary>Reads the Custom fields with the ids a condition may keep, with their options; null where it goes by name alone.</summary>
+        public Func<long[], Task<List<CustomField>>>? Followed { get; init; }
     }
 
     /// <summary>What the conditions name that is neither gone nor left out: the ids of each kind of thing, and the Custom fields.</summary>

@@ -13,11 +13,14 @@ internal interface ITaskTemplateAccess
     void RequirePerson();
 
     /// <summary>
-    ///     Refuses with <see cref="Refusal.TaskTemplateChangeNotForAgents" />, <see cref="Refusal.UnknownTaskTemplate" /> or <see cref="Refusal.ProjectChangeNotAllowed" />
-    ///     unless the caller may change the template with <paramref name="templateId" />.
+    ///     Refuses with <see cref="Refusal.TaskTemplateChangeNotForAgents" />, <see cref="Refusal.UnknownTaskTemplate" />, and <see cref="Refusal.ProjectChangeNotAllowed" /> or
+    ///     <see cref="Refusal.ProjectTemplateChangeNotAllowed" /> unless the caller may change the template with <paramref name="templateId" />.
     /// </summary>
     Task RequireChangeAsync(long templateId, CancellationToken cancellationToken);
 
-    /// <summary>The id of the project of a template; refuses with <see cref="Refusal.UnknownTaskTemplate" /> unless the caller may read the project.</summary>
+    /// <summary>What a template belongs to; refuses with <see cref="Refusal.UnknownTaskTemplate" /> unless the caller may read that.</summary>
+    Task<TaskTemplateHome> FindHomeAsync(long templateId, CancellationToken cancellationToken);
+
+    /// <summary>The id of the project of a template; refuses with <see cref="Refusal.UnknownTaskTemplate" /> unless it belongs to one the caller may read.</summary>
     Task<long> FindProjectIdAsync(long templateId, CancellationToken cancellationToken);
 }

@@ -45,6 +45,9 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
     /// <summary>The id of the team a task must be assigned to or land in the Intake of; null for any.</summary>
     public long? TriggerTeamId { get; private set; }
 
+    /// <summary>The id of the Template role whose filler a task must be assigned to or land in the Intake of, which nobody filled; null for none.</summary>
+    public long? TriggerRoleId { get; private set; }
+
     /// <summary>The id of the Custom field that must change; null for none.</summary>
     public long? TriggerFieldId { get; private set; }
 
@@ -107,6 +110,7 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
     {
         PersonId = TriggerPersonId,
         TeamId = TriggerTeamId,
+        RoleId = TriggerRoleId,
         FieldId = TriggerFieldId,
         OptionId = TriggerOptionId,
         TagId = TriggerTagId,
@@ -118,7 +122,7 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
     public void StartOn(RuleTrigger trigger, DateTimeOffset at)
     {
         (TriggerKind, TriggerChoice, TriggerSectionId, TriggerStatus) = (trigger.Kind, trigger.Choice, trigger.SectionId, trigger.Status);
-        (TriggerPersonId, TriggerTeamId, TriggerTagId) = (trigger.PersonId, trigger.TeamId, trigger.TagId);
+        (TriggerPersonId, TriggerTeamId, TriggerRoleId, TriggerTagId) = (trigger.PersonId, trigger.TeamId, trigger.RoleId, trigger.TagId);
         (TriggerFieldId, TriggerOptionId) = (trigger.FieldId, trigger.OptionId);
         (TriggerDate, TriggerDayOffset, TriggerDayUnit) = (trigger.Date, trigger.Day?.Offset, trigger.Day?.Unit);
         WaitsSince = at;

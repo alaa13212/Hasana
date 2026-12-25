@@ -32,7 +32,8 @@ internal sealed class RuleGoneNames(HasanaDbContext db) : IRuleGoneNames
 
     public async Task KeepProjectAsync(long projectId, CancellationToken cancellationToken)
     {
-        await db.RuleGoneNames.Where(name => name.ProjectId == projectId && !Namings.Any(naming => naming.Thing == name.Thing && naming.ThingId == name.ThingId)).ExecuteDeleteAsync(cancellationToken);
+        await db.RuleGoneNames.Where(name => name.ProjectId == projectId
+                                                   && (name.Thing == RuleThing.Role || !Namings.Any(naming => naming.Thing == name.Thing && naming.ThingId == name.ThingId))).ExecuteDeleteAsync(cancellationToken);
         bool isNamed = await Namings.AnyAsync(naming => naming.Thing == RuleThing.Project && naming.ThingId == projectId, cancellationToken);
         if (!isNamed && db.RuleGoneNames.Local.All(name => name.ProjectId != projectId) && !await db.RuleGoneNames.AnyAsync(name => name.ProjectId == projectId, cancellationToken))
             return;

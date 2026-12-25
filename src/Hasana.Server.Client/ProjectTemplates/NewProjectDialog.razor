@@ -35,6 +35,17 @@
                 <OptionField TValue="long?" Id="project-team" Label="@Localizer["OwningTeam"]" Items="WorkedTeams" ItemText="TeamText" @bind-Value="_fromTemplate.TeamId"
                              @bind-Value:after="ReadOwnersAsync"/>
                 <OptionField TValue="long?" Id="project-owner" Label="@Localizer["ProjectOwner"]" Items="Owners" ItemText="OwnerText" @bind-Value="_fromTemplate.OwnerId"/>
+                @if (template.Roles.Count > 0)
+                {
+                    <fieldset id="project-roles" class="field-form">
+                        <legend class="fieldset-legend">@Localizer["ProjectRoles"]</legend>
+                        <p class="field-hint">@Localizer["FillTemplateRolesHint"]</p>
+                        @foreach (TemplateRoleAnswer role in template.Roles)
+                        {
+                            <TemplateRoleField @key="role.Id" Id="@($"project-role-{role.Id}")" Role="role" People="_people" Teams="_teams?.Teams ?? []" Value="FillOf(role.Id)" ValueChanged="fill => FillRole(role.Id, fill)"/>
+                        }
+                    </fieldset>
+                }
                 @if (template.Kind == ProjectKind.Delivery)
                 {
                     <DatePicker Id="project-start" Label="@Localizer["StartDate"]" IsClearable="true" @bind-Value="_fromTemplate.StartDate"/>
@@ -108,8 +119,8 @@
         await ReadTemplatesAsync();
         if (TemplateId is not null)
             await StartFromAsync(TemplateId);
-        else
-            _people = await TeamService.GetPeopleAsync(CancellationToken.None);
+
+        _people = await TeamService.GetPeopleAsync(CancellationToken.None);
 
         await OrganisationCalendar.ReadAsync(CancellationToken.None);
     }
@@ -121,6 +132,7 @@
     {
         (string name, long? teamId) = Picked is null ? (_blank.Name, _blank.TeamId) : (_fromTemplate.Name, _fromTemplate.TeamId);
         _templateId = templateId;
+        _fromTemplate.Roles = [];
         if (Picked is not { } template)
         {
             (_blank.Name, _blank.TeamId) = (name, teamId);
@@ -149,6 +161,13 @@
             _fromTemplate.OwnerId = Owners.FirstOrDefault(ownerId => ownerId == Me?.Id);
     }
 
+    /// <summary>Who fills the role with <paramref name="roleId" />; null while it is skipped.</summary>
+    private TemplateRoleFill? FillOf(long? roleId) => _fromTemplate.Roles.Select(fill => (TemplateRoleFill?)fill).FirstOrDefault(fill => fill!.Value.RoleId == roleId);
+
+    /// <summary>Has <paramref name="fill" /> fill the role with <paramref name="roleId" />, or nobody for null.</summary>
+    private void FillRole(long? roleId, TemplateRoleFill? fill) =>
+        _fromTemplate.Roles = [.. _fromTemplate.Roles.Where(other => other.RoleId != roleId), .. fill is { } filled ? [filled] : Array.Empty<TemplateRoleFill>()];
+
     private async Task CreateAsync(object form)
     {
         if (form is ProjectFromTemplateForm fromTemplate)
@@ -169,7 +188,7 @@
     {
         if (_made is { IsWhole: false } made)
         {
-            _fromTemplate.Name = string.Empty;
+            (_fromTemplate.Name, _fromTemplate.Roles) = (string.Empty, []);
             await OnMadeInPart.InvokeAsync(made);
             return;
         }

@@ -35,11 +35,12 @@ internal sealed class TemplateTasks(
 {
     public async Task<MadeTasks> MakeAsync(TaskTemplate template, TaskFromTemplateForm form, CancellationToken cancellationToken)
     {
+        Project project = template.Project!;
         List<TaskTemplateTask> planned = template.Tasks.OrderBy(task => task.Position).ToList();
-        TemplateOffer offer = await offers.ReadAsync(TemplatePartIds.Of(planned), cancellationToken);
+        TemplateOffer offer = await offers.ReadAsync(TemplatePartIds.Of(planned), own: null, cancellationToken);
         LeftOutParts leftOut = new(offer);
         ActivityChange created = new(ActivityKind.Created);
-        TaskItem task = await newTasks.AddAsync(new NewTask(template.ProjectId, form.Name.Trim(), created) { SectionId = form.SectionId }, cancellationToken);
+        TaskItem task = await newTasks.AddAsync(new NewTask(template.HomeId, form.Name.Trim(), created) { SectionId = form.SectionId }, cancellationToken);
         List<PlannedTask> made = new List<TaskItem> { task }.Concat(AddSubtasks(task, planned.Skip(1))).Zip(planned, (added, plan) => new PlannedTask(added, plan)).ToList();
         foreach ((TaskItem added, TaskTemplateTask plan) in made)
         {
@@ -48,7 +49,7 @@ internal sealed class TemplateTasks(
                 added.MarkMilestone();
         }
 
-        Listing listing = new(template.ProjectId, offer, leftOut);
+        Listing listing = new(template.HomeId, offer, leftOut);
         await AddHomesAsync(made, listing, cancellationToken);
         AddFieldsAndTags(made, listing);
         AddDependencies(made);
@@ -72,9 +73,9 @@ internal sealed class TemplateTasks(
         foreach (TaskItem milestone in made.Select(item => item.Task).Where(added => added.IsMilestone))
             projectActivity.Record(milestone.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneMarked, milestone));
 
-        IReadOnlyDictionary<TaskItem, long> firstFollowers = await GiveAsync(made, template.Project.TeamId, cancellationToken);
+        IReadOnlyDictionary<TaskItem, long> firstFollowers = await GiveAsync(made, project.TeamId, cancellationToken);
         long[] followerIds = planned.SelectMany(plan => plan.Followers).Select(follower => follower.PersonId).Distinct().ToArray();
-        IReadOnlySet<long> readerIds = await readers.AmongAsync(template.Project, followerIds, cancellationToken);
+        IReadOnlySet<long> readerIds = await readers.AmongAsync(project, followerIds, cancellationToken);
         foreach ((TaskItem added, TaskTemplateTask plan) in made)
         {
             foreach (TemplateTaskFollower gone in plan.Followers.Where(follower => !readerIds.Contains(follower.PersonId)))

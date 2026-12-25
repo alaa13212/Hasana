@@ -48,11 +48,12 @@ internal sealed class MakeSmallCopyHandler(HasanaDbContext db, IWorkChanges chan
 
         List<AttachmentHolder> holders = await rows.Select(AttachmentHolder.Of).ToListAsync(cancellationToken);
         bool isMarked = false;
-        foreach (IGrouping<(bool IsOnProject, long? HeldProjectId), AttachmentHolder> held in holders.GroupBy(holder => (holder.ProjectId is not null, holder.HeldProjectId)))
+        foreach (IGrouping<(bool IsOnProject, long? HeldProjectId, bool IsInTemplate), AttachmentHolder> held in holders.GroupBy(holder => (holder.ProjectId is not null, holder.HeldProjectId, holder.ProjectTemplateId is not null)))
         {
             IQueryable<Attachment> heldRows = held.Key switch
             {
                 { HeldProjectId: { } projectId } => rows.Where(attachment => attachment.Form!.ProjectId == projectId || attachment.TaskTemplate!.ProjectId == projectId),
+                { IsInTemplate: true } => rows.Where(attachment => attachment.TaskTemplate!.ProjectTemplateId != null),
                 { IsOnProject: true } => rows.Where(attachment => attachment.ProjectId != null),
                 _ => rows.Where(attachment => attachment.TaskId != null),
             };

@@ -26,6 +26,9 @@
 
     private string StateKey => Form switch
     {
+        { IsInTemplate: true, IsOffered: true } when !Target.CanBeOffered => "TemplateFormOfferEndsOnSave",
+        { IsInTemplate: true, IsOffered: true } => Target.RoleId is null ? "TemplateFormOffered" : "TemplateFormOfferedByRole",
+        { IsInTemplate: true } => Form.CanBeOffered ? "TemplateFormNotOffered" : "TemplateFormCannotBeOffered",
         { IsOffered: true } when Target != Form.Target => "FormOfferEndsOnSave",
         { IsOffered: true } => OfferedKey(Form.Project, Form.IsOpen),
         { CanBeOffered: false } => "FormCannotBeOffered",

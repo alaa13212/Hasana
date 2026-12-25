@@ -15,6 +15,9 @@ public sealed record TaskTemplateDetail
 
     public required TaskTemplateProject Project { get; init; }
 
+    /// <summary>What the project template it belongs to has for its tasks; null for a template of a project.</summary>
+    public TemplateOwnLists? Own { get; init; }
+
     /// <summary>The task the template makes, then its subtasks, each after the one it is under.</summary>
     public required IReadOnlyList<TemplateTaskView> Tasks { get; init; }
 
@@ -24,13 +27,14 @@ public sealed record TaskTemplateDetail
     /// <summary>Who changed the template last; null for a caller who may not change it.</summary>
     public required TemplateChange? LastChange { get; init; }
 
-    /// <summary>The detail of <paramref name="template" />, whose project, maker and last changer are loaded.</summary>
+    /// <summary>The detail of <paramref name="template" />, whose project or project template, maker and last changer are loaded.</summary>
     public static TaskTemplateDetail From(TaskTemplate template, TaskTemplateReadout readout) => new()
     {
         Id = template.Id,
         Version = template.Version,
         Name = template.Name,
-        Project = TaskTemplateProject.From(template.Project),
+        Project = template.Project is { } project ? TaskTemplateProject.From(project) : TaskTemplateProject.From(template.ProjectTemplate!),
+        Own = readout.Own,
         Tasks = readout.Tasks,
         CanChange = readout.CanChange,
         LastChange = readout.CanChange ? TemplateChange.From(template) : null,

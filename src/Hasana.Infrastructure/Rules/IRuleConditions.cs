@@ -1,5 +1,7 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
+using Hasana.Application.Search;
+using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
 
 namespace Hasana.Infrastructure.Rules;
@@ -19,6 +21,9 @@ internal interface IRuleConditions
     /// </summary>
     Task FollowAsync(FilterGroup? conditions, long projectId, CancellationToken cancellationToken);
 
+    /// <summary>As <see cref="FollowAsync(FilterGroup?, long, CancellationToken)" /> for several Rules of the project at once.</summary>
+    Task FollowAsync(IReadOnlyCollection<FilterGroup> conditions, long projectId, CancellationToken cancellationToken);
+
     /// <summary>How many open tasks a Rule of <paramref name="wanted" /> would be about now, counting those the caller may read; null when a condition names something that is gone or the caller may not read.</summary>
     Task<int?> CountOpenAsync(ConditionsWanted wanted, CancellationToken cancellationToken);
 
@@ -27,4 +32,16 @@ internal interface IRuleConditions
     ///     name something that is gone or the caller may not read.
     /// </summary>
     Task RequireKnownAsync(ConditionsWanted wanted, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="FollowAsync(FilterGroup?, long, CancellationToken)" /> for a Rule of <paramref name="template" />, read with its setup.</summary>
+    Task FollowInTemplateAsync(FilterGroup? conditions, ProjectTemplate template, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="FollowInTemplateAsync(FilterGroup?, ProjectTemplate, CancellationToken)" /> for several Rules of the template at once.</summary>
+    Task FollowInTemplateAsync(IReadOnlyCollection<FilterGroup> conditions, ProjectTemplate template, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="RequireKnownAsync" /> for the followed conditions of a Rule of <paramref name="template" />, read with its setup.</summary>
+    Task RequireKnownInTemplateAsync(FilterGroup conditions, ProjectTemplate template, CancellationToken cancellationToken);
+
+    /// <summary>What <paramref name="conditions" /> of Rules of <paramref name="template" />, read with its setup, name, as far as the caller may see it.</summary>
+    Task<SearchNames> NameInTemplateAsync(FilterGroup conditions, ProjectTemplate template, CancellationToken cancellationToken);
 }

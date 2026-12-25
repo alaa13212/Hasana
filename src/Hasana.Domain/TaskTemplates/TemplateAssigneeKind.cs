@@ -14,4 +14,7 @@ public enum TemplateAssigneeKind
 
     /// <summary>Whoever uses the template.</summary>
     User,
+
+    /// <summary>Whoever fills a Template role, in a Task template of a project template.</summary>
+    Role,
 }

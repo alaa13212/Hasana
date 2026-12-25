@@ -919,7 +919,7 @@ public enum Refusal
     /// <summary>A Project role has no label.</summary>
     MissingProjectRole,
 
-    /// <summary>A Project role's label is too long.</summary>
+    /// <summary>The label of a Project role, or the name of a Template role, is too long.</summary>
     ProjectRoleTooLong,
 
     /// <summary>No Status update the caller may read has that id.</summary>
@@ -1531,4 +1531,22 @@ public enum Refusal
 
     /// <summary>Cloudflare does not accept the site key given for Turnstile on the host Hasana is open at.</summary>
     TurnstileSiteKeyRefused,
+
+    /// <summary>A Template role has no name.</summary>
+    MissingTemplateRole,
+
+    /// <summary>Two Template roles of a project template share a name.</summary>
+    DuplicateTemplateRole,
+
+    /// <summary>The project template has no Template role with this id, or the role is named where no template is.</summary>
+    UnknownTemplateRole,
+
+    /// <summary>A Template role was filled twice, with both a person and a team, or with a person who is not active or a team there is not.</summary>
+    InvalidTemplateRoleFill,
+
+    /// <summary>No Form or Rule of a project template the caller may use has this id.</summary>
+    UnknownTemplatePart,
+
+    /// <summary>Someone saved the Form or Rule of the project template after the caller opened it.</summary>
+    TemplatePartSavedMeanwhile,
 }

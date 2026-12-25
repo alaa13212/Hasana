@@ -46,8 +46,8 @@ internal sealed class StandingEntries(HasanaDbContext db, IProjectReaders reader
         }
 
         var followers = await db.TemplateTaskFollowers.IgnoreQueryFilters()
-            .Where(follower => projectIds.Contains(follower.TaskTemplateTask.TaskTemplate.ProjectId) && personIds.Contains(follower.PersonId))
-            .Select(follower => new { Follower = follower, follower.TaskTemplateTask.TaskTemplate.ProjectId }).ToListAsync(cancellationToken);
+            .Where(follower => follower.TaskTemplateTask.TaskTemplate.ProjectId != null && projectIds.Contains(follower.TaskTemplateTask.TaskTemplate.ProjectId.Value) && personIds.Contains(follower.PersonId))
+            .Select(follower => new { Follower = follower, ProjectId = follower.TaskTemplateTask.TaskTemplate.ProjectId!.Value }).ToListAsync(cancellationToken);
         db.TemplateTaskFollowers.RemoveRange(followers.Where(held => reading.IsLost(held.ProjectId, held.Follower.PersonId)).Select(held => held.Follower));
     }
 
@@ -57,8 +57,8 @@ internal sealed class StandingEntries(HasanaDbContext db, IProjectReaders reader
             .Select(role => new StandingEntry { ProjectId = role.ProjectId, TeamId = role.Project.TeamId, Visibility = role.Project.Visibility, PersonId = role.PersonId });
         IQueryable<StandingEntry> reviewers = db.ProjectRequiredReviewers
             .Select(rule => new StandingEntry { ProjectId = rule.ProjectId, TeamId = rule.Project.TeamId, Visibility = rule.Project.Visibility, PersonId = rule.PersonId });
-        IQueryable<StandingEntry> followers = db.TemplateTaskFollowers
-            .Select(follower => new { follower.TaskTemplateTask.TaskTemplate.Project, follower.PersonId })
+        IQueryable<StandingEntry> followers = db.TemplateTaskFollowers.Where(follower => follower.TaskTemplateTask.TaskTemplate.ProjectId != null)
+            .Select(follower => new { Project = follower.TaskTemplateTask.TaskTemplate.Project!, follower.PersonId })
             .Select(named => new StandingEntry { ProjectId = named.Project.Id, TeamId = named.Project.TeamId, Visibility = named.Project.Visibility, PersonId = named.PersonId });
         var entries = await roles.Union(reviewers).Union(followers).IgnoreQueryFilters().Where(among)
             .Select(entry => new { entry.ProjectId, entry.PersonId }).ToListAsync(cancellationToken);

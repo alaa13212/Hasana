@@ -2112,6 +2112,9 @@
   <data name="ReviewRules" xml:space="preserve">
     <value>قواعد المراجعة</value>
   </data>
+  <data name="TemplateReviewRulesHint" xml:space="preserve">
+    <value>يبدأ المشروع الجديد بهذه القواعد إذا كان فريقه هو فريق القالب أو تحته، أو إذا كان لمن ينشئه أن يغيّرها. وإلا بدأ بالقواعد المعتادة.</value>
+  </data>
   <data name="EditReviewRules" xml:space="preserve">
     <value>تعديل قواعد المراجعة</value>
   </data>
@@ -4854,6 +4857,15 @@
   <data name="IntakeOf" xml:space="preserve">
     <value>وارد {0}</value>
   </data>
+  <data name="RoleAsAssignee" xml:space="preserve">
+    <value>{0} (دور)</value>
+  </data>
+  <data name="IntakeOfRole" xml:space="preserve">
+    <value>وارد {0} (دور)</value>
+  </data>
+  <data name="IntakeOfProjectTeam" xml:space="preserve">
+    <value>وارد فريق المشروع</value>
+  </data>
   <data name="InboxViewAll" xml:space="preserve">
     <value>الكل</value>
   </data>
@@ -6843,6 +6855,21 @@
   <data name="LeftOutPortfolios" xml:space="preserve">
     <value>لم يُضف إلى محافظ لا يمكنك تعديلها: {0}</value>
   </data>
+  <data name="LeftOutRolePeople" xml:space="preserve">
+    <value>لم يظهروا ضمن أدوار المشروع لأنهم لا يستطيعون قراءته: {0}</value>
+  </data>
+  <data name="UsualReviewRulesUsed" xml:space="preserve">
+    <value>يبدأ المشروع بقواعد المراجعة المعتادة، لأن قواعد القالب لا يضعها إلا قائد فريق المشروع أو قائد فريق أعلى منه.</value>
+  </data>
+  <data name="FormsWithoutTeam" xml:space="preserve">
+    <value>نماذج لا تُسند إلى أحد حتى تحدد مكانها: {0}</value>
+  </data>
+  <data name="RulesToFix" xml:space="preserve">
+    <value>قواعد تحتاج إلى إصلاح: {0}</value>
+  </data>
+  <data name="PartialTaskTemplates" xml:space="preserve">
+    <value>قوالب مهام وصلت دون كل ما فيها: {0}</value>
+  </data>
   <data name="PrivatePortfoliosZero" xml:space="preserve">
     <value>لا محافظ خاصة</value>
   </data>
@@ -6948,6 +6975,57 @@
   <data name="NoTemplateSections" xml:space="preserve">
     <value>لا أقسام في هذا القالب.</value>
   </data>
+  <data name="TemplateRoles" xml:space="preserve">
+    <value>الأدوار</value>
+  </data>
+  <data name="TemplateRolesHint" xml:space="preserve">
+    <value>يحدد من ينشئ مشروعًا من هذا القالب من يشغل كل دور. وتستطيع النماذج والقواعد وقوالب المهام أن تذكر دورًا بدل شخص أو فريق.</value>
+  </data>
+  <data name="NoTemplateRoles" xml:space="preserve">
+    <value>لا أدوار في هذا القالب.</value>
+  </data>
+  <data name="TemplateRoleNumber" xml:space="preserve">
+    <value>الدور {0}</value>
+  </data>
+  <data name="AddTemplateRole" xml:space="preserve">
+    <value>إضافة دور</value>
+  </data>
+  <data name="TemplateFormsHint" xml:space="preserve">
+    <value>يصل كل نموذج مغلقًا إلى المشروع الجديد، وبرابط خاص به.</value>
+  </data>
+  <data name="TemplateFormsFull" xml:space="preserve">
+    <value>لا يزيد القالب على 20 نموذجًا.</value>
+  </data>
+  <data name="NoTemplateForms" xml:space="preserve">
+    <value>لا نماذج في هذا القالب.</value>
+  </data>
+  <data name="TemplateRulesHint" xml:space="preserve">
+    <value>تعمل القواعد المفعّلة في المشروع الجديد من بدايته، لكن ليس على ما يحدث أثناء إنشائه.</value>
+  </data>
+  <data name="TemplateRulesFull" xml:space="preserve">
+    <value>لا يزيد القالب على 50 قاعدة.</value>
+  </data>
+  <data name="NoTemplateRules" xml:space="preserve">
+    <value>لا قواعد في هذا القالب.</value>
+  </data>
+  <data name="TemplateTaskTemplatesHint" xml:space="preserve">
+    <value>يحصل المشروع الجديد على نسخة خاصة به من كل قالب.</value>
+  </data>
+  <data name="NoTemplateTaskTemplates" xml:space="preserve">
+    <value>لا قوالب مهام في هذا القالب.</value>
+  </data>
+  <data name="RemoveTemplateForm" xml:space="preserve">
+    <value>حذف النموذج</value>
+  </data>
+  <data name="RemoveTemplatePartIntro" xml:space="preserve">
+    <value>لا يمكن استعادة «{0}». تحتفظ المشاريع المُنشأة من هذا القالب بما لديها.</value>
+  </data>
+  <data name="RoleSkipped" xml:space="preserve">
+    <value>لا أحد حاليًا</value>
+  </data>
+  <data name="FillTemplateRolesHint" xml:space="preserve">
+    <value>اترك الدور شاغرًا إن شئت. لا تفعل القواعد والنماذج التي تذكره شيئًا به حتى تختار أحدًا.</value>
+  </data>
   <data name="NewProjectVisibility" xml:space="preserve">
     <value>من يمكنه رؤية المشاريع الجديدة</value>
   </data>
@@ -7014,6 +7092,24 @@
   <data name="RefusalProjectTemplateSavedMeanwhile" xml:space="preserve">
     <value>حُفظ هذا القالب بعد أن فتحته.</value>
   </data>
+  <data name="RefusalMissingTemplateRole" xml:space="preserve">
+    <value>اكتب اسمًا لكل دور.</value>
+  </data>
+  <data name="RefusalDuplicateTemplateRole" xml:space="preserve">
+    <value>في هذا القالب دور بالاسم نفسه.</value>
+  </data>
+  <data name="RefusalUnknownTemplateRole" xml:space="preserve">
+    <value>لم يعد هذا الدور في القالب. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalInvalidTemplateRoleFill" xml:space="preserve">
+    <value>اختر لكل دور شخصًا واحدًا أو فريقًا واحدًا.</value>
+  </data>
+  <data name="RefusalUnknownTemplatePart" xml:space="preserve">
+    <value>حُذف هذا من القالب أو لا يمكنك رؤيته.</value>
+  </data>
+  <data name="RefusalTemplatePartSavedMeanwhile" xml:space="preserve">
+    <value>حفظ أحدهم هذا منذ فتحته. أعد تحميل الصفحة.</value>
+  </data>
   <data name="Forms" xml:space="preserve">
     <value>النماذج</value>
   </data>
@@ -7064,6 +7160,36 @@
   </data>
   <data name="FormOfferEndsOnSave" xml:space="preserve">
     <value>بعد الحفظ يُرسل إلى مكان آخر ولا يعود فريق {0} يعرضه.</value>
+  </data>
+  <data name="TemplateFormOffered" xml:space="preserve">
+    <value>يُعرض ضمن طلبات فريق المشروع عند فتحه</value>
+  </data>
+  <data name="TemplateFormOfferedByRole" xml:space="preserve">
+    <value>يُعرض ضمن طلبات فريق المشروع عند فتحه، إذا شغل ذلك الفريق الدور</value>
+  </data>
+  <data name="TemplateFormOfferedOnceOpen" xml:space="preserve">
+    <value>يُعرض عند فتحه</value>
+  </data>
+  <data name="TemplateFormNotOffered" xml:space="preserve">
+    <value>غير معروض ضمن طلبات فريق المشروع</value>
+  </data>
+  <data name="TemplateFormCannotBeOffered" xml:space="preserve">
+    <value>لا يعرض الفريق إلا نموذجًا يُرسل إلى طلباته.</value>
+  </data>
+  <data name="TemplateFormOfferEndsOnSave" xml:space="preserve">
+    <value>بعد الحفظ يُرسل إلى مكان آخر ولا يعود معروضًا.</value>
+  </data>
+  <data name="TemplateFormArrivesClosed" xml:space="preserve">
+    <value>يصل مغلقًا إلى كل مشروع جديد، وبرابط خاص به</value>
+  </data>
+  <data name="TemplateFormRoleHint" xml:space="preserve">
+    <value>لا يستقبل ما يُرسله النموذج إلا فريق. فإذا شغل الدورَ شخصٌ أو تُرك شاغرًا، لا يُسند النموذج إلى أحد حتى يُحدَّد مكانه.</value>
+  </data>
+  <data name="TemplateUnassignedTaskTold" xml:space="preserve">
+    <value>يُبلَّغ قائد فريق المشروع وموزّعوه بكل مهمة في الوارد.</value>
+  </data>
+  <data name="TemplateFormSavedBy" xml:space="preserve">
+    <value>حُفظ هذا النموذج بواسطة {0}</value>
   </data>
   <data name="OfferForm" xml:space="preserve">
     <value>عرض ضمن طلبات الفريق</value>
@@ -9003,6 +9129,9 @@
   <data name="RuleFollowingPeople" xml:space="preserve">
     <value>المتابعون</value>
   </data>
+  <data name="RuleFollowingRoles" xml:space="preserve">
+    <value>من يشغلون هذه الأدوار</value>
+  </data>
   <data name="RuleAlsoFollowing" xml:space="preserve">
     <value>أضف أيضًا</value>
   </data>
@@ -9384,6 +9513,21 @@
   <data name="RuleTeam" xml:space="preserve">
     <value>الفريق</value>
   </data>
+  <data name="TemplateRole" xml:space="preserve">
+    <value>الدور</value>
+  </data>
+  <data name="FindTemplateRole" xml:space="preserve">
+    <value>ابحث عن دور</value>
+  </data>
+  <data name="RuleChooseRole" xml:space="preserve">
+    <value>اختر دورًا</value>
+  </data>
+  <data name="RuleRoleHint" xml:space="preserve">
+    <value>تذهب إلى الشخص أو الفريق الذي يشغل الدور عند إنشاء المشروع.</value>
+  </data>
+  <data name="RuleOrRole" xml:space="preserve">
+    <value>أو من يشغل دورًا</value>
+  </data>
   <data name="RuleTag" xml:space="preserve">
     <value>الوسم</value>
   </data>
@@ -9450,6 +9594,12 @@
   <data name="RuleFaultLeftTeam" xml:space="preserve">
     <value>{0} (غادر الفريق)</value>
   </data>
+  <data name="RuleFaultNotFilled" xml:space="preserve">
+    <value>{0} (لا أحد يشغله)</value>
+  </data>
+  <data name="RuleFaultTeamCannotFollow" xml:space="preserve">
+    <value>{0} (يشغله فريق، والفريق لا يمكنه المتابعة)</value>
+  </data>
   <data name="RuleNeedsFixing" xml:space="preserve">
     <value>تحتاج إلى إصلاح</value>
   </data>
@@ -9491,6 +9641,9 @@
   </data>
   <data name="RuleMissingTask" xml:space="preserve">
     <value>المهمة {0}</value>
+  </data>
+  <data name="RuleMissingRole" xml:space="preserve">
+    <value>الدور {0}</value>
   </data>
   <data name="RuleUseTitle" xml:space="preserve">
     <value>تستخدم القواعد {0}</value>
@@ -9689,6 +9842,9 @@
   </data>
   <data name="RuleTheTeam" xml:space="preserve">
     <value>الفريق «{0}»</value>
+  </data>
+  <data name="RuleTheRole" xml:space="preserve">
+    <value>من يشغل دور «{0}»</value>
   </data>
   <data name="RuleTheTag" xml:space="preserve">
     <value>الوسم «{0}»</value>
@@ -10511,6 +10667,9 @@
   </data>
   <data name="RuleSkippedUnknownTeam" xml:space="preserve">
     <value>أُزيل الفريق.</value>
+  </data>
+  <data name="RuleSkippedUnknownTemplateRole" xml:space="preserve">
+    <value>لا أحد يشغل الدور، أو يشغله فريق، والفريق لا يمكنه المتابعة.</value>
   </data>
   <data name="RuleSkippedAssigneeNotInTeam" xml:space="preserve">
     <value>لا ينتمي الشخص إلى فريق يمكن أن تذهب إليه المهمة.</value>

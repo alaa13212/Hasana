@@ -69,7 +69,7 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     public long? OwnerId { get; set; }
 
     /// <summary>Whether an approved Work review completes its task; else the task goes back to In progress.</summary>
-    public bool ShouldCompleteOnApproval { get; set; } = true;
+    public bool ShouldCompleteOnApproval { get; set; } = ReviewRules.USUAL.ShouldCompleteOnApproval;
 
     /// <summary>Whether an Approve still counts once its deliverable is submitted again.</summary>
     public bool ShouldCountStaleApprovals { get; set; }
@@ -157,8 +157,14 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>Whether the project is completed.</summary>
     public bool IsCompleted => IS_COMPLETED(this);
 
+    /// <summary>How the Work reviews of the project's tasks count.</summary>
+    public ReviewRules ReviewRules => new(ShouldCompleteOnApproval, ShouldCountStaleApprovals, ShouldRequireMerge);
+
     /// <summary>Whether the project's open Forms take answers.</summary>
     public bool IsTakingFormAnswers => TAKES_FORM_ANSWERS(this);
+
+    /// <summary>Has the Work reviews of the project's tasks count as <paramref name="rules" /> say.</summary>
+    public void ReviewBy(ReviewRules rules) => (ShouldCompleteOnApproval, ShouldCountStaleApprovals, ShouldRequireMerge) = rules;
 
     /// <summary>Replaces the Project description.</summary>
     public void Describe(StoredText description)

@@ -109,7 +109,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
             Attachment attachment = await db.ReadableAttachments(scope).Include(item => item.Comment).Include(item => item.Answers).SingleOrDefaultAsync(item => item.Id == attachmentId, cancellationToken)
                                     ?? throw new RefusedException(Refusal.UnknownAttachment);
-            if (holder.HeldProjectId is not null && !attachment.IsDraft)
+            if (holder.IsOfFormOrTemplate && !attachment.IsDraft)
                 throw new RefusedException(Refusal.UnknownAttachment);
 
             await RemoveHeldAsync(attachment, cancellationToken);
@@ -251,7 +251,10 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             return new AttachmentHolder(null, null, await db.Forms.Where(form => form.Id == formId).Select(form => (long?)form.ProjectId).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownForm));
 
         if (place.TaskTemplateId is { } templateId)
-            return new AttachmentHolder(null, null, await db.TaskTemplates.Where(template => template.Id == templateId).Select(template => (long?)template.ProjectId).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownTaskTemplate));
+        {
+            return await db.TaskTemplates.Where(template => template.Id == templateId).Select(template => new AttachmentHolder(null, null, template.ProjectId, template.ProjectTemplateId))
+                .SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownTaskTemplate);
+        }
 
         return new AttachmentHolder(place.ProjectId is null ? place.TaskId : null, place.ProjectId);
     }

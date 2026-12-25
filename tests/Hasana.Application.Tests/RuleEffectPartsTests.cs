@@ -14,8 +14,10 @@ public sealed class RuleEffectPartsTests
     {
         PersonId = 2,
         TeamId = 3,
+        RoleId = 12,
         Comment = "Hello",
         People = RulePeople.Of([5, 4]),
+        RolePeople = RulePeople.Of([14, 13]),
         Roles = RuleRoles.Requester,
         FieldId = 6,
         Value = new FieldAnswer("Ready", 2.5m, 7),

@@ -92,11 +92,17 @@
         null => Localizer["Unassigned"],
         { Kind: TemplateAssigneeKind.User } => Localizer["WhoeverUsesTemplate"],
         { Kind: TemplateAssigneeKind.Team } team => Localizer.OptionText(new OptionWords("TeamAsAssignee", Choices.Assignees.TeamNameOf(team) ?? string.Empty)),
+        { Kind: TemplateAssigneeKind.Role } role => Localizer.OptionText(new OptionWords("RoleAsAssignee", Choices.Assignees.RoleNameOf(role) ?? string.Empty)),
         { } person => Choices.Assignees.PersonNameOf(person) ?? string.Empty,
     };
 
-    /// <summary>The team a team and its people are listed under; null for a choice outside the teams.</summary>
-    private string? GroupOf(TemplateAssignee? choice) => choice is { } picked ? Choices.Assignees.TeamNameOf(picked) : null;
+    /// <summary>The team a team and its people are listed under, or the words over the Template roles; null for another choice.</summary>
+    private string? GroupOf(TemplateAssignee? choice) => choice switch
+    {
+        { Kind: TemplateAssigneeKind.Role } => Localizer["TemplateRoles"],
+        { } picked => Choices.Assignees.TeamNameOf(picked),
+        null => null,
+    };
 
     private void Assign(TemplateAssignee? choice)
     {

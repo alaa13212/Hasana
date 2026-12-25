@@ -2,8 +2,11 @@ using System.Text.Json.Serialization;
 using Hasana.Application.Filtering;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.TaskTemplates;
 using Hasana.Application.Tasks;
+using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
+using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Rules;
 
@@ -26,12 +29,23 @@ public sealed record RuleChoices(
     /// <summary>The projects of the same team that a task can be added to or made in, by name, the Rules' own among them.</summary>
     public IReadOnlyList<RuleProject> Projects { get; init; } = [];
 
+    /// <summary>The Template roles of the project template the Rule belongs to, in their order; empty for a Rule of a project.</summary>
+    public IReadOnlyList<FilterChoice> Roles { get; init; } = [];
+
     /// <summary>The start of each comment the Rules add.</summary>
     public IReadOnlyList<RuleCommentExcerpt> Comments { get; init; } = [];
 
     /// <summary>What the Rule they are read for names and cannot use; empty for no one Rule.</summary>
     [JsonIgnore]
     public IReadOnlyList<RuleFault> Faults { get; init; } = [];
+
+    /// <summary>What <paramref name="template" />, read with its sections, Tags and roles, has for its Rules to name, <paramref name="fields" /> being its Custom fields.</summary>
+    public static RuleChoices In(ProjectTemplate template, IReadOnlyList<CustomField> fields)
+    {
+        TemplateOwnLists own = TemplateOwnLists.From(template, fields);
+        IReadOnlyList<RuleSection> sections = RuleSection.ListOf(template);
+        return NONE with { Sections = sections, Fields = own.Fields, Tags = own.Tags, Roles = own.Roles, Projects = [RuleProject.From(template, sections)] };
+    }
 
     /// <summary>These, read for <paramref name="rule" />.</summary>
     public RuleChoices For(RuleView rule) => this with { Faults = rule.Faults };
@@ -61,6 +75,9 @@ public sealed record RuleChoices(
 
         if (trigger.TeamId is { } teamId && Teams.All(team => team.Id != teamId))
             return Refusal.UnknownTeam;
+
+        if (trigger.RoleId is { } roleId && Roles.All(role => role.Id != roleId))
+            return Refusal.UnknownTemplateRole;
 
         if (trigger.TagId is { } tagId && Tags.All(tag => tag.Id != tagId))
             return Refusal.UnknownTag;

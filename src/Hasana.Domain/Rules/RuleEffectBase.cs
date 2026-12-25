@@ -24,12 +24,18 @@ public abstract class RuleEffectBase
     /// <summary>The id of the team whose Intake to send to; null for another kind and for a person.</summary>
     public long? TeamId { get; private set; }
 
+    /// <summary>The id of the Template role whose filler to assign to; null for another kind, for a person and for a team.</summary>
+    public long? RoleId { get; private set; }
+
     /// <summary>The comment to add, as Markdown; null for another kind.</summary>
     [StringLength(RuleEffect.MAX_COMMENT_LENGTH)]
     public string? Comment { get; private set; }
 
     /// <summary>The ids of the people who are to follow; empty for another kind.</summary>
     public long[] FollowerIds { get; private set; } = [];
+
+    /// <summary>The ids of the Template roles whose fillers are to follow; empty for another kind.</summary>
+    public long[] FollowerRoleIds { get; private set; } = [];
 
     /// <summary>Whom a comment mentions, or who is to follow, by what they are to the task.</summary>
     public RuleRoles Roles { get; private set; }
@@ -76,8 +82,10 @@ public abstract class RuleEffectBase
         {
             PersonId = PersonId,
             TeamId = TeamId,
+            RoleId = RoleId,
             Comment = Comment,
             People = RulePeople.Of(FollowerIds),
+            RolePeople = RulePeople.Of(FollowerRoleIds),
             Roles = Roles,
             FieldId = FieldId,
             Value = new FieldAnswer(FieldText, FieldNumber, OptionId) is { IsEmpty: false } value ? value : null,
@@ -91,8 +99,8 @@ public abstract class RuleEffectBase
         protected init
         {
             (Kind, SectionId, Status) = (value.Kind, value.SectionId, value.Status);
-            (PersonId, TeamId, Comment) = (value.PersonId, value.TeamId, value.Comment);
-            (FollowerIds, Roles) = (value.People?.Ids.ToArray() ?? [], value.Roles);
+            (PersonId, TeamId, RoleId, Comment) = (value.PersonId, value.TeamId, value.RoleId, value.Comment);
+            (FollowerIds, FollowerRoleIds, Roles) = (value.People?.Ids.ToArray() ?? [], value.RolePeople?.Ids.ToArray() ?? [], value.Roles);
             (FieldId, FieldText, FieldNumber, OptionId) = (value.FieldId, value.Value?.Text, value.Value?.Number, value.Value?.OptionId);
             (TagId, ProjectId, NewTasks) = (value.TagId, value.ProjectId, value.NewTasks);
             (Date, CountedFrom, DayOffset, DayUnit) = (value.Date, value.CountedFrom, value.Day?.Offset, value.Day?.Unit);

@@ -3,6 +3,7 @@ using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.People;
 using Hasana.Domain.Positions;
+using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,7 @@ namespace Hasana.Domain.TaskTemplates;
 [Index(nameof(TaskTemplateId), nameof(Position))]
 [Index(nameof(AssigneeId))]
 [Index(nameof(AssigneeTeamId))]
+[Index(nameof(AssigneeRoleId))]
 public sealed class TaskTemplateTask : IWorkRecord, IPositioned, IDescribed
 {
     public long Id { get; set; }
@@ -50,6 +52,9 @@ public sealed class TaskTemplateTask : IWorkRecord, IPositioned, IDescribed
     /// <summary>The id of the team the task is given to, or of the person's team it was picked from; null when neither is named.</summary>
     public long? AssigneeTeamId { get; set; }
 
+    /// <summary>The id of the Template role whose filler the task is given to; null unless <see cref="AssigneeKind" /> is a role.</summary>
+    public long? AssigneeRoleId { get; set; }
+
     /// <summary>Whether the task is a Milestone, which only a template of a Delivery project makes.</summary>
     public bool IsMilestone { get; set; }
 
@@ -62,7 +67,13 @@ public sealed class TaskTemplateTask : IWorkRecord, IPositioned, IDescribed
 
     public Team? AssigneeTeam { get; set; }
 
+    public ProjectTemplateRole? AssigneeRole { get; set; }
+
+    /// <summary>The values for Custom fields of projects.</summary>
     public List<TemplateTaskField> Fields { get; set; } = new();
+
+    /// <summary>The values for the fields of the project template that the Task template belongs to.</summary>
+    public List<TemplateTaskOwnField> OwnFields { get; set; } = new();
 
     public List<TemplateTaskTag> Tags { get; set; } = new();
 

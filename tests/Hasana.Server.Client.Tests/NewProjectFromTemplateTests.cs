@@ -116,6 +116,63 @@ public sealed class NewProjectFromTemplateTests : LocalisedContextBase
         Assert.Equal((open, "/projects/301"), (Words(page, "#open-made-project"), page.Find("#open-made-project").GetAttribute("href")));
     }
 
+    [Theory]
+    [InlineData("en", "Project roles", "Nobody for now")]
+    [InlineData("ar", "أدوار المشروع", "لا أحد حاليًا")]
+    public void Each_role_of_the_template_is_filled_with_a_person_or_a_team_or_skipped(string code, string heading, string nobody)
+    {
+        UseLanguage(code);
+        Server.Answer<IProjectTemplateService, IReadOnlyList<ProjectTemplateSummary>>(service => service.GetTemplatesAsync(default),
+            [TemplateAnswers.TEMPLATES[0] with { Roles = [.. TemplateAnswers.WithRoles().Roles, new TemplateRoleAnswer(723, "Studio")] }]);
+        IRenderedComponent<ProjectsPage> page = RenderSignedIn<ProjectsPage>(ME);
+        Assert.Empty(page.FindAll("#project-roles"));
+        page.Find("#project-template").Change("1");
+        page.Find("#project-name").Change("Release 2");
+
+        Assert.Equal(heading, page.Find("#project-roles legend").TextContent);
+        Assert.Equal(nobody, page.Find("#project-role-723 bdi").TextContent);
+        Fill(page, (TemplateAnswers.DESIGNER, DefaultServerAnswers.HUDA.Name));
+        Fill(page, (TemplateAnswers.PRINTERS, "Art"));
+        AssertFitsAPhone(page);
+        page.Find("#create-project-form").Submit();
+
+        ProjectFromTemplateForm sent = Assert.Single(Server.Sent<IProjectTemplateService, ProjectFromTemplateForm>(service => service.CreateProjectAsync(default!, default)));
+        Assert.Equal([new TemplateRoleFill(TemplateAnswers.DESIGNER, PersonId: DefaultServerAnswers.HUDA.Id), new TemplateRoleFill(TemplateAnswers.PRINTERS, TeamId: DefaultServerAnswers.ART)],
+            sent.Roles.Where(fill => fill.IsFilled));
+    }
+
+    [Theory]
+    [InlineData("en", "Not shown as project roles because they can't read the project: Lina", "The project starts with the usual review rules, because only a lead of its team, or of a team above it, can set the template's.",
+        "Forms that assign nobody until you set their place: Banner", "Rules that need fixing: Hand over", "Task templates that came without everything they hold: Trailer")]
+    [InlineData("ar", "لم يظهروا ضمن أدوار المشروع لأنهم لا يستطيعون قراءته: Lina", "يبدأ المشروع بقواعد المراجعة المعتادة، لأن قواعد القالب لا يضعها إلا قائد فريق المشروع أو قائد فريق أعلى منه.",
+        "نماذج لا تُسند إلى أحد حتى تحدد مكانها: Banner", "قواعد تحتاج إلى إصلاح: Hand over", "قوالب مهام وصلت دون كل ما فيها: Trailer")]
+    public void Whoever_makes_the_project_is_told_what_waits_for_them_in_it(string code, string roles, string review, string forms, string rules, string taskTemplates)
+    {
+        UseLanguage(code);
+        Server.Answer<IProjectTemplateService, ProjectFromTemplate>(service => service.CreateProjectAsync(default!, default), new ProjectFromTemplate(301, [], [], 0)
+        {
+            LeftOutRolePeople = ["Lina"],
+            HasUsualReviewRules = true,
+            FormsWithoutTeam = ["Banner"],
+            RulesToFix = ["Hand over"],
+            PartialTaskTemplates = ["Trailer"],
+        });
+        IRenderedComponent<ProjectsPage> page = RenderSignedIn<ProjectsPage>(ME);
+        page.Find("#project-template").Change("1");
+        page.Find("#project-name").Change("Release 2");
+        page.Find("#create-project-form").Submit();
+
+        Assert.Equal([roles, review, forms, rules, taskTemplates],
+            new[] { "#not-added-roles", "#usual-review-rules", "#forms-without-team", "#rules-to-fix", "#partial-task-templates" }.Select(selector => Words(page, selector)));
+        AssertFitsAPhone(page);
+    }
+
+    private static void Fill(IRenderedComponent<ProjectsPage> page, (long RoleId, string Name) role)
+    {
+        page.Find($"#project-role-{role.RoleId}").Click();
+        page.FindAll($"#project-role-{role.RoleId}-options .picker-option").First(option => Flat(option.TextContent).Trim().StartsWith(role.Name, StringComparison.Ordinal)).Click();
+    }
+
     private static string LabelOf(IRenderedComponent<ProjectsPage> page, string id) => page.Find($"#{id}").Closest("label")!.QuerySelector(".label")!.TextContent;
 
     private static string Words(IRenderedComponent<ProjectsPage> page, string selector) => Flat(page.Find(selector).TextContent).Trim().Replace(" ,", ",", StringComparison.Ordinal);

@@ -14,6 +14,11 @@
         <ItemTemplate Context="section"><UserText Text="@section.Name"/></ItemTemplate>
     </ItemList>
 </PageSection>
+<PageSection Heading="@Localizer["TemplateRoles"]">
+    <ItemList TItem="TemplateRoleAnswer" Id="template-role-list" Items="Template.Roles" IsPlain="true" EmptyText="@Localizer["NoTemplateRoles"]">
+        <ItemTemplate Context="role"><UserText Text="@role.Name"/></ItemTemplate>
+    </ItemList>
+</PageSection>
 <PageSection Heading="@Localizer["CustomFields"]">
     <ItemList TItem="TemplateFieldForm" Id="template-field-list" Items="Template.Fields" IsPlain="true" EmptyText="@Localizer["NoTemplateFields"]">
         <ItemTemplate Context="field">

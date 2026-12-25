@@ -1,6 +1,8 @@
 @attribute [Route(TaskTemplatePage.ROUTE)]
+@attribute [Route(TaskTemplatePage.TEMPLATE_ROUTE)]
 @inherits TemplatePageBase<TaskTemplateDetail>
 @using Hasana.Application.Projects
+@using Hasana.Application.ProjectTemplates
 @using Hasana.Application.Refusals
 @using Hasana.Application.TaskTemplates
 @using Hasana.Server.Client.Extensions
@@ -18,7 +20,10 @@
             }
         </Facts>
         <Actions>
-            <CopyTaskTemplateDialog Template="template"/>
+            @if (template.Own is null)
+            {
+                <CopyTaskTemplateDialog Template="template"/>
+            }
         </Actions>
     </PageHeading>
 
@@ -39,29 +44,39 @@
     /// <summary>Where a Task template is shown and changed.</summary>
     public const string ROUTE = "/projects/{ProjectId:long}/" + ProjectLink.TASK_TEMPLATES_SEGMENT + "/{TemplateId:long}";
 
-    /// <summary>The id of the project the template belongs to.</summary>
+    /// <summary>Where a Task template of a project template is shown and changed.</summary>
+    public const string TEMPLATE_ROUTE = "/project-templates/{ProjectTemplateId:long}/" + ProjectTemplateLink.TASK_TEMPLATES_SEGMENT + "/{TemplateId:long}";
+
+    /// <summary>The id of the project the template belongs to, unless <see cref="ProjectTemplateId" /> is set.</summary>
     [Parameter]
     public long ProjectId { get; set; }
+
+    /// <summary>The id of the project template the template belongs to; null for one of a project.</summary>
+    [Parameter]
+    public long? ProjectTemplateId { get; set; }
+
+    /// <summary>The path of the page that lists the template.</summary>
+    private string ListPath => ProjectTemplateId is { } id ? ProjectTemplateLink.PathOf(id) : ProjectLink.TaskTemplatesPathOf(ProjectId);
 
     protected override async Task<TaskTemplateDetail> ReadTemplateAsync(CancellationToken cancellationToken)
     {
         TaskTemplateDetail template = await Templates.GetTemplateAsync(TemplateId, cancellationToken);
-        if (template.Project.Id != ProjectId)
+        if (template.Own?.ProjectTemplateId != ProjectTemplateId || template.Project.Id != ProjectId)
             throw new RefusedException(Application.Refusals.Refusal.UnknownTaskTemplate);
 
         return template;
     }
 
-    private IReadOnlyList<Crumb> Crumbs(TaskTemplateProject project) =>
+    private IReadOnlyList<Crumb> Crumbs(TaskTemplateProject project) => ProjectTemplateId is not null ? [new(ListPath, project.Name, IsTyped: true)] :
     [
         new(ProjectLink.PathOf(project.Id), project.Name, IsTyped: true),
-        new(ProjectLink.TaskTemplatesPathOf(project.Id), Localizer["TaskTemplates"], IsTyped: false),
+        new(ListPath, Localizer["TaskTemplates"], IsTyped: false),
     ];
 
     private async Task DeleteAsync()
     {
         await ActAsync(() => Templates.DeleteTemplateAsync(TemplateId, CancellationToken.None), shouldReload: false);
         if (Refusal is null)
-            Navigation.NavigateTo(ProjectLink.TaskTemplatesPathOf(ProjectId));
+            Navigation.NavigateTo(ListPath);
     }
 }
