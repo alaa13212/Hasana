@@ -35,6 +35,9 @@ public sealed class TeamTree
     public bool IsTopLead(WorkspaceStanding standing) =>
         standing.Roles.Any(held => held.Value == TeamRole.Lead && _parents.TryGetValue(held.Key, out long? parent) && parent is null);
 
+    /// <summary>The ids of the teams the person with <paramref name="standing" /> has every one of <paramref name="rights" /> in.</summary>
+    public long[] TeamsWith(TeamRight rights, WorkspaceStanding standing) => TeamIds.Where(id => RightsIn(id, standing).Has(rights)).ToArray();
+
     /// <summary>What a person holding <paramref name="memberships" />, and no workspace admin, may do to <paramref name="teamId" />.</summary>
     public TeamRights RightsIn(long teamId, IEnumerable<TeamMembership> memberships) =>
         RightsIn(teamId, new WorkspaceStanding(false, memberships.ToDictionary(membership => membership.TeamId, membership => membership.Role)));

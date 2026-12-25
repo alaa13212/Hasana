@@ -1,116 +1,50 @@
 @using Hasana.Application.Attachments
-@using Hasana.Application.Refusals
+@using Hasana.Application.RichText
 @using Hasana.Application.Tasks
-@using Hasana.Domain.Drafts
-@using Hasana.Server.Client.Browser
-@using Hasana.Server.Client.Drafts
-@inject IBrowserElements Elements
+@using Hasana.Server.Client.Descriptions
+@inject ITaskService Tasks
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Detail.CanEdit && Editor.IsOpen)
-{
-    <fieldset class="contents" disabled="@(!Editor.Draft.CanTakeTyping)">
-    <RefusalForm Id="task-form" Model="Editor.Form" Send="_ => Editor.SaveAsync()" SubmitText="@Localizer["Save"]" Class="task-form autosave" Attributes="@(Editor.IsSentOnLeave ? SENT_ON_LEAVE : null)"
-                 OnAccepted="FinishAsync" OnRefused="ReadOutdatedAsync">
-        <FormSection>
-            <DraftNotes IdPrefix="task-draft" Kind="DraftKind.Description" IsTaskClosedSince="Editor.Draft.IsTaskClosedSince" IsUnread="Editor.Draft.IsUnread"/>
-            @if (Editor.IsOvertaken)
-            {
-                <div id="task-description-changed" class="alert alert-warning alert-soft flex flex-col items-stretch gap-2 text-sm" role="status">
-                    <p>@Localizer[Editor.IsDraftOutdated ? "DraftDescriptionChangedNote" : "DescriptionChangedNote"]</p>
-                    <RichTextView Html="@Detail.DescriptionHtml" EmptyText="@Localizer["NoDescription"]" class="task-description rich-text"/>
-                </div>
-            }
-            <RichTextField @ref="_field" Id="@FIELD_ID" Label="@Localizer["Description"]" Placeholder="@Localizer["DescriptionPlaceholder"]"
-                           FilePlace="@(new AttachmentPlace { TaskId = Detail.Id })" OnFileSent="() => OnChanged.InvokeAsync()" OnFileLate="Editor.KeepLateAsync"
-                           CanMention="true" MentionTaskId="Detail.Id" MentionProjectId="ProjectId" @bind-Value="Editor.Form.Description"/>
-        </FormSection>
-    </RefusalForm>
-    </fieldset>
-    @if (Editor.Draft.IsKeptOrRefused)
-    {
-        <DraftBar Id="description-draft" Kind="DraftKind.Description" HasDraft="Editor.Draft.Version > 0" NotKept="Editor.Draft.NotKept" OnDiscard="Editor.Draft.DiscardAsync"/>
-    }
-}
-else
-{
-    <section id="task-description-text" class="description-text" data-edit-by="@(Detail.CanEdit ? EDIT_ID : null)" aria-labelledby="task-description-heading">
-        <div class="section-head">
-            <h3 id="task-description-heading" class="section-title">@Localizer["Description"]</h3>
-            @if (Detail.CanEdit)
-            {
-                <ActionButton Id="@EDIT_ID" Class="btn-ghost btn-sm btn-square" Icon="IconName.Pencil" Text="@Localizer["EditDescription"]"
-                              AriaLabel="@Localizer["EditDescription"]" IsDisabled="!Editor.Draft.CanTakeTyping" OnClick="Open"/>
-            }
-        </div>
-        <RichTextView Html="@Detail.DescriptionHtml" EmptyText="@Localizer[Detail.CanEdit ? "DescriptionPlaceholder" : "NoDescription"]"
-                      class="@($"task-description rich-text {(Detail.DescriptionHtml.Length == 0 ? "text-muted" : null)}")"/>
-    </section>
-}
+<SelfSavingDescription @ref="_description" Id="@FIELD_ID" EditId="edit-description" EditShortcut="Shortcut.DescribeTask" IsInSection="true" Store="_store" CanEdit="Detail.CanEdit" Placeholder="@Localizer["DescriptionPlaceholder"]"
+                       Saved="new SavedDescription(Detail.Description, Detail.DescriptionHtml, Detail.DescriptionVersion)" ProjectId="ProjectId"
+                       FilePlace="@(new AttachmentPlace { TaskId = Detail.Id })" OnFileSent="OnChanged" OnChanged="OnChanged"/>
 
 @code {
-    private const string FIELD_ID = "task-description";
-    private const string EDIT_ID = "edit-description";
+    /// <summary>The element id of the box the description is written in.</summary>
+    public const string FIELD_ID = "task-description";
 
-    /// <summary>What makes the form send itself as focus leaves it, changed or not.</summary>
-    private static readonly IReadOnlyDictionary<string, object> SENT_ON_LEAVE = new Dictionary<string, object> { ["data-send-on-leave"] = true };
+    private DescriptionStore _store = null!;
+    private SelfSavingDescription _description = null!;
 
-    private RichTextField? _field;
-    private bool _isToFocus;
-
-    /// <summary>The task as the pane last read it.</summary>
+    /// <summary>The task as the pane last read it; the same task for the component's life.</summary>
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
-
-    /// <summary>What decides whether the description is read or typed in, and holds what is typed.</summary>
-    [Parameter, EditorRequired]
-    public DescriptionEditor Editor { get; set; } = null!;
 
     /// <summary>The id of the project whose tasks come before others to mention; null for none.</summary>
     [Parameter]
     public long? ProjectId { get; set; }
 
-    /// <summary>Runs after the description or a picture in it was saved.</summary>
+    /// <summary>Runs after the person changed the description or put a file in it.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
-    /// <summary>Runs when a save was refused for a description the person has not seen.</summary>
-    [Parameter]
-    public EventCallback OnOutdated { get; set; }
-
     /// <summary>Asks again for each file in the text being written that did not show.</summary>
-    public Task RefreshFilesAsync() => _field?.RefreshFilesAsync() ?? Task.CompletedTask;
+    public Task RefreshFilesAsync() => _description.RefreshFilesAsync();
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    /// <summary>Opens the editor for typing.</summary>
+    public Task EditAsync() => _description.EditAsync();
+
+    /// <summary>Runs <paramref name="leave" />, which closes the task, once the description is saved or the person agrees to lose what is not.</summary>
+    public Task AskBeforeAsync(Func<Task> leave) => _description.AskBeforeAsync(leave);
+
+    protected override void OnInitialized()
     {
-        Editor.Draft.Notice();
-        if (!_isToFocus)
-            return;
-
-        _isToFocus = false;
-        await Elements.FocusAsync(FIELD_ID);
+        long taskId = Detail.Id;
+        _store = new DescriptionStore
+        {
+            Save = save => Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = taskId, Description = save.Text, IsLeaving = save.IsLeaving, Turn = save.Turn }, CancellationToken.None),
+            Leave = () => Tasks.LeaveTaskDescriptionAsync(taskId, CancellationToken.None),
+            Append = markdown => Tasks.AddToTaskDescriptionAsync(new TaskDescriptionAdditionForm { TaskId = taskId, Markdown = markdown }, CancellationToken.None),
+        };
     }
-
-    private void Open()
-    {
-        Editor.Open();
-        _isToFocus = true;
-    }
-
-    /// <summary>Goes back to reading after the description was saved, showing what the server kept, unless the person typed on meanwhile.</summary>
-    private async Task FinishAsync()
-    {
-        await Editor.FinishAsync(ReloadAsync);
-        StateHasChanged();
-        await Elements.FocusIfLostAsync(EDIT_ID);
-    }
-
-    private async Task ReloadAsync()
-    {
-        await OnChanged.InvokeAsync();
-        if (_field is not null)
-            await _field.FlushAsync();
-    }
-
-    private Task ReadOutdatedAsync(Refusal refusal) => refusal == Refusal.DescriptionChanged ? OnOutdated.InvokeAsync() : Task.CompletedTask;
 }

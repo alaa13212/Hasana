@@ -6,7 +6,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <EditForm id="@Id" EditContext="_editContext" OnSubmit="SubmitAsync" class="@FormClass" novalidate @attributes="FormAttributes"
-          @onreset="Return" @onmousedown="() => _isPressing = true" @onmouseup="Release" @onmouseleave="Release">
+          @onmousedown="() => _isPressing = true" @onmouseup="Release" @onmouseleave="Release">
     @if (Frame is not null)
     {
         @Frame(Ending)
@@ -29,7 +29,6 @@
     private ValidationMessageStore _messages = null!;
     private bool _isSending;
     private bool _isPressing;
-    private TaskCompletionSource? _returned;
 
     /// <summary>The form's element id; null for none.</summary>
     [Parameter]
@@ -71,10 +70,6 @@
     [Parameter]
     public string? Class { get; set; }
 
-    /// <summary>Further attributes of the form, such as <c>data-send-on-leave</c>; null for none.</summary>
-    [Parameter]
-    public IReadOnlyDictionary<string, object>? Attributes { get; set; }
-
     /// <summary>Runs once the server accepts the answers.</summary>
     [Parameter]
     public EventCallback OnAccepted { get; set; }
@@ -109,12 +104,12 @@
 
     private string FormClass => IsInline ? $"inline-add {Class}".TrimEnd() : $"flex max-w-xl flex-col gap-2 {Class ?? "field-form"}";
 
-    /// <summary>The form's further attributes, with what ends a press while one lasts and what tells of typing.</summary>
+    /// <summary>What ends a press while one lasts, and what tells of typing.</summary>
     private IReadOnlyDictionary<string, object> FormAttributes
     {
         get
         {
-            Dictionary<string, object> attributes = new(Attributes ?? new Dictionary<string, object>());
+            Dictionary<string, object> attributes = new();
             if (_isPressing)
             {
                 foreach (string ending in PressEndingEvents)
@@ -164,7 +159,7 @@
 
     /// <summary>
     ///     Checks the answers and sends them when they pass, as the submit button does, once the files on their way into a text are there; nothing while
-    ///     they are being sent, when one of those files did not arrive, or when the person returned to the form before they did.
+    ///     they are being sent or when one of those files did not arrive.
     /// </summary>
     public async Task SubmitAsync()
     {
@@ -262,23 +257,11 @@
         return OnTyped.InvokeAsync();
     }
 
-    /// <summary>Stops waiting for files to send the form, which the person returned to.</summary>
-    private void Return() => _returned?.TrySetResult();
-
-    /// <summary>Waits for the files on their way into the texts of the form; whether all arrived before the person returned to it.</summary>
-    private async Task<bool> WaitForFilesAsync()
+    /// <summary>Waits for the files on their way into the texts of the form; whether all arrived.</summary>
+    private Task<bool> WaitForFilesAsync()
     {
         FormUploads uploads = FormUploads.Of(_editContext);
-        if (!uploads.IsAny)
-            return true;
-
-        TaskCompletionSource returned = new();
-        _returned = returned;
-        return await WhileSendingAsync(async () =>
-        {
-            Task<bool> sent = uploads.WhenSentAsync();
-            return await Task.WhenAny(sent, returned.Task) == sent && await sent;
-        });
+        return uploads.IsAny ? WhileSendingAsync(uploads.WhenSentAsync) : Task.FromResult(true);
     }
 
     /// <summary>Does <paramref name="work" /> with the submit button showing that the form is being sent.</summary>

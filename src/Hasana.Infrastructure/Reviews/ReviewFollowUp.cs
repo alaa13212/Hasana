@@ -14,11 +14,12 @@ using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.MyWork;
 using Hasana.Infrastructure.Repeats;
+using Hasana.Infrastructure.WizardRounds;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IMyTaskPlaces places, IChangeActor actor, IRepeatCopies repeats, IDependencyLinks dependencies, TimeProvider clock) : IReviewFollowUp
+internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, INoticeProducer notices, IWorkingCalendarService calendars, IJobQueue jobs, IMyTaskPlaces places, IChangeActor actor, IRepeatCopies repeats, IDependencyLinks dependencies, IWizardAsks wizardAsks, TimeProvider clock) : IReviewFollowUp
 {
     public Task ApplyAsync(TaskItem task, ReviewTransition transition, CancellationToken cancellationToken) =>
         ApplyAsync(new TracedTransition(task, transition, Record: null), cancellationToken);
@@ -58,19 +59,16 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
             record?.MovedPlaces.Add(reopened);
 
         if (isReopened)
+        {
             await dependencies.HoldAgainAsync(task, record, cancellationToken);
+            await wizardAsks.RenewOnTaskAsync(task.Id, cancellationToken);
+        }
 
         if (!transition.PreviousStatus.IsClosed() && task.IsClosed)
         {
             await repeats.MakeNextAsync(task, cancellationToken);
             await dependencies.ReleaseAsync(task, record, cancellationToken);
         }
-    }
-
-    public async Task NoteDueDateChangedAsync(TaskItem task, CancellationToken cancellationToken)
-    {
-        if (await FindOpenAsync(task.Id, cancellationToken) is { } pause)
-            pause.DueDateChangedAt = clock.GetUtcNow();
     }
 
     /// <summary>

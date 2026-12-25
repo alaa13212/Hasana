@@ -7,6 +7,9 @@ namespace Hasana.Application.WizardRounds;
 /// <summary>A JSON file as the viewer shows it: a Wizard round to answer, an answers file to read, or neither, with the reason when it looks like a round.</summary>
 public sealed record WizardFileView(WizardRound? Round, WizardReading? Answers, WizardProblem? Problem)
 {
+    /// <summary>Whether the round takes no answers: someone closed it, or its task is closed.</summary>
+    public bool IsClosed { get; init; }
+
     /// <summary>The caller's own answers to the round.</summary>
     public IReadOnlyList<WizardReply> Replies { get; init; } = [];
 
@@ -28,11 +31,14 @@ public sealed record WizardFileView(WizardRound? Round, WizardReading? Answers, 
         bool isWrittenHere = attachment.Answers is not null;
         return new WizardFileView(file.Round, file.Answers, file.Problem)
         {
-            AnsweredBy = isWrittenHere ? PersonSummary.From(attachment.AddedBy) : null,
+            AnsweredBy = isWrittenHere ? PersonSummary.From(attachment.AddedBy!) : null,
             AnsweredAt = isWrittenHere ? attachment.AddedAt : null,
         };
     }
 
     /// <summary>The view with the caller's own <paramref name="replies" />, which are as far as <paramref name="mine" />.</summary>
     public WizardFileView AnsweredSoFar(WizardReplies replies, WizardProgress mine) => this with { Replies = replies.All.ToList(), Mine = mine };
+
+    /// <summary>The view of a round that takes no answers when <paramref name="isClosed" />.</summary>
+    public WizardFileView Closed(bool isClosed) => this with { IsClosed = isClosed };
 }

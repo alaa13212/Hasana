@@ -12,4 +12,10 @@ public sealed record SelectionReadout(IReadOnlyDictionary<SelectionAction, IRead
 
     /// <summary>How many tasks not completed wait on open tasks.</summary>
     public int WaitingToCompleteCount { get; init; }
+
+    /// <summary>The Custom fields of the projects all the tasks share, in the order each project lists them.</summary>
+    public IReadOnlyList<SelectionField> Fields { get; init; } = [];
+
+    /// <summary>The projects that list some of the tasks.</summary>
+    public IReadOnlyList<SelectionProject> Projects { get; init; } = [];
 }

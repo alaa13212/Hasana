@@ -1,68 +1,89 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoSave } from "../../wwwroot/js/elements.js";
+import { autoSave, openOnClick } from "../../wwwroot/js/elements.js";
 
-/** A form in the page whose text saves as focus leaves it, with what it was sent and told. */
+/** A form in the page whose answer saves as focus leaves it, with what it was sent and told. */
 function open() {
     const root = Object.assign(new EventTarget(), { dataset: {} });
-    globalThis.document = { hasFocus: () => true, getElementById: () => root };
+    globalThis.document = { getElementById: () => root };
     const heard = [];
-    let uploads = null;
     const form = {
         classList: { contains: name => name === "autosave" },
-        dataset: {},
         contains: other => other === field,
-        querySelector: () => uploads,
-        requestSubmit() {
-            heard.push("submit");
-            tell("submit", form);
-        },
-        dispatchEvent: ({ type }) => heard.push(type),
+        requestSubmit: () => heard.push(`submit ${field.value}`),
     };
-    const field = { form, value: "old", closest: () => null, dispatchEvent() {} };
+    const field = { form, value: "old", dispatchEvent: ({ type }) => heard.push(type) };
     autoSave("pane");
     return {
         heard,
         type: words => field.value = words,
-        upload: () => uploads = {},
-        enter: () => tell("focusin", field),
-        leave: () => tell("focusout", field),
-        send: () => tell("submit", form),
+        enter: () => tell("focusin"),
+        leave: (relatedTarget = null) => tell("focusout", relatedTarget),
     };
 
-    function tell(type, target) {
-        root.dispatchEvent(Object.defineProperty(new Event(type), "target", { value: target }));
+    function tell(type, relatedTarget) {
+        const event = Object.defineProperty(new Event(type), "target", { value: field });
+        root.dispatchEvent(Object.assign(event, { relatedTarget }));
     }
 }
 
-test("returning to a text stops the save that waits for its file, and leaving it again saves it", () => {
-    const { heard, type, upload, enter, leave } = open();
+test("a changed answer is sent once focus leaves it, and one only looked at is not", () => {
+    const { heard, type, enter, leave } = open();
+    enter();
+    leave();
+    assert.deepEqual(heard, []);
+
     enter();
     type("new");
-    upload();
-
     leave();
-    enter();
-    assert.deepEqual(heard, ["submit", "reset"]);
-
-    leave();
-    assert.deepEqual(heard, ["submit", "reset", "submit"]);
+    assert.deepEqual(heard, ["change", "submit new"]);
 });
 
-test("returning to a text that waits for no file, or was sent by the person, stops nothing", () => {
-    const saved = open();
-    saved.enter();
-    saved.type("new");
-    saved.leave();
-    saved.enter();
-    assert.deepEqual(saved.heard, ["submit"]);
+test("a dialog that gives focus back sends nothing, and the answer is sent once the person leaves it after that", () => {
+    const { heard, type, enter, leave } = open();
+    enter();
+    type("new");
 
-    const sent = open();
-    sent.enter();
-    sent.type("new");
-    sent.upload();
-    sent.send();
-    sent.leave();
-    sent.enter();
-    assert.deepEqual(sent.heard, ["submit"]);
+    leave({ closest: () => ({}) });
+    assert.deepEqual(heard, []);
+    enter();
+    leave();
+    assert.deepEqual(heard, ["change", "submit new"]);
+});
+
+/** A section of the page whose text opens its editor on a click, with how often its button was pressed. */
+function read() {
+    const pressed = [];
+    const button = { click: () => pressed.push("edit") };
+    const text = { getBoundingClientRect: () => ({ top: 0, height: 20 }) };
+    const section = Object.assign(new EventTarget(), { dataset: { editBy: "edit" }, querySelector: () => text });
+    globalThis.document = { getElementById: id => ({ section, edit: button })[id] ?? null };
+    globalThis.getSelection = () => ({ isCollapsed: true });
+    openOnClick("section");
+    return {
+        pressed,
+        section,
+        click: link => section.dispatchEvent(Object.defineProperty(new Event("click"), "target", { value: { closest: () => link } })),
+    };
+}
+
+test("a click on a text opens it, and one on a link in it or selecting words does not", () => {
+    const { pressed, click } = read();
+    click({});
+    globalThis.getSelection = () => ({ isCollapsed: false });
+    click(null);
+    assert.deepEqual(pressed, []);
+
+    globalThis.getSelection = () => ({ isCollapsed: true });
+    click(null);
+    assert.deepEqual(pressed, ["edit"]);
+});
+
+test("a click opens nothing while the section names no button, as while the person writes in it", () => {
+    const { pressed, section, click } = read();
+    delete section.dataset.editBy;
+
+    click(null);
+
+    assert.deepEqual(pressed, []);
 });

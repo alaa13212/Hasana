@@ -1,3 +1,5 @@
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 using Hasana.Application.Comments;
 using Hasana.Application.Intake;
 using Hasana.Application.Tasks;
@@ -52,6 +54,9 @@ public sealed class MentionRelateTests(PostgresContainer postgres) : IAsyncLifet
         Assert.Contains($"hasana:task/{_hero}", (await _cast.Mona.Tasks.GetTaskAsync(_release, Ct)).Description);
 
         await _cast.Mona.DescribeAsync(_release, "Needs nothing");
+        await using (HasanaDbContext db = _cast.Workspace.OpenDatabase())
+            await db.PendingMentions.Where(mention => mention.ItemId == _release).ExecuteDeleteAsync(Ct);
+
         await _cast.Mona.DescribeAsync(_release, $"Needs {Mention(_hero)} after all");
 
         Assert.Equal([_hero], await RelatedIdsAsync(_release));

@@ -11,10 +11,12 @@ public interface IBrowserElements
     Task SubmitOnEnterAsync(string elementId);
 
     /// <summary>
-    ///     Sends each form marked autosave inside the element with <paramref name="elementId" /> once focus leaves it with a changed answer, or
-    ///     with any answer when marked <c>data-send-on-leave</c>, and presses the button named by the <c>data-edit-by</c> of a text that is clicked.
+    ///     Sends each form marked autosave inside the element with <paramref name="elementId" /> once focus leaves it with a changed answer.
     /// </summary>
     Task AutoSaveAsync(string elementId);
+
+    /// <summary>Has a click on the text in the section with <paramref name="elementId" /> press the button its <c>data-edit-by</c> names, while it names one.</summary>
+    Task OpenOnClickAsync(string elementId);
 
     /// <summary>
     ///     Keeps the row with <paramref name="elementId" /> on one line, now and as its width or content changes: items that do not fit are hidden
@@ -24,6 +26,12 @@ public interface IBrowserElements
 
     /// <summary>Moves focus to the element with <paramref name="elementId" />.</summary>
     Task FocusAsync(string elementId);
+
+    /// <summary>
+    ///     Presses the control with <paramref name="elementId" /> as a click would and leaves focus on it, showing it first when its row hid it for want
+    ///     of room; false when there is none to press.
+    /// </summary>
+    Task<bool> PressAsync(string elementId);
 
     /// <summary>Moves focus to the element with <paramref name="elementId" /> unless another element has it.</summary>
     Task FocusIfLostAsync(string elementId);

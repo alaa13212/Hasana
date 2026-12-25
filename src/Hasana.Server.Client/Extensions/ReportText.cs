@@ -13,6 +13,9 @@ public static class ReportText
     /// <summary>The fewest hours a Report tells exactly.</summary>
     public const double LEAST_EXACT_HOURS = 1;
 
+    /// <summary>What stands in a table where there is nothing to measure.</summary>
+    public const string NO_FIGURE = "–";
+
     private const int HOURS_IN_DAY = 24;
     private const int DUAL = 2;
     private const string IN_PHRASE = "InPhrase";
@@ -64,6 +67,13 @@ public static class ReportText
 
     /// <summary><paramref name="count" /> as a whole number.</summary>
     public static string ToCountText(this double count) => count.ToString("0", CultureInfo.CurrentCulture);
+
+    /// <summary>How many of <paramref name="reviews" /> were late, with their share when anything was asked, such as "3 (25%)".</summary>
+    public static string LateText(this ReviewFigures reviews)
+    {
+        string late = ((double)reviews.Late).ToCountText();
+        return reviews.LateShare is { } share ? $"{late} ({share.ToShownShare().ToShareText()})" : late;
+    }
 
     /// <summary>The words under <paramref name="key" /> for <paramref name="amount" /> to one decimal as they stand after a preposition, where Arabic inflects its dual.</summary>
     private static string AmountInPhrase(this IStringLocalizer<Strings> localizer, string key, double amount)

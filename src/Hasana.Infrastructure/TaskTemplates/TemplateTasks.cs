@@ -170,21 +170,14 @@ internal sealed class TemplateTasks(
     private async Task<IReadOnlyDictionary<TaskItem, long>> GiveAsync(IReadOnlyList<PlannedTask> made, long teamId, CancellationToken cancellationToken)
     {
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
-        Dictionary<TemplateAssignee, AssignmentPlacement?> placements = new();
-        List<PlacedTask> given = new();
+        IEnumerable<DatedTask<TemplateAssignee>> dated = made.Select(planned =>
+            new DatedTask<TemplateAssignee>(planned.Task, TemplateAssignee.From(planned.Plan), DayAfter(calendar, planned.Plan.StartAfter), DayAfter(calendar, planned.Plan.DueAfter)));
+        IReadOnlyList<PlacedTask> given = await hands.PlaceDatedAsync(dated, new AssigneePlaces<TemplateAssignee>(teamId, assignee => PlaceAsync(assignee, teamId, cancellationToken)));
+        HashSet<TaskItem> askedOfOthers = given.Where(placed => placed.Placement.TeamId != teamId).Select(placed => placed.Task).ToHashSet();
         foreach ((TaskItem task, TaskTemplateTask plan) in made)
         {
-            TemplateAssignee assignee = TemplateAssignee.From(plan);
-            if (!placements.TryGetValue(assignee, out AssignmentPlacement? placement))
-                placements[assignee] = placement = await PlaceAsync(assignee, teamId, cancellationToken);
-
-            Handover handover = new(placement, placement is { } placed && placed.TeamId != teamId, DayAfter(calendar, plan.StartAfter), DayAfter(calendar, plan.DueAfter));
-            SetDates(task, handover);
-            if (!handover.IsToAnotherTeam && plan.Repeat is { } repeat && task.DueDate is { } due)
+            if (!askedOfOthers.Contains(task) && plan.Repeat is { } repeat && task.DueDate is { } due)
                 task.Repeat = Repeat.Start(repeat.Pattern, due).FirstSetBy(session.RequirePersonId());
-
-            if (placement is { } place)
-                given.Add(new PlacedTask(task, place));
         }
 
         await hands.GiveNewAsync(given, cancellationToken);
@@ -201,28 +194,8 @@ internal sealed class TemplateTasks(
         _ => throw new ArgumentOutOfRangeException(nameof(assignee)),
     };
 
-    /// <summary>
-    ///     Gives <paramref name="task" /> its dates before it is handed over: another team than the project's is only asked for the Due date, unless the task is a Milestone,
-    ///     and a task that waits in Intake gets no Start date.
-    /// </summary>
-    private static void SetDates(TaskItem task, Handover handover)
-    {
-        if (handover.IsToAnotherTeam && !task.IsMilestone)
-        {
-            task.RequestedDate = handover.Due;
-            return;
-        }
-
-        task.AcceptDueDate(handover.Due);
-        if (handover.Placement is not { AssigneeId: null })
-            task.SetStartDate(handover.Start);
-    }
-
     private static DateOnly? DayAfter(WorkingCalendar calendar, int? workingDays) =>
         workingDays is { } count ? calendar.AddWorkingDays(calendar.Today, count) : null;
-
-    /// <summary>Where a new task goes, null for nobody, whether that is another team than its project's, and the dates counted for it.</summary>
-    private readonly record struct Handover(AssignmentPlacement? Placement, bool IsToAnotherTeam, DateOnly? Start, DateOnly? Due);
 
     /// <summary>The template's project, what the caller may use, and what is left out so far.</summary>
     private readonly record struct Listing(long ProjectId, TemplateOffer Offer, LeftOutParts LeftOut);

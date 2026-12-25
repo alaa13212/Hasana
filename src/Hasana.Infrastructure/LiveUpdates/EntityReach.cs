@@ -49,9 +49,10 @@ internal static class EntityReach
         On<AsanaPortfolio>((_, reach) => reach.Items.Add(LiveItem.ImportMapping)),
         On<AsanaPortfolioItem>((_, reach) => reach.Items.Add(LiveItem.ImportMapping)),
         On<AsanaUser>((_, reach) => reach.Items.Add(LiveItem.ImportMapping)),
-        On<Project>((project, reach) => AddProjectAccess(project.Id, reach)),
+        OnChange<Project>(AddChangedProject),
         On<ProjectMember>((member, reach) => AddProjectAccess(member.ProjectId, reach)),
         On<ProjectActivity>((entry, reach) => reach.Add(LiveItemKind.Project, entry.ProjectId)),
+        OnChange<Form>(AddForm),
         On<ProjectRequiredReviewer>((reviewer, reach) => reach.Add(LiveItemKind.Project, reviewer.ProjectId)),
         On<ProjectRole>((role, reach) => reach.Add(LiveItemKind.Project, role.ProjectId)),
         On<Section>((section, reach) => reach.Add(LiveItemKind.Project, section.ProjectId)),
@@ -68,7 +69,9 @@ internal static class EntityReach
         On<Goal>((goal, reach) => AddGoal(goal.Id, reach)),
         On<GoalMember>((member, reach) => AddGoal(member.GoalId, reach)),
         On<GoalConnection>(AddGoalConnection),
-        On<GoalValue>((value, reach) => reach.Add(LiveItemKind.Goal, value.GoalId)),
+        On<GoalStatusUpdate>((update, reach) => AddGoal(update.GoalId, reach)),
+        On<GoalStatusUpdateLike>(AddGoalStatusUpdateLike),
+        On<GoalValue>((value, reach) => AddCountedGoal(value.GoalId, reach)),
         On<GoalActivity>((entry, reach) => reach.Add(LiveItemKind.Goal, entry.GoalId)),
         On<AccessRequest>(AddAccessRequest),
         On<RecordedDecision>(AddRecordedDecision),
@@ -90,8 +93,10 @@ internal static class EntityReach
         On<TaskHome>(AddTaskHome),
         On<Dependency>(AddDependency),
         On<TaskLike>(AddTaskLike),
+        On<Appreciation>((appreciation, reach) => reach.LoneItems.Add(new LiveItem(LiveItemKind.Task, appreciation.TaskId))),
         On<CommentLike>(AddCommentLike),
         On<WizardAnswerSet>((set, reach) => reach.LoneItems.Add(new LiveItem(LiveItemKind.Task, set.TaskId))),
+        On<WizardAsk>(AddWizardAsk),
         On<TaskFollower>((follower, reach) => AddTaskAndBelow(follower.TaskId, reach)),
         On<SubtaskSection>((section, reach) => AddListedTask(section.TaskId, reach)),
         On<DueDatePause>((pause, reach) => AddListedTask(pause.TaskId, reach)),
@@ -111,8 +116,8 @@ internal static class EntityReach
 
     /// <summary>
     ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, Push devices, what is on its way to them and what people choose to have sent there, the histories of settings and team policies, the
-    ///     workings of an import, Project templates, Task templates, when a person last opened a Report, the
-    ///     dates a Rule started for, and what only the choices of a form being filled in show.
+    ///     workings of an import, Project templates, Task templates, when a person last opened a Report,
+    ///     when one left a team, the dates a Rule started for or led to, what only the choices of a form being filled in show, and what limits Outside requests.
     /// </summary>
     private static readonly HashSet<Type> UNSEEN =
     [
@@ -128,12 +133,16 @@ internal static class EntityReach
         typeof(ImportedDependency),
         typeof(Invite),
         typeof(Job),
+        typeof(RuleDateCause),
         typeof(RuleDateRun),
         typeof(RuleProgress),
         typeof(NoticeDelivery),
         typeof(OpenedReport),
         typeof(OrganisationSettingChange),
+        typeof(OutsideDay),
+        typeof(OutsideSending),
         typeof(PasswordReset),
+        typeof(PendingMention),
         typeof(ProjectTemplate),
         typeof(ProjectTemplateField),
         typeof(ProjectTemplateMember),
@@ -149,12 +158,14 @@ internal static class EntityReach
         typeof(SignInProvider),
         typeof(TaskTemplate),
         typeof(TaskTemplateTask),
+        typeof(TeamDeparture),
         typeof(TeamPolicyChange),
         typeof(TemplateDependency),
         typeof(TemplateTaskField),
         typeof(TemplateTaskFollower),
         typeof(TemplateTaskProject),
         typeof(TemplateTaskTag),
+        typeof(UsedSum),
         typeof(WrongPasswordCount),
     ];
 
@@ -164,7 +175,6 @@ internal static class EntityReach
         [typeof(DecisionOption)] = typeof(DecisionRequest),
         [typeof(DescriptionRevision)] = typeof(TaskActivity),
         [typeof(DraftLink)] = typeof(Draft),
-        [typeof(Form)] = typeof(ProjectActivity),
         [typeof(FormCondition)] = typeof(ProjectActivity),
         [typeof(FormNamePart)] = typeof(ProjectActivity),
         [typeof(FormOption)] = typeof(ProjectActivity),
@@ -227,6 +237,23 @@ internal static class EntityReach
             reach.Add(LiveItemKind.Project, id);
     }
 
+    /// <summary>Adds the project, and its Forms when they begin or cease to take answers.</summary>
+    private static void AddChangedProject(PendingChange change, SaveReach reach)
+    {
+        Project project = (Project)change.Entity;
+        AddProjectAccess(project.Id, reach);
+        if (change.HasChanged(nameof(Project.CompletedAt), nameof(Project.IsArchived)))
+            reach.FinishedOrResumedProjectIds.Add(project.Id);
+    }
+
+    private static void AddForm(PendingChange change, SaveReach reach)
+    {
+        Form form = (Form)change.Entity;
+        reach.Add(LiveItemKind.Project, form.ProjectId);
+        if (form.IsOffered || change.HasChanged(nameof(Form.IsOffered)))
+            reach.OfferingProjectIds.Add(form.ProjectId);
+    }
+
     private static void AddProjectAccess(long projectId, SaveReach reach)
     {
         reach.Items.Add(LiveItem.ProjectList);
@@ -254,6 +281,12 @@ internal static class EntityReach
     {
         if (like.StatusUpdate is { } update)
             reach.LoneItems.Add(new LiveItem(LiveItemKind.Project, update.ProjectId));
+    }
+
+    private static void AddGoalStatusUpdateLike(GoalStatusUpdateLike like, SaveReach reach)
+    {
+        if (like.StatusUpdate is { } update)
+            reach.LoneItems.Add(new LiveItem(LiveItemKind.Goal, update.GoalId));
     }
 
     private static void AddTaskLike(TaskLike like, SaveReach reach)
@@ -290,13 +323,19 @@ internal static class EntityReach
     private static void AddGoal(long goalId, SaveReach reach)
     {
         reach.Items.Add(LiveItem.GoalList);
+        AddCountedGoal(goalId, reach);
+    }
+
+    /// <summary>Adds the goal and the goals around it, whose progress may count its own.</summary>
+    private static void AddCountedGoal(long goalId, SaveReach reach)
+    {
         reach.Add(LiveItemKind.Goal, goalId);
         reach.ConnectedGoalIds.Add(goalId);
     }
 
     private static void AddGoalConnection(GoalConnection connection, SaveReach reach)
     {
-        reach.Add(LiveItemKind.Goal, connection.GoalId);
+        AddCountedGoal(connection.GoalId, reach);
         if (connection.SubgoalId is { } subgoalId)
             reach.Add(LiveItemKind.Goal, subgoalId);
     }
@@ -382,8 +421,8 @@ internal static class EntityReach
 
     private static void AddAttachment(Attachment file, SaveReach reach)
     {
-        if (file.IsDraft)
-            reach.Add(LiveItemKind.Drafts, file.AddedById);
+        if (file is { IsDraft: true, AddedById: { } adderId })
+            reach.Add(LiveItemKind.Drafts, adderId);
         else if (file.ProjectId is { } keyResourceOf)
             reach.Add(LiveItemKind.Project, keyResourceOf);
         else if (file.TaskId is { } taskId)
@@ -397,6 +436,9 @@ internal static class EntityReach
         reach.Add(LiveItemKind.Project, task.ProjectId);
         if (change.HasChanged(nameof(TaskItem.ClosedAt)))
             reach.ClosedAtChangedTaskIds.Add(task.Id);
+
+        if (HasMovedMilestone(change, task))
+            reach.MilestoneProjectIds.Add(task.ProjectId);
 
         if (change.HasChanged(nameof(TaskItem.Name)))
             reach.RenamedTaskIds.Add(task.Id);
@@ -419,6 +461,10 @@ internal static class EntityReach
         if (change.HasChanged(nameof(TaskItem.AssigneeId), nameof(TaskItem.AssigneeTeamId), nameof(TaskItem.RequesterId)))
             reach.DescendantRoots.Add(task.Id);
     }
+
+    /// <summary>Whether the save changes how many Milestones the task's project owns or reached.</summary>
+    private static bool HasMovedMilestone(PendingChange change, TaskItem task) =>
+        change.HasChanged(nameof(TaskItem.IsMilestone)) || (task.IsMilestone && (change.State != EntityState.Modified || change.HasChanged(nameof(TaskItem.Status), nameof(TaskItem.DeletedAt))));
 
     /// <summary>Adds the task and the projects listing it.</summary>
     private static void AddListedTask(long taskId, SaveReach reach)
@@ -453,6 +499,12 @@ internal static class EntityReach
             AddTaskAndBelow(review.TaskId, reach);
         else
             reach.ReviewerDeliverableIds.Add(reviewer.DeliverableId);
+    }
+
+    private static void AddWizardAsk(WizardAsk ask, SaveReach reach)
+    {
+        reach.PersonIds.Add(ask.PersonId);
+        AddListedTask(ask.TaskId, reach);
     }
 
     private static void AddDecisionRequest(DecisionRequest request, SaveReach reach)

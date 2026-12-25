@@ -1,5 +1,4 @@
 @using Hasana.Application.Refusals
-@using Hasana.Domain.Drafts
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -14,7 +13,7 @@
     }
     @if (HasDraft)
     {
-        <DiscardDraftButton Id="@($"{Id}-discard")" Kind="Kind" OnDiscard="OnDiscard"/>
+        <DiscardDraftButton Id="@($"{Id}-discard")" OnDiscard="OnDiscard"/>
     }
 </div>
 
@@ -22,9 +21,6 @@
     /// <summary>The element id, which the ids of the discard button and its dialog start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
-
-    [Parameter, EditorRequired]
-    public DraftKind Kind { get; set; }
 
     /// <summary>Whether the server keeps a draft, which can be thrown away.</summary>
     [Parameter, EditorRequired]

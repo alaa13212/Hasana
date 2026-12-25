@@ -1,0 +1,166 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Teams
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject ITeamService TeamService
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_teams is not null)
+{
+    <div class="widget-teams">
+        <DropdownMenu IsOpen="_isOpen" IsOpenChanged="ToggleAsync" IsStartAligned="true" ButtonId="@Id" ContentId="@($"{Id}-menu")" ButtonIcon="IconName.ChevronDown" IsTextShown="true"
+                      ButtonText="@Words" ButtonWords="ButtonWords" AriaLabel="@Localizer["WidgetTeamsOf", Localizer.Name(Slot.Kind).Isolated(), Words.Isolated()]" ContentClass="picker-menu widget-teams-menu">
+            <label class="picker-search">
+                <Icon Name="IconName.Search" Class="size-4 shrink-0"/>
+                <input id="@($"{Id}-search")" type="search" autocomplete="off" dir="auto" aria-label="@Localizer["FindTeam"]" placeholder="@Localizer["FindTeam"]" value="@_search" @oninput="Search"/>
+            </label>
+            @if (Own.Count > 0 && _search.Length == 0)
+            {
+                <button id="@($"{Id}-own")" type="button" class="@($"picker-option {(Picked.Count == 0 ? "is-current" : null)}".TrimEnd())" aria-pressed="@(Picked.Count == 0 ? "true" : "false")" @onclick="FollowOwnAsync">
+                    <span>@Localizer["AllMyTeams"]</span>
+                    @if (Picked.Count == 0)
+                    {
+                        <span class="picker-option-end"><Icon Name="IconName.Check" Class="size-4 text-primary"/></span>
+                    }
+                </button>
+            }
+            @Group("MyTeams", Found.Where(IsOwn).ToList())
+            @Group("OtherTeams", Found.Where(team => !IsOwn(team)).ToList())
+            @if (Found.Count == 0)
+            {
+                <p id="@($"{Id}-none")" class="picker-none text-muted" role="status">@(_search.Length == 0 ? Localizer["NoTeams"] : Localizer.WithUserText("NoSearchResults", _search))</p>
+            }
+        </DropdownMenu>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<TeamSummary>? _teams;
+    private readonly List<long> _firstPick = [];
+    private string _search = string.Empty;
+    private bool _isOpen;
+    private bool _isSearchToFocus;
+
+    /// <summary>Runs with the ids of the teams to tick beside those ticked already: each at once, or all of a first pick by a person in no team when the list closes.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<IReadOnlyList<long>> OnTick { get; set; }
+
+    /// <summary>Runs with the id of the team to untick.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<long> OnUntick { get; set; }
+
+    /// <summary>Runs when the Widget is to follow the person's own teams.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnFollowOwn { get; set; }
+
+    [CascadingParameter]
+    private WidgetSlot Slot { get; set; } = null!;
+
+    private string Id => $"{WidgetGrid.IdOf(Slot.Kind)}-teams";
+
+    private IReadOnlyList<long> Stored => Slot.Place.TeamIds ?? [];
+
+    /// <summary>The ids of the teams ticked, those of a first pick still to be sent too.</summary>
+    private IReadOnlyList<long> Picked => Stored.Union(_firstPick).ToList();
+
+    /// <summary>Whether the Widget asks a person in no team to pick some.</summary>
+    private bool IsAsking => Own.Count == 0 && Stored.Count == 0;
+
+    private IReadOnlyList<TeamSummary> Own => (_teams ?? []).Where(IsOwn).ToList();
+
+    private IReadOnlyList<TeamSummary> Found => (_teams ?? []).Where(team => _search.Length == 0 || team.Name.HoldsWords(_search)).ToList();
+
+    /// <summary>The name of the only team ticked; null for none or several.</summary>
+    private string? OnlyName => Picked is [var only] ? _teams?.FirstOrDefault(team => team.Id == only)?.Name : null;
+
+    private string Words => Picked.Count switch
+    {
+        0 => Localizer[Own.Count > 0 ? "AllMyTeams" : "PickTeams"],
+        1 => OnlyName ?? string.Empty,
+        _ => Localizer["PickedTeams".PluralKey(Picked.Count), Picked.Count],
+    };
+
+    private RenderFragment? ButtonWords => OnlyName is { } name ? @<UserText Text="@name"/> : null;
+
+    /// <summary>Sends a first pick when the page is left with the list open.</summary>
+    public override async ValueTask DisposeAsync()
+    {
+        await SendFirstPickAsync();
+        await base.DisposeAsync();
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isSearchToFocus)
+            return;
+
+        _isSearchToFocus = false;
+        await Elements.FocusAsync($"{Id}-search");
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _teams = (await TeamService.GetTeamsAsync(cancellationToken)).Teams;
+
+    /// <summary>Whether the person is more than a guest of the team, or leads or dispatches for one above it.</summary>
+    private static bool IsOwn(TeamSummary team) => team.Rights.Has(TeamRight.WorkOnProjects);
+
+    private RenderFragment Group(string heading, IReadOnlyList<TeamSummary> teams) => __builder =>
+    {
+        if (teams.Count == 0)
+            return;
+
+        <div role="group" aria-label="@Localizer[heading]">
+            <p class="picker-group" aria-hidden="true">@Localizer[heading]</p>
+            <Checkboxes TValue="TeamSummary" Id="@($"{Id}-team")" Items="teams" ItemKey="team => team.Id.ToString()" IsPicked="team => Picked.Contains(team.Id)" OnToggle="ToggleTeamAsync" LabelClass="picker-option" BoxClass="checkbox-sm">
+                <ItemTemplate Context="team"><UserText Text="@team.Name" Class="min-w-0 break-words whitespace-normal"/></ItemTemplate>
+            </Checkboxes>
+        </div>
+    };
+
+    private void Search(ChangeEventArgs change) => _search = (change.Value?.ToString() ?? string.Empty).Trim();
+
+    /// <summary>Opens or closes the list, which sends a first pick when it closes.</summary>
+    private Task ToggleAsync(bool isOpen)
+    {
+        _isOpen = isOpen;
+        _isSearchToFocus = isOpen;
+        _search = string.Empty;
+        return SendFirstPickAsync();
+    }
+
+    private async Task SendFirstPickAsync()
+    {
+        if (_firstPick.Count == 0)
+            return;
+
+        long[] picked = _firstPick.ToArray();
+        _firstPick.Clear();
+        await OnTick.InvokeAsync(picked);
+    }
+
+    private async Task ToggleTeamAsync(TeamSummary team)
+    {
+        if (_firstPick.Remove(team.Id))
+            return;
+
+        if (Stored.Contains(team.Id))
+            await OnUntick.InvokeAsync(team.Id);
+        else if (IsAsking)
+            _firstPick.Add(team.Id);
+        else
+            await OnTick.InvokeAsync([team.Id]);
+    }
+
+    private async Task FollowOwnAsync()
+    {
+        _isOpen = false;
+        if (Picked.Count > 0)
+            await OnFollowOwn.InvokeAsync();
+
+        await Elements.FocusIfLostAsync(Id);
+    }
+}

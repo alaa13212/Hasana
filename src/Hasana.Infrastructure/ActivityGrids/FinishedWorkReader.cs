@@ -82,12 +82,13 @@ internal sealed class FinishedWorkReader(HasanaDbContext db, IVisibility visibil
         var reopenings = entries.Where(IS_REOPENING)
             .Select(entry => new { Entry = entry, Day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(entry.At.UtcDateTime, zone)) });
         IQueryable<long> readableIds = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
+        IQueryable<long> ownWorkIds = db.Tasks.Where(TaskItem.IS_WORK_OF_ITS_OWN).Select(task => task.Id);
         return closings
             .Where(closing => !closings.Any(later => later.Entry.TaskId == closing.Entry.TaskId && later.Day == closing.Day && later.Entry.Id > closing.Entry.Id)
                               && !reopenings.Any(later => later.Entry.TaskId == closing.Entry.TaskId && later.Day == closing.Day && later.Entry.Id > closing.Entry.Id))
             .Join(db.Tasks.Where(task => work.TaskIds.Contains(task.Id)), closing => closing.Entry.TaskId, task => task.Id,
                 (closing, task) => new { closing.Entry, closing.Day, Task = task, IsReached = task.IsMilestone && closing.Entry.To != REJECTED_NAME })
-            .Where(closed => closed.IsReached || closed.Task.ParentId == null || (closed.Task.AssigneeId != null && closed.Task.AssigneeId != closed.Task.Parent!.AssigneeId))
+            .Where(closed => closed.IsReached || ownWorkIds.Contains(closed.Task.Id))
             .Select(closed => new FinishedEntry
             {
                 Source = FinishedEntrySource.TaskActivity,

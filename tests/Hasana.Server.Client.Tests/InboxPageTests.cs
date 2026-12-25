@@ -493,6 +493,7 @@ public sealed class InboxPageTests : LocalisedContextBase
     [InlineData(NoticeKind.AccessGranted, 2, null, "/projects/2?view=overview")]
     [InlineData(NoticeKind.AccessGranted, null, 3, "/portfolios/3")]
     [InlineData(NoticeKind.AccessDeclined, null, null, null)]
+    [InlineData(NoticeKind.FormFullToday, 2, null, "/projects/2/forms")]
     public void Opening_an_item_about_no_task_goes_to_the_place_of_its_kind(NoticeKind kind, int? projectId, int? portfolioId, string? address)
     {
         UseLanguage("en");
@@ -534,6 +535,10 @@ public sealed class InboxPageTests : LocalisedContextBase
     [InlineData(NoticeKind.MentionedInGoal)]
     [InlineData(NoticeKind.MentionedYourTeamInGoal)]
     [InlineData(NoticeKind.AddedToGoal)]
+    [InlineData(NoticeKind.GoalClosed)]
+    [InlineData(NoticeKind.GoalReopened)]
+    [InlineData(NoticeKind.MentionedInGoalStatusUpdate)]
+    [InlineData(NoticeKind.MentionedYourTeamInGoalStatusUpdate)]
     [InlineData(NoticeKind.AccessGranted)]
     public void Opening_an_item_about_a_goal_goes_to_the_goal(NoticeKind kind)
     {

@@ -1,6 +1,7 @@
 @implements IShortcutRows
 @implements IDisposable
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Selecting
 @inject IShortcuts Shortcuts
 @inject IBrowserShortcuts Browser
@@ -9,9 +10,10 @@
 
 @if (Rows.Count > 0)
 {
-    <span hidden data-shortcut-rows="@(Rows.Any(row => row.Column is not null) ? "columns" : "rows")" data-selectable="@(HasTasks ? "" : null)"></span>
+    <span hidden data-shortcut-rows="@(Rows.Any(row => row.Column is not null) ? "columns" : "rows")" data-inbox="@(Rows.Any(row => row.Actions.Count > 0) ? "" : null)" data-selectable="@(HasTasks ? "" : null)"></span>
 }
-<RowSelection @ref="_selection" Rows="Rows" CurrentElementId="() => CurrentElementId" HighlightAsync="HighlightOrDropAsync" OnChanged="OnChanged"/>
+<RowSelection @ref="_selection" Rows="Rows" Place="Place" CurrentElementId="() => CurrentElementId" HighlightAsync="HighlightOrDropAsync" OnChanged="OnChanged"/>
+<RowActions @ref="_actions" OnChanged="OnChanged"/>
 
 @code {
     private const int NOWHERE = -1;
@@ -22,10 +24,15 @@
     private bool _isShown;
     private Task _lastMove = Task.CompletedTask;
     private RowSelection _selection = null!;
+    private RowActions _actions = null!;
 
     /// <summary>The rows that can be seen, in the order they stand on the page.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<ShortcutTarget> Rows { get; set; } = [];
+
+    /// <summary>The page as a Selection on it moves between its sections; null where it has none.</summary>
+    [Parameter]
+    public SelectionPlace? Place { get; set; }
 
     /// <summary>Whether a task is open in the pane, whose place the highlight then takes and whose task it changes.</summary>
     [Parameter]
@@ -35,7 +42,7 @@
     [Parameter]
     public EventCallback<RowMove> OnMove { get; set; }
 
-    /// <summary>Runs after the selected tasks were changed.</summary>
+    /// <summary>Runs after the highlighted task or the selected ones were changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
@@ -43,6 +50,8 @@
 
     /// <summary>The element id of the row highlighted, else of the one open in the pane; null for neither.</summary>
     private string? CurrentElementId => (_isShown && PlaceNow() != NOWHERE ? _elementId : null) ?? _openElementId;
+
+    public ShortcutTarget? Current => Rows.FirstOrDefault(row => row.ElementId == CurrentElementId);
 
     public void Dispose() => Shortcuts.Leave(this);
 
@@ -96,6 +105,35 @@
         Selection.ExtendTo(new RowPick(next.ElementId, currentId));
         return HighlightAsync(next.ElementId, true);
     }
+
+    public async Task ActAsync(Shortcut shortcut)
+    {
+        if (Current is not { } current)
+            return;
+
+        if (current.Actions.FirstOrDefault(action => action.Shortcut == shortcut) is not { } own)
+        {
+            if (TaskAction.Of(shortcut) is { } onTask)
+                await _actions.ActAsync(current, onTask);
+
+            return;
+        }
+
+        if (!own.IsAllowed)
+        {
+            Shortcuts.Say(Localizer.NotAvailable(shortcut));
+            return;
+        }
+
+        await own.RunAsync();
+        if (!IsPaneOpen && Rows.Count > 0 && PlaceOf(current.ElementId) == NOWHERE)
+            await HighlightAsync(Rows[Math.Min(_place, Rows.Count - 1)].ElementId, false);
+    }
+
+    /// <summary>Runs <paramref name="change" />, which changes the Selection, and names the tasks in its way.</summary>
+    public Task ChangeSelectionAsync(Func<Task> change) => _selection.ChangeAsync(change);
+
+    public Task ActAsync(TaskAction action) => Current is { } current ? _actions.ActAsync(current, action) : Task.CompletedTask;
 
     public Task CopyAsync() => _selection.CopyAsync();
 

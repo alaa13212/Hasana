@@ -26,7 +26,7 @@ internal sealed class GoalAccess(HasanaDbContext db, ICurrentSession session, IV
     public async Task<bool> CanChangeAsync(long? teamId, CancellationToken cancellationToken) =>
         !session.IsAgent && (await ReadRightsAsync(session.RequirePersonId(), cancellationToken)).CanChange(teamId);
 
-    public async Task<bool> CanSetValuesAsync(Goal goal, CancellationToken cancellationToken) =>
+    public async Task<bool> CanReportAsync(Goal goal, CancellationToken cancellationToken) =>
         await CanChangeAsync(goal.TeamId, cancellationToken) || (!session.IsAgent && goal.TeamId is null && goal.OwnerId == session.RequirePersonId());
 
     public async Task RequireChangeAsync(long goalId, CancellationToken cancellationToken)
@@ -35,21 +35,51 @@ internal sealed class GoalAccess(HasanaDbContext db, ICurrentSession session, IV
         await RequireChangeAsync(await RequireReadAsync(goalId, cancellationToken), cancellationToken);
     }
 
+    public async Task ChangeAsReaderAsync(long goalId, Func<Goal, Task> change, CancellationToken cancellationToken)
+    {
+        RefuseAgents();
+        await db.ChangeHoldingGoalAsync(goalId, async () =>
+        {
+            ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+            await change(await db.Goals.Where(scope.Goals).SingleOrDefaultAsync(goal => goal.Id == goalId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownGoal));
+            await db.SaveChangesAsync(cancellationToken);
+        });
+    }
+
     public Task ChangeAsync(long goalId, Func<Goal, Task> change, CancellationToken cancellationToken) =>
-        ChangeHoldingAsync(goalId, async goal =>
+        ChangeAsReaderAsync(goalId, async goal =>
         {
             await RequireChangeAsync(goal, cancellationToken);
             await change(goal);
         }, cancellationToken);
 
-    public Task ChangeValuesAsync(long goalId, Func<Goal, Task> change, CancellationToken cancellationToken) =>
-        ChangeHoldingAsync(goalId, async goal =>
+    public Task ChangeOpenAsync(long goalId, Func<Goal, Task> change, CancellationToken cancellationToken) =>
+        ChangeAsync(goalId, goal =>
         {
-            if (!await CanSetValuesAsync(goal, cancellationToken))
-                throw new RefusedException(Refusal.GoalValueNotAllowed);
+            RequireOpen(goal);
+            return change(goal);
+        }, cancellationToken);
 
+    public Task ChangeValuesAsync(long goalId, Func<Goal, Task> change, CancellationToken cancellationToken) =>
+        ChangeAsReaderAsync(goalId, async goal =>
+        {
+            await RequireReportAsync(goal, Refusal.GoalValueNotAllowed, cancellationToken);
+            RequireOpen(goal);
             await change(goal);
         }, cancellationToken);
+
+    public Task ChangeStatusUpdatesAsync(long goalId, Func<Goal, Task> change, CancellationToken cancellationToken) =>
+        ChangeAsReaderAsync(goalId, async goal =>
+        {
+            await RequireReportAsync(goal, Refusal.GoalStatusUpdateNotAllowed, cancellationToken);
+            await change(goal);
+        }, cancellationToken);
+
+    public void RequireOpen(Goal goal)
+    {
+        if (goal.IsClosed)
+            throw new RefusedException(Refusal.GoalClosed);
+    }
 
     public void RefuseAgents()
     {
@@ -66,15 +96,10 @@ internal sealed class GoalAccess(HasanaDbContext db, ICurrentSession session, IV
             throw new RefusedException(Refusal.GoalChangeNotAllowed);
     }
 
-    /// <summary>Runs <paramref name="change" /> on the goal with <paramref name="goalId" />, tracked, while holding its row, then saves; refuses agents and a goal the caller may not read.</summary>
-    private async Task ChangeHoldingAsync(long goalId, Func<Goal, Task> change, CancellationToken cancellationToken)
+    /// <summary>Refuses with <paramref name="refusal" /> unless <see cref="CanReportAsync" />.</summary>
+    private async Task RequireReportAsync(Goal goal, Refusal refusal, CancellationToken cancellationToken)
     {
-        RefuseAgents();
-        await db.ChangeHoldingGoalAsync(goalId, async () =>
-        {
-            ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-            await change(await db.Goals.Where(scope.Goals).SingleOrDefaultAsync(goal => goal.Id == goalId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownGoal));
-            await db.SaveChangesAsync(cancellationToken);
-        });
+        if (!await CanReportAsync(goal, cancellationToken))
+            throw new RefusedException(refusal);
     }
 }

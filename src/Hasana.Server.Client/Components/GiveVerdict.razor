@@ -5,9 +5,9 @@
 @inject IReviewService Reviews
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm @key="_verdict" Id="@($"verdict-form-{DeliverableId}")" Model="_verdict" Send="SendAsync" Class="verdict-form" OnAccepted="AcceptedAsync" OnRefused="RefusedAsync">
+<RefusalForm @key="_verdict" Id="@FormIdOf(DeliverableId)" Model="_verdict" Send="SendAsync" Class="verdict-form" OnAccepted="AcceptedAsync" OnRefused="RefusedAsync">
     <ChildContent>
-        <TextField Id="@($"verdict-comment-{DeliverableId}")" Label="@Localizer["VerdictCommentLabel"]" IsLabelHidden="true" Placeholder="@Localizer["VerdictCommentPlaceholder"]" IsWrapping="true"
+        <TextField Id="@FieldIdOf(DeliverableId)" Label="@Localizer["VerdictCommentLabel"]" IsLabelHidden="true" Placeholder="@Localizer["VerdictCommentPlaceholder"]" IsWrapping="true"
                    MaxLength="ReviewVerdict.MAX_COMMENT_LENGTH" @bind-Value="_verdict.Comment"/>
     </ChildContent>
     <Buttons Context="isSending">
@@ -21,6 +21,9 @@
 </RefusalForm>
 
 @code {
+    /// <summary>What the element id of the box for the person's comment starts with.</summary>
+    public const string FIELD_ID = "verdict-comment";
+
     private static readonly IReadOnlyList<Verdict> VERDICTS = Enum.GetValues<Verdict>();
 
     private VerdictForm _verdict = new();
@@ -50,6 +53,12 @@
     /// <summary>Runs once the server took the verdict, or when what was answered has changed.</summary>
     [Parameter]
     public EventCallback OnAccepted { get; set; }
+
+    /// <summary>The element id of the form for a verdict on the deliverable with <paramref name="deliverableId" />.</summary>
+    public static string FormIdOf(long deliverableId) => $"verdict-form-{deliverableId}";
+
+    /// <summary>The element id of the box for the comment on the deliverable with <paramref name="deliverableId" />.</summary>
+    public static string FieldIdOf(long deliverableId) => $"{FIELD_ID}-{deliverableId}";
 
     /// <summary>How a verdict's button looks: approving leads, the other verdicts stand beside it, and a comment that decides nothing sits apart.</summary>
     private static string ButtonClassOf(Verdict verdict) => verdict switch

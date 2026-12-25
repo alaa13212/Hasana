@@ -35,4 +35,5 @@ public sealed record AgentTask(
     AgentRelatedTasks RelatedTasks,
     AgentRepeat? Repeat = null,
     bool IsMilestone = false,
-    AgentLikes? Likes = null);
+    AgentLikes? Likes = null,
+    IReadOnlyList<AgentAppreciation>? Appreciations = null);

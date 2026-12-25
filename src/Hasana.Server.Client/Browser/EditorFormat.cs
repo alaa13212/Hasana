@@ -25,6 +25,9 @@ public enum EditorFormat
 
     CodeBlock,
 
+    /// <summary>An empty table.</summary>
+    Table,
+
     /// <summary>A line across the text.</summary>
     Divider,
 }

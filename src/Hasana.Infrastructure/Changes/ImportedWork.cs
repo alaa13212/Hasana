@@ -36,6 +36,9 @@ internal sealed class ImportedWork(HasanaDbContext db, IJobQueue jobs, ILiveReac
         foreach (string key in addition.Rows.OfType<Attachment>().Where(attachment => attachment.Scan == ScanState.Scanning && attachment.StorageKey != null).Select(attachment => attachment.StorageKey!))
             await jobs.EnqueueAsync(new ScanAttachment(key), cancellationToken);
 
+        foreach (Attachment picture in addition.Rows.OfType<Attachment>().Where(attachment => attachment.ShouldGetSmallCopy))
+            await jobs.EnqueueAsync(new MakeSmallCopy(picture.StorageKey!), cancellationToken);
+
         db.ChangeTracker.Clear();
     });
 

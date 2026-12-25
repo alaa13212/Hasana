@@ -2,19 +2,20 @@
 @using System.Globalization
 @using Hasana.Application.Projects
 @using Hasana.Application.Sections
-@using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IProjectService ProjectService
 @inject ITaskHomeService HomeService
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="task-projects-section" Heading="@Localizer["TaskProjects"]" HeadingLevel="3" Class="task-projects" Facts="Detail.Homes.Count > 1 ? HomeCount : null">
     <Actions>
-        @if (Detail.CanAddToProject && _candidates.Count > 0)
+        @if (CanAdd)
         {
-            <FormDialog Id="add-home" Title="@Localizer["AddTaskToProject"]" Model="_form" Send="AddAsync" OnAccepted="AddedAsync" IsIconOnly="true">
+            <FormDialog Id="@ADD_ID" Shortcut="Shortcut.AddToProject" Title="@Localizer["AddTaskToProject"]" Model="_form" Send="AddAsync" OnAccepted="AddedAsync" IsIconOnly="true">
                 <OptionField TValue="long?" Id="add-home-project" Label="@Localizer["TaskProject"]" Items="ProjectIds" ItemText="ProjectText"
                              Value="_form.ProjectId" ValueChanged="PickProjectAsync" ValueExpression="() => _form.ProjectId"/>
                 @if (_form.ProjectId is not null)
@@ -86,6 +87,9 @@
 </PageSection>
 
 @code {
+    /// <summary>The element id of the dialog that adds the task to a project.</summary>
+    public const string ADD_ID = "add-home";
+
     private readonly AddHomeForm _form = new();
     private readonly HashSet<long> _folded = [];
     private readonly Dictionary<long, IReadOnlyList<SectionView>> _homeSections = new();
@@ -97,6 +101,9 @@
     public TaskDetail Detail { get; set; } = null!;
 
     protected override ReadSource LoadsFor => new(Detail);
+
+    /// <summary>Whether the person may add the task to a project and there is one to add it to.</summary>
+    private bool CanAdd => Detail.CanAddToProject && _candidates.Count > 0;
 
     /// <summary>How many projects the task lives in.</summary>
     private RenderFragment HomeCount => @<span class="section-count">@Detail.Homes.Count.ToString(CultureInfo.CurrentCulture)</span>;
@@ -112,6 +119,18 @@
     /// <summary>Whether the project of <paramref name="home" /> gives the task custom fields.</summary>
     private bool HasFields(TaskHomeView home) => Detail.Fields.Any(field => field.ProjectId == home.ProjectId);
 
+    /// <summary>Opens the dialog that adds the task to a project once the projects are read; false when there is none to add it to.</summary>
+    public async Task<bool> OpenAsync()
+    {
+        await WhenReadAsync();
+        if (!CanAdd)
+            return false;
+
+        StateHasChanged();
+        await Elements.ShowDialogAsync(ADD_ID);
+        return true;
+    }
+
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
         _form.TaskId = Detail.Id;
@@ -122,7 +141,7 @@
             await PickProjectAsync(null);
 
         foreach (TaskHomeView home in Detail.Homes.Where(home => home is { CanEdit: true, IsInherited: false } && IsStale(home)))
-            _homeSections[home.ProjectId] = await ReadSectionsAsync(home.ProjectId, cancellationToken);
+            _homeSections[home.ProjectId] = await ProjectService.GetSectionChoicesAsync(home.ProjectId, cancellationToken);
     }
 
     /// <summary>Whether the sections read for <paramref name="home" /> are missing, or lack or misname the one the task is in now.</summary>
@@ -153,20 +172,6 @@
     private Task MoveAsync(TaskHomeView home, long? sectionId) =>
         ActAsync(() => HomeService.MoveTaskAsync(new MoveTaskForm { TaskId = Detail.Id, ProjectId = home.ProjectId, SectionId = sectionId }, CancellationToken.None));
 
-    /// <summary>The named sections of the project <paramref name="projectId" />, after no section; only no section when the person may not read them.</summary>
-    private async Task<IReadOnlyList<SectionView>> ReadSectionsAsync(long projectId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            ProjectDetail project = await ProjectService.GetProjectAsync(new ProjectQuery { ProjectId = projectId }, cancellationToken);
-            return [SectionView.None, .. project.Sections.Where(section => section.Id is not null)];
-        }
-        catch (RefusedException)
-        {
-            return [SectionView.None];
-        }
-    }
-
     private string ProjectText(long? projectId) =>
         _candidates.FirstOrDefault(project => project.Id == projectId)?.Name ?? Localizer["ChooseProject"];
 
@@ -177,7 +182,7 @@
     {
         _form.ProjectId = projectId;
         _form.SectionId = null;
-        _sections = projectId is { } picked ? await ReadSectionsAsync(picked, CancellationToken.None) : [];
+        _sections = projectId is { } picked ? await ProjectService.GetSectionChoicesAsync(picked, CancellationToken.None) : [];
     }
 
     private Task AddAsync(AddHomeForm form) => HomeService.AddHomeAsync(form, CancellationToken.None);

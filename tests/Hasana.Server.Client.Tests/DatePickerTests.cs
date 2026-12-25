@@ -2,8 +2,10 @@ using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Setup;
 using Hasana.Domain.Calendar;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
@@ -294,6 +296,22 @@ public sealed class DatePickerTests : LocalisedContextBase
         picker.Find("#due-date").Click();
 
         AssertFitsAPhone(picker);
+    }
+
+    [Fact]
+    public void The_picker_takes_the_focus_only_once_it_stands_on_the_side_with_room()
+    {
+        TaskCompletionSource placing = new();
+        StubBrowserElements elements = new() { MenuPlaced = placing.Task };
+        Services.AddSingleton<IBrowserElements>(elements);
+        IRenderedComponent<DatePicker> picker = RenderPicker(WEDNESDAY);
+
+        picker.Find("#due-date").Click();
+
+        picker.WaitForAssertion(() => Assert.Single(elements.Shown));
+        Assert.DoesNotContain(JSInterop.Invocations, invocation => invocation.Identifier.EndsWith(".focus", StringComparison.Ordinal));
+        placing.SetResult();
+        picker.WaitForAssertion(() => JSInterop.VerifyFocusAsyncInvoke());
     }
 
     private static IElement FocusedDay(IRenderedComponent<DatePicker> picker) => picker.Find("[data-date][tabindex='0']");

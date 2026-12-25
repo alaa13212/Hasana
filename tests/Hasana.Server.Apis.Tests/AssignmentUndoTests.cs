@@ -1,5 +1,6 @@
 using Hasana.Application.Activity;
 using Hasana.Application.Comments;
+using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
@@ -317,6 +318,7 @@ public sealed class AssignmentUndoTests(PostgresContainer postgres) : IAsyncLife
         await WaitOnAsync(_task, blocking);
         Assert.Equal(0, await _workspace.ToldAsync(_omar, NoticeKind.LeftInConflict));
 
+        await _workspace.Server.Api<IInboxService>(_omar.Browser).MarkQueueSeenAsync(InboxQueue.AssignedToMe, Ct);
         await _lina.AssignTeamAsync(_task, _engineering);
         Assert.True((await _lina.Tasks.GetTaskAsync(_task, Ct)).Triage.CanTriage);
         await _lina.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = _task, PersonId = _omar.Id, DueDate = DUE.AddDays(-1) }, Ct);

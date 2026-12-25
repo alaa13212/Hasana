@@ -4,7 +4,6 @@ using Hasana.Application.Deletion;
 using Hasana.Application.Inbox;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
-using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Inbox;
@@ -461,13 +460,9 @@ public sealed class DescriptionHistoryTests(PostgresContainer postgres) : IAsync
     public async Task Two_saves_at_once_by_the_same_person_keep_one_revision_chain()
     {
         await _mona.DescribeAsync(_task, "Start");
-        string previous = "Start";
 
-        Refusal?[] outcomes = await Task.WhenAll(
-            TestWorkspace.OutcomeAsync(() => _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = _task, Description = "Left", PreviousDescription = previous }, Ct)),
-            TestWorkspace.OutcomeAsync(() => _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = _task, Description = "Right", PreviousDescription = previous }, Ct)));
+        await Task.WhenAll(_mona.DescribeAsync(_task, "Left"), _mona.DescribeAsync(_task, "Right"));
 
-        Assert.Equal([null, Refusal.DescriptionChanged], outcomes.Order());
         ActivityView entry = Assert.Single(await DescriptionEntriesAsync());
         string current = (await _mona.Tasks.GetTaskAsync(_task, Ct)).Description;
         Assert.Equal([(DiffKind.Added, current)], PartsOf(await DiffOfAsync(_mona, entry)));

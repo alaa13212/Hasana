@@ -1,0 +1,85 @@
+@implements IDisposable
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject ITaskService Tasks
+@inject IQuickTaskActions QuickActions
+@inject IShortcuts Shortcuts
+@inject IStringLocalizer<Strings> Localizer
+
+@code {
+    private readonly ActionQueue _queue = new();
+    private bool _isDisposed;
+
+    /// <summary>Runs after a task was changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    public void Dispose() => _isDisposed = true;
+
+    /// <summary>
+    ///     Runs <paramref name="action" /> on the task of <paramref name="row" /> once the one before has ended, or opens the task
+    ///     for an action that asks something; leaves it to the pane once that shows the task, and says so when the person may not take it.
+    /// </summary>
+    public Task ActAsync(ShortcutTarget row, TaskAction action) => _queue.RunAsync(() => ActNowAsync(row, action));
+
+    private async Task ActNowAsync(ShortcutTarget row, TaskAction action)
+    {
+        if (row.TaskId is not { } taskId || action.IsForOpenTaskOnly)
+            return;
+
+        try
+        {
+            TaskStanding standing = await Tasks.ReadStandingAsync(taskId, Me?.Id);
+            if (_isDisposed)
+                return;
+
+            if (Shortcuts.OpenTask is { } open && open.TaskId == taskId)
+                await open.ActAsync(action);
+            else if (!action.IsAllowed(standing))
+                Shortcuts.Say(Localizer.WhyNot(action, standing));
+            else if (action.ControlId is not null || (action.StatusOf is { } statusOf && StatusRequest.From(standing.Task, statusOf(standing)).ShouldWarn))
+                await OpenForAsync(row, action);
+            else
+                await RunAsync(action, standing);
+        }
+        catch (RefusedException refused)
+        {
+            Shortcuts.Say(Localizer.Name(refused.Reason));
+        }
+    }
+
+    /// <summary>Opens the task of <paramref name="row" />, whose pane then runs <paramref name="action" />.</summary>
+    private Task OpenForAsync(ShortcutTarget row, TaskAction action)
+    {
+        Shortcuts.Await(row.TaskId!.Value, action);
+        return row.OpenAsync();
+    }
+
+    private async Task RunAsync(TaskAction action, TaskStanding standing)
+    {
+        await QuickActions.RunAsync(action, standing);
+        if (DoneKeyOf(action, standing) is { } done)
+            Shortcuts.Say(Localizer[done, standing.Task.Name.Isolated()]);
+
+        if (!_isDisposed)
+            await OnChanged.InvokeAsync();
+    }
+
+    /// <summary>The key of the words for what was done to the task as <paramref name="standing" /> showed it before; null for what another message says.</summary>
+    private static string? DoneKeyOf(TaskAction action, TaskStanding standing) => action switch
+    {
+        { Shortcut: Shortcut.FollowTask } => standing.Task.IsFollowing ? "StoppedFollowingNamed" : "FollowingNamed",
+        { Shortcut: Shortcut.LikeTask } => standing.Task.Likes.IsLiked ? "LikeTakenBackNamed" : "LikedNamed",
+        { Shortcut: Shortcut.AssignToMe } when standing.Task.Triage.CanClaim => "ClaimedNamed",
+        { Shortcut: null, StatusOf: { } statusOf } => statusOf(standing) == WorkStatus.InProgress ? "InProgressNamed" : "NotStartedNamed",
+        _ when action.Is(TaskAction.MARK_MILESTONE) => standing.Task.IsMilestone ? "NoMilestoneNamed" : "MilestoneNamed",
+        _ => null,
+    };
+}

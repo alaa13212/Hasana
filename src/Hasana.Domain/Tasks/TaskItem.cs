@@ -22,7 +22,7 @@ namespace Hasana.Domain.Tasks;
 [Index(nameof(AssigneeTeamId), nameof(AssigneeId))]
 [Index(nameof(ParentId), nameof(Position))]
 [Index(nameof(ImportLoadId), nameof(AsanaGid))]
-public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchable, IImported
+public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchable, IImported, IDescribed
 {
     public const int MAX_NAME_LENGTH = 500;
 
@@ -35,6 +35,10 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public static readonly Expression<Func<TaskItem, bool>> IS_IN_INTAKE =
         task => task.AssigneeTeamId != null && task.AssigneeId == null && task.ClosedAt == null && !task.IsMilestone;
 
+    /// <summary>Whether the task is work of its own beside its parent's: it is no subtask, or a person other than the parent's assignee has it.</summary>
+    public static readonly Expression<Func<TaskItem, bool>> IS_WORK_OF_ITS_OWN =
+        task => task.ParentId == null || (task.AssigneeId != null && task.AssigneeId != task.Parent!.AssigneeId);
+
     private static readonly Func<TaskItem, bool> WAITS_IN_INTAKE = IS_IN_INTAKE.Compile();
 
     /// <summary>Whether a task is an open Milestone whose date is before the given day, with nobody told yet of that date passing.</summary>
@@ -42,6 +46,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         (task, today) => task.IsMilestone && task.ClosedAt == null && task.DueDate < today && task.MilestoneLateToldFor != task.DueDate;
 
     private static readonly Func<TaskItem, DateOnly, bool> HAS_MILESTONE_LATE_NEWS = MILESTONE_LATE_NEWS.Compile();
+
+    /// <summary>The words of the description; null while nobody has read them.</summary>
+    private string? _descriptionWords;
 
     public long Id { get; set; }
 
@@ -55,6 +62,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>The description as sanitised HTML.</summary>
     [StringLength(MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
+
+    /// <summary>How many times the description was written.</summary>
+    public int DescriptionVersion { get; private set; }
+
+    /// <summary>The last save of the description that an editor numbered.</summary>
+    public SaveTurn DescriptionTurn { get; set; } = new();
 
     public WorkStatus Status { get; set; }
 
@@ -93,7 +106,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The first Due date the team committed to, kept across pushes and hand-offs; null while no Due date was ever set.</summary>
     public DateOnly? OriginalDueDate { get; set; }
 
-    /// <summary>How many times a person pushed the Due date later.</summary>
+    /// <summary>How many times a person or a Rule pushed the Due date later.</summary>
     public int PushCount { get; set; }
 
     /// <summary>How many times a shift pushed the Due date later.</summary>
@@ -101,6 +114,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>Whether the task is a Milestone, a point its owning Delivery project reaches, whose <see cref="DueDate" /> is a plain date: no original, push, reason or pause.</summary>
     public bool IsMilestone { get; private set; }
+
+    /// <summary>Whether it is an Outside request, sent through a Public form by someone without an account.</summary>
+    public bool IsOutside { get; init; }
 
     /// <summary>The milestone date whose passing was last told of; null for none.</summary>
     public DateOnly? MilestoneLateToldFor { get; set; }
@@ -320,6 +336,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// </summary>
     public bool MayMarkMilestone(bool canChangeTask) => canChangeTask && (IsMilestone || Project.Kind == ProjectKind.Delivery);
 
+    /// <summary>
+    ///     Whether the person with <paramref name="personId" />, who may read the task, may give it an Appreciation or, when they
+    ///     <paramref name="hasAppreciated" /> it, change theirs.
+    /// </summary>
+    public bool MayBeAppreciatedBy(long personId, bool hasAppreciated) => AssigneeId != personId && (hasAppreciated || Status.IsReached());
+
     /// <summary>Why the task cannot hold the Start date <paramref name="start" /> beside the Due date <paramref name="due" />.</summary>
     public StartDateFault CheckStartDate(DateOnly start, DateOnly? due)
     {
@@ -432,7 +454,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return new DueDateChange(from, dueDate, didPassRequested, shouldTellRequester) { Start = start, DidStopRepeat = StopRepeatWithoutDueDate() };
     }
 
-    /// <summary>Changes or clears the Due date by hand, incrementing <see cref="PushCount" /> when moved later; a Milestone's plain date just moves.</summary>
+    /// <summary>Changes or clears the Due date by hand or by a Rule, incrementing <see cref="PushCount" /> when moved later; a Milestone's plain date just moves.</summary>
     public DueDateChange ChangeDueDate(DateOnly? dueDate)
     {
         DateOnly? from = DueDate;
@@ -584,12 +606,16 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return copy;
     }
 
-    public void Describe(StoredText description) => Description = description.Value;
+    public void Describe(StoredText description)
+    {
+        (Description, _descriptionWords) = (description.Value, description.Words);
+        DescriptionVersion++;
+    }
 
     /// <summary>Folds the name and description into <see cref="SearchText" /> and the name into <see cref="NameSearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown)
     {
-        SearchText = SearchFolding.Index(Name, markdown.TextOf(Description));
+        SearchText = SearchFolding.Index(Name, _descriptionWords ?? markdown.TextOf(Description));
         NameSearchText = SearchFolding.Index(Name);
     }
 

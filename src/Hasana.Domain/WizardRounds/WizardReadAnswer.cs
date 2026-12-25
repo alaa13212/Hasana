@@ -7,8 +7,14 @@ public sealed record WizardReadAnswer(string Title, WizardAnswerState State)
 
     public string? Question { get; init; }
 
-    /// <summary>The answer as text; empty when there is none.</summary>
+    /// <summary>The answer as text; empty for an order or when there is none.</summary>
     public string Words { get; init; } = string.Empty;
+
+    /// <summary>The options of a ranking, best first.</summary>
+    public IReadOnlyList<string> Order { get; init; } = [];
+
+    /// <summary>The matches played in a bracket, in order.</summary>
+    public IReadOnlyList<WizardMatch> Matches { get; init; } = [];
 
     /// <summary>What a number counts.</summary>
     public string? Unit { get; init; }

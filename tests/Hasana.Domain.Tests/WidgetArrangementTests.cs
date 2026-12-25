@@ -1,0 +1,38 @@
+using Hasana.Domain.HomePages;
+
+namespace Hasana.Domain.Tests;
+
+/// <summary>Which Widgets about teams a tick changes.</summary>
+public sealed class WidgetArrangementTests
+{
+    private const long ART = 1;
+    private const long PRINT = 2;
+    private const long SALES = 3;
+
+    /// <summary>A Widget not about teams, one that asks for teams, one with a team ticked, and another that asks.</summary>
+    private static readonly WidgetArrangement SEVERAL = new(
+        [new WidgetPlace(WidgetKind.MyNumbers), new WidgetPlace(WidgetKind.TeamNumbers), new WidgetPlace(WidgetKind.TeamNumbers, true, [SALES]), new WidgetPlace(WidgetKind.TeamNumbers)], true);
+
+    [Fact]
+    public void The_first_pick_fills_every_Widget_that_asks_with_all_that_was_picked_and_leaves_the_others()
+    {
+        WidgetArrangement picked = SEVERAL.WithFirstPick([ART, PRINT, ART]);
+
+        Assert.Equal([null, [ART, PRINT], [SALES], [ART, PRINT]], picked.Places.Select(place => place.TeamIds));
+    }
+
+    [Fact]
+    public void Ticks_are_added_to_those_there_and_unticking_the_last_returns_to_the_persons_own()
+    {
+        WidgetArrangement ticked = WidgetArrangement.START.WithTeamsTicked(WidgetKind.TeamNumbers, [ART]).WithTeamsTicked(WidgetKind.TeamNumbers, [ART, PRINT]);
+        Assert.Equal([ART, PRINT], TeamsOf(ticked));
+
+        WidgetArrangement unticked = ticked.WithTeamUnticked(WidgetKind.TeamNumbers, ART);
+        Assert.Equal([PRINT], TeamsOf(unticked));
+        Assert.Equal([PRINT], TeamsOf(unticked.WithTeamUnticked(WidgetKind.TeamNumbers, SALES)));
+        Assert.Null(TeamsOf(unticked.WithTeamUnticked(WidgetKind.TeamNumbers, PRINT)));
+        Assert.Same(WidgetArrangement.START, WidgetArrangement.START.WithTeamUnticked(WidgetKind.TeamNumbers, PRINT));
+    }
+
+    private static IReadOnlyList<long>? TeamsOf(WidgetArrangement arrangement) => arrangement.Places.Single(place => place.Kind == WidgetKind.TeamNumbers).TeamIds;
+}

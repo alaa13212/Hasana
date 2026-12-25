@@ -209,7 +209,7 @@ public sealed class TaskTemplatePartsTests(PostgresContainer postgres) : TaskTem
         AttachmentCalls files = new(Workspace, Mona);
 
         Assert.Contains($"hasana:attachment/{copy}?size=small", kept.Description);
-        Assert.Equal((Sami.Id, brief != copy), (kept.Attachments![0].AddedBy.Id, true));
+        Assert.Equal((Sami.Id, brief != copy), (kept.Attachments![0].AddedBy!.Id, true));
         await files.Service.RemoveAsync(removed, Ct);
         Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (await files.DownloadStatusAsync(brief), await files.DownloadStatusAsync(copy)));
 

@@ -4,6 +4,7 @@ using Bunit;
 using Hasana.Application.Goals;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Goals;
+using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Tests.Extensions;
 
@@ -18,6 +19,14 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
 
     private static readonly GoalProgress HALFWAY = ProgressOf(new GoalMeasure(GoalMeasureKind.Percentage, string.Empty, 0, 100), 50);
 
+    /// <summary>A goal at 45.67% of its sub-goals' average, kept at 30% and 40% on the days before.</summary>
+    private static readonly GoalProgress AVERAGED = ProgressOf(GoalMeasure.AverageOf(GoalMeasureKind.SubgoalAverage), 30, 40) with
+    {
+        Values = [DailyValue(1, 30), DailyValue(2, 40)],
+        Current = 45.67m,
+        CurrentAt = BEGAN.AddDays(12),
+    };
+
     /// <summary>A change of measure, then its sentence in English and in Arabic.</summary>
     public static readonly TheoryData<GoalMeasure, GoalMeasure, string, string> MEASURE_CHANGES = new()
     {
@@ -25,6 +34,8 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
         { HALFWAY.Measure, DOWNWARDS.Measure, "changed how the goal is measured from “0% to 100%” to “200 SAR to 50 SAR”", "غيّر قياس الهدف من «من 0% إلى 100%» إلى «من 200 SAR إلى 50 SAR»" },
         { DOWNWARDS.Measure, DOWNWARDS.Measure with { Target = -1500.5m }, "changed the target from 50 SAR to -1,500.5 SAR", "غيّر القيمة المستهدفة من 50 SAR إلى -1,500.5 SAR" },
         { HALFWAY.Measure, HALFWAY.Measure with { Start = 10 }, "changed the starting value from 0% to 10%", "غيّر قيمة البداية من 0% إلى 10%" },
+        { HALFWAY.Measure, AVERAGED.Measure, "changed how the goal is measured from “0% to 100%” to “Average of sub-goals”", "غيّر قياس الهدف من «من 0% إلى 100%» إلى «متوسط الأهداف الفرعية»" },
+        { GoalMeasure.NONE, DOWNWARDS.Measure with { Kind = GoalMeasureKind.SubgoalSum }, "changed how the goal is measured from “No measure” to “Sum of sub-goals, 200 SAR to 50 SAR”", "غيّر قياس الهدف من «بلا قياس» إلى «مجموع الأهداف الفرعية، من 200 SAR إلى 50 SAR»" },
     };
 
     [Theory]
@@ -111,8 +122,8 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "The goal goes back to its starting value and a new line begins.", "The current value, the progress bar and the line go.")]
-    [InlineData("ar", "يعود الهدف إلى قيمة البداية ويبدأ خط جديد.", "تزول القيمة الحالية وشريط التقدم والخط،")]
+    [InlineData("en", "A new line begins at the starting value.", "The current value, the progress bar and the line go.")]
+    [InlineData("ar", "يبدأ خط جديد من قيمة البداية.", "تزول القيمة الحالية وشريط التقدم والخط،")]
     public void Changing_the_way_or_unit_warns_what_becomes_of_the_line_and_a_target_at_the_start_is_not_sent(string code, string renewed, string ended)
     {
         UseLanguage(code);
@@ -123,6 +134,8 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
         page.Find("#change-goal-measure-form").Submit();
         Assert.Empty(Measures());
 
+        page.Find("#goal-unit").Change("sar");
+        Assert.Empty(page.FindAll("#goal-line-ending"));
         page.Find("#goal-unit").Change("USD");
         Assert.StartsWith(renewed, Words(page.Find("#goal-line-ending")), StringComparison.Ordinal);
         page.Find("#goal-measure-kind-None").Change(true);
@@ -219,7 +232,7 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
 
         page.Find("#remove-goal-value-1-confirm").Click();
 
-        page.WaitForAssertion(() => Assert.Contains("This value was already removed.", page.Find("#goal-progress").TextContent));
+        page.WaitForAssertion(() => Assert.Contains("This value was already removed.", page.Find("#goal-progress-line").TextContent));
     }
 
     [Theory]
@@ -237,6 +250,149 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
         }
     }
 
+    [Theory]
+    [InlineData("en", "Average of sub-goals", "Daily value 30%, 6 Sep", "Latest value 45%, 13 Sep")]
+    [InlineData("ar", "متوسط الأهداف الفرعية", "القيمة اليومية 30%، 6 سبتمبر", "أحدث قيمة 45%، 13 سبتمبر")]
+    public void An_automatic_goal_shows_its_daily_values_and_the_latest_and_takes_none_by_hand(string code, string way, string daily, string latest)
+    {
+        UseLanguage(code);
+        IRenderedComponent<GoalPage> page = Show(AVERAGED);
+
+        Assert.EndsWith("45%", Words(page.Find("#goal-current")), StringComparison.Ordinal);
+        Assert.Equal(way, page.Find("#goal-source").TextContent);
+        IReadOnlyList<string> points = page.FindAll("#goal-line li > .sr-only").Select(Words).ToList();
+        Assert.Equal(3, points.Count);
+        Assert.Equal([true, true, false], page.FindAll("#goal-line li").Select(point => point.ClassList.Contains("is-daily")));
+        Assert.StartsWith(daily, points[0], StringComparison.Ordinal);
+        Assert.StartsWith(latest, points[2], StringComparison.Ordinal);
+        IReadOnlyList<string> styles = page.FindAll("#goal-line li.is-sliced").Select(point => point.GetAttribute("style")!).ToList();
+        Assert.Equal(styles.SkipLast(1).Select(style => PartOf(style, "--to")), styles.Skip(1).Select(style => PartOf(style, "--from")));
+        Assert.Empty(page.FindAll("#set-goal-value-open, .goal-standing-ends, #goal-values button"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Nothing counts towards this goal yet.")]
+    [InlineData("ar", "لا شيء يُحتسب في هذا الهدف بعد.")]
+    public void An_automatic_goal_nothing_counts_towards_says_so_in_place_of_a_figure(string code, string words)
+    {
+        UseLanguage(code);
+        IRenderedComponent<GoalPage> page = Show(AVERAGED with { Current = null, Values = [] });
+
+        Assert.Contains(words, page.Find("#goal-nothing-counts").TextContent, StringComparison.Ordinal);
+        Assert.Empty(page.FindAll("#goal-current, #goal-line, #goal-progress progress"));
+    }
+
+    [Theory]
+    [InlineData("en", "Average of sub-goals", "Sum of sub-goals", "Milestones of projects", "A new line begins, worked out from what is connected.")]
+    [InlineData("ar", "متوسط الأهداف الفرعية", "مجموع الأهداف الفرعية", "معالم المشاريع", "يبدأ خط جديد يُحسب مما هو مرتبط بالهدف.")]
+    public void An_average_takes_no_numbers_and_a_sum_takes_a_unit_and_a_target(string code, string average, string sum, string milestones, string restarting)
+    {
+        UseLanguage(code);
+        IRenderedComponent<GoalPage> page = Show(HALFWAY);
+        page.Find("#change-goal-measure-open").Click();
+        Assert.Equal([average, sum, milestones], page.FindAll("#change-goal-measure-form input[id^=goal-measure-kind]").Select(choice => choice.GetAttribute("aria-label")).TakeLast(3));
+
+        page.Find("#goal-measure-kind-SubgoalSum").Change(true);
+        Assert.NotEmpty(page.Find("#goal-measure-hint").TextContent);
+        page.Find("#goal-unit").Change("SAR");
+        page.Find("#goal-target").Change("900");
+        AssertFitsAPhone(page);
+        page.Find("#change-goal-measure-form").Submit();
+        page.WaitForAssertion(() => Assert.Equal([(GoalMeasureKind.SubgoalSum, "SAR", (decimal?)900m)], Measures().Select(form => (form.Kind, form.Unit, form.Target))));
+
+        page.Find("#change-goal-measure-open").Click();
+        page.Find("#goal-measure-kind-Milestones").Change(true);
+        Assert.Empty(page.FindAll("#goal-unit, #goal-start, #goal-target"));
+        Assert.StartsWith(restarting, Words(page.Find("#goal-line-ending")), StringComparison.Ordinal);
+        page.Find("#change-goal-measure-form").Submit();
+        page.WaitForAssertion(() => Assert.Equal(GoalMeasureKind.Milestones, Measures()[^1].Kind));
+    }
+
+    [Theory]
+    [InlineData("en", "Projects", "Related work", "1 of 4 milestones", "No milestones yet")]
+    [InlineData("ar", "المشاريع", "العمل ذو الصلة", "1 من 4", "لا توجد معالم بعد")]
+    public void A_goal_from_projects_lists_what_counts_apart_from_related_work(string code, string projects, string related, string reached, string none)
+    {
+        UseLanguage(code);
+        ConnectedWorkRow launch = new(new GoalItem(GoalItemKind.Project, 7), "Launch", "Art", ItemVisibility.Public, IsArchived: false, 30)
+        {
+            Counting = GoalItemCounting.Counted,
+            Milestones = new ProjectMilestoneStanding(4, 1, null),
+        };
+        ConnectedWorkRow site = launch with { Item = new GoalItem(GoalItemKind.Project, 6), Counting = GoalItemCounting.NoMilestones, Milestones = new ProjectMilestoneStanding(0, 0, null) };
+        ConnectedWorkRow roadmap = new(new GoalItem(GoalItemKind.Portfolio, 8), "Roadmap", "Art", ItemVisibility.Public, IsArchived: false, 1);
+        AnswerConnections(new GoalConnections([], [launch, site, roadmap], [], HasHiddenGoals: false, HasHiddenWork: false));
+
+        IRenderedComponent<GoalPage> page = Show(AVERAGED with { Measure = GoalMeasure.AverageOf(GoalMeasureKind.Milestones) });
+
+        Assert.Equal((projects, related), (page.Find("#goal-projects h2").TextContent, page.Find("#connected-work h2").TextContent));
+        Assert.Contains(reached, Words(page.Find("#goal-item-project-7 .goal-item-progress")), StringComparison.Ordinal);
+        Assert.Empty(page.FindAll("#goal-item-project-7 .goal-counting-note"));
+        Assert.Equal(none, page.Find("#goal-projects #goal-item-project-6 .goal-counting-note").TextContent);
+        Assert.Single(page.FindAll("#connected-work #goal-item-portfolio-8"));
+        Assert.Single(page.FindAll("#goal-weight-project-7"));
+        Assert.Empty(page.FindAll("#goal-weight-portfolio-8, #connect-project"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "No Delivery projects are connected yet.", "Connect Delivery project", "Connect Backlog", "Connect portfolio")]
+    [InlineData("ar", "لا توجد مشاريع تسليم مرتبطة بعد.", "ربط مشروع تسليم", "ربط قائمة أعمال مؤجلة", "ربط محفظة")]
+    public void A_goal_from_projects_connects_Backlogs_as_related_work(string code, string none, string delivery, string backlog, string portfolio)
+    {
+        UseLanguage(code);
+        ConnectedWorkRow requests = new(new GoalItem(GoalItemKind.Project, 9), "Requests", "Art", ItemVisibility.Public, IsArchived: false, 1);
+        AnswerConnections(new GoalConnections([], [requests], [], HasHiddenGoals: false, HasHiddenWork: false));
+        Server.Answer<IGoalConnectionService, IReadOnlyList<GoalItemChoice>>(service => service.GetChoicesAsync(0, default, default), [new GoalItemChoice(5, "Ideas", "Art")]);
+        IRenderedComponent<GoalPage> page = Show(AVERAGED with { Measure = GoalMeasure.AverageOf(GoalMeasureKind.Milestones) });
+
+        Assert.Contains(none, page.Find("#goal-projects").TextContent, StringComparison.Ordinal);
+        Assert.Single(page.FindAll("#connected-work #goal-item-project-9"));
+        Assert.Equal(delivery, page.Find("#goal-projects #connect-deliveryproject").TextContent.Trim());
+        Assert.Equal([backlog, portfolio], page.FindAll("#connected-work #connect-backlog, #connected-work #connect-portfolio").Select(button => button.TextContent.Trim()));
+        page.Find("#connect-deliveryproject").Click();
+        page.Find("#connect-deliveryproject-option-0").Click();
+        page.Find("#connect-backlog").Click();
+        page.Find("#connect-backlog-option-0").Click();
+
+        Assert.Equal([nameof(GoalChoiceKind.DeliveryProject), nameof(GoalChoiceKind.Backlog)], Server.CallsTo<IGoalConnectionService>(service => service.GetChoicesAsync(0, default, default)).Select(call => call.Arguments[1].GetString()));
+        Assert.Equal([GoalItemKind.Project, GoalItemKind.Project], Server.Sent<IGoalConnectionService, GoalItemForm>(service => service.ConnectAsync(default!, default)).Select(form => form.Kind));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Another unit, not counted", "Dropped, not counted")]
+    [InlineData("ar", "وحدة أخرى، لا يُحتسب", "متروك، لا يُحتسب")]
+    public void Every_sub_goal_shows_how_far_it_is_and_why_it_does_not_count_with_weights_only_in_an_average(string code, string anotherUnit, string dropped)
+    {
+        UseLanguage(code);
+        GoalStanding hours = new(new GoalMeasure(GoalMeasureKind.Number, "hours", 0, 50), 60);
+        AnswerConnections(new GoalConnections(
+            [
+                new ConnectedGoalRow(DefaultServerAnswers.GOALS[1] with { Id = 2 }, 1, hours, GoalItemCounting.AnotherUnit),
+                new ConnectedGoalRow(DefaultServerAnswers.GOALS[1] with { Id = 3 }, 1, null, GoalItemCounting.Dropped),
+            ],
+            [], [], HasHiddenGoals: false, HasHiddenWork: false));
+
+        IRenderedComponent<GoalPage> sum = Show(DOWNWARDS with { Measure = DOWNWARDS.Measure with { Kind = GoalMeasureKind.SubgoalSum } });
+        Assert.Contains("120%", Words(sum.Find("#goal-item-goal-2 .goal-item-progress")), StringComparison.Ordinal);
+        Assert.Equal([anotherUnit, dropped], sum.FindAll("#sub-goals .goal-counting-note").Select(note => note.TextContent));
+        Assert.Empty(sum.FindAll("#goal-weight-goal-2"));
+        AssertFitsAPhone(sum);
+
+        Assert.Single(Show(AVERAGED).FindAll("#goal-weight-goal-2"));
+        IRenderedComponent<GoalPage> byHand = Show(HALFWAY);
+        Assert.Empty(byHand.FindAll("#goal-weight-goal-2, .goal-counting-note"));
+        Assert.Empty(Show(AVERAGED with { Measure = GoalMeasure.AverageOf(GoalMeasureKind.Milestones) }).FindAll("#goal-weight-goal-2"));
+    }
+
+    /// <summary>What <paramref name="style" /> sets <paramref name="name" /> to.</summary>
+    private static string PartOf(string style, string name) => style.Split(';').Single(part => part.Trim().StartsWith($"{name}:", StringComparison.Ordinal)).Split(':')[1].Trim();
+
+    /// <summary>The value kept for an automatic goal 5 days after the one before.</summary>
+    private static GoalValueRow DailyValue(int id, decimal number) => new(id, GoalMeasure.AverageOf(GoalMeasureKind.SubgoalAverage).AmountOf(number), null, BEGAN.AddDays(5 * id));
+
     /// <summary>The progress of a goal whose values, numbered from 1, were set 5 days apart.</summary>
     private static GoalProgress ProgressOf(GoalMeasure measure, params decimal[] numbers) => new()
     {
@@ -244,6 +400,7 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
         Line = 3,
         LineStartedAt = BEGAN,
         Current = numbers[^1],
+        CurrentAt = BEGAN.AddDays(5 * numbers.Length),
         Values = numbers.Select((number, index) => new GoalValueRow(index + 1, measure.AmountOf(number), DefaultServerAnswers.HUDA, BEGAN.AddDays(5 * (index + 1)))).ToList(),
         EarlierValues = [],
         CanSetValue = true,
@@ -258,6 +415,8 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
         Server.Answer<IGoalProgressService, GoalProgress>(service => service.GetProgressAsync(0, default), progress);
         return Render<GoalPage>(parameters => parameters.Add(page => page.GoalId, DefaultServerAnswers.GROWTH));
     }
+
+    private void AnswerConnections(GoalConnections connections) => Server.Answer<IGoalConnectionService, GoalConnections>(service => service.GetConnectionsAsync(0, default), connections);
 
     private IReadOnlyList<GoalValueForm> Values() => Server.Sent<IGoalProgressService, GoalValueForm>(service => service.SetValueAsync(default!, default));
 

@@ -183,9 +183,6 @@ public enum Refusal
     /// <summary>The description is longer than the limit.</summary>
     DescriptionTooLong,
 
-    /// <summary>The description changed since the caller last saw it.</summary>
-    DescriptionChanged,
-
     /// <summary>The comment is empty.</summary>
     MissingComment,
 
@@ -195,7 +192,7 @@ public enum Refusal
     /// <summary>No comment the caller may see has this id.</summary>
     UnknownComment,
 
-    /// <summary>Only a comment's author deletes it or restores it from the task; a workspace admin restores any comment from the deleted list.</summary>
+    /// <summary>Only a comment's author, or for a Rule's comment whoever works on the projects of the Rule's team, deletes it or restores it from the task; a workspace admin restores any comment from the deleted list.</summary>
     CommentChangeNotAllowed,
 
     /// <summary>The status is not one of the task statuses.</summary>
@@ -655,9 +652,6 @@ public enum Refusal
     /// <summary>The task has no description change with this id.</summary>
     UnknownDescriptionChange,
 
-    /// <summary>The kind of draft is not one Hasana keeps.</summary>
-    UnknownDraftKind,
-
     /// <summary>The draft was discarded or posted since the caller last saw it.</summary>
     DraftGone,
 
@@ -1091,8 +1085,11 @@ public enum Refusal
     /// <summary>No Form has this id, or the caller may not read the project of the Form they would change.</summary>
     UnknownForm,
 
-    /// <summary>Only the lead and Dispatchers of the team that owns the project, and those of teams above it, make, change, open and close its Forms, and no agent does.</summary>
+    /// <summary>Only the lead and Dispatchers of the team that owns the project, and those of teams above it, make, change, open, close and offer its Forms, and no agent does.</summary>
     FormChangeNotAllowed,
+
+    /// <summary>The Form sends to another team's Intake or to nobody, so its team cannot offer it.</summary>
+    FormNotOfferable,
 
     /// <summary>The Form is closed, or its project is completed or archived, so it takes no answers.</summary>
     FormClosed,
@@ -1241,6 +1238,18 @@ public enum Refusal
     /// <summary>The goal has no value with this id.</summary>
     UnknownGoalValue,
 
+    /// <summary>The caller may not change the goal, nor own it as an Organisation goal, so they post, edit and delete none of its Status updates.</summary>
+    GoalStatusUpdateNotAllowed,
+
+    /// <summary>The goal is closed: it takes no new Status update, and its measure, value, connections and weights stand still.</summary>
+    GoalClosed,
+
+    /// <summary>The status is one a goal closes with, which only closing the goal gives.</summary>
+    GoalStatusNotOpen,
+
+    /// <summary>The status is not one a goal closes with.</summary>
+    GoalStatusNotClosing,
+
     /// <summary>A Report's own dates are missing, out of order, out of range or too far apart.</summary>
     InvalidReportPeriod,
 
@@ -1346,6 +1355,12 @@ public enum Refusal
     /// <summary>Only whoever finished an answers file and workspace admins take it off.</summary>
     WizardAnswersRemovalNotAllowed,
 
+    /// <summary>The Wizard round is closed, or its task is.</summary>
+    WizardRoundClosed,
+
+    /// <summary>More people are named, or taken away, than one change of who answers a Wizard round holds.</summary>
+    TooManyPeopleAsked,
+
     /// <summary>Some task of the Selection refuses the change, so none was changed.</summary>
     SelectionRefused,
 
@@ -1354,6 +1369,18 @@ public enum Refusal
 
     /// <summary>No project of the task that the caller may read lists the tag.</summary>
     TagNotOffered,
+
+    /// <summary>The person could only be suggested for the task, not assigned at once with the others of a Selection.</summary>
+    AssigneeOnlySuggested,
+
+    /// <summary>The task is in the project only through a task above it, with no place of its own there.</summary>
+    InheritsProject,
+
+    /// <summary>The task is not on the caller's My Tasks.</summary>
+    NotOnMyTasks,
+
+    /// <summary>Nothing was chosen for the tasks of a Selection to get, and they were not asked to be cleared of it either.</summary>
+    MissingValue,
 
     /// <summary>Someone saved the Rule after the caller opened it.</summary>
     RuleSavedMeanwhile,
@@ -1379,11 +1406,71 @@ public enum Refusal
     /// <summary>A list in an agent's call holds more entries than one call takes.</summary>
     AgentListTooLong,
 
+    /// <summary>An agent's call names neither one task nor a list of tasks, or both.</summary>
+    AgentTasksUnclear,
+
+    /// <summary>An agent asks a change of several tasks that only one task at a time takes.</summary>
+    AgentChangeForOneTaskOnly,
+
     /// <summary>The person's password was reset, or their authenticator code added or removed, since the session started, so it ends at its next re-check.</summary>
     SessionEndedBySecurityChange,
 
     /// <summary>The provider's groups are the Team source, so the person signs in through the provider and not with their password.</summary>
     ProviderSignInNeeded,
+
+    /// <summary>A comment that a Rule adds is longer than one may be.</summary>
+    RuleCommentTooLong,
+
+    /// <summary>The Rule's comment mentions people by what they are to the task, the task has none of them, and its text mentions nobody either.</summary>
+    RuleNobodyToMention,
+
+    /// <summary>None of those the Rule makes follow the task is there, active and following or free to be added.</summary>
+    RuleNobodyToFollow,
+
+    /// <summary>The project a Rule adds a task to or makes one in belongs to another team than the Rule's own.</summary>
+    RuleProjectOfOtherTeam,
+
+    /// <summary>The Rule counts from a date that the task does not have.</summary>
+    RuleDateMissing,
+
+    /// <summary>A Form is open to nobody, to the organisation or to anyone.</summary>
+    UnknownFormAudience,
+
+    /// <summary>The organisation does not let Forms be opened to anyone.</summary>
+    PublicFormsOff,
+
+    /// <summary>A Form open to anyone sends to the Intake of the team that owns its project, or to nobody.</summary>
+    PublicFormTargetNotAllowed,
+
+    /// <summary>Only people signed in may send the Form.</summary>
+    FormNeedsSignIn,
+
+    /// <summary>What was sent from outside through a Form did not pass the checks for robots.</summary>
+    SendingNotChecked,
+
+    /// <summary>Too much was asked or sent from one internet connection without an account.</summary>
+    TooManyFromConnection,
+
+    /// <summary>The Form took as many requests from outside today as it takes in a day.</summary>
+    FormFullToday,
+
+    /// <summary>There is no such celebration to give as an Appreciation.</summary>
+    UnknownCelebration,
+
+    /// <summary>A task's assignee gives it no Appreciation and changes none.</summary>
+    AppreciationByAssignee,
+
+    /// <summary>The person has given the task an Appreciation already.</summary>
+    AlreadyAppreciated,
+
+    /// <summary>Only a task closed as Done or Approved takes a new Appreciation.</summary>
+    TaskNotAppreciable,
+
+    /// <summary>The person has given the task no Appreciation to change.</summary>
+    UnknownAppreciation,
+
+    /// <summary>No project was picked for a new task.</summary>
+    MissingProject,
 
     /// <summary>The email invited is that of a person who signs in through the sign-in provider, and the workspace admin has not confirmed that the invite is for them.</summary>
     InviteNotConfirmed,

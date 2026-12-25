@@ -30,7 +30,7 @@ public sealed class FormTests(PostgresContainer postgres) : FormTestsBase(postgr
                 ("When do you need it?", FormQuestionKind.Date, FormAnswerPlace.RequestedDate, false),
             ],
             form.Questions.Select(question => (question.Label, question.Kind, question.Fills, question.IsRequired)));
-        await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => Forms.Of(Cast.Mona).GetOpenFormAsync(id, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => Forms.ReadAsync(Cast.Mona, id));
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class FormTests(PostgresContainer postgres) : FormTestsBase(postgr
             await CreateAsync(editor, $"By {editor.Id}");
             await Forms.Of(editor).GetFormAsync(id, Ct);
             Assert.Equal(content.Questions.Select(question => question.Id!.Value), (await Forms.Of(editor).SaveFormAsync(content, Ct)).Select(question => question.Id));
-            await Forms.Of(editor).SetOpenAsync(new FormOpenForm { FormId = id, IsOpen = true }, Ct);
+            await Forms.Of(editor).SetAudienceAsync(new FormAudienceForm { FormId = id, Audience = FormAudience.Organisation }, Ct);
             Assert.True((await Forms.Of(editor).GetFormsAsync(Cast.ProjectId, Ct)).CanChange);
         }
 
@@ -78,13 +78,13 @@ public sealed class FormTests(PostgresContainer postgres) : FormTestsBase(postgr
             await TestWorkspace.AssertRefusedAsync(Refusal.FormChangeNotAllowed, () => CreateAsync(other, "Mine"));
             await TestWorkspace.AssertRefusedAsync(Refusal.FormChangeNotAllowed, () => forms.GetFormAsync(id, Ct));
             await TestWorkspace.AssertRefusedAsync(Refusal.FormChangeNotAllowed, () => forms.SaveFormAsync(content, Ct));
-            await TestWorkspace.AssertRefusedAsync(Refusal.FormChangeNotAllowed, () => forms.SetOpenAsync(new FormOpenForm { FormId = id }, Ct));
+            await TestWorkspace.AssertRefusedAsync(Refusal.FormChangeNotAllowed, () => forms.SetAudienceAsync(new FormAudienceForm { FormId = id }, Ct));
             Assert.False((await forms.GetFormsAsync(Cast.ProjectId, Ct)).CanChange);
         }
     }
 
     [Fact]
-    public async Task An_agent_makes_changes_opens_and_closes_no_form_even_for_a_lead()
+    public async Task An_agent_makes_changes_opens_closes_and_offers_no_form_even_for_a_lead()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartWithAgentToolsAsync(Postgres);
         long team = await workspace.CreateTeamAsync("Print");
@@ -99,7 +99,8 @@ public sealed class FormTests(PostgresContainer postgres) : FormTestsBase(postgr
         await agent.AssertRefusedAsync(Refusal.FormChangeNotAllowed, ("test_make_form", new Dictionary<string, object?> { ["projectId"] = project, ["name"] = "Banner" }));
         await agent.AssertRefusedAsync(Refusal.FormChangeNotAllowed, ("test_change_form", new Dictionary<string, object?> { ["formId"] = form, ["name"] = "Banner" }));
         await agent.AssertRefusedAsync(Refusal.FormChangeNotAllowed, ("test_set_form_open", new Dictionary<string, object?> { ["formId"] = form, ["isOpen"] = true }));
-        await forms.SetOpenAsync(new FormOpenForm { FormId = form, IsOpen = true }, Ct);
+        await agent.AssertRefusedAsync(Refusal.FormChangeNotAllowed, ("test_offer_form", new Dictionary<string, object?> { ["formId"] = form }));
+        await forms.SetAudienceAsync(new FormAudienceForm { FormId = form, Audience = FormAudience.Organisation }, Ct);
         await agent.AssertRefusedAsync(Refusal.FormChangeNotAllowed, ("test_set_form_open", new Dictionary<string, object?> { ["formId"] = form, ["isOpen"] = false }));
 
         Assert.Equal([("Poster", true)], (await forms.GetFormsAsync(project, Ct)).Forms.Select(item => (item.Name, item.IsOpen)));
@@ -215,9 +216,9 @@ public sealed class FormTests(PostgresContainer postgres) : FormTestsBase(postgr
             content.Questions.RemoveAt(1);
             content.Questions.Add(FormCast.Question(FormQuestionKind.Number, "How wide?"));
         });
-        await Forms.Of(Cast.Sami).SetOpenAsync(new FormOpenForm { FormId = id, IsOpen = true }, Ct);
-        await Forms.Of(Cast.Sami).SetOpenAsync(new FormOpenForm { FormId = id, IsOpen = true }, Ct);
-        await Forms.Of(Cast.Sami).SetOpenAsync(new FormOpenForm { FormId = id }, Ct);
+        await Forms.Of(Cast.Sami).SetAudienceAsync(new FormAudienceForm { FormId = id, Audience = FormAudience.Organisation }, Ct);
+        await Forms.Of(Cast.Sami).SetAudienceAsync(new FormAudienceForm { FormId = id, Audience = FormAudience.Organisation }, Ct);
+        await Forms.Of(Cast.Sami).SetAudienceAsync(new FormAudienceForm { FormId = id }, Ct);
 
         IReadOnlyList<ProjectActivityView> activity = await Cast.Workspace.Server.Api<IProjectOverviewService>(Cast.Mona.Browser).GetActivityAsync(Cast.ProjectId, Ct);
         Assert.Equal(

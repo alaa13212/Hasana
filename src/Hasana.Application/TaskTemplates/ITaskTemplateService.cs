@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.RichText;
 using Hasana.Application.Tasks;
 using Hasana.RemoteService;
 
@@ -24,11 +25,17 @@ public interface ITaskTemplateService
     Task<long> CreateTemplateAsync(NewTaskTemplateForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Replaces what a Task template holds, leaving what the caller may not read, and changes no task. Refuses as <see cref="DeleteTemplateAsync" /> and
+    ///     Replaces what a Task template holds, leaving what the caller may not read and the descriptions of its saved tasks, and changes no task. Refuses as <see cref="DeleteTemplateAsync" /> and
     ///     <see cref="TaskTemplateForm.CheckTasks" /> say, with <see cref="Refusal.TaskTemplateSavedMeanwhile" /> at another version than the form's, with a
     ///     <see cref="TemplateAssigneesRefusedException" />, and as by hand for any other part it adds and may not; what the template holds already may stay.
     /// </summary>
     Task ChangeTemplateAsync(TaskTemplateForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Replaces the description of a saved task of a Task template, whatever it says now, and leaves the version that <see cref="ChangeTemplateAsync" /> names; refuses as
+    ///     <see cref="DeleteTemplateAsync" /> does and with <see cref="Refusal.InvalidTemplateTasks" /> for a task that is not in the template.
+    /// </summary>
+    Task<SavedDescription> DescribeTaskAsync(TemplateTaskDescriptionForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Deletes a Task template for good, leaving the tasks made from it as they are; refuses with <see cref="Refusal.UnknownTaskTemplate" />,

@@ -419,7 +419,7 @@ public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_Inbox_says_a_rule_did_it()
+    public async Task The_Inbox_says_which_rule_did_it()
     {
         long blocking = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "First");
         long blocked = await _cast.Mona.QuickAddOwnAsync(_cast.ProjectId, "Then");
@@ -430,8 +430,8 @@ public sealed class RuleRunTests(PostgresContainer postgres) : IAsyncLifetime
         await _rules.RunAsync();
 
         InboxItemView told = Assert.Single(await _cast.Workspace.Server.Api<IInboxService>(_cast.Mona.Browser).GetItemsAsync(InboxQueue.WaitingOnOthers, Ct), item => item.Kind == NoticeKind.BlockingTaskCompleted);
-        Assert.Equal(string.Empty, told.Actor.Name);
-        Assert.Contains("A rule", told.Text, StringComparison.Ordinal);
+        Assert.Equal("Complete", told.Actor.Name);
+        Assert.Contains("The rule “\u2068Complete\u2069”", told.Text, StringComparison.Ordinal);
     }
 
     [Fact]

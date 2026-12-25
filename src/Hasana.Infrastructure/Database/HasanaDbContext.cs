@@ -72,6 +72,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TaskLike> TaskLikes => Set<TaskLike>();
 
+    public DbSet<Appreciation> Appreciations => Set<Appreciation>();
+
     public DbSet<CommentLike> CommentLikes => Set<CommentLike>();
 
     public DbSet<Organisation> Organisations => Set<Organisation>();
@@ -97,6 +99,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<Team> Teams => Set<Team>();
 
     public DbSet<TeamMembership> TeamMemberships => Set<TeamMembership>();
+
+    public DbSet<TeamDeparture> TeamDepartures => Set<TeamDeparture>();
 
     public DbSet<WeeklyCapacityDefault> WeeklyCapacityDefaults => Set<WeeklyCapacityDefault>();
 
@@ -156,6 +160,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<GoalValue> GoalValues => Set<GoalValue>();
 
+    public DbSet<GoalStatusUpdate> GoalStatusUpdates => Set<GoalStatusUpdate>();
+
+    public DbSet<GoalStatusUpdateLike> GoalStatusUpdateLikes => Set<GoalStatusUpdateLike>();
+
     public DbSet<GoalDescriptionRevision> GoalDescriptionRevisions => Set<GoalDescriptionRevision>();
 
     public DbSet<Portfolio> Portfolios => Set<Portfolio>();
@@ -202,9 +210,17 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<FormNamePart> FormNameParts => Set<FormNamePart>();
 
+    public DbSet<OutsideDay> OutsideDays => Set<OutsideDay>();
+
+    public DbSet<OutsideSending> OutsideSendings => Set<OutsideSending>();
+
+    public DbSet<UsedSum> UsedSums => Set<UsedSum>();
+
     public DbSet<Rule> Rules => Set<Rule>();
 
     public DbSet<RuleAction> RuleActions => Set<RuleAction>();
+
+    public DbSet<RuleDateCause> RuleDateCauses => Set<RuleDateCause>();
 
     public DbSet<RuleDateRun> RuleDateRuns => Set<RuleDateRun>();
 
@@ -254,6 +270,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TaskFollower> TaskFollowers => Set<TaskFollower>();
 
+    public DbSet<StoppedFollower> StoppedFollowers => Set<StoppedFollower>();
+
     public DbSet<Dependency> Dependencies => Set<Dependency>();
 
     public DbSet<HandOff> HandOffs => Set<HandOff>();
@@ -275,6 +293,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<Comment> Comments => Set<Comment>();
 
     public DbSet<Mention> Mentions => Set<Mention>();
+
+    public DbSet<PendingMention> PendingMentions => Set<PendingMention>();
 
     public DbSet<Attachment> Attachments => Set<Attachment>();
 
@@ -337,6 +357,10 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<WizardAnswer> WizardAnswers => Set<WizardAnswer>();
 
     public DbSet<WizardAnswersFile> WizardAnswersFiles => Set<WizardAnswersFile>();
+
+    public DbSet<TaskWizardRound> TaskWizardRounds => Set<TaskWizardRound>();
+
+    public DbSet<WizardAsk> WizardAsks => Set<WizardAsk>();
 
     /// <summary>The keys that seal session cookies.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();

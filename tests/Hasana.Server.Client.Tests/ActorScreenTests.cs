@@ -124,6 +124,23 @@ public sealed class ActorScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "moved by the rule “Close finished work”", "moved by a rule")]
+    [InlineData("ar", "نقلته القاعدة «Close finished work»", "نقلته إحدى القواعد")]
+    public void A_Due_date_a_Rule_moved_later_gives_the_Rule_as_the_reason(string code, string named, string hidden)
+    {
+        UseLanguage(code);
+        ActorSummary rule = new(null, "Close finished work", ActorKind.Rule);
+        ActorSummary unknown = new(null, string.Empty, ActorKind.Rule) { IsNamed = false };
+
+        Assert.EndsWith(named, Moved(rule, "2026-12-25"));
+        Assert.EndsWith(hidden, Moved(unknown, "2026-12-25"));
+        Assert.DoesNotContain(named, Moved(rule, "2026-12-15"));
+
+        string Moved(ActorSummary actor, string to) => Render<ActivitySentence>(parameters => parameters
+            .Add(component => component.Entry, new ActivityView(actor, DefaultServerAnswers.POSTED, ActivityKind.DueDateChanged, "2026-12-20", to, null))).Nodes.Aggregate(string.Empty, (text, node) => text + node.TextContent).Trim();
+    }
+
+    [Theory]
     [InlineData("en", "Started because its day came")]
     [InlineData("ar", "شغّلها حلول يومها")]
     public void A_Rule_nobody_started_tells_that_its_day_came(string code, string started)

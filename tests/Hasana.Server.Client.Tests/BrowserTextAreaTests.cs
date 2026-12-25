@@ -27,6 +27,18 @@ public sealed class BrowserTextAreaTests : BunitContext
     }
 
     [Fact]
+    public async Task A_change_of_a_table_and_Undo_run_in_the_module_and_the_text_they_answer_comes_back()
+    {
+        BunitJSModuleInterop module = JSInterop.SetupModule(MODULE);
+        module.Setup<string>("editTable", _ => true).SetResult("| a | |");
+        module.Setup<string>("undo", _ => true).SetResult("| a |");
+
+        Assert.Equal("| a | |", await TextArea.EditTableAsync(new ElementReference("box"), TableEdit.AddColumn));
+        Assert.Equal("| a |", await TextArea.UndoAsync(new ElementReference("box")));
+        Assert.Equal("addColumn", module.Invocations["editTable"].Single().Arguments[1]);
+    }
+
+    [Fact]
     public async Task A_module_that_fails_leaves_the_text_alone()
     {
         BunitJSModuleInterop module = JSInterop.SetupModule(MODULE);
@@ -43,7 +55,10 @@ public sealed class BrowserTextAreaTests : BunitContext
         EditorSettings settings = new()
         {
             ToolbarId = "bar",
+            PhoneBarId = "phone-bar",
+            TableToolsId = "table-tools",
             IsSentByKeys = true,
+            IsLeftByKeys = false,
             CodeLanguage = "Language {0}",
             NoLanguage = "None",
             FilePath = "/",
@@ -59,6 +74,6 @@ public sealed class BrowserTextAreaTests : BunitContext
 
         string sent = JsonSerializer.Serialize(settings, JsonSerializerOptions.Web);
 
-        Assert.Equal("""{"toolbarId":"bar","isSentByKeys":true,"codeLanguage":"Language {0}","noLanguage":"None","filePath":"/","pictureEndings":[".png"],"audioEndings":[".mp3"],"canTakeFiles":true,"pictureSizes":["small"],"defaultPictureSize":"small","mentionKinds":["task"],"mentionWords":{"task":"Task:"},"linkSchemes":["https"]}""", sent);
+        Assert.Equal("""{"toolbarId":"bar","phoneBarId":"phone-bar","tableToolsId":"table-tools","isSentByKeys":true,"isLeftByKeys":false,"codeLanguage":"Language {0}","noLanguage":"None","filePath":"/","pictureEndings":[".png"],"audioEndings":[".mp3"],"canTakeFiles":true,"pictureSizes":["small"],"defaultPictureSize":"small","mentionKinds":["task"],"mentionWords":{"task":"Task:"},"linkSchemes":["https"]}""", sent);
     }
 }

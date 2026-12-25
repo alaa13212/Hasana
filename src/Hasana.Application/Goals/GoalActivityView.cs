@@ -51,6 +51,12 @@ public sealed record GoalActivityView(ActorSummary Actor, DateTimeOffset At, Goa
     /// <summary>Who may read the goal after a visibility change.</summary>
     public ItemVisibility? ToVisibility { get; init; }
 
+    /// <summary>What a posted or deleted Status update said, or the result a closed goal has; null for any other change.</summary>
+    public GoalStatus? Status { get; init; }
+
+    /// <summary>The title of a posted or deleted Status update, empty for one without; null for any other change.</summary>
+    public string? StatusUpdateTitle { get; init; }
+
     /// <summary>The view of an entry, whose people are loaded, with what <paramref name="readout" /> holds.</summary>
     public static GoalActivityView From(GoalActivity entry, GoalActivityReadout readout) =>
         new(ActorSummary.Of(entry.Actor, entry.ActorKind), entry.At, entry.Kind, readout.RevisionId)
@@ -69,6 +75,8 @@ public sealed record GoalActivityView(ActorSummary Actor, DateTimeOffset At, Goa
             ToMeasure = entry.ToMeasure,
             FromVisibility = entry.FromVisibility,
             ToVisibility = entry.ToVisibility,
+            Status = entry.Status,
+            StatusUpdateTitle = entry.StatusUpdateTitle,
         };
 
     private static PersonSummary? SummaryOf(Domain.People.Person? person) => person is null ? null : PersonSummary.From(person);

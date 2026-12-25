@@ -26,7 +26,7 @@
         OrganisationSetting.BacklogCompletionWindow => Count("DaysCount", value),
         OrganisationSetting.AttachmentSizeLimit => Count("MegabytesCount", value),
         OrganisationSetting.GoalYearStart => Words(value[0].ParseInvariant<int>().MonthName()),
-        OrganisationSetting.AuthenticatorCodeRequirement or OrganisationSetting.PushMessages => Switch(value),
+        OrganisationSetting.AuthenticatorCodeRequirement or OrganisationSetting.PushMessages or OrganisationSetting.NamedFigures or OrganisationSetting.PublicForms => Switch(value),
         OrganisationSetting.ReminderHour => Words(value[0].ParseInvariant<int>().HourOfDay()),
         OrganisationSetting.TeamSource => Words(Localizer.Name(Enum.Parse<TeamSource>(value[0]))),
         OrganisationSetting.GroupMapping => MappingText(value),

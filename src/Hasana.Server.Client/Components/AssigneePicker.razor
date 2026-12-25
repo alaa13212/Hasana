@@ -7,7 +7,7 @@
 @inject ILogger<AssigneePicker> Logger
 @inject IStringLocalizer<Strings> Localizer
 
-<PropertyPicker TValue="AssigneeChoice?" Id="@Id" Label="@Localizer["Assignee"]" ButtonLabel="@ButtonLabel" Face="Face" Items="Choices" ItemText="TextOf" GroupText="GroupOf"
+<PropertyPicker TValue="AssigneeChoice?" Id="@Id" Label="@Localizer["Assignee"]" ButtonLabel="@ButtonLabel" Shortcut="Shortcut" Face="Face" Items="Choices" ItemText="TextOf" GroupText="GroupOf"
                 SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" EmptyText="@(IsReading ? null : EmptyText)" IsReading="IsReading" Value="Current" ValueChanged="PickAsync"
                 Recents="Recents" IsReader="choice => choice?.PersonId == Me?.Id" OnOpening="OpenAsync">
     <Leading Context="choice">
@@ -40,6 +40,10 @@
     /// <summary>What the button shows in place of the assignee's avatar and name; null for those.</summary>
     [Parameter]
     public RenderFragment? Face { get; set; }
+
+    /// <summary>The Shortcut that does the same as the button, whose key its hint names; null for none.</summary>
+    [Parameter]
+    public Shortcut? Shortcut { get; set; }
 
     /// <summary>What the button is called for a screen reader; "Assignee" when null.</summary>
     [Parameter]

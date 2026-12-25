@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Attachments;
 
-/// <summary>Drops the file of an upload nobody posted or sent and no draft holds, and of a purged attachment once no attachment row refers to it.</summary>
+/// <summary>Drops the file, with its small copy, of an upload nobody posted or sent and no draft holds, and of a purged attachment once no attachment row refers to it.</summary>
 internal sealed class ReleaseAttachmentContentHandler(HasanaDbContext db, IWorkChanges changes, IAttachmentStorage storage) : IJobHandler<ReleaseAttachmentContent>
 {
     public async Task HandleAsync(ReleaseAttachmentContent job, CancellationToken cancellationToken)
@@ -18,7 +18,10 @@ internal sealed class ReleaseAttachmentContentHandler(HasanaDbContext db, IWorkC
         if (holders.Count > 0)
             await changes.ChangeHoldersAsync(holders, () => changes.DeleteInBulkAsync(uploads, [], cancellationToken), cancellationToken);
 
-        if (!await db.Attachments.IgnoreQueryFilters().AnyAsync(attachment => attachment.StorageKey == job.Key, cancellationToken))
-            await storage.DeleteAsync(job.Key, cancellationToken);
+        if (await db.Attachments.IgnoreQueryFilters().AnyAsync(attachment => attachment.StorageKey == job.Key, cancellationToken))
+            return;
+
+        await storage.DeleteAsync(job.Key.ToSmallCopyKey(), cancellationToken);
+        await storage.DeleteAsync(job.Key, cancellationToken);
     }
 }

@@ -56,6 +56,13 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         return documents.Select(document => document.ToHtml(items, cancellationToken)).ToList();
     }
 
+    public async Task<string> RenderForOutsideAsync(string markdown, CancellationToken cancellationToken)
+    {
+        MarkdownDocument[] documents = ReadText.ReadAll([markdown], _slowReads, cancellationToken).Select(text => text.Document).ToArray();
+        await ColourAsync(documents, cancellationToken);
+        return documents[0].ToHtml(new Dictionary<MentionLink, LinkedItem>(), cancellationToken);
+    }
+
     public async Task<string?> RenderFileAsync(string markdown, FileWork work, CancellationToken cancellationToken)
     {
         if (markdown.LongestPart() > MAX_FILE_PART_LENGTH)
@@ -163,11 +170,10 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
     private async Task<ReaderMentions> ReadReaderMentionsAsync(MarkdownDocument[] documents, CancellationToken cancellationToken) =>
         new(await FindItemsAsync(LinkedItems.Of(documents), cancellationToken), await ReadPrivateWordsByKindAsync(cancellationToken));
 
-    /// <summary>The words for a private item of each kind, in the reader's language.</summary>
+    /// <summary>The words for a private item of each kind, in the reader's language, or in English when no person reads.</summary>
     private async Task<Func<MentionKind, string>> ReadPrivateWordsByKindAsync(CancellationToken cancellationToken)
     {
-        long readerId = actor.RequirePersonId();
-        Language language = await db.People.Where(person => person.Id == readerId).Select(person => person.Language).SingleAsync(cancellationToken);
+        Language language = actor.PersonId is { } readerId ? await db.People.Where(person => person.Id == readerId).Select(person => person.Language).SingleAsync(cancellationToken) : Language.ENGLISH;
         CultureInfo culture = language.CreateCulture();
         return kind => STRINGS.GetString($"Private{kind}", culture) ?? throw new InvalidOperationException($"MentionStrings has no Private{kind}.");
     }

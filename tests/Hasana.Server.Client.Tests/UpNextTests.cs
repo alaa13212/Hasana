@@ -10,6 +10,7 @@ using Hasana.Domain.HomePages;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Microsoft.AspNetCore.Components;
@@ -142,6 +143,22 @@ public sealed class UpNextTests : LocalisedContextBase
 
         Assert.Equal(reviews, home.Find("#next-review-11 .home-cue").TextContent);
         Assert.Equal(decisions, home.Find("#next-decision-11 .home-cue").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", 1, "Questions to answer")]
+    [InlineData("en", 2, "2 sets of questions to answer")]
+    [InlineData("ar", 1, "أسئلة تنتظر إجابتك")]
+    [InlineData("ar", 2, "مجموعتا أسئلة تنتظران إجابتك")]
+    [InlineData("ar", 5, "5 مجموعات أسئلة تنتظر إجابتك")]
+    [InlineData("ar", 11, "11 مجموعة أسئلة تنتظر إجابتك")]
+    public void Questions_to_answer_are_marked_on_the_task_without_a_date(string code, int count, string words)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<OwedMarks> marks = Render<OwedMarks>(parameters => parameters.Add(shown => shown.Row, Owing(11, new OwedOfKind(OwedKind.WizardRound, count, null))));
+
+        Assert.Equal(words, marks.Find(".owed-mark").TextContent.Trim());
     }
 
     [Fact]

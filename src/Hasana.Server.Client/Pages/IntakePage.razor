@@ -33,6 +33,9 @@
                                       OnLeave="LeaveViewAsync" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
                         </div>
                     </Tools>
+                    <Menu>
+                        <RequestWorkMenu TeamId="TeamId" PageRead="_groups"/>
+                    </Menu>
                 </TeamHead>
             }
             <PageTitle>@Localizer["IntakeOf", _groups[0].TeamName.Isolated()]</PageTitle>
@@ -42,10 +45,7 @@
         }
     </ChildContent>
     <Pane>
-        @if (TaskId is { } taskId)
-        {
-            <TaskPane @key="taskId" TaskId="taskId" OnClose="Close" OnOpen="Open" OnChanged="ReloadAsync"/>
-        }
+        <OpenTaskPane TaskId="TaskId" OnClose="Close" OnOpen="Open" OnChanged="ReloadAsync"/>
     </Pane>
 </PaneLayout>
 

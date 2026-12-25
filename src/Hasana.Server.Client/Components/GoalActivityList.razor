@@ -34,6 +34,11 @@
         GoalActivityKind.PeriodChanged => Localizer.WithUserText("GoalActivityPeriodChanged", Localizer.PeriodName(entry.FromPeriod!, Today), Localizer.PeriodName(entry.ToPeriod!, Today)),
         GoalActivityKind.ItemConnected or GoalActivityKind.ItemDisconnected or GoalActivityKind.ItemReweighted => ItemChange(entry),
         GoalActivityKind.MeasureChanged => MeasureChange(entry.FromMeasure!, entry.ToMeasure!),
+        GoalActivityKind.Closed => Localizer.WithUserText("GoalActivityClosed", Localizer.Name(entry.Status!.Value)),
+        GoalActivityKind.Reopened => Localizer.WithUserText("GoalActivityReopened"),
+        GoalActivityKind.StatusUpdatePosted => Localizer.WithUserText("ProjectActivityStatusUpdatePosted", entry.StatusUpdateTitle!),
+        GoalActivityKind.StatusUpdateDeleted when entry.StatusUpdateTitle is { Length: > 0 } title => Localizer.WithUserText("ProjectActivityStatusUpdateDeleted", title),
+        GoalActivityKind.StatusUpdateDeleted => Localizer.WithUserText("GoalActivityUntitledUpdateDeleted", Localizer.Name(entry.Status!.Value)),
         GoalActivityKind.VisibilityChanged => Localizer.WithUserText("GoalActivityVisibilityChanged", Localizer.Name(entry.FromVisibility!.Value), Localizer.Name(entry.ToVisibility!.Value)),
         _ => throw new ArgumentOutOfRangeException(nameof(entry), entry.Kind, "No words write this change."),
     };

@@ -1,5 +1,7 @@
 using Hasana.Application.Forms;
 using Hasana.Domain.Forms;
+using Hasana.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -54,7 +56,7 @@ internal sealed class FormCast(ArtTeamCast cast)
         if (change is not null)
             await ChangeAsync(id, change);
 
-        await forms.SetOpenAsync(new FormOpenForm { FormId = id, IsOpen = true }, Ct);
+        await forms.SetAudienceAsync(new FormAudienceForm { FormId = id, Audience = FormAudience.Organisation }, Ct);
         return id;
     }
 
@@ -66,10 +68,23 @@ internal sealed class FormCast(ArtTeamCast cast)
         await Of(cast.Dina).SaveFormAsync(content, Ct);
     }
 
+    /// <summary>The key of the Form's link, whoever may read the Form now.</summary>
+    public async Task<Guid> KeyAsync(long formId)
+    {
+        await using HasanaDbContext db = cast.Workspace.OpenDatabase();
+        return await db.Forms.Where(form => form.Id == formId).Select(form => form.LinkKey).SingleAsync(Ct);
+    }
+
+    /// <summary>The open Form as <paramref name="sender" /> finds it behind its link.</summary>
+    public async Task<OpenFormView> ReadAsync(TestWorkspace.Member sender, long formId) => await Of(sender).GetOpenFormAsync(await KeyAsync(formId), Ct);
+
+    /// <summary>Has Dina open the Form to <paramref name="audience" />.</summary>
+    public Task SetAudienceAsync(long formId, FormAudience audience) => Of(cast.Dina).SetAudienceAsync(new FormAudienceForm { FormId = formId, Audience = audience }, Ct);
+
     /// <summary>The answers to the Form as its sender reads it now, the task named and the rest given by <paramref name="answer" />.</summary>
     public async Task<FormSubmission> AnswerAsync((TestWorkspace.Member Sender, long FormId, string Name) sent, Action<FormFilling>? answer = null)
     {
-        FormFilling filling = new(await Of(sent.Sender).GetOpenFormAsync(sent.FormId, Ct), DateOnly.MinValue);
+        FormFilling filling = new(await ReadAsync(sent.Sender, sent.FormId), DateOnly.MinValue);
         filling.AnswerFor(FormAnswerPlace.Name)!.Line = sent.Name;
         answer?.Invoke(filling);
         return filling.ToSubmission();

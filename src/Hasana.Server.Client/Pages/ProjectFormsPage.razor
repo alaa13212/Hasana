@@ -3,8 +3,11 @@
 @using Hasana.Application.Forms
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
+@using Hasana.Domain.Forms
 @using Hasana.Domain.Names
+@using Hasana.Server.Client.Navigation
 @inject IFormService FormService
+@inject IOfferedForms Offered
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -40,7 +43,7 @@ else
         <ItemList TItem="FormSummary" Id="forms" Label="@Localizer["Forms"]" Items="forms.Forms" ItemKey="form => form.Id" ItemClass="@(_ => "row-linked")"
                   EmptyText="@Localizer[forms.CanChange ? "NoForms" : "NoOpenForms"]">
             <ItemTemplate Context="form">
-                <FormRow Form="form" ProjectId="ProjectId" CanChange="forms.CanChange" OnToggled="isOpen => SetOpenAsync(form.Id, isOpen)"/>
+                <FormRow Form="form" Project="forms.Project" CanChange="forms.CanChange" OnToggled="isOpen => SetOpenAsync(form.Id, isOpen)"/>
             </ItemTemplate>
         </ItemList>
     </div>
@@ -89,5 +92,9 @@ else
 
     private void OpenCreated() => Navigation.NavigateTo(ProjectLink.FormPathOf(ProjectId, _createdId));
 
-    private Task SetOpenAsync(long formId, bool isOpen) => ActAsync(() => FormService.SetOpenAsync(new FormOpenForm { FormId = formId, IsOpen = isOpen }, CancellationToken.None));
+    private async Task SetOpenAsync(long formId, bool isOpen)
+    {
+        await ActAsync(() => FormService.SetAudienceAsync(new FormAudienceForm { FormId = formId, Audience = isOpen ? FormAudience.Organisation : FormAudience.Nobody }, CancellationToken.None));
+        _ = Offered.LoadAsync();
+    }
 }

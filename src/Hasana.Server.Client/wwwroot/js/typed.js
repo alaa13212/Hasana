@@ -1,3 +1,5 @@
+import { coveredHeight } from "./phoneBar.js";
+
 const PHONE = "(width < 40rem)";
 /** The space kept between a box and the line it belongs to, and the sides of the window. */
 const GAP_PX = 6;
@@ -231,11 +233,12 @@ function stop(event) {
 }
 
 /**
- * Puts a box under the line caret is on, or over it where there is more room; on a phone it is as wide as the screen and stands on the keyboard
- * unless it would cover the line.
+ * Puts a box under the line caret is on, or over it where there is more room; on a phone it is as wide as the screen and stands on the bar over
+ * the keyboard unless it would cover the line.
  */
 function place(element, caret) {
-    const { offsetTop, offsetLeft, width, height } = visualViewport;
+    const { offsetTop, offsetLeft, width } = visualViewport;
+    const height = visualViewport.height - coveredHeight();
     const isRightToLeft = getComputedStyle(element).direction === "rtl";
     const isPhone = matchMedia(PHONE).matches;
     const below = offsetTop + height - caret.bottom - 2 * GAP_PX;

@@ -1,0 +1,76 @@
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" popover="manual" class="editor-phone-bar" @onmousedown:preventDefault>
+    <div id="@($"{Id}-table")" class="editor-phone-row is-sliding" role="toolbar" aria-label="@Localizer["Table"]" hidden="@(Table is null)">
+        @foreach (TableEdit edit in EDITS)
+        {
+            <ActionButton @key="edit" Id="@($"{Id}-{edit}")" Class="btn-ghost btn-sm" LeadingIcon="@(edit is TableEdit.AddRow or TableEdit.AddColumn ? IconName.Plus : IconName.Trash)" Text="@Localizer.Name(edit)"
+                          IsDisabled="Table?.Allows(edit) != true" OnClick="() => OnEdit.InvokeAsync(edit)"/>
+        }
+    </div>
+    <div id="@ToolbarId" class="editor-toolbar editor-phone-row is-sliding" role="toolbar" aria-label="@Localizer["Formatting"]" hidden="@(!_isFormatting)">
+        @foreach (EditorTool tool in Formats)
+        {
+            <EditorButton @key="tool.EnglishName" Tool="tool"/>
+        }
+    </div>
+    <div id="@($"{Id}-main")" class="editor-phone-row" role="toolbar" aria-label="@Localizer["WritingTools"]">
+        @if (Mention is not null)
+        {
+            <EditorButton Id="@($"{Id}-mention")" Tool="Mention" IsMenuOpen="IsMentioning"/>
+        }
+        @if (File is not null)
+        {
+            <EditorButton Id="@($"{Id}-file")" Tool="File"/>
+        }
+        <ActionButton Id="@($"{Id}-formats")" Class="@($"btn-ghost btn-sm btn-square {(_isFormatting ? "btn-active" : null)}".TrimEnd())" Icon="IconName.LetterCase" Text="@Localizer["Formatting"]" AriaLabel="@Localizer["Formatting"]"
+                      aria-expanded="@(_isFormatting ? "true" : "false")" aria-controls="@ToolbarId" OnClick="() => _isFormatting = !_isFormatting"/>
+        <div class="editor-phone-undo">
+            <EditorButton Id="@($"{Id}-undo")" Tool="Undo"/>
+        </div>
+    </div>
+</div>
+
+@code {
+    private static readonly IReadOnlyList<TableEdit> EDITS = Enum.GetValues<TableEdit>();
+
+    private bool _isFormatting;
+
+    /// <summary>The bar's element id, which the ids of its rows and buttons start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The element id of the row with the formats.</summary>
+    [Parameter, EditorRequired]
+    public string ToolbarId { get; set; } = string.Empty;
+
+    /// <summary>What the row with the formats offers.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<EditorTool> Formats { get; set; } = [];
+
+    /// <summary>What opens the menu of people and work; null for a text that mentions none.</summary>
+    [Parameter, EditorRequired]
+    public EditorTool? Mention { get; set; }
+
+    /// <summary>What chooses a picture or file; null for a text that takes none.</summary>
+    [Parameter, EditorRequired]
+    public EditorTool? File { get; set; }
+
+    /// <summary>What takes back the last change.</summary>
+    [Parameter, EditorRequired]
+    public EditorTool Undo { get; set; } = null!;
+
+    /// <summary>Whether the menu of people and work is open.</summary>
+    [Parameter]
+    public bool IsMentioning { get; set; }
+
+    /// <summary>The table the cursor is in; null for none.</summary>
+    [Parameter]
+    public TableAtCursor? Table { get; set; }
+
+    /// <summary>Runs with the change to the table the person asks for.</summary>
+    [Parameter]
+    public EventCallback<TableEdit> OnEdit { get; set; }
+}

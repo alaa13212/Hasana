@@ -1,0 +1,98 @@
+@using Hasana.Domain.WizardRounds
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Viewing
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+@{
+    WizardBracket bracket = Bracket;
+}
+<p id="@($"{IdStart}-match")" class="wizard-context" role="status">
+    @if (bracket.Winner is { } winner)
+    {
+        @Localizer.WithUserText("WizardWinner", winner)
+    }
+    else
+    {
+        @Localizer["WizardMatchPlace", bracket.Played.Count + 1, bracket.Matches, bracket.Round, bracket.Rounds]
+    }
+</p>
+@if (bracket.Next is { } next)
+{
+    <div class="wizard-pair" role="group" aria-labelledby="@($"{LabelledBy} {IdStart}-match")">
+        @ButtonOf("first", next.First)
+        <span class="wizard-versus" aria-hidden="true">@Localizer["WizardVersus"]</span>
+        @ButtonOf("second", next.Second)
+    </div>
+}
+<WizardMatches Matches="bracket.Played"/>
+@if (bracket.Played.Count > 0 && !IsClosed)
+{
+    <ActionButton Id="@($"{IdStart}-undo")" Class="btn-ghost btn-sm self-start" LeadingIcon="IconName.ArrowBackUp" Text="@Localizer["WizardTakeBack"]" OnClick="TakeBackAsync"/>
+}
+
+@code {
+    private bool _isFocusOwed;
+
+    /// <summary>The question whose options meet two by two.</summary>
+    [Parameter, EditorRequired]
+    public WizardQuestion Question { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public WizardSheet Sheet { get; set; } = null!;
+
+    /// <summary>What the element ids of the match start with.</summary>
+    [Parameter, EditorRequired]
+    public string IdStart { get; set; } = string.Empty;
+
+    /// <summary>The id of the element that names the question.</summary>
+    [Parameter, EditorRequired]
+    public string LabelledBy { get; set; } = string.Empty;
+
+    /// <summary>Whether the round takes no answers.</summary>
+    [Parameter]
+    public bool IsClosed { get; set; }
+
+    /// <summary>Called when the last match was played.</summary>
+    [Parameter]
+    public EventCallback OnPicked { get; set; }
+
+    private WizardReply Reply => Sheet.Replies.Of(Question.Id);
+
+    private WizardBracket Bracket => Playing(Reply.Winners);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isFocusOwed)
+            return;
+
+        _isFocusOwed = false;
+        await Elements.FocusAsync($"{IdStart}-first");
+    }
+
+    private RenderFragment ButtonOf(string side, string label) => @<button id="@($"{IdStart}-{side}")" type="button" class="wizard-option" @onclick="() => PickAsync(label)">
+        <WizardOptionWords Option="Question.Options.First(option => option.Label == label)" IsRecommended="label == Question.Recommended"/>
+    </button>;
+
+    private WizardBracket Playing(IReadOnlyList<string> winners) => WizardBracket.Play(Question.Options, winners)!;
+
+    /// <summary>The answer with the matches that <paramref name="winners" /> won, and the option left at their end.</summary>
+    private WizardReply Won(IReadOnlyList<string> winners) => new(Question.Id) { Winners = winners, Choice = Playing(winners).Winner, Note = Reply.Note };
+
+    private async Task PickAsync(string label)
+    {
+        WizardReply reply = Won([.. Reply.Winners, label]);
+        Task saving = Sheet.AnswerAsync(reply);
+        if (reply.IsAnswered)
+            await OnPicked.InvokeAsync();
+
+        await saving;
+    }
+
+    private Task TakeBackAsync()
+    {
+        _isFocusOwed = true;
+        return Sheet.AnswerAsync(Won(Reply.Winners.SkipLast(1).ToList()));
+    }
+}

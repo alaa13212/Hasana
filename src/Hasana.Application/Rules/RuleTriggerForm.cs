@@ -1,37 +1,16 @@
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Domain.Rules;
-using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Rules;
 
 /// <summary>What starts a Rule, as it is chosen.</summary>
-public sealed class RuleTriggerForm
+public sealed class RuleTriggerForm : RuleStepFormBase
 {
     /// <summary>What happens to the task; null until it is chosen.</summary>
     public RuleTriggerKind? Kind { get; set; }
 
     public RuleTriggerChoice Choice { get; set; }
-
-    public long? SectionId { get; set; }
-
-    public WorkStatus? Status { get; set; }
-
-    public long? PersonId { get; set; }
-
-    public long? TeamId { get; set; }
-
-    public long? FieldId { get; set; }
-
-    public long? OptionId { get; set; }
-
-    public long? TagId { get; set; }
-
-    /// <summary>The date that must change, or that <see cref="Day" /> is counted from.</summary>
-    public RuleDate? Date { get; set; }
-
-    /// <summary>The day the Rule starts on.</summary>
-    public RuleDay? Day { get; set; }
 
     /// <summary>Whether nothing is left to choose.</summary>
     [Complete(Refusal.IncompleteRule)]

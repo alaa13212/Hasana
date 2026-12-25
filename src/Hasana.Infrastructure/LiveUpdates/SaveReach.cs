@@ -44,7 +44,10 @@ internal sealed class SaveReach
     /// <summary>The portfolios whose items changed or that an Access request asks for, which reach their pages, the pages of the portfolios above them and the goals they are connected to.</summary>
     public HashSet<long> ShownPortfolioIds { get; } = new();
 
-    /// <summary>The goals that changed or that an Access request asks for, which reach the pages of the goals above and under them.</summary>
+    /// <summary>The projects whose Milestones changed, which reach the goals they are connected to and every goal above those.</summary>
+    public HashSet<long> MilestoneProjectIds { get; } = new();
+
+    /// <summary>The goals that changed or that an Access request asks for, which reach the pages of every goal above them and of those directly under them.</summary>
     public HashSet<long> ConnectedGoalIds { get; } = new();
 
     /// <summary>Whether the save changed a Number field, which reaches every Workload.</summary>
@@ -61,6 +64,12 @@ internal sealed class SaveReach
 
     /// <summary>The comments on Status updates that were deleted or brought back, which reach the Inboxes holding an item about them.</summary>
     public HashSet<long> HiddenOrShownCommentIds { get; } = new();
+
+    /// <summary>The projects with an Offered form that changed, or a Form that was offered or taken off, which reach the Intake of the team that owns them.</summary>
+    public HashSet<long> OfferingProjectIds { get; } = new();
+
+    /// <summary>The projects whose Forms began or ceased to take answers, which reach the Intake of the team that owns them when one of the Forms is offered.</summary>
+    public HashSet<long> FinishedOrResumedProjectIds { get; } = new();
 
     /// <summary>Whether the save changed the capacity every Intake shows.</summary>
     public bool IsEveryIntakeReached { get; set; }

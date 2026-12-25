@@ -30,7 +30,7 @@
         </div>
     }
 </div>
-<RowHighlight Rows="Cards()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
+<RowHighlight @ref="Highlight" Place="Place" Rows="Cards()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
 
 @code {
     private const string SECTIONS_KEY = "sections";

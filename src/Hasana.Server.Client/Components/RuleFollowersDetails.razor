@@ -1,0 +1,35 @@
+@using Hasana.Application.People
+@using Hasana.Application.Rules
+@using Hasana.Domain.Rules
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="field">
+    <PeopleField Id="rule-action-followers" Label="@Localizer["RuleFollowingPeople"]" People="People" Value="Action.FollowerIds" ValueChanged="PickPeopleAsync"/>
+</div>
+<RuleRolePicker Id="rule-action-following" Label="@Localizer["RuleAlsoFollowing"]" Allowed="RuleEffect.FOLLOWING_ROLES" Value="Action.Roles" ValueChanged="PickRolesAsync"/>
+
+@code {
+    /// <summary>The action that adds Followers, which are chosen here.</summary>
+    [Parameter, EditorRequired]
+    public RuleActionForm Action { get; set; } = null!;
+
+    /// <summary>Everyone who can be chosen, in the order they are listed.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PersonSummary> People { get; set; } = [];
+
+    /// <summary>Runs once the action is changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private Task PickPeopleAsync(IReadOnlyList<long> personIds)
+    {
+        Action.FollowerIds = personIds.ToList();
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task PickRolesAsync(RuleRoles roles)
+    {
+        Action.Roles = roles;
+        return OnChanged.InvokeAsync();
+    }
+}

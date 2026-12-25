@@ -8,4 +8,7 @@ public enum OwedKind
 
     /// <summary>A decision on a Decision request.</summary>
     Decision,
+
+    /// <summary>The answers to a Wizard round, which have no date.</summary>
+    WizardRound,
 }

@@ -13,7 +13,7 @@ namespace Hasana.Domain.TaskTemplates;
 [Index(nameof(TaskTemplateId), nameof(Position))]
 [Index(nameof(AssigneeId))]
 [Index(nameof(AssigneeTeamId))]
-public sealed class TaskTemplateTask : IWorkRecord, IPositioned
+public sealed class TaskTemplateTask : IWorkRecord, IPositioned, IDescribed
 {
     public long Id { get; set; }
 
@@ -29,6 +29,12 @@ public sealed class TaskTemplateTask : IWorkRecord, IPositioned
 
     /// <summary>The description as stored Markdown; empty for none.</summary>
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
+
+    /// <summary>How many times the description was written.</summary>
+    public int DescriptionVersion { get; private set; }
+
+    /// <summary>The last save of the description that an editor numbered.</summary>
+    public SaveTurn DescriptionTurn { get; set; } = new();
 
     /// <summary>How many Working days after the day of use the Start date falls; null for none.</summary>
     public int? StartAfter { get; set; }
@@ -71,5 +77,9 @@ public sealed class TaskTemplateTask : IWorkRecord, IPositioned
     public List<TemplateDependency> BlockedBy { get; set; } = new();
 
     /// <summary>Replaces the description.</summary>
-    public void Describe(StoredText description) => Description = description.Value;
+    public void Describe(StoredText description)
+    {
+        Description = description.Value;
+        DescriptionVersion++;
+    }
 }

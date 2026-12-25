@@ -2,6 +2,7 @@ using Hasana.Application.Extensions;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 
@@ -22,6 +23,8 @@ internal readonly record struct TextLimit(int MaxLength, Refusal TooLong)
     public static readonly TextLimit OF_RECORDED_DECISION_WHY = new(TaskItem.MAX_DESCRIPTION_LENGTH, Refusal.RecordedDecisionWhyTooLong) { IsTrimmed = true };
 
     public static readonly TextLimit OF_FORM_INTRODUCTION = new(Form.MAX_INTRODUCTION_LENGTH, Refusal.FormIntroductionTooLong) { IsTrimmed = true };
+
+    public static readonly TextLimit OF_RULE_COMMENT = new(RuleEffect.MAX_COMMENT_LENGTH, Refusal.RuleCommentTooLong) { IsTrimmed = true };
 
     public static readonly TextLimit OF_FORM_ANSWERS = new(TaskItem.MAX_DESCRIPTION_LENGTH, Refusal.AnswersTooLong);
 
@@ -46,8 +49,11 @@ internal readonly record struct TextLimit(int MaxLength, Refusal TooLong)
         if (IsTrimmed)
             stored = stored.Trim();
 
-        return stored.Value.Length <= MaxLength ? stored : throw new RefusedException(TooLong);
+        return RequireFitting(stored);
     }
+
+    /// <summary><paramref name="stored" />; refuses with <see cref="TooLong" /> when it is too long.</summary>
+    public StoredText RequireFitting(StoredText stored) => stored.Value.Length <= MaxLength ? stored : throw new RefusedException(TooLong);
 
     /// <summary>
     ///     What is stored of <paramref name="typed" /> with the white space around it, however long; refuses with <see cref="TooLong" />, without reading it, when

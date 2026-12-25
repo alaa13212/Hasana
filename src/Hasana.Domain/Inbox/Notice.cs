@@ -1,5 +1,6 @@
 using Hasana.Domain.Agents;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Goals;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
@@ -15,6 +16,9 @@ public sealed record Notice
     public required long? ActorId { get; init; }
 
     public ActorKind ActorKind { get; init; }
+
+    /// <summary>The id of the Rule whose change produced the notice; null when none did.</summary>
+    public long? RuleId { get; init; }
 
     /// <summary>The task the notice is about; null for a notice about a new connection, a departure or a crawl.</summary>
     public long? TaskId { get; init; }
@@ -39,7 +43,7 @@ public sealed record Notice
     /// <summary>The verdict the notice tells of, which may not be saved yet; null for any other kind.</summary>
     public ReviewVerdict? Verdict { get; init; }
 
-    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, or that was left; null for any other kind.</summary>
+    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
     public long? TeamId { get; init; }
 
     /// <summary>The name of the file found to hold malware; null for any other kind.</summary>
@@ -54,17 +58,26 @@ public sealed record Notice
     /// <summary>The id of the Asana project whose row was sent back; null for any other kind.</summary>
     public long? AsanaProjectId { get; init; }
 
-    /// <summary>The id of the project the recipient was named owner or added a member of or given access to, whose description mentions the recipients, whose Status update is due or late, or which passed its Target finish; null for any other kind.</summary>
+    /// <summary>The id of the project the recipient was named owner or added a member of or given access to, whose description mentions the recipients, whose Status update is due or late, which passed its Target finish, or whose Form the notice is about; null for any other kind.</summary>
     public long? ProjectId { get; init; }
+
+    /// <summary>The id of the Form that took its last Outside request for the day; null for any other kind.</summary>
+    public long? FormId { get; init; }
 
     /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>
     public long? PortfolioId { get; init; }
 
-    /// <summary>The id of the goal the recipient was named owner of, added a member of or given access to, or whose description mentions the recipients; null for any other kind.</summary>
+    /// <summary>The id of the goal the recipient was named owner of, added a member of or given access to, whose description or Status update mentions the recipients, or that was closed or reopened; null for any other kind.</summary>
     public long? GoalId { get; init; }
+
+    /// <summary>The result the goal was closed with; null for any other kind.</summary>
+    public GoalStatus? GoalResult { get; init; }
 
     /// <summary>The id of the Access request the notice is about; null for any other kind.</summary>
     public long? AccessRequestId { get; init; }
+
+    /// <summary>The id of the attachment that is the Wizard round the notice is about; null for any other kind.</summary>
+    public long? WizardRoundId { get; init; }
 
     /// <summary>The Review rounds the notice is about, which may not be saved yet; empty for any other kind.</summary>
     public IReadOnlyList<ReviewRound> ReviewRounds { get; init; } = [];

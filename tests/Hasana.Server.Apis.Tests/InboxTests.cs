@@ -168,14 +168,14 @@ public sealed class InboxTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_queue_badge_counts_only_new_items_and_marking_a_queue_seen_clears_it_without_removing_items()
+    public async Task A_queue_badge_counts_only_new_rows_and_marking_a_queue_seen_clears_it_without_removing_items()
     {
         long second = await _mona.QuickAddAsync((await _mona.Tasks.GetTaskAsync(_task, Ct)).ProjectId, "Colour the hero");
         await _mona.AssignAsync(_task, _huda.Id);
         await _mona.AssignAsync(second, _huda.Id);
         await CommentAsync($"[@x](hasana:person/{_huda.Id})");
 
-        Assert.Equal([(InboxQueue.AssignedToMe, 2), (InboxQueue.TeamIntake, 0), (InboxQueue.ReviewsForMe, 0), (InboxQueue.WaitingOnOthers, 0), (InboxQueue.Activity, 1)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
+        Assert.Equal([(InboxQueue.AssignedToMe, 1), (InboxQueue.TeamIntake, 0), (InboxQueue.ReviewsForMe, 0), (InboxQueue.WaitingOnOthers, 0), (InboxQueue.Activity, 1)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));
         await _hudaInbox.MarkQueueSeenAsync(InboxQueue.AssignedToMe, Ct);
 
         Assert.Equal([(InboxQueue.AssignedToMe, 0), (InboxQueue.TeamIntake, 0), (InboxQueue.ReviewsForMe, 0), (InboxQueue.WaitingOnOthers, 0), (InboxQueue.Activity, 1)], Counts(await _hudaInbox.GetQueuesAsync(Ct)));

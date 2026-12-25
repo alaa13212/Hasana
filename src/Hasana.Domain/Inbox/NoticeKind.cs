@@ -249,6 +249,27 @@ public enum NoticeKind
     /// <summary>The recipient was added as a Goal member.</summary>
     AddedToGoal,
 
+    /// <summary>Someone else closed the recipient's goal.</summary>
+    GoalClosed,
+
+    /// <summary>Someone else reopened the recipient's goal.</summary>
+    GoalReopened,
+
+    /// <summary>A goal's Status update mentioned the recipient.</summary>
+    MentionedInGoalStatusUpdate,
+
+    /// <summary>A goal's Status update mentioned a team the recipient leads or dispatches.</summary>
+    MentionedYourTeamInGoalStatusUpdate,
+
     /// <summary>Someone sent a Form of a team the recipient leads or dispatches that assigns its tasks to nobody.</summary>
     FormTaskUnassigned,
+
+    /// <summary>The recipient is asked to answer a Wizard round, for the first time or again.</summary>
+    WizardRoundAsked,
+
+    /// <summary>Someone finished a Wizard round the recipient asked them to answer, or added.</summary>
+    WizardRoundFinished,
+
+    /// <summary>A Public form of a team the recipient leads or dispatches, or of a team below with neither a lead nor a Dispatcher when theirs is the nearest led, took its last Outside request for the day.</summary>
+    FormFullToday,
 }

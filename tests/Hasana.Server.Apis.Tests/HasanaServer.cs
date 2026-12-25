@@ -51,6 +51,8 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     /// <summary>The time every server's clock starts at.</summary>
     public static readonly DateTimeOffset START = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
 
+    private static int _visitors;
+
     private readonly ConcurrentDictionary<CookieContainer, IServiceScope> _clients = new();
     private readonly Lock _clientsLock = new();
     private FakeTimeProvider _clock = new(START);
@@ -71,6 +73,9 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
 
     /// <summary>Per-host metadata document handlers registered on this server.</summary>
     internal RoutedAgentClientDocuments Documents { get; } = new();
+
+    /// <summary>The address every request to this server comes from, another for each test that uses the server.</summary>
+    public IPAddress VisitorAddress { get; set; } = NextVisitorAddress();
 
     /// <summary>The sign-in provider every server reaches in place of a real one.</summary>
     public FakeSignInProvider Provider => _provider ??= new FakeSignInProvider(() => _clock);
@@ -160,6 +165,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     public void ResetForReuse()
     {
         _clock = new FakeTimeProvider(START);
+        VisitorAddress = NextVisitorAddress();
         Services.GetRequiredService<IStartConfiguration>().Forget();
         _provider?.Reset();
         Files.Clear();
@@ -334,6 +340,7 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             }
 
             services.AddHttpContextAccessor();
+            services.AddSingleton<IStartupFilter>(new VisitorAddressFilter(() => VisitorAddress));
             services.AddSingleton<TimeProvider>(provider => new ScopedTimeProvider(provider.GetRequiredService<IHttpContextAccessor>(), () => _clock));
             services.AddSingleton<IAttachmentStorage>(Files);
             services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1);
@@ -345,6 +352,13 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
             services.AddHttpClient(ClientMetadataReader.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => Documents);
         });
         configure?.Invoke(builder);
+    }
+
+    /// <summary>An address no other server of this run was given.</summary>
+    private static IPAddress NextVisitorAddress()
+    {
+        int number = Interlocked.Increment(ref _visitors);
+        return new IPAddress([10, (byte)(number >> 16), (byte)(number >> 8), (byte)number]);
     }
 
     private ChangeFeed FeedOf(Listener listener) =>

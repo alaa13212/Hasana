@@ -75,6 +75,7 @@
             Shortcut.GoToInbox => GoTo(InboxPage.ROUTE),
             Shortcut.GoToProjects => GoTo(ProjectsPage.ROUTE),
             Shortcut.GoToTeams => GoTo(TeamsPage.ROUTE),
+            _ when Shortcuts.OpenTask is { } open && TaskAction.Of(shortcut) is { } action => open.ActAsync(action),
             _ when Shortcuts.Rows is not { } => Task.CompletedTask,
             Shortcut.NextRow => Shortcuts.Rows.StepAsync(false),
             Shortcut.PreviousRow => Shortcuts.Rows.StepAsync(true),
@@ -86,7 +87,7 @@
             Shortcut.SelectUp => Shortcuts.Rows.SelectAsync(true),
             Shortcut.SelectDown => Shortcuts.Rows.SelectAsync(false),
             Shortcut.CopySelection => Shortcuts.Rows.CopyAsync(),
-            _ => Task.CompletedTask,
+            _ => Shortcuts.Rows.ActAsync(shortcut),
         };
     }
 

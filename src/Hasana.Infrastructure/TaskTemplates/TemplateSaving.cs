@@ -159,7 +159,9 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
 
         task.Depth = wanted.Depth;
         task.Name = wanted.Name.Trim();
-        task.Describe(save.Description);
+        if (task.Id == 0)
+            task.Describe(save.Description);
+
         task.StartAfter = wanted.StartAfter;
         task.DueAfter = wanted.DueAfter;
         task.AssigneeKind = wanted.Assignee.Kind;

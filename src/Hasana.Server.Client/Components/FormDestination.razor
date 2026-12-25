@@ -16,6 +16,10 @@
         {
             <p id="form-target-hint" class="field-hint">@Localizer.WithUserText("UnassignedTaskTold", Form.Project.TeamName)</p>
         }
+        @if (IsOpenToAnyone)
+        {
+            <p id="form-target-kept" class="field-hint">@Localizer["PublicFormTargets"]</p>
+        }
     </div>
     @if (Form.Places.Sections.Count > 0)
     {
@@ -53,9 +57,11 @@
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
-    /// <summary>The own team's Intake, nobody, then the Intake of every other team.</summary>
+    private bool IsOpenToAnyone => Form.Audience == FormAudience.Anyone;
+
+    /// <summary>The own team's Intake, nobody, then the Intake of every other team, which a Form open to anyone cannot send to.</summary>
     private IReadOnlyList<FormTarget> Targets =>
-        [FormTarget.OWN_INTAKE, FormTarget.NOBODY, .. Form.Teams.Where(team => team.Id != Form.Project.TeamId).Select(team => new FormTarget(team.Id))];
+        [FormTarget.OWN_INTAKE, FormTarget.NOBODY, .. Form.Teams.Where(team => team.Id != Form.Project.TeamId).Select(team => new FormTarget(team.Id)).Where(target => !IsOpenToAnyone || target.CanTakeFromAnyone)];
 
     /// <summary>The questions whose answer can pick the section.</summary>
     private IReadOnlyList<FormQuestionForm> Pickers => Content.Questions.Where(question => question.Kind.CanPickSection()).ToList();

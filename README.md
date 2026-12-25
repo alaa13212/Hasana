@@ -34,6 +34,7 @@ Install configuration is set in the environment:
 | `Hasana__Email__PublicUrl` | none | The address people open Hasana at, such as `https://hasana.example.com/`, which links in emails start with; needed with an SMTP host. It also stands in for `Hasana__PublicUrl` while that is not set. |
 | `Hasana__PublicUrl` | `Hasana__Email__PublicUrl`, else the address of each request | The address people and agents open Hasana at, such as `https://hasana.example.com`. Agents' tokens are bound to it, and push messages name it to the push services; push needs it to be an `https` address. Once it is `https`, sign-in works only over `https`. Set it behind a reverse proxy that terminates TLS, where requests would otherwise read as `http`. Once it (or `Hasana__Email__PublicUrl`) is set, Hasana answers only its host and `localhost`, `127.0.0.1` and `[::1]`; it must start with `http://` or `https://`, or Hasana does not start. |
 | `AllowedHosts` | the address set and the loopback names, else any host | The host names Hasana answers, without ports and separated by semicolons, such as `hasana.example.com;localhost`; `*` allows any. It replaces the default list. |
+| `Hasana__TrustedProxies` | none | The addresses of the reverse proxies in front of Hasana, separated by commas, each one address or a range such as `10.0.0.0/8`. Hasana takes a visitor's address from the `X-Forwarded-For` header of requests that come from them and from nowhere else; the limits on forms open to anyone need it. See [Name the proxy](docs/install.md#name-the-proxy). |
 | `Hasana__SecretKey` | none | At least 32 random characters, such as the output of `openssl rand -base64 32`. It encrypts organisation secrets such as the sign-in provider's client secret, and the key pair that signs push messages, so a sign-in provider can be connected and push turned on only once it is set. Keep it with your database backups: without it, a stored secret cannot be read. |
 | `Hasana__Push__Hosts` | none | Hosts of further push services Hasana may send push messages to, separated by commas, such as `push.example.com, *.push.example.org`; those of Chrome, Edge, Firefox and Safari are always allowed. See [Push messages](docs/install.md#push-messages). |
 
@@ -55,6 +56,10 @@ With `s3` or `azureblob`, create the bucket or container yourself and keep it pr
 | `Hasana__AzureBlob__AccountUrl` | Used without a connection string, the account's own blob address such as `https://account.blob.core.windows.net`, not a custom domain: Hasana signs in as the host, such as by a managed identity. To sign download links, the identity also needs the Storage Blob Delegator role on the storage account. |
 
 On S3, add a lifecycle rule that aborts incomplete multipart uploads, which a container stopped during a large upload leaves behind.
+
+### Small copies of pictures
+
+A background job makes a small copy of each PNG, JPG, GIF, WebP and BMP picture for the lists of attachments, once it is scanned when scanning is on. Pictures over 50 MB or 64 megapixels keep an icon, as do SVG and AVIF. The job works on one picture at a time and can take some 600 MB of memory for the largest, so leave the container that runs jobs that much room.
 
 ### Malware scanning
 

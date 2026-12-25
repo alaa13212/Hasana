@@ -49,8 +49,8 @@ public sealed class LikeScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Like \u2068Set up the rig\u2069", "Like", "Liked by Huda, سارة")]
-    [InlineData("ar", "أعجبني: \u2068Set up the rig\u2069", "أعجبني", "نال إعجاب Huda، سارة")]
+    [InlineData("en", "Like \u2068Set up the rig\u2069", "\u2068Like\u2069 (\u2068L\u2069)", "Liked by Huda, سارة")]
+    [InlineData("ar", "أعجبني: \u2068Set up the rig\u2069", "\u2068أعجبني\u2069 (\u2068L\u2069)", "نال إعجاب Huda، سارة")]
     public async Task The_pane_takes_a_tasks_first_like_and_names_those_who_like_it(string code, string label, string hint, string names)
     {
         UseLanguage(code);
@@ -197,9 +197,10 @@ public sealed class LikeScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         bool isReadAgain = false;
-        IRenderedComponent<StatusUpdateArticle> article = Render<StatusUpdateArticle>(parameters => parameters
+        IRenderedComponent<StatusUpdateArticle<StatusUpdateValue>> article = Render<StatusUpdateArticle<StatusUpdateValue>>(parameters => parameters
             .Add(shown => shown.View, UPDATE)
-            .Add(shown => shown.Comments, [COMMENT])
+            .Add(shown => shown.Kind, LikedKind.StatusUpdate)
+            .AddChildContent<StatusUpdateComments>(comments => comments.Add(shown => shown.StatusUpdateId, UPDATE.Summary.Id).Add(shown => shown.ProjectId, UPDATE.ProjectId).Add(shown => shown.Comments, [COMMENT]))
             .Add(shown => shown.OnChanged, () => isReadAgain = true));
 
         Assert.Equal((label, "false", "2"), Shown(Assert.Single(article.FindAll(".like-button"))));

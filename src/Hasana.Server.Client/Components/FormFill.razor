@@ -1,0 +1,166 @@
+@typeparam TModel where TModel : class
+@using Hasana.Application.Forms
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Forms
+@using Hasana.Domain.Names
+@using Hasana.Domain.People
+@using Hasana.Server.Client.Browser
+@using Microsoft.AspNetCore.Components.Sections
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Form.IntroductionHtml.Length > 0)
+{
+    <RichTextView Html="@Form.IntroductionHtml" EmptyText="@string.Empty" id="form-introduction" class="rich-text"/>
+}
+
+@if (_isChanged)
+{
+    <div id="@CHANGED_ID" class="alert alert-soft" tabindex="-1" role="status">@Localizer["FormChangedNotice"]</div>
+}
+
+@Notice
+
+<RefusalForm @key="Model" Id="fill-form" Model="Model" Send="Send" SubmitText="@Localizer["SendForm"]" Class="field-form update-form" IsMarkedOnSend="true"
+             FindRefusedAnswers="RefusedAnswersOf" OnAnswerChanged="() => OnAnswerChanged.InvokeAsync()" OnMarked="GoToFirstMarkAsync" OnAccepted="OnAccepted" OnRefused="ReadChangedAsync">
+    @AboveQuestions
+    <FormSection>
+        @if (Contact is { } contact)
+        {
+            @if (contact.NameAsk != ContactAsk.NotAsked)
+            {
+                <div class="field-block form-question">
+                    <TextField Id="@NAME_ID" Label="@Localizer["Name"]" LabelContent="@Words("Name", contact.NameAsk)" AutoComplete="name" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="contact.Name"/>
+                </div>
+            }
+            @if (contact.EmailAsk != ContactAsk.NotAsked)
+            {
+                <div class="field-block form-question">
+                    <TextField Id="@EMAIL_ID" Label="@Localizer["Email"]" LabelContent="@Words("Email", contact.EmailAsk)" Kind="TextInputKind.Email" Direction="TextDirection.Ltr" AutoComplete="email"
+                               MaxLength="EmailAddress.MAX_LENGTH" @bind-Value="contact.Email"/>
+                </div>
+            }
+        }
+        @foreach (QuestionAnswer answer in Answers.Answers.Where(answer => answer.IsShown))
+        {
+            <div @key="answer" class="field-block form-question">
+                <QuestionField Answer="answer" FormId="Form.Id" IsForOutside="Contact is not null"/>
+            </div>
+        }
+    </FormSection>
+</RefusalForm>
+@foreach (QuestionAnswer answer in Answers.Answers.Where(answer => answer.IsShown && answer.Question.Kind == FormQuestionKind.Files))
+{
+    <SectionOutlet @key="answer" SectionName="@QuestionField.IdOf(answer)"/>
+}
+
+@code {
+    private const string CHANGED_ID = "form-changed";
+    private const string NAME_ID = "sender-name";
+    private const string EMAIL_ID = "sender-email";
+
+    private bool _isChanged;
+    private string? _toFocus;
+
+    /// <summary>The Form filled in.</summary>
+    [Parameter, EditorRequired]
+    public OpenFormView Form { get; set; } = null!;
+
+    /// <summary>The answers to its questions.</summary>
+    [Parameter, EditorRequired]
+    public FormFilling Answers { get; set; } = null!;
+
+    /// <summary>The name and email of someone without an account, asked for first; null for someone signed in.</summary>
+    [Parameter]
+    public SenderContact? Contact { get; set; }
+
+    /// <summary>Everything checked and sent together, <see cref="Answers" /> among it.</summary>
+    [Parameter, EditorRequired]
+    public TModel Model { get; set; } = null!;
+
+    /// <summary>Sends what was filled in once it passes its rules.</summary>
+    [Parameter, EditorRequired]
+    public Func<TModel, Task> Send { get; set; } = null!;
+
+    /// <summary>Reads the Form again and hands down the answers moved to its questions of now; whether it was changed meanwhile.</summary>
+    [Parameter, EditorRequired]
+    public Func<Task<bool>> TakeChanges { get; set; } = null!;
+
+    /// <summary>What stands above the fields, such as what a change was refused for; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Notice { get; set; }
+
+    /// <summary>What stands above the first question, such as who sends the Form or the question people do not see; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? AboveQuestions { get; set; }
+
+    /// <summary>Runs as an answer changes.</summary>
+    [Parameter]
+    public EventCallback OnAnswerChanged { get; set; }
+
+    /// <summary>Runs once the Form is sent.</summary>
+    [Parameter]
+    public EventCallback OnAccepted { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_toFocus is not { } elementId)
+            return;
+
+        _toFocus = null;
+        await Elements.FocusAsync(elementId);
+    }
+
+    /// <summary>The words <paramref name="key" /> names, with those that say no answer is needed when <paramref name="ask" /> leaves that open.</summary>
+    private RenderFragment Words(string key, ContactAsk ask) =>
+        @<text>
+            @Localizer[key]
+            @if (ask == ContactAsk.Optional)
+            {
+                <span class="text-muted font-normal">@Localizer["OptionalQuestion"]</span>
+            }
+        </text>;
+
+    /// <summary>The answers <paramref name="refused" /> names, each with its reason.</summary>
+    private IEnumerable<(FieldIdentifier Answer, Refusal Reason)> RefusedAnswersOf(RefusedException refused) =>
+        from named in (refused as AnswersRefusedException)?.Answers ?? []
+        join answer in Answers.Answers on named.QuestionId equals answer.Question.Id
+        select (new FieldIdentifier(answer, answer.FieldName), named.Reason);
+
+    /// <summary>Goes to the first answer <paramref name="marks" /> hold, unless the Form has other questions by now.</summary>
+    private async Task GoToFirstMarkAsync(EditContext marks)
+    {
+        if (!await ShowChangesAsync())
+            _toFocus = FirstMarkOf(marks);
+    }
+
+    private string? FirstMarkOf(EditContext marks)
+    {
+        if (Contact is { } contact)
+        {
+            if (!marks.IsValid(() => contact.Name))
+                return NAME_ID;
+
+            if (!marks.IsValid(() => contact.Email))
+                return EMAIL_ID;
+        }
+
+        return Answers.Answers.FirstOrDefault(answer => !marks.IsValid(new FieldIdentifier(answer, answer.FieldName))) is { } first ? QuestionField.IdOf(first) : null;
+    }
+
+    private async Task ReadChangedAsync(Refusal refusal)
+    {
+        if (refusal == Refusal.FormChanged)
+            await ShowChangesAsync();
+    }
+
+    private async Task<bool> ShowChangesAsync()
+    {
+        if (!await TakeChanges())
+            return false;
+
+        _isChanged = true;
+        _toFocus = CHANGED_ID;
+        return true;
+    }
+}

@@ -16,6 +16,12 @@ public interface IOrganisationSettingsService
     Task ChangeAsync(OrganisationSettingsForm form, CancellationToken cancellationToken);
 
     /// <summary>
+    ///     How many Forms that take answers are open to anyone, and so are Public forms once <see cref="OrganisationSettings.CanOpenFormsToAnyone" /> is on;
+    ///     refuses with <see cref="Refusal.NotWorkspaceAdmin" /> unless the session's person is a workspace admin.
+    /// </summary>
+    Task<int> CountFormsOpenToAnyoneAsync(CancellationToken cancellationToken);
+
+    /// <summary>
     ///     Every organisation setting change, newest first; refuses with <see cref="Refusal.NotWorkspaceAdmin" /> unless
     ///     the session's person is a workspace admin.
     /// </summary>

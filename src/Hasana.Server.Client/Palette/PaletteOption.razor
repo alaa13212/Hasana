@@ -12,7 +12,7 @@
             <NameTile ItemId="Entry.Item.Id" Name="@Entry.Item.Name" IsSmall="true"/>
             break;
         default:
-            <span class="palette-mark"><Icon Name="Entry.Icon" Class="size-4"/></span>
+            <span class="@($"palette-mark {(Entry.Icon == IconName.ArrowBackUp ? "is-directed" : null)}")"><Icon Name="Entry.Icon" Class="size-4"/></span>
             break;
     }
     <span class="palette-name">@Entry.Label</span>

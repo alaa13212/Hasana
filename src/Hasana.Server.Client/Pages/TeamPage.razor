@@ -33,6 +33,7 @@ else
         <ChildContent>
             <TeamHead Team="team" Teams="_list.Teams">
                 <Menu>
+                    <RequestWorkMenu TeamId="TeamId" PageRead="_list"/>
                     <MoreActionsMenu Id="team-actions" @bind-IsOpen="_isMenuOpen">
                         <ActionButton Id="team-policies-button" Class="btn-ghost btn-sm justify-start" Text="@Localizer["TeamPolicies"]" OnClick="OpenPolicies">
                             <Icon Name="IconName.Settings" Class="size-4"/>

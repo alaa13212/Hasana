@@ -29,7 +29,7 @@ else if (file.Round is { } round)
     {
         <LiveWatch Item="new LiveItem(LiveItemKind.Task, taskId)" OnChanged="ReadAsync"/>
     }
-    <WizardAnswering AttachmentId="File.Id" Round="round" Sheet="_sheet" Mine="file.Mine" Lead="Switch" Place="_place" PlaceChanged="place => _place = place" OnFinished="ReadAsync"/>
+    <WizardAnswering AttachmentId="File.Id" Round="round" Sheet="_sheet" Mine="file.Mine" IsClosed="file.IsClosed" Lead="Switch" Place="_place" PlaceChanged="place => _place = place" OnFinished="ReadAsync"/>
 }
 else
 {

@@ -213,11 +213,26 @@ public sealed class ShellTests : LocalisedContextBase
         UseLanguage("en");
         JSInterop.Setup<string?>("localStorage.getItem", _ => true).SetResult(picked);
 
-        await Services.GetRequiredService<LanguageSelection>().StartAsync();
+        await Services.GetRequiredService<LanguageSelection>().StartAsync(null);
 
         IReadOnlyList<JSRuntimeInvocation> calls = JSInterop.VerifyInvoke(SET_ROOT_ATTRIBUTE, calledTimes: 2);
         Assert.Equal(["lang", picked], calls[0].Arguments);
         Assert.Equal(["dir", direction], calls[1].Arguments);
+    }
+
+    [Theory]
+    [InlineData("fr-FR", "ar", "ar")]
+    [InlineData("en-GB", "ar", "en")]
+    [InlineData("fr-FR", null, "en")]
+    public async Task A_browser_in_no_listed_language_starts_in_the_organisations(string browser, string? organisation, string expected)
+    {
+        UseLanguage("en");
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(browser);
+        JSInterop.Setup<string?>("localStorage.getItem", _ => true).SetResult(null);
+
+        await Services.GetRequiredService<LanguageSelection>().StartAsync(Language.Find(organisation));
+
+        Assert.Equal(["lang", expected], JSInterop.VerifyInvoke(SET_ROOT_ATTRIBUTE, calledTimes: 2)[0].Arguments);
     }
 
     [Fact]

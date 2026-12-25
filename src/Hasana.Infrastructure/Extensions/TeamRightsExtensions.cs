@@ -11,9 +11,10 @@ internal static class TeamRightsExtensions
         (await db.ReadRightsAsync(standing, [teamId], cancellationToken))[teamId];
 
     /// <summary>What <paramref name="standing" /> allows in each of <paramref name="teamIds" />, by team id.</summary>
-    public static async Task<Dictionary<long, TeamRights>> ReadRightsAsync(this HasanaDbContext db, WorkspaceStanding standing, IEnumerable<long> teamIds, CancellationToken cancellationToken)
-    {
-        TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
-        return teamIds.Distinct().ToDictionary(teamId => teamId, teamId => tree.RightsIn(teamId, standing));
-    }
+    public static async Task<Dictionary<long, TeamRights>> ReadRightsAsync(this HasanaDbContext db, WorkspaceStanding standing, IEnumerable<long> teamIds, CancellationToken cancellationToken) =>
+        (await db.ReadTeamTreeAsync(cancellationToken)).RightsInEach(teamIds, standing);
+
+    /// <summary>What <paramref name="standing" /> allows in each of <paramref name="teamIds" /> of <paramref name="tree" />, by team id.</summary>
+    public static Dictionary<long, TeamRights> RightsInEach(this TeamTree tree, IEnumerable<long> teamIds, WorkspaceStanding standing) =>
+        teamIds.Distinct().ToDictionary(teamId => teamId, teamId => tree.RightsIn(teamId, standing));
 }

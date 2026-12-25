@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Hasana.Infrastructure.Projects;
 
-/// <summary>Stores <see cref="StatusUpdate.Value" /> as its name, and keeps the person who posted an update.</summary>
+/// <summary>Stores a project's Status update with its status as its name, and keeps the person who posted an update.</summary>
 internal sealed class StatusUpdateConfiguration : IEntityTypeConfiguration<StatusUpdate>
 {
     private const int MAX_VALUE_LENGTH = 20;

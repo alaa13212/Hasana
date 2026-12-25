@@ -3,7 +3,7 @@
 @if (CanEdit && Calendar is not null)
 {
     <DatePicker Id="@Id" Label="@Label" IsLabelHidden="true" IsClearable="true" IsIconShown="IsIconShown" HasShortcuts="HasShortcuts" Placeholder="@Placeholder"
-                TriggerClass="@($"{TriggerClass} {Colour}")" Value="Value" ValueChanged="ValueChanged" HasStart="HasStart" Start="Start" RangeChanged="RangeChanged" IsLate="IsLate"/>
+                TriggerClass="@($"{TriggerClass} {Colour}")" Value="Value" ValueChanged="ValueChanged" HasStart="HasStart" Start="Start" RangeChanged="RangeChanged" IsLate="IsLate" Shortcut="Shortcut"/>
 }
 else
 {
@@ -71,6 +71,10 @@ else
     /// <summary>More classes for the picker's trigger; null for none.</summary>
     [Parameter]
     public string? TriggerClass { get; set; }
+
+    /// <summary>The Shortcut that does the same as the button, whose key its hint names; null for none.</summary>
+    [Parameter]
+    public Shortcut? Shortcut { get; set; }
 
     /// <summary>Whether a calendar icon leads the date.</summary>
     [Parameter]

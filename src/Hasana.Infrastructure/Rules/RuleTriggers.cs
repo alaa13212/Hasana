@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Hasana.Application.Rules;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
@@ -25,13 +26,16 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IChange
             if (actor.Rule is null)
                 return running;
 
-            long[] chain = CauseOf(actor).Chain;
-            return running.Where(rule => rule.CanBeSetOffByRules && !chain.Contains(rule.Id));
+            long[] led = CauseOf(actor).Led;
+            return running.Where(rule => rule.CanBeSetOffByRules && !led.Contains(rule.Id));
         }
     }
 
     public void Note()
     {
+        foreach (EntityEntry<UndoableChangeBase> change in db.ChangeTracker.Entries<UndoableChangeBase>().Where(entry => entry.State == EntityState.Added))
+            change.Entity.CauseId = db.ChangeId();
+
         if (!_isStartingNone)
             _noted.AddRange(SavedHappenings.Read(db.ChangeTracker));
     }

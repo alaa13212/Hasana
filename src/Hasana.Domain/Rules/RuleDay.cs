@@ -2,8 +2,8 @@ using Hasana.Domain.Calendar;
 
 namespace Hasana.Domain.Rules;
 
-/// <summary>The day a <see cref="Rule" /> starts on, counted from a date of a task.</summary>
-/// <param name="Offset">How many days after the date; below zero before it, and zero on it.</param>
+/// <summary>A day a <see cref="Rule" /> starts on or gives a task, counted from another day.</summary>
+/// <param name="Offset">How many days after that day; below zero before it, and zero on it.</param>
 /// <param name="Unit">What is counted; <see cref="RuleDayUnit.Days" /> on the date itself.</param>
 public readonly record struct RuleDay(int Offset, RuleDayUnit Unit)
 {

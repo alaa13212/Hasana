@@ -6,6 +6,7 @@ import { gfmTableFromMarkdown, gfmTableToMarkdown } from "mdast-util-gfm-table";
 import { gfmStrikethrough } from "micromark-extension-gfm-strikethrough";
 import { gfmTable } from "micromark-extension-gfm-table";
 import { openedAddresses } from "./links.js";
+import { evenRows } from "./tables.js";
 
 const HASANA = /^hasana:/i;
 const FILE_ID = /^hasana:attachment\/(\d+)/i;
@@ -26,7 +27,10 @@ export const hasanaMarkdown = ({ mentionKinds }) => $remark("hasanaMarkdown", ()
     (data.fromMarkdownExtensions ??= []).push(gfmTableFromMarkdown(), gfmStrikethroughFromMarkdown());
     (data.toMarkdownExtensions ??= []).push(gfmTableToMarkdown(), gfmStrikethroughToMarkdown());
     const mentioned = new RegExp(`^hasana:(?:${mentionKinds.join("|")})/[1-9]\\d*(?:\\?|$)`, "i");
-    return tree => replaceLinks(tree, mentioned);
+    return tree => {
+        replaceLinks(tree, mentioned);
+        evenRows(tree);
+    };
 });
 
 /** Makes a mention of each link whose address is mentioned and a link of each picture from elsewhere. */

@@ -1,4 +1,3 @@
-using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Forms;
 
@@ -8,8 +7,8 @@ namespace Hasana.Infrastructure.Forms;
 internal interface IFormTasks
 {
     /// <summary>
-    ///     Makes the task <paramref name="filling" /> asks for through <paramref name="form" />, whose project the open change holds, sent where the Form
+    ///     Makes the task <paramref name="content" /> asks for through <paramref name="form" />, whose project the open change holds, sent where the Form
     ///     says; refuses with <see cref="Refusal.AnswersTooLong" /> answers longer than a description. Answers its id.
     /// </summary>
-    Task<long> MakeAsync(Form form, FormFilling filling, CancellationToken cancellationToken);
+    Task<long> MakeAsync(Form form, FormContent content, CancellationToken cancellationToken);
 }

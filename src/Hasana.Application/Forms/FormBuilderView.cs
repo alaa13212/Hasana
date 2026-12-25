@@ -8,9 +8,24 @@ namespace Hasana.Application.Forms;
 ///     A Form as whoever may change it edits it: the Markdown above its questions, the plain text shown after sending, its questions and headings in order, and the words a question for the
 ///     Requested date starts with.
 /// </summary>
-public sealed record FormBuilderView(long Id, FormProject Project, string Name, string Introduction, string AfterSending, bool IsOpen, IReadOnlyList<FormQuestionView> Questions,
+public sealed record FormBuilderView(long Id, FormProject Project, string Name, string Introduction, string AfterSending, FormAudience Audience, IReadOnlyList<FormQuestionView> Questions,
     string RequestedDateQuestion)
 {
+    /// <summary>What the Form's link names it by.</summary>
+    public Guid LinkKey { get; init; }
+
+    /// <summary>Whether anybody may send it.</summary>
+    public bool IsOpen => Audience != FormAudience.Nobody;
+
+    /// <summary>Whether the organisation lets Forms be opened to anyone.</summary>
+    public bool CanOpenToAnyone { get; init; }
+
+    /// <summary>How the Form asks someone without an account for their name.</summary>
+    public ContactAsk NameAsk { get; init; }
+
+    /// <summary>How the Form asks someone without an account for their email.</summary>
+    public ContactAsk EmailAsk { get; init; }
+
     /// <summary>The words the question that names the task starts with.</summary>
     public string NameQuestion { get; init; } = string.Empty;
 
@@ -26,6 +41,12 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
     /// <summary>Where the tasks are sent.</summary>
     public FormTarget Target { get; init; }
 
+    /// <summary>Whether the owning team offers the Form while it is open.</summary>
+    public bool IsOffered { get; init; }
+
+    /// <summary>Whether the owning team may offer the Form as it is saved.</summary>
+    public bool CanBeOffered { get; init; }
+
     /// <summary>The id of the section the tasks go in when no answer picks one; null for none.</summary>
     public long? SectionId { get; init; }
 
@@ -39,14 +60,20 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
     public static FormBuilderView From(FormBuilderReadout readout)
     {
         Form form = readout.Form;
-        return new FormBuilderView(form.Id, FormProject.From(form.Project), form.Name, readout.Introduction, form.AfterSending, form.IsOpen, FormQuestionView.LinkedListOf(form),
+        return new FormBuilderView(form.Id, FormProject.From(form.Project), form.Name, readout.Introduction, form.AfterSending, form.Audience, FormQuestionView.LinkedListOf(form),
             readout.Words.RequestedDateQuestion)
         {
+            LinkKey = form.LinkKey,
+            CanOpenToAnyone = readout.CanOpenToAnyone,
+            NameAsk = form.NameAsk,
+            EmailAsk = form.EmailAsk,
             NameQuestion = readout.Words.NameQuestion,
             IsNamedByPattern = form.IsNamedByPattern,
             NameParts = FormNamePartView.ListOf(form),
             Places = readout.Places,
             Target = form.Target,
+            IsOffered = form.IsOffered,
+            CanBeOffered = form.CanBeOffered,
             SectionId = form.SectionId,
             Teams = readout.Teams,
         };

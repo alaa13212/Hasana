@@ -159,7 +159,7 @@ public sealed class PrivateGoalTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Empty(seen.Subgoals);
         Assert.Equal((true, false), (seen.HasHiddenGoals, seen.HasHiddenWork));
         Assert.Equal((GoalActivityKind.ItemConnected, (string?)null), (connected.Kind, connected.ItemName));
-        Assert.DoesNotContain(_runway, (await Connections(_huda).GetChoicesAsync(growth, GoalItemKind.Goal, Ct)).Select(choice => choice.Id));
+        Assert.DoesNotContain(_runway, (await Connections(_huda).GetChoicesAsync(growth, GoalChoiceKind.Goal, Ct)).Select(choice => choice.Id));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownGoal, () => Connections(_huda).DisconnectAsync(new GoalItemForm { GoalId = growth, Kind = GoalItemKind.Goal, ItemId = _runway }, Ct));
         Assert.Equal(["Growth"], (await Connections(_mona).GetConnectionsAsync(_runway, Ct)).Parents.Select(goal => goal.Name));
         await Goals(_huda).SetVisibilityAsync(new GoalVisibilityForm { GoalId = growth, Visibility = ItemVisibility.Private }, Ct);
@@ -187,14 +187,14 @@ public sealed class PrivateGoalTests(PostgresContainer postgres) : IAsyncLifetim
         GoalConnections seen = await Connections(_sara).GetConnectionsAsync(growth, Ct);
         Assert.Equal((0, false), (seen.Subgoals.Count, seen.HasHiddenGoals));
 
-        async Task<IEnumerable<long>> OfferedAsync() => (await Connections(_huda).GetChoicesAsync(growth, GoalItemKind.Goal, Ct)).Select(choice => choice.Id).Intersect([growth, revenue, sales, _runway]);
+        async Task<IEnumerable<long>> OfferedAsync() => (await Connections(_huda).GetChoicesAsync(growth, GoalChoiceKind.Goal, Ct)).Select(choice => choice.Id).Intersect([growth, revenue, sales, _runway]);
     }
 
     [Fact]
     public async Task A_notice_about_a_goal_leaves_the_Inbox_of_whoever_may_no_longer_read_it()
     {
         await SetVisibilityAsync(ItemVisibility.Public);
-        await Goals(_mona).DescribeAsync(new GoalDescriptionForm { GoalId = _runway, Description = $"@[Omar](hasana:person/{_omar.Id})" }, Ct);
+        await Goals(_mona).DescribeAsync(new GoalDescriptionForm { GoalId = _runway, Description = $"@[Omar](hasana:person/{_omar.Id})", IsLeaving = true }, Ct);
         int before = (await Inbox(_omar).GetItemsAsync(InboxQueue.Activity, Ct)).Count;
 
         await SetVisibilityAsync(ItemVisibility.Private);

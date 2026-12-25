@@ -1,4 +1,5 @@
 using Hasana.Application.People;
+using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Shifting;
@@ -20,8 +21,20 @@ internal interface ITaskHands
     /// <summary>The active people the caller may assign to the tasks of <paramref name="teamId" />, ordered by name; none when the caller may not assign.</summary>
     Task<IReadOnlyList<PersonSummary>> ListAssignableAsync(long teamId, CancellationToken cancellationToken);
 
+    /// <summary>The ids of those of the teams with <paramref name="teamIds" /> whose tasks the person with <paramref name="personId" /> may be given by whoever assigns there.</summary>
+    Task<IReadOnlySet<long>> FindTeamsTakingAsync(long personId, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken);
+
     /// <summary>Every team with its active people who are not Guests, by name.</summary>
     Task<IReadOnlyList<TeamChoice>> ListDestinationsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Every team, by name, with those of its people whom the caller may give each of <paramref name="given" /> at once, rather than only suggest them; none when they may not
+    ///     assign one of the tasks.
+    /// </summary>
+    Task<IReadOnlyList<TeamChoice>> ListChoicesForAllAsync(IReadOnlyCollection<TaskItem> given, CancellationToken cancellationToken);
+
+    /// <summary>The ids of those of <paramref name="given" /> that wait in an Intake and get a span, or a later Start date or Due date, when they are accepted with no Due date named.</summary>
+    Task<long[]> FindPushedByAcceptingAsync(IReadOnlyCollection<TaskItem> given, CancellationToken cancellationToken);
 
     /// <summary>
     ///     The other people the caller last assigned tasks to and may assign to a task of <paramref name="teamId" />, most recent first, a handful at most;
@@ -39,6 +52,12 @@ internal interface ITaskHands
     Task<AssignmentChangeResult> AssignAsync(AssignTaskForm form, DateChangeTicket? sharedTicket, CancellationToken cancellationToken);
 
     /// <summary>
+    ///     Assigns a task of a Selection as <paramref name="form" /> asks, with no Undo; refuses with <see cref="Refusal.AssigneeOnlySuggested" /> a person it would only be
+    ///     suggested for.
+    /// </summary>
+    Task AssignInSelectionAsync(AssignTaskForm form, CancellationToken cancellationToken);
+
+    /// <summary>
     ///     Where a new task of a project goes that <paramref name="wish" /> wants done by a person: to the person when the caller may assign them, else to their team's Intake
     ///     with them as Suggested assignee. When they are deactivated or no member of the team named with them, or of any when none is, it goes to that team's Intake, or to
     ///     that of the project's team, with nobody suggested.
@@ -52,8 +71,20 @@ internal interface ITaskHands
     Task<AssignmentPlacement> PlaceNewOnCallerAsync(long teamId, CancellationToken cancellationToken);
 
     /// <summary>
+    ///     The place of a new task of <paramref name="teamId" /> that <paramref name="form" /> names a person or team for, within the open change; refuses as assigning it to
+    ///     them does.
+    /// </summary>
+    Task<AssignmentPlacement> PlaceNewAsAskedAsync(long teamId, AssignTaskForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Finds where each of <paramref name="made" /> goes, asking <paramref name="places" /> once for each assignee, and dates it for that: another team is only asked for the Due date, unless the task is a Milestone, and a task that waits in Intake gets no Start date. Answers those that go
+    ///     to someone, to be given with <see cref="GiveNewAsync" />.
+    /// </summary>
+    Task<IReadOnlyList<PlacedTask>> PlaceDatedAsync<TAssignee>(IEnumerable<DatedTask<TAssignee>> made, AssigneePlaces<TAssignee> places) where TAssignee : notnull;
+
+    /// <summary>
     ///     Gives each of <paramref name="given" />, new, open and saved with nobody assigned or following, to where its placement says, in the same queries however many there are;
-    ///     landing in Intake, as a Milestone given to a team does not, makes the caller its Requester. Nobody is told of a subtask whose parent is given to them too.
+    ///     landing in Intake, as a Milestone given to a team does not, makes the caller, when a person, the Requester of one that has none. Nobody is told of a subtask whose parent is given to them too.
     /// </summary>
     Task GiveNewAsync(IReadOnlyCollection<PlacedTask> given, CancellationToken cancellationToken);
 

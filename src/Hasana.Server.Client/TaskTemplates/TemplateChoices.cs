@@ -1,4 +1,5 @@
 using Hasana.Application.People;
+using Hasana.Application.RichText;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Domain;
@@ -35,10 +36,28 @@ public sealed record TemplateChoices
     /// <summary>Runs once other projects list one of the tasks.</summary>
     public required EventCallback OnProjectsChanged { get; init; }
 
+    /// <summary>The descriptions saved since the template was read, by the id of their task.</summary>
+    public required IReadOnlyDictionary<long, SavedDescription> Described { get; init; }
+
+    /// <summary>Runs with the id of a task and its description once that was saved, and answers the description.</summary>
+    public required Func<long, SavedDescription, Task<SavedDescription>> OnDescribed { get; init; }
+
     /// <summary>Whether a task may be marked as a Milestone, which only a Delivery project owns.</summary>
     public bool CanHoldMilestones => Template.Project.Kind == ProjectKind.Delivery;
 
     private IEnumerable<TemplateProject> KnownProjects => Projects.Concat(Template.Tasks.SelectMany(saved => saved.Projects));
+
+    /// <summary>Whether the template holds <paramref name="task" /> already.</summary>
+    public bool IsSaved(TemplateTaskForm task) => Template.Tasks.Any(saved => saved.Id == task.Key);
+
+    /// <summary>The latest known description of <paramref name="task" />, which the template holds already.</summary>
+    public SavedDescription DescriptionOf(TemplateTaskForm task)
+    {
+        TemplateTaskView saved = Template.Tasks.First(each => each.Id == task.Key);
+        return Described.TryGetValue(task.Key, out SavedDescription? later) && later.Version > saved.DescriptionVersion
+            ? later
+            : new SavedDescription(saved.Description, saved.DescriptionHtml, saved.DescriptionVersion);
+    }
 
     /// <summary>The custom fields <paramref name="task" /> can be given a value for, and those it has one for, by project.</summary>
     public IReadOnlyList<TemplateFieldGroup> FieldsFor(TemplateTaskForm task)

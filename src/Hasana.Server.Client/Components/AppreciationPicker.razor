@@ -1,0 +1,67 @@
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<MoreActionsMenu Id="@Id" ButtonText="@ButtonText" ButtonClass="@ButtonClass" ButtonContent="ButtonContent" MenuClass="celebration-menu" @bind-IsOpen="_isOpen">
+    <h3 id="@($"{Id}-heading")" class="celebration-heading">@Localizer["AppreciateWork"]</h3>
+    <div class="celebration-picks" role="group" aria-labelledby="@($"{Id}-heading")">
+        @foreach (Celebration celebration in CELEBRATIONS)
+        {
+            <button @key="celebration" id="@($"{Id}-{CelebrationArt.NameOf(celebration)}")" type="button" class="celebration-pick" aria-pressed="@(celebration == Own ? "true" : "false")"
+                    @onclick="() => PickAsync(celebration)">
+                <CelebrationArt Celebration="celebration"/>
+                @Localizer.Name(celebration)
+            </button>
+        }
+    </div>
+    @if (Own is not null)
+    {
+        <MoreActionsItem Id="@($"{Id}-take-back")" MenuId="@Id" Class="menu-last" Text="@Localizer["TakeBackAppreciation"]" Icon="IconName.ArrowBackUp" OnClick="TakeBackAsync"/>
+    }
+</MoreActionsMenu>
+
+@code {
+    private static readonly IReadOnlyList<Celebration> CELEBRATIONS = Enum.GetValues<Celebration>();
+
+    private bool _isOpen;
+
+    /// <summary>What the element ids of the picker start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the button that opens the picker is called.</summary>
+    [Parameter, EditorRequired]
+    public string ButtonText { get; set; } = string.Empty;
+
+    /// <summary>What the button shows.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ButtonContent { get; set; } = null!;
+
+    /// <summary>The classes of the button.</summary>
+    [Parameter, EditorRequired]
+    public string ButtonClass { get; set; } = string.Empty;
+
+    /// <summary>What the reader's own Appreciation plays, which the picker marks and lets them take back; null when they gave none.</summary>
+    [Parameter]
+    public Celebration? Own { get; set; }
+
+    /// <summary>Runs with the celebration the person picked.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<Celebration> OnPick { get; set; }
+
+    /// <summary>Runs when the person takes theirs back.</summary>
+    [Parameter]
+    public EventCallback OnTakeBack { get; set; }
+
+    private Task PickAsync(Celebration celebration)
+    {
+        _isOpen = false;
+        return OnPick.InvokeAsync(celebration);
+    }
+
+    private Task TakeBackAsync()
+    {
+        _isOpen = false;
+        return OnTakeBack.InvokeAsync();
+    }
+}

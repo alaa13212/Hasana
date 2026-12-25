@@ -24,7 +24,7 @@ public abstract class TemplateBase : INamed
     // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public long? ChangedById { get; private set; }
 
-    /// <summary>How many times the template was changed.</summary>
+    /// <summary>How many times the template was changed, a change of a description alone left out.</summary>
     public int Version { get; private set; }
 
     public Person CreatedBy { get; set; } = null!;
@@ -35,8 +35,14 @@ public abstract class TemplateBase : INamed
     /// <summary>Records that the person with <paramref name="personId" /> changed the template at <paramref name="at" />.</summary>
     public void MarkChanged(long personId, DateTimeOffset at)
     {
+        MarkDescribed(personId, at);
+        Version++;
+    }
+
+    /// <summary>As <see cref="MarkChanged" />, for a change of a description alone, which leaves the version.</summary>
+    public void MarkDescribed(long personId, DateTimeOffset at)
+    {
         ChangedById = personId;
         ChangedAt = at;
-        Version++;
     }
 }

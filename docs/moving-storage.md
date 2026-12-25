@@ -1,6 +1,6 @@
 # Move files between storage backends
 
-Hasana keeps attachments, logos and the Raw crawl in one storage: local disk, an S3-compatible store (`s3`) or Azure Blob (`azureblob`), chosen with `Hasana__Storage`. **Changing that setting moves no files.** The image's only commands are `migrate` and `admin-link`, so you copy the files with standard tools while Hasana is stopped.
+Hasana keeps attachments with the small copies of pictures, logos and the Raw crawl in one storage: local disk, an S3-compatible store (`s3`) or Azure Blob (`azureblob`), chosen with `Hasana__Storage`. **Changing that setting moves no files.** The image's only commands are `migrate` and `admin-link`, so you copy the files with standard tools while Hasana is stopped.
 
 ## How files are named
 
@@ -10,13 +10,19 @@ Every file has a 32-hexadecimal-digit key, recorded in the database. Its place i
 3f/3f9a1c0e5b7d4e2f8a6b9c1d0e2f3a4b
 ```
 
+The small copy of a picture lies beside it, its name ending in `.small`:
+
+```
+3f/3f9a1c0e5b7d4e2f8a6b9c1d0e2f3a4b.small
+```
+
 The Raw crawl's files are the same, under `crawl/`:
 
 ```
 crawl/3f/3f9a1c0e5b7d4e2f8a6b9c1d0e2f3a4b
 ```
 
-That path is the file's name on every backend: a path under the local folder, an object name in an S3 bucket, a blob name in an Azure container. There is no prefix and no extension. So moving files means copying the whole tree, with the same relative paths, into the new place.
+That path is the file's name on every backend: a path under the local folder, an object name in an S3 bucket, a blob name in an Azure container. There is no other prefix or extension. So moving files means copying the whole tree, with the same relative paths, into the new place.
 
 ## Steps
 

@@ -61,19 +61,25 @@
                     case WidgetKind.Drafts:
                         <DraftsWidget @ref="_drafts"/>
                         break;
+                    case WidgetKind.MyNumbers:
+                        <MyNumbersWidget @ref="_myNumbers"/>
+                        break;
+                    case WidgetKind.TeamNumbers:
+                        <TeamNumbersWidget @ref="_teamNumbers" OnTickTeams="teamIds => TickTeamsAsync(kind, teamIds)" OnUntickTeam="teamId => UntickTeamAsync(kind, teamId)" OnFollowOwnTeams="() => FollowOwnTeamsAsync(kind)"/>
+                        break;
                 }
             </WidgetGrid>
         </div>
     </ChildContent>
     <Pane>
-        @if (OpenTask is { } taskId)
-        {
-            <TaskPane @key="taskId" TaskId="taskId" OnClose="Close" OnOpen="Open" OnChanged="RefreshAsync"/>
-        }
-        else if (_isAdding && Arrangement is { } arrangement)
-        {
-            <AddWidgetPane Kinds="arrangement.MissingKinds()" OnAdd="AddAsync" OnClose="StopAddingAsync"/>
-        }
+        <OpenTaskPane TaskId="OpenTask" OnClose="Close" OnOpen="Open" OnChanged="RefreshAsync">
+            <Otherwise>
+                @if (_isAdding && Arrangement is { } arrangement)
+                {
+                    <AddWidgetPane Kinds="arrangement.MissingKinds()" OnAdd="AddAsync" OnClose="StopAddingAsync"/>
+                }
+            </Otherwise>
+        </OpenTaskPane>
     </Pane>
 </PaneLayout>
 
@@ -97,6 +103,8 @@
     private WaitingTasks? _waitingTasks;
     private AttentionWidget? _waiting;
     private DraftsWidget? _drafts;
+    private MyNumbersWidget? _myNumbers;
+    private TeamNumbersWidget? _teamNumbers;
     private WidgetKind? _marked;
     private bool _isAdding;
     private bool _isMenuOpen;
@@ -193,6 +201,32 @@
 
         SizeWidgetForm form = new() { Kind = place.Kind, IsFullWidth = place.IsFullWidth };
         return ArrangeAsync(arrangement.Sized(place.Kind, place.IsFullWidth), () => HomePages.SizeWidgetAsync(form, CancellationToken.None));
+    }
+
+    private Task TickTeamsAsync(WidgetKind kind, IReadOnlyList<long> teamIds)
+    {
+        if (Arrangement is not { } arrangement)
+            return Task.CompletedTask;
+
+        WidgetTeamsForm form = new() { Kind = kind, TeamIds = teamIds.ToList() };
+        return ArrangeAsync(arrangement.WithTeamsTicked(kind, teamIds), () => HomePages.TickTeamsAsync(form, CancellationToken.None));
+    }
+
+    private Task UntickTeamAsync(WidgetKind kind, long teamId)
+    {
+        if (Arrangement is not { } arrangement)
+            return Task.CompletedTask;
+
+        WidgetTeamForm form = new() { Kind = kind, TeamId = teamId };
+        return ArrangeAsync(arrangement.WithTeamUnticked(kind, teamId), () => HomePages.UntickTeamAsync(form, CancellationToken.None));
+    }
+
+    private Task FollowOwnTeamsAsync(WidgetKind kind)
+    {
+        if (Arrangement is not { } arrangement)
+            return Task.CompletedTask;
+
+        return ArrangeAsync(arrangement.FollowingOwnTeams(kind), () => HomePages.FollowOwnTeamsAsync(new WidgetForm { Kind = kind }, CancellationToken.None));
     }
 
     private async Task RemoveAsync(WidgetKind kind)
@@ -316,7 +350,14 @@
     }
 
     private Task RefreshWidgetsAsync() =>
-        Task.WhenAll(ShowsAttention ? _reader?.RefreshAsync() ?? Task.CompletedTask : Task.CompletedTask, _waitingReader?.RefreshAsync() ?? Task.CompletedTask, _drafts?.RefreshAsync() ?? Task.CompletedTask);
+        Task.WhenAll(new[]
+        {
+            ShowsAttention ? _reader?.RefreshAsync() : null,
+            _waitingReader?.RefreshAsync(),
+            _drafts?.RefreshAsync(),
+            _myNumbers?.RefreshAsync(),
+            _teamNumbers?.RefreshAsync(),
+        }.OfType<Task>());
 
     private sealed record OpenedLine(string Id, int Index);
 }

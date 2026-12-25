@@ -1,0 +1,45 @@
+@using Hasana.Application.Forms
+@using Hasana.Domain.Names
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Forms.Count == 0)
+{
+    <EmptyLine Id="no-offered-forms" Text="@Localizer["NoOfferedForms"]"/>
+}
+else
+{
+    <input id="find-offered-form" type="search" class="input w-full" dir="auto" autocomplete="off" maxlength="@DisplayName.MAX_LENGTH" placeholder="@Localizer["FindOfferedForm"]"
+           aria-label="@Localizer["FindOfferedForm"]" value="@_search" @oninput="Search"/>
+    IReadOnlyList<IGrouping<long, OfferedForm>> teams = Forms.Where(IsMatch).GroupBy(form => form.TeamId).ToList();
+    @foreach (IGrouping<long, OfferedForm> team in teams)
+    {
+        string name = team.First().TeamName;
+        <section @key="team.Key" id="@($"offered-by-{team.Key}")" class="flex flex-col gap-2" aria-labelledby="@($"offering-team-{team.Key}")">
+            <h2 id="@($"offering-team-{team.Key}")" class="section-title"><UserText Text="@name"/></h2>
+            <ItemList TItem="OfferedForm" Label="@name" Items="team.ToList()" ItemKey="form => form.Id" ItemClass="@(_ => "row-linked")" EmptyText="@string.Empty">
+                <ItemTemplate Context="form">
+                    <a id="@($"offered-form-{form.Id}")" class="list-col-grow row-link font-medium wrap-anywhere" href="@FormLink.PathOf(form.LinkKey)"><UserText Text="@form.Name"/></a>
+                </ItemTemplate>
+            </ItemList>
+        </section>
+    }
+    <p id="offered-form-search-status" class="text-muted" role="status">
+        @if (teams.Count == 0)
+        {
+            @Localizer.WithUserText("NoSearchResults", _search.Trim())
+        }
+    </p>
+}
+
+@code {
+    private string _search = string.Empty;
+
+    /// <summary>The Offered forms, those of one team after another.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<OfferedForm> Forms { get; set; } = [];
+
+    private bool IsMatch(OfferedForm form) => _search.Trim() is not { Length: > 0 } words || form.Name.HoldsWords(words) || form.TeamName.HoldsWords(words);
+
+    private void Search(ChangeEventArgs args) => _search = args.Value?.ToString() ?? string.Empty;
+}

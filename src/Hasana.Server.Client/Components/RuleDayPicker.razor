@@ -1,0 +1,77 @@
+@using System.Globalization
+@using Hasana.Domain.Rules
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<OptionPicker TValue="int?" Id="@($"{Id}-side")" Label="@Label" Items="Sides" ItemText="SideText" Value="Value is { } picked ? Math.Sign(picked.Offset) : null" ValueChanged="PickSideAsync"/>
+@if (Value is { } day && day.Offset != 0)
+{
+    <div class="flex flex-wrap items-end gap-2">
+        <div class="w-20">
+            <CommitInput @key="_retyped" Id="@($"{Id}-count")" Type="number" Step="1" InputMode="numeric" Label="@Localizer["RuleDayCount"]"
+                         Value="@Math.Abs(day.Offset).ToString(CultureInfo.InvariantCulture)" ValueChanged="CountAsync"/>
+        </div>
+        <div class="flex-1">
+            <OptionPicker TValue="RuleDayUnit" Id="@($"{Id}-unit")" Label="@Localizer["RuleDayUnit"]" IsLabelHidden="true" Items="UNITS" ItemText="unit => Localizer.Name(unit)" Value="day.Unit"
+                          ValueChanged="unit => ValueChanged.InvokeAsync(day with { Unit = unit })"/>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>The side of the days before the one counted from.</summary>
+    public const int BEFORE = -1;
+
+    /// <summary>The side of the day counted from itself.</summary>
+    public const int ON = 0;
+
+    /// <summary>The side of the days after the one counted from.</summary>
+    public const int AFTER = 1;
+
+    private static readonly IReadOnlyList<RuleDayUnit> UNITS = Enum.GetValues<RuleDayUnit>();
+
+    private int _retyped;
+
+    /// <summary>What the element ids of the inputs start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the day is for.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The sides offered, in order; null among them for no day at all.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<int?> Sides { get; set; } = [];
+
+    /// <summary>The words for a side.</summary>
+    [Parameter, EditorRequired]
+    public Func<int?, string> SideText { get; set; } = null!;
+
+    /// <summary>The day picked; null for none.</summary>
+    [Parameter]
+    public RuleDay? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<RuleDay?> ValueChanged { get; set; }
+
+    private Task PickSideAsync(int? side)
+    {
+        RuleDay day = Value ?? RuleDay.ON_THE_DATE;
+        return ValueChanged.InvokeAsync(side switch
+        {
+            null => null,
+            ON => RuleDay.ON_THE_DATE,
+            { } away => day with { Offset = away * Math.Max(1, Math.Abs(day.Offset)) },
+        });
+    }
+
+    /// <summary>Takes the count typed, brought within what a Rule may count; what is no whole number changes nothing.</summary>
+    private Task CountAsync(string typed)
+    {
+        _retyped++;
+        return Value is { } day && int.TryParse(typed, NumberStyles.Integer, CultureInfo.InvariantCulture, out int count)
+            ? ValueChanged.InvokeAsync(day with { Offset = Math.Sign(day.Offset) * Math.Clamp(count, 1, RuleDay.MAX_COUNT) })
+            : Task.CompletedTask;
+    }
+}

@@ -9,8 +9,20 @@ public sealed record EditorSettings
     /// <summary>The element id of the bar whose buttons show the formats of the selected text.</summary>
     public required string ToolbarId { get; init; }
 
+    /// <summary>The element id of the bar that shows over a phone's keyboard.</summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
+    public required string PhoneBarId { get; init; }
+
+    /// <summary>The element id of the buttons that stand on the table the cursor is in.</summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
+    public required string TableToolsId { get; init; }
+
     /// <summary>Whether Ctrl+Enter, or Cmd+Enter on a Mac, sends the text box's form.</summary>
     public required bool IsSentByKeys { get; init; }
+
+    /// <summary>Whether Escape and Ctrl+Enter, or Cmd+Enter on a Mac, leave the text, which <see cref="Left" /> then hears of like any other leaving.</summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global
+    public required bool IsLeftByKeys { get; init; }
 
     /// <summary>The name of the choice of a code block's language, with {0} for the block's number in the text.</summary>
     public required string CodeLanguage { get; init; }
@@ -59,6 +71,10 @@ public sealed record EditorSettings
     [JsonIgnore]
     public Func<string, Task> MenuKeyPressed { get; init; } = _ => Task.CompletedTask;
 
+    /// <summary>Runs once the person left the text and its bar for elsewhere in the page.</summary>
+    [JsonIgnore]
+    public Func<Task> Left { get; init; } = () => Task.CompletedTask;
+
     /// <summary>Runs with a link the person pressed, and with null once the cursor left it.</summary>
     [JsonIgnore]
     public Func<LinkText?, Task> LinkPressed { get; init; } = _ => Task.CompletedTask;
@@ -74,6 +90,10 @@ public sealed record EditorSettings
     /// <summary>Runs with the size of the picture the person selected, and with null once none is.</summary>
     [JsonIgnore]
     public Func<PictureSize?, Task> PictureSelected { get; init; } = _ => Task.CompletedTask;
+
+    /// <summary>Runs with the table the cursor is in when it moves into one or what may be deleted changes, and with null once it is in none.</summary>
+    [JsonIgnore]
+    public Func<TableAtCursor?, Task> TableChanged { get; init; } = _ => Task.CompletedTask;
 
     /// <summary>Answers where the files with some ids stand, by id, without those that are ready or not there.</summary>
     [JsonIgnore]

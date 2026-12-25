@@ -11,10 +11,11 @@ public readonly record struct TaskDateStanding(long? AssigneeId, bool IsClosed, 
 
     /// <summary>
     ///     Whether <paramref name="changer" /> with <paramref name="teamRights" /> in the task's team may change its dates while it is open: a Milestone's plain
-    ///     date anyone who may change it, else its assignee or a lead or Dispatcher.
+    ///     date anyone who may change it, else its assignee, a lead or Dispatcher, or a Rule of a project of that team. A Rule changes no Milestone of another team.
     /// </summary>
     public bool MayChange(TaskChanger changer, TeamRights teamRights) =>
-        !IsClosed && (IsMilestone ? changer.CanChangeTask : changer.Is(AssigneeId) || teamRights.Has(TeamRight.Dispatch));
+        !IsClosed && (!changer.IsRule || teamRights.Role is not null)
+                  && (IsMilestone ? changer.CanChangeTask : changer.IsRule || changer.Is(AssigneeId) || teamRights.Has(TeamRight.Dispatch));
 
     /// <summary>Whether <paramref name="changer" /> with <paramref name="teamRights" /> in the task's team may give it a Start date or change the one it has.</summary>
     public bool MayChangeStartDate(TaskChanger changer, TeamRights teamRights) => CanHaveStartDate && MayChange(changer, teamRights);

@@ -1,15 +1,19 @@
+@typeparam TValue where TValue : struct, Enum
 @using Hasana.Application.Projects
 @inject IStringLocalizer<Strings> Localizer
 
 <span class="flex min-w-0 flex-col items-start gap-1">
     <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <StatusUpdateValueBadge Value="Summary.Value"/>
+        <span role="@(IsHeading && !HasTitle ? "heading" : null)" aria-level="@(IsHeading && !HasTitle ? "3" : null)"><StatusUpdateValueBadge Value="Summary.Value"/></span>
         @if (IsStatusLate)
         {
             <LateBadge Text="@Localizer["StatusLate"]" Class="status-late self-start"/>
         }
-        <span class="status-update-title min-w-0 break-words @(IsHeading ? "text-lg font-semibold" : null)"
-              role="@(IsHeading ? "heading" : null)" aria-level="@(IsHeading ? "3" : null)"><UserText Text="@Summary.Title"/></span>
+        @if (HasTitle)
+        {
+            <span class="status-update-title min-w-0 break-words @(IsHeading ? "text-lg font-semibold" : null)"
+                  role="@(IsHeading ? "heading" : null)" aria-level="@(IsHeading ? "3" : null)"><UserText Text="@Summary.Title"/></span>
+        }
     </span>
     <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         @if (Summary.Author is { } author)
@@ -36,13 +40,15 @@
 @code {
     /// <summary>The Status update the header names.</summary>
     [Parameter, EditorRequired]
-    public StatusUpdateSummary Summary { get; set; } = null!;
+    public IStatusUpdateSummary<TValue> Summary { get; set; } = null!;
 
     /// <summary>Whether the project is Status late, marked beside the update's status.</summary>
     [Parameter]
     public bool IsStatusLate { get; set; }
 
-    /// <summary>Whether the title heads the update shown in full, rather than naming its line of the history.</summary>
+    /// <summary>Whether the header heads the update shown in full, rather than naming its line of the history.</summary>
     [Parameter]
     public bool IsHeading { get; set; }
+
+    private bool HasTitle => Summary.Title.Length > 0;
 }

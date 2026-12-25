@@ -59,12 +59,10 @@ internal sealed class ReportListService(HasanaDbContext db, ICurrentSession sess
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
         WorkspaceStanding standing = await db.ReadStandingAsync(session.RequirePersonId(), cancellationToken);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        long[] openTeamIds = TeamsWith(TeamRight.SeeWorkload);
-        long[] workedTeamIds = TeamsWith(TeamRight.WorkOnProjects);
+        long[] openTeamIds = tree.TeamsWith(TeamRight.SeeWorkload, standing);
+        long[] workedTeamIds = tree.TeamsWith(TeamRight.WorkOnProjects, standing);
         return new OpenableWork(db.Teams.Where(team => openTeamIds.Contains(team.Id)), db.Projects.Where(scope.Projects), db.Portfolios.Where(scope.Portfolios),
             workedTeamIds, workedTeamIds.Union(standing.Roles.Keys).ToList());
-
-        long[] TeamsWith(TeamRight right) => tree.TeamIds.Where(id => tree.RightsIn(id, standing).Has(right)).ToArray();
     }
 
     /// <summary>

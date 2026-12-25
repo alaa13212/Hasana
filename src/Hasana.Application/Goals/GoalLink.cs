@@ -1,3 +1,5 @@
+using Hasana.Application.Projects;
+
 namespace Hasana.Application.Goals;
 
 /// <summary>Where goals live.</summary>
@@ -14,6 +16,12 @@ public static class GoalLink
 
     /// <summary>The path of a goal's page.</summary>
     public static string PathOf(long goalId) => $"{ROOT}/{goalId}";
+
+    /// <summary>The path of the page that composes a new Status update of a goal.</summary>
+    public static string NewStatusUpdatePathOf(long goalId) => $"{PathOf(goalId)}/{ProjectLink.STATUS_UPDATES_SEGMENT}/{ProjectLink.NEW_SEGMENT}";
+
+    /// <summary>The path of the page that edits a Status update of a goal.</summary>
+    public static string StatusUpdateEditPathOf(long goalId, long statusUpdateId) => $"{PathOf(goalId)}/{ProjectLink.STATUS_UPDATES_SEGMENT}/{statusUpdateId}/{ProjectLink.EDIT_SEGMENT}";
 
     /// <summary>The path of a team's goals.</summary>
     public static string TeamPathOf(long teamId) => $"{TEAMS}/{teamId}";

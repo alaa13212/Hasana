@@ -1,9 +1,11 @@
+using Hasana.Application.Appreciations;
 using Hasana.Application.Attachments;
 using Hasana.Application.Calendar;
 using Hasana.Application.Decisions;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
+using Hasana.Application.RichText;
 using Hasana.Application.Sections;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
@@ -14,7 +16,6 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Drafts;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
@@ -25,15 +26,16 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Appreciations;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Deletion;
-using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.Likes;
+using Hasana.Infrastructure.Mentions;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.Reviews;
@@ -52,10 +54,8 @@ internal sealed class TaskService(
     IProjectActivityLog projectActivity,
     ITaskStatuses statuses,
     IDescriptionHistory descriptions,
-    IDraftClearing drafts,
     INoticeProducer notices,
-    IMentionFollowing following,
-    IMentionRelating relating,
+    IDescriptionMentions mentions,
     ICurrentSession session,
     IChangeActor actor,
     IVisibility visibility,
@@ -70,6 +70,7 @@ internal sealed class TaskService(
     IWorkingCalendarService calendar,
     ITaskRows taskRows,
     IGivenLikes likes,
+    IGivenAppreciations appreciations,
     IDeletionRights deletionRights,
     IRelatedTaskViews relatedTasks,
     IMemberLoadReader memberLoads,
@@ -125,6 +126,8 @@ internal sealed class TaskService(
             IsRepeatCopyInIntake = task.IsInIntake && await db.IsRepeatCopyAsync(taskId, cancellationToken),
             CanFollow = !await db.Tasks.Where(scope.TasksOnlyFromBelow).AnyAsync(item => item.Id == taskId, cancellationToken),
             Likes = (await likes.ReadOfTasksAsync([taskId], cancellationToken))[taskId],
+            CompletionRefusal = await FindCompletionRefusalAsync(task, review is not null || decisions.Count > 0, cancellationToken),
+            Appreciations = AppreciationsView.Of((await appreciations.ReadAsync([taskId], cancellationToken))[taskId], new AppreciationReading(task, callerId)),
         });
     }
 
@@ -139,17 +142,21 @@ internal sealed class TaskService(
         return teams.Select(task => new TaskRowRights(task.Key, assigning.Contains(task.Value), dates.GetValueOrDefault(task.Key))).ToList();
     }
 
-    public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
+    public Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        TaskItem? added = null;
-        await changes.ChangeProjectAsync(form.ProjectId, async () =>
+        return AddToProjectAsync(new NewTask(form.ProjectId, form.Name.Trim(), new ActivityChange(ActivityKind.Created)) { SectionId = form.SectionId },
+            added => form.OwnDueDate is null ? Task.CompletedTask : GiveToCallerAsync(added, form.OwnDueDate, cancellationToken), cancellationToken);
+    }
+
+    public Task<long> CreateTaskAsync(NewTaskForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        return AddToProjectAsync(new NewTask(form.ProjectId!.Value, form.Name.Trim(), new ActivityChange(ActivityKind.Created)), async added =>
         {
-            added = await newTasks.AddAsync(new NewTask(form.ProjectId, form.Name.Trim(), new ActivityChange(ActivityKind.Created)) { SectionId = form.SectionId }, cancellationToken);
-            if (form.OwnDueDate is { } due)
-                await GiveToCallerAsync(added, due, cancellationToken);
+            if (form.IsOwnWhereAllowed && await hands.MayAssignSelfAsync(await OwningTeamOfAsync(added, cancellationToken), cancellationToken))
+                await GiveToCallerAsync(added, null, cancellationToken);
         }, cancellationToken);
-        return added!.Id;
     }
 
     public async Task<long> AddSubtaskAsync(NewSubtaskForm form, CancellationToken cancellationToken)
@@ -183,33 +190,44 @@ internal sealed class TaskService(
         }, cancellationToken);
     }
 
-    public async Task DescribeTaskAsync(TaskDescriptionForm form, CancellationToken cancellationToken)
+    public async Task<SavedDescription> DescribeTaskAsync(TaskDescriptionForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
-        StoredText seen = TextLimit.OF_DESCRIPTION.Read(form.PreviousDescription, markdownText, cancellationToken);
-        IReadOnlyList<MentionLink> mentioned = description.NewMentions(seen, cancellationToken);
-        long[] held = [form.TaskId, .. mentioned.IdsOf(MentionKind.Task)];
-        await changes.ChangeTasksAsync(held, async () =>
+        long[] held = form.IsLeaving || actor.IsAgent || actor.PersonId is null ? [form.TaskId, .. description.Value.Mentions(cancellationToken).IdsOf(MentionKind.Task)] : [form.TaskId];
+        string standing = string.Empty;
+        int version = 0;
+        await changes.ChangeTogetherAsync(async () =>
         {
-            TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
+            await changes.ChangeTasksAsync(held, async () =>
+            {
+                TaskItem task = await tasks.FindForChangeAsync(form.TaskId, cancellationToken);
+                string previous = task.Description;
+                if (task.Describe(description, form.Turn))
+                    await RecordDescriptionAsync(task, previous, cancellationToken);
+
+                standing = task.Description;
+                version = task.DescriptionVersion;
+            }, cancellationToken);
+            if (form.IsLeaving)
+                await LeaveTaskDescriptionAsync(form.TaskId, cancellationToken);
+        }, cancellationToken);
+        return (await richText.ShowAsync(standing, canEdit: true, cancellationToken)).AsSaved(version);
+    }
+
+    public async Task AddToTaskDescriptionAsync(TaskDescriptionAdditionForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await changes.ChangeTaskAsync(form.TaskId, async task =>
+        {
             string previous = task.Description;
-            await drafts.ClearAsync(task.Id, DraftKind.Description, cancellationToken);
-            if (description.Value == previous)
-                return;
-
-            if (seen.Value != previous)
-                throw new RefusedException(Refusal.DescriptionChanged);
-
-            task.Describe(description);
-            await descriptions.RecordAsync(new DescriptionEdit(task, previous, description.Value), cancellationToken);
-            MentioningTask mentioning = new(task.Id, mentioned);
-            await following.FollowMentionedPeopleAsync([mentioning], cancellationToken);
-            await notices.ProduceDescriptionMentionsAsync(task, mentioned, cancellationToken);
-            await relating.RelateMentionedTasksAsync([mentioning], cancellationToken);
+            if (task.Describe(TextLimit.OF_DESCRIPTION.Store(previous.AppendWord(form.Markdown), markdownText, cancellationToken), new SaveTurn()))
+                await RecordDescriptionAsync(task, previous, cancellationToken);
         }, cancellationToken);
     }
+
+    public Task LeaveTaskDescriptionAsync(long taskId, CancellationToken cancellationToken) => mentions.SettleAsync(Described(taskId), cancellationToken);
 
     public async Task<StatusChangeResult> SetStatusAsync(TaskStatusForm form, CancellationToken cancellationToken)
     {
@@ -371,14 +389,48 @@ internal sealed class TaskService(
             projectActivity.Record(task.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneMarked, task));
         }, cancellationToken);
 
-    /// <summary>Assigns <paramref name="task" />, just added to its project, to the caller, due on <paramref name="due" />.</summary>
-    private async Task GiveToCallerAsync(TaskItem task, DateOnly due, CancellationToken cancellationToken)
+    private static DescribedItem Described(long taskId) => new(DescribedKind.Task, taskId);
+
+    /// <summary>Keeps in the history that the description of <paramref name="task" /> no longer says <paramref name="previous" />, and holds its Mentions.</summary>
+    private async Task RecordDescriptionAsync(TaskItem task, string previous, CancellationToken cancellationToken)
     {
-        long teamId = await db.Projects.Where(project => project.Id == task.ProjectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
-        AssignmentPlacement placement = await hands.PlaceNewOnCallerAsync(teamId, cancellationToken);
-        task.AcceptDueDate(due);
+        await descriptions.RecordAsync(new DescriptionEdit(task, previous, task.Description), cancellationToken);
+        await mentions.HoldAsync(new DescriptionWriting(Described(task.Id), previous, task.Description), cancellationToken);
+    }
+
+    /// <summary>Adds <paramref name="task" /> and finishes it with <paramref name="complete" /> in the same change; answers its id.</summary>
+    private async Task<long> AddToProjectAsync(NewTask task, Func<TaskItem, Task> complete, CancellationToken cancellationToken)
+    {
+        TaskItem? added = null;
+        await changes.ChangeProjectAsync(task.ProjectId, async () =>
+        {
+            added = await newTasks.AddAsync(task, cancellationToken);
+            await complete(added);
+        }, cancellationToken);
+        return added!.Id;
+    }
+
+    /// <summary>Assigns <paramref name="task" />, just added to its project, to the caller, due on <paramref name="due" /> if any.</summary>
+    private async Task GiveToCallerAsync(TaskItem task, DateOnly? due, CancellationToken cancellationToken)
+    {
+        AssignmentPlacement placement = await hands.PlaceNewOnCallerAsync(await OwningTeamOfAsync(task, cancellationToken), cancellationToken);
+        if (due is { } day)
+            task.AcceptDueDate(day);
+
         await changes.SaveSoFarAsync(cancellationToken);
         await hands.GiveNewAsync([new PlacedTask(task, placement)], cancellationToken);
+    }
+
+    private Task<long> OwningTeamOfAsync(TaskItem task, CancellationToken cancellationToken) =>
+        db.Projects.Where(project => project.Id == task.ProjectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
+
+    /// <summary>What <see cref="SetStatusAsync" /> refuses a person who completes <paramref name="task" />, or takes it back to To do once it is closed; null for nothing.</summary>
+    private async Task<Refusal?> FindCompletionRefusalAsync(TaskItem task, bool hasReviews, CancellationToken cancellationToken)
+    {
+        TaskReviewState state = hasReviews
+            ? (await reviews.ReadStatesAsync([task], cancellationToken))[task.Id]
+            : new TaskReviewState(null, [], task.Project.ShouldCompleteOnApproval);
+        return new ReviewedTask(task, state).CheckManualStatus(task.Status.NextByHand())?.ToRefusal();
     }
 
     /// <summary>The attachments on the task and on its comments, as the caller, who may change the task when <paramref name="canChange" />, sees them.</summary>

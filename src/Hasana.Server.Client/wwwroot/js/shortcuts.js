@@ -3,6 +3,8 @@ const COLUMNS = "[data-shortcut-rows=columns]";
 const SELECTABLE = "[data-shortcut-rows][data-selectable]";
 const SELECTION = "[data-selected]";
 const HIGHLIGHTED = "data-highlighted";
+const OPEN_TASK = "#task-pane";
+const INBOX_ITEMS = "[data-shortcut-rows][data-inbox]";
 
 /** The name of a row, which opens it, and what does so in a row without one. */
 export const ROW_NAME = ".row-link, .task-name, .card-link";
@@ -11,7 +13,10 @@ const ROW_OPENER = "a[href], button";
 const ANYWHERE = "body";
 
 /** What must be on the page for a key to do anything, in the order of ShortcutReach. */
-const REACHES = [ANYWHERE, ROWS, COLUMNS, `[${HIGHLIGHTED}]`, SELECTABLE, SELECTION];
+const REACHES = [ANYWHERE, ROWS, COLUMNS, `[${HIGHLIGHTED}]`, SELECTABLE, SELECTION, `${OPEN_TASK}, [${HIGHLIGHTED}]`, OPEN_TASK, INBOX_ITEMS];
+
+/** Where in REACHES a key held down goes on: rows it moves through. */
+const REPEATED = [ROWS, COLUMNS, `[${HIGHLIGHTED}]`, SELECTABLE, SELECTION];
 
 const DIALOG = "dialog[open], [role=dialog]";
 const MENU_BACKDROP = "[data-menu-backdrop]";
@@ -24,6 +29,9 @@ const OPEN_LIST = "[data-closes-on-escape]";
 
 const PANE_CLOSE = "[data-pane-close]";
 const PANE = ".task-pane";
+
+/** Where in the pane Ctrl+Enter is for the text being written: the comment, which it posts, and the description. */
+const OWN_ENTER = "#comment-form, #task-description-section .editor-field";
 
 /** What takes no text though it is an input. */
 const NOT_TYPED = ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"];
@@ -152,14 +160,15 @@ export function listen(keys, receiver) {
     function mayAct(key, event) {
         const { target } = event;
         const reach = REACHES[key.reach];
-        if ((key.isPlainCharacter && !areLettersOn) || !document.querySelector(reach) || (event.repeat && reach === ANYWHERE))
+        if ((key.isPlainCharacter && !areLettersOn) || !document.querySelector(reach) || (event.repeat && !REPEATED.includes(reach)))
             return false;
 
         if (document.querySelector(DIALOG) && !key.isHeardInDialogs)
             return false;
 
         const isSpare = key.isHeardInDialogs || (key.isWithControl && reach === ANYWHERE);
-        if (!isSpare && (isTyping(target) || document.querySelector(`${MENU_BACKDROP}, ${POPOVER}`)))
+        const isTyped = isTyping(target) && !isForTask(key, target);
+        if (!isSpare && (isTyped || document.querySelector(`${MENU_BACKDROP}, ${POPOVER}`)))
             return false;
 
         if (reach === SELECTION)
@@ -168,7 +177,7 @@ export function listen(keys, receiver) {
         if (key.key.startsWith("Arrow"))
             return !target.closest?.(ARROWED);
 
-        const pressed = key.key === "Enter" && target.closest?.(PRESSED);
+        const pressed = key.key === "Enter" && !key.isWithControl && target.closest?.(PRESSED);
         return !pressed || pressed === nameOf(document.querySelector(`[${HIGHLIGHTED}]`));
     }
 
@@ -180,6 +189,11 @@ export function listen(keys, receiver) {
             removal.abort();
         }
     };
+}
+
+/** Whether the key is Ctrl+Enter pressed in a field of the pane that has no use for it. */
+function isForTask(key, target) {
+    return key.key === "Enter" && key.isWithControl && !!target.closest(OPEN_TASK) && !target.closest(OWN_ENTER);
 }
 
 /** The press of Shift under way after this key went down: the first or second of two, or null when it is another key, held down or held with others. */

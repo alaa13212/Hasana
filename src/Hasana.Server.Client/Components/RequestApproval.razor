@@ -13,7 +13,7 @@
 @if (IsOffered)
 {
     <div class="request-approval">
-        <FormDialog TModel="object" Id="request-approval" Title="@Localizer["RequestApproval"]" ButtonIcon="IconName.Checks" ButtonClass="btn-ghost btn-sm"
+        <FormDialog TModel="object" Id="@ID" Title="@Localizer["RequestApproval"]" ButtonIcon="IconName.Checks" ButtonClass="btn-ghost btn-sm"
                     Model="Model" Send="SendAsync" OnAccepted="AcceptedAsync" OnClosed="Forget">
             <Header>
                 @if (Choices.Count > 1)
@@ -35,7 +35,7 @@
         </FormDialog>
         @foreach (Choice choice in Choices.Where(choice => choice.TypeId is not null))
         {
-            <button @key="choice" id="ask-type-@choice.TypeId" type="button" class="btn btn-ghost btn-sm" commandfor="request-approval" command="show-modal"
+            <button @key="choice" id="ask-type-@choice.TypeId" type="button" class="btn btn-ghost btn-sm" commandfor="@ID" command="show-modal"
                     @onclick="() => Pick(choice)">
                 <UserText Text="@TextOf(choice)"/>
             </button>
@@ -44,6 +44,9 @@
 }
 
 @code {
+    /// <summary>The element id of the dialog.</summary>
+    public const string ID = "request-approval";
+
     private readonly RequestApprovalForm _review = new() { Deliverables = [new DeliverableForm()] };
     private DecisionRequestForm _decision = new();
     private ReviewRequestOptions _options = ReviewRequestOptions.None;
@@ -59,7 +62,7 @@
 
     protected override ReadSource LoadsFor => new(Detail);
 
-    private bool IsOffered => Detail.CanEdit && !Detail.Status.IsClosed();
+    private bool IsOffered => IsOfferedFor(Detail);
 
     /// <summary>The kinds left to ask, then the Review types the task offers that do not already wait.</summary>
     private IReadOnlyList<Choice> Choices =>
@@ -71,6 +74,9 @@
     private Choice Picked => _choice is { } choice && Choices.Contains(choice) ? choice : Choices[0];
 
     private object Model => _typed is not null && Picked.TypeId is not null ? _typed : Picked.Kind == ReviewKind.DecisionRequest ? _decision : _review;
+
+    /// <summary>Whether the person may ask for an approval on <paramref name="task" />.</summary>
+    public static bool IsOfferedFor(TaskDetail task) => task.CanEdit && !task.Status.IsClosed();
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {

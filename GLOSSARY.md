@@ -235,7 +235,7 @@ The year, half, quarter or custom dates a Goal runs for; every goal has one. Yea
 _Avoid_: Time period, cycle
 
 **Goal progress**:
-How far a Goal is, measured one way: by hand as a percentage or a number with a unit, from its sub-goals, or from the Milestones reached in its Delivery projects; or not at all. It is the same for every reader, private items counted. Values set by hand are kept on its **progress line**.
+How far a Goal is, measured one way: by hand as a percentage or a number with a unit, from its sub-goals, or from the Milestones reached in its Delivery projects; or not at all. It is the same for every reader, private items counted. Values set by hand, and the one an automatic goal is at each day, are kept on its **progress line**.
 _Avoid_: Metric, score
 
 **Goal activity**:
@@ -332,7 +332,7 @@ A link in a text that names a person, task, team, project or portfolio and shows
 _Avoid_: Tag, @-name
 
 **Comment**:
-What a person writes on a task, with Attachments, or on a Status update, without them. Anyone who can read the task or the update's project may add one; only those on a task record their Mentions and make Followers.
+What a person or a Rule writes on a task, with Attachments, or on a Status update, without them. Anyone who can read the task or the update's project may add one; only those on a task record their Mentions and make Followers.
 _Avoid_: Reply, Note
 
 **Like**:
@@ -348,7 +348,7 @@ A task's record of its changes, who made each and when, shown in one line of tim
 _Avoid_: Audit log, Change list (that is the organisation setting and team policy record)
 
 **Requester**:
-The person who asked for a task's work: whoever assigned it to a team, or the sender of the Form that made it. They read and follow the task whatever its projects' visibility; an Outside request has none until someone sends it to another team.
+The person who asked for a task's work: whoever assigned it to a team, or the sender of the Form that made it; for a separate task a Rule makes, or a subtask it sends to an Intake, the Requester, or else the creator, of the task that set the Rule off. They read and follow the task whatever its projects' visibility; an Outside request has none until someone sends it to another team.
 _Avoid_: Review requester (that is the review's Author)
 
 **Requested date**:
@@ -366,10 +366,10 @@ _Avoid_: Freeze, hold
 A day of the organisation's one work week, in the organisation's time zone; holidays and personal leave still count as working days.
 
 **Original due date**:
-The first Due date the team committed to, kept when the Due date is pushed by hand or by a shift; it moves only with the time a task waits on reviewers or a decider.
+The first Due date the team committed to, kept when the Due date is pushed by hand, by a Rule or by a shift; it moves only with the time a task waits on reviewers or a decider.
 
 **Push count**:
-How many times a person moved a task's Due date later, less the moves undone; moves made by a shift are Shift pushes.
+How many times a person or a Rule moved a task's Due date later, less the moves undone; moves made by a shift are Shift pushes.
 
 **Shift pushes**:
 How many times a shift moved a task's Due date later, less the shifts undone, counted apart from its Push count.
@@ -390,7 +390,7 @@ Moving a task's dependents later when its dates move later, as the **Shift mode*
 _Avoid_: Auto-scheduling
 
 **Related task**:
-A task linked to another with no direction and no effect on either: it never blocks, shifts dates or warns. Added by hand or by newly mentioning a task in a description or Comment; afterwards the link and the Mention live apart.
+A task linked to another with no direction and no effect on either: it never blocks, shifts dates or warns. Added by hand, by newly mentioning a task in a description or Comment, or by a Rule that makes a separate task; afterwards the link and the Mention live apart.
 _Avoid_: Linked task, Relation, Dependency (that blocks)
 
 **Recurring task**:
@@ -411,7 +411,7 @@ _Avoid_: Recurring task (that makes its own next copy), Draft
 The people a task has passed through by hand-off, from its Requester to its assignee; each hand-off adds the one who made it, while Forwards, returns and Claims add nobody. The person just before the assignee decides which Review types the task offers, and the task returns to them when they or someone of their team approved its Work review.
 
 **Follower**:
-A person who receives a task's updates and may read it, its subtasks and its parent tasks whatever its projects' visibility. People follow by choice, or by being its Requester, assigned it, handing it off, newly mentioned or added by a Rule.
+A person who receives a task's updates and may read it, its subtasks and its parent tasks whatever its projects' visibility. People follow by choice, or by being its Requester, assigned it, handing it off, newly mentioned, newly asked to answer a Wizard round or added by a Rule.
 _Avoid_: Collaborator
 
 **Agent**:
@@ -419,7 +419,7 @@ An AI assistant a person connects to Hasana, acting as that person with their ri
 _Avoid_: Bot account (an agent has no account of its own)
 
 **Actor**:
-Who makes a change, a task, a comment or a notice: a person, their Agent, or something that is no person, such as GitHub, a Rule or a date that passed. One that is no person acts under its own name and is never a Requester, an assignee or a Follower.
+Who makes a change, a task, a comment or a notice: a person, their Agent, or something that is no person, such as GitHub, a Rule, a date that passed or whoever sends an Outside request. One that is no person acts under its own name and is never a Requester, an assignee or a Follower.
 _Avoid_: User, system user, service account
 
 **Attachment**:
@@ -449,7 +449,7 @@ The hour, in the organisation's time zone, from which reminders tied to a date a
 _Avoid_: Quiet hours
 
 **Inbox**:
-A member's own list of notices, split into Inbox queues, which nobody else reads. When one change concerns a member in several ways on one task, they get one item, for what asks most of them.
+A member's own list of notices, split into Inbox queues, which nobody else reads. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them.
 
 **My Tasks**:
 A member's own page of the tasks assigned to them and the tasks whose Work review verdict, decision or Wizard round answers they owe, grouped into Recently assigned and the member's own My Tasks sections.
@@ -481,13 +481,13 @@ A titled text, with files, that a person keeps on their Home page and nobody els
 _Avoid_: Draft (that is text not yet saved on a task or form), Comment
 
 **Today strip**:
-The part of the Home page with what the member should see to today: tasks, verdicts, decisions and Status updates of theirs that are due today or late, and items past the Triage target in the Intake of teams they lead or dispatch for directly.
+The part of the Home page with what the member should see to today: tasks, verdicts, decisions and Status updates of theirs that are due today or late, Wizard rounds they are asked to answer, and items past the Triage target in the Intake of teams they lead or dispatch for directly.
 
 **Inbox queue**:
 One part of the Inbox: Assigned to me, Team intake (what a team's lead or Dispatcher must handle), Reviews for me (verdicts, decisions and Wizard round answers asked of the member), Waiting on others (what happens on tasks they requested, and answers they wait for) or Activity (everything else).
 
 **Inbox group**:
-Two or more items of one Inbox queue shown as one row with a count, because they are the same kind of notice from the same person on the same day; outside requests group by their Form. Anything that asks the member for an answer never groups.
+Two or more items of one Inbox queue shown as one row with a count, because they are the same kind of notice from the same person, or from the Rules of one project, on the same day; outside requests group by their Form. Anything that asks the member for an answer never groups.
 _Avoid_: Bundle, digest, thread, stack
 
 **New**:
@@ -587,6 +587,10 @@ _Avoid_: Preset, smart filter
 A search, its words and filter, that a person keeps under a name in their own sidebar and that runs again each time it opens. Only its owner may change it; anyone with its link sees the results they may read.
 _Avoid_: Saved filter, smart folder
 
+**Selection**:
+The tasks a person has picked on one page to change together: a change is made to every one of them or to none. Unlike a Saved view, it is never kept.
+_Avoid_: Multi-select, bulk edit, batch
+
 ## Reports
 
 **Report**:
@@ -617,8 +621,12 @@ The time a task spent in a team's Intake with no assignee, counted for that team
 _Avoid_: Triage time, queue time
 
 **Late review**:
-A Review round, or an asking of a Decision request, answered after its due date or still unanswered past it. In a Report it belongs to whoever answered it, else to whoever it last waited on: a person, an unrouted team or GitHub.
+A Review round, or an asking of a Decision request, answered after its due date or still unanswered past it. In a Report it belongs to whoever answered it, else to whoever it last waited on (a person, an unrouted team or GitHub), and also to a team that routed it late.
 _Avoid_: Overdue approval
+
+**Former member**:
+A reviewer whom a Report counts without a name: a deactivated person or, among the reviews a team gives, one who left that team or became its Guest.
+_Avoid_: Ex-member, inactive user
 
 ## Migration
 

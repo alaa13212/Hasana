@@ -3,20 +3,25 @@ using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.WizardRounds;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Inbox;
 
-/// <summary>A notice in one person's Inbox, new until they see it, and put away by snoozing or archiving it; or one kept out of the Inbox, behind the item of its change that asks more, until the Notice channels are done with that item.</summary>
+/// <summary>A notice in one person's Inbox, new until they see it, and put away by snoozing or archiving it; or one kept out of the Inbox, behind the item of its change that asks more, until the Notice channels are done with that item, or for as long as that item may be taken back.</summary>
 [Index(nameof(RecipientId), nameof(Queue), nameof(CreatedAt))]
+[Index(nameof(CauseId), nameof(TaskId))]
+[Index(nameof(RecipientId), nameof(GroupKey))]
 public sealed class InboxItem
 {
     private static readonly TimeSpan THREE_HOURS = TimeSpan.FromHours(3);
@@ -37,6 +42,12 @@ public sealed class InboxItem
 
     public ActorKind ActorKind { get; set; }
 
+    /// <summary>The id of the Rule whose change produced the notice; null when none did.</summary>
+    public long? RuleId { get; set; }
+
+    /// <summary>What names the change an item about a task goes back to, the same for all that change and the Rules it set off tell of; null for any other item and one kept behind.</summary>
+    public Guid? CauseId { get; set; }
+
     /// <summary>The task the notice is about; null for a notice about a new connection, a departure or a crawl.</summary>
     public long? TaskId { get; set; }
 
@@ -52,7 +63,7 @@ public sealed class InboxItem
     /// <summary>The id of the verdict the item tells of; null for any other kind.</summary>
     public long? VerdictId { get; set; }
 
-    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, or that was left; null for any other kind.</summary>
+    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
     public long? TeamId { get; set; }
 
     /// <summary>The name of the file found to hold malware; null for any other kind.</summary>
@@ -67,20 +78,38 @@ public sealed class InboxItem
     /// <summary>The id of the Asana project whose row was sent back; null for any other kind.</summary>
     public long? AsanaProjectId { get; set; }
 
-    /// <summary>The id of the project the recipient was named owner or added a member of, was given access to, or whose description mentions the recipient; null for any other kind.</summary>
+    /// <summary>The id of the project the recipient was named owner or added a member of, was given access to, whose description mentions the recipient, or whose Form the notice is about; null for any other kind.</summary>
     public long? ProjectId { get; set; }
+
+    /// <summary>The id of the Form that took its last Outside request for the day; null for any other kind.</summary>
+    public long? FormId { get; set; }
 
     /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>
     public long? PortfolioId { get; set; }
 
-    /// <summary>The id of the goal the recipient was named owner of, added a member of or given access to, or whose description mentions the recipient; null for any other kind.</summary>
+    /// <summary>The id of the goal the recipient was named owner of, added a member of or given access to, whose description or Status update mentions the recipient, or that was closed or reopened; null for any other kind.</summary>
     public long? GoalId { get; set; }
+
+    /// <summary>The result the goal was closed with; null for any other kind.</summary>
+    public GoalStatus? GoalResult { get; set; }
 
     /// <summary>The id of the Access request the item is about; null for any other kind.</summary>
     public long? AccessRequestId { get; set; }
 
+    /// <summary>The id of the attachment that is the Wizard round the item is about; null for any other kind.</summary>
+    public long? WizardRoundId { get; set; }
+
     /// <summary>The id of the item in the Inbox that tells the recipient of the same change and task and asks as much or more; null for an item in the Inbox itself.</summary>
     public long? InFrontId { get; set; }
+
+    /// <summary>What the item has in common with those it can form an Inbox group with, as <see cref="InboxGroupKey" /> writes it; null for one that stands alone.</summary>
+    [StringLength(InboxGroupKey.MAX_LENGTH)] public string? GroupKey { get; private set; }
+
+    /// <summary>Which of the recipient's Inbox groups with the same <see cref="GroupKey" /> the item is in, counting from 0.</summary>
+    public int GroupNumber { get; private set; }
+
+    /// <summary>Whether the item was put away with its Inbox group, which then takes no new arrivals.</summary>
+    public bool IsGroupClosed { get; private set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 
@@ -96,6 +125,8 @@ public sealed class InboxItem
     public Person Recipient { get; set; } = null!;
 
     public Person? Actor { get; set; }
+
+    public Rule? Rule { get; set; }
 
     public TaskItem? Task { get; set; }
 
@@ -117,6 +148,10 @@ public sealed class InboxItem
 
     public Project? Project { get; set; }
 
+    /// <summary>The Form the notice is about, whose deletion takes the item with it.</summary>
+    [DeleteBehavior(DeleteBehavior.Cascade)]
+    public Form? Form { get; set; }
+
     /// <summary>The portfolio the notice is about, whose deletion takes the item with it.</summary>
     [DeleteBehavior(DeleteBehavior.Cascade)]
     public Portfolio? Portfolio { get; set; }
@@ -128,6 +163,10 @@ public sealed class InboxItem
     /// <summary>The Access request the notice is about, whose deletion takes the item with it.</summary>
     [DeleteBehavior(DeleteBehavior.Cascade)]
     public AccessRequest? AccessRequest { get; set; }
+
+    /// <summary>The Wizard round the notice is about, whose deletion takes the item with it.</summary>
+    [DeleteBehavior(DeleteBehavior.Cascade)]
+    public TaskWizardRound? WizardRound { get; set; }
 
     /// <summary>The item in the Inbox this one is kept behind, whose deletion takes this one with it.</summary>
     [DeleteBehavior(DeleteBehavior.Cascade)]
@@ -157,35 +196,12 @@ public sealed class InboxItem
     public bool IsInDescription => Kind is NoticeKind.MentionedYou or NoticeKind.MentionedYourTeam && CommentId is null;
 
     /// <summary>The item that records <paramref name="notice" /> in the Inbox of the person with <paramref name="recipientId" />.</summary>
-    public static InboxItem Of(Notice notice, long recipientId) => new()
+    public static InboxItem Of(Notice notice, long recipientId)
     {
-        RecipientId = recipientId,
-        Queue = QueueOf(notice.Kind, notice.StakeOf(recipientId)),
-        Kind = notice.Kind,
-        ActorId = notice.ActorId,
-        ActorKind = notice.ActorKind,
-        TaskId = notice.TaskId,
-        AgentConnection = notice.AgentConnection is { Id: 0 } connected ? connected : null,
-        AgentConnectionId = notice.AgentConnection is { Id: not 0 } known ? known.Id : null,
-        Comment = notice.Comment is { Id: 0 } written ? written : null,
-        CommentId = notice.Comment is { Id: not 0 } saved ? saved.Id : null,
-        StatusUpdateComment = notice.StatusUpdateComment is { Id: 0 } added ? added : null,
-        StatusUpdateCommentId = notice.StatusUpdateComment is { Id: not 0 } kept ? kept.Id : null,
-        Verdict = notice.Verdict is { Id: 0 } given ? given : null,
-        VerdictId = notice.Verdict is { Id: not 0 } stored ? stored.Id : null,
-        TeamId = notice.TeamId,
-        FileName = notice.FileName,
-        RefusedItems = notice.RefusedItems,
-        MappingRows = notice.MappingRows,
-        AsanaProjectId = notice.AsanaProjectId,
-        ProjectId = notice.ProjectId,
-        PortfolioId = notice.PortfolioId,
-        GoalId = notice.GoalId,
-        AccessRequestId = notice.AccessRequestId,
-        ReviewRounds = notice.ReviewRounds.Select(LinkOf).ToList(),
-        DecisionRounds = notice.DecisionRounds.Select(LinkOf).ToList(),
-        CreatedAt = notice.At,
-    };
+        InboxItem item = new() { RecipientId = recipientId };
+        item.Tell(notice);
+        return item;
+    }
 
     /// <summary>The item that keeps <paramref name="notice" /> behind <paramref name="inFront" />, for the same recipient.</summary>
     public static InboxItem Behind(InboxItem inFront, Notice notice)
@@ -195,12 +211,80 @@ public sealed class InboxItem
         return behind;
     }
 
+    /// <summary>An item that keeps what <paramref name="item" />, saved before, tells of a task now behind it.</summary>
+    public static InboxItem CopyBehind(InboxItem item)
+    {
+        InboxItem behind = new() { InFront = item, RecipientId = item.RecipientId };
+        behind.ChangeTo(item);
+        return behind;
+    }
+
     /// <summary>The queue a notice of <paramref name="kind" /> lands in for a recipient with <paramref name="stake" /> in its task.</summary>
     public static InboxQueue QueueOf(NoticeKind kind, NoticeStake stake)
     {
         NoticeFacts facts = NoticeFacts.Of(kind);
         return (stake & facts.WaitingStakes) != NoticeStake.None ? InboxQueue.WaitingOnOthers : facts.Queue;
     }
+
+    /// <summary>Makes the item tell <paramref name="notice" /> instead, new again and back in its queue.</summary>
+    public void ChangeTo(Notice notice)
+    {
+        Tell(notice);
+        Renew(notice.At);
+    }
+
+    /// <summary>Makes the item tell what <paramref name="other" />, saved before, tells the same recipient of a task, seen, snoozed or archived as that one is, in no Inbox group.</summary>
+    public void ChangeTo(InboxItem other)
+    {
+        LeaveGroup();
+        Queue = other.Queue;
+        Kind = other.Kind;
+        ActorId = other.ActorId;
+        ActorKind = other.ActorKind;
+        RuleId = other.RuleId;
+        TaskId = other.TaskId;
+        CommentId = other.CommentId;
+        VerdictId = other.VerdictId;
+        TeamId = other.TeamId;
+        FileName = other.FileName;
+        ProjectId = other.ProjectId;
+        ReviewRounds = other.ReviewRounds.Select(link => new InboxItemReviewRound { ReviewRoundId = link.ReviewRoundId }).ToList();
+        DecisionRounds = other.DecisionRounds.Select(link => new InboxItemDecisionRound { DecisionRoundId = link.DecisionRoundId }).ToList();
+        CreatedAt = other.CreatedAt;
+        SeenAt = other.SeenAt;
+        SnoozedUntil = other.SnoozedUntil;
+        ArchivedAt = other.ArchivedAt;
+    }
+
+    /// <summary>Puts the item in the recipient's Inbox group of <paramref name="key" /> with <paramref name="number" />.</summary>
+    public void JoinGroup(InboxGroupKey key, int number)
+    {
+        GroupKey = key.ToString();
+        GroupNumber = number;
+        IsGroupClosed = false;
+    }
+
+    /// <summary>Takes the item out of its Inbox group for good.</summary>
+    public void LeaveGroup()
+    {
+        GroupKey = null;
+        GroupNumber = 0;
+        IsGroupClosed = false;
+    }
+
+    /// <summary>Moves the item from its Inbox group, if it is in one, to the one with <paramref name="number" /> and the same key, which takes no new arrivals on the item's account.</summary>
+    public void MoveToClosedGroup(int number)
+    {
+        if (GroupKey is null)
+            return;
+
+        GroupNumber = number;
+        IsGroupClosed = true;
+    }
+
+    /// <summary>Whether the item was not told anew, put away, put back or moved to another Inbox group since it was read as <paramref name="earlier" />.</summary>
+    public bool StandsAs(InboxItem earlier) =>
+        CreatedAt == earlier.CreatedAt && ArchivedAt == earlier.ArchivedAt && SnoozedUntil == earlier.SnoozedUntil && GroupKey == earlier.GroupKey && GroupNumber == earlier.GroupNumber;
 
     /// <summary>Notes that the recipient saw the item at <paramref name="now" />.</summary>
     public void MarkSeen(DateTimeOffset now) => SeenAt ??= now;
@@ -228,6 +312,40 @@ public sealed class InboxItem
     {
         SnoozedUntil = null;
         ArchivedAt = null;
+    }
+
+    private void Tell(Notice notice)
+    {
+        LeaveGroup();
+        Queue = QueueOf(notice.Kind, notice.StakeOf(RecipientId));
+        Kind = notice.Kind;
+        ActorId = notice.ActorId;
+        ActorKind = notice.ActorKind;
+        RuleId = notice.RuleId;
+        TaskId = notice.TaskId;
+        AgentConnection = notice.AgentConnection is { Id: 0 } connected ? connected : null;
+        AgentConnectionId = notice.AgentConnection is { Id: not 0 } known ? known.Id : null;
+        Comment = notice.Comment is { Id: 0 } written ? written : null;
+        CommentId = notice.Comment is { Id: not 0 } saved ? saved.Id : null;
+        StatusUpdateComment = notice.StatusUpdateComment is { Id: 0 } added ? added : null;
+        StatusUpdateCommentId = notice.StatusUpdateComment is { Id: not 0 } kept ? kept.Id : null;
+        Verdict = notice.Verdict is { Id: 0 } given ? given : null;
+        VerdictId = notice.Verdict is { Id: not 0 } stored ? stored.Id : null;
+        TeamId = notice.TeamId;
+        FileName = notice.FileName;
+        RefusedItems = notice.RefusedItems;
+        MappingRows = notice.MappingRows;
+        AsanaProjectId = notice.AsanaProjectId;
+        ProjectId = notice.ProjectId;
+        FormId = notice.FormId;
+        PortfolioId = notice.PortfolioId;
+        GoalId = notice.GoalId;
+        GoalResult = notice.GoalResult;
+        AccessRequestId = notice.AccessRequestId;
+        WizardRoundId = notice.WizardRoundId;
+        ReviewRounds = notice.ReviewRounds.Select(LinkOf).ToList();
+        DecisionRounds = notice.DecisionRounds.Select(LinkOf).ToList();
+        CreatedAt = notice.At;
     }
 
     private static InboxItemReviewRound LinkOf(ReviewRound round) =>

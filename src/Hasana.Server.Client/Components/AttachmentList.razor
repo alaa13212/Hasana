@@ -11,14 +11,14 @@
         @foreach (AttachmentView attachment in Items)
         {
             <li @key="attachment.Id" id="@Id-@attachment.Id" class="@($"attachment {(attachment.Scan == ScanState.Ready ? "is-openable" : null)}".TrimEnd())">
-                @if (attachment.IsImage && attachment.Scan == ScanState.Ready)
+                @if (attachment is { HasSmallCopy: true, Scan: ScanState.Ready })
                 {
-                    <img class="attachment-thumb" src="@attachment.Address" alt="" loading="lazy"/>
+                    <img class="attachment-thumb" src="@attachment.SmallCopyAddress" alt="" loading="lazy"/>
                 }
                 else
                 {
                     <span class="attachment-thumb">
-                        <Icon Name="attachment.Url is null ? IconName.File : IconName.Link" Class="size-5"/>
+                        <Icon Name="IconOf(attachment)" Class="size-5"/>
                     </span>
                 }
                 <div class="flex min-w-0 grow flex-col">
@@ -59,6 +59,16 @@
     /// <summary>Whether none can be taken off here.</summary>
     [Parameter]
     public bool IsReadOnly { get; set; }
+
+    /// <summary>The icon of the kind of <paramref name="attachment" />.</summary>
+    private static IconName IconOf(AttachmentView attachment)
+    {
+        if (attachment.Url is not null)
+            return IconName.Link;
+
+        AttachmentMedia media = AttachmentMedia.Of(attachment.Name);
+        return media.IsPicture ? IconName.Image : media.IsVideo ? IconName.Video : IconName.File;
+    }
 
     private Task RemoveAsync(long attachmentId) => ActAsync(() => Attachments.RemoveAsync(attachmentId, CancellationToken.None));
 }

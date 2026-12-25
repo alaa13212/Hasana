@@ -1,5 +1,6 @@
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
+using Hasana.Application.Selections;
 
 namespace Hasana.Application.Agents;
 
@@ -16,7 +17,7 @@ public interface IAgentWriter
     /// <summary>Moves a subtask to a section and a place in it.</summary>
     Task MoveSubtaskAsync(AgentSubtaskMove move, CancellationToken cancellationToken);
 
-    /// <summary>Changes what the update names of a task, each as the app would.</summary>
+    /// <summary>Changes what the update names of a task, or of each of several as <see cref="ISelectionService" /> does, all or none.</summary>
     Task UpdateTaskAsync(AgentTaskUpdate update, CancellationToken cancellationToken);
 
     /// <summary>Changes a project's Overview text as <see cref="Projects.IProjectOverviewService.DescribeProjectAsync" /> does.</summary>
@@ -40,8 +41,8 @@ public interface IAgentWriter
     /// <summary>Deletes a Status update as <see cref="Projects.IStatusUpdateService.DeleteAsync" /> does.</summary>
     Task DeleteStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken);
 
-    /// <summary>Moves a task's dates as <see cref="Tasks.ITaskDateService.ChangeDatesAsync" /> does, telling those concerned at once.</summary>
-    Task<Tasks.DateChangeResult> ChangeDatesAsync(AgentDatesChange change, CancellationToken cancellationToken);
+    /// <summary>Moves a task's dates as <see cref="Tasks.ITaskDateService.ChangeDatesAsync" /> does, or those of several as <see cref="ISelectionService.ChangeDatesAsync" /> does, telling those concerned at once.</summary>
+    Task<AgentDatesResult> ChangeDatesAsync(AgentDatesChange change, CancellationToken cancellationToken);
 
     /// <summary>Undoes a move as <see cref="Tasks.ITaskDateService.UndoDateChangeAsync" /> does.</summary>
     Task UndoDateChangeAsync(Guid undoToken, CancellationToken cancellationToken);
@@ -53,8 +54,8 @@ public interface IAgentWriter
     /// </summary>
     Task<Tasks.DateChangeResult> ChangeDependenciesAsync(AgentDependencyChange change, CancellationToken cancellationToken);
 
-    /// <summary>Marks a task Done, or To do when <paramref name="isCompleted" /> is false, as <see cref="Tasks.ITaskService.SetStatusAsync" /> does.</summary>
-    Task SetCompletedAsync(long taskId, bool isCompleted, CancellationToken cancellationToken);
+    /// <summary>Marks a task Done or To do as <see cref="Tasks.ITaskService.SetStatusAsync" /> does, or several as <see cref="ISelectionService.SetStatusAsync" /> does.</summary>
+    Task SetCompletedAsync(AgentCompletion completion, CancellationToken cancellationToken);
 
     /// <summary>Adds a comment with its files and links, and answers its id.</summary>
     Task<long> AddCommentAsync(NewAgentComment comment, CancellationToken cancellationToken);

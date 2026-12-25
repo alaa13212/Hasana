@@ -14,7 +14,7 @@ public sealed class FormChoiceMakingScreenTests : LocalisedContextBase
     private const long BANNER = 71;
 
     /// <summary>The channel, whether the app needs a new screen for App or Print, and its size, a heading in between, which depends on nothing.</summary>
-    private static readonly FormBuilderView BANNER_FORM = new(BANNER, new FormProject(DefaultServerAnswers.LAUNCH, "Launch", "Art", IsTakingAnswers: true), "Banner request", string.Empty, string.Empty, IsOpen: false,
+    private static readonly FormBuilderView BANNER_FORM = new(BANNER, new FormProject(DefaultServerAnswers.LAUNCH, "Launch", "Art", IsTakingAnswers: true), "Banner request", string.Empty, string.Empty, FormAudience.Nobody,
     [
         new FormQuestionView(1, FormQuestionKind.ShortText, FormAnswerPlace.Name, "What do you need?", string.Empty, IsRequired: true),
         new FormQuestionView(2, FormQuestionKind.SingleChoice, FormAnswerPlace.Unlinked, "Which channel?", string.Empty, IsRequired: false)

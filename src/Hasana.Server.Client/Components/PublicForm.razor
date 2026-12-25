@@ -1,0 +1,141 @@
+@inherits AddressedPageBase<Guid>
+@using Hasana.Application.Forms
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Calendar
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IPublicFormService PublicForms
+@inject PublicFormDrafts Drafts
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+<div class="public-form">
+    <PublicFormBand/>
+    <main class="public-form-body">
+        @if (Refusal is Application.Refusals.Refusal.FormClosed && _sent is null)
+        {
+            <PageHeading Text="@Localizer.Name(Application.Refusals.Refusal.FormClosed)"/>
+        }
+        else if (_filling is not { } filling || _form is not { } form)
+        {
+            <PageInWaiting Refusal="@(Refusal is Application.Refusals.Refusal.FormNeedsSignIn ? null : Refusal)"/>
+        }
+        else
+        {
+            <PageHeading Text="@form.Form.Name" IsTyped="true"/>
+            @if (_sent is { } sent)
+            {
+                <FormSentNote AfterSending="@sent.AfterSending" OnSendAnother="StartAgainAsync"/>
+            }
+            else
+            {
+                <CascadingValue Value="_calendar">
+                    <FormFill Form="form.Form" Answers="filling.Answers" Contact="filling.Contact" Model="filling" Send="SendAsync" TakeChanges="TakeChangesAsync" OnAnswerChanged="KeepAsync"
+                              OnAccepted="ShowSent">
+                        <Notice>
+                            <RefusalAlert Refusal="Refusal"/>
+                            @if (_isKept)
+                            {
+                                <p id="form-kept" class="text-muted text-sm">@Localizer["AnswersKeptHere"]</p>
+                            }
+                        </Notice>
+                        <AboveQuestions><HiddenQuestion @bind-Value="filling.HiddenAnswer"/></AboveQuestions>
+                    </FormFill>
+                </CascadingValue>
+            }
+        }
+    </main>
+</div>
+
+@code {
+    private PublicFormView? _form;
+    private WorkingCalendar? _calendar;
+    private PublicFormFilling? _filling;
+    private PublicFormReceipt? _sent;
+    private bool _isKept = true;
+
+    /// <summary>The key of the Form's link; empty for an address that holds none.</summary>
+    [Parameter, EditorRequired]
+    public Guid Key { get; set; }
+
+    protected override Guid Address => Key;
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        PublicFormView form;
+        try
+        {
+            form = await PublicForms.GetPublicFormAsync(Key, cancellationToken);
+        }
+        catch (RefusedException refused) when (refused.Reason == Application.Refusals.Refusal.FormNeedsSignIn)
+        {
+            Navigation.GoToSignIn();
+            throw;
+        }
+
+        PublicFormFilling filling = Fill(form);
+        if (await Drafts.ReadAsync(Key) is { } kept)
+            filling.Restore(kept);
+
+        _form = form;
+        _filling = filling;
+    }
+
+    protected override void Forget()
+    {
+        _form = null;
+        _filling = null;
+        _sent = null;
+    }
+
+    /// <summary><paramref name="form" /> with nothing filled in yet, on today's date in the organisation's calendar.</summary>
+    private PublicFormFilling Fill(PublicFormView form)
+    {
+        _calendar = new WorkingCalendar(form.Calendar, Clock);
+        return new PublicFormFilling(form, _calendar.Today);
+    }
+
+    private async Task KeepAsync() => _isKept = await Drafts.KeepAsync(Key, _filling!.ToSubmission());
+
+    private async Task SendAsync(PublicFormFilling filling)
+    {
+        SendingSum sum = await PublicForms.GetSumAsync(CancellationToken.None);
+        try
+        {
+            _sent = await PublicForms.SendPublicFormAsync(await filling.ToSendingAsync(sum), CancellationToken.None);
+        }
+        catch (RefusedException refused) when (refused.Reason == Application.Refusals.Refusal.SendingNotChecked)
+        {
+            filling.HiddenAnswer = string.Empty;
+            throw;
+        }
+
+        await Drafts.ForgetAsync(Key);
+    }
+
+    private void ShowSent() => FocusOnceShown(FormSentNote.ID);
+
+    private Task StartAgainAsync()
+    {
+        Forget();
+        return LoadAsync();
+    }
+
+    /// <summary>Reads the Form again and moves what was filled in to its questions of now; whether it was changed meanwhile.</summary>
+    private async Task<bool> TakeChangesAsync()
+    {
+        PublicFormView? latest = null;
+        await ActAsync(async () => latest = await PublicForms.GetPublicFormAsync(Key, CancellationToken.None), shouldReload: false);
+        bool isChanged = latest is not null && latest.Form.Version != _form!.Form.Version;
+        if (isChanged)
+        {
+            PublicFormFilling filling = Fill(latest!);
+            filling.KeepAnswersOf(_filling!);
+            _form = latest;
+            _filling = filling;
+        }
+
+        StateHasChanged();
+        return isChanged;
+    }
+}

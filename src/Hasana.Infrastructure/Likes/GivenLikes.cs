@@ -15,12 +15,11 @@ internal sealed class GivenLikes(HasanaDbContext db, ICurrentSession session) : 
         ReadAsync(commentIds, db.CommentLikes.Where(like => commentIds.Contains(like.CommentId)).Select(like => new GivenLike(like.CommentId, like.PersonId, like.Person.Name)),
             cancellationToken);
 
-    public async Task<LikesView> ReadOfStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken)
-    {
-        IQueryable<GivenLike> given = db.StatusUpdateLikes.Where(like => like.StatusUpdateId == statusUpdateId)
-            .Select(like => new GivenLike(like.StatusUpdateId, like.PersonId, like.Person.Name));
-        return (await ReadAsync([statusUpdateId], given, cancellationToken))[statusUpdateId];
-    }
+    public Task<LikesView> ReadOfStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken) =>
+        ReadOfOneAsync(statusUpdateId, db.StatusUpdateLikes.Where(like => like.StatusUpdateId == statusUpdateId).Select(like => new GivenLike(like.StatusUpdateId, like.PersonId, like.Person.Name)), cancellationToken);
+
+    public Task<LikesView> ReadOfGoalStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken) =>
+        ReadOfOneAsync(statusUpdateId, db.GoalStatusUpdateLikes.Where(like => like.StatusUpdateId == statusUpdateId).Select(like => new GivenLike(like.StatusUpdateId, like.PersonId, like.Person.Name)), cancellationToken);
 
     public async Task MergeAsync(long duplicateId, long originalId, CancellationToken cancellationToken)
     {
@@ -30,6 +29,8 @@ internal sealed class GivenLikes(HasanaDbContext db, ICurrentSession session) : 
             .ToListAsync(cancellationToken);
         db.TaskLikes.AddRange(passedOn.Select(personId => new TaskLike { TaskId = originalId, PersonId = personId }));
     }
+
+    private async Task<LikesView> ReadOfOneAsync(long itemId, IQueryable<GivenLike> given, CancellationToken cancellationToken) => (await ReadAsync([itemId], given, cancellationToken))[itemId];
 
     /// <summary>The Likes among <paramref name="given" /> of each of <paramref name="itemIds" />.</summary>
     private async Task<IReadOnlyDictionary<long, LikesView>> ReadAsync(IReadOnlyCollection<long> itemIds, IQueryable<GivenLike> given, CancellationToken cancellationToken)

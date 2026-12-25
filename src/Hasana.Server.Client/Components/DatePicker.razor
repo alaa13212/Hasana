@@ -4,6 +4,7 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
+@inject IShortcuts Keys
 @inject IBrowserKeyboard Keyboard
 @inject IBrowserElements Elements
 @implements IAsyncDisposable
@@ -16,7 +17,7 @@
 <label class="@(IsLabelHidden ? "sr-only" : "label")" for="@Id">@ShownLabel</label>
 <div class="date-picker flex items-center gap-1">
     <div class="dropdown @(_isOpen ? "dropdown-open" : null)">
-        <button id="@Id" type="button" class="@(Face is null ? $"input cursor-pointer {TriggerClass}" : "cell-button")" aria-label="@ButtonLabel" aria-haspopup="dialog" aria-expanded="@(_isOpen ? "true" : "false")"
+        <button id="@Id" type="button" class="@(Face is null ? $"input cursor-pointer {TriggerClass}" : "cell-button")" aria-label="@ButtonLabel" title="@Localizer.HintOf(Keys, new KeyedName(Shortcut))" aria-keyshortcuts="@Keys.AriaKeysOf(Shortcut)" aria-haspopup="dialog" aria-expanded="@(_isOpen ? "true" : "false")"
                 @ref="_trigger" @onclick="ToggleAsync">
             @(Face ?? ValueFace)
         </button>
@@ -197,6 +198,10 @@
     [Parameter]
     public RenderFragment? Face { get; set; }
 
+    /// <summary>The Shortcut that does the same as the button, whose key its hint names; null for none.</summary>
+    [Parameter]
+    public Shortcut? Shortcut { get; set; }
+
     /// <summary>What the trigger is called for a screen reader in place of its label; null for the label.</summary>
     [Parameter]
     public string? ButtonLabel { get; set; }
@@ -244,8 +249,8 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await StopScrollingAsync();
-        await FocusDayAsync();
         await ShowMenuAsync();
+        await FocusDayAsync();
     }
 
     /// <summary>Shows the whole of the just-opened picker.</summary>

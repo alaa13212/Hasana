@@ -1,0 +1,33 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@ID" class="form-sent" tabindex="-1" role="status">
+    <h2 class="section-title flex items-center gap-2">
+        <Icon Name="IconName.Check" Class="size-5"/>
+        @Localizer["FormSent"]
+    </h2>
+    @if (AfterSending.Length > 0)
+    {
+        <UserText Text="@AfterSending" IsBlock="true"/>
+    }
+</div>
+<div class="flex flex-wrap gap-2">
+    @ChildContent
+    <ActionButton Id="send-another" Text="@Localizer["SendAnother"]" OnClick="OnSendAnother"/>
+</div>
+
+@code {
+    /// <summary>The element id of the note, which takes the focus once it shows.</summary>
+    public const string ID = "form-sent";
+
+    /// <summary>The Form's text for afterwards; empty for none.</summary>
+    [Parameter, EditorRequired]
+    public string AfterSending { get; set; } = string.Empty;
+
+    /// <summary>What stands before the button that starts again; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Starts the Form again with nothing answered.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnSendAnother { get; set; }
+}

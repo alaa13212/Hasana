@@ -11,6 +11,9 @@ public sealed class ParseWork
     /// <summary>The most work spent on a text of a person.</summary>
     private const long MAX_UNITS = 500_000_000;
 
+    /// <summary>The most work spent on all that someone without an account sends at once.</summary>
+    private const long MAX_OUTSIDE_UNITS = 250_000_000;
+
     /// <summary>What a line or a mark that may open something takes, its place in memory included.</summary>
     private const long STEP_UNITS = 2_500;
 
@@ -54,6 +57,9 @@ public sealed class ParseWork
 
     /// <summary>The work a text of a person may take.</summary>
     public static ParseWork Limited(CancellationToken cancellationToken) => new(MAX_UNITS, cancellationToken);
+
+    /// <summary>The work that all the texts someone without an account sends at once may take together.</summary>
+    public static ParseWork FromOutside(CancellationToken cancellationToken) => new(MAX_OUTSIDE_UNITS, cancellationToken);
 
     /// <summary>The work a text may take in the round of reading with the number <paramref name="round" />, from 0 on.</summary>
     public static ParseWork InRound(int round, CancellationToken cancellationToken) => new(ROUND_UNITS[round], cancellationToken);

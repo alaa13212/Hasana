@@ -46,7 +46,7 @@ public sealed class FormSendingTests(PostgresContainer postgres) : IAsyncLifetim
 
         foreach (TestWorkspace.Member sender in new[] { _cast.Omar, guest })
         {
-            OpenFormView open = await _forms.Of(sender).GetOpenFormAsync(form, Ct);
+            OpenFormView open = await _forms.ReadAsync(sender, form);
             Assert.Equal(("Banner request", 2), (open.Name, open.Questions.Count));
             Assert.Contains("<strong>what</strong>", open.IntroductionHtml);
 
@@ -65,8 +65,8 @@ public sealed class FormSendingTests(PostgresContainer postgres) : IAsyncLifetim
         long form = await _forms.OpenAsync(content => content.Introduction =
             $"[it]({new MentionLink(MentionKind.Task, secret).ToAddress()}) in [there]({new MentionLink(MentionKind.Project, hidden).ToAddress()})", hidden);
 
-        string asReader = (await _forms.Of(_cast.Mona).GetOpenFormAsync(form, Ct)).IntroductionHtml;
-        string asSender = (await _forms.Of(_cast.Omar).GetOpenFormAsync(form, Ct)).IntroductionHtml;
+        string asReader = (await _forms.ReadAsync(_cast.Mona, form)).IntroductionHtml;
+        string asSender = (await _forms.ReadAsync(_cast.Omar, form)).IntroductionHtml;
 
         Assert.Contains("Merge teams", asReader);
         Assert.Contains("Secret launch", asReader);
@@ -283,7 +283,7 @@ public sealed class FormSendingTests(PostgresContainer postgres) : IAsyncLifetim
 
         async Task AssertClosedAsync()
         {
-            await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => _forms.Of(_cast.Omar).GetOpenFormAsync(form, Ct));
+            await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => _forms.ReadAsync(_cast.Omar, form));
             await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => _forms.Of(_cast.Omar).SendAsync(sent, Ct));
         }
     }
@@ -296,7 +296,7 @@ public sealed class FormSendingTests(PostgresContainer postgres) : IAsyncLifetim
         await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
         await using IDbContextTransaction held = await db.Database.BeginTransactionAsync(Ct);
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM projects WHERE id = {_cast.ProjectId} FOR UPDATE", Ct);
-        await db.Database.ExecuteSqlAsync($"UPDATE forms SET is_open = false WHERE id = {form}", Ct);
+        await db.Database.ExecuteSqlAsync($"UPDATE forms SET audience = {(int)FormAudience.Nobody} WHERE id = {form}", Ct);
 
         Task<Refusal?> sending = TestWorkspace.OutcomeAsync(() => _forms.Of(_cast.Omar).SendAsync(sent, Ct));
         await _cast.Workspace.WaitForBlockedAsync(1);
@@ -347,5 +347,5 @@ public sealed class FormSendingTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Equal(("Thank you.", "A banner"), (sent.AfterSending, (await _cast.Omar.Tasks.GetTaskAsync(sent.TaskId, Ct)).Name));
     }
 
-    private Task SetOpenAsync(long form, bool isOpen) => _forms.Of(_cast.Dina).SetOpenAsync(new FormOpenForm { FormId = form, IsOpen = isOpen }, Ct);
+    private Task SetOpenAsync(long form, bool isOpen) => _forms.SetAudienceAsync(form, isOpen ? FormAudience.Organisation : FormAudience.Nobody);
 }

@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using Hasana.Domain.Reviews;
 using Hasana.Infrastructure.Database;
-using Microsoft.EntityFrameworkCore;
+using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Reports;
 
@@ -19,7 +19,6 @@ internal readonly record struct CountedAsks(IQueryable<RoundAsk> Asks, Expressio
             .Select(last => new AskTimes(first.Id, first.AskedAt, last.DueDate, last.EndedAt, last.AnsweredAt, last.IsPassedOn))
             .First());
 
-    /// <summary>The times of the first <paramref name="count" /> asks after the one with the id <paramref name="after" />, by id.</summary>
-    public Task<List<AskTimes>> ReadPageAsync(long after, int count, CancellationToken cancellationToken) =>
-        Asks.Where(ask => ask.Id > after).OrderBy(ask => ask.Id).Select(TimesOf).Take(count).ToListAsync(cancellationToken);
+    /// <summary>The times of each ask, by id.</summary>
+    public Task<List<AskTimes>> ReadAsync(CancellationToken cancellationToken) => Asks.ReadInPagesAsync(TimesOf, ask => ask.Id, cancellationToken);
 }

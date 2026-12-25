@@ -1,0 +1,29 @@
+@inherits TemplateTaskFieldsBase
+@using Hasana.Application.TaskTemplates
+@using Hasana.Server.Client.Descriptions
+@inject ITaskTemplateService Templates
+@inject IStringLocalizer<Strings> Localizer
+
+<SelfSavingDescription Id="@($"{Id}-description")" Name="@Name" IsInSection="true" Store="_store" Saved="Choices.DescriptionOf(Task)" Placeholder="@Localizer["DescriptionPlaceholder"]"
+                       ProjectId="Choices.Template.Project.Id"/>
+
+@code {
+    private DescriptionStore _store = null!;
+
+    /// <summary>What the page calls the task, which the template holds already.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        (long templateId, long templateTaskId) = (Choices.Template.Id, Task.Key);
+        _store = new DescriptionStore
+        {
+            Save = async save =>
+            {
+                TemplateTaskDescriptionForm form = new() { TemplateId = templateId, TemplateTaskId = templateTaskId, Description = save.Text, Turn = save.Turn };
+                return await Choices.OnDescribed(templateTaskId, await Templates.DescribeTaskAsync(form, CancellationToken.None));
+            },
+        };
+    }
+}

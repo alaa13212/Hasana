@@ -1,13 +1,15 @@
 @typeparam TModel where TModel : class
 @using Hasana.Application.Refusals
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @inject IBrowserElements Elements
+@inject IShortcuts Shortcuts
 @inject IStringLocalizer<Strings> Localizer
 
 @if (!IsOpenedElsewhere)
 {
     <button id="@OpenId" type="button" class="@($"btn {(IsIconOnly ? "btn-square" : null)} {ButtonClass}")" commandfor="@Id" command="show-modal"
-            aria-label="@(IsIconOnly || ButtonContent is not null ? Title : null)" title="@(IsIconOnly || ButtonContent is not null ? Title : null)" @onclick="OnOpening">
+            aria-label="@(IsIconOnly || ButtonContent is not null ? Title : null)" title="@Localizer.HintOf(Shortcuts, new KeyedName(Shortcut, IsIconOnly || ButtonContent is not null ? Title : null))" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut)" @onclick="OnOpening">
         @if (ButtonContent is not null)
         {
             @ButtonContent
@@ -26,10 +28,12 @@
                 <h2 id="@TitleId" class="dialog-title">@Title</h2>
             </div>
             @Header
-            <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="Send" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" OnAccepted="AcceptedAsync" OnRefused="OnRefused">
-                <FormSection>
-                    @ChildContent
-                </FormSection>
+            <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="Send" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" BesideSubmit="BesideSubmit" OnAccepted="AcceptedAsync" OnRefused="OnRefused">
+                <ChildContent>
+                    <FormSection>
+                        @ChildContent
+                    </FormSection>
+                </ChildContent>
             </RefusalForm>
             <DialogClose DialogId="@Id"/>
         </div>
@@ -60,6 +64,10 @@
     [Parameter]
     public string? SubmitText { get; set; }
 
+    /// <summary>What stands after the submit button, such as another button that sends the form; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? BesideSubmit { get; set; }
+
     /// <summary>The icon on the button that opens the dialog.</summary>
     [Parameter]
     public IconName ButtonIcon { get; set; } = IconName.Plus;
@@ -67,6 +75,10 @@
     /// <summary>Whether the button that opens the dialog shows its icon alone, the title naming it for a screen reader and on hover.</summary>
     [Parameter]
     public bool IsIconOnly { get; set; }
+
+    /// <summary>The Shortcut that does the same as the button, whose key its hint names; null for none.</summary>
+    [Parameter]
+    public Shortcut? Shortcut { get; set; }
 
     /// <summary>Whether something other than a button of its own opens the dialog.</summary>
     [Parameter]
@@ -108,9 +120,12 @@
     [Parameter, EditorRequired]
     public RenderFragment ChildContent { get; set; } = null!;
 
-    private string OpenId => $"{Id}-open";
+    private string OpenId => OpenIdOf(Id);
 
     private string TitleId => $"{Id}-title";
+
+    /// <summary>The element id of the button that opens the dialog with <paramref name="id" />.</summary>
+    public static string OpenIdOf(string id) => $"{id}-open";
 
     private async Task AcceptedAsync()
     {

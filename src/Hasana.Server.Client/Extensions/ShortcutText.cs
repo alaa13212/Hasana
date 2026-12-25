@@ -48,6 +48,22 @@ public static class ShortcutText
         return localizer["ShortcutHint", keys.Isolated()];
     }
 
+    /// <summary>What a button shows on hover: its name and working key, as far as <paramref name="named" /> has them; null for neither.</summary>
+    public static string? HintOf(this IStringLocalizer<Strings> localizer, IShortcuts shortcuts, KeyedName named)
+    {
+        if (named.Shortcut is not { } known || shortcuts.WorkingKeyOf(known) is not { } key)
+            return named.Name;
+
+        return named.Name is not { } name ? localizer.HintOf(shortcuts, known) : localizer["NameWithKey", name.Isolated(), string.Join(JOINT, shortcuts.CapsOf(key)).Isolated()];
+    }
+
+    /// <summary>Why the person may not take <paramref name="action" /> on the task as <paramref name="standing" /> shows it.</summary>
+    public static string WhyNot(this IStringLocalizer<Strings> localizer, TaskAction action, TaskStanding standing) =>
+        action.ReasonKeyAgainst(standing) is { } reason ? localizer[reason] : localizer["ShortcutNotAvailable", action.Shortcut is { } shortcut ? localizer.Name(shortcut) : localizer[action.NameKeyOf(standing)]];
+
+    /// <summary>That what <paramref name="shortcut" /> does is not the person's to do here.</summary>
+    public static string NotAvailable(this IStringLocalizer<Strings> localizer, Shortcut shortcut) => localizer["ShortcutNotAvailable", localizer.Name(shortcut)];
+
     /// <summary>The working keys of <paramref name="shortcut" /> as <c>aria-keyshortcuts</c> writes them; null when there are none, or only one key after another, which it cannot write.</summary>
     public static string? AriaKeysOf(this IShortcuts shortcuts, Shortcut shortcut)
     {
@@ -55,6 +71,9 @@ public static class ShortcutText
             .Select(key => (key.IsWithControl ? (shortcuts.IsMac ? ARIA_COMMAND_KEY : ARIA_CONTROL_KEY) + JOINT : null) + (key.IsWithShift ? SHIFT_KEY + JOINT : null) + key.Key));
         return keys.Length == 0 ? null : keys;
     }
+
+    /// <summary>The working keys of <paramref name="shortcut" /> as <c>aria-keyshortcuts</c> writes them; null for none.</summary>
+    public static string? AriaKeysOf(this IShortcuts shortcuts, Shortcut? shortcut) => shortcut is { } known ? shortcuts.AriaKeysOf(known) : null;
 
     private static IEnumerable<ShortcutKey> WorkingKeys(IShortcuts shortcuts, Shortcut shortcut) =>
         ShortcutKey.Of(shortcut).Where(key => shortcuts.HasLetters || !key.IsPlainCharacter);

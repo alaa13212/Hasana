@@ -1,0 +1,19 @@
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Goals
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Counting != GoalItemCounting.Counted && Measure.Kind.IsAutomatic())
+{
+    <span class="goal-counting-note">@Localizer.Name(Counting)</span>
+}
+
+@code {
+    /// <summary>How the goal is measured.</summary>
+    [Parameter, EditorRequired]
+    public GoalMeasure Measure { get; set; } = GoalMeasure.NONE;
+
+    /// <summary>Whether the item counts towards the goal, or what keeps it out.</summary>
+    [Parameter, EditorRequired]
+    public GoalItemCounting Counting { get; set; }
+}

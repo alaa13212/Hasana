@@ -14,6 +14,9 @@ internal interface IGivenLikes
     /// <summary>The Likes of the Status update with <paramref name="statusUpdateId" />, which the caller may read.</summary>
     Task<LikesView> ReadOfStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken);
 
+    /// <summary>The Likes of the goal's Status update with <paramref name="statusUpdateId" />, which the caller may read.</summary>
+    Task<LikesView> ReadOfGoalStatusUpdateAsync(long statusUpdateId, CancellationToken cancellationToken);
+
     /// <summary>Adds the Likes of a duplicate to the task that stays, each person once, within the open change holding both; the duplicate keeps its own.</summary>
     Task MergeAsync(long duplicateId, long originalId, CancellationToken cancellationToken);
 }

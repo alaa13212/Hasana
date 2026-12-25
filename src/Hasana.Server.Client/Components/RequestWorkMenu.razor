@@ -1,0 +1,50 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Forms
+@using Microsoft.Extensions.Logging
+@inject IFormService FormService
+@inject TimeProvider Clock
+@inject ILogger<RequestWorkMenu> Logger
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_forms.Count > 0)
+{
+    <MoreActionsMenu Id="request-work" ButtonText="@Localizer["RequestWork"]" ButtonIcon="IconName.File" @bind-IsOpen="_isOpen">
+        @foreach (OfferedForm form in _forms)
+        {
+            <a @key="form.Id" id="@($"request-form-{form.Id}")" class="btn btn-ghost btn-sm justify-start" href="@FormLink.PathOf(form.LinkKey)"><UserText Text="@form.Name"/></a>
+        }
+    </MoreActionsMenu>
+}
+
+@code {
+    /// <summary>How long the menu waits for the team's Offered forms before it shows nothing.</summary>
+    public static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(5);
+
+    private bool _isOpen;
+    private IReadOnlyList<OfferedForm> _forms = [];
+
+    /// <summary>The id of the team whose Offered forms are listed.</summary>
+    [Parameter, EditorRequired]
+    public long TeamId { get; set; }
+
+    /// <summary>What the page read last; the forms are read again with each new read.</summary>
+    [Parameter, EditorRequired]
+    public object PageRead { get; set; } = null!;
+
+    protected override ReadSource LoadsFor => new(PageRead, TeamId);
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource limit = new(READ_LIMIT, Clock);
+        using CancellationTokenSource either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
+        try
+        {
+            _forms = await FormService.GetOfferedFormsAsync(new OfferedFormsQuery { TeamId = TeamId }, either.Token).WaitAsync(either.Token);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            _forms = [];
+            Logger.LogWarning(exception, "Request work menu: reading the offered forms of TeamId={TeamId} failed or timed out; showing no menu.", TeamId);
+        }
+    }
+}

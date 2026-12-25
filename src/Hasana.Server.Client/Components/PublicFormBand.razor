@@ -1,0 +1,12 @@
+@inherits BrandedComponentBase
+
+<header class="public-form-band">
+    <span class="public-form-organisation">
+        @if (Branding.LogoId is { } logo)
+        {
+            <span class="public-form-logo"><OrganisationLogo LogoId="logo" DarkLogoId="Branding.DarkLogoId" Name="@Branding.Name"/></span>
+        }
+        <span class="min-w-0"><UserText Text="@Branding.Name"/></span>
+    </span>
+    <LanguagePicker/>
+</header>

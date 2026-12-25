@@ -2,6 +2,7 @@
 @using Hasana.Domain.Activity
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.People
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -16,6 +17,9 @@
     /// <summary>The change the sentence tells, with who made it.</summary>
     [Parameter, EditorRequired]
     public ActivityView Entry { get; set; } = null!;
+
+    /// <summary>Whether a Rule moved the Due date later, which counts as a push.</summary>
+    private bool IsPushedByRule => Entry is { Actor.Kind: ActorKind.Rule, From: { } from, To: { } to } && to.ParseIsoDate() > from.ParseIsoDate();
 
     /// <summary>What the change was, without the person who made it.</summary>
     private RenderFragment Change => Entry.Kind switch
@@ -101,6 +105,12 @@
         ActivityKind.MilestoneUnmarked => Words(Localizer["ActivityMilestoneUnmarked"]),
         ActivityKind.MilestoneDateChanged => DateChange("MilestoneDate"),
         ActivityKind.DueDateExtended => Localizer.WithUserText("ActivityDueDateExtended", Day(Entry.From), Day(Entry.To)),
+        ActivityKind.WizardRoundAdded => Localizer.WithUserText("ActivityWizardRoundAdded", Entry.To!),
+        ActivityKind.WizardRoundAsked => Localizer.WithUserText("ActivityWizardRoundAsked", Entry.Target!.Name, Entry.To!),
+        ActivityKind.WizardRoundAskWithdrawn => Localizer.WithUserText("ActivityWizardRoundAskWithdrawn", Entry.Target!.Name, Entry.From!),
+        ActivityKind.WizardRoundClosed => Localizer.WithUserText("ActivityWizardRoundClosed", Entry.To!),
+        ActivityKind.WizardRoundReopened => Localizer.WithUserText("ActivityWizardRoundReopened", Entry.To!),
+        ActivityKind.WizardRoundFinished => Localizer.WithUserText("ActivityWizardRoundFinished", Entry.To!),
         _ => throw new ArgumentOutOfRangeException(nameof(Entry), Entry.Kind, "No words write this change."),
     };
 
@@ -138,6 +148,11 @@
             builder.OpenComponent<UserText>(2);
             builder.AddAttribute(3, nameof(UserText.Text), Entry.Reason);
             builder.CloseComponent();
+        }
+        else if (IsPushedByRule)
+        {
+            builder.AddContent(1, " — ");
+            builder.AddContent(2, Entry.Actor.IsNamed ? Localizer.WithUserText("ActivityMovedByRule", Entry.Actor.Name) : Words(Localizer["ActivityMovedByARule"]));
         }
     };
 

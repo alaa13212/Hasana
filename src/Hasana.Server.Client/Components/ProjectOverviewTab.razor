@@ -61,7 +61,7 @@
         {
             <ProjectMilestonesCard Milestones="milestones" AllHref="@LinkOf(ProjectMilestones.Filter())" OnOpen="OnOpen" Class="order-1"/>
         }
-        <ProjectDescription ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="order-1"/>
+        <ProjectDescription @key="@($"description-{ProjectId}")" ProjectId="ProjectId" Overview="Overview" OnChanged="OnChanged" Class="order-1"/>
         <ProjectLatestDecisions ProjectId="ProjectId" Decisions="Overview.Decisions" OnOpen="OnOpen" Class="order-5"/>
         <ActivityGrid @key="@($"grid-{ProjectId}")" Subject="new ActivityGridSubject(ActivityGridSubjectKind.Project, ProjectId)" Class="order-7"/>
         <ProjectActivityList ProjectId="ProjectId" Latest="Overview.Activity" HasMore="Overview.HasMoreActivity" Class="order-8"/>

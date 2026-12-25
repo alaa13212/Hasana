@@ -15,7 +15,8 @@
         <RefusalAlert Refusal="Refusal"/>
 
         <div class="view-toolbar">
-            <NewProjectDialog Id="create-project" Title="@Localizer["CreateProject"]" OnMadeInPart="made => _made = made"/>
+            <NewProjectDialog Id="@CREATE_ID" Title="@Localizer["CreateProject"]" OnMadeInPart="made => _made = made"/>
+            <DialogByAddress DialogId="@CREATE_ID"/>
             <div class="view-tools">
                 <SegmentedTabs Id="project-list-views">
                     <SegmentedTab Id="projects-active" IsActive="!IsArchivedShown" Href="@ROUTE">@Localizer["ActiveProjects"]</SegmentedTab>
@@ -57,6 +58,7 @@
     /// <summary>The query name that shows archived projects instead of the others.</summary>
     public const string ARCHIVED_QUERY = "archived";
 
+    private const string CREATE_ID = "create-project";
     private const string ARCHIVED_ROUTE = $"{ROUTE}?{ARCHIVED_QUERY}=true";
 
     private IReadOnlyList<ProjectSummary>? _projects;
@@ -83,7 +85,7 @@
         new(string.Empty, "is-tool"),
     ];
 
-    private RenderFragment CreateLink => @<DialogLink DialogId="create-project" Text="@Localizer["CreateProject"]"/>;
+    private RenderFragment CreateLink => @<DialogLink DialogId="@CREATE_ID" Text="@Localizer["CreateProject"]"/>;
 
     protected override IEnumerable<LiveItem> Watching => [LiveItem.ProjectList];
 

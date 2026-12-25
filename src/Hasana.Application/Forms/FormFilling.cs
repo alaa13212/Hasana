@@ -7,7 +7,7 @@ namespace Hasana.Application.Forms;
 /// <summary>A Form being filled in: an answer for each of its questions and headings, those that show checked together.</summary>
 public sealed class FormFilling : ICompositeForm
 {
-    private readonly long _formId;
+    private readonly Guid _key;
     private readonly int _version;
 
     /// <summary>The answers, in the order their questions are asked.</summary>
@@ -18,7 +18,7 @@ public sealed class FormFilling : ICompositeForm
     /// <summary>The Form <paramref name="form" /> with nothing answered yet, on <paramref name="today" />.</summary>
     public FormFilling(OpenFormView form, DateOnly today)
     {
-        _formId = form.Id;
+        _key = form.Key;
         _version = form.Version;
         List<QuestionAnswer> answers = new();
         foreach (FormQuestionView question in form.Questions)
@@ -38,6 +38,13 @@ public sealed class FormFilling : ICompositeForm
             if (earlier.Answers.FirstOrDefault(other => other.Question.Id == answer.Question.Id) is { } given && given.Question.Kind == answer.Question.Kind)
                 answer.Keep(given);
         }
+    }
+
+    /// <summary>Takes the answers <paramref name="kept" /> to the questions this one still asks, unchecked.</summary>
+    public void Restore(IReadOnlyCollection<SubmittedAnswer> kept)
+    {
+        foreach (SubmittedAnswer given in kept)
+            Answers.FirstOrDefault(answer => answer.Question.Id == given.QuestionId)?.Take(given);
     }
 
     /// <summary>
@@ -62,7 +69,7 @@ public sealed class FormFilling : ICompositeForm
     /// <summary>The answers given to the questions that show, to be sent.</summary>
     public FormSubmission ToSubmission() => new()
     {
-        FormId = _formId,
+        Key = _key,
         Version = _version,
         Answers = Answers.Where(answer => answer.IsGiven).Select(answer => answer.ToSubmitted()).ToList(),
     };

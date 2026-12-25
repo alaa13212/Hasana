@@ -1,5 +1,6 @@
 using Hasana.Application.Forms;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Localisation;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Extensions;
@@ -7,7 +8,7 @@ using Hasana.Infrastructure.Extensions;
 namespace Hasana.Infrastructure.Forms;
 
 /// <summary>
-///     What the answers sent through a Form come to on its task: its name, the answer that opens the description, the answers written under their questions, the values of
+///     What the answers sent through a Form come to on its task: its name, who sent them from outside, the answer that opens the description, the answers written under their questions, the values of
 ///     Custom fields by their ids, the ids of the Tags, and the id of the section.
 /// </summary>
 internal sealed class FormOutcome
@@ -21,6 +22,12 @@ internal sealed class FormOutcome
     public string Name { get; }
 
     public long? SectionId { get; }
+
+    /// <summary>The language the Form's name reads in.</summary>
+    public Language Language { get; }
+
+    /// <summary>What someone without an account gave as their name and email; null for someone signed in.</summary>
+    public SenderContact? Contact { get; }
 
     public QuestionAnswer? Opening { get; private set; }
 
@@ -36,6 +43,8 @@ internal sealed class FormOutcome
         Dictionary<long, FormQuestion> questions = sending.Form.Questions.ToDictionary(question => question.Id);
         Name = NameOf(sending).CutTo(TaskItem.MAX_NAME_LENGTH);
         SectionId = sending.Form.SectionId;
+        Contact = sending.Contact;
+        Language = FormFillingExtensions.LanguageOf(sending.Form.Name);
         foreach (QuestionAnswer answer in sending.Filling.Answers.Where(answer => answer.IsGiven))
         {
             FormQuestion question = questions[answer.Question.Id];

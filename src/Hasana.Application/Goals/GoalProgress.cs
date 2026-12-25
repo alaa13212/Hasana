@@ -10,19 +10,25 @@ public sealed record GoalProgress
     /// <summary>The number of the progress line, which setting a value and changing the measure name.</summary>
     public required int Line { get; init; }
 
-    /// <summary>When the line began, at the starting value.</summary>
+    /// <summary>When the line began.</summary>
     public required DateTimeOffset LineStartedAt { get; init; }
 
-    /// <summary>The value set last on the line; the starting value while none is.</summary>
-    public required decimal Current { get; init; }
+    /// <summary>
+    ///     How far the goal is: the value set last on the line, the starting value while none is, or what an automatic goal is worked out to be now; for a closed goal the
+    ///     one it closed at. Null while nothing counts towards an automatic goal, and for a goal without a measure.
+    /// </summary>
+    public required decimal? Current { get; init; }
 
-    /// <summary>The values on the line, oldest first.</summary>
+    /// <summary>When the goal was at <see cref="Current" />: at its closing, or now.</summary>
+    public required DateTimeOffset CurrentAt { get; init; }
+
+    /// <summary>The values on the line, oldest first: those set by hand, or the one kept each day for an automatic goal.</summary>
     public required IReadOnlyList<GoalValueRow> Values { get; init; }
 
-    /// <summary>The values set before the way of measuring or the unit last changed, newest first.</summary>
+    /// <summary>The values from before the way of measuring or the unit last changed, newest first.</summary>
     public required IReadOnlyList<GoalValueRow> EarlierValues { get; init; }
 
-    /// <summary>Whether the caller may set and remove values.</summary>
+    /// <summary>Whether the caller may set values of a goal measured by hand and remove those set, which nobody may once the goal is closed.</summary>
     public required bool CanSetValue { get; init; }
 
     /// <summary>The progress of <paramref name="goal" /> with what <paramref name="readout" /> holds.</summary>
@@ -34,7 +40,8 @@ public sealed record GoalProgress
             Measure = goal.Measure,
             Line = goal.Line,
             LineStartedAt = goal.LineStartedAt,
-            Current = values[true].LastOrDefault()?.Number ?? goal.Measure.Start,
+            Current = readout.Standing?.Current,
+            CurrentAt = readout.StandingAt,
             Values = values[true].Select(GoalValueRow.From).ToList(),
             EarlierValues = values[false].Reverse().Select(GoalValueRow.From).ToList(),
             CanSetValue = readout.CanSetValue,
@@ -42,5 +49,5 @@ public sealed record GoalProgress
     }
 }
 
-/// <summary>What a goal's progress adds to the goal: every value ever set for it, oldest first, with their people, and whether the caller may set one.</summary>
-public readonly record struct GoalProgressReadout(IReadOnlyList<GoalValue> Values, bool CanSetValue);
+/// <summary>What a goal's progress adds to the goal: every value ever set or kept for it, oldest first, with their people, how far it is, null for nowhere, and when, and whether the caller may set one.</summary>
+public readonly record struct GoalProgressReadout(IReadOnlyList<GoalValue> Values, GoalStanding? Standing, DateTimeOffset StandingAt, bool CanSetValue);

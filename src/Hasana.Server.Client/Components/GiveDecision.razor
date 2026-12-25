@@ -4,7 +4,7 @@
 @inject IDecisionRequestService DecisionRequests
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm Id="@($"decide-form-{Decision.Id}")" Model="_answer" Send="SendAsync" SubmitText="@Localizer["RecordDecision"]" Class="decide-form" OnAccepted="OnAccepted">
+<RefusalForm Id="@FormIdOf(Decision.Id)" Model="_answer" Send="SendAsync" SubmitText="@Localizer["RecordDecision"]" Class="decide-form" OnAccepted="OnAccepted">
     @if (OptionIds.Count > 0)
     {
         <DescribedChoice TValue="long?" Id="@($"decide-option-{Decision.Id}")" Label="@Localizer["Options"]" IsLabelHidden="true" Items="OptionIds" ItemText="id => OptionOf(id).Name"
@@ -13,10 +13,13 @@
     }
     <ChoiceChips TValue="DecisionOutcome" Id="@($"decide-outcome-{Decision.Id}")" Label="@Localizer["DecisionOutcomeLabel"]" Items="OtherOutcomes"
                  ItemText="OutcomeText" IsPicked="outcome => outcome == _answer.Outcome" ValueChanged="outcome => _answer.Outcome = outcome"/>
-    <TextField Id="@($"decide-answer-{Decision.Id}")" Label="@Localizer[AnswerLabel]" IsMultiline="true" MaxLength="DecisionRound.MAX_ANSWER_LENGTH" @bind-Value="_answer.Answer"/>
+    <TextField Id="@FieldIdOf(Decision.Id)" Label="@Localizer[AnswerLabel]" IsMultiline="true" MaxLength="DecisionRound.MAX_ANSWER_LENGTH" @bind-Value="_answer.Answer"/>
 </RefusalForm>
 
 @code {
+    /// <summary>What the element id of the box for the person's answer starts with.</summary>
+    public const string FIELD_ID = "decide-answer";
+
     private readonly DecideForm _answer = new();
 
     /// <summary>The id of the task asked about.</summary>
@@ -43,6 +46,12 @@
     private string AnswerLabel => _answer.Outcome == DecisionOutcome.Answered ? "DecisionAnswerLabel" : "DecisionCommentLabel";
 
     private string OutcomeText(DecisionOutcome outcome) => Localizer.Name(outcome, Decision.Rounds[^1].Names?.Of(outcome));
+
+    /// <summary>The element id of the form for the decision with <paramref name="decisionId" />.</summary>
+    public static string FormIdOf(long decisionId) => $"decide-form-{decisionId}";
+
+    /// <summary>The element id of the box for the answer to the decision with <paramref name="decisionId" />.</summary>
+    public static string FieldIdOf(long decisionId) => $"{FIELD_ID}-{decisionId}";
 
     protected override void OnInitialized() => _answer.Outcome = OptionIds.Count > 0 ? DecisionOutcome.OptionPicked : DecisionOutcome.Answered;
 

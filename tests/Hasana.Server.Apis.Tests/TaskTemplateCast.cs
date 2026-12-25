@@ -47,15 +47,18 @@ internal sealed class TaskTemplateCast(ArtTeamCast cast)
     /// <summary>As <see cref="UseAsync" />; answers the task with what was left out.</summary>
     public Task<TaskFromTemplate> MakeAsync(TestWorkspace.Member member, long id) => Of(member).CreateTaskAsync(new TaskFromTemplateForm { TemplateId = id, Name = "Autumn launch" }, Ct);
 
-    /// <summary>Has the member save the template once <paramref name="change" /> changed its tasks, to which the subtask Write and Draft below it are added the first time.</summary>
+    /// <summary>Has the member save the template once <paramref name="change" /> changed its tasks, to which the subtask Write and Draft below it are added the first time; a changed description of a saved task saves by itself, as on the page.</summary>
     public async Task SaveAsync((TestWorkspace.Member Member, long Id) saving, Action<List<TemplateTaskForm>> change)
     {
         TaskTemplateForm form = await FormAsync(saving.Member, saving.Id);
         if (form.Tasks.Count == 1)
             form.Tasks.AddRange([new TemplateTaskForm { Key = -1, Depth = 1, Name = "Write" }, new TemplateTaskForm { Key = -2, Depth = 2, Name = "Draft" }]);
 
+        Dictionary<long, string> before = form.Tasks.Where(task => task.Key > 0).ToDictionary(task => task.Key, task => task.Description);
         change(form.Tasks);
         await Of(saving.Member).ChangeTemplateAsync(form, Ct);
+        foreach (TemplateTaskForm task in form.Tasks.Where(task => before.TryGetValue(task.Key, out string? was) && was != task.Description))
+            await Of(saving.Member).DescribeTaskAsync(new TemplateTaskDescriptionForm { TemplateId = saving.Id, TemplateTaskId = task.Key, Description = task.Description }, Ct);
     }
 
     /// <summary>Has <paramref name="member" />, or Mona, upload a file for the template, which no save put on it yet; answers its id.</summary>

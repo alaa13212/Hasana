@@ -17,4 +17,7 @@ public enum ActorKind
 
     /// <summary>A Rule of a project, no person.</summary>
     Rule,
+
+    /// <summary>Someone without an account, through a Public form.</summary>
+    Outside,
 }

@@ -240,6 +240,7 @@ public sealed class DependencyTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((_ink, "⁨Mona Al-Saud⁩ made ⁨Ink the hero⁩ wait on a task that is still open"), (retyped.TaskId, retyped.Text));
 
         long third = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Wash the hero");
+        await _cast.Workspace.Server.Api<IInboxService>(_cast.Omar.Browser).MarkSeenAsync(retyped.Id, Ct);
         await Dependencies(_cast.Mona).SetDependencyAsync(new DependencyForm { TaskId = _ink, OtherTaskId = third }, Ct);
         Assert.Equal(2, (await Told(_cast.Omar)).Count);
         Assert.Empty(await Told(_cast.Mona));

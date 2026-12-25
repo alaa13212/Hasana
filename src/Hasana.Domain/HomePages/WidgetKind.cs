@@ -10,4 +10,8 @@ public enum WidgetKind
     WaitingOnOthers,
 
     Drafts,
+
+    MyNumbers,
+
+    TeamNumbers,
 }

@@ -29,9 +29,6 @@ internal sealed class AttachmentTextService(HasanaDbContext db, IVisibility visi
     /// <summary>How long all the work on one file may take once it is read, the loading of its languages not counted.</summary>
     private static readonly TimeSpan WORK_LIMIT = TimeSpan.FromSeconds(8);
 
-    /// <summary>A header with 1,000 rows below it, and 200,000 cells.</summary>
-    private static readonly TableLimits TABLE_LIMITS = new(1_001, 200_000);
-
     private TextAsker Asker => new(TextPlace.File, actor.PersonId);
 
     public async Task<AttachmentText> GetTextAsync(long attachmentId, CancellationToken cancellationToken)
@@ -93,7 +90,7 @@ internal sealed class AttachmentTextService(HasanaDbContext db, IVisibility visi
 
     private static AttachmentText ShowTable(string text, CancellationToken cancellationToken)
     {
-        if (SeparatedValues.Read(text, TABLE_LIMITS, cancellationToken) is not { } rows)
+        if (SeparatedValues.Read(text, TableLimits.VIEWER, cancellationToken) is not { } rows)
             return new AttachmentText(AttachmentTextState.TooLarge);
 
         return rows.Count == 0 ? new AttachmentText(AttachmentTextState.Empty) : new AttachmentText(AttachmentTextState.Shown, TableMarkup.Of(rows, cancellationToken));

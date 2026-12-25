@@ -11,6 +11,9 @@ public static class AttachmentRoutes
     /// <summary>The route under <see cref="PREFIX" /> a file is sent to, as the body of a POST of <see cref="UPLOAD_CONTENT_TYPE" />.</summary>
     public const string UPLOAD = "files";
 
+    /// <summary>What follows an attachment's address in that of the small copy of its picture.</summary>
+    public const string SMALL_COPY = "small";
+
     public const string UPLOAD_CONTENT_TYPE = "application/octet-stream";
 
     public const string NAME_PARAMETER = "name";
@@ -38,6 +41,9 @@ public static class AttachmentRoutes
 
     /// <summary>The address the file of the attachment with <paramref name="id" /> is read from.</summary>
     public static string ContentPathOf(long id) => $"/{PREFIX}/{id.ToInvariantString()}";
+
+    /// <summary>The address the small copy of the picture of the attachment with <paramref name="id" /> is read from.</summary>
+    public static string SmallCopyPathOf(long id) => $"{ContentPathOf(id)}/{SMALL_COPY}";
 
     /// <summary>The address the file of the attachment with <paramref name="id" /> is saved from, whatever its kind.</summary>
     public static string DownloadPathOf(long id) => $"{ContentPathOf(id)}?{DOWNLOAD_PARAMETER}=true";

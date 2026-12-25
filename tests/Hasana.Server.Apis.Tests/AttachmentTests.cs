@@ -46,7 +46,7 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         long id = await UploadAsync(_mona, ("hero.png", [7, 8, 9]));
 
         AttachmentView listed = Assert.Single((await DetailAsync()).Attachments!);
-        Assert.Equal((id, "hero.png", 3L, true, "Mona Al-Saud", true), (listed.Id, listed.Name, listed.Size, listed.IsImage, listed.AddedBy.Name, listed.CanRemove));
+        Assert.Equal((id, "hero.png", 3L, false, "Mona Al-Saud", true), (listed.Id, listed.Name, listed.Size, listed.HasSmallCopy, listed.AddedBy!.Name, listed.CanRemove));
         using HttpResponseMessage response = await Files(_sara).DownloadAsync(id);
         Assert.Equal([7, 8, 9], await response.Content.ReadAsByteArrayAsync(Ct));
         Assert.Contains((ActivityKind.AttachmentAdded, null, "hero.png"), await HistoryAsync());
@@ -123,7 +123,6 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal(("application/octet-stream", "attachment", "nosniff"), (response.Content.Headers.ContentType!.MediaType, response.Content.Headers.ContentDisposition!.DispositionType, Header(response, "X-Content-Type-Options")));
         Assert.Contains("sandbox", Header(response, "Content-Security-Policy"));
-        Assert.False(Assert.Single((await DetailAsync()).Attachments!).IsImage);
     }
 
     [Fact]
@@ -138,7 +137,6 @@ public sealed class AttachmentTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.StartsWith("default-src 'none'", policy);
         Assert.EndsWith("; sandbox", policy);
         Assert.DoesNotContain("script-src", policy);
-        Assert.True(Assert.Single((await DetailAsync()).Attachments!).IsImage);
     }
 
     [Theory]

@@ -280,6 +280,7 @@
 
     .rich-text th,
     .rich-text td {
+        min-inline-size: 4rem;
         border: 1px solid var(--color-base-300);
         padding: 0.25rem 0.5rem;
     }
@@ -661,6 +662,7 @@
 
     .wizard-subtitle {
         font-weight: 600;
+        outline: none;
     }
 
     .wizard-asked,
@@ -706,6 +708,18 @@
 
     .wizard-option:hover {
         border-color: color-mix(in oklab, var(--color-base-content) 35%, transparent);
+    }
+
+    .wizard-given {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        min-inline-size: 0;
+    }
+
+    .wizard-given:disabled .wizard-option,
+    .wizard-given:disabled .wizard-chip {
+        cursor: default;
     }
 
     .wizard-option[aria-pressed=true],
@@ -830,6 +844,169 @@
         margin-inline-start: 0.75rem;
     }
 
+    .wizard-source {
+        color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .wizard-quote,
+    .wizard-remark,
+    .wizard-stake {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding: 0.5rem 0.75rem;
+        border-inline-start: 3px solid var(--color-base-300);
+        overflow-wrap: anywhere;
+    }
+
+    .wizard-quote {
+        border-color: var(--color-primary);
+    }
+
+    .wizard-remark {
+        background: var(--color-base-200);
+        font-size: 0.875rem;
+    }
+
+    .wizard-stake {
+        border-color: var(--color-warning);
+        background: color-mix(in oklab, var(--color-warning) 12%, var(--color-base-100));
+    }
+
+    .wizard-code {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        min-inline-size: 0;
+    }
+
+    .wizard-code > pre {
+        overflow-x: auto;
+        padding: 0.75rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-field);
+        background: var(--color-base-200);
+        font-family: var(--font-code);
+        font-size: 0.8125rem;
+        tab-size: 4;
+    }
+
+    .wizard-table {
+        max-block-size: 24rem;
+        overflow: auto;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-field);
+    }
+
+    .wizard-picture {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .wizard-picture > img {
+        max-inline-size: 100%;
+        max-block-size: 24rem;
+        inline-size: fit-content;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-field);
+        object-fit: contain;
+    }
+
+    .wizard-popups {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .wizard-popup {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        min-inline-size: 0;
+    }
+
+    .wizard-ranking {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .wizard-rank {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-block-size: 3rem;
+        padding: 0.375rem 0.5rem;
+        border: 1px solid var(--color-base-300);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+    }
+
+    .wizard-rank > .drag-handle {
+        flex: none;
+        block-size: 2.25rem;
+    }
+
+    .wizard-rank > .btn:disabled {
+        opacity: 0.3;
+    }
+
+    .wizard-place {
+        flex: none;
+        min-inline-size: 1.25rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+        text-align: center;
+    }
+
+    .wizard-rank > .btn + .btn {
+        margin-inline-start: -0.5rem;
+    }
+
+    .wizard-pair {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .wizard-pair > .wizard-option {
+        block-size: 100%;
+        min-block-size: 5rem;
+        align-items: center;
+    }
+
+    .wizard-versus {
+        color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+        font-size: 0.875rem;
+        text-align: center;
+    }
+
+    .wizard-matches {
+        font-size: 0.875rem;
+    }
+
+    .wizard-matches > summary {
+        inline-size: fit-content;
+        padding-block: 0.25rem;
+        cursor: pointer;
+    }
+
+    .wizard-matches li {
+        padding-block: 0.125rem;
+        overflow-wrap: anywhere;
+    }
+
+    .wizard-read-order {
+        padding-inline-start: 1.5rem;
+        list-style: decimal;
+        overflow-wrap: anywhere;
+    }
+
     .wizard-from,
     .wizard-read {
         display: flex;
@@ -899,6 +1076,14 @@
         gap: 0.5rem;
     }
 
+    .wizard-card-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+        margin-block-start: 0.5rem;
+        margin-inline-start: -0.75rem;
+    }
+
     .wizard-card {
         display: flex;
         flex-direction: column;
@@ -949,8 +1134,28 @@
             grid-template-columns: minmax(0, 1fr);
         }
 
-        .wizard-chip {
+        .wizard-chip,
+        .wizard-popups > .btn {
             min-block-size: 2.75rem;
+        }
+
+        .wizard-rank {
+            padding-inline: 0.25rem;
+        }
+
+        .wizard-rank > .btn,
+        .wizard-rank > .drag-handle {
+            block-size: 2.75rem;
+            inline-size: 2.5rem;
+        }
+
+        .wizard-pair {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 0.375rem;
+        }
+
+        .wizard-pair > .wizard-option {
+            min-block-size: 3.5rem;
         }
     }
 
@@ -1772,6 +1977,71 @@
         background-color: var(--color-base-100);
     }
 
+    /* A Form as someone without an account sees it: the organisation's band, then the Form alone. */
+    .public-form {
+        min-block-size: 100dvh;
+        background: var(--color-base-200);
+        overflow-wrap: anywhere;
+    }
+
+    .public-form-band {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.75rem clamp(1rem, 4vw, 2rem);
+        background: var(--color-primary);
+        color: var(--color-primary-content);
+    }
+
+    .public-form-organisation {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        min-inline-size: 0;
+        font-size: 1.125rem;
+        font-weight: 650;
+    }
+
+    .public-form-logo {
+        display: flex;
+        flex: none;
+        padding: 0.25rem 0.5rem;
+        border-radius: var(--radius-field);
+        background: var(--color-base-100);
+    }
+
+    .public-form-band > .select {
+        flex: none;
+        inline-size: auto;
+        border-color: transparent;
+        color: var(--color-base-content);
+        font-size: 0.875rem;
+    }
+
+    .public-form-body {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+        container-type: inline-size;
+        max-inline-size: 42rem;
+        margin: clamp(0rem, 4vw, 2.5rem) auto;
+        padding: clamp(1.25rem, 5vw, 2.5rem);
+        border-radius: var(--radius-box);
+        background: var(--color-base-100);
+    }
+
+    /* On a phone the language's own name says enough, and the organisation's needs the room. */
+    @media (width < 40rem) {
+        .public-form-band > .select > .label {
+            position: absolute;
+            inline-size: 1px;
+            block-size: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+        }
+    }
+
     /* Facts one under another, each after its name. */
     .fact-list {
         display: grid;
@@ -1905,6 +2175,129 @@
         }
     }
 
+    .section-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.15rem;
+    }
+
+    .section-link:hover {
+        text-decoration: underline;
+    }
+
+    /* A Widget's counts: three tiles to a line, and all of them in one where the Widget has a whole row. */
+    .number-tiles {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.5rem;
+        padding-block-start: 0.25rem;
+    }
+
+    .number-tile {
+        display: flex;
+        flex-direction: column;
+        gap: 0.15rem;
+        padding: 0.65rem 0.75rem;
+        border-radius: var(--radius-field);
+        background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
+        transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .number-tile:hover {
+        background: color-mix(in oklab, var(--color-primary) 14%, transparent);
+    }
+
+    .number-value {
+        font-size: 1.5rem;
+        font-weight: 600;
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .number-name {
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        font-size: 0.8125rem;
+        overflow-wrap: anywhere;
+    }
+
+    .number-tile.is-late > .number-value,
+    .number-link.is-late {
+        color: var(--color-error);
+    }
+
+    .number-table-scroll {
+        overflow-x: auto;
+    }
+
+    .number-table {
+        inline-size: 100%;
+        min-inline-size: 42rem;
+        border-collapse: collapse;
+        font-size: 0.875rem;
+    }
+
+    .number-table th {
+        text-align: start;
+    }
+
+    .number-table thead th {
+        padding-block: 0.25rem 0.4rem;
+        padding-inline-end: 1rem;
+        color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+        font-size: 0.8125rem;
+        font-weight: 400;
+        overflow-wrap: normal;
+        vertical-align: bottom;
+    }
+
+    .number-table tbody :is(th, td) {
+        border-block-start: 1px solid var(--color-base-300);
+    }
+
+    .number-table tbody th {
+        min-inline-size: 8rem;
+        padding-block: 0.4rem;
+        padding-inline-end: 1rem;
+        font-weight: 500;
+    }
+
+    .number-link {
+        display: flex;
+        align-items: center;
+        min-block-size: 2.5rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .number-link:hover {
+        text-decoration: underline;
+    }
+
+    .widget-teams {
+        min-inline-size: 0;
+    }
+
+    /* The arrow stands after the words. */
+    .widget-teams .btn {
+        flex-direction: row-reverse;
+        max-inline-size: 100%;
+    }
+
+    .widget-teams .btn-words {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .widget-teams > .dropdown {
+        max-inline-size: 100%;
+    }
+
+    .widget .section-title {
+        flex: none;
+        max-inline-size: 100%;
+    }
+
     .menu-choice[aria-pressed=false] > svg {
         visibility: hidden;
     }
@@ -1919,6 +2312,14 @@
 
     .widget-chips {
         display: none;
+    }
+
+    @container home (width >= 45rem) {
+        .widget.is-wide .number-tiles {
+            grid-template-columns: none;
+            grid-auto-columns: minmax(0, 1fr);
+            grid-auto-flow: column;
+        }
     }
 
     @container home (width < 45rem) {
@@ -2011,7 +2412,7 @@
     }
 
     /* A typed text cut short loses its own end, whichever way it reads, not the end of the line it stands in. */
-    :is(.truncate, .task-name, .attachment-name, .timeline-task-name) > bdi:only-child {
+    :is(.truncate, .task-name, .attachment-name, .timeline-task-name, .sticker-name, .widget-teams .btn-words) > bdi:only-child {
         display: inline-block;
         max-inline-size: 100%;
         overflow: hidden;
@@ -2534,6 +2935,34 @@
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
     }
 
+    .reviewer-table thead th {
+        padding-block: 0;
+        vertical-align: bottom;
+    }
+
+    .reviewer-table thead .btn {
+        margin-inline-start: -0.75rem;
+        font-weight: 500;
+        text-align: start;
+    }
+
+    .reviewer-table thead [aria-sort] .btn {
+        color: var(--color-base-content);
+    }
+
+    .reviewer-table tbody th {
+        overflow-wrap: anywhere;
+    }
+
+    .reviewer-table td.is-late {
+        color: var(--color-error);
+    }
+
+    .reviewer-table tfoot :is(th, td) {
+        border-block-end: 0;
+        font-weight: 600;
+    }
+
     .report-day {
         display: flex;
         align-items: center;
@@ -2551,6 +2980,50 @@
 
         .report-charts {
             grid-template-columns: minmax(0, 1fr);
+        }
+
+        /* Each reviewer is a card with its figures named; the headings stay above them to sort by. */
+        .reviewer-table,
+        .reviewer-table :is(thead, tbody, tfoot, tr, th, td) {
+            display: block;
+        }
+
+        .reviewer-table thead tr {
+            display: flex;
+            flex-wrap: wrap;
+            column-gap: 1rem;
+        }
+
+        .reviewer-table thead th {
+            padding: 0;
+            border: 0;
+        }
+
+        .reviewer-table :is(tbody, tfoot) tr {
+            margin-block-start: 0.75rem;
+            padding: 0.75rem;
+            border: 1px solid var(--color-base-300);
+            border-radius: var(--radius-box);
+        }
+
+        .reviewer-table :is(tbody, tfoot) th {
+            padding: 0 0 0.25rem;
+            border: 0;
+            font-weight: 600;
+        }
+
+        .reviewer-table td {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.25rem 0;
+            border: 0;
+        }
+
+        .reviewer-table td::before {
+            color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+            font-weight: 400;
+            content: attr(data-title);
         }
     }
 
@@ -2627,6 +3100,26 @@
 
     .goal-line-point > .chart-dot {
         --share: 50%;
+    }
+
+    /* A point of an automatic goal's line, which takes the chart from halfway to the point before it to halfway to the one after. */
+    .goal-line-point.is-sliced {
+        inset-inline-start: var(--from);
+        inline-size: calc(var(--to) - var(--from));
+    }
+
+    .goal-line-point.is-sliced > .chart-dot {
+        inset-inline-start: calc(var(--within) - 5px);
+        pointer-events: none;
+    }
+
+    .goal-line-point.is-sliced:not(.is-first, .is-last) > .chart-tip {
+        inset-inline-start: var(--within);
+    }
+
+    /* A daily value, whose dot shows only while it is pointed at or focused. */
+    .goal-line-point.is-daily:not(:hover, :focus) > .chart-dot {
+        visibility: hidden;
     }
 
     .goal-line-ends {
@@ -2978,7 +3471,7 @@
         overflow-wrap: anywhere;
     }
 
-    .rule-step-order {
+    :is(.rule-step-order, .rule-step-hint) {
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
         font-size: 0.8125rem;
     }
@@ -3342,7 +3835,9 @@
     .choice-chips.is-status .btn[data-choice=AtRisk] { --status-dot: var(--color-warning); }
     .choice-chips.is-status .btn[data-choice=OffTrack] { --status-dot: var(--color-error); }
     .choice-chips.is-status .btn[data-choice=OnHold] { --status-dot: var(--color-info); }
-    .choice-chips.is-status .btn[data-choice=Complete] { --status-dot: var(--color-hasana); }
+    .choice-chips.is-status .btn:is([data-choice=Complete], [data-choice=Achieved]) { --status-dot: var(--color-hasana); }
+    .choice-chips.is-status .btn[data-choice=PartlyAchieved] { --status-dot: var(--color-info); }
+    .choice-chips.is-status .btn[data-choice=Missed] { --status-dot: var(--color-error); }
 
     .choice-chips.is-status .btn:checked {
         border-color: var(--status-dot);
@@ -3809,11 +4304,11 @@
 
     /* On a phone the list spans the page, so that it stays on the screen wherever its button stands. */
     @media (width < 40rem) {
-        .dropdown:has(> .checklist-menu) {
+        .dropdown:has(> :is(.checklist-menu, .widget-teams-menu)) {
             position: static;
         }
 
-        .dropdown > .dropdown-content.checklist-menu {
+        .dropdown > .dropdown-content:is(.checklist-menu, .widget-teams-menu) {
             inset-block-start: auto;
             inset-inline: 1rem;
             width: auto;
@@ -4010,15 +4505,15 @@
         }
 
         /* Buttons with words stand on a line of their own under the name. */
-        .page-head:has(> .page-actions > a) {
+        .page-head:has(> .page-actions > a, > .page-actions > .btn > .btn-words) {
             flex-wrap: wrap;
         }
 
-        .page-head:has(> .page-actions > a) > .page-head-text {
+        .page-head:has(> .page-actions > a, > .page-actions > .btn > .btn-words) > .page-head-text {
             flex-basis: calc(100% - 4rem);
         }
 
-        .page-actions:has(> a) {
+        .page-actions:has(> a, > .btn > .btn-words) {
             flex-basis: 100%;
         }
     }
@@ -4125,7 +4620,7 @@
             min-block-size: 2.95rem;
         }
 
-        main .btn.btn-sm.btn-square:not(.date-menu *, .picker-menu *, .editor-toolbar *) {
+        main .btn.btn-sm.btn-square:not(.date-menu *, .picker-menu *, .editor-toolbar *, .editor-table-tools *, .editor-phone-bar *) {
             min-inline-size: 2.95rem;
         }
 
@@ -5890,6 +6385,24 @@
         inline-size: 9rem;
     }
 
+    /* How far a connected item is, then what keeps it from counting. */
+    .goal-item-progress {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 0.6rem;
+        padding-block: 0.25rem;
+    }
+
+    .goal-item-progress .goal-standing-facts {
+        gap: 0 0.6rem;
+    }
+
+    .goal-counting-note {
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.8125rem;
+    }
+
     /* A weight's digits stand under the column's heading while its input keeps room around them. */
     input.goal-weight {
         inline-size: 3.75rem;
@@ -6144,6 +6657,34 @@
         white-space: nowrap;
     }
 
+    .inbox-fold {
+        display: flex;
+        flex: 0 1 auto;
+        align-items: center;
+        gap: 0.35rem;
+        min-inline-size: 0;
+        text-align: start;
+        cursor: pointer;
+    }
+
+    .inbox-fold .icon {
+        flex: none;
+        color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+    }
+
+    .list-plain .list-row.inbox-row.is-within {
+        padding-inline-start: 2.2rem;
+    }
+
+    .inbox-project {
+        flex: 0 1000 auto;
+        min-inline-size: 0;
+        overflow: hidden;
+        font-size: 0.875rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
     .inbox-what {
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
     }
@@ -6237,10 +6778,27 @@
             white-space: normal;
         }
 
-        .inbox-words > .item-asked {
+        .inbox-fold {
+            flex: 1 1 calc(100% - 4rem);
+        }
+
+        .inbox-fold > .inbox-sentence {
+            flex: 0 1 auto;
+        }
+
+        .inbox-words > :is(.item-asked, .inbox-project) {
             order: 1;
             flex: 1 1 0;
             font-size: 0.8125rem;
+        }
+
+        .inbox-words > .inbox-project {
+            flex: 0 1 auto;
+            margin-inline-start: 1.1rem;
+        }
+
+        .is-within > .inbox-end {
+            margin-inline-start: 1.1rem;
         }
 
         .inbox-facts {
@@ -6280,7 +6838,7 @@
         padding-inline-start: calc(var(--team-depth) * 1.75rem);
     }
 
-    [dir=rtl] :is(:is(.expand-button, .workload-toggle):not([aria-expanded=true]) .icon, .subtask-of .icon) {
+    [dir=rtl] :is(:is(.expand-button, .workload-toggle, .inbox-fold):not([aria-expanded=true]) .icon, .subtask-of .icon) {
         transform: scaleX(-1);
     }
 
@@ -6468,7 +7026,9 @@
     .status-badge[data-update=AtRisk] { --status-dot: var(--color-warning); }
     .status-badge[data-update=OffTrack] { --status-dot: var(--color-error); }
     .status-badge[data-update=OnHold] { --status-dot: var(--color-info); }
-    .status-badge[data-update=Complete] { --status-dot: var(--color-hasana); }
+    .status-badge:is([data-update=Complete], [data-update=Achieved]) { --status-dot: var(--color-hasana); }
+    .status-badge[data-update=PartlyAchieved] { --status-dot: var(--color-info); }
+    .status-badge[data-update=Missed] { --status-dot: var(--color-error); }
     .status-badge[data-update=Dropped] { --status-dot: color-mix(in oklab, var(--color-base-content) 25%, transparent); }
 
     /* The project's list: one table-like surface of sections and rows. */
@@ -6761,8 +7321,9 @@
         -webkit-touch-callout: none;
     }
 
-    /* The names of those who like something, over the page beside their button. */
-    .like-names {
+    /* The names of those who like something, and who gave which Appreciation, over the page beside their button. */
+    .like-names,
+    .sticker-tip {
         display: none;
         position: fixed;
         position-anchor: --like;
@@ -6816,6 +7377,243 @@
     @media (hover: none) {
         .like-button:focus + .like-names {
             display: block;
+        }
+    }
+
+    /* The Appreciations of a task under its status: a round sticker each, set a little askew, then a dashed one to give or change one. */
+    .appreciate {
+        margin-inline-start: -0.6rem;
+    }
+
+    .stickers {
+        display: flex;
+        flex-wrap: wrap;
+        flex-basis: 100%;
+        gap: 0.25rem 0.5rem;
+        margin-block: 0.35rem 0.15rem;
+    }
+
+    .stickers > li {
+        position: relative;
+        flex: none;
+        inline-size: 4.25rem;
+        anchor-scope: --sticker;
+    }
+
+    .sticker {
+        --face: 3.25rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.2rem;
+        inline-size: 100%;
+        padding: 0.15rem;
+        border-radius: 0.5rem;
+        font-size: 0.8125rem;
+        line-height: 1.25;
+        cursor: pointer;
+        anchor-name: --sticker;
+    }
+
+    .sticker-face {
+        display: grid;
+        place-items: center;
+        inline-size: var(--face);
+        block-size: var(--face);
+        border: 2px solid color-mix(in oklab, var(--color-warning) 55%, var(--color-base-100));
+        border-radius: 9999px;
+        background: color-mix(in oklab, var(--color-warning) 14%, var(--color-base-100));
+        transition: scale 0.15s;
+    }
+
+    li:nth-child(5n + 1) > .sticker > .sticker-face:has(> img) {
+        rotate: -7deg;
+    }
+
+    li:nth-child(5n + 2) > .sticker > .sticker-face:has(> img) {
+        rotate: 5deg;
+    }
+
+    li:nth-child(5n + 3) > .sticker > .sticker-face:has(> img) {
+        rotate: -3deg;
+    }
+
+    li:nth-child(5n + 4) > .sticker > .sticker-face:has(> img) {
+        rotate: 8deg;
+    }
+
+    li:nth-child(5n) > .sticker > .sticker-face:has(> img) {
+        rotate: -5deg;
+    }
+
+    .sticker:hover > .sticker-face {
+        scale: 1.08;
+    }
+
+    .sticker-face > .celebration-art {
+        inline-size: 72%;
+    }
+
+    .sticker-name {
+        max-inline-size: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .is-own > .sticker-name {
+        font-weight: 600;
+    }
+
+    .sticker-more > .sticker-face {
+        border-color: var(--color-base-300);
+        background: var(--color-base-200);
+        font-size: 0.9375rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .sticker-add > .sticker-face {
+        border-style: dashed;
+        background: none;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+    }
+
+    .sticker-add > .sticker-name,
+    .sticker-more > .sticker-name {
+        max-inline-size: none;
+        overflow: visible;
+        overflow-wrap: normal;
+        white-space: normal;
+        text-align: center;
+    }
+
+    .sticker-tip {
+        position-anchor: --sticker;
+    }
+
+    .sticker:is(:hover, :focus-visible) + .sticker-tip {
+        display: block;
+    }
+
+    /* Five stickers, how many more there are and the dashed one fit in one row of a phone. */
+    @media (width < 40rem) {
+        .stickers {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 0.25rem;
+        }
+
+        .stickers > li {
+            inline-size: auto;
+        }
+
+        .sticker {
+            --face: min(2.75rem, 11.5vw);
+            padding-inline: 0;
+            font-size: 0.75rem;
+        }
+    }
+
+    @media (hover: none) {
+        .sticker:focus + .sticker-tip {
+            display: block;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .sticker-face {
+            transition: none;
+        }
+    }
+
+    .dropdown-content.celebration-menu {
+        padding: 0.75rem;
+    }
+
+    @media (width >= 40rem) {
+        .dropdown-content.celebration-menu {
+            inline-size: 24rem;
+            max-inline-size: 24rem;
+        }
+    }
+
+    .celebration-heading {
+        margin-block-end: 0.5rem;
+        padding-inline: 0.25rem;
+        font-weight: 600;
+    }
+
+    .celebration-picks {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.35rem;
+    }
+
+    .celebration-pick {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.5rem 0.2rem 0.4rem;
+        border: 1px solid transparent;
+        border-radius: 0.6rem;
+        font-size: 0.8125rem;
+        line-height: 1.25;
+        text-align: center;
+        cursor: pointer;
+    }
+
+    .celebration-pick > .celebration-art {
+        inline-size: 2.9rem;
+    }
+
+    .celebration-pick:hover {
+        background: var(--color-base-200);
+    }
+
+    .celebration-pick[aria-pressed="true"] {
+        border-color: color-mix(in oklab, var(--color-warning) 55%, var(--color-base-100));
+        background: color-mix(in oklab, var(--color-warning) 14%, var(--color-base-100));
+        font-weight: 600;
+    }
+
+    /* What plays over the Task pane, which goes on working under it. */
+    .celebration {
+        position: absolute;
+        inset: 0;
+        z-index: 40;
+        overflow: hidden;
+        pointer-events: none;
+    }
+
+    .celebration > canvas {
+        display: block;
+        inline-size: 100%;
+        block-size: 100%;
+    }
+
+    .celebration-caption {
+        position: absolute;
+        inset-inline: 0;
+        inset-block-end: 15%;
+        inline-size: fit-content;
+        max-inline-size: 86%;
+        margin-inline: auto;
+        padding: 0.5rem 1.25rem;
+        border-radius: 1.5rem;
+        background: rgb(23 32 29 / 0.93);
+        color: #fff;
+        font-size: 1.0625rem;
+        font-weight: 600;
+        text-align: center;
+        overflow-wrap: anywhere;
+        box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .celebration {
+            display: none;
         }
     }
 
@@ -7048,6 +7846,23 @@
         opacity: 0.7;
     }
 
+    .new-task-form {
+        padding-block-start: 0.75rem;
+    }
+
+    /* The name starts where the fields under it do. */
+    .new-task-form textarea.task-title-input {
+        margin-inline-start: 0;
+        inline-size: 100%;
+    }
+
+    .new-task-form .name-tile {
+        inline-size: 1.5rem;
+        block-size: 1.5rem;
+        border-radius: 0.375rem;
+        font-size: 0.75rem;
+    }
+
     .palette-option :is(.name-tile, .avatar-initials) {
         flex: none;
         inline-size: 1.5rem;
@@ -7155,6 +7970,7 @@
 
     .selection-bar-line {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 0.25rem;
     }
@@ -7177,6 +7993,20 @@
         white-space: nowrap;
     }
 
+    /* The assignee and the date are picked from buttons that look like the others. */
+    .selection-bar-line > :is(.property-picker, .date-picker) .cell-button {
+        inline-size: auto;
+        min-block-size: 2.15rem;
+        min-inline-size: 2.15rem;
+        margin: 0;
+        padding-inline: 0.75rem;
+        justify-content: center;
+        gap: 0.5rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
     /* A dimmed action can still be pressed, to say what stops it. */
     .btn[aria-disabled="true"] {
         opacity: 0.55;
@@ -7184,8 +8014,8 @@
         pointer-events: auto;
     }
 
-    @container (width < 42rem) {
-        .selection-bar .selection-bar-line > .btn > .btn-words:not(.btn-main-words) {
+    @container (width < 62rem) {
+        .selection-bar .selection-bar-line :is(.btn, .cell-button) > .btn-words:not(.btn-main-words) {
             position: absolute;
             inline-size: 1px;
             block-size: 1px;
@@ -7199,18 +8029,41 @@
     }
 
     @container (width < 28rem) {
-        .selection-bar .selection-bar-line > .btn > .btn-main-words {
+        .selection-bar .selection-bar-line .btn > .btn-main-words {
             position: absolute;
             inline-size: 1px;
             block-size: 1px;
             overflow: hidden;
             clip-path: inset(50%);
         }
+
+        /* A picker opens over the middle of the bar, which is hardly wider. */
+        .selection-bar {
+            position: relative;
+        }
+
+        .selection-bar-line :is(.property-picker, .date-picker > .dropdown) {
+            position: static;
+        }
+
+        .selection-bar-line .dropdown-content:is(.date-menu, .picker-menu) {
+            inset-inline: 0;
+            margin-inline: auto;
+        }
     }
 
-    /* Messages stand above the bar. */
+    /* Messages stand above the bar, which takes two lines on a narrow screen. */
     body:has(.selection-bar) :is(#undo-message, .shortcut-message) {
         inset-block-end: 7rem;
+
+        @media (width < 40rem) {
+            inset-block-end: 9.5rem;
+        }
+    }
+
+    /* The rest of the Selection fades while one of it is dragged. */
+    :is(.task-table, .board):has(.sortable-ghost[data-selected]) [data-selected]:not(.sortable-ghost) {
+        opacity: 0.45;
     }
 
     .selection-note {
@@ -7655,8 +8508,10 @@
     .portfolio-list { --item-columns: minmax(0, 1fr) 14rem 9rem; }
     .goal-list { --item-columns: minmax(0, 1fr) 14rem 13rem; }
     .report-list { --item-columns: minmax(0, 1fr) minmax(0, 18rem); }
-    .goal-item-table { --item-columns: minmax(0, 1fr) 11rem 6rem; --item-indent: 0rem; }
-    .goal-item-table.has-tools { --item-columns: minmax(0, 1fr) 11rem 6rem 2.75rem; }
+    .goal-item-table { --item-columns: minmax(0, 1fr) var(--fact, 11rem) var(--progress,) var(--weight,) var(--tool,); --item-indent: 0rem; }
+    .goal-item-table.has-progress { --fact: 8rem; --progress: 11rem; }
+    .goal-item-table.has-weights { --weight: 5rem; }
+    .goal-item-table.has-tools { --tool: 2.75rem; }
     .team-table { --item-columns: minmax(0, 1fr) 15rem 8rem 9rem; }
     .member-table { --item-columns: minmax(0, 1fr) 8.5rem; }
     .member-table.has-tools { --item-columns: minmax(0, 1fr) 8.5rem 2.75rem; }
@@ -7841,11 +8696,11 @@
         background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
     }
 
-    :is(.expand-button, .workload-toggle) .icon {
+    :is(.expand-button, .workload-toggle, .inbox-fold) .icon {
         transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    :is(.expand-button, .workload-toggle)[aria-expanded=true] .icon {
+    :is(.expand-button, .workload-toggle, .inbox-fold)[aria-expanded=true] .icon {
         transform: rotate(90deg);
     }
 
@@ -7856,7 +8711,8 @@
             transition: opacity 120ms cubic-bezier(0.22, 1, 0.36, 1);
         }
 
-        :is(.list-row, .template-subtask-line):hover .drag-handle {
+        :is(.list-row, .template-subtask-line):hover .drag-handle,
+        .wizard-rank > .drag-handle {
             opacity: 1;
         }
     }
@@ -10752,6 +11608,7 @@
     /* The task pane */
     .task-pane {
         border-inline-start: 1px solid var(--color-base-300);
+        outline: none;
     }
 
     /* A pane risen from the bottom of a narrow screen, and room under the page before it as tall as the pane can be, so the page's last rows scroll up above it. */
@@ -11212,6 +12069,15 @@
         flex: none;
     }
 
+    /* What one row cannot hold goes to a second. */
+    :is(.is-bar-under, .editor-field:focus-within) .editor-bar {
+        align-items: start;
+
+        > .editor-toolbar {
+            flex-wrap: wrap;
+        }
+    }
+
     .editor-toolbar .btn[aria-pressed=true] {
         background: color-mix(in oklab, var(--color-primary) 16%, transparent);
         color: var(--color-primary);
@@ -11253,7 +12119,7 @@
 
     /* Where the row holds not both, the bar takes it from the name. */
     @container (width < 38rem) {
-        .editor-field:focus-within:not(.has-long-label) > .editor-head > .label {
+        .editor-field:focus-within:not(.has-long-label) > .editor-head:has(> .editor-bar) > .label {
             position: absolute;
             inline-size: 1px;
             block-size: 1px;
@@ -11264,8 +12130,12 @@
 
     @media (pointer: fine) {
         @container (width < 30rem) {
+            main .editor-toolbar {
+                gap: 1px;
+            }
+
             main .editor-toolbar .btn.btn-sm.btn-square {
-                inline-size: 1.75rem !important;
+                inline-size: 1.6rem !important;
                 min-inline-size: 0;
             }
         }
@@ -11362,6 +12232,127 @@
         .editor-menu .picker-option {
             min-block-size: 2.75rem;
         }
+    }
+
+    /* The bar over a phone's keyboard: the script sets its place. */
+    .editor-phone-bar {
+        position: fixed;
+        inset: auto 0 0;
+        inline-size: 100%;
+        max-inline-size: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-block-start: 1px solid var(--color-base-300);
+        background: var(--color-base-200);
+        color: var(--color-base-content);
+    }
+
+    .editor-phone-row {
+        display: flex;
+        align-items: center;
+        gap: 0.125rem;
+        padding: 0.125rem 0.375rem;
+    }
+
+    .editor-phone-row.is-sliding {
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        border-block-end: 1px solid var(--color-base-300);
+    }
+
+    .editor-phone-row .btn.btn-sm {
+        flex: none;
+        block-size: 2.75rem;
+        min-inline-size: 2.75rem;
+        font-weight: 500;
+    }
+
+    .editor-phone-undo {
+        margin-inline-start: auto;
+    }
+
+    /* What is written, or sent with it, stays above that bar, and what else stands at the bottom goes back to its place in the page. */
+    :root:has(.editor-phone-bar:popover-open) :is(#task-pane .task-pane-foot:not(:focus-within), .form-save-bar, .template-save) {
+        position: static;
+    }
+
+    :root:has(.editor-phone-bar:popover-open) :is(body, #task-pane, .dialog-box) {
+        padding-block-end: var(--phone-bar, 0);
+    }
+
+    /* The buttons on a table the cursor is in: the script lays this over the table, in the table's direction. */
+    .editor-table-tools {
+        position: absolute;
+        z-index: 2;
+        pointer-events: none;
+    }
+
+    .editor-field:not(:focus-within) .editor-table-tools {
+        display: none;
+    }
+
+    .editor-table-tools > * {
+        position: absolute;
+        pointer-events: auto;
+    }
+
+    .editor-field .editor-table-tools :is(.btn-circle, .sheet-menu-button).btn {
+        inline-size: 1.25rem;
+        min-inline-size: 0;
+        block-size: 1.25rem;
+        min-block-size: 0;
+        padding: 0;
+        border: 1px solid var(--color-base-300);
+        border-radius: 50%;
+        background: var(--color-base-100);
+        color: var(--color-primary);
+    }
+
+    .editor-field .editor-table-tools :is(.btn-circle, .sheet-menu-button).btn:is(:hover, :focus-visible, [aria-expanded=true]) {
+        background: var(--color-primary);
+        color: var(--color-primary-content);
+    }
+
+    .editor-table-add-column {
+        inset-inline-end: -1rem;
+        inset-block-start: calc(var(--first-row) / 2 - 0.625rem);
+    }
+
+    .editor-table-add-row {
+        inset-inline-start: calc(var(--first-column) / 2 - 0.625rem);
+        inset-block-end: -1rem;
+    }
+
+    .editor-table-more {
+        inset-inline-start: -0.875rem;
+        inset-block-start: -0.875rem;
+    }
+
+    .editor-table-more > .btn {
+        display: flex;
+    }
+
+    .editor-table-tools .btn > svg {
+        inline-size: 0.875rem;
+        block-size: 0.875rem;
+    }
+
+    @media (pointer: coarse) {
+        .editor-table-tools .btn:is(.btn-circle, .sheet-menu-button)::after {
+            content: "";
+            position: absolute;
+            inset: -0.75rem;
+        }
+    }
+
+    .editor-table-more > .action-menu {
+        direction: ltr;
+    }
+
+    :root[dir=rtl] .editor-table-more > .action-menu {
+        direction: rtl;
     }
 
     /* Text is written in the shape it is read in. */
@@ -11540,7 +12531,7 @@
         max-inline-size: 9rem;
     }
 
-    /* The description reads as text, and a click on it opens its editor, which spans the pane and grows with what is written. */
+    /* A description reads as text, and a click on it opens its editor in the same place, which grows with what is written. */
     .description-text {
         display: flex;
         flex-direction: column;
@@ -11563,45 +12554,18 @@
         background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
     }
 
-    .task-form {
-        max-inline-size: none;
-    }
-
-    .task-form > .fieldset > .label {
+    /* The name and the words stand at the same place while they are read and written. */
+    .description-text .editor-head > .label {
         color: var(--color-base-content);
         font-size: 0.9375rem;
         font-weight: 600;
     }
 
-    form.task-form.autosave > button[type=submit] {
-        position: static;
-        inline-size: auto;
-        block-size: 2rem;
-        overflow: visible;
-        clip-path: none;
-        font-size: 0.875rem;
-    }
-
-    /* A description is written where it is read: the name and the words stand at the same place in both. */
-    .description-form {
-        max-inline-size: none;
-    }
-
-    .task-form > .fieldset {
-        padding: 0;
-    }
-
-    :is(.task-form, .description-form) .editor-head > .label {
-        color: var(--color-base-content);
-        font-size: 0.9375rem;
-        font-weight: 600;
-    }
-
-    :is(.task-form, .description-form) .editor-box {
+    .description-text .editor-box {
         margin-inline: -0.5rem;
     }
 
-    :is(.task-form, .description-form) .editor-text {
+    .description-text .editor-text {
         max-block-size: none;
     }
 

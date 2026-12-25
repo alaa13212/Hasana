@@ -24,4 +24,10 @@
   <data name="No" xml:space="preserve">
     <value>No</value>
   </data>
+  <data name="SenderName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="SenderEmail" xml:space="preserve">
+    <value>Email</value>
+  </data>
 </root>

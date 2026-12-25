@@ -16,7 +16,7 @@
         <TextField Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" MaxLength="Answer.Question.Limits.MaxCharacters ?? QuestionAnswer.MAX_LINE_LENGTH" @bind-Value="Answer.Line"/>
         break;
     case FormQuestionKind.LongText:
-        <RichTextField Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" CanMention="true" @bind-Value="Answer.Text"/>
+        <RichTextField Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" CanMention="!IsForOutside" @bind-Value="Answer.Text"/>
         break;
     case FormQuestionKind.Number:
         <NumberField TValue="decimal?" Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" IsWhole="false" @bind-Value="Answer.Number"/>
@@ -27,7 +27,7 @@
         <FieldMessages Id="@($"{Id}-refusal")" Field="Identifier"/>
         break;
     case FormQuestionKind.Files:
-        @Group(@<AnswerFilesField Id="@Id" FormId="FormId" Answer="Answer"/>)
+        @Group(@<AnswerFilesField Id="@Id" FormId="FormId" IsLinksOnly="IsForOutside" Answer="Answer"/>)
         break;
     case FormQuestionKind.SingleChoice or FormQuestionKind.MultipleChoice or FormQuestionKind.YesNo:
         @Group(Choices)
@@ -47,6 +47,10 @@
     /// <summary>The id of the Form the question is asked in.</summary>
     [Parameter, EditorRequired]
     public long FormId { get; set; }
+
+    /// <summary>Whether someone without an account answers, who mentions nothing and gives links in place of files.</summary>
+    [Parameter]
+    public bool IsForOutside { get; set; }
 
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;
@@ -79,7 +83,7 @@
                 <span class="text-muted font-normal">@Localizer["OptionalQuestion"]</span>
             }
             @Help
-            @if (Localizer.LimitsOf(Answer.Question) is { Length: > 0 } limits)
+            @if (Localizer.LimitsOf(Answer.Question, IsForOutside) is { Length: > 0 } limits)
             {
                 <span class="question-help">@limits</span>
             }

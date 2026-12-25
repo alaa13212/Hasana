@@ -1,15 +1,24 @@
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@ButtonIdOf(Id)" type="button" class="btn btn-ghost btn-sm @(ButtonText is null ? "btn-square" : null) sheet-menu-button" popovertarget="@ContentIdOf(Id)" aria-expanded="@(IsOpen ? "true" : "false")"
+<button id="@ButtonIdOf(Id)" type="button" class="@(ButtonClass ?? $"btn btn-ghost btn-sm {(ButtonText is null ? "btn-square" : null)} sheet-menu-button")" popovertarget="@ContentIdOf(Id)" aria-expanded="@(IsOpen ? "true" : "false")"
         aria-label="@(Name is { } named ? Localizer["MoreActionsFor", named.Isolated()] : ButtonName)" title="@ButtonName" @onclick="() => FollowAsync(true)">
-    <Icon Name="ButtonIcon" Class="size-4"/>
-    @if (ButtonText is not null)
+    @if (ButtonContent is not null)
     {
-        <span class="btn-words">@ButtonText</span>
+        @ButtonContent
+    }
+    else
+    {
+        <Icon Name="ButtonIcon" Class="size-4"/>
+        @if (ButtonText is not null)
+        {
+            <span class="btn-words">@ButtonText</span>
+        }
     }
 </button>
-<div @key="_closings" id="@ContentIdOf(Id)" class="dropdown-content action-menu sheet-menu" popover @onmenutoggle="args => FollowAsync(args.IsOpen)">
+<div @key="_closings" id="@ContentIdOf(Id)" class="@($"dropdown-content action-menu sheet-menu {MenuClass}".TrimEnd())" popover @onmenutoggle="args => FollowAsync(args.IsOpen)">
     @if (IsOpen)
     {
         @if (Name is { } name)
@@ -22,6 +31,9 @@
 
 @code {
     private bool _wasOpen;
+
+    /// <summary>The element id of the action to press once the menu shows it; null for none.</summary>
+    private string? _toPress;
 
     /// <summary>How often the menu closed; a new number puts a closed menu in place of the one the browser shows.</summary>
     private int _closings;
@@ -41,6 +53,18 @@
     /// <summary>The icon on the button.</summary>
     [Parameter]
     public IconName ButtonIcon { get; set; } = IconName.Dots;
+
+    /// <summary>What the button shows in place of its icon and words, which still name it; null to show those.</summary>
+    [Parameter]
+    public RenderFragment? ButtonContent { get; set; }
+
+    /// <summary>The classes of the button; null for a quiet button.</summary>
+    [Parameter]
+    public string? ButtonClass { get; set; }
+
+    /// <summary>Classes added to what the button opens; null for none.</summary>
+    [Parameter]
+    public string? MenuClass { get; set; }
 
     /// <summary>Whether the menu shows its actions.</summary>
     [Parameter, EditorRequired]
@@ -62,12 +86,35 @@
     /// <summary>The element id of what the menu with <paramref name="id" /> shows.</summary>
     public static string ContentIdOf(string id) => $"{id}-menu";
 
+    /// <summary>Opens the menu and presses its action with <paramref name="actionId" /> as a click would; false when the menu has no button to open it.</summary>
+    public async Task<bool> PressAsync(string actionId)
+    {
+        if (IsOpen)
+            return await Elements.PressAsync(actionId);
+
+        _toPress = actionId;
+        if (await Elements.PressAsync(ButtonIdOf(Id)))
+            return true;
+
+        _toPress = null;
+        return false;
+    }
+
     protected override void OnParametersSet()
     {
         if (_wasOpen && !IsOpen)
             _closings++;
 
         _wasOpen = IsOpen;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_toPress is not { } actionId || !IsOpen)
+            return;
+
+        _toPress = null;
+        await Elements.PressAsync(actionId);
     }
 
     /// <summary>Notes that the browser opened or closed the menu.</summary>

@@ -16,6 +16,10 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string PRIVATE_SUFFIX = "Private";
     private const string ORGANISATION_SUFFIX = "OfOrganisation";
     private const string RULE_KEY = "ARule";
+    private const string NAMED_RULE_KEY = "NamedRule";
+    private const string PROJECT_RULES_KEY = "RulesOfProject";
+    private const string GROUP_PREFIX = "Group";
+    private const string OUTSIDE_KEY = "Outside";
     private const string MORE_KEY = "MoreAboutTask";
 
     private static readonly ResourceManager STRINGS = new(typeof(NoticeStrings));
@@ -27,10 +31,24 @@ internal sealed class NoticeWriter : INoticeWriter
         if (wording.RefusedItems is not null)
             key += REFUSED_SUFFIX;
 
+        key += wording.GoalResult;
         if (wording is { Kind: NoticeKind.FileInfected, Task: null })
             key += PROJECT_SUFFIX;
 
         return string.Format(culture, TemplateOf(key, culture), ActorOf(wording, culture), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture));
+    }
+
+    public string WriteGroup(GroupWording wording, Language language)
+    {
+        CultureInfo culture = language.CreateCulture();
+        string actor = wording switch
+        {
+            { ActorKind: ActorKind.Rule, Actor.Length: 0 } => TemplateOf(RULE_KEY, culture),
+            { ActorKind: ActorKind.Rule } => string.Format(culture, TemplateOf(PROJECT_RULES_KEY, culture), wording.Actor.Isolated()),
+            { ActorKind: ActorKind.Outside } => TemplateOf(OUTSIDE_KEY, culture),
+            _ => wording.Actor.Isolated(),
+        };
+        return string.Format(culture, TemplateOf(GROUP_PREFIX + wording.Kind + wording.Count.PluralForm(), culture), actor, wording.Count, wording.Team.Isolated());
     }
 
     public string WriteMore(int count, Language language)
@@ -39,8 +57,14 @@ internal sealed class NoticeWriter : INoticeWriter
         return string.Format(culture, TemplateOf(MORE_KEY + count.PluralForm(), culture), count);
     }
 
-    /// <summary>The isolated name of who produced a notice, or the words for a Rule.</summary>
-    private static string ActorOf(NoticeWording wording, CultureInfo culture) => wording.ActorKind == ActorKind.Rule ? TemplateOf(RULE_KEY, culture) : wording.Actor.Isolated();
+    /// <summary>The isolated name of who produced a notice, a Rule's in the words for one, or the words for a Rule that is not named or for someone outside.</summary>
+    private static string ActorOf(NoticeWording wording, CultureInfo culture) => wording switch
+    {
+        { ActorKind: ActorKind.Rule, Actor.Length: 0 } => TemplateOf(RULE_KEY, culture),
+        { ActorKind: ActorKind.Rule } => string.Format(culture, TemplateOf(NAMED_RULE_KEY, culture), wording.Actor.Isolated()),
+        { ActorKind: ActorKind.Outside } => TemplateOf(OUTSIDE_KEY, culture),
+        _ => wording.Actor.Isolated(),
+    };
 
     /// <summary>The item a notice names: for an Access request its kind with its name, or as a private item of its owning team or of the Organisation; otherwise the isolated project name.</summary>
     private static string ItemOf(NoticeWording wording, CultureInfo culture)

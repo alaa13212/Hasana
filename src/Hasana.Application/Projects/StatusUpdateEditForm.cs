@@ -1,14 +1,6 @@
-using Hasana.Application.Validation;
+using Hasana.Domain.Projects;
 
 namespace Hasana.Application.Projects;
 
-/// <summary>What editing a Status update asks: the whole of what it should now say, and what the caller saw it say.</summary>
-public sealed class StatusUpdateEditForm : StatusUpdateContentBase, ICompositeForm
-{
-    public long StatusUpdateId { get; set; }
-
-    /// <summary>What the update said when the caller read it.</summary>
-    public StatusUpdateContent Previous { get; set; } = new(default, string.Empty, string.Empty, string.Empty);
-
-    IEnumerable<object> ICompositeForm.Parts => [Previous];
-}
+/// <summary>What editing a project's Status update asks.</summary>
+public sealed class StatusUpdateEditForm : StatusUpdateEditFormBase<StatusUpdateValue>;

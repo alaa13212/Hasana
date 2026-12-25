@@ -17,7 +17,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Hasana.Infrastructure.Deletion;
 
 /// <summary>What the deleted list, restoring and purging do for deleted attachments.</summary>
-internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskRemoval removal, IDeletedContainers containers, IWizardAnswerKeeper wizardAnswers, IRichText richText) : IDeletedKindHandler
+internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskRemoval removal, IDeletedContainers containers, IWizardAnswerKeeper wizardAnswers, IWizardAsks wizardAsks, IRichText richText) : IDeletedKindHandler
 {
     public DeletedKind Kind => DeletedKind.Attachment;
 
@@ -65,7 +65,10 @@ internal sealed class AttachmentDeletions(HasanaDbContext db, IWorkChanges chang
                 throw new RefusedException(Refusal.DeletedWithin);
 
             if (attachment.Answers is null)
+            {
                 attachment.Restore();
+                await wizardAsks.RenewAsync(id, cancellationToken);
+            }
             else
                 await wizardAnswers.RestoreAsync(attachment, cancellationToken);
 

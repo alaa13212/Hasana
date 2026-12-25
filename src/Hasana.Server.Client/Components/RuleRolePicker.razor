@@ -1,0 +1,33 @@
+@using Hasana.Domain.Rules
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<fieldset id="@Id" class="fieldset">
+    <legend class="label">@Label</legend>
+    <Checkboxes TValue="RuleRoles" Id="@Id" Items="Offered" ItemKey="role => role.ToString()" IsPicked="role => Value.HasFlag(role)" OnToggle="role => ValueChanged.InvokeAsync(Value ^ role)" LabelClass="choice-row">
+        <ItemTemplate Context="role">@Localizer[EnumStringExtensions.KeyOf(role)]</ItemTemplate>
+    </Checkboxes>
+</fieldset>
+
+@code {
+    /// <summary>The element id of the group, which each checkbox's id starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words above the checkboxes.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>Every role that can be ticked.</summary>
+    [Parameter, EditorRequired]
+    public RuleRoles Allowed { get; set; }
+
+    /// <summary>The roles that are ticked.</summary>
+    [Parameter]
+    public RuleRoles Value { get; set; }
+
+    [Parameter]
+    public EventCallback<RuleRoles> ValueChanged { get; set; }
+
+    private IReadOnlyList<RuleRoles> Offered => RuleActionText.ROLES.Where(role => Allowed.HasFlag(role)).ToList();
+}

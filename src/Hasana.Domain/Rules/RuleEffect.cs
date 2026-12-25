@@ -3,15 +3,88 @@ using Hasana.Domain.Tasks;
 namespace Hasana.Domain.Rules;
 
 /// <summary>What one action of a <see cref="Rule" /> does to the task that started it.</summary>
-/// <param name="SectionId">The section to move to; null for another kind, and once that section was removed.</param>
+/// <param name="SectionId">The section to move to, or to put the task in that is added or made; null for none, for another kind, and once that section was removed.</param>
 /// <param name="Status">The status to set; null for another kind.</param>
 public readonly record struct RuleEffect(RuleActionKind Kind, long? SectionId, WorkStatus? Status)
 {
+    /// <summary>The longest comment as it is stored.</summary>
+    public const int MAX_COMMENT_LENGTH = 2_000;
+
+    /// <summary>The people a comment may mention by what they are to the task.</summary>
+    public const RuleRoles MENTIONED_ROLES = RuleRoles.Assignee | RuleRoles.Requester | RuleRoles.SetOffBy;
+
+    /// <summary>The people who may be made to follow by what they are to the task.</summary>
+    public const RuleRoles FOLLOWING_ROLES = RuleRoles.Assignee | RuleRoles.Requester;
+
+    /// <summary>Whether a section was named that has been removed since.</summary>
+    public bool IsSectionGone { get; init; }
+
+    /// <summary>The id of the person to assign to; null for another kind, for a team, and once that person was removed.</summary>
+    public long? PersonId { get; init; }
+
+    /// <summary>The id of the team whose Intake to send to; null for another kind, for a person, and once that team was removed.</summary>
+    public long? TeamId { get; init; }
+
+    /// <summary>The comment to add, as Markdown; null for another kind.</summary>
+    public string? Comment { get; init; }
+
+    /// <summary>The people who are to follow; null for another kind and when only <see cref="Roles" /> are.</summary>
+    public RulePeople? People { get; init; }
+
+    /// <summary>Whom a comment mentions, or who is to follow, by what they are to the task.</summary>
+    public RuleRoles Roles { get; init; }
+
+    /// <summary>The id of the Custom field to set or clear; null for another kind, and once that field was removed.</summary>
+    public long? FieldId { get; init; }
+
+    /// <summary>What the Custom field is set to; null for another kind, and once the option it names was removed.</summary>
+    public FieldAnswer? Value { get; init; }
+
+    /// <summary>The id of the Tag to add or remove; null for another kind, and once that Tag was removed.</summary>
+    public long? TagId { get; init; }
+
+    /// <summary>The date to set, move or clear; null for another kind.</summary>
+    public RuleDate? Date { get; init; }
+
+    /// <summary>The date of the task that <see cref="Day" /> is counted from; null for the day the Rule runs.</summary>
+    public RuleDate? CountedFrom { get; init; }
+
+    /// <summary>The day the date is set to; null for another kind.</summary>
+    public RuleDay? Day { get; init; }
+
+    /// <summary>The id of the project to add the task to or make one in; null for another kind, and once that project was removed.</summary>
+    public long? ProjectId { get; init; }
+
+    /// <summary>The subtasks to add, or the one task to make; null for another kind.</summary>
+    public RuleNewTasks? NewTasks { get; init; }
+
     /// <summary>Whether the effect names what its kind needs and nothing else.</summary>
     public bool IsComplete => Kind switch
     {
-        RuleActionKind.MoveToSection => SectionId is not null && Status is null,
-        RuleActionKind.SetStatus => SectionId is null && Status is { } status && RuleStatuses.Settable.Contains(status),
+        RuleActionKind.MoveToSection => SectionId is not null && this == Of(Kind) with { SectionId = SectionId },
+        RuleActionKind.SetStatus => Status is { } status && RuleStatuses.Settable.Contains(status) && this == Of(Kind) with { Status = status },
+        RuleActionKind.Assign => PersonId is null != TeamId is null && this == Of(Kind) with { PersonId = PersonId, TeamId = TeamId },
+        RuleActionKind.AddComment => !string.IsNullOrWhiteSpace(Comment) && HasOnly(MENTIONED_ROLES) && this == Of(Kind) with { Comment = Comment, Roles = Roles },
+        RuleActionKind.AddFollowers => (People is not null || Roles != RuleRoles.None) && HasOnly(FOLLOWING_ROLES) && this == Of(Kind) with { People = People, Roles = Roles },
+        RuleActionKind.SetField => FieldId is not null && Value is { HasOnePart: true } && this == Of(Kind) with { FieldId = FieldId, Value = Value },
+        RuleActionKind.ClearField => FieldId is not null && this == Of(Kind) with { FieldId = FieldId },
+        RuleActionKind.AddTag or RuleActionKind.RemoveTag => TagId is not null && this == Of(Kind) with { TagId = TagId },
+        RuleActionKind.SetDate => HasDayToSet && this == Of(Kind) with { Date = Date, CountedFrom = CountedFrom, Day = Day },
+        RuleActionKind.ClearDate => Date is { } date && Enum.IsDefined(date) && this == Of(Kind) with { Date = date },
+        RuleActionKind.AddToProject => ProjectId is not null && this == Of(Kind) with { ProjectId = ProjectId, SectionId = SectionId },
+        RuleActionKind.RemoveFromProject => this == Of(Kind),
+        RuleActionKind.AddSubtasks => NewTasks is { IsComplete: true } && this == Of(Kind) with { NewTasks = NewTasks },
+        RuleActionKind.CreateTask => ProjectId is not null && NewTasks is { IsComplete: true, Tasks.Count: 1 }
+                                                          && this == Of(Kind) with { ProjectId = ProjectId, SectionId = SectionId, NewTasks = NewTasks },
         _ => false,
     };
+
+    /// <summary>Whether a date and a day for it are named, and that day is not the date itself.</summary>
+    private bool HasDayToSet => Date is { } date && Enum.IsDefined(date) && (CountedFrom is not { } from || Enum.IsDefined(from))
+                                && Day is { IsValid: true } day && (CountedFrom != Date || day.Offset != 0);
+
+    /// <summary>An effect of <paramref name="kind" /> that names nothing yet.</summary>
+    public static RuleEffect Of(RuleActionKind kind) => new(kind, null, null);
+
+    private bool HasOnly(RuleRoles allowed) => (Roles & ~allowed) == RuleRoles.None;
 }

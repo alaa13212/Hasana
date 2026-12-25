@@ -90,11 +90,17 @@ public enum ProjectActivityKind
     /// <summary>Where a Form sends its tasks changed, from the Form's name to the name of the team whose Intake it sends to now, or to nobody.</summary>
     FormTargetChanged,
 
-    /// <summary>A Form was opened, with its name.</summary>
+    /// <summary>A Form was opened to everyone signed in, with its name.</summary>
     FormOpened,
 
     /// <summary>A Form was closed, with its name.</summary>
     FormClosed,
+
+    /// <summary>A Form was offered on the Intake of the team that owns the project, with its name.</summary>
+    FormOffered,
+
+    /// <summary>A Form was taken off the forms its team offers, by hand or by sending elsewhere, with its name.</summary>
+    FormTakenOffIntake,
 
     /// <summary>A Rule was made, with its name.</summary>
     RuleMade,
@@ -110,4 +116,10 @@ public enum ProjectActivityKind
 
     /// <summary>A Rule was deleted, with its name.</summary>
     RuleDeleted,
+
+    /// <summary>A Form was opened to anyone with its link, with its name.</summary>
+    FormOpenedToAnyone,
+
+    /// <summary>A Form's link was replaced, with its name.</summary>
+    FormLinkReplaced,
 }

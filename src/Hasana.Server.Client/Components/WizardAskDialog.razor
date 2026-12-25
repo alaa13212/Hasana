@@ -1,0 +1,49 @@
+@using Hasana.Application.People
+@using Hasana.Application.Teams
+@using Hasana.Application.WizardRounds
+@using Hasana.Domain.Extensions
+@inject IWizardRoundService Rounds
+@inject ITeamService Teams
+@inject IStringLocalizer<Strings> Localizer
+
+<FormDialog Id="@($"wizard-ask-{Round.AttachmentId}")" Title="@Localizer["WizardActionOn", Localizer["WizardAskPeople"], Round.Title.Isolated()]" SubmitText="@Localizer["Save"]" Model="_chosen" OnOpening="StartAsync"
+            Send="SendAsync" OnAccepted="OnAccepted">
+    <ButtonContent>
+        <Icon Name="IconName.Invite" Class="size-4"/>
+        <span>@Localizer["WizardAskPeople"]</span>
+    </ButtonContent>
+    <ChildContent>
+        <PeopleField Id="@($"wizard-asked-{Round.AttachmentId}")" Label="@Localizer["WizardAsked"]" People="_people" Value="_chosen.PersonIds" ValueChanged="ids => _chosen.PersonIds = ids.ToList()"/>
+        <p class="text-muted text-sm">@Localizer["WizardAskHint"]</p>
+    </ChildContent>
+</FormDialog>
+
+@code {
+    private WizardAskForm _chosen = new();
+    private long[] _askedIds = [];
+    private IReadOnlyList<PersonSummary> _people = [];
+
+    /// <summary>The round people are asked to answer.</summary>
+    [Parameter, EditorRequired]
+    public WizardRoundSummary Round { get; set; } = null!;
+
+    /// <summary>Runs once who is asked was changed.</summary>
+    [Parameter]
+    public EventCallback OnAccepted { get; set; }
+
+    /// <summary>Starts from who is asked now, with everyone who can be.</summary>
+    private async Task StartAsync()
+    {
+        _askedIds = Round.People.Where(person => person.IsAsked).Select(person => person.Person.Id).ToArray();
+        _chosen = new WizardAskForm { AttachmentId = Round.AttachmentId, PersonIds = [.. _askedIds] };
+        _people = await Teams.GetPeopleAsync(CancellationToken.None);
+    }
+
+    /// <summary>Sends who was added and who was taken away.</summary>
+    private Task SendAsync(WizardAskForm chosen) => Rounds.ChangeAskedAsync(new WizardAskForm
+    {
+        AttachmentId = chosen.AttachmentId,
+        PersonIds = chosen.PersonIds.Except(_askedIds).ToList(),
+        RemovedPersonIds = _askedIds.Except(chosen.PersonIds).ToList(),
+    }, CancellationToken.None);
+}

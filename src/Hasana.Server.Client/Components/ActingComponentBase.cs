@@ -164,6 +164,13 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         }
     }
 
+    /// <summary>Waits until the reads under way have ended.</summary>
+    protected async Task WhenReadAsync()
+    {
+        while (_inFlightLoad is { } reading)
+            await reading;
+    }
+
     /// <summary>Forgets what the last change was refused for.</summary>
     protected void ForgetRefusal()
     {

@@ -1,0 +1,25 @@
+@using Hasana.Domain.WizardRounds
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="wizard-option-words">
+    <span class="wizard-option-label">
+        <UserText Text="@Option.Label"/>
+        @if (IsRecommended)
+        {
+            <span class="badge badge-primary badge-sm">@Localizer["WizardRecommended"]</span>
+        }
+    </span>
+    @if (Option.Text is { } text)
+    {
+        <UserText Text="@text" IsBlock="true" Class="wizard-option-text"/>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public WizardOption Option { get; set; } = null!;
+
+    /// <summary>Whether the asker recommends the option.</summary>
+    [Parameter]
+    public bool IsRecommended { get; set; }
+}

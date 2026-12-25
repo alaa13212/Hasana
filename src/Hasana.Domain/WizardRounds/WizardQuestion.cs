@@ -27,6 +27,9 @@ public sealed record WizardQuestion(string Id, string Section, string Title, Wiz
     /// <summary>The number the asker recommends.</summary>
     public decimal? RecommendedNumber { get; init; }
 
+    /// <summary>The order of a ranking the asker recommends, best first.</summary>
+    public IReadOnlyList<string>? RecommendedOrder { get; init; }
+
     /// <summary>Why the asker recommends it.</summary>
     public string? Because { get; init; }
 
@@ -34,6 +37,11 @@ public sealed record WizardQuestion(string Id, string Section, string Title, Wiz
     public WizardRange? Range { get; init; }
 
     public IReadOnlyList<WizardLine> Lines { get; init; } = [];
+
+    /// <summary>What the answer depends on.</summary>
+    public IReadOnlyList<WizardEvidence> Evidence { get; init; } = [];
+
+    public IReadOnlyList<WizardPopup> Popups { get; init; } = [];
 
     public IReadOnlyList<WizardLink> Links { get; init; } = [];
 
@@ -51,11 +59,18 @@ public sealed record WizardQuestion(string Id, string Section, string Title, Wiz
 
         return reply switch
         {
-            { Choice: { } choice, Typed: null, Number: null } => Options.Any(option => option.Label == choice),
-            { Choice: null, Typed: not null, Number: null } => IsTypingAllowed,
+            { Order: { } order, Choice: null, Typed: null, Number: null, Winners.Count: 0 } => Kind == WizardQuestionKind.Ranking && IsWholeOrder(order),
+            { Order: not null } => false,
+            { Choice: null, Typed: not null, Number: null, Winners.Count: 0 } => IsTypingAllowed,
+            { Typed: null, Number: null } when Kind == WizardQuestionKind.Bracket => WizardBracket.Play(Options, reply.Winners) is { } bracket && bracket.Winner == reply.Choice,
+            { Winners.Count: > 0 } => false,
+            { Choice: { } choice, Typed: null, Number: null } => Kind != WizardQuestionKind.Ranking && Options.Any(option => option.Label == choice),
             { Choice: null, Typed: null, Number: { } number } => Range?.Takes(number) == true,
             { Choice: null, Typed: null, Number: null } => true,
             _ => false,
         };
     }
+
+    /// <summary>Whether <paramref name="order" /> names every option once.</summary>
+    internal bool IsWholeOrder(IReadOnlyCollection<string> order) => order.Count == Options.Count && Options.Select(option => option.Label).ToHashSet().SetEquals(order);
 }

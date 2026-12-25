@@ -1,0 +1,22 @@
+@inherits LabelledFieldBase
+
+<DatePicker Id="@Id" Label="@Label" HasShortcuts="true" Value="Value" ValueChanged="PickAsync"/>
+
+@code {
+    /// <summary>The date every task gets; null for none yet.</summary>
+    [Parameter]
+    public DateOnly? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<DateOnly?> ValueChanged { get; set; }
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = null!;
+
+    /// <summary>Takes the date, and the refusal of an earlier answer off the form.</summary>
+    private async Task PickAsync(DateOnly? date)
+    {
+        await ValueChanged.InvokeAsync(date);
+        EditContext.NotifyFieldChanged(new FieldIdentifier(EditContext.Model, nameof(Value)));
+    }
+}

@@ -34,6 +34,15 @@ internal sealed class StubBrowserElements : IBrowserElements
     /// <summary>The ids of the elements the page scrolled itself to.</summary>
     public List<string> ScrolledInto { get; } = new();
 
+    /// <summary>Clicks the element with the id the page pressed, and says whether it was there; null for a page the test only watches.</summary>
+    public Func<string, bool>? OnPress { get; set; }
+
+    /// <summary>The ids of the elements the page pressed.</summary>
+    public List<string> Pressed { get; } = new();
+
+    /// <summary>Ends once a menu that is shown stands in its place.</summary>
+    public Task MenuPlaced { get; init; } = Task.CompletedTask;
+
     public Task SelectTextAsync(string elementId)
     {
         Selections++;
@@ -44,12 +53,20 @@ internal sealed class StubBrowserElements : IBrowserElements
 
     public Task AutoSaveAsync(string elementId) => Task.CompletedTask;
 
+    public Task OpenOnClickAsync(string elementId) => Task.CompletedTask;
+
     public Task FoldOverflowAsync(string elementId) => Task.CompletedTask;
 
     public Task FocusAsync(string elementId)
     {
         Focused.Add(elementId);
         return Task.CompletedTask;
+    }
+
+    public Task<bool> PressAsync(string elementId)
+    {
+        Pressed.Add(elementId);
+        return Task.FromResult(OnPress?.Invoke(elementId) ?? true);
     }
 
     public Task FocusIfLostAsync(string elementId) => FocusAsync(elementId);
@@ -81,7 +98,7 @@ internal sealed class StubBrowserElements : IBrowserElements
     public Task ShowMenuAsync(string elementId)
     {
         Shown.Add(elementId);
-        return Task.CompletedTask;
+        return MenuPlaced;
     }
 
     public Task ScrollSidewaysToAsync(string elementId, int left)

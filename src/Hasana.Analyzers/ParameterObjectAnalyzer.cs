@@ -6,12 +6,13 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Hasana.Analyzers;
 
-/// <summary>Reports methods that take three or more data parameters.</summary>
+/// <summary>Reports methods that take three or more data parameters, except tests and agents' tools, whose parameters are published by name.</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ParameterObjectAnalyzer : DiagnosticAnalyzer
 {
     private const int MAX_DATA_PARAMETERS = 2;
     private const string TEST_FRAMEWORK_NAMESPACE = "Xunit";
+    private const string AGENT_TOOL_ATTRIBUTE = "McpServerToolAttribute";
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(Descriptors.PARAMETER_OBJECT);
 
@@ -28,7 +29,7 @@ public sealed class ParameterObjectAnalyzer : DiagnosticAnalyzer
             return;
 
         bool isGeneratorStub = method.IsPartialDefinition && method.PartialImplementationPart is null;
-        if (method.IsInherited() || isGeneratorStub || method.GetAttributes().Any(IsTestAttribute))
+        if (method.IsInherited() || isGeneratorStub || method.GetAttributes().Any(attribute => IsTestAttribute(attribute) || attribute.AttributeClass?.Name == AGENT_TOOL_ATTRIBUTE))
             return;
 
         int count = method.Parameters.Count(parameter => !IsReceiver(parameter) && !IsCancellationToken(parameter));

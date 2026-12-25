@@ -16,6 +16,8 @@
     <PackageReference Include="Microsoft.Net.Http.Headers" />
     <PackageReference Include="Net.Codecrete.QrCodeGenerator" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="TextMateSharp.Grammars" />
   </ItemGroup>
   <ItemGroup>

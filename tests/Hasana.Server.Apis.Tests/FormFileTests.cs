@@ -25,7 +25,7 @@ public sealed class FormFileTests(PostgresContainer postgres) : FormTestsBase(po
             [new AnswerFile("hero.png", file), new AnswerFile("The brief", Url: "https://example.com/brief")]);
 
         TaskDetail detail = await Cast.Mona.Tasks.GetTaskAsync(task, Ct);
-        Assert.Equal([("hero.png", null, "Omar Haddad"), ("The brief", "https://example.com/brief", "Omar Haddad")], detail.Attachments!.Select(item => (item.Name, item.Url, item.AddedBy.Name)));
+        Assert.Equal([("hero.png", null, "Omar Haddad"), ("The brief", "https://example.com/brief", "Omar Haddad")], detail.Attachments!.Select(item => (item.Name, item.Url, item.AddedBy!.Name)));
         Assert.Equal("", detail.Description);
         Assert.Equal(HttpStatusCode.OK, await Files(Cast.Mona).DownloadStatusAsync(file));
     }
@@ -76,7 +76,7 @@ public sealed class FormFileTests(PostgresContainer postgres) : FormTestsBase(po
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAttachment, () => Files(Cast.Mona).UploadAsync(new AttachmentPlace { FormId = form, ProjectId = Cast.ProjectId }, "hero.png"));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAttachment, () =>
             Files(Cast.Omar).Service.AddLinkAsync(new NewLinkForm { Place = new AttachmentPlace { FormId = form }, Url = "https://example.com" }, Ct));
-        await Forms.Of(Cast.Dina).SetOpenAsync(new FormOpenForm { FormId = form }, Ct);
+        await Forms.Of(Cast.Dina).SetAudienceAsync(new FormAudienceForm { FormId = form }, Ct);
         await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => UploadAsync(Cast.Omar, form));
         Assert.Empty(Cast.Workspace.Server.Files.Keys);
     }
@@ -111,7 +111,7 @@ public sealed class FormFileTests(PostgresContainer postgres) : FormTestsBase(po
             FormQuestionForm hasPictures = FormCast.Question(FormQuestionKind.YesNo, "Any pictures?");
             content.Questions.AddRange([hasPictures, FormCast.ShownFor(FormCast.RequiredQuestion(FormQuestionKind.Files, "Which?"), (hasPictures, [0]))]);
         });
-        IReadOnlyList<FormQuestionView> questions = (await Forms.Of(Cast.Omar).GetOpenFormAsync(form, Ct)).Questions;
+        IReadOnlyList<FormQuestionView> questions = (await Forms.ReadAsync(Cast.Omar, form)).Questions;
         long file = await UploadAsync(Cast.Omar, form);
         FormSubmission sent = await Forms.AnswerAsync((Cast.Omar, form, "A banner"), filling => FormCast.Pick(filling.Answers[2], 1));
         sent.Answers.Add(new SubmittedAnswer { QuestionId = questions[3].Id, Files = [new AnswerFile("hero.png", file)] });

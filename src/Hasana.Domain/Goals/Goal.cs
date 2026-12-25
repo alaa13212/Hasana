@@ -12,7 +12,7 @@ namespace Hasana.Domain.Goals;
 /// <summary>A result aimed for in a period, belonging to one team, or to none as an Organisation goal.</summary>
 [Index(nameof(TeamId))]
 [Index(nameof(OwnerId))]
-public sealed class Goal : INamed
+public sealed class Goal : INamed, IDescribed
 {
     public long Id { get; set; }
 
@@ -33,16 +33,28 @@ public sealed class Goal : INamed
     /// <summary>The goal's description as stored: Rich text whose mentions name their items by id.</summary>
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
 
+    /// <summary>How many times the description was written.</summary>
+    public int DescriptionVersion { get; private set; }
+
+    /// <summary>The last save of the description that an editor numbered.</summary>
+    public SaveTurn DescriptionTurn { get; set; } = new();
+
     /// <summary>How the goal is measured.</summary>
     public GoalMeasure Measure { get; private set; } = GoalMeasure.NONE;
 
     /// <summary>The number of the goal's progress line, one more for each change of the way it is measured or of the unit.</summary>
     public int Line { get; private set; }
 
-    /// <summary>When the progress line began, at the starting value.</summary>
+    /// <summary>When the progress line began.</summary>
     public DateTimeOffset LineStartedAt { get; private set; }
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>The id of the Status update that closed the goal; null while the goal is open.</summary>
+    public long? ClosingUpdateId { get; private set; }
+
+    /// <summary>Whether the goal is closed.</summary>
+    public bool IsClosed => ClosingUpdateId is not null;
 
     public Team? Team { get; set; }
 
@@ -51,8 +63,28 @@ public sealed class Goal : INamed
     /// <summary>The people added to the goal, who may read it.</summary>
     public List<GoalMember> Members { get; set; } = new();
 
+    /// <summary>The Status update that closed the goal; null while the goal is open.</summary>
+    public GoalStatusUpdate? ClosingUpdate { get; private set; }
+
+    /// <summary>Every Status update posted for the goal.</summary>
+    public List<GoalStatusUpdate> StatusUpdates { get; set; } = new();
+
     /// <summary>Replaces the description.</summary>
-    public void Describe(StoredText description) => Description = description.Value;
+    public void Describe(StoredText description)
+    {
+        Description = description.Value;
+        DescriptionVersion++;
+    }
+
+    /// <summary>Closes the goal with <paramref name="update" />, whose status is its result.</summary>
+    public void Close(GoalStatusUpdate update) => ClosingUpdate = update;
+
+    /// <summary>Opens the goal again, leaving the Status update that closed it.</summary>
+    public void Reopen()
+    {
+        ClosingUpdate = null;
+        ClosingUpdateId = null;
+    }
 
     /// <summary>Measures the goal by <paramref name="measure" /> from <paramref name="at" /> on, beginning a new line when the way or the unit is another.</summary>
     public void MeasureBy(GoalMeasure measure, DateTimeOffset at)

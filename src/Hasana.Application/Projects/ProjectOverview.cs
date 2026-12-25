@@ -20,6 +20,9 @@ public sealed record ProjectOverview(
     /// <summary>The most Decisions the Overview shows.</summary>
     public const int LATEST_DECISIONS = 5;
 
+    /// <summary>Which writing of the Project description it is.</summary>
+    public int DescriptionVersion { get; init; }
+
     /// <summary>The newest Decisions of the project on tasks the caller may read and its standing Recorded decisions, at most <see cref="LATEST_DECISIONS" />.</summary>
     public IReadOnlyList<ProjectDecisionEntry> Decisions { get; init; } = [];
 

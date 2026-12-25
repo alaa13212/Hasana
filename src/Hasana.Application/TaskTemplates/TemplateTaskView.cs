@@ -21,6 +21,9 @@ public sealed record TemplateTaskView
 
     public required string DescriptionHtml { get; init; }
 
+    /// <summary>Which writing of the description it is.</summary>
+    public int DescriptionVersion { get; init; }
+
     /// <summary>How many Working days after the day of use the Start date falls; null for none.</summary>
     public required int? StartAfter { get; init; }
 
@@ -71,6 +74,7 @@ public sealed record TemplateTaskView
         Name = task.Name,
         Description = readout.Description,
         DescriptionHtml = readout.DescriptionHtml,
+        DescriptionVersion = task.DescriptionVersion,
         StartAfter = task.StartAfter,
         DueAfter = task.DueAfter,
         Assignee = TemplateAssignee.From(task),

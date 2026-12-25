@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using System.Linq.Expressions;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Names;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
@@ -9,12 +11,21 @@ namespace Hasana.Domain.Forms;
 
 /// <summary>A set of questions that belongs to one project and turns each submission into a task there.</summary>
 [Index(nameof(ProjectId))]
+[Index(nameof(LinkKey), IsUnique = true)]
 public sealed class Form : INamed, IWorkRecord
 {
     public const int MAX_PER_PROJECT = 20;
     public const int MAX_QUESTIONS = 100;
     public const int MAX_INTRODUCTION_LENGTH = 20_000;
     public const int MAX_AFTER_SENDING_LENGTH = 2000;
+
+    /// <summary>Whether a form is open and its project lets it take answers.</summary>
+    private static readonly Expression<Func<Form, bool>> TAKING_ANSWERS = Project.IS_TAKING_FORM_ANSWERS.Of((Form form) => form.Project).And(form => form.Audience != FormAudience.Nobody);
+
+    private static readonly Func<Form, bool> IS_TAKING_ANSWERS = TAKING_ANSWERS.Compile();
+
+    /// <summary>Whether the owning team offers the form and it takes answers.</summary>
+    public static readonly Expression<Func<Form, bool>> IS_OFFERED_AND_OPEN = TAKING_ANSWERS.And(form => form.IsOffered);
 
     public long Id { get; set; }
 
@@ -28,8 +39,20 @@ public sealed class Form : INamed, IWorkRecord
     /// <summary>The plain text shown after sending; empty for none.</summary>
     [StringLength(MAX_AFTER_SENDING_LENGTH)] public string AfterSending { get; set; } = string.Empty;
 
-    /// <summary>Whether the form takes answers.</summary>
-    public bool IsOpen { get; set; }
+    /// <summary>Who may send the form.</summary>
+    public FormAudience Audience { get; set; }
+
+    /// <summary>What the form's link names it by, which nobody can guess.</summary>
+    public Guid LinkKey { get; private set; } = Guid.NewGuid();
+
+    /// <summary>How the form asks someone without an account for their name.</summary>
+    public ContactAsk NameAsk { get; set; }
+
+    /// <summary>How the form asks someone without an account for their email.</summary>
+    public ContactAsk EmailAsk { get; set; }
+
+    /// <summary>Whether the team that owns the project shows the form as one of its request types while the form is open.</summary>
+    public bool IsOffered { get; private set; }
 
     /// <summary>Whether tasks are named by <see cref="NameParts" /> instead of by the question that fills the name.</summary>
     public bool IsNamedByPattern { get; set; }
@@ -43,14 +66,17 @@ public sealed class Form : INamed, IWorkRecord
     /// <summary>The id of the section the tasks go in when no answer picks one; null for none.</summary>
     public long? SectionId { get; set; }
 
-    /// <summary>How many times the form's texts, questions and target were saved.</summary>
+    /// <summary>How many times the form's texts, questions, target and the way it asks for a name and email were saved.</summary>
     public int Version { get; set; } = 1;
 
     /// <summary>Whether the form is open and its project, which must be loaded, lets it take answers.</summary>
-    public bool IsTakingAnswers => IsOpen && Project.IsTakingFormAnswers;
+    public bool IsTakingAnswers => IS_TAKING_ANSWERS(this);
 
     /// <summary>Where the tasks are sent.</summary>
     public FormTarget Target => new(IntakeTeamId, IsAssigningNobody);
+
+    /// <summary>Whether the form sends to the Intake of the team that owns its project, which alone may offer it.</summary>
+    public bool CanBeOffered => Target == FormTarget.OWN_INTAKE;
 
     public Project Project { get; set; } = null!;
 
@@ -67,12 +93,22 @@ public sealed class Form : INamed, IWorkRecord
     /// <summary>Replaces the text above the questions.</summary>
     public void Introduce(StoredText introduction) => Introduction = introduction.Value;
 
-    /// <summary>Sends tasks to <paramref name="target" /> from now on; the team that owns the project, with <paramref name="owningTeamId" />, is its own Intake however it is named.</summary>
+    /// <summary>Has the owning team offer the form, unless it cannot be offered, or offer it no more.</summary>
+    public void Offer(bool isOffered) => IsOffered = isOffered && CanBeOffered;
+
+    /// <summary>
+    ///     Sends tasks to <paramref name="target" /> from now on, and ends the offer of a form that leaves its own team's Intake; the team that owns the project, with
+    ///     <paramref name="owningTeamId" />, is its own Intake however it is named.
+    /// </summary>
     public void SendTo(FormTarget target, long owningTeamId)
     {
         IsAssigningNobody = target.IsNobody;
         IntakeTeamId = target.IsNobody || target.TeamId == owningTeamId ? null : target.TeamId;
+        Offer(IsOffered);
     }
+
+    /// <summary>Gives the form a new link; the one it had leads nowhere.</summary>
+    public void ReplaceLink() => LinkKey = Guid.NewGuid();
 
     /// <summary>
     ///     Whether <paramref name="questions" /> suit a form: one required short text question for the task's name, or none when <paramref name="isNamedByPattern" />, at

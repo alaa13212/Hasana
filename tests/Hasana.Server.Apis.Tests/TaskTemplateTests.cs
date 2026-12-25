@@ -1,6 +1,7 @@
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.RichText;
 using Hasana.Application.TaskTemplates;
 using Hasana.Application.Templates;
 using Hasana.Domain.TaskTemplates;
@@ -57,6 +58,45 @@ public sealed class TaskTemplateTests(PostgresContainer postgres) : TaskTemplate
 
         TaskTemplateSummary listed = Assert.Single((await Templates.Of(Mona).GetTemplatesAsync(Cast.ProjectId, Ct)).Templates);
         Assert.Equal(new TaskTemplateSummary(id, "Big launch", "Launch the site", 4), listed);
+    }
+
+    [Fact]
+    public async Task The_description_of_a_saved_task_saves_by_itself_beside_a_form_that_is_open_and_marks_who_changed_the_template()
+    {
+        long id = await Templates.CreateAsync("Launch");
+        TaskTemplateForm open = await Templates.FormAsync(Mona, id);
+        TemplateTaskDescriptionForm words = new() { TemplateId = id, TemplateTaskId = open.Tasks[0].Key, Description = "Ship **it**" };
+
+        SavedDescription saved = await Templates.Of(Sami).DescribeTaskAsync(words, Ct);
+        open.Name = "Launch day";
+        open.Tasks.Add(new TemplateTaskForm { Depth = 1, Name = "Write", Description = "New" });
+        await Templates.Of(Mona).ChangeTemplateAsync(open, Ct);
+        TaskTemplateDetail changed = await Templates.Of(Mona).GetTemplateAsync(id, Ct);
+        await Templates.Of(Sami).DescribeTaskAsync(words, Ct);
+
+        Assert.Equal(("Ship **it**", "<p dir=\"ltr\">Ship <strong>it</strong></p>\n"), (saved.Description, saved.DescriptionHtml));
+        Assert.Equal(("Launch day", "Mona Al-Saud"), (changed.Name, changed.LastChange!.Name));
+        Assert.Equal(["Ship **it**", "New"], changed.Tasks.Select(task => task.Description));
+        Assert.Equal(saved.Version, changed.Tasks[0].DescriptionVersion);
+
+        words.Description = "Ship **all**";
+        await Templates.Of(Sami).DescribeTaskAsync(words, Ct);
+        TaskTemplateDetail described = await Templates.Of(Mona).GetTemplateAsync(id, Ct);
+        Assert.Equal(("Ship **all**", "Sami Nasser", changed.Version), (described.Tasks[0].Description, described.LastChange!.Name, described.Version));
+    }
+
+    [Fact]
+    public async Task The_description_of_a_task_the_template_does_not_hold_or_the_person_may_not_change_is_refused()
+    {
+        long id = await Templates.CreateAsync("Launch");
+        long other = await Templates.CreateAsync("Other");
+        long task = (await Templates.FormAsync(Mona, id)).Tasks[0].Key;
+        TestWorkspace.Member guest = await Cast.Workspace.AddPersonToAsync("Gus Guest", (Cast.ArtId, TeamRole.Guest));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.InvalidTemplateTasks,
+            () => Templates.Of(Mona).DescribeTaskAsync(new TemplateTaskDescriptionForm { TemplateId = other, TemplateTaskId = task, Description = "x" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectChangeNotAllowed,
+            () => Templates.Of(guest).DescribeTaskAsync(new TemplateTaskDescriptionForm { TemplateId = id, TemplateTaskId = task, Description = "x" }, Ct));
     }
 
     [Fact]

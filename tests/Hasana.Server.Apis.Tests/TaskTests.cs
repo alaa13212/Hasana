@@ -168,7 +168,7 @@ public sealed class TaskTests(PostgresContainer postgres) : IAsyncLifetime
         string table = $"a|b\n-|-\n{string.Concat(Enumerable.Repeat("|\n", 300))}{new string('|', 400)}";
 
         await _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = id, Description = table }, Ct);
-        await _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = id, Description = $"{table}\n\nMore", PreviousDescription = table }, Ct);
+        await _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = id, Description = $"{table}\n\nMore" }, Ct);
 
         TaskDetail task = await _mona.Tasks.GetTaskAsync(id, Ct);
         Assert.Equal($"{table}\n\nMore", task.Description);

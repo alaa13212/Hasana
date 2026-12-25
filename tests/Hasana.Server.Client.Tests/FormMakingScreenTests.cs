@@ -15,13 +15,19 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
     private const long BANNER = 71;
     private const long VIDEO = 72;
 
+    private static readonly Guid BANNER_KEY = new("5f1c7f0e-52a5-4b52-9b4e-1f1c2f5a7a01");
+    private static readonly Guid VIDEO_KEY = new("5f1c7f0e-52a5-4b52-9b4e-1f1c2f5a7a02");
+
     private static readonly FormProject LAUNCH = new(DefaultServerAnswers.LAUNCH, "Launch", "Art", IsTakingAnswers: true);
 
-    private static readonly FormBuilderView BANNER_FORM = new(BANNER, LAUNCH, "Banner request", "Hello", string.Empty, IsOpen: false,
+    private static readonly FormBuilderView BANNER_FORM = new(BANNER, LAUNCH, "Banner request", "Hello", string.Empty, FormAudience.Nobody,
     [
         new FormQuestionView(1, FormQuestionKind.ShortText, FormAnswerPlace.Name, "What do you need?", string.Empty, IsRequired: true),
         new FormQuestionView(2, FormQuestionKind.Date, FormAnswerPlace.RequestedDate, "When do you need it?", string.Empty, IsRequired: false),
-    ], "When do you need it?");
+    ], "When do you need it?")
+    {
+        LinkKey = BANNER_KEY,
+    };
 
     private readonly StubBrowserElements _elements = new();
 
@@ -30,11 +36,11 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(_elements);
         Server.Answer<IFormService, ProjectForms>(service => service.GetFormsAsync(0, default),
-            new ProjectForms(LAUNCH, CanChange: true, [new FormSummary(BANNER, "Banner request", false) { IntakeTeamName = "Art" }, new FormSummary(VIDEO, "طلب فيديو", true)]));
+            new ProjectForms(LAUNCH, CanChange: true, [new FormSummary(BANNER, "Banner request", FormAudience.Nobody) { IntakeTeamName = "Art" }, new FormSummary(VIDEO, "طلب فيديو", FormAudience.Organisation) { LinkKey = VIDEO_KEY }]));
         Server.Answer<IFormService, FormBuilderView>(service => service.GetFormAsync(0, default), BANNER_FORM);
         Server.Answer<IFormService, FormContentForm, IReadOnlyList<SavedFormQuestion>>(service => service.SaveFormAsync(default!, default),
             content => content.Questions.Select((question, place) => new SavedFormQuestion(question.Id ?? 100 + place, new Dictionary<Guid, long>())).ToList());
-        Server.Answer<IFormService>(service => service.SetOpenAsync(default!, default));
+        Server.Answer<IFormService>(service => service.SetAudienceAsync(default!, default));
         Server.Answer<IFormService, long>(service => service.CreateFormAsync(default!, default), 73);
     }
 
@@ -66,10 +72,10 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll($"#form-visit-{BANNER}, #form-copy-{BANNER}"));
         page.Find($"#form-toggle-{BANNER}").Click();
         page.Find($"#form-actions-{VIDEO}-button").Click();
-        Assert.Equal($"/forms/{VIDEO}", page.Find($"#form-visit-{VIDEO}").GetAttribute("href"));
+        Assert.Equal($"/forms/{VIDEO_KEY}", page.Find($"#form-visit-{VIDEO}").GetAttribute("href"));
         page.Find($"#form-toggle-{VIDEO}").Click();
 
-        Assert.Equal([(BANNER, true), (VIDEO, false)], Server.Sent<IFormService, FormOpenForm>(service => service.SetOpenAsync(default!, default)).Select(form => (form.FormId, form.IsOpen)));
+        Assert.Equal([(BANNER, FormAudience.Organisation), (VIDEO, FormAudience.Nobody)], Server.Sent<IFormService, FormAudienceForm>(service => service.SetAudienceAsync(default!, default)).Select(form => (form.FormId, form.Audience)));
         AssertFitsAPhone(page);
     }
 
@@ -79,10 +85,10 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
     public void Whoever_only_reads_the_project_gets_the_open_forms_to_fill_in_and_nothing_to_change(string code, string none)
     {
         UseLanguage(code);
-        Server.Answer<IFormService, ProjectForms>(service => service.GetFormsAsync(0, default), new ProjectForms(LAUNCH, CanChange: false, [new FormSummary(VIDEO, "Video", true)]));
+        Server.Answer<IFormService, ProjectForms>(service => service.GetFormsAsync(0, default), new ProjectForms(LAUNCH, CanChange: false, [new FormSummary(VIDEO, "Video", FormAudience.Organisation) { LinkKey = VIDEO_KEY }]));
         IRenderedComponent<ProjectFormsPage> page = ShowForms();
 
-        Assert.Equal($"/forms/{VIDEO}", page.Find($"#form-{VIDEO}").GetAttribute("href"));
+        Assert.Equal($"/forms/{VIDEO_KEY}", page.Find($"#form-{VIDEO}").GetAttribute("href"));
         Assert.Empty(page.FindAll("#create-form-open, .dropdown, [id^=form-state]"));
 
         Server.Answer<IFormService, ProjectForms>(service => service.GetFormsAsync(0, default), new ProjectForms(LAUNCH, CanChange: false, []));
@@ -310,21 +316,22 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Stop taking answers", "Enter the form's name.")]
-    [InlineData("ar", "إيقاف استقبال الإجابات", "أدخل اسم النموذج.")]
-    public void The_forms_settings_open_and_close_it_and_hold_the_text_for_after_sending(string code, string stop, string nameless)
+    [InlineData("en", "Closed", "Enter the form's name.")]
+    [InlineData("ar", "مغلق", "أدخل اسم النموذج.")]
+    public void The_forms_settings_open_and_close_it_and_hold_the_text_for_after_sending(string code, string closed, string nameless)
     {
         UseLanguage(code);
-        Server.Answer<IFormService, FormBuilderView>(service => service.GetFormAsync(0, default), BANNER_FORM with { IsOpen = true });
+        Server.Answer<IFormService, FormBuilderView>(service => service.GetFormAsync(0, default), BANNER_FORM with { Audience = FormAudience.Organisation });
         IRenderedComponent<FormBuilderPage> page = ShowBuilder();
 
         page.Find("#form-settings").Click();
 
-        Assert.Equal(stop, page.Find("#form-toggle").TextContent.Trim());
-        Assert.EndsWith($"/forms/{BANNER}", page.Find("#form-link").GetAttribute("value"));
+        Assert.StartsWith(closed, page.Find("label:has(#form-audience-Nobody)").TextContent.Trim());
+        Assert.True(page.Find("#form-audience-Organisation").HasAttribute("checked"));
+        Assert.EndsWith($"/forms/{BANNER_KEY}", page.Find("#form-link").GetAttribute("value"));
         page.Find("#form-after-sending").Change("Thank you");
-        page.Find("#form-toggle").Click();
-        Assert.False(Assert.Single(Server.Sent<IFormService, FormOpenForm>(service => service.SetOpenAsync(default!, default))).IsOpen);
+        page.Find("#form-audience-Nobody").Change("on");
+        Assert.Equal(FormAudience.Nobody, Assert.Single(Server.Sent<IFormService, FormAudienceForm>(service => service.SetAudienceAsync(default!, default))).Audience);
         Assert.Equal("Thank you", page.Find("#form-after-sending").GetAttribute("value"));
         page.Find("#form-name").Change(" ");
         page.Find("#form-builder").Submit();

@@ -2,13 +2,14 @@ using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Deletion;
 using Hasana.Domain.People;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Comments;
 
-/// <summary>A comment on a task, written as Rich text, which its author can delete and restore and a workspace admin can restore.</summary>
+/// <summary>A comment on a task, written as Rich text, which its author, or for a Rule's whoever works on the projects of its team, can delete and restore and a workspace admin can restore.</summary>
 [Index(nameof(TaskId), nameof(CreatedAt))]
 public sealed class Comment : DeletableBase, IWrittenComment, ITaskScoped, ISearchable
 {
@@ -26,6 +27,9 @@ public sealed class Comment : DeletableBase, IWrittenComment, ITaskScoped, ISear
 
     public ActorKind AuthorKind { get; set; }
 
+    /// <summary>The id of the Rule that added it; null when none did.</summary>
+    public long? RuleId { get; set; }
+
     /// <summary>The comment as Markdown, kept as written but for the names in its mentions, the boxes of its checklists and unknown picture sizes.</summary>
     [StringLength(MAX_BODY_LENGTH)] public string Body { get; private set; } = string.Empty;
 
@@ -37,6 +41,9 @@ public sealed class Comment : DeletableBase, IWrittenComment, ITaskScoped, ISear
     public TaskItem Task { get; set; } = null!;
 
     public Person? Author { get; set; }
+
+    [DeleteBehavior(DeleteBehavior.SetNull)]
+    public Rule? Rule { get; set; }
 
     public List<Mention> Mentions { get; set; } = [];
 

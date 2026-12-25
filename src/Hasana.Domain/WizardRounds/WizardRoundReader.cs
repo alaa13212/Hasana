@@ -9,6 +9,9 @@ internal sealed class WizardRoundReader(JsonElement root)
 {
     private const int MAX_CARDS = 3;
     private const int USUAL_STEP = 1;
+    private const int MIN_RANKING = 2;
+    private const int MAX_RANKING = 10;
+    private const int MIN_BRACKET = 4;
 
     private static readonly Regex VERSION = new(@"^\d{1,9}(\.\d{1,9}){1,2}$", RegexOptions.CultureInvariant);
 
@@ -70,19 +73,15 @@ internal sealed class WizardRoundReader(JsonElement root)
             throw WizardJsonExtensions.Wrong();
 
         WizardQuestionKind kind = KindOf(record);
-        if (IsFilled(record.PartOf("detail")))
-            throw Not(WizardProblemKind.Evidence);
-
-        if (IsFilled(record.PartOf("extra")))
-            throw Not(WizardProblemKind.Popup);
-
         bool isTypingAllowed = kind != WizardQuestionKind.Table && record.FlagOf("custom", true);
-        IReadOnlyList<WizardOption> options = kind == WizardQuestionKind.Number ? [] : ReadOptions(record);
+        IReadOnlyList<WizardOption> options = kind == WizardQuestionKind.Number ? [] : ReadOptions(record, kind);
         if (kind != WizardQuestionKind.Number && options.Count == 0 && (!isTypingAllowed || record.PartOf("options") is null))
             throw Not(WizardProblemKind.MissingOptions);
 
         WizardRange? range = kind == WizardQuestionKind.Number ? ReadRange(record) : null;
-        return new WizardQuestion(RequireId(record, _ids), section, RequireWords(record, "title"), kind)
+        HashSet<string> offered = LabelsOf(options);
+        (List<WizardEvidence> evidence, List<WizardPopup> popups) = WizardEvidenceReader.ReadAll(record);
+        WizardQuestion question = new(RequireId(record, _ids), section, RequireWords(record, "title"), kind)
         {
             Question = record.FilledWordsOf("question"),
             Context = record.FilledWordsOf("context"),
@@ -90,13 +89,17 @@ internal sealed class WizardRoundReader(JsonElement root)
             IsTypingAllowed = isTypingAllowed,
             TypedLabel = record.FilledWordsOf("customLabel"),
             IsSkippable = record.FlagOf("skip", true),
-            Recommended = kind == WizardQuestionKind.Choice ? ReadRecommended(record, LabelsOf(options)) : null,
-            RecommendedNumber = kind == WizardQuestionKind.Choice ? null : ReadRecommendedNumber(record, range),
+            Recommended = kind is WizardQuestionKind.Choice or WizardQuestionKind.Bracket ? ReadRecommended(record, offered) : null,
+            RecommendedNumber = kind is WizardQuestionKind.Number or WizardQuestionKind.Table ? ReadRecommendedNumber(record, range) : null,
+            RecommendedOrder = kind == WizardQuestionKind.Ranking && record.PartOf("recommend") is not null ? record.ListOf("recommend").Select(WizardJsonExtensions.ReadWords).ToList() : null,
             Because = record.FilledWordsOf("because"),
             Range = range,
-            Lines = kind == WizardQuestionKind.Table ? ReadLines(record, LabelsOf(options)) : [],
+            Lines = kind == WizardQuestionKind.Table ? ReadLines(record, offered) : [],
+            Evidence = evidence,
+            Popups = popups,
             Links = record.ListOf("links").Select(ReadLink).ToList(),
         };
+        return question.RecommendedOrder is { } order && !question.IsWholeOrder(order) ? throw Not(WizardProblemKind.WrongRecommendation) : question;
     }
 
     private static WizardQuestionKind KindOf(JsonElement record) => record.WordsOf("type") switch
@@ -104,16 +107,24 @@ internal sealed class WizardRoundReader(JsonElement root)
         null => WizardQuestionKind.Choice,
         WizardFormat.TYPE_TABLE => WizardQuestionKind.Table,
         WizardFormat.TYPE_NUMBER => WizardQuestionKind.Number,
-        WizardFormat.TYPE_RANKING => throw Not(WizardProblemKind.Ranking),
-        WizardFormat.TYPE_BRACKET => throw Not(WizardProblemKind.Bracket),
+        WizardFormat.TYPE_RANKING => WizardQuestionKind.Ranking,
+        WizardFormat.TYPE_BRACKET => WizardQuestionKind.Bracket,
         _ => throw Not(WizardProblemKind.UnknownType),
     };
 
-    private static List<WizardOption> ReadOptions(JsonElement record)
+    /// <summary>Reads the options of a question of <paramref name="kind" />, as many as that takes.</summary>
+    private static List<WizardOption> ReadOptions(JsonElement record, WizardQuestionKind kind)
     {
         IReadOnlyList<JsonElement> options = record.ListOf("options");
-        if (options.Count(option => option.ValueKind == JsonValueKind.Object) > MAX_CARDS)
-            throw Not(WizardProblemKind.TooManyCards);
+        switch (kind)
+        {
+            case WizardQuestionKind.Ranking when options.Count is < MIN_RANKING or > MAX_RANKING:
+                throw Not(WizardProblemKind.WrongRanking);
+            case WizardQuestionKind.Bracket when options.Count is < MIN_BRACKET or > WizardFormat.MAX_BRACKET:
+                throw Not(WizardProblemKind.WrongBracket);
+            case WizardQuestionKind.Choice or WizardQuestionKind.Table when options.Count(option => option.ValueKind == JsonValueKind.Object) > MAX_CARDS:
+                throw Not(WizardProblemKind.TooManyCards);
+        }
 
         List<WizardOption> read = options.Select(ReadOption).ToList();
         return read.DistinctBy(option => option.Label).Count() == read.Count ? read : throw Not(WizardProblemKind.RepeatedOption);
@@ -173,8 +184,6 @@ internal sealed class WizardRoundReader(JsonElement root)
         string address = link.FilledWordsOf("url") ?? throw WizardJsonExtensions.Wrong();
         return new WizardLink(link.FilledWordsOf("label") ?? address, address.IsWebAddress() ? address.Trim() : null);
     }
-
-    private static bool IsFilled(JsonElement? part) => part is { } filled && !(filled.ValueKind == JsonValueKind.Array && filled.GetArrayLength() == 0);
 
     private static string RequireId(JsonElement record, HashSet<string> taken)
     {

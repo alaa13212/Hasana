@@ -9,7 +9,6 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Drafts;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -71,7 +70,7 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
         TaskDetail detail = await _omar.Tasks.GetTaskAsync(_task, Ct);
         IReadOnlyList<CommentView> comments = await Comments(_omar).GetCommentsAsync(_task, Ct);
 
-        Assert.Equal((false, string.Empty, string.Empty), (detail.CanEdit, detail.Description, detail.StoredDescription));
+        Assert.Equal((false, string.Empty), (detail.CanEdit, detail.Description));
         string sent = JsonSerializer.Serialize(detail) + JsonSerializer.Serialize(comments);
         Assert.DoesNotContain("eppelin", sent);
         Assert.DoesNotContain("hasana:", sent);
@@ -88,7 +87,7 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
         TaskDetail detail = await _huda.Tasks.GetTaskAsync(_task, Ct);
 
         Assert.Equal($"[Private task](hasana:task/{_secretTask}) [Private project](hasana:project/{_secretProject}) ![Private attachment](hasana:attachment/{_secretFile})", detail.Description);
-        await SaveAsync(_huda, ($"{detail.Description} done", detail.Description));
+        await _huda.DescribeAsync(_task, $"{detail.Description} done");
         Assert.Contains(SECRET_PROJECT, (await _mona.Tasks.GetTaskAsync(_task, Ct)).Description);
     }
 
@@ -118,7 +117,7 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
     {
         await _mona.DescribeAsync(_task, typed);
         await Comments(_mona).AddCommentAsync(new NewCommentForm { TaskId = _task, Body = typed }, Ct);
-        await SaveDraftAsync(_mona, (DraftKind.Comment, typed));
+        await SaveDraftAsync(_mona, typed);
 
         await using HasanaDbContext db = _workspace.OpenDatabase();
         Assert.Equal(stored, (await db.Tasks.SingleAsync(task => task.Id == _task, Ct)).Description.TrimEnd());
@@ -134,26 +133,24 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
         await _mona.RenameAsync(other, "[WIP] a|b `tick <x>");
 
         TaskDetail detail = await _mona.Tasks.GetTaskAsync(_task, Ct);
-        await SaveAsync(_mona, (detail.Description, detail.Description));
+        await _mona.DescribeAsync(_task, detail.Description);
 
         Assert.Equal($"[#{other} \\[WIP\\] a\\|b \\`tick \\<x>](hasana:task/{other}) [@Huda Nasser](hasana:person/{_huda.Id})", detail.Description);
         TaskDetail again = await _mona.Tasks.GetTaskAsync(_task, Ct);
-        Assert.Equal((detail.Description, detail.StoredDescription), (again.Description, again.StoredDescription));
-        Assert.Equal($"[](hasana:task/{other}) [](hasana:person/{_huda.Id})", again.StoredDescription);
+        Assert.Equal((detail.Description, detail.DescriptionVersion), (again.Description, again.DescriptionVersion));
     }
 
     [Fact]
-    public async Task People_with_different_access_save_one_after_the_other_and_a_real_change_between_is_still_refused()
+    public async Task People_with_different_access_save_one_after_the_other()
     {
         await _mona.DescribeAsync(_task, $"[x](hasana:task/{_secretTask})");
         string monas = (await _mona.Tasks.GetTaskAsync(_task, Ct)).Description;
         string hudas = (await _huda.Tasks.GetTaskAsync(_task, Ct)).Description;
         Assert.NotEqual(monas, hudas);
 
-        await SaveAsync(_huda, (hudas, hudas));
+        await _huda.DescribeAsync(_task, hudas);
         await _mona.RenameAsync(_secretTask, "Renamed");
-        await SaveAsync(_mona, ($"{monas} one", monas));
-        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionChanged, () => SaveAsync(_huda, ($"{hudas} two", hudas)));
+        await _mona.DescribeAsync(_task, $"{monas} one");
 
         Assert.Single(await HistoryAsync(), entry => entry.Kind == ActivityKind.DescriptionChanged && entry.Actor.Name == "Mona Al-Saud");
     }
@@ -180,7 +177,7 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
         int notices = await NoticeCountAsync();
 
         await _mona.RenameAsync(_secretTask, "Renamed");
-        await SaveAsync(_mona, (opened, opened));
+        await _mona.DescribeAsync(_task, opened);
 
         Assert.Single(await HistoryAsync(), entry => entry.Kind == ActivityKind.DescriptionChanged);
         Assert.Equal(notices, await NoticeCountAsync());
@@ -232,13 +229,12 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
 
         string opened = (await _mona.Tasks.GetTaskAsync(_task, Ct)).Description;
         Assert.True(opened.Length > TaskItem.MAX_DESCRIPTION_LENGTH);
-        await SaveAsync(_mona, (opened, opened));
-        await SaveDraftAsync(_mona, (DraftKind.Description, "b" + opened[1..]));
-        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionTooLong, () => SaveAsync(_mona, (opened + "a", opened)));
+        await _mona.DescribeAsync(_task, opened);
+        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionTooLong, () => _mona.DescribeAsync(_task, opened + "a"));
 
         string named = $"[{new string('n', Comment.MAX_BODY_LENGTH)}](hasana:task/{_secretTask})";
         await Comments(_mona).AddCommentAsync(new NewCommentForm { TaskId = _task, Body = named }, Ct);
-        await SaveDraftAsync(_mona, (DraftKind.Comment, named));
+        await SaveDraftAsync(_mona, named);
         await TestWorkspace.AssertRefusedAsync(Refusal.CommentTooLong,
             () => Comments(_mona).AddCommentAsync(new NewCommentForm { TaskId = _task, Body = new string('a', Comment.MAX_BODY_LENGTH + 1) }, Ct));
     }
@@ -247,23 +243,15 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task A_draft_whose_author_lost_access_is_restored_and_listed_with_private_words()
     {
         string typed = $"**Ask** [x](hasana:task/{_secretTask}) by [x](hasana:person/{_huda.Id})";
-        await SaveDraftAsync(_mona, (DraftKind.Comment, typed));
-        Assert.Contains(SECRET_TASK, (await DraftAsync(_mona, DraftKind.Comment))!.Text);
+        await SaveDraftAsync(_mona, typed);
+        Assert.Contains(SECRET_TASK, (await DraftAsync(_mona))!.Text);
         Assert.Equal($"Ask #{_secretTask} {SECRET_TASK} by @Huda Nasser", Assert.Single(await Drafts(_mona).GetMyDraftsAsync(Ct)).Excerpt);
 
         await using (HasanaDbContext db = _workspace.OpenDatabase())
             await db.TeamMemberships.Where(seat => seat.PersonId == _mona.Id).ExecuteDeleteAsync(Ct);
 
-        Assert.StartsWith($"**Ask** [Private task](hasana:task/{_secretTask})", (await DraftAsync(_mona, DraftKind.Comment))!.Text);
+        Assert.StartsWith($"**Ask** [Private task](hasana:task/{_secretTask})", (await DraftAsync(_mona))!.Text);
         Assert.Equal("Ask Private task by @Huda Nasser", Assert.Single(await Drafts(_mona).GetMyDraftsAsync(Ct)).Excerpt);
-    }
-
-    [Fact]
-    public async Task A_description_draft_that_differs_only_in_bracket_text_is_not_kept()
-    {
-        await _mona.DescribeAsync(_task, $"[x](hasana:task/{_secretTask})");
-
-        Assert.Equal(0, await SaveDraftAsync(_mona, (DraftKind.Description, $"[other](hasana:task/{_secretTask})")));
     }
 
     [Fact]
@@ -297,14 +285,11 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
 
     private IDraftService Drafts(TestWorkspace.Member member) => _workspace.Server.Api<IDraftService>(member.Browser);
 
-    private Task SaveAsync(TestWorkspace.Member member, (string Description, string Previous) change) =>
-        member.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = _task, Description = change.Description, PreviousDescription = change.Previous }, Ct);
+    private Task<long> SaveDraftAsync(TestWorkspace.Member member, string text) =>
+        Drafts(member).SaveDraftAsync(new SaveDraftForm { TaskId = _task, Text = text }, Ct);
 
-    private Task<long> SaveDraftAsync(TestWorkspace.Member member, (DraftKind Kind, string Text) draft) =>
-        Drafts(member).SaveDraftAsync(new SaveDraftForm { TaskId = _task, Kind = draft.Kind, Text = draft.Text }, Ct);
-
-    private async Task<DraftView?> DraftAsync(TestWorkspace.Member member, DraftKind kind) =>
-        (await Drafts(member).GetDraftAsync(new DraftQuery { TaskId = _task, Kind = kind }, Ct)).Draft;
+    private async Task<DraftView?> DraftAsync(TestWorkspace.Member member) =>
+        (await Drafts(member).GetDraftAsync(_task, Ct)).Draft;
 
     private Task<IReadOnlyList<ActivityView>> HistoryAsync() => _workspace.Server.Api<ITaskActivityService>(_mona.Browser).GetActivityAsync(_task, Ct);
 

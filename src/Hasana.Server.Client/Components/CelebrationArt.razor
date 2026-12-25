@@ -1,0 +1,12 @@
+@using Hasana.Domain.Tasks
+
+<img class="celebration-art" src="celebrations/@(NameOf(Celebration)).svg" alt="" draggable="false"/>
+
+@code {
+    /// <summary>The celebration drawn.</summary>
+    [Parameter, EditorRequired]
+    public Celebration Celebration { get; set; }
+
+    /// <summary>The name of the drawing of <paramref name="celebration" />.</summary>
+    public static string NameOf(Celebration celebration) => celebration.ToString().ToLowerInvariant();
+}

@@ -2,7 +2,7 @@ using Hasana.Domain.Inbox;
 
 namespace Hasana.Application.Inbox;
 
-/// <summary>A queue of the Inbox with how many of its items are new.</summary>
+/// <summary>A queue of the Inbox with how many are new, an Inbox group counting as one.</summary>
 public sealed record InboxQueueSummary(InboxQueue Queue, int NewCount)
 {
     /// <summary>Every queue of the Inbox, in order, with its count from <paramref name="newCounts" />; a queue missing from it has no new items.</summary>

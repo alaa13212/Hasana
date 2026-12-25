@@ -17,31 +17,40 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
     private TestWorkspace _workspace = null!;
     private TestWorkspace.Member _mona = null!;
     private TestWorkspace.Member _sara = null!;
+    private long _art;
+    private long _print;
+    private long _sales;
 
     public async ValueTask InitializeAsync()
     {
         _workspace = await TestWorkspace.StartWithAgentToolsAsync(postgres);
-        long art = await _workspace.CreateTeamAsync("Art");
-        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Member));
-        _sara = await _workspace.AddPersonToAsync("Sara Nasser", (art, TeamRole.Member));
+        _art = await _workspace.CreateTeamAsync("Art");
+        _print = await _workspace.CreateTeamAsync("Print");
+        _sales = await _workspace.CreateTeamAsync("Sales");
+        _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (_art, TeamRole.Member));
+        _sara = await _workspace.AddPersonToAsync("Sara Nasser", (_art, TeamRole.Member));
     }
 
     public async ValueTask DisposeAsync() => await _workspace.DisposeAsync();
 
     [Fact]
-    public async Task A_Home_page_never_changed_starts_with_every_Widget_at_half_width()
+    public async Task A_Home_page_never_changed_starts_with_every_Widget_the_numbers_at_full_width()
     {
         WidgetArrangement home = await Home(_mona).GetArrangementAsync(Ct);
 
         Assert.False(home.IsChanged);
         Assert.Equal(
-            [new WidgetPlace(WidgetKind.TodayStrip), new WidgetPlace(WidgetKind.UpNext), new WidgetPlace(WidgetKind.WaitingOnOthers), new WidgetPlace(WidgetKind.Drafts)],
+            [
+                new WidgetPlace(WidgetKind.MyNumbers, true), new WidgetPlace(WidgetKind.TodayStrip), new WidgetPlace(WidgetKind.UpNext), new WidgetPlace(WidgetKind.TeamNumbers, true),
+                new WidgetPlace(WidgetKind.WaitingOnOthers), new WidgetPlace(WidgetKind.Drafts),
+            ],
             home.Places);
     }
 
     [Fact]
     public async Task Widgets_are_moved_sized_removed_and_added_on_every_device_of_the_person_and_nobody_elses()
     {
+        await RemoveNumbersAsync();
         await MoveAsync(WidgetKind.Drafts, WidgetKind.TodayStrip);
         await MoveAsync(WidgetKind.TodayStrip, null);
         await Home(_mona).SizeWidgetAsync(new SizeWidgetForm { Kind = WidgetKind.UpNext, IsFullWidth = true }, Ct);
@@ -76,6 +85,7 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Undoing_a_removal_puts_the_Widget_back_in_its_place_at_its_width_and_keeps_what_was_changed_meanwhile()
     {
+        await RemoveNumbersAsync();
         await Home(_mona).SizeWidgetAsync(new SizeWidgetForm { Kind = WidgetKind.UpNext, IsFullWidth = true }, Ct);
         WidgetArrangement earlier = await RemoveAsync(WidgetKind.UpNext);
         await MoveAsync(WidgetKind.Drafts, WidgetKind.TodayStrip);
@@ -98,6 +108,7 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Reset_returns_the_start_and_its_undo_brings_back_the_whole_arrangement()
     {
+        await RemoveNumbersAsync();
         await Home(_mona).SizeWidgetAsync(new SizeWidgetForm { Kind = WidgetKind.Drafts, IsFullWidth = true }, Ct);
         await RemoveAsync(WidgetKind.TodayStrip);
 
@@ -120,18 +131,95 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
 
         await TestWorkspace.AssertRefusedAsync(Refusal.HomePageChangedSince, () => Home(_mona).UndoResetAsync(new UndoHomePageResetForm { Earlier = earlier }, Ct));
 
-        Assert.Equal([WidgetKind.TodayStrip, WidgetKind.UpNext, WidgetKind.WaitingOnOthers], (await Home(_mona).GetArrangementAsync(Ct)).Places.Select(place => place.Kind));
+        Assert.Equal([WidgetKind.MyNumbers, WidgetKind.TodayStrip, WidgetKind.UpNext, WidgetKind.TeamNumbers, WidgetKind.WaitingOnOthers], (await Home(_mona).GetArrangementAsync(Ct)).Places.Select(place => place.Kind));
     }
 
     [Fact]
     public async Task Changes_two_tabs_make_at_once_all_land()
     {
+        await RemoveNumbersAsync();
         await Task.WhenAll(
             MoveAsync(WidgetKind.Drafts, WidgetKind.TodayStrip),
             RemoveAsync(WidgetKind.WaitingOnOthers),
             Home(_mona).SizeWidgetAsync(new SizeWidgetForm { Kind = WidgetKind.UpNext, IsFullWidth = true }, Ct));
 
         Assert.Equal([new WidgetPlace(WidgetKind.Drafts), new WidgetPlace(WidgetKind.TodayStrip), new WidgetPlace(WidgetKind.UpNext, true)], (await Home(_mona).GetArrangementAsync(Ct)).Places);
+    }
+
+    [Fact]
+    public async Task A_Widget_about_teams_keeps_the_teams_ticked_until_none_is_or_it_is_added_afresh()
+    {
+        await MoveAsync(WidgetKind.TeamNumbers, WidgetKind.TodayStrip);
+        await TickAsync(_mona, _print);
+        await TickAsync(_mona, _art, _print);
+        await Home(_mona).SizeWidgetAsync(new SizeWidgetForm { Kind = WidgetKind.TeamNumbers }, Ct);
+        await MoveAsync(WidgetKind.TeamNumbers, null);
+        Assert.Equal([_print, _art], await ChosenAsync(_mona));
+        Assert.Null(await ChosenAsync(_sara));
+
+        await UntickAsync(_print);
+        Assert.Equal([_art], await ChosenAsync(_mona));
+        await UntickAsync(_art);
+        Assert.Null(await ChosenAsync(_mona));
+
+        await TickAsync(_mona, _art);
+        await Home(_mona).FollowOwnTeamsAsync(new WidgetForm { Kind = WidgetKind.TeamNumbers }, Ct);
+        Assert.Null(await ChosenAsync(_mona));
+
+        await TickAsync(_mona, _print);
+        WidgetArrangement earlier = await RemoveAsync(WidgetKind.TeamNumbers);
+        await AddAsync(WidgetKind.TeamNumbers);
+        Assert.Null(await ChosenAsync(_mona));
+        await RemoveAsync(WidgetKind.TeamNumbers);
+        await PutBackAsync(WidgetKind.TeamNumbers, earlier);
+        Assert.Equal([_print], await ChosenAsync(_mona));
+
+        await Home(_mona).UndoResetAsync(new UndoHomePageResetForm { Earlier = await Home(_mona).ResetAsync(Ct) }, Ct);
+        Assert.Equal([_print], await ChosenAsync(_mona));
+    }
+
+    [Fact]
+    public async Task Someone_in_no_team_picks_teams_too()
+    {
+        TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Salem");
+
+        await TickAsync(omar, _art, _print);
+        await TickAsync(omar, _sales);
+
+        Assert.Equal([_art, _print, _sales], await ChosenAsync(omar));
+    }
+
+    [Fact]
+    public async Task Teams_ticked_and_unticked_in_two_tabs_at_once_all_land()
+    {
+        await TickAsync(_mona, _art);
+
+        await Task.WhenAll(TickAsync(_mona, _print), UntickAsync(_art), TickAsync(_mona, _sales));
+
+        Assert.Equal(new[] { _print, _sales }.Order(), (await ChosenAsync(_mona))!.Order());
+    }
+
+    [Fact]
+    public async Task First_picks_someone_in_no_team_makes_in_two_tabs_at_once_all_land()
+    {
+        TestWorkspace.Member omar = await _workspace.AddPersonAsync("Omar Salem");
+
+        await Task.WhenAll(TickAsync(omar, _art, _print), TickAsync(omar, _sales));
+
+        Assert.Equal(new[] { _art, _print, _sales }.Order(), (await ChosenAsync(omar))!.Order());
+    }
+
+    [Fact]
+    public async Task Teams_are_chosen_only_for_a_Widget_about_teams_that_is_there_and_only_teams_there_are()
+    {
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWidget, () => Home(_mona).TickTeamsAsync(new WidgetTeamsForm { Kind = WidgetKind.MyNumbers, TeamIds = [_art] }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWidget, () => Home(_mona).TickTeamsAsync(new WidgetTeamsForm { Kind = (WidgetKind)999, TeamIds = [_art] }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWidget, () => Home(_mona).UntickTeamAsync(new WidgetTeamForm { Kind = WidgetKind.MyNumbers, TeamId = _art }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownWidget, () => Home(_mona).FollowOwnTeamsAsync(new WidgetForm { Kind = WidgetKind.MyNumbers }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => TickAsync(_mona, _art, TestWorkspace.UNKNOWN_ID));
+        await RemoveAsync(WidgetKind.TeamNumbers);
+        await TestWorkspace.AssertRefusedAsync(Refusal.WidgetNotOnHomePage, () => TickAsync(_mona, _art));
+        await TestWorkspace.AssertRefusedAsync(Refusal.WidgetNotOnHomePage, () => UntickAsync(_art));
     }
 
     [Fact]
@@ -169,6 +257,21 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     private IHomePageService Home(TestWorkspace.Member member) => _workspace.Server.Api<IHomePageService>(member.Browser);
+
+    private Task TickAsync(TestWorkspace.Member member, params long[] teamIds) =>
+        Home(member).TickTeamsAsync(new WidgetTeamsForm { Kind = WidgetKind.TeamNumbers, TeamIds = [.. teamIds] }, Ct);
+
+    private Task UntickAsync(long teamId) => Home(_mona).UntickTeamAsync(new WidgetTeamForm { Kind = WidgetKind.TeamNumbers, TeamId = teamId }, Ct);
+
+    private async Task<IReadOnlyList<long>?> ChosenAsync(TestWorkspace.Member member) =>
+        (await Home(member).GetArrangementAsync(Ct)).Places.Single(place => place.Kind == WidgetKind.TeamNumbers).TeamIds;
+
+    /// <summary>Takes the Widgets of numbers off Mona's Home page, leaving four at half width.</summary>
+    private async Task RemoveNumbersAsync()
+    {
+        await RemoveAsync(WidgetKind.MyNumbers);
+        await RemoveAsync(WidgetKind.TeamNumbers);
+    }
 
     private Task MoveAsync(WidgetKind kind, WidgetKind? before) => Home(_mona).MoveWidgetAsync(new MoveWidgetForm { Kind = kind, Before = before }, Ct);
 

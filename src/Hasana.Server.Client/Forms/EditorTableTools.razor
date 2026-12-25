@@ -1,0 +1,42 @@
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="editor-table-tools" role="group" aria-label="@Localizer["Table"]" hidden="@(Table is null)" @onmousedown:preventDefault>
+    <ActionButton Id="@($"{Id}-add-column")" Class="btn-circle editor-table-add-column" Icon="IconName.Plus" Text="@Localizer.Name(TableEdit.AddColumn)" AriaLabel="@Localizer.Name(TableEdit.AddColumn)"
+                  OnClick="() => OnEdit.InvokeAsync(TableEdit.AddColumn)"/>
+    <ActionButton Id="@($"{Id}-add-row")" Class="btn-circle editor-table-add-row" Icon="IconName.Plus" Text="@Localizer.Name(TableEdit.AddRow)" AriaLabel="@Localizer.Name(TableEdit.AddRow)"
+                  OnClick="() => OnEdit.InvokeAsync(TableEdit.AddRow)"/>
+    <div class="editor-table-more">
+        <MoreActionsMenu Id="@($"{Id}-more")" Name="@Localizer["Table"]" @bind-IsOpen="_isMenuOpen">
+            @foreach (TableEdit edit in DELETIONS)
+            {
+                <ActionButton @key="edit" Id="@($"{Id}-{edit}")" Class="btn-ghost btn-sm" LeadingIcon="IconName.Trash" Text="@Localizer.Name(edit)" IsDisabled="Table?.Allows(edit) != true" OnClick="() => DeleteAsync(edit)"/>
+            }
+        </MoreActionsMenu>
+    </div>
+</div>
+
+@code {
+    private static readonly IReadOnlyList<TableEdit> DELETIONS = [TableEdit.DeleteRow, TableEdit.DeleteColumn, TableEdit.DeleteTable];
+
+    private bool _isMenuOpen;
+
+    /// <summary>The element id of the buttons on the table, which the id of each starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The table the cursor is in; null for none, when the buttons are hidden.</summary>
+    [Parameter, EditorRequired]
+    public TableAtCursor? Table { get; set; }
+
+    /// <summary>Runs with the change the person asks for.</summary>
+    [Parameter]
+    public EventCallback<TableEdit> OnEdit { get; set; }
+
+    private Task DeleteAsync(TableEdit edit)
+    {
+        _isMenuOpen = false;
+        return OnEdit.InvokeAsync(edit);
+    }
+}

@@ -40,4 +40,36 @@ public enum Shortcut
     SelectDown,
 
     CopySelection,
+
+    CompleteTask,
+
+    AssignTask,
+
+    AssignToMe,
+
+    SetTaskDates,
+
+    DescribeTask,
+
+    CommentOnTask,
+
+    AddSubtask,
+
+    AddSubtaskSection,
+
+    TagTask,
+
+    AddToProject,
+
+    FollowTask,
+
+    LikeTask,
+
+    HandOffTask,
+
+    ArchiveItem,
+
+    SnoozeItem,
+
+    RestoreItem,
 }

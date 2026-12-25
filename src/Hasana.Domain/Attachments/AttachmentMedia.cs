@@ -9,6 +9,7 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
     private const string PDF_EXTENSION = ".pdf";
     private const string SVG_EXTENSION = ".svg";
     private const string JSON_EXTENSION = ".json";
+    private const string AVIF_TYPE = "image/avif";
     private const string PICTURE_PREFIX = "image/";
     private const string VIDEO_PREFIX = "video/";
     private const string AUDIO_PREFIX = "audio/";
@@ -44,7 +45,7 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
         [".gif"] = Image("image/gif"),
         [".webp"] = Image("image/webp"),
         [".bmp"] = Image("image/bmp"),
-        [".avif"] = Image("image/avif"),
+        [".avif"] = Image(AVIF_TYPE),
         [SVG_EXTENSION] = Image("image/svg+xml"),
         [PDF_EXTENSION] = Opened("application/pdf"),
         [".mp3"] = Audio("audio/mpeg"),
@@ -79,6 +80,9 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
     public bool IsSvg => ContentType == KNOWN[SVG_EXTENSION].ContentType;
 
     public bool IsPicture => ContentType.StartsWith(PICTURE_PREFIX, StringComparison.Ordinal);
+
+    /// <summary>Whether a small copy can be made of it: a picture other than an SVG drawing or an AVIF.</summary>
+    public bool IsShrinkable => IsPicture && !IsSvg && ContentType != AVIF_TYPE;
 
     public bool IsVideo => ContentType.StartsWith(VIDEO_PREFIX, StringComparison.Ordinal);
 

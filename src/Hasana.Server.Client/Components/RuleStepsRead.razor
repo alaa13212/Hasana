@@ -13,7 +13,7 @@
         {
             <li class="rule-link">
                 <RuleStep Id="@RuleSteps.ActionId(index)" Icon="IconName.ChevronRight" Order="@Localizer.OrderOf(index, Rule.Actions.Count)"
-                          Sentence="Localizer.Sentence(Rule.Actions[index], Choices)"/>
+                          Sentence="Localizer.Sentence(Rule.Actions[index], Choices)" Hint="Localizer.Hint(Rule.Actions[index], Choices)"/>
             </li>
         }
     </ol>

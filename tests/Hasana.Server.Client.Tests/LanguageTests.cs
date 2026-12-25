@@ -29,10 +29,10 @@ public sealed class LanguageTests
     [InlineData("ar", "en-US", "ar")]
     [InlineData(null, "ar-SA", "ar")]
     [InlineData(null, "en-GB", "en")]
-    [InlineData(null, "fr-FR", "en")]
-    [InlineData("fr", "fr-FR", "en")]
-    public void The_members_pick_wins_then_the_browser_then_the_workspace_default(string? picked, string browser, string expected) =>
-        Assert.Equal(expected, Language.Resolve(picked, CultureInfo.GetCultureInfo(browser)).Code);
+    [InlineData(null, "fr-FR", null)]
+    [InlineData("fr", "fr-FR", null)]
+    public void The_members_pick_wins_then_the_browser(string? picked, string browser, string? expected) =>
+        Assert.Equal(expected, Language.Resolve(picked, CultureInfo.GetCultureInfo(browser))?.Code);
 
     [Fact]
     public void The_workspace_default_is_English() =>

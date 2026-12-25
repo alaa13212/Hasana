@@ -1,12 +1,15 @@
 using Bunit;
 using Hasana.Application.Activity;
+using Hasana.Application.Attachments;
 using Hasana.Application.Forms;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Forms;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -23,10 +26,12 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
 {
     private const long BANNER = 71;
 
+    private static readonly Guid BANNER_KEY = new("5f1c7f0e-52a5-4b52-9b4e-1f1c2f5a7a01");
+
     private static readonly SignedInPerson OMAR = new(9, "Omar Haddad", false, HasLetterShortcuts: true);
     private static readonly PersonSummary MONA = new(8, "Mona Al-Saud", "mona@alnoor.example");
 
-    private static readonly OpenFormView BANNER_FORM = new(BANNER, 1, "طلب لافتة", "<p>Hello <strong>there</strong></p>",
+    private static readonly OpenFormView BANNER_FORM = new(BANNER, BANNER_KEY, 1, "طلب لافتة", "<p>Hello <strong>there</strong></p>",
     [
         new FormQuestionView(1, FormQuestionKind.ShortText, FormAnswerPlace.Name, "What do you need?", "In a few words", IsRequired: true),
         new FormQuestionView(2, FormQuestionKind.Date, FormAnswerPlace.RequestedDate, "When do you need it?", string.Empty, IsRequired: true),
@@ -42,7 +47,7 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
-        Server.Answer<IFormService, OpenFormView>(service => service.GetOpenFormAsync(0, default), BANNER_FORM);
+        Server.Answer<IFormService, OpenFormView>(service => service.GetOpenFormAsync(Guid.Empty, default), BANNER_FORM);
         Server.Answer<IFormService, SentForm>(service => service.SendAsync(default!, default), new SentForm(44, "شكرًا لك"));
     }
 
@@ -154,7 +159,7 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
         Assert.Equal((openTask, Home.PathOf(44)), (page.Find("#open-sent-task").TextContent, page.Find("#open-sent-task").GetAttribute("href")));
         Assert.Contains("form-sent", _elements.Focused);
         FormSubmission sent = Assert.Single(Sent());
-        Assert.Equal((BANNER, 1), (sent.FormId, sent.Version));
+        Assert.Equal((BANNER_KEY, 1), (sent.Key, sent.Version));
         Assert.Equal([(1L, "A banner", null, null), (2L, null, null, new DateOnly(2026, 12, 9)), (4L, null, 2.5m, null), (5L, "**Red**", null, null)],
             sent.Answers.Select(answer => (answer.QuestionId, answer.Text, answer.Number, answer.Date)));
         AssertFitsAPhone(page);
@@ -176,7 +181,7 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
         else
             page.Find("#question-1").Change("A banner");
 
-        Server.Answer<IFormService, OpenFormView>(service => service.GetOpenFormAsync(0, default),
+        Server.Answer<IFormService, OpenFormView>(service => service.GetOpenFormAsync(Guid.Empty, default),
             BANNER_FORM with { Version = 2, Questions = [BANNER_FORM.Questions[0], new FormQuestionView(6, FormQuestionKind.ShortText, FormAnswerPlace.Unlinked, "Which colour?", string.Empty, IsRequired: true)] });
         Server.Refuse<IFormService, SentForm>(service => service.SendAsync(default!, default), Refusal.FormChanged);
 
@@ -206,7 +211,7 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
 
         page.WaitForAssertion(() => Assert.Contains(closed, page.Find("#fill-form").TextContent));
         Assert.Equal("A banner", page.Find("#question-1").GetAttribute("value"));
-        Server.Refuse<IFormService, OpenFormView>(service => service.GetOpenFormAsync(0, default), Refusal.FormClosed);
+        Server.Refuse<IFormService, OpenFormView>(service => service.GetOpenFormAsync(Guid.Empty, default), Refusal.FormClosed);
         IRenderedComponent<FormPage> late = Show();
         Assert.Equal(closed, late.Find("h1").TextContent.Trim());
         Assert.Empty(late.FindAll("form"));
@@ -227,18 +232,18 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "made the form “Banner”", "changed the form “Banner”", "opened the form “Banner”", "closed the form “Banner”")]
-    [InlineData("ar", "أنشأ النموذج «Banner»", "غيّر النموذج «Banner»", "فتح النموذج «Banner»", "أغلق النموذج «Banner»")]
-    public void Project_activity_tells_what_happened_to_a_form(string code, string made, string changed, string opened, string closed)
+    [InlineData("en", "made the form “Banner”", "changed the form “Banner”", "opened the form “Banner” to everyone in the organisation", "closed the form “Banner”", "opened the form “Banner” to anyone with the link", "replaced the link of the form “Banner”")]
+    [InlineData("ar", "أنشأ النموذج «Banner»", "غيّر النموذج «Banner»", "فتح النموذج «Banner» لكل من في المنظمة", "أغلق النموذج «Banner»", "فتح النموذج «Banner» لكل من لديه الرابط", "استبدل رابط النموذج «Banner»")]
+    public void Project_activity_tells_what_happened_to_a_form(string code, string made, string changed, string opened, string closed, string openedToAnyone, string replaced)
     {
         UseLanguage(code);
-        ProjectActivityKind[] kinds = [ProjectActivityKind.FormMade, ProjectActivityKind.FormChanged, ProjectActivityKind.FormOpened, ProjectActivityKind.FormClosed];
+        ProjectActivityKind[] kinds = [ProjectActivityKind.FormMade, ProjectActivityKind.FormChanged, ProjectActivityKind.FormOpened, ProjectActivityKind.FormClosed, ProjectActivityKind.FormOpenedToAnyone, ProjectActivityKind.FormLinkReplaced];
         ProjectActivityView[] latest = kinds
             .Select((kind, index) => new ProjectActivityView(MONA.AsActor(), DefaultServerAnswers.POSTED.AddMinutes(-index), kind, null, null) { ToLabelOrName = "Banner" }).ToArray();
 
         IRenderedComponent<ProjectActivityList> list = Render<ProjectActivityList>(parameters => parameters.Add(shown => shown.ProjectId, 1).Add(shown => shown.Latest, latest));
 
-        Assert.Equal(new[] { made, changed, opened, closed }.Select(words => $"Mona Al-Saud {words}"), list.FindAll(".activity-text").Select(line => Flat(line.TextContent)));
+        Assert.Equal(new[] { made, changed, opened, closed, openedToAnyone, replaced }.Select(words => $"Mona Al-Saud {words}"), list.FindAll(".activity-text").Select(line => Flat(line.TextContent)));
     }
 
     [Theory]
@@ -253,6 +258,31 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
         IRenderedComponent<ProjectActivityList> list = Render<ProjectActivityList>(parameters => parameters.Add(shown => shown.ProjectId, 1).Add(shown => shown.Latest, latest));
 
         Assert.Equal(new[] { sendsTo, nobody }.Select(words => $"Mona Al-Saud {words}"), list.FindAll(".activity-text").Select(line => Flat(line.TextContent)));
+    }
+
+    [Theory]
+    [InlineData("en", "Someone outside")]
+    [InlineData("ar", "شخص من الخارج")]
+    public void Someone_without_an_account_is_named_as_someone_outside(string code, string outside)
+    {
+        UseLanguage(code);
+
+        Assert.Equal(outside, Render<ActorName>(parameters => parameters.Add(name => name.Actor, ActorSummary.Of(null, ActorKind.Outside))).Markup.Trim());
+        AttachmentView link = new(1, "Mood board", "https://example.com/board", 0, HasSmallCopy: false, null, DefaultServerAnswers.POSTED);
+        Assert.Contains(outside, Render<AttachmentFacts>(parameters => parameters.Add(facts => facts.Attachment, link)).Markup);
+    }
+
+    [Theory]
+    [InlineData("en", "Outside")]
+    [InlineData("ar", "خارجي")]
+    public void An_Outside_request_says_so_beside_its_status(string code, string outside)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.BARE_TASK_DETAIL with { IsOutside = true });
+
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
+
+        Assert.Equal(outside, pane.Find("#task-status-line #task-outside").TextContent);
     }
 
     private static void Pick(IRenderedComponent<FormPage> page, string day)
@@ -274,5 +304,5 @@ public sealed class FormFillingScreenTests : LocalisedContextBase
     private IRenderedComponent<FormPage> Show() =>
         Render<CascadingValue<SignedInPerson>>(parameters => parameters
             .Add(value => value.Value, OMAR)
-            .AddChildContent<FormPage>(form => form.Add(page => page.FormId, BANNER))).FindComponent<FormPage>();
+            .AddChildContent<FormPage>(form => form.Add(page => page.Key, BANNER_KEY))).FindComponent<FormPage>();
 }
