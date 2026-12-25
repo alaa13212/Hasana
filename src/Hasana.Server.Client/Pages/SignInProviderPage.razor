@@ -39,7 +39,7 @@
                                AutoComplete="off" Hint="@Localizer["ProviderClientSecretHint"]" MaxLength="SignInProviderForm.MAX_CLIENT_SECRET_LENGTH"
                                @bind-Value="_form.ClientSecret"/>
                     <TextField Id="allowed-domains" Label="@Localizer["AllowedDomains"]" Direction="TextDirection.Ltr"
-                               Hint="@Localizer["AllowedDomainsHint"]" @bind-Value="_form.AllowedDomains"/>
+                               Hint="@($"{Localizer["AllowedDomainsHint"]} {Localizer["AllowedDomainsRemovalHint"]}")" @bind-Value="_form.AllowedDomains"/>
                 </FormSection>
             </RefusalForm>
             @if (_settings.Provider is not null)

@@ -24,6 +24,19 @@ public sealed class SignInProviderSettingsPageTests : LocalisedContextBase
         Assert.EndsWith("/sign-in/provider/callback", page.Find("#provider-callback-address").TextContent);
     }
 
+    [Theory]
+    [InlineData("en", "If you remove a domain, people who signed in through the provider with an email on it are signed out within 30 minutes and their agents stop; their work stays.")]
+    [InlineData("ar", "إذا أزلت نطاقًا، يُسجَّل خروج من دخلوا عبر المزوّد ببريد عليه خلال 30 دقيقة ويتوقف وكلاؤهم، ويبقى عملهم.")]
+    public void The_allowed_domains_say_what_removing_one_does(string code, string sentence)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<SignInProviderPage> page = Render<SignInProviderPage>();
+
+        string hint = page.Find("#allowed-domains").GetAttribute("aria-describedby")!.Split(' ')[0];
+        Assert.EndsWith(sentence, page.Find($"#{hint}").TextContent);
+    }
+
     [Fact]
     public void Saving_sends_the_connection()
     {

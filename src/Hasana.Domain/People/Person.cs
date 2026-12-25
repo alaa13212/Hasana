@@ -43,6 +43,12 @@ public sealed class Person : INamed, ISearchable
     /// </summary>
     [StringLength(MAX_PROVIDER_SUBJECT_LENGTH)] public string? ProviderSubject { get; set; }
 
+    /// <summary>
+    ///     The verified email the sign-in provider last gave for the person's account there, normalised by
+    ///     <see cref="EmailAddress.Normalise" />, also when Hasana refused it; null until the first provider sign-in.
+    /// </summary>
+    [StringLength(EmailAddress.MAX_LENGTH)] public string? ProviderEmail { get; set; }
+
     /// <summary>The person's authenticator code's secret, sealed so only Hasana reads it, or null when they have no authenticator code.</summary>
     public string? EncryptedAuthenticatorSecret { get; set; }
 
