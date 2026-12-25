@@ -20,13 +20,13 @@ internal sealed class AttachmentTextService(HasanaDbContext db, IVisibility visi
 
     private const string MARKDOWN_LANGUAGE = "markdown";
 
-    /// <summary>How long a table or a Markdown file may wait for a place in the workshop, which one file holds for up to 18 seconds.</summary>
+    /// <summary>How long a table or a Markdown file may wait for a place in the workshop, which one file holds for up to 18 seconds once its languages are loaded.</summary>
     private static readonly TimeSpan PLACE_LIMIT = TimeSpan.FromSeconds(20);
 
     /// <summary>How long the storage may take over one file.</summary>
     private static readonly TimeSpan READ_LIMIT = TimeSpan.FromSeconds(10);
 
-    /// <summary>How long all the work on one file may take once it is read.</summary>
+    /// <summary>How long all the work on one file may take once it is read, the loading of its languages not counted.</summary>
     private static readonly TimeSpan WORK_LIMIT = TimeSpan.FromSeconds(8);
 
     /// <summary>A header with 1,000 rows below it, and 200,000 cells.</summary>
@@ -106,6 +106,7 @@ internal sealed class AttachmentTextService(HasanaDbContext db, IVisibility visi
             return new AttachmentText(AttachmentTextState.TooLarge);
 
         string? richTextHtml = await richText.RenderFileAsync(text, work, cancellationToken);
+        await work.PrepareAsync(stop => highlighters.Load([MARKDOWN_LANGUAGE], stop), cancellationToken);
         IReadOnlyList<IReadOnlyList<CodeSpan>>? colours = await work.TryRunAsync(stop => highlighters.Read(lines, MARKDOWN_LANGUAGE, stop), cancellationToken);
         return new AttachmentText(AttachmentTextState.Shown, CodeMarkup.NumberedText(lines, colours), richTextHtml, text);
     }
@@ -120,7 +121,11 @@ internal sealed class AttachmentTextService(HasanaDbContext db, IVisibility visi
         if (file.Kind == AttachmentTextKind.Plain)
             return new AttachmentText(AttachmentTextState.Shown, CodeMarkup.NumberedText(lines), Source: file.Text);
 
-        TextWork<IReadOnlyList<IReadOnlyList<CodeSpan>>> reading = new(Asker, WORK_LIMIT, stop => highlighters.Read(lines, Path.GetExtension(file.Name), stop));
+        string language = Path.GetExtension(file.Name);
+        TextWork<IReadOnlyList<IReadOnlyList<CodeSpan>>> reading = new(Asker, WORK_LIMIT, stop => highlighters.Read(lines, language, stop))
+        {
+            Prepare = stop => highlighters.Load([language], stop),
+        };
         return new AttachmentText(AttachmentTextState.Shown, CodeMarkup.NumberedCode(lines, await workshop.TryRunAsync(reading, cancellationToken)), Source: file.Text);
     }
 

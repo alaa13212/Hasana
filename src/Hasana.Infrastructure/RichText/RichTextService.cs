@@ -148,7 +148,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         _colourWaitLeft -= Stopwatch.GetElapsedTime(started);
     }
 
-    /// <summary>Gives the code blocks of a file their colours, or none of them when that fails or takes longer than half the time left for <paramref name="work" />.</summary>
+    /// <summary>Gives the code blocks of a file their colours, or none of them when that fails or takes longer than half the time left for <paramref name="work" />, the loading of their languages not counted.</summary>
     private async Task ColourFileAsync(MarkdownDocument document, FileWork work, CancellationToken cancellationToken)
     {
         IReadOnlyList<FencedCodeBlock> blocks = document.CodeWithLanguage();
@@ -156,6 +156,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
             return;
 
         List<CodeText> codes = TextsOf(blocks);
+        await work.PrepareAsync(stop => highlighters.Load(codes.Select(code => code.Language).Distinct(), stop), cancellationToken);
         Colour(blocks, await work.Place.TryRunAsync(work.Time.Left / 2, stop => codes.Select(code => highlighters.ReadBlock(code, stop)).ToList(), cancellationToken) ?? []);
     }
 
