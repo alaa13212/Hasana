@@ -8,6 +8,7 @@ The build and the git hooks (the same checks CI runs) enforce whatever a tool ca
 - [`src/Hasana.Analyzers`](src/Hasana.Analyzers) reports `HSN` diagnostics for comments on statements, long and `ponytail:` comments, hand-written `partial`, file names, member order, Boolean and abstract class names, three or more data parameters, static events and anonymous handlers, missing `AssemblyMarker`, service registration and helper locations, multi-line bodies without braces, methods that repeat one body for different types, entities and entity configurations in the wrong layer, services registered without an interface from an allowed layer, services that take concrete classes, saves and bulk changes of tasks and projects outside the changes module, records of an item that remote services return built outside their own file, and typed names set into interface words without isolating them.
 - [`BannedSymbols.txt`](BannedSymbols.txt) bans reading the system clock.
 - [`scripts/no-ponytail.sh`](scripts/no-ponytail.sh) rejects `ponytail:` comments in files the analyzers don't read.
+- [`scripts/check-glossary.sh`](scripts/check-glossary.sh) limits the length of a definition in `GLOSSARY.md`.
 
 Review checks the rest.
 
@@ -221,6 +222,7 @@ Reviews keep finding these, and no tool catches them. Check each against the cha
 - **Text left untrue.** A new kind or state makes glossary entries, XML comments and lists of kinds elsewhere false. Update them all.
 - **Default settings only.** Test a rule with project settings off and on, statuses set by hand, optional and Required items, and later rounds.
 - **Words to avoid.** Types, members and form fields named with a word `GLOSSARY.md` lists under _Avoid_.
+- **Glossary entries that are no domain terms.** A general programming concept, an implementation detail or a part of a screen, or an entry that tells how a feature behaves. [Write an entry](docs/agents/domain.md#write-an-entry) has the rules.
 - **Data nobody can see.** Anything stored, such as an earlier round, an option or a file, can be seen again on a screen.
 - **Interrupted work.** A killed process leaves partial files and half-done jobs, and removing the last of something leaves an empty state. Handle both.
 - **Built inline.** A record that a service returns comes whole from a factory in its own file, such as `From`, `ListOf` or `None`, not from a service's own mapping or a `with` that fills in what the factory left out. A factory that needs more than its source takes a readout, such as `RecordedDecisionReadout`; one the database runs is an expression in the record's file, such as `TagSummary.FROM_TAG`. HSN0023 rejects one built with `new` or copied with `with` outside its own file, in production code and Razor components; tests may build one themselves. It checks every record with an `Id` that a `[RemoteService]` interface returns, itself or inside another type, and never takes as input, and every `*View`, `*Row` and `*Summary` record. Review checks the results it does not see: those without an `Id`, such as `SearchResults`, those of services that are not remote, such as `AgentProject`, and records of the Domain.
