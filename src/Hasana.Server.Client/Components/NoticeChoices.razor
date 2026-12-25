@@ -1,0 +1,76 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Inbox
+@using Hasana.Domain.Inbox
+@using Hasana.Server.Client.Extensions
+@inject INoticeChoiceService Choices
+@inject IStringLocalizer<Strings> Localizer
+
+@if (HasPush || HasSlack || Refusal is not null)
+{
+    <PageSection Id="notice-choices" Heading="@Localizer["NoticeChoices"]" Hint="@Localizer["NoticeChoicesHint"]">
+        <RefusalAlert Refusal="Refusal"/>
+        @if (_choices is not { } choices)
+        {
+            if (Refusal is null)
+            {
+                <Loading Shape="LoadingShape.Rows" RowCount="6"/>
+            }
+        }
+        else if (HasPush && HasSlack)
+        {
+            <table class="choice-grid">
+                <thead>
+                <tr>
+                    <td></td>
+                    <th scope="col">@Localizer.Name(NoticeChannel.Push)</th>
+                    <th scope="col">@Localizer.Name(NoticeChannel.Slack)</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (NoticeChoiceView choice in choices)
+                {
+                    <tr @key="choice.Topic">
+                        <th scope="row">@Localizer.Name(choice.Topic)</th>
+                        <td>@SwitchOf(choice, NoticeChannel.Push)</td>
+                        <td>@SwitchOf(choice, NoticeChannel.Slack)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+        else
+        {
+            <div class="flex flex-col items-start">
+                @foreach (NoticeChoiceView choice in choices)
+                {
+                    @SwitchOf(choice, HasPush ? NoticeChannel.Push : NoticeChannel.Slack)
+                }
+            </div>
+        }
+    </PageSection>
+}
+
+@code {
+    private IReadOnlyList<NoticeChoiceView>? _choices;
+
+    /// <summary>Whether the install can send push messages.</summary>
+    [Parameter]
+    public bool HasPush { get; set; }
+
+    private bool HasSlack => _choices?[0].IsSlackOn is not null;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _choices = await Choices.GetAsync(cancellationToken);
+
+    /// <summary>The switch of <paramref name="choice" /> for <paramref name="channel" />, whose words only a screen reader gets where the grid shows them.</summary>
+    private RenderFragment SwitchOf(NoticeChoiceView choice, NoticeChannel channel)
+    {
+        bool isOn = channel == NoticeChannel.Push ? choice.IsPushOn : choice.IsSlackOn == true;
+        bool isInGrid = HasPush && HasSlack;
+        return @<ToggleField @key="choice.Topic" Id="@($"{channel.ToString().ToLowerInvariant()}-choice-{choice.Topic}")" Label="@(isInGrid ? Localizer["NoticeChoiceIn", Localizer.Name(choice.Topic), Localizer.Name(channel)] : Localizer.Name(choice.Topic))"
+                             IsLabelHidden="isInGrid" Value="isOn" ValueChanged="value => SetAsync(new NoticeChoiceForm { Channel = channel, Topic = choice.Topic, IsOn = value })" ValueExpression="() => isOn"/>;
+    }
+
+    private Task SetAsync(NoticeChoiceForm form) => ActAsync(() => Choices.SetAsync(form, CancellationToken.None));
+}

@@ -21,4 +21,7 @@ public enum OrganisationSetting
     NamedFigures,
     PublicForms,
     TurnstileKeys,
+    SlackMessages,
+    SlackPrivateNames,
+    SlackConnection,
 }

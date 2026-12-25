@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisibility visibility, IInboxItemReader items, INoticeWriter writer, IRichText richText) : INoticeJoiner
+internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisibility visibility, IInboxItemReader items, IPrivateNamesReader names, INoticeWriter writer, IRichText richText) : INoticeJoiner
 {
     private const int EXCERPT_LENGTH = 150;
 
@@ -26,7 +26,7 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
     public async Task<JoinedNotices> JoinAsync(WaitingNotices notices, CancellationToken cancellationToken)
     {
         (WaitingNotice picked, IReadOnlyList<WaitingNotice> waiting) = (notices.Picked, notices.Notices);
-        Dictionary<long, ToldItem> told = await ReadToldAsync(notices, cancellationToken);
+        (Dictionary<long, ToldItem> told, PrivateNames hidden) = await ReadToldAsync(notices, cancellationToken);
         List<WaitingNotice> dropped = waiting.Where(notice => !told.ContainsKey(notice.Item.Id) && (notice.IsAboutTaskOf(picked) || notice.SharesKeyWith(picked))).ToList();
         if (!told.ContainsKey(picked.Item.Id))
             return JoinedNotices.Of(new NoticeSplit([], dropped), null);
@@ -37,19 +37,19 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
         {
             List<WaitingNotice> shared = sharing.Where(notice => notice.SharesKeyWith(picked)).ToList();
             List<ToldItem> counted = ToldBy(shared, told).OrderByDescending(item => item.Item.CreatedAt).ThenByDescending(item => item.ShownId).ToList();
-            return JoinedNotices.Of(new NoticeSplit(shared, dropped), await CountAsync(counted, cancellationToken));
+            return JoinedNotices.Of(new NoticeSplit(shared, dropped), await CountAsync(counted, hidden, cancellationToken));
         }
 
         List<WaitingNotice> aboutTask = waiting.Where(notice => told.ContainsKey(notice.Item.Id) && notice.IsAboutTaskOf(picked)).Except(sharing)
             .OrderBy(notice => notice.Id != picked.Id).ThenBy(notice => notice.Id).Take(MAX_ABOUT_TASK).ToList();
         List<ToldItem> weighed = ToldBy(aboutTask, told).OrderBy(item => item.Weight).ThenByDescending(item => item.Item.CreatedAt).ThenByDescending(item => item.ShownId).ToList();
-        return JoinedNotices.Of(new NoticeSplit(aboutTask, dropped), await LeadAsync(weighed, cancellationToken));
+        return JoinedNotices.Of(new NoticeSplit(aboutTask, dropped), await LeadAsync(weighed, hidden, cancellationToken));
     }
 
     private static IEnumerable<ToldItem> ToldBy(IReadOnlyList<WaitingNotice> notices, Dictionary<long, ToldItem> told) => notices.Select(notice => notice.Item.Id).Distinct().Select(id => told[id]);
 
-    /// <summary>What each item in the Inbox that <paramref name="waiting" /> are about still tells their recipient, by its id.</summary>
-    private async Task<Dictionary<long, ToldItem>> ReadToldAsync(WaitingNotices waiting, CancellationToken cancellationToken)
+    /// <summary>What each item in the Inbox that <paramref name="waiting" /> are about still tells their recipient, by its id, and what the message may not name.</summary>
+    private async Task<(Dictionary<long, ToldItem> Told, PrivateNames Hidden)> ReadToldAsync(WaitingNotices waiting, CancellationToken cancellationToken)
     {
         long[] itemIds = waiting.Notices.Select(notice => notice.Item.Id).Distinct().ToArray();
         List<InboxItem> unseen = await db.InboxItems.AsNoTracking().Include(item => item.Recipient).Include(item => item.Actor).Include(item => item.Rule!.Project).Include(item => item.Team)
@@ -59,36 +59,39 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
                            && db.InboxItems.Any(shown => shown.Id == (item.InFrontId ?? item.Id) && shown.SeenAt == null && shown.ArchivedAt == null && shown.SnoozedUntil == null))
             .ToListAsync(cancellationToken);
         if (unseen.Count == 0)
-            return [];
+            return ([], PrivateNames.NONE);
 
         List<InboxItem> wanted = unseen.Where(item => waiting.Topics.Contains(item.Topic)).ToList();
         actor.RecordAs(waiting.Picked.Item.RecipientId);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        PrivateNames hidden = waiting.CanNamePrivateWork ? PrivateNames.NONE : await names.ReadAsync(wanted, cancellationToken);
         long[] wantedIds = wanted.Select(item => item.Id).ToArray();
-        Dictionary<long, string> sentences = (await items.ReadAsync(scope, items.ReadableWithBehindBy(scope).Where(item => wantedIds.Contains(item.Id)), cancellationToken))
+        Dictionary<long, string> sentences = (await items.ReadAsync(new InboxReading(scope, hidden), items.ReadableWithBehindBy(scope).Where(item => wantedIds.Contains(item.Id)), cancellationToken))
             .Where(view => !view.Standing.IsSettled).ToDictionary(view => view.Id, view => view.Text);
-        return wanted.Where(item => sentences.ContainsKey(item.Id)).Select(item => new ToldItem(item, sentences[item.Id]))
+        Dictionary<long, ToldItem> told = wanted.Where(item => sentences.ContainsKey(item.Id)).Select(item => new ToldItem(item, sentences[item.Id]) { IsPrivate = hidden.ItemIds.Contains(item.Id) })
             .GroupBy(item => item.ShownId, (_, change) => change.OrderBy(item => item.Weight).ThenBy(item => item.IsBehind).ThenBy(item => item.Item.Id).First())
             .ToDictionary(item => item.ShownId);
+        return (told, hidden);
     }
 
     /// <summary>The message that counts <paramref name="told" />, each about a task of its own, in its order.</summary>
-    private async Task<NoticeMessage> CountAsync(IReadOnlyList<ToldItem> told, CancellationToken cancellationToken)
+    private async Task<NoticeMessage> CountAsync(IReadOnlyList<ToldItem> told, PrivateNames hidden, CancellationToken cancellationToken)
     {
         InboxItem first = told[0].Item;
         List<InboxItem> counted = told.Select(item => item.Item).ToList();
-        IReadOnlySet<long> knownRules = await db.ReadKnownRulesAsync(await visibility.GetScopeAsync(cancellationToken), counted.Select(item => item.RuleId), cancellationToken);
+        HashSet<long> knownRules = (await db.ReadKnownRulesAsync(await visibility.GetScopeAsync(cancellationToken), counted.Select(item => item.RuleId), cancellationToken)).Except(hidden.RuleIds).ToHashSet();
         IReadOnlyList<WrittenWords> written = first.GroupKey is null ? await ReadReasonsAsync(counted, DUE_DATE_MOVES, cancellationToken) : await ReadWordsAsync(counted, cancellationToken);
-        string words = written.Distinct().Skip(1).Any() ? string.Empty : await ExcerptOfAsync(written[0], cancellationToken);
+        bool hasWords = !told.Any(item => item.IsPrivate) && !written.Distinct().Skip(1).Any();
+        string words = hasWords ? await ExcerptOfAsync(written[0], hidden, cancellationToken) : string.Empty;
         return NoticeMessage.Count(told, new MessageText(writer.WriteGroup(GroupWording.Of(counted, knownRules), first.Recipient.Language), words));
     }
 
     /// <summary>The message in which the first of <paramref name="told" />, all about one task, speaks for the others.</summary>
-    private async Task<NoticeMessage> LeadAsync(IReadOnlyList<ToldItem> told, CancellationToken cancellationToken)
+    private async Task<NoticeMessage> LeadAsync(IReadOnlyList<ToldItem> told, PrivateNames hidden, CancellationToken cancellationToken)
     {
         InboxItem first = told[0].Item;
-        IReadOnlyList<WrittenWords> written = await ReadWordsAsync([first], cancellationToken);
-        return NoticeMessage.Lead(told, new MessageText(told[0].Sentence, await ExcerptOfAsync(written[0], cancellationToken))
+        string words = told[0].IsPrivate ? string.Empty : await ExcerptOfAsync((await ReadWordsAsync([first], cancellationToken))[0], hidden, cancellationToken);
+        return NoticeMessage.Lead(told, new MessageText(told[0].Sentence, words)
         {
             More = told.Count == 1 ? null : writer.WriteMore(told.Count - 1, first.Recipient.Language),
         });
@@ -126,9 +129,16 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
         return new WrittenWords(item.Verdict?.Comment ?? question ?? string.Empty, IsRich: false);
     }
 
-    /// <summary>The start of <paramref name="words" />.</summary>
-    private async Task<string> ExcerptOfAsync(WrittenWords words, CancellationToken cancellationToken) =>
-        words.IsRich ? (await richText.ExcerptAsync([words.Text], EXCERPT_LENGTH, cancellationToken))[0] : words.Text.Trim().CutTo(EXCERPT_LENGTH);
+    /// <summary>The start of <paramref name="words" />, in which work that not everyone may read shows as private unless <paramref name="hidden" /> is nothing.</summary>
+    private async Task<string> ExcerptOfAsync(WrittenWords words, PrivateNames hidden, CancellationToken cancellationToken)
+    {
+        if (!words.IsRich)
+            return words.Text.Trim().CutTo(EXCERPT_LENGTH);
+
+        return hidden.IsEveryNameShown
+            ? (await richText.ExcerptAsync([words.Text], EXCERPT_LENGTH, cancellationToken))[0]
+            : await richText.ExcerptForAnybodyAsync(words.Text, EXCERPT_LENGTH, cancellationToken);
+    }
 
     /// <summary>What a person wrote, as rich text or plain.</summary>
     private readonly record struct WrittenWords(string Text, bool IsRich);

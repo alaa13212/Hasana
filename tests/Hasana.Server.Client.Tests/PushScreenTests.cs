@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
+using Hasana.Application.Inbox;
 using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Inbox;
@@ -110,23 +111,23 @@ public sealed class PushScreenTests : LocalisedContextBase
         UseLanguage(code);
         Push.Ability = PushAbility.NeedsHomeScreen;
 
-        Assert.Equal(PushPage.ROUTE, Render<PushOffer>().Find("#push-steps").GetAttribute("href"));
-        IRenderedComponent<PushPage> page = Render<PushPage>();
+        Assert.Equal(NoticeChannelsPage.ROUTE, Render<PushOffer>().Find("#push-steps").GetAttribute("href"));
+        IRenderedComponent<NoticeChannelsPage> page = Render<NoticeChannelsPage>();
 
         Assert.Equal(3, page.FindAll("#push-steps li").Count);
         Assert.Empty(page.FindAll("#push-turn-on"));
     }
 
     [Theory]
-    [InlineData("en", "Push messages", "Edge on Windows", "Chrome on Android", "Remove")]
-    [InlineData("ar", "الإشعارات الفورية", "Edge على Windows", "Chrome على Android", "إزالة")]
+    [InlineData("en", "Notice channels", "Edge on Windows", "Chrome on Android", "Remove")]
+    [InlineData("ar", "قنوات الإشعارات", "Edge على Windows", "Chrome على Android", "إزالة")]
     public void The_page_lists_the_persons_devices_and_removes_any(string code, string title, string here, string phone, string remove)
     {
         UseLanguage(code);
         Push.Ability = PushAbility.Allowed;
         Push.Held = StubBrowserPush.REGISTRATION;
         AnswerWith(new PushSetup(KEY, true, [HERE, PHONE]));
-        IRenderedComponent<PushPage> page = Render<PushPage>();
+        IRenderedComponent<NoticeChannelsPage> page = Render<NoticeChannelsPage>();
         AssertFitsAPhone(page);
         Assert.Equal(title, page.Find("h1").TextContent.Trim());
         Assert.Equal([here, phone], page.FindAll("#push-device-list .font-medium").Select(name => name.TextContent));
@@ -152,7 +153,7 @@ public sealed class PushScreenTests : LocalisedContextBase
         Push.Ability = PushAbility.Askable;
         AnswerWith(new PushSetup(null, false, []));
 
-        Assert.EndsWith(words, Render<PushPage>().Find("#push-here p").TextContent, StringComparison.Ordinal);
+        Assert.EndsWith(words, Render<NoticeChannelsPage>().FindAll("#push-here p")[^1].TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -160,7 +161,7 @@ public sealed class PushScreenTests : LocalisedContextBase
     {
         Push.Ability = PushAbility.Askable;
         Server.Refuse<IPushDeviceService>(service => service.TurnOnAsync(default!, default), Refusal.UnknownPushService);
-        IRenderedComponent<PushPage> page = Render<PushPage>();
+        IRenderedComponent<NoticeChannelsPage> page = Render<NoticeChannelsPage>();
 
         page.Find("#push-turn-on").Click();
 
@@ -176,7 +177,7 @@ public sealed class PushScreenTests : LocalisedContextBase
         Push.Ability = PushAbility.Allowed;
         Push.Held = StubBrowserPush.REGISTRATION;
         AnswerWith(new PushSetup(KEY, true, [HERE]));
-        IRenderedComponent<PushPage> page = Render<PushPage>();
+        IRenderedComponent<NoticeChannelsPage> page = Render<NoticeChannelsPage>();
         Server.Refuse<IPushDeviceService>(service => service.RemoveAsync(default, default), Refusal.UnknownPushDevice);
         AnswerWith(new PushSetup(KEY, false, []));
 
@@ -192,7 +193,7 @@ public sealed class PushScreenTests : LocalisedContextBase
     {
         Push.Ability = PushAbility.Askable;
         Push.Offered = null;
-        IRenderedComponent<PushPage> page = Render<PushPage>();
+        IRenderedComponent<NoticeChannelsPage> page = Render<NoticeChannelsPage>();
 
         page.Find("#push-turn-on").Click();
 
@@ -284,7 +285,7 @@ public sealed class PushScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
 
-        Assert.Contains(words, Render<PushPage>().Find("#push-devices").TextContent, StringComparison.Ordinal);
+        Assert.Contains(words, Render<NoticeChannelsPage>().Find("#push-devices").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -323,7 +324,7 @@ public sealed class PushScreenTests : LocalisedContextBase
         Push.Ability = PushAbility.Allowed;
         AnswerWith(new PushSetup(KEY, true, [HERE with { IsQuiet = true }, PHONE with { IsQuiet = true }]));
 
-        IRenderedComponent<PushPage> page = Render<PushPage>();
+        IRenderedComponent<NoticeChannelsPage> page = Render<NoticeChannelsPage>();
 
         Assert.Equal(on, page.Find("#push-here [role=status]").TextContent);
         Assert.Equal(2, page.FindAll("#push-device-list li").Count);
@@ -339,7 +340,7 @@ public sealed class PushScreenTests : LocalisedContextBase
         Push.Ability = PushAbility.Allowed;
         AnswerWith(new PushSetup(KEY, false, [PHONE, PHONE with { Id = 9 }]));
 
-        IRenderedComponent<PushPage> page = Render<PushPage>();
+        IRenderedComponent<NoticeChannelsPage> page = Render<NoticeChannelsPage>();
 
         Assert.Equal(2, page.FindAll("#push-device-list .font-medium").Select(name => name.TextContent).Distinct().Count());
         Assert.NotEqual(page.Find("#remove-push-device-8").GetAttribute("aria-label"), page.Find("#remove-push-device-9").GetAttribute("aria-label"));
@@ -351,16 +352,16 @@ public sealed class PushScreenTests : LocalisedContextBase
     public void The_page_has_a_switch_for_each_topic_that_saves_at_once(string code, string heading, string first, string last)
     {
         UseLanguage(code);
-        IRenderedComponent<PushPage> page = Render<PushPage>();
-        Assert.Contains(heading, page.Find("#push-choices").TextContent, StringComparison.Ordinal);
+        IRenderedComponent<NoticeChannelsPage> page = Render<NoticeChannelsPage>();
+        Assert.Contains(heading, page.Find("#notice-choices").TextContent, StringComparison.Ordinal);
         Assert.Equal((first, last), (page.Find("label[for=push-choice-AssignedToMe]").TextContent.Trim(), page.Find("label[for=push-choice-RestOfActivity]").TextContent.Trim()));
         Assert.Equal([true, true, true, true, true, false], Enum.GetValues<NoticeTopic>().Select(topic => page.Find($"#push-choice-{topic}").HasAttribute("checked")));
         AssertFitsAPhone(page);
-        Server.Answer<IPushChoiceService, IReadOnlyList<PushChoiceView>>(service => service.GetAsync(default), PushChoiceView.ListOf([new PushChoice { PersonId = 1, Topic = NoticeTopic.Mentions, IsOn = false }]));
+        Server.Answer<INoticeChoiceService, IReadOnlyList<NoticeChoiceView>>(service => service.GetAsync(default), NoticeChoiceView.ListOf([new NoticeChoice { PersonId = 1, Topic = NoticeTopic.Mentions, IsOn = false }], hasSlack: false));
 
         page.Find("#push-choice-Mentions").Change(false);
 
-        PushChoiceForm sent = Assert.Single(Server.Sent<IPushChoiceService, PushChoiceForm>(service => service.SetAsync(default!, default)));
+        NoticeChoiceForm sent = Assert.Single(Server.Sent<INoticeChoiceService, NoticeChoiceForm>(service => service.SetAsync(default!, default)));
         Assert.Equal((NoticeTopic.Mentions, false), (sent.Topic, sent.IsOn));
         Assert.False(page.Find("#push-choice-Mentions").HasAttribute("checked"));
     }
@@ -374,7 +375,7 @@ public sealed class PushScreenTests : LocalisedContextBase
         Push.Ability = PushAbility.Askable;
         AnswerWith(new PushSetup(KEY, false, [PHONE]) { IsOffForEveryone = true });
 
-        IRenderedComponent<PushPage> page = Render<PushPage>();
+        IRenderedComponent<NoticeChannelsPage> page = Render<NoticeChannelsPage>();
 
         Assert.Equal(text, page.Find("#push-off-for-everyone").TextContent);
         Assert.Empty(page.FindAll("#push-turn-on"));
@@ -389,7 +390,7 @@ public sealed class PushScreenTests : LocalisedContextBase
         UseLanguage("en");
         AnswerWith(new PushSetup(null, false, []));
 
-        Assert.Empty(Render<PushPage>().FindAll("#push-choices"));
+        Assert.Empty(Render<NoticeChannelsPage>().FindAll("#notice-choices"));
     }
 
     [Fact]
@@ -405,15 +406,15 @@ public sealed class PushScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Push messages")]
-    [InlineData("ar", "الإشعارات الفورية")]
+    [InlineData("en", "Notice channels")]
+    [InlineData("ar", "قنوات الإشعارات")]
     public void The_account_menu_leads_to_the_page_and_signing_out_drops_the_registration(string code, string name)
     {
         UseLanguage(code);
         Push.Held = StubBrowserPush.REGISTRATION;
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
         shell.Find("#account-menu").Click();
-        Assert.Equal((name, PushPage.ROUTE), (shell.Find("#account-push").TextContent.Trim(), shell.Find("#account-push").GetAttribute("href")));
+        Assert.Equal((name, NoticeChannelsPage.ROUTE), (shell.Find("#account-notice-channels").TextContent.Trim(), shell.Find("#account-notice-channels").GetAttribute("href")));
 
         shell.Find("#sign-out").Click();
 

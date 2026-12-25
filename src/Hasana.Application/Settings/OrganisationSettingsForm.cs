@@ -34,6 +34,12 @@ public sealed class OrganisationSettingsForm
     /// <summary>Whether Hasana sends push messages to anyone; turning it off drops the messages still waiting.</summary>
     public bool IsPushOn { get; set; } = true;
 
+    /// <summary>Whether Hasana sends messages in Slack to anyone, once it is connected; turning it off drops the messages still waiting.</summary>
+    public bool IsSlackOn { get; set; } = true;
+
+    /// <summary>Whether messages in Slack may name work that not everyone in the workspace may read; while they may not, it shows as "a private task" and the like.</summary>
+    public bool CanSlackNamePrivateWork { get; set; }
+
     /// <summary>The Reminder hour, from 0 to 23, in the organisation's time zone.</summary>
     [HourOfDay(Refusal.InvalidReminderHour)]
     public int ReminderHour { get; set; } = Organisation.DEFAULT_REMINDER_HOUR;
@@ -54,6 +60,8 @@ public sealed class OrganisationSettingsForm
         GoalYearStartMonth = settings.GoalYearStartMonth,
         IsAuthenticatorCodeRequired = settings.IsAuthenticatorCodeRequired,
         IsPushOn = settings.IsPushOn,
+        IsSlackOn = settings.IsSlackOn,
+        CanSlackNamePrivateWork = settings.CanSlackNamePrivateWork,
         ReminderHour = settings.ReminderHour,
         HasNamedFigures = settings.HasNamedFigures,
         CanOpenFormsToAnyone = settings.CanOpenFormsToAnyone,
@@ -69,6 +77,8 @@ public sealed class OrganisationSettingsForm
         GoalYearStartMonth = GoalYearStartMonth,
         IsAuthenticatorCodeRequired = IsAuthenticatorCodeRequired,
         IsPushOn = IsPushOn,
+        IsSlackOn = IsSlackOn,
+        CanSlackNamePrivateWork = CanSlackNamePrivateWork,
         ReminderHour = ReminderHour,
         HasNamedFigures = HasNamedFigures,
         CanOpenFormsToAnyone = CanOpenFormsToAnyone,

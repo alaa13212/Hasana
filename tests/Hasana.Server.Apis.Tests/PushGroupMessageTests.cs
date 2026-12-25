@@ -9,7 +9,6 @@ using Hasana.Domain.Localisation;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Inbox;
-using Hasana.Infrastructure.Push;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
@@ -248,7 +247,7 @@ public sealed class PushGroupMessageTests(PostgresContainer postgres) : PushTest
         await using (AsyncServiceScope scope = Workspace.Server.Services.CreateAsyncScope())
         {
             NoticeDeliveries deliveries = ActivatorUtilities.CreateInstance<NoticeDeliveries>(scope.ServiceProvider, Workspace.Server.Clock, logger, new FailingJoiner());
-            long delivery = Assert.Single(await deliveries.ReadDueAsync(Ct));
+            long delivery = Assert.Single(await deliveries.ReadDueAsync(NoticeChannel.Push, Ct));
             await deliveries.SendAsync(delivery, Ct);
             Assert.Contains($"delivery {delivery} ", Assert.Single(logger.Messages), StringComparison.Ordinal);
         }

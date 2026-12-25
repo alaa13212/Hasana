@@ -61,7 +61,7 @@ internal sealed class TurnstileService(HasanaDbContext db, ITurnstileClient clie
         {
             TurnstileKeys? before = await db.TurnstileKeys.SingleOrDefaultAsync(cancellationToken);
             after = change(before);
-            if (OrganisationSettingChange.OfTurnstileKeys(before is not null, after is not null) is { } entry)
+            if (OrganisationSettingChange.OfKeys(OrganisationSetting.TurnstileKeys, new RecordedKeysChange(before is not null, after is not null)) is { } entry)
             {
                 entry.RecordAuthor(admin, clock.GetUtcNow());
                 db.OrganisationSettingChanges.Add(entry);

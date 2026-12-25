@@ -38,4 +38,10 @@ public enum InboxPlace
 
     /// <summary>The recipient's Connected agents.</summary>
     ConnectedAgents,
+
+    /// <summary>The organisation's connection to Slack.</summary>
+    SlackSettings,
+
+    /// <summary>The recipient's Notice channels.</summary>
+    NoticeChannels,
 }

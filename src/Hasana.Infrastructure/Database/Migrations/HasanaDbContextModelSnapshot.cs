@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225173313_ImportConnectedGoals";
+    public override string LastMigrationId => "20261225173525_SlackMessages";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3301,6 +3301,94 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("inbox_item_review_rounds");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Inbox.NoticeChoice", b =>
+            {
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<string>("Channel")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("channel");
+
+                b.Property<string>("Topic")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("topic");
+
+                b.Property<bool>("IsOn")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_on");
+
+                b.HasKey("PersonId", "Channel", "Topic")
+                    .HasName("pk_notice_choices");
+
+                b.ToTable("notice_choices");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Inbox.NoticeDelivery", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Channel")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("channel");
+
+                b.Property<DateTimeOffset>("DueAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("due_at");
+
+                b.Property<DateTimeOffset?>("FailingSince")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("failing_since");
+
+                b.Property<int>("Failures")
+                    .HasColumnType("integer")
+                    .HasColumnName("failures");
+
+                b.Property<long>("InboxItemId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("inbox_item_id");
+
+                b.Property<DateTimeOffset>("QueuedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("queued_at");
+
+                b.Property<long>("ReceiverId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("receiver_id");
+
+                b.Property<bool>("ShouldWaitForReminderHour")
+                    .HasColumnType("boolean")
+                    .HasColumnName("should_wait_for_reminder_hour");
+
+                b.Property<DateTimeOffset?>("TakenUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("taken_until");
+
+                b.HasKey("Id")
+                    .HasName("pk_notice_deliveries");
+
+                b.HasIndex("DueAt")
+                    .HasDatabaseName("ix_notice_deliveries_due_at");
+
+                b.HasIndex("InboxItemId")
+                    .HasDatabaseName("ix_notice_deliveries_inbox_item_id");
+
+                b.HasIndex("Channel", "ReceiverId")
+                    .HasDatabaseName("ix_notice_deliveries_channel_receiver_id");
+
+                b.ToTable("notice_deliveries");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Invites.Invite", b =>
             {
                 var id = b.Property<long>("Id")
@@ -3458,6 +3546,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("can_open_forms_to_anyone");
 
+                b.Property<bool>("CanSlackNamePrivateWork")
+                    .HasColumnType("boolean")
+                    .HasColumnName("can_slack_name_private_work");
+
                 b.Property<string>("Colour")
                     .HasMaxLength(7)
                     .HasColumnType("character varying(7)")
@@ -3498,6 +3590,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsPushOn")
                     .HasColumnType("boolean")
                     .HasColumnName("is_push_on");
+
+                b.Property<bool>("IsSlackOn")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_slack_on");
 
                 b.Property<long?>("LogoId")
                     .HasColumnType("bigint")
@@ -5182,83 +5278,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_superseded_decisions_one_earlier", "(earlier_decision_id IS NULL) <> (request_id IS NULL)");
                     });
-            });
-
-        modelBuilder.Entity("Hasana.Domain.Push.NoticeDelivery", b =>
-            {
-                var id = b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("bigint")
-                    .HasColumnName("id");
-
-                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
-
-                b.Property<DateTimeOffset>("DueAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("due_at");
-
-                b.Property<DateTimeOffset?>("FailingSince")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("failing_since");
-
-                b.Property<int>("Failures")
-                    .HasColumnType("integer")
-                    .HasColumnName("failures");
-
-                b.Property<long>("InboxItemId")
-                    .HasColumnType("bigint")
-                    .HasColumnName("inbox_item_id");
-
-                b.Property<long>("PushDeviceId")
-                    .HasColumnType("bigint")
-                    .HasColumnName("push_device_id");
-
-                b.Property<DateTimeOffset>("QueuedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("queued_at");
-
-                b.Property<bool>("ShouldWaitForReminderHour")
-                    .HasColumnType("boolean")
-                    .HasColumnName("should_wait_for_reminder_hour");
-
-                b.Property<DateTimeOffset?>("TakenUntil")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("taken_until");
-
-                b.HasKey("Id")
-                    .HasName("pk_notice_deliveries");
-
-                b.HasIndex("DueAt")
-                    .HasDatabaseName("ix_notice_deliveries_due_at");
-
-                b.HasIndex("InboxItemId")
-                    .HasDatabaseName("ix_notice_deliveries_inbox_item_id");
-
-                b.HasIndex("PushDeviceId")
-                    .HasDatabaseName("ix_notice_deliveries_push_device_id");
-
-                b.ToTable("notice_deliveries");
-            });
-
-        modelBuilder.Entity("Hasana.Domain.Push.PushChoice", b =>
-            {
-                b.Property<long>("PersonId")
-                    .HasColumnType("bigint")
-                    .HasColumnName("person_id");
-
-                b.Property<string>("Topic")
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)")
-                    .HasColumnName("topic");
-
-                b.Property<bool>("IsOn")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_on");
-
-                b.HasKey("PersonId", "Topic")
-                    .HasName("pk_push_choices");
-
-                b.ToTable("push_choices");
             });
 
         modelBuilder.Entity("Hasana.Domain.Push.PushDevice", b =>
@@ -7079,6 +7098,96 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_wrong_password_counts_last_tried_at");
 
                 b.ToTable("wrong_password_counts");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Slack.SlackConnection", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.Property<string>("ClientId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("client_id");
+
+                b.Property<string>("EncryptedClientSecret")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("encrypted_client_secret");
+
+                b.Property<string>("EncryptedToken")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("encrypted_token");
+
+                b.Property<DateTimeOffset?>("PausedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("paused_until");
+
+                b.Property<string>("Problem")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("problem");
+
+                b.Property<string>("WorkspaceId")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("workspace_id");
+
+                b.Property<string>("WorkspaceName")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("workspace_name");
+
+                b.HasKey("Id")
+                    .HasName("pk_slack_connections");
+
+                b.ToTable("slack_connections");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Slack.SlackLink", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<bool>("IsRefused")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_refused");
+
+                b.Property<DateTimeOffset?>("NextMessageAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_message_at");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<string>("SlackUserId")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("slack_user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_slack_links");
+
+                b.HasIndex("PersonId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_slack_links_person_id");
+
+                b.HasIndex("SlackUserId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_slack_links_slack_user_id");
+
+                b.ToTable("slack_links");
             });
 
         modelBuilder.Entity("Hasana.Domain.TaskTemplates.TaskTemplate", b =>
@@ -10559,6 +10668,30 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ReviewRound");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Inbox.NoticeChoice", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_notice_choices_people_person_id");
+
+                b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Inbox.NoticeDelivery", b =>
+            {
+                b.HasOne("Hasana.Domain.Inbox.InboxItem", "InboxItem")
+                    .WithMany()
+                    .HasForeignKey("InboxItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_notice_deliveries_inbox_items_inbox_item_id");
+
+                b.Navigation("InboxItem");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Invites.Invite", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "InvitedBy")
@@ -11339,30 +11472,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Request");
             });
 
-        modelBuilder.Entity("Hasana.Domain.Push.NoticeDelivery", b =>
-            {
-                b.HasOne("Hasana.Domain.Inbox.InboxItem", "InboxItem")
-                    .WithMany()
-                    .HasForeignKey("InboxItemId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_notice_deliveries_inbox_items_inbox_item_id");
-
-                b.Navigation("InboxItem");
-            });
-
-        modelBuilder.Entity("Hasana.Domain.Push.PushChoice", b =>
-            {
-                b.HasOne("Hasana.Domain.People.Person", "Person")
-                    .WithMany()
-                    .HasForeignKey("PersonId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_push_choices_people_person_id");
-
-                b.Navigation("Person");
-            });
-
         modelBuilder.Entity("Hasana.Domain.Push.PushDevice", b =>
             {
                 b.HasOne("Hasana.Domain.People.Person", "Person")
@@ -11855,6 +11964,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_admin_sign_in_links_people_person_id");
+
+                b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Slack.SlackLink", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_slack_links_people_person_id");
 
                 b.Navigation("Person");
             });

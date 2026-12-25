@@ -42,6 +42,9 @@ internal interface IRichText
     /// </summary>
     Task<IReadOnlyList<string>> ExcerptAsync(IReadOnlyList<ExcerptSource> texts, int length, CancellationToken cancellationToken);
 
+    /// <summary>The start of <paramref name="text" /> as <see cref="ExcerptAsync" /> answers it, with every item that not everyone in the workspace may read as private.</summary>
+    Task<string> ExcerptForAnybodyAsync(string text, int length, CancellationToken cancellationToken);
+
     /// <summary>
     ///     <paramref name="markdown" /> as an agent reads it: every <c>hasana:</c> link holds the current name of its item. A link to an item the
     ///     reader may not read or that is gone reads as the private words of its kind, with its address kept when <paramref name="isAddressKept" />.

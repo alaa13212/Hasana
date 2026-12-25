@@ -522,4 +522,280 @@
   <data name="GroupDueDateExtendedPastRequestedOther" xml:space="preserve">
     <value>Waiting moved the Due date on {1:N0} tasks past the Requested date</value>
   </data>
+  <data name="OpenInHasana" xml:space="preserve">
+    <value>Open in Hasana</value>
+  </data>
+  <data name="SlackRefused" xml:space="preserve">
+    <value>Hasana’s connection to Slack no longer works, so nobody gets messages there</value>
+  </data>
+  <data name="SlackLinkRefused" xml:space="preserve">
+    <value>Slack refuses messages to your account. Connect it again to get them</value>
+  </data>
+  <data name="AssignedHidden" xml:space="preserve">
+    <value>{0} assigned you a private task</value>
+  </data>
+  <data name="MentionedYouHidden" xml:space="preserve">
+    <value>{0} mentioned you in a comment on a private task</value>
+  </data>
+  <data name="MentionedYourTeamHidden" xml:space="preserve">
+    <value>{0} mentioned your team {1} in a comment on a private task</value>
+  </data>
+  <data name="MentionedYouInDescriptionHidden" xml:space="preserve">
+    <value>{0} mentioned you in the description of a private task</value>
+  </data>
+  <data name="MentionedYourTeamInDescriptionHidden" xml:space="preserve">
+    <value>{0} mentioned your team {1} in the description of a private task</value>
+  </data>
+  <data name="LandedInIntakeHidden" xml:space="preserve">
+    <value>{0} sent a private task to {1}'s Intake</value>
+  </data>
+  <data name="ReviewRequestedHidden" xml:space="preserve">
+    <value>{0} asked you to review a private task</value>
+  </data>
+  <data name="ReviewApprovedHidden" xml:space="preserve">
+    <value>{0} approved a private task</value>
+  </data>
+  <data name="ReviewChangesRequestedHidden" xml:space="preserve">
+    <value>{0} requested changes to a private task</value>
+  </data>
+  <data name="ReviewRejectedHidden" xml:space="preserve">
+    <value>{0} rejected a private task</value>
+  </data>
+  <data name="ReviewCommentedHidden" xml:space="preserve">
+    <value>{0} commented on the review of a private task</value>
+  </data>
+  <data name="QuestionAskedHidden" xml:space="preserve">
+    <value>{0} asked you about a private task</value>
+  </data>
+  <data name="DeclinedHidden" xml:space="preserve">
+    <value>{0} declined a private task</value>
+  </data>
+  <data name="MergedAsDuplicateHidden" xml:space="preserve">
+    <value>{0} closed a private task as a duplicate</value>
+  </data>
+  <data name="DecisionRequestedHidden" xml:space="preserve">
+    <value>{0} asked you to decide on a private task</value>
+  </data>
+  <data name="DecisionMadeHidden" xml:space="preserve">
+    <value>{0} decided on a private task</value>
+  </data>
+  <data name="DecisionRevisionAskedHidden" xml:space="preserve">
+    <value>{0} asked for the question on a private task to be revised</value>
+  </data>
+  <data name="ProposalDeclinedHidden" xml:space="preserve">
+    <value>{0} declined the proposal on a private task</value>
+  </data>
+  <data name="DueDateChangedHidden" xml:space="preserve">
+    <value>{0} changed the Due date on a private task</value>
+  </data>
+  <data name="DueDateChangeUndoneHidden" xml:space="preserve">
+    <value>{0} put the Due date on a private task back</value>
+  </data>
+  <data name="DueDatePassedRequestedHidden" xml:space="preserve">
+    <value>{0} moved the Due date on a private task past the Requested date</value>
+  </data>
+  <data name="BlockingTaskAddedHidden" xml:space="preserve">
+    <value>{0} made a private task wait on a task that is still open</value>
+  </data>
+  <data name="BlockingTaskCompletedHidden" xml:space="preserve">
+    <value>{0} completed a task that a private task was waiting on</value>
+  </data>
+  <data name="LeftInConflictHidden" xml:space="preserve">
+    <value>{0} moved dates, leaving a private task in conflict with a task it waits on</value>
+  </data>
+  <data name="BlockingTaskAddedInConflictHidden" xml:space="preserve">
+    <value>{0} made a private task wait on a task that is still open, and their dates are in conflict</value>
+  </data>
+  <data name="TriageTargetPassedHidden" xml:space="preserve">
+    <value>A private task in {1}'s Intake has passed the triage target</value>
+  </data>
+  <data name="TeamReviewRequestedHidden" xml:space="preserve">
+    <value>{0} asked {1} to review a private task</value>
+  </data>
+  <data name="TeamDecisionRequestedHidden" xml:space="preserve">
+    <value>{0} asked {1} to decide on a private task</value>
+  </data>
+  <data name="ReviewHandedHidden" xml:space="preserve">
+    <value>{0} handed the review of a private task to a teammate</value>
+  </data>
+  <data name="ReviewDeclinedHidden" xml:space="preserve">
+    <value>{0} declined to review a private task</value>
+  </data>
+  <data name="ReviewDueSoonHidden" xml:space="preserve">
+    <value>Your review of a private task is due soon</value>
+  </data>
+  <data name="ReviewLateHidden" xml:space="preserve">
+    <value>Your review of a private task is late</value>
+  </data>
+  <data name="ReviewLateForAuthorHidden" xml:space="preserve">
+    <value>A review you asked for on a private task is late</value>
+  </data>
+  <data name="TeamReviewDueSoonHidden" xml:space="preserve">
+    <value>A review of a private task waiting for {1} to route it is due soon</value>
+  </data>
+  <data name="TeamReviewLateHidden" xml:space="preserve">
+    <value>A review of a private task waiting for {1} to route it is late</value>
+  </data>
+  <data name="DecisionDueSoonHidden" xml:space="preserve">
+    <value>Your decision on a private task is due soon</value>
+  </data>
+  <data name="DecisionLateHidden" xml:space="preserve">
+    <value>Your decision on a private task is late</value>
+  </data>
+  <data name="DecisionLateForAuthorHidden" xml:space="preserve">
+    <value>A decision you asked for on a private task is late</value>
+  </data>
+  <data name="TeamDecisionDueSoonHidden" xml:space="preserve">
+    <value>A decision on a private task waiting for {1} to route it is due soon</value>
+  </data>
+  <data name="TeamDecisionLateHidden" xml:space="preserve">
+    <value>A decision on a private task waiting for {1} to route it is late</value>
+  </data>
+  <data name="WorkRejectedHidden" xml:space="preserve">
+    <value>{0} rejected the work on a private task, which you asked for</value>
+  </data>
+  <data name="ClosedAsRejectedHidden" xml:space="preserve">
+    <value>{0} closed a private task, which you asked for, as Rejected</value>
+  </data>
+  <data name="DueDateExtendedPastRequestedHidden" xml:space="preserve">
+    <value>Waiting moved the Due date on a private task past the Requested date</value>
+  </data>
+  <data name="PullRequestApprovedHidden" xml:space="preserve">
+    <value>The pull request on a private task was approved</value>
+  </data>
+  <data name="PullRequestChangesRequestedHidden" xml:space="preserve">
+    <value>Changes were requested on the pull request of a private task</value>
+  </data>
+  <data name="PullRequestClosedHidden" xml:space="preserve">
+    <value>The pull request on a private task was closed without merging</value>
+  </data>
+  <data name="FileInfectedHidden" xml:space="preserve">
+    <value>Malware was found in a file you uploaded to a private task. The file is blocked</value>
+  </data>
+  <data name="FileInfectedOnProjectHidden" xml:space="preserve">
+    <value>Malware was found in a file you uploaded to a private project. The file is blocked</value>
+  </data>
+  <data name="QuestionAnsweredHidden" xml:space="preserve">
+    <value>{0} answered the question on a private task</value>
+  </data>
+  <data name="MentionedInStatusUpdateHidden" xml:space="preserve">
+    <value>{0} mentioned you in a status update of a private project</value>
+  </data>
+  <data name="MentionedYourTeamInStatusUpdateHidden" xml:space="preserve">
+    <value>{0} mentioned {1} in a status update of a private project</value>
+  </data>
+  <data name="MappingSentBackHidden" xml:space="preserve">
+    <value>{0} sent back the Asana mapping of a project</value>
+  </data>
+  <data name="MentionedInProjectHidden" xml:space="preserve">
+    <value>{0} mentioned you in the description of a private project</value>
+  </data>
+  <data name="MentionedYourTeamInProjectHidden" xml:space="preserve">
+    <value>{0} mentioned your team {1} in the description of a private project</value>
+  </data>
+  <data name="NamedProjectOwnerHidden" xml:space="preserve">
+    <value>{0} named you the owner of a private project</value>
+  </data>
+  <data name="AddedToProjectHidden" xml:space="preserve">
+    <value>{0} added you to a private project</value>
+  </data>
+  <data name="AddedToPortfolioHidden" xml:space="preserve">
+    <value>{0} added you to a private portfolio</value>
+  </data>
+  <data name="NamedGoalOwnerHidden" xml:space="preserve">
+    <value>{0} named you the owner of a private goal</value>
+  </data>
+  <data name="MentionedInGoalHidden" xml:space="preserve">
+    <value>{0} mentioned you in the description of a private goal</value>
+  </data>
+  <data name="MentionedYourTeamInGoalHidden" xml:space="preserve">
+    <value>{0} mentioned {1} in the description of a private goal</value>
+  </data>
+  <data name="AddedToGoalHidden" xml:space="preserve">
+    <value>{0} added you to a private goal</value>
+  </data>
+  <data name="GoalClosedAchievedHidden" xml:space="preserve">
+    <value>{0} closed a private goal of yours as Achieved</value>
+  </data>
+  <data name="GoalClosedPartlyAchievedHidden" xml:space="preserve">
+    <value>{0} closed a private goal of yours as Partly achieved</value>
+  </data>
+  <data name="GoalClosedMissedHidden" xml:space="preserve">
+    <value>{0} closed a private goal of yours as Missed</value>
+  </data>
+  <data name="GoalClosedDroppedHidden" xml:space="preserve">
+    <value>{0} closed a private goal of yours as Dropped</value>
+  </data>
+  <data name="GoalReopenedHidden" xml:space="preserve">
+    <value>{0} reopened a private goal of yours</value>
+  </data>
+  <data name="GoalDeletedHidden" xml:space="preserve">
+    <value>{0} deleted a goal of yours</value>
+  </data>
+  <data name="MentionedInGoalStatusUpdateHidden" xml:space="preserve">
+    <value>{0} mentioned you in a status update of a private goal</value>
+  </data>
+  <data name="MentionedYourTeamInGoalStatusUpdateHidden" xml:space="preserve">
+    <value>{0} mentioned {1} in a status update of a private goal</value>
+  </data>
+  <data name="FormFullTodayHidden" xml:space="preserve">
+    <value>A form of a private project has taken its last request from outside for today</value>
+  </data>
+  <data name="RuleSkipsActionHidden" xml:space="preserve">
+    <value>A rule of a private project needs fixing: it skips an action, because something the action needs is gone</value>
+  </data>
+  <data name="RuleStoppedHidden" xml:space="preserve">
+    <value>A rule of a private project needs fixing: it has stopped, because something it needs is gone</value>
+  </data>
+  <data name="FormTaskUnassignedHidden" xml:space="preserve">
+    <value>{0} sent a private task through a form, and nobody is assigned to it</value>
+  </data>
+  <data name="CommentedOnStatusUpdateHidden" xml:space="preserve">
+    <value>{0} commented on your status update of a private project</value>
+  </data>
+  <data name="MentionedInStatusUpdateCommentHidden" xml:space="preserve">
+    <value>{0} mentioned you in a comment on a status update of a private project</value>
+  </data>
+  <data name="MentionedYourTeamInStatusUpdateCommentHidden" xml:space="preserve">
+    <value>{0} mentioned {1} in a comment on a status update of a private project</value>
+  </data>
+  <data name="StatusUpdateDueHidden" xml:space="preserve">
+    <value>A status update for a private project is due today</value>
+  </data>
+  <data name="StatusLateHidden" xml:space="preserve">
+    <value>A private project is status late</value>
+  </data>
+  <data name="MentionedInRecordedDecisionHidden" xml:space="preserve">
+    <value>{0} mentioned you in a decision recorded on a private project</value>
+  </data>
+  <data name="MentionedYourTeamInRecordedDecisionHidden" xml:space="preserve">
+    <value>{0} mentioned {1} in a decision recorded on a private project</value>
+  </data>
+  <data name="PastTargetFinishHidden" xml:space="preserve">
+    <value>A private project passed its Target finish</value>
+  </data>
+  <data name="DecisionSupersededHidden" xml:space="preserve">
+    <value>{0} recorded a decision that supersedes the Decision on a private task</value>
+  </data>
+  <data name="DecisionStandsAgainHidden" xml:space="preserve">
+    <value>The Decision on a private task stands again: {0} changed the recorded decision that superseded it</value>
+  </data>
+  <data name="MilestoneLateHidden" xml:space="preserve">
+    <value>A private milestone passed its date</value>
+  </data>
+  <data name="WizardRoundAskedHidden" xml:space="preserve">
+    <value>{0} asked you to answer questions on a private task</value>
+  </data>
+  <data name="WizardRoundFinishedHidden" xml:space="preserve">
+    <value>{0} finished answering questions on a private task</value>
+  </data>
+  <data name="GoalStatusUpdateDueHidden" xml:space="preserve">
+    <value>A status update for a private goal of yours is due</value>
+  </data>
+  <data name="GoalPeriodEndingHidden" xml:space="preserve">
+    <value>The period of a private goal of yours is ending and the goal is still open</value>
+  </data>
+  <data name="GoalPeriodEndingWithUpdateDueHidden" xml:space="preserve">
+    <value>The period of a private goal of yours is ending, the goal is still open and a status update for it is due</value>
+  </data>
 </root>

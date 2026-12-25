@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Hasana.Domain.Inbox;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Inbox;
@@ -11,6 +12,13 @@ internal static class InboxItemQueryExtensions
     /// <summary>The items kept behind one in the Inbox that no Notice channel has left to send, but for those behind an arrival, which take its place when it is taken back.</summary>
     public static IQueryable<InboxItem> InboxItemsDoneBehind(this HasanaDbContext db) =>
         db.InboxItems.Where(item => item.InFrontId != null && !NoticeFacts.ARRIVALS.Contains(item.InFront!.Kind) && !db.NoticeDeliveries.Any(delivery => delivery.InboxItemId == item.InFrontId));
+
+    /// <summary>Deletes the deliveries that <paramref name="dropped" /> picks, and what was kept behind their Inbox items once no delivery of those is left.</summary>
+    public static async Task DropDeliveriesAsync(this HasanaDbContext db, Expression<Func<NoticeDelivery, bool>> dropped, CancellationToken cancellationToken)
+    {
+        if (await db.NoticeDeliveries.Where(dropped).ExecuteDeleteAsync(cancellationToken) > 0)
+            await db.InboxItemsDoneBehind().ExecuteDeleteAsync(cancellationToken);
+    }
 
     /// <summary>
     ///     As <see cref="DbContextExtensions.ChangeHoldingAsync" />, holding <paramref name="items" />, all of one recipient, with the Inbox groups they are in, in the order of their ids,

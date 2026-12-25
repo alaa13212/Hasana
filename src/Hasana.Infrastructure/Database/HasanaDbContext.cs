@@ -26,6 +26,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.SavedSearches;
 using Hasana.Domain.SignIn;
+using Hasana.Domain.Slack;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
@@ -335,7 +336,11 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
 
-    public DbSet<PushChoice> PushChoices => Set<PushChoice>();
+    public DbSet<NoticeChoice> NoticeChoices => Set<NoticeChoice>();
+
+    public DbSet<SlackConnection> SlackConnections => Set<SlackConnection>();
+
+    public DbSet<SlackLink> SlackLinks => Set<SlackLink>();
 
     public DbSet<TurnstileKeys> TurnstileKeys => Set<TurnstileKeys>();
 

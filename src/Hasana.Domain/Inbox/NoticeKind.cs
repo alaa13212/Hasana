@@ -293,4 +293,10 @@ public enum NoticeKind
 
     /// <summary>As <see cref="GoalPeriodEnding" />, of a goal that also owes a Status update.</summary>
     GoalPeriodEndingWithUpdateDue,
+
+    /// <summary>Slack came to refuse the organisation's connection, which the recipient, a workspace admin, can repair.</summary>
+    SlackRefused,
+
+    /// <summary>Slack came to refuse messages to the recipient's Slack account, which they can link again.</summary>
+    SlackLinkRefused,
 }

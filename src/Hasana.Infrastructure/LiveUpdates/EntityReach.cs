@@ -26,6 +26,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.SavedSearches;
 using Hasana.Domain.SignIn;
+using Hasana.Domain.Slack;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
@@ -117,7 +118,7 @@ internal static class EntityReach
     ]);
 
     /// <summary>
-    ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, Push devices, what is on its way to them and what people choose to have sent there, the histories of settings and team policies, the
+    ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, Push devices, the connection to Slack and Slack links, what is on its way to them and what people choose to have sent there, the histories of settings and team policies, the
     ///     workings of an import, Project templates, Task templates, when a person last opened a Report,
     ///     when one left a team, the dates a Rule started for or led to, what only the choices of a form being filled in show, and what limits and checks Outside requests.
     /// </summary>
@@ -158,12 +159,14 @@ internal static class EntityReach
         typeof(ProjectTemplateSection),
         typeof(ProjectTemplateTag),
         typeof(ProviderTokenTrade),
-        typeof(PushChoice),
+        typeof(NoticeChoice),
         typeof(PushDevice),
         typeof(PushKeyPair),
         typeof(ReviewType),
         typeof(SeenGroup),
         typeof(SignInProvider),
+        typeof(SlackConnection),
+        typeof(SlackLink),
         typeof(TaskTemplate),
         typeof(TaskTemplateTask),
         typeof(TeamDeparture),

@@ -123,6 +123,13 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         return documents.Zip(texts, (document, text) => document.HasWordsBesides(text.OwnFileIds) ? document.PlainTextNamed(mentions.TextOf).Trim().CutTo(length) : string.Empty).ToList();
     }
 
+    public async Task<string> ExcerptForAnybodyAsync(string text, int length, CancellationToken cancellationToken)
+    {
+        MarkdownDocument document = ReadText.ReadAll([text], _slowReads, cancellationToken)[0].Document;
+        ReaderMentions mentions = new(await FindItemsAsync(LinkedItems.Of(document), ReadScope.ANYBODY, cancellationToken), await ReadPrivateWordsByKindAsync(cancellationToken));
+        return document.PlainTextNamed(mentions.TextOf).Trim().CutTo(length);
+    }
+
     public async Task<IReadOnlyList<ShownText>> ShowAllAsync(IReadOnlyList<string> texts, bool canEdit, CancellationToken cancellationToken)
     {
         ReadText[] read = ReadText.ReadAll(texts, _slowReads, cancellationToken);
@@ -185,7 +192,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         return kind => STRINGS.GetString($"Private{kind}", culture) ?? throw new InvalidOperationException($"MentionStrings has no Private{kind}.");
     }
 
-    /// <summary>The items as <see cref="FindItemsAsync" /> finds them; null when that takes longer than <paramref name="time" /> allows.</summary>
+    /// <summary>The items as <see cref="FindItemsAsync(LinkedItems, CancellationToken)" /> finds them; null when that takes longer than <paramref name="time" /> allows.</summary>
     private async Task<Dictionary<MentionLink, LinkedItem>?> TryFindItemsAsync(LinkedItems links, TimeBudget time, CancellationToken cancellationToken)
     {
         using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -200,10 +207,13 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         }
     }
 
-    private async Task<Dictionary<MentionLink, LinkedItem>> FindItemsAsync(LinkedItems links, CancellationToken cancellationToken)
+    private async Task<Dictionary<MentionLink, LinkedItem>> FindItemsAsync(LinkedItems links, CancellationToken cancellationToken) =>
+        await FindItemsAsync(links, await visibility.GetScopeAsync(cancellationToken), cancellationToken);
+
+    /// <summary>The items <paramref name="links" /> name that <paramref name="scope" /> may read.</summary>
+    private async Task<Dictionary<MentionLink, LinkedItem>> FindItemsAsync(LinkedItems links, ReadScope scope, CancellationToken cancellationToken)
     {
         Dictionary<MentionLink, LinkedItem> items = new();
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         await AddNamedAsync(new MentionSource<Person>(db.People, MentionKind.Person, links.IdsOf(MentionKind.Person), PersonLink.PathOf), items, cancellationToken);
         await AddNamedAsync(new MentionSource<Team>(db.Teams, MentionKind.Team, links.IdsOf(MentionKind.Team), TeamLink.PathOf), items, cancellationToken);
         await AddNamedAsync(new MentionSource<Project>(db.Projects.Where(scope.Projects), MentionKind.Project, links.IdsOf(MentionKind.Project), ProjectLink.PathOf), items, cancellationToken);

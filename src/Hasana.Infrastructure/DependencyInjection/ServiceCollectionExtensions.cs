@@ -46,11 +46,13 @@ using Hasana.Application.Teams;
 using Hasana.Application.SavedSearches;
 using Hasana.Application.Palette;
 using Hasana.Infrastructure.Palette;
+using Hasana.Application.Slack;
 using Hasana.Application.Turnstile;
 using Hasana.Application.Views;
 using Hasana.Application.WizardRounds;
 using Hasana.Application.Workload;
 using Hasana.Infrastructure.SavedSearches;
+using Hasana.Infrastructure.Slack;
 using Hasana.Infrastructure.Turnstile;
 using Hasana.Infrastructure.Views;
 using Hasana.Infrastructure.WizardRounds;
@@ -385,6 +387,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskActivityService, TaskActivityService>();
         services.AddScoped<INoticeWriter, NoticeWriter>();
         AddPush(services, configuration);
+        services.AddScoped<IPersonalStates, PersonalStates>();
+        AddSlack(services);
         services.AddScoped<IGatheredNotices, GatheredNotices>();
         services.AddScoped<IInboxGroups, InboxGroups>();
         services.AddScoped<INoticeProducer, NoticeProducer>();
@@ -503,10 +507,25 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPushKeys, PushKeys>();
         services.AddScoped<IPushHere, PushHere>();
         services.AddScoped<IPushDeviceService, PushDeviceService>();
-        services.AddScoped<IPushChoiceService, PushChoiceService>();
+        services.AddScoped<INoticeChoiceService, NoticeChoiceService>();
         services.AddScoped<IPushSender, PushSender>();
+        services.AddScoped<IPrivateNamesReader, PrivateNamesReader>();
+        services.AddScoped<INoticeReceivers, PushReceivers>();
+        services.AddScoped<INoticeOutlet, PushOutlet>();
         services.AddScoped<INoticeDeliveries, NoticeDeliveries>();
-        services.AddScoped<INoticeChannel, PushNoticeChannel>();
+        services.AddScoped<INoticeChannel, QueuedNoticeChannel>();
+    }
+
+    private static void AddSlack(IServiceCollection services)
+    {
+        services.AddHttpClient(SlackClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
+        services.AddScoped<ISlackClient, SlackClient>();
+        services.AddScoped<ISlackFailures, SlackFailures>();
+        services.AddScoped<ISlackSender, SlackSender>();
+        services.AddScoped<INoticeReceivers, SlackReceivers>();
+        services.AddScoped<INoticeOutlet, SlackOutlet>();
+        services.AddScoped<ISlackConnectionService, SlackConnectionService>();
+        services.AddScoped<ISlackLinkService, SlackLinkService>();
     }
 
     private static void AddGitHub(IServiceCollection services)

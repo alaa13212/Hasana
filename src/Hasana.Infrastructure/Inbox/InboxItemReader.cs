@@ -28,8 +28,9 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
                                     && (item.GoalId == null || db.Goals.Where(scope.Goals).Any(goal => goal.Id == item.GoalId))
                                     && (item.AccessRequestId == null || db.AccessRequests.Any(request => request.Id == item.AccessRequestId)));
 
-    public async Task<IReadOnlyList<InboxItemView>> ReadAsync(ReadScope scope, IQueryable<InboxItem> items, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<InboxItemView>> ReadAsync(InboxReading reading, IQueryable<InboxItem> items, CancellationToken cancellationToken)
     {
+        (ReadScope scope, PrivateNames hidden) = reading;
         List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Rule!.Project).Include(item => item.Task).Include(item => item.Team).Include(item => item.AsanaProject).Include(item => item.Project).Include(item => item.Form).Include(item => item.Portfolio).Include(item => item.Goal)
             .Include(item => item.AccessRequest!.Project!.Team).Include(item => item.AccessRequest!.Portfolio!.Team).Include(item => item.AccessRequest!.Goal!.Team).Include(item => item.AccessRequest!.AnsweredBy)
             .Include(item => item.AgentConnection!.AgentClient).AsNoTracking().ToListAsync(cancellationToken);
@@ -38,11 +39,12 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         Language language = pageLanguage.Current ?? await db.People.Where(person => person.Id == scope.PersonId).Select(person => person.Language).SingleAsync(cancellationToken);
         IReadOnlySet<AccessItem> readable = await visibility.ReadableAmongAsync(scope, read.Select(item => item.AccessRequest?.Item).OfType<AccessItem>().ToList(), cancellationToken);
         IReadOnlyDictionary<long, AskedStanding> asked = await standings.ReadAsync(scope.PersonId, read, cancellationToken);
-        IReadOnlySet<long> rules = await db.ReadKnownRulesAsync(scope, read.Select(item => item.RuleId), cancellationToken);
+        HashSet<long> rules = (await db.ReadKnownRulesAsync(scope, read.Select(item => item.RuleId), cancellationToken)).Except(hidden.RuleIds).ToHashSet();
         Dictionary<long, InboxGroupView> groups = GroupsOf(read, new GroupReader(rules, language));
         return read.Select(item => ViewOf(new Placed(item, item.TaskId is { } taskId ? pages.GetValueOrDefault(taskId) : null, readable, asked[item.Id])
         {
             IsRuleKnown = item.RuleId is { } ruleId && rules.Contains(ruleId),
+            IsPrivate = hidden.ItemIds.Contains(item.Id),
             Group = groups.GetValueOrDefault(item.Id),
         }, language)).ToList();
     }
@@ -73,8 +75,8 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         NoticeWording wording = request is null
             ? new NoticeWording(item.Kind, item.ActorKind, placed.IsRuleKnown && item.ActorKind == ActorKind.Rule ? item.Rule!.Name : item.ActorKind.NameOf(item.Actor), item.Task?.Name, item.Team?.Name, item.IsInDescription,
                 item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Form?.Name ?? item.Project?.Name ?? item.Portfolio?.Name ?? item.Goal?.Name ?? item.GoalName,
-                GoalResult: item.GoalResult, Rule: placed.IsRuleKnown ? item.Rule!.Name : null)
-            : AccessWordingOf(item, placed.ReadableAskedFor.Contains(request.Item));
+                GoalResult: item.GoalResult, Rule: placed.IsRuleKnown ? item.Rule!.Name : null, IsPrivate: placed.IsPrivate)
+            : AccessWordingOf(item, !placed.IsPrivate && placed.ReadableAskedFor.Contains(request.Item));
         return InboxItemView.From(item, new InboxItemReadout(writer.Write(wording, language), placed.Page?.PageProjectId, request is null ? null : AccessRequestView.From(request), placed.Standing.Asked, placed.Standing.Standing,
             wording.Task ?? wording.Project)
         {
@@ -99,6 +101,9 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
     {
         /// <summary>Whether the reader may know by name the Rule whose change the item tells of.</summary>
         public bool IsRuleKnown { get; init; }
+
+        /// <summary>Whether the item is worded without the name of what it is about.</summary>
+        public bool IsPrivate { get; init; }
 
         /// <summary>The Inbox group the item shows in; null when it has a row of its own.</summary>
         public InboxGroupView? Group { get; init; }

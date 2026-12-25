@@ -444,6 +444,10 @@ _Avoid_: Notification, alert
 A way a notice leaves Hasana for its recipient besides the Inbox: Slack or push.
 _Avoid_: Integration, notification settings
 
+**Slack link**:
+The tie between a person and their one account in the Slack workspace the organisation connected, made when the person signs in there.
+_Avoid_: Slack member, matched account
+
 **Reminder hour**:
 The hour, in the organisation's time zone, from which reminders tied to a date are sent through the Notice channels that day; the Inbox has them from the start of the day.
 _Avoid_: Quiet hours

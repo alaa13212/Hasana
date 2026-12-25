@@ -15,6 +15,9 @@ public sealed class ReadScope
     /// <summary>The id the scope of an Actor that is no person carries, which no person has.</summary>
     public const long NOBODY_ID = 0;
 
+    /// <summary>What everybody in the workspace may read, whatever their teams.</summary>
+    public static readonly ReadScope ANYBODY = new(NOBODY_ID, new ReadReach(false, false, [], []));
+
     /// <summary>The id of the person the scope belongs to; <see cref="NOBODY_ID" /> for an Actor that is no person.</summary>
     public long PersonId { get; }
 

@@ -150,6 +150,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public Task ProduceTurnstileRefusedAsync(CancellationToken cancellationToken) =>
         ProduceToAdminsAsync(new Notice { Kind = NoticeKind.TurnstileRefused, ActorId = null, At = clock.GetUtcNow() }, cancellationToken);
 
+    public Task ProduceSlackRefusedAsync(CancellationToken cancellationToken) =>
+        ProduceToAdminsAsync(new Notice { Kind = NoticeKind.SlackRefused, ActorId = null, At = clock.GetUtcNow() }, cancellationToken);
+
+    public Task ProduceSlackLinkRefusedAsync(long personId, CancellationToken cancellationToken) =>
+        ProduceForAsync(new Notice { Kind = NoticeKind.SlackLinkRefused, ActorId = null, At = clock.GetUtcNow() }, personId, cancellationToken);
+
     public async Task ProduceRuleBrokenAsync(Rule rule, CancellationToken cancellationToken)
     {
         NoticeKind kind = rule.Health == RuleHealth.Stops ? NoticeKind.RuleStopped : NoticeKind.RuleSkipsAction;

@@ -1,6 +1,5 @@
 // ReSharper disable NotAccessedPositionalProperty.Global -- the service worker reads these, not this code.
 
-using Hasana.Application.Inbox;
 using Hasana.Domain.Extensions;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
@@ -21,15 +20,7 @@ internal sealed record PushMessage(string Title, string Body, string Url, string
     {
         string firstId = message.ItemIds[0].ToInvariantString();
         string?[] body = [message.Text.More, message.Text.Words];
-        return new PushMessage(message.Text.Sentence.CutTo(MAX_TITLE_LENGTH), string.Join('\n', body.Where(line => !string.IsNullOrEmpty(line))), PathOf(message), message.Language.Code, message.Language.HtmlDirection,
+        return new PushMessage(message.Text.Sentence.CutTo(MAX_TITLE_LENGTH), string.Join('\n', body.Where(line => !string.IsNullOrEmpty(line))), message.Path, message.Language.Code, message.Language.HtmlDirection,
             message.Kind == NoticeMessageKind.Single ? $"inbox-{firstId}" : $"inbox-count-{firstId}");
     }
-
-    private static string PathOf(NoticeMessage message) => message.Kind switch
-    {
-        NoticeMessageKind.Single => InboxLink.PathOfMessage(message.ItemIds),
-        NoticeMessageKind.InboxGroup => InboxLink.PathOfGroup(message.ItemIds),
-        NoticeMessageKind.MovedDueDates => InboxLink.PathOf(InboxView.All),
-        _ => throw new ArgumentOutOfRangeException(nameof(message)),
-    };
 }

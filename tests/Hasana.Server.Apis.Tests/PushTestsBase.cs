@@ -35,7 +35,7 @@ public abstract class PushTestsBase(PostgresContainer postgres) : IAsyncLifetime
 
     private protected IInboxService HudaInbox => Workspace.Server.Api<IInboxService>(Huda.Browser);
 
-    private protected IPushChoiceService HudaChoices => Workspace.Server.Api<IPushChoiceService>(Huda.Browser);
+    private protected INoticeChoiceService HudaChoices => Workspace.Server.Api<INoticeChoiceService>(Huda.Browser);
 
     private protected ICommentService MonaComments => Workspace.Server.Api<ICommentService>(Mona.Browser);
 
@@ -65,7 +65,7 @@ public abstract class PushTestsBase(PostgresContainer postgres) : IAsyncLifetime
 
     private protected IPushDeviceService PushOf(TestWorkspace.Member member) => Workspace.Server.Api<IPushDeviceService>(member.Browser);
 
-    private protected Task ChooseAsync(NoticeTopic topic, bool isOn) => HudaChoices.SetAsync(new PushChoiceForm { Topic = topic, IsOn = isOn }, Ct);
+    private protected Task ChooseAsync(NoticeTopic topic, bool isOn) => HudaChoices.SetAsync(new NoticeChoiceForm { Topic = topic, IsOn = isOn }, Ct);
 
     /// <summary>Has the workspace admin change the organisation settings.</summary>
     private protected async Task ChangeSettingsAsync(Action<OrganisationSettingsForm> change)

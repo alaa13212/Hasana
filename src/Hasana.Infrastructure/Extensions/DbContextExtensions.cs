@@ -21,6 +21,9 @@ internal static class DbContextExtensions
     /// <summary>The advisory lock that keeps changes to the keys to Cloudflare Turnstile apart.</summary>
     private const long TURNSTILE_LOCK_KEY = 0x48_41_53_41_4E_54;
 
+    /// <summary>The advisory lock that keeps changes to the connection to Slack and to Slack links apart.</summary>
+    private const long SLACK_LOCK_KEY = 0x48_41_53_41_4E_53;
+
     /// <summary>How many times a change is made again before a conflict is given up on.</summary>
     private const int MAX_ATTEMPTS = 50;
 
@@ -214,6 +217,10 @@ internal static class DbContextExtensions
     /// <summary>As <see cref="ChangeHoldingAsync" />, while nothing else changes the keys to Cloudflare Turnstile.</summary>
     public static Task ChangeHoldingTurnstileAsync(this DbContext db, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({TURNSTILE_LOCK_KEY})", change);
+
+    /// <summary>As <see cref="ChangeHoldingAsync" />, while nothing else changes the connection to Slack or a Slack link.</summary>
+    public static Task ChangeHoldingSlackAsync(this DbContext db, Func<Task> change) =>
+        db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({SLACK_LOCK_KEY})", change);
 
     /// <summary>Keeps the changes that add dependencies apart until the open transaction ends.</summary>
     public static Task HoldDependenciesAsync(this DbContext db, CancellationToken cancellationToken) =>

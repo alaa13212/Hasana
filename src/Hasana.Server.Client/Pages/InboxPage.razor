@@ -14,6 +14,7 @@
 @using Hasana.Server.Client.Extensions
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.SignIn
+@using Hasana.Application.Slack
 @using Hasana.Application.Views
 @using Hasana.Domain.Inbox
 @using Hasana.Domain.Views
@@ -369,7 +370,8 @@
     {
         NoticeKind.DueDateExtendedPastRequested => IconName.Pause,
         NoticeKind.FileInfected => IconName.File,
-        NoticeKind.TurnstileRefused => IconName.Key,
+        NoticeKind.TurnstileRefused or NoticeKind.SlackRefused => IconName.Key,
+        NoticeKind.SlackLinkRefused => IconName.Link,
         _ when NoticeFacts.Of(kind).Opens == InboxPlace.Import => IconName.Archive,
         NoticeKind.PullRequestApproved or NoticeKind.PullRequestChangesRequested or NoticeKind.PullRequestClosed => IconName.Link,
         _ => null,
@@ -599,6 +601,8 @@
         (InboxPlace.Import, _) => RawCrawlRoutes.PAGE,
         (InboxPlace.OrganisationSettings, _) => OrganisationSettingsPage.ROUTE,
         (InboxPlace.ConnectedAgents, _) => ConnectedAgentsPage.ROUTE,
+        (InboxPlace.SlackSettings, _) => SlackRoutes.SETTINGS_PAGE,
+        (InboxPlace.NoticeChannels, _) => SlackRoutes.NOTICE_CHANNELS_PAGE,
         _ => null,
     };
 

@@ -61,6 +61,12 @@ public sealed class Organisation
     /// <summary>Whether Hasana sends push messages to anyone.</summary>
     public bool IsPushOn { get; set; } = true;
 
+    /// <summary>Whether Hasana sends messages in Slack to anyone, once it is connected.</summary>
+    public bool IsSlackOn { get; set; } = true;
+
+    /// <summary>Whether messages in Slack may name work that not everyone in the workspace may read.</summary>
+    public bool CanSlackNamePrivateWork { get; set; }
+
     /// <summary>The Reminder hour, from 0 to 23, in the organisation's time zone.</summary>
     public int ReminderHour { get; set; } = DEFAULT_REMINDER_HOUR;
 
@@ -134,6 +140,8 @@ public sealed class Organisation
             (OrganisationSetting.GoalYearStart, [GoalYearStartMonth.ToInvariantString()], [settings.GoalYearStartMonth.ToInvariantString()]),
             (OrganisationSetting.AuthenticatorCodeRequirement, [IsAuthenticatorCodeRequired.ToString()], [settings.IsAuthenticatorCodeRequired.ToString()]),
             (OrganisationSetting.PushMessages, [IsPushOn.ToString()], [settings.IsPushOn.ToString()]),
+            (OrganisationSetting.SlackMessages, [IsSlackOn.ToString()], [settings.IsSlackOn.ToString()]),
+            (OrganisationSetting.SlackPrivateNames, [CanSlackNamePrivateWork.ToString()], [settings.CanSlackNamePrivateWork.ToString()]),
             (OrganisationSetting.ReminderHour, [ReminderHour.ToInvariantString()], [settings.ReminderHour.ToInvariantString()]),
             (OrganisationSetting.NamedFigures, [HasNamedFigures.ToString()], [settings.HasNamedFigures.ToString()]),
             (OrganisationSetting.PublicForms, [CanOpenFormsToAnyone.ToString()], [settings.CanOpenFormsToAnyone.ToString()]),
@@ -145,6 +153,8 @@ public sealed class Organisation
         GoalYearStartMonth = settings.GoalYearStartMonth;
         IsAuthenticatorCodeRequired = settings.IsAuthenticatorCodeRequired;
         IsPushOn = settings.IsPushOn;
+        IsSlackOn = settings.IsSlackOn;
+        CanSlackNamePrivateWork = settings.CanSlackNamePrivateWork;
         ReminderHour = settings.ReminderHour;
         HasNamedFigures = settings.HasNamedFigures;
         CanOpenFormsToAnyone = settings.CanOpenFormsToAnyone;

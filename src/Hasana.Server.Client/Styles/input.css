@@ -4282,6 +4282,31 @@
         gap: 0.5rem 1rem;
     }
 
+    /* Topics by Notice channel, a switch in each cell. */
+    .choice-grid {
+        align-self: flex-start;
+        max-inline-size: 100%;
+
+        th[scope="row"] {
+            padding-block: 0.25rem;
+            padding-inline-end: 1rem;
+            font-weight: 400;
+            text-align: start;
+        }
+
+        th[scope="col"] {
+            padding: 0.25rem 0.5rem;
+            white-space: nowrap;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+
+        td {
+            padding-inline: 0.5rem;
+            text-align: center;
+        }
+    }
+
     .push-steps {
         display: flex;
         flex-direction: column;
@@ -6887,7 +6912,7 @@
         }
     }
 
-    /* Beside an open task and on a phone an item is two lines: its words, then when and what stands. */
+    /* Beside an open task and on a phone an item is its words in full, then when and what stands. */
     @container inbox (width < 46rem) {
         .list-plain .list-row.inbox-row {
             position: relative;
@@ -6906,9 +6931,7 @@
 
         .inbox-sentence {
             flex: 1 1 calc(100% - 4rem);
-            display: -webkit-box;
-            -webkit-box-orient: vertical;
-            -webkit-line-clamp: 2;
+            overflow-wrap: anywhere;
             white-space: normal;
         }
 
