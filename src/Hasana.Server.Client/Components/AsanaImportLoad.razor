@@ -21,9 +21,14 @@
         <NameBadges Id="import-no-team" Names="WithoutTeam.Select(project => project.Name)">@Localizer["AsanaImportNoTeam"]</NameBadges>
     }
 
-    @if (Refusal == Application.Refusals.Refusal.ImportPortfoliosHaveNoTeam && _portfoliosWithoutTeam.Count > 0)
+    @if (Refusal == Application.Refusals.Refusal.ImportPortfoliosHaveNoTeam && _namesWithoutTeam.Count > 0)
     {
-        <NameBadges Id="import-portfolios-no-team" Names="_portfoliosWithoutTeam">@Localizer["AsanaImportPortfoliosNoTeam"]</NameBadges>
+        <NameBadges Id="import-portfolios-no-team" Names="_namesWithoutTeam">@Localizer["AsanaImportPortfoliosNoTeam"]</NameBadges>
+    }
+
+    @if (Refusal == Application.Refusals.Refusal.ImportGoalTeamsHaveNoTeam && _namesWithoutTeam.Count > 0)
+    {
+        <NameBadges Id="import-goal-teams-no-team" Names="_namesWithoutTeam">@Localizer["AsanaImportGoalTeamsNoTeam"]</NameBadges>
     }
 
     @if (View.Load is { } load)
@@ -36,16 +41,20 @@
             </p>
             @if (load.State == ImportLoadState.Running)
             {
-                <progress id="import-progress" class="progress progress-primary w-full" value="@(load.DoneProjects + load.DonePortfolios)" max="@(load.ProjectCount + load.PortfolioCount)"></progress>
+                <progress id="import-progress" class="progress progress-primary w-full" value="@(load.DoneProjects + load.Portfolios.Done + load.Goals.Done)" max="@(load.ProjectCount + load.Portfolios.Count + load.Goals.Count)"></progress>
                 <p id="import-count" class="text-sm">@Localizer["AsanaImportProgress".PluralKey(load.ProjectCount), load.DoneProjects, load.ProjectCount]</p>
-                @if (load.PortfolioCount > 0)
+                @if (load.Portfolios.Count > 0)
                 {
-                    <p id="import-portfolio-count" class="text-sm">@Localizer["AsanaImportPortfolioProgress".PluralKey(load.PortfolioCount), load.DonePortfolios, load.PortfolioCount]</p>
+                    <p id="import-portfolio-count" class="text-sm">@Localizer["AsanaImportPortfolioProgress".PluralKey(load.Portfolios.Count), load.Portfolios.Done, load.Portfolios.Count]</p>
+                }
+                @if (load.Goals.Count > 0)
+                {
+                    <p id="import-goal-count" class="text-sm">@Localizer["AsanaImportGoalProgress".PluralKey(load.Goals.Count), load.Goals.Done, load.Goals.Count]</p>
                 }
             }
             @if (load.State == ImportLoadState.Running || load.IsKept)
             {
-                <p id="import-added" class="text-muted text-sm">@Localizer["AsanaImportAdded", Localizer["AsanaImportAddedProjects".PluralKey(load.Added.Projects), load.Added.Projects], Localizer["AsanaImportAddedPortfolios".PluralKey(load.Added.Portfolios), load.Added.Portfolios], Localizer["AsanaImportAddedTasks".PluralKey(load.Added.Tasks), load.Added.Tasks], Localizer["AsanaImportAddedComments".PluralKey(load.Added.Comments), load.Added.Comments], Localizer["AsanaImportAddedAttachments".PluralKey(load.Added.Attachments), load.Added.Attachments]]</p>
+                <p id="import-added" class="text-muted text-sm">@Localizer["AsanaImportAdded", Localizer["AsanaImportAddedProjects".PluralKey(load.Added.Projects), load.Added.Projects], Localizer["AsanaImportAddedPortfolios".PluralKey(load.Added.Portfolios), load.Added.Portfolios], Localizer["AsanaImportAddedGoals".PluralKey(load.Added.Goals), load.Added.Goals], Localizer["AsanaImportAddedTasks".PluralKey(load.Added.Tasks), load.Added.Tasks], Localizer["AsanaImportAddedComments".PluralKey(load.Added.Comments), load.Added.Comments], Localizer["AsanaImportAddedAttachments".PluralKey(load.Added.Attachments), load.Added.Attachments]]</p>
             }
             @if (load is { State: ImportLoadState.Failed, IsKept: true })
             {
@@ -128,11 +137,11 @@
 </PageSection>
 
 @code {
-    /// <summary>How long the names of the portfolios with no team may take to read.</summary>
+    /// <summary>How long the names of the portfolios or Goal team rows with no team may take to read.</summary>
     public static readonly TimeSpan NAMES_LIMIT = TimeSpan.FromSeconds(5);
 
     private readonly HashSet<long> _picked = new();
-    private IReadOnlyList<string> _portfoliosWithoutTeam = [];
+    private IReadOnlyList<string> _namesWithoutTeam = [];
     private ImportLoadKind _lastKind;
 
     /// <summary>The import as its page reads it.</summary>
@@ -156,31 +165,37 @@
     private async Task StartAsync(ImportLoadKind kind)
     {
         _lastKind = kind;
-        _portfoliosWithoutTeam = [];
+        _namesWithoutTeam = [];
         ImportLoadForm form = new() { Kind = kind, ProjectIds = _picked.ToList() };
         await ActAsync(async () =>
         {
             await Loads.StartAsync(form, CancellationToken.None);
             _picked.Clear();
         });
-        if (Refusal != Application.Refusals.Refusal.ImportPortfoliosHaveNoTeam)
+        Func<CancellationToken, Task<IReadOnlyList<string>>>? readNames = Refusal switch
+        {
+            Application.Refusals.Refusal.ImportPortfoliosHaveNoTeam => token => Loads.GetPortfoliosWithoutTeamAsync(form, token),
+            Application.Refusals.Refusal.ImportGoalTeamsHaveNoTeam => token => Loads.GetGoalTeamsWithoutTeamAsync(form, token),
+            _ => null,
+        };
+        if (readNames is null)
             return;
 
         StateHasChanged();
-        await ReadPortfoliosWithoutTeamAsync(form);
+        await ReadNamesAsync(readNames);
     }
 
     /// <summary>Reads the names shown under the refusal; a read that fails or outlasts <see cref="NAMES_LIMIT" /> leaves the refusal without them.</summary>
-    private async Task ReadPortfoliosWithoutTeamAsync(ImportLoadForm form)
+    private async Task ReadNamesAsync(Func<CancellationToken, Task<IReadOnlyList<string>>> read)
     {
         using CancellationTokenSource limit = new(NAMES_LIMIT, Clock);
         try
         {
-            _portfoliosWithoutTeam = await Loads.GetPortfoliosWithoutTeamAsync(form, limit.Token).WaitAsync(limit.Token);
+            _namesWithoutTeam = await read(limit.Token).WaitAsync(limit.Token);
         }
         catch (Exception exception)
         {
-            Logger.LogWarning(exception, "Import page: reading the portfolios with no team failed or timed out; showing the refusal without their names. Load={Kind}", form.Kind);
+            Logger.LogWarning(exception, "Import page: reading what has no team failed or timed out; showing the refusal without the names. Refusal={Refusal}", Refusal);
         }
     }
 

@@ -145,6 +145,15 @@ internal sealed class TaskHands(
     public Task AssignInSelectionAsync(AssignTaskForm form, CancellationToken cancellationToken) =>
         AssignAsync(new AssignmentRequest(form, null) { IsInSelection = true }, cancellationToken);
 
+    public async Task SendToIntakeAsync(TaskItem task, AssignTaskForm form, CancellationToken cancellationToken)
+    {
+        AssignmentPlacement placement = await PlaceAsync(task, form, cancellationToken);
+        if (task.IsClosed)
+            throw new RefusedException(Refusal.ClosedTaskNotSentToTeam);
+
+        await ApplyIntakeArrivalAsync(task, new IntakeArrival(new AssignmentPlacement(placement.TeamId, SuggestedAssigneeId: form.PersonId)), cancellationToken);
+    }
+
     public async Task<AssignmentPlacement> PlaceNewAsync(AssigneeWish wish, CancellationToken cancellationToken) =>
         (await FindPlaceAsync(wish, cancellationToken)).Placement ?? new AssignmentPlacement(wish.NamedTeamId ?? wish.TaskTeamId);
 
@@ -497,12 +506,11 @@ internal sealed class TaskHands(
     {
         AssignmentPlacement placement = arrival.Placement;
         AssignmentTrace? trace = arrival.Trace;
-        bool isLanding = task.AssigneeTeamId != placement.TeamId || task.AssigneeId is not null;
         bool isForward = task.IsInIntake && task.AssigneeTeamId != placement.TeamId;
         if (isForward)
             placement = placement with { SuggestedAssigneeId = placement.SuggestedAssigneeId ?? task.SuggestedAssigneeId };
 
-        if (!isLanding)
+        if (!task.WouldLandIn(placement.TeamId))
         {
             if (task.SuggestedAssigneeId != placement.SuggestedAssigneeId)
                 task.Place(placement, clock.GetUtcNow());

@@ -494,6 +494,7 @@ public sealed class InboxPageTests : LocalisedContextBase
     [InlineData(NoticeKind.AccessGranted, null, 3, "/portfolios/3")]
     [InlineData(NoticeKind.AccessDeclined, null, null, null)]
     [InlineData(NoticeKind.FormFullToday, 2, null, "/projects/2/forms")]
+    [InlineData(NoticeKind.TurnstileRefused, null, null, "/organisation-settings")]
     public void Opening_an_item_about_no_task_goes_to_the_place_of_its_kind(NoticeKind kind, int? projectId, int? portfolioId, string? address)
     {
         UseLanguage("en");
@@ -504,6 +505,19 @@ public sealed class InboxPageTests : LocalisedContextBase
         Show(opened);
 
         Assert.EndsWith(address ?? opened, navigation.Uri, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(NoticeKind.RuleSkipsAction)]
+    [InlineData(NoticeKind.RuleStopped)]
+    public void Opening_an_item_about_a_broken_rule_goes_to_the_rule(NoticeKind kind)
+    {
+        UseLanguage("en");
+        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0] with { Id = 5, Kind = kind, TaskId = null, ProjectId = 2, AboutRuleId = 9 });
+
+        Show(InboxLink.PathOf(InboxView.All, 5));
+
+        Assert.EndsWith(ProjectLink.RulePathOf(2, 9), Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
     }
 
     [Theory]

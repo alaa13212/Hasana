@@ -1,6 +1,7 @@
 using Hasana.Application.Extensions;
 using Hasana.Application.Filtering;
 using Hasana.Domain.Forms;
+using Hasana.Domain.ProjectTemplates;
 
 namespace Hasana.Application.Forms;
 
@@ -19,6 +20,11 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
 
     /// <summary>Whether the organisation lets Forms be opened to anyone.</summary>
     public bool CanOpenToAnyone { get; init; }
+
+    /// <summary>Whether people without an account may add files; false on an install without a malware scanner, which takes only links from them.</summary>
+    public bool CanTakeOutsideFiles { get; init; }
+    /// <summary>Whether the Form belongs to a project template.</summary>
+    public bool IsInTemplate => Project.Id == ProjectTemplate.NEW_PROJECT_ID;
 
     /// <summary>How the Form asks someone without an account for their name.</summary>
     public ContactAsk NameAsk { get; init; }
@@ -53,8 +59,27 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
     /// <summary>The teams whose Intake the Form can send to, by name.</summary>
     public IReadOnlyList<FilterChoice> Teams { get; init; } = [];
 
+    /// <summary>The Template roles of the project template the Form belongs to, in their order; empty for a Form of a project.</summary>
+    public IReadOnlyList<FilterChoice> Roles { get; init; } = [];
+
     /// <summary>The name of the team whose Intake <paramref name="target" /> sends to.</summary>
     public string TeamNameOf(FormTarget target) => Teams.NameOf(target.TeamId) ?? Project.TeamName;
+
+    /// <summary>What the Form of a project template belongs to and may name, with <paramref name="readout" />; its questions are left to its content.</summary>
+    public static FormBuilderView From(TemplateFormReadout readout)
+    {
+        (ProjectTemplatePart part, ProjectTemplate template, FormTarget target) = readout;
+        return new FormBuilderView(part.Id, FormProject.From(template), part.Name, string.Empty, string.Empty, FormAudience.Nobody, [], readout.Words.RequestedDateQuestion)
+        {
+            NameQuestion = readout.Words.NameQuestion,
+            Places = readout.Places,
+            Target = target,
+            IsOffered = part.IsOn,
+            CanBeOffered = target.CanBeOffered,
+            Teams = readout.Teams,
+            Roles = template.Roles.OrderBy(role => role.Position).Select(FilterChoice.From).ToList(),
+        };
+    }
 
     /// <summary>The Form of <paramref name="readout" />, read with its project and team.</summary>
     public static FormBuilderView From(FormBuilderReadout readout)
@@ -65,6 +90,7 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
         {
             LinkKey = form.LinkKey,
             CanOpenToAnyone = readout.CanOpenToAnyone,
+            CanTakeOutsideFiles = readout.CanTakeOutsideFiles,
             NameAsk = form.NameAsk,
             EmailAsk = form.EmailAsk,
             NameQuestion = readout.Words.NameQuestion,

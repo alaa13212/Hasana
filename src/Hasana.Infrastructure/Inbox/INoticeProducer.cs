@@ -2,12 +2,13 @@ using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Goals;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Dependencies;
 using Hasana.Infrastructure.Projects;
@@ -51,6 +52,12 @@ internal interface INoticeProducer
 
     /// <summary>Tells the people asked to act for the team that owns the project of <paramref name="form" />, which must be loaded, that the Form took its last Outside request for the day.</summary>
     Task ProduceFormFullAsync(Form form, CancellationToken cancellationToken);
+
+    /// <summary>Tells the workspace admins that Cloudflare Turnstile refuses the organisation's secret key.</summary>
+    Task ProduceTurnstileRefusedAsync(CancellationToken cancellationToken);
+
+    /// <summary>Tells the people asked to act for the team that owns the project of <paramref name="rule" />, which must be loaded, that the Rule skips an action or does not run any more, as its <see cref="Rule.Health" /> says.</summary>
+    Task ProduceRuleBrokenAsync(Rule rule, CancellationToken cancellationToken);
 
     /// <summary>Tells of each of <paramref name="placed" /> as <see cref="ProduceAssignedAsync" /> does when it goes to a person, else as <see cref="ProduceLandedAsync" /> does, in the same queries however many there are.</summary>
     Task ProducePlacedAsync(IReadOnlyCollection<PlacedTask> placed, CancellationToken cancellationToken);
@@ -220,6 +227,9 @@ internal interface INoticeProducer
     /// <summary>Tells the owner of <paramref name="goal" />, apart from the caller, that it was reopened.</summary>
     Task ProduceGoalReopenedAsync(Goal goal, CancellationToken cancellationToken);
 
+    /// <summary>Tells the owner of <paramref name="goal" />, apart from the caller, that it was deleted.</summary>
+    Task ProduceGoalDeletedAsync(Goal goal, CancellationToken cancellationToken);
+
     /// <summary>Tells the people <paramref name="mentions" /> holds, and the leads and Dispatchers of the teams, apart from the caller and whoever is told already.</summary>
     Task ProduceGoalStatusUpdateMentionsAsync(GoalStatusUpdateMentions mentions, CancellationToken cancellationToken);
 
@@ -238,10 +248,10 @@ internal interface INoticeProducer
     /// <summary>Tells the deliverable's Author that a reviewer declined to review.</summary>
     Task ProduceReviewDeclinedAsync(TaskItem task, long authorId, CancellationToken cancellationToken);
 
-    /// <summary>Tells the people <paramref name="round" /> names that they are asked to answer it, in place of what they were told of that before.</summary>
+    /// <summary>Tells the people <paramref name="round" /> names that its maker asks them to answer it, in place of what they were told of that before.</summary>
     Task ProduceWizardRoundAskedAsync(WizardRoundNotice round, CancellationToken cancellationToken);
 
-    /// <summary>Tells the people <paramref name="round" /> names that the caller finished it.</summary>
+    /// <summary>Tells the people <paramref name="round" /> names that its maker finished it.</summary>
     Task ProduceWizardRoundFinishedAsync(WizardRoundNotice round, CancellationToken cancellationToken);
 }
 

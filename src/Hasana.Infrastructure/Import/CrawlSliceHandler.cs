@@ -121,7 +121,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
             logger.LogWarning(refused, "Asana crawl: the token is refused, so the crawl failed. Save a working token and crawl again.");
             await FailAsync(fetch.Job, CrawlProblem.TokenRefused, cancellationToken);
         }
-        catch (AsanaException unavailable) when (unavailable.Fault == AsanaFault.Unavailable || (unavailable.Fault == AsanaFault.Rejected && AsanaKinds.Of(fetch.Item.Kind).WhenRefused == WhenRefused.LeaveOut))
+        catch (AsanaException unavailable) when (unavailable.Fault is AsanaFault.Unavailable or AsanaFault.NotInPlan || (unavailable.Fault == AsanaFault.Rejected && AsanaKinds.Of(fetch.Item.Kind).WhenRefused == WhenRefused.LeaveOut))
         {
             logger.LogWarning(unavailable, "Asana crawl: an item is left out because Asana does not give it. Item={Path} Project={ProjectId}", fetch.Item.Path, fetch.Item.ProjectId);
             await LeaveOutAsync(fetch.Item, cancellationToken);
@@ -198,9 +198,13 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
             }
             while (offset is not null);
         }
-        catch (AsanaException refused) when (offset is null && AsanaKinds.Of(item.Kind).WhenRefused == WhenRefused.StoreEmpty && refused.Fault is AsanaFault.Unavailable or AsanaFault.Rejected)
+        catch (AsanaException missing) when (offset is null && missing.Fault == AsanaFault.NotInPlan && AsanaKinds.Of(item.Kind).WhenRefused == WhenRefused.NoneOutsidePlan)
         {
-            logger.LogInformation(refused, "Asana crawl: a list counts as empty because Asana refuses it. Item={Path}", item.Path);
+            logger.LogInformation(missing, "Asana crawl: a list counts as empty because the workspace's plan does not offer it. Item={Path}", item.Path);
+        }
+        catch (AsanaException rejected) when (offset is null && rejected.Fault == AsanaFault.Rejected && AsanaKinds.Of(item.Kind).WhenRefused == WhenRefused.NoneOutsidePlan)
+        {
+            throw new AsanaException(AsanaFault.Unavailable, rejected.Message, rejected);
         }
         catch (AsanaException exception) when (offset is not null)
         {
@@ -353,7 +357,10 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
     private Task FinishAsync(CrawlSlice job, CancellationToken cancellationToken) => ChangeRunningAsync(job, async import =>
     {
         int round = import.Round;
-        await items.RemoveAsync(ItemsTaken().Where(item => item.Round < round && (item.ProjectId == null || item.Project!.Items.Any(other => other.Round == round))), cancellationToken);
+        RawItemKind[] planLists = AsanaKinds.PlanLists;
+        List<RawItemKind> refusedLists = await items.Refused(round).Where(item => planLists.Contains(item.Kind)).Select(item => item.Kind).ToListAsync(cancellationToken);
+        RawItemKind[] kept = refusedLists.SelectMany(kind => AsanaKinds.Of(kind).KeptWithList).ToArray();
+        await items.RemoveAsync(ItemsTaken().Where(item => item.Round < round && !kept.Contains(item.Kind) && (item.ProjectId == null || item.Project!.Items.Any(other => other.Round == round))), cancellationToken);
         await items.RemoveUnusedSharedAsync(cancellationToken);
         await mappingRows.SyncAsync(import.StartedById!.Value, cancellationToken);
         await EndAsync(import, null, cancellationToken);

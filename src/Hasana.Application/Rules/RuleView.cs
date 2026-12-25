@@ -1,10 +1,12 @@
+using Hasana.Domain;
+using System.Text.Json.Serialization;
 using Hasana.Application.Filtering;
 using Hasana.Domain.Rules;
 
 namespace Hasana.Application.Rules;
 
 /// <summary>A Rule with what starts it, the tasks it runs on and what it does, in order.</summary>
-public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigger, IReadOnlyList<RuleEffect> Actions)
+public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigger, IReadOnlyList<RuleEffect> Actions) : INamed
 {
     /// <summary>The filter a task must pass for the Rule to run; null for none.</summary>
     public FilterGroup? Conditions { get; init; }
@@ -24,11 +26,23 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
     /// <summary>What the Rule did lately; null when it has no run, stopped ones included, in the days its runs are kept.</summary>
     public RecentRuns? Recent { get; init; }
 
+    /// <summary>What the Rule names and cannot use, in the order of its steps; empty where that is not asked for.</summary>
+    public IReadOnlyList<RuleFault> Faults { get; init; } = [];
+
+    /// <summary>How far the Rule works, as <see cref="Faults" /> say.</summary>
+    [JsonIgnore]
+    public RuleHealth Health => RuleFault.HealthOf(Faults);
+
     /// <summary>The view of <paramref name="rule" />, read with its actions, without who saved it or its runs.</summary>
     public static RuleView From(Rule rule) => From(rule, new RuleReadout(RuleFilter.Read(rule.ConditionsText), null));
 
-    /// <summary>The view of <paramref name="rule" />, read with its actions and who saved it last.</summary>
+    /// <summary>The view of <paramref name="rule" />, read with its actions and who saved it last, or with the part of a project template that does what it does.</summary>
     public static RuleView From(Rule rule, RuleReadout readout) =>
+        readout.Part is { } part
+            ? Read(rule, readout) with { Id = part.Id, IsOn = part.IsOn, Version = part.Version, LastSave = new RuleSave(part.SavedBy.Name, part.SavedAt) }
+            : Read(rule, readout);
+
+    private static RuleView Read(Rule rule, RuleReadout readout) =>
         new(rule.Id, rule.Name, rule.IsOn, rule.Trigger, rule.Actions.OrderBy(action => action.Position).Select(action => Shown(action.Effect, readout)).ToList())
         {
             Conditions = readout.Conditions,
@@ -37,6 +51,7 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
             Version = rule.Version,
             LastSave = rule.SavedBy is { } person ? new RuleSave(person.Name, rule.SavedAt) : null,
             Recent = readout.Recent,
+            Faults = readout.Faults ?? [],
         };
 
     private static RuleEffect Shown(RuleEffect effect, RuleReadout readout) =>

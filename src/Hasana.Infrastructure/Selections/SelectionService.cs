@@ -81,7 +81,7 @@ internal sealed class SelectionService(
         {
             SelectedTags selectedTags = await reader.ReadTagsAsync(tasks, cancellationToken);
             SelectedTasks.RefuseWhenBlocked(selectedTags.BlockingAdd(tasks, form.TagId));
-            await tagging.PutOnAsync(form.TagId, tasks.Ids, cancellationToken);
+            await tagging.PutOnAsync([form.TagId], tasks.Ids, cancellationToken);
         }, cancellationToken);
 
     public Task RemoveTagAsync(SelectionTagForm form, CancellationToken cancellationToken) =>

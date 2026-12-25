@@ -1,8 +1,10 @@
 @inherits ActingComponentBase
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.Rules
 @using Hasana.Application.Selections
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Deletion
+@using Hasana.Domain.Rules
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
@@ -114,6 +116,12 @@
             }
             @Localizer["DeleteTasksIntro", DeletionRetention.DAYS]
         </Message>
+        <Details>
+            @if (_deleteAsks > 0)
+            {
+                <RuleUseNote @key="_deleteAsks" Id="selection-delete-uses" Query="RuleUseQuery.Of(RuleThing.Task, TaskIds)"/>
+            }
+        </Details>
     </ConfirmDialog>
     <SelectionForms @ref="_forms" TaskIds="TaskIds" SendDates="ChangeDatesAsync" OnChanged="() => ChangeAsync(() => Task.CompletedTask)" OnBlocked="tasks => ShowBlockingAsync(tasks)"/>
 }
@@ -138,6 +146,9 @@
 
     private SelectionForms? _forms;
     private SelectionStanding? _standing;
+
+    /// <summary>How often the person was asked to confirm deleting; the Rules that use the tasks are read anew each time.</summary>
+    private int _deleteAsks;
 
     /// <summary>The tasks <see cref="_standing" /> was read for.</summary>
     private IReadOnlyList<long> _standingIds = [];
@@ -287,7 +298,7 @@
         SelectionAction.HandOff => OpenFormAsync(action, SelectionFormKind.HandOff),
         SelectionAction.Follow => ChangeUnlessBlockedAsync(() => BlockingOf(action), () => Selections.FollowAsync(TaskIds, CancellationToken.None)),
         SelectionAction.StopFollowing => ChangeUnlessBlockedAsync(() => BlockingOf(action), () => Selections.StopFollowingAsync(TaskIds, CancellationToken.None)),
-        SelectionAction.Delete => RunUnlessBlockedAsync(() => BlockingOf(action), () => Elements.ShowDialogAsync(DELETE_DIALOG_ID)),
+        SelectionAction.Delete => RunUnlessBlockedAsync(() => BlockingOf(action), AskToDeleteAsync),
         _ => throw new ArgumentOutOfRangeException(nameof(action)),
     };
 
@@ -347,6 +358,12 @@
         () => Selections.RemoveFromProjectAsync(new SelectionProjectForm { TaskIds = [.. TaskIds], ProjectId = projectId }, CancellationToken.None));
 
     private SelectionProject? StandingIn(long projectId) => _standing?.Projects.FirstOrDefault(project => project.ProjectId == projectId);
+
+    private Task AskToDeleteAsync()
+    {
+        _deleteAsks++;
+        return Elements.ShowDialogAsync(DELETE_DIALOG_ID);
+    }
 
     private Task DeleteAsync() => ChangeAsync(() => Selections.DeleteAsync(TaskIds, CancellationToken.None));
 

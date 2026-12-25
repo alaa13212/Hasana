@@ -12,11 +12,16 @@ public abstract class FormTestsBase(PostgresContainer postgres) : IAsyncLifetime
 
     private protected FormCast Forms { get; private set; } = null!;
 
-    public async ValueTask InitializeAsync()
-    {
-        Cast = await ArtTeamCast.StartAsync(Postgres);
-        Forms = new FormCast(Cast);
-    }
+    public async ValueTask InitializeAsync() => Use(await StartCastAsync());
 
-    public async ValueTask DisposeAsync() => await Cast.DisposeAsync();
+    public virtual async ValueTask DisposeAsync() => await Cast.DisposeAsync();
+
+    /// <summary>Starts the cast every test begins with.</summary>
+    private protected virtual Task<ArtTeamCast> StartCastAsync() => ArtTeamCast.StartAsync(Postgres);
+
+    private protected void Use(ArtTeamCast cast)
+    {
+        Cast = cast;
+        Forms = new FormCast(cast);
+    }
 }

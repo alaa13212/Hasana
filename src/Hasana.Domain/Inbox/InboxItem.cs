@@ -6,6 +6,7 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
+using Hasana.Domain.Names;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
@@ -42,7 +43,7 @@ public sealed class InboxItem
 
     public ActorKind ActorKind { get; set; }
 
-    /// <summary>The id of the Rule whose change produced the notice; null when none did.</summary>
+    /// <summary>The id of the Rule whose change produced the notice, or that skips an action or stopped; null for none.</summary>
     public long? RuleId { get; set; }
 
     /// <summary>What names the change an item about a task goes back to, the same for all that change and the Rules it set off tell of; null for any other item and one kept behind.</summary>
@@ -78,7 +79,7 @@ public sealed class InboxItem
     /// <summary>The id of the Asana project whose row was sent back; null for any other kind.</summary>
     public long? AsanaProjectId { get; set; }
 
-    /// <summary>The id of the project the recipient was named owner or added a member of, was given access to, whose description mentions the recipient, or whose Form the notice is about; null for any other kind.</summary>
+    /// <summary>The id of the project the recipient was named owner or added a member of, was given access to, whose description mentions the recipient, or whose Form or Rule the notice is about; null for any other kind.</summary>
     public long? ProjectId { get; set; }
 
     /// <summary>The id of the Form that took its last Outside request for the day; null for any other kind.</summary>
@@ -92,6 +93,9 @@ public sealed class InboxItem
 
     /// <summary>The result the goal was closed with; null for any other kind.</summary>
     public GoalStatus? GoalResult { get; set; }
+
+    /// <summary>The name of the goal that was deleted; null for any other kind.</summary>
+    [StringLength(DisplayName.MAX_LENGTH)] public string? GoalName { get; set; }
 
     /// <summary>The id of the Access request the item is about; null for any other kind.</summary>
     public long? AccessRequestId { get; set; }
@@ -341,6 +345,7 @@ public sealed class InboxItem
         PortfolioId = notice.PortfolioId;
         GoalId = notice.GoalId;
         GoalResult = notice.GoalResult;
+        GoalName = notice.GoalName;
         AccessRequestId = notice.AccessRequestId;
         WizardRoundId = notice.WizardRoundId;
         ReviewRounds = notice.ReviewRounds.Select(LinkOf).ToList();

@@ -24,4 +24,7 @@ public sealed class ProjectFromTemplateForm
 
     /// <summary>The Target finish of a Delivery project; null for none.</summary>
     public DateOnly? TargetFinish { get; set; }
+
+    /// <summary>Who fills the template's roles; one that is not here, or names nobody, is skipped.</summary>
+    public IReadOnlyList<TemplateRoleFill> Roles { get; set; } = [];
 }

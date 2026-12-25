@@ -96,7 +96,8 @@ internal sealed class AsanaClient(IHttpClientFactory clients, TimeProvider clock
         {
             HttpStatusCode.Unauthorized => AsanaFault.TokenRefused,
             HttpStatusCode.BadRequest => AsanaFault.Rejected,
-            HttpStatusCode.PaymentRequired or HttpStatusCode.Forbidden or HttpStatusCode.NotFound => AsanaFault.Unavailable,
+            HttpStatusCode.PaymentRequired => AsanaFault.NotInPlan,
+            HttpStatusCode.Forbidden or HttpStatusCode.NotFound => AsanaFault.Unavailable,
             _ => AsanaFault.Unreachable,
         }, message);
     }

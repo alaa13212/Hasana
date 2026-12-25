@@ -1,10 +1,7 @@
-using Hasana.Application.ActivityGrids;
-using Hasana.Application.AccessRequests;
-using Hasana.Application.Import;
-using Hasana.Application.Filtering;
-using Hasana.Application.Deletion;
 using Hasana.Application.About;
+using Hasana.Application.AccessRequests;
 using Hasana.Application.Activity;
+using Hasana.Application.ActivityGrids;
 using Hasana.Application.Agents;
 using Hasana.Application.Appreciations;
 using Hasana.Application.Attachments;
@@ -14,18 +11,22 @@ using Hasana.Application.Calendar;
 using Hasana.Application.Capacity;
 using Hasana.Application.Comments;
 using Hasana.Application.Decisions;
+using Hasana.Application.Deletion;
 using Hasana.Application.Drafts;
+using Hasana.Application.Filtering;
 using Hasana.Application.Forms;
 using Hasana.Application.Goals;
 using Hasana.Application.HomePages;
+using Hasana.Application.Import;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.Invites;
-using Hasana.Application.Localisation;
 using Hasana.Application.Likes;
+using Hasana.Application.Localisation;
+using Hasana.Application.Mentions;
 using Hasana.Application.MyWork;
-using Hasana.Application.PasswordResets;
 using Hasana.Application.Palette;
+using Hasana.Application.PasswordResets;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
@@ -34,7 +35,7 @@ using Hasana.Application.Push;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Rules;
-using Hasana.Application.Mentions;
+using Hasana.Application.SavedSearches;
 using Hasana.Application.Search;
 using Hasana.Application.Sections;
 using Hasana.Application.Selections;
@@ -43,14 +44,14 @@ using Hasana.Application.Setup;
 using Hasana.Application.Shortcuts;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
-using Hasana.Application.SavedSearches;
-using Hasana.Application.Views;
-using Hasana.Application.TeamSources;
 using Hasana.Application.Teams;
+using Hasana.Application.TeamSources;
+using Hasana.Application.Turnstile;
+using Hasana.Application.Views;
 using Hasana.Application.WizardRounds;
 using Hasana.Domain.Activity;
-using Hasana.Domain.Attachments;
 using Hasana.Domain.Agents;
+using Hasana.Domain.Attachments;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Capacity;
 using Hasana.Domain.Goals;
@@ -60,6 +61,7 @@ using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Turnstile;
 using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Tests.Extensions;
 
@@ -397,6 +399,7 @@ internal static class DefaultServerAnswers
 
         server.Answer<IOrganisationSettingsService, OrganisationSettings>(service => service.GetAsync(default), new OrganisationSettings { UploadCeilingMegabytes = 100 });
         server.Answer<IOrganisationSettingsService>(service => service.ChangeAsync(default!, default));
+        server.Answer<ITurnstileService, TurnstileSettings>(service => service.GetSettingsAsync(default), new TurnstileSettings(null, TurnstileKeyState.Unchecked));
         server.Answer<IOrganisationSettingsService, int>(service => service.CountFormsOpenToAnyoneAsync(default), 0);
         server.Answer<IOrganisationBrandingService, OrganisationBranding>(service => service.GetAsync(default), new OrganisationBranding());
         server.Answer<IOrganisationBrandingService>(service => service.ChangeAsync(default!, default));
@@ -446,6 +449,7 @@ internal static class DefaultServerAnswers
 
         server.Answer<IFormService, bool>(service => service.HasOfferedFormsAsync(default), false);
         server.Answer<IFormService, IReadOnlyList<OfferedForm>>(service => service.GetOfferedFormsAsync(default!, default), Array.Empty<OfferedForm>());
+        server.Answer<ITaskFormService, IReadOnlyList<OfferedForm>>(service => service.GetAssignmentFormsAsync(default!, default), Array.Empty<OfferedForm>());
 
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetProjectsAsync(default), PROJECTS);
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), PROJECTS);
@@ -463,6 +467,7 @@ internal static class DefaultServerAnswers
         server.Answer<IGoalService>(service => service.SetVisibilityAsync(default!, default));
         server.Answer<IGoalService>(service => service.AddMemberAsync(default!, default));
         server.Answer<IGoalService>(service => service.RemoveMemberAsync(default!, default));
+        server.Answer<IGoalService>(service => service.DeleteAsync(0, default));
         server.Answer<IGoalProgressService, GoalProgress>(service => service.GetProgressAsync(0, default), NO_PROGRESS);
         server.Answer<IGoalProgressService>(service => service.SetMeasureAsync(default!, default));
         server.Answer<IGoalProgressService>(service => service.SetValueAsync(default!, default));
@@ -541,6 +546,7 @@ internal static class DefaultServerAnswers
     private static void ConfigureTasksAndCollaboration(FakeRemoteServer server)
     {
         server.Answer<IRuleService, RuleMatches>(service => service.CountMatchesAsync(default!, default), new RuleMatches(0));
+        server.Answer<IRuleUseService, RulesInUse>(service => service.FindRulesUsingAsync(default!, default), new RulesInUse([], 0, 0));
         server.Answer<IRuleService, RuleRunList>(service => service.GetRunsAsync(default!, default), new RuleRunList(0, []));
         server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], []));
         server.Answer<ITaskFilterService, FilterGroup?, FilterGroup?>(service => service.MarkUnavailableAsync(default, default, default), filter => filter);

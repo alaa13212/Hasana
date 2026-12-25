@@ -4,12 +4,12 @@ using Hasana.Domain.Deletion;
 
 namespace Hasana.Application.Deletion;
 
-/// <summary>One row of the deleted list, with the place it is in, and the deleted item to restore first while that is deleted too.</summary>
+/// <summary>One row of the deleted list, with the place it is in, null for an Organisation goal, and the deleted item to restore first while that is deleted too.</summary>
 public sealed record DeletedItem(
     DeletedKind Kind,
     long Id,
     string Name,
-    string WithinName,
+    string? WithinName,
     PersonSummary DeletedBy,
     DateTimeOffset DeletedAt,
     DateTimeOffset PurgeAt,

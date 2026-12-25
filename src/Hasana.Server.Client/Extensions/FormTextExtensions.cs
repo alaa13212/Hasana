@@ -1,4 +1,5 @@
 using System.Globalization;
+using Hasana.Application.Extensions;
 using Hasana.Application.Forms;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
@@ -20,9 +21,13 @@ internal static class FormTextExtensions
     }
 
     /// <summary>Whom the tasks of <paramref name="form" /> are assigned to when it sends them to <paramref name="target" />.</summary>
-    public static string TargetName(this IStringLocalizer<Strings> localizer, FormTarget target, FormBuilderView form) => target.IsNobody
-        ? localizer["NobodyYet"]
-        : localizer.OptionText(new OptionWords("IntakeOf", form.TeamNameOf(target)));
+    public static string TargetName(this IStringLocalizer<Strings> localizer, FormTarget target, FormBuilderView form) => target switch
+    {
+        { IsNobody: true } => localizer["NobodyYet"],
+        { RoleId: { } roleId } => localizer.OptionText(new OptionWords("IntakeOfRole", form.Roles.NameOf(roleId) ?? localizer["RuleSomethingRemoved"])),
+        { TeamId: null } when form.IsInTemplate => localizer["IntakeOfProjectTeam"],
+        _ => localizer.OptionText(new OptionWords("IntakeOf", form.TeamNameOf(target))),
+    };
 
     /// <summary>What <paramref name="part" /> of the name puts into it: the answer to a question of <paramref name="content" />, or the name of the sender or the Form.</summary>
     public static string NamePart(this IStringLocalizer<Strings> localizer, FormContentForm content, FormNamePartForm part) => part.Kind switch
@@ -43,10 +48,9 @@ internal static class FormTextExtensions
         .Select(option => option.Name)
         .ToList();
 
-    /// <summary>What the answer to <paramref name="question" /> is held to, as one line; empty for nothing.</summary>
-    public static string LimitsOf(this IStringLocalizer<Strings> localizer, FormQuestionView question, bool isLinksOnly)
+    /// <summary>What <paramref name="limits" /> hold an answer to, as one line; empty for nothing.</summary>
+    public static string LimitsOf(this IStringLocalizer<Strings> localizer, FormAnswerLimits limits)
     {
-        FormAnswerLimits limits = question.Limits;
         List<string> words = new();
         if (limits is { MinNumber: { } from, MaxNumber: { } to })
             words.Add(localizer["AnswerBetween", Written(from).Isolated(), Written(to).Isolated()]);
@@ -60,9 +64,6 @@ internal static class FormTextExtensions
 
         if (limits.MaxCharacters is { } characters)
             words.Add(localizer["AnswerMostCharacters", Written(characters).Isolated()]);
-
-        if (question.Kind == FormQuestionKind.Files)
-            words.Add(localizer[isLinksOnly ? "AnswerMostLinks" : "AnswerMostFiles", Written(FormQuestion.MAX_FILES).Isolated()]);
 
         return localizer.ListOfWords(words);
     }

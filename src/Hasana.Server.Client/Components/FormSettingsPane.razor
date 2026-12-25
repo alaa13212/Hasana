@@ -10,18 +10,21 @@
     </Bar>
     <ChildContent>
         <div class="task-pane-body flex flex-1 flex-col gap-6 overflow-y-auto p-5">
-            <div class="flex flex-col gap-2">
-                <DescribedChoice TValue="FormAudience" Id="form-audience" Label="@Localizer["WhoFillsForm"]" Items="Audiences" ItemText="Localizer.Name" ItemDescription="DescriptionOf"
-                                 Value="Form.Audience" ValueChanged="OnAudiencePicked"/>
-                @if (Form.Audience == FormAudience.Anyone)
-                {
-                    <p id="form-public-warning" class="alert alert-soft alert-warning" role="status">@Localizer[Form.CanOpenToAnyone ? "AnyoneReadsForm" : "PublicFormsAreOff"]</p>
-                }
-                else if (!CanPickAnyone)
-                {
-                    <p id="form-public-hint" class="field-hint">@Localizer[Form.CanOpenToAnyone ? "PublicFormTargets" : "PublicFormsNotAllowed"]</p>
-                }
-            </div>
+            @if (!Form.IsInTemplate)
+            {
+                <div class="flex flex-col gap-2">
+                    <DescribedChoice TValue="FormAudience" Id="form-audience" Label="@Localizer["WhoFillsForm"]" Items="Audiences" ItemText="Localizer.Name" ItemDescription="DescriptionOf"
+                                     Value="Form.Audience" ValueChanged="OnAudiencePicked"/>
+                    @if (Form.Audience == FormAudience.Anyone)
+                    {
+                        <p id="form-public-warning" class="alert alert-soft alert-warning" role="status">@Localizer[Form.CanOpenToAnyone ? "AnyoneReadsForm" : "PublicFormsAreOff"]</p>
+                    }
+                    else if (!CanPickAnyone)
+                    {
+                        <p id="form-public-hint" class="field-hint">@Localizer[Form.CanOpenToAnyone ? "PublicFormTargets" : "PublicFormsNotAllowed"]</p>
+                    }
+                </div>
+            }
             @if (Form.IsOpen)
             {
                 <div class="copy-block">

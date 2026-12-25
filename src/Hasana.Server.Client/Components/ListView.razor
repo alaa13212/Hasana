@@ -7,6 +7,10 @@
 @inject IBrowserStorage Storage
 
 <RefusalAlert Refusal="Refusal"/>
+@if (CanArrange)
+{
+    <RuleUseGuard @ref="SectionUses" Id="@SECTION_USES_ID" ConfirmText="@Localizer["Remove"]"/>
+}
 <div id="task-list" @ref="Root" class="task-table" data-drag-by-handle>
     <TaskRowEditing Source="Detail" Tasks="Detail.Sections.SelectMany(section => section.Tasks)" OnChanged="OnChanged">
     <TaskTableHead LeadText="@Localizer["Assignee"]"/>
@@ -44,7 +48,7 @@
                 <section @key="sectionId" class="task-section" data-drag-id="@sectionId">
                     <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(section.Name!)" CanEdit="Detail.CanEdit" Count="section.Tasks.Count"
                                     IsFolded="isFolded" OnFold="() => _folded.ToggleAsync(fold)" Rename="RenameSectionAsync" OnRenamed="OnChanged"
-                                    OnRemove="() => RemoveSectionAsync(sectionId)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
+                                    OnRemove="() => AskToRemoveSectionAsync(sectionId, section.Name!)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
                         <Tools>
                             @if (!isFolded && section.Tasks.Count > 0)
                             {

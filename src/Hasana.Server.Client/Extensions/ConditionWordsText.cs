@@ -45,7 +45,7 @@ public static class ConditionWordsText
             FilterValueType.StatusUpdateValue => start.Then(localizer.Enums<StatusUpdateValue>(condition)),
             FilterValueType.Person or FilterValueType.Team or FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag or FilterValueType.Task => start with { Values = condition.Values.Select(value => localizer.NamedValue((FilterFields.ShapeOf(condition).ValueType, value), naming)).ToList() },
             FilterValueType.Flag => start.Then(localizer[condition.IsNo ? "FilterNo" : "FilterYes"]),
-            _ => start with { Values = condition.Values.Select(value => naming.Gone is { } gone && condition.GoneOptions?.Contains(value) == true ? gone : value).ToList() },
+            _ => start with { Values = condition.Values.Select(value => naming.GoneTextOf is { } goneTextOf && condition.GoneOptions?.Contains(value) == true ? new ConditionValue(goneTextOf(value), IsGone: true) : new ConditionValue(value)).ToList() },
         };
     }
 
@@ -54,7 +54,7 @@ public static class ConditionWordsText
         if (condition.Field != FilterField.CustomField)
             return new ConditionWords(localizer.Name(condition.Field));
 
-        return condition.IsFieldGone && naming.Gone is { } gone ? new ConditionWords(gone) : new ConditionWords(condition.CustomName ?? string.Empty, true);
+        return condition.IsFieldGone && naming.GoneTextOf is { } goneTextOf ? new ConditionWords(goneTextOf(condition.CustomName ?? string.Empty), true) { IsFieldGone = true } : new ConditionWords(condition.CustomName ?? string.Empty, true);
     }
 
     private static string DateText(this IStringLocalizer<Strings> localizer, (FilterDate Date, string? Typed) compared, WorkingCalendar? calendar) => compared.Date.Kind switch
@@ -66,12 +66,15 @@ public static class ConditionWordsText
 
     private static string Enums<T>(this IStringLocalizer<Strings> localizer, FilterCondition condition) where T : struct, Enum => localizer.ListOfWords(condition.Named<T>().Select(value => localizer.Name(value)));
 
-    private static string NamedValue(this IStringLocalizer<Strings> localizer, (FilterValueType Type, string Value) compared, ConditionNaming naming)
+    private static ConditionValue NamedValue(this IStringLocalizer<Strings> localizer, (FilterValueType Type, string Value) compared, ConditionNaming naming)
     {
         (FilterValueType type, string value) = compared;
         if (value == FilterValues.ME)
-            return localizer.Me(type);
+            return new ConditionValue(localizer.Me(type));
 
-        return long.TryParse(value, out long id) ? naming.NameOf(type, id) : value;
+        if (!long.TryParse(value, out long id))
+            return new ConditionValue(value);
+
+        return naming.GoneNameOf?.Invoke(type, id) is { } gone ? new ConditionValue(gone, IsGone: true) : new ConditionValue(naming.NameOf(type, id));
     }
 }

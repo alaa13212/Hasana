@@ -5,17 +5,20 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Rules;
 using Hasana.Application.Search;
 using Hasana.Application.Sections;
 using Hasana.Application.Selections;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Shortcuts;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -248,6 +251,25 @@ public sealed class SelectionScreenTests : LocalisedContextBase
         Assert.Equal(2, Assert.Single(Server.Sent<ISelectionService, SelectionTagForm>(service => service.RemoveTagAsync(default!, default))).TagId);
         Assert.Equal(["selection-blocked"], _elements.OpenedDialogs);
         Assert.NotNull(page.Find("#selection-blocking"));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public async Task Deleting_tasks_rules_use_waits_for_the_rules_and_names_them(string code)
+    {
+        UseLanguage(code);
+        AnswerStanding(new SelectionStanding([], [], 0));
+        TaskCompletionSource<RulesInUse> held = Server.Hold<IRuleUseService, RulesInUse>(service => service.FindRulesUsingAsync(default!, default));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await _mouse.ToggleAsync("task-11", "task-13");
+        await OpenMoreAsync(page);
+
+        await page.Find("#selection-delete").ClickAsync();
+        Assert.True(page.Find("#selection-delete-confirm").HasAttribute("disabled"));
+        held.SetResult(new RulesInUse([new RuleInUse(4, "Tag it", "Launch", HasToStop: true)], 0, 0));
+
+        page.WaitForAssertion(() => Assert.False(page.Find("#selection-delete-confirm").HasAttribute("disabled")));
+        page.AssertNamesRuleUse(Server, ("selection-delete-uses-rules", RuleThing.Task, [11, 13]));
     }
 
     [Theory]

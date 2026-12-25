@@ -1,0 +1,54 @@
+@using Hasana.Application.Rules
+@implements IDisposable
+@inject IRuleUseLookup Lookup
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="rule-use-note" role="status">
+    @if (_isLooking)
+    {
+        <p class="text-muted">@Localizer["RuleUseChecking"]</p>
+    }
+    else if (_uses is { HasAny: true } uses)
+    {
+        <p>@Localizer["RuleUseIntro"]</p>
+        <RuleUseList Id="@($"{Id}-rules")" Uses="uses"/>
+    }
+</div>
+
+@code {
+    private readonly CancellationTokenSource _leaving = new();
+    private RulesInUse? _uses;
+    private bool _isLooking = true;
+
+    /// <summary>The dialog the note stands in, which cannot be confirmed while the Rules are looked for; null for none.</summary>
+    [CascadingParameter]
+    private ConfirmDialog? Dialog { get; set; }
+
+    /// <summary>The element id of the note.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What is about to be removed, asked about once.</summary>
+    [Parameter, EditorRequired]
+    public RuleUseQuery Query { get; set; } = null!;
+
+    public void Dispose()
+    {
+        _leaving.Cancel();
+        _leaving.Dispose();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Dialog?.HoldConfirm();
+        try
+        {
+            _uses = await Lookup.FindAsync(Query, _leaving.Token);
+        }
+        finally
+        {
+            _isLooking = false;
+            Dialog?.ReleaseConfirm();
+        }
+    }
+}

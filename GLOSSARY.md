@@ -125,7 +125,7 @@ A person in another team named when assigning that team, or asked for by someone
 How many Working days a team aims to triage an Intake item within; set by its lead as a Team policy.
 
 **Form**:
-A set of questions that belongs to one project and turns each submission into a task there, or, filled in when a team is assigned, puts its answers on the task at hand. It assigns a team's Intake or nobody, never a person. The task's name comes from one required question or a **name pattern**: answers, the sender's name and the Form's name put together.
+A set of questions of one project, or of a Project template that copies them to new projects. It turns each submission into a task, or, filled in when a team is assigned, puts its answers on the task at hand. It assigns a team's Intake or nobody, never a person. The task's name comes from one required question or a **name pattern**: answers, the sender's name and the Form's name put together.
 _Avoid_: Intake form (a Form a team offers is still a Form), survey, template
 
 **Public form**:
@@ -153,7 +153,7 @@ One time a Rule ran on a task: when, what set it off, and which actions were don
 _Avoid_: Execution, log
 
 **Needs fixing**:
-The mark on a Rule that names something no longer there, such as a removed Section or a person who left the team. Missing actions are skipped while the rest runs; a missing trigger or condition stops the Rule until it is fixed.
+The mark on a Rule that names something no longer there, such as a removed Section, a person who left the team or a Template role nobody filled. Missing actions are skipped while the rest runs; a missing trigger or condition stops the Rule until it is fixed.
 _Avoid_: Broken rule, failed rule
 
 ## Tasks
@@ -235,7 +235,7 @@ The year, half, quarter or custom dates a Goal runs for; every goal has one. Yea
 _Avoid_: Time period, cycle
 
 **Goal progress**:
-How far a Goal is, measured one way: by hand as a percentage or a number with a unit, from its sub-goals, or from the Milestones reached in its Delivery projects; or not at all. It is the same for every reader, private items counted. Values set by hand, and the one an automatic goal is at each day, are kept on its **progress line**.
+How far a Goal is, measured one way: by hand as a percentage or a number with a unit, from its sub-goals, or from the Milestones reached in its Delivery projects; or not at all. It is the same for every reader, private items counted. Values set by hand or brought by an import, and the one an automatic goal is at each day, are kept on its **progress line**.
 _Avoid_: Metric, score
 
 **Goal activity**:
@@ -404,7 +404,7 @@ The date a Repeat's pattern last gave: the task's Due date when the Repeat is se
 The pattern that dates a Recurring task's next copy, counted from the Scheduled date (the next occurrence strictly after the completion day) or, for after completion, from the completion day. It needs a Due date.
 
 **Task template**:
-A saved task of one project, with its subtasks, that new tasks are made from; its Start and Due dates count Working days from the day it is used. A task made from one keeps no tie to it.
+A saved task of one project or Project template, with its subtasks, that new tasks are made from; its Start and Due dates count Working days from the day it is used. A task made from one keeps no tie to it.
 _Avoid_: Recurring task (that makes its own next copy), Draft
 
 **Request chain**:
@@ -415,7 +415,7 @@ A person who receives a task's updates and may read it, its subtasks and its par
 _Avoid_: Collaborator
 
 **Agent**:
-An AI assistant a person connects to Hasana, acting as that person with their rights, or only reading with them; its actions are shown as theirs, marked "[bot]" after their name. It gives no verdict and answers no Decision request.
+An AI assistant a person connects to Hasana, acting as that person with their rights, or only reading with them; its actions are shown as theirs, marked "[bot]" after their name. It may answer and finish a Wizard round for the person, but gives no verdict and answers no Decision request.
 _Avoid_: Bot account (an agent has no account of its own)
 
 **Actor**:
@@ -441,7 +441,7 @@ What Hasana tells a person when something happens that concerns them, such as be
 _Avoid_: Notification, alert
 
 **Notice channel**:
-A way a notice leaves Hasana for its recipient besides the Inbox: Slack or push. Each person chooses what each channel sends, by Inbox queue and for Mentions apart.
+A way a notice leaves Hasana for its recipient besides the Inbox: Slack or push.
 _Avoid_: Integration, notification settings
 
 **Reminder hour**:
@@ -631,7 +631,7 @@ _Avoid_: Ex-member, inactive user
 ## Migration
 
 **Bulk import**:
-The one-time move of every crawled project, with the crawled portfolios, into a workspace that has no tasks yet, unlike a Trial import, which is removed again, or a Later import of one project.
+The one-time move of every crawled project, with the crawled portfolios and Goals, into a workspace that has no tasks yet, unlike a Trial import, which is removed again, or a Later import of one project.
 
 **Load**:
 One run that brings the Raw crawl into Hasana: a Trial import, the Bulk import or a Later import. Only one runs at a time, and never beside a Crawl.
@@ -651,7 +651,7 @@ An Asana approval subtask whose approver arrives as a person, turned into a Deli
 The import after a workspace admin closed it for good: it can never be opened again, only read and its Raw crawl downloaded or deleted.
 
 **Import report**:
-The list each Load leaves for workspace admins of what Asana held that did not arrive as it was.
+The list each Load leaves for workspace admins of what Asana held of its projects, portfolios and goals that did not arrive as it was.
 _Avoid_: Import log
 
 **Skipped project**:
@@ -669,6 +669,9 @@ _Avoid_: Migrated update
 **Project row**:
 A crawled Asana project's row of the mapping: the Hasana team it goes to, the kind it arrives as (Delivery project or Backlog), whether it is completed, and where its Sign-off stands. Every crawled project has one.
 
+**Goal team row**:
+A row of the mapping, seen only by workspace admins until the Bulk import is kept, for an Asana team that has goals: the Hasana team they go to, prefilled with the one most of its projects go to, else the one its name matches. An import that needs a row without a team refuses; a company goal has no row and becomes an Organisation goal.
+
 **Sign-off**:
 A signer approving a Project row, or sending it back with a note. The signer is a lead of the row's team or, while it has none, of the nearest team above with one, else any workspace admin. It is advisory: it never blocks a trial or bulk import.
 
@@ -676,8 +679,8 @@ A signer approving a Project row, or sending it back with a note. The signer is 
 The Asana users of the crawl, each joining the Hasana person with the same email or arriving as a new person, who awaits sign-in or an invite, or is deactivated.
 
 **Raw crawl**:
-The copy of Asana's data and files exactly as fetched, which every Load reads and workspace admins may download until one of them deletes it. A link to a cloud drive is kept without its file.
+The copy of Asana's data and files exactly as fetched, its portfolios and goals among them, which every Load reads and workspace admins may download until one of them deletes it. A link to a cloud drive is kept without its file.
 
 **Crawl**:
-The fetching of one Asana workspace into the Raw crawl. One runs at a time, and never beside a Load, which brings it into Hasana.
+The fetching of one Asana workspace, its projects, portfolios and goals, into the Raw crawl; a plan without portfolios or goals counts as having none. One runs at a time, and never beside a Load, which brings it into Hasana.
 _Avoid_: Sync, scrape

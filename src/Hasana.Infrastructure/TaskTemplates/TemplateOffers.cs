@@ -1,5 +1,6 @@
 using Hasana.Application.TaskTemplates;
 using Hasana.Application.Visibility;
+using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -13,7 +14,7 @@ namespace Hasana.Infrastructure.TaskTemplates;
 
 internal sealed class TemplateOffers(HasanaDbContext db, IProjectAccess access, IVisibility visibility) : ITemplateOffers
 {
-    public async Task<TemplateOffer> ReadAsync(TemplatePartIds ids, CancellationToken cancellationToken)
+    public async Task<TemplateOffer> ReadAsync(TemplatePartIds ids, ProjectTemplate? own, CancellationToken cancellationToken)
     {
         (IReadOnlyCollection<long> projectIds, IReadOnlyCollection<long> fieldIds, IReadOnlyCollection<long> tagIds, IReadOnlyCollection<long> personIds) = ids;
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
@@ -23,6 +24,14 @@ internal sealed class TemplateOffers(HasanaDbContext db, IProjectAccess access, 
         HashSet<long> named = [.. projectIds, .. fields.Values.Select(field => field.ProjectId), .. listings.Select(listing => listing.ProjectId)];
         Dictionary<long, Project> projects = await db.Projects.AsNoTracking().Where(scope.Projects).Where(project => named.Contains(project.Id)).ToDictionaryAsync(project => project.Id, cancellationToken);
         List<long> activeIds = await db.People.Where(person => personIds.Contains(person.Id) && person.DeactivatedAt == null).Select(person => person.Id).ToListAsync(cancellationToken);
+        if (own is not null)
+        {
+            projects[ProjectTemplate.NEW_PROJECT_ID] = new Project { Id = ProjectTemplate.NEW_PROJECT_ID, Name = own.Name, TeamId = own.TeamId, Kind = own.Kind };
+            listings.AddRange(own.Tags.Select(tag => new ProjectTag { ProjectId = ProjectTemplate.NEW_PROJECT_ID, TagId = tag.TagId }));
+            foreach (CustomField field in own.OwnFields())
+                fields[field.Id] = field;
+        }
+
         return new TemplateOffer
         {
             ReadableProjects = projects,

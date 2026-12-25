@@ -43,6 +43,9 @@ public sealed record ProjectTemplateDetail
 
     public required IReadOnlyList<TemplateSectionAnswer> Sections { get; init; }
 
+    /// <summary>The Template roles whoever makes a project fills, in order.</summary>
+    public IReadOnlyList<TemplateRoleAnswer> Roles { get; init; } = [];
+
     public required IReadOnlyList<TemplateFieldForm> Fields { get; init; }
 
     public required IReadOnlyList<TagSummary> Tags { get; init; }
@@ -64,7 +67,7 @@ public sealed record ProjectTemplateDetail
     /// <summary>Who changed the template last; null for a caller who may not change it.</summary>
     public required TemplateChange? LastChange { get; init; }
 
-    /// <summary>The detail of <paramref name="template" />, whose team, sections, fields, maker and last changer are loaded.</summary>
+    /// <summary>The detail of <paramref name="template" />, whose team, sections, roles, fields, maker and last changer are loaded.</summary>
     public static ProjectTemplateDetail From(ProjectTemplate template, ProjectTemplateReadout readout) => new()
     {
         Id = template.Id,
@@ -81,6 +84,7 @@ public sealed record ProjectTemplateDetail
         ShiftMode = template.ShiftMode,
         StatusCadence = template.StatusCadence,
         Sections = template.Sections.OrderBy(section => section.Position).Select(TemplateSectionAnswer.From).ToList(),
+        Roles = template.Roles.OrderBy(role => role.Position).Select(TemplateRoleAnswer.From).ToList(),
         Fields = template.Fields.OrderBy(field => field.Position).Select(TemplateFieldForm.From).ToList(),
         Tags = readout.Tags,
         Views = readout.Views,

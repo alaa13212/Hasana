@@ -1,0 +1,60 @@
+@using Hasana.Application.Extensions
+@using Hasana.Application.People
+@using Hasana.Application.ProjectTemplates
+@using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="assignee-field">
+    <span class="label"><UserText Text="@Role.Name"/></span>
+    <PropertyPicker TValue="TemplateRoleFill?" Id="@Id" Class="assignee-field-picker" Label="@Role.Name" ButtonLabel="@Localizer["SettingValue", Role.Name.Isolated(), TextOf(Value).Isolated()]" Items="Choices"
+                    ItemText="TextOf" GroupText="GroupOf" SearchLabel="@Localizer["FindAssignee"]" EmptyIcon="IconName.Person" Value="Value" ValueChanged="ValueChanged">
+        <Leading Context="fill">
+            @if (fill is { PersonId: { } personId })
+            {
+                <PersonAvatar PersonId="personId" Name="@TextOf(fill)" IsSmall="true"/>
+            }
+            else
+            {
+                <Icon Name="IconName.Teams" Class="property-icon size-4"/>
+            }
+        </Leading>
+    </PropertyPicker>
+</div>
+
+@code {
+    /// <summary>The button's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The Template role to fill.</summary>
+    [Parameter, EditorRequired]
+    public TemplateRoleAnswer Role { get; set; } = null!;
+
+    /// <summary>The people who can fill it, by name.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PersonSummary> People { get; set; } = [];
+
+    /// <summary>The teams that can fill it, by name.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamSummary> Teams { get; set; } = [];
+
+    /// <summary>Who fills it; null while the role is skipped.</summary>
+    [Parameter]
+    public TemplateRoleFill? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<TemplateRoleFill?> ValueChanged { get; set; }
+
+    /// <summary>Nobody, then every person and every team.</summary>
+    private IReadOnlyList<TemplateRoleFill?> Choices =>
+    [
+        null,
+        .. People.Select(person => (TemplateRoleFill?)new TemplateRoleFill(Role.Id!.Value, PersonId: person.Id)),
+        .. Teams.Select(team => (TemplateRoleFill?)new TemplateRoleFill(Role.Id!.Value, TeamId: team.Id)),
+    ];
+
+    private string TextOf(TemplateRoleFill? fill) => People.NameOf(fill?.PersonId) ?? Teams.NameOf(fill?.TeamId) ?? Localizer["RoleSkipped"];
+
+    private string? GroupOf(TemplateRoleFill? fill) => fill is { } picked ? Localizer[picked.PersonId is null ? "Teams" : "People"].Value : null;
+}

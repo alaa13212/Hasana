@@ -1,5 +1,6 @@
 @using Hasana.Application.Import
 @using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Import
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
@@ -52,7 +53,7 @@
                 <div class="flex flex-wrap items-center gap-2">
                     @if (IsAdmin && !IsClosed && Teams is not null)
                     {
-                        <MappingTeamPicker Id="@($"mapping-team-{row.ProjectId}")" TeamId="row.TeamId" Teams="Teams"
+                        <MappingTeamPicker Id="@($"mapping-team-{row.ProjectId}")" Label="@Localizer["AsanaTeamOfProject", row.ProjectName.Isolated()]" TeamId="row.TeamId" Teams="Teams"
                                            OnChoose="teamId => OnChangeTeam.InvokeAsync(new ProjectTeamChoice { ProjectId = row.ProjectId, TeamId = teamId })"/>
                     }
                     else if (row.TeamName is { } teamName)
@@ -79,7 +80,7 @@
     </ItemList>
     @if (Rows.Count < TotalCount)
     {
-        <ActionButton Id="show-more-projects" Class="btn-ghost btn-sm" Text="@Localizer["AsanaShowMore"]" OnClick="OnShowMore"/>
+        <ActionButton Id="show-more-projects" Class="btn-ghost btn-sm" Text="@Localizer["AsanaShowMore"]" AriaLabel="@Localizer["AsanaShowMoreOf", Localizer["AsanaMappingProjects"]]" OnClick="OnShowMore"/>
     }
 </PageSection>
 

@@ -5,6 +5,7 @@
 @using Hasana.Application.Teams
 @inject IAsanaMappingService Mapping
 @inject ITeamService Teams
+@inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
 @if (_view is { } view)
@@ -17,9 +18,19 @@
     <AsanaProjectRows Rows="view.Projects" TotalCount="view.ProjectCount" IsAdmin="Person.IsWorkspaceAdmin" IsClosed="view.IsClosed" Teams="_teams" OnChangeTeam="ChangeTeamAsync" OnChangeKind="ChangeKindAsync" OnSignOff="SignOffAsync"
                       OnSentBack="() => ReloadAsync()" OnShowMore="ShowMoreProjectsAsync"/>
 
-    @if (view.PortfolioCount > 0 && Import is not { HasBulkImport: true })
+    @if (Import is not { HasBulkImport: true })
     {
-        <AsanaPortfolioRows Rows="view.Portfolios" TotalCount="view.PortfolioCount" IsClosed="view.IsClosed" IsLoading="Import is { IsLoading: true }" Teams="_teams" OnChangeTeam="ChangePortfolioTeamAsync" OnShowMore="ShowMorePortfoliosAsync"/>
+        @if (view.PortfolioCount > 0)
+        {
+            <AsanaTeamRows Id="asana-portfolios" RowId="portfolio" TeamKey="AsanaTeamOfPortfolio" Heading="@Localizer["AsanaMappingPortfolios"]" Hint="@Localizer["AsanaMappingPortfoliosHint"]" Rows="view.Portfolios" TotalCount="view.PortfolioCount"
+                           IsClosed="view.IsClosed" IsLoading="Import is { IsLoading: true }" Teams="_teams" OnChangeTeam="ChangePortfolioTeamAsync" OnShowMore="ShowMorePortfoliosAsync"/>
+        }
+
+        @if (view.GoalTeamCount > 0)
+        {
+            <AsanaTeamRows Id="asana-goal-teams" RowId="goal-team" TeamKey="AsanaTeamOfGoals" Heading="@Localizer["AsanaMappingGoalTeams"]" Hint="@Localizer["AsanaMappingGoalTeamsHint"]" Rows="view.GoalTeams" TotalCount="view.GoalTeamCount"
+                           IsClosed="view.IsClosed" IsLoading="Import is { IsLoading: true }" Teams="_teams" OnChangeTeam="ChangeGoalTeamAsync" OnShowMore="ShowMoreGoalTeamsAsync"/>
+        }
     }
 
     @if (Person.IsWorkspaceAdmin)
@@ -54,7 +65,10 @@
 
     private Task ChangeTeamAsync(ProjectTeamChoice choice) => ActAsync(() => Mapping.ChangeTeamAsync(choice, CancellationToken.None));
 
-    private Task ChangePortfolioTeamAsync(PortfolioTeamChoice choice) => ActAsync(() => Mapping.ChangePortfolioTeamAsync(choice, CancellationToken.None));
+    private Task ChangePortfolioTeamAsync(MappingTeamPick pick) =>
+        ActAsync(() => Mapping.ChangePortfolioTeamAsync(new PortfolioTeamChoice { PortfolioId = pick.RowId, TeamId = pick.TeamId }, CancellationToken.None));
+
+    private Task ChangeGoalTeamAsync(MappingTeamPick pick) => ActAsync(() => Mapping.ChangeGoalTeamAsync(new GoalTeamChoice { GoalTeamId = pick.RowId, TeamId = pick.TeamId }, CancellationToken.None));
 
     private Task ChangeKindAsync(ProjectKindChoice choice) => ActAsync(() => Mapping.ChangeKindAsync(choice, CancellationToken.None));
 
@@ -73,6 +87,12 @@
     private Task ShowMorePortfoliosAsync() => ActAsync(() =>
     {
         _query.PortfolioPages++;
+        return Task.CompletedTask;
+    });
+
+    private Task ShowMoreGoalTeamsAsync() => ActAsync(() =>
+    {
+        _query.GoalTeamPages++;
         return Task.CompletedTask;
     });
 

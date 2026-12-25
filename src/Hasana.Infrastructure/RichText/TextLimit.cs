@@ -28,6 +28,8 @@ internal readonly record struct TextLimit(int MaxLength, Refusal TooLong)
 
     public static readonly TextLimit OF_FORM_ANSWERS = new(TaskItem.MAX_DESCRIPTION_LENGTH, Refusal.AnswersTooLong);
 
+    public static readonly TextLimit OF_FORM_ANSWERS_BELOW = OF_FORM_ANSWERS with { TooLong = Refusal.NoRoomForAnswers };
+
     /// <summary>Whether white space around the text is left out.</summary>
     public bool IsTrimmed { get; init; }
 

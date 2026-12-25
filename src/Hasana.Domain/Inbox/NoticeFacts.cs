@@ -96,13 +96,20 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.AddedToGoal, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal) },
         { NoticeKind.GoalClosed, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal) },
         { NoticeKind.GoalReopened, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal) },
+        { NoticeKind.GoalDeleted, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
         { NoticeKind.MentionedInGoalStatusUpdate, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal, IsMention: true) },
         { NoticeKind.MentionedYourTeamInGoalStatusUpdate, new NoticeFacts(InboxQueue.Activity, InboxPlace.Goal, IsMention: true) },
         { NoticeKind.FormTaskUnassigned, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing, LeastWeight: NoticeWeight.Intake, CanGroup: true) },
         { NoticeKind.WizardRoundAsked, new NoticeFacts(InboxQueue.ReviewsForMe, InboxPlace.Nothing, Subject: InboxSubject.WizardRound, Answerer: InboxAnswerer.Reader) },
         { NoticeKind.WizardRoundFinished, new NoticeFacts(InboxQueue.WaitingOnOthers, InboxPlace.Nothing, Subject: InboxSubject.WizardRound) },
         { NoticeKind.FormFullToday, new NoticeFacts(InboxQueue.TeamIntake, InboxPlace.ProjectForms) },
+        { NoticeKind.TurnstileRefused, new NoticeFacts(InboxQueue.Activity, InboxPlace.OrganisationSettings) },
+        { NoticeKind.RuleSkipsAction, new NoticeFacts(InboxQueue.Activity, InboxPlace.Rule) },
+        { NoticeKind.RuleStopped, new NoticeFacts(InboxQueue.Activity, InboxPlace.Rule) },
     }.ToFrozenDictionary();
+
+    /// <summary>Whether the kind tells that a task's Due date moved.</summary>
+    public bool IsDueDateMove => LeastWeight == NoticeWeight.DateChange;
 
     /// <summary>The facts of <paramref name="kind" />.</summary>
     public static NoticeFacts Of(NoticeKind kind) => FACTS[kind];

@@ -1,0 +1,111 @@
+@typeparam TItem where TItem : INamed
+@using Hasana.Domain
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<DragByHandle Id="@($"{Id}-drag")" OnDropped="drop => MoveAsync(drop.ItemId, drop.Position - 1 - IndexOf(drop.ItemId))">
+    <ItemList TItem="TItem" Id="@Id" Label="@Label" Items="Items" ItemKey="item => item.Id" DragId="@(CanChange && Items.Count > 0 ? item => item.Id : null)" ItemClass="@(item => PathOf(item) is null ? null : "row-linked")"
+              EmptyText="@EmptyText">
+        <ItemTemplate Context="item">
+            @if (CanChange)
+            {
+                <DragHandle Id="@HandleId(item.Id)" Name="@item.Name" OnNudged="places => NudgeAsync(item.Id, places)"/>
+            }
+            <div class="list-col-grow flex min-w-0 flex-col">
+                @if (PathOf(item) is { } path)
+                {
+                    <a id="@($"{Id}-{item.Id}")" class="row-link font-medium wrap-anywhere" href="@path"><UserText Text="@item.Name"/></a>
+                }
+                else
+                {
+                    <span class="wrap-anywhere"><UserText Text="@item.Name"/></span>
+                }
+                @Details?.Invoke(item)
+            </div>
+            @Tool?.Invoke(item)
+            @if (CanChange)
+            {
+                <MoreActionsMenu Id="@($"{Id}-actions-{item.Id}")" Name="@item.Name" IsOpen="_openId == item.Id" IsOpenChanged="isOpen => _openId = isOpen ? item.Id : null">
+                    <ActionButton Id="@($"{Id}-up-{item.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronUp" Text="@Localizer["MoveUp"]" IsDisabled="IndexOf(item.Id) == 0"
+                                  OnClick="() => MoveAsync(item.Id, -1)"/>
+                    <ActionButton Id="@($"{Id}-down-{item.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.ChevronDown" Text="@Localizer["MoveDown"]"
+                                  IsDisabled="IndexOf(item.Id) == Items.Count - 1" OnClick="() => MoveAsync(item.Id, 1)"/>
+                    <ConfirmButton Id="@($"{Id}-delete-{item.Id}")" Class="btn-ghost btn-sm justify-start menu-danger" LeadingIcon="IconName.Trash" Text="@Localizer["Delete"]" Title="@DeleteTitle"
+                                   OnConfirm="() => DeleteAsync(item.Id)">
+                        <Message>@Localizer.WithUserText("RemoveTemplatePartIntro", item.Name)</Message>
+                    </ConfirmButton>
+                </MoreActionsMenu>
+            }
+        </ItemTemplate>
+    </ItemList>
+</DragByHandle>
+
+@code {
+    private long? _openId;
+
+    /// <summary>The list's element id, which the ids of its rows start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What a screen reader calls the list.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The parts of one kind, in their order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TItem> Items { get; set; } = [];
+
+    /// <summary>What stands in place of the list when it has no items.</summary>
+    [Parameter, EditorRequired]
+    public string EmptyText { get; set; } = string.Empty;
+
+    /// <summary>The title of the dialog that asks before a part is deleted.</summary>
+    [Parameter, EditorRequired]
+    public string DeleteTitle { get; set; } = string.Empty;
+
+    /// <summary>The path of the page of a part; null for one the person cannot open.</summary>
+    [Parameter, EditorRequired]
+    public Func<TItem, string?> PathOf { get; set; } = null!;
+
+    /// <summary>Whether the parts can be moved and deleted.</summary>
+    [Parameter]
+    public bool CanChange { get; set; }
+
+    /// <summary>What stands under the name of a part; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment<TItem>? Details { get; set; }
+
+    /// <summary>What stands at the end of a part's row, before its menu; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment<TItem>? Tool { get; set; }
+
+    /// <summary>Runs with the id of a part and how many places the person moves it down, less than none for up.</summary>
+    [Parameter]
+    public EventCallback<(long PartId, int Places)> OnMoved { get; set; }
+
+    /// <summary>Runs with the id of a part once the person confirms they are deleting it.</summary>
+    [Parameter]
+    public EventCallback<long> OnDeleted { get; set; }
+
+    private string HandleId(long partId) => $"{Id}-handle-{partId}";
+
+    private int IndexOf(long partId) => Items.ToList().FindIndex(item => item.Id == partId);
+
+    /// <summary>Moves a part one place up or down with the arrow keys on its handle and keeps the handle focused.</summary>
+    private Task NudgeAsync(long partId, int places) =>
+        Elements.NudgeAsync(new ListNudge(IndexOf(partId), places, Items.Count) { HandleId = HandleId(partId) }, () => MoveAsync(partId, places));
+
+    private Task MoveAsync(long partId, int places)
+    {
+        _openId = null;
+        return places == 0 ? Task.CompletedTask : OnMoved.InvokeAsync((partId, places));
+    }
+
+    private Task DeleteAsync(long partId)
+    {
+        _openId = null;
+        return OnDeleted.InvokeAsync(partId);
+    }
+}

@@ -6,6 +6,6 @@ public sealed record AttachmentDownload(string Key, string ContentType, string D
     /// <summary>The Cache-Control a file is served with.</summary>
     public const string CACHE_CONTROL = "private, no-store";
 
-    /// <summary>How long a signed link to a file works.</summary>
+    /// <summary>How long a link that gives a file to whoever holds it works, signed for the storage or made by Hasana.</summary>
     public static readonly TimeSpan LINK_LIFETIME = TimeSpan.FromMinutes(60);
 }

@@ -31,6 +31,9 @@ public sealed class TaskActivity : ITaskScoped, IActorEntry, IDescriptionEntry
     /// <summary>The value after, when the kind records one.</summary>
     [StringLength(MAX_VALUE_LENGTH)] public string? To { get; set; }
 
+    /// <summary>The value of a Custom field that the change replaced; null for none and for any other kind.</summary>
+    [StringLength(MAX_VALUE_LENGTH)] public string? Replaced { get; set; }
+
     /// <summary>The id of the person, team, task, project, custom field or tag the change concerns, when the kind names one.</summary>
     public long? TargetId { get; set; }
 

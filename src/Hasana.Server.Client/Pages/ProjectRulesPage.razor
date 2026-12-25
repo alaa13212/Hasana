@@ -74,14 +74,18 @@ else
                                 <DragHandle Id="@HandleId(rule.Id)" Name="@rule.Name" OnNudged="places => NudgeAsync(rule.Id, places)"/>
                             }
                             <a id="@($"rule-{rule.Id}")" class="row-link font-medium" href="@ProjectLink.RulePathOf(ProjectId, rule.Id)"><UserText Text="@rule.Name"/></a>
+                            @if (rule.Health != RuleHealth.Works)
+                            {
+                                <span id="@($"rule-fixing-{rule.Id}")" class="badge badge-soft badge-error badge-sm">@Localizer[rule.Health == RuleHealth.Stops ? "RuleNeedsFixingStopped" : "RuleNeedsFixing"]</span>
+                            }
                         </div>
                         <div class="item-cell rule-when">
                             <span class="cell-words">@Localizer["RuleWhen"]</span>
                             <div class="rule-starts">
-                                <p>@Localizer.Sentence(rule.Trigger, rules.Choices)</p>
+                                <p>@Localizer.Sentence(rule.Trigger, rules.Choices.For(rule))</p>
                                 @if (rule.Conditions is { } conditions)
                                 {
-                                    <p class="rule-only-if"><span class="rule-joiner">@Localizer["RuleOnlyIf"]</span> <RuleConditionList Group="conditions" Names="rules.ConditionNames"/></p>
+                                    <p class="rule-only-if"><span class="rule-joiner">@Localizer["RuleOnlyIf"]</span> <RuleConditionList Group="conditions" Names="rules.ConditionNames" Faults="rule.Faults"/></p>
                                 }
                             </div>
                         </div>
@@ -90,7 +94,7 @@ else
                             <div class="rule-does">
                                 @foreach (RuleEffect action in rule.Actions)
                                 {
-                                    <p>@Localizer.Sentence(action, rules.Choices)</p>
+                                    <p>@Localizer.Sentence(action, rules.Choices.For(rule))</p>
                                 }
                             </div>
                         </div>

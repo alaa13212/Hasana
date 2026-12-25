@@ -29,6 +29,7 @@ using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Turnstile;
 using Hasana.Domain.Views;
 using Hasana.Domain.WizardRounds;
 using Hasana.Infrastructure.Filtering;
@@ -56,6 +57,12 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<AsanaPortfolioItem> AsanaPortfolioItems => Set<AsanaPortfolioItem>();
 
+    public DbSet<AsanaGoalTeam> AsanaGoalTeams => Set<AsanaGoalTeam>();
+
+    public DbSet<AsanaGoal> AsanaGoals => Set<AsanaGoal>();
+
+    public DbSet<AsanaGoalConnection> AsanaGoalConnections => Set<AsanaGoalConnection>();
+
     public DbSet<AsanaUser> AsanaUsers => Set<AsanaUser>();
 
     public DbSet<RawItem> RawItems => Set<RawItem>();
@@ -65,6 +72,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<ImportLoadProject> ImportLoadProjects => Set<ImportLoadProject>();
 
     public DbSet<ImportLoadPortfolio> ImportLoadPortfolios => Set<ImportLoadPortfolio>();
+
+    public DbSet<ImportLoadGoal> ImportLoadGoals => Set<ImportLoadGoal>();
 
     public DbSet<ImportReportEntry> ImportReportEntries => Set<ImportReportEntry>();
 
@@ -130,6 +139,14 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<ProjectTemplateField> ProjectTemplateFields => Set<ProjectTemplateField>();
 
+    public DbSet<ProjectTemplateFieldOption> ProjectTemplateFieldOptions => Set<ProjectTemplateFieldOption>();
+
+    public DbSet<ProjectTemplateRole> ProjectTemplateRoles => Set<ProjectTemplateRole>();
+
+    public DbSet<ProjectTemplateRequiredReviewer> ProjectTemplateRequiredReviewers => Set<ProjectTemplateRequiredReviewer>();
+
+    public DbSet<ProjectTemplatePart> ProjectTemplateParts => Set<ProjectTemplatePart>();
+
     public DbSet<ProjectTemplateTag> ProjectTemplateTags => Set<ProjectTemplateTag>();
 
     public DbSet<ProjectTemplateMember> ProjectTemplateMembers => Set<ProjectTemplateMember>();
@@ -143,6 +160,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<TemplateDependency> TemplateDependencies => Set<TemplateDependency>();
 
     public DbSet<TemplateTaskField> TemplateTaskFields => Set<TemplateTaskField>();
+
+    public DbSet<TemplateTaskOwnField> TemplateTaskOwnFields => Set<TemplateTaskOwnField>();
 
     public DbSet<TemplateTaskFollower> TemplateTaskFollowers => Set<TemplateTaskFollower>();
 
@@ -220,6 +239,14 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<RuleAction> RuleActions => Set<RuleAction>();
 
+    public DbSet<RuleSeat> RuleSeats => Set<RuleSeat>();
+
+    public DbSet<RuleNaming> RuleNamings => Set<RuleNaming>();
+
+    public DbSet<RuleGoneName> RuleGoneNames => Set<RuleGoneName>();
+
+    public DbSet<RuleGoneProject> RuleGoneProjects => Set<RuleGoneProject>();
+
     public DbSet<RuleDateCause> RuleDateCauses => Set<RuleDateCause>();
 
     public DbSet<RuleDateRun> RuleDateRuns => Set<RuleDateRun>();
@@ -230,7 +257,7 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<RuleProgress> RuleProgress => Set<RuleProgress>();
 
-    public DbSet<FormMadeTask> FormMadeTasks => Set<FormMadeTask>();
+    public DbSet<FilledForm> FilledForms => Set<FilledForm>();
 
     public DbSet<SavedView> SavedViews => Set<SavedView>();
 
@@ -309,6 +336,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
 
     public DbSet<PushChoice> PushChoices => Set<PushChoice>();
+
+    public DbSet<TurnstileKeys> TurnstileKeys => Set<TurnstileKeys>();
 
     public DbSet<PushKeyPair> PushKeyPairs => Set<PushKeyPair>();
 

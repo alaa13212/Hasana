@@ -1,5 +1,6 @@
 using Hasana.Domain.Comments;
 using Hasana.Domain.Projects;
+using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Templates;
 using Hasana.Domain.Views;
@@ -14,6 +15,9 @@ namespace Hasana.Domain.ProjectTemplates;
 [Index(nameof(ChangedById))]
 public sealed class ProjectTemplate : TemplateBase, IDescribed
 {
+    /// <summary>The id by which what a template holds names the project that will be made from it.</summary>
+    public const long NEW_PROJECT_ID = 0;
+
     /// <summary>The kind of the projects made from the template.</summary>
     public ProjectKind Kind { get; set; }
 
@@ -40,6 +44,15 @@ public sealed class ProjectTemplate : TemplateBase, IDescribed
     /// <summary>The Status cadence of the projects made from a template for a Delivery project.</summary>
     public StatusCadence StatusCadence { get; set; } = StatusCadence.EveryTwoWeeks;
 
+    /// <summary>Whether an approved review completes its task.</summary>
+    public bool ShouldCompleteOnApproval { get; set; } = ReviewRules.USUAL.ShouldCompleteOnApproval;
+
+    /// <summary>Whether an Approve still counts once its deliverable is submitted again.</summary>
+    public bool ShouldCountStaleApprovals { get; set; }
+
+    /// <summary>Whether a pull request deliverable counts as approved only once it is merged.</summary>
+    public bool ShouldRequireMerge { get; set; }
+
     public Team Team { get; set; } = null!;
 
     public List<ProjectTemplateSection> Sections { get; set; } = new();
@@ -52,8 +65,25 @@ public sealed class ProjectTemplate : TemplateBase, IDescribed
 
     public List<ProjectTemplatePortfolio> Portfolios { get; set; } = new();
 
+    /// <summary>The people every review of the projects made from the template takes an Approve from.</summary>
+    public List<ProjectTemplateRequiredReviewer> RequiredReviewers { get; set; } = new();
+
+    public List<ProjectTemplateRole> Roles { get; set; } = new();
+
+    /// <summary>The Forms and Rules of the projects made from the template.</summary>
+    public List<ProjectTemplatePart> Parts { get; set; } = new();
+
+    /// <summary>The Task templates of the projects made from the template.</summary>
+    public List<TaskTemplate> TaskTemplates { get; set; } = new();
+
     /// <summary>The Named views of the projects made from the template, their default among them.</summary>
     public List<SavedView> Views { get; set; } = new();
+
+    /// <summary>How the Work reviews of the projects made from the template count.</summary>
+    public ReviewRules ReviewRules => new(ShouldCompleteOnApproval, ShouldCountStaleApprovals, ShouldRequireMerge);
+
+    /// <summary>Has the Work reviews of the projects made from the template count as <paramref name="rules" /> say.</summary>
+    public void ReviewBy(ReviewRules rules) => (ShouldCompleteOnApproval, ShouldCountStaleApprovals, ShouldRequireMerge) = rules;
 
     /// <summary>Replaces the description.</summary>
     public void Describe(StoredText description)

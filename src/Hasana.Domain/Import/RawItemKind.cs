@@ -50,4 +50,16 @@ public enum RawItemKind
 
     /// <summary>The tasks that wait on a task, each with the type of its dependency.</summary>
     Dependents,
+
+    /// <summary>The goals Asana lists to the token, open and closed.</summary>
+    Goals,
+
+    /// <summary>What contributes to a goal: goals, projects, portfolios and tasks.</summary>
+    GoalConnections,
+
+    /// <summary>A goal's members, each with their access level.</summary>
+    GoalMembers,
+
+    /// <summary>A goal's Status updates.</summary>
+    GoalStatusUpdates,
 }

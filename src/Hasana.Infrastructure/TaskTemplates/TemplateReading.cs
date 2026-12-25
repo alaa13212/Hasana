@@ -15,7 +15,7 @@ internal sealed class TemplateReading(HasanaDbContext db, ITemplateOffers offers
     {
         List<TaskTemplateTask> tasks = await db.TaskTemplateTasks.AsNoTracking().WithParts()
             .Where(task => task.TaskTemplateId == template.Id).OrderBy(task => task.Position).ToListAsync(cancellationToken);
-        TemplateOffer offer = await offers.ReadAsync(TemplatePartIds.Of(tasks), cancellationToken);
+        TemplateOffer offer = await offers.ReadAsync(TemplatePartIds.Of(tasks), template.ProjectTemplate, cancellationToken);
         IReadOnlyList<ShownText> descriptions = await richText.ShowAllAsync(tasks.Select(task => task.Description).ToList(), canChange, cancellationToken);
         List<TemplateAssignee> people = tasks.Where(task => task.AssigneeKind == TemplateAssigneeKind.Person).Select(TemplateAssignee.From).ToList();
         HashSet<TemplateAssignee> gone = people.Except(await offers.ReadAssignableAsync(people, cancellationToken)).ToHashSet();
@@ -23,12 +23,12 @@ internal sealed class TemplateReading(HasanaDbContext db, ITemplateOffers offers
             shown.Markdown,
             shown.Html,
             gone.Contains(TemplateAssignee.From(task)),
-            FieldsOf(task, new FieldOwner(offer, template.ProjectId)),
+            FieldsOf(task, new FieldOwner(offer, template.HomeId)),
             TagsOf(task, offer),
             ProjectsOf(task, offer)))).ToList();
     }
 
-    private static IReadOnlyList<TaskFieldView> FieldsOf(TaskTemplateTask task, FieldOwner owner) => task.Fields
+    private static IReadOnlyList<TaskFieldView> FieldsOf(TaskTemplateTask task, FieldOwner owner) => task.FieldValues()
         .Where(value => owner.Offer.IsFieldReadable(value.CustomFieldId))
         .Select(value => (Field: owner.Offer.Fields[value.CustomFieldId], Value: value))
         .OrderBy(entry => entry.Field.ProjectId != owner.ProjectId).ThenBy(entry => entry.Field.ProjectId).ThenBy(entry => entry.Field.Position).ThenBy(entry => entry.Field.Id)

@@ -9,6 +9,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -82,6 +83,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public Task ProduceGoalReopenedAsync(Goal goal, CancellationToken cancellationToken) =>
         ProduceToGoalOwnerAsync(goal, new Notice { Kind = NoticeKind.GoalReopened, ActorId = actor.RequirePersonId(), GoalId = goal.Id, At = clock.GetUtcNow() }, cancellationToken);
 
+    public Task ProduceGoalDeletedAsync(Goal goal, CancellationToken cancellationToken) =>
+        ProduceToGoalOwnerAsync(goal, new Notice { Kind = NoticeKind.GoalDeleted, ActorId = actor.RequirePersonId(), GoalName = goal.Name, At = clock.GetUtcNow() }, cancellationToken);
+
     public async Task ProduceGoalStatusUpdateMentionsAsync(GoalStatusUpdateMentions mentions, CancellationToken cancellationToken)
     {
         Notice notice = new() { Kind = NoticeKind.MentionedInGoalStatusUpdate, ActorId = actor.RequirePersonId(), GoalId = mentions.GoalId, At = clock.GetUtcNow() };
@@ -134,6 +138,16 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     {
         Notice notice = new() { Kind = NoticeKind.FormFullToday, ActorId = null, TeamId = form.Project.TeamId, ProjectId = form.ProjectId, FormId = form.Id, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, await TeamLeadersOrAncestorLeadsAsync(form.Project.TeamId, exceptPersonId: null, cancellationToken))], cancellationToken);
+    }
+
+    public Task ProduceTurnstileRefusedAsync(CancellationToken cancellationToken) =>
+        ProduceToAdminsAsync(new Notice { Kind = NoticeKind.TurnstileRefused, ActorId = null, At = clock.GetUtcNow() }, cancellationToken);
+
+    public async Task ProduceRuleBrokenAsync(Rule rule, CancellationToken cancellationToken)
+    {
+        NoticeKind kind = rule.Health == RuleHealth.Stops ? NoticeKind.RuleStopped : NoticeKind.RuleSkipsAction;
+        Notice notice = new() { Kind = kind, ActorId = null, ProjectId = rule.ProjectId, RuleId = rule.Id, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, await TeamLeadersOrAncestorLeadsAsync(rule.Project.TeamId, exceptPersonId: null, cancellationToken))], cancellationToken);
     }
 
     public async Task ProducePlacedAsync(IReadOnlyCollection<PlacedTask> placed, CancellationToken cancellationToken)
@@ -482,9 +496,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
     public async Task ProduceWizardRoundAskedAsync(WizardRoundNotice round, CancellationToken cancellationToken)
     {
-        long? makerId = MakerId();
+        long? untoldId = round.ShouldTellMaker ? null : MakerOf(round).PersonId;
         db.InboxItems.RemoveRange(await db.InboxItems
-            .Where(item => item.WizardRoundId == round.RoundId && item.Kind == NoticeKind.WizardRoundAsked && item.RecipientId != makerId && round.PersonIds.Contains(item.RecipientId))
+            .Where(item => item.WizardRoundId == round.RoundId && item.Kind == NoticeKind.WizardRoundAsked && item.RecipientId != untoldId && round.PersonIds.Contains(item.RecipientId))
             .ToListAsync(cancellationToken));
         await ProduceAboutWizardRoundAsync(NoticeKind.WizardRoundAsked, round, cancellationToken);
     }
@@ -494,9 +508,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
     private Task ProduceAboutWizardRoundAsync(NoticeKind kind, WizardRoundNotice round, CancellationToken cancellationToken)
     {
-        Notice notice = new() { Kind = kind, ActorId = MakerId(), TaskId = round.TaskId, WizardRoundId = round.RoundId, At = clock.GetUtcNow() };
-        return DeliverAsync([new Delivery(notice, round.PersonIds)], cancellationToken);
+        Maker maker = MakerOf(round);
+        Notice notice = new() { Kind = kind, ActorId = maker.PersonId, TaskId = round.TaskId, WizardRoundId = round.RoundId, At = clock.GetUtcNow() };
+        return DeliverAsync([new Delivery(notice, round.PersonIds, round.ShouldTellMaker) { MakerKind = maker.Kind }], cancellationToken);
     }
+
+    private Maker MakerOf(WizardRoundNotice round) => round.Maker ?? actor.RequireMaker();
 
     private async Task TellMentionedAsync(Notice notice, IReadOnlyList<MentionLink> mentions, CancellationToken cancellationToken) =>
         await DeliverAsync(await MentionDeliveriesAsync(new Mentioning(notice, mentions, []), cancellationToken), cancellationToken);
@@ -592,7 +609,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
             gathered.Add(delivery.Notice with
             {
                 ActorKind = kind,
-                RuleId = kind == ActorKind.Rule ? actor.Rule?.RuleId : null,
+                RuleId = kind == ActorKind.Rule ? actor.Rule?.RuleId : delivery.Notice.RuleId,
                 RequesterId = task?.RequesterId,
                 AssigneeId = task?.AssigneeId,
                 ShouldWaitForReminderHour = delivery.Notice.ShouldWaitForReminderHour || actor.Rule is { IsStartedByDay: true },
@@ -612,7 +629,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         if (delivery.Notice.ActorId is not { } actorId)
             return actor.Kind.HasPerson() ? ActorKind.Hasana : actor.Kind;
 
-        return !delivery.ShouldIncludeActor && actor.IsAgent && actorId == actor.PersonId ? ActorKind.Agent : ActorKind.Person;
+        return Maker.Of(actorId, !delivery.ShouldIncludeActor && actor.IsAgent && actorId == actor.PersonId).Kind;
     }
 
     private async Task ProduceToOneAsync(OnePersonNotice told, CancellationToken cancellationToken)

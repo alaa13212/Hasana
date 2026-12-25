@@ -104,7 +104,7 @@
         foreach (OfferedFile file in offer.Files)
         {
             SentFile sent = sizeLimit is { } limit
-                ? await Files.SendOfferedAsync(new FileToSend(file, new FileDestination(offer.Place, limit)), ShowProgress)
+                ? await Files.SendOfferedAsync(new FileToSend(file, FileDestination.For(offer.Place, limit)), ShowProgress)
                 : new SentFile(file.Name, file.Size);
             if (sent.Id is null)
             {

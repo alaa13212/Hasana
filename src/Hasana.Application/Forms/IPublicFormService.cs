@@ -21,9 +21,9 @@ public interface IPublicFormService
     Task<SendingSum> GetSumAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes an Outside request of the answers, refusing them as <see cref="IFormService.SendAsync" /> does, and a name or email that is missing or wrong; refuses with
-    ///     <see cref="Refusal.SendingNotChecked" /> one that fills in the hidden question or lacks the answer to a sum not used before. For someone signed in
-    ///     it is <see cref="IFormService.SendAsync" />, with its refusals, and refuses with <see cref="Refusal.AuthenticatorCodeNotSet" /> while they must still add an authenticator code.
+    ///     Makes an Outside request, refusing answers as <see cref="IFormService.SendAsync" /> does, a wrong or missing name or email, with <see cref="Refusal.SendingNotChecked" /> a filled hidden question or
+    ///     no new sum, and with <see cref="Refusal.RobotCheckNotPassed" /> or <see cref="Refusal.RobotCheckUnreachable" /> a check of Cloudflare Turnstile not passed or not answered. For someone signed in
+    ///     it is <see cref="IFormService.SendAsync" />, and refuses with <see cref="Refusal.AuthenticatorCodeNotSet" /> while they must still add an authenticator code.
     /// </summary>
     [AllowAnonymous]
     Task<PublicFormReceipt> SendPublicFormAsync(PublicFormSubmission submission, CancellationToken cancellationToken);

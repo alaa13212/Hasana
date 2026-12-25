@@ -1,15 +1,11 @@
-using System.Globalization;
-using Hasana.Application.Extensions;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
-using Hasana.Domain.Activity;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
-using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -18,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Tasks;
 
-internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, IActivityLog activity, ISharedReads reads) : ICustomFieldService
+internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges changes, IProjectAccess access, IVisibility visibility, ITaskFieldAnswers answers, ISharedReads reads) : ICustomFieldService
 {
     public async Task<IReadOnlyList<CustomFieldSummary>> GetProjectFieldsAsync(long projectId, CancellationToken cancellationToken)
     {
@@ -113,34 +109,8 @@ internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges change
             if (field.IsOffList || !await db.HomesOf(task.Id).AnyAsync(home => home.ProjectId == field.ProjectId, cancellationToken))
                 throw new RefusedException(Refusal.FieldNotOnTask);
 
-            FieldAnswer answer = field.Accept(form);
-            TaskFieldValue? existing = await db.TaskFieldValues.SingleOrDefaultAsync(item => item.TaskId == task.Id && item.CustomFieldId == field.Id, cancellationToken);
-            if (existing is not null)
-                db.TaskFieldValues.Remove(existing);
-
-            if (!answer.IsEmpty)
-            {
-                TaskFieldValue given = TaskFieldValue.From(field.Id, answer);
-                given.TaskId = task.Id;
-                db.TaskFieldValues.Add(given);
-            }
-
-            if (ChangeOf(new FieldEdit(field, existing, answer)) is { } change)
-                activity.Record(task, change);
+            await answers.SetAsync(task, new Dictionary<CustomField, FieldAnswer> { [field] = field.Accept(form) }, cancellationToken);
         }, cancellationToken);
-    }
-
-    /// <summary>The activity <paramref name="edit" /> makes, or null when the value reads the same after it.</summary>
-    private static ActivityChange? ChangeOf(FieldEdit edit)
-    {
-        string? before = edit.Before?.ReadAs(edit.Field.Options, CultureInfo.InvariantCulture);
-        string? after = edit.After.ReadAs(edit.Field.Options, CultureInfo.InvariantCulture);
-        if (before == after)
-            return null;
-
-        return after is null
-            ? new ActivityChange(ActivityKind.FieldCleared, From: edit.Field.Name, TargetId: edit.Field.Id)
-            : new ActivityChange(ActivityKind.FieldSet, From: edit.Field.Name, To: after.CutTo(TaskActivity.MAX_VALUE_LENGTH), TargetId: edit.Field.Id);
     }
 
     private IQueryable<CustomField> FieldsOf(long projectId) => db.CustomFields.Where(field => field.ProjectId == projectId);
@@ -189,7 +159,4 @@ internal sealed class CustomFieldService(HasanaDbContext db, IWorkChanges change
     /// <summary>The fields on the lists of the projects the caller may read.</summary>
     private async Task<IQueryable<CustomField>> ReadableListedAsync(CancellationToken cancellationToken) =>
         (await ReadableAsync(cancellationToken)).Where(field => !field.IsOffList);
-
-    /// <summary>A change of a field's value on one task, from the value it had, if any, to the one it gets.</summary>
-    private sealed record FieldEdit(CustomField Field, TaskFieldValue? Before, FieldAnswer After);
 }

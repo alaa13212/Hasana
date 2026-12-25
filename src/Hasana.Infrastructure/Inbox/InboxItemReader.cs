@@ -57,10 +57,8 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
             if (ids.Length < 2)
                 continue;
 
-            InboxItem any = group.First();
-            string? project = group.FirstOrDefault(item => item.RuleId is { } ruleId && reader.KnownRules.Contains(ruleId))?.Rule!.Project.Name;
-            string actor = any.ActorKind == ActorKind.Rule ? project ?? string.Empty : any.ActorKind.NameOf(any.Actor);
-            InboxGroupView view = InboxGroupView.Of(ids, new InboxGroupWords(writer.WriteGroup(new GroupWording(any.Kind, any.ActorKind, actor, any.Team?.Name, ids.Length), reader.Language), project));
+            GroupWording wording = GroupWording.Of(group.ToList(), reader.KnownRules);
+            InboxGroupView view = InboxGroupView.Of(ids, new InboxGroupWords(writer.WriteGroup(wording, reader.Language), wording.Project));
             foreach (long id in ids)
                 groups.Add(id, view);
         }
@@ -73,9 +71,9 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         InboxItem item = placed.Item;
         AccessRequest? request = item.AccessRequest;
         NoticeWording wording = request is null
-            ? new NoticeWording(item.Kind, item.ActorKind, placed.IsRuleKnown ? item.Rule!.Name : item.ActorKind.NameOf(item.Actor), item.Task?.Name, item.Team?.Name, item.IsInDescription,
-                item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Form?.Name ?? item.Project?.Name ?? item.Portfolio?.Name ?? item.Goal?.Name,
-                GoalResult: item.GoalResult)
+            ? new NoticeWording(item.Kind, item.ActorKind, placed.IsRuleKnown && item.ActorKind == ActorKind.Rule ? item.Rule!.Name : item.ActorKind.NameOf(item.Actor), item.Task?.Name, item.Team?.Name, item.IsInDescription,
+                item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Form?.Name ?? item.Project?.Name ?? item.Portfolio?.Name ?? item.Goal?.Name ?? item.GoalName,
+                GoalResult: item.GoalResult, Rule: placed.IsRuleKnown ? item.Rule!.Name : null)
             : AccessWordingOf(item, placed.ReadableAskedFor.Contains(request.Item));
         return InboxItemView.From(item, new InboxItemReadout(writer.Write(wording, language), placed.Page?.PageProjectId, request is null ? null : AccessRequestView.From(request), placed.Standing.Asked, placed.Standing.Standing,
             wording.Task ?? wording.Project)

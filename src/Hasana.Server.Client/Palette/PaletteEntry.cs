@@ -1,4 +1,6 @@
 using System.Globalization;
+using Hasana.Application.Forms;
+using Hasana.Application.Goals;
 using Hasana.Application.Inbox;
 using Hasana.Application.Palette;
 using Hasana.Application.People;
@@ -82,7 +84,7 @@ public sealed record PaletteEntry
             Key = $"{item.Kind}-{item.Id.ToInvariantString()}",
             Label = isIntake ? localizer.WithUserText(INTAKE_KEY, item.Name) : UserTextOf(item.Name),
             Names = isIntake ? [item.Name, localizer[INTAKE_KEY, item.Name.Isolated()], string.Format(CultureInfo.InvariantCulture, EnglishStrings.Of(INTAKE_KEY), item.Name.Isolated())] : [item.Name],
-            Note = item.IsClosed ? localizer[item.Kind == PaletteKind.Project ? "Archived" : "MentionClosed"].Value : null,
+            Note = NoteKeyOf(item) is { } note ? localizer[note].Value : null,
             Icon = IconOf(item.Kind),
             Item = item,
             Href = HrefOf(item),
@@ -105,6 +107,16 @@ public sealed record PaletteEntry
         builder.CloseComponent();
     };
 
+    /// <summary>The key of the words that tell <paramref name="item" /> from others of its name; null for none.</summary>
+    private static string? NoteKeyOf(PaletteItem item) => item switch
+    {
+        { IsClosed: true, Kind: PaletteKind.Project } => "Archived",
+        { IsClosed: true, Kind: PaletteKind.Goal } => "PaletteGoalClosed",
+        { IsClosed: true } => "MentionClosed",
+        { Kind: PaletteKind.Goal, Place: null } => "OrganisationGoal",
+        _ => null,
+    };
+
     private static IconName IconOf(PaletteKind kind) => kind switch
     {
         PaletteKind.Intake => IconName.Inbox,
@@ -113,6 +125,8 @@ public sealed record PaletteEntry
         PaletteKind.Person => IconName.Person,
         PaletteKind.Task => IconName.Check,
         PaletteKind.Portfolio => IconName.Portfolio,
+        PaletteKind.Goal => IconName.Goal,
+        PaletteKind.Form => IconName.File,
         PaletteKind.SavedSearch => IconName.Search,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
@@ -125,6 +139,8 @@ public sealed record PaletteEntry
         PaletteKind.Person => PersonLink.PathOf(item.Id),
         PaletteKind.Task => item.ProjectId is { } projectId ? ProjectLink.TaskPathOf(projectId, item.Id) : MyTasksPage.PathOf(item.Id),
         PaletteKind.Portfolio => PortfolioLink.PathOf(item.Id),
+        PaletteKind.Goal => GoalLink.PathOf(item.Id),
+        PaletteKind.Form => FormLink.PathOf(item.LinkKey!.Value),
         PaletteKind.SavedSearch => SearchAddress.WriteSaved(item.Id),
         _ => throw new ArgumentOutOfRangeException(nameof(item), item.Kind, null),
     };

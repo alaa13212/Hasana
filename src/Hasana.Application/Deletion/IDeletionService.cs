@@ -24,7 +24,7 @@ public interface IDeletionService
     Task<IReadOnlyList<DeletedItem>> GetDeletedAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Brings a deleted item back exactly as it was, with what went with it; workspace admins only. Refuses with <see cref="Refusal.UnknownDeletedItem" />
+    ///     Brings a deleted item back as it was, with what went with it, apart from a goal's connection that would now close a circle and its owner if they may no longer own it; workspace admins only. Refuses with <see cref="Refusal.UnknownDeletedItem" />
     ///     and, while the comment, task or project it belongs to is deleted, <see cref="Refusal.DeletedWithin" />.
     /// </summary>
     Task RestoreAsync(DeletedItemForm form, CancellationToken cancellationToken);

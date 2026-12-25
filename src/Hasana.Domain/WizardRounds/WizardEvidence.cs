@@ -18,4 +18,7 @@ public sealed record WizardEvidence(WizardEvidenceKind Kind, string Text)
 
     /// <summary>The rows of a table, each with a cell for every column.</summary>
     public IReadOnlyList<IReadOnlyList<string>> Rows { get; init; } = [];
+
+    /// <summary>The piece without the data of a picture that its file holds.</summary>
+    public WizardEvidence WithoutPictureData() => Picture is null ? this : this with { Picture = null };
 }

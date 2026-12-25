@@ -35,7 +35,7 @@ internal sealed class NoticeWriter : INoticeWriter
         if (wording is { Kind: NoticeKind.FileInfected, Task: null })
             key += PROJECT_SUFFIX;
 
-        return string.Format(culture, TemplateOf(key, culture), ActorOf(wording, culture), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture));
+        return string.Format(culture, TemplateOf(key, culture), ActorOf(wording, culture), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture), wording.Rule.Isolated());
     }
 
     public string WriteGroup(GroupWording wording, Language language)

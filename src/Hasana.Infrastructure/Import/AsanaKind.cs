@@ -15,6 +15,9 @@ internal sealed record AsanaKind(RawItemKind Kind, AsanaScope Scope, AsanaReadin
     /// <summary>Whether what Asana answers shows it planned the project: dates of the project, a milestone or a status update.</summary>
     public Func<JsonNode, bool> HasPlan { get; init; } = _ => false;
 
+    /// <summary>The kinds of item found through a list of this kind, which stay from an earlier crawl while Asana refuses the list.</summary>
+    public IReadOnlyList<RawItemKind> KeptWithList { get; init; } = [];
+
     /// <summary>What the crawl does when Asana refuses or rejects the read.</summary>
     public WhenRefused WhenRefused { get; init; }
 
@@ -31,8 +34,8 @@ internal enum WhenRefused
     /// <summary>Leaves the item out, counted as not shared.</summary>
     LeaveOut,
 
-    /// <summary>Stores an empty list, not counted, when the first page is refused or rejected.</summary>
-    StoreEmpty,
+    /// <summary>Stores an empty list, not counted, when the plan does not offer the kind, and leaves the item out, counted as not shared, when its first page is refused or rejected.</summary>
+    NoneOutsidePlan,
 }
 
 /// <summary>What an item of a kind is read about.</summary>

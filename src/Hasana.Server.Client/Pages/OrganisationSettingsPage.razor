@@ -60,6 +60,8 @@
 
         <BrandingSection OnSaved="LoadChangesAsync"/>
 
+        <TurnstileSection OnChanged="LoadChangesAsync"/>
+
         <PageSection Id="change-list" Heading="@Localizer["ChangeList"]">
             <SettingChangeList Changes="_changes"/>
         </PageSection>

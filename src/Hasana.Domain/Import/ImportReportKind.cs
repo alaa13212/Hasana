@@ -65,4 +65,40 @@ public enum ImportReportKind
 
     /// <summary>A task arrived with comments whose author Asana did not name; those comments show a Former Asana user.</summary>
     CommentAuthorMissing,
+
+    /// <summary>The goal had no dates in Asana and arrived for the goal year of its newest status update there, or else of the import.</summary>
+    GoalPeriodGiven,
+
+    /// <summary>Asana worked the goal out from the tasks of its projects; it arrived measured by hand at Asana's figure.</summary>
+    GoalMeasuredByProjectTasks,
+
+    /// <summary>Asana worked the goal out from the tasks connected to it; it arrived measured by hand at Asana's figure.</summary>
+    GoalMeasuredByTasks,
+
+    /// <summary>Another tool measured the goal through Asana; it arrived measured by hand at Asana's figure.</summary>
+    GoalMeasuredOutside,
+
+    /// <summary>The goal, measured by hand in Asana, arrived with no measure: Asana gave no start and target Hasana can measure between.</summary>
+    GoalByHandDropped,
+
+    /// <summary>As <see cref="GoalByHandDropped" />, of a goal Asana worked out from the tasks of its projects.</summary>
+    GoalByProjectTasksDropped,
+
+    /// <summary>As <see cref="GoalByHandDropped" />, of a goal Asana worked out from the tasks connected to it.</summary>
+    GoalByTasksDropped,
+
+    /// <summary>As <see cref="GoalByHandDropped" />, of a goal another tool measured through Asana.</summary>
+    GoalByOutsideDropped,
+
+    /// <summary>The goal summed its sub-goals in Asana, which gave no target to measure up to; it arrived as their average.</summary>
+    GoalSumMadeAverage,
+
+    /// <summary>The goal has no Goal owner: its owner in Asana is no active person who may own it.</summary>
+    GoalOwnerDropped,
+
+    /// <summary>Someone who could edit the goal in Asana may not change it.</summary>
+    GoalEditingLost,
+
+    /// <summary>An Asana team the private goal was shared with, whose people were not made Goal members.</summary>
+    GoalSharedTeamDropped,
 }

@@ -278,6 +278,9 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return default;
     }
 
+    /// <summary>Whether giving the task to the team with <paramref name="teamId" /> and no person changes who has it.</summary>
+    public bool WouldLandIn(long teamId) => AssigneeTeamId != teamId || AssigneeId is not null;
+
     /// <summary>Whether the person with <paramref name="personId" /> moving the task to <paramref name="placement" /> hands it off: it is open, theirs and leaves them for another team.</summary>
     public bool IsHandOff(long personId, AssignmentPlacement placement) =>
         !IsClosed && AssigneeId == personId && placement.AssigneeId != personId && AssigneeTeamId != placement.TeamId;

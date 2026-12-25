@@ -3,9 +3,11 @@
 @using Hasana.Application.Deletion
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
+@using Hasana.Application.Rules
 @using Hasana.Domain.Deletion
 @using Hasana.Domain.Projects
 @using Hasana.Server.Client.Extensions
+@using Hasana.Domain.Rules
 @using Hasana.Domain.Visibility
 @inject IProjectService ProjectService
 @inject IDeletionService Deletion
@@ -50,6 +52,7 @@ else
             {
                 <ConfirmButton Id="delete-project" Class="btn-error btn-outline self-start" Text="@Localizer["DeleteProject"]" Title="@Localizer["DeleteProject"]" OnConfirm="DeleteAsync">
                         <Message>@Localizer.WithUserText("DeleteProjectIntro", settings.Name, DeletionRetention.DAYS)</Message>
+                        <Details><RuleUseNote Id="delete-project-uses" Query="RuleUseQuery.Of(RuleThing.Project, ProjectId)"/></Details>
                     </ConfirmButton>
             }
             else

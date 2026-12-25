@@ -14,5 +14,6 @@ internal sealed class TaskTemplateTaskConfiguration : IEntityTypeConfiguration<T
         builder.Property(task => task.AssigneeKind).HasConversion<string>().HasMaxLength(MAX_NAME_LENGTH);
         builder.HasOne(task => task.Assignee).WithMany().OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(task => task.AssigneeTeam).WithMany().OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(task => task.AssigneeRole).WithMany().OnDelete(DeleteBehavior.SetNull);
     }
 }

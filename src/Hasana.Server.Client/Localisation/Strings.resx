@@ -499,7 +499,7 @@
     <value>Hasana could not read the provider's settings at that issuer address. Check the address and try again.</value>
   </data>
   <data name="RefusalSecretKeyNotSet" xml:space="preserve">
-    <value>Whoever runs this install must set Hasana__SecretKey before a sign-in provider can be connected.</value>
+    <value>Whoever runs this install must set Hasana__SecretKey before Hasana can keep a secret such as this one.</value>
   </data>
   <data name="RefusalProviderSignInFailed" xml:space="preserve">
     <value>Sign-in with your organisation account did not finish. Please try again.</value>
@@ -2112,6 +2112,9 @@
   <data name="ReviewRules" xml:space="preserve">
     <value>Review rules</value>
   </data>
+  <data name="TemplateReviewRulesHint" xml:space="preserve">
+    <value>A new project starts with these when its team is the template's or below it, or when whoever makes the project may set them. Otherwise it starts with the usual rules.</value>
+  </data>
   <data name="EditReviewRules" xml:space="preserve">
     <value>Edit review rules</value>
   </data>
@@ -2929,7 +2932,7 @@
     <value>Deleted items</value>
   </data>
   <data name="DeletedIntro" xml:space="preserve">
-    <value>Deleted items are kept for {0} days, then purged for good. Restoring one brings it back exactly as it was.</value>
+    <value>Deleted items are kept for {0} days, then purged for good. Restoring one brings it back as it was.</value>
   </data>
   <data name="NoDeletedItems" xml:space="preserve">
     <value>Nothing is deleted.</value>
@@ -2954,6 +2957,9 @@
   </data>
   <data name="DeletedKindProject" xml:space="preserve">
     <value>Project</value>
+  </data>
+  <data name="DeletedKindGoal" xml:space="preserve">
+    <value>Goal</value>
   </data>
   <data name="DeletedKindAttachment" xml:space="preserve">
     <value>Attachment</value>
@@ -3001,7 +3007,7 @@
     <value>Search</value>
   </data>
   <data name="SearchHint" xml:space="preserve">
-    <value>Search tasks, projects, teams, people and Recorded decisions.</value>
+    <value>Search tasks, projects, teams, people, Recorded decisions, goals and open forms.</value>
   </data>
   <data name="NoSearchResults" xml:space="preserve">
     <value>Nothing matches “{0}”.</value>
@@ -3020,6 +3026,12 @@
   </data>
   <data name="SearchKindRecordedDecision" xml:space="preserve">
     <value>Recorded decisions</value>
+  </data>
+  <data name="SearchKindGoal" xml:space="preserve">
+    <value>Goals</value>
+  </data>
+  <data name="SearchKindForm" xml:space="preserve">
+    <value>Forms</value>
   </data>
   <data name="SeeAll" xml:space="preserve">
     <value>See all</value>
@@ -3865,7 +3877,7 @@
     <value>Choose a team for the project first.</value>
   </data>
   <data name="RefusalUnknownAsanaTeam" xml:space="preserve">
-    <value>No Asana team of that name is waiting for a team.</value>
+    <value>That Asana team is no longer in the list, or it has a team already.</value>
   </data>
   <data name="RefusalMissingSendBackNote" xml:space="preserve">
     <value>Write a note, at most 1,000 characters, to send the row back.</value>
@@ -4489,7 +4501,7 @@
     <value>Import into Hasana</value>
   </data>
   <data name="AsanaImportHint" xml:space="preserve">
-    <value>Load the crawl into Hasana. A trial of a few projects, with the portfolios holding them, can be removed with everything it added; the bulk import runs once, in a workspace with no tasks.</value>
+    <value>Load the crawl into Hasana. A trial of a few projects, with the portfolios holding them and the goals those are connected to, can be removed with everything it added; the bulk import runs once, in a workspace with no tasks.</value>
   </data>
   <data name="AsanaImportStartTrial" xml:space="preserve">
     <value>Start trial import</value>
@@ -4504,7 +4516,7 @@
     <value>Remove trial</value>
   </data>
   <data name="AsanaImportRemoveTrialMessage" xml:space="preserve">
-    <value>This removes the trial's projects, tasks, comments, attachments, tags and Import report. The people it brought in stay.</value>
+    <value>This removes the trial's projects, portfolios, goals, tasks, comments, attachments, tags and Import report. The people it brought in stay.</value>
   </data>
   <data name="AsanaImportStopMessage" xml:space="preserve">
     <value>This stops the import and removes everything it has added so far. The people it brought in stay.</value>
@@ -4540,7 +4552,7 @@
     <value>{0} of {1} projects imported</value>
   </data>
   <data name="AsanaImportAdded" xml:space="preserve">
-    <value>Added: {0}, {1}, {2}, {3}, {4}</value>
+    <value>Added: {0}, {1}, {2}, {3}, {4}, {5}</value>
   </data>
   <data name="AsanaImportLinksFailed" xml:space="preserve">
     <value>The tasks were kept, but the links between them could not be written as mentions. These tasks still hold their Asana links:</value>
@@ -4844,6 +4856,15 @@
   </data>
   <data name="IntakeOf" xml:space="preserve">
     <value>{0} intake</value>
+  </data>
+  <data name="RoleAsAssignee" xml:space="preserve">
+    <value>{0} (role)</value>
+  </data>
+  <data name="IntakeOfRole" xml:space="preserve">
+    <value>{0} (role) intake</value>
+  </data>
+  <data name="IntakeOfProjectTeam" xml:space="preserve">
+    <value>Intake of the project's team</value>
   </data>
   <data name="InboxViewAll" xml:space="preserve">
     <value>Everything</value>
@@ -5370,7 +5391,7 @@
   <data name="StatusUpdateEdited" xml:space="preserve">
     <value>Edited</value>
   </data>
-  <data name="StatusUpdateImported" xml:space="preserve">
+  <data name="FromAsana" xml:space="preserve">
     <value>From Asana</value>
   </data>
   <data name="FormerAsanaUser" xml:space="preserve">
@@ -6529,7 +6550,7 @@
     <value>Import report</value>
   </data>
   <data name="ImportReportHint" xml:space="preserve">
-    <value>What the import dropped or changed, overall and in each project and portfolio.</value>
+    <value>What the import dropped or changed, overall and in each project, portfolio and goal.</value>
   </data>
   <data name="ImportReportEmpty" xml:space="preserve">
     <value>This import dropped and changed nothing.</value>
@@ -6834,6 +6855,21 @@
   <data name="LeftOutPortfolios" xml:space="preserve">
     <value>Not added to portfolios you can't change: {0}</value>
   </data>
+  <data name="LeftOutRolePeople" xml:space="preserve">
+    <value>Not shown as project roles because they can't read the project: {0}</value>
+  </data>
+  <data name="UsualReviewRulesUsed" xml:space="preserve">
+    <value>The project starts with the usual review rules, because only a lead of its team, or of a team above it, can set the template's.</value>
+  </data>
+  <data name="FormsWithoutTeam" xml:space="preserve">
+    <value>Forms that assign nobody until you set their place: {0}</value>
+  </data>
+  <data name="RulesToFix" xml:space="preserve">
+    <value>Rules that need fixing: {0}</value>
+  </data>
+  <data name="PartialTaskTemplates" xml:space="preserve">
+    <value>Task templates that came without everything they hold: {0}</value>
+  </data>
   <data name="PrivatePortfoliosZero" xml:space="preserve">
     <value>No private portfolios</value>
   </data>
@@ -6939,6 +6975,57 @@
   <data name="NoTemplateSections" xml:space="preserve">
     <value>This template has no sections.</value>
   </data>
+  <data name="TemplateRoles" xml:space="preserve">
+    <value>Roles</value>
+  </data>
+  <data name="TemplateRolesHint" xml:space="preserve">
+    <value>Whoever makes a project from this template says who fills each role. Forms, rules and task templates can name a role instead of a person or team.</value>
+  </data>
+  <data name="NoTemplateRoles" xml:space="preserve">
+    <value>This template has no roles.</value>
+  </data>
+  <data name="TemplateRoleNumber" xml:space="preserve">
+    <value>Role {0}</value>
+  </data>
+  <data name="AddTemplateRole" xml:space="preserve">
+    <value>Add role</value>
+  </data>
+  <data name="TemplateFormsHint" xml:space="preserve">
+    <value>Each arrives closed in a new project, with a link of its own.</value>
+  </data>
+  <data name="TemplateFormsFull" xml:space="preserve">
+    <value>A template can have at most 20 forms.</value>
+  </data>
+  <data name="NoTemplateForms" xml:space="preserve">
+    <value>This template has no forms.</value>
+  </data>
+  <data name="TemplateRulesHint" xml:space="preserve">
+    <value>Those switched on run in a new project from the start, but not on what making it does.</value>
+  </data>
+  <data name="TemplateRulesFull" xml:space="preserve">
+    <value>A template can have at most 50 rules.</value>
+  </data>
+  <data name="NoTemplateRules" xml:space="preserve">
+    <value>This template has no rules.</value>
+  </data>
+  <data name="TemplateTaskTemplatesHint" xml:space="preserve">
+    <value>A new project gets its own copy of each.</value>
+  </data>
+  <data name="NoTemplateTaskTemplates" xml:space="preserve">
+    <value>This template has no task templates.</value>
+  </data>
+  <data name="RemoveTemplateForm" xml:space="preserve">
+    <value>Delete form</value>
+  </data>
+  <data name="RemoveTemplatePartIntro" xml:space="preserve">
+    <value>“{0}” can't be brought back. Projects already made from this template keep theirs.</value>
+  </data>
+  <data name="RoleSkipped" xml:space="preserve">
+    <value>Nobody for now</value>
+  </data>
+  <data name="FillTemplateRolesHint" xml:space="preserve">
+    <value>Skip a role to leave it empty. Rules and forms that name it do nothing with it until you choose someone.</value>
+  </data>
   <data name="NewProjectVisibility" xml:space="preserve">
     <value>Who can see new projects</value>
   </data>
@@ -7005,6 +7092,24 @@
   <data name="RefusalProjectTemplateSavedMeanwhile" xml:space="preserve">
     <value>This template was saved after you opened it.</value>
   </data>
+  <data name="RefusalMissingTemplateRole" xml:space="preserve">
+    <value>Name each role.</value>
+  </data>
+  <data name="RefusalDuplicateTemplateRole" xml:space="preserve">
+    <value>This template already has a role with that name.</value>
+  </data>
+  <data name="RefusalUnknownTemplateRole" xml:space="preserve">
+    <value>This role is no longer in the template. Reload the page.</value>
+  </data>
+  <data name="RefusalInvalidTemplateRoleFill" xml:space="preserve">
+    <value>Choose one person or one team for each role.</value>
+  </data>
+  <data name="RefusalUnknownTemplatePart" xml:space="preserve">
+    <value>This was deleted from the template, or you can't see it.</value>
+  </data>
+  <data name="RefusalTemplatePartSavedMeanwhile" xml:space="preserve">
+    <value>Someone saved this since you opened it. Reload the page.</value>
+  </data>
   <data name="Forms" xml:space="preserve">
     <value>Forms</value>
   </data>
@@ -7055,6 +7160,36 @@
   </data>
   <data name="FormOfferEndsOnSave" xml:space="preserve">
     <value>Once saved, it sends elsewhere and {0} no longer offers it.</value>
+  </data>
+  <data name="TemplateFormOffered" xml:space="preserve">
+    <value>Offered on the Intake of the project's team once it opens</value>
+  </data>
+  <data name="TemplateFormOfferedByRole" xml:space="preserve">
+    <value>Offered on the Intake of the project's team once it opens, if that team fills the role</value>
+  </data>
+  <data name="TemplateFormOfferedOnceOpen" xml:space="preserve">
+    <value>Offered once it opens</value>
+  </data>
+  <data name="TemplateFormNotOffered" xml:space="preserve">
+    <value>Not offered on the Intake of the project's team</value>
+  </data>
+  <data name="TemplateFormCannotBeOffered" xml:space="preserve">
+    <value>A team can offer only a form that sends to its own Intake.</value>
+  </data>
+  <data name="TemplateFormOfferEndsOnSave" xml:space="preserve">
+    <value>Once saved, it sends elsewhere and is no longer offered.</value>
+  </data>
+  <data name="TemplateFormArrivesClosed" xml:space="preserve">
+    <value>Arrives closed in each new project, with a link of its own</value>
+  </data>
+  <data name="TemplateFormRoleHint" xml:space="preserve">
+    <value>Only a team can take what a form sends. When a person fills the role or it is skipped, the form assigns nobody until its place is set.</value>
+  </data>
+  <data name="TemplateUnassignedTaskTold" xml:space="preserve">
+    <value>The lead and Dispatchers of the project's team are told of each task in their Inbox.</value>
+  </data>
+  <data name="TemplateFormSavedBy" xml:space="preserve">
+    <value>{0} saved this form</value>
   </data>
   <data name="OfferForm" xml:space="preserve">
     <value>Offer on the Intake</value>
@@ -7455,6 +7590,9 @@
   <data name="RefusalGoalChangeNotAllowed" xml:space="preserve">
     <value>Only people who work on the team’s projects can change its goal, and only workspace admins and the leads of teams with no team above them an Organisation goal.</value>
   </data>
+  <data name="RefusalGoalDeleteNotAllowed" xml:space="preserve">
+    <value>Only the lead of the goal’s team or of a team above, or a workspace admin, can delete a team’s goal. An Organisation goal is deleted only by workspace admins and the leads of teams with no team above.</value>
+  </data>
   <data name="RefusalGoalOwnerNotEligible" xml:space="preserve">
     <value>This person cannot own the goal. The owner of a team’s goal works on the team’s projects, and the owner of an Organisation goal belongs to a team as more than a guest, or is a workspace admin.</value>
   </data>
@@ -7761,6 +7899,12 @@
   <data name="ReopenGoal" xml:space="preserve">
     <value>Reopen goal</value>
   </data>
+  <data name="DeleteGoal" xml:space="preserve">
+    <value>Delete goal</value>
+  </data>
+  <data name="DeleteGoalIntro" xml:space="preserve">
+    <value>The goal {0} is deleted with its status updates, progress, members and connections. Its sub-goals and connected work stay as they are. A workspace admin can restore it for {1} days. Nobody but its owner is told.</value>
+  </data>
   <data name="LatestStatusUpdate" xml:space="preserve">
     <value>Latest status update</value>
   </data>
@@ -7778,6 +7922,12 @@
   </data>
   <data name="GoalActivityReopened" xml:space="preserve">
     <value>reopened the goal</value>
+  </data>
+  <data name="GoalActivityDeleted" xml:space="preserve">
+    <value>deleted the goal</value>
+  </data>
+  <data name="GoalActivityRestored" xml:space="preserve">
+    <value>restored the goal</value>
   </data>
   <data name="GoalActivityUntitledUpdateDeleted" xml:space="preserve">
     <value>deleted the status update “{0}”</value>
@@ -8279,6 +8429,9 @@
   </data>
   <data name="CommandPalette" xml:space="preserve">
     <value>Command palette</value>
+  </data>
+  <data name="PaletteGoalClosed" xml:space="preserve">
+    <value>Closed</value>
   </data>
   <data name="PalettePlaceholder" xml:space="preserve">
     <value>Act, create or go to anything</value>
@@ -8916,9 +9069,6 @@
   <data name="RuleActionAssignTo" xml:space="preserve">
     <value>Assign the task to {0}</value>
   </data>
-  <data name="RuleActionAssigneeRemoved" xml:space="preserve">
-    <value>Assign the task to a person or team that was removed</value>
-  </data>
   <data name="RuleActionComment" xml:space="preserve">
     <value>Add a comment</value>
   </data>
@@ -8978,6 +9128,9 @@
   </data>
   <data name="RuleFollowingPeople" xml:space="preserve">
     <value>People who follow</value>
+  </data>
+  <data name="RuleFollowingRoles" xml:space="preserve">
+    <value>Whoever fills these roles</value>
   </data>
   <data name="RuleAlsoFollowing" xml:space="preserve">
     <value>Also add</value>
@@ -9360,6 +9513,21 @@
   <data name="RuleTeam" xml:space="preserve">
     <value>Team</value>
   </data>
+  <data name="TemplateRole" xml:space="preserve">
+    <value>Role</value>
+  </data>
+  <data name="FindTemplateRole" xml:space="preserve">
+    <value>Find a role</value>
+  </data>
+  <data name="RuleChooseRole" xml:space="preserve">
+    <value>Choose a role</value>
+  </data>
+  <data name="RuleRoleHint" xml:space="preserve">
+    <value>Goes to the person or team that fills the role when a project is made.</value>
+  </data>
+  <data name="RuleOrRole" xml:space="preserve">
+    <value>Or whoever fills a role</value>
+  </data>
   <data name="RuleTag" xml:space="preserve">
     <value>Tag</value>
   </data>
@@ -9416,6 +9584,111 @@
   </data>
   <data name="RulePrivateChoice" xml:space="preserve">
     <value>Something private</value>
+  </data>
+  <data name="RuleFaultRemoved" xml:space="preserve">
+    <value>{0} (removed)</value>
+  </data>
+  <data name="RuleFaultDeactivated" xml:space="preserve">
+    <value>{0} (deactivated)</value>
+  </data>
+  <data name="RuleFaultLeftTeam" xml:space="preserve">
+    <value>{0} (left the team)</value>
+  </data>
+  <data name="RuleFaultNotFilled" xml:space="preserve">
+    <value>{0} (nobody fills it)</value>
+  </data>
+  <data name="RuleFaultTeamCannotFollow" xml:space="preserve">
+    <value>{0} (a team fills it, and a team cannot follow)</value>
+  </data>
+  <data name="RuleNeedsFixing" xml:space="preserve">
+    <value>Needs fixing</value>
+  </data>
+  <data name="RuleNeedsFixingStopped" xml:space="preserve">
+    <value>Needs fixing: stopped</value>
+  </data>
+  <data name="RuleFixingStopped" xml:space="preserve">
+    <value>Needs fixing: this rule has stopped</value>
+  </data>
+  <data name="RuleFixingSkips" xml:space="preserve">
+    <value>Needs fixing: this rule skips an action</value>
+  </data>
+  <data name="RuleFixingStoppedHint" xml:space="preserve">
+    <value>It stays switched on. It runs again once you choose something else and save, or once what is missing comes back.</value>
+  </data>
+  <data name="RuleFixingSkipsHint" xml:space="preserve">
+    <value>The rest of the rule goes on. The action is done again once you choose again and save, or once what is missing comes back.</value>
+  </data>
+  <data name="RuleMissingSection" xml:space="preserve">
+    <value>The section {0}</value>
+  </data>
+  <data name="RuleMissingPerson" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="RuleMissingTeam" xml:space="preserve">
+    <value>The team {0}</value>
+  </data>
+  <data name="RuleMissingField" xml:space="preserve">
+    <value>The field {0}</value>
+  </data>
+  <data name="RuleMissingOption" xml:space="preserve">
+    <value>The option {0}</value>
+  </data>
+  <data name="RuleMissingTag" xml:space="preserve">
+    <value>The tag {0}</value>
+  </data>
+  <data name="RuleMissingProject" xml:space="preserve">
+    <value>The project {0}</value>
+  </data>
+  <data name="RuleMissingTask" xml:space="preserve">
+    <value>The task {0}</value>
+  </data>
+  <data name="RuleMissingRole" xml:space="preserve">
+    <value>The role {0}</value>
+  </data>
+  <data name="RuleUseTitle" xml:space="preserve">
+    <value>{0} is used by rules</value>
+  </data>
+  <data name="RuleUseIntro" xml:space="preserve">
+    <value>Once this is done, these rules need fixing:</value>
+  </data>
+  <data name="RuleUseChecking" xml:space="preserve">
+    <value>Checking which rules use this…</value>
+  </data>
+  <data name="RuleUseStops" xml:space="preserve">
+    <value>Stops until it is fixed</value>
+  </data>
+  <data name="RuleUseSkips" xml:space="preserve">
+    <value>Goes on and skips an action</value>
+  </data>
+  <data name="RuleUseMoreOne" xml:space="preserve">
+    <value>And {0} more rule.</value>
+  </data>
+  <data name="RuleUseHiddenOne" xml:space="preserve">
+    <value>{0} rule in a project you cannot read.</value>
+  </data>
+  <data name="RuleUseMoreTwo" xml:space="preserve">
+    <value>And {0} more rules.</value>
+  </data>
+  <data name="RuleUseHiddenTwo" xml:space="preserve">
+    <value>{0} rules in projects you cannot read.</value>
+  </data>
+  <data name="RuleUseMoreFew" xml:space="preserve">
+    <value>And {0} more rules.</value>
+  </data>
+  <data name="RuleUseHiddenFew" xml:space="preserve">
+    <value>{0} rules in projects you cannot read.</value>
+  </data>
+  <data name="RuleUseMoreMany" xml:space="preserve">
+    <value>And {0} more rules.</value>
+  </data>
+  <data name="RuleUseHiddenMany" xml:space="preserve">
+    <value>{0} rules in projects you cannot read.</value>
+  </data>
+  <data name="RuleUseMoreOther" xml:space="preserve">
+    <value>And {0} more rules.</value>
+  </data>
+  <data name="RuleUseHiddenOther" xml:space="preserve">
+    <value>{0} rules in projects you cannot read.</value>
   </data>
   <data name="RuleSomethingPrivate" xml:space="preserve">
     <value>something private</value>
@@ -9569,6 +9842,9 @@
   </data>
   <data name="RuleTheTeam" xml:space="preserve">
     <value>the team “{0}”</value>
+  </data>
+  <data name="RuleTheRole" xml:space="preserve">
+    <value>whoever fills “{0}”</value>
   </data>
   <data name="RuleTheTag" xml:space="preserve">
     <value>the tag “{0}”</value>
@@ -9911,6 +10187,30 @@
   </data>
   <data name="WizardActionOn" xml:space="preserve">
     <value>{0}: {1}</value>
+  </data>
+  <data name="RefusalWrongWizardRound" xml:space="preserve">
+    <value>This file has mistakes, so it was not added as questions to answer.</value>
+  </data>
+  <data name="RefusalWizardAnswerNotOpen" xml:space="preserve">
+    <value>This question already has an answer that an agent may not change.</value>
+  </data>
+  <data name="RefusalWizardFollowUpAnswered" xml:space="preserve">
+    <value>This change would close a follow-up question that the person answered or put a note on, so an agent may not make it.</value>
+  </data>
+  <data name="RefusalAttachmentBlocked" xml:space="preserve">
+    <value>This file is still being scanned for malware or was blocked, so nobody can open it.</value>
+  </data>
+  <data name="WizardProblemKindNotJson" xml:space="preserve">
+    <value>This file is not readable JSON, so it cannot show as questions.</value>
+  </data>
+  <data name="WizardProblemKindNotRound" xml:space="preserve">
+    <value>This file holds no questions to answer.</value>
+  </data>
+  <data name="ByAgent" xml:space="preserve">
+    <value>Answered by an agent</value>
+  </data>
+  <data name="WizardFinishedByAgent" xml:space="preserve">
+    <value>Finished by an agent</value>
   </data>
   <data name="WizardFinishedMark" xml:space="preserve">
     <value>Finished</value>
@@ -10367,6 +10667,9 @@
   </data>
   <data name="RuleSkippedUnknownTeam" xml:space="preserve">
     <value>The team was removed.</value>
+  </data>
+  <data name="RuleSkippedUnknownTemplateRole" xml:space="preserve">
+    <value>Nobody fills the role, or a team does, and a team cannot follow.</value>
   </data>
   <data name="RuleSkippedAssigneeNotInTeam" xml:space="preserve">
     <value>The person is in no team the task can go to.</value>
@@ -11387,5 +11690,242 @@
   </data>
   <data name="RefusalInvitedPersonChanged" xml:space="preserve">
     <value>The person you confirmed no longer has this email, so nothing was sent. Send the invite again to see whose it is now.</value>
+  </data>
+  <data name="AsanaMappingGoalTeams" xml:space="preserve">
+    <value>Goals and teams</value>
+  </data>
+  <data name="AsanaMappingGoalTeamsHint" xml:space="preserve">
+    <value>The goals of each Asana team go to the team most of its projects go to, or else the one its name matches, unless you choose another. Choose one where neither leads to a team: an import that brings the goals cannot start without it. Company goals become Organisation goals.</value>
+  </data>
+  <data name="AsanaImportGoalTeamsNoTeam" xml:space="preserve">
+    <value>The goals of these Asana teams have no team yet:</value>
+  </data>
+  <data name="RefusalImportGoalTeamsHaveNoTeam" xml:space="preserve">
+    <value>Some goals to import have no team yet. Choose a team for the goals of each Asana team first.</value>
+  </data>
+  <data name="ImportReportKindGoalPeriodGiven" xml:space="preserve">
+    <value>Had no dates in Asana, so it was given a goal year</value>
+  </data>
+  <data name="ImportReportKindGoalMeasuredByProjectTasks" xml:space="preserve">
+    <value>Now set by hand: Asana worked it out from its projects' tasks, and it was at</value>
+  </data>
+  <data name="ImportReportKindGoalMeasuredByTasks" xml:space="preserve">
+    <value>Now set by hand: Asana worked it out from its tasks, and it was at</value>
+  </data>
+  <data name="ImportReportKindGoalMeasuredOutside" xml:space="preserve">
+    <value>Now set by hand: another tool measured it in Asana, and it was at</value>
+  </data>
+  <data name="ImportReportKindGoalByHandDropped" xml:space="preserve">
+    <value>Arrived with no measure: it was set by hand in Asana with no usable start and target</value>
+  </data>
+  <data name="ImportReportKindGoalOwnerDropped" xml:space="preserve">
+    <value>Not made Goal owner</value>
+  </data>
+  <data name="ImportReportKindGoalEditingLost" xml:space="preserve">
+    <value>Can no longer edit the goal</value>
+  </data>
+  <data name="ImportReportKindGoalSharedTeamDropped" xml:space="preserve">
+    <value>Team not added to the goal</value>
+  </data>
+  <data name="AsanaImportAddedGoalsZero" xml:space="preserve">
+    <value>{0} goals</value>
+  </data>
+  <data name="AsanaImportAddedGoalsOne" xml:space="preserve">
+    <value>{0} goal</value>
+  </data>
+  <data name="AsanaImportAddedGoalsTwo" xml:space="preserve">
+    <value>{0} goals</value>
+  </data>
+  <data name="AsanaImportAddedGoalsFew" xml:space="preserve">
+    <value>{0} goals</value>
+  </data>
+  <data name="AsanaImportAddedGoalsMany" xml:space="preserve">
+    <value>{0} goals</value>
+  </data>
+  <data name="AsanaImportAddedGoalsOther" xml:space="preserve">
+    <value>{0} goals</value>
+  </data>
+  <data name="AsanaImportGoalProgressZero" xml:space="preserve">
+    <value>{0} of {1} goals imported</value>
+  </data>
+  <data name="AsanaImportGoalProgressOne" xml:space="preserve">
+    <value>{0} of {1} goal imported</value>
+  </data>
+  <data name="AsanaImportGoalProgressTwo" xml:space="preserve">
+    <value>{0} of {1} goals imported</value>
+  </data>
+  <data name="AsanaImportGoalProgressFew" xml:space="preserve">
+    <value>{0} of {1} goals imported</value>
+  </data>
+  <data name="AsanaImportGoalProgressMany" xml:space="preserve">
+    <value>{0} of {1} goals imported</value>
+  </data>
+  <data name="AsanaImportGoalProgressOther" xml:space="preserve">
+    <value>{0} of {1} goals imported</value>
+  </data>
+  <data name="AsanaShowMoreOf" xml:space="preserve">
+    <value>Show more: {0}</value>
+  </data>
+  <data name="AsanaTeamOfProject" xml:space="preserve">
+    <value>Team for the project {0}</value>
+  </data>
+  <data name="AsanaTeamOfPortfolio" xml:space="preserve">
+    <value>Team for the portfolio {0}</value>
+  </data>
+  <data name="AsanaTeamOfGoals" xml:space="preserve">
+    <value>Team for the goals of {0}</value>
+  </data>
+  <data name="AsanaRefusedListGoals" xml:space="preserve">
+    <value>Asana did not share the list of goals. An import uses the goals an earlier crawl read, or brings none.</value>
+  </data>
+  <data name="AsanaRefusedListPortfolios" xml:space="preserve">
+    <value>Asana did not share the list of portfolios. An import uses the portfolios an earlier crawl read, or brings none.</value>
+  </data>
+  <data name="ImportReportKindGoalByProjectTasksDropped" xml:space="preserve">
+    <value>Arrived with no measure: Asana worked it out from its projects' tasks and gave no usable start and target</value>
+  </data>
+  <data name="ImportReportKindGoalByTasksDropped" xml:space="preserve">
+    <value>Arrived with no measure: Asana worked it out from its tasks and gave no usable start and target</value>
+  </data>
+  <data name="ImportReportKindGoalByOutsideDropped" xml:space="preserve">
+    <value>Arrived with no measure: another tool measured it in Asana, which gave no usable start and target</value>
+  </data>
+  <data name="ImportReportKindGoalSumMadeAverage" xml:space="preserve">
+    <value>Now the average of its sub-goals: Asana added them up but gave no usable target, and it was at</value>
+  </data>
+  <data name="AssignmentFormChoice" xml:space="preserve">
+    <value>What do you need from {0}?</value>
+  </data>
+  <data name="AssignmentFormHint" xml:space="preserve">
+    <value>The task keeps its name. Your answers go below its description.</value>
+  </data>
+  <data name="AssignmentFormMoreReaders" xml:space="preserve">
+    <value>Sending this form lets more people read the task or its subtasks, because it also puts the task in the form's project.</value>
+  </data>
+  <data name="SendWithoutForm" xml:space="preserve">
+    <value>Send without a form</value>
+  </data>
+  <data name="OtherForms" xml:space="preserve">
+    <value>Other forms</value>
+  </data>
+  <data name="NoRequestedDate" xml:space="preserve">
+    <value>No requested date</value>
+  </data>
+  <data name="RequestedDateSettled" xml:space="preserve">
+    <value>The task's Requester sets this date.</value>
+  </data>
+  <data name="ActivityFormFilledIn" xml:space="preserve">
+    <value>filled in the form “{0}”</value>
+  </data>
+  <data name="ActivityFilledInHiddenForm" xml:space="preserve">
+    <value>filled in a form</value>
+  </data>
+  <data name="ActivityFieldReplaced" xml:space="preserve">
+    <value>changed the field “{0}” from “{1}” to “{2}”</value>
+  </data>
+  <data name="RefusalFormNotOffered" xml:space="preserve">
+    <value>The team no longer offers this form. Pick another, or send without a form.</value>
+  </data>
+  <data name="RefusalMoreReadersNotConfirmed" xml:space="preserve">
+    <value>Sending this form lets more people read the task or its subtasks. Send again to confirm that.</value>
+  </data>
+  <data name="RefusalMilestoneNotForIntake" xml:space="preserve">
+    <value>A milestone does not go to an Intake, so no form can be filled in on it.</value>
+  </data>
+  <data name="RefusalNoRoomForAnswers" xml:space="preserve">
+    <value>The task's description has no room for these answers. Shorten them, or the description.</value>
+  </data>
+  <data name="AssignmentFormUnread" xml:space="preserve">
+    <value>The form could not be opened. Pick it to try again, or send without a form.</value>
+  </data>
+  <data name="AssignmentFormChanged" xml:space="preserve">
+    <value>The form or the task was changed while you were filling this in. Your answers are kept. Check them, then send again.</value>
+  </data>
+  <data name="RefusalMissingTurnstileSiteKey" xml:space="preserve">
+    <value>Enter the site key.</value>
+  </data>
+  <data name="RefusalMissingTurnstileSecret" xml:space="preserve">
+    <value>Enter the secret key.</value>
+  </data>
+  <data name="RefusalTurnstileKeysRefused" xml:space="preserve">
+    <value>Cloudflare does not accept this secret key. Copy it again from your Turnstile widget.</value>
+  </data>
+  <data name="RefusalTurnstileSiteKeyRefused" xml:space="preserve">
+    <value>Cloudflare does not accept this site key here. Copy it again from your Turnstile widget, and check that the widget lists the host name in this page’s address.</value>
+  </data>
+  <data name="RefusalRobotCheckNotPassed" xml:space="preserve">
+    <value>Complete the check that you are not a robot, then send again.</value>
+  </data>
+  <data name="RefusalRobotCheckUnreachable" xml:space="preserve">
+    <value>The check that you are not a robot is out of reach, so this form cannot be sent right now. What you filled in is still here. Try again in a while.</value>
+  </data>
+  <data name="RefusalOutsideFilesNotTaken" xml:space="preserve">
+    <value>This form takes only links, not files. Remove the files and add links to them.</value>
+  </data>
+  <data name="RefusalTooManyOutsideFiles" xml:space="preserve">
+    <value>Add at most 10 files in the whole form. For more, add links.</value>
+  </data>
+  <data name="AnswerMostOutsideFiles" xml:space="preserve">
+    <value>Up to {0} files in the whole form, {1} each at most, and links</value>
+  </data>
+  <data name="AnswersWithoutFilesKeptHere" xml:space="preserve">
+    <value>Your answers are kept in this browser until you send them, except the files.</value>
+  </data>
+  <data name="OutsideLinksOnly" xml:space="preserve">
+    <value>People without an account can add only links here, not files, because this install has no malware scanner.</value>
+  </data>
+  <data name="OrganisationSettingTurnstileKeys" xml:space="preserve">
+    <value>Cloudflare Turnstile keys</value>
+  </data>
+  <data name="RecordedKeysNone" xml:space="preserve">
+    <value>No keys</value>
+  </data>
+  <data name="RecordedKeysSet" xml:space="preserve">
+    <value>Keys entered</value>
+  </data>
+  <data name="RecordedKeysReplaced" xml:space="preserve">
+    <value>New keys entered</value>
+  </data>
+  <data name="TurnstileKeyStateUnchecked" xml:space="preserve">
+    <value>Saved without a full check, because Cloudflare could not be reached or did not pass your browser. The next form sent from outside checks the keys.</value>
+  </data>
+  <data name="TurnstileKeyStateAccepted" xml:space="preserve">
+    <value>Cloudflare accepted the keys. If you change the widget there, open a public form to see that its check still works: Hasana is told only when the secret key is refused.</value>
+  </data>
+  <data name="TurnstileKeyStateRefused" xml:space="preserve">
+    <value>Cloudflare refuses the secret key, so nobody without an account can send a form. Enter new keys.</value>
+  </data>
+  <data name="TurnstileSecretUnreadable" xml:space="preserve">
+    <value>Hasana cannot read the secret key, so nobody without an account can send a form. Enter the keys again.</value>
+  </data>
+  <data name="TurnstileHeading" xml:space="preserve">
+    <value>Check for robots on public forms</value>
+  </data>
+  <data name="TurnstileHint" xml:space="preserve">
+    <value>With keys to Cloudflare Turnstile, people without an account pass its check before they send a form. Without keys, nothing is asked of Cloudflare.</value>
+  </data>
+  <data name="TurnstileSiteKey" xml:space="preserve">
+    <value>Site key</value>
+  </data>
+  <data name="TurnstileSecret" xml:space="preserve">
+    <value>Secret key</value>
+  </data>
+  <data name="TurnstileSecretHint" xml:space="preserve">
+    <value>Stored encrypted and not shown again.</value>
+  </data>
+  <data name="TurnstileSave" xml:space="preserve">
+    <value>Save keys</value>
+  </data>
+  <data name="TurnstileReplace" xml:space="preserve">
+    <value>Replace keys</value>
+  </data>
+  <data name="TurnstileRemove" xml:space="preserve">
+    <value>Remove keys</value>
+  </data>
+  <data name="TurnstileRemoveTitle" xml:space="preserve">
+    <value>Remove the Turnstile keys?</value>
+  </data>
+  <data name="TurnstileRemoveMessage" xml:space="preserve">
+    <value>People without an account will send forms without Cloudflare’s check. Hasana’s own checks stay.</value>
   </data>
 </root>

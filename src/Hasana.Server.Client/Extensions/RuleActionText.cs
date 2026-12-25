@@ -16,12 +16,8 @@ public static class RuleActionText
     public static readonly IReadOnlyList<RuleRoles> ROLES = [RuleRoles.Assignee, RuleRoles.Requester, RuleRoles.SetOffBy];
 
     /// <summary>The sentence for <paramref name="action" /> of a saved Rule, what it names told from <paramref name="choices" /> or as removed.</summary>
-    public static RenderFragment Sentence(this IStringLocalizer<Strings> localizer, RuleEffect action, RuleChoices choices) => (action switch
-    {
-        { Kind: RuleActionKind.MoveToSection } when choices.Sections.NameOf(action.SectionId) is null => new RulePhrase("RuleActionSectionRemoved"),
-        { Kind: RuleActionKind.Assign, PersonId: null, TeamId: null } => new RulePhrase("RuleActionAssigneeRemoved"),
-        _ => localizer.Told(action, choices) ?? localizer.Drafted(RuleActionForm.From(action), choices),
-    }).Shown(localizer);
+    public static RenderFragment Sentence(this IStringLocalizer<Strings> localizer, RuleEffect action, RuleChoices choices) =>
+        (localizer.Told(action, choices) ?? localizer.Drafted(RuleActionForm.From(action), choices)).Shown(localizer);
 
     /// <summary>The sentence for an action being chosen, which asks for what is still to choose.</summary>
     public static RenderFragment Draft(this IStringLocalizer<Strings> localizer, RuleActionForm action, RuleChoices choices) => localizer.Drafted(action, choices).Shown(localizer);
@@ -29,8 +25,10 @@ public static class RuleActionText
     /// <summary>What will come of <paramref name="action" />, such as whose Intake the task goes to; null for one that says it all or still lacks a choice.</summary>
     public static RenderFragment? Hint(this IStringLocalizer<Strings> localizer, RuleEffect? action, RuleChoices choices) => (action switch
     {
+        { Kind: RuleActionKind.Assign, PersonId: { } personId } when choices.FaultWith(RuleThing.Person, personId) is not null => null,
         { Kind: RuleActionKind.Assign, PersonId: { } personId } => AssigneeHint(personId, choices),
         { Kind: RuleActionKind.Assign, TeamId: { } teamId } when choices.Teams.NameOf(teamId) is { } team => new RulePhrase("RuleGoesToIntake", team),
+        { Kind: RuleActionKind.Assign, RoleId: { } roleId } when choices.Roles.NameOf(roleId) is not null => new RulePhrase("RuleRoleHint"),
         { Kind: RuleActionKind.AddComment } => new RulePhrase("RuleCommentHint"),
         { Kind: RuleActionKind.AddFollowers } => new RulePhrase("RuleFollowersHint"),
         { Kind: RuleActionKind.SetDate or RuleActionKind.ClearDate, Date: { } date } => new RulePhrase(date == RuleDate.Requested ? "RuleRequestedDateHint" : "RuleTeamDateHint"),
@@ -43,12 +41,14 @@ public static class RuleActionText
     internal static RulePhrase Drafted(this IStringLocalizer<Strings> localizer, RuleActionForm action, RuleChoices choices) => action switch
     {
         { Kind: null } => new RulePhrase("RuleActionToChoose"),
-        { Kind: RuleActionKind.MoveToSection } when choices.Sections.NameOf(action.SectionId) is { } section => new RulePhrase("RuleActionMoveTo", section),
+        { Kind: RuleActionKind.MoveToSection, SectionId: { } sectionId } => RuleText.SectionName(sectionId, choices) is { } section ? new RulePhrase("RuleActionMoveTo", section) : new RulePhrase("RuleActionSectionRemoved") { IsFault = true },
         { Status: { } status } => new RulePhrase("RuleActionSetTo", RuleText.Words(status)),
-        { PersonId: { } personId } => new RulePhrase("RuleActionAssignTo", (object?)choices.People.NameOf(personId) ?? RuleText.WhyUnnamed(personId)),
+        { PersonId: { } personId } => new RulePhrase("RuleActionAssignTo", RuleText.AssigneeName(personId, choices)),
         { TeamId: { } teamId } => new RulePhrase("RuleActionAssignTo", RuleText.TeamName(teamId, choices)),
+        { RoleId: { } roleId } => new RulePhrase("RuleActionAssignTo", RuleText.RoleName(roleId, choices)),
         { Kind: RuleActionKind.AddComment, IsComplete: true } => CommentPhrase(action, choices),
-        { Kind: RuleActionKind.AddFollowers, IsComplete: true } => new RulePhrase("RuleActionFollow", Joined([.. action.FollowerIds.Select(id => NameOrRemoved(id, choices)), .. RoleWords(action.Roles)])),
+        { Kind: RuleActionKind.AddFollowers, IsComplete: true } => new RulePhrase("RuleActionFollow", Joined(
+            [.. action.FollowerIds.Select(id => RuleText.PersonName(id, choices)), .. action.FollowerRoleIds.Select(id => RuleText.RoleName(id, choices)), .. RoleWords(action.Roles)])),
         { IsComplete: true } when localizer.Told(action.ToEffect()!.Value, choices) is { } told => told,
         _ => new RulePhrase(EnumStringExtensions.KeyOf(action.Kind.Value)),
     };
@@ -81,7 +81,7 @@ public static class RuleActionText
         { Text: { } text } => new RulePhrase("RuleQuoted", text),
         { Number: { } number } => number.ToGroupedString(CultureInfo.CurrentCulture),
         { } value => RuleText.OptionName((action.FieldId, value.OptionId), choices),
-        null => RuleText.WhyUnnamed(null),
+        null => new RulePhrase("RuleSomethingRemoved"),
     };
 
     /// <summary>The words for setting a date to <paramref name="day" />, or for moving it when it is counted from where it is.</summary>
@@ -103,11 +103,14 @@ public static class RuleActionText
         string key = action.Kind == RuleActionKind.CreateTask ? "RuleActionCreate" : "RuleActionAddTo";
         IEnumerable<object> made = action.NewTasks?.Tasks.Select(task => localizer.NewTaskPhrase(task, choices)) ?? [];
         RuleProject? project = choices.Projects.FirstOrDefault(item => item.Id == action.ProjectId);
-        RulePhrase name = project is null ? RuleText.WhyUnnamed(action.ProjectId) : new RulePhrase("RuleTheProject", project.Name);
-        if (action.IsSectionGone)
-            return new RulePhrase(key + "InGoneSection", [.. made, name]);
+        RulePhrase name = RuleText.ProjectName(action.ProjectId, choices);
+        if (choices.FaultWith(RuleThing.Section, action.SectionId) is { Name: not null } fault)
+            return new RulePhrase(key + "InSection", [.. made, fault.Told(), name]);
 
-        return project?.Sections.NameOf(action.SectionId) is { } section ? new RulePhrase(key + "InSection", [.. made, section, name]) : new RulePhrase(key, [.. made, name]);
+        if (project is null || action.SectionId is not { } sectionId)
+            return new RulePhrase(key, [.. made, name]);
+
+        return project.Sections.NameOf(sectionId) is { } section ? new RulePhrase(key + "InSection", [.. made, section, name]) : new RulePhrase(key + "InGoneSection", [.. made, name]);
     }
 
     /// <summary>The words for a task the Rule makes: its name, whom it is for and when it is due.</summary>
@@ -116,10 +119,13 @@ public static class RuleActionText
         RulePhrase name = new("RuleQuoted", localizer.WithNamePlace(task.Name));
         List<object> details = new();
         if (task.PersonId is { } personId)
-            details.Add(new RulePhrase("RuleNewTaskFor", (object?)choices.People.NameOf(personId) ?? RuleText.WhyUnnamed(personId)));
+            details.Add(new RulePhrase("RuleNewTaskFor", RuleText.AssigneeName(personId, choices)));
 
         if (task.TeamId is { } teamId)
             details.Add(new RulePhrase("RuleNewTaskFor", RuleText.TeamName(teamId, choices)));
+
+        if (task.RoleId is { } roleId)
+            details.Add(new RulePhrase("RuleNewTaskFor", RuleText.RoleName(roleId, choices)));
 
         if (task.Due is { } due)
             details.Add(due.Offset == 0 ? new RulePhrase("RuleNewTaskDueToday") : new RulePhrase("RuleNewTaskDueIn", localizer.CountInPhrase(due)));
@@ -148,8 +154,6 @@ public static class RuleActionText
             : new RulePhrase("RuleActionComment");
         return action.Roles == RuleRoles.None ? words : new RulePhrase("RuleActionMentioning", words, Joined([.. RoleWords(action.Roles)]));
     }
-
-    private static object NameOrRemoved(long personId, RuleChoices choices) => (object?)choices.People.NameOf(personId) ?? RuleText.WhyUnnamed(null);
 
     private static IEnumerable<object> RoleWords(RuleRoles roles) => ROLES.Where(role => roles.HasFlag(role)).Select(role => new RulePhrase(EnumStringExtensions.KeyOf(role) + "InPhrase"));
 

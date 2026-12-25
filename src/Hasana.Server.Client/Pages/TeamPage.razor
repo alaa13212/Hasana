@@ -4,6 +4,7 @@
 @using Hasana.Application.Capacity
 @using Hasana.Application.People
 @using Hasana.Application.Projects
+@using Hasana.Application.Rules
 @using Hasana.Application.Teams
 @using Hasana.Domain.Capacity
 @using Hasana.Domain.Extensions
@@ -108,6 +109,10 @@ else
                     {
                         <p id="memberships-follow-provider" class="empty-line text-muted">@Localizer["MembershipsFollowProvider"]</p>
                     }
+                    @if (CanManage)
+                    {
+                        <RuleUseGuard @ref="_uses" Id="member-rules" ConfirmText="@Localizer["Remove"]"/>
+                    }
                 </section>
 
                 <div class="flex min-w-0 flex-col gap-6">
@@ -174,6 +179,7 @@ else
     private IReadOnlyList<ProjectSummary> _projects = [];
     private bool _isPoliciesOpen;
     private bool _isMenuOpen;
+    private RuleUseGuard _uses = null!;
 
     /// <summary>The id of the team the page shows.</summary>
     [Parameter]
@@ -255,7 +261,8 @@ else
     private Task SetRoleAsync(TeamMember member, TeamRole role) =>
         ActAsync(() => TeamService.SetMemberAsync(new MembershipForm { TeamId = TeamId, PersonId = member.PersonId, Role = role }, CancellationToken.None));
 
-    private Task RemoveAsync(TeamMember member) => ActAsync(() => TeamService.RemoveMemberAsync(TeamId, member.PersonId, CancellationToken.None));
+    private Task RemoveAsync(TeamMember member) => _uses.RequestAsync(new RuleUseRemoval(RuleUseQuery.Leaving(TeamId, member.PersonId), member.Name,
+        () => ActAsync(() => TeamService.RemoveMemberAsync(TeamId, member.PersonId, CancellationToken.None))));
 
     private Task MovedAsync()
     {

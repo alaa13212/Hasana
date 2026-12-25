@@ -64,7 +64,7 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
     /// <summary>The round of a Decision request it is on; null otherwise.</summary>
     public long? DecisionRoundId { get; set; }
 
-    /// <summary>Whether it was uploaded for a comment not posted, answers to a Form not sent or a Task template not saved yet, which only whoever uploaded it reads.</summary>
+    /// <summary>Whether it was uploaded for a comment not posted, answers to a Form not sent or a Task template not saved yet. Only whoever uploaded it reads it; nobody reads that of someone without an account.</summary>
     public bool IsDraft { get; set; }
 
     /// <summary>The comment draft holding the upload, safe from the clean-up of unposted ones; null while no draft holds it.</summary>

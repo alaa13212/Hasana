@@ -69,6 +69,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPageLanguage, AcceptLanguagePage>();
         services.AddScoped<ICurrentBrowser, CookieBrowser>();
         services.AddSingleton(_ => HttpVisitorConnection.LimitReads());
+        services.AddKeyedSingleton(HttpVisitorConnection.UPLOADS, (_, _) => HttpVisitorConnection.LimitUploads());
         services.AddScoped<IVisitorConnection, HttpVisitorConnection>();
         services.AddScoped<IPendingProviderSignIn, CookiePendingProviderSignIn>();
         AddHubPublisher(services, settings);
@@ -109,6 +110,7 @@ public static class ServiceCollectionExtensions
             .WithTools<AgentWriteTools>()
             .WithTools<AgentDecisionTools>()
             .WithTools<AgentPortfolioTools>()
+            .WithTools<AgentWizardTools>()
             .WithRequestFilters(filters => filters.AddCallToolFilter(AgentToolGuard.Guard));
     }
 

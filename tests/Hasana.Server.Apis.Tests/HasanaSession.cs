@@ -33,6 +33,8 @@ internal sealed class HasanaSession : IAsyncDisposable
 
     public FakeGitHub GitHub => _server.GitHub;
 
+    public FakeTurnstile Turnstile => _server.Turnstile;
+
     public FakeAsana Asana => _server.Asana;
 
     public FakePushService Push => _server.Push;

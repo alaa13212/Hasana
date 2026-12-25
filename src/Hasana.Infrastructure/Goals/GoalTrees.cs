@@ -56,7 +56,7 @@ internal sealed class GoalTrees(HasanaDbContext db) : IGoalTrees
                 SELECT unnest({goalIds})
                 UNION
                 SELECT connection.subgoal_id FROM counted
-                JOIN goals goal ON goal.id = counted.id AND goal.closing_update_id IS NULL AND goal.measure_kind = ANY({SUBGOAL_KINDS})
+                JOIN goals goal ON goal.id = counted.id AND goal.deleted_at IS NULL AND goal.closing_update_id IS NULL AND goal.measure_kind = ANY({SUBGOAL_KINDS})
                 JOIN goal_connections connection ON connection.goal_id = goal.id AND connection.subgoal_id IS NOT NULL)
             SELECT id AS "Value" FROM counted
             """);

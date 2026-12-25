@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Goals;
 
-/// <summary>A value of a goal, a point of its progress line: one someone set by hand, or the one kept each day for an automatic goal.</summary>
+/// <summary>A value of a goal, a point of its progress line: one someone set by hand, the one kept each day for an automatic goal, or the one an import brought.</summary>
 [Index(nameof(GoalId), nameof(At))]
 [Index(nameof(GoalId), nameof(Line), nameof(Day), IsUnique = true)]
 public sealed class GoalValue
@@ -24,10 +24,10 @@ public sealed class GoalValue
 
     public decimal Number { get; set; }
 
-    /// <summary>The id of the person who set the value; null for one kept by the day.</summary>
+    /// <summary>The id of the person who set the value; null for one kept by the day or imported.</summary>
     public long? PersonId { get; set; }
 
-    /// <summary>The organisation's day the value is kept for; null for one set by hand.</summary>
+    /// <summary>The organisation's day the value is kept for; null for any other.</summary>
     public DateOnly? Day { get; set; }
 
     public DateTimeOffset At { get; set; }

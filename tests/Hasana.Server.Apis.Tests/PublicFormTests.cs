@@ -470,12 +470,12 @@ public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTest
     }
 
     [Fact]
-    public async Task A_question_for_files_takes_links_from_outside_and_no_file()
+    public async Task A_question_for_files_takes_links_from_outside_and_no_file_without_a_scanner()
     {
         long id = await OpenToAnyoneAsync(content => content.Questions.Add(FormCast.Question(FormQuestionKind.Files, "Any pictures?")));
         long file = await new AttachmentCalls(Cast.Workspace, Cast.Omar).UploadAsync(new AttachmentPlace { FormId = id }, "hero.png");
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.AnswerFileGone, () => SendAsync(id, filling => filling.Answers[2].Files = [new AnswerFile("hero.png", file)]));
+        await TestWorkspace.AssertRefusedAsync(Refusal.OutsideFilesNotTaken, () => SendAsync(id, filling => filling.Answers[2].Files = [new AnswerFile("hero.png", file)]));
         await SendAsync(id, filling => filling.Answers[2].Files = [new AnswerFile("Mood board", Url: "https://example.com/board")]);
 
         AttachmentView link = Assert.Single((await OnlyTaskAsync()).Attachments!);

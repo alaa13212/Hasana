@@ -6,7 +6,7 @@ namespace Hasana.Domain.ProjectTemplates;
 
 /// <summary>A section the projects made from a template start with.</summary>
 [Index(nameof(ProjectTemplateId), nameof(Position))]
-public sealed class ProjectTemplateSection
+public sealed class ProjectTemplateSection : INamed
 {
     public long Id { get; set; }
 

@@ -35,7 +35,13 @@ public sealed class ProjectTemplateForm : ICompositeForm
     [ValidDisplayNames(Refusal.MissingSectionName)]
     public IReadOnlyList<TemplateSectionAnswer> Sections { get; set; } = [];
 
-    /// <summary>The Custom fields, in the order they are offered.</summary>
+    /// <summary>The Template roles, in order; one the template has that is missing here goes, and whatever names it names nobody.</summary>
+    [ValidDisplayNames(Refusal.MissingTemplateRole)]
+    [MaxNameLength(Refusal.ProjectRoleTooLong, ProjectRole.MAX_LABEL_LENGTH)]
+    [DistinctNames(Refusal.DuplicateTemplateRole)]
+    public IReadOnlyList<TemplateRoleAnswer> Roles { get; set; } = [];
+
+    /// <summary>The Custom fields, in the order they are offered; one the template has that is missing here goes.</summary>
     [DistinctNames(Refusal.DuplicateFieldName)]
     public IReadOnlyList<TemplateFieldForm> Fields { get; set; } = [];
 
@@ -76,6 +82,7 @@ public sealed class ProjectTemplateForm : ICompositeForm
             ShiftMode = template.ShiftMode,
             StatusCadence = template.StatusCadence,
             Sections = template.Sections,
+            Roles = template.Roles,
             Fields = template.Fields,
             Tags = template.Tags.Select(tag => new TemplateTagAnswer(tag.Id, tag.Name)).ToList(),
             Views = template.Views,

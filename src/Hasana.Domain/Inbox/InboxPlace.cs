@@ -15,6 +15,9 @@ public enum InboxPlace
     /// <summary>The Forms of the item's project.</summary>
     ProjectForms,
 
+    /// <summary>The page of the item's Rule.</summary>
+    Rule,
+
     /// <summary>The item's portfolio.</summary>
     Portfolio,
 
@@ -29,6 +32,9 @@ public enum InboxPlace
 
     /// <summary>The import from Asana.</summary>
     Import,
+
+    /// <summary>The Organisation settings.</summary>
+    OrganisationSettings,
 
     /// <summary>The recipient's Connected agents.</summary>
     ConnectedAgents,

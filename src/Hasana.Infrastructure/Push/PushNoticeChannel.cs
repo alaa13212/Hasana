@@ -17,11 +17,11 @@ internal sealed class PushNoticeChannel(HasanaDbContext db, TimeProvider clock) 
         ILookup<long, long> devices = (await db.PushDevices
             .Where(device => recipientIds.Contains(device.PersonId) && device.Address != null && device.LastUsedAt > quietSince && db.Organisations.Any(organisation => organisation.IsPushOn))
             .Select(device => new { device.PersonId, device.Id }).ToListAsync(cancellationToken)).ToLookup(device => device.PersonId, device => device.Id);
-        DateTimeOffset dueAt = now + NoticeDelivery.WAIT;
+        DateTimeOffset dueAt = now + NoticeWait.QUIET;
         foreach (DeliveredNotice notice in notices.Where(notice => devices.Contains(notice.Recipient.Id)))
         {
             db.NoticeDeliveries.AddRange(devices[notice.Recipient.Id].Select(deviceId =>
-                new NoticeDelivery { InboxItem = notice.Item, PushDeviceId = deviceId, DueAt = dueAt, ShouldWaitForReminderHour = notice.Notice.ShouldWaitForReminderHour }));
+                new NoticeDelivery { InboxItem = notice.Item, PushDeviceId = deviceId, QueuedAt = now, DueAt = dueAt, ShouldWaitForReminderHour = notice.Notice.ShouldWaitForReminderHour }));
             db.InboxItems.AddRange(notice.Behind);
         }
     }

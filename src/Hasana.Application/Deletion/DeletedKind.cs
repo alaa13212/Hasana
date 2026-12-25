@@ -7,6 +7,8 @@ public enum DeletedKind
 
     Project,
 
+    Goal,
+
     Attachment,
 
     Comment,

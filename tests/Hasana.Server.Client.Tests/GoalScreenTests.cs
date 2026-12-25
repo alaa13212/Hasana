@@ -683,6 +683,76 @@ public sealed class GoalScreenTests : LocalisedContextBase
         Assert.Equal(words, Show().Find("h1").TextContent.Trim());
     }
 
+    [Theory]
+    [InlineData("en", "Delete goal", "Its sub-goals and connected work stay as they are. A workspace admin can restore it for 30 days.")]
+    [InlineData("ar", "حذف الهدف", "وتبقى أهدافه الفرعية والأعمال المرتبطة به كما هي. يستطيع مدير مساحة العمل استعادته خلال 30 يومًا.")]
+    public void Deleting_the_goal_asks_first_and_then_leads_to_the_list_it_was_in(string code, string delete, string words)
+    {
+        UseLanguage(code);
+        AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { TeamId = DefaultServerAnswers.ART, CanEdit = false, CanDelete = true });
+        IRenderedComponent<GoalPage> page = Show();
+        page.Find("#goal-actions-button").Click();
+
+        Assert.Equal(delete, page.Find("#delete-goal").TextContent.Trim());
+        Assert.Contains(words, page.Find("#delete-goal-dialog").TextContent, StringComparison.Ordinal);
+        Assert.Empty(Server.CallsTo<IGoalService>(service => service.DeleteAsync(0, default)));
+        AssertFitsAPhone(page);
+        page.Find("#delete-goal-confirm").Click();
+
+        Assert.Single(Server.CallsTo<IGoalService>(service => service.DeleteAsync(0, default)));
+        Assert.EndsWith(GoalLink.TeamPathOf(DefaultServerAnswers.ART), Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en", "Only the lead of the goal’s team")]
+    [InlineData("ar", "لا يستطيع حذف هدف الفريق إلا قائد الفريق")]
+    public void A_refused_deletion_says_who_may_delete_and_stays_on_the_page(string code, string words)
+    {
+        UseLanguage(code);
+        AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { CanDelete = true });
+        Server.Refuse<IGoalService>(service => service.DeleteAsync(0, default), Refusal.GoalDeleteNotAllowed);
+        IRenderedComponent<GoalPage> page = Show();
+        string address = Services.GetRequiredService<NavigationManager>().Uri;
+
+        page.Find("#goal-actions-button").Click();
+        page.Find("#delete-goal-confirm").Click();
+
+        Assert.Contains(words, page.Markup, StringComparison.Ordinal);
+        Assert.Equal(address, Services.GetRequiredService<NavigationManager>().Uri);
+    }
+
+    [Fact]
+    public void Whoever_may_change_but_not_delete_the_goal_gets_no_menu()
+    {
+        Assert.Empty(Show().FindAll("#goal-actions-button, #delete-goal"));
+    }
+
+    [Theory]
+    [InlineData("en", "deleted the goal", "restored the goal")]
+    [InlineData("ar", "حذف الهدف", "استعاد الهدف")]
+    public void The_activity_tells_of_the_deletion_and_the_restore(string code, string deleted, string restored)
+    {
+        UseLanguage(code);
+        AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with
+        {
+            LatestActivity = [.. new[] { GoalActivityKind.Restored, GoalActivityKind.Deleted }.Select(kind => new GoalActivityView(DefaultServerAnswers.HUDA.AsActor(), DefaultServerAnswers.POSTED, kind))],
+        });
+
+        Assert.Equal([$"{DefaultServerAnswers.HUDA.Name} {restored}", $"{DefaultServerAnswers.HUDA.Name} {deleted}"],
+            Show().FindAll("#goal-activity .activity-text").Select(text => Flat(text.TextContent).Trim()));
+    }
+
+    [Fact]
+    public async Task An_open_page_of_a_goal_that_is_deleted_shows_it_as_not_found()
+    {
+        IRenderedComponent<GoalPage> page = Show();
+        Server.Refuse<IGoalService>(service => service.GetGoalAsync(0, default), Refusal.UnknownGoal);
+
+        await page.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.Goal, DefaultServerAnswers.GROWTH)));
+
+        page.WaitForAssertion(() => Assert.Equal("This goal does not exist.", page.Find("h1").TextContent.Trim()));
+    }
+
     [Fact]
     public async Task The_lists_and_the_goals_page_read_again_when_a_goal_changes()
     {

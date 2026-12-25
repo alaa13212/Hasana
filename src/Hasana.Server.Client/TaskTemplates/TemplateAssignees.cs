@@ -1,3 +1,4 @@
+using Hasana.Application.Extensions;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Domain.TaskTemplates;
@@ -8,15 +9,15 @@ namespace Hasana.Server.Client.TaskTemplates;
 public sealed record TemplateAssignees(IReadOnlyList<TeamChoice> Teams, TaskTemplateDetail Template)
 {
     /// <summary>
-    ///     Nobody, whoever uses the template, then each team and its people, the project's own team first; <paramref name="current" /> comes
-    ///     after whoever uses the template when no team offers them.
+    ///     Nobody, whoever uses the template, whoever fills each Template role, then each team and its people, the project's own team first; <paramref name="current" /> comes
+    ///     before the teams when none of them offers them.
     /// </summary>
     public IReadOnlyList<TemplateAssignee?> ChoicesWith(TemplateAssignee current)
     {
         List<TemplateAssignee?> offered = Teams.OrderBy(team => team.Id != Template.Project.TeamId)
             .SelectMany(team => team.People.Select(person => TemplateAssignee.Person(person.Id, team.Id)).Prepend(TemplateAssignee.Team(team.Id)))
             .Select(assignee => (TemplateAssignee?)assignee).ToList();
-        List<TemplateAssignee?> choices = [null, TemplateAssignee.USER];
+        List<TemplateAssignee?> choices = [null, TemplateAssignee.USER, .. Template.Own?.Roles.Select(role => TemplateAssignee.Role(role.Id)) ?? []];
         if (current.TeamId is not null && !offered.Contains(current))
             choices.Add(current);
 
@@ -32,6 +33,9 @@ public sealed record TemplateAssignees(IReadOnlyList<TeamChoice> Teams, TaskTemp
     /// <summary>The name of the team <paramref name="assignee" /> names; null for none.</summary>
     public string? TeamNameOf(TemplateAssignee assignee) =>
         assignee.TeamId is not { } teamId ? null : Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? SavedOf(assignee)?.TeamName;
+
+    /// <summary>The name of the Template role <paramref name="assignee" /> names; null for none.</summary>
+    public string? RoleNameOf(TemplateAssignee assignee) => Template.Own?.Roles.NameOf(assignee.RoleId);
 
     /// <summary>Whether <paramref name="assignee" /> names a person who left the team or was deactivated.</summary>
     public bool IsGone(TemplateAssignee assignee) => assignee.Kind == TemplateAssigneeKind.Person && SavedOf(assignee) is { IsPersonGone: true };

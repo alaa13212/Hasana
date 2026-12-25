@@ -20,4 +20,5 @@ public enum OrganisationSetting
     ReminderHour,
     NamedFigures,
     PublicForms,
+    TurnstileKeys,
 }

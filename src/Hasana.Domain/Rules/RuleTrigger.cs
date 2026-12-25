@@ -3,7 +3,7 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Rules;
 
-/// <summary>What starts a <see cref="Rule" />. The section, person, team, field, option or Tag it names is null once that was removed.</summary>
+/// <summary>What starts a <see cref="Rule" />. The section, person, team, field, option or Tag it names may have been removed since.</summary>
 /// <param name="SectionId">The id of the section a move must reach.</param>
 /// <param name="Status">The status the task must get.</param>
 public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoice Choice, long? SectionId, WorkStatus? Status)
@@ -16,6 +16,9 @@ public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoic
 
     /// <summary>The id of the team the task must be assigned to, or in whose Intake it must land.</summary>
     public long? TeamId { get; init; }
+
+    /// <summary>The id of the Template role whose filler the task must be assigned to, or in whose Intake it must land.</summary>
+    public long? RoleId { get; init; }
 
     /// <summary>The id of the Custom field whose value must change.</summary>
     public long? FieldId { get; init; }
@@ -34,6 +37,8 @@ public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoic
 
     /// <summary>Whether the trigger names what its choice needs and nothing else.</summary>
     public bool IsComplete => NeededParts() is { } needed && needed == NamedParts() && HasKnownValues;
+
+    private bool IsForPerson => Kind == RuleTriggerKind.AssignedToPerson;
 
     private bool HasKnownValues =>
         (Status is not { } status || Enum.IsDefined(status)) && (Date is not { } date || Enum.IsDefined(date)) && (Day is not { } day || day.IsValid);
@@ -54,6 +59,7 @@ public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoic
         && (Status is null || Status == happening.Status)
         && (PersonId is null || PersonId == happening.PersonId)
         && (TeamId is null || TeamId == happening.TeamId)
+        && RoleId is null
         && (FieldId is null || FieldId == happening.FieldId)
         && (OptionId is null || OptionId == happening.OptionId)
         && (TagId is null || TagId == happening.TagId)
@@ -83,13 +89,16 @@ public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoic
     private TriggerParts NamedParts() =>
         PartIf(SectionId is not null, TriggerParts.Section)
         | PartIf(Status is not null, TriggerParts.Status)
-        | PartIf(PersonId is not null, TriggerParts.Person)
-        | PartIf(TeamId is not null, TriggerParts.Team)
+        | PartIf(IsNamedOnce(PersonId, IsForPerson ? RoleId : null), TriggerParts.Person)
+        | PartIf(IsNamedOnce(TeamId, IsForPerson ? null : RoleId), TriggerParts.Team)
         | PartIf(FieldId is not null, TriggerParts.Field)
         | PartIf(OptionId is not null, TriggerParts.Option)
         | PartIf(TagId is not null, TriggerParts.Tag)
         | PartIf(Date is not null, TriggerParts.Date)
         | PartIf(Day is not null, TriggerParts.Day);
+
+    /// <summary>Whether either somebody or the Template role in their place is named, and not both.</summary>
+    private static bool IsNamedOnce(long? id, long? roleId) => id is null != roleId is null;
 
     private static TriggerParts PartIf(bool isNamed, TriggerParts part) => isNamed ? part : TriggerParts.None;
 

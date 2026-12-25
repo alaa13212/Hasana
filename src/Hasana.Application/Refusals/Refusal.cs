@@ -499,7 +499,7 @@ public enum Refusal
     /// <summary>Only the owning team's lead, or the lead of a team above it, changes a project's review rules.</summary>
     ReviewRulesNotAllowed,
 
-    /// <summary>The file is larger than the attachment size limit.</summary>
+    /// <summary>The file is larger than the attachment size limit, or than one from someone without an account may be.</summary>
     AttachmentTooLarge,
 
     /// <summary>The caller reads no attachment with this id.</summary>
@@ -814,7 +814,7 @@ public enum Refusal
     /// <summary>The project's row has no Hasana team yet.</summary>
     ProjectHasNoTeam,
 
-    /// <summary>No Asana team of that name is without a Hasana team.</summary>
+    /// <summary>No Asana team of that name is without a Hasana team, or the Goal team row does not exist.</summary>
     UnknownAsanaTeam,
 
     /// <summary>A row sent back needs a note, at most as long as a note may be.</summary>
@@ -919,7 +919,7 @@ public enum Refusal
     /// <summary>A Project role has no label.</summary>
     MissingProjectRole,
 
-    /// <summary>A Project role's label is too long.</summary>
+    /// <summary>The label of a Project role, or the name of a Template role, is too long.</summary>
     ProjectRoleTooLong,
 
     /// <summary>No Status update the caller may read has that id.</summary>
@@ -1187,6 +1187,9 @@ public enum Refusal
     /// <summary>The caller does not work on the projects of the goal's team, or for an Organisation goal is neither a workspace admin nor a lead of a team with none above.</summary>
     GoalChangeNotAllowed,
 
+    /// <summary>A team's goal is deleted by its lead, a lead above or a workspace admin, an Organisation goal by a workspace admin or a lead of a team with none above.</summary>
+    GoalDeleteNotAllowed,
+
     /// <summary>The person to name Goal owner does not work on the projects of the goal's team, or for an Organisation goal is neither a workspace admin nor more than a guest of a team.</summary>
     GoalOwnerNotEligible,
 
@@ -1358,6 +1361,18 @@ public enum Refusal
     /// <summary>The Wizard round is closed, or its task is.</summary>
     WizardRoundClosed,
 
+    /// <summary>An agent's file is no Wizard round; what is wrong with it is told beside the reason.</summary>
+    WrongWizardRound,
+
+    /// <summary>An agent answers a question of a Wizard round that its person answered or put a note on, or changes an answer of a set that was finished.</summary>
+    WizardAnswerNotOpen,
+
+    /// <summary>An agent's change to its own answer of a Wizard round would close a follow-up that its person answered or put a note on.</summary>
+    WizardFollowUpAnswered,
+
+    /// <summary>The file waits for a malware scan, or one found malware in it or could not check it.</summary>
+    AttachmentBlocked,
+
     /// <summary>More people are named, or taken away, than one change of who answers a Wizard round holds.</summary>
     TooManyPeopleAsked,
 
@@ -1477,4 +1492,61 @@ public enum Refusal
 
     /// <summary>The person the workspace admin confirmed an invite for no longer has its email.</summary>
     InvitedPersonChanged,
+
+    /// <summary>A goal the import would load belongs to an Asana team whose Goal team row has no Hasana team.</summary>
+    ImportGoalTeamsHaveNoTeam,
+
+    /// <summary>The team does not offer the Form, so it is not filled in on a task the team is assigned.</summary>
+    FormNotOffered,
+
+    /// <summary>More people can read the task once it is listed in the Form's project, and the sender has not confirmed that.</summary>
+    MoreReadersNotConfirmed,
+
+    /// <summary>A Milestone waits in no Intake, so no Form is filled in on it.</summary>
+    MilestoneNotForIntake,
+
+    /// <summary>The answers to a Form do not fit in the task's description below what it says already.</summary>
+    NoRoomForAnswers,
+
+    /// <summary>No site key was given for Cloudflare Turnstile.</summary>
+    MissingTurnstileSiteKey,
+
+    /// <summary>No secret key was given for Cloudflare Turnstile.</summary>
+    MissingTurnstileSecret,
+
+    /// <summary>Cloudflare does not know the secret key given for Turnstile.</summary>
+    TurnstileKeysRefused,
+
+    /// <summary>Someone without an account sent a Public form without passing the check of Cloudflare Turnstile.</summary>
+    RobotCheckNotPassed,
+
+    /// <summary>Cloudflare Turnstile cannot check whoever sends a Public form without an account now.</summary>
+    RobotCheckUnreachable,
+
+    /// <summary>The install has no malware scanner, and so takes no files from people without an account.</summary>
+    OutsideFilesNotTaken,
+
+    /// <summary>Someone without an account sends more files with one Public form than it takes.</summary>
+    TooManyOutsideFiles,
+
+    /// <summary>Cloudflare does not accept the site key given for Turnstile on the host Hasana is open at.</summary>
+    TurnstileSiteKeyRefused,
+
+    /// <summary>A Template role has no name.</summary>
+    MissingTemplateRole,
+
+    /// <summary>Two Template roles of a project template share a name.</summary>
+    DuplicateTemplateRole,
+
+    /// <summary>The project template has no Template role with this id, or the role is named where no template is.</summary>
+    UnknownTemplateRole,
+
+    /// <summary>A Template role was filled twice, with both a person and a team, or with a person who is not active or a team there is not.</summary>
+    InvalidTemplateRoleFill,
+
+    /// <summary>No Form or Rule of a project template the caller may use has this id.</summary>
+    UnknownTemplatePart,
+
+    /// <summary>Someone saved the Form or Rule of the project template after the caller opened it.</summary>
+    TemplatePartSavedMeanwhile,
 }

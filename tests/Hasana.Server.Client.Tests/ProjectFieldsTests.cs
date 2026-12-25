@@ -3,10 +3,12 @@ using Bunit;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -67,6 +69,22 @@ public sealed class ProjectFieldsTests : LocalisedContextBase
         Assert.Empty(list.FindAll("#fields-off-list"));
         Assert.Empty(list.FindAll("#new-field-open, #copy-field-open, #field-handle-1, #edit-field-1-open, #unlist-field-1, #relist-field-4"));
         Assert.Empty(Server.CallsTo<ICustomFieldService>(service => service.GetCloneableFieldsAsync(0, default)));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Taking_a_field_a_rule_uses_off_the_list_names_the_rule_first(string code)
+    {
+        UseLanguage(code);
+        Server.AnswerOneRuleUse();
+        IRenderedComponent<ProjectFields> list = Show();
+
+        list.Find("#unlist-field-1").Click();
+
+        list.AssertNamesRuleUse(Server, ("field-rules-rules", RuleThing.Field, [1]));
+        Assert.Empty(Server.Sent<ICustomFieldService, FieldListingForm>(service => service.SetFieldListingAsync(default!, default)));
+        list.Find("#field-rules-confirm").Click();
+        Assert.Single(Server.Sent<ICustomFieldService, FieldListingForm>(service => service.SetFieldListingAsync(default!, default)));
     }
 
     [Fact]

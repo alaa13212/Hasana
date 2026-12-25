@@ -29,6 +29,7 @@ using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Turnstile;
 using Hasana.Domain.Views;
 using Hasana.Domain.WizardRounds;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -48,6 +49,7 @@ internal static class EntityReach
         On<ProjectMapping>((_, reach) => reach.Items.Add(LiveItem.ImportMapping)),
         On<AsanaPortfolio>((_, reach) => reach.Items.Add(LiveItem.ImportMapping)),
         On<AsanaPortfolioItem>((_, reach) => reach.Items.Add(LiveItem.ImportMapping)),
+        On<AsanaGoalTeam>((_, reach) => reach.Items.Add(LiveItem.ImportMapping)),
         On<AsanaUser>((_, reach) => reach.Items.Add(LiveItem.ImportMapping)),
         OnChange<Project>(AddChangedProject),
         On<ProjectMember>((member, reach) => AddProjectAccess(member.ProjectId, reach)),
@@ -117,7 +119,7 @@ internal static class EntityReach
     /// <summary>
     ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, Push devices, what is on its way to them and what people choose to have sent there, the histories of settings and team policies, the
     ///     workings of an import, Project templates, Task templates, when a person last opened a Report,
-    ///     when one left a team, the dates a Rule started for or led to, what only the choices of a form being filled in show, and what limits Outside requests.
+    ///     when one left a team, the dates a Rule started for or led to, what only the choices of a form being filled in show, and what limits and checks Outside requests.
     /// </summary>
     private static readonly HashSet<Type> UNSEEN =
     [
@@ -125,6 +127,8 @@ internal static class EntityReach
         typeof(AgentAuthorizationCode),
         typeof(AgentClient),
         typeof(AgentConnection),
+        typeof(AsanaGoal),
+        typeof(AsanaGoalConnection),
         typeof(BrandLogo),
         typeof(DataProtectionKey),
         typeof(GitHubConnection),
@@ -145,8 +149,12 @@ internal static class EntityReach
         typeof(PendingMention),
         typeof(ProjectTemplate),
         typeof(ProjectTemplateField),
+        typeof(ProjectTemplateFieldOption),
         typeof(ProjectTemplateMember),
+        typeof(ProjectTemplatePart),
         typeof(ProjectTemplatePortfolio),
+        typeof(ProjectTemplateRequiredReviewer),
+        typeof(ProjectTemplateRole),
         typeof(ProjectTemplateSection),
         typeof(ProjectTemplateTag),
         typeof(ProviderTokenTrade),
@@ -163,8 +171,10 @@ internal static class EntityReach
         typeof(TemplateDependency),
         typeof(TemplateTaskField),
         typeof(TemplateTaskFollower),
+        typeof(TemplateTaskOwnField),
         typeof(TemplateTaskProject),
         typeof(TemplateTaskTag),
+        typeof(TurnstileKeys),
         typeof(UsedSum),
         typeof(WrongPasswordCount),
     ];
@@ -182,6 +192,7 @@ internal static class EntityReach
         [typeof(FormerProjectTag)] = typeof(ProjectTag),
         [typeof(GitHubReview)] = typeof(WorkReview),
         [typeof(GoalDescriptionRevision)] = typeof(GoalActivity),
+        [typeof(ImportLoadGoal)] = typeof(ImportLoad),
         [typeof(ImportLoadPortfolio)] = typeof(ImportLoad),
         [typeof(ImportLoadProject)] = typeof(ImportLoad),
         [typeof(ImportReportEntry)] = typeof(ImportLoad),
@@ -196,6 +207,7 @@ internal static class EntityReach
         [typeof(ReviewRound)] = typeof(WorkReview),
         [typeof(ReviewVerdict)] = typeof(WorkReview),
         [typeof(RuleAction)] = typeof(ProjectActivity),
+        [typeof(RuleSeat)] = typeof(Rule),
         [typeof(TaskAncestor)] = typeof(TaskItem),
         [typeof(WizardAnswer)] = typeof(WizardAnswerSet),
         [typeof(WizardAnswersFile)] = typeof(Attachment),
@@ -205,6 +217,9 @@ internal static class EntityReach
     private static readonly HashSet<Type> RECORDED_BY_SERVICE =
     [
         typeof(ProjectPin),
+        typeof(RuleGoneName),
+        typeof(RuleGoneProject),
+        typeof(RuleNaming),
         typeof(RuleRun),
         typeof(RuleRunAction),
         typeof(WeeklyCapacityDefault),

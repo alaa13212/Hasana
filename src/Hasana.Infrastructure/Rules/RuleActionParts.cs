@@ -76,22 +76,34 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
         };
     }
 
-    public async Task<IReadOnlyList<RuleProject>> ReadProjectsAsync(long projectId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<RuleProject>> ReadProjectsAsync(long owningTeamId, CancellationToken cancellationToken)
     {
         IQueryable<Project> readable = db.Projects.Where((await visibility.GetScopeAsync(cancellationToken)).Projects);
-        return await WithSectionsAsync(readable.Where(Project.IsActive).Where(project => db.Projects.Any(own => own.Id == projectId && own.TeamId == project.TeamId)), cancellationToken);
+        return await WithSectionsAsync(readable.Where(Project.IsActive).Where(project => project.TeamId == owningTeamId), cancellationToken);
     }
 
-    public async Task<IReadOnlyList<RuleAssignee>> ReadAssigneesAsync(long projectId, long[]? personIds, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<RuleAssignee>> ReadAssigneesAsync(long owningTeamId, long[]? personIds, CancellationToken cancellationToken)
     {
         if (personIds is { Length: 0 })
             return [];
 
-        long owningTeamId = await db.Projects.Where(project => project.Id == projectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
-        var seats = await db.TeamMemberships.Where(seat => seat.Role != TeamRole.Guest && seat.Person.DeactivatedAt == null && (personIds == null || personIds.Contains(seat.PersonId)))
-            .InPlacingOrder(owningTeamId).Select(seat => new { seat.PersonId, seat.TeamId, seat.Team.Name, seat.Team.IsLeadOnly }).ToListAsync(cancellationToken);
-        return seats.DistinctBy(seat => seat.PersonId).Select(seat => new RuleAssignee(seat.PersonId, seat.Name, seat.TeamId == owningTeamId && !seat.IsLeadOnly)).ToList();
+        List<TeamMembership> seats = await SeatsFor(owningTeamId).Where(seat => personIds == null || personIds.Contains(seat.PersonId)).Include(seat => seat.Team).AsNoTracking().ToListAsync(cancellationToken);
+        return seats.DistinctBy(seat => seat.PersonId).Select(seat => new RuleAssignee(seat.PersonId, seat.Team.Name, seat.TeamId == owningTeamId && !seat.Team.IsLeadOnly)).ToList();
     }
+
+    public async Task<bool> SeatAsync(Rule rule, IReadOnlyCollection<long> chosenIds, CancellationToken cancellationToken) =>
+        (await ReadPlacesAsync(rule.ProjectId, AssignedIn(rule.Actions.Select(action => action.Effect)), cancellationToken)).Seat(rule, chosenIds);
+
+    public async Task SeatNewAsync(long projectId, IReadOnlyCollection<Rule> rules, CancellationToken cancellationToken)
+    {
+        SeatPlaces places = await ReadPlacesAsync(projectId, AssignedIn(rules.SelectMany(rule => rule.Actions).Select(action => action.Effect)), cancellationToken);
+        foreach (Rule rule in rules)
+            places.Seat(rule, []);
+    }
+
+    /// <summary>The ids of the people <paramref name="effects" /> assign tasks to, each once.</summary>
+    private static long[] AssignedIn(IEnumerable<RuleEffect> effects) =>
+        effects.SelectMany(effect => TasksIn(effect).Select(task => task.PersonId).Prepend(effect.PersonId)).OfType<long>().Distinct().ToArray();
 
     private static long[] PeopleIn(IEnumerable<RuleEffect> effects) =>
         effects.SelectMany(effect => (effect.People?.Ids ?? []).Append(effect.PersonId ?? 0).Concat(TasksIn(effect).Select(task => task.PersonId ?? 0))).Where(id => id != 0).Distinct().ToArray();
@@ -108,6 +120,21 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
     private static string[] CommentsIn(IEnumerable<RuleEffect> effects) => effects.Select(effect => effect.Comment).OfType<string>().Distinct().ToArray();
 
     private static IReadOnlyList<RuleNewTask> TasksIn(RuleEffect effect) => effect.NewTasks?.Tasks ?? [];
+
+    /// <summary>Reads where a Rule of the project with <paramref name="projectId" /> can put the people with <paramref name="personIds" />; nothing for nobody.</summary>
+    private async Task<SeatPlaces> ReadPlacesAsync(long projectId, long[] personIds, CancellationToken cancellationToken)
+    {
+        if (personIds.Length == 0)
+            return new SeatPlaces(Enumerable.Empty<TeamMembership>().ToLookup(seat => seat.PersonId, seat => seat.TeamId));
+
+        long owningTeamId = await db.Projects.Where(project => project.Id == projectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
+        List<TeamMembership> seats = await SeatsFor(owningTeamId).Where(seat => personIds.Contains(seat.PersonId)).AsNoTracking().ToListAsync(cancellationToken);
+        return new SeatPlaces(seats.ToLookup(seat => seat.PersonId, seat => seat.TeamId));
+    }
+
+    /// <summary>The places of active people in teams but as Guests, each person's first the one a task of the team with <paramref name="owningTeamId" /> goes to.</summary>
+    private IQueryable<TeamMembership> SeatsFor(long owningTeamId) =>
+        db.TeamMemberships.Where(seat => seat.Role != TeamRole.Guest && seat.Person.DeactivatedAt == null).InPlacingOrder(owningTeamId);
 
     /// <summary>The <paramref name="projects" /> by name, each with its sections in their order.</summary>
     private async Task<IReadOnlyList<RuleProject>> WithSectionsAsync(IQueryable<Project> projects, CancellationToken cancellationToken)
@@ -147,5 +174,32 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
 
         if (effects.Any(effect => effect is { ProjectId: { } id, SectionId: { } sectionId } && readable[id].Sections.All(section => section.Id != sectionId)))
             throw new RefusedException(Refusal.UnknownSection);
+    }
+
+    /// <summary>The ids of the teams each person can be assigned in from a project, the one a task goes to first.</summary>
+    private readonly record struct SeatPlaces(ILookup<long, long> TeamsOf)
+    {
+        /// <summary>Seats everyone <paramref name="rule" /> assigns tasks to as <see cref="IRuleActionParts.SeatAsync" /> says, those with <paramref name="chosenIds" /> anew.</summary>
+        public bool Seat(Rule rule, IReadOnlyCollection<long> chosenIds)
+        {
+            long[] assignedIds = AssignedIn(rule.Actions.Select(action => action.Effect));
+            bool isChanged = rule.Seats.RemoveAll(seat => !assignedIds.Contains(seat.PersonId)) > 0;
+            foreach (long personId in assignedIds)
+            {
+                List<long> teamIds = TeamsOf[personId].ToList();
+                RuleSeat? kept = rule.Seats.Find(seat => seat.PersonId == personId);
+                if (kept is not null && (teamIds.Count == 0 || !chosenIds.Contains(personId)))
+                    continue;
+
+                long? teamId = teamIds.Count > 0 ? teamIds[0] : null;
+                isChanged |= kept is null || kept.TeamId != teamId;
+                if (kept is null)
+                    rule.Seats.Add(kept = new RuleSeat { PersonId = personId });
+
+                kept.TeamId = teamId;
+            }
+
+            return isChanged;
+        }
     }
 }

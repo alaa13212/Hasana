@@ -12,6 +12,9 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
     /// <summary>The id of the goal the item is about, if any.</summary>
     public long? GoalId { get; init; }
 
+    /// <summary>The id of the Rule that needs fixing, for a notice about one; null for any other.</summary>
+    public long? AboutRuleId { get; init; }
+
     /// <summary>The name of the task, project, Form, portfolio or goal the item is about, as <c>Text</c> holds it; null where the text names none.</summary>
     public string? Subject { get; init; }
 
@@ -28,6 +31,7 @@ public sealed record InboxItemView(long Id, NoticeKind Kind, ActorSummary Actor,
         {
             Subject = readout.Subject,
             GoalId = item.GoalId,
+            AboutRuleId = NoticeFacts.Of(item.Kind).Opens == InboxPlace.Rule ? item.RuleId : null,
             TaskProject = readout.PageProjectName,
             Group = readout.Group,
         };

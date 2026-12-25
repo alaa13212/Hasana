@@ -1,0 +1,19 @@
+@using Hasana.Application.Goals
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="item-cell goal-team">
+    @if (Goal.TeamName is { } team)
+    {
+        <span class="truncate" title="@team"><UserText Text="@team"/></span>
+    }
+    else
+    {
+        @Localizer["OrganisationGoal"]
+    }
+</span>
+
+@code {
+    /// <summary>The goal whose team fills the cell, or the words for an Organisation goal.</summary>
+    [Parameter, EditorRequired]
+    public GoalSummary Goal { get; set; } = null!;
+}

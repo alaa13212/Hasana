@@ -74,7 +74,7 @@ public sealed record TemplateChoices
     /// <summary>The tags <paramref name="task" /> can be given and those it has, by name.</summary>
     public IReadOnlyList<INamed> TagsFor(TemplateTaskForm task)
     {
-        IEnumerable<INamed> known = Template.Tasks.SelectMany(saved => saved.Tags).Concat<INamed>(Lists.Values.SelectMany(list => list.Tags));
+        IEnumerable<INamed> known = Template.Tasks.SelectMany(saved => saved.Tags).Concat(Lists.Values.SelectMany(list => list.Tags));
         return ByName(OrderedLists(ProjectsOf(task)).SelectMany(list => list.Value.Tags), known.Where(tag => task.TagIds.Contains(tag.Id)));
     }
 

@@ -1,7 +1,10 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Deletion;
+using Hasana.Domain.Import;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
+using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -12,7 +15,8 @@ namespace Hasana.Domain.Goals;
 /// <summary>A result aimed for in a period, belonging to one team, or to none as an Organisation goal.</summary>
 [Index(nameof(TeamId))]
 [Index(nameof(OwnerId))]
-public sealed class Goal : INamed, IDescribed
+[Index(nameof(ImportLoadId), nameof(AsanaGid))]
+public sealed class Goal : DeletableBase, INamed, IDescribed, ISearchable, IImported
 {
     public long Id { get; set; }
 
@@ -53,10 +57,22 @@ public sealed class Goal : INamed, IDescribed
     /// <summary>The id of the Status update that closed the goal; null while the goal is open.</summary>
     public long? ClosingUpdateId { get; private set; }
 
+    /// <summary>The folded text of the name and the description that search looks in.</summary>
+    public string SearchText { get; private set; } = string.Empty;
+
+    /// <summary>The folded text of the name alone.</summary>
+    public string NameSearchText { get; private set; } = string.Empty;
+
     /// <summary>Whether the goal is closed.</summary>
     public bool IsClosed => ClosingUpdateId is not null;
 
+    public long? ImportLoadId { get; set; }
+
+    [StringLength(AsanaImport.MAX_GID_LENGTH)] public string? AsanaGid { get; set; }
+
     public Team? Team { get; set; }
+
+    public ImportLoad? ImportLoad { get; set; }
 
     [DeleteBehavior(DeleteBehavior.Restrict)] public Person? Owner { get; set; }
 
@@ -74,6 +90,13 @@ public sealed class Goal : INamed, IDescribed
     {
         Description = description.Value;
         DescriptionVersion++;
+    }
+
+    /// <summary>Folds the name and the description into <see cref="SearchText" /> and the name into <see cref="NameSearchText" />.</summary>
+    public void UpdateSearchText(IMarkdownText markdown)
+    {
+        SearchText = SearchFolding.Index(Name, markdown.TextOf(Description));
+        NameSearchText = SearchFolding.Index(Name);
     }
 
     /// <summary>Closes the goal with <paramref name="update" />, whose status is its result.</summary>

@@ -1,3 +1,5 @@
+using Hasana.Domain.Projects;
+
 namespace Hasana.Application.Projects;
 
 /// <summary>What setting a project's review rules asks: the project and each rule as it should stand.</summary>
@@ -6,7 +8,7 @@ public sealed class ReviewRulesForm
     public long ProjectId { get; set; }
 
     /// <summary>Whether an approved review completes its task.</summary>
-    public bool ShouldCompleteOnApproval { get; set; } = true;
+    public bool ShouldCompleteOnApproval { get; set; } = ReviewRules.USUAL.ShouldCompleteOnApproval;
 
     /// <summary>Whether an Approve still counts once its deliverable is submitted again.</summary>
     public bool ShouldCountStaleApprovals { get; set; }
@@ -26,6 +28,9 @@ public sealed class ReviewRulesForm
         ShouldRequireMerge = rules.ShouldRequireMerge,
         RequiredReviewerIds = rules.RequiredReviewers.Select(person => person.Id).ToList(),
     };
+
+    /// <summary>How the reviews count by the answers.</summary>
+    public ReviewRules ToRules() => new(ShouldCompleteOnApproval, ShouldCountStaleApprovals, ShouldRequireMerge);
 
     /// <summary>Takes over what changed between <paramref name="before" /> and <paramref name="now" />, keeping every answer that differs from <paramref name="before" />.</summary>
     public void Follow(ReviewRulesForm before, ReviewRulesForm now)

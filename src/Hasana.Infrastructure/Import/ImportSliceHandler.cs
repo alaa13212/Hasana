@@ -6,9 +6,9 @@ namespace Hasana.Infrastructure.Import;
 
 /// <summary>
 ///     Runs the next step of a load and queues the one after it: brings in a crawled project, once they are in joins the milestones and dependencies across them, then brings in each crawled
-///     portfolio, then links the tasks and ends the load. A joining or link step that fails runs again with its job until it has failed every try.
+///     portfolio and then each crawled goal, then links the tasks and ends the load. A joining or link step that fails runs again with its job until it has failed every try.
 /// </summary>
-internal sealed class ImportSliceHandler(IImportProgress progress, IProjectLoader projects, IPortfolioLoader portfolios, IImportMilestones milestones, IImportDependencies dependencies, IImportLinks links, ILogger<ImportSliceHandler> logger) : IJobHandler<ImportSlice>
+internal sealed class ImportSliceHandler(IImportProgress progress, IProjectLoader projects, IPortfolioLoader portfolios, IGoalLoader goals, IImportMilestones milestones, IImportDependencies dependencies, IImportLinks links, ILogger<ImportSliceHandler> logger) : IJobHandler<ImportSlice>
 {
     public async Task HandleAsync(ImportSlice job, CancellationToken cancellationToken)
     {
@@ -42,6 +42,9 @@ internal sealed class ImportSliceHandler(IImportProgress progress, IProjectLoade
                 break;
             case ImportStepKind.Portfolio:
                 await portfolios.LoadAsync(new PortfolioLoad(step.LoadId, step.SourceId), cancellationToken);
+                break;
+            case ImportStepKind.Goal:
+                await goals.LoadAsync(new GoalLoad(step.LoadId, step.SourceId), cancellationToken);
                 break;
             case ImportStepKind.Link:
                 await links.LinkAsync(step.LoadId, cancellationToken);

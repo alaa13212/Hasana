@@ -19,16 +19,45 @@ internal sealed class WizardRoundReader(JsonElement root)
 
     public WizardRound Read()
     {
-        JsonElement config = root.PartOf("config") ?? throw Not(WizardProblemKind.MissingTitle);
-        string title = config.FilledWordsOf("title") ?? throw Not(WizardProblemKind.MissingTitle);
-        if (config.WordsOf("needs_wizard") is { } version && !VERSION.IsMatch(version))
-            throw Not(WizardProblemKind.WrongVersion);
-
-        IReadOnlyList<JsonElement> questions = root.ListOf("questions");
-        return questions.Count == 0
-            ? throw Not(WizardProblemKind.NoQuestions)
-            : new WizardRound(title, config.FilledWordsOf("tagline"), questions.Select((question, index) => ReadNumbered(question, index + 1)).ToList());
+        string title = ReadTitle();
+        CheckVersion();
+        return new WizardRound(title, ReadTagline(), ListQuestions().Select((question, index) => ReadNumbered(question, index + 1)).ToList());
     }
+
+    /// <summary>What is wrong with the round as a whole, then the first thing wrong with each of its questions; none for a round that reads.</summary>
+    public IReadOnlyList<WizardProblem> FindProblems()
+    {
+        IReadOnlyList<JsonElement> questions = [];
+        List<WizardProblem?> found = [ProblemOf(() => ReadTitle()), ProblemOf(CheckVersion), ProblemOf(() => ReadTagline()), ProblemOf(() => questions = ListQuestions())];
+        found.AddRange(questions.Select((question, index) => ProblemOf(() => ReadNumbered(question, index + 1))));
+        return found.OfType<WizardProblem>().ToList();
+    }
+
+    /// <summary>What ends <paramref name="read" />; null when nothing does.</summary>
+    private static WizardProblem? ProblemOf(Action read)
+    {
+        try
+        {
+            read();
+            return null;
+        }
+        catch (WizardFileException wrong)
+        {
+            return wrong.Problem;
+        }
+    }
+
+    private string ReadTitle() => root.PartOf("config")?.FilledWordsOf("title") ?? throw Not(WizardProblemKind.MissingTitle);
+
+    private string? ReadTagline() => root.PartOf("config")?.FilledWordsOf("tagline");
+
+    private void CheckVersion()
+    {
+        if (root.PartOf("config")?.WordsOf("needs_wizard") is { } version && !VERSION.IsMatch(version))
+            throw Not(WizardProblemKind.WrongVersion);
+    }
+
+    private IReadOnlyList<JsonElement> ListQuestions() => root.ListOf("questions") is [_, ..] questions ? questions : throw Not(WizardProblemKind.NoQuestions);
 
     /// <summary>Reads the question that is <paramref name="number" />th in the round, which whatever is wrong with it is told of.</summary>
     private WizardQuestion ReadNumbered(JsonElement record, int number)

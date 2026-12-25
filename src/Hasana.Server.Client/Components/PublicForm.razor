@@ -2,6 +2,8 @@
 @using Hasana.Application.Forms
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Calendar
+@using Hasana.Domain.Forms
+@using Hasana.RemoteService
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IPublicFormService PublicForms
@@ -30,16 +32,22 @@
             else
             {
                 <CascadingValue Value="_calendar">
-                    <FormFill Form="form.Form" Answers="filling.Answers" Contact="filling.Contact" Model="filling" Send="SendAsync" TakeChanges="TakeChangesAsync" OnAnswerChanged="KeepAsync"
-                              OnAccepted="ShowSent">
+                    <FormFill Form="form.Form" Answers="filling.Answers" Contact="filling.Contact" OutsideFiles="FileDestination.For(form)" Model="filling" Send="SendAsync" TakeChanges="TakeChangesAsync"
+                              OnAnswerChanged="KeepAsync" OnAccepted="ShowSent">
                         <Notice>
                             <RefusalAlert Refusal="Refusal"/>
                             @if (_isKept)
                             {
-                                <p id="form-kept" class="text-muted text-sm">@Localizer["AnswersKeptHere"]</p>
+                                <p id="form-kept" class="text-muted text-sm">@Localizer[TakesFiles(form) ? "AnswersWithoutFilesKeptHere" : "AnswersKeptHere"]</p>
                             }
                         </Notice>
                         <AboveQuestions><HiddenQuestion @bind-Value="filling.HiddenAnswer"/></AboveQuestions>
+                        <BelowQuestions>
+                            @if (_siteKey is { } siteKey)
+                            {
+                                <RobotCheck @key="siteKey" @ref="_robotCheck" SiteKey="@siteKey"/>
+                            }
+                        </BelowQuestions>
                     </FormFill>
                 </CascadingValue>
             }
@@ -52,6 +60,8 @@
     private WorkingCalendar? _calendar;
     private PublicFormFilling? _filling;
     private PublicFormReceipt? _sent;
+    private RobotCheck? _robotCheck;
+    private string? _siteKey;
     private bool _isKept = true;
 
     /// <summary>The key of the Form's link; empty for an address that holds none.</summary>
@@ -78,6 +88,7 @@
             filling.Restore(kept);
 
         _form = form;
+        _siteKey = form.TurnstileSiteKey;
         _filling = filling;
     }
 
@@ -95,22 +106,59 @@
         return new PublicFormFilling(form, _calendar.Today);
     }
 
-    private async Task KeepAsync() => _isKept = await Drafts.KeepAsync(Key, _filling!.ToSubmission());
+    private static bool TakesFiles(PublicFormView form) => form.FileSizeLimit is not null && form.Form.Questions.Any(question => question.Kind == FormQuestionKind.Files);
+
+    private async Task KeepAsync() => _isKept = await Drafts.KeepAsync(Key, _filling!.ToKept());
 
     private async Task SendAsync(PublicFormFilling filling)
     {
-        SendingSum sum = await PublicForms.GetSumAsync(CancellationToken.None);
+        RobotCheck? check = _siteKey is null ? null : _robotCheck;
+        string? passed = null;
         try
         {
-            _sent = await PublicForms.SendPublicFormAsync(await filling.ToSendingAsync(sum), CancellationToken.None);
+            passed = check is null ? null : await check.RequireAsync();
+            PublicFormSubmission sending = await filling.ToSendingAsync(await PublicForms.GetSumAsync(CancellationToken.None));
+            sending.RobotCheck = passed;
+            _sent = await PublicForms.SendPublicFormAsync(sending, CancellationToken.None);
         }
         catch (RefusedException refused) when (refused.Reason == Application.Refusals.Refusal.SendingNotChecked)
         {
             filling.HiddenAnswer = string.Empty;
             throw;
         }
+        catch (RefusedException refused) when (refused.Reason is Application.Refusals.Refusal.RobotCheckNotPassed or Application.Refusals.Refusal.RobotCheckUnreachable)
+        {
+            await ShowCheckOfNowAsync();
+            throw;
+        }
+        finally
+        {
+            if (passed is not null && _sent is null)
+                await check!.RenewAsync();
+        }
 
         await Drafts.ForgetAsync(Key);
+    }
+
+    /// <summary>The Form of now, whose site key the check on the page takes.</summary>
+    private async Task<PublicFormView> ReadNowAsync()
+    {
+        PublicFormView form = await PublicForms.GetPublicFormAsync(Key, CancellationToken.None);
+        _siteKey = form.TurnstileSiteKey;
+        return form;
+    }
+
+    /// <summary>Shows the check with the organisation's site key of now, none without keys; the one on the page stays when the Form cannot be read.</summary>
+    private async Task ShowCheckOfNowAsync()
+    {
+        try
+        {
+            await ReadNowAsync();
+            StateHasChanged();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException or RefusedException)
+        {
+        }
     }
 
     private void ShowSent() => FocusOnceShown(FormSentNote.ID);
@@ -122,20 +170,10 @@
     }
 
     /// <summary>Reads the Form again and moves what was filled in to its questions of now; whether it was changed meanwhile.</summary>
-    private async Task<bool> TakeChangesAsync()
+    private Task<bool> TakeChangesAsync() => TakeLatestAsync(new LatestForm<PublicFormView>(ReadNowAsync, latest => latest.Form.Version != _form!.Form.Version, latest =>
     {
-        PublicFormView? latest = null;
-        await ActAsync(async () => latest = await PublicForms.GetPublicFormAsync(Key, CancellationToken.None), shouldReload: false);
-        bool isChanged = latest is not null && latest.Form.Version != _form!.Form.Version;
-        if (isChanged)
-        {
-            PublicFormFilling filling = Fill(latest!);
-            filling.KeepAnswersOf(_filling!);
-            _form = latest;
-            _filling = filling;
-        }
-
-        StateHasChanged();
-        return isChanged;
-    }
+        PublicFormFilling filling = Fill(latest);
+        filling.KeepAnswersOf(_filling!);
+        (_form, _filling) = (latest, filling);
+    }));
 }

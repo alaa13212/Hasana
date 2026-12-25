@@ -25,9 +25,13 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
         if (!load.IsJoined)
             return StepOf(ImportStepKind.Join);
 
-        return await db.ImportLoadPortfolios.Where(portfolio => portfolio.LoadId == load.Id && !portfolio.IsDone).OrderBy(portfolio => portfolio.Position)
-            .Select(portfolio => (long?)portfolio.PortfolioId).FirstOrDefaultAsync(cancellationToken) is { } portfolioId
-            ? StepOf(ImportStepKind.Portfolio, portfolioId)
+        if (await db.ImportLoadPortfolios.Where(portfolio => portfolio.LoadId == load.Id && !portfolio.IsDone).OrderBy(portfolio => portfolio.Position)
+                .Select(portfolio => (long?)portfolio.PortfolioId).FirstOrDefaultAsync(cancellationToken) is { } portfolioId)
+            return StepOf(ImportStepKind.Portfolio, portfolioId);
+
+        return await db.ImportLoadGoals.Where(goal => goal.LoadId == load.Id && !goal.IsDone).OrderBy(goal => goal.Position)
+            .Select(goal => (long?)goal.GoalId).FirstOrDefaultAsync(cancellationToken) is { } goalId
+            ? StepOf(ImportStepKind.Goal, goalId)
             : StepOf(ImportStepKind.Link);
 
         ImportStep StepOf(ImportStepKind kind, long sourceId = 0) => new(load.Id, load.Slice, kind) { StarterId = load.StartedById, SourceId = sourceId };
@@ -50,6 +54,9 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
                 break;
             case ImportStepKind.Portfolio:
                 (await db.ImportLoadPortfolios.SingleAsync(row => row.LoadId == load.Id && row.PortfolioId == step.SourceId, cancellationToken)).IsDone = true;
+                break;
+            case ImportStepKind.Goal:
+                (await db.ImportLoadGoals.SingleAsync(row => row.LoadId == load.Id && row.GoalId == step.SourceId, cancellationToken)).IsDone = true;
                 break;
         }
 

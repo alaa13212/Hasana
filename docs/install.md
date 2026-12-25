@@ -20,7 +20,7 @@ Hasana is one container image plus PostgreSQL 16 or later. The `compose.yaml` at
    ```
 
    - `POSTGRES_PASSWORD` is the database password. Without it `compose.yaml` falls back to `hasana`, so set it before the database holds anything. The password is fixed when the `db` volume is first created; changing it later means changing it in PostgreSQL too.
-   - `HASANA_SECRET_KEY` becomes `Hasana__SecretKey`. Make it at least 32 random characters, for example the output of `openssl rand -base64 32`. It encrypts organisation secrets such as the sign-in provider's client secret and the Asana token, and the key pair that signs [push messages](#push-messages). Hasana connects neither, and offers no push, until it is set. Keep it with your backups: without it a stored secret cannot be read.
+   - `HASANA_SECRET_KEY` becomes `Hasana__SecretKey`. Make it at least 32 random characters, for example the output of `openssl rand -base64 32`. It encrypts organisation secrets such as the sign-in provider's client secret, the Asana token and the [Turnstile](#public-forms) secret key, and the key pair that signs [push messages](#push-messages). Hasana takes none of them, and offers no push, until it is set. Keep it with your backups: without it a stored secret cannot be read.
    - `HASANA_PORT` is the port the host publishes; it defaults to `8080`.
    - `HASANA_BIND` is the address of the server the port is published on. It defaults to `127.0.0.1`, so only the server itself reaches Hasana, such as a reverse proxy that runs on it. `HASANA_BIND=0.0.0.0` publishes the port to every machine that can reach the server, over plain HTTP.
 3. Start it:
@@ -86,9 +86,24 @@ Each person can have Hasana send the notices of their Inbox to a phone or a comp
   Hasana sends to no other host. For a browser that uses another service, add its host to `Hasana__Push__Hosts`, with commas between several; `*.` at the start stands for every name below it.
 - **The key pair.** Hasana makes its own the first time someone opens Hasana, and keeps it in the database encrypted with `Hasana__SecretKey`. There is nothing to create, but [keep both](backups.md): a device takes messages only from the key pair it was turned on with.
 
+A notice waits a minute before it goes. Notices of one Inbox group, or of the Due dates one change moved, go as one message with a count and no task names, once a minute passes without another and at most 5 minutes after the first.
+
 When a push service cannot be reached, Hasana retries a message for up to an hour and then drops it; the notice stays in the Inbox.
 
 Push to a browser stops when its person has not opened Hasana there for 3 days, and at once when the sign-in provider or Hasana no longer honours their session at a re-check. It starts again when they next open Hasana there, signed in; what came meanwhile is in the Inbox. One person can have push on for 20 devices: turning it on for one more ends it on the one they used longest ago.
+
+## Public forms
+
+A form open to anyone with its link has Hasana's own checks against robots. A workspace admin can add the check of [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) to every such form:
+
+1. In the Cloudflare dashboard, under **Turnstile**, add a widget for the host name of your install. Copy its site key and secret key.
+2. In Hasana, open **Organisation settings** and enter both under **Check for robots on public forms**. The secret key is stored encrypted, so `Hasana__SecretKey` must be set. Do it at the address visitors use: saving asks Cloudflare about the secret key from the server and tries the site key in your browser, and refuses keys Cloudflare rejects. When Cloudflare cannot be reached, or does not pass your browser, the keys are saved unchecked and the page says so.
+
+Let the `hasana` container (with [separate workers](#bigger-installs), the web containers) make HTTPS connections, on port 443, to `challenges.cloudflare.com`. The browsers of the people who fill in the forms connect to the same host. Without keys, neither does.
+
+While Hasana or the visitor's browser cannot reach Cloudflare, nobody without an account can send a form; the page says so and keeps what they typed. If Cloudflare comes to refuse the secret key, workspace admins get a notice in the Activity of their Inbox. Hasana is not told of a site key that stops working later, such as after the widget is deleted or its host names change; visitors then read that the check is out of reach, so open a public form after you change the widget. If an outage lasts, remove the keys to take forms again with Hasana's own checks alone.
+
+People without an account can add files to a form only on an install with [malware scanning](../README.md#malware-scanning): up to 10 files a form, each at most 25 MB or the attachment size limit if that is lower. Without it they add links.
 
 ## Upgrade
 

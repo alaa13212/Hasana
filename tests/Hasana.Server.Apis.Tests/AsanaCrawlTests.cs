@@ -206,7 +206,7 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
         Dictionary<string, string> spring = await ZipAsync("Spring release");
         Assert.Equal(
         [
-            "files/3001/hero.png", "project.json", "sections.json", "shared/portfolios.json", "shared/portfolios/4001/items.json",
+            "files/3001/hero.png", "project.json", "sections.json", "shared/goals.json", "shared/portfolios.json", "shared/portfolios/4001/items.json",
             "shared/portfolios/4001/members.json", "shared/portfolios/4002/items.json", "shared/portfolios/4002/members.json",
             "shared/portfolios/4002/portfolio.json", "shared/tags.json", "shared/teams.json", "shared/users.json",
             "shared/workspace_memberships.json", "status_updates.json", "tasks.json", "tasks/2001/attachments.json", "tasks/2001/dependents.json", "tasks/2001/stories.json", "tasks/2001/subtasks.json",
@@ -475,15 +475,11 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.EndsWith(": 2", Assert.Single(await NoticesAsync(_workspace.Admin)).Text);
     }
 
-    [Theory]
-    [InlineData(HttpStatusCode.BadRequest)]
-    [InlineData(HttpStatusCode.PaymentRequired)]
-    [InlineData(HttpStatusCode.Forbidden)]
-    [InlineData(HttpStatusCode.NotFound)]
-    public async Task A_plan_without_portfolios_has_none_whatever_Asana_answers(HttpStatusCode answer)
+    [Fact]
+    public async Task A_plan_without_portfolios_has_none()
     {
         await ReadyAsync();
-        Asana.Errors["workspaces/100/portfolios"] = answer;
+        Asana.Errors["workspaces/100/portfolios"] = HttpStatusCode.PaymentRequired;
         await Import.StartCrawlAsync(Ct);
 
         AsanaImportView done = await UntilAsync(CrawlState.Finished);
@@ -491,6 +487,25 @@ public sealed class AsanaCrawlTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(1, done.Crawl.RefusedItems);
         Assert.Equal("[]", (await ZipAsync("Spring release"))["shared/portfolios.json"]);
         Assert.DoesNotContain(Asana.Asked, path => path.StartsWith("portfolios/", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("portfolios", RawItemKind.Portfolios, HttpStatusCode.BadRequest)]
+    [InlineData("portfolios", RawItemKind.Portfolios, HttpStatusCode.Forbidden)]
+    [InlineData("goals", RawItemKind.Goals, HttpStatusCode.BadRequest)]
+    [InlineData("goals", RawItemKind.Goals, HttpStatusCode.Forbidden)]
+    [InlineData("goals", RawItemKind.Goals, HttpStatusCode.NotFound)]
+    public async Task A_refused_list_of_portfolios_or_goals_is_counted_and_named(string list, RawItemKind kind, HttpStatusCode answer)
+    {
+        await ReadyAsync();
+        Asana.Errors[$"workspaces/100/{list}"] = answer;
+        await Import.StartCrawlAsync(Ct);
+
+        AsanaImportView done = await UntilAsync(CrawlState.Finished);
+
+        Assert.Equal(2, done.Crawl.RefusedItems);
+        Assert.Equal([kind], done.Crawl.RefusedLists);
+        Assert.DoesNotContain($"shared/{list}.json", (await ZipAsync("Spring release")).Keys);
     }
 
     [Fact]

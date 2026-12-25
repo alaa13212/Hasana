@@ -27,6 +27,8 @@ internal sealed class RunRulesHandler(
     IWorkChanges changes,
     IChangeActor actor,
     IRuleConditions conditions,
+    IRuleFaults faults,
+    IRuleChecks checks,
     ILiveReach reach,
     IRuleEffects effects,
     TimeProvider clock,
@@ -120,13 +122,23 @@ internal sealed class RunRulesHandler(
         return begun;
     }
 
-    /// <summary>The Rule as it is now, with its actions; null when it is not to run on the task.</summary>
+    /// <summary>The Rule as it is now, with its actions; null when it is not to run on the task, or not at all while its trigger or a condition names something that is gone.</summary>
     private async Task<Rule?> FindToRunAsync(RuleTurn turn, CancellationToken cancellationToken)
     {
         (long ruleId, long taskId) = (turn.Rule.Id, turn.Job.TaskId);
-        Rule? rule = await db.Rules.Running().AsNoTracking().Include(item => item.Actions).SingleOrDefaultAsync(item => item.Id == ruleId, cancellationToken);
+        Rule? rule = await db.Rules.Running().AsNoTracking().Include(item => item.Actions).Include(item => item.Seats).SingleOrDefaultAsync(item => item.Id == ruleId, cancellationToken);
         if (rule is null || rule.Trigger != turn.Job.Triggers[turn.Place - 1] || !await db.Tasks.AnyAsync(task => task.Id == taskId, cancellationToken))
             return null;
+
+        RuleHealth health = (await faults.FindAsync(rule, cancellationToken)).Health;
+        if (health != rule.Health)
+            await checks.QueueAsync([rule.Id], cancellationToken);
+
+        if (health == RuleHealth.Stops)
+        {
+            logger.LogWarning("Rule {RuleId} of project {ProjectId} left task {TaskId} alone: its trigger or a condition names something that is gone", rule.Id, rule.ProjectId, taskId);
+            return null;
+        }
 
         if (!await IsStillStartedAsync(turn, cancellationToken) || !await conditions.AreMetAsync(rule, taskId, cancellationToken))
             return null;
@@ -228,14 +240,22 @@ internal sealed class RunRulesHandler(
     private async Task<Refusal?> ReasonToStopAsync(RuleStep step, CancellationToken cancellationToken)
     {
         long ruleId = step.Turn.Rule.Id;
-        return await db.Rules.Standing().AsNoTracking().Include(rule => rule.Project).SingleOrDefaultAsync(rule => rule.Id == ruleId, cancellationToken) switch
+        Rule? now = await db.Rules.Standing().AsNoTracking().Include(rule => rule.Project).Include(rule => rule.Actions).Include(rule => rule.Seats).SingleOrDefaultAsync(rule => rule.Id == ruleId, cancellationToken);
+        return now switch
         {
             null => Refusal.UnknownRule,
             { IsOn: false } => Refusal.RuleSwitchedOff,
             { Project.CompletedAt: not null } => Refusal.RuleProjectCompleted,
             { Version: var version } when version != step.Begun.RuleVersion => Refusal.RuleChanged,
-            _ => await IsStillStartedAsync(step.Turn, cancellationToken) ? null : Refusal.RuleDateMoved,
+            _ => await IsStillStartedAsync(step.Turn, cancellationToken) ? await FindFaultAsync(now, step.Action.Position, cancellationToken) : Refusal.RuleDateMoved,
         };
+    }
+
+    /// <summary>Why the action at <paramref name="position" /> of <paramref name="rule" /> cannot be done, for something it names is gone; null when nothing is.</summary>
+    private async Task<Refusal?> FindFaultAsync(Rule rule, int position, CancellationToken cancellationToken)
+    {
+        RuleFault? fault = (await faults.ReadAsync([rule], reader: null, cancellationToken))[rule].FirstOrDefault(item => item.Part.ActionPosition == position);
+        return fault?.ToRefusal();
     }
 
     /// <summary>

@@ -1,0 +1,59 @@
+@using Hasana.Application.Rules
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@inject IRuleUseLookup Lookup
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<ConfirmDialog Id="@Id" Title="@(_removal is { } removal ? Localizer["RuleUseTitle", removal.Name.Isolated()] : string.Empty)" ConfirmId="@($"{Id}-confirm")" ConfirmText="@ConfirmText" OnConfirm="ConfirmAsync">
+    <Message>@Localizer["RuleUseIntro"]</Message>
+    <Details>
+        @if (_uses is { } uses)
+        {
+            <RuleUseList Id="@($"{Id}-rules")" Uses="uses"/>
+        }
+    </Details>
+</ConfirmDialog>
+
+@code {
+    private RuleUseRemoval? _removal;
+    private RulesInUse? _uses;
+    private bool _isAsking;
+
+    /// <summary>The element id of the dialog.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words on the button that removes the thing anyway.</summary>
+    [Parameter, EditorRequired]
+    public string ConfirmText { get; set; } = string.Empty;
+
+    /// <summary>Removes the thing at once when no Rule uses it or none could be looked for, and otherwise names the Rules and asks the person first. Another request while the Rules are looked for is ignored.</summary>
+    public async Task RequestAsync(RuleUseRemoval removal)
+    {
+        if (_isAsking)
+            return;
+
+        _isAsking = true;
+        try
+        {
+            _uses = await Lookup.FindAsync(removal.Query, CancellationToken.None);
+        }
+        finally
+        {
+            _isAsking = false;
+        }
+
+        if (_uses is not { HasAny: true })
+        {
+            await removal.RemoveAsync();
+            return;
+        }
+
+        _removal = removal;
+        StateHasChanged();
+        await Elements.ShowDialogAsync(Id);
+    }
+
+    private Task ConfirmAsync() => _removal!.RemoveAsync();
+}

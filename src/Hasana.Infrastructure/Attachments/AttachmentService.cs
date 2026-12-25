@@ -26,17 +26,13 @@ using Hasana.Infrastructure.Tasks;
 using Hasana.Infrastructure.TaskTemplates;
 using Hasana.Infrastructure.WizardRounds;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
 
-internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess projects, ITaskTemplateAccess templates, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskReviews reviews, IWizardAnswerKeeper wizardAnswers, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, MalwareScanSettings scanning, TimeProvider clock, ILogger<AttachmentService> logger) : IAttachmentService, IAttachmentContentService
+internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess projects, ITaskTemplateAccess templates, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskReviews reviews, IWizardAnswerKeeper wizardAnswers, IAttachmentStorage storage, IUploadIntake intake, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, TimeProvider clock) : IAttachmentService, IAttachmentContentService, IAttachmentAdding
 {
     private const long BYTES_PER_MEGABYTE = 1024 * 1024;
     private const string SMALL_COPY_EXTENSION = ".webp";
-
-    /// <summary>How long an upload for a comment, a Form or a Task template waits to be sent or saved, unless a draft holds it.</summary>
-    private static readonly TimeSpan DRAFT_LIFETIME = TimeSpan.FromDays(1);
 
     public async Task<long> GetSizeLimitAsync(CancellationToken cancellationToken)
     {
@@ -51,32 +47,9 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             .ToDictionaryAsync(attachment => attachment.Id, attachment => attachment.Scan, cancellationToken);
     }
 
-    public async Task<long> AddAsync(NewAttachment file, CancellationToken cancellationToken)
-    {
-        await RequirePlaceAsync(file.Place, cancellationToken);
-        long limit = await GetSizeLimitAsync(cancellationToken);
-        if (file.Length > limit)
-            throw new RefusedException(Refusal.AttachmentTooLarge);
+    public Task<long> AddAsync(NewAttachment file, CancellationToken cancellationToken) => StoreAsync(file, null, cancellationToken);
 
-        string key = StorageKeyExtensions.NewStorageKey();
-        await jobs.EnqueueAtAsync(new ReleaseAttachmentContent(key), clock.GetUtcNow() + DRAFT_LIFETIME, cancellationToken);
-        await using LimitedStream content = new(file.Content, limit, AttachmentMedia.IsJson(file.Name) ? WizardRound.MAX_BYTES : 0);
-        try
-        {
-            await storage.SaveAsync(key, content, cancellationToken);
-            Attachment stored = new() { Name = AttachmentName.Clean(file.Name), StorageKey = key, Size = content.Count };
-            return await AttachAsync(file.Place, new Upload(stored, RoundTitleOf(content.Whole)), cancellationToken);
-        }
-        catch (Exception failure)
-        {
-            await DropContentAsync(key);
-            if (!content.IsOverLimit || failure is RefusedException)
-                throw;
-
-            logger.LogWarning(failure, "Attachment storage: the storage failed while refusing an upload over the size limit. Key={Key}. Check its rights to write and delete.", key);
-            throw new RefusedException(Refusal.AttachmentTooLarge);
-        }
-    }
+    public Task<long> AddAsync(NewAttachment file, Func<Attachment, Task> follow, CancellationToken cancellationToken) => StoreAsync(file, follow, cancellationToken);
 
     public async Task<AttachmentRun> GetRunAsync(long attachmentId, CancellationToken cancellationToken)
     {
@@ -100,15 +73,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         if (found is null)
             return null;
 
-        AttachmentMedia media = AttachmentMedia.Of(found.Name);
-        if (isDownload)
-            media = media with { Display = AttachmentDisplay.Download };
-
-        string disposition = found.Name.ToContentDisposition(media.Display);
-        AttachmentSourceBase? source = media.IsSvg && !isDownload
-            ? await StreamAsync(found.StorageKey!, cancellationToken)
-            : await storage.FindAsync(new AttachmentDownload(found.StorageKey!, media.ContentType, disposition), cancellationToken);
-        return source is null ? null : new AttachmentContent(media, disposition, source);
+        return await storage.FindContentAsync(found, isDownload ? AttachmentMedia.SavedOf(found.Name) : AttachmentMedia.Of(found.Name), cancellationToken);
     }
 
     public async Task<AttachmentContent?> OpenSmallCopyAsync(long attachmentId, CancellationToken cancellationToken)
@@ -144,7 +109,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
             Attachment attachment = await db.ReadableAttachments(scope).Include(item => item.Comment).Include(item => item.Answers).SingleOrDefaultAsync(item => item.Id == attachmentId, cancellationToken)
                                     ?? throw new RefusedException(Refusal.UnknownAttachment);
-            if (holder.HeldProjectId is not null && !attachment.IsDraft)
+            if (holder.IsOfFormOrTemplate && !attachment.IsDraft)
                 throw new RefusedException(Refusal.UnknownAttachment);
 
             await RemoveHeldAsync(attachment, cancellationToken);
@@ -154,21 +119,12 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         await changes.ChangeAsCallerAsync(holder, holder.ProjectId is null ? removeFromTask : () => RemoveProjectAttachmentAsync(attachmentId, cancellationToken), cancellationToken);
     }
 
-    /// <summary>The file under <paramref name="key" /> read through Hasana, never by a signed link; null when there is none.</summary>
-    private async Task<AttachmentStream?> StreamAsync(string key, CancellationToken cancellationToken) =>
-        await storage.OpenAsync(key, cancellationToken) is { } content ? new AttachmentStream(content) : null;
-
-    /// <summary>Deletes what a failed upload stored, logging a failure to do so.</summary>
-    private async Task DropContentAsync(string key)
+    /// <summary>Stores <paramref name="file" /> and attaches it with what <paramref name="follow" /> changes; the content is deleted when either fails.</summary>
+    private async Task<long> StoreAsync(NewAttachment file, Func<Attachment, Task>? follow, CancellationToken cancellationToken)
     {
-        try
-        {
-            await storage.DeleteAsync(key, CancellationToken.None);
-        }
-        catch (Exception failure)
-        {
-            logger.LogWarning(failure, "Attachment storage: deleting {Key} after a failed upload failed; the ReleaseAttachmentContent job deletes it.", key);
-        }
+        await RequirePlaceAsync(file.Place, cancellationToken);
+        FileIntake upload = new(file.Name, file.Content, file.Length, await GetSizeLimitAsync(cancellationToken));
+        return await intake.StoreAsync(upload, stored => AttachAsync(file.Place, new Upload(stored.Attachment, RoundTitleOf(stored.Whole)) { Follow = follow }, cancellationToken), cancellationToken);
     }
 
     /// <summary>Takes a Key resource off its project, or an attachment off its Recorded decision; the project's row is held.</summary>
@@ -262,7 +218,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
                 Url = attachment.Url,
                 StorageKey = attachment.StorageKey,
                 Size = attachment.Size,
-                Scan = attachment.StorageKey is not null && scanning.IsEnabled ? ScanState.Scanning : ScanState.Ready,
+                Scan = attachment.StorageKey is null ? ScanState.Ready : intake.FirstScanState,
                 IsDraft = place.IsForComment || place.FormId is not null || place.TaskTemplateId is not null,
                 AddedById = session.RequirePersonId(),
                 AddedAt = clock.GetUtcNow(),
@@ -276,10 +232,12 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
                 projectActivity.Record(keyResourceOf, new ProjectActivityChange(ProjectActivityKind.KeyResourceAdded) { ToLabelOrName = added.Name });
 
             saved = added;
-            if (added is { Scan: ScanState.Scanning, StorageKey: { } key })
-                await jobs.EnqueueAsync(new ScanAttachment(key), cancellationToken);
-            else if (added.ShouldGetSmallCopy)
-                await jobs.EnqueueAsync(new MakeSmallCopy(added.StorageKey!), cancellationToken);
+            await intake.FollowUpAsync(added, cancellationToken);
+            if (upload.Follow is not { } follow)
+                return;
+
+            await changes.SaveSoFarAsync(cancellationToken);
+            await follow(added);
         };
         await changes.ChangeAsCallerAsync(await FindHolderAsync(place, cancellationToken), attach, cancellationToken);
 
@@ -293,7 +251,10 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             return new AttachmentHolder(null, null, await db.Forms.Where(form => form.Id == formId).Select(form => (long?)form.ProjectId).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownForm));
 
         if (place.TaskTemplateId is { } templateId)
-            return new AttachmentHolder(null, null, await db.TaskTemplates.Where(template => template.Id == templateId).Select(template => (long?)template.ProjectId).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownTaskTemplate));
+        {
+            return await db.TaskTemplates.Where(template => template.Id == templateId).Select(template => new AttachmentHolder(null, null, template.ProjectId, template.ProjectTemplateId))
+                .SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownTaskTemplate);
+        }
 
         return new AttachmentHolder(place.ProjectId is null ? place.TaskId : null, place.ProjectId);
     }
@@ -404,5 +365,9 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     private readonly record struct Spot(TaskItem? Task, TaskReviewState? Reviews = null, Deliverable? Deliverable = null, DecisionRequest? Decision = null);
 
     /// <summary>An attachment being added, with the title of the Wizard round it holds; null for none.</summary>
-    private readonly record struct Upload(Attachment Attachment, string? RoundTitle = null);
+    private readonly record struct Upload(Attachment Attachment, string? RoundTitle = null)
+    {
+        /// <summary>What is changed together with adding it; null for nothing.</summary>
+        public Func<Attachment, Task>? Follow { get; init; }
+    }
 }

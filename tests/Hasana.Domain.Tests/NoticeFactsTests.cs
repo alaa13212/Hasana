@@ -86,6 +86,7 @@ public sealed class NoticeFactsTests
         { NoticeKind.AddedToGoal, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Goal },
         { NoticeKind.GoalClosed, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Goal },
         { NoticeKind.GoalReopened, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Goal },
+        { NoticeKind.GoalDeleted, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.MentionedInGoalStatusUpdate, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Goal },
         { NoticeKind.MentionedYourTeamInGoalStatusUpdate, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Goal },
         { NoticeKind.AccessGranted, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.GrantedItem },
@@ -94,6 +95,9 @@ public sealed class NoticeFactsTests
         { NoticeKind.WizardRoundAsked, InboxQueue.ReviewsForMe, NoticeStake.None, InboxSubject.WizardRound, InboxAnswerer.Reader, InboxPlace.Nothing },
         { NoticeKind.WizardRoundFinished, InboxQueue.WaitingOnOthers, NoticeStake.None, InboxSubject.WizardRound, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.FormFullToday, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.ProjectForms },
+        { NoticeKind.TurnstileRefused, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.OrganisationSettings },
+        { NoticeKind.RuleSkipsAction, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Rule },
+        { NoticeKind.RuleStopped, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Rule },
     };
 
     [Theory]

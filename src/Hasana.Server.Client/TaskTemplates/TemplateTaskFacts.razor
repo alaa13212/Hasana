@@ -25,6 +25,12 @@
                     <span>@Localizer.WithUserText("TeamAsAssignee", team)</span>
                 </span>
                 break;
+            case TemplateAssigneeKind.Role when RoleName is { } role:
+                <span>
+                    <Icon Name="IconName.Person" Class="size-4"/>
+                    <span>@Localizer.WithUserText("RoleAsAssignee", role)</span>
+                </span>
+                break;
             case TemplateAssigneeKind.User:
                 <span>
                     <Icon Name="IconName.Person" Class="size-4"/>
@@ -62,6 +68,10 @@
     /// <summary>The name of the team it is given to; null for none.</summary>
     [Parameter]
     public string? TeamName { get; set; }
+
+    /// <summary>The name of the Template role whose filler it is given to; null for none.</summary>
+    [Parameter]
+    public string? RoleName { get; set; }
 
     /// <summary>Whether the person it is given to left the team or was deactivated.</summary>
     [Parameter]

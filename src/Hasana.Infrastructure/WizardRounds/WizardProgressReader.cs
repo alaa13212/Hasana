@@ -26,7 +26,7 @@ internal sealed class WizardProgressReader(HasanaDbContext db, ITaskReaders read
         {
             WizardAnswersFile? file = fileOf.GetValueOrDefault(AnswererOf(set));
             WizardProgress progress = set.PersonId == session.RequirePersonId() ? WizardProgress.OfMine(set, file) : WizardProgress.Of(set, file);
-            return progress.Asked(askedOf.Contains(AnswererOf(set)));
+            return progress.Begun(setOf.ContainsKey(AnswererOf(set))).Asked(askedOf.Contains(AnswererOf(set)));
         }
     }
 

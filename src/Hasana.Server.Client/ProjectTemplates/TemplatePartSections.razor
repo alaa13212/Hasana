@@ -1,0 +1,138 @@
+@inherits ActingComponentBase
+@using Hasana.Application.ProjectTemplates
+@using Hasana.Application.Rules
+@using Hasana.Application.TaskTemplates
+@using Hasana.Domain.Forms
+@using Hasana.Domain.Names
+@using Hasana.Domain.Rules
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.TaskTemplates
+@inject IProjectTemplatePartService Parts
+@inject ITaskTemplateService TaskTemplates
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal"/>
+@if (_parts is { } parts)
+{
+    <PageSection Id="template-forms-section" Heading="@Localizer["Forms"]" Hint="@Localizer["TemplateFormsHint"]">
+        <Actions>
+            @if (Template.CanChange && parts.Forms.Count < Form.MAX_PER_PROJECT)
+            {
+                <FormDialog Id="create-template-form" Title="@Localizer["CreateForm"]" Model="_newForm" Send="CreateFormAsync" ButtonClass="btn-sm" OnAccepted="() => Navigation.NavigateTo(ProjectTemplateLink.FormPathOf(Template.Id, _createdId))">
+                    <TextField Id="new-template-form-name" Label="@Localizer["FormName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newForm.Name"/>
+                </FormDialog>
+            }
+        </Actions>
+        <ChildContent>
+            <TemplatePartList TItem="TemplateFormSummary" Id="template-forms" Label="@Localizer["Forms"]" Items="parts.Forms" EmptyText="@Localizer["NoTemplateForms"]" CanChange="Template.CanChange"
+                              PathOf="form => Template.CanChange ? ProjectTemplateLink.FormPathOf(Template.Id, form.Id) : null" DeleteTitle="@Localizer["RemoveTemplateForm"]" OnMoved="MoveAsync" OnDeleted="DeleteAsync">
+                <Details Context="form">
+                    @if (form.IsOffered)
+                    {
+                        <span id="@($"template-form-offered-{form.Id}")" class="text-muted text-sm">@Localizer["TemplateFormOfferedOnceOpen"]</span>
+                    }
+                </Details>
+            </TemplatePartList>
+            @if (Template.CanChange && parts.Forms.Count >= Form.MAX_PER_PROJECT)
+            {
+                <p id="template-forms-full" class="field-hint">@Localizer["TemplateFormsFull"]</p>
+            }
+        </ChildContent>
+    </PageSection>
+
+    <PageSection Id="template-rules-section" Heading="@Localizer["Rules"]" Hint="@Localizer["TemplateRulesHint"]">
+        <Actions>
+            @if (Template.CanChange && parts.Rules.Rules.Count < Rule.MAX_PER_PROJECT)
+            {
+                <a id="new-template-rule" class="btn btn-sm" href="@ProjectTemplateLink.NewRulePathOf(Template.Id)">
+                    <Icon Name="IconName.Plus" Class="size-4"/>
+                    @Localizer["NewRule"]
+                </a>
+            }
+        </Actions>
+        <ChildContent>
+            <TemplatePartList TItem="RuleView" Id="template-rules" Label="@Localizer["Rules"]" Items="parts.Rules.Rules" EmptyText="@Localizer["NoTemplateRules"]" CanChange="Template.CanChange"
+                              PathOf="rule => ProjectTemplateLink.RulePathOf(Template.Id, rule.Id)" DeleteTitle="@Localizer["DeleteRule"]" OnMoved="MoveAsync" OnDeleted="DeleteAsync">
+                <Details Context="rule">
+                    @if (rule.Health != RuleHealth.Works)
+                    {
+                        <span id="@($"template-rule-fixing-{rule.Id}")" class="badge badge-soft badge-error badge-sm">@Localizer["RuleNeedsFixing"]</span>
+                    }
+                    <span class="text-muted text-sm"><span class="rule-joiner">@Localizer["RuleWhen"]</span> @Localizer.Sentence(rule.Trigger, parts.Rules.Choices.For(rule))</span>
+                    @foreach (RuleEffect action in rule.Actions)
+                    {
+                        <span class="text-muted text-sm"><span class="rule-joiner">@Localizer["RuleThen"]</span> @Localizer.Sentence(action, parts.Rules.Choices.For(rule))</span>
+                    }
+                </Details>
+                <Tool Context="rule">
+                    @if (Template.CanChange)
+                    {
+                        <RuleSwitch @key="rule" Rule="rule" OnSwitched="isOn => SwitchAsync(rule.Id, isOn)"/>
+                    }
+                    else
+                    {
+                        <span id="@($"template-rule-state-{rule.Id}")" class="text-sm">@Localizer[rule.IsOn ? "RuleOn" : "RuleOff"]</span>
+                    }
+                </Tool>
+            </TemplatePartList>
+            @if (Template.CanChange && parts.Rules.Rules.Count >= Rule.MAX_PER_PROJECT)
+            {
+                <p id="template-rules-full" class="field-hint">@Localizer["TemplateRulesFull"]</p>
+            }
+        </ChildContent>
+    </PageSection>
+
+    <PageSection Id="template-task-templates-section" Heading="@Localizer["TaskTemplates"]" Hint="@Localizer["TemplateTaskTemplatesHint"]">
+        <Actions>
+            @if (Template.CanChange)
+            {
+                <FormDialog Id="create-task-template" Title="@Localizer["CreateTaskTemplate"]" Model="_newTaskTemplate" Send="CreateTaskTemplateAsync" ButtonClass="btn-sm"
+                            OnAccepted="() => Navigation.NavigateTo(ProjectTemplateLink.TaskTemplatePathOf(Template.Id, _createdId))">
+                    <TextField Id="new-task-template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newTaskTemplate.Name"/>
+                </FormDialog>
+            }
+        </Actions>
+        <ChildContent>
+            <ItemList TItem="TaskTemplateSummary" Id="template-task-templates" Label="@Localizer["TaskTemplates"]" Items="parts.TaskTemplates" ItemKey="template => template.Id" ItemClass="@(_ => "row-linked")"
+                      EmptyText="@Localizer["NoTemplateTaskTemplates"]">
+                <ItemTemplate Context="template">
+                    <TaskTemplateRow Template="template" Path="@ProjectTemplateLink.TaskTemplatePathOf(Template.Id, template.Id)"/>
+                </ItemTemplate>
+            </ItemList>
+        </ChildContent>
+    </PageSection>
+}
+
+@code {
+    private readonly NewTemplateFormForm _newForm = new();
+    private readonly NewTaskTemplateForm _newTaskTemplate = new();
+    private ProjectTemplateParts? _parts;
+    private long _createdId;
+
+    /// <summary>The project template whose Forms, Rules and Task templates are listed.</summary>
+    [Parameter, EditorRequired]
+    public ProjectTemplateDetail Template { get; set; } = null!;
+
+    protected override ReadSource LoadsFor => new(Template);
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _parts = await Parts.GetPartsAsync(Template.Id, cancellationToken);
+
+    private async Task CreateFormAsync(NewTemplateFormForm form)
+    {
+        form.TemplateId = Template.Id;
+        _createdId = await Parts.CreateFormAsync(form, CancellationToken.None);
+    }
+
+    private async Task CreateTaskTemplateAsync(NewTaskTemplateForm form)
+    {
+        form.ProjectTemplateId = Template.Id;
+        _createdId = await TaskTemplates.CreateTemplateAsync(form, CancellationToken.None);
+    }
+
+    private Task MoveAsync((long PartId, int Places) move) => ActAsync(() => Parts.MovePartAsync(new MoveTemplatePartForm { PartId = move.PartId, Places = move.Places }, CancellationToken.None));
+
+    private Task SwitchAsync(long partId, bool isOn) => ActAsync(() => Parts.SwitchPartAsync(new TemplatePartSwitchForm { PartId = partId, IsOn = isOn }, CancellationToken.None));
+
+    private Task DeleteAsync(long partId) => ActAsync(() => Parts.DeletePartAsync(partId, CancellationToken.None));
+}

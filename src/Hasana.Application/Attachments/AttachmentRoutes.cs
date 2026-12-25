@@ -14,6 +14,9 @@ public static class AttachmentRoutes
     /// <summary>What follows an attachment's address in that of the small copy of its picture.</summary>
     public const string SMALL_COPY = "small";
 
+    /// <summary>The route under <see cref="PREFIX" /> of links that give a file without signing in, before their token.</summary>
+    public const string LINKS = "links";
+
     public const string UPLOAD_CONTENT_TYPE = "application/octet-stream";
 
     public const string NAME_PARAMETER = "name";
@@ -47,6 +50,9 @@ public static class AttachmentRoutes
 
     /// <summary>The address the file of the attachment with <paramref name="id" /> is saved from, whatever its kind.</summary>
     public static string DownloadPathOf(long id) => $"{ContentPathOf(id)}?{DOWNLOAD_PARAMETER}=true";
+
+    /// <summary>The address of the link with <paramref name="token" />, which gives a file without signing in.</summary>
+    public static string LinkPathOf(string token) => $"/{PREFIX}/{LINKS}/{token}";
 
     /// <summary>The address a file for <paramref name="place" /> is sent to, its name still to be added as <see cref="NAME_PARAMETER" />.</summary>
     public static string UploadPathOf(AttachmentPlace place)

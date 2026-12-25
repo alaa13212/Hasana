@@ -12,8 +12,8 @@ public sealed class RuleActionForm : RuleStepFormBase
     /// <summary>What the Rule does; null until it is chosen.</summary>
     public RuleActionKind? Kind { get; set; }
 
-    /// <summary>Whether the section the action named was removed and nothing was chosen in its place.</summary>
-    public bool IsSectionGone { get; set; }
+    /// <summary>Whether the person was chosen since the Rule was read, the same one again too: they are then assigned in the team they are in now.</summary>
+    public bool IsPersonChosen { get; set; }
 
     /// <summary>The comment to add, as Markdown.</summary>
     [MaxTextLength(Refusal.RuleCommentTooLong, RuleEffect.MAX_COMMENT_LENGTH * MentionLink.TYPED_LENGTH_FACTOR)]
@@ -21,6 +21,9 @@ public sealed class RuleActionForm : RuleStepFormBase
 
     /// <summary>The ids of the people who are to follow.</summary>
     public List<long> FollowerIds { get; set; } = new();
+
+    /// <summary>The ids of the Template roles whose fillers are to follow.</summary>
+    public List<long> FollowerRoleIds { get; set; } = new();
 
     /// <summary>Whom a comment mentions, or who is to follow, by what they are to the task.</summary>
     public RuleRoles Roles { get; set; }
@@ -48,11 +51,12 @@ public sealed class RuleActionForm : RuleStepFormBase
     /// <summary>What the action does, as chosen; null until its kind is.</summary>
     public RuleEffect? ToEffect() => Kind is not { } kind ? null : new RuleEffect(kind, SectionId, Status)
     {
-        IsSectionGone = IsSectionGone && SectionId is null,
         PersonId = PersonId,
         TeamId = TeamId,
+        RoleId = RoleId,
         Comment = Comment.Length == 0 ? null : Comment,
         People = RulePeople.Of(FollowerIds),
+        RolePeople = RulePeople.Of(FollowerRoleIds),
         Roles = Roles,
         FieldId = FieldId,
         Value = new FieldAnswer(FieldText.Trim() is { Length: > 0 } text ? text : null, FieldNumber, OptionId) is { IsEmpty: false } value ? value : null,
@@ -91,9 +95,8 @@ public sealed class RuleActionForm : RuleStepFormBase
     private void Take(RuleEffect effect)
     {
         (Kind, SectionId, Status) = (effect.Kind, effect.SectionId, effect.Status);
-        IsSectionGone = effect.IsSectionGone;
-        (PersonId, TeamId, Comment) = (effect.PersonId, effect.TeamId, effect.Comment ?? string.Empty);
-        (FollowerIds, Roles) = (effect.People?.Ids.ToList() ?? [], effect.Roles);
+        (PersonId, TeamId, RoleId, Comment) = (effect.PersonId, effect.TeamId, effect.RoleId, effect.Comment ?? string.Empty);
+        (FollowerIds, FollowerRoleIds, Roles) = (effect.People?.Ids.ToList() ?? [], effect.RolePeople?.Ids.ToList() ?? [], effect.Roles);
         (FieldId, FieldText, FieldNumber, OptionId) = (effect.FieldId, effect.Value?.Text ?? string.Empty, effect.Value?.Number, effect.Value?.OptionId);
         (TagId, ProjectId) = (effect.TagId, effect.ProjectId);
         (Date, CountedFrom, Day) = (effect.Date, effect.CountedFrom, effect.Day);

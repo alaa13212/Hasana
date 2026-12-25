@@ -7,7 +7,6 @@ namespace Hasana.Server.Client.Browser;
 /// <summary><see cref="IBrowserPush" /> over <c>js/push.js</c> and <c>service-worker.js</c>.</summary>
 internal sealed class BrowserPush(IJSRuntime js) : IBrowserPush
 {
-    private const string IMPORT = "import";
     private const string MODULE = "./js/push.js";
     private const string READ_ABILITY = "readAbility";
     private const string ASK = "ask";
@@ -16,33 +15,21 @@ internal sealed class BrowserPush(IJSRuntime js) : IBrowserPush
     private const string END = "end";
     private const string WATCH_OPENED = "watchOpened";
 
-    public async Task<PushAbility> ReadAbilityAsync() => EnumParser.ReadDefined<PushAbility>(await TryCallAsync<string>(READ_ABILITY)) ?? PushAbility.Unsupported;
+    private readonly ScriptModule _module = new(js, MODULE);
 
-    public Task<PushDeviceForm?> AskAsync(string publicKey) => TryCallAsync<PushDeviceForm>(ASK, publicKey);
+    public async Task<PushAbility> ReadAbilityAsync() => EnumParser.ReadDefined<PushAbility>(await _module.TryCallAsync<string>(READ_ABILITY)) ?? PushAbility.Unsupported;
 
-    public Task<PushDeviceForm?> RegisterAsync(string publicKey) => TryCallAsync<PushDeviceForm>(REGISTER, publicKey);
+    public Task<PushDeviceForm?> AskAsync(string publicKey) => _module.TryCallAsync<PushDeviceForm>(ASK, publicKey);
 
-    public Task<PushDeviceForm?> FindAsync() => TryCallAsync<PushDeviceForm>(FIND);
+    public Task<PushDeviceForm?> RegisterAsync(string publicKey) => _module.TryCallAsync<PushDeviceForm>(REGISTER, publicKey);
 
-    public Task EndAsync() => TryCallAsync<object>(END);
+    public Task<PushDeviceForm?> FindAsync() => _module.TryCallAsync<PushDeviceForm>(FIND);
+
+    public Task EndAsync() => _module.TryCallAsync<object>(END);
 
     public async Task<IAsyncDisposable> WatchOpenedAsync(Func<string, Task> open)
     {
         DotNetObjectReference<OpenedMessageListener> listener = DotNetObjectReference.Create(new OpenedMessageListener(open));
-        return new ScriptWatch(await TryCallAsync<IJSObjectReference>(WATCH_OPENED, listener), listener);
-    }
-
-    /// <summary>What <paramref name="function" /> of the module answers; the default when the browser fails it.</summary>
-    private async Task<T?> TryCallAsync<T>(string function, params object?[] arguments)
-    {
-        try
-        {
-            await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
-            return await module.InvokeAsync<T?>(function, arguments);
-        }
-        catch (JSException)
-        {
-            return default;
-        }
+        return new ScriptWatch(await _module.TryCallAsync<IJSObjectReference>(WATCH_OPENED, listener), listener);
     }
 }

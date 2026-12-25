@@ -5,6 +5,10 @@
 @using Hasana.Domain.Extensions
 
 <RefusalAlert Refusal="Refusal"/>
+@if (CanArrange)
+{
+    <RuleUseGuard @ref="SectionUses" Id="@SECTION_USES_ID" ConfirmText="@Localizer["Remove"]"/>
+}
 <div id="board" @ref="Root" class="board flex snap-x gap-3 overflow-x-auto pb-3">
     @foreach (BoardColumn column in Columns.Where(item => !item.IsNamed && item.CanDrop))
     {
@@ -67,7 +71,7 @@
                 long sectionId = column.SectionId!.Value;
                 <SectionHeading IdPrefix="@SECTION_PREFIX" OwnerId="Detail.Id" SectionId="sectionId" Name="@(column.Name!)" CanEdit="Detail.CanEdit"
                                 HeadingId="@($"board-heading-{column.Key}")" Rename="RenameSectionAsync" OnRenamed="OnChanged"
-                                OnRemove="() => RemoveSectionAsync(sectionId)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
+                                OnRemove="() => AskToRemoveSectionAsync(sectionId, column.Name!)" OnNudge="places => NudgeSectionAsync(sectionId, places)">
                     <Facts><span class="section-count">@column.Tasks.Count</span></Facts>
                     <Tools>@SelectMenu(column)</Tools>
                 </SectionHeading>

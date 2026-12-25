@@ -4,6 +4,7 @@ using Hasana.Domain.Goals;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Visibility;
@@ -22,6 +23,9 @@ public sealed class ReadScope
 
     /// <summary>The projects the person may read.</summary>
     public Expression<Func<Project, bool>> Projects { get; }
+
+    /// <summary>The purged projects the person could read.</summary>
+    public Expression<Func<RuleGoneProject, bool>> GoneProjects { get; }
 
     /// <summary>The portfolios the person may read.</summary>
     public Expression<Func<Portfolio, bool>> Portfolios { get; }
@@ -53,6 +57,8 @@ public sealed class ReadScope
         IReadOnlyCollection<long> workedTeamIds = reach.WorkedTeamIds;
         Projects = new ReaderConditions<Project>(_ => isAdmin, project => project.Visibility == ItemVisibility.Public,
             project => workedTeamIds.Contains(project.TeamId), project => project.Members.Any(member => member.PersonId == personId)).MayRead;
+        GoneProjects = new ReaderConditions<RuleGoneProject>(_ => isAdmin, project => project.Visibility == ItemVisibility.Public,
+            project => workedTeamIds.Contains(project.TeamId), project => project.MemberIds.Contains(personId)).MayRead;
         Portfolios = new ReaderConditions<Portfolio>(_ => isAdmin, portfolio => portfolio.Visibility == ItemVisibility.Public,
             portfolio => workedTeamIds.Contains(portfolio.TeamId), portfolio => portfolio.Members.Any(member => member.PersonId == personId)).MayRead;
         bool isTopLead = reach.IsTopLead;

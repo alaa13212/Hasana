@@ -4,6 +4,7 @@ using Hasana.Application.SignIn;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.AccessRequests;
 using Hasana.Infrastructure.Activity;
@@ -14,6 +15,7 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Projects;
+using Hasana.Infrastructure.Rules;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -33,6 +35,7 @@ internal sealed class DeletionService(
     IRelatedTaskLinks relatedTasks,
     ILiveReach reach,
     IAccessRequestSettling accessRequests,
+    IRuleChecks rules,
     ICurrentSession session,
     TimeProvider clock) : IDeletionService
 {
@@ -53,6 +56,7 @@ internal sealed class DeletionService(
             activity.RecordAll([taskId, .. subtaskIds], new ActivityChange(ActivityKind.TaskDeleted));
             await dependencies.RemoveOfAsync([taskId, .. subtaskIds], cancellationToken);
             await relatedTasks.RemoveAllAsync([taskId, .. subtaskIds], cancellationToken);
+            await rules.QueueUsersAsync(new NamedThings(RuleThing.Task, [taskId, .. subtaskIds]), cancellationToken);
             if (task.ParentId is { } parentId)
                 activity.RecordAll([parentId], new ActivityChange(ActivityKind.SubtaskDeleted, From: task.Name, TargetId: taskId));
         }, cancellationToken);
@@ -83,6 +87,7 @@ internal sealed class DeletionService(
             await relatedTasks.RemoveAllAsync(taskIds, cancellationToken);
             await changes.UpdateInBulkAsync(new BulkUpdate<Project>(db.Projects.Where(item => item.Id == projectId),
                 setters => setters.SetProperty(item => item.DeletedAt, now).SetProperty(item => item.DeletedById, me), await reach.ProjectAccessAsync(db, projectId, cancellationToken)), cancellationToken);
+            await rules.QueueUsersAsync(new NamedThings(RuleThing.Project, [projectId]), cancellationToken);
         }, cancellationToken);
     }
 

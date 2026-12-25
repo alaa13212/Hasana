@@ -1,11 +1,14 @@
+using System.ComponentModel.DataAnnotations.Schema;
 using Hasana.Domain.Projects;
+using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Templates;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.TaskTemplates;
 
-/// <summary>A task of one project, saved with its subtasks to make new tasks from, to which no task keeps a tie.</summary>
+/// <summary>A task of one project, or of the projects made from one project template, saved with its subtasks to make new tasks from, to which no task keeps a tie.</summary>
 [Index(nameof(ProjectId))]
+[Index(nameof(ProjectTemplateId))]
 [Index(nameof(CreatedById))]
 [Index(nameof(ChangedById))]
 public sealed class TaskTemplate : TemplateBase, IWorkRecord
@@ -18,9 +21,23 @@ public sealed class TaskTemplate : TemplateBase, IWorkRecord
     /// <summary>The most Working days after the day of use that a date of a template falls.</summary>
     public const int MAX_DAYS_AFTER_USE = 999;
 
-    public long ProjectId { get; set; }
+    /// <summary>The id of the project the template belongs to; null for one of a project template.</summary>
+    public long? ProjectId { get; set; }
 
-    public Project Project { get; set; } = null!;
+    /// <summary>The id of the project template that gives the template to the projects made from it; null for one of a project.</summary>
+    public long? ProjectTemplateId { get; set; }
+
+    /// <summary>The id its tasks name the project it makes tasks in by.</summary>
+    [NotMapped]
+    public long HomeId => ProjectId ?? ProjectTemplate.NEW_PROJECT_ID;
+
+    /// <summary>The kind of the project it makes tasks in; what it belongs to must be loaded.</summary>
+    [NotMapped]
+    public ProjectKind HomeKind => Project?.Kind ?? ProjectTemplate!.Kind;
+
+    public Project? Project { get; set; }
+
+    public ProjectTemplate? ProjectTemplate { get; set; }
 
     /// <summary>The task the template makes and its subtasks, each after the one it is under, by <see cref="TaskTemplateTask.Position" />.</summary>
     public List<TaskTemplateTask> Tasks { get; set; } = new();

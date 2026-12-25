@@ -499,7 +499,7 @@
     <value>تعذّر على Hasana قراءة إعدادات المزوّد على عنوان المُصدِر هذا. تحقّق من العنوان وحاول مجددًا.</value>
   </data>
   <data name="RefusalSecretKeyNotSet" xml:space="preserve">
-    <value>على من يشغّل هذا التثبيت ضبط Hasana__SecretKey قبل ربط مزوّد تسجيل دخول.</value>
+    <value>على من يشغّل هذا التثبيت ضبط Hasana__SecretKey قبل أن يستطيع Hasana حفظ سرّ كهذا.</value>
   </data>
   <data name="RefusalProviderSignInFailed" xml:space="preserve">
     <value>لم يكتمل تسجيل الدخول بحساب منظمتك. حاول مرة أخرى.</value>
@@ -2112,6 +2112,9 @@
   <data name="ReviewRules" xml:space="preserve">
     <value>قواعد المراجعة</value>
   </data>
+  <data name="TemplateReviewRulesHint" xml:space="preserve">
+    <value>يبدأ المشروع الجديد بهذه القواعد إذا كان فريقه هو فريق القالب أو تحته، أو إذا كان لمن ينشئه أن يغيّرها. وإلا بدأ بالقواعد المعتادة.</value>
+  </data>
   <data name="EditReviewRules" xml:space="preserve">
     <value>تعديل قواعد المراجعة</value>
   </data>
@@ -2929,7 +2932,7 @@
     <value>العناصر المحذوفة</value>
   </data>
   <data name="DeletedIntro" xml:space="preserve">
-    <value>تبقى العناصر المحذوفة {0} يومًا ثم تُمحى نهائيًا. واستعادة أي عنصر تعيده كما كان تمامًا.</value>
+    <value>تبقى العناصر المحذوفة {0} يومًا ثم تُمحى نهائيًا. واستعادة أي عنصر تعيده كما كان.</value>
   </data>
   <data name="NoDeletedItems" xml:space="preserve">
     <value>لا شيء محذوف.</value>
@@ -2954,6 +2957,9 @@
   </data>
   <data name="DeletedKindProject" xml:space="preserve">
     <value>مشروع</value>
+  </data>
+  <data name="DeletedKindGoal" xml:space="preserve">
+    <value>هدف</value>
   </data>
   <data name="DeletedKindAttachment" xml:space="preserve">
     <value>مرفق</value>
@@ -3001,7 +3007,7 @@
     <value>ابحث</value>
   </data>
   <data name="SearchHint" xml:space="preserve">
-    <value>ابحث عن المهام والمشاريع والفرق والأشخاص والقرارات المسجَّلة.</value>
+    <value>ابحث عن المهام والمشاريع والفرق والأشخاص والقرارات المسجَّلة والأهداف والنماذج المفتوحة.</value>
   </data>
   <data name="NoSearchResults" xml:space="preserve">
     <value>لا شيء يطابق «{0}».</value>
@@ -3020,6 +3026,12 @@
   </data>
   <data name="SearchKindRecordedDecision" xml:space="preserve">
     <value>القرارات المسجَّلة</value>
+  </data>
+  <data name="SearchKindGoal" xml:space="preserve">
+    <value>الأهداف</value>
+  </data>
+  <data name="SearchKindForm" xml:space="preserve">
+    <value>النماذج</value>
   </data>
   <data name="SeeAll" xml:space="preserve">
     <value>عرض الكل</value>
@@ -3865,7 +3877,7 @@
     <value>اختر فريقًا للمشروع أولًا.</value>
   </data>
   <data name="RefusalUnknownAsanaTeam" xml:space="preserve">
-    <value>لا يوجد فريق Asana بهذا الاسم ينتظر فريقًا.</value>
+    <value>لم يعد فريق Asana هذا في القائمة، أو صار له فريق.</value>
   </data>
   <data name="RefusalMissingSendBackNote" xml:space="preserve">
     <value>اكتب ملاحظة لا تتجاوز 1,000 حرف لإعادة الصف.</value>
@@ -4489,7 +4501,7 @@
     <value>الاستيراد إلى Hasana</value>
   </data>
   <data name="AsanaImportHint" xml:space="preserve">
-    <value>حمّل ما جُلب إلى Hasana. يمكن إزالة استيراد تجريبي لبعض المشاريع والمحافظ التي تضمها مع كل ما أضافه، أما الاستيراد الكامل فيجري مرة واحدة في مساحة عمل لا مهام فيها.</value>
+    <value>حمّل ما جُلب إلى Hasana. يمكن إزالة استيراد تجريبي لبعض المشاريع والمحافظ التي تضمها والأهداف المرتبطة بها مع كل ما أضافه، أما الاستيراد الكامل فيجري مرة واحدة في مساحة عمل لا مهام فيها.</value>
   </data>
   <data name="AsanaImportStartTrial" xml:space="preserve">
     <value>ابدأ الاستيراد التجريبي</value>
@@ -4504,7 +4516,7 @@
     <value>أزل الاستيراد التجريبي</value>
   </data>
   <data name="AsanaImportRemoveTrialMessage" xml:space="preserve">
-    <value>سيُزال ما أضافه الاستيراد التجريبي من مشاريع ومهام وتعليقات ومرفقات ووسوم، ومعها تقرير الاستيراد. أما الأشخاص الذين أضافهم فيبقون.</value>
+    <value>سيُزال ما أضافه الاستيراد التجريبي من مشاريع ومحافظ وأهداف ومهام وتعليقات ومرفقات ووسوم، ومعها تقرير الاستيراد. أما الأشخاص الذين أضافهم فيبقون.</value>
   </data>
   <data name="AsanaImportStopMessage" xml:space="preserve">
     <value>سيتوقف الاستيراد ويُزال كل ما أضافه حتى الآن. أما الأشخاص الذين أضافهم فيبقون.</value>
@@ -4540,7 +4552,7 @@
     <value>استُورد {0} من {1} مشروع</value>
   </data>
   <data name="AsanaImportAdded" xml:space="preserve">
-    <value>المضاف: {0}، و{1}، و{2}، و{3}، و{4}</value>
+    <value>المضاف: {0}، و{1}، و{2}، و{3}، و{4}، و{5}</value>
   </data>
   <data name="AsanaImportLinksFailed" xml:space="preserve">
     <value>بقيت المهام، لكن تعذّرت كتابة الروابط بينها إشاراتٍ، فما زالت هذه المهام تحمل روابط Asana:</value>
@@ -4844,6 +4856,15 @@
   </data>
   <data name="IntakeOf" xml:space="preserve">
     <value>وارد {0}</value>
+  </data>
+  <data name="RoleAsAssignee" xml:space="preserve">
+    <value>{0} (دور)</value>
+  </data>
+  <data name="IntakeOfRole" xml:space="preserve">
+    <value>وارد {0} (دور)</value>
+  </data>
+  <data name="IntakeOfProjectTeam" xml:space="preserve">
+    <value>وارد فريق المشروع</value>
   </data>
   <data name="InboxViewAll" xml:space="preserve">
     <value>الكل</value>
@@ -5370,7 +5391,7 @@
   <data name="StatusUpdateEdited" xml:space="preserve">
     <value>معدّل</value>
   </data>
-  <data name="StatusUpdateImported" xml:space="preserve">
+  <data name="FromAsana" xml:space="preserve">
     <value>من Asana</value>
   </data>
   <data name="FormerAsanaUser" xml:space="preserve">
@@ -6529,7 +6550,7 @@
     <value>تقرير الاستيراد</value>
   </data>
   <data name="ImportReportHint" xml:space="preserve">
-    <value>ما حذفه الاستيراد أو غيّره عمومًا وفي كل مشروع ومحفظة.</value>
+    <value>ما حذفه الاستيراد أو غيّره عمومًا وفي كل مشروع ومحفظة وهدف.</value>
   </data>
   <data name="ImportReportEmpty" xml:space="preserve">
     <value>لم يحذف هذا الاستيراد شيئًا ولم يغيّر شيئًا.</value>
@@ -6834,6 +6855,21 @@
   <data name="LeftOutPortfolios" xml:space="preserve">
     <value>لم يُضف إلى محافظ لا يمكنك تعديلها: {0}</value>
   </data>
+  <data name="LeftOutRolePeople" xml:space="preserve">
+    <value>لم يظهروا ضمن أدوار المشروع لأنهم لا يستطيعون قراءته: {0}</value>
+  </data>
+  <data name="UsualReviewRulesUsed" xml:space="preserve">
+    <value>يبدأ المشروع بقواعد المراجعة المعتادة، لأن قواعد القالب لا يضعها إلا قائد فريق المشروع أو قائد فريق أعلى منه.</value>
+  </data>
+  <data name="FormsWithoutTeam" xml:space="preserve">
+    <value>نماذج لا تُسند إلى أحد حتى تحدد مكانها: {0}</value>
+  </data>
+  <data name="RulesToFix" xml:space="preserve">
+    <value>قواعد تحتاج إلى إصلاح: {0}</value>
+  </data>
+  <data name="PartialTaskTemplates" xml:space="preserve">
+    <value>قوالب مهام وصلت دون كل ما فيها: {0}</value>
+  </data>
   <data name="PrivatePortfoliosZero" xml:space="preserve">
     <value>لا محافظ خاصة</value>
   </data>
@@ -6939,6 +6975,57 @@
   <data name="NoTemplateSections" xml:space="preserve">
     <value>لا أقسام في هذا القالب.</value>
   </data>
+  <data name="TemplateRoles" xml:space="preserve">
+    <value>الأدوار</value>
+  </data>
+  <data name="TemplateRolesHint" xml:space="preserve">
+    <value>يحدد من ينشئ مشروعًا من هذا القالب من يشغل كل دور. وتستطيع النماذج والقواعد وقوالب المهام أن تذكر دورًا بدل شخص أو فريق.</value>
+  </data>
+  <data name="NoTemplateRoles" xml:space="preserve">
+    <value>لا أدوار في هذا القالب.</value>
+  </data>
+  <data name="TemplateRoleNumber" xml:space="preserve">
+    <value>الدور {0}</value>
+  </data>
+  <data name="AddTemplateRole" xml:space="preserve">
+    <value>إضافة دور</value>
+  </data>
+  <data name="TemplateFormsHint" xml:space="preserve">
+    <value>يصل كل نموذج مغلقًا إلى المشروع الجديد، وبرابط خاص به.</value>
+  </data>
+  <data name="TemplateFormsFull" xml:space="preserve">
+    <value>لا يزيد القالب على 20 نموذجًا.</value>
+  </data>
+  <data name="NoTemplateForms" xml:space="preserve">
+    <value>لا نماذج في هذا القالب.</value>
+  </data>
+  <data name="TemplateRulesHint" xml:space="preserve">
+    <value>تعمل القواعد المفعّلة في المشروع الجديد من بدايته، لكن ليس على ما يحدث أثناء إنشائه.</value>
+  </data>
+  <data name="TemplateRulesFull" xml:space="preserve">
+    <value>لا يزيد القالب على 50 قاعدة.</value>
+  </data>
+  <data name="NoTemplateRules" xml:space="preserve">
+    <value>لا قواعد في هذا القالب.</value>
+  </data>
+  <data name="TemplateTaskTemplatesHint" xml:space="preserve">
+    <value>يحصل المشروع الجديد على نسخة خاصة به من كل قالب.</value>
+  </data>
+  <data name="NoTemplateTaskTemplates" xml:space="preserve">
+    <value>لا قوالب مهام في هذا القالب.</value>
+  </data>
+  <data name="RemoveTemplateForm" xml:space="preserve">
+    <value>حذف النموذج</value>
+  </data>
+  <data name="RemoveTemplatePartIntro" xml:space="preserve">
+    <value>لا يمكن استعادة «{0}». تحتفظ المشاريع المُنشأة من هذا القالب بما لديها.</value>
+  </data>
+  <data name="RoleSkipped" xml:space="preserve">
+    <value>لا أحد حاليًا</value>
+  </data>
+  <data name="FillTemplateRolesHint" xml:space="preserve">
+    <value>اترك الدور شاغرًا إن شئت. لا تفعل القواعد والنماذج التي تذكره شيئًا به حتى تختار أحدًا.</value>
+  </data>
   <data name="NewProjectVisibility" xml:space="preserve">
     <value>من يمكنه رؤية المشاريع الجديدة</value>
   </data>
@@ -7005,6 +7092,24 @@
   <data name="RefusalProjectTemplateSavedMeanwhile" xml:space="preserve">
     <value>حُفظ هذا القالب بعد أن فتحته.</value>
   </data>
+  <data name="RefusalMissingTemplateRole" xml:space="preserve">
+    <value>اكتب اسمًا لكل دور.</value>
+  </data>
+  <data name="RefusalDuplicateTemplateRole" xml:space="preserve">
+    <value>في هذا القالب دور بالاسم نفسه.</value>
+  </data>
+  <data name="RefusalUnknownTemplateRole" xml:space="preserve">
+    <value>لم يعد هذا الدور في القالب. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalInvalidTemplateRoleFill" xml:space="preserve">
+    <value>اختر لكل دور شخصًا واحدًا أو فريقًا واحدًا.</value>
+  </data>
+  <data name="RefusalUnknownTemplatePart" xml:space="preserve">
+    <value>حُذف هذا من القالب أو لا يمكنك رؤيته.</value>
+  </data>
+  <data name="RefusalTemplatePartSavedMeanwhile" xml:space="preserve">
+    <value>حفظ أحدهم هذا منذ فتحته. أعد تحميل الصفحة.</value>
+  </data>
   <data name="Forms" xml:space="preserve">
     <value>النماذج</value>
   </data>
@@ -7055,6 +7160,36 @@
   </data>
   <data name="FormOfferEndsOnSave" xml:space="preserve">
     <value>بعد الحفظ يُرسل إلى مكان آخر ولا يعود فريق {0} يعرضه.</value>
+  </data>
+  <data name="TemplateFormOffered" xml:space="preserve">
+    <value>يُعرض ضمن طلبات فريق المشروع عند فتحه</value>
+  </data>
+  <data name="TemplateFormOfferedByRole" xml:space="preserve">
+    <value>يُعرض ضمن طلبات فريق المشروع عند فتحه، إذا شغل ذلك الفريق الدور</value>
+  </data>
+  <data name="TemplateFormOfferedOnceOpen" xml:space="preserve">
+    <value>يُعرض عند فتحه</value>
+  </data>
+  <data name="TemplateFormNotOffered" xml:space="preserve">
+    <value>غير معروض ضمن طلبات فريق المشروع</value>
+  </data>
+  <data name="TemplateFormCannotBeOffered" xml:space="preserve">
+    <value>لا يعرض الفريق إلا نموذجًا يُرسل إلى طلباته.</value>
+  </data>
+  <data name="TemplateFormOfferEndsOnSave" xml:space="preserve">
+    <value>بعد الحفظ يُرسل إلى مكان آخر ولا يعود معروضًا.</value>
+  </data>
+  <data name="TemplateFormArrivesClosed" xml:space="preserve">
+    <value>يصل مغلقًا إلى كل مشروع جديد، وبرابط خاص به</value>
+  </data>
+  <data name="TemplateFormRoleHint" xml:space="preserve">
+    <value>لا يستقبل ما يُرسله النموذج إلا فريق. فإذا شغل الدورَ شخصٌ أو تُرك شاغرًا، لا يُسند النموذج إلى أحد حتى يُحدَّد مكانه.</value>
+  </data>
+  <data name="TemplateUnassignedTaskTold" xml:space="preserve">
+    <value>يُبلَّغ قائد فريق المشروع وموزّعوه بكل مهمة في الوارد.</value>
+  </data>
+  <data name="TemplateFormSavedBy" xml:space="preserve">
+    <value>حُفظ هذا النموذج بواسطة {0}</value>
   </data>
   <data name="OfferForm" xml:space="preserve">
     <value>عرض ضمن طلبات الفريق</value>
@@ -7455,6 +7590,9 @@
   <data name="RefusalGoalChangeNotAllowed" xml:space="preserve">
     <value>لا يستطيع تغيير هدف الفريق إلا من يعملون على مشاريعه، ولا تغيير هدف المنظمة إلا مديرو مساحة العمل وقادة الفرق التي لا فريق فوقها.</value>
   </data>
+  <data name="RefusalGoalDeleteNotAllowed" xml:space="preserve">
+    <value>لا يستطيع حذف هدف الفريق إلا قائد الفريق أو قائد فريق أعلى منه أو مدير مساحة العمل، ولا حذف هدف المنظمة إلا مديرو مساحة العمل وقادة الفرق التي لا فريق فوقها.</value>
+  </data>
   <data name="RefusalGoalOwnerNotEligible" xml:space="preserve">
     <value>لا يستطيع هذا الشخص امتلاك الهدف. فمالك هدف الفريق يعمل على مشاريعه، ومالك هدف المنظمة عضو في فريق وليس ضيفًا، أو مدير لمساحة العمل.</value>
   </data>
@@ -7761,6 +7899,12 @@
   <data name="ReopenGoal" xml:space="preserve">
     <value>إعادة فتح الهدف</value>
   </data>
+  <data name="DeleteGoal" xml:space="preserve">
+    <value>حذف الهدف</value>
+  </data>
+  <data name="DeleteGoalIntro" xml:space="preserve">
+    <value>يُحذف الهدف {0} مع تحديثات حالته وتقدمه وأعضائه وما رُبط به. وتبقى أهدافه الفرعية والأعمال المرتبطة به كما هي. يستطيع مدير مساحة العمل استعادته خلال {1} يومًا. ولا يُبلَّغ أحد سوى مالكه.</value>
+  </data>
   <data name="LatestStatusUpdate" xml:space="preserve">
     <value>آخر تحديث حالة</value>
   </data>
@@ -7778,6 +7922,12 @@
   </data>
   <data name="GoalActivityReopened" xml:space="preserve">
     <value>أعاد فتح الهدف</value>
+  </data>
+  <data name="GoalActivityDeleted" xml:space="preserve">
+    <value>حذف الهدف</value>
+  </data>
+  <data name="GoalActivityRestored" xml:space="preserve">
+    <value>استعاد الهدف</value>
   </data>
   <data name="GoalActivityUntitledUpdateDeleted" xml:space="preserve">
     <value>حذف تحديث الحالة «{0}»</value>
@@ -8279,6 +8429,9 @@
   </data>
   <data name="CommandPalette" xml:space="preserve">
     <value>لوحة الأوامر</value>
+  </data>
+  <data name="PaletteGoalClosed" xml:space="preserve">
+    <value>مغلق</value>
   </data>
   <data name="PalettePlaceholder" xml:space="preserve">
     <value>نفّذ أو أنشئ أو انتقل إلى أي شيء</value>
@@ -8916,9 +9069,6 @@
   <data name="RuleActionAssignTo" xml:space="preserve">
     <value>أسنِد المهمة إلى {0}</value>
   </data>
-  <data name="RuleActionAssigneeRemoved" xml:space="preserve">
-    <value>أسنِد المهمة إلى شخص أو فريق أُزيل</value>
-  </data>
   <data name="RuleActionComment" xml:space="preserve">
     <value>أضف تعليقًا</value>
   </data>
@@ -8979,11 +9129,14 @@
   <data name="RuleFollowingPeople" xml:space="preserve">
     <value>المتابعون</value>
   </data>
+  <data name="RuleFollowingRoles" xml:space="preserve">
+    <value>من يشغلون هذه الأدوار</value>
+  </data>
   <data name="RuleAlsoFollowing" xml:space="preserve">
     <value>أضف أيضًا</value>
   </data>
   <data name="ARule" xml:space="preserve">
-    <value>إحدى القواعد</value>
+    <value>إجراء تلقائي</value>
   </data>
   <data name="RuleWhoStarted" xml:space="preserve">
     <value>من شغّلها</value>
@@ -9360,6 +9513,21 @@
   <data name="RuleTeam" xml:space="preserve">
     <value>الفريق</value>
   </data>
+  <data name="TemplateRole" xml:space="preserve">
+    <value>الدور</value>
+  </data>
+  <data name="FindTemplateRole" xml:space="preserve">
+    <value>ابحث عن دور</value>
+  </data>
+  <data name="RuleChooseRole" xml:space="preserve">
+    <value>اختر دورًا</value>
+  </data>
+  <data name="RuleRoleHint" xml:space="preserve">
+    <value>تذهب إلى الشخص أو الفريق الذي يشغل الدور عند إنشاء المشروع.</value>
+  </data>
+  <data name="RuleOrRole" xml:space="preserve">
+    <value>أو من يشغل دورًا</value>
+  </data>
   <data name="RuleTag" xml:space="preserve">
     <value>الوسم</value>
   </data>
@@ -9416,6 +9584,111 @@
   </data>
   <data name="RulePrivateChoice" xml:space="preserve">
     <value>شيء خاص</value>
+  </data>
+  <data name="RuleFaultRemoved" xml:space="preserve">
+    <value>{0} (لم يعد موجودًا)</value>
+  </data>
+  <data name="RuleFaultDeactivated" xml:space="preserve">
+    <value>{0} (حساب معطَّل)</value>
+  </data>
+  <data name="RuleFaultLeftTeam" xml:space="preserve">
+    <value>{0} (غادر الفريق)</value>
+  </data>
+  <data name="RuleFaultNotFilled" xml:space="preserve">
+    <value>{0} (لا أحد يشغله)</value>
+  </data>
+  <data name="RuleFaultTeamCannotFollow" xml:space="preserve">
+    <value>{0} (يشغله فريق، والفريق لا يمكنه المتابعة)</value>
+  </data>
+  <data name="RuleNeedsFixing" xml:space="preserve">
+    <value>تحتاج إلى إصلاح</value>
+  </data>
+  <data name="RuleNeedsFixingStopped" xml:space="preserve">
+    <value>تحتاج إلى إصلاح: متوقفة</value>
+  </data>
+  <data name="RuleFixingStopped" xml:space="preserve">
+    <value>تحتاج إلى إصلاح: توقفت هذه القاعدة</value>
+  </data>
+  <data name="RuleFixingSkips" xml:space="preserve">
+    <value>تحتاج إلى إصلاح: تتخطى هذه القاعدة إجراءً</value>
+  </data>
+  <data name="RuleFixingStoppedHint" xml:space="preserve">
+    <value>تبقى القاعدة مفعَّلة، وتعمل من جديد حين تختار بديلًا وتحفظ، أو حين يعود ما فُقد.</value>
+  </data>
+  <data name="RuleFixingSkipsHint" xml:space="preserve">
+    <value>تستمر بقية القاعدة في العمل، ويعود الإجراء حين تختار من جديد وتحفظ، أو حين يعود ما فُقد.</value>
+  </data>
+  <data name="RuleMissingSection" xml:space="preserve">
+    <value>القسم {0}</value>
+  </data>
+  <data name="RuleMissingPerson" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="RuleMissingTeam" xml:space="preserve">
+    <value>الفريق {0}</value>
+  </data>
+  <data name="RuleMissingField" xml:space="preserve">
+    <value>الحقل {0}</value>
+  </data>
+  <data name="RuleMissingOption" xml:space="preserve">
+    <value>الخيار {0}</value>
+  </data>
+  <data name="RuleMissingTag" xml:space="preserve">
+    <value>الوسم {0}</value>
+  </data>
+  <data name="RuleMissingProject" xml:space="preserve">
+    <value>المشروع {0}</value>
+  </data>
+  <data name="RuleMissingTask" xml:space="preserve">
+    <value>المهمة {0}</value>
+  </data>
+  <data name="RuleMissingRole" xml:space="preserve">
+    <value>الدور {0}</value>
+  </data>
+  <data name="RuleUseTitle" xml:space="preserve">
+    <value>تستخدم القواعد {0}</value>
+  </data>
+  <data name="RuleUseIntro" xml:space="preserve">
+    <value>بعد هذا الإجراء ستحتاج هذه القواعد إلى إصلاح:</value>
+  </data>
+  <data name="RuleUseChecking" xml:space="preserve">
+    <value>يجري البحث عن القواعد التي تستخدم هذا…</value>
+  </data>
+  <data name="RuleUseStops" xml:space="preserve">
+    <value>تتوقف إلى أن تُصلَح</value>
+  </data>
+  <data name="RuleUseSkips" xml:space="preserve">
+    <value>تستمر وتتخطى إجراءً</value>
+  </data>
+  <data name="RuleUseMoreOne" xml:space="preserve">
+    <value>وقاعدة واحدة أخرى.</value>
+  </data>
+  <data name="RuleUseHiddenOne" xml:space="preserve">
+    <value>قاعدة واحدة في مشروع لا يمكنك الاطلاع عليه.</value>
+  </data>
+  <data name="RuleUseMoreTwo" xml:space="preserve">
+    <value>وقاعدتان أخريان.</value>
+  </data>
+  <data name="RuleUseHiddenTwo" xml:space="preserve">
+    <value>قاعدتان في مشاريع لا يمكنك الاطلاع عليها.</value>
+  </data>
+  <data name="RuleUseMoreFew" xml:space="preserve">
+    <value>و{0} قواعد أخرى.</value>
+  </data>
+  <data name="RuleUseHiddenFew" xml:space="preserve">
+    <value>{0} قواعد في مشاريع لا يمكنك الاطلاع عليها.</value>
+  </data>
+  <data name="RuleUseMoreMany" xml:space="preserve">
+    <value>و{0} قاعدة أخرى.</value>
+  </data>
+  <data name="RuleUseHiddenMany" xml:space="preserve">
+    <value>{0} قاعدة في مشاريع لا يمكنك الاطلاع عليها.</value>
+  </data>
+  <data name="RuleUseMoreOther" xml:space="preserve">
+    <value>و{0} قاعدة أخرى.</value>
+  </data>
+  <data name="RuleUseHiddenOther" xml:space="preserve">
+    <value>{0} قاعدة في مشاريع لا يمكنك الاطلاع عليها.</value>
   </data>
   <data name="RuleSomethingPrivate" xml:space="preserve">
     <value>شيء خاص</value>
@@ -9569,6 +9842,9 @@
   </data>
   <data name="RuleTheTeam" xml:space="preserve">
     <value>الفريق «{0}»</value>
+  </data>
+  <data name="RuleTheRole" xml:space="preserve">
+    <value>من يشغل دور «{0}»</value>
   </data>
   <data name="RuleTheTag" xml:space="preserve">
     <value>الوسم «{0}»</value>
@@ -9911,6 +10187,30 @@
   </data>
   <data name="WizardActionOn" xml:space="preserve">
     <value>{0}: {1}</value>
+  </data>
+  <data name="RefusalWrongWizardRound" xml:space="preserve">
+    <value>في هذا الملف أخطاء، لذا لم يُضف أسئلةً للإجابة.</value>
+  </data>
+  <data name="RefusalWizardAnswerNotOpen" xml:space="preserve">
+    <value>لهذا السؤال إجابة لا يجوز لوكيل تغييرها.</value>
+  </data>
+  <data name="RefusalWizardFollowUpAnswered" xml:space="preserve">
+    <value>سيغلق هذا التغيير سؤال متابعة أجاب عنه الشخص أو كتب عليه ملاحظة، فلا يجوز لوكيل إجراؤه.</value>
+  </data>
+  <data name="RefusalAttachmentBlocked" xml:space="preserve">
+    <value>ما زال هذا الملف قيد الفحص بحثًا عن برمجيات خبيثة أو حُظر، لذا لا يمكن لأحد فتحه.</value>
+  </data>
+  <data name="WizardProblemKindNotJson" xml:space="preserve">
+    <value>هذا الملف ليس JSON مقروءًا، لذا لا يمكن عرضه أسئلةً.</value>
+  </data>
+  <data name="WizardProblemKindNotRound" xml:space="preserve">
+    <value>لا يحوي هذا الملف أسئلة للإجابة.</value>
+  </data>
+  <data name="ByAgent" xml:space="preserve">
+    <value>أجاب عنه وكيل</value>
+  </data>
+  <data name="WizardFinishedByAgent" xml:space="preserve">
+    <value>أنهاه وكيل</value>
   </data>
   <data name="WizardFinishedMark" xml:space="preserve">
     <value>انتهى</value>
@@ -10367,6 +10667,9 @@
   </data>
   <data name="RuleSkippedUnknownTeam" xml:space="preserve">
     <value>أُزيل الفريق.</value>
+  </data>
+  <data name="RuleSkippedUnknownTemplateRole" xml:space="preserve">
+    <value>لا أحد يشغل الدور، أو يشغله فريق، والفريق لا يمكنه المتابعة.</value>
   </data>
   <data name="RuleSkippedAssigneeNotInTeam" xml:space="preserve">
     <value>لا ينتمي الشخص إلى فريق يمكن أن تذهب إليه المهمة.</value>
@@ -11387,5 +11690,242 @@
   </data>
   <data name="RefusalInvitedPersonChanged" xml:space="preserve">
     <value>لم يعد هذا البريد الإلكتروني للشخص الذي أكّدته، فلم يُرسل شيء. أرسل الدعوة مجددًا لترى لمن هو الآن.</value>
+  </data>
+  <data name="AsanaMappingGoalTeams" xml:space="preserve">
+    <value>الأهداف والفرق</value>
+  </data>
+  <data name="AsanaMappingGoalTeamsHint" xml:space="preserve">
+    <value>تذهب أهداف كل فريق في Asana إلى الفريق الذي يذهب إليه معظم مشاريعه، وإلا فإلى الفريق المطابق لاسمه، ما لم تختر غيره. اختر فريقًا حين لا يدل أي منهما على فريق، فلا يبدأ استيراد يجلب هذه الأهداف بدونه. أما أهداف الشركة فتصبح من أهداف المنظمة.</value>
+  </data>
+  <data name="AsanaImportGoalTeamsNoTeam" xml:space="preserve">
+    <value>أهداف هذه الفرق في Asana بلا فريق بعد:</value>
+  </data>
+  <data name="RefusalImportGoalTeamsHaveNoTeam" xml:space="preserve">
+    <value>بعض الأهداف المطلوب استيرادها بلا فريق بعد. اختر أولًا فريقًا لأهداف كل فريق في Asana.</value>
+  </data>
+  <data name="ImportReportKindGoalPeriodGiven" xml:space="preserve">
+    <value>بلا تواريخ في Asana، فأُعطي سنة أهداف كاملة</value>
+  </data>
+  <data name="ImportReportKindGoalMeasuredByProjectTasks" xml:space="preserve">
+    <value>صار يُحدَّد يدويًا بعد أن كانت Asana تحسبه من مهام مشاريعه، وكان عند</value>
+  </data>
+  <data name="ImportReportKindGoalMeasuredByTasks" xml:space="preserve">
+    <value>صار يُحدَّد يدويًا بعد أن كانت Asana تحسبه من مهامه، وكان عند</value>
+  </data>
+  <data name="ImportReportKindGoalMeasuredOutside" xml:space="preserve">
+    <value>صار يُحدَّد يدويًا بعد أن كانت أداة أخرى تقيسه في Asana، وكان عند</value>
+  </data>
+  <data name="ImportReportKindGoalByHandDropped" xml:space="preserve">
+    <value>وصل بلا قياس: كان يُحدَّد يدويًا في Asana بلا بداية ومستهدف صالحين</value>
+  </data>
+  <data name="ImportReportKindGoalOwnerDropped" xml:space="preserve">
+    <value>لم يُعيَّن مالكًا للهدف</value>
+  </data>
+  <data name="ImportReportKindGoalEditingLost" xml:space="preserve">
+    <value>فقد صلاحية تعديل الهدف</value>
+  </data>
+  <data name="ImportReportKindGoalSharedTeamDropped" xml:space="preserve">
+    <value>فريق لم يُضف إلى الهدف</value>
+  </data>
+  <data name="AsanaImportAddedGoalsZero" xml:space="preserve">
+    <value>لا أهداف</value>
+  </data>
+  <data name="AsanaImportAddedGoalsOne" xml:space="preserve">
+    <value>هدف واحد</value>
+  </data>
+  <data name="AsanaImportAddedGoalsTwo" xml:space="preserve">
+    <value>هدفان</value>
+  </data>
+  <data name="AsanaImportAddedGoalsFew" xml:space="preserve">
+    <value>{0} أهداف</value>
+  </data>
+  <data name="AsanaImportAddedGoalsMany" xml:space="preserve">
+    <value>{0} هدفًا</value>
+  </data>
+  <data name="AsanaImportAddedGoalsOther" xml:space="preserve">
+    <value>{0} هدف</value>
+  </data>
+  <data name="AsanaImportGoalProgressZero" xml:space="preserve">
+    <value>استُورد {0} من {1} هدف</value>
+  </data>
+  <data name="AsanaImportGoalProgressOne" xml:space="preserve">
+    <value>استُورد {0} من هدف واحد</value>
+  </data>
+  <data name="AsanaImportGoalProgressTwo" xml:space="preserve">
+    <value>استُورد {0} من هدفين</value>
+  </data>
+  <data name="AsanaImportGoalProgressFew" xml:space="preserve">
+    <value>استُورد {0} من {1} أهداف</value>
+  </data>
+  <data name="AsanaImportGoalProgressMany" xml:space="preserve">
+    <value>استُورد {0} من {1} هدفًا</value>
+  </data>
+  <data name="AsanaImportGoalProgressOther" xml:space="preserve">
+    <value>استُورد {0} من {1} هدف</value>
+  </data>
+  <data name="AsanaShowMoreOf" xml:space="preserve">
+    <value>عرض المزيد: {0}</value>
+  </data>
+  <data name="AsanaTeamOfProject" xml:space="preserve">
+    <value>فريق المشروع {0}</value>
+  </data>
+  <data name="AsanaTeamOfPortfolio" xml:space="preserve">
+    <value>فريق المحفظة {0}</value>
+  </data>
+  <data name="AsanaTeamOfGoals" xml:space="preserve">
+    <value>الفريق الذي تذهب إليه أهداف {0}</value>
+  </data>
+  <data name="AsanaRefusedListGoals" xml:space="preserve">
+    <value>لم تشارك Asana قائمة الأهداف. يستخدم الاستيراد الأهداف التي قرأها جلب سابق، وإلا فلا يجلب أي هدف.</value>
+  </data>
+  <data name="AsanaRefusedListPortfolios" xml:space="preserve">
+    <value>لم تشارك Asana قائمة المحافظ. يستخدم الاستيراد المحافظ التي قرأها جلب سابق، وإلا فلا يجلب أي محفظة.</value>
+  </data>
+  <data name="ImportReportKindGoalByProjectTasksDropped" xml:space="preserve">
+    <value>وصل بلا قياس: كانت Asana تحسبه من مهام مشاريعه ولم تعطِ بداية ومستهدفًا صالحين</value>
+  </data>
+  <data name="ImportReportKindGoalByTasksDropped" xml:space="preserve">
+    <value>وصل بلا قياس: كانت Asana تحسبه من مهامه ولم تعطِ بداية ومستهدفًا صالحين</value>
+  </data>
+  <data name="ImportReportKindGoalByOutsideDropped" xml:space="preserve">
+    <value>وصل بلا قياس: كانت أداة أخرى تقيسه في Asana التي لم تعطِ بداية ومستهدفًا صالحين</value>
+  </data>
+  <data name="ImportReportKindGoalSumMadeAverage" xml:space="preserve">
+    <value>صار متوسط أهدافه الفرعية بعد أن كانت Asana تجمعها دون مستهدف صالح، وكان عند</value>
+  </data>
+  <data name="AssignmentFormChoice" xml:space="preserve">
+    <value>ماذا تحتاج من {0}؟</value>
+  </data>
+  <data name="AssignmentFormHint" xml:space="preserve">
+    <value>تحتفظ المهمة باسمها، وتوضع إجاباتك أسفل وصفها.</value>
+  </data>
+  <data name="AssignmentFormMoreReaders" xml:space="preserve">
+    <value>إرسال هذا النموذج يتيح لأشخاص أكثر قراءة المهمة أو مهامها الفرعية، لأنه يضعها أيضًا في مشروع النموذج.</value>
+  </data>
+  <data name="SendWithoutForm" xml:space="preserve">
+    <value>إرسال دون نموذج</value>
+  </data>
+  <data name="OtherForms" xml:space="preserve">
+    <value>نماذج أخرى</value>
+  </data>
+  <data name="NoRequestedDate" xml:space="preserve">
+    <value>لا تاريخ مطلوب</value>
+  </data>
+  <data name="RequestedDateSettled" xml:space="preserve">
+    <value>يحدد طالب المهمة هذا التاريخ.</value>
+  </data>
+  <data name="ActivityFormFilledIn" xml:space="preserve">
+    <value>عبّأ النموذج «{0}»</value>
+  </data>
+  <data name="ActivityFilledInHiddenForm" xml:space="preserve">
+    <value>عبّأ نموذجًا</value>
+  </data>
+  <data name="ActivityFieldReplaced" xml:space="preserve">
+    <value>غيّر الحقل «{0}» من «{1}» إلى «{2}»</value>
+  </data>
+  <data name="RefusalFormNotOffered" xml:space="preserve">
+    <value>لم يعد الفريق يعرض هذا النموذج. اختر غيره أو أرسل دون نموذج.</value>
+  </data>
+  <data name="RefusalMoreReadersNotConfirmed" xml:space="preserve">
+    <value>إرسال هذا النموذج يتيح لأشخاص أكثر قراءة المهمة أو مهامها الفرعية. أرسل من جديد لتأكيد ذلك.</value>
+  </data>
+  <data name="RefusalMilestoneNotForIntake" xml:space="preserve">
+    <value>لا يذهب المعلم إلى طلبات أي فريق، فلا يُعبّأ له نموذج.</value>
+  </data>
+  <data name="RefusalNoRoomForAnswers" xml:space="preserve">
+    <value>لا يتسع وصف المهمة لهذه الإجابات. اختصرها أو اختصر الوصف.</value>
+  </data>
+  <data name="AssignmentFormUnread" xml:space="preserve">
+    <value>تعذّر فتح النموذج. اختره لتحاول مجددًا، أو أرسل دون نموذج.</value>
+  </data>
+  <data name="AssignmentFormChanged" xml:space="preserve">
+    <value>تغيّر النموذج أو المهمة أثناء تعبئتك له. إجاباتك محفوظة. راجعها ثم أرسل من جديد.</value>
+  </data>
+  <data name="RefusalMissingTurnstileSiteKey" xml:space="preserve">
+    <value>أدخل مفتاح الموقع.</value>
+  </data>
+  <data name="RefusalMissingTurnstileSecret" xml:space="preserve">
+    <value>أدخل المفتاح السري.</value>
+  </data>
+  <data name="RefusalTurnstileKeysRefused" xml:space="preserve">
+    <value>لا يقبل Cloudflare هذا المفتاح السري. انسخه من جديد من أداة Turnstile لديك.</value>
+  </data>
+  <data name="RefusalTurnstileSiteKeyRefused" xml:space="preserve">
+    <value>لا يقبل Cloudflare مفتاح الموقع هذا هنا. انسخه من جديد من أداة Turnstile لديك، وتأكد من أن الأداة تتضمن اسم المضيف الظاهر في عنوان هذه الصفحة.</value>
+  </data>
+  <data name="RefusalRobotCheckNotPassed" xml:space="preserve">
+    <value>أكمل التحقق من أنك لست روبوتًا، ثم أرسل من جديد.</value>
+  </data>
+  <data name="RefusalRobotCheckUnreachable" xml:space="preserve">
+    <value>تعذّر الوصول إلى التحقق من أنك لست روبوتًا، لذا لا يمكن إرسال هذا النموذج الآن. ما أدخلته ما زال هنا. حاول مرة أخرى بعد قليل.</value>
+  </data>
+  <data name="RefusalOutsideFilesNotTaken" xml:space="preserve">
+    <value>يقبل هذا النموذج الروابط فقط دون الملفات. أزل الملفات وأضف روابطها.</value>
+  </data>
+  <data name="RefusalTooManyOutsideFiles" xml:space="preserve">
+    <value>لا يزيد عدد الملفات في النموذج كله على 10. لإضافة المزيد استخدم الروابط.</value>
+  </data>
+  <data name="AnswerMostOutsideFiles" xml:space="preserve">
+    <value>بحد أقصى {0} من الملفات في النموذج كله، ولا يتجاوز حجم كل منها {1}، إضافة إلى الروابط</value>
+  </data>
+  <data name="AnswersWithoutFilesKeptHere" xml:space="preserve">
+    <value>تبقى إجاباتك محفوظة في هذا المتصفح حتى ترسلها، ما عدا الملفات.</value>
+  </data>
+  <data name="OutsideLinksOnly" xml:space="preserve">
+    <value>لا يستطيع من ليس لديهم حساب إضافة ملفات هنا، بل روابط فقط، لأن هذا التثبيت بلا فاحص للبرمجيات الخبيثة.</value>
+  </data>
+  <data name="OrganisationSettingTurnstileKeys" xml:space="preserve">
+    <value>مفتاحا Cloudflare Turnstile</value>
+  </data>
+  <data name="RecordedKeysNone" xml:space="preserve">
+    <value>بلا مفتاحين</value>
+  </data>
+  <data name="RecordedKeysSet" xml:space="preserve">
+    <value>تم إدخال المفتاحين</value>
+  </data>
+  <data name="RecordedKeysReplaced" xml:space="preserve">
+    <value>تم إدخال مفتاحين جديدين</value>
+  </data>
+  <data name="TurnstileKeyStateUnchecked" xml:space="preserve">
+    <value>حُفظ المفتاحان دون تحقق كامل لأن الوصول إلى Cloudflare تعذّر أو لأن متصفحك لم يجتز تحققه. سيتحقق منهما أول نموذج يُرسل من الخارج.</value>
+  </data>
+  <data name="TurnstileKeyStateAccepted" xml:space="preserve">
+    <value>قبل Cloudflare المفتاحين. إذا غيّرت الأداة هناك فافتح نموذجًا عامًا للتأكد من أن التحقق ما زال يعمل، إذ لا يصل إلى Hasana إلا رفض المفتاح السري.</value>
+  </data>
+  <data name="TurnstileKeyStateRefused" xml:space="preserve">
+    <value>يرفض Cloudflare المفتاح السري، لذا لا يستطيع أحد بلا حساب إرسال نموذج. أدخل مفتاحين جديدين.</value>
+  </data>
+  <data name="TurnstileSecretUnreadable" xml:space="preserve">
+    <value>يتعذّر على Hasana قراءة المفتاح السري، لذا لا يستطيع أحد بلا حساب إرسال نموذج. أدخل المفتاحين من جديد.</value>
+  </data>
+  <data name="TurnstileHeading" xml:space="preserve">
+    <value>التحقق من الروبوتات في النماذج العامة</value>
+  </data>
+  <data name="TurnstileHint" xml:space="preserve">
+    <value>عند إدخال مفتاحي Cloudflare Turnstile يجتاز من ليس لديهم حساب تحققه قبل إرسال أي نموذج. ودون المفتاحين لا يُطلب شيء من Cloudflare.</value>
+  </data>
+  <data name="TurnstileSiteKey" xml:space="preserve">
+    <value>مفتاح الموقع</value>
+  </data>
+  <data name="TurnstileSecret" xml:space="preserve">
+    <value>المفتاح السري</value>
+  </data>
+  <data name="TurnstileSecretHint" xml:space="preserve">
+    <value>يُخزَّن مشفّرًا ولا يظهر مرة أخرى.</value>
+  </data>
+  <data name="TurnstileSave" xml:space="preserve">
+    <value>حفظ المفتاحين</value>
+  </data>
+  <data name="TurnstileReplace" xml:space="preserve">
+    <value>استبدال المفتاحين</value>
+  </data>
+  <data name="TurnstileRemove" xml:space="preserve">
+    <value>إزالة المفتاحين</value>
+  </data>
+  <data name="TurnstileRemoveTitle" xml:space="preserve">
+    <value>هل تريد إزالة مفتاحي Turnstile؟</value>
+  </data>
+  <data name="TurnstileRemoveMessage" xml:space="preserve">
+    <value>سيرسل من ليس لديهم حساب النماذج دون تحقق Cloudflare. وتبقى فحوص Hasana نفسها.</value>
   </data>
 </root>

@@ -38,12 +38,12 @@ internal sealed class DailyGoalValueWorker(IServiceScopeFactory scopes, TimeProv
         });
     }
 
-    /// <summary>Keeps <paramref name="value" /> and answers whether it did: not when another server kept one of the day, nor once the goal is closed or measured another way.</summary>
+    /// <summary>Keeps <paramref name="value" /> and answers whether it did: not when another server kept one of the day, nor once the goal is closed, deleted or measured another way.</summary>
     private async Task<bool> KeepAsync(HasanaDbContext db, DailyValue value, CancellationToken cancellationToken) =>
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO goal_values (goal_id, line, kind, unit, number, at, day)
             SELECT goal.id, goal.line, goal.measure_kind, goal.measure_unit, {value.Standing.Current}, {Clock.GetUtcNow()}, {value.Day} FROM goals goal
-            WHERE goal.id = {value.Line.GoalId} AND goal.line = {value.Line.Line} AND goal.closing_update_id IS NULL
+            WHERE goal.id = {value.Line.GoalId} AND goal.line = {value.Line.Line} AND goal.closing_update_id IS NULL AND goal.deleted_at IS NULL
             ON CONFLICT (goal_id, line, day) DO NOTHING
             """, cancellationToken) > 0;
 

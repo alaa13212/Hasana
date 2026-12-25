@@ -16,7 +16,7 @@ public sealed record WizardFileView(WizardRound? Round, WizardReading? Answers, 
     /// <summary>How far the caller is with the round; null before they begin.</summary>
     public WizardProgress? Mine { get; init; }
 
-    /// <summary>Whose answers the file holds; null for a file Hasana did not write.</summary>
+    /// <summary>Whose answers the file holds, marked when their Agent finished them; null for a file Hasana did not write.</summary>
     public PersonSummary? AnsweredBy { get; init; }
 
     /// <summary>When they finished; null for a file Hasana did not write.</summary>
@@ -31,7 +31,7 @@ public sealed record WizardFileView(WizardRound? Round, WizardReading? Answers, 
         bool isWrittenHere = attachment.Answers is not null;
         return new WizardFileView(file.Round, file.Answers, file.Problem)
         {
-            AnsweredBy = isWrittenHere ? PersonSummary.From(attachment.AddedBy!) : null,
+            AnsweredBy = isWrittenHere ? PersonSummary.Of(attachment.AddedBy!, attachment.Answers!.IsByAgent) : null,
             AnsweredAt = isWrittenHere ? attachment.AddedAt : null,
         };
     }

@@ -1,0 +1,37 @@
+@using Hasana.Application.Rules
+@using Hasana.Domain.Rules
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Rule.Faults.Count > 0)
+{
+    <div id="rule-fixing" role="status" class="alert alert-error alert-soft rule-fixing">
+        <Icon Name="IconName.ExclamationMark" Class="size-5"/>
+        <div class="rule-fixing-words">
+            <p class="font-semibold">@Localizer[IsStopped ? "RuleFixingStopped" : "RuleFixingSkips"]</p>
+            <ul id="rule-faults" class="rule-faults">
+                @foreach (RuleFault fault in Rule.Faults)
+                {
+                    <li @key="fault"><span class="rule-joiner">@($"{OrderOf(fault.Part)}:")</span> @Localizer.WithUserText("RuleMissing" + fault.Part.Thing, fault.Told().Shown(Localizer))</li>
+                }
+            </ul>
+            <p>@Localizer[IsStopped ? "RuleFixingStoppedHint" : "RuleFixingSkipsHint"]</p>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>The Rule, whose faults are told.</summary>
+    [Parameter, EditorRequired]
+    public RuleView Rule { get; set; } = null!;
+
+    private bool IsStopped => Rule.Health == RuleHealth.Stops;
+
+    /// <summary>When the step that names <paramref name="part" /> comes.</summary>
+    private string OrderOf(RulePart part) => part.Step switch
+    {
+        RuleStepKind.Trigger => Localizer["RuleWhen"],
+        RuleStepKind.Conditions => Localizer["RuleOnlyIf"],
+        _ => Localizer.OrderOf(part.ActionPosition!.Value - 1, Rule.Actions.Count),
+    };
+}

@@ -8,14 +8,20 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <section id="@Id" class="wizard-question" aria-labelledby="@TitleId">
-    @if (HeadingId is not null)
-    {
-        <h3 id="@TitleId" class="wizard-title" tabindex="-1"><UserText Text="@Question.Title"/></h3>
-    }
-    else
-    {
-        <h4 id="@TitleId" class="wizard-subtitle" tabindex="-1"><UserText Text="@Question.Title"/></h4>
-    }
+    <div class="wizard-heading">
+        @if (HeadingId is not null)
+        {
+            <h3 id="@TitleId" class="wizard-title" tabindex="-1"><UserText Text="@Question.Title"/></h3>
+        }
+        else
+        {
+            <h4 id="@TitleId" class="wizard-subtitle" tabindex="-1"><UserText Text="@Question.Title"/></h4>
+        }
+        @if (Reply.IsByAgent)
+        {
+            <BotMark Id="@($"{Id}-bot")" Text="@Localizer["ByAgent"]"/>
+        }
+    </div>
     @if (Question.Question is { } asked)
     {
         <UserText Text="@asked" IsBlock="true" Class="wizard-asked"/>

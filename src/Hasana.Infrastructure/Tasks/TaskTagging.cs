@@ -8,15 +8,20 @@ namespace Hasana.Infrastructure.Tasks;
 
 internal sealed class TaskTagging(HasanaDbContext db, IActivityLog activity) : ITaskTagging
 {
-    public async Task PutOnAsync(long tagId, IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)
+    public async Task PutOnAsync(IReadOnlyCollection<long> tagIds, IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)
     {
-        List<long> taggedIds = await db.TaskTags.Where(tag => tag.TagId == tagId && taskIds.Contains(tag.TaskId)).Select(tag => tag.TaskId).ToListAsync(cancellationToken);
-        long[] untaggedIds = taskIds.Except(taggedIds).Order().ToArray();
-        if (untaggedIds.Length == 0)
+        if (tagIds.Count == 0 || taskIds.Count == 0)
             return;
 
-        db.TaskTags.AddRange(untaggedIds.Select(taskId => new TaskTag { TaskId = taskId, TagId = tagId }));
-        activity.RecordAll(untaggedIds, new ActivityChange(ActivityKind.TagAdded, To: await ReadNameAsync(tagId, cancellationToken), TargetId: tagId));
+        Dictionary<long, string> names = await db.Tags.Where(tag => tagIds.Contains(tag.Id)).ToDictionaryAsync(tag => tag.Id, tag => tag.Name, cancellationToken);
+        ILookup<long, long> taggedIds = (await db.TaskTags.AsNoTracking().Where(tag => tagIds.Contains(tag.TagId) && taskIds.Contains(tag.TaskId)).ToListAsync(cancellationToken))
+            .ToLookup(tag => tag.TagId, tag => tag.TaskId);
+        foreach (long tagId in tagIds.Order())
+        {
+            long[] untaggedIds = taskIds.Except(taggedIds[tagId]).Order().ToArray();
+            db.TaskTags.AddRange(untaggedIds.Select(taskId => new TaskTag { TaskId = taskId, TagId = tagId }));
+            activity.RecordAll(untaggedIds, new ActivityChange(ActivityKind.TagAdded, To: names[tagId], TargetId: tagId));
+        }
     }
 
     public async Task TakeOffAsync(long tagId, IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)

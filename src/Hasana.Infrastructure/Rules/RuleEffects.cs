@@ -36,8 +36,6 @@ internal sealed class RuleEffects(
             case { Kind: RuleActionKind.MoveToSection, SectionId: { } sectionId }:
                 await homes.MoveTaskAsync(new MoveTaskForm { TaskId = taskId, ProjectId = rule.ProjectId, SectionId = sectionId }, cancellationToken);
                 break;
-            case { Kind: RuleActionKind.MoveToSection }:
-                throw new RefusedException(Refusal.UnknownSection);
             case { Kind: RuleActionKind.SetStatus, Status: { } status }:
                 await tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = status }, cancellationToken);
                 break;
@@ -50,14 +48,21 @@ internal sealed class RuleEffects(
             case { Kind: RuleActionKind.AddFollowers }:
                 await FollowAsync(effect, taskId, cancellationToken);
                 break;
-            case { Kind: RuleActionKind.SetField or RuleActionKind.ClearField }:
-                await AnswerFieldAsync(effect, taskId, cancellationToken);
+            case { Kind: RuleActionKind.SetField or RuleActionKind.ClearField, FieldId: { } fieldId }:
+                await fields.SetFieldValueAsync(new SetFieldValueForm
+                {
+                    TaskId = taskId,
+                    FieldId = fieldId,
+                    Text = effect.Value?.Text ?? string.Empty,
+                    Number = effect.Value?.Number,
+                    OptionId = effect.Value?.OptionId,
+                }, cancellationToken);
                 break;
-            case { Kind: RuleActionKind.AddTag }:
-                await tags.AddTagAsync(new AddTagForm { TaskId = taskId, TagId = effect.TagId ?? throw new RefusedException(Refusal.UnknownTag) }, cancellationToken);
+            case { Kind: RuleActionKind.AddTag, TagId: { } tagId }:
+                await tags.AddTagAsync(new AddTagForm { TaskId = taskId, TagId = tagId }, cancellationToken);
                 break;
-            case { Kind: RuleActionKind.RemoveTag }:
-                await tags.RemoveTagAsync(new RemoveTagForm { TaskId = taskId, TagId = effect.TagId ?? throw new RefusedException(Refusal.UnknownTag) }, cancellationToken);
+            case { Kind: RuleActionKind.RemoveTag, TagId: { } tagId }:
+                await tags.RemoveTagAsync(new RemoveTagForm { TaskId = taskId, TagId = tagId }, cancellationToken);
                 break;
             case { Kind: RuleActionKind.SetDate or RuleActionKind.ClearDate }:
                 await dates.SetAsync(deed, cancellationToken);
@@ -81,23 +86,7 @@ internal sealed class RuleEffects(
         }
     }
 
-    /// <summary>Sets the Custom field to what <paramref name="effect" /> says, or clears it; refuses a field or an option that was removed.</summary>
-    private async Task AnswerFieldAsync(RuleEffect effect, long taskId, CancellationToken cancellationToken)
-    {
-        if (effect is { Kind: RuleActionKind.SetField, Value: null })
-            throw new RefusedException(Refusal.UnknownOption);
-
-        await fields.SetFieldValueAsync(new SetFieldValueForm
-        {
-            TaskId = taskId,
-            FieldId = effect.FieldId ?? throw new RefusedException(Refusal.UnknownField),
-            Text = effect.Value?.Text ?? string.Empty,
-            Number = effect.Value?.Number,
-            OptionId = effect.Value?.OptionId,
-        }, cancellationToken);
-    }
-
-    /// <summary>Refuses with <see cref="Refusal.UnknownProject" /> when the project <paramref name="deed" /> names is gone, with <see cref="Refusal.RuleProjectOfOtherTeam" /> unless the team of the Rule's project owns it, and with <see cref="Refusal.UnknownSection" /> when the section named there is gone.</summary>
+    /// <summary>Refuses with <see cref="Refusal.UnknownProject" /> when the project <paramref name="deed" /> names is gone, and with <see cref="Refusal.RuleProjectOfOtherTeam" /> unless the team of the Rule's project owns it.</summary>
     private async Task RequirePlaceAsync(RuleDeed deed, CancellationToken cancellationToken)
     {
         (long ownId, long? namedId) = (deed.Rule.ProjectId, deed.Effect.ProjectId);
@@ -107,9 +96,6 @@ internal sealed class RuleEffects(
 
         if (teamId != teamIds[ownId])
             throw new RefusedException(Refusal.RuleProjectOfOtherTeam);
-
-        if (deed.Effect.IsSectionGone)
-            throw new RefusedException(Refusal.UnknownSection);
     }
 
     /// <summary>Adds the comment, below a line that mentions those of its roles who are there; refuses when it has roles, none of them is there and its text mentions no person or team.</summary>

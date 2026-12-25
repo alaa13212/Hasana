@@ -3,14 +3,18 @@
 
 <Modal Id="@Id" Title="@Title">
     <p>@Message</p>
+    <CascadingValue Value="this" IsFixed="true">@Details</CascadingValue>
     <div class="dialog-actions">
         <button type="button" class="btn btn-ghost" commandfor="@Id" command="close">@Localizer["Cancel"]</button>
         @Alternative?.Invoke(Id)
-        <button id="@ConfirmId" type="button" class="btn @ConfirmClass" commandfor="@Id" command="close" @onclick="OnConfirm">@ConfirmText</button>
+        <button id="@ConfirmId" type="button" class="btn @ConfirmClass" commandfor="@Id" command="close" disabled="@(_holds > 0)" @onclick="OnConfirm">@ConfirmText</button>
     </div>
 </Modal>
 
 @code {
+    /// <summary>How many parts of the details the confirming button waits for.</summary>
+    private int _holds;
+
     /// <summary>The element id of the confirming button.</summary>
     [Parameter, EditorRequired]
     public string ConfirmId { get; set; } = string.Empty;
@@ -22,4 +26,18 @@
     /// <summary>The daisyUI classes of the confirming button beside <c>btn</c>.</summary>
     [Parameter]
     public string ConfirmClass { get; set; } = "btn-error";
+
+    /// <summary>Disables the confirming button until <see cref="ReleaseConfirm" /> was called as often as this.</summary>
+    public void HoldConfirm()
+    {
+        _holds++;
+        StateHasChanged();
+    }
+
+    /// <summary>Ends one <see cref="HoldConfirm" />.</summary>
+    public void ReleaseConfirm()
+    {
+        _holds--;
+        StateHasChanged();
+    }
 }

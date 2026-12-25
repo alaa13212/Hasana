@@ -65,7 +65,7 @@ public sealed class RuleFieldConditionTests(PostgresContainer postgres) : IAsync
         await StartAsync(ready);
 
         Assert.Equal((WorkStatus.InProgress, WorkStatus.InProgress), (await StatusAsync(blocked), await StatusAsync(ready)));
-        Assert.True(log.Has($"Rule {rule} of project {_cast.ProjectId} left task {ready} alone: its conditions"));
+        Assert.True(log.Has($"Rule {rule} of project {_cast.ProjectId} left task {ready} alone: its trigger or a condition names something that is gone"));
         RuleView read = await ReadAsync(rule);
         FilterCondition gone = Assert.Single(read.Conditions!.Conditions);
         Assert.Equal((true, !isOption), (gone.IsUnavailable, gone.IsFieldGone));

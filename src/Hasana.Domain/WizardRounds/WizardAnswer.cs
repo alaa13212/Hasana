@@ -32,6 +32,9 @@ public sealed class WizardAnswer : IWorkRecord
 
     public string Note { get; set; } = string.Empty;
 
+    /// <summary>Whether the person's Agent gave it, and they have not changed it since.</summary>
+    public bool IsByAgent { get; set; }
+
     public WizardAnswerSet Set { get; set; } = null!;
 
     /// <summary>An answer that stores <paramref name="reply" />.</summary>
@@ -44,7 +47,7 @@ public sealed class WizardAnswer : IWorkRecord
 
     /// <summary>Puts what <paramref name="reply" /> says in place of what was said.</summary>
     public void Take(WizardReply reply) =>
-        (Choice, Typed, Number, Order, Winners, Note) = (reply.Choice, reply.Typed, reply.Number, reply.Order?.ToList(), reply.Winners.ToList(), reply.Note);
+        (Choice, Typed, Number, Order, Winners, Note, IsByAgent) = (reply.Choice, reply.Typed, reply.Number, reply.Order?.ToList(), reply.Winners.ToList(), reply.Note, reply.IsByAgent);
 
     public WizardReply ToReply() => new(QuestionId, LineId.Length == 0 ? null : LineId)
     {
@@ -54,5 +57,6 @@ public sealed class WizardAnswer : IWorkRecord
         Order = Order,
         Winners = Winners,
         Note = Note,
+        IsByAgent = IsByAgent,
     };
 }

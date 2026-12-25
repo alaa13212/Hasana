@@ -28,7 +28,7 @@ public sealed class RuleScreenTests : LocalisedContextBase
     ]);
 
     private static readonly RuleView STARTING = new(STARTS, "Start", IsOn: false, new RuleTrigger(RuleTriggerKind.AddedToProject, RuleTriggerChoice.Any, null, null),
-        [new RuleEffect(RuleActionKind.MoveToSection, null, null)]);
+        [new RuleEffect(RuleActionKind.MoveToSection, 99, null)]);
 
     private static readonly ProjectRules RULES = new(DefaultServerAnswers.LAUNCH, "Launch", CanChange: true, IsPaused: false, RuleChoices.NONE with { Sections = SECTIONS }, [CLOSING, STARTING]);
 

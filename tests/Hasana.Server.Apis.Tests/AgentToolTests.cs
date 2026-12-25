@@ -87,6 +87,8 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
             Named("set_completed", new { taskIds = new[] { _task }, isCompleted = true }),
             Named("add_comment", new { comment = new { taskId = _task, body = "Hello" } }),
             Named("add_attachments", new { attachments = new { taskId = _task, links = new[] { new { url = "https://example.com" } } } }),
+            Named("add_wizard_round", new { round = new { taskId = _task, name = "round.json", content = "{}" } }),
+            Named("answer_wizard_round", new { answers = new { attachmentId = 1, shouldFinish = true } }),
         ];
 
         foreach (Dictionary<string, object?> change in changes)

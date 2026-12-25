@@ -4,7 +4,7 @@ using Hasana.RemoteService;
 namespace Hasana.Application.Import;
 
 /// <summary>
-///     The mapping of the crawled Asana projects to Hasana teams and kinds of project, of the crawled portfolios to teams, and of the Asana users to people. Workspace admins read and change all of it; a lead reads,
+///     The mapping of the crawled Asana projects to Hasana teams and kinds of project, of the crawled portfolios and goals to teams, and of the Asana users to people. Workspace admins read and change all of it; a lead reads,
 ///     signs off and changes the kind of only the rows they may sign.
 /// </summary>
 [RemoteService]
@@ -24,6 +24,12 @@ public interface IAsanaMappingService
     ///     archived in Asana, <see cref="Refusal.UnknownTeam" /> and, while a load runs, <see cref="Refusal.ImportRunning" />.
     /// </summary>
     Task<AsanaMappingView> ChangePortfolioTeamAsync(PortfolioTeamChoice choice, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Sends the goals of a Goal team row to a team; workspace admins only. Refuses with <see cref="Refusal.UnknownAsanaTeam" />, <see cref="Refusal.UnknownTeam" /> and, while a load runs,
+    ///     <see cref="Refusal.ImportRunning" />.
+    /// </summary>
+    Task<AsanaMappingView> ChangeGoalTeamAsync(GoalTeamChoice choice, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Changes the kind of project a project arrives as, which clears its sign-off unless the caller signs the row; workspace admins and the row's signers only. Refuses with

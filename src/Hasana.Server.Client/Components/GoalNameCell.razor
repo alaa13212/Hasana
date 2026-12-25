@@ -1,0 +1,21 @@
+@using Hasana.Application.Goals
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="item-name">
+    <a class="row-link font-medium" href="@GoalLink.PathOf(Goal.Id)" title="@Goal.Name"><UserText Text="@Goal.Name"/></a>
+    @if (Goal.Status is { } status)
+    {
+        <StatusUpdateValueBadge Value="status"/>
+    }
+    @if (Goal.IsOverdue)
+    {
+        <LateBadge Class="goal-overdue" Text="@Localizer["GoalOverdue"]"/>
+    }
+    <VisibilityBadge Visibility="Goal.Visibility" Class="badge-sm"/>
+</span>
+
+@code {
+    /// <summary>The goal whose name, linked to its page, and standing fill the cell.</summary>
+    [Parameter, EditorRequired]
+    public GoalSummary Goal { get; set; } = null!;
+}

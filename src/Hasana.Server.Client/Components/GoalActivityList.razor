@@ -36,6 +36,8 @@
         GoalActivityKind.MeasureChanged => MeasureChange(entry.FromMeasure!, entry.ToMeasure!),
         GoalActivityKind.Closed => Localizer.WithUserText("GoalActivityClosed", Localizer.Name(entry.Status!.Value)),
         GoalActivityKind.Reopened => Localizer.WithUserText("GoalActivityReopened"),
+        GoalActivityKind.Deleted => Localizer.WithUserText("GoalActivityDeleted"),
+        GoalActivityKind.Restored => Localizer.WithUserText("GoalActivityRestored"),
         GoalActivityKind.StatusUpdatePosted => Localizer.WithUserText("ProjectActivityStatusUpdatePosted", entry.StatusUpdateTitle!),
         GoalActivityKind.StatusUpdateDeleted when entry.StatusUpdateTitle is { Length: > 0 } title => Localizer.WithUserText("ProjectActivityStatusUpdateDeleted", title),
         GoalActivityKind.StatusUpdateDeleted => Localizer.WithUserText("GoalActivityUntitledUpdateDeleted", Localizer.Name(entry.Status!.Value)),

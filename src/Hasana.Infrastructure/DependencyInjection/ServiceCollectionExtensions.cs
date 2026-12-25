@@ -46,10 +46,12 @@ using Hasana.Application.Teams;
 using Hasana.Application.SavedSearches;
 using Hasana.Application.Palette;
 using Hasana.Infrastructure.Palette;
+using Hasana.Application.Turnstile;
 using Hasana.Application.Views;
 using Hasana.Application.WizardRounds;
 using Hasana.Application.Workload;
 using Hasana.Infrastructure.SavedSearches;
+using Hasana.Infrastructure.Turnstile;
 using Hasana.Infrastructure.Views;
 using Hasana.Infrastructure.WizardRounds;
 using Hasana.Infrastructure.Workload;
@@ -147,7 +149,7 @@ public static class ServiceCollectionExtensions
                 configuration.GetConnectionString(CONNECTION_STRING_NAME)
                 ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}."))
             .AddInterceptors(DepartureInterceptor.Create(provider), NoticeDeliveryInterceptor.Create(provider), ChangePublishingInterceptor.Create(provider), AccessRequestSettlingInterceptor.Create(provider),
-                MyTaskLeavingInterceptor.Create(provider), RuleStartingInterceptor.Create(provider)));
+                MyTaskLeavingInterceptor.Create(provider), RuleStartingInterceptor.Create(provider), RuleCheckingInterceptor.Create(provider)));
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
         services.AddScoped<IJobQueue, JobQueue>();
@@ -162,12 +164,19 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IChangeActor, ChangeActor>();
         services.AddScoped<IOrganisationSettingsService, OrganisationSettingsService>();
         services.AddScoped<IFormService, FormService>();
+        services.AddScoped<ITaskFormService, TaskFormService>();
         services.AddScoped<IPublicFormService, PublicFormService>();
         services.AddScoped<IFormSubmissions, FormSubmissions>();
         services.AddScoped<IFormTasks, FormTasks>();
         services.AddScoped<ISendingSums, SendingSums>();
         services.AddScoped<IOutsideLimits, OutsideLimits>();
+        services.AddScoped<IOutsideFiles, OutsideFiles>();
+        services.AddScoped<IPublicFormFileService>(provider => provider.GetRequiredService<IOutsideFiles>());
         services.TryAddScoped<IVisitorConnection, NoVisitorConnection>();
+        services.AddHttpClient(TurnstileClient.HTTP_CLIENT_NAME, http => http.Timeout = TurnstileClient.ANSWER_TIMEOUT);
+        services.AddScoped<ITurnstileClient, TurnstileClient>();
+        services.AddScoped<ITurnstileService, TurnstileService>();
+        services.AddScoped<IRobotChecks, RobotChecks>();
         services.AddScoped<IRuleService, RuleService>();
         services.AddScoped<IRuleConditions, RuleConditions>();
         services.AddScoped<IRuleRunReader, RuleRunReader>();
@@ -178,7 +187,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRuleTaskMaker, RuleTaskMaker>();
         services.AddScoped<IRuleActionParts, RuleActionParts>();
         services.AddScoped<IRuleDates, RuleDates>();
+        services.AddScoped<IRuleFaults, RuleFaults>();
+        services.AddScoped<IRuleGoneNames, RuleGoneNames>();
+        services.AddScoped<IRuleChecks, RuleChecks>();
+        services.AddScoped<IRuleUseService, RuleUseService>();
         services.AddJob<RunRules, RunRulesHandler>();
+        services.AddJob<CheckRules, CheckRulesHandler>();
         services.AddScoped<ISetupService, SetupService>();
         services.AddScoped<IOrganisationBrandingService, OrganisationBrandingService>();
         services.AddScoped<IBrandLogoContentService, OrganisationBrandingService>();
@@ -251,6 +265,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITemplateProjects, TemplateProjects>();
         services.AddScoped<ITaskTemplateService, TaskTemplateService>();
         services.AddScoped<ITaskTemplateAccess, TaskTemplateAccess>();
+        services.AddScoped<IProjectTemplateAccess, ProjectTemplateAccess>();
+        services.AddScoped<IProjectTemplatePartService, ProjectTemplatePartService>();
+        services.AddScoped<ITemplateRules, TemplateRules>();
+        services.AddScoped<ITemplateRuleNames, TemplateRuleNames>();
+        services.AddScoped<ITemplateParts, TemplateParts>();
+        services.AddScoped<IReviewRuleReach, ReviewRuleReach>();
         services.AddScoped<ITemplateOffers, TemplateOffers>();
         services.AddScoped<ITemplateReading, TemplateReading>();
         services.AddScoped<ITemplateSaving, TemplateSaving>();
@@ -341,6 +361,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITagService, TagService>();
         services.AddScoped<IFollowerService, FollowerService>();
         services.AddScoped<ITaskTagging, TaskTagging>();
+        services.AddScoped<ITaskFieldAnswers, TaskFieldAnswers>();
         services.AddScoped<ITaskFollowing, TaskFollowing>();
         services.AddScoped<ISelectionReader, SelectionReader>();
         services.AddScoped<ISelectedDates, SelectedDates>();
@@ -367,6 +388,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INoticeProducer, NoticeProducer>();
         services.AddScoped<IInboxStandingReader, InboxStandingReader>();
         services.AddScoped<IInboxItemReader, InboxItemReader>();
+        services.AddScoped<INoticeJoiner, NoticeJoiner>();
         services.AddScoped<IInboxService, InboxService>();
         services.AddSingleton<IMarkdownText, MarkdownText>();
         services.AddJob<SnoozeEnd, SnoozeEndHandler>();
@@ -393,14 +415,18 @@ public static class ServiceCollectionExtensions
         AddAttachmentStorage(services, configuration);
         services.AddScoped<IAttachmentService, AttachmentService>();
         services.AddScoped<IAttachmentContentService, AttachmentService>();
+        services.AddScoped<IAttachmentAdding, AttachmentService>();
+        services.AddScoped<IAttachmentLinkService, AttachmentLinks>();
         services.AddScoped<IAttachmentTextService, AttachmentTextService>();
         services.AddSingleton<IWizardFiles, WizardFiles>();
         services.AddScoped<IWizardAsks, WizardAsks>();
         services.AddScoped<IWizardProgressReader, WizardProgressReader>();
         services.AddScoped<IWizardAnswerKeeper, WizardAnswerKeeper>();
         services.AddScoped<IWizardRoundService, WizardRoundService>();
+        services.AddScoped<IWizardAnswering, WizardRoundService>();
         services.AddJob<ReleaseAttachmentContent, ReleaseAttachmentContentHandler>();
         services.AddSingleton(MalwareScanSettings.Read(configuration));
+        services.AddScoped<IUploadIntake, UploadIntake>();
         services.AddSingleton<IMalwareScanner, ClamAvScanner>();
         services.AddJob<ScanAttachment, ScanAttachmentHandler>();
         services.AddSingleton<ISmallCopyMaker, SmallCopyMaker>();
@@ -410,6 +436,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskRemoval, TaskRemoval>();
         services.AddScoped<IDeletedKindHandler, ProjectDeletions>();
         services.AddScoped<IDeletedKindHandler, TaskDeletions>();
+        services.AddScoped<IDeletedKindHandler, GoalDeletions>();
         services.AddScoped<IDeletedKindHandler, AttachmentDeletions>();
         services.AddScoped<IDeletedKindHandler, CommentDeletions>();
         services.AddScoped<IDeletedKindHandler, StatusUpdateCommentDeletions>();
@@ -474,7 +501,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPushHere, PushHere>();
         services.AddScoped<IPushDeviceService, PushDeviceService>();
         services.AddScoped<IPushChoiceService, PushChoiceService>();
-        services.AddScoped<IPushMessages, PushMessages>();
         services.AddScoped<IPushSender, PushSender>();
         services.AddScoped<INoticeDeliveries, NoticeDeliveries>();
         services.AddScoped<INoticeChannel, PushNoticeChannel>();
@@ -502,6 +528,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMappingNotices, MappingNotices>();
         services.AddScoped<IMappingRows, MappingRows>();
         services.AddScoped<IPortfolioRows, PortfolioRows>();
+        services.AddScoped<IGoalRows, GoalRows>();
+        services.AddScoped<IAsanaTeams, AsanaTeams>();
         services.AddScoped<IRawCrawlDownloadService, RawCrawlDownloadService>();
         services.AddJob<CrawlSlice, CrawlSliceHandler>();
         services.AddScoped<IImportLoadService, ImportLoadService>();
@@ -515,6 +543,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRawCrawl, RawCrawl>();
         services.AddScoped<IProjectLoader, ProjectLoader>();
         services.AddScoped<IPortfolioLoader, PortfolioLoader>();
+        services.AddScoped<IGoalLoader, GoalLoader>();
+        services.AddScoped<IImportShares, ImportShares>();
         services.AddScoped<IImportMilestones, ImportMilestones>();
         services.AddScoped<IImportDependencies, ImportDependencies>();
         services.AddScoped<IImportLinks, ImportLinks>();
@@ -540,5 +570,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAgentWriter, AgentWriter>();
         services.AddScoped<IAgentTaskListUpdate, AgentTaskListUpdate>();
         services.AddScoped<IAgentAttachments, AgentAttachments>();
+        services.AddScoped<IAgentWizardRounds, AgentWizardRounds>();
     }
 }

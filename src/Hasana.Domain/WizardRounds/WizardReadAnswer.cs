@@ -21,6 +21,9 @@ public sealed record WizardReadAnswer(string Title, WizardAnswerState State)
 
     public string? Note { get; init; }
 
+    /// <summary>Whether the person's Agent gave the answer.</summary>
+    public bool IsByAgent { get; init; }
+
     public IReadOnlyList<WizardReadLine> Lines { get; init; } = [];
 
     public IReadOnlyList<WizardReadAnswer> FollowUps { get; init; } = [];

@@ -3,14 +3,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Push;
 
-/// <summary>A notice on its way to one Push device, alone or in one message with others about its task; gone once it is sent or dropped.</summary>
+/// <summary>A notice on its way to one Push device, alone or in one message with others about its task, of its Inbox group or of the change that moved its Due date; gone once it is sent or dropped.</summary>
 [Index(nameof(DueAt))]
 [Index(nameof(PushDeviceId))]
 public sealed class NoticeDelivery
 {
-    /// <summary>How long a notice waits before it is sent.</summary>
-    public static readonly TimeSpan WAIT = TimeSpan.FromMinutes(1);
-
     /// <summary>How long a delivery the push service has trouble with is tried again.</summary>
     public static readonly TimeSpan RETRY_LIMIT = TimeSpan.FromHours(1);
 
@@ -22,6 +19,9 @@ public sealed class NoticeDelivery
 
     /// <summary>The id of the device, which may be removed while the delivery waits.</summary>
     public long PushDeviceId { get; set; }
+
+    /// <summary>When the notice was handed to push.</summary>
+    public DateTimeOffset QueuedAt { get; set; }
 
     /// <summary>When the delivery is next tried.</summary>
     public DateTimeOffset DueAt { get; set; }

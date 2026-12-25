@@ -582,6 +582,60 @@ public sealed class WizardScreenTests : LocalisedContextBase
         AssertFitsAPhone(viewer);
     }
 
+    [Theory]
+    [InlineData("en", "Answered by an agent")]
+    [InlineData("ar", "أجاب عنه وكيل")]
+    public async Task What_an_agent_answered_is_marked_until_the_person_changes_it(string code, string words)
+    {
+        UseLanguage(code);
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(new WizardFileView(ROUND, null, null)
+        {
+            Replies = [new WizardReply("hero") { Choice = "Blue", IsByAgent = true }, new WizardReply("shade") { Choice = "Dark", IsByAgent = true }, new WizardReply("size") { Number = 5 },
+                       new WizardReply("themes", "end") { Choice = "Keep", IsByAgent = true }],
+        });
+        viewer.Find("#wizard-go-1").Click();
+        Assert.Equal([$"[bot]{words}", $"[bot]{words}"], Marks());
+        Assert.Equal("ltr", viewer.Find("#wizard-question-bot bdi").GetAttribute("dir"));
+
+        viewer.Find("#wizard-question-option-1").Click();
+        viewer.Find("#wizard-go-1").Click();
+        Assert.Single(viewer.FindAll("#wizard-question-bot"));
+        viewer.Find("#wizard-question-option-2").Click();
+        viewer.Find("#wizard-go-1").Click();
+        Assert.Empty(viewer.FindAll("#wizard-question-bot"));
+        viewer.Find("#wizard-go-2").Click();
+        Assert.Empty(Marks());
+
+        viewer.Find("#wizard-go-3").Click();
+        Assert.Single(viewer.FindAll("#wizard-question-line-2-bot"));
+        viewer.Find("#wizard-question-line-2-note-add").Click();
+        viewer.Find("#wizard-question-line-2-note").Input("Short");
+        await PauseAsync(viewer);
+        Assert.Empty(Marks());
+        AssertFitsAPhone(viewer);
+
+        IEnumerable<string> Marks() => viewer.FindAll(".bot-mark").Select(mark => mark.TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Answered by an agent", "Finished by an agent")]
+    [InlineData("ar", "أجاب عنه وكيل", "أنهاه وكيل")]
+    public async Task Finished_answers_and_the_card_mark_what_an_agent_did(string code, string answered, string finished)
+    {
+        UseLanguage(code);
+        WizardReading reading = new("Checkout", [
+            new WizardReadAnswer("Hero", WizardAnswerState.Answered) { Words = "Blue", IsByAgent = true, FollowUps = [new WizardReadAnswer("Shade", WizardAnswerState.Open)] },
+            new WizardReadAnswer("Themes", WizardAnswerState.Table) { Lines = [new WizardReadLine("Intro", "Keep", ""), new WizardReadLine("End", "Drop", "") { IsByAgent = true }] },
+        ]);
+        IRenderedComponent<AttachmentViewer> viewer = await OpenAsync(new WizardFileView(null, reading, null) { AnsweredBy = HUDA with { Name = "Huda Karim[bot]" }, AnsweredAt = DefaultServerAnswers.POSTED });
+
+        Assert.Equal([$"Hero [bot]{answered}", "Shade", "Themes"], viewer.FindAll(".wizard-read-title").Select(title => title.TextContent.Trim()));
+        Assert.Equal(["Intro", $"End [bot]{answered}"], viewer.FindAll(".wizard-read-lines dt").Select(line => line.TextContent.Trim()));
+
+        IRenderedComponent<TaskPane> pane = ShowTask(new WizardProgress(SARA) { Answered = 3, FinishedAt = DefaultServerAnswers.POSTED, FileId = 3, IsFinishedByAgent = true }, Asked(HUDA));
+        Assert.Equal($"[bot]{finished}", Assert.Single(pane.FindAll(".wizard-person .bot-mark")).TextContent);
+    }
+
     [Fact]
     public async Task The_switch_to_the_code_keeps_the_question_that_was_open()
     {

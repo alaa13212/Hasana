@@ -1,0 +1,37 @@
+@using Hasana.Application.Rules
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="rule-uses">
+    @if (Uses.Rules.Count > 0)
+    {
+        <ul class="rule-uses-list">
+            @foreach (RuleInUse rule in Uses.Rules)
+            {
+                <li @key="rule.Id" id="@($"{Id}-{rule.Id}")" class="rule-use">
+                    <span class="font-medium"><UserText Text="@rule.Name"/></span>
+                    <span class="text-muted text-sm"><UserText Text="@rule.ProjectName"/></span>
+                    <span class="@(rule.HasToStop ? "rule-fault" : "text-muted") text-sm">@Localizer[rule.HasToStop ? "RuleUseStops" : "RuleUseSkips"]</span>
+                </li>
+            }
+        </ul>
+    }
+    @if (Uses.MoreCount > 0)
+    {
+        <p id="@($"{Id}-more")">@Localizer["RuleUseMore".PluralKey(Uses.MoreCount), Uses.MoreCount]</p>
+    }
+    @if (Uses.HiddenCount > 0)
+    {
+        <p id="@($"{Id}-hidden")">@Localizer["RuleUseHidden".PluralKey(Uses.HiddenCount), Uses.HiddenCount]</p>
+    }
+</div>
+
+@code {
+    /// <summary>The element id of the list, which the id of each Rule in it starts with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The Rules that are told.</summary>
+    [Parameter, EditorRequired]
+    public RulesInUse Uses { get; set; } = null!;
+}

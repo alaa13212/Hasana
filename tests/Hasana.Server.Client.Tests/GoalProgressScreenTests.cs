@@ -272,6 +272,22 @@ public sealed class GoalProgressScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "From Asana", "From Asana 40, 6 Sep")]
+    [InlineData("ar", "من Asana", "من Asana 40، 6 سبتمبر")]
+    public void A_value_an_import_brought_says_so_cannot_be_removed_and_shows_no_unit_when_it_has_none(string code, string from, string point)
+    {
+        GoalMeasure measure = new(GoalMeasureKind.Number, string.Empty, 0, 80);
+        UseLanguage(code);
+        IRenderedComponent<GoalPage> page = Show(ProgressOf(measure, 40) with { Values = [new GoalValueRow(1, measure.AmountOf(40), null, BEGAN.AddDays(5)) { IsImported = true }] });
+
+        Assert.EndsWith("40", Words(page.Find("#goal-current")), StringComparison.Ordinal);
+        Assert.Equal(from, Words(page.Find("#goal-value-1 .goal-value-by")));
+        Assert.StartsWith(point, Words(page.FindAll("#goal-line li > .sr-only")[1]), StringComparison.Ordinal);
+        Assert.Empty(page.FindAll("#goal-values button"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [InlineData("en", "Nothing counts towards this goal yet.")]
     [InlineData("ar", "لا شيء يُحتسب في هذا الهدف بعد.")]
     public void An_automatic_goal_nothing_counts_towards_says_so_in_place_of_a_figure(string code, string words)

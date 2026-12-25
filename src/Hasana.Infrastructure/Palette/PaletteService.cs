@@ -3,6 +3,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Forms;
 using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -40,27 +41,28 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
             .. await DescribeProjectsAsync(await FirstOfAsync(ProjectsOf(scope), words, cancellationToken), cancellationToken),
             .. (await FirstOfAsync(items.Of(MentionKind.Team), words, cancellationToken)).Select(team => PaletteItem.From(team, new PaletteItemReadout(PaletteKind.Team, team.IsClosed, null))),
             .. await DescribeAsync(await FirstOfAsync(items.Of(MentionKind.Person), words, cancellationToken),
-                db.People.Select(person => new Placed { Id = person.Id, Place = person.Email }), cancellationToken),
+                new Places(PaletteKind.Person, db.People.Select(person => new Placed { Id = person.Id, Place = person.Email })), cancellationToken),
             .. await DescribeTasksAsync(await FirstOfAsync(items.Tasks, words, cancellationToken), scope, cancellationToken),
             .. await DescribeAsync(await FirstOfAsync(items.Of(MentionKind.Portfolio), words, cancellationToken),
-                db.Portfolios.Select(portfolio => new Placed { Id = portfolio.Id, Place = portfolio.Team.Name }), cancellationToken),
+                new Places(PaletteKind.Portfolio, db.Portfolios.Select(portfolio => new Placed { Id = portfolio.Id, Place = portfolio.Team.Name })), cancellationToken),
+            .. await DescribeAsync(await FirstOfAsync(GoalsOf(scope), words, cancellationToken),
+                new Places(PaletteKind.Goal, db.Goals.Select(goal => new Placed { Id = goal.Id, Place = goal.Team == null ? null : goal.Team.Name })), cancellationToken),
+            .. await DescribeAsync(await FirstOfAsync(FormsOf(scope), words, cancellationToken),
+                new Places(PaletteKind.Form, db.Forms.Select(item => new Placed { Id = item.Id, Place = item.Project.Team.Name, LinkKey = item.LinkKey })), cancellationToken),
         ];
     }
 
     private static PaletteKind KindOf(MentionKind kind) => kind switch
     {
         MentionKind.Project => PaletteKind.Project,
-        MentionKind.Team => PaletteKind.Team,
-        MentionKind.Person => PaletteKind.Person,
         MentionKind.Task => PaletteKind.Task,
-        MentionKind.Portfolio => PaletteKind.Portfolio,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
-    private static long[] IdsOf(IReadOnlyList<MentionCandidate> found) => found.Select(item => item.Id).ToArray();
+    private static long[] IdsOf(IReadOnlyList<NamedCandidate> found) => found.Select(item => item.Id).ToArray();
 
     /// <summary>The first few of <paramref name="items" /> whose name has every word, the open ones first and the best match first among each.</summary>
-    private static Task<List<MentionCandidate>> FirstOfAsync(IQueryable<MentionCandidate> items, MentionWords words, CancellationToken cancellationToken) =>
+    private static Task<List<T>> FirstOfAsync<T>(IQueryable<T> items, MentionWords words, CancellationToken cancellationToken) where T : NamedCandidate =>
         items.Rank(words)
             .OrderBy(ranked => ranked.Item.IsClosed)
             .ThenBy(ranked => ranked.Match)
@@ -79,6 +81,14 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
         IsClosed = project.IsArchived,
         IsPreferred = db.ProjectPins.Any(pin => pin.PersonId == scope.PersonId && pin.ProjectId == project.Id),
     });
+
+    /// <summary>The goals the person may read.</summary>
+    private IQueryable<NamedCandidate> GoalsOf(ReadScope scope) => db.Goals.Where(scope.Goals)
+        .Select(goal => new NamedCandidate { Id = goal.Id, Name = goal.Name, SearchText = goal.NameSearchText, IsClosed = goal.ClosingUpdateId != null, IsPreferred = false });
+
+    /// <summary>The Forms the person finds by name.</summary>
+    private IQueryable<NamedCandidate> FormsOf(ReadScope scope) => db.Forms.Where(Form.IsFoundBy(scope))
+        .Select(form => new NamedCandidate { Id = form.Id, Name = form.Name, SearchText = form.SearchText, IsClosed = false, IsPreferred = false });
 
     /// <summary>The tasks and projects among the latest of <paramref name="opened" /> that the person may still read, in the same order.</summary>
     private async Task<IReadOnlyList<PaletteItem>> FindRecentAsync(IReadOnlyList<MentionLink> opened, ReadScope scope, CancellationToken cancellationToken)
@@ -114,17 +124,18 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
     }
 
     private Task<IReadOnlyList<PaletteItem>> DescribeProjectsAsync(IReadOnlyList<MentionCandidate> found, CancellationToken cancellationToken) =>
-        DescribeAsync(found, db.Projects.Select(project => new Placed { Id = project.Id, Place = project.Team.Name }), cancellationToken);
+        DescribeAsync(found, new Places(PaletteKind.Project, db.Projects.Select(project => new Placed { Id = project.Id, Place = project.Team.Name })), cancellationToken);
 
-    /// <summary><paramref name="found" />, each with what <paramref name="places" /> tells it apart by.</summary>
-    private static async Task<IReadOnlyList<PaletteItem>> DescribeAsync(IReadOnlyList<MentionCandidate> found, IQueryable<Placed> places, CancellationToken cancellationToken)
+    /// <summary><paramref name="found" />, each with what <paramref name="places" /> tells it apart by, without those gone since they were found.</summary>
+    private static async Task<IReadOnlyList<PaletteItem>> DescribeAsync(IReadOnlyList<NamedCandidate> found, Places places, CancellationToken cancellationToken)
     {
         if (found.Count == 0)
             return [];
 
         long[] ids = IdsOf(found);
-        Dictionary<long, string> known = await places.Where(placed => ids.Contains(placed.Id)).ToDictionaryAsync(placed => placed.Id, placed => placed.Place, cancellationToken);
-        return found.Select(item => PaletteItem.From(item, new PaletteItemReadout(KindOf(item.Kind), item.IsClosed, known.GetValueOrDefault(item.Id)))).ToList();
+        Dictionary<long, Placed> known = await places.Rows.Where(placed => ids.Contains(placed.Id)).ToDictionaryAsync(placed => placed.Id, cancellationToken);
+        return found.Where(item => known.ContainsKey(item.Id))
+            .Select(item => PaletteItem.From(item, new PaletteItemReadout(places.Kind, item.IsClosed, known[item.Id].Place, LinkKey: known[item.Id].LinkKey))).ToList();
     }
 
     /// <summary>What tells the item with <c>Id</c> from others of its name.</summary>
@@ -132,6 +143,12 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
     {
         public long Id { get; init; }
 
-        public string Place { get; init; } = string.Empty;
+        public string? Place { get; init; }
+
+        /// <summary>What the link of a Form names it by; null for another kind.</summary>
+        public Guid? LinkKey { get; init; }
     }
+
+    /// <summary>What tells the items of <c>Kind</c> apart.</summary>
+    private readonly record struct Places(PaletteKind Kind, IQueryable<Placed> Rows);
 }

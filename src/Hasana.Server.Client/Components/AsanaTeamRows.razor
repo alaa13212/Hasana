@@ -1,0 +1,88 @@
+@using Hasana.Application.Import
+@using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="@Id" Heading="@Heading">
+    <p class="text-muted text-sm">@(IsClosed ? Localizer["AsanaMappingClosedHint"] : Hint)</p>
+    <ItemList TItem="ITeamMappingRow" Items="Rows" EmptyText="@string.Empty" ItemKey="row => row.Id" ItemId="@(row => $"{RowId}-mapping-{row.Id}")">
+        <ItemTemplate Context="row">
+            <div class="list-col-grow flex min-w-0 flex-wrap items-center gap-3">
+                <p class="flex min-w-0 grow basis-60 flex-wrap items-center gap-2">
+                    <span class="min-w-0 font-medium"><UserText Text="@row.Name"/></span>
+                    @if (row.IsUnavailable)
+                    {
+                        <span class="badge badge-soft badge-warning badge-sm">@Localizer["AsanaUnavailable"]</span>
+                    }
+                    else if (row.TeamId is null)
+                    {
+                        <span class="badge badge-soft badge-warning badge-sm">@Localizer["AsanaImportNoTeamBadge"]</span>
+                    }
+                </p>
+                @if (!IsClosed && Teams is not null)
+                {
+                    <MappingTeamPicker Id="@($"{RowId}-team-{row.Id}")" Label="@Localizer[TeamKey, row.Name.Isolated()]" TeamId="row.TeamId" Teams="Teams" IsDisabled="IsLoading"
+                                       OnChoose="teamId => OnChangeTeam.InvokeAsync(new MappingTeamPick(row.Id, teamId!.Value))"/>
+                }
+                else if (row.TeamName is { } teamName)
+                {
+                    <span class="badge badge-ghost"><UserText Text="@teamName"/></span>
+                }
+            </div>
+        </ItemTemplate>
+    </ItemList>
+    @if (Rows.Count < TotalCount)
+    {
+        <ActionButton Id="@($"show-more-{RowId}s")" Class="btn-ghost btn-sm" Text="@Localizer["AsanaShowMore"]" AriaLabel="@Localizer["AsanaShowMoreOf", Heading.Isolated()]" OnClick="OnShowMore"/>
+    }
+</PageSection>
+
+@code {
+    /// <summary>The section's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the element ids of a row and its picker begin with.</summary>
+    [Parameter, EditorRequired]
+    public string RowId { get; set; } = string.Empty;
+
+    /// <summary>The words over the rows.</summary>
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>What the rows decide, shown while the import is open.</summary>
+    [Parameter, EditorRequired]
+    public string Hint { get; set; } = string.Empty;
+
+    /// <summary>The key of the words that name the team picker of a row, with the row's name in them.</summary>
+    [Parameter, EditorRequired]
+    public string TeamKey { get; set; } = string.Empty;
+
+    /// <summary>The rows of the pages read so far.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ITeamMappingRow> Rows { get; set; } = [];
+
+    /// <summary>How many rows there are in all.</summary>
+    [Parameter, EditorRequired]
+    public int TotalCount { get; set; }
+
+    /// <summary>Whether the import was closed.</summary>
+    [Parameter]
+    public bool IsClosed { get; set; }
+
+    /// <summary>Whether a load runs, which keeps the teams as they are.</summary>
+    [Parameter]
+    public bool IsLoading { get; set; }
+
+    /// <summary>The teams to pick from; null while they load.</summary>
+    [Parameter]
+    public IReadOnlyList<TeamSummary>? Teams { get; set; }
+
+    /// <summary>Runs with the choice of a team for a row.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<MappingTeamPick> OnChangeTeam { get; set; }
+
+    /// <summary>Runs to read the next page of rows.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnShowMore { get; set; }
+}

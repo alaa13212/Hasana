@@ -12,6 +12,9 @@ public sealed record GoalRights(TeamTree Tree, WorkspaceStanding Standing)
     /// <summary>Whether the person may change a goal: a team's as someone who works on its projects, an Organisation goal as whoever makes one.</summary>
     public bool CanChange(long? teamId) => teamId is { } id ? CanWorkFor(id) : CanMake(null);
 
+    /// <summary>Whether the person may delete a goal: whoever may make it, and a workspace admin.</summary>
+    public bool CanDelete(long? teamId) => Standing.IsWorkspaceAdmin || CanMake(teamId);
+
     /// <summary>Whether the person, when active, may be a Goal owner: of a team's goal as someone who works on its projects, of an Organisation goal as a workspace admin or as more than a guest of any team.</summary>
     public bool CanOwn(long? teamId) =>
         teamId is { } id ? CanWorkFor(id) : Standing.IsWorkspaceAdmin || Standing.Roles.Values.Any(role => role != TeamRole.Guest);

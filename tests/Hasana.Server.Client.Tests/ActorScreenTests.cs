@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Activity;
+using Hasana.Application.ActivityGrids;
 using Hasana.Application.Comments;
 using Hasana.Application.Inbox;
 using Hasana.Application.People;
@@ -9,9 +10,12 @@ using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Tasks;
+using Hasana.Server.Client.ActivityGrids;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -21,6 +25,8 @@ public sealed class ActorScreenTests : LocalisedContextBase
 {
     private static readonly ActorSummary GITHUB = new(null, "GitHub", ActorKind.GitHub);
     private static readonly ActorSummary HASANA = new(null, "Hasana", ActorKind.Hasana);
+    private static readonly ActorSummary RULE = new(null, "Close finished work", ActorKind.Rule) { Path = "/projects/1/rules/81" };
+    private static readonly ActorSummary UNKNOWN_RULE = new(null, string.Empty, ActorKind.Rule) { IsNamed = false };
 
     public ActorScreenTests()
     {
@@ -95,17 +101,15 @@ public sealed class ActorScreenTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Who started it", "Started by a change of Mona Al-Saud", "A rule")]
-    [InlineData("ar", "من شغّلها", "شغّلها تغيير من Mona Al-Saud", "إحدى القواعد")]
+    [InlineData("ar", "من شغّلها", "شغّلها تغيير من Mona Al-Saud", "إجراء تلقائي")]
     public void What_a_Rule_did_names_and_opens_the_Rule_and_tells_who_started_it_once_asked(string code, string ask, string started, string hidden)
     {
         UseLanguage(code);
-        ActorSummary rule = new(null, "Close finished work", ActorKind.Rule) { Path = "/projects/1/rules/81" };
-        ActorSummary unknown = new(null, string.Empty, ActorKind.Rule) { IsNamed = false };
         Server.Answer<ICommentService, IReadOnlyList<CommentView>>(service => service.GetCommentsAsync(0, default), []);
         Server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default),
         [
-            new ActivityView(unknown, DefaultServerAnswers.POSTED, ActivityKind.StatusChanged, "ToDo", "InProgress", null),
-            new ActivityView(rule, DefaultServerAnswers.POSTED, ActivityKind.StatusChanged, "InProgress", "Done", null) { Id = 7, SetOffBy = new ActorSummary(3, "Mona Al-Saud", ActorKind.Person) },
+            new ActivityView(UNKNOWN_RULE, DefaultServerAnswers.POSTED, ActivityKind.StatusChanged, "ToDo", "InProgress", null),
+            new ActivityView(RULE, DefaultServerAnswers.POSTED, ActivityKind.StatusChanged, "InProgress", "Done", null) { Id = 7, SetOffBy = new ActorSummary(3, "Mona Al-Saud", ActorKind.Person) },
         ]);
         IRenderedComponent<TaskFeed> feed = Render<TaskFeed>(parameters => parameters.Add(component => component.TaskId, 21));
         feed.Find("#feed-mode-All").Change("All");
@@ -129,15 +133,40 @@ public sealed class ActorScreenTests : LocalisedContextBase
     public void A_Due_date_a_Rule_moved_later_gives_the_Rule_as_the_reason(string code, string named, string hidden)
     {
         UseLanguage(code);
-        ActorSummary rule = new(null, "Close finished work", ActorKind.Rule);
-        ActorSummary unknown = new(null, string.Empty, ActorKind.Rule) { IsNamed = false };
 
-        Assert.EndsWith(named, Moved(rule, "2026-12-25"));
-        Assert.EndsWith(hidden, Moved(unknown, "2026-12-25"));
-        Assert.DoesNotContain(named, Moved(rule, "2026-12-15"));
+        Assert.EndsWith(named, Moved(RULE, "2026-12-25"));
+        Assert.EndsWith(hidden, Moved(UNKNOWN_RULE, "2026-12-25"));
+        Assert.DoesNotContain(named, Moved(RULE, "2026-12-15"));
 
-        string Moved(ActorSummary actor, string to) => Render<ActivitySentence>(parameters => parameters
-            .Add(component => component.Entry, new ActivityView(actor, DefaultServerAnswers.POSTED, ActivityKind.DueDateChanged, "2026-12-20", to, null))).Nodes.Aggregate(string.Empty, (text, node) => text + node.TextContent).Trim();
+        string Moved(ActorSummary actor, string to) => SentenceOf(new ActivityView(actor, DefaultServerAnswers.POSTED, ActivityKind.DueDateChanged, "2026-12-20", to, null));
+    }
+
+    [Theory]
+    [InlineData("en", "“Close finished work”", "A rule", "changed the status from To do to In progress", "reached the milestone Alpha", "closed Set up the rig as Done")]
+    [InlineData("ar", "«Close finished work»", "إجراء تلقائي", "غيّر الحالة من للتنفيذ إلى قيد التنفيذ", "حقّق المعلم Alpha", "أغلق Set up the rig بالحالة «تم»")]
+    public void Every_activity_sentence_starts_with_the_Rule_the_reader_knows_or_with_a_rule(string code, string named, string hidden, string onTask, string onProject, string inGrid)
+    {
+        UseLanguage(code);
+        Server.Answer<IActivityGridService, ActivityGridDayView>(service => service.GetDayAsync(default!, default), new ActivityGridDayView(
+        [
+            new FinishedWorkView(FinishedWorkKind.TaskClosed, RULE, DefaultServerAnswers.POSTED, "Set up the rig") { Status = WorkStatus.Done },
+            new FinishedWorkView(FinishedWorkKind.TaskClosed, UNKNOWN_RULE, DefaultServerAnswers.POSTED, "Set up the rig") { Status = WorkStatus.Done },
+        ], false, 0));
+
+        IRenderedComponent<ProjectActivityList> project = Render<ProjectActivityList>(parameters => parameters
+            .Add(activity => activity.ProjectId, DefaultServerAnswers.LAUNCH)
+            .Add(activity => activity.Latest, new[] { Reached(RULE), Reached(UNKNOWN_RULE) }));
+        IRenderedComponent<ActivityGridDayList> grid = Render<ActivityGridDayList>(parameters => parameters
+            .Add(list => list.Subject, new ActivityGridSubject(ActivityGridSubjectKind.Project, DefaultServerAnswers.LAUNCH))
+            .Add(list => list.Day, new DateOnly(2026, 12, 8)));
+
+        Assert.Equal([$"{named} {onTask}", $"{hidden} {onTask}"], new[] { Started(RULE), Started(UNKNOWN_RULE) });
+        Assert.Equal([$"{named} {onProject}", $"{hidden} {onProject}"], SentencesOf(project));
+        Assert.Equal([$"{named} {inGrid}", $"{hidden} {inGrid}"], SentencesOf(grid));
+
+        string Started(ActorSummary actor) => SentenceOf(new ActivityView(actor, DefaultServerAnswers.POSTED, ActivityKind.StatusChanged, "ToDo", "InProgress", null));
+
+        static ProjectActivityView Reached(ActorSummary actor) => new(actor, DefaultServerAnswers.POSTED, ProjectActivityKind.MilestoneReached, null, null) { ToLabelOrName = "Alpha" };
     }
 
     [Theory]
@@ -173,4 +202,9 @@ public sealed class ActorScreenTests : LocalisedContextBase
             Assert.Contains("Close", pair.First.TextContent);
         });
     }
+
+    private static IEnumerable<string> SentencesOf<TList>(IRenderedComponent<TList> list) where TList : IComponent => list.FindAll(".activity-text").Select(text => Flat(text.TextContent).Trim());
+
+    private string SentenceOf(ActivityView entry) =>
+        Flat(string.Concat(Render<ActivitySentence>(parameters => parameters.Add(component => component.Entry, entry)).Nodes.Select(node => node.TextContent))).Trim();
 }

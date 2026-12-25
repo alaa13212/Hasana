@@ -17,6 +17,10 @@ public abstract class ConfirmComponentBase : ComponentBase
     [Parameter, EditorRequired]
     public RenderFragment Message { get; set; } = null!;
 
+    /// <summary>What the dialog tells below its message; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Details { get; set; }
+
     /// <summary>What the person may do instead, beside the confirming button, given the id of the dialog it closes; null for nothing.</summary>
     [Parameter]
     public RenderFragment<string>? Alternative { get; set; }

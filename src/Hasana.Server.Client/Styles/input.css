@@ -652,6 +652,13 @@
         border-inline-start: 3px solid var(--color-base-300);
     }
 
+    .wizard-heading {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0 0.5rem;
+    }
+
     .wizard-title {
         font-size: 1.25rem;
         font-weight: 700;
@@ -775,6 +782,13 @@
         justify-content: space-between;
         gap: 0.5rem;
         padding-block-start: 0.5rem;
+    }
+
+    .bot-mark {
+        inline-size: fit-content;
+        color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+        font-size: 0.75rem;
+        font-weight: 500;
     }
 
     .wizard-lines {
@@ -2017,6 +2031,12 @@
         border-color: transparent;
         color: var(--color-base-content);
         font-size: 0.875rem;
+    }
+
+    /* The place of the check, as tall as the check itself. */
+    .robot-check {
+        min-block-size: 4.0625rem;
+        margin-block-start: 0.75rem;
     }
 
     .public-form-body {
@@ -3304,6 +3324,10 @@
         inline-size: 1.25rem;
     }
 
+    .rule-table .item-name {
+        flex-wrap: wrap;
+    }
+
     .rule-table .item-name > a {
         white-space: normal;
         overflow-wrap: anywhere;
@@ -3405,6 +3429,56 @@
     }
 
     /* A Rule step by step, each joined to the one before it by a line. */
+    .rule-fault {
+        color: var(--color-error);
+        font-weight: 500;
+    }
+
+    .rule-fixing {
+        align-items: flex-start;
+        max-inline-size: 36rem;
+        color: var(--color-base-content);
+    }
+
+    .rule-fixing > svg {
+        flex: none;
+        color: var(--color-error);
+    }
+
+    .rule-fixing-words,
+    .rule-faults {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .rule-use-note,
+    .rule-uses {
+        margin-block-start: 0.75rem;
+    }
+
+    .rule-uses,
+    .rule-uses-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .rule-uses-list {
+        max-block-size: 16rem;
+        overflow-y: auto;
+    }
+
+    .rule-use {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: 0.5rem;
+        overflow-wrap: anywhere;
+    }
+
     .rule-steps {
         display: flex;
         flex-direction: column;
@@ -5098,6 +5172,54 @@
         max-inline-size: 44rem;
     }
 
+    /* A dialog that holds a whole page of questions gives them the room of that page, and takes the whole of a small window. */
+    .modal-box.dialog-box.fills-phone {
+        max-inline-size: 51rem;
+    }
+
+    @media (width < 40rem) {
+        .modal-box.dialog-box.fills-phone {
+            inline-size: 100%;
+            max-inline-size: none;
+            block-size: 100dvh;
+            max-block-size: none;
+            border: 0;
+            border-radius: 0;
+        }
+    }
+
+    .assignment-form {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .assignment-form:focus {
+        outline: none;
+    }
+
+    .assignment-form > .field-form {
+        max-inline-size: none;
+    }
+
+    .form-choices {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    [role=alert] + .form-choices {
+        margin-block-start: 0.75rem;
+    }
+
+    .form-choices > .btn {
+        justify-content: flex-start;
+        block-size: auto;
+        min-block-size: 2.95rem;
+        padding-block: 0.5rem;
+        text-align: start;
+    }
+
     .dialog-actions {
         display: flex;
         flex-wrap: wrap;
@@ -5285,12 +5407,12 @@
         color: var(--color-error);
     }
 
-    .dropdown-content.action-menu > :is(.menu-danger, .menu-last):not(:first-child) {
+    .dropdown-content.action-menu > :is(.menu-danger, .menu-last):not(:first-child, .sheet-menu-name + *) {
         position: relative;
         margin-block-start: 0.6rem;
     }
 
-    .dropdown-content.action-menu > :is(.menu-danger, .menu-last):not(:first-child)::before {
+    .dropdown-content.action-menu > :is(.menu-danger, .menu-last):not(:first-child, .sheet-menu-name + *)::before {
         content: "";
         position: absolute;
         inset-block-start: -0.35rem;
@@ -8506,7 +8628,8 @@
     .found-name-table { --item-columns: minmax(0, 1fr); }
     .found-decision-table { --item-columns: 1.8rem minmax(0, 1fr); }
     .portfolio-list { --item-columns: minmax(0, 1fr) 14rem 9rem; }
-    .goal-list { --item-columns: minmax(0, 1fr) 14rem 13rem; }
+    .found-form-table { --item-columns: minmax(0, 1fr) 14rem; --item-indent: 0rem; }
+    .goal-list { --item-columns: minmax(0, 1fr) 14rem 13rem; --item-indent: 0rem; }
     .report-list { --item-columns: minmax(0, 1fr) minmax(0, 18rem); }
     .goal-item-table { --item-columns: minmax(0, 1fr) var(--fact, 11rem) var(--progress,) var(--weight,) var(--tool,); --item-indent: 0rem; }
     .goal-item-table.has-progress { --fact: 8rem; --progress: 11rem; }
@@ -9042,6 +9165,7 @@
 
     .list-row.task-done .link,
     .list-row.task-done .row-link,
+    .list-row.goal-closed .row-link,
     .task-done > .list-row .link,
     .board-card.task-done .link,
     .task-done .task-title-input:not(:focus) {

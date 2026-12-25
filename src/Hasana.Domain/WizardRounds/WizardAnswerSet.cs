@@ -45,12 +45,27 @@ public sealed class WizardAnswerSet : ITaskScoped
 
     public WizardReplies ToReplies() => new(Answers.Select(answer => answer.ToReply()));
 
-    /// <summary>Puts <paramref name="reply" />, to a question of <paramref name="round" />, in place of what was said to it before; an empty one clears that.</summary>
+    /// <summary>
+    ///     Whether the person's Agent may say <paramref name="reply" />: they said nothing there themselves, not even a note, and an answer the Agent gave
+    ///     changes only until the set is first finished.
+    /// </summary>
+    public bool TakesFromAgent(WizardReply reply) =>
+        FindAnswer(reply) is not { } standing || standing.ToReply().SaysSameAs(reply) || (standing.IsByAgent && FinishedRevision is null);
+
+    /// <summary>Whether <paramref name="reply" />, from the person's Agent, would close a follow-up of <paramref name="round" /> that is open and that the person answered or put a note on themselves.</summary>
+    public bool WouldCloseOwnAnswer(WizardReply reply, WizardRound round)
+    {
+        WizardReplies replies = ToReplies();
+        List<string> ownIds = replies.NeededIn(round).Where(said => !said.IsByAgent).Select(said => said.QuestionId).ToList();
+        replies.Set(reply);
+        return ownIds.Except(replies.NeededIn(round).Select(said => said.QuestionId)).Any();
+    }
+
+    /// <summary>Puts <paramref name="reply" />, to a question of <paramref name="round" />, in place of what was said to it before; an empty one clears that, and one that says the same changes nothing.</summary>
     public void Take(WizardReply reply, WizardRound round)
     {
-        string lineId = reply.LineId ?? string.Empty;
-        WizardAnswer? standing = Answers.SingleOrDefault(answer => answer.QuestionId == reply.QuestionId && answer.LineId == lineId);
-        if (standing is null ? reply.IsEmpty : standing.ToReply() == reply)
+        WizardAnswer? standing = FindAnswer(reply);
+        if (standing is null ? reply.IsEmpty : standing.ToReply().SaysSameAs(reply))
             return;
 
         if (standing is null)
@@ -79,4 +94,8 @@ public sealed class WizardAnswerSet : ITaskScoped
         Answered = file.Answered;
         FinishedRevision = ++Revision;
     }
+
+    /// <summary>What is said where <paramref name="reply" /> goes; null for nothing.</summary>
+    private WizardAnswer? FindAnswer(WizardReply reply) =>
+        Answers.SingleOrDefault(answer => answer.QuestionId == reply.QuestionId && answer.LineId == (reply.LineId ?? string.Empty));
 }
