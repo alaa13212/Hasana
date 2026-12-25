@@ -20,32 +20,50 @@ namespace Hasana.Infrastructure.GitHub;
 
 internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient client, IOrganisationSecrets secrets, IWorkChanges changes, ITaskReviews reviews, IReviewFollowUp followUp, INoticeProducer notices, IJobQueue jobs, IChangeActor actor, IWorkingCalendarService calendars, TimeProvider clock) : IPullRequests
 {
+    /// <summary>How many pull requests one person has GitHub read, to link them or submit them again, within <see cref="READ_WINDOW" />.</summary>
+    private const int MAX_READS = 30;
+
     /// <summary>How old a read is before opening its task reads again.</summary>
     private static readonly TimeSpan STALE_AFTER = TimeSpan.FromMinutes(1);
 
-    public async Task<LinkedPullRequest> ReadForLinkAsync(string url, CancellationToken cancellationToken)
+    private static readonly TimeSpan READ_WINDOW = TimeSpan.FromMinutes(10);
+
+    /// <summary>The time a refusal to link takes, or the least multiple of it that GitHub's answer fits in.</summary>
+    private static readonly TimeSpan REFUSAL_STEP = TimeSpan.FromSeconds(2);
+
+    public async Task<IReadOnlyList<PullRequestLink>> RequireLinksAsync(IReadOnlyList<string> urls, CancellationToken cancellationToken)
     {
-        GitHubConnection connection = await FindConnectionAsync(cancellationToken) ?? throw new RefusedException(Refusal.GitHubNotConnected);
-        Uri server = new(connection.ServerAddress);
-        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out Uri? typed) || !string.Equals(typed.Host, server.Host, StringComparison.OrdinalIgnoreCase)
-                                                                      || PullRequestPath().Match(typed.AbsolutePath) is not { Success: true } path
-                                                                      || !int.TryParse(path.Groups["number"].Value, out int number))
-            throw new RefusedException(Refusal.InvalidPullRequestAddress);
+        if (urls.Count == 0)
+            return [];
 
-        string owner = path.Groups["owner"].Value;
-        string repository = path.Groups["repository"].Value;
-        PullRequestAddress address = new(owner.ToLowerInvariant(), repository.ToLowerInvariant(), number);
-        PullRequestRead read = await ReadAsync(connection, address, cancellationToken);
-        if (read.Snapshot is not { } snapshot)
-            throw new RefusedException(read.Problem ?? Refusal.GitHubUnreachable);
-
-        return new LinkedPullRequest(address, $"{connection.ServerAddress}/{owner}/{repository}/pull/{number.ToInvariantString()}", snapshot);
+        GitHubConnection connection = await RequireConnectionAsync(cancellationToken);
+        return urls.Select(url => LinkOf(connection, url)).ToList();
     }
 
-    public async Task<PullRequestRead> ReadAsync(PullRequest pull, CancellationToken cancellationToken) =>
-        await FindConnectionAsync(cancellationToken) is { } connection && connection.Serves(pull.Url)
-            ? await ReadAsync(connection, new PullRequestAddress(pull.Owner, pull.Repository, pull.Number), cancellationToken)
-            : new PullRequestRead(null, Refusal.GitHubNotConnected);
+    public async Task<IReadOnlyDictionary<PullRequestAddress, PullRequestSnapshot>> ReadForLinkAsync(IReadOnlyCollection<PullRequestAddress> addresses, long readerId, CancellationToken cancellationToken)
+    {
+        GitHubConnection connection = await RequireConnectionAsync(cancellationToken);
+        await TakeReadsAsync(readerId, addresses.Count, cancellationToken);
+        long started = clock.GetTimestamp();
+        IReadOnlyDictionary<PullRequestAddress, PullRequestRead> reads = await client.ReadAsync(CredentialsOf(connection), addresses, cancellationToken);
+        if (addresses.Select(address => reads[address]).FirstOrDefault(read => read.Snapshot is null) is { } unread)
+        {
+            await Task.Delay(REFUSAL_STEP - new TimeSpan(clock.GetElapsedTime(started).Ticks % REFUSAL_STEP.Ticks), clock, cancellationToken);
+            throw new RefusedException(unread.Problem ?? Refusal.GitHubUnreachable);
+        }
+
+        return addresses.ToDictionary(address => address, address => reads[address].Snapshot!);
+    }
+
+    public async Task<PullRequestRead> ReadAsync(PullRequest pull, long readerId, CancellationToken cancellationToken)
+    {
+        if (await FindConnectionAsync(cancellationToken) is not { } connection || !connection.Serves(pull.Url))
+            return new PullRequestRead(null, Refusal.GitHubNotConnected);
+
+        await TakeReadsAsync(readerId, 1, cancellationToken);
+        PullRequestAddress address = new(pull.Owner, pull.Repository, pull.Number);
+        return (await client.ReadAsync(CredentialsOf(connection), [address], cancellationToken))[address];
+    }
 
     public async Task<PullRequestReading> ReadingOfAsync(PullRequestSnapshot snapshot, CancellationToken cancellationToken) =>
         new(snapshot, (await FindConnectionAsync(cancellationToken))?.ShouldCountBotReviews ?? false, await calendars.ReadCalendarAsync(clock, cancellationToken));
@@ -101,6 +119,37 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
         }, cancellationToken);
     }
 
+    public async Task RequestRefreshAfterChangeAsync(long taskId, IReadOnlyList<PullRequest> pulls, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        DateTimeOffset? last = pulls.Max(pull => pull.ReadRequestedAt);
+        if (pulls.Count == 0 || last > now)
+            return;
+
+        DateTimeOffset due = last + STALE_AFTER is { } next && next > now ? next : now;
+        foreach (PullRequest pull in pulls)
+            pull.ReadRequestedAt = due;
+
+        await jobs.EnqueueAtAsync(new PullRequestRefresh(taskId), due, cancellationToken);
+    }
+
+    /// <summary>Counts <paramref name="count" /> more reads for the person; refuses when they are too many for the window.</summary>
+    private async Task TakeReadsAsync(long readerId, int count, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        DateTimeOffset over = now - READ_WINDOW;
+        int taken = await db.People
+            .Where(person => person.Id == readerId
+                             && (person.PullRequestReadsSince == null || person.PullRequestReadsSince <= over || person.PullRequestReads + count <= MAX_READS))
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(person => person.PullRequestReads,
+                    person => person.PullRequestReadsSince == null || person.PullRequestReadsSince <= over ? count : person.PullRequestReads + count)
+                .SetProperty(person => person.PullRequestReadsSince,
+                    person => person.PullRequestReadsSince == null || person.PullRequestReadsSince <= over ? now : person.PullRequestReadsSince), cancellationToken);
+        if (taken == 0)
+            throw new RefusedException(Refusal.TooManyPullRequestReads);
+    }
+
     /// <summary>Takes over what GitHub answered for the pull requests of one open task, unless something newer was read since.</summary>
     private async Task TakeOverAsync(Answers answers, CancellationToken cancellationToken)
     {
@@ -142,13 +191,27 @@ internal sealed partial class PullRequests(HasanaDbContext db, IGitHubClient cli
         }
     }
 
-    private async Task<PullRequestRead> ReadAsync(GitHubConnection connection, PullRequestAddress address, CancellationToken cancellationToken) =>
-        (await client.ReadAsync(CredentialsOf(connection), [address], cancellationToken))[address];
+    private async Task<GitHubConnection> RequireConnectionAsync(CancellationToken cancellationToken) =>
+        await FindConnectionAsync(cancellationToken) ?? throw new RefusedException(Refusal.GitHubNotConnected);
 
     private Task<GitHubConnection?> FindConnectionAsync(CancellationToken cancellationToken) =>
         db.GitHubConnections.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
 
     private GitHubCredentials CredentialsOf(GitHubConnection connection) => new(connection.ServerAddress, connection.AppId, secrets.Decrypt(connection.PrivateKey));
+
+    private static PullRequestLink LinkOf(GitHubConnection connection, string url)
+    {
+        Uri server = new(connection.ServerAddress);
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out Uri? typed) || !string.Equals(typed.Host, server.Host, StringComparison.OrdinalIgnoreCase)
+                                                                      || PullRequestPath().Match(typed.AbsolutePath) is not { Success: true } path
+                                                                      || !int.TryParse(path.Groups["number"].Value, out int number))
+            throw new RefusedException(Refusal.InvalidPullRequestAddress);
+
+        string owner = path.Groups["owner"].Value;
+        string repository = path.Groups["repository"].Value;
+        PullRequestAddress address = new(owner.ToLowerInvariant(), repository.ToLowerInvariant(), number);
+        return new PullRequestLink(address, $"{connection.ServerAddress}/{owner}/{repository}/pull/{number.ToInvariantString()}");
+    }
 
     private static NoticeKind? KindOf(ReviewOutcome outcome) => outcome switch
     {

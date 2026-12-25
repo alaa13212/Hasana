@@ -3522,11 +3522,14 @@
   <data name="RefusalGitHubNotConnected" xml:space="preserve">
     <value>GitHub غير متصل. يربطه مشرف مساحة العمل.</value>
   </data>
-  <data name="RefusalGitHubAppNotInstalled" xml:space="preserve">
-    <value>تطبيق GitHub غير مثبت على ذلك المستودع.</value>
-  </data>
   <data name="RefusalUnknownPullRequest" xml:space="preserve">
-    <value>لا يوجد طلب سحب كهذا في المستودع.</value>
+    <value>تعذّر على Hasana قراءة طلب السحب هذا. تحقّق من عنوانه، أو اسأل أحد مشرفي مساحة العمل إن كان تطبيق GitHub يستطيع قراءة مستودعه.</value>
+  </data>
+  <data name="RefusalTooManyPullRequestsAsked" xml:space="preserve">
+    <value>يمكن ربط 10 طلبات سحب جديدة على الأكثر في المرة الواحدة. أضف البقية بتعديل الطلب بعد إرساله.</value>
+  </data>
+  <data name="RefusalTooManyPullRequestReads" xml:space="preserve">
+    <value>ربطت أو أعدت إرسال طلبات سحب كثيرة في وقت قصير. انتظر 10 دقائق ثم حاول مرة أخرى.</value>
   </data>
   <data name="RefusalGitHubUnreachable" xml:space="preserve">
     <value>لم يستجب GitHub. حاول مرة أخرى.</value>

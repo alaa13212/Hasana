@@ -64,6 +64,12 @@ public sealed class Person : INamed, ISearchable
     /// <summary>The version a session or agent connection of the person has to hold to go on; raised by a password reset.</summary>
     public int SessionVersion { get; set; }
 
+    /// <summary>How many pull requests the person had GitHub read since <see cref="PullRequestReadsSince" />, to link them or submit them again.</summary>
+    public int PullRequestReads { get; set; }
+
+    /// <summary>When the first of the <see cref="PullRequestReads" /> was, or null before any.</summary>
+    public DateTimeOffset? PullRequestReadsSince { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>When a workspace admin deactivated the person, or null while they are active.</summary>

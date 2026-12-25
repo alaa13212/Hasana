@@ -727,11 +727,14 @@ public enum Refusal
     /// <summary>No GitHub App is connected.</summary>
     GitHubNotConnected,
 
-    /// <summary>The GitHub App is not installed on the repository.</summary>
-    GitHubAppNotInstalled,
-
-    /// <summary>The repository has no such pull request.</summary>
+    /// <summary>Hasana cannot read the pull request at the address: there is none, or the GitHub App may not read it.</summary>
     UnknownPullRequest,
+
+    /// <summary>One request links more new pull requests than it takes.</summary>
+    TooManyPullRequestsAsked,
+
+    /// <summary>The person had GitHub read too many pull requests in a short time, to link them or submit them again.</summary>
+    TooManyPullRequestReads,
 
     /// <summary>GitHub did not answer.</summary>
     GitHubUnreachable,
