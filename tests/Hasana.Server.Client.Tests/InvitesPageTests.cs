@@ -112,6 +112,8 @@ public sealed class InvitesPageTests : LocalisedContextBase
         InviteForm confirmed = SentForms()[^1];
         Assert.Equal((12L, "sara@alnoor.example"), (confirmed.ConfirmedPersonId, confirmed.Email));
         Assert.Equal("Sara Al-Qahtani", page.Find("#sent-invite bdi").TextContent);
+        Assert.DoesNotContain(refusal, page.Find("#invite").TextContent);
+        Assert.Equal((string.Empty, string.Empty), (page.Find("#invite-name").GetAttribute("value") ?? string.Empty, page.Find("#invite-email").GetAttribute("value") ?? string.Empty));
     }
 
     [Fact]

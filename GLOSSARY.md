@@ -665,7 +665,7 @@ A crawled Asana project's row of the mapping: the Hasana team it goes to, the ki
 A signer approving a Project row, or sending it back with a note. The signer is a lead of the row's team or, while it has none, of the nearest team above with one, else any workspace admin. It is advisory: it never blocks a trial or bulk import.
 
 **People table**:
-The Asana users of the crawl, each joining the Hasana person with the same email or arriving as a new person, who awaits sign-in or an invite, or is deactivated.
+The Asana users of the crawl, each joining the Hasana person with the same email or arriving as a new person, who awaits sign-in or an invite, or is deactivated. A user stays with the person they joined or became when an email changes.
 
 **Raw crawl**:
 The copy of Asana's data and files exactly as fetched, which every Load reads and workspace admins may download until one of them deletes it. A link to a cloud drive is kept without its file.

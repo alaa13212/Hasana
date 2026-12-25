@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225034923_LimitPullRequestReads";
+    public override string LastMigrationId => "20261225041755_RememberImportedPeople";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2081,12 +2081,19 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(300)")
                     .HasColumnName("name");
 
+                b.Property<long?>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
                 b.HasKey("Id")
                     .HasName("pk_asana_users");
 
                 b.HasIndex("Gid")
                     .IsUnique()
                     .HasDatabaseName("ix_asana_users_gid");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_asana_users_person_id");
 
                 b.ToTable("asana_users");
             });
@@ -8618,6 +8625,16 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_asana_portfolio_items_asana_portfolios_portfolio_id");
 
                 b.Navigation("Portfolio");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Import.AsanaUser", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .HasConstraintName("fk_asana_users_people_person_id");
+
+                b.Navigation("Person");
             });
 
         modelBuilder.Entity("Hasana.Domain.Import.ImportLoad", b =>

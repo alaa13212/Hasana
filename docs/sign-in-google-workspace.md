@@ -51,6 +51,7 @@ Only after you have signed in with Google, turn Password account sign-in off, if
 - If you remove a domain from the list, people who signed in with Google with an email on it are signed out at their next re-check, within 30 minutes, and their agents stop. Their work stays, and they can sign in again if you add the domain back. Sessions started with a password or an [`admin-link`](install.md#when-nobody-can-sign-in) go on. Hasana goes by the email Google last gave for the person, and refuses a list that would let no workspace admin sign in.
 - Someone already in Hasana with the same email joins that account on their first Google sign-in. Someone with no account gets one made, named as Google names them.
 - One Hasana account links to one Google account. If another Google account later presents the same email, Hasana refuses.
+- When Google gives another email for someone who already signed in with it, their next Google sign-in makes it their Hasana email, also for password sign-in. Invites and password reset links sent to the earlier email stop working. If another person in Hasana already has the new email, the earlier one stays and the server log says so.
 - If you later connect a provider with a different issuer, every person is unlinked and joins again by verified email.
 
 ## Leavers and teams
