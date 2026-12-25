@@ -6,23 +6,27 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Comments;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, IReviewTypes types, ITeamRights rights, IWorkingCalendarService calendars, IReviewFollowUp followUp, INoticeProducer notices, ICurrentSession session, TimeProvider clock) : IDecisionRequestService
+internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, IReviewTypes types, ITeamRights rights, IWorkingCalendarService calendars, IReviewFollowUp followUp, INoticeProducer notices, IMentionFollowing following, IMarkdownText markdown, ICurrentSession session, TimeProvider clock) : IDecisionRequestService
 {
     public async Task AskAsync(DecisionRequestForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        StoredText context = TextLimit.OF_DECISION_CONTEXT.Store(form.Context, markdown, cancellationToken);
         await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
             if (task.IsClosed)
@@ -35,8 +39,9 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
                 sentBack.CheckAskAgain(new ReviewViewer(authorId, CanChange: true, task.IsClosed)).ThrowIfDenied();
 
             TypeOffer? offer = sentBack is null && form.TypeId is { } typeId ? await types.RequireOfferedAsync(new TypeChoice(task, typeId, ReviewKind.DecisionRequest), cancellationToken) : null;
+            List<MentionLink> mentioned = context.Value.Mentions(cancellationToken).Except(sentBack?.CurrentRound.Context.Mentions(cancellationToken) ?? []).ToList();
             DateOnly defaultAnswerBy = await DefaultAnswerByAsync(sentBack?.CurrentRound.AnswerDue.WorkingDays ?? offer?.Type.DueWorkingDays, cancellationToken);
-            DecisionTerms terms = await TermsOfAsync(new Asking(task, authorId, defaultAnswerBy, clock.GetUtcNow(), sentBack?.CurrentRound.DeciderId ?? offer?.PersonBeforeId), form, cancellationToken);
+            DecisionTerms terms = await TermsOfAsync(new Asking(task, authorId, defaultAnswerBy, clock.GetUtcNow(), sentBack?.CurrentRound.DeciderId ?? offer?.PersonBeforeId) { Context = context }, form, cancellationToken);
             DecisionRequest request = sentBack ?? new DecisionRequest { TaskId = task.Id };
             if (offer?.Type is { } type)
             {
@@ -52,12 +57,14 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             await followUp.ApplyAsync(task, transition, cancellationToken);
 
             await TellAskedAsync(task, request.CurrentRound, cancellationToken);
+            await TellMentionedAsync(task, new DecisionMentions(request.CurrentRound, mentioned, AskedBy(request.CurrentRound)), cancellationToken);
         }, cancellationToken);
     }
 
     public async Task ChangeAsync(DecisionRequestForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        StoredText context = TextLimit.OF_DECISION_CONTEXT.Store(form.Context, markdown, cancellationToken);
         await changes.ChangeTaskAsync(form.TaskId, async task =>
         {
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
@@ -68,27 +75,31 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             DecisionRound round = request.CurrentRound;
             long? previousDeciderId = round.DeciderId;
             long? previousTeamId = round.TeamId;
+            List<MentionLink> mentioned = context.Value.Mentions(cancellationToken).Except(round.Context.Mentions(cancellationToken)).ToList();
             if (personId == form.DeciderId)
                 throw new RefusedException(Refusal.AuthorCannotDecide);
 
-            DecisionTerms terms = await TermsOfAsync(new Asking(task, personId, round.AnswerBy, round.AnswerStartedAt, previousDeciderId), form, cancellationToken);
+            DecisionTerms terms = await TermsOfAsync(new Asking(task, personId, round.AnswerBy, round.AnswerStartedAt, previousDeciderId) { Context = context }, form, cancellationToken);
             ReviewTransition transition = new ReviewedTask(task, state).ChangeDecisionRequest(request, new DecisionChange(terms, form.IsRequired, clock.GetUtcNow()));
             await followUp.ApplyAsync(task, transition, cancellationToken);
             if (terms.DeciderId is { } deciderId && deciderId != previousDeciderId)
                 await notices.ProduceDecisionRequestedAsync(task, new DecisionAsk(request.CurrentRound, deciderId), cancellationToken);
             else if (terms.TeamId is { } teamId && teamId != previousTeamId)
                 await notices.ProduceTeamDecisionRequestedAsync(task, new TeamDecisionAsk(request.CurrentRound, teamId), cancellationToken);
+
+            await TellMentionedAsync(task, new DecisionMentions(request.CurrentRound, mentioned, request.CurrentRound.DeciderId == previousDeciderId ? [] : AskedBy(request.CurrentRound)), cancellationToken);
         }, cancellationToken);
     }
 
     public async Task DecideAsync(DecideForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        StoredText words = TextLimit.OF_DECISION_ANSWER.Store(form.Answer, markdown, cancellationToken);
         await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
             DecisionRequest request = Require(state, form.DecisionRequestId);
-            DecisionAttempt attempt = new(session.RequirePersonId(), form.Outcome, form.OptionId, form.Version, form.Answer.Trim());
+            DecisionAttempt attempt = new(session.RequirePersonId(), form.Outcome, form.OptionId, form.Version, words.Value);
             if (request.Check(attempt) is { } denial)
                 throw new RefusedException(RefusalOf(denial));
 
@@ -99,6 +110,8 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             ReviewTransition transition = new ReviewedTask(task, state).Decide(request, new DecisionTaking(attempt, clock.GetUtcNow()));
             await followUp.ApplyAsync(task, transition, cancellationToken);
             await notices.ProduceDecisionAsync(task, request.CurrentRound, cancellationToken);
+            long[] told = task.AssigneeId is { } assigneeId ? [request.CurrentRound.AuthorId, assigneeId] : [request.CurrentRound.AuthorId];
+            await TellMentionedAsync(task, new DecisionMentions(request.CurrentRound, words.Value.Mentions(cancellationToken), told) { IsInAnswer = true }, cancellationToken);
         }, cancellationToken);
     }
 
@@ -175,6 +188,16 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             await notices.ProduceTeamDecisionRequestedAsync(task, new TeamDecisionAsk(round, teamId), cancellationToken);
     }
 
+    /// <summary>The id of the person asked to decide <paramref name="round" />, if a person is.</summary>
+    private static long[] AskedBy(DecisionRound round) => round.DeciderId is { } deciderId ? [deciderId] : [];
+
+    /// <summary>Makes the people <paramref name="mentions" /> name Followers of the task, and tells them.</summary>
+    private async Task TellMentionedAsync(TaskItem task, DecisionMentions mentions, CancellationToken cancellationToken)
+    {
+        await following.FollowMentionedPeopleAsync([new MentioningTask(task.Id, mentions.Mentioned)], cancellationToken);
+        await notices.ProduceDecisionMentionsAsync(task, mentions, cancellationToken);
+    }
+
     /// <summary>What the form asks, refused unless the decider or team may decide on the task and no two options share a name.</summary>
     private async Task<DecisionTerms> TermsOfAsync(Asking asking, DecisionRequestForm form, CancellationToken cancellationToken)
     {
@@ -211,9 +234,13 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
 
         DateOnly answerBy = form.AnswerBy ?? asking.AnswerBy;
         ReviewDue due = ReviewDue.On(await calendars.ReadCalendarAsync(clock, cancellationToken), (asking.StartedAt, answerBy));
-        return new DecisionTerms(form.Question.Trim(), form.Context.Trim(), options, form.DeciderId, due, form.TeamId);
+        return new DecisionTerms(form.Question.Trim(), asking.Context.Value, options, form.DeciderId, due, form.TeamId);
     }
 
     /// <summary>The task asked about, who asks for the round, the date it is wanted by when the form names none, when that date last started and any decider allowed beside those the Author may name: the kept one, or the person a type asks.</summary>
-    private readonly record struct Asking(TaskItem Task, long AuthorId, DateOnly AnswerBy, DateTimeOffset StartedAt, long? AllowedDeciderId = null);
+    private readonly record struct Asking(TaskItem Task, long AuthorId, DateOnly AnswerBy, DateTimeOffset StartedAt, long? AllowedDeciderId = null)
+    {
+        /// <summary>What the decider should know, as stored.</summary>
+        public required StoredText Context { get; init; }
+    }
 }

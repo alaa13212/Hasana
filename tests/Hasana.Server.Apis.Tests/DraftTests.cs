@@ -9,6 +9,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -31,6 +32,8 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
     private long _art;
     private long _project;
     private long _task;
+
+    private DraftPlace Here => DraftPlace.OfComment(_task);
 
     public async ValueTask InitializeAsync() => await SeatAsync(await TestWorkspace.StartIsolatedAsync(postgres));
 
@@ -77,7 +80,7 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(new DraftLinkView("https://example.com/brief", "Brief"), Assert.Single(draft.Links));
         DraftSummary summary = Assert.Single(await ListAsync(_mona));
         Assert.Equal((_task, "Sketch the hero", string.Empty, 2),
-            (summary.TaskId, summary.TaskName, summary.Excerpt, summary.AttachmentCount));
+            (summary.TaskId!.Value, summary.ItemName, summary.Excerpt, summary.AttachmentCount));
     }
 
     [Fact]
@@ -108,11 +111,11 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
         long other = await _mona.QuickAddAsync(_project, "Sketch the logo");
         await SaveAsync(_mona, "  First  ");
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
-        await SaveAsync(_mona, new SaveDraftForm { TaskId = other, Text = new string('x', 500) });
+        await SaveAsync(_mona, new SaveDraftForm { Place = DraftPlace.OfComment(other), Text = new string('x', 500) });
 
         IReadOnlyList<DraftSummary> list = await ListAsync(_mona);
 
-        Assert.Equal([other, _task], list.Select(draft => draft.TaskId));
+        Assert.Equal([other, _task], list.Select(draft => draft.TaskId!.Value));
         Assert.Equal((160, "First"), (list[0].Excerpt.Length, list[1].Excerpt));
     }
 
@@ -148,7 +151,7 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, await DownloadStatusAsync(dropped));
         await _workspace.RunJobsUntilFilesKeptAsync(1);
 
-        await Drafts(_mona).DiscardDraftAsync(_task, Ct);
+        await Drafts(_mona).DiscardDraftAsync(Here, Ct);
 
         Assert.Equal(HttpStatusCode.NotFound, await DownloadStatusAsync(kept));
         await _workspace.RunJobsUntilFilesKeptAsync(0);
@@ -172,10 +175,10 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_late_autosave_does_not_bring_a_removed_draft_back()
     {
         long version = await SaveAsync(_mona, "Front");
-        await Drafts(_mona).DiscardDraftAsync(_task, Ct);
+        await Drafts(_mona).DiscardDraftAsync(Here, Ct);
 
         await TestWorkspace.AssertRefusedAsync(Refusal.DraftGone,
-            () => SaveAsync(_mona, new SaveDraftForm { TaskId = _task, Text = "Front and", BaseVersion = version }));
+            () => SaveAsync(_mona, new SaveDraftForm { Place = Here, Text = "Front and", BaseVersion = version }));
 
         Assert.Equal(0, await DraftCountAsync());
     }
@@ -184,10 +187,10 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task The_latest_of_two_autosaves_wins_and_an_unchanged_one_keeps_the_version()
     {
         long first = await SaveAsync(_mona, "One");
-        long second = await SaveAsync(_mona, new SaveDraftForm { TaskId = _task, Text = "Two", BaseVersion = first });
-        long stale = await SaveAsync(_mona, new SaveDraftForm { TaskId = _task, Text = "Three", BaseVersion = first });
+        long second = await SaveAsync(_mona, new SaveDraftForm { Place = Here, Text = "Two", BaseVersion = first });
+        long stale = await SaveAsync(_mona, new SaveDraftForm { Place = Here, Text = "Three", BaseVersion = first });
 
-        long same = await SaveAsync(_mona, new SaveDraftForm { TaskId = _task, Text = "Three", BaseVersion = stale });
+        long same = await SaveAsync(_mona, new SaveDraftForm { Place = Here, Text = "Three", BaseVersion = stale });
 
         Assert.True(first < second && second < stale);
         Assert.Equal(stale, same);
@@ -332,13 +335,13 @@ public sealed class DraftTests(PostgresContainer postgres) : IAsyncLifetime
     private ICommentService Comments(TestWorkspace.Member member) => _workspace.Server.Api<ICommentService>(member.Browser);
 
     private Task<long> SaveAsync(TestWorkspace.Member member, string text) =>
-        SaveAsync(member, new SaveDraftForm { TaskId = _task, Text = text });
+        SaveAsync(member, new SaveDraftForm { Place = Here, Text = text });
 
     private Task<long> SaveAsync(TestWorkspace.Member member, SaveDraftForm form) => Drafts(member).SaveDraftAsync(form, Ct);
 
-    private SaveDraftForm CommentWith(string text, long file) => new() { TaskId = _task, Text = text, AttachmentIds = [file] };
+    private SaveDraftForm CommentWith(string text, long file) => new() { Place = Here, Text = text, AttachmentIds = [file] };
 
-    private async Task<DraftView?> ReadAsync(TestWorkspace.Member member) => (await Drafts(member).GetDraftAsync(_task, Ct)).Draft;
+    private async Task<DraftView?> ReadAsync(TestWorkspace.Member member) => (await Drafts(member).GetDraftAsync(Here, Ct)).Draft;
 
     private Task<IReadOnlyList<DraftSummary>> ListAsync(TestWorkspace.Member member) => Drafts(member).GetMyDraftsAsync(Ct);
 

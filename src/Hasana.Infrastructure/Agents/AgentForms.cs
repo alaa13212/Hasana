@@ -51,7 +51,7 @@ internal sealed class AgentForms(
             ? await taskForms.GetFormAsync(new TaskFormQuery { TaskId = taskId, Key = key }, cancellationToken)
             : await forms.GetOpenFormAsync(key, cancellationToken);
         string introduction = await db.Forms.Where(item => item.Id == form.Id).Select(item => item.Introduction).SingleAsync(cancellationToken);
-        return AgentFormDetail.From(form, await richText.NameForAgentAsync(introduction, isAddressKept: true, cancellationToken));
+        return AgentFormDetail.From(form, (await richText.NameAllForAgentAsync([introduction], isAddressKept: true, cancellationToken))[0]);
     }
 
     public async Task<SentForm> SendAsync(AgentFormSending sending, CancellationToken cancellationToken)

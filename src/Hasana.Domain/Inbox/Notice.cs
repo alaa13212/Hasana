@@ -34,13 +34,13 @@ public sealed record Notice
 
     public required DateTimeOffset At { get; init; }
 
-    /// <summary>The comment that mentions the recipients or their team, which may not be saved yet; null for an assignment or a mention in the task's description.</summary>
+    /// <summary>The comment that mentions the recipients or their team, which may not be saved yet; null for a mention anywhere else and for any other kind.</summary>
     public Comment? Comment { get; init; }
 
     /// <summary>The comment on a Status update the notice is about, which may not be saved yet; null when it is about none.</summary>
     public StatusUpdateComment? StatusUpdateComment { get; init; }
 
-    /// <summary>The verdict the notice tells of, which may not be saved yet; null for any other kind.</summary>
+    /// <summary>The verdict the notice tells of or that mentions the recipients or their team, which may not be saved yet; null for any other kind.</summary>
     public ReviewVerdict? Verdict { get; init; }
 
     /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
@@ -87,6 +87,9 @@ public sealed record Notice
 
     /// <summary>The Decision rounds the notice is about, which may not be saved yet; empty for any other kind.</summary>
     public IReadOnlyList<DecisionRound> DecisionRounds { get; init; } = [];
+
+    /// <summary>Whether the words of the decider mention the recipients or their team, rather than the context of the Decision request; false for any other kind.</summary>
+    public bool IsMentionedInAnswer { get; init; }
 
     /// <summary>Whether the notice reminds of the date of a review or decision, and then stays beside every other one about its task; false for a passed Triage target and a Milestone that time made late.</summary>
     public bool IsReminder { get; init; }

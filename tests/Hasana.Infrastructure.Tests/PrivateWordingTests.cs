@@ -38,11 +38,11 @@ public sealed class PrivateWordingTests
     /// <summary>A private notice of <paramref name="kind" /> about a task and about another item, in every form the kind has.</summary>
     private static IEnumerable<NoticeWording> WordingsOf(NoticeKind kind)
     {
-        NoticeWording aboutTask = new(kind, ActorKind.Person, "Sara", SECRET, "Art", IsInDescription: false, File: SECRET, Project: SECRET, Rule: SECRET, IsPrivate: true);
+        NoticeWording aboutTask = new(kind, ActorKind.Person, "Sara", SECRET, "Art", MentionedIn: null, File: SECRET, Project: SECRET, Rule: SECRET, IsPrivate: true);
         return kind switch
         {
             NoticeKind.GoalClosed => new[] { GoalStatus.Achieved, GoalStatus.PartlyAchieved, GoalStatus.Missed, GoalStatus.Dropped }.Select(result => aboutTask with { GoalResult = result }),
-            NoticeKind.MentionedYou or NoticeKind.MentionedYourTeam => [aboutTask, aboutTask with { IsInDescription = true }],
+            NoticeKind.MentionedYou or NoticeKind.MentionedYourTeam => Enum.GetValues<MentionPlace>().Select(place => aboutTask with { MentionedIn = place }),
             _ => [aboutTask, aboutTask with { Task = null }],
         };
     }

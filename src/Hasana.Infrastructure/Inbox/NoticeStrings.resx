@@ -27,6 +27,18 @@
   <data name="MentionedYourTeamInDescription" xml:space="preserve">
     <value>{0} mentioned your team {2} in the description of {1}</value>
   </data>
+  <data name="MentionedYouInVerdict" xml:space="preserve">
+    <value>{0} mentioned you in a review of {1}</value>
+  </data>
+  <data name="MentionedYourTeamInVerdict" xml:space="preserve">
+    <value>{0} mentioned your team {2} in a review of {1}</value>
+  </data>
+  <data name="MentionedYouInDecision" xml:space="preserve">
+    <value>{0} mentioned you in a decision on {1}</value>
+  </data>
+  <data name="MentionedYourTeamInDecision" xml:space="preserve">
+    <value>{0} mentioned your team {2} in a decision on {1}</value>
+  </data>
   <data name="LandedInIntake" xml:space="preserve">
     <value>{0} sent {1} to {2}'s Intake</value>
   </data>
@@ -797,5 +809,17 @@
   </data>
   <data name="GoalPeriodEndingWithUpdateDueHidden" xml:space="preserve">
     <value>The period of a private goal of yours is ending, the goal is still open and a status update for it is due</value>
+  </data>
+  <data name="MentionedYouInVerdictHidden" xml:space="preserve">
+    <value>{0} mentioned you in a review of a private task</value>
+  </data>
+  <data name="MentionedYourTeamInVerdictHidden" xml:space="preserve">
+    <value>{0} mentioned your team {1} in a review of a private task</value>
+  </data>
+  <data name="MentionedYouInDecisionHidden" xml:space="preserve">
+    <value>{0} mentioned you in a decision on a private task</value>
+  </data>
+  <data name="MentionedYourTeamInDecisionHidden" xml:space="preserve">
+    <value>{0} mentioned your team {1} in a decision on a private task</value>
   </data>
 </root>

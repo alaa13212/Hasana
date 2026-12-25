@@ -9,7 +9,7 @@ namespace Hasana.Infrastructure.Inbox;
 
 internal sealed class NoticeWriter : INoticeWriter
 {
-    private const string DESCRIPTION_SUFFIX = "InDescription";
+    private const string MENTION_PLACE_PREFIX = "In";
     private const string REFUSED_SUFFIX = "WithRefused";
     private const string PROJECT_SUFFIX = "OnProject";
     private const string NAMED_SUFFIX = "Named";
@@ -29,7 +29,7 @@ internal sealed class NoticeWriter : INoticeWriter
     public string Write(NoticeWording wording, Language language)
     {
         CultureInfo culture = language.CreateCulture();
-        string key = wording.IsInDescription ? wording.Kind + DESCRIPTION_SUFFIX : wording.Kind.ToString();
+        string key = wording.MentionedIn is null or MentionPlace.Comment ? wording.Kind.ToString() : wording.Kind + MENTION_PLACE_PREFIX + wording.MentionedIn;
         if (wording.RefusedItems is not null)
             key += REFUSED_SUFFIX;
 

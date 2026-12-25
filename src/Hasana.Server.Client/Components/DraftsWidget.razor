@@ -1,24 +1,38 @@
 @inherits ActingComponentBase
 @using Hasana.Application.Drafts
 @using Hasana.Application.Forms
+@using Hasana.Application.Goals
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.Projects
 @using Hasana.Application.SignIn
+@using Hasana.Domain.Drafts
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
 @inject IDraftService Drafts
-@inject IFormDraftService FormDrafts
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
 <WidgetList TItem="DraftSummary" Id="drafts" Items="_drafts" LinkId="LinkIdOf" Context="shown">
-    <ItemList TItem="DraftSummary" Id="draft-list" Items="shown" EmptyText="@Localizer["NoDrafts"]" IsPlain="true" ItemKey="IdOf" ItemId="IdOf" ItemClass="@(_ => "row-linked")">
+    <ItemList TItem="DraftSummary" Id="draft-list" Items="shown" EmptyText="@Localizer["NoDrafts"]" IsPlain="true" ItemKey="draft => draft.Place" ItemId="IdOf" ItemClass="@(_ => "row-linked")">
         <ItemTemplate Context="draft">
             <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
-                <a id="@LinkIdOf(draft)" class="row-link" href="@PathOf(draft)"><UserText Text="@(draft.Form?.Name ?? draft.TaskName!)"/></a>
+                <a id="@LinkIdOf(draft)" class="row-link" href="@PathOf(draft)"><UserText Text="@draft.ItemName"/></a>
                 @if (draft.Excerpt.Length > 0)
                 {
                     <div class="line-clamp-1 text-sm"><UserText Text="@draft.Excerpt"/></div>
                 }
                 <p class="text-muted flex flex-wrap items-center gap-x-2 text-sm">
-                    <span>@Localizer[draft.Form is null ? "Comment" : "DraftOfForm"]</span>
+                    <span>@Localizer.Name(draft.Place.Kind)</span>
+                    @if (draft.PartName.Length > 0)
+                    {
+                        <span aria-hidden="true">·</span>
+                        <span><UserText Text="@draft.PartName"/></span>
+                    }
+                    @if (StatusOf(draft) is { } status)
+                    {
+                        <span aria-hidden="true">·</span>
+                        <span>@status</span>
+                    }
                     @if (draft.Form is { IsOpen: false })
                     {
                         <span aria-hidden="true">·</span>
@@ -34,7 +48,7 @@
                 </p>
             </div>
             <div class="relative">
-                <DiscardDraftButton Id="@DiscardIdOf(draft)" OnDiscard="() => DiscardAsync(draft)"/>
+                <DiscardDraftButton Id="@($"discard-{draft.Place.Kind}-{draft.Place.ItemId}")" About="@AboutOf(draft)" OnDiscard="() => DiscardAsync(draft)"/>
             </div>
         </ItemTemplate>
     </ItemList>
@@ -48,7 +62,7 @@
 
     protected override IEnumerable<LiveItem> Watching => Me is null
         ? []
-        : [new(LiveItemKind.Drafts, Me.Id), LiveItem.ProjectList, .. (_drafts ?? []).Select(draft => draft.TaskId).OfType<long>().Select(taskId => new LiveItem(LiveItemKind.Task, taskId))];
+        : [new(LiveItemKind.Drafts, Me.Id), LiveItem.ProjectList, .. (_drafts ?? []).Select(ItemOf).OfType<LiveItem>().Distinct()];
 
     /// <summary>Reads the list again after the task beside it changed.</summary>
     public Task RefreshAsync() => ReloadAsync();
@@ -57,18 +71,37 @@
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) => _drafts = await Drafts.GetMyDraftsAsync(cancellationToken);
 
-    private static string IdOf(DraftSummary draft) => $"draft-{KeyOf(draft)}";
+    private static string IdOf(DraftSummary draft) => $"draft-{draft.Place.Kind}-{draft.Place.ItemId}";
 
     private static string LinkIdOf(DraftSummary draft) => $"{IdOf(draft)}-open";
 
-    private static string DiscardIdOf(DraftSummary draft) => $"discard-{KeyOf(draft)}";
+    /// <summary>The page or pane where the person goes on writing.</summary>
+    private static string PathOf(DraftSummary draft) => draft switch
+    {
+        { Form: { } form } => FormLink.PathOf(form.Key),
+        { Place: { Kind: DraftKind.GoalStatusUpdate, ItemId: var goalId } } => GoalLink.NewStatusUpdatePathOf(goalId),
+        { Place: { Kind: DraftKind.StatusUpdate, ItemId: var projectId } } => ProjectLink.NewStatusUpdatePathOf(projectId),
+        { ProjectId: { } projectId } => ProjectLink.OverviewPathOf(projectId),
+        _ => Home.PathOf(draft.TaskId!.Value),
+    };
 
-    /// <summary>What the element ids name <paramref name="draft" /> by: the id of its task, or that of its Form after a word.</summary>
-    private static string KeyOf(DraftSummary draft) => draft.Form is { } form ? $"form-{form.Id}" : $"{draft.TaskId}";
+    /// <summary>What the draft belongs to, whose changes may take it off the list.</summary>
+    private static LiveItem? ItemOf(DraftSummary draft) => draft switch
+    {
+        { TaskId: { } taskId } => new LiveItem(LiveItemKind.Task, taskId),
+        { ProjectId: { } projectId } => new LiveItem(LiveItemKind.Project, projectId),
+        { Place: { Kind: DraftKind.GoalStatusUpdate, ItemId: var goalId } } => new LiveItem(LiveItemKind.Goal, goalId),
+        _ => null,
+    };
 
-    private static string PathOf(DraftSummary draft) => draft.Form is { } form ? FormLink.PathOf(form.Key) : Home.PathOf(draft.TaskId!.Value);
+    /// <summary>What kind of text the draft is and what it belongs to.</summary>
+    private string AboutOf(DraftSummary draft) =>
+        string.Join(" · ", new[] { Localizer.Name(draft.Place.Kind), draft.ItemName.Isolated(), draft.PartName.Isolated() }.Take(draft.PartName.Length > 0 ? 3 : 2));
 
-    private Task DiscardAsync(DraftSummary draft) => ActAsync(() => draft.Form is { } form
-        ? FormDrafts.DiscardFormDraftAsync(form.Id, CancellationToken.None)
-        : Drafts.DiscardDraftAsync(draft.TaskId!.Value, CancellationToken.None));
+    /// <summary>The status picked in a Status update; null for none.</summary>
+    private string? StatusOf(DraftSummary draft) =>
+        draft.Value is { } value ? Localizer.Name(value) : draft.GoalStatus is { } goalStatus ? Localizer.Name(goalStatus) : null;
+
+    private Task DiscardAsync(DraftSummary draft) =>
+        ActAsync(() => Drafts.DiscardDraftAsync(draft.Place, CancellationToken.None));
 }

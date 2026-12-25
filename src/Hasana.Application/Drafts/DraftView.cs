@@ -11,14 +11,28 @@ public sealed record DraftView(
     IReadOnlyList<DraftFileView> Files,
     IReadOnlyList<DraftLinkView> Links) : IKeptDraft
 {
-    /// <summary>The draft as it compares with its task now, as <paramref name="readout" /> read it.</summary>
+    /// <summary>What a Status update holds beside its text; null for a draft of anything else.</summary>
+    public DraftUpdateView? Update { get; init; }
+
+    /// <summary>The text as sanitized HTML, for a reader who may not go on with it.</summary>
+    public string Html { get; init; } = string.Empty;
+
+    /// <summary>The next steps of a Status update, as <see cref="Html" /> has the text; empty for a draft of anything else.</summary>
+    public string NextStepsHtml { get; init; } = string.Empty;
+
+    /// <summary>The draft as <paramref name="readout" /> read it.</summary>
     public static DraftView From(Draft draft, DraftReadout readout) => new(
         readout.Text,
         draft.Version,
-        readout.Task.IsClosed && !draft.IsTaskClosedAtStart,
+        readout.IsTaskClosed && !draft.IsTaskClosedAtStart,
         draft.Attachments.OrderBy(file => file.Id).Select(DraftFileView.From).ToList(),
-        draft.Links.Select(DraftLinkView.From).ToList());
+        draft.Links.Select(DraftLinkView.From).ToList())
+    {
+        Update = DraftUpdateView.From(draft, readout),
+        Html = readout.Html,
+        NextStepsHtml = readout.NextStepsHtml,
+    };
 
-    /// <summary>This draft holding <paramref name="text" /> in place of its own.</summary>
-    public DraftView Holding(string text) => this with { Text = text };
+    /// <summary>This draft holding the texts of <paramref name="form" /> in place of its own.</summary>
+    public DraftView Holding(SaveDraftForm form) => this with { Text = form.Text, Update = Update?.Holding(form.Update) };
 }

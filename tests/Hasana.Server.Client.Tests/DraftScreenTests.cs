@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Components;
 using Hasana.Application.Comments;
 using Hasana.Application.Drafts;
 using Hasana.Application.LiveUpdates;
+using Hasana.Domain.Drafts;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.LiveUpdates;
@@ -108,7 +109,7 @@ public sealed class DraftScreenTests : LocalisedContextBase
         Keep(Comment("Half a thought"));
         IRenderedComponent<CommentComposer> composer = ShowComposer();
 
-        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(0, default), new FoundDraft(null));
+        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default), new FoundDraft(null));
         await composer.InvokeAsync(() => _changes.RaiseAsync(MyDrafts));
         _clock.Advance(PAUSE);
 
@@ -157,7 +158,7 @@ public sealed class DraftScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         IRenderedComponent<CommentComposer> composer = ShowComposer();
-        TaskCompletionSource<FoundDraft> late = Server.HoldNext<IDraftService, FoundDraft>(service => service.GetDraftAsync(0, default));
+        TaskCompletionSource<FoundDraft> late = Server.HoldNext<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default));
         Task update = composer.InvokeAsync(() => _changes.RaiseAsync(MyDrafts));
 
         composer.Find(COMMENT).Input("Newer");
@@ -208,24 +209,25 @@ public sealed class DraftScreenTests : LocalisedContextBase
         UseLanguage(code);
         Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default),
         [
-            new DraftSummary(21, "Set up the rig", "Half a thought", 0, _clock.GetUtcNow()),
-            new DraftSummary(22, "Paint it", string.Empty, 2, _clock.GetUtcNow()),
+            new DraftSummary(DraftPlace.OfComment(21), "Set up the rig", "Half a thought", 0, _clock.GetUtcNow()) { TaskId = 21 },
+            new DraftSummary(DraftPlace.OfComment(22), "Paint it", string.Empty, 2, _clock.GetUtcNow()) { TaskId = 22 },
         ]);
 
         IRenderedComponent<Home> home = ShowHome();
 
         Assert.Equal(heading, home.Find("#drafts h2").TextContent.Trim());
-        IElement first = home.Find("#draft-21");
+        IElement first = home.Find("#draft-Comment-21");
         Assert.Equal("/?task=21", first.QuerySelector("a")!.GetAttribute("href"));
         Assert.Contains("Half a thought", first.TextContent);
-        Assert.Contains(comment, home.Find("#draft-22").TextContent);
-        Assert.Contains(files, home.Find("#draft-22").TextContent);
-        Assert.Equal(discard, home.Find("#discard-22").TextContent.Trim());
+        Assert.Contains(comment, home.Find("#draft-Comment-22").TextContent);
+        Assert.Contains(files, home.Find("#draft-Comment-22").TextContent);
+        Assert.Equal(discard, home.Find("#discard-Comment-22").TextContent.Trim());
+        Assert.Equal($"{discard}: ⁨{comment} · ⁨Paint it⁩⁩", home.Find("#discard-Comment-22").GetAttribute("aria-label"));
         AssertFitsAPhone(home);
 
-        home.Find("#discard-22-confirm").Click();
+        home.Find("#discard-Comment-22-confirm").Click();
 
-        Assert.Equal([22L], Discards());
+        Assert.Equal([DraftPlace.OfComment(22)], Discards());
     }
 
     [Fact]
@@ -265,7 +267,7 @@ public sealed class DraftScreenTests : LocalisedContextBase
     public void An_editor_takes_no_typing_until_the_stored_draft_is_in()
     {
         UseLanguage("en");
-        TaskCompletionSource<FoundDraft> slow = Server.Hold<IDraftService, FoundDraft>(service => service.GetDraftAsync(0, default));
+        TaskCompletionSource<FoundDraft> slow = Server.Hold<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default));
 
         IRenderedComponent<TaskPane> pane = ShowPane();
         Assert.True(IsLocked(pane, COMMENT));
@@ -280,7 +282,7 @@ public sealed class DraftScreenTests : LocalisedContextBase
     public async Task A_draft_that_cannot_be_read_is_not_written_over_and_the_person_is_told(string code, string note)
     {
         UseLanguage(code);
-        TaskCompletionSource<FoundDraft> failing = Server.Hold<IDraftService, FoundDraft>(service => service.GetDraftAsync(0, default));
+        TaskCompletionSource<FoundDraft> failing = Server.Hold<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default));
         IRenderedComponent<TaskPane> pane = ShowPane();
         failing.SetException(new HttpRequestException());
         pane.WaitForAssertion(() => Assert.False(IsLocked(pane, COMMENT)));
@@ -318,7 +320,7 @@ public sealed class DraftScreenTests : LocalisedContextBase
         Keep(Comment("Old"));
         IRenderedComponent<CommentComposer> composer = ShowComposer();
         composer.Find(COMMENT).Input("Old and unsaved");
-        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(0, default), new FoundDraft(null));
+        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default), new FoundDraft(null));
 
         await composer.InvokeAsync(() => _changes.RaiseAsync(MyDrafts));
         _clock.Advance(PAUSE);
@@ -381,14 +383,14 @@ public sealed class DraftScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default),
-            [new DraftSummary(21, "Set up the rig", "Half", 0, _clock.GetUtcNow())]);
+            [new DraftSummary(DraftPlace.OfComment(21), "Set up the rig", "Half", 0, _clock.GetUtcNow()) { TaskId = 21 }]);
         IRenderedComponent<Home> home = ShowHome();
-        Assert.Equal("Set up the rig", home.Find("#draft-21 a bdi").TextContent);
+        Assert.Equal("Set up the rig", home.Find("#draft-Comment-21 a bdi").TextContent);
         Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default), []);
 
         await home.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, 21)));
 
-        Assert.Empty(home.FindAll("#draft-21"));
+        Assert.Empty(home.FindAll("#draft-Comment-21"));
     }
 
     [Fact]
@@ -396,13 +398,13 @@ public sealed class DraftScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default),
-            [new DraftSummary(21, "Set up the rig", "Half", 0, _clock.GetUtcNow())]);
+            [new DraftSummary(DraftPlace.OfComment(21), "Set up the rig", "Half", 0, _clock.GetUtcNow()) { TaskId = 21 }]);
         IRenderedComponent<Home> home = ShowHome();
         Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default), []);
 
         await home.InvokeAsync(() => _changes.RaiseAsync(LiveItem.ProjectList));
 
-        home.WaitForAssertion(() => Assert.Empty(home.FindAll("#draft-21")));
+        home.WaitForAssertion(() => Assert.Empty(home.FindAll("#draft-Comment-21")));
     }
 
     [Fact]
@@ -431,9 +433,9 @@ public sealed class DraftScreenTests : LocalisedContextBase
         screen.Find(field).GetAttribute("value") ?? string.Empty;
 
     private void Keep(DraftView draft) =>
-        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(0, default), new FoundDraft(draft));
+        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default), new FoundDraft(draft));
 
-    private IReadOnlyList<long> Discards() => Server.Sent<IDraftService, long>(service => service.DiscardDraftAsync(0, default));
+    private IReadOnlyList<DraftPlace> Discards() => Server.Sent<IDraftService, DraftPlace>(service => service.DiscardDraftAsync(default, default));
 
     private IRenderedComponent<TaskPane> ShowPane() =>
         Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, DefaultServerAnswers.SETUP_TASK).AddCascadingValue(DefaultServerAnswers.ADMIN));

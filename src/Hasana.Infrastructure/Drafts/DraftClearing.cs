@@ -12,9 +12,16 @@ namespace Hasana.Infrastructure.Drafts;
 
 internal sealed class DraftClearing(HasanaDbContext db, IJobQueue jobs, IChangeActor actor) : IDraftClearing
 {
-    public Task ClearAsync(long taskId, CancellationToken cancellationToken) => ClearAsync(me => db.Drafts.Of(me, taskId), cancellationToken);
+    public async Task ClearAsync(DraftPlace place, CancellationToken cancellationToken)
+    {
+        if (actor.Kind != ActorKind.Person)
+            return;
 
-    public Task ClearFormAsync(long formId, CancellationToken cancellationToken) => ClearAsync(me => db.Drafts.OfForm(me, formId), cancellationToken);
+        long me = actor.RequirePersonId();
+        Draft? draft = await db.Drafts.Of(me, place).SingleOrDefaultAsync(cancellationToken);
+        if (draft is not null)
+            await RemoveAsync(draft, cancellationToken);
+    }
 
     public async Task RemoveAsync(Draft draft, CancellationToken cancellationToken)
     {

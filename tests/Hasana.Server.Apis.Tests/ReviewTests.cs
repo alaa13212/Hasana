@@ -137,7 +137,7 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal((WorkStatus.InReview, 0, ReviewOutcome.Pending), (detail.Status, Only(detail).Approvals, detail.Review!.Outcome));
         Assert.Equal(["Omar Salem", "Sara Nasser"], Only(detail).WaitingOn.Select(person => person.Name));
         VerdictView comment = Assert.Single(Only(detail).Rounds[0].Verdicts);
-        Assert.Equal((Verdict.Comment, "Which hero?", "Sara Nasser"), (comment.Verdict, comment.Comment, comment.Reviewer.Name));
+        Assert.Equal((Verdict.Comment, "<p dir=\"ltr\">Which hero?</p>", "Sara Nasser"), (comment.Verdict, comment.CommentHtml.Trim(), comment.Reviewer.Name));
     }
 
     [Fact]
@@ -188,7 +188,7 @@ public sealed class ReviewTests(PostgresContainer postgres) : IAsyncLifetime
         DeliverableView resubmitted = Only(detail);
         Assert.Equal((WorkStatus.InReview, 0, ReviewOutcome.Pending), (detail.Status, resubmitted.Approvals, resubmitted.Outcome));
         Assert.Equal([1, 2], resubmitted.Rounds.Select(round => round.Number));
-        Assert.Equal("Darker", Assert.Single(resubmitted.Rounds[0].Verdicts).Comment);
+        Assert.Equal("<p dir=\"ltr\">Darker</p>", Assert.Single(resubmitted.Rounds[0].Verdicts).CommentHtml.Trim());
         Assert.Empty(resubmitted.Rounds[1].Verdicts);
         Assert.Equal(["Omar Salem", "Sara Nasser"], resubmitted.WaitingOn.Select(person => person.Name));
         await TestWorkspace.AssertRefusedAsync(Refusal.ReviewRoundOver,

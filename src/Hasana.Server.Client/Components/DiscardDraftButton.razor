@@ -1,6 +1,7 @@
+@using Hasana.Domain.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<ConfirmButton Id="@Id" Class="btn-ghost btn-sm" Text="@Localizer["DiscardDraft"]" Title="@Localizer["DiscardDraft"]" OnConfirm="OnDiscard">
+<ConfirmButton Id="@Id" Class="btn-ghost btn-sm" Text="@Localizer["DiscardDraft"]" AriaLabel="@Localizer["DiscardDraftOf", About.Isolated()]" Title="@Localizer["DiscardDraft"]" OnConfirm="OnDiscard">
     <Message>@Localizer["DiscardDraftIntro"]</Message>
 </ConfirmButton>
 
@@ -8,6 +9,10 @@
     /// <summary>The element id of the button, which the ids in its dialog start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the draft is about, which tells the button from others on the page.</summary>
+    [Parameter, EditorRequired]
+    public string About { get; set; } = string.Empty;
 
     /// <summary>Runs once the person confirms they are throwing the draft away.</summary>
     [Parameter, EditorRequired]

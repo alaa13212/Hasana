@@ -7,10 +7,12 @@ using Hasana.Application.Goals;
 using Hasana.Application.Inbox;
 using Hasana.Application.Localisation;
 using Hasana.Application.Projects;
+using Hasana.Application.Reviews;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -151,6 +153,33 @@ public sealed partial class SlackMessageTests(PostgresContainer postgres) : Slac
         string words = TextsToHuda()[^1].Split('\n')[1];
         Assert.Contains("After Private task see", words, StringComparison.Ordinal);
         Assert.Contains("Sketch the villain", words, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_words_of_a_Verdict_go_without_their_marks_and_hide_a_private_task()
+    {
+        await ConnectAsync();
+        TestWorkspace.Member lina = await Workspace.AddPersonToAsync("Lina Haddad", (ArtId, TeamRole.Lead));
+        long secret = await Mona.CreateProjectAsync("Quiet work", (ArtId, ItemVisibility.Private));
+        await Mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = secret, PersonId = Huda.Id }, Ct);
+        long surprise = await Mona.QuickAddAsync(secret, "Plan the surprise");
+        await PassAsync(MINUTE);
+        await Mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = TaskId, Deliverables = [new DeliverableForm { ReviewerIds = [lina.Id] }] }, Ct);
+        long deliverable = (await Mona.Tasks.GetTaskAsync(TaskId, Ct)).Review!.Deliverables[0].Id;
+        await lina.Reviews.GiveVerdictAsync(new VerdictForm
+        {
+            TaskId = TaskId,
+            DeliverableId = deliverable,
+            Round = 1,
+            Verdict = Verdict.RequestChanges,
+            Comment = $"[@x](hasana:person/{Huda.Id}) **darker** than [old](hasana:task/{surprise})",
+        }, Ct);
+
+        await PassAsync(MINUTE);
+
+        string[] told = TextsToHuda()[^1].Split('\n');
+        Assert.StartsWith("Lina Haddad mentioned you in a review of ", told[0], StringComparison.Ordinal);
+        Assert.Contains("darker than Private task", told[1], StringComparison.Ordinal);
     }
 
     [Fact]

@@ -1,0 +1,78 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Drafts
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Drafts
+@using Hasana.Server.Client.Extensions
+@inject IDraftService Drafts
+@inject IStringLocalizer<Strings> Localizer
+
+<RefusalAlert Refusal="Refusal"/>
+@if (_draft is { } draft)
+{
+    <div id="@Id" class="rounded-box border-base-300 flex flex-col gap-2 border p-3">
+        <p class="text-muted text-sm">@Localizer["LeftDraftNote"]</p>
+        @if (draft.Update is { } update)
+        {
+            @if (StatusOf(update) is { } status)
+            {
+                <p class="text-sm">@status</p>
+            }
+            @if (!string.IsNullOrWhiteSpace(update.Title))
+            {
+                <p class="font-semibold"><UserText Text="@update.Title"/></p>
+            }
+        }
+        @if (draft.Html.Length > 0)
+        {
+            <div>
+                @if (draft.Update is not null)
+                {
+                    <p class="update-heading">@Localizer["CurrentProgress"]</p>
+                }
+                <RichTextView Html="@draft.Html" EmptyText="@string.Empty" id="@($"{Id}-text")" class="rich-text break-words"/>
+            </div>
+        }
+        @if (draft.NextStepsHtml.Length > 0)
+        {
+            <div>
+                <p class="update-heading">@Localizer["NextSteps"]</p>
+                <RichTextView Html="@draft.NextStepsHtml" EmptyText="@string.Empty" id="@($"{Id}-next")" class="rich-text break-words"/>
+            </div>
+        }
+        <div class="self-end">
+            <DiscardDraftButton Id="@($"{Id}-discard")" About="@About" OnDiscard="DiscardAsync"/>
+        </div>
+    </div>
+}
+
+@code {
+    private DraftView? _draft;
+
+    /// <summary>The element id, which the ids of what is in it start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Where the text was written, which takes it no longer; one place for the component's life.</summary>
+    [Parameter, EditorRequired]
+    public DraftPlace Place { get; set; }
+
+    /// <summary>What the draft is about, as <see cref="DiscardDraftButton.About" /> has it.</summary>
+    [Parameter, EditorRequired]
+    public string About { get; set; } = string.Empty;
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => Me is null ? [] : [new LiveItem(LiveItemKind.Drafts, Me.Id)];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _draft = (await Drafts.GetDraftAsync(Place, cancellationToken)).Draft;
+
+    /// <summary>The status picked; null for none.</summary>
+    private string? StatusOf(DraftUpdateView update) =>
+        update.Value is { } value ? Localizer.Name(value) : update.GoalStatus is { } goalStatus ? Localizer.Name(goalStatus) : null;
+
+    private Task DiscardAsync() => ActAsync(() => Drafts.DiscardDraftAsync(Place, CancellationToken.None));
+}

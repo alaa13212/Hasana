@@ -6,6 +6,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
 @using Hasana.Domain.Calendar
+@using Hasana.Domain.Drafts
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Drafts
 @using Hasana.Server.Client.Extensions
@@ -27,7 +28,7 @@
             </div>
         </div>
         <div>
-            <DiscardDraftButton Id="form-draft-discard" OnDiscard="DiscardWaitingAsync"/>
+            <DiscardDraftButton Id="form-draft-discard" About="@Localizer.Name(DraftKind.Form)" OnDiscard="DiscardWaitingAsync"/>
         </div>
     </div>
 }
@@ -57,7 +58,7 @@ else
             </FormFill>
             @if (kept.Keeper.IsKeptOrRefused)
             {
-                <DraftBar Id="form-draft" HasDraft="kept.Keeper.Version > 0" KeptKey="FormDraftKept" NotKept="kept.Keeper.NotKept" OnDiscard="kept.Keeper.DiscardAsync"/>
+                <DraftBar Id="form-draft" About="@Localizer.Name(DraftKind.Form)" HasDraft="kept.Keeper.Version > 0" KeptKey="FormDraftKept" NotKept="kept.Keeper.NotKept" OnDiscard="kept.Keeper.DiscardAsync"/>
             }
         }
     </div>

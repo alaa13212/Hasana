@@ -3063,9 +3063,6 @@
   <data name="DraftNotKept" xml:space="preserve">
     <value>This draft is not being kept. {0}</value>
   </data>
-  <data name="CommentDraftUnreadNote" xml:space="preserve">
-    <value>Your saved draft could not be loaded, so what you type here is not kept. Posting a comment removes the saved draft. Open the task again to load it.</value>
-  </data>
   <data name="ReviewDueDate" xml:space="preserve">
     <value>Review due date</value>
   </data>
@@ -8896,7 +8893,7 @@
     <value>Nothing waits on others. A task you send for review shows here until the answer comes.</value>
   </data>
   <data name="NoDrafts" xml:space="preserve">
-    <value>No drafts. What you type on a task or fill in on a form and don't send yet shows here.</value>
+    <value>No drafts. What you write or fill in on a form and don't post or send yet shows here.</value>
   </data>
   <data name="WidgetKindTodayStrip" xml:space="preserve">
     <value>Today</value>
@@ -12399,7 +12396,7 @@
   <data name="RefusalFormSavedMeanwhile" xml:space="preserve">
     <value>Someone saved this form since you opened it. Reload the page.</value>
   </data>
-  <data name="DraftOfForm" xml:space="preserve">
+  <data name="DraftKindForm" xml:space="preserve">
     <value>Form</value>
   </data>
   <data name="DraftFormClosed" xml:space="preserve">
@@ -12467,5 +12464,29 @@
   </data>
   <data name="CopyFormHint" xml:space="preserve">
     <value>The copy starts closed, with a link of its own. Fields, tags and sections the project doesn’t have are left out.</value>
+  </data>
+  <data name="DiscardDraftOf" xml:space="preserve">
+    <value>Discard draft: {0}</value>
+  </data>
+  <data name="LeftDraftNote" xml:space="preserve">
+    <value>You wrote this but did not send it, and it can no longer be sent.</value>
+  </data>
+  <data name="DraftUnreadNote" xml:space="preserve">
+    <value>Your saved draft could not be loaded, so what you type here is not kept. Posting removes the saved draft. Open this page again to load it.</value>
+  </data>
+  <data name="DraftKindComment" xml:space="preserve">
+    <value>Comment</value>
+  </data>
+  <data name="DraftKindStatusUpdate" xml:space="preserve">
+    <value>Status update</value>
+  </data>
+  <data name="DraftKindGoalStatusUpdate" xml:space="preserve">
+    <value>Goal status update</value>
+  </data>
+  <data name="DraftKindStatusUpdateComment" xml:space="preserve">
+    <value>Comment on a status update</value>
+  </data>
+  <data name="DraftKindVerdict" xml:space="preserve">
+    <value>Review</value>
   </data>
 </root>

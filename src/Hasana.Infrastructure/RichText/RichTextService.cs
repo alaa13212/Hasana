@@ -100,20 +100,18 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         return document.RewriteMentions(markdown, mentions.EditedTextOf);
     }
 
-    public async Task<string> NameForAgentAsync(string markdown, bool isAddressKept, CancellationToken cancellationToken)
-    {
-        if (isAddressKept)
-            return await NameForEditingAsync(markdown, cancellationToken);
-
-        MarkdownDocument document = markdown.ParseMarkdown(cancellationToken);
-        return document.ShowMentions(markdown, await ReadReaderMentionsAsync([document], cancellationToken));
-    }
-
-    public async Task<IReadOnlyList<string>> NameAllForAgentAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<string>> NameAllForAgentAsync(IReadOnlyList<string> texts, bool isAddressKept, CancellationToken cancellationToken)
     {
         ReadText[] read = ReadText.ReadAll(texts, _slowReads, cancellationToken);
         ReaderMentions mentions = await ReadReaderMentionsAsync(read.Select(text => text.Document).ToArray(), cancellationToken);
-        return read.Select(text => text.IsGivenUp ? text.Markdown : text.Document.ShowMentions(text.Markdown, mentions)).ToList();
+        return read.Select(NameIn).ToList();
+
+        string NameIn(ReadText text) => text switch
+        {
+            { IsGivenUp: true } => text.Markdown,
+            _ when isAddressKept => text.Document.RewriteMentions(text.Markdown, mentions.EditedTextOf),
+            _ => text.Document.ShowMentions(text.Markdown, mentions),
+        };
     }
 
     public async Task<IReadOnlyList<string>> ExcerptAsync(IReadOnlyList<ExcerptSource> texts, int length, CancellationToken cancellationToken)

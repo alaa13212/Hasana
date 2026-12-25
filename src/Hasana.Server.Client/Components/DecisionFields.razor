@@ -18,7 +18,7 @@
     <DatePicker Id="@($"{Id}-answer-by")" Label="@Localizer["AnswerBy"]" IsIconShown="true" @bind-Value="Form.AnswerBy"/>
 </div>
 <div class="request-extras">
-    <TextField Id="@($"{Id}-context")" Label="@Localizer["DecisionContext"]" IsMultiline="true" MaxLength="DecisionRound.MAX_CONTEXT_LENGTH" @bind-Value="Form.Context"/>
+    <RichTextField Id="@($"{Id}-context")" Label="@Localizer["DecisionContext"]" CanMention="true" MentionTaskId="TaskId" MentionProjectId="ProjectId" @bind-Value="Form.Context"/>
     @foreach ((int index, DecisionOptionForm option) in Form.Options.Index())
     {
         <fieldset @key="option" id="@($"{Id}-option-{index}")" class="deliverable">
@@ -45,6 +45,14 @@
     /// <summary>The answers the fields fill in.</summary>
     [Parameter, EditorRequired]
     public DecisionRequestForm Form { get; set; } = null!;
+
+    /// <summary>The id of the task asked about.</summary>
+    [Parameter, EditorRequired]
+    public long TaskId { get; set; }
+
+    /// <summary>The id of the project whose tasks come before others to mention; null for none.</summary>
+    [Parameter]
+    public long? ProjectId { get; set; }
 
     /// <summary>The people who can be asked to decide.</summary>
     [Parameter, EditorRequired]

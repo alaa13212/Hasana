@@ -1,6 +1,7 @@
 using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -117,7 +118,7 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
     /// <summary>The words <paramref name="item" /> itself leads to, empty for none.</summary>
     private static WrittenWords WordsOf(InboxItem item)
     {
-        if ((item.Comment?.Body ?? item.StatusUpdateComment?.Body) is { } body)
+        if ((item.Comment?.Body ?? item.StatusUpdateComment?.Body ?? item.Verdict?.Comment ?? MentioningWordsOf(item)) is { } body)
             return new WrittenWords(body, IsRich: true);
 
         string? question = NoticeFacts.Of(item.Kind).Subject switch
@@ -126,7 +127,17 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
             InboxSubject.WizardRound => item.WizardRound?.Title,
             _ => null,
         };
-        return new WrittenWords(item.Verdict?.Comment ?? question ?? string.Empty, IsRich: false);
+        return new WrittenWords(question ?? string.Empty, IsRich: false);
+    }
+
+    /// <summary>The text of a Decision request that mentions the recipient of <paramref name="item" />; null when none does.</summary>
+    private static string? MentioningWordsOf(InboxItem item)
+    {
+        if (item.MentionPlace != MentionPlace.Decision)
+            return null;
+
+        DecisionRound round = item.DecisionRounds[0].DecisionRound;
+        return item.IsMentionedInAnswer ? round.Answer : round.Context;
     }
 
     /// <summary>The start of <paramref name="words" />, in which work that not everyone may read shows as private unless <paramref name="hidden" /> is nothing.</summary>

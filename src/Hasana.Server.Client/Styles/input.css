@@ -12612,14 +12612,20 @@
         }
     }
 
-    /* Where the row holds not both, the bar takes it from the name. */
+    /* Where the row holds not both, the bar takes it from the name; in a dialog it stands under the name. */
     @container (width < 38rem) {
-        .editor-field:focus-within:not(.has-long-label) > .editor-head:has(> .editor-bar) > .label {
+        .editor-field:focus-within:not(.has-long-label, .dialog-box *) > .editor-head:has(> .editor-bar) > .label {
             position: absolute;
             inline-size: 1px;
             block-size: 1px;
             overflow: hidden;
             clip-path: inset(50%);
+        }
+
+        .dialog-box .editor-field:not(.has-long-label) > .editor-head:has(> .editor-bar) {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0.25rem;
         }
     }
 
@@ -13167,6 +13173,20 @@
         padding-block-end: 0;
     }
 
+    /* The line about its draft stands above that last line. */
+    .composer-box.is-plain:has(> .draft-place > *) {
+        padding-block-end: 2.5rem;
+
+        .fieldset {
+            padding-block-end: 0;
+        }
+
+        > .draft-place {
+            padding-inline: 0.75rem 0.25rem;
+            font-size: 0.8125rem;
+        }
+    }
+
     .composer > button[type=submit] {
         position: absolute;
         z-index: 1;
@@ -13203,6 +13223,25 @@
 
         > .composer-files {
             padding-block: 0;
+        }
+    }
+
+    /* A comment left half-written shows its first line until the person goes on with it or presses to send it, which in Safari takes the focus out of the box. */
+    .composer-box:not(:focus-within, :has(button[type=submit]:active, #comment-files, .editor-uploads, [role=alert])):has(#comment-draft) {
+        > .composer .editor-bar {
+            display: none;
+        }
+
+        > .composer .editor-text {
+            min-block-size: 2.5rem;
+            block-size: 2.5rem;
+            padding-block: 0.5rem;
+            overflow: hidden;
+        }
+
+        > .composer > button[type=submit],
+        #comment-attach {
+            display: none;
         }
     }
 
@@ -14507,6 +14546,10 @@
         .composer > button[type=submit] {
             block-size: 2.95rem;
             padding-inline: 0.65rem;
+        }
+
+        .composer-box.is-plain:has(> .draft-place > *) {
+            padding-block-end: 3.45rem;
         }
 
         .composer .editor-bar .btn {

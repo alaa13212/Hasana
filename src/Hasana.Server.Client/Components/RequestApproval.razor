@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using System.Text.Json
 @using Hasana.Application.SignIn
 @using Hasana.Application.Decisions
 @using Hasana.Application.Reviews
@@ -14,7 +15,7 @@
 {
     <div class="request-approval">
         <FormDialog TModel="object" Id="@ID" Title="@Localizer["RequestApproval"]" ButtonIcon="IconName.Checks" ButtonClass="btn-ghost btn-sm"
-                    Model="Model" Send="SendAsync" OnAccepted="AcceptedAsync" OnClosed="Forget">
+                    Model="Model" Send="SendAsync" OnAccepted="AcceptedAsync" OnClosed="Forget" IsUnsaved="IsUnsaved">
             <Header>
                 @if (Choices.Count > 1)
                 {
@@ -25,7 +26,7 @@
             <ChildContent>
                 @if (Model is DecisionRequestForm decision)
                 {
-                    <DecisionFields @key="decision" Form="decision" Deciders="_options.Candidates" Teams="_options.Teams"/>
+                    <DecisionFields @key="decision" Form="decision" TaskId="Detail.Id" ProjectId="ProjectId" Deciders="_options.Candidates" Teams="_options.Teams" Prefill="write => GuardOf(decision).Prefill(() => Print(decision), write)"/>
                 }
                 else
                 {
@@ -51,7 +52,8 @@
     private DecisionRequestForm _decision = new();
     private ReviewRequestOptions _options = ReviewRequestOptions.None;
     private Choice? _choice;
-    private object? _typed;
+    private readonly Dictionary<Choice, object> _typed = [];
+    private readonly Dictionary<DecisionRequestForm, LiveGuard<string>> _guards = [];
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
@@ -59,6 +61,10 @@
     /// <summary>The task asked about.</summary>
     [Parameter, EditorRequired]
     public TaskDetail Detail { get; set; } = null!;
+
+    /// <summary>The id of the project whose tasks come before others to mention; null for none.</summary>
+    [Parameter]
+    public long? ProjectId { get; set; }
 
     protected override ReadSource LoadsFor => new(Detail);
 
@@ -73,7 +79,7 @@
 
     private Choice Picked => _choice is { } choice && Choices.Contains(choice) ? choice : Choices[0];
 
-    private object Model => _typed is not null && Picked.TypeId is not null ? _typed : Picked.Kind == ReviewKind.DecisionRequest ? _decision : _review;
+    private object Model => _typed.TryGetValue(Picked, out object? typed) ? typed : Picked.Kind == ReviewKind.DecisionRequest ? _decision : _review;
 
     /// <summary>Whether the person may ask for an approval on <paramref name="task" />.</summary>
     public static bool IsOfferedFor(TaskDetail task) => task.CanEdit && !task.Status.IsClosed();
@@ -90,7 +96,8 @@
     {
         _choice = choice;
         OfferedReviewType? type = _options.Types.FirstOrDefault(offered => offered.Id == choice.TypeId);
-        _typed = type is null ? null : type.Kind == ReviewKind.DecisionRequest ? DecisionOf(type) : ReviewOf(type);
+        if (type is not null)
+            _typed.TryAdd(choice, type.Kind == ReviewKind.DecisionRequest ? DecisionOf(type) : ReviewOf(type));
     }
 
     private static DecisionRequestForm DecisionOf(OfferedReviewType type) => new()
@@ -141,10 +148,29 @@
 
     private static string KeyOf(Choice choice) => choice.TypeId is { } typeId ? $"type-{typeId}" : choice.Kind.ToString();
 
+    private static string Print(DecisionRequestForm form) => JsonSerializer.Serialize(form);
+
+    /// <summary>Whether the person changed the answers of a Decision request.</summary>
+    private bool IsUnsaved() => _typed.Values.Append(_decision).OfType<DecisionRequestForm>().Any(form => GuardOf(form).IsChanged(Print(form)));
+
+    /// <summary>What compares <paramref name="form" /> with the answers it started with.</summary>
+    private LiveGuard<string> GuardOf(DecisionRequestForm form)
+    {
+        if (_guards.TryGetValue(form, out LiveGuard<string>? known))
+            return known;
+
+        LiveGuard<string> guard = _guards[form] = new LiveGuard<string>();
+        guard.Filled(Print(form));
+        return guard;
+    }
+
+    /// <summary>Starts every request over but the plain Work review.</summary>
     private void Forget()
     {
         _choice = null;
-        _typed = null;
+        _typed.Clear();
+        _guards.Clear();
+        _decision = new DecisionRequestForm();
     }
 
     private Task SendAsync(object request)
@@ -162,7 +188,6 @@
 
     private async Task AcceptedAsync()
     {
-        _decision = new DecisionRequestForm();
         Forget();
         await OnChanged.InvokeAsync();
     }

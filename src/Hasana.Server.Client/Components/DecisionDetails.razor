@@ -1,8 +1,8 @@
 @using Hasana.Application.Decisions
 
-@if (Round.Context.Length > 0)
+@if (Round.ContextHtml.Length > 0)
 {
-    <UserText Text="@Round.Context" IsBlock="true"/>
+    <RichTextView Html="@Round.ContextHtml" EmptyText="@string.Empty" class="rich-text"/>
 }
 @if (!AreOptionsHidden)
 {

@@ -331,18 +331,21 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         await DeliverAsync(JoinRounds(asks.Select(ask => new Delivery(notice with { ReviewRounds = [ask.Round] }, ask.ReviewerIds.ToArray()))), cancellationToken);
     }
 
-    public async Task ProduceVerdictAsync(TaskItem task, ReviewVerdict verdict, CancellationToken cancellationToken)
+    public async Task ProduceVerdictAsync(TaskItem task, VerdictGiven given, CancellationToken cancellationToken)
     {
+        ReviewVerdict verdict = given.Verdict;
         NoticeKind kind = verdict.Kind switch
         {
             Verdict.Approve => NoticeKind.ReviewApproved,
             Verdict.RequestChanges => NoticeKind.ReviewChangesRequested,
             Verdict.Reject => NoticeKind.ReviewRejected,
             Verdict.Comment => NoticeKind.ReviewCommented,
-            _ => throw new ArgumentOutOfRangeException(nameof(verdict)),
+            _ => throw new ArgumentOutOfRangeException(nameof(given)),
         };
         Notice notice = new() { Kind = kind, ActorId = verdict.ReviewerId, TaskId = task.Id, At = verdict.At, Verdict = verdict };
-        await DeliverAsync([new Delivery(notice, [task.AssigneeId ?? verdict.Round.AuthorId])], cancellationToken);
+        long told = task.AssigneeId ?? verdict.Round.AuthorId;
+        List<Delivery> mentions = await MentionDeliveriesAsync(new Mentioning(notice with { Kind = NoticeKind.MentionedYou }, given.Mentioned, [told]), cancellationToken);
+        await DeliverAsync([new Delivery(notice, [told]), .. mentions], cancellationToken);
     }
 
     public async Task ProducePullRequestAsync(TaskItem task, PullRequestNotice pull, CancellationToken cancellationToken)
@@ -421,6 +424,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         Notice notice = new() { Kind = kind, ActorId = round.DeciderId!.Value, TaskId = task.Id, At = round.DecidedAt!.Value, DecisionRounds = [round] };
         long[] told = task.AssigneeId is { } assigneeId ? [round.AuthorId, assigneeId] : [round.AuthorId];
         await DeliverAsync([new Delivery(notice, told)], cancellationToken);
+    }
+
+    public async Task ProduceDecisionMentionsAsync(TaskItem task, DecisionMentions mentions, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = NoticeKind.MentionedYou, ActorId = MakerId(), TaskId = task.Id, At = clock.GetUtcNow(), DecisionRounds = [mentions.Round], IsMentionedInAnswer = mentions.IsInAnswer };
+        await DeliverAsync(await MentionDeliveriesAsync(new Mentioning(notice, mentions.Mentioned, mentions.AlreadyTold), cancellationToken), cancellationToken);
     }
 
     public async Task ProduceMentionsAsync(Comment comment, CancellationToken cancellationToken)

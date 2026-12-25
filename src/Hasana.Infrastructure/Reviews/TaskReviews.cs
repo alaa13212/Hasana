@@ -8,11 +8,12 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, IVisibility visibility, ITaskReviewers reviewers, IWorkingCalendarService calendars, IReviewTypes types, TimeProvider clock) : ITaskReviews
+internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, IVisibility visibility, ITaskReviewers reviewers, IWorkingCalendarService calendars, IReviewTypes types, IRichText richText, TimeProvider clock) : ITaskReviews
 {
     /// <summary>The Work reviews with their deliverables, reviewers, rounds and verdicts.</summary>
     private IQueryable<WorkReview> WholeReviews => db.WorkReviews
@@ -62,10 +63,11 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
             : new HashSet<long>();
         bool isBarred = decisions.Exists(decision => decision.IsWaiting && decision.CurrentRound.DeciderId == viewerId) && await reviewers.FindBarAsync(task, viewerId, cancellationToken) is not null;
         ReviewViewer viewer = new(viewerId, canChange, task.IsClosed, IsBarredFromReview: isBarred);
+        ReviewTexts texts = await ReadTextsAsync(decisions.SelectMany(decision => decision.Rounds).SelectMany(round => new[] { round.Context, round.Answer }), canChange, cancellationToken);
         return decisions.Select(decision =>
         {
             bool canRoute = decision.CurrentRound.TeamId is { } teamId && tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch);
-            return DecisionRequestView.From(decision, new DecisionReading(new ReviewReading(viewer with { CanRoute = canRoute }, today), readableProjectIds));
+            return DecisionRequestView.From(decision, new DecisionReading(new ReviewReading(viewer with { CanRoute = canRoute }, today, texts), readableProjectIds));
         }).ToList();
     }
 
@@ -88,10 +90,12 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         WorkReviewRights rights = review.RightsFor(viewer);
         (TeamTree tree, WorkspaceStanding standing) = await ReadDispatchStandingAsync(viewerId, review.Deliverables.Any(d => d.TeamId is not null), cancellationToken);
         DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
+        ReviewTexts texts = await ReadTextsAsync(review.Deliverables.SelectMany(deliverable => deliverable.Rounds).SelectMany(round => round.Verdicts).Select(verdict => verdict.Comment), canEdit: false, cancellationToken);
+        HashSet<long> drafted = await ReadDraftedAsync(review.Id, cancellationToken);
         List<DeliverableView> deliverables = review.Deliverables.Select(deliverable =>
         {
             bool canRoute = deliverable.TeamId is { } teamId && tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch);
-            return DeliverableView.From(deliverable, new ReviewReading(viewer with { CanRoute = canRoute }, today));
+            return DeliverableView.From(deliverable, new ReviewReading(viewer with { CanRoute = canRoute }, today, texts) { HasDraft = drafted.Contains(deliverable.Id) });
         }).ToList();
         return WorkReviewView.From(review, new WorkReviewReadout(rights, deliverables));
     }
@@ -102,6 +106,24 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         Dictionary<long, WorkReview> reviews = await source.Reviews.Where(review => ids.Contains(review.TaskId)).ToDictionaryAsync(review => review.TaskId, cancellationToken);
         ILookup<long, DecisionRequest> decisions = (await source.Decisions.Where(decision => ids.Contains(decision.TaskId)).ToListAsync(cancellationToken)).ToLookup(decision => decision.TaskId);
         return tasks.ToDictionary(task => task.Id, task => new TaskReviewState(reviews.GetValueOrDefault(task.Id), decisions[task.Id].ToList(), task.Project.ShouldCompleteOnApproval));
+    }
+
+    /// <summary>Each of <paramref name="stored" /> as the reader sees it and, when <paramref name="canEdit" />, edits it.</summary>
+    private async Task<ReviewTexts> ReadTextsAsync(IEnumerable<string> stored, bool canEdit, CancellationToken cancellationToken)
+    {
+        List<string> texts = stored.Where(text => text.Length > 0).Distinct().ToList();
+        List<(string Stored, ShownText Shown)> shown = texts.Zip(await richText.ShowAllAsync(texts, canEdit, cancellationToken)).ToList();
+        return new ReviewTexts(shown.ToDictionary(text => text.Stored, text => text.Shown.Html), shown.ToDictionary(text => text.Stored, text => text.Shown.Markdown));
+    }
+
+    /// <summary>The ids of the deliverables of the Work review that the caller keeps drafts of Verdicts on; none for an agent.</summary>
+    private async Task<HashSet<long>> ReadDraftedAsync(long reviewId, CancellationToken cancellationToken)
+    {
+        if (session.IsAgent)
+            return [];
+
+        long me = session.RequirePersonId();
+        return await db.Drafts.Where(draft => draft.AuthorId == me && draft.Deliverable!.ReviewId == reviewId).Select(draft => draft.DeliverableId!.Value).ToHashSetAsync(cancellationToken);
     }
 
     private async Task<(TeamTree Tree, WorkspaceStanding Standing)> ReadDispatchStandingAsync(long personId, bool hasUnrouted, CancellationToken cancellationToken)

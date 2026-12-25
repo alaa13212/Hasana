@@ -3,6 +3,7 @@ using Hasana.Application.Deletion;
 using Hasana.Application.Drafts;
 using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -62,12 +63,12 @@ public sealed class FormDraftTests(PostgresContainer postgres) : FormTestsBase(p
         long hidden = await Cast.Mona.CreateProjectAsync("Secret launch", (Cast.ArtId, ItemVisibility.Private));
         long form = await Forms.OpenAsync(projectId: hidden);
         long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Logo");
-        await Cast.Workspace.Server.Api<IDraftService>(Cast.Omar.Browser).SaveDraftAsync(new SaveDraftForm { TaskId = task, Text = "Front and side" }, Ct);
+        await Cast.Workspace.Server.Api<IDraftService>(Cast.Omar.Browser).SaveDraftAsync(new SaveDraftForm { Place = DraftPlace.OfComment(task), Text = "Front and side" }, Ct);
         await SaveAsync(form, await FillAsync(form));
 
         IReadOnlyList<DraftSummary> listed = await ListAsync(Cast.Omar);
 
-        Assert.Equal(["Banner request", "Logo"], listed.Select(draft => draft.Form?.Name ?? draft.TaskName).Order());
+        Assert.Equal(["Banner request", "Logo"], listed.Select(draft => draft.ItemName).Order());
         DraftSummary answers = listed.Single(draft => draft.Form is not null);
         Assert.Equal((null, "A banner", true, await Forms.KeyAsync(form)), (answers.TaskId, answers.Excerpt, answers.Form!.IsOpen, answers.Form.Key));
     }
@@ -164,6 +165,22 @@ public sealed class FormDraftTests(PostgresContainer postgres) : FormTestsBase(p
 
         Assert.Null(await ReadAsync(Cast.Omar, form));
         Assert.Empty(await AttachmentIdsAsync());
+    }
+
+    [Fact]
+    public async Task The_list_of_drafts_throws_the_answers_to_a_form_away_and_a_text_is_not_kept_in_their_place()
+    {
+        long form = await Forms.OpenAsync(AskForMore);
+        await SaveAsync(form, await FillAsync(form));
+        IDraftService drafts = Cast.Workspace.Server.Api<IDraftService>(Cast.Omar.Browser);
+        DraftPlace place = Assert.Single(await ListAsync(Cast.Omar)).Place;
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownForm, () => drafts.SaveDraftAsync(new SaveDraftForm { Place = place, Text = "Words", BaseVersion = 1 }, Ct));
+        Assert.Null((await drafts.GetDraftAsync(place, Ct)).Draft);
+        Assert.NotNull(await ReadAsync(Cast.Omar, form));
+        await drafts.DiscardDraftAsync(place, Ct);
+
+        Assert.Null(await ReadAsync(Cast.Omar, form));
     }
 
     [Fact]

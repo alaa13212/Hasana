@@ -8,6 +8,7 @@ using Hasana.Application.MyWork;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.HomePages;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
@@ -403,14 +404,14 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     public void Drafts_shows_five_at_half_and_the_rest_on_asking()
     {
         Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default),
-            Enumerable.Range(1, 7).Select(id => new DraftSummary(id, $"Task {id}", "Words", 0, NOW)).ToList());
+            Enumerable.Range(1, 7).Select(id => new DraftSummary(DraftPlace.OfComment(id), $"Task {id}", "Words", 0, NOW) { TaskId = id }).ToList());
         IRenderedComponent<Home> home = Render<Home>();
         Assert.Equal(5, home.FindAll("#draft-list > li").Count);
 
         home.Find("#drafts-all").Click();
 
         Assert.Equal(7, home.FindAll("#draft-list > li").Count);
-        Assert.Equal("draft-6-open", _elements.Focused[^1]);
+        Assert.Equal("draft-Comment-6-open", _elements.Focused[^1]);
     }
 
     [Theory]
@@ -422,19 +423,19 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
         Guid key = Guid.NewGuid();
         Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default),
         [
-            new DraftSummary(null, null, "A banner", 2, NOW) { Form = new DraftedForm(71, key, "Banner request", IsOpen: true) },
-            new DraftSummary(71, "Logo", "Words", 0, NOW),
-            new DraftSummary(null, null, string.Empty, 0, NOW) { Form = new DraftedForm(72, Guid.NewGuid(), "Video request", IsOpen: false) },
+            new DraftSummary(DraftPlace.OfForm(71), "Banner request", "A banner", 2, NOW) { Form = new DraftedForm(71, key, "Banner request", IsOpen: true) },
+            new DraftSummary(DraftPlace.OfComment(71), "Logo", "Words", 0, NOW) { TaskId = 71 },
+            new DraftSummary(DraftPlace.OfForm(72), "Video request", string.Empty, 0, NOW) { Form = new DraftedForm(72, Guid.NewGuid(), "Video request", IsOpen: false) },
         ]);
         IRenderedComponent<Home> home = Render<Home>();
 
-        Assert.Equal((("Banner request", $"/forms/{key}")), (home.Find("#draft-form-71-open").TextContent.Trim(), home.Find("#draft-form-71-open").GetAttribute("href")));
-        Assert.Contains(form, home.Find("#draft-form-71").TextContent);
-        Assert.DoesNotContain(closed, home.Find("#draft-form-71").TextContent);
-        Assert.Contains(closed, home.Find("#draft-form-72").TextContent);
-        Assert.Equal("Logo", home.Find("#draft-71-open").TextContent.Trim());
-        home.Find("#discard-form-71-dialog .btn-error, #discard-form-71-confirm").Click();
-        Assert.Equal([71], Server.Sent<IFormDraftService, long>(service => service.DiscardFormDraftAsync(0, default)));
+        Assert.Equal((("Banner request", $"/forms/{key}")), (home.Find("#draft-Form-71-open").TextContent.Trim(), home.Find("#draft-Form-71-open").GetAttribute("href")));
+        Assert.Contains(form, home.Find("#draft-Form-71").TextContent);
+        Assert.DoesNotContain(closed, home.Find("#draft-Form-71").TextContent);
+        Assert.Contains(closed, home.Find("#draft-Form-72").TextContent);
+        Assert.Equal("Logo", home.Find("#draft-Comment-71-open").TextContent.Trim());
+        home.Find("#discard-Form-71-dialog .btn-error, #discard-Form-71-confirm").Click();
+        Assert.Equal([DraftPlace.OfForm(71)], Server.Sent<IDraftService, DraftPlace>(service => service.DiscardDraftAsync(default, default)));
     }
 
     private static List<string?> Order(IRenderedComponent<Home> home) => home.FindAll(".widget").Select(widget => widget.Id).ToList();

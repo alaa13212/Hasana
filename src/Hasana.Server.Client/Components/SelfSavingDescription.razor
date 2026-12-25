@@ -175,9 +175,6 @@
         return Task.CompletedTask;
     }
 
-    /// <summary>Runs <paramref name="leave" />, which takes the description off the page, once its text is saved or the person agrees to lose it; at once, unsaved, without <see cref="IsAskingOnLeave" />.</summary>
-    public Task AskBeforeAsync(Func<Task> leave) => _leaving?.AskBeforeAsync(leave) ?? leave();
-
     /// <summary>Saves what is left before the person goes elsewhere, for as long as <see cref="SETTLE_LIMIT" />.</summary>
     public async Task SettleAsync()
     {

@@ -1,3 +1,4 @@
+using Hasana.Application.Reviews;
 using Hasana.Domain.Reviews;
 
 namespace Hasana.Application.Decisions;
@@ -29,7 +30,7 @@ public sealed record DecisionRequestView(
     {
         DecisionRights rights = decision.RightsFor(reading.Review.Viewer);
         return new DecisionRequestView(decision.Id, decision.Version, decision.IsRequired, decision.IsWaiting, decision.IsOpen, decision.IsDecided,
-            DecisionRoundView.ListOf(decision, rights.CanAttach),
+            DecisionRoundView.ListOf(decision, new RoundReading(rights.CanAttach, reading.Review.Texts)),
             rights.CanAnswer,
             rights.CanChange,
             rights.CanAskAgain,

@@ -61,7 +61,7 @@ public sealed class InboxItem
     /// <summary>The id of the comment on a Status update the item is about; null when it is about none.</summary>
     public long? StatusUpdateCommentId { get; set; }
 
-    /// <summary>The id of the verdict the item tells of; null for any other kind.</summary>
+    /// <summary>The id of the verdict the item tells of or that mentions the recipient or their team; null for any other kind.</summary>
     public long? VerdictId { get; set; }
 
     /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
@@ -142,7 +142,7 @@ public sealed class InboxItem
     [DeleteBehavior(DeleteBehavior.Cascade)]
     public StatusUpdateComment? StatusUpdateComment { get; set; }
 
-    /// <summary>The verdict the item tells of, whose deletion takes the item with it.</summary>
+    /// <summary>The verdict the item is about, whose deletion takes the item with it.</summary>
     [DeleteBehavior(DeleteBehavior.Cascade)]
     public ReviewVerdict? Verdict { get; set; }
 
@@ -182,6 +182,9 @@ public sealed class InboxItem
     /// <summary>The Decision rounds the item is about.</summary>
     public List<InboxItemDecisionRound> DecisionRounds { get; set; } = new();
 
+    /// <summary>Whether the words of the decider mention the recipient or their team, rather than the context of the Decision request; false for an item about anything else.</summary>
+    public bool IsMentionedInAnswer { get; set; }
+
     /// <summary>What the recipient chooses for a Notice channel to send it by.</summary>
     public NoticeTopic Topic => NoticeFacts.Of(Kind).IsMention ? NoticeTopic.Mentions : Queue switch
     {
@@ -196,8 +199,15 @@ public sealed class InboxItem
     /// <summary>Whether the recipient has not yet seen the item.</summary>
     public bool IsNew => SeenAt is null;
 
-    /// <summary>Whether the item is about a mention in the task's description.</summary>
-    public bool IsInDescription => Kind is NoticeKind.MentionedYou or NoticeKind.MentionedYourTeam && CommentId is null;
+    /// <summary>The text of the task that holds the mention, which <see cref="DecisionRounds" /> must be loaded for; null for an item about anything else.</summary>
+    public MentionPlace? MentionPlace => this switch
+    {
+        { Kind: not (NoticeKind.MentionedYou or NoticeKind.MentionedYourTeam) } => null,
+        { CommentId: not null } => Inbox.MentionPlace.Comment,
+        { VerdictId: not null } => Inbox.MentionPlace.Verdict,
+        { DecisionRounds.Count: > 0 } => Inbox.MentionPlace.Decision,
+        _ => Inbox.MentionPlace.Description,
+    };
 
     /// <summary>The item that records <paramref name="notice" /> in the Inbox of the person with <paramref name="recipientId" />.</summary>
     public static InboxItem Of(Notice notice, long recipientId)
@@ -254,6 +264,7 @@ public sealed class InboxItem
         ProjectId = other.ProjectId;
         ReviewRounds = other.ReviewRounds.Select(link => new InboxItemReviewRound { ReviewRoundId = link.ReviewRoundId }).ToList();
         DecisionRounds = other.DecisionRounds.Select(link => new InboxItemDecisionRound { DecisionRoundId = link.DecisionRoundId }).ToList();
+        IsMentionedInAnswer = other.IsMentionedInAnswer;
         CreatedAt = other.CreatedAt;
         SeenAt = other.SeenAt;
         SnoozedUntil = other.SnoozedUntil;
@@ -350,6 +361,7 @@ public sealed class InboxItem
         WizardRoundId = notice.WizardRoundId;
         ReviewRounds = notice.ReviewRounds.Select(LinkOf).ToList();
         DecisionRounds = notice.DecisionRounds.Select(LinkOf).ToList();
+        IsMentionedInAnswer = notice.IsMentionedInAnswer;
         CreatedAt = notice.At;
     }
 

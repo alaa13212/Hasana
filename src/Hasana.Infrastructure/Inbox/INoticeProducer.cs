@@ -78,8 +78,8 @@ internal interface INoticeProducer
     /// <summary>Tells the reviewers of <paramref name="asks" />, apart from the caller, that they are asked to review <paramref name="task" />, one notice per person for all rounds asked together.</summary>
     Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<ReviewAsk> asks, CancellationToken cancellationToken);
 
-    /// <summary>Tells the assignee of <paramref name="task" />, or its review's Author while it has none, which <paramref name="verdict" /> a reviewer gave; nobody is told of their own.</summary>
-    Task ProduceVerdictAsync(TaskItem task, ReviewVerdict verdict, CancellationToken cancellationToken);
+    /// <summary>Tells the assignee of <paramref name="task" />, or its review's Author while it has none, which verdict a reviewer gave, and those its words mention; nobody is told of their own.</summary>
+    Task ProduceVerdictAsync(TaskItem task, VerdictGiven given, CancellationToken cancellationToken);
 
     /// <summary>Tells the assignee of <paramref name="task" />, or the round's Author while it has none, what GitHub came to on a pull request.</summary>
     Task ProducePullRequestAsync(TaskItem task, PullRequestNotice pull, CancellationToken cancellationToken);
@@ -89,6 +89,9 @@ internal interface INoticeProducer
 
     /// <summary>Tells the Author of <paramref name="round" /> and the assignee of <paramref name="task" />, apart from the decider, what was decided.</summary>
     Task ProduceDecisionAsync(TaskItem task, DecisionRound round, CancellationToken cancellationToken);
+
+    /// <summary>Tells those whom the context of a Decision request on <paramref name="task" />, or the words of its decider, mention.</summary>
+    Task ProduceDecisionMentionsAsync(TaskItem task, DecisionMentions mentions, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Tells the people <paramref name="comment" /> mentions, and the leads and Dispatchers of the teams it mentions, apart from its author
@@ -270,6 +273,16 @@ internal interface INoticeProducer
 internal readonly record struct ReviewAsk(ReviewRound Round, IReadOnlyList<long> ReviewerIds);
 
 internal readonly record struct TeamReviewAsk(long TeamId, IReadOnlyList<ReviewRound> Rounds);
+
+/// <summary>A verdict just given, and those its words mention.</summary>
+internal readonly record struct VerdictGiven(ReviewVerdict Verdict, IReadOnlyList<MentionLink> Mentioned);
+
+/// <summary>Those a text of <paramref name="Round" /> mentions, and the ids of the people told of the same change already.</summary>
+internal readonly record struct DecisionMentions(DecisionRound Round, IReadOnlyList<MentionLink> Mentioned, params long[] AlreadyTold)
+{
+    /// <summary>Whether the text is what the decider said, rather than the context.</summary>
+    public bool IsInAnswer { get; init; }
+}
 
 internal readonly record struct DecisionAsk(DecisionRound Round, long DeciderId);
 

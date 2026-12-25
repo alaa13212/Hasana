@@ -54,7 +54,7 @@ internal sealed class FormDraftService(HasanaDbContext db, IWorkChanges changes,
         if (session.IsAgent || await db.Forms.Where(item => item.Id == formId).Select(item => (long?)item.ProjectId).SingleOrDefaultAsync(cancellationToken) is not { } projectId)
             return;
 
-        await changes.ChangeOnProjectAsync(projectId, () => clearing.ClearFormAsync(formId, cancellationToken), cancellationToken);
+        await changes.ChangeOnProjectAsync(projectId, () => clearing.ClearAsync(DraftPlace.OfForm(formId), cancellationToken), cancellationToken);
     }
 
     /// <summary>Keeps or removes the caller's draft, with the project of the Form held; answers the version it stands at, or 0.</summary>
@@ -62,7 +62,7 @@ internal sealed class FormDraftService(HasanaDbContext db, IWorkChanges changes,
     {
         long me = session.RequirePersonId();
         Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project).SingleOrDefaultAsync(item => item.LinkKey == save.Key, cancellationToken) ?? throw new RefusedException(Refusal.UnknownForm);
-        Draft? draft = await db.Drafts.Include(item => item.Attachments).OfForm(me, form.Id).SingleOrDefaultAsync(cancellationToken);
+        Draft? draft = await db.Drafts.Include(item => item.Attachments).Of(me, DraftPlace.OfForm(form.Id)).SingleOrDefaultAsync(cancellationToken);
         if (draft is null && !form.IsTakingAnswers)
             throw new RefusedException(Refusal.FormClosed);
 
@@ -83,7 +83,7 @@ internal sealed class FormDraftService(HasanaDbContext db, IWorkChanges changes,
         if (draft is null && save.BaseVersion > 0)
             throw new RefusedException(Refusal.DraftGone);
 
-        draft ??= db.Drafts.Add(new Draft { AuthorId = me, FormId = form.Id }).Entity;
+        draft ??= db.Drafts.Add(Draft.In(DraftPlace.OfForm(form.Id), me)).Entity;
         HashSet<long> heldIds = answers.SelectMany(answer => answer.Files ?? []).Select(file => file.AttachmentId).OfType<long>().ToHashSet();
         foreach (Attachment dropped in draft.Attachments.Where(file => !heldIds.Contains(file.Id)).ToList())
             await clearing.ReleaseAsync(dropped, cancellationToken);

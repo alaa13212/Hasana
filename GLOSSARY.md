@@ -482,7 +482,7 @@ _Avoid_: Dashboard, Home (that is a project a task is listed in)
 
 **Private note**:
 A titled text, with files, that a person keeps on their Home page and nobody else reads, workspace admins and their own Agents included.
-_Avoid_: Draft (that is text not yet saved on a task or form), Comment
+_Avoid_: Draft (that is text begun on a task, project, goal, Status update or form and not posted yet), Comment
 
 **Today strip**:
 The part of the Home page with what the member should see to today: tasks, verdicts, decisions and Status updates of theirs that are due today or late, Wizard rounds they are asked to answer, and items past the Triage target in the Intake of teams they lead or dispatch for directly.

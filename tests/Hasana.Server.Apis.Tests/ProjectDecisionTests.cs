@@ -45,8 +45,8 @@ public sealed class ProjectDecisionTests(PostgresContainer postgres) : IAsyncLif
         ProjectDecisions listed = await ListAsync(_mona);
 
         Assert.Equal(
-            [("Add a mascot?", DecisionOutcome.Declined, "", "No budget."), ("What name?", DecisionOutcome.Answered, "Falcon", ""), ("Which style?", DecisionOutcome.OptionPicked, "Flat", "It ships sooner.")],
-            AskedOf(listed).Select(item => (item.Question, item.Result.Outcome, item.Result.Picked, item.Result.Comment)));
+            [("Add a mascot?", DecisionOutcome.Declined, "", "<p dir=\"ltr\">No budget.</p>"), ("What name?", DecisionOutcome.Answered, "", "<p dir=\"ltr\">Falcon</p>"), ("Which style?", DecisionOutcome.OptionPicked, "Flat", "<p dir=\"ltr\">It ships sooner.</p>")],
+            AskedOf(listed).Select(item => (item.Question, item.Result.Outcome, item.Result.Picked, item.Result.Words.Trim())));
         Assert.All(AskedOf(listed), item => Assert.Equal((_task, "Sketch the hero", "Sara Nasser"), (item.TaskId, item.TaskName, item.Decider.Name)));
         Assert.Equal(["Sara Nasser"], listed.Deciders.Select(person => person.Name));
         Assert.False(listed.HasMore);

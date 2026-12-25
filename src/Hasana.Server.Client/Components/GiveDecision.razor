@@ -4,7 +4,7 @@
 @inject IDecisionRequestService DecisionRequests
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm Id="@FormIdOf(Decision.Id)" Model="_answer" Send="SendAsync" SubmitText="@Localizer["RecordDecision"]" Class="decide-form" OnAccepted="OnAccepted">
+<RefusalForm Id="@FormIdOf(Decision.Id)" Model="_answer" Send="SendAsync" SubmitText="@Localizer["RecordDecision"]" Class="decide-form" OnAccepted="AcceptedAsync">
     @if (OptionIds.Count > 0)
     {
         <DescribedChoice TValue="long?" Id="@($"decide-option-{Decision.Id}")" Label="@Localizer["Options"]" IsLabelHidden="true" Items="OptionIds" ItemText="id => OptionOf(id).Name"
@@ -13,8 +13,9 @@
     }
     <ChoiceChips TValue="DecisionOutcome" Id="@($"decide-outcome-{Decision.Id}")" Label="@Localizer["DecisionOutcomeLabel"]" Items="OtherOutcomes"
                  ItemText="OutcomeText" IsPicked="outcome => outcome == _answer.Outcome" ValueChanged="outcome => _answer.Outcome = outcome"/>
-    <TextField Id="@FieldIdOf(Decision.Id)" Label="@Localizer[AnswerLabel]" IsMultiline="true" MaxLength="DecisionRound.MAX_ANSWER_LENGTH" @bind-Value="_answer.Answer"/>
+    <RichTextField Id="@FieldIdOf(Decision.Id)" Label="@Localizer[AnswerLabel]" CanMention="true" MentionTaskId="TaskId" MentionProjectId="ProjectId" @bind-Value="_answer.Answer"/>
 </RefusalForm>
+<LeaveUnsaved Id="@($"decide-leave-{Decision.Id}")" IsUnsaved="() => !string.IsNullOrWhiteSpace(_answer.Answer)"/>
 
 @code {
     /// <summary>What the element id of the box for the person's answer starts with.</summary>
@@ -25,6 +26,10 @@
     /// <summary>The id of the task asked about.</summary>
     [Parameter, EditorRequired]
     public long TaskId { get; set; }
+
+    /// <summary>The id of the project whose tasks come before others to mention; null for none.</summary>
+    [Parameter]
+    public long? ProjectId { get; set; }
 
     /// <summary>The request the person decides.</summary>
     [Parameter, EditorRequired]
@@ -75,5 +80,11 @@
         answer.DecisionRequestId = Decision.Id;
         answer.Version = Decision.Version;
         return DecisionRequests.DecideAsync(answer, CancellationToken.None);
+    }
+
+    private Task AcceptedAsync()
+    {
+        _answer.Answer = string.Empty;
+        return OnAccepted.InvokeAsync();
     }
 }

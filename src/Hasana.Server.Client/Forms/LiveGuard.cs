@@ -23,6 +23,9 @@ public sealed class LiveGuard<TValue>
         return shouldFill;
     }
 
+    /// <summary>Whether the form, now holding <paramref name="typed" />, holds something else than it was filled with.</summary>
+    public bool IsChanged(TValue typed) => _isFilled && !EqualityComparer<TValue>.Default.Equals(typed, _filled);
+
     /// <summary>Notes that the form now holds <paramref name="value" />.</summary>
     public void Filled(TValue value)
     {
