@@ -475,6 +475,39 @@ public sealed class PublicFormScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#form-changed"));
     }
 
+    [Theory]
+    [InlineData("en", "Question 1 of 6", "Question 2 of 6", "Question 3 of 6", "Check your answers")]
+    [InlineData("ar", "السؤال 1 من 6", "السؤال 2 من 6", "السؤال 3 من 6", "راجع إجاباتك")]
+    public void A_form_asked_one_question_at_a_time_starts_with_the_name_and_the_email(string code, string first, string second, string third, string check)
+    {
+        UseLanguage(code);
+        AnswerForm(BANNER_FORM with { Form = BANNER_FORM.Form with { Pace = FormPace.OneQuestionAtATime } });
+        IRenderedComponent<MainLayout> page = Show();
+        Assert.Equal((first, "sender-name"), (Step(page), ShownField(page)));
+
+        page.Find("#fill-form").Submit();
+        Assert.NotEmpty(page.FindAll("#sender-name-refusal"));
+        Assert.Equal("sender-name", ShownField(page));
+        page.Find("#sender-name").Change("Nada");
+        page.Find("#fill-form").Submit();
+        Assert.Equal((second, "sender-email"), (Step(page), ShownField(page)));
+        AssertFitsAPhone(page);
+        page.Find("#fill-form").Submit();
+        Assert.Equal((third, "question-1"), (Step(page), ShownField(page)));
+        page.Find("#question-1").Change("A banner");
+        for (int question = 0; question < 4; question++)
+            page.Find("#fill-form").Submit();
+
+        Assert.Equal(check, page.Find("#check-answers h2").TextContent);
+        Assert.Empty(Sent());
+        page.Find("#fill-form").Submit();
+        page.WaitForAssertion(() => Assert.Equal(new SentContact("Nada", string.Empty), Assert.Single(Sent()).Contact));
+    }
+
+    /// <summary>The id of the one field of the first three that shows.</summary>
+    private static string? ShownField(IRenderedComponent<MainLayout> page) =>
+        Assert.Single(page.FindAll("#sender-name, #sender-email, #question-1"), field => field.Closest("[hidden]") is null).Id;
+
     private static void Fill(IRenderedComponent<MainLayout> page)
     {
         page.Find("#sender-name").Change("Nada");

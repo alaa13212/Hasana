@@ -1,9 +1,9 @@
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Changes;
 using Hasana.Application.Forms;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
-using Hasana.Application.Rules;
 using Hasana.Application.Teams;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Teams;
@@ -27,7 +27,7 @@ public sealed class FormSavingScreenTests : LocalisedContextBase
         [new FormQuestionView(1, FormQuestionKind.ShortText, FormAnswerPlace.Name, "What do you need?", string.Empty, IsRequired: true)], "When do you need it?")
     {
         Saves = 1,
-        LastSave = new RuleSave("Mona", TemplateAnswers.CHANGED),
+        LastSave = new LastSave("Mona", TemplateAnswers.CHANGED),
     };
 
     private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
@@ -58,7 +58,7 @@ public sealed class FormSavingScreenTests : LocalisedContextBase
         UseLanguage(code);
         _form = _form with { Saves = saves };
 
-        Assert.StartsWith(told, Unmarked(Flat(ShowBuilder().Find("#template-last-change").TextContent)), StringComparison.Ordinal);
+        Assert.StartsWith(told, Unmarked(Flat(ShowBuilder().Find("#last-change").TextContent)), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -252,15 +252,41 @@ public sealed class FormSavingScreenTests : LocalisedContextBase
         Assert.EndsWith($"/projects/{DefaultServerAnswers.IDEAS}/forms/90", Navigation.Uri);
     }
 
-    [Fact]
-    public void Whoever_may_make_forms_in_no_other_project_is_offered_no_copy_there()
+    [Theory]
+    [InlineData("en", "There is no other project you can make forms in.")]
+    [InlineData("ar", "لا يوجد مشروع آخر يمكنك إنشاء نماذج فيه.")]
+    public void Whoever_may_make_forms_in_no_other_project_is_told_so(string code, string none)
     {
+        UseLanguage(code);
         Server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), DefaultServerAnswers.PROJECTS.Where(project => project.Id == DefaultServerAnswers.LAUNCH).ToList());
         IRenderedComponent<ProjectFormsPage> page = ShowForms();
 
-        page.Find($"#form-actions-{BANNER}-button").Click();
+        AskWhereToCopy(page);
 
-        Assert.Empty(page.FindAll($"#form-copy-elsewhere-{BANNER}"));
+        Assert.Equal(none, page.Find("#copy-form-nowhere").TextContent);
+        Assert.Empty(page.FindAll("#copy-form-form"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Your projects could not be loaded.")]
+    [InlineData("ar", "تعذّر تحميل مشاريعك.")]
+    public void Projects_that_cannot_be_read_leave_the_forms_as_they_are(string code, string told)
+    {
+        UseLanguage(code);
+        Server.Fault<ITeamService, TeamList>(service => service.GetTeamsAsync(default), new HttpRequestException());
+        IRenderedComponent<ProjectFormsPage> page = ShowForms();
+
+        AskWhereToCopy(page);
+
+        Assert.StartsWith(told, page.Find("#copy-form-nowhere").TextContent, StringComparison.Ordinal);
+        Assert.NotEmpty(page.FindAll($"#form-{BANNER}"));
+    }
+
+    private static void AskWhereToCopy(IRenderedComponent<ProjectFormsPage> page)
+    {
+        page.Find($"#form-actions-{BANNER}-button").Click();
+        page.Find($"#form-copy-elsewhere-{BANNER}").Click();
     }
 
     /// <summary><paramref name="text" /> without the marks that keep its direction.</summary>
@@ -272,7 +298,7 @@ public sealed class FormSavingScreenTests : LocalisedContextBase
     /// <summary>Has <paramref name="name" /> save the Form as its save numbered <paramref name="saves" />.</summary>
     private void SaveElsewhere(int saves, string name)
     {
-        _form = _form with { Saves = saves, LastSave = new RuleSave(name, TemplateAnswers.CHANGED) };
+        _form = _form with { Saves = saves, LastSave = new LastSave(name, TemplateAnswers.CHANGED) };
         Server.Refuse<IFormService, SavedForm>(service => service.SaveFormAsync(default!, default), Refusal.FormSavedMeanwhile);
     }
 

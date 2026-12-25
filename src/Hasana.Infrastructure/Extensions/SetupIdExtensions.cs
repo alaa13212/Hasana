@@ -7,6 +7,7 @@ using Hasana.Application.Tasks;
 using Hasana.Domain;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Rules;
+using Hasana.Infrastructure.Forms;
 using Hasana.Infrastructure.ProjectTemplates;
 
 namespace Hasana.Infrastructure.Extensions;
@@ -71,7 +72,7 @@ internal static class SetupIdExtensions
     ///     Has <paramref name="form" /> name what has the same name in the project it is copied to, as a new Form there, and lets go of what that project lacks; <paramref name="places" /> are what
     ///     its project has for answers to fill, and what the other does.
     /// </summary>
-    public static void Follow(this FormContentForm form, (FormTaskPlaces Own, FormTaskPlaces Other) places)
+    public static void Follow(this FormContentForm form, CopiedPlaces places)
     {
         (FormTaskPlaces own, FormTaskPlaces other) = places;
         List<(CustomFieldSummary Own, CustomFieldSummary Other)> fields = own.Fields

@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Changes;
 using Hasana.Application.Filtering;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
@@ -38,7 +39,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
             Groups = [new FilterGroup { IsAny = true, Conditions = [Is(FilterField.Assignee, $"{SARA}"), Is(FilterField.Tag, "99")] }],
         },
         Version = 4,
-        LastSave = new RuleSave("Sara Haddad", NOW),
+        LastSave = new LastSave("Sara Haddad", NOW),
         Recent = new RecentRuns(NOW.AddHours(-3), HasLastSkipped: true, 3),
     };
 

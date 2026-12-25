@@ -3043,7 +3043,7 @@
     <value>يظهر أول {0} من {1}.</value>
   </data>
   <data name="RefusalDraftGone" xml:space="preserve">
-    <value>تم تجاهل هذه المسودة أو نشرها في مكان آخر.</value>
+    <value>تم تجاهل هذه المسودة أو إرسالها في مكان آخر.</value>
   </data>
   <data name="DraftKept" xml:space="preserve">
     <value>حُفظت المسودة، ولا يراها غيرك.</value>
@@ -6951,10 +6951,10 @@
   <data name="TemplateFor" xml:space="preserve">
     <value>قالب لـ: {0}</value>
   </data>
-  <data name="TemplateMadeBy" xml:space="preserve">
+  <data name="MadeBy" xml:space="preserve">
     <value>أُنشئ بواسطة {0}،</value>
   </data>
-  <data name="TemplateChangedBy" xml:space="preserve">
+  <data name="ChangedBy" xml:space="preserve">
     <value>آخر تعديل بواسطة {0}،</value>
   </data>
   <data name="UseTemplate" xml:space="preserve">
@@ -8905,7 +8905,7 @@
     <value>مهامك التي تنتظر غيرك، الأطول انتظارًا أولًا</value>
   </data>
   <data name="AboutWidgetKindDrafts" xml:space="preserve">
-    <value>ما كتبته ولم تنشره بعد</value>
+    <value>ما كتبته ولم ترسله بعد</value>
   </data>
   <data name="RefusalUnknownWidget" xml:space="preserve">
     <value>لا توجد أداة كهذه.</value>
@@ -11961,6 +11961,9 @@
   <data name="PreviewSendsNothingTakesLinks" xml:space="preserve">
     <value>هذه معاينة، فلا يُرسل ما تعبئه ولا يُحفظ، ولا تقبل أسئلة الملفات هنا إلا الروابط.</value>
   </data>
+  <data name="FormDraftKept" xml:space="preserve">
+    <value>حُفظت المسودة، ولا يراها غيرك، وتجدها في الرئيسية.</value>
+  </data>
   <data name="FormDraftWaits" xml:space="preserve">
     <value>إجاباتك محفوظة كمسودة، ويمكنك إرسالها حين يُفتح النموذج من جديد.</value>
   </data>
@@ -11987,6 +11990,12 @@
   </data>
   <data name="CopyForm" xml:space="preserve">
     <value>نسخ النموذج</value>
+  </data>
+  <data name="CopyFormNowhere" xml:space="preserve">
+    <value>لا يوجد مشروع آخر يمكنك إنشاء نماذج فيه.</value>
+  </data>
+  <data name="CopyFormProjectsUnread" xml:space="preserve">
+    <value>تعذّر تحميل مشاريعك. أغلق هذه النافذة وحاول من جديد.</value>
   </data>
   <data name="CopyFormHint" xml:space="preserve">
     <value>تبدأ النسخة مغلقة وبرابط خاص بها. وتُترك الحقول والوسوم والأقسام التي ليست في المشروع.</value>

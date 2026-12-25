@@ -1,32 +1,50 @@
 @using Hasana.Application.Forms
 @using Hasana.Application.Projects
+@using Hasana.Application.Refusals
+@using Hasana.Application.Teams
 @using Hasana.Domain.Names
+@using Hasana.Domain.Teams
+@using Hasana.RemoteService
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @inject IFormService FormService
+@inject IProjectService ProjectService
+@inject ITeamService TeamService
 @inject IBrowserElements Elements
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<FormDialog Id="@ID" Title="@Localizer["CopyFormElsewhere"]" SubmitText="@Localizer["CopyForm"]" IsOpenedElsewhere="true" Model="_form" Send="CopyAsync" OnAccepted="OpenCopy">
-    <TextField Id="copy-form-name" Label="@Localizer["FormName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
-    <OptionField TValue="long" Id="copy-form-project" Label="@Localizer["TaskProject"]" Items="Projects.Select(project => project.Id).ToList()" ItemText="ProjectText" @bind-Value="_form.ProjectId"/>
-    <p id="copy-form-hint" class="field-hint">@Localizer["CopyFormHint"]</p>
-</FormDialog>
+@if (_projects is not { Count: > 0 } projects)
+{
+    <Modal Id="@ID" Title="@Localizer["CopyFormElsewhere"]">
+        <p id="copy-form-nowhere" role="status">@Localizer[_projects is null ? "CopyFormProjectsUnread" : "CopyFormNowhere"]</p>
+    </Modal>
+}
+else
+{
+    <FormDialog Id="@ID" Title="@Localizer["CopyFormElsewhere"]" SubmitText="@Localizer["CopyForm"]" IsOpenedElsewhere="true" Model="_form" Send="CopyAsync" OnAccepted="OpenCopy">
+        <TextField Id="copy-form-name" Label="@Localizer["FormName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
+        <OptionField TValue="long" Id="copy-form-project" Label="@Localizer["TaskProject"]" Items="projects.Select(project => project.Id).ToList()" ItemText="ProjectText" @bind-Value="_form.ProjectId"/>
+        <p id="copy-form-hint" class="field-hint">@Localizer["CopyFormHint"]</p>
+    </FormDialog>
+}
 
 @code {
     private const string ID = "copy-form";
 
     private CopyFormForm _form = new();
+    private IReadOnlyList<ProjectSummary>? _projects = [];
     private long _copyId;
 
-    /// <summary>The projects a copy may go to.</summary>
+    /// <summary>The id of the project whose Forms are copied.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<ProjectSummary> Projects { get; set; } = [];
+    public long ProjectId { get; set; }
 
-    /// <summary>Asks where <paramref name="form" /> is copied to.</summary>
+    /// <summary>Asks where <paramref name="form" /> is copied to, or says that there is nowhere or that the projects could not be read.</summary>
     public async Task ShowAsync(FormSummary form)
     {
-        _form = new CopyFormForm { FormId = form.Id, ProjectId = Projects[0].Id, Name = form.Name };
+        _projects = await ReadProjectsAsync();
+        _form = new CopyFormForm { FormId = form.Id, ProjectId = _projects is [var first, ..] ? first.Id : 0, Name = form.Name };
         StateHasChanged();
         await Elements.ShowDialogAsync(ID);
     }
@@ -35,5 +53,18 @@
 
     private void OpenCopy() => Navigation.NavigateTo(ProjectLink.FormPathOf(_form.ProjectId, _copyId));
 
-    private string ProjectText(long projectId) => Projects.First(project => project.Id == projectId).Name;
+    /// <summary>The other projects the person may make Forms in; null when they could not be read.</summary>
+    private async Task<IReadOnlyList<ProjectSummary>?> ReadProjectsAsync()
+    {
+        try
+        {
+            return (await ProjectService.GetProjectsWithAsync(TeamService, TeamRight.Dispatch)).Where(project => project.Id != ProjectId).ToList();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException or RefusedException)
+        {
+            return null;
+        }
+    }
+
+    private string ProjectText(long projectId) => _projects!.First(project => project.Id == projectId).Name;
 }

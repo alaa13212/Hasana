@@ -28,15 +28,16 @@ internal sealed class KeptFilling : IAsyncDisposable
 
     public ValueTask DisposeAsync() => Keeper.DisposeAsync();
 
-    /// <summary>Moves the answers to the questions of <paramref name="latest" />, the Form as it is now.</summary>
-    public void Move(OpenFormView latest)
+    /// <summary>Moves the answers to the questions of <paramref name="latest" />, the Form as it is now; those added since take what <paramref name="draft" /> holds.</summary>
+    public void Move(OpenFormView latest, FormDraftView? draft)
     {
         FormFilling moved = new(latest, _today);
         moved.KeepAnswersOf(Filling);
+        moved.RestoreAdded(draft?.Answers ?? [], Filling);
         (Form, Filling) = (latest, moved);
     }
 
-    private SaveFormDraftForm Snapshot() => new() { Key = Form.Key, Answers = Filling.ToKept() };
+    private SaveFormDraftForm Snapshot() => Filling.ToDraft();
 
     /// <summary>Fills the Form with <paramref name="draft" />, leaving the fields alone when they hold the same already.</summary>
     private void Show(FormDraftView draft)

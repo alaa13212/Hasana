@@ -43,7 +43,6 @@ internal sealed class FormDraftService(HasanaDbContext db, IWorkChanges changes,
         if (session.IsAgent)
             throw new RefusedException(Refusal.UnknownForm);
 
-        TextLimit.OF_FORM_ANSWERS.RequireNotTooLongTogether(form.Answers.SelectMany(WordsOf));
         long projectId = await db.Forms.Where(item => item.LinkKey == form.Key).Select(item => (long?)item.ProjectId).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownForm);
         long version = 0;
         await changes.ChangeOnProjectAsync(projectId, async () => version = await KeepAsync(form, cancellationToken), cancellationToken);
@@ -67,9 +66,11 @@ internal sealed class FormDraftService(HasanaDbContext db, IWorkChanges changes,
         if (draft is null && !form.IsTakingAnswers)
             throw new RefusedException(Refusal.FormClosed);
 
-        List<Attachment> uploads = await FindUploadsAsync(save, new UploadHolder(me, form.Id, draft?.Id), cancellationToken);
+        List<SubmittedAnswer> given = [.. save.Answers, .. draft?.ReadAnswers().Where(answer => !save.QuestionIds.Contains(answer.QuestionId)) ?? []];
+        TextLimit.OF_FORM_ANSWERS.RequireNotTooLongTogether(given.SelectMany(WordsOf));
+        List<Attachment> uploads = await FindUploadsAsync(given, new UploadHolder(me, form.Id, draft?.Id), cancellationToken);
         FormFilling filling = new(OpenFormView.From(form, string.Empty), DateOnly.MinValue);
-        filling.Restore(save.Answers);
+        filling.Restore(given);
         List<SubmittedAnswer> answers = Keep(filling, uploads.Select(file => file.Id).ToHashSet(), cancellationToken);
         if (answers.Count == 0)
         {
@@ -112,10 +113,10 @@ internal sealed class FormDraftService(HasanaDbContext db, IWorkChanges changes,
         return filling.ToKept();
     }
 
-    /// <summary>The files among the answers of <paramref name="save" /> that the caller uploaded for the Form and no other draft holds.</summary>
-    private Task<List<Attachment>> FindUploadsAsync(SaveFormDraftForm save, UploadHolder holder, CancellationToken cancellationToken)
+    /// <summary>The files among <paramref name="answers" /> that the caller uploaded for the Form and no other draft holds.</summary>
+    private Task<List<Attachment>> FindUploadsAsync(IReadOnlyCollection<SubmittedAnswer> answers, UploadHolder holder, CancellationToken cancellationToken)
     {
-        long[] ids = save.Answers.SelectMany(answer => answer.Files ?? []).Select(file => file.AttachmentId).OfType<long>().Distinct().ToArray();
+        long[] ids = answers.SelectMany(answer => answer.Files ?? []).Select(file => file.AttachmentId).OfType<long>().Distinct().ToArray();
         return db.Attachments.Where(file => ids.Contains(file.Id) && file.IsDraft && file.FormId == holder.FormId && file.AddedById == holder.PersonId && (file.DraftId == null || file.DraftId == holder.DraftId))
             .ToListAsync(cancellationToken);
     }

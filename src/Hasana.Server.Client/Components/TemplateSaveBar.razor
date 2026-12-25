@@ -1,5 +1,5 @@
 @inherits SavedMeanwhileBase
-@using Hasana.Application.Templates
+@using Hasana.Application.Changes
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -30,5 +30,5 @@
 
     /// <summary>What someone else saved since the template was read, which the person saves over or takes; null for nothing.</summary>
     [Parameter]
-    public TemplateChange? SavedMeanwhile { get; set; }
+    public LastChange? SavedMeanwhile { get; set; }
 }

@@ -75,7 +75,7 @@ internal sealed class FormService(
             FormContentForm content = FormContentForm.From(FormBuilderView.From(new FormBuilderReadout(original, introduction, default, FormTaskPlaces.NONE, [], false, false)));
             content.Name = form.Name;
             if (other.Id != ownId)
-                content.Follow((await ReadPlacesAsync(original.Project, cancellationToken), await ReadPlacesAsync(other, cancellationToken)));
+                content.Follow(new CopiedPlaces(await ReadPlacesAsync(original.Project, cancellationToken), await ReadPlacesAsync(other, cancellationToken)));
 
             copy = await AddAsync(other, content, cancellationToken);
             copy.Introduce(StoredText.Of(introduction, markdownText, cancellationToken));

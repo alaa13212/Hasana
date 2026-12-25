@@ -1,6 +1,6 @@
+using Hasana.Application.Changes;
 using Hasana.Application.Extensions;
 using Hasana.Application.Filtering;
-using Hasana.Application.Rules;
 using Hasana.Domain.Forms;
 using Hasana.Domain.ProjectTemplates;
 
@@ -29,7 +29,7 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
     public int Saves { get; init; }
 
     /// <summary>Who saved it last; null for a Form of a project template.</summary>
-    public RuleSave? LastSave { get; init; }
+    public LastSave? LastSave { get; init; }
 
     /// <summary>How much of it people see at once.</summary>
     public FormPace Pace { get; init; }
@@ -101,7 +101,7 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
         {
             LinkKey = form.LinkKey,
             Saves = form.Saves,
-            LastSave = new RuleSave(form.SavedBy.Name, form.SavedAt),
+            LastSave = new LastSave(form.SavedBy.Name, form.SavedAt),
             Pace = form.Pace,
             CanOpenToAnyone = readout.CanOpenToAnyone,
             CanTakeOutsideFiles = readout.CanTakeOutsideFiles,

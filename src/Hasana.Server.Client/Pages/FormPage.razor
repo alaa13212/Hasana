@@ -20,9 +20,13 @@
 {
     <div class="update-page">
         <PageHeading Text="@waiting.Form.Name" IsTyped="true"/>
-        <RefusalAlert Refusal="Refusal"/>
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <p id="draft-waits" role="status">@Localizer["FormDraftWaits"]</p>
+        <div id="draft-waits" class="alert alert-soft" role="status">
+            <div>
+                <p>@Localizer.Name(Application.Refusals.Refusal.FormClosed)</p>
+                <p>@Localizer["FormDraftWaits"]</p>
+            </div>
+        </div>
+        <div>
             <DiscardDraftButton Id="form-draft-discard" OnDiscard="DiscardWaitingAsync"/>
         </div>
     </div>
@@ -47,16 +51,13 @@ else
             <FormFill Form="kept.Form" Answers="kept.Filling" Model="kept.Filling" Send="SendAsync" TakeChanges="TakeChangesAsync" OnAnswerChanged="kept.Keeper.Notice" OnAccepted="ShowSent">
                 <Notice>
                     <RefusalAlert Refusal="Refusal"/>
-                    @if (kept.Keeper.IsUnread)
-                    {
-                        <p id="form-draft-unread" class="alert alert-warning alert-soft text-sm" role="alert">@Localizer["FormDraftUnreadNote"]</p>
-                    }
+                    <DraftNotes IdPrefix="form-draft" IsUnread="kept.Keeper.IsUnread" UnreadKey="FormDraftUnreadNote"/>
                 </Notice>
                 <AboveQuestions><p id="form-sent-as" class="text-muted text-sm">@Localizer.WithUserText("FormSentAs", Person.Name)</p></AboveQuestions>
             </FormFill>
             @if (kept.Keeper.IsKeptOrRefused)
             {
-                <DraftBar Id="form-draft" HasDraft="kept.Keeper.Version > 0" NotKept="kept.Keeper.NotKept" OnDiscard="kept.Keeper.DiscardAsync"/>
+                <DraftBar Id="form-draft" HasDraft="kept.Keeper.Version > 0" KeptKey="FormDraftKept" NotKept="kept.Keeper.NotKept" OnDiscard="kept.Keeper.DiscardAsync"/>
             }
         }
     </div>
@@ -171,5 +172,11 @@ else
 
     /// <summary>Reads the Form again and moves the answers to its questions of now; whether it was changed meanwhile.</summary>
     private Task<bool> TakeChangesAsync() =>
-        TakeLatestAsync(new LatestForm<OpenFormView>(() => FormService.GetOpenFormAsync(Key, CancellationToken.None), latest => latest.Version != _kept!.Form.Version, latest => _kept!.Move(latest)));
+        TakeLatestAsync(new LatestForm<LatestFilling>(ReadLatestAsync, latest => latest.Form.Version != _kept!.Form.Version, latest => _kept!.Move(latest.Form, latest.Draft)));
+
+    private async Task<LatestFilling> ReadLatestAsync() =>
+        new(await FormService.GetOpenFormAsync(Key, CancellationToken.None), (await FormDrafts.GetFormDraftAsync(Key, CancellationToken.None)).Draft);
+
+    /// <summary>The Form as it is now, and the person's draft of it; null when there is none.</summary>
+    private readonly record struct LatestFilling(OpenFormView Form, FormDraftView? Draft);
 }

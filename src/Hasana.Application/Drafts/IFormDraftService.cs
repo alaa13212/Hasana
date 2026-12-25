@@ -11,7 +11,7 @@ public interface IFormDraftService
     Task<FoundFormDraft> GetFormDraftAsync(Guid key, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Keeps the answers as the caller's draft of the Form and answers its version; 0 when none stands because nothing is answered. Refuses with <see cref="Refusal.UnknownForm" />,
+    ///     Keeps the answers as the caller's draft of the Form, beside those it holds to questions the screen does not ask, and answers its version; 0 when none stands because nothing is answered. Refuses with <see cref="Refusal.UnknownForm" />,
     ///     <see cref="Refusal.DraftGone" />, <see cref="Refusal.AnswersTooLong" />, and with <see cref="Refusal.FormClosed" /> a first draft of a Form that takes no answers.
     /// </summary>
     Task<long> SaveFormDraftAsync(SaveFormDraftForm form, CancellationToken cancellationToken);

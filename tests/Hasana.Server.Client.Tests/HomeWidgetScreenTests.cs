@@ -262,8 +262,8 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Add widget", "Add \u2068Drafts\u2069", "What you typed and have not posted", "Every widget is on your Home.")]
-    [InlineData("ar", "إضافة أداة", "إضافة \u2068المسودات\u2069", "ما كتبته ولم تنشره بعد", "كل الأدوات موجودة في الرئيسية.")]
+    [InlineData("en", "Add widget", "Add \u2068Drafts\u2069", "What you wrote and have not sent yet", "Every widget is on your Home.")]
+    [InlineData("ar", "إضافة أداة", "إضافة \u2068المسودات\u2069", "ما كتبته ولم ترسله بعد", "كل الأدوات موجودة في الرئيسية.")]
     public void Add_widget_lists_what_Home_is_without_and_puts_it_last(string code, string title, string add, string about, string none)
     {
         UseLanguage(code);

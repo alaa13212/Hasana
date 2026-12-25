@@ -1,3 +1,4 @@
+using Hasana.Application.Drafts;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Domain.Forms;
@@ -41,6 +42,10 @@ public sealed class FormFilling : ICompositeForm
         }
     }
 
+    /// <summary>Takes the answers <paramref name="kept" /> to the questions this one asks and <paramref name="earlier" /> did not.</summary>
+    public void RestoreAdded(IReadOnlyCollection<SubmittedAnswer> kept, FormFilling earlier) =>
+        Restore(kept.Where(given => earlier.Answers.All(answer => answer.Question.Id != given.QuestionId)).ToList());
+
     /// <summary>Takes the answers <paramref name="kept" /> to the questions this one still asks, unchecked and less the options it no longer has.</summary>
     public void Restore(IReadOnlyCollection<SubmittedAnswer> kept)
     {
@@ -50,6 +55,9 @@ public sealed class FormFilling : ICompositeForm
 
     /// <summary>Every answer there is, given to questions that show or not, for <see cref="Restore" /> to take later.</summary>
     public List<SubmittedAnswer> ToKept() => Answers.Where(answer => answer.IsFilled).Select(answer => answer.ToSubmitted()).ToList();
+
+    /// <summary>What there is to keep as a draft: the questions asked and every answer there is.</summary>
+    public SaveFormDraftForm ToDraft() => new() { Key = _key, QuestionIds = Answers.Select(answer => answer.Question.Id).ToList(), Answers = ToKept() };
 
     /// <summary>
     ///     Takes the answers sent, less those to questions the others hide; every one that is missing or wrong, or that the task settles, in the order the questions are asked, one to a question.

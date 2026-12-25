@@ -41,10 +41,7 @@
         <ActionButton Id="@($"form-toggle-{Form.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="@(Form.IsOpen ? IconName.Lock : IconName.Check)"
                       Text="@Localizer[Form.IsOpen ? "CloseFormForAnswers" : "OpenFormForAnswers"]" OnClick="() => ActAsync(OnToggled)"/>
         <ActionButton Id="@($"form-duplicate-{Form.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Copy" Text="@Localizer["DuplicateRule"]" OnClick="() => ActAsync(OnDuplicated)"/>
-        @if (CanCopyElsewhere)
-        {
-            <ActionButton Id="@($"form-copy-elsewhere-{Form.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Copy" Text="@Localizer["CopyFormElsewhere"]" OnClick="() => ActAsync(OnCopiedElsewhere)"/>
-        }
+        <ActionButton Id="@($"form-copy-elsewhere-{Form.Id}")" Class="btn-ghost btn-sm justify-start" LeadingIcon="IconName.Copy" Text="@Localizer["CopyFormElsewhere"]" OnClick="() => ActAsync(OnCopiedElsewhere)"/>
     </MoreActionsMenu>
 }
 
@@ -62,10 +59,6 @@
     /// <summary>Whether the row leads to editing the Form, and opens and closes it, instead of to filling it in.</summary>
     [Parameter]
     public bool CanChange { get; set; }
-
-    /// <summary>Whether the person may make Forms in another project too.</summary>
-    [Parameter]
-    public bool CanCopyElsewhere { get; set; }
 
     /// <summary>Opens the Form, or closes one that is open.</summary>
     [Parameter]

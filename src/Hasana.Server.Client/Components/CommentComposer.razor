@@ -17,7 +17,7 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<DraftNotes IdPrefix="comment-draft" IsTaskClosedSince="_keeper.IsTaskClosedSince" IsUnread="_keeper.IsUnread"/>
+<DraftNotes IdPrefix="comment-draft" IsTaskClosedSince="@(_keeper.Shown is { IsTaskClosedSince: true })" IsUnread="_keeper.IsUnread" UnreadKey="CommentDraftUnreadNote"/>
 <div class="composer-line">
     @if (Me is { } me)
     {
@@ -47,7 +47,7 @@
             <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendFiles="source => _editor!.OfferFilesAsync(source)" SendLink="KeepLinkAsync"/>
             @if (_keeper.IsKeptOrRefused)
             {
-                <DraftBar Id="comment-draft" HasDraft="_keeper.Version > 0" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
+                <DraftBar Id="comment-draft" HasDraft="_keeper.Version > 0" KeptKey="DraftKept" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
             }
         </div>
     </fieldset>

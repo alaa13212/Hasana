@@ -3671,15 +3671,16 @@
         unicode-bidi: plaintext;
     }
 
+    /* The buttons stand under the name where both do not fit in a line. */
+    .form-builder .page-head {
+        flex-wrap: wrap;
+    }
+
+    .form-builder .page-head-text {
+        flex-basis: min(100%, 26rem);
+    }
+
     @media (width < 40rem) {
-        .form-builder .page-head {
-            flex-wrap: wrap;
-        }
-
-        .form-builder .page-head-text {
-            flex-basis: 100%;
-        }
-
         .question-rows .drag-handle {
             display: none;
         }

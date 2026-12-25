@@ -126,8 +126,8 @@ public sealed class FormPaceScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Draft saved. Only you can see it.")]
-    [InlineData("ar", "حُفظت المسودة، ولا يراها غيرك.")]
+    [InlineData("en", "Draft saved. Only you can see it, and you can find it on Home.")]
+    [InlineData("ar", "حُفظت المسودة، ولا يراها غيرك، وتجدها في الرئيسية.")]
     public void Answers_are_kept_as_given_and_no_longer_once_they_are_sent(string code, string kept)
     {
         UseLanguage(code);
@@ -171,6 +171,79 @@ public sealed class FormPaceScreenTests : LocalisedContextBase
         Assert.Empty(page.FindAll("#form-draft"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_form_that_asks_for_files_is_emptied_with_its_draft(bool isElsewhere)
+    {
+        Keep("A banner");
+        IRenderedComponent<FormPage> page = Show(ONE_PAGE with { Questions = [.. ONE_PAGE.Questions, new FormQuestionView(5, FormQuestionKind.Files, FormAnswerPlace.Attachments, "Any pictures?", string.Empty, IsRequired: false)] });
+
+        await EmptyAsync(page, isElsewhere);
+
+        page.WaitForAssertion(() => Assert.True(string.IsNullOrEmpty(page.Find("#question-1").GetAttribute("value"))));
+        Assert.NotEmpty(page.FindAll("#question-5-attach-link-url"));
+    }
+
+    [Theory]
+    [InlineData(false, "Question 1 of 2")]
+    [InlineData(true, "Question 1 of 2")]
+    public async Task A_paced_form_starts_over_once_its_draft_is_discarded_or_gone_elsewhere(bool isElsewhere, string first)
+    {
+        SubmittedAnswer[] all = [new() { QuestionId = 1, Text = "A banner" }, new() { QuestionId = 3, OptionIds = [PRINT] }, new() { QuestionId = 4, Number = 20 }];
+        Keep(1, all);
+        IRenderedComponent<FormPage> page = Show();
+        Assert.NotEmpty(page.FindAll("#check-answers"));
+
+        await EmptyAsync(page, isElsewhere);
+        page.WaitForAssertion(() => Assert.Equal(first, Step(page)));
+        Assert.Equal(["question-1"], Shown(page));
+
+        Keep(2, all[..2]);
+        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Drafts, OMAR.Id)));
+        GoOn(page);
+        GoOn(page);
+        Assert.Equal(["question-4"], Shown(page));
+        await EmptyAsync(page, isElsewhere);
+        page.WaitForAssertion(() => Assert.Equal(first, Step(page)));
+        Assert.Equal(["question-1"], Shown(page));
+    }
+
+    [Fact]
+    public async Task Fewer_questions_after_another_devices_answer_never_leave_a_number_above_their_count()
+    {
+        IRenderedComponent<FormPage> page = Show();
+        page.Find("#question-1").Change("A banner");
+        GoOn(page);
+        page.Find($"#question-3-{PRINT}").Change(true);
+        GoOn(page);
+        Assert.Equal("Question 3 of 3", Step(page));
+        _clock.Advance(PAUSE);
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#form-draft")));
+
+        Keep(2, new SubmittedAnswer { QuestionId = 1, Text = "A banner" }, new SubmittedAnswer { QuestionId = 3, OptionIds = [WEB] });
+        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Drafts, OMAR.Id)));
+
+        page.WaitForAssertion(() => Assert.Equal("Question 2 of 2", Step(page)));
+        Assert.Equal(["question-3"], Shown(page));
+    }
+
+    [Fact]
+    public void A_form_changed_meanwhile_takes_the_drafts_answers_to_its_new_questions()
+    {
+        IRenderedComponent<FormPage> page = Show(ONE_PAGE);
+        page.Find("#question-1").Change("A banner");
+        Server.Answer<IFormService, OpenFormView>(service => service.GetOpenFormAsync(Guid.Empty, default),
+            ONE_PAGE with { Version = 2, Questions = [.. ONE_PAGE.Questions, new FormQuestionView(5, FormQuestionKind.ShortText, FormAnswerPlace.Unlinked, "Which paper?", string.Empty, IsRequired: false)] });
+        Keep(2, new SubmittedAnswer { QuestionId = 1, Text = "Older" }, new SubmittedAnswer { QuestionId = 5, Text = "Matt" });
+        Server.Refuse<IFormService, SentForm>(service => service.SendAsync(default!, default), Refusal.FormChanged);
+
+        GoOn(page);
+
+        page.WaitForAssertion(() => Assert.Equal("Matt", page.Find("#question-5").GetAttribute("value")));
+        Assert.Equal("A banner", page.Find("#question-1").GetAttribute("value"));
+    }
+
     [Fact]
     public async Task What_another_device_answered_shows_unless_something_is_being_answered_here()
     {
@@ -198,8 +271,9 @@ public sealed class FormPaceScreenTests : LocalisedContextBase
         IRenderedComponent<FormPage> page = Render();
 
         Assert.Equal("Banner request", page.Find("h1").TextContent.Trim());
-        Assert.Contains(closed, page.Markup);
-        Assert.StartsWith(waits, page.Find("#draft-waits").TextContent, StringComparison.Ordinal);
+        Assert.Equal(closed, page.Find("#draft-waits p").TextContent);
+        Assert.StartsWith(waits, page.Find("#draft-waits p + p").TextContent, StringComparison.Ordinal);
+        Assert.Empty(page.FindAll(".alert-error"));
         Assert.Empty(page.FindAll("#fill-form"));
         AssertFitsAPhone(page);
     }
@@ -224,16 +298,26 @@ public sealed class FormPaceScreenTests : LocalisedContextBase
 
     private static IElement Submit(IRenderedComponent<FormPage> page) => page.Find("#fill-form .form-submit");
 
-    /// <summary>The words that tell which question shows, without the marks that keep their direction.</summary>
-    private static string Step(IRenderedComponent<FormPage> page) => page.Find("#form-step").TextContent.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty);
-
     /// <summary>The ids of the fields that show.</summary>
     private static List<string?> Shown(IRenderedComponent<FormPage> page) =>
         page.FindAll("#question-1, #question-3, #question-4").Where(field => field.Closest("[hidden]") is null).Select(field => field.Id).ToList();
 
     /// <summary>Has the server hold a draft that answers the first question.</summary>
-    private void Keep(string answer, long version = 1) => Server.Answer<IFormDraftService, FoundFormDraft>(service => service.GetFormDraftAsync(Guid.Empty, default),
-        new FoundFormDraft(new FormDraftView(new DraftedForm(BANNER, KEY, "Banner request", IsOpen: true), version, [new SubmittedAnswer { QuestionId = 1, Text = answer }])));
+    private void Keep(string answer, long version = 1) => Keep(version, new SubmittedAnswer { QuestionId = 1, Text = answer });
+
+    /// <summary>Has the server hold a draft with <paramref name="answers" />.</summary>
+    private void Keep(long version, params SubmittedAnswer[] answers) => Server.Answer<IFormDraftService, FoundFormDraft>(service => service.GetFormDraftAsync(Guid.Empty, default),
+        new FoundFormDraft(new FormDraftView(new DraftedForm(BANNER, KEY, "Banner request", IsOpen: true), version, answers)));
+
+    /// <summary>Has the draft discarded here, or gone from another tab.</summary>
+    private async Task EmptyAsync(IRenderedComponent<FormPage> page, bool isElsewhere)
+    {
+        Server.Answer<IFormDraftService, FoundFormDraft>(service => service.GetFormDraftAsync(Guid.Empty, default), new FoundFormDraft(null));
+        if (isElsewhere)
+            await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Drafts, OMAR.Id)));
+        else
+            await page.Find("#form-draft-discard-dialog .btn-error, #form-draft-discard-confirm").ClickAsync(new());
+    }
 
     private IRenderedComponent<FormPage> Show(OpenFormView form)
     {

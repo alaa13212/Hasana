@@ -8,16 +8,19 @@ namespace Hasana.Server.Client.Forms;
 /// <param name="FocusId">The id of the element that takes the focus; null for headings alone.</param>
 internal sealed record FormStep(string? FocusId, IReadOnlyList<QuestionAnswer> Answers)
 {
-    private static readonly IReadOnlyList<(string Field, Func<SenderContact, ContactAsk> AskOf)> CONTACT_FIELDS =
-        [(nameof(SenderContact.Name), contact => contact.NameAsk), (nameof(SenderContact.Email), contact => contact.EmailAsk)];
+    private static readonly IReadOnlyList<ContactField> CONTACT_FIELDS =
+    [
+        new(nameof(SenderContact.Name), "sender-name", contact => contact.NameAsk, contact => contact.Name),
+        new(nameof(SenderContact.Email), "sender-email", contact => contact.EmailAsk, contact => contact.Email),
+    ];
 
-    /// <summary>The property of <see cref="SenderContact" /> it asks for; null for a question.</summary>
-    public string? ContactField { get; private init; }
+    /// <summary>The part of <see cref="SenderContact" /> it asks for; null for a question.</summary>
+    private ContactField? Contact { get; init; }
 
     /// <summary>The steps of <paramref name="filling" /> as it is answered now, after those that ask for <paramref name="contact" />.</summary>
     public static List<FormStep> ListOf(FormFilling filling, SenderContact? contact)
     {
-        List<FormStep> steps = contact is null ? [] : CONTACT_FIELDS.Where(item => item.AskOf(contact) != ContactAsk.NotAsked).Select(item => new FormStep(IdOf(item.Field), []) { ContactField = item.Field }).ToList();
+        List<FormStep> steps = contact is null ? [] : CONTACT_FIELDS.Where(item => item.AskOf(contact) != ContactAsk.NotAsked).Select(item => new FormStep(item.Id, []) { Contact = item }).ToList();
         List<QuestionAnswer> headings = new();
         foreach (QuestionAnswer answer in filling.Answers.Where(answer => answer.IsShown))
         {
@@ -38,16 +41,14 @@ internal sealed record FormStep(string? FocusId, IReadOnlyList<QuestionAnswer> A
     }
 
     /// <summary>The id of the field for the property <paramref name="contactField" /> of <see cref="SenderContact" />.</summary>
-    public static string IdOf(string contactField) => contactField == nameof(SenderContact.Name) ? "sender-name" : "sender-email";
+    public static string IdOf(string contactField) => CONTACT_FIELDS.First(item => item.Name == contactField).Id;
 
     /// <summary>Whether <paramref name="field" /> is answered here.</summary>
-    public bool Holds(FieldIdentifier field) => field.Model is SenderContact ? field.FieldName == ContactField : Answers.Contains(field.Model);
+    public bool Holds(FieldIdentifier field) => field.Model is SenderContact ? field.FieldName == Contact?.Name : Answers.Contains(field.Model);
 
     /// <summary>Whether anything is answered here, <paramref name="contact" /> being who fills the Form in.</summary>
-    public bool IsGiven(SenderContact? contact) => ContactField switch
-    {
-        null => Answers.Any(answer => answer.IsFilled),
-        nameof(SenderContact.Name) => contact is { Name.Length: > 0 },
-        _ => contact is { Email.Length: > 0 },
-    };
+    public bool IsGiven(SenderContact? contact) => Contact is { } asked ? contact is not null && asked.ValueOf(contact).Length > 0 : Answers.Any(answer => answer.IsFilled);
+
+    /// <summary>A part of <see cref="SenderContact" />: its property, the id of its field, how it is asked for and what is given.</summary>
+    private sealed record ContactField(string Name, string Id, Func<SenderContact, ContactAsk> AskOf, Func<SenderContact, string> ValueOf);
 }

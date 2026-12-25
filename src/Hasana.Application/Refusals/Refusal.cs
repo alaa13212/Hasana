@@ -652,7 +652,7 @@ public enum Refusal
     /// <summary>The task has no description change with this id.</summary>
     UnknownDescriptionChange,
 
-    /// <summary>The draft was discarded or posted since the caller last saw it.</summary>
+    /// <summary>The draft was discarded, posted or sent since the caller last saw it.</summary>
     DraftGone,
 
     /// <summary>A task whose work was rejected is not marked Done until a new round is approved.</summary>

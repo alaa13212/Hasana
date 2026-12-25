@@ -1,12 +1,12 @@
 @attribute [Route(FormBuilderPage.ROUTE)]
 @attribute [Route(FormBuilderPage.TEMPLATE_ROUTE)]
 @inherits AddressedPageBase<(long? TemplateId, long FormId)>
+@using Hasana.Application.Changes
 @using Hasana.Application.Forms
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.ProjectTemplates
 @using Hasana.Application.Refusals
-@using Hasana.Application.Templates
 @using Hasana.Domain.Forms
 @using Hasana.Domain.Names
 @using Hasana.Server.Client.Extensions
@@ -33,7 +33,7 @@ else
                             <span id="form-is-open">@(form.IsInTemplate ? Localizer["TemplateFormArrivesClosed"] : Localizer.Name(form.Audience))</span>
                             @if (_saved is { LastSave: { } change, Version: var version })
                             {
-                                <TemplateLastChange Change="new TemplateChange(change.Name, change.At, version == 1)"/>
+                                <LastChangeLine Change="new LastChange(change.Name, change.At, version == 1)"/>
                             }
                         </Facts>
                         <Actions>

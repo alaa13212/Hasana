@@ -3,16 +3,12 @@
 @using Hasana.Application.Forms
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
-@using Hasana.Application.Teams
 @using Hasana.Domain.Forms
 @using Hasana.Domain.Names
-@using Hasana.Domain.Teams
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Navigation
 @inject IFormService FormService
 @inject IOfferedForms Offered
-@inject IProjectService ProjectService
-@inject ITeamService TeamService
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -48,11 +44,11 @@ else
         <ItemList TItem="FormSummary" Id="forms" Label="@Localizer["Forms"]" Items="forms.Forms" ItemKey="form => form.Id" ItemClass="@(_ => "row-linked")"
                   EmptyText="@Localizer[forms.CanChange ? "NoForms" : "NoOpenForms"]">
             <ItemTemplate Context="form">
-                <FormRow Form="form" Project="forms.Project" CanChange="forms.CanChange" CanCopyElsewhere="_others.Count > 0" OnToggled="() => SetOpenAsync(form)" OnDuplicated="() => DuplicateAsync(form)"
+                <FormRow Form="form" Project="forms.Project" CanChange="forms.CanChange" OnToggled="() => SetOpenAsync(form)" OnDuplicated="() => DuplicateAsync(form)"
                          OnCopiedElsewhere="() => _copying!.ShowAsync(form)"/>
             </ItemTemplate>
         </ItemList>
-        <CopyFormDialog @ref="_copying" Projects="_others"/>
+        <CopyFormDialog @ref="_copying" ProjectId="ProjectId"/>
     </div>
 }
 
@@ -62,7 +58,6 @@ else
 
     private ProjectForms? _forms;
     private NewFormForm _newForm = new();
-    private IReadOnlyList<ProjectSummary> _others = [];
     private CopyFormDialog? _copying;
     private long _createdId;
     private long _shownProjectId;
@@ -87,8 +82,6 @@ else
 
         await base.OnParametersSetAsync();
         await LoadAsync();
-        if (_forms is { CanChange: true })
-            _others = (await ProjectService.GetProjectsWithAsync(TeamService, TeamRight.Dispatch)).Where(project => project.Id != ProjectId).ToList();
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) => _forms = await FormService.GetFormsAsync(ProjectId, cancellationToken);

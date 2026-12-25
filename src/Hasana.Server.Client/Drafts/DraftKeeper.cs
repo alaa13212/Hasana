@@ -24,8 +24,8 @@ public sealed class DraftKeeper<TForm, TView> : IAsyncDisposable where TView : c
     /// <summary>The version of the draft the editor shows; 0 when none stands.</summary>
     public long Version { get; private set; }
 
-    /// <summary>Whether the task closed after the shown draft was started.</summary>
-    public bool IsTaskClosedSince { get; private set; }
+    /// <summary>The draft as it was last put in the editor; null when none stands or it was started here.</summary>
+    public TView? Shown { get; private set; }
 
     /// <summary>Whether the stored draft could not be read, so nothing typed is kept.</summary>
     public bool IsUnread { get; private set; }
@@ -78,7 +78,7 @@ public sealed class DraftKeeper<TForm, TView> : IAsyncDisposable where TView : c
         _pause.Reset();
         _isStarted = true;
         IsUnread = false;
-        IsTaskClosedSince = false;
+        Shown = null;
         NotKept = null;
     }
 
@@ -95,7 +95,7 @@ public sealed class DraftKeeper<TForm, TView> : IAsyncDisposable where TView : c
         _pause.Cancel();
         _isStarted = false;
         IsUnread = false;
-        IsTaskClosedSince = false;
+        Shown = null;
         NotKept = null;
         Version = 0;
     }
@@ -232,7 +232,7 @@ public sealed class DraftKeeper<TForm, TView> : IAsyncDisposable where TView : c
     {
         _editor.Show(draft);
         Start(draft.Version);
-        IsTaskClosedSince = draft.IsTaskClosedSince;
+        Shown = draft;
     }
 
     /// <summary>Shows the stored draft when it is another than the one shown, or that it is gone; one that cannot be read stays as it is shown.</summary>
@@ -271,7 +271,7 @@ public sealed class DraftKeeper<TForm, TView> : IAsyncDisposable where TView : c
     private void Forsake(string before)
     {
         Version = 0;
-        IsTaskClosedSince = false;
+        Shown = null;
         _standing = before;
         _noticed = string.Empty;
         Notice();

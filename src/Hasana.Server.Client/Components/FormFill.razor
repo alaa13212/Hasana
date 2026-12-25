@@ -11,7 +11,7 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Form.IntroductionHtml.Length > 0 && (Step is null || _at == 0) && !_isAtEnd)
+@if (Form.IntroductionHtml.Length > 0 && (Step is null || At == 0) && !_isAtEnd)
 {
     <RichTextView Html="@Form.IntroductionHtml" EmptyText="@string.Empty" id="introduction" class="rich-text"/>
 }
@@ -26,8 +26,8 @@
 @if (Step is not null)
 {
     <div id="@PROGRESS_ID" class="flex flex-col gap-1 outline-none" tabindex="-1">
-        <progress class="progress progress-primary w-full" value="@_at" max="@Steps.Count" aria-hidden="true"></progress>
-        <p id="form-step" class="text-muted text-sm">@Localizer["FormStep", Grouped(_at + 1).Isolated(), Grouped(Steps.Count).Isolated()]</p>
+        <progress class="progress progress-primary w-full" value="@At" max="@Steps.Count" aria-hidden="true"></progress>
+        <p id="form-step" class="text-muted text-sm">@Localizer["FormStep", Grouped(At + 1).Isolated(), Grouped(Steps.Count).Isolated()]</p>
     </div>
 }
 else if (IsPaced)
@@ -74,7 +74,7 @@ else if (IsPaced)
 </RefusalForm>
 @foreach (QuestionAnswer answer in Answers.Answers.Where(answer => answer.IsShown && answer.Question.Kind == FormQuestionKind.Files))
 {
-    <SectionOutlet @key="answer" SectionName="@QuestionField.IdOf(answer)"/>
+    <SectionOutlet @key="QuestionField.IdOf(answer)" SectionName="@QuestionField.IdOf(answer)"/>
 }
 
 @code {
@@ -85,6 +85,7 @@ else if (IsPaced)
     private bool _isChanged;
     private bool _isAtEnd;
     private int _at;
+    private FormFilling? _shown;
     private readonly PendingFocus _focus = new();
 
     /// <summary>The Form filled in.</summary>
@@ -150,10 +151,13 @@ else if (IsPaced)
     private List<FormStep> Steps => FormStep.ListOf(Answers, Contact);
 
     /// <summary>What is asked now; null when everything shows, as it does on the last page.</summary>
-    private FormStep? Step => IsPaced && !_isAtEnd && Steps is { Count: > 0 } steps ? steps[Math.Min(_at, steps.Count - 1)] : null;
+    private FormStep? Step => IsPaced && !_isAtEnd && Steps is { Count: > 0 } steps ? steps[At] : null;
+
+    /// <summary>The place of <see cref="Step" /> among the steps there are now.</summary>
+    private int At => Math.Clamp(_at, 0, Math.Max(Steps.Count - 1, 0));
 
     /// <summary>What stands after the submit button: the way back to the question before, then what the page puts there.</summary>
-    private RenderFragment? Beside => !IsPaced || (_at == 0 && !_isAtEnd) ? BesideSubmit :
+    private RenderFragment? Beside => !IsPaced || (At == 0 && !_isAtEnd) ? BesideSubmit :
         @<text>
             <ActionButton Id="form-back" Text="@Localizer["PreviousQuestion"]" OnClick="GoBack"/>
             @BesideSubmit
@@ -167,6 +171,15 @@ else if (IsPaced)
         _isAtEnd = IsPaced && _at == steps.Count;
     }
 
+    /// <summary>Starts over when the answers were emptied, as when their draft is thrown away or was sent elsewhere.</summary>
+    protected override void OnParametersSet()
+    {
+        if (_shown is not null && Answers != _shown && !Steps.Any(step => step.IsGiven(Contact)))
+            (_at, _isAtEnd) = (0, false);
+
+        _shown = Answers;
+    }
+
     protected override Task OnAfterRenderAsync(bool firstRender) => _focus.GiveAsync(Elements);
 
     private static string Grouped(int count) => count.ToGroupedString(CultureInfo.CurrentCulture);
@@ -176,7 +189,7 @@ else if (IsPaced)
     /// <summary>Goes to the next question, or after the last one to the page that shows every answer.</summary>
     private void GoOn()
     {
-        _at++;
+        _at = At + 1;
         _isAtEnd = _at >= Steps.Count;
         FocusStep();
     }

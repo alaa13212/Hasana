@@ -1,4 +1,5 @@
 using Hasana.Application.Attachments;
+using Hasana.Application.Deletion;
 using Hasana.Application.Drafts;
 using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
@@ -84,8 +85,7 @@ public sealed class FormDraftTests(PostgresContainer postgres) : FormTestsBase(p
         await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => Forms.Of(Cast.Omar).SendAsync(filling.ToSubmission(), Ct));
         filling.Answers[0].Line = "A poster";
         Assert.Equal(2, await SaveAsync((form, version), filling));
-        SaveFormDraftForm first = new() { Key = await Forms.KeyAsync(form), Answers = filling.ToKept() };
-        await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => Drafts(Cast.Mona).SaveFormDraftAsync(first, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.FormClosed, () => Drafts(Cast.Mona).SaveFormDraftAsync(DraftOf(filling, 0), Ct));
 
         await Forms.SetAudienceAsync(form, FormAudience.Organisation);
         await Forms.Of(Cast.Omar).SendAsync(filling.ToSubmission(), Ct);
@@ -181,6 +181,79 @@ public sealed class FormDraftTests(PostgresContainer postgres) : FormTestsBase(p
     }
 
     [Fact]
+    public async Task A_screen_with_the_form_as_it_was_keeps_the_answers_to_questions_added_since()
+    {
+        long form = await Forms.OpenAsync();
+        FormFilling older = await FillAsync(form);
+        long version = await SaveAsync(form, older);
+        await Forms.ChangeAsync(form, AskForMore);
+        FormFilling newer = await FillAsync(form);
+        newer.Answers[2].Text = "Families";
+        newer.Answers[3].Files = [new AnswerFile("hero.png", await UploadAsync(form))];
+        version = await SaveAsync((form, version), newer);
+        older.Answers[0].Line = "A poster";
+
+        version = await SaveAsync((form, version), older);
+
+        FormFilling found = new(await Forms.ReadAsync(Cast.Omar, form), DateOnly.MinValue);
+        found.Restore((await ReadAsync(Cast.Omar, form))!.Answers);
+        Assert.Equal(("A poster", "Families"), (found.Answers[0].Line, found.Answers[2].Text));
+        Assert.Equal(newer.Answers[3].Files, found.Answers[3].Files);
+        newer.Answers[2].Text = string.Empty;
+        await SaveAsync((form, version), newer);
+        Assert.DoesNotContain((await ReadAsync(Cast.Omar, form))!.Answers, answer => answer.Text == "Families");
+    }
+
+    [Fact]
+    public async Task Two_first_saves_at_once_make_one_draft()
+    {
+        long form = await Forms.OpenAsync();
+        FormFilling one = await FillAsync(form);
+        FormFilling two = await FillAsync(form);
+        two.Answers[0].Line = "A poster";
+
+        await Task.WhenAll(SaveAsync(form, one), SaveAsync(form, two));
+
+        Assert.Equal(2, (await ReadAsync(Cast.Omar, form))!.Version);
+        Assert.Single(await ListAsync(Cast.Omar));
+    }
+
+    [Fact]
+    public async Task A_save_that_meets_the_sending_leaves_no_draft()
+    {
+        long form = await Forms.OpenAsync();
+        FormFilling filling = await FillAsync(form);
+        long version = await SaveAsync(form, filling);
+        FormSubmission submission = filling.ToSubmission();
+        filling.Answers[0].Line = "A poster";
+
+        Task<Exception?> save = Record.ExceptionAsync(() => SaveAsync((form, version), filling)).AsTask();
+        await Task.WhenAll(save, Forms.Of(Cast.Omar).SendAsync(submission, Ct));
+
+        Assert.True(await save is null or RefusedException { Reason: Refusal.DraftGone });
+        Assert.Null(await ReadAsync(Cast.Omar, form));
+    }
+
+    [Fact]
+    public async Task Purging_the_project_drops_the_files_of_its_drafts()
+    {
+        await Cast.DisposeAsync();
+        Use(await ArtTeamCast.StartWithWorkersAsync(Postgres));
+        long form = await Forms.OpenAsync(AskForMore);
+        FormFilling filling = await FillAsync(form);
+        filling.Answers[3].Files = [new AnswerFile("hero.png", await UploadAsync(form))];
+        await SaveAsync(form, filling);
+        IDeletionService deletion = Cast.Workspace.Server.Api<IDeletionService>(Cast.Workspace.Admin.Browser);
+        await deletion.DeleteProjectAsync(Cast.ProjectId, Ct);
+        Assert.NotEmpty(Cast.Workspace.Server.Files.Keys);
+
+        await deletion.PurgeAsync(new DeletedItemForm { Kind = DeletedKind.Project, Id = Cast.ProjectId }, Ct);
+
+        await Cast.Workspace.RunJobsUntilFilesKeptAsync(0);
+        Assert.Empty(await ListAsync(Cast.Omar));
+    }
+
+    [Fact]
     public async Task An_agent_has_no_tool_for_drafts_of_forms()
     {
         await using TestWorkspace workspace = await TestWorkspace.StartWithAgentToolsAsync(Postgres);
@@ -211,7 +284,14 @@ public sealed class FormDraftTests(PostgresContainer postgres) : FormTestsBase(p
     private Task<long> SaveAsync(long form, FormFilling filling) => SaveAsync((form, 0), filling);
 
     private async Task<long> SaveAsync((long FormId, long BaseVersion) draft, FormFilling filling) =>
-        await Drafts(Cast.Omar).SaveFormDraftAsync(new SaveFormDraftForm { Key = await Forms.KeyAsync(draft.FormId), Answers = filling.ToKept(), BaseVersion = draft.BaseVersion }, Ct);
+        await Drafts(Cast.Omar).SaveFormDraftAsync(DraftOf(filling, draft.BaseVersion), Ct);
+
+    private static SaveFormDraftForm DraftOf(FormFilling filling, long baseVersion)
+    {
+        SaveFormDraftForm save = filling.ToDraft();
+        save.BaseVersion = baseVersion;
+        return save;
+    }
 
     private async Task<long> UploadAsync(long form, TestWorkspace.Member? by = null) =>
         await new AttachmentCalls(Cast.Workspace, by ?? Cast.Omar).UploadAsync(new AttachmentPlace { FormId = form }, "hero.png");
