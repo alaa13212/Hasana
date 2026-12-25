@@ -2,6 +2,7 @@ using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Refusals;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
@@ -75,6 +76,19 @@ public sealed class ProjectTemplateRoleTests(PostgresContainer postgres) : Proje
         await Templates(Cast.Mona).ChangeTemplateAsync(form, Ct);
 
         Assert.Equal([new TemplateRoleAnswer(CrewId, "Builders"), new TemplateRoleAnswer(DesignerId, "Designer")], (await TemplateFormAsync()).Roles);
+    }
+
+    [Fact]
+    public async Task A_role_is_named_no_longer_than_a_Project_role()
+    {
+        ProjectTemplateForm form = await TemplateFormAsync();
+        form.Roles = [.. form.Roles, new TemplateRoleAnswer(null, new string('a', ProjectRole.MAX_LABEL_LENGTH + 1))];
+        await TestWorkspace.AssertRefusedAsync(Refusal.ProjectRoleTooLong, () => Templates(Cast.Mona).ChangeTemplateAsync(form, Ct));
+
+        form.Roles = [new TemplateRoleAnswer(null, new string('a', ProjectRole.MAX_LABEL_LENGTH))];
+        await Templates(Cast.Mona).ChangeTemplateAsync(form, Ct);
+
+        Assert.Equal(ProjectRole.MAX_LABEL_LENGTH, Assert.Single((await TemplateFormAsync()).Roles).Name.Length);
     }
 
     [Fact]

@@ -7,6 +7,7 @@ using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Rules;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
@@ -126,6 +127,7 @@ public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
         UseLanguage(code);
         IRenderedComponent<ProjectTemplatePage> page = ShowTemplate();
         Assert.Equal(first, page.Find("#template-roles-0").GetAttribute("value"));
+        Assert.Equal($"{ProjectRole.MAX_LABEL_LENGTH}", page.Find("#template-roles-0").GetAttribute("maxlength"));
 
         page.Find("#template-roles-add").Click();
         Assert.Contains(third, page.Find("#template-roles-2").Closest("li")!.InnerHtml);

@@ -68,6 +68,33 @@ public sealed class ProjectTemplateCarryTests(PostgresContainer postgres) : Proj
     }
 
     [Fact]
+    public async Task A_role_a_team_fills_cannot_follow_and_the_rule_says_that_is_why()
+    {
+        await AddRuleAsync(("Keep posted", RuleCast.Added), new RuleActionForm { Kind = RuleActionKind.AddFollowers, FollowerRoleIds = [DesignerId, CrewId] });
+
+        ProjectFromTemplate made = await UseAsync(new TemplateRoleFill(CrewId, TeamId: AirId));
+
+        Assert.Equal(["Keep posted"], made.RulesToFix);
+        RuleView rule = Assert.Single(await RulesOfAsync(made.ProjectId));
+        Assert.Equal([(DesignerId, RuleFaultReason.NotFilled, "Designer"), (CrewId, RuleFaultReason.TeamCannotFollow, "Crew")],
+            rule.Faults.Select(fault => (fault.Part.Id, fault.Reason, fault.Name)).OrderBy(fault => fault.Reason));
+    }
+
+    [Fact]
+    public async Task A_missing_role_is_called_what_it_was_when_each_project_was_made()
+    {
+        await AddRuleAsync(("Hand over", RuleCast.Added), ToRole(DesignerId));
+        long before = (await UseAsync()).ProjectId;
+        ProjectTemplateForm form = ProjectTemplateForm.From(await Templates(Cast.Mona).GetTemplateAsync(Template.Id, Ct));
+        form.Roles = [new TemplateRoleAnswer(DesignerId, "Artist"), new TemplateRoleAnswer(CrewId, "Crew")];
+        await Templates(Cast.Mona).ChangeTemplateAsync(form, Ct);
+        long after = (await UseAsync()).ProjectId;
+
+        Assert.Equal("Designer", Assert.Single(Assert.Single(await RulesOfAsync(before)).Faults).Name);
+        Assert.Equal("Artist", Assert.Single(Assert.Single(await RulesOfAsync(after)).Faults).Name);
+    }
+
+    [Fact]
     public async Task A_rule_that_waits_for_a_skipped_role_stops_and_one_for_a_team_waits_for_the_team()
     {
         await AddRuleAsync(("Greet", new RuleTriggerForm { Kind = RuleTriggerKind.AssignedToPerson, Choice = RuleTriggerChoice.Chosen, RoleId = CrewId }), RuleCast.Say("Welcome"));

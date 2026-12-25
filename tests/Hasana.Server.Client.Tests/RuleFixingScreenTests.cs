@@ -72,6 +72,17 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Crew (a team fills it, and a team cannot follow)")]
+    [InlineData("ar", "Crew (يشغله فريق، والفريق لا يمكنه المتابعة)")]
+    public void A_role_that_a_team_fills_is_not_called_unfilled(string code, string missing)
+    {
+        UseLanguage(code);
+        Answer(canChange: true, RuleOf(1, RuleFault.Of(RulePart.Of(RuleStepKind.Action, 1).About(RuleThing.Role, 51), (RuleFaultReason.TeamCannotFollow, "Crew"))));
+
+        Assert.Contains(missing, Assert.Single(Open(1).FindAll("#rule-faults li")).TextContent, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("en", "Needs fixing: this rule has stopped", "something that was removed")]
     [InlineData("ar", "تحتاج إلى إصلاح: توقفت هذه القاعدة", "شيء أُزيل")]
     public void A_stopped_rule_says_so_and_leaves_unnamed_what_the_reader_may_not_know(string code, string heading, string unnamed)

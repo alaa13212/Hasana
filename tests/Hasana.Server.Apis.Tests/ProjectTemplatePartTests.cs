@@ -1,3 +1,4 @@
+using Hasana.Application.Attachments;
 using Hasana.Application.Filtering;
 using Hasana.Application.Forms;
 using Hasana.Application.ProjectTemplates;
@@ -90,6 +91,99 @@ public sealed class ProjectTemplatePartTests(PostgresContainer postgres) : Proje
         Assert.Equal(("Theirs", "Dina Saleh"), (now.Content.Name, now.LastSave.Name));
         await Parts(Cast.Mona).SaveFormAsync(new TemplateFormContentForm { Content = myForm.Content, Version = now.Version }, Ct);
         Assert.Equal("Mine", (await Parts(Cast.Mona).GetFormAsync(formId, Ct)).Content.Name);
+    }
+
+    [Fact]
+    public async Task Of_two_saves_at_once_over_one_version_only_one_is_kept()
+    {
+        long ruleId = await AddRuleAsync(("Say so", RuleCast.Added), RuleCast.Say("Hello"));
+        long formId = await AddFormAsync("Requests");
+        RuleForm rule = await RuleFormAsync(ruleId);
+        TemplateFormDetail form = await Parts(Cast.Mona).GetFormAsync(formId, Ct);
+
+        foreach ((Refusal expected, Func<TestWorkspace.Member, Task> save) in new (Refusal, Func<TestWorkspace.Member, Task>)[]
+                 {
+                     (Refusal.RuleSavedMeanwhile, member => Parts(member).SaveRuleAsync(new TemplateRuleForm { TemplateId = Template.Id, Rule = rule }, Ct)),
+                     (Refusal.TemplatePartSavedMeanwhile, member => Parts(member).SaveFormAsync(new TemplateFormContentForm { Content = form.Content, Version = form.Version }, Ct)),
+                 })
+        {
+            List<Refusal?> outcomes = [null, null];
+            await Cast.Workspace.WhileHeldAsync($"SELECT 1 FROM project_templates WHERE id = {Template.Id} FOR UPDATE",
+                async () => outcomes[0] = await TestWorkspace.OutcomeAsync(() => save(Cast.Mona)), async () => outcomes[1] = await TestWorkspace.OutcomeAsync(() => save(Cast.Dina)));
+
+            Assert.Equal([null, expected], outcomes.OrderBy(outcome => outcome is not null));
+        }
+    }
+
+    [Fact]
+    public async Task A_template_holds_no_more_forms_and_rules_than_a_project()
+    {
+        for (int count = 0; count < Form.MAX_PER_PROJECT; count++)
+            await AddFormAsync($"Form {count}");
+
+        for (int count = 0; count < Rule.MAX_PER_PROJECT; count++)
+            await AddRuleAsync(($"Rule {count}", RuleCast.Added), RuleCast.Say("Hello"));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyForms, () => AddFormAsync("One more"));
+        await TestWorkspace.AssertRefusedAsync(Refusal.TooManyRules, () => AddRuleAsync(("One more", RuleCast.Added), RuleCast.Say("Hello")));
+    }
+
+    [Fact]
+    public async Task Rules_with_many_conditions_between_them_are_read_and_made()
+    {
+        for (int count = 0; count < 3; count++)
+        {
+            RuleForm rule = RuleOf(($"Rule {count}", RuleCast.Added), RuleCast.Say("Hello"));
+            rule.Conditions = new FilterGroup
+            {
+                Conditions = Enumerable.Range(0, 30).Select(_ => new FilterCondition { Field = FilterField.Section, Operator = FilterOperator.Is, Values = [$"{BuildId}"] }).ToList(),
+            };
+            await Parts(Cast.Mona).SaveRuleAsync(new TemplateRuleForm { TemplateId = Template.Id, Rule = rule }, Ct);
+        }
+
+        Assert.All((await Parts(Cast.Omar).GetRulesAsync(Template.Id, Ct)).Rules, rule => Assert.Empty(rule.Faults));
+
+        Assert.All(await RulesOfAsync((await UseAsync()).ProjectId), rule => Assert.Equal((0, 30), (rule.Faults.Count, rule.Conditions!.Conditions.Count)));
+    }
+
+    [Fact]
+    public async Task A_choice_linked_to_a_field_offers_the_options_the_field_has_now()
+    {
+        IReadOnlyList<CustomFieldOptionSummary> options = (await Parts(Cast.Mona).GetRuleChoicesAsync(Template.Id, null, Ct)).Fields.Single().Options;
+        long formId = await AddFormAsync("Requests");
+        TemplateFormDetail form = await Parts(Cast.Mona).GetFormAsync(formId, Ct);
+        FormQuestionForm risk = FormCast.Choice((FormQuestionKind.SingleChoice, "How risky?"), "Low", "High");
+        risk.CustomFieldId = Template.Fields[0].Id;
+        risk.Fills = FormAnswerPlace.CustomField;
+        risk.Options = risk.Options.Zip(options, (option, own) => option with { FieldOptionId = own.Id }).ToList();
+        form.Content.Questions.Add(risk);
+        await SaveFormAsync(form);
+
+        await ChangeOptionsAsync("Small", "High", "Huge");
+        Assert.Equal(["Small", "High", "Huge"], await OfferedAsync());
+
+        await ChangeOptionsAsync("Small");
+        Assert.Equal(["Small"], await OfferedAsync());
+        long made = Assert.Single((await Forms.Of(Cast.Dina).GetFormsAsync((await UseAsync()).ProjectId, Ct)).Forms).Id;
+        Assert.Equal(["Small"], (await Forms.Of(Cast.Dina).GetFormAsync(made, Ct)).Questions.Single(question => question.Label == "How risky?").Options.Select(option => option.Name));
+
+        async Task<IEnumerable<string>> OfferedAsync() =>
+            (await Parts(Cast.Mona).GetFormAsync(formId, Ct)).Content.Questions.Single(question => question.Label == "How risky?").Options.Select(option => option.Name);
+    }
+
+    [Fact]
+    public async Task A_file_of_a_task_of_the_template_is_not_removed_on_its_own()
+    {
+        long templateId = await TaskTemplates(Cast.Mona).CreateTemplateAsync(new NewTaskTemplateForm { ProjectTemplateId = Template.Id, Name = "Launch" }, Ct);
+        AttachmentCalls files = new(Cast.Workspace, Cast.Mona);
+        long file = await files.UploadAsync(new AttachmentPlace { TaskTemplateId = templateId }, "brief.png");
+        TaskTemplateForm form = TaskTemplateForm.From(await TaskTemplates(Cast.Mona).GetTemplateAsync(templateId, Ct));
+        form.Tasks[0].Files = [new TemplateFile("brief.png", file)];
+        await TaskTemplates(Cast.Mona).ChangeTemplateAsync(form, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAttachment, () => files.Service.RemoveAsync(file, Ct));
+
+        Assert.Equal([file], (await TaskTemplates(Cast.Mona).GetTemplateAsync(templateId, Ct)).Tasks[0].Files.Select(item => item.Id));
     }
 
     [Fact]
@@ -190,6 +284,13 @@ public sealed class ProjectTemplatePartTests(PostgresContainer postgres) : Proje
         Assert.Single((await Forms.Of(Cast.Dina).GetFormsAsync(made, Ct)).Forms);
         Assert.Single((await TaskTemplates(Cast.Mona).GetTemplatesAsync(made, Ct)).Templates);
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProjectTemplate, () => Parts(Cast.Mona).GetPartsAsync(Template.Id, Ct));
+    }
+
+    private async Task ChangeOptionsAsync(params string[] names)
+    {
+        ProjectTemplateForm change = ProjectTemplateForm.From(await Templates(Cast.Mona).GetTemplateAsync(Template.Id, Ct));
+        change.Fields[0].OptionNames = [.. names];
+        await Templates(Cast.Mona).ChangeTemplateAsync(change, Ct);
     }
 
     private async Task<long> AddFormAsync(string name) => await Parts(Cast.Mona).CreateFormAsync(new NewTemplateFormForm { TemplateId = Template.Id, Name = name }, Ct);

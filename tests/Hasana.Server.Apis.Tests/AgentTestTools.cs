@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Hasana.Application.Comments;
 using Hasana.Application.Forms;
 using Hasana.Application.Goals;
+using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Rules;
 using Hasana.Application.SavedSearches;
 using Hasana.Application.Tasks;
@@ -22,7 +23,7 @@ namespace Hasana.Server.Apis.Tests;
 /// </summary>
 [McpServerToolType]
 internal sealed class AgentTestTools(ITaskService tasks, ICommentService comments, ISavedSearchService savedSearches, IFormService forms, IGoalService goals, IGoalConnectionService goalConnections, IGoalProgressService goalProgress, IGoalStatusUpdateService goalUpdates,
-    ITaskTemplateService taskTemplates, IRuleService rules)
+    ITaskTemplateService taskTemplates, IRuleService rules, IProjectTemplatePartService templateParts)
 {
     /// <summary>Configuration for a server that serves HTTP without running the background workers and has these tools.</summary>
     public static void ConfigureWebOnly(IWebHostBuilder builder)
@@ -122,6 +123,28 @@ internal sealed class AgentTestTools(ITaskService tasks, ICommentService comment
     [McpServerTool(Name = "test_delete_rule", ReadOnly = false)]
     [Description("Deletes a Rule.")]
     public Task DeleteRuleAsync(long ruleId, CancellationToken cancellationToken) => rules.DeleteRuleAsync(ruleId, cancellationToken);
+
+    [McpServerTool(Name = "test_make_template_form", ReadOnly = false)]
+    [Description("Makes a Form in a project template.")]
+    public Task<long> MakeTemplateFormAsync(long templateId, string name, CancellationToken cancellationToken) =>
+        templateParts.CreateFormAsync(new NewTemplateFormForm { TemplateId = templateId, Name = name }, cancellationToken);
+
+    [McpServerTool(Name = "test_save_template_rule", ReadOnly = false)]
+    [Description("Makes a Rule that starts added tasks in a project template.")]
+    public Task<SavedRule> SaveTemplateRuleAsync(long templateId, CancellationToken cancellationToken) =>
+        templateParts.SaveRuleAsync(new TemplateRuleForm { TemplateId = templateId, Rule = new RuleForm { Name = "Start it", Trigger = RuleCast.Added, Actions = [RuleCast.Set(WorkStatus.InProgress)] } }, cancellationToken);
+
+    [McpServerTool(Name = "test_switch_template_part", ReadOnly = false)]
+    [Description("Switches a Rule of a project template off.")]
+    public Task SwitchTemplatePartAsync(long partId, CancellationToken cancellationToken) => templateParts.SwitchPartAsync(new TemplatePartSwitchForm { PartId = partId }, cancellationToken);
+
+    [McpServerTool(Name = "test_move_template_part", ReadOnly = false)]
+    [Description("Moves a Form or a Rule of a project template up.")]
+    public Task MoveTemplatePartAsync(long partId, CancellationToken cancellationToken) => templateParts.MovePartAsync(new MoveTemplatePartForm { PartId = partId, Places = -1 }, cancellationToken);
+
+    [McpServerTool(Name = "test_delete_template_part", ReadOnly = false)]
+    [Description("Deletes a Form or a Rule of a project template.")]
+    public Task DeleteTemplatePartAsync(long partId, CancellationToken cancellationToken) => templateParts.DeletePartAsync(partId, cancellationToken);
 
     [McpServerTool(Name = "test_make_goal", ReadOnly = false)]
     [Description("Makes an Organisation goal.")]
