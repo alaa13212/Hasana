@@ -26,17 +26,13 @@ using Hasana.Infrastructure.Tasks;
 using Hasana.Infrastructure.TaskTemplates;
 using Hasana.Infrastructure.WizardRounds;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
 
-internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess projects, ITaskTemplateAccess templates, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskReviews reviews, IWizardAnswerKeeper wizardAnswers, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, MalwareScanSettings scanning, TimeProvider clock, ILogger<AttachmentService> logger) : IAttachmentService, IAttachmentContentService, IAttachmentAdding
+internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess projects, ITaskTemplateAccess templates, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskReviews reviews, IWizardAnswerKeeper wizardAnswers, IAttachmentStorage storage, IUploadIntake intake, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, TimeProvider clock) : IAttachmentService, IAttachmentContentService, IAttachmentAdding
 {
     private const long BYTES_PER_MEGABYTE = 1024 * 1024;
     private const string SMALL_COPY_EXTENSION = ".webp";
-
-    /// <summary>How long an upload for a comment, a Form or a Task template waits to be sent or saved, unless a draft holds it.</summary>
-    private static readonly TimeSpan DRAFT_LIFETIME = TimeSpan.FromDays(1);
 
     public async Task<long> GetSizeLimitAsync(CancellationToken cancellationToken)
     {
@@ -127,41 +123,8 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
     private async Task<long> StoreAsync(NewAttachment file, Func<Attachment, Task>? follow, CancellationToken cancellationToken)
     {
         await RequirePlaceAsync(file.Place, cancellationToken);
-        long limit = await GetSizeLimitAsync(cancellationToken);
-        if (file.Length > limit)
-            throw new RefusedException(Refusal.AttachmentTooLarge);
-
-        string key = StorageKeyExtensions.NewStorageKey();
-        await jobs.EnqueueAtAsync(new ReleaseAttachmentContent(key), clock.GetUtcNow() + DRAFT_LIFETIME, cancellationToken);
-        await using LimitedStream content = new(file.Content, limit, AttachmentMedia.IsJson(file.Name) ? WizardRound.MAX_BYTES : 0);
-        try
-        {
-            await storage.SaveAsync(key, content, cancellationToken);
-            Attachment stored = new() { Name = AttachmentName.Clean(file.Name), StorageKey = key, Size = content.Count };
-            return await AttachAsync(file.Place, new Upload(stored, RoundTitleOf(content.Whole)) { Follow = follow }, cancellationToken);
-        }
-        catch (Exception failure)
-        {
-            await DropContentAsync(key);
-            if (!content.IsOverLimit || failure is RefusedException)
-                throw;
-
-            logger.LogWarning(failure, "Attachment storage: the storage failed while refusing an upload over the size limit. Key={Key}. Check its rights to write and delete.", key);
-            throw new RefusedException(Refusal.AttachmentTooLarge);
-        }
-    }
-
-    /// <summary>Deletes what a failed upload stored, logging a failure to do so.</summary>
-    private async Task DropContentAsync(string key)
-    {
-        try
-        {
-            await storage.DeleteAsync(key, CancellationToken.None);
-        }
-        catch (Exception failure)
-        {
-            logger.LogWarning(failure, "Attachment storage: deleting {Key} after a failed upload failed; the ReleaseAttachmentContent job deletes it.", key);
-        }
+        FileIntake upload = new(file.Name, file.Content, file.Length, await GetSizeLimitAsync(cancellationToken));
+        return await intake.StoreAsync(upload, stored => AttachAsync(file.Place, new Upload(stored.Attachment, RoundTitleOf(stored.Whole)) { Follow = follow }, cancellationToken), cancellationToken);
     }
 
     /// <summary>Takes a Key resource off its project, or an attachment off its Recorded decision; the project's row is held.</summary>
@@ -255,7 +218,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
                 Url = attachment.Url,
                 StorageKey = attachment.StorageKey,
                 Size = attachment.Size,
-                Scan = attachment.StorageKey is not null && scanning.IsEnabled ? ScanState.Scanning : ScanState.Ready,
+                Scan = attachment.StorageKey is null ? ScanState.Ready : intake.FirstScanState,
                 IsDraft = place.IsForComment || place.FormId is not null || place.TaskTemplateId is not null,
                 AddedById = session.RequirePersonId(),
                 AddedAt = clock.GetUtcNow(),
@@ -269,11 +232,7 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
                 projectActivity.Record(keyResourceOf, new ProjectActivityChange(ProjectActivityKind.KeyResourceAdded) { ToLabelOrName = added.Name });
 
             saved = added;
-            if (added is { Scan: ScanState.Scanning, StorageKey: { } key })
-                await jobs.EnqueueAsync(new ScanAttachment(key), cancellationToken);
-            else if (added.ShouldGetSmallCopy)
-                await jobs.EnqueueAsync(new MakeSmallCopy(added.StorageKey!), cancellationToken);
-
+            await intake.FollowUpAsync(added, cancellationToken);
             if (upload.Follow is not { } follow)
                 return;
 

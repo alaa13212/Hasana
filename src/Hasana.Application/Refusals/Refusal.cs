@@ -499,7 +499,7 @@ public enum Refusal
     /// <summary>Only the owning team's lead, or the lead of a team above it, changes a project's review rules.</summary>
     ReviewRulesNotAllowed,
 
-    /// <summary>The file is larger than the attachment size limit.</summary>
+    /// <summary>The file is larger than the attachment size limit, or than one from someone without an account may be.</summary>
     AttachmentTooLarge,
 
     /// <summary>The caller reads no attachment with this id.</summary>
@@ -1507,4 +1507,28 @@ public enum Refusal
 
     /// <summary>The answers to a Form do not fit in the task's description below what it says already.</summary>
     NoRoomForAnswers,
+
+    /// <summary>No site key was given for Cloudflare Turnstile.</summary>
+    MissingTurnstileSiteKey,
+
+    /// <summary>No secret key was given for Cloudflare Turnstile.</summary>
+    MissingTurnstileSecret,
+
+    /// <summary>Cloudflare does not know the secret key given for Turnstile.</summary>
+    TurnstileKeysRefused,
+
+    /// <summary>Someone without an account sent a Public form without passing the check of Cloudflare Turnstile.</summary>
+    RobotCheckNotPassed,
+
+    /// <summary>Cloudflare Turnstile cannot check whoever sends a Public form without an account now.</summary>
+    RobotCheckUnreachable,
+
+    /// <summary>The install has no malware scanner, and so takes no files from people without an account.</summary>
+    OutsideFilesNotTaken,
+
+    /// <summary>Someone without an account sends more files with one Public form than it takes.</summary>
+    TooManyOutsideFiles,
+
+    /// <summary>Cloudflare does not accept the site key given for Turnstile on the host Hasana is open at.</summary>
+    TurnstileSiteKeyRefused,
 }

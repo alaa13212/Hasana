@@ -2033,6 +2033,12 @@
         font-size: 0.875rem;
     }
 
+    /* The place of the check, as tall as the check itself. */
+    .robot-check {
+        min-block-size: 4.0625rem;
+        margin-block-start: 0.75rem;
+    }
+
     .public-form-body {
         display: flex;
         flex-direction: column;

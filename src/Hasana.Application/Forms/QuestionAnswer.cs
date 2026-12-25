@@ -28,6 +28,9 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
     /// <summary>Whether the task answers the question for good, which is then shown and not asked.</summary>
     public bool IsSettled { get; init; }
 
+    /// <summary>The answer to the question asked before this one; null for the first.</summary>
+    public QuestionAnswer? Previous { get; init; }
+
     /// <summary>The answer to a short text question.</summary>
     [NotBlank(Refusal.MissingAnswer, When = nameof(IsLineNeeded))]
     [MaxTextLength(Refusal.AnswerTooLong, MAX_LINE_LENGTH)]
@@ -57,6 +60,7 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
     [LeftOut(Refusal.FilesStillUploading, When = nameof(IsUploading))]
     [NotEmpty(Refusal.MissingAnswer, When = nameof(IsFileNeeded))]
     [MaxCount(Refusal.TooManyAnswerFiles, FormQuestion.MAX_FILES)]
+    [LeftOut(Refusal.TooManyOutsideFiles, When = nameof(IsOverOutsideFiles))]
     [LeftOut(Refusal.InvalidLink, When = nameof(HasWrongFile))]
     public IReadOnlyList<AnswerFile> Files { get; set; } = [];
 
@@ -105,6 +109,9 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
     /// <summary>Whether one of the files is neither an uploaded file nor a link that can be attached.</summary>
     public bool HasWrongFile => Files.Any(file => !file.IsValid);
 
+    /// <summary>Whether the files someone without an account uploaded for the question and those before it are more than one Outside request takes.</summary>
+    public bool IsOverOutsideFiles => OutsideFiles > 0 && UpToHere().Sum(answer => answer.OutsideFiles) > OutsideSending.MAX_FILES;
+
     /// <summary>The options picked, in the order they are offered.</summary>
     public IEnumerable<FormOptionView> PickedOptions => Question.Options.Where(option => Picked.Contains(option.Id));
 
@@ -120,6 +127,9 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
         FormQuestionKind.Heading => false,
         _ => throw new ArgumentOutOfRangeException(nameof(Question), Question.Kind, null),
     };
+
+    /// <summary>How many files someone without an account uploaded for the question, none while it does not show.</summary>
+    private int OutsideFiles => IsShown ? Files.Count(file => file.Seal is not null) : 0;
 
     /// <summary>Takes the answer sent; false, taking nothing, when it holds a part the question's kind does not, or picks an option the question does not have or more than it takes.</summary>
     public bool Take(SubmittedAnswer answer)
@@ -170,6 +180,13 @@ public sealed class QuestionAnswer(FormQuestionView question, DateOnly today)
         OptionIds = Question.Kind.HasOptions() ? Picked.ToList() : null,
         Files = Question.Kind == FormQuestionKind.Files ? Files.ToList() : null,
     };
+
+    /// <summary>The answer and those before it.</summary>
+    private IEnumerable<QuestionAnswer> UpToHere()
+    {
+        for (QuestionAnswer? answer = this; answer is not null; answer = answer.Previous)
+            yield return answer;
+    }
 
     private bool IsNeeded(FormQuestionKind kind) => Question.IsRequired && Question.Kind == kind;
 

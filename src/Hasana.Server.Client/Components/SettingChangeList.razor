@@ -28,6 +28,7 @@
         OrganisationSetting.GoalYearStart => Words(value[0].ParseInvariant<int>().MonthName()),
         OrganisationSetting.AuthenticatorCodeRequirement or OrganisationSetting.PushMessages or OrganisationSetting.NamedFigures or OrganisationSetting.PublicForms => Switch(value),
         OrganisationSetting.ReminderHour => Words(value[0].ParseInvariant<int>().HourOfDay()),
+        OrganisationSetting.TurnstileKeys => Words(Localizer.Name(Enum.Parse<RecordedKeys>(value[0]))),
         OrganisationSetting.TeamSource => Words(Localizer.Name(Enum.Parse<TeamSource>(value[0]))),
         OrganisationSetting.GroupMapping => MappingText(value),
         OrganisationSetting.OrganisationName => Typed(value[0]),

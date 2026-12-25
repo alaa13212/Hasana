@@ -134,7 +134,7 @@ public sealed class ProjectRolesScreenTests : LocalisedContextBase
         page.Find("#key-resource-attach-link-form").Submit();
         page.Find("#remove-key-resources-4").Click();
 
-        Assert.Equal(DefaultServerAnswers.LAUNCH, Assert.Single(_files.Sent).Place.ProjectId);
+        Assert.Equal(AttachmentRoutes.UploadPathOf(new AttachmentPlace { ProjectId = DefaultServerAnswers.LAUNCH }), Assert.Single(_files.Sent).Address);
         NewLinkForm link = Assert.Single(Server.Sent<IAttachmentService, NewLinkForm>(service => service.AddLinkAsync(default!, default)));
         Assert.Equal(DefaultServerAnswers.LAUNCH, link.Place.ProjectId);
         Assert.Equal([4], Server.Sent<IAttachmentService, long>(service => service.RemoveAsync(0, default)));

@@ -54,6 +54,26 @@ public sealed class FormTargetScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "People without an account can add only links here, not files, because this install has no malware scanner.")]
+    [InlineData("ar", "لا يستطيع من ليس لديهم حساب إضافة ملفات هنا، بل روابط فقط، لأن هذا التثبيت بلا فاحص للبرمجيات الخبيثة.")]
+    public async Task A_question_for_files_says_why_people_outside_can_add_only_links(string code, string told)
+    {
+        UseLanguage(code);
+        FormBuilderView open = BANNER_FORM with
+        {
+            Audience = FormAudience.Anyone,
+            CanOpenToAnyone = true,
+            Questions = [BANNER_FORM.Questions[0], new FormQuestionView(4, FormQuestionKind.Files, FormAnswerPlace.Attachments, "Any pictures?", string.Empty, IsRequired: true)],
+        };
+
+        Assert.Equal(told, OpenFilesQuestion(open).Find("#question-links-only").TextContent);
+        await DisposeComponentsAsync();
+        Assert.Empty(OpenFilesQuestion(open with { CanTakeOutsideFiles = true }).FindAll("#question-links-only"));
+        await DisposeComponentsAsync();
+        Assert.Empty(OpenFilesQuestion(open with { Audience = FormAudience.Organisation }).FindAll("#question-links-only"));
+    }
+
+    [Theory]
     [InlineData("en", "Anyone with the link can read this form’s text, questions and options.", "A form open to anyone sends only to its own team’s Intake or to nobody.", "Replace the link?", "The link used until now stops working at once")]
     [InlineData("ar", "يستطيع كل من لديه الرابط قراءة نص هذا النموذج وأسئلته وخياراته.", "لا يُرسل النموذج المفتوح للجميع إلا إلى طلبات فريقه، أو لا يُسند إلى أحد.", "هل تريد استبدال الرابط؟", "يتوقف الرابط المستخدم حتى الآن فورًا")]
     public void A_form_open_to_anyone_warns_keeps_its_target_asks_for_name_and_email_and_gets_a_new_link(string code, string warning, string kept, string title, string stops)
@@ -276,6 +296,14 @@ public sealed class FormTargetScreenTests : LocalisedContextBase
     {
         page.Find("#form-builder").Submit();
         return Server.Sent<IFormService, FormContentForm>(service => service.SaveFormAsync(default!, default))[^1];
+    }
+
+    private IRenderedComponent<FormBuilderPage> OpenFilesQuestion(FormBuilderView form)
+    {
+        Answer(form);
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#form-question-1").Click();
+        return page;
     }
 
     private IRenderedComponent<FormBuilderPage> ShowBuilder() =>

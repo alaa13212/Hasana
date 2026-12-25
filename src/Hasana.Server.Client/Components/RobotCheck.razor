@@ -1,0 +1,32 @@
+@implements IAsyncDisposable
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Localisation
+@using Hasana.Server.Client.Browser
+@inject IBrowserRobotCheck Check
+
+<div id="@ID" class="robot-check"></div>
+
+@code {
+    /// <summary>The element id of the check.</summary>
+    public const string ID = "robot-check";
+
+    /// <summary>The organisation's site key to Cloudflare Turnstile.</summary>
+    [Parameter, EditorRequired]
+    public string SiteKey { get; set; } = string.Empty;
+
+    private RobotCheckPlace Place => new(ID, SiteKey, Language.Current.Code);
+
+    public async ValueTask DisposeAsync() => await Check.EndAsync();
+
+    /// <summary>What the visitor got for passing the check; refuses with why there is nothing.</summary>
+    public async Task<string> RequireAsync()
+    {
+        RobotCheckAnswer answer = await Check.ReadAsync(Place);
+        return answer.Token ?? throw new RefusedException(answer.IsReached ? Refusal.RobotCheckNotPassed : Refusal.RobotCheckUnreachable);
+    }
+
+    /// <summary>Has the visitor checked again, for the next sending.</summary>
+    public Task RenewAsync() => Check.RenewAsync();
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender ? Check.StartAsync(Place) : Task.CompletedTask;
+}

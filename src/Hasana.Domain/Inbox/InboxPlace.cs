@@ -30,6 +30,9 @@ public enum InboxPlace
     /// <summary>The import from Asana.</summary>
     Import,
 
+    /// <summary>The Organisation settings.</summary>
+    OrganisationSettings,
+
     /// <summary>The recipient's Connected agents.</summary>
     ConnectedAgents,
 }

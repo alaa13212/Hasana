@@ -16,11 +16,9 @@ internal sealed class OutsideLimits(
     INoticeProducer notices,
     TimeProvider clock) : IOutsideLimits
 {
-    public void CountRead()
-    {
-        if (!connection.TryRead())
-            throw new RefusedException(Refusal.TooManyFromConnection);
-    }
+    public void CountRead() => RequireCounted(connection.TryRead());
+
+    public void CountUpload() => RequireCounted(connection.TryUpload());
 
     public async Task RequireNotFullAsync(long formId, CancellationToken cancellationToken) =>
         RequireNotFull(await db.OutsideDays.AsNoTracking().SingleOrDefaultAsync(day => day.FormId == formId, cancellationToken), await ReadTodayAsync(cancellationToken));
@@ -40,6 +38,12 @@ internal sealed class OutsideLimits(
         counted.Count(today);
         if (counted.IsFullOn(today))
             await notices.ProduceFormFullAsync(form, cancellationToken);
+    }
+
+    private static void RequireCounted(bool isCounted)
+    {
+        if (!isCounted)
+            throw new RefusedException(Refusal.TooManyFromConnection);
     }
 
     private static void RequireNotFull(OutsideDay? counted, DateOnly today)

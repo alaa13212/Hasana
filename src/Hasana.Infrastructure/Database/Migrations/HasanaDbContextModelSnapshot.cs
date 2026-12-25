@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225113859_AddFilledForms";
+    public override string LastMigrationId => "20261225114033_AddTurnstile";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -8565,6 +8565,33 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_team_policy_changes_team_id_changed_at");
 
                 b.ToTable("team_policy_changes");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Turnstile.TurnstileKeys", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.Property<string>("EncryptedSecret")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("encrypted_secret");
+
+                b.Property<string>("SiteKey")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("site_key");
+
+                b.Property<int>("State")
+                    .HasColumnType("integer")
+                    .HasColumnName("state");
+
+                b.HasKey("Id")
+                    .HasName("pk_turnstile_keys");
+
+                b.ToTable("turnstile_keys");
             });
 
         modelBuilder.Entity("Hasana.Domain.Views.SavedView", b =>

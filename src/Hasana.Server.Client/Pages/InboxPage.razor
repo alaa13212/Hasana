@@ -369,6 +369,7 @@
     {
         NoticeKind.DueDateExtendedPastRequested => IconName.Pause,
         NoticeKind.FileInfected => IconName.File,
+        NoticeKind.TurnstileRefused => IconName.Key,
         _ when NoticeFacts.Of(kind).Opens == InboxPlace.Import => IconName.Archive,
         NoticeKind.PullRequestApproved or NoticeKind.PullRequestChangesRequested or NoticeKind.PullRequestClosed => IconName.Link,
         _ => null,
@@ -595,6 +596,7 @@
         (InboxPlace.ProjectDecisions, { ProjectId: { } projectId }) => ProjectLink.DecisionsPathOf(projectId),
         (InboxPlace.ProjectForms, { ProjectId: { } projectId }) => ProjectLink.FormsPathOf(projectId),
         (InboxPlace.Import, _) => RawCrawlRoutes.PAGE,
+        (InboxPlace.OrganisationSettings, _) => OrganisationSettingsPage.ROUTE,
         (InboxPlace.ConnectedAgents, _) => ConnectedAgentsPage.ROUTE,
         _ => null,
     };

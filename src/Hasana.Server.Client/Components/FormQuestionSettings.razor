@@ -58,6 +58,10 @@
                     <NumberField TValue="decimal?" Id="@MAX_ID" Label="@Localizer["LargestNumber"]" IsWhole="false" @bind-Value="Question.MaxNumber"/>
                     <ToggleField Id="question-whole" Label="@Localizer["WholeNumbersOnly"]" @bind-Value="Question.IsWholeNumber"/>
                 }
+                @if (Question.Kind == FormQuestionKind.Files && IsOutsideLinksOnly)
+                {
+                    <p id="question-links-only" class="alert alert-soft" role="status">@Localizer["OutsideLinksOnly"]</p>
+                }
                 @if (Question.Kind.TextRoom() > 0)
                 {
                     <NumberField TValue="int?" Id="@CHARACTERS_ID" Label="@Localizer["MostCharacters"]" @bind-Value="Question.MaxCharacters"/>
@@ -185,6 +189,10 @@
     /// <summary>Reads again what the project has for answers to fill.</summary>
     [Parameter, EditorRequired]
     public Func<Task<FormTaskPlaces>> ReadPlaces { get; set; } = null!;
+
+    /// <summary>Whether people without an account answer the Form and can give only links.</summary>
+    [Parameter]
+    public bool IsOutsideLinksOnly { get; set; }
 
     /// <summary>Closes the settings.</summary>
     [Parameter, EditorRequired]

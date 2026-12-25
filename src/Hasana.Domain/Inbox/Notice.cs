@@ -20,7 +20,7 @@ public sealed record Notice
     /// <summary>The id of the Rule whose change produced the notice; null when none did.</summary>
     public long? RuleId { get; init; }
 
-    /// <summary>The task the notice is about; null for a notice about a new connection, a departure or a crawl.</summary>
+    /// <summary>The task the notice is about; null for a notice about none.</summary>
     public long? TaskId { get; init; }
 
     /// <summary>The id of the task's Requester when the notice was produced; null for none.</summary>

@@ -203,7 +203,7 @@ public sealed class TaskTemplatePartsScreenTests : LocalisedContextBase
         page.Find("#template-task-attach-link-url").Change("https://figma.com/a");
         page.Find("#template-task-attach-link-form").Submit();
 
-        Assert.Equal(TaskTemplateAnswers.TRAILER, Assert.Single(_files.Sent).Place.TaskTemplateId);
+        Assert.Equal(AttachmentRoutes.UploadPathOf(new AttachmentPlace { TaskTemplateId = TaskTemplateAnswers.TRAILER }), Assert.Single(_files.Sent).Address);
         Assert.Empty(page.FindAll("#task-template-form form"));
         Assert.Equal(["brief.png", "shots.png", "https://figma.com/a"], page.FindAll("#template-task-files .attachment-chip > :first-child").Select(chip => chip.TextContent.Trim()));
         Assert.Single(page.FindAll($"#template-task-file-{UPLOADED} .badge"));

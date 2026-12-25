@@ -9,6 +9,9 @@ internal interface IOutsideLimits
     /// <summary>Counts one more read from the visitor's connection; refuses with <see cref="Refusal.TooManyFromConnection" /> when it makes too many.</summary>
     void CountRead();
 
+    /// <summary>Counts one more file from the visitor's connection; refuses with <see cref="Refusal.TooManyFromConnection" /> when it adds too many.</summary>
+    void CountUpload();
+
     /// <summary>Refuses with <see cref="Refusal.FormFullToday" /> a Form that takes no more Outside requests today.</summary>
     Task RequireNotFullAsync(long formId, CancellationToken cancellationToken);
 

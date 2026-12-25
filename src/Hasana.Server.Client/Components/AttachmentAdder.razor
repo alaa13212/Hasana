@@ -42,6 +42,10 @@
     [Parameter, EditorRequired]
     public AttachmentPlace Place { get; set; } = null!;
 
+    /// <summary>Where files are sent instead of to <see cref="Place" />, as those of someone without an account are; null to send them there.</summary>
+    [Parameter]
+    public FileDestination? Destination { get; set; }
+
     /// <summary>Whether the buttons show their icons alone, their words naming them for a screen reader and on hover.</summary>
     [Parameter]
     public bool IsCompact { get; set; }
@@ -66,7 +70,7 @@
     [Parameter]
     public EventCallback<bool> OnSending { get; set; }
 
-    /// <summary>Runs with each file that became an attachment.</summary>
+    /// <summary>Runs with each file the server took.</summary>
     [Parameter]
     public EventCallback<SentFile> OnSent { get; set; }
 
@@ -86,8 +90,9 @@
         await OnSending.InvokeAsync(true);
         try
         {
-            _sizeLimit = await Attachments.GetSizeLimitAsync(CancellationToken.None);
-            _failed = await Files.SendAsync(_input, new FileDestination(Place, _sizeLimit));
+            FileDestination destination = Destination ?? FileDestination.For(Place, await Attachments.GetSizeLimitAsync(CancellationToken.None));
+            _sizeLimit = destination.SizeLimit;
+            _failed = await Files.SendAsync(_input, destination);
         }
         finally
         {
@@ -95,7 +100,7 @@
             await OnSending.InvokeAsync(false);
         }
 
-        foreach (SentFile file in _failed.Where(file => file.Id is not null))
+        foreach (SentFile file in _failed.Where(file => file.IsTaken))
             await OnSent.InvokeAsync(file);
 
         await OnChanged.InvokeAsync();

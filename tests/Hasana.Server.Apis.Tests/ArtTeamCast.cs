@@ -1,4 +1,5 @@
 using Hasana.Domain.Teams;
+using Microsoft.AspNetCore.Hosting;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -38,6 +39,9 @@ internal sealed class ArtTeamCast : IAsyncDisposable
 
     /// <summary>Starts the cast on a server that runs every background worker.</summary>
     public static async Task<ArtTeamCast> StartWithWorkersAsync(PostgresContainer postgres) => await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres, IsolatedServer.WebAndWorkers));
+
+    /// <summary>Starts the cast on a server of its own built with <paramref name="configure" />.</summary>
+    public static async Task<ArtTeamCast> StartAsync(PostgresContainer postgres, Action<IWebHostBuilder> configure) => await FillAsync(await TestWorkspace.StartIsolatedAsync(postgres, configure));
 
     /// <summary>Moves the clock to 06:00 UTC on <paramref name="day" />.</summary>
     public void MoveTo(DateOnly day) => MoveTo(Workspace, day);

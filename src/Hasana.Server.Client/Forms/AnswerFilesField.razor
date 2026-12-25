@@ -20,7 +20,7 @@
         }
     </ul>
 }
-<AttachmentAdder Id="@($"{Id}-attach")" Place="Place" IsLinksOnly="IsLinksOnly" DialogSection="@Id" SendLink="KeepLinkAsync" OnSending="ShowSending" OnSent="Keep" OnChanged="ReadScansAsync"/>
+<AttachmentAdder Id="@($"{Id}-attach")" Place="Place" IsLinksOnly="Outside is { Files: null }" Destination="Outside?.Files" DialogSection="@Id" SendLink="KeepLinkAsync" OnSending="ShowSending" OnSent="Keep" OnChanged="ReadScansAsync"/>
 
 @code {
     private LiveWatches _watches = null!;
@@ -38,9 +38,9 @@
     [Parameter, EditorRequired]
     public QuestionAnswer Answer { get; set; } = null!;
 
-    /// <summary>Whether only links are taken.</summary>
+    /// <summary>Who answers without an account; null for someone signed in.</summary>
     [Parameter]
-    public bool IsLinksOnly { get; set; }
+    public OutsideSender? Outside { get; set; }
 
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
@@ -70,7 +70,7 @@
         NotifyChanged();
     }
 
-    private void Keep(SentFile file) => Change([.. Answer.Files, new AnswerFile(file.Name, file.Id)]);
+    private void Keep(SentFile file) => Change([.. Answer.Files, new AnswerFile(file.Name, file.Id, Seal: file.Seal)]);
 
     private Task KeepLinkAsync(NewLinkForm link)
     {

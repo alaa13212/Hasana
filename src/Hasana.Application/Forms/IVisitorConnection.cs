@@ -8,4 +8,7 @@ public interface IVisitorConnection
 
     /// <summary>Counts one more read of a Public form, or of what sending one needs, by the connection; false when it reads too much for now.</summary>
     bool TryRead();
+
+    /// <summary>Counts one more file added to a Public form by the connection; false when it adds too many for now.</summary>
+    bool TryUpload();
 }

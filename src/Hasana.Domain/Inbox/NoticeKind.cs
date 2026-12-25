@@ -275,4 +275,7 @@ public enum NoticeKind
 
     /// <summary>A Public form of a team the recipient leads or dispatches, or of a team below with neither a lead nor a Dispatcher when theirs is the nearest led, took its last Outside request for the day.</summary>
     FormFullToday,
+
+    /// <summary>Cloudflare Turnstile came to refuse the organisation's secret key, which the recipient, a workspace admin, can change.</summary>
+    TurnstileRefused,
 }

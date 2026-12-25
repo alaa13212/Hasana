@@ -25,7 +25,7 @@ public sealed class FormFilling : ICompositeForm
         {
             QuestionAnswer? earlier = answers.Find(answer => answer.Question.Options.Any(option => question.ShownFor.Contains(option.Id)));
             FilledTask? dated = question.Fills == FormAnswerPlace.RequestedDate ? form.Task : null;
-            answers.Add(new QuestionAnswer(question, today) { Earlier = earlier, TaskDate = dated?.RequestedDate, Date = dated?.RequestedDate, IsSettled = dated is { IsDateSettled: true } });
+            answers.Add(new QuestionAnswer(question, today) { Earlier = earlier, Previous = answers.LastOrDefault(), TaskDate = dated?.RequestedDate, Date = dated?.RequestedDate, IsSettled = dated is { IsDateSettled: true } });
         }
 
         Answers = answers;
