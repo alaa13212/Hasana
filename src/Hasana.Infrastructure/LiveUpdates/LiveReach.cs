@@ -612,7 +612,7 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
         return [.. aroundIds.Select(id => new LiveItem(LiveItemKind.Goal, id)), .. await GoalsUpFromAsync(db, outsideAboveIds, cancellationToken)];
     }
 
-    /// <summary>The goals with <paramref name="goalIds" /> and every goal above them at any depth.</summary>
+    /// <summary>The lists of goals, the goals with <paramref name="goalIds" /> and every goal above them at any depth, and what shows any of them.</summary>
     private static async Task<IReadOnlyList<LiveItem>> GoalsUpFromAsync(HasanaDbContext db, long[] goalIds, CancellationToken cancellationToken)
     {
         if (goalIds.Length == 0)
@@ -625,7 +625,23 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
                 SELECT connection.goal_id FROM goal_connections connection JOIN above ON connection.subgoal_id = above.id)
             SELECT id AS "Value" FROM above
             """).ToListAsync(cancellationToken);
-        return reachedIds.Select(id => new LiveItem(LiveItemKind.Goal, id)).ToList();
+        return [LiveItem.GoalList, .. reachedIds.Select(id => new LiveItem(LiveItemKind.Goal, id)), .. await ShowingGoalsAsync(db, reachedIds, cancellationToken)];
+    }
+
+    /// <summary>The projects and portfolios connected to the goals with <paramref name="goalIds" />, and the portfolios listing those at any depth, whose pages show the goals.</summary>
+    private static async Task<IReadOnlyList<LiveItem>> ShowingGoalsAsync(HasanaDbContext db, List<long> goalIds, CancellationToken cancellationToken)
+    {
+        List<GoalConnection> connections = await db.GoalConnections.AsNoTracking().IgnoreQueryFilters()
+            .Where(connection => goalIds.Contains(connection.GoalId) && connection.SubgoalId == null).ToListAsync(cancellationToken);
+        if (connections.Count == 0)
+            return [];
+
+        ListedIn shown = new(connections.Select(connection => connection.ProjectId).OfType<long>().Distinct().ToArray(), connections.Select(connection => connection.PortfolioId).OfType<long>().Distinct().ToArray());
+        return
+        [
+            .. shown.ProjectIds.Select(id => new LiveItem(LiveItemKind.Project, id)),
+            .. (await PortfoliosListingAsync(db, shown, cancellationToken)).Select(id => new LiveItem(LiveItemKind.Portfolio, id)),
+        ];
     }
 
     /// <summary>The projects listing a task that waits on one the projects with <paramref name="projectIds" /> list, deleted ones included.</summary>

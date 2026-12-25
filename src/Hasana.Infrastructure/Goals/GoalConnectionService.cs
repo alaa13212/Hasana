@@ -22,7 +22,9 @@ internal sealed class GoalConnectionService(HasanaDbContext db, IGoalAccess acce
         DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
         IQueryable<GoalConnection> connected = db.GoalConnections.Where(connection => connection.GoalId == goalId);
         List<GoalConnection> connections = await connected.AsNoTracking().OrderBy(connection => connection.Id).ToListAsync(cancellationToken);
-        List<GoalSummary> goals = await db.Goals.Where(scope.Goals).Where(goal => connected.Any(connection => connection.SubgoalId == goal.Id)).Select(GoalSummary.ReadOn(today)).ToListAsync(cancellationToken);
+        IQueryable<Goal> readable = db.Goals.Where(scope.Goals);
+        IQueryable<Goal> under = readable.Where(goal => connected.Any(connection => connection.SubgoalId == goal.Id));
+        List<GoalSummary> goals = await under.Select(GoalSummary.ReadOn(today)).ToListAsync(cancellationToken);
         List<Project> projects = await db.Projects.AsNoTracking().Include(project => project.Team).Where(scope.Projects)
             .Where(project => connected.Any(connection => connection.ProjectId == project.Id)).ToListAsync(cancellationToken);
         List<Portfolio> portfolios = await db.Portfolios.AsNoTracking().Include(portfolio => portfolio.Team).Where(scope.Portfolios)
@@ -31,8 +33,9 @@ internal sealed class GoalConnectionService(HasanaDbContext db, IGoalAccess acce
         if (!tree.Holds(goalId))
             throw new RefusedException(Refusal.UnknownGoal);
 
+        Dictionary<long, int> subgoalCounts = await db.CountSubgoalsAsync(under, readable, cancellationToken);
         List<ConnectedGoalRow> subgoals = connections.Join(goals, connection => connection.SubgoalId, goal => goal.Id, (connection, goal) =>
-            ConnectedGoalRow.From(connection, new ConnectedGoalReadout(goal, tree.StandingOf(goal.Id), tree.ContributionOf(connection).Counting))).ToList();
+            ConnectedGoalRow.From(connection, new ConnectedGoalReadout(goal, tree.StandingOf(goal.Id), tree.ContributionOf(connection).Counting, subgoalCounts.GetValueOrDefault(goal.Id)))).ToList();
         List<ConnectedWorkRow> work = connections
             .SelectMany(connection => projects.Where(project => project.Id == connection.ProjectId).Select(project => ConnectedWorkRow.From(connection, new ConnectedProjectReadout(project, tree.ContributionOf(connection).Counting, tree.MilestonesOf(connection))))
                 .Concat(portfolios.Where(portfolio => portfolio.Id == connection.PortfolioId).Select(portfolio => ConnectedWorkRow.From(connection, portfolio))))

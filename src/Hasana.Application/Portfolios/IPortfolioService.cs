@@ -22,7 +22,8 @@ public interface IPortfolioService
 
     /// <summary>
     ///     A portfolio with the portfolios nested in it and the projects in it the caller may read, each in the order they were added, each nested portfolio
-    ///     with its rollup and each project with what the table's columns say, its Portfolio fields, and how many items the caller may not read; refuses with <see cref="Refusal.UnknownPortfolio" />.
+    ///     with its rollup and each project with what the table's columns say, its Portfolio fields, how many items the caller may not read, and the goals the caller may read that it
+    ///     and each item in it are connected to; refuses with <see cref="Refusal.UnknownPortfolio" />.
     /// </summary>
     Task<PortfolioDetail> GetPortfolioAsync(long portfolioId, CancellationToken cancellationToken);
 

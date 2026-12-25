@@ -26,7 +26,7 @@ public sealed class GoalClosingTests(PostgresContainer postgres) : GoalStatusUpd
         Assert.Equal((result, true), await StandingAsync(Goal));
         GoalProgress progress = await Progress(Mona).GetProgressAsync(Goal, Ct);
         Assert.Equal((120m, false), (progress.Current, progress.CanSetValue));
-        GoalSummary listed = Assert.Single(await Goals(Mona).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Mine }, Ct));
+        GoalSummary listed = Assert.Single((await Goals(Mona).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Mine, IsClosedShown = true }, Ct)).Goals).Goal;
         Assert.Equal((result, true), (listed.Status, listed.IsClosed));
         Assert.Equal([GoalActivityKind.Closed, GoalActivityKind.MeasureChanged], (await ActivityAsync(Goal)).Take(2));
         Assert.Equal(result, (await Goals(Huda).GetActivityAsync(Goal, Ct))[0].Status);

@@ -300,6 +300,10 @@ internal static class DefaultServerAnswers
         ConfigureTasksAndCollaboration(server);
     }
 
+    /// <summary>A list of <paramref name="goals" />, each at the top, nowhere yet and without sub-goals.</summary>
+    public static GoalList GoalsAtTop(params GoalSummary[] goals) =>
+        new([.. goals.Select(goal => new GoalListRow(goal, null, 0, 0))], [], [.. goals.Select(goal => goal.Period).Distinct()], [.. goals.Select(goal => goal.Owner).OfType<PersonSummary>().Distinct()]);
+
     public static void AnswerProject(FakeRemoteServer server, ProjectDetail launch) =>
         server.Answer<IProjectService, ProjectQuery, ProjectDetail>(service => service.GetProjectAsync(default!, default), query =>
         {
@@ -462,7 +466,7 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), PROJECTS);
         AnswerProject(server, LAUNCH_DETAIL);
         server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default), LAUNCH_SETTINGS);
-        server.Answer<IGoalService, IReadOnlyList<GoalSummary>>(service => service.GetGoalsAsync(default!, default), GOALS);
+        server.Answer<IGoalService, GoalList>(service => service.GetGoalsAsync(default!, default), GoalsAtTop([.. GOALS]));
         server.Answer<IGoalService, GoalChoices>(service => service.GetChoicesAsync(default), new GoalChoices(false, GOAL_CALENDAR));
         server.Answer<IGoalService, long>(service => service.CreateGoalAsync(default!, default), GROWTH);
         server.Answer<IGoalService, GoalDetail>(service => service.GetGoalAsync(0, default), GROWTH_DETAIL);

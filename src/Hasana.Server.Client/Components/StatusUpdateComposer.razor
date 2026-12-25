@@ -6,8 +6,10 @@
 @using Hasana.Domain.Goals
 @using Hasana.Domain.Names
 @using Hasana.Domain.Projects
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Drafts
 @using Hasana.Server.Client.Extensions
+@inject IBrowserDocument Document
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -36,7 +38,7 @@
         {
             <LeftDraft Id="status-update-left" Place="left" About="@Localizer.Name(left.Kind)"/>
         }
-        <a id="status-update-cancel" class="btn btn-ghost self-start" href="@BackHref">@Localizer["Cancel"]</a>
+        <a id="status-update-cancel" class="btn btn-ghost self-start" href="@BackHref" @onclick="GoBackAsync" @onclick:preventDefault>@Localizer["Cancel"]</a>
     }
 </div>
 
@@ -137,7 +139,7 @@
             </FormSection>
         </ChildContent>
         <BesideSubmit>
-            <a id="status-update-cancel" class="btn btn-ghost" href="@BackHref">@Localizer["Cancel"]</a>
+            <a id="status-update-cancel" class="btn btn-ghost" href="@BackHref" @onclick="GoBackAsync" @onclick:preventDefault>@Localizer["Cancel"]</a>
         </BesideSubmit>
     </RefusalForm>;
 
@@ -174,12 +176,20 @@
 
     private Task SendAsync(StatusUpdateContentBase<TValue> form) => _draft is null ? Send(form) : _draft.PostAsync(() => Send(form));
 
+    /// <summary>Goes back once the update is posted, which leaves nothing to ask about or keep.</summary>
     private async Task LeaveAsync()
     {
         _isSaved = true;
         if (_draft is not null)
             await _draft.FinishAsync(_empty);
 
-        Navigation.NavigateTo(BackHref);
+        await GoBackAsync();
+    }
+
+    /// <summary>Opens the page of the project or goal in place of this one, so that going back from there does not come here again.</summary>
+    private async Task GoBackAsync()
+    {
+        if (!await Document.GoBackToAsync(BackHref))
+            Navigation.NavigateTo(BackHref, replace: true);
     }
 }

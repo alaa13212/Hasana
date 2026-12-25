@@ -1,5 +1,6 @@
 using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
+using Hasana.Application.Goals;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 
@@ -40,4 +41,7 @@ public sealed record ProjectOverview(
 
     /// <summary>The portfolios listing the project that the caller may read, by name.</summary>
     public IReadOnlyList<PortfolioSummary> Portfolios { get; init; } = [];
+
+    /// <summary>The goals the project is connected to that the caller may read, the period that ends first leading, then by name.</summary>
+    public IReadOnlyList<GoalRow> Goals { get; init; } = [];
 }

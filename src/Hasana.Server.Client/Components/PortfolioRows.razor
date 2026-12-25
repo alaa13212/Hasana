@@ -1,6 +1,7 @@
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Portfolios
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
@@ -23,9 +24,14 @@
             <PortfolioRollupLine Rollup="row.Rollup"/>
         </Summary>
         <Cell Context="column">
-            @if (NestedPortfolioRow.IsColumnApplicable(column))
+            @switch (column)
             {
-                <UserText Text="@row.TeamName"/>
+                case PortfolioColumn.OwningTeam:
+                    <UserText Text="@row.TeamName"/>
+                    break;
+                case PortfolioColumn.Goals:
+                    <PortfolioGoalsCell Goals="row.Goals"/>
+                    break;
             }
         </Cell>
     </PortfolioItemRow>

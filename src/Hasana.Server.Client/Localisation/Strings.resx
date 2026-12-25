@@ -6384,6 +6384,9 @@
   <data name="MoreFields" xml:space="preserve">
     <value>More fields</value>
   </data>
+  <data name="PortfolioColumnGoals" xml:space="preserve">
+    <value>Goals</value>
+  </data>
   <data name="PortfolioColumns" xml:space="preserve">
     <value>Columns</value>
   </data>
@@ -7550,6 +7553,75 @@
   </data>
   <data name="NoGoalsOfMine" xml:space="preserve">
     <value>You own no goals yet.</value>
+  </data>
+  <data name="GoalsAnyPeriod" xml:space="preserve">
+    <value>Any period</value>
+  </data>
+  <data name="GoalsAnyStatus" xml:space="preserve">
+    <value>Any status</value>
+  </data>
+  <data name="GoalsAnyOwner" xml:space="preserve">
+    <value>Any owner</value>
+  </data>
+  <data name="GoalsUnknownOwner" xml:space="preserve">
+    <value>Unknown person</value>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="NoGoalStatus" xml:space="preserve">
+    <value>No status</value>
+  </data>
+  <data name="ShowClosedGoals" xml:space="preserve">
+    <value>Show closed</value>
+  </data>
+  <data name="ShowSubgoals" xml:space="preserve">
+    <value>Show the sub-goals of {0}</value>
+  </data>
+  <data name="NoGoalsMatchFilter" xml:space="preserve">
+    <value>No goals match the filters.</value>
+  </data>
+  <data name="OnlyClosedGoals" xml:space="preserve">
+    <value>Every goal here is closed. Turn on Show closed to see them.</value>
+  </data>
+  <data name="GoalStatusCount" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="SubgoalCountZero" xml:space="preserve">
+    <value>No sub-goals</value>
+  </data>
+  <data name="SubgoalCountOne" xml:space="preserve">
+    <value>1 sub-goal</value>
+  </data>
+  <data name="SubgoalCountTwo" xml:space="preserve">
+    <value>2 sub-goals</value>
+  </data>
+  <data name="SubgoalCountFew" xml:space="preserve">
+    <value>{0} sub-goals</value>
+  </data>
+  <data name="SubgoalCountMany" xml:space="preserve">
+    <value>{0} sub-goals</value>
+  </data>
+  <data name="SubgoalCountOther" xml:space="preserve">
+    <value>{0} sub-goals</value>
+  </data>
+  <data name="PortfolioGoalsZero" xml:space="preserve">
+    <value>No goals</value>
+  </data>
+  <data name="PortfolioGoalsOne" xml:space="preserve">
+    <value>1 goal: {1}</value>
+  </data>
+  <data name="PortfolioGoalsTwo" xml:space="preserve">
+    <value>2 goals: {1}</value>
+  </data>
+  <data name="PortfolioGoalsFew" xml:space="preserve">
+    <value>{0} goals: {1}</value>
+  </data>
+  <data name="PortfolioGoalsMany" xml:space="preserve">
+    <value>{0} goals: {1}</value>
+  </data>
+  <data name="PortfolioGoalsOther" xml:space="preserve">
+    <value>{0} goals: {1}</value>
   </data>
   <data name="GoalNotFound" xml:space="preserve">
     <value>This goal does not exist.</value>

@@ -72,6 +72,7 @@
         }
 
         <PrivateItemsBanner Read="ReadHiddenItemsAsync" Source="detail"/>
+        <PortfolioGoals @key="@($"goals-{PortfolioId}")" Goals="detail.Goals"/>
 
         <PortfolioTable Label="@detail.Name" Shape="ShapeOf(detail)">
             <PortfolioRows Detail="detail" OpenedFromIds="OpenedFrom" IdPrefix="portfolio" Shape="ShapeOf(detail)" CanEdit="detail.CanEdit" OnRemoveProject="RemoveProjectAsync"

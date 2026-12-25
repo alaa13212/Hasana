@@ -1,0 +1,20 @@
+@using Hasana.Application.Goals
+
+@if (Goals.Count > 0)
+{
+    <span class="portfolio-goals-cell">
+        @foreach (GoalSummary goal in Goals)
+        {
+            <span @key="goal.Id">
+                <a class="link link-hover" href="@GoalLink.PathOf(goal.Id)" title="@goal.Name"><UserText Text="@goal.Name"/></a>
+                <GoalStatusBadges Goal="goal" IsNoneTold="!goal.IsOverdue"/>
+            </span>
+        }
+    </span>
+}
+
+@code {
+    /// <summary>The goals a listed project or portfolio is connected to, each with its status; one without a status says so unless it is overdue.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<GoalSummary> Goals { get; set; } = [];
+}

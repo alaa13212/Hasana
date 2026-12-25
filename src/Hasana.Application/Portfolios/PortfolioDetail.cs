@@ -1,3 +1,4 @@
+using Hasana.Application.Goals;
 using Hasana.Application.People;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Visibility;
@@ -22,16 +23,22 @@ public sealed record PortfolioDetail(
     IReadOnlyList<PortfolioColumn> Columns,
     IReadOnlyList<PortfolioFieldSummary> Fields)
 {
+    /// <summary>The goals the portfolio is connected to that the caller may read, the period that ends first leading, then by name.</summary>
+    public IReadOnlyList<GoalRow> Goals { get; init; } = [];
+
     /// <summary>The page of <paramref name="portfolio" />, whose team is loaded, with what <paramref name="readout" /> holds.</summary>
     public static PortfolioDetail From(Portfolio portfolio, PortfolioReadout readout) =>
         new(portfolio.Id, portfolio.Name, portfolio.Visibility, portfolio.TeamId, portfolio.Team.Name, readout.CanEdit, readout.CanDelete, readout.Members,
             readout.Portfolios, readout.Projects, readout.HiddenItemCount,
-            portfolio.Columns, readout.Fields);
+            portfolio.Columns, readout.Fields)
+        {
+            Goals = readout.Goals,
+        };
 }
 
 /// <summary>
 ///     What a portfolio's page adds to the portfolio: the caller's rights on it, its Portfolio members, the rows of the nested portfolios and projects the caller
-///     may read, how many items the caller may not read and its Portfolio fields.
+///     may read, how many items the caller may not read, its Portfolio fields and the goals it is connected to that the caller may read.
 /// </summary>
 public sealed record PortfolioReadout(
     bool CanEdit,
@@ -40,4 +47,5 @@ public sealed record PortfolioReadout(
     IReadOnlyList<NestedPortfolioRow> Portfolios,
     IReadOnlyList<PortfolioProjectRow> Projects,
     int HiddenItemCount,
-    IReadOnlyList<PortfolioFieldSummary> Fields);
+    IReadOnlyList<PortfolioFieldSummary> Fields,
+    IReadOnlyList<GoalRow> Goals);

@@ -1,15 +1,11 @@
 @using Hasana.Application.Goals
-@inject IStringLocalizer<Strings> Localizer
 
 <span class="item-name">
+    @Lead
     <a class="row-link font-medium" href="@GoalLink.PathOf(Goal.Id)" title="@Goal.Name"><UserText Text="@Goal.Name"/></a>
-    @if (Goal.Status is { } status)
+    @if (!IsStatusElsewhere)
     {
-        <StatusUpdateValueBadge Value="status"/>
-    }
-    @if (Goal.IsOverdue)
-    {
-        <LateBadge Class="goal-overdue" Text="@Localizer["GoalOverdue"]"/>
+        <GoalStatusBadges Goal="Goal"/>
     }
     <VisibilityBadge Visibility="Goal.Visibility" Class="badge-sm"/>
 </span>
@@ -18,4 +14,12 @@
     /// <summary>The goal whose name, linked to its page, and standing fill the cell.</summary>
     [Parameter, EditorRequired]
     public GoalSummary Goal { get; set; } = null!;
+
+    /// <summary>What stands before the name; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Lead { get; set; }
+
+    /// <summary>Whether the status has a cell of its own.</summary>
+    [Parameter]
+    public bool IsStatusElsewhere { get; set; }
 }

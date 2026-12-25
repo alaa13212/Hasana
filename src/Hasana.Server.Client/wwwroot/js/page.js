@@ -20,6 +20,25 @@ export function isPhone() {
     return matchMedia(PHONE).matches;
 }
 
+/** Goes back to the page of this site open before this one in the same tab, and says whether there was one. */
+export function goBack() {
+    if (!window.navigation?.canGoBack)
+        return false;
+
+    history.back();
+    return true;
+}
+
+/** Goes back when the page open before this one in the same tab is the one at the path, and says whether it was. */
+export function goBackTo(path) {
+    const { canGoBack, currentEntry } = window.navigation ?? {};
+    if (!canGoBack || new URL(window.navigation.entries()[currentEntry.index - 1].url).pathname !== new URL(path, document.baseURI).pathname)
+        return false;
+
+    history.back();
+    return true;
+}
+
 /** How long after a press the place of the text still says where its editor opens. */
 const OPENING_MS = 3000;
 

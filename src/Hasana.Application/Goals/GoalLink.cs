@@ -5,8 +5,11 @@ namespace Hasana.Application.Goals;
 /// <summary>Where goals live.</summary>
 public static class GoalLink
 {
-    /// <summary>The path of the Organisation's goals, which a goal's page extends with its id.</summary>
+    /// <summary>The path of the Goals page on the list last used in the browser, which a goal's page extends with its id.</summary>
     public const string ROOT = "/goals";
+
+    /// <summary>The path of the Organisation's goals.</summary>
+    public const string ORGANISATION = $"{ROOT}/organisation";
 
     /// <summary>The path of the goals the reader owns.</summary>
     public const string MINE = $"{ROOT}/mine";

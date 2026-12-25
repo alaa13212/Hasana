@@ -1,0 +1,24 @@
+@using Hasana.Application.People
+@inject IStringLocalizer<Strings> Localizer
+
+<span class="@($"item-cell goal-owner {Class}".TrimEnd())">
+    @if (Owner is { } owner)
+    {
+        <PersonAvatar PersonId="owner.Id" Name="@owner.Name" IsSmall="true"/>
+        <span class="truncate" title="@owner.Name"><UserText Text="@owner.Name"/></span>
+    }
+    else
+    {
+        <span class="text-muted">@Localizer["NoGoalOwner"]</span>
+    }
+</span>
+
+@code {
+    /// <summary>The Goal owner; null for a goal without one.</summary>
+    [Parameter, EditorRequired]
+    public PersonSummary? Owner { get; set; }
+
+    /// <summary>Classes added to the cell.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+}
