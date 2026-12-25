@@ -4,8 +4,12 @@
 
 @if (Recent is { } recent)
 {
-    <span>@Localizer.WithUserText("RuleLastRan", LastRan(recent))</span>
-    @if (recent.HasLastSkipped)
+    <span>@Localizer.WithUserText(recent.IsLastStopped ? "RuleLastStarted" : "RuleLastRan", LastRan(recent))</span>
+    @if (recent.IsLastStopped)
+    {
+        <span id="@($"rule-stopped-{RuleId}")" class="badge badge-soft badge-warning badge-sm">@Localizer["RuleStoppedMark"]</span>
+    }
+    else if (recent.HasLastSkipped)
     {
         <span id="@($"rule-skipped-{RuleId}")" class="badge badge-soft badge-warning badge-sm">@Localizer["RuleSkippedAction"]</span>
     }
@@ -20,7 +24,7 @@ else
     [Parameter, EditorRequired]
     public long RuleId { get; set; }
 
-    /// <summary>What the Rule did lately; null when it did not run in the days its runs are kept.</summary>
+    /// <summary>What the Rule did lately; null when it was not started in the days its runs are kept.</summary>
     [Parameter]
     public RecentRuns? Recent { get; set; }
 

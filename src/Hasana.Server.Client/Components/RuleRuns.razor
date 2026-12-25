@@ -29,6 +29,13 @@
                     }
                 </div>
                 <div class="item-cell run-did">
+                    @if (run.IsStopped)
+                    {
+                        <div class="run-action">
+                            <Icon Name="IconName.ExclamationMark" Class="size-4 text-warning"/>
+                            <span class="run-stopped">@Localizer["RuleRunStopped"]</span>
+                        </div>
+                    }
                     @foreach (RuleRunActionView action in run.Actions)
                     {
                         <div @key="action.Position" class="run-action">
