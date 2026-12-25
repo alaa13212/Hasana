@@ -58,6 +58,9 @@ public sealed class AgentConnection
     /// <summary>The sign-in provider's refresh token the connection is re-checked with, encrypted; null when it holds none.</summary>
     public string? EncryptedProviderToken { get; set; }
 
+    /// <summary>When the person's roles were last set from the groups the provider sent for this connection or the session it was allowed from; null when they were not.</summary>
+    public DateTimeOffset? GroupsReadAt { get; set; }
+
     public Person Person { get; set; } = null!;
 
     public AgentClient AgentClient { get; set; } = null!;

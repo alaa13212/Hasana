@@ -27,12 +27,12 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService 
 
     /// <summary>
     ///     Closes the connection at a random moment, at most <see cref="SessionRecheck.EARLY_WINDOW" /> before its session is due a
-    ///     re-check, telling the client that it may return.
+    ///     re-check, telling the client that it may return. One due within that time closes when it is due.
     /// </summary>
     public override Task OnConnectedAsync()
     {
         TimeSpan untilRecheck = CookieSession.GetRecheckDue(Context.GetHttpContext()!) - clock.GetUtcNow();
-        TimeSpan life = untilRecheck * (1 - Random.Shared.NextDouble() * (SessionRecheck.EARLY_WINDOW / SessionRecheck.INTERVAL));
+        TimeSpan life = LifeOf(untilRecheck);
         IConnectionLifetimeNotificationFeature connection = Context.Features.GetRequiredFeature<IConnectionLifetimeNotificationFeature>();
         ITimer closing = clock.CreateTimer(_ => connection.RequestClose(), null, life, Timeout.InfiniteTimeSpan);
         Context.ConnectionAborted.Register(closing.Dispose);
@@ -53,6 +53,15 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService 
     /// <summary>Stops sending this connection messages about <paramref name="item" />.</summary>
     [HubMethodName(LiveUpdateMessages.UNWATCH)]
     public Task UnwatchAsync(LiveItem item) => Groups.RemoveFromGroupAsync(Context.ConnectionId, item.ToGroupName());
+
+    /// <summary>How long a connection stays open whose session is due a re-check in <paramref name="untilRecheck" />.</summary>
+    private static TimeSpan LifeOf(TimeSpan untilRecheck)
+    {
+        if (untilRecheck > SessionRecheck.EARLY_WINDOW)
+            return untilRecheck * (1 - Random.Shared.NextDouble() * (SessionRecheck.EARLY_WINDOW / SessionRecheck.INTERVAL));
+
+        return untilRecheck > TimeSpan.Zero ? untilRecheck : TimeSpan.Zero;
+    }
 
     private async Task RequireReadableAsync(LiveItem item)
     {

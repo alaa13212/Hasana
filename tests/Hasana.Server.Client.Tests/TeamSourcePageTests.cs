@@ -50,7 +50,7 @@ public sealed class TeamSourcePageTests : LocalisedContextBase
             _settings with { Source = TeamSource.ProviderGroups });
         IRenderedComponent<TeamSourcePage> page = Render<TeamSourcePage>();
 
-        Assert.Equal("Team memberships follow the provider's groups at every sign-in, and Hasana does not change them.", page.Find("#team-source-status").TextContent.Trim());
+        Assert.Equal("Team memberships follow the provider's groups at every sign-in and every 30 minutes of use, and Hasana does not change them. When the provider does not send a person's groups again, they sign in again 24 hours after their groups were last read.", page.Find("#team-source-status").TextContent.Trim());
         Assert.Equal("Manage teams in Hasana", page.Find("#switch-team-source").TextContent);
         page.Find("#switch-team-source").Click();
 

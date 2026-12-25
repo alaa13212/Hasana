@@ -787,7 +787,7 @@
     <value>عضويات الفرق تُدار في Hasana.</value>
   </data>
   <data name="TeamSourceProviderGroupsStatus" xml:space="preserve">
-    <value>عضويات الفرق تتبع مجموعات المزوّد عند كل تسجيل دخول، ولا يغيّرها Hasana.</value>
+    <value>عضويات الفرق تتبع مجموعات المزوّد عند كل تسجيل دخول وكل 30 دقيقة من الاستخدام، ولا يغيّرها Hasana. وإن لم يرسل المزوّد مجموعات الشخص مجددًا، فعليه تسجيل الدخول مرة أخرى بعد 24 ساعة من آخر قراءة لمجموعاته.</value>
   </data>
   <data name="UseProviderGroups" xml:space="preserve">
     <value>استخدام مجموعات المزوّد</value>

@@ -35,6 +35,9 @@ public sealed class AgentAuthorizationCode
 
     public string? EncryptedProviderToken { get; set; }
 
+    /// <summary>When the person's roles were last set from the groups the provider sent for the session they approved the client in; null when they were not.</summary>
+    public DateTimeOffset? GroupsReadAt { get; set; }
+
     public DateTimeOffset ExpiresAt { get; set; }
 
     /// <summary>The connection the code was traded for; null while it is unused.</summary>

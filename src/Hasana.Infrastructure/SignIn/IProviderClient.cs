@@ -19,9 +19,14 @@ internal interface IProviderClient
     Task<ProviderIdentity> RedeemAsync(OpenedProvider provider, ProviderAnswer answer, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Trades <paramref name="refreshToken" /> at <paramref name="provider" /> and answers the refresh token to keep
-    ///     from now on, which is the new one when the provider rotates them; refuses with
+    ///     Trades <paramref name="refreshToken" /> at <paramref name="provider" />; refuses with
     ///     <see cref="Refusal.ProviderSignInFailed" /> when the provider no longer honours the token.
     /// </summary>
-    Task<string> RefreshAsync(OpenedProvider provider, string refreshToken, CancellationToken cancellationToken);
+    Task<ProviderRefresh> RefreshAsync(OpenedProvider provider, string refreshToken, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Who <paramref name="refresh" />'s ID token names, checked as at a sign-in except for the nonce, or null when it has none;
+    ///     refuses with <see cref="Refusal.ProviderSignInFailed" /> when a check fails.
+    /// </summary>
+    Task<ProviderIdentity?> IdentifyAsync(OpenedProvider provider, ProviderRefresh refresh);
 }

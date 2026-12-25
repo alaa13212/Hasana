@@ -787,7 +787,7 @@
     <value>Team memberships are managed in Hasana.</value>
   </data>
   <data name="TeamSourceProviderGroupsStatus" xml:space="preserve">
-    <value>Team memberships follow the provider's groups at every sign-in, and Hasana does not change them.</value>
+    <value>Team memberships follow the provider's groups at every sign-in and every 30 minutes of use, and Hasana does not change them. When the provider does not send a person's groups again, they sign in again 24 hours after their groups were last read.</value>
   </data>
   <data name="UseProviderGroups" xml:space="preserve">
     <value>Use the provider's groups</value>

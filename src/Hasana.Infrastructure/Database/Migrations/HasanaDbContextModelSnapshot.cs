@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225012500_TrackAsanaMembershipAndChosenArrival";
+    public override string LastMigrationId => "20261225012833_AddGroupsReadAt";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -272,6 +272,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
 
+                b.Property<DateTimeOffset?>("GroupsReadAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("groups_read_at");
+
                 b.Property<long>("PersonId")
                     .HasColumnType("bigint")
                     .HasColumnName("person_id");
@@ -409,6 +413,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("EndedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("ended_at");
+
+                b.Property<DateTimeOffset?>("GroupsReadAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("groups_read_at");
 
                 b.Property<DateTimeOffset>("LastUsedAt")
                     .HasColumnType("timestamp with time zone")
@@ -5799,6 +5807,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("encrypted_given_token");
+
+                b.Property<DateTimeOffset?>("GroupsReadAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("groups_read_at");
 
                 b.Property<DateTimeOffset>("TradedAt")
                     .HasColumnType("timestamp with time zone")

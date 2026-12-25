@@ -104,6 +104,43 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
             throw new RefusedException(Refusal.ProviderSignInFailed);
         }
 
+        JsonWebToken token = await CheckAsync(provider, idToken);
+        if (!token.TryGetPayloadValue(NONCE_CLAIM, out string? nonce) || nonce != answer.Ticket.Nonce)
+        {
+            logger.LogWarning("Sign-in provider ID token has the wrong nonce for Issuer={Issuer}", provider.Configuration.Issuer);
+            throw new RefusedException(Refusal.ProviderSignInFailed);
+        }
+
+        return IdentityOf(token, tokens.RefreshToken);
+    }
+
+    /// <summary>
+    ///     Trades <paramref name="refreshToken" /> at <paramref name="provider" />; refuses with
+    ///     <see cref="Refusal.ProviderSignInFailed" /> when the provider no longer honours the token.
+    /// </summary>
+    public async Task<ProviderRefresh> RefreshAsync(OpenedProvider provider, string refreshToken, CancellationToken cancellationToken)
+    {
+        TokenResponse tokens = await RequestTokensAsync(provider, new Dictionary<string, string>
+        {
+            [OpenIdConnectParameterNames.GrantType] = REFRESH_TOKEN_GRANT,
+            [OpenIdConnectParameterNames.RefreshToken] = refreshToken,
+        }, cancellationToken);
+        return new ProviderRefresh(tokens.RefreshToken ?? refreshToken, tokens.IdToken);
+    }
+
+    /// <summary>
+    ///     Who <paramref name="refresh" />'s ID token names, checked as at a sign-in except for the nonce, or null when it has none;
+    ///     refuses with <see cref="Refusal.ProviderSignInFailed" /> when a check fails.
+    /// </summary>
+    public async Task<ProviderIdentity?> IdentifyAsync(OpenedProvider provider, ProviderRefresh refresh) =>
+        refresh.IdToken is { } idToken ? IdentityOf(await CheckAsync(provider, idToken), refresh.RefreshToken) : null;
+
+    /// <summary>
+    ///     <paramref name="idToken" /> with its issuer, audience, signature, time and subject checked for <paramref name="provider" />;
+    ///     refuses with <see cref="Refusal.ProviderSignInFailed" /> when one fails.
+    /// </summary>
+    private async Task<JsonWebToken> CheckAsync(OpenedProvider provider, string idToken)
+    {
         TokenValidationResult result = await new JsonWebTokenHandler().ValidateTokenAsync(idToken, new TokenValidationParameters
         {
             ValidIssuer = provider.Configuration.Issuer,
@@ -117,28 +154,11 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
             throw new RefusedException(Refusal.ProviderSignInFailed);
         }
 
-        if (!token.TryGetPayloadValue(NONCE_CLAIM, out string? nonce) || nonce != answer.Ticket.Nonce || string.IsNullOrEmpty(token.Subject))
-        {
-            logger.LogWarning("Sign-in provider ID token has the wrong nonce or no subject for Issuer={Issuer}", provider.Configuration.Issuer);
-            throw new RefusedException(Refusal.ProviderSignInFailed);
-        }
+        if (!string.IsNullOrEmpty(token.Subject))
+            return token;
 
-        return new ProviderIdentity(token.Subject, PayloadText(token, EMAIL_CLAIM), IsEmailVerified(token), PayloadText(token, NAME_CLAIM), tokens.RefreshToken, GroupsOf(token));
-    }
-
-    /// <summary>
-    ///     Trades <paramref name="refreshToken" /> at <paramref name="provider" /> and answers the refresh token to keep
-    ///     from now on, which is the new one when the provider rotates them; refuses with
-    ///     <see cref="Refusal.ProviderSignInFailed" /> when the provider no longer honours the token.
-    /// </summary>
-    public async Task<string> RefreshAsync(OpenedProvider provider, string refreshToken, CancellationToken cancellationToken)
-    {
-        TokenResponse tokens = await RequestTokensAsync(provider, new Dictionary<string, string>
-        {
-            [OpenIdConnectParameterNames.GrantType] = REFRESH_TOKEN_GRANT,
-            [OpenIdConnectParameterNames.RefreshToken] = refreshToken,
-        }, cancellationToken);
-        return tokens.RefreshToken ?? refreshToken;
+        logger.LogWarning("Sign-in provider ID token has no subject for Issuer={Issuer}", provider.Configuration.Issuer);
+        throw new RefusedException(Refusal.ProviderSignInFailed);
     }
 
     /// <summary>Whether now is at or after <paramref name="from" />, when there is one, and before <paramref name="until" />.</summary>
@@ -147,6 +167,9 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         DateTime now = clock.GetUtcNow().UtcDateTime;
         return (from is null || from <= now) && until is { } end && now < end;
     }
+
+    private static ProviderIdentity IdentityOf(JsonWebToken token, string? refreshToken) =>
+        new(token.Subject, PayloadText(token, EMAIL_CLAIM), IsEmailVerified(token), PayloadText(token, NAME_CLAIM), refreshToken, GroupsOf(token));
 
     private static string? PayloadText(JsonWebToken token, string claim) =>
         token.TryGetPayloadValue(claim, out string? value) ? value : null;

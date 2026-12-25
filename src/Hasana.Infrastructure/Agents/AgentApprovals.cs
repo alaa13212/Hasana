@@ -56,6 +56,7 @@ internal sealed class AgentApprovals(
             Resource = check.Resource,
             SignInMethod = signIn.Method,
             EncryptedProviderToken = signIn.ProviderRefreshToken is { } token ? secrets.Encrypt(token) : null,
+            GroupsReadAt = signIn.GroupsReadAt,
             ExpiresAt = now + AgentAuthorizationCode.LIFETIME,
         });
         await db.SaveChangesAsync(cancellationToken);

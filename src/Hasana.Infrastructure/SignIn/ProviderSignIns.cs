@@ -48,6 +48,7 @@ internal sealed class ProviderSignIns(
     {
         ProviderSignInTicket ticket = TakeTicket(finish);
         OpenedProvider opened = await connections.OpenAsync(cancellationToken);
+        DateTimeOffset askedAt = clock.GetUtcNow();
         ProviderIdentity identity = await client.RedeemAsync(opened, new ProviderAnswer(ticket, finish.Code!), cancellationToken);
         if (identity.Email is null || !identity.IsEmailVerified || !EmailAddress.IsValid(identity.Email))
             throw new RefusedException(Refusal.ProviderEmailNotVerified);
@@ -70,7 +71,7 @@ internal sealed class ProviderSignIns(
         else if (identity.Groups is { } seen)
             await groupMemberships.RecordSeenAsync(seen, cancellationToken);
 
-        SessionSignIn signIn = new(SignInMethod.Provider, identity.RefreshToken);
+        SessionSignIn signIn = new(SignInMethod.Provider, identity.RefreshToken, source == TeamSource.ProviderGroups ? askedAt : null);
         if (ticket.Approval is not { } approval)
         {
             await session.StartAsync(SignedInPerson.From(person), signIn);

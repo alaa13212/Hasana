@@ -28,6 +28,7 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
     private const string RECHECK_DUE_ITEM = "hasana.recheck-due";
     private const string REFRESH_TOKEN_NAME = "refresh_token";
     private const string SIGN_IN_METHOD_ITEM = "hasana.sign-in-method";
+    private const string GROUPS_READ_AT_ITEM = "hasana.groups-read-at";
 
     private static readonly TimeSpan LIFETIME = TimeSpan.FromDays(30);
 
@@ -69,8 +70,7 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
         ClaimsPrincipal principal = new(new ClaimsIdentity([id], CookieAuthenticationDefaults.AuthenticationScheme));
         AuthenticationProperties properties = new() { IsPersistent = true };
         MarkRecheckedAt(properties, clock.GetUtcNow());
-        properties.Items[SIGN_IN_METHOD_ITEM] = signIn.Method.ToString();
-        HoldRefreshToken(properties, signIn.ProviderRefreshToken);
+        HoldSignIn(properties, signIn);
         SessionCookies.AllowWriting(Http);
         await Http.SignInAsync(principal, properties);
     }
@@ -125,21 +125,32 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
         return context.HttpContext.SignInAsync(context.Principal!, context.Properties);
     }
 
-    /// <summary>The time <see cref="SessionRecheck.INTERVAL" /> after the session's last re-check, or the earliest time when it has none on record.</summary>
+    /// <summary>
+    ///     The time <see cref="SessionRecheck.INTERVAL" /> after the session's last re-check, or when its groups stop being current if
+    ///     that is sooner, or the earliest time when it has no re-check on record.
+    /// </summary>
     private static DateTimeOffset RecheckDueOf(AuthenticationProperties properties) =>
-        properties.Items.TryGetValue(RECHECKED_AT_ITEM, out string? text) &&
-        DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset checkedAt)
-            ? checkedAt + SessionRecheck.INTERVAL
-            : DateTimeOffset.MinValue;
+        TimeOf(properties, RECHECKED_AT_ITEM) is { } checkedAt ? SignInOf(properties).NoLaterThanGroups(checkedAt + SessionRecheck.INTERVAL) : DateTimeOffset.MinValue;
 
-    /// <summary>Re-checks the session and notes the outcome in its properties; false when the session has ended.</summary>
+    /// <summary>The time sealed into the cookie as <paramref name="item" />, or null when it has no readable one.</summary>
+    private static DateTimeOffset? TimeOf(AuthenticationProperties properties, string item) =>
+        properties.Items.TryGetValue(item, out string? text) &&
+        DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset time)
+            ? time
+            : null;
+
+    /// <summary><paramref name="time" /> as <see cref="TimeOf" /> reads it.</summary>
+    private static string TextOf(DateTimeOffset time) => time.ToString("O", CultureInfo.InvariantCulture);
+
+    /// <summary>Re-checks the session, in services of its own, and notes the outcome in its properties; false when the session has ended.</summary>
     private static async Task<bool> RecheckAsync(CookieValidatePrincipalContext context, DateTimeOffset now)
     {
         long? personId = long.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), CultureInfo.InvariantCulture, out long id) ? id : null;
         SessionRecheck recheck = SessionRecheck.ENDED;
         if (personId is { } known)
         {
-            ISessionRechecks rechecks = context.HttpContext.RequestServices.GetRequiredService<ISessionRechecks>();
+            await using AsyncServiceScope scope = context.HttpContext.RequestServices.CreateAsyncScope();
+            ISessionRechecks rechecks = scope.ServiceProvider.GetRequiredService<ISessionRechecks>();
             recheck = await rechecks.RecheckAsync(new SessionToRecheck(known, SignInOf(context.Properties)), context.HttpContext.RequestAborted);
         }
 
@@ -151,20 +162,29 @@ internal sealed class CookieSession(IHttpContextAccessor accessor, IPushHere pus
         }
 
         MarkRecheckedAt(context.Properties, now);
-        HoldRefreshToken(context.Properties, recheck.ProviderRefreshToken);
+        HoldSignIn(context.Properties, recheck.SignIn);
         return true;
     }
 
     /// <summary>The sign-in sealed into the cookie; one with no readable record of its method counts as a password sign-in.</summary>
     private static SessionSignIn SignInOf(AuthenticationProperties properties) => new(
         properties.Items.TryGetValue(SIGN_IN_METHOD_ITEM, out string? text) && Enum.TryParse(text, out SignInMethod method) ? method : SignInMethod.Password,
-        properties.GetTokenValue(REFRESH_TOKEN_NAME));
+        properties.GetTokenValue(REFRESH_TOKEN_NAME),
+        TimeOf(properties, GROUPS_READ_AT_ITEM));
 
     private static void MarkRecheckedAt(AuthenticationProperties properties, DateTimeOffset at) =>
-        properties.Items[RECHECKED_AT_ITEM] = at.ToString("O", CultureInfo.InvariantCulture);
+        properties.Items[RECHECKED_AT_ITEM] = TextOf(at);
 
-    private static void HoldRefreshToken(AuthenticationProperties properties, string? providerRefreshToken) =>
-        properties.StoreTokens(providerRefreshToken is null ? [] : [new AuthenticationToken { Name = REFRESH_TOKEN_NAME, Value = providerRefreshToken }]);
+    /// <summary>Notes <paramref name="signIn" /> in the properties, in place of the sign-in they held.</summary>
+    private static void HoldSignIn(AuthenticationProperties properties, SessionSignIn signIn)
+    {
+        properties.Items[SIGN_IN_METHOD_ITEM] = signIn.Method.ToString();
+        properties.StoreTokens(signIn.ProviderRefreshToken is { } token ? [new AuthenticationToken { Name = REFRESH_TOKEN_NAME, Value = token }] : []);
+        if (signIn.GroupsReadAt is { } readAt)
+            properties.Items[GROUPS_READ_AT_ITEM] = TextOf(readAt);
+        else
+            properties.Items.Remove(GROUPS_READ_AT_ITEM);
+    }
 
     private static Task RespondAsync(RedirectContext<CookieAuthenticationOptions> context, int statusCode)
     {
