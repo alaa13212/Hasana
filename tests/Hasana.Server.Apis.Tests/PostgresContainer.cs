@@ -138,7 +138,10 @@ public sealed class PostgresContainer : IAsyncLifetime
     }
 
     /// <summary>A lightweight session on the shared server with its own clock.</summary>
-    internal HasanaSession SharedSession() => new(_sharedServer, new FakeTimeProvider(HasanaServer.START));
+    internal HasanaSession SharedSession() => SharedSession(HasanaServer.START);
+
+    /// <summary>A lightweight session on the shared server whose clock starts at <paramref name="start" />.</summary>
+    internal HasanaSession SharedSession(DateTimeOffset start) => new(_sharedServer, new FakeTimeProvider(start));
 
     /// <summary>A lightweight session on the shared server with SMTP email captured in the returned outbox.</summary>
     internal (HasanaSession Session, Outbox Outbox) EmailSession() =>

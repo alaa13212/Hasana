@@ -184,19 +184,16 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
     }
 
     /// <summary>An HTTP client that follows redirects and keeps cookies. Tests on several threads may ask for one at once.</summary>
-    /// <remarks>The base class adds each client to a plain list and disposes them all at the end; adding at once can leave an empty entry there.</remarks>
-    public new HttpClient CreateClient()
-    {
-        lock (_clientsLock)
-            return base.CreateClient();
-    }
+    public new HttpClient CreateClient() => CreateDefaultClient(new RedirectHandler(), new CookieContainerHandler());
 
     /// <summary>An HTTP client that sends its requests through <paramref name="handlers" />. Tests on several threads may ask for one at once.</summary>
+    /// <remarks>The base class adds each client to a plain list and disposes them all at the end; adding at once can leave an empty entry there.</remarks>
     public new HttpClient CreateDefaultClient(params DelegatingHandler[] handlers)
     {
         lock (_clientsLock)
         {
-            HttpClient client = base.CreateDefaultClient(IsBehindTlsProxy ? [.. handlers, new TlsProxyHandler()] : handlers);
+            CookieClockHandler cookieClock = new(() => _clock);
+            HttpClient client = base.CreateDefaultClient(IsBehindTlsProxy ? [.. handlers, cookieClock, new TlsProxyHandler()] : [.. handlers, cookieClock]);
             client.BaseAddress = BrowserBaseAddress;
             return client;
         }
@@ -350,7 +347,10 @@ public sealed class HasanaServer(string connectionString, Action<IWebHostBuilder
         .WithUrl(new Uri(BrowserBaseAddress, LiveUpdateMessages.PATH), options =>
         {
             options.Transports = HttpTransportType.LongPolling;
-            options.HttpMessageHandlerFactory = _ => new CookieContainerHandler(cookies) { InnerHandler = IsBehindTlsProxy ? new TlsProxyHandler { InnerHandler = transport } : transport };
+            options.HttpMessageHandlerFactory = _ => new CookieContainerHandler(cookies)
+            {
+                InnerHandler = new CookieClockHandler(() => _clock) { InnerHandler = IsBehindTlsProxy ? new TlsProxyHandler { InnerHandler = transport } : transport },
+            };
         });
 
     private IServiceScope BuildClientScope(CookieContainer cookies) =>
