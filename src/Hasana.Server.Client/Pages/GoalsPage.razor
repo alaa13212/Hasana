@@ -124,7 +124,7 @@
 
     private IReadOnlyList<TeamSummary> Teams => _teams?.Teams ?? [];
 
-    private IReadOnlyList<TeamSummary> LedTeams => Teams.Where(team => team.Rights.Has(TeamRight.Lead)).ToList();
+    private IReadOnlyList<TeamSummary> LedTeams => Teams.Where(team => !team.IsRetired && team.Rights.Has(TeamRight.Lead)).ToList();
 
     /// <summary>The team whose goals are listed, on the teams' list: the one the address names, else the first the person leads, else the first.</summary>
     private long? ShownTeamId => Scope == GoalScope.Team ? TeamId ?? (LedTeams.FirstOrDefault() ?? Teams.FirstOrDefault())?.Id : null;

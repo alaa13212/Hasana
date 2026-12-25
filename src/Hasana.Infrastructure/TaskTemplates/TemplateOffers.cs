@@ -45,7 +45,7 @@ internal sealed class TemplateOffers(HasanaDbContext db, IProjectAccess access, 
     public async Task<IReadOnlySet<TemplateAssignee>> ReadAssignableAsync(IReadOnlyList<TemplateAssignee> people, CancellationToken cancellationToken)
     {
         long[] personIds = people.Select(assignee => assignee.PersonId!.Value).ToArray();
-        var seats = await db.TeamMemberships.Where(seat => personIds.Contains(seat.PersonId) && seat.Role != TeamRole.Guest && seat.Person.DeactivatedAt == null)
+        var seats = await db.TeamMemberships.Where(seat => personIds.Contains(seat.PersonId) && seat.Role != TeamRole.Guest && seat.Person.DeactivatedAt == null && seat.Team.RetiredAt == null)
             .Select(seat => new { seat.PersonId, seat.TeamId }).ToListAsync(cancellationToken);
         return seats.Select(seat => TemplateAssignee.Person(seat.PersonId, seat.TeamId)).ToHashSet();
     }

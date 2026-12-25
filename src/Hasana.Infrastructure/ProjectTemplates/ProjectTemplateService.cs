@@ -215,8 +215,7 @@ internal sealed class ProjectTemplateService(
 
     private async Task RequireChangeOnTeamAsync(long teamId, CancellationToken cancellationToken)
     {
-        if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
-            throw new RefusedException(Refusal.UnknownTeam);
+        await db.RequireTeamInUseAsync(teamId, cancellationToken);
 
         if (!await access.CanWorkAsync(teamId, cancellationToken))
             throw new RefusedException(Refusal.ProjectTemplateChangeNotAllowed);

@@ -21,4 +21,7 @@ public enum OrganisationSetting
     NamedFigures,
     PublicForms,
     TurnstileKeys,
+
+    /// <summary>Whether a team takes work: it was retired, brought back or deleted.</summary>
+    TeamStanding,
 }

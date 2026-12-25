@@ -83,7 +83,9 @@ internal sealed class AssignmentChangeUndoPart(
     {
         long beforeTeamId = change.AssigneeTeamIdBefore ?? task.Project.TeamId;
         TeamRights assigner = await actor.RightsInAsync(beforeTeamId, cancellationToken);
-        bool isLeadOnly = await db.Teams.Where(team => team.Id == beforeTeamId).Select(team => team.IsLeadOnly).SingleAsync(cancellationToken);
+        if (await db.Teams.Where(team => team.Id == beforeTeamId).Select(team => (bool?)team.IsLeadOnly).SingleOrDefaultAsync(cancellationToken) is not { } isLeadOnly)
+            throw new RefusedException(Refusal.UndoChangedSince);
+
         if (!AssignmentRule.MayAssign(assigner, isLeadOnly))
             throw new RefusedException(Refusal.AssignmentNotAllowed);
     }

@@ -90,7 +90,7 @@
     /// <summary>What the conditions of a view offer: the template's saved sections and tags, and its fields as they are now.</summary>
     private FilterEditorSetup Setup => new(new FilterChoices(
         _people,
-        _teams?.Teams.Select(FilterChoice.From).ToList() ?? [],
+        _teams?.Teams.Select(FilterChoice.OfTeam).ToList() ?? [],
         [],
         Form.Sections.Where(section => section.Id is not null).Select(FilterChoice.From).ToList(),
         Template.Tags,

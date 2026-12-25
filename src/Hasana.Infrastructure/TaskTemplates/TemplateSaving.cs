@@ -211,12 +211,13 @@ internal sealed class TemplateSaving(HasanaDbContext db, ITemplateOffers offers,
             await jobs.EnqueueAsync(new ReleaseAttachmentContent(key), cancellationToken);
     }
 
-    /// <summary>Refuses with <see cref="Refusal.UnknownTeam" /> or <see cref="Refusal.AssigneeNotInTeam" /> unless each of <paramref name="added" /> can be given tasks, naming those that cannot.</summary>
+    /// <summary>Refuses with <see cref="Refusal.UnknownTeam" />, <see cref="Refusal.TeamRetired" /> or <see cref="Refusal.AssigneeNotInTeam" /> unless each of <paramref name="added" /> can be given tasks, naming those that cannot.</summary>
     private async Task RequireAssigneesAsync(IReadOnlyList<TemplateAssignee> added, CancellationToken cancellationToken)
     {
         long[] teamIds = added.Select(assignee => assignee.TeamId).OfType<long>().Distinct().ToArray();
-        List<long> known = await db.Teams.Where(team => teamIds.Contains(team.Id)).Select(team => team.Id).ToListAsync(cancellationToken);
-        RequireNone(Refusal.UnknownTeam, added.Where(assignee => assignee.TeamId is { } teamId && !known.Contains(teamId)));
+        Dictionary<long, bool> known = await db.Teams.Where(team => teamIds.Contains(team.Id)).ToDictionaryAsync(team => team.Id, team => team.RetiredAt != null, cancellationToken);
+        RequireNone(Refusal.UnknownTeam, added.Where(assignee => assignee.TeamId is { } teamId && !known.ContainsKey(teamId)));
+        RequireNone(Refusal.TeamRetired, added.Where(assignee => assignee.TeamId is { } teamId && known[teamId]));
         List<TemplateAssignee> people = added.Where(assignee => assignee.Kind == TemplateAssigneeKind.Person).ToList();
         RequireNone(Refusal.AssigneeNotInTeam, people.Except(await offers.ReadAssignableAsync(people, cancellationToken)));
     }

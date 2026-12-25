@@ -69,7 +69,7 @@ internal sealed class FormService(
         Form form = await db.Forms.AsNoTracking().WithQuestions().Include(item => item.Project.Team).SingleAsync(item => item.Id == formId, cancellationToken);
         FormStartingWords words = FormStrings.StartingWords(pageLanguage);
         return FormBuilderView.From(new FormBuilderReadout(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken), words, await ReadPlacesAsync(form, cancellationToken),
-            await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FromItem<Team>()).ToListAsync(cancellationToken),
+            await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FROM_TEAM).ToListAsync(cancellationToken),
             await db.CanOpenFormsToAnyoneAsync(cancellationToken), scanning.IsEnabled));
     }
 
@@ -183,7 +183,10 @@ internal sealed class FormService(
 
         string? intake = form.IsAssigningNobody ? null : owning.Name;
         if (form.IntakeTeamId is { } teamId)
-            intake = await db.Teams.Where(team => team.Id == teamId).Select(team => team.Name).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownTeam);
+        {
+            await db.RequireTeamInUseAsync(teamId, cancellationToken);
+            intake = await db.Teams.Where(team => team.Id == teamId).Select(team => team.Name).SingleAsync(cancellationToken);
+        }
 
         activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.FormTargetChanged) { FromLabelOrName = form.Name, ToLabelOrName = intake });
         if (isOffered && !form.IsOffered)

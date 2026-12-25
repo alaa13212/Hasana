@@ -14,7 +14,6 @@ using Hasana.Domain.Positions;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Search;
-using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -88,7 +87,7 @@ internal sealed class ProjectTemplatePartService(
         {
             Words = FormStrings.StartingWords(pageLanguage),
             Places = FormTaskPlaces.In(template, template.OwnFields()),
-            Teams = await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FromItem<Team>()).ToListAsync(cancellationToken),
+            Teams = await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FROM_TEAM).ToListAsync(cancellationToken),
         };
         return TemplateFormDetail.From(readout, content);
     }
@@ -217,8 +216,8 @@ internal sealed class ProjectTemplatePartService(
         if (target.RoleId is { } roleId && (target.IsNobody || target.TeamId is not null || template.Roles.All(role => role.Id != roleId)))
             throw new RefusedException(Refusal.UnknownTemplateRole);
 
-        if (target.TeamId is { } teamId && !await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
-            throw new RefusedException(Refusal.UnknownTeam);
+        if (target.TeamId is { } teamId)
+            await db.RequireTeamInUseAsync(teamId, cancellationToken);
     }
 
     /// <summary>A part to change, and every part of its kind in the template, itself among them, in their order.</summary>

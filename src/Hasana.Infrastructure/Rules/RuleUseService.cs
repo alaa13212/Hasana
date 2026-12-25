@@ -32,7 +32,7 @@ internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects
             RuleThing.Person => await OfPeopleAsync(query.Ids, cancellationToken),
             RuleThing.Project => await OfProjectAsync(query.Ids, cancellationToken),
             RuleThing.Task => await OfTasksAsync(query.Ids, scope, cancellationToken),
-            RuleThing.Team => throw new RefusedException(Refusal.UnknownTeam),
+            RuleThing.Team => await OfTeamAsync(query.Ids, cancellationToken),
             _ => throw new RefusedException(Refusal.UnknownOption),
         };
         IQueryable<Project> readableProjects = db.Projects.Where(scope.Projects);
@@ -90,6 +90,18 @@ internal sealed class RuleUseService(HasanaDbContext db, IProjectAccess projects
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
         return Naming(new NamedThings(RuleThing.Person, personIds));
+    }
+
+    /// <summary>The Rules that name one of the teams with <paramref name="teamIds" /> or assign someone in it, but those of the Intakes that go with them.</summary>
+    private async Task<RuleSearch> OfTeamAsync(IReadOnlyList<long> teamIds, CancellationToken cancellationToken)
+    {
+        await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        RuleSearch naming = Naming(new NamedThings(RuleThing.Team, teamIds));
+        return naming with
+        {
+            Rules = db.Rules.Standing().Where(rule => (rule.TeamId == null || !teamIds.Contains(rule.TeamId.Value))
+                                                      && (naming.Rules.Any(other => other.Id == rule.Id) || rule.Seats.Any(seat => seat.TeamId != null && teamIds.Contains(seat.TeamId.Value)))),
+        };
     }
 
     /// <summary>The Rules that assign someone where they no longer are once they leave the team with <paramref name="teamId" />.</summary>

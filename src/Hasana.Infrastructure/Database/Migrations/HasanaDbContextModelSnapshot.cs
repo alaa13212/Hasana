@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225155325_IntakeRules";
+    public override string LastMigrationId => "20261225162648_DeleteAndRetireTeams";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6782,9 +6782,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("PersonId")
                     .HasDatabaseName("ix_rule_seats_person_id");
 
-                b.HasIndex("TeamId")
-                    .HasDatabaseName("ix_rule_seats_team_id");
-
                 b.ToTable("rule_seats");
             });
 
@@ -7823,7 +7820,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("task_id");
 
-                b.Property<long>("TeamId")
+                b.Property<long?>("TeamId")
                     .HasColumnType("bigint")
                     .HasColumnName("team_id");
 
@@ -8673,6 +8670,24 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("task_tags");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Teams.GoneTeam", b =>
+            {
+                b.Property<long>("Id")
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.HasKey("Id")
+                    .HasName("pk_gone_teams");
+
+                b.ToTable("gone_teams");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Teams.GroupMapping", b =>
             {
                 var id = b.Property<long>("Id")
@@ -8759,6 +8774,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("ParentId")
                     .HasColumnType("bigint")
                     .HasColumnName("parent_id");
+
+                b.Property<DateTimeOffset?>("RetiredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("retired_at");
 
                 b.Property<string>("SearchText")
                     .IsRequired()
@@ -11762,17 +11781,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_rule_seats_rules_rule_id");
 
-                b.HasOne("Hasana.Domain.Teams.Team", "Team")
-                    .WithMany()
-                    .HasForeignKey("TeamId")
-                    .OnDelete(DeleteBehavior.SetNull)
-                    .HasConstraintName("fk_rule_seats_teams_team_id");
-
                 b.Navigation("Person");
 
                 b.Navigation("Rule");
-
-                b.Navigation("Team");
             });
 
         modelBuilder.Entity("Hasana.Domain.SavedSearches.SavedSearch", b =>
@@ -12161,8 +12172,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Hasana.Domain.Teams.Team", "Team")
                     .WithMany()
                     .HasForeignKey("TeamId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
+                    .OnDelete(DeleteBehavior.SetNull)
                     .HasConstraintName("fk_hand_offs_teams_team_id");
 
                 b.Navigation("Person");

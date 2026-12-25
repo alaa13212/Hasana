@@ -433,7 +433,7 @@ public enum Refusal
     /// <summary>A closed task is not handed off.</summary>
     ClosedTaskNotHandedOff,
 
-    /// <summary>A closed task is assigned only to a person of the team it is in, not to a team or to a person of another one.</summary>
+    /// <summary>A closed task is assigned only to a person of the team it is in, not to a team or to a person of another one, unless its team is retired.</summary>
     ClosedTaskNotSentToTeam,
 
     /// <summary>The question is longer than the limit.</summary>
@@ -1552,4 +1552,16 @@ public enum Refusal
 
     /// <summary>Someone saved the Form or Rule of the project template after the caller opened it.</summary>
     TemplatePartSavedMeanwhile,
+
+    /// <summary>The team has or had something that keeps it from being deleted.</summary>
+    TeamNotEmpty,
+
+    /// <summary>The team has something open that keeps it from being retired.</summary>
+    TeamHasOpenWork,
+
+    /// <summary>The team is retired and takes no work.</summary>
+    TeamRetired,
+
+    /// <summary>The team is under a retired one, which has to be brought back first.</summary>
+    ParentTeamRetired,
 }

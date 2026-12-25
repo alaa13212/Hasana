@@ -1,0 +1,37 @@
+@using Hasana.Application.Extensions
+@using Hasana.Application.Filtering
+@using Hasana.Application.Rules
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Rules
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<RuleNamePicker Id="@Id" Label="@Localizer["RuleTeam"]" SearchLabel="@Localizer["FindTeam"]" ChooseText="@Localizer["RuleChooseTeam"]" UnnamedText="@UnnamedText" Names="Names" Value="Value" ValueChanged="ValueChanged"/>
+
+@code {
+    /// <summary>The button's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the Rule may name; its retired teams are named when picked already, and not offered.</summary>
+    [Parameter, EditorRequired]
+    public RuleChoices Offered { get; set; } = RuleChoices.NONE;
+
+    /// <summary>The id of a team that is not offered; null for none.</summary>
+    [Parameter]
+    public long? ExceptTeamId { get; set; }
+
+    /// <summary>The id of the team picked; null for none yet.</summary>
+    [Parameter]
+    public long? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<long?> ValueChanged { get; set; }
+
+    private IReadOnlyList<FilterChoice> Names => Offered.Teams.Where(team => !team.IsRetired && team.Id != ExceptTeamId).ToList();
+
+    /// <summary>The words for a picked team that is not offered: that it was removed or is retired; null for none.</summary>
+    private string? UnnamedText => Offered.Teams.FirstOrDefault(team => team.Id == Value) is { IsRetired: true } retired
+        ? Localizer["RuleFaultRetired", retired.Name.Isolated()]
+        : Localizer.FaultText(Offered.FaultWith(RuleThing.Team, Value));
+}

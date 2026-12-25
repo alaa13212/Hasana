@@ -429,6 +429,16 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         SuggestedAssigneeId = placement.SuggestedAssigneeId;
     }
 
+    /// <summary>Takes the task from whoever has it, leaving it to nobody.</summary>
+    public void LeaveTeam()
+    {
+        AssignedAt = null;
+        AssigneeTeamId = null;
+        AssigneeId = null;
+        SuggestedAssigneeId = null;
+        LeaveIntake();
+    }
+
     /// <summary>Takes the task from whoever has it to the Intake of the team with <paramref name="teamId" />; answers the Start date it dropped.</summary>
     public DateMove SendToIntake(long teamId, DateTimeOffset now)
     {

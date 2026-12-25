@@ -10,7 +10,7 @@ public sealed record FormSummary(long Id, string Name, FormAudience Audience, bo
     public static readonly Expression<Func<Form, FormSummary>> FROM_FORM = form => new FormSummary(form.Id, form.Name, form.Audience,
         form.Questions.Any(question => question.Fills == FormAnswerPlace.CustomField && (question.CustomField == null || question.CustomField.IsOffList)))
     {
-        IntakeTeamName = form.IsAssigningNobody ? null : form.IntakeTeam == null ? form.Project.Team.Name : form.IntakeTeam.Name,
+        IntakeTeamName = form.IsAssigningNobody || (form.IntakeTeam != null && form.IntakeTeam.RetiredAt != null) ? null : form.IntakeTeam == null ? form.Project.Team.Name : form.IntakeTeam.Name,
         IsOffered = form.IsOffered,
         LinkKey = form.LinkKey,
     };

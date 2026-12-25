@@ -41,6 +41,9 @@ public sealed record TemplateTaskView
     /// <summary>Whether the person it is given to left the team or was deactivated.</summary>
     public required bool IsPersonGone { get; init; }
 
+    /// <summary>Whether the team it is given to, or the person's team, is retired, so that the task goes to nobody.</summary>
+    public bool IsTeamRetired { get; init; }
+
     public required bool IsMilestone { get; init; }
 
     /// <summary>How the task repeats; null for no Repeat.</summary>
@@ -81,6 +84,7 @@ public sealed record TemplateTaskView
         PersonName = task.Assignee?.Name,
         TeamName = task.AssigneeTeam?.Name,
         IsPersonGone = readout.IsPersonGone,
+        IsTeamRetired = task.AssigneeTeam is { IsRetired: true },
         IsMilestone = task.IsMilestone,
         Repeat = task.Repeat?.Pattern,
         Fields = readout.Fields,

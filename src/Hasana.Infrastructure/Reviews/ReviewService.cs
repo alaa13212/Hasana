@@ -285,7 +285,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
         IReadOnlyList<PersonSummary> eligible = await reviewers.ReadEligibleAsync(task, cancellationToken);
         IReadOnlyList<PersonSummary> candidates = await reviewers.ReadDirectCandidatesAsync(task, personId, cancellationToken);
         List<long> required = await ReadRequiredAsync(task, eligible, cancellationToken);
-        List<TeamSummary> teams = (await db.Teams.AsNoTracking().OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken))
+        List<TeamSummary> teams = (await db.Teams.AsNoTracking().Where(team => team.RetiredAt == null).OrderBy(team => team.Name).ThenBy(team => team.Id).ToListAsync(cancellationToken))
             .Select(TeamSummary.From)
             .ToList();
         IReadOnlyList<OfferedReviewType> offered = await ReadOfferedAsync(task, personId, cancellationToken);
@@ -677,9 +677,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     /// <summary>Refuses unless every named reviewer and team is active, eligible and allowed for the caller.</summary>
     private async Task RequireReviewersAsync(TaskItem task, ReviewerSelection selection, CancellationToken cancellationToken)
     {
-        if (selection.TeamIds.Count > 0 && await db.Teams.CountAsync(team => selection.TeamIds.Contains(team.Id), cancellationToken) != selection.TeamIds.Count)
-            throw new RefusedException(Refusal.UnknownTeam);
-
+        await db.RequireTeamsInUseAsync(selection.TeamIds, cancellationToken);
         if (selection.ReviewerIds.Count == 0)
             return;
 

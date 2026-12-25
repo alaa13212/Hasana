@@ -1,11 +1,19 @@
 using System.Linq.Expressions;
+using Hasana.Application.Teams;
 using Hasana.Domain;
+using Hasana.Domain.Teams;
 
 namespace Hasana.Application.Filtering;
 
 /// <summary>A team, project or section a condition can name, a team a Rule can name, or a team or section a Form can send to.</summary>
 public sealed record FilterChoice(long Id, string Name) : INamed
 {
+    /// <summary>The choice of a team, as the database reads it.</summary>
+    public static readonly Expression<Func<Team, FilterChoice>> FROM_TEAM = team => new FilterChoice(team.Id, team.Name) { IsRetired = team.RetiredAt != null };
+
+    /// <summary>Whether it is a team that is retired, which is named where it was picked and offered nowhere.</summary>
+    public bool IsRetired { get; init; }
+
     /// <summary>The choice of an item, as the database reads it.</summary>
     public static Expression<Func<TItem, FilterChoice>> FromItem<TItem>() where TItem : class, INamed => item => new FilterChoice(item.Id, item.Name);
 
@@ -14,4 +22,7 @@ public sealed record FilterChoice(long Id, string Name) : INamed
 
     /// <summary>The choice of <paramref name="item" />.</summary>
     public static FilterChoice From(INamed item) => new(item.Id, item.Name);
+
+    /// <summary>The choice of <paramref name="team" />.</summary>
+    public static FilterChoice OfTeam(TeamSummary team) => new(team.Id, team.Name) { IsRetired = team.IsRetired };
 }

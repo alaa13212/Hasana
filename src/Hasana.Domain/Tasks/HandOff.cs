@@ -15,12 +15,12 @@ public sealed class HandOff : ITaskScoped
     /// <summary>The id of the person who handed the task off.</summary>
     public long PersonId { get; set; }
 
-    /// <summary>The id of the team they handed it off from.</summary>
-    public long TeamId { get; set; }
+    /// <summary>The id of the team they handed it off from; null once it is deleted.</summary>
+    public long? TeamId { get; set; }
 
     public TaskItem Task { get; set; } = null!;
 
     public Person Person { get; set; } = null!;
 
-    public Team Team { get; set; } = null!;
+    public Team? Team { get; set; }
 }

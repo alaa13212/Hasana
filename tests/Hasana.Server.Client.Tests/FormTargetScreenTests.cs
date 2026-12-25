@@ -105,6 +105,22 @@ public sealed class FormTargetScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Film is retired, so tasks go to nobody until you choose another place.")]
+    [InlineData("ar", "الفريق Film موقوف، لذا لا تُسند المهام إلى أحد حتى تختار مكانًا آخر.")]
+    public void A_retired_team_is_named_where_it_was_picked_and_not_offered(string code, string told)
+    {
+        UseLanguage(code);
+        Answer(BANNER_FORM with { Target = new FormTarget(FILM), Teams = [new FilterChoice(ART, "Art"), new FilterChoice(FILM, "Film") { IsRetired = true }] });
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#form-settings").Click();
+
+        Assert.Equal(told, page.Find("#form-target-retired").TextContent);
+        page.Find("#form-target").Click();
+        Assert.Equal(2, page.FindAll("#form-target-options .picker-option").Count);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
     [InlineData("en", false, null, "To open forms to anyone with the link, a workspace admin has to allow it in the organisation settings.")]
     [InlineData("ar", false, null, "لفتح النماذج لكل من لديه الرابط، يجب أن يسمح مسؤول مساحة العمل بذلك في إعدادات المنظمة.")]
     [InlineData("en", true, FILM, "A form open to anyone sends only to its own team’s Intake or to nobody.")]

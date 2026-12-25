@@ -408,6 +408,24 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Team", "Art: In use", "Art: Retired", "Art: Deleted")]
+    [InlineData("ar", "الفريق", "Art: قيد الاستخدام", "Art: موقوف", "Art: محذوف")]
+    public void Teams_retired_and_deleted_are_written_in_words(string code, string name, string inUse, string retired, string deleted)
+    {
+        UseLanguage(code);
+        Server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default),
+        [
+            new SettingChange { Setting = OrganisationSetting.TeamStanding, From = ["Art", "Retired"], To = ["Art", "Deleted"], ChangedBy = "Huda", ChangedAt = NINE_UTC },
+            new SettingChange { Setting = OrganisationSetting.TeamStanding, From = ["Art", "InUse"], To = ["Art", "Retired"], ChangedBy = "Huda", ChangedAt = NINE_UTC },
+        ]);
+
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+
+        Assert.Equal([name, name], page.FindAll("#change-list ol li > p.font-medium").Select(item => item.TextContent));
+        Assert.Equal([retired, deleted, inUse, retired], page.FindAll("#change-list ol dd").Select(value => value.TextContent.Trim()));
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void The_page_fits_a_phone(string code)
     {

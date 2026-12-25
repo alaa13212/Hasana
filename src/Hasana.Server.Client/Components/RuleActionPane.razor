@@ -40,8 +40,7 @@
         RuleActionKind.SetStatus => @<RuleStatusPicker Id="rule-action-status" Statuses="RuleStatuses.Settable" Value="Action.Status" ValueChanged="PickStatusAsync"/>,
         RuleActionKind.Assign => @<RuleAssignDetails Id="rule-action" IsToPersonOnly="Holder.IsIntake" Offered="Offered" Value="new RuleAssigneePick(Action.PersonId, Action.TeamId, Action.RoleId)" ValueChanged="AssignAsync"/>,
         RuleActionKind.AddComment => @<RuleCommentDetails Action="Action" ProjectId="Holder.ProjectId" OnChanged="TellAsync"/>,
-        RuleActionKind.Forward => @<RuleNamePicker Id="rule-action-team" Label="@Localizer["RuleTeam"]" SearchLabel="@Localizer["FindTeam"]" ChooseText="@Localizer["RuleChooseTeam"]"
-                                                 Names="Offered.Teams.Where(team => team.Id != Holder.TeamId).ToList()" Value="Action.TeamId" ValueChanged="PickTeamAsync"/>,
+        RuleActionKind.Forward => @<RuleTeamPicker Id="rule-action-team" Offered="Offered" ExceptTeamId="Holder.TeamId" Value="Action.TeamId" ValueChanged="PickTeamAsync"/>,
         RuleActionKind.AskRequester => @<RichTextField Id="rule-action-question" Label="@Localizer["QuestionLabel"]" CanMention="true" Value="@Action.Comment" ValueChanged="AskAsync"
                                                     ValueExpression="() => Action.Comment"/>,
         RuleActionKind.AddFollowers => @<RuleFollowersDetails Action="Action" Offered="Offered" OnChanged="TellAsync"/>,

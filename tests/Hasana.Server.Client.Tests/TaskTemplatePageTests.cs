@@ -67,6 +67,22 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Art is retired, so the task goes to nobody until you choose someone else.")]
+    [InlineData("ar", "الفريق Art موقوف، لذا لا تُسند المهمة إلى أحد حتى تختار غيره.")]
+    public void A_retired_team_is_marked_and_said_to_get_nothing(string code, string words)
+    {
+        UseLanguage(code);
+        _template = _template with { Tasks = _template.Tasks.Select(task => task with { IsTeamRetired = task.TeamName == "Art" }).ToList() };
+        IRenderedComponent<TaskTemplatePage> page = Show();
+        Assert.Equal(["Art", "Omar Haddad"], page.FindAll(".is-gone bdi").Select(name => name.TextContent));
+
+        page.Find("#template-subtask-3-details").Click();
+
+        Assert.Equal(words, page.Find("#template-subtask-3-retired").TextContent);
+        Assert.Empty(page.FindAll("#template-subtask-3-gone"));
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void A_reader_sees_what_it_holds_and_no_way_to_change_it(string code)
     {

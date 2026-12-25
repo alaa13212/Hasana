@@ -27,7 +27,7 @@
     }
     else
     {
-        <TemplateTaskFacts Assignee="Task.Assignee" PersonName="@Choices.Assignees.PersonNameOf(Task.Assignee)" TeamName="@Choices.Assignees.TeamNameOf(Task.Assignee)" RoleName="@Choices.Assignees.RoleNameOf(Task.Assignee)" IsGone="Choices.Assignees.IsGone(Task.Assignee)"
+        <TemplateTaskFacts Assignee="Task.Assignee" PersonName="@Choices.Assignees.PersonNameOf(Task.Assignee)" TeamName="@Choices.Assignees.TeamNameOf(Task.Assignee)" RoleName="@Choices.Assignees.RoleNameOf(Task.Assignee)" IsGone="Choices.Assignees.IsGone(Task.Assignee) || Choices.Assignees.RetiredTeamNameOf(Task.Assignee) is not null"
                            StartAfter="Task.StartAfter" DueAfter="Task.DueAfter" IsMilestone="Task.IsMilestone" Repeat="WholeRepeat"/>
     }
 </li>

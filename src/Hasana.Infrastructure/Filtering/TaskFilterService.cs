@@ -4,7 +4,6 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -29,7 +28,7 @@ internal sealed class TaskFilterService(HasanaDbContext db, IVisibility visibili
         List<PersonSummary> people = (await db.People.AsNoTracking().OrderBy(person => person.Name).ThenBy(person => person.Id).ToListAsync(cancellationToken))
             .Select(PersonSummary.From).ToList();
         List<FilterChoice> teams = await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id)
-            .Select(FilterChoice.FromItem<Team>())
+            .Select(FilterChoice.FROM_TEAM)
             .ToListAsync(cancellationToken);
         List<FilterChoice> sections = await db.Sections.Where(section => section.ProjectId == projectId).OrderBy(section => section.Position).ThenBy(section => section.Id)
             .Select(FilterChoice.FromItem<Section>())

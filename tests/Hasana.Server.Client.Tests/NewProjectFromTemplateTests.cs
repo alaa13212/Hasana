@@ -43,6 +43,20 @@ public sealed class NewProjectFromTemplateTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_retired_team_is_offered_no_new_project()
+    {
+        TeamList teams = DefaultServerAnswers.TeamListWithRights(_ => TemplateAnswers.WORKS_ON_PROJECTS);
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), teams with { Teams = teams.Teams.Select(team => team with { IsRetired = team.Id == DefaultServerAnswers.ENGINEERING }).ToList() });
+
+        IRenderedComponent<ProjectsPage> page = RenderSignedIn<ProjectsPage>(ME);
+
+        Assert.DoesNotContain("Engineering", page.FindAll("#project-team option").Select(option => option.TextContent));
+        page.Find("#project-template").Change("1");
+        Assert.DoesNotContain("Engineering", page.FindAll("#project-team option").Select(option => option.TextContent));
+        Assert.Contains("Art", page.FindAll("#project-team option").Select(option => option.TextContent));
+    }
+
+    [Fact]
     public void Creating_from_a_template_sends_the_answers_with_its_team_and_the_person_as_the_first_choice()
     {
         IRenderedComponent<ProjectsPage> page = RenderSignedIn<ProjectsPage>(ME);

@@ -104,11 +104,11 @@
     /// <summary>An empty project, then every template.</summary>
     private IReadOnlyList<long?> Starts => [null, .. Usable.Select(template => (long?)template.Id)];
 
-    /// <summary>No team yet, then every team in the workspace.</summary>
-    private IReadOnlyList<long?> Teams => [null, .. _teams?.Teams.Select(team => (long?)team.Id) ?? []];
+    /// <summary>No team yet, then every team in use.</summary>
+    private IReadOnlyList<long?> Teams => [null, .. _teams?.ListInUse().Select(team => (long?)team.Id) ?? []];
 
-    /// <summary>No team yet, then every team whose projects the person works on.</summary>
-    private IReadOnlyList<long?> WorkedTeams => [null, .. _teams?.Teams.Where(team => team.Rights.Has(TeamRight.WorkOnProjects)).Select(team => (long?)team.Id) ?? []];
+    /// <summary>No team yet, then every team in use whose projects the person works on.</summary>
+    private IReadOnlyList<long?> WorkedTeams => [null, .. _teams?.ListInUse().Where(team => team.Rights.Has(TeamRight.WorkOnProjects)).Select(team => (long?)team.Id) ?? []];
 
     /// <summary>No owner yet, then everyone who may be it.</summary>
     private IReadOnlyList<long?> Owners => [null, .. _owners.Select(person => (long?)person.Id)];

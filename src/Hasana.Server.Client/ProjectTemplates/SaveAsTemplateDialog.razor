@@ -48,7 +48,7 @@
         _form.ProjectId = ProjectId;
         _form.Name = ProjectName;
         _form.Visibility = ProjectVisibility;
-        _teams = (await TeamService.GetTeamsAsync(CancellationToken.None)).Teams.Where(team => team.Rights.Has(TeamRight.WorkOnProjects)).ToList();
+        _teams = (await TeamService.GetTeamsAsync(CancellationToken.None)).ListInUse().Where(team => team.Rights.Has(TeamRight.WorkOnProjects)).ToList();
         _form.TeamId = _teams.FirstOrDefault(team => team.Id == TeamId || _teams.Count == 1)?.Id;
     }
 

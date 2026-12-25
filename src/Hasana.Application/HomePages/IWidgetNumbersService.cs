@@ -10,7 +10,7 @@ public interface IWidgetNumbersService
     Task<MyNumbers> GetMineAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     The counts of each team <paramref name="query" /> asks for, by name; whoever asks reads the same ones, private work included. A team that is not there is left out.
+    ///     The counts of each team <paramref name="query" /> asks for, by name; whoever asks reads the same ones, private work included. A team that is not there or is retired is left out.
     /// </summary>
     Task<IReadOnlyList<TeamNumbers>> GetTeamsAsync(TeamNumbersQuery query, CancellationToken cancellationToken);
 }

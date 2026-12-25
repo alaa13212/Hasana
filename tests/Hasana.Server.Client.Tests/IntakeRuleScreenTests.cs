@@ -114,6 +114,21 @@ public sealed class IntakeRuleScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Studio (retired)")]
+    [InlineData("ar", "Studio (موقوف)")]
+    public void A_retired_team_is_named_where_a_rule_picked_it_and_not_offered(string code, string named)
+    {
+        UseLanguage(code);
+        Answer(RULES with { Choices = CHOICES with { Teams = [new FilterChoice(ART, "Art"), new FilterChoice(STUDIO, "Studio") { IsRetired = true }, new FilterChoice(3, "Film")] } });
+        IRenderedComponent<RulePage> page = ShowRule(ASKS.Id);
+        page.Find("#rule-action-1").Click();
+
+        Assert.Contains(named, page.Find("#rule-action-team").TextContent.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty));
+        page.Find("#rule-action-team").Click();
+        Assert.Equal(["Film"], page.FindAll("#rule-action-team-options .picker-option").Select(option => option.TextContent.Trim()));
+    }
+
+    [Theory]
     [InlineData("en", "Assign the task to Dina Saleh", "Its Due date starts as the Requested date.", "waits in \u2068Studio\u2069’s Intake")]
     [InlineData("ar", "أسنِد المهمة إلى Dina Saleh", "يبدأ تاريخ استحقاقها بالتاريخ المطلوب", "تنتظر في طلبات فريق")]
     public void A_member_or_another_team_is_picked_and_the_step_says_what_will_come_of_it(string code, string assigned, string due, string waits)

@@ -72,18 +72,22 @@ internal sealed class TemplateParts(
         List<ProjectTemplatePart> parts = await db.ProjectTemplateParts.AsNoTracking().Where(part => part.ProjectTemplateId == template.Id).OrderBy(part => part.Position).ThenBy(part => part.Id)
             .ToListAsync(cancellationToken);
         List<string> formsWithoutTeam = [];
+        HashSet<long> teamIds = (await db.Teams.Where(team => team.RetiredAt == null).Select(team => team.Id).ToListAsync(cancellationToken)).ToHashSet();
         foreach (ProjectTemplatePart part in parts.Where(part => part.Kind == ProjectTemplatePartKind.Form))
         {
             FormContentForm content = part.Read<FormContentForm>();
-            bool isForRole = content.Target.RoleId is not null;
+            bool isForSomeone = !content.Target.IsNobody;
             content.Follow(ids);
+            if (content.Target.TeamId is { } teamId && !teamIds.Contains(teamId))
+                content.Target = FormTarget.NOBODY;
+
             Form form = new() { ProjectId = project.Id };
             form.Write(content);
             form.Introduce(StoredText.Of(content.Introduction.WithoutAttachments(cancellationToken), markdownText, cancellationToken));
             form.SendTo(content.Target, project.TeamId);
             form.Offer(part.IsOn);
             db.Forms.Add(form);
-            if (isForRole && form.IsAssigningNobody)
+            if (isForSomeone && form.IsAssigningNobody)
                 formsWithoutTeam.Add(form.Name);
         }
 

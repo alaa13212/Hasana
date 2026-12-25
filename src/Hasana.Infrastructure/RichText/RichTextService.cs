@@ -199,6 +199,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         await AddNamedAsync(new MentionSource<Person>(db.People, MentionKind.Person, links.IdsOf(MentionKind.Person), PersonLink.PathOf), items, cancellationToken);
         await AddNamedAsync(new MentionSource<Team>(db.Teams, MentionKind.Team, links.IdsOf(MentionKind.Team), TeamLink.PathOf), items, cancellationToken);
+        await AddGoneTeamsAsync(links.IdsOf(MentionKind.Team), items, cancellationToken);
         await AddNamedAsync(new MentionSource<Project>(db.Projects.Where(scope.Projects), MentionKind.Project, links.IdsOf(MentionKind.Project), ProjectLink.PathOf), items, cancellationToken);
         await AddNamedAsync(new MentionSource<Portfolio>(db.Portfolios.Where(scope.Portfolios), MentionKind.Portfolio, links.IdsOf(MentionKind.Portfolio), PortfolioLink.PathOf), items, cancellationToken);
         await AddTasksAsync(new TaskMentions(links.IdsOf(MentionKind.Task), scope), items, cancellationToken);
@@ -214,6 +215,17 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         List<Named> named = await source.Items.AsNoTracking().Where(item => source.Ids.Contains(item.Id)).Select(item => new Named(item.Id, item.Name)).ToListAsync(cancellationToken);
         foreach (Named item in named)
             items[new MentionLink(source.Kind, item.Id)] = new LinkedItem(item.Name, source.AddressOf(item.Id));
+    }
+
+    /// <summary>Adds the names the deleted teams among <paramref name="teamIds" /> had, which lead nowhere.</summary>
+    private async Task AddGoneTeamsAsync(long[] teamIds, Dictionary<MentionLink, LinkedItem> items, CancellationToken cancellationToken)
+    {
+        long[] goneIds = teamIds.Where(id => !items.ContainsKey(new MentionLink(MentionKind.Team, id))).ToArray();
+        if (goneIds.Length == 0)
+            return;
+
+        foreach (GoneTeam team in await db.GoneTeams.AsNoTracking().Where(team => goneIds.Contains(team.Id)).ToListAsync(cancellationToken))
+            items[new MentionLink(MentionKind.Team, team.Id)] = new LinkedItem(team.Name, null);
     }
 
     private async Task AddAttachmentsAsync(TaskMentions mentions, Dictionary<MentionLink, LinkedItem> items, CancellationToken cancellationToken)

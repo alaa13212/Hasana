@@ -20,7 +20,7 @@ internal sealed class AsanaTeams(HasanaDbContext db) : IAsanaTeams
             .Select(team => new { team.Key.Name, team.Key.TeamId, Count = team.Count() })
             .ToListAsync(cancellationToken);
         ILookup<string, KeyValuePair<long, int>> projectsByTeam = counts.ToLookup(count => count.Name, count => KeyValuePair.Create(count.TeamId, count.Count));
-        List<Team> teams = await db.Teams.AsNoTracking().ToListAsync(cancellationToken);
+        List<Team> teams = await db.Teams.AsNoTracking().Where(team => team.RetiredAt == null).ToListAsync(cancellationToken);
         Dictionary<string, long> became = new();
         foreach (string name in wanted)
         {

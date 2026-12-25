@@ -31,7 +31,7 @@
     private RenderFragment TaskView(TemplateTaskView task) =>
         @<div class="template-task-view">
             <span class="font-medium wrap-anywhere"><UserText Text="@task.Name"/></span>
-            <TemplateTaskFacts Assignee="task.Assignee" PersonName="@task.PersonName" TeamName="@task.TeamName" RoleName="@Template.Own?.Roles.NameOf(task.Assignee.RoleId)" IsGone="task.IsPersonGone" StartAfter="task.StartAfter" DueAfter="task.DueAfter"
+            <TemplateTaskFacts Assignee="task.Assignee" PersonName="@task.PersonName" TeamName="@task.TeamName" RoleName="@Template.Own?.Roles.NameOf(task.Assignee.RoleId)" IsGone="task.IsPersonGone || task.IsTeamRetired" StartAfter="task.StartAfter" DueAfter="task.DueAfter"
                                IsMilestone="task.IsMilestone" Repeat="task.Repeat"/>
             @if (task.DescriptionHtml.Length > 0)
             {

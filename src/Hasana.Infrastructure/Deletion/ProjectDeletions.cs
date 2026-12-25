@@ -8,6 +8,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.Rules;
 using Hasana.Infrastructure.Tasks;
@@ -48,6 +49,8 @@ internal sealed class ProjectDeletions(HasanaDbContext db, IWorkChanges changes,
             await rules.QueueUsersAsync(new NamedThings(RuleThing.Project, [id]), cancellationToken);
             await rules.QueueOfProjectAsync(id, cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
+            await db.RequireTeamsInUseAsync(await db.Projects.Where(Project.IS_IN_WORK).Where(project => project.Id == id).Select(project => project.TeamId).ToListAsync(cancellationToken), cancellationToken);
+            await db.RequireOpenTasksOfTeamsInUseAsync(restoredIds, cancellationToken);
             await wizardAsks.TellRestoredAsync(restoredIds, cancellationToken);
         }, cancellationToken);
     }

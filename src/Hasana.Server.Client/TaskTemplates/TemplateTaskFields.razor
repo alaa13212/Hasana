@@ -23,7 +23,11 @@
         </PropertyPicker>
     </div>
     <FieldMessages Id="@($"{Id}-assignee-refusal")" Field="AssigneeField"/>
-    @if (Choices.Assignees.IsGone(Task.Assignee) && EditContext.IsValid(AssigneeField))
+    @if (Choices.Assignees.RetiredTeamNameOf(Task.Assignee) is { } retired && EditContext.IsValid(AssigneeField))
+    {
+        <p id="@($"{Id}-retired")" class="text-warning text-sm" role="status">@Localizer.WithUserText("TemplateTeamRetired", retired)</p>
+    }
+    else if (Choices.Assignees.IsGone(Task.Assignee) && EditContext.IsValid(AssigneeField))
     {
         <p id="@($"{Id}-gone")" class="text-warning text-sm" role="status">@Localizer.WithUserText("TemplatePersonGone", TextOf(Task.Assignee))</p>
     }

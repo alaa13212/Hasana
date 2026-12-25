@@ -5,6 +5,7 @@ using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Projects;
@@ -43,6 +44,7 @@ internal sealed class TaskOwnership(HasanaDbContext db, IWorkChanges changes, IL
             setters => setters.SetProperty(task => task.ProjectId, toProjectId)
                 .SetProperty(task => task.DeletedWithProjectId, task => task.DeletedWithProjectId == fromProjectId ? toProjectId : task.DeletedWithProjectId),
             await reach.ReachOfHandOverAsync(db, handOver with { TaskIds = affectedIds }, cancellationToken)), cancellationToken);
+        await db.RequireOpenTasksOfTeamsInUseAsync(affectedIds, cancellationToken);
         await rules.QueueUsersAsync(new NamedThings(RuleThing.Task, affectedIds), cancellationToken);
         if (!await db.Projects.IgnoreQueryFilters().AnyAsync(project => project.Id == toProjectId && project.Kind != ProjectKind.Delivery, cancellationToken))
             return;

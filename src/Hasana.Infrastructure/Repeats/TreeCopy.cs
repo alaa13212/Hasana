@@ -30,6 +30,7 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
         foreach (TaskItem original in originals.OrderBy(task => above.GetValueOrDefault(task.Id)?.Count ?? 0))
             _copies[original.Id] = Copy(original, above.GetValueOrDefault(original.Id) ?? []);
 
+        await LeaveRetiredTeamsAsync(cancellationToken);
         await LandWithoutAssigneeAsync(cancellationToken);
         db.Tasks.AddRange(_copies.Values);
         await CopySectionsAsync(treeIds, cancellationToken);
@@ -45,6 +46,22 @@ internal sealed class TreeCopy(HasanaDbContext db, IWorkChanges changes, IActivi
         {
             foreach (T row in await rows.AsNoTracking().ToListAsync(cancellationToken))
                 db.Add(copyOf(row, _copies[row.TaskId]));
+        }
+    }
+
+    /// <summary>Gives to nobody the copies of a team that is retired, or to the Intake of the first copy's team where nobody's tasks would be that team's.</summary>
+    private async Task LeaveRetiredTeamsAsync(CancellationToken cancellationToken)
+    {
+        long projectId = plan.Task.ProjectId;
+        long owningId = await db.Projects.IgnoreQueryFilters().Where(project => project.Id == projectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
+        long[] teamIds = _copies.Values.Select(copy => copy.AssigneeTeamId ?? owningId).Distinct().ToArray();
+        List<long> retiredIds = await db.Teams.Where(team => teamIds.Contains(team.Id) && team.RetiredAt != null).Select(team => team.Id).ToListAsync(cancellationToken);
+        foreach (TaskItem copy in _copies.Values.Where(copy => retiredIds.Contains(copy.AssigneeTeamId ?? owningId)))
+        {
+            if (retiredIds.Contains(owningId) && _copies[plan.Task.Id].AssigneeTeamId is { } teamId)
+                copy.SendToIntake(teamId, plan.Now);
+            else
+                copy.LeaveTeam();
         }
     }
 

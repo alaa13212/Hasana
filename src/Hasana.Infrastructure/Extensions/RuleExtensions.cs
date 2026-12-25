@@ -32,6 +32,7 @@ internal static class RuleExtensions
         RuleThing.Person when fault.Reason == RuleFaultReason.LeftTeam => Refusal.AssigneeNotInTeam,
         RuleThing.Section => Refusal.UnknownSection,
         RuleThing.Person => Refusal.UnknownPerson,
+        RuleThing.Team when fault.Reason == RuleFaultReason.Retired => Refusal.TeamRetired,
         RuleThing.Team => Refusal.UnknownTeam,
         RuleThing.Field => Refusal.UnknownField,
         RuleThing.Option => Refusal.UnknownOption,

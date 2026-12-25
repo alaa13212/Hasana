@@ -9,7 +9,7 @@ public static class IntakeServiceExtensions
     /// <summary>The Intakes of the teams the person leads or dispatches for, each team's below it included once; null when there are none.</summary>
     public static async Task<IReadOnlyList<IntakeGroup>?> GetTriagedAsync(this IIntakeService intake, ITeamService teamService, CancellationToken cancellationToken)
     {
-        IReadOnlyList<TeamSummary> teams = (await teamService.GetTeamsAsync(cancellationToken)).Teams;
+        IReadOnlyList<TeamSummary> teams = (await teamService.GetTeamsAsync(cancellationToken)).ListInUse();
         HashSet<long> triaged = teams.Where(team => team.Rights.Has(TeamRight.Dispatch)).Select(team => team.Id).ToHashSet();
         if (triaged.Count == 0)
             return null;

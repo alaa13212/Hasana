@@ -1,0 +1,51 @@
+@using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Uses.Rules.HasAny || Uses.TemplateRules.Count > 0)
+{
+    <p>@Localizer["RuleUseIntro"]</p>
+    <RuleUseList Id="@($"{Id}-rules")" Uses="Uses.Rules"/>
+}
+@if (Uses.TemplateRules.Count > 0)
+{
+    <ul id="@($"{Id}-template-rules")" class="rule-uses rule-uses-list">
+        @foreach (TeamRuleInTemplate rule in Uses.TemplateRules)
+        {
+            <li class="rule-use">
+                <span class="font-medium"><UserText Text="@rule.Name"/></span>
+                <span class="text-muted text-sm">@Localizer.WithUserText("RuleInProjectTemplate", rule.ProjectTemplateName)</span>
+            </li>
+        }
+    </ul>
+}
+@if (Uses.Assigning.Count > 0 || Uses.HiddenCount > 0)
+{
+    <p class="mt-3">@Localizer["TeamUseAssigning"]</p>
+    <ul id="@($"{Id}-assigning")" class="rule-uses rule-uses-list">
+        @foreach (TeamUse use in Uses.Assigning)
+        {
+            <li class="rule-use">
+                <span class="font-medium"><UserText Text="@use.Name"/></span>
+                <span class="text-muted text-sm">@Localizer.WithUserText(KeyOf(use), use.HolderName)</span>
+            </li>
+        }
+        @if (Uses.HiddenCount > 0)
+        {
+            <li id="@($"{Id}-hidden")">@Localizer["TeamUseHidden".PluralKey(Uses.HiddenCount), Uses.HiddenCount]</li>
+        }
+    </ul>
+}
+
+@code {
+    /// <summary>What the element ids of the lists start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What names the team from elsewhere.</summary>
+    [Parameter, EditorRequired]
+    public TeamUses Uses { get; set; } = null!;
+
+    private static string KeyOf(TeamUse use) => $"TeamUse{use.Kind}{(use.IsOfProjectTemplate ? "InProjectTemplate" : "InProject")}";
+}

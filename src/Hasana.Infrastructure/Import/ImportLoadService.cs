@@ -33,6 +33,8 @@ internal sealed class ImportLoadService(HasanaDbContext db, ICurrentPerson curre
             if (goals.Any(goal => goal.IsTeamMissing))
                 throw new RefusedException(Refusal.ImportGoalTeamsHaveNoTeam);
 
+            await db.RequireTeamsInUseAsync(rows.Select(row => row.TeamId).Concat(portfolios.Where(row => !row.Portfolio.IsLeftOut).Select(row => row.TeamId)).Concat(goals.Select(goal => goal.TeamId)).OfType<long>(),
+                cancellationToken);
             db.ImportLoads.RemoveRange(await db.ImportLoads.Where(load => !load.IsKept).ToListAsync(cancellationToken));
             ImportLoad load = new() { Kind = form.Kind, State = ImportLoadState.Running, StartedById = admin.Id, StartedAt = clock.GetUtcNow() };
             load.Projects.AddRange(rows.Select((row, index) => new ImportLoadProject { ProjectId = row.ProjectId, Position = index + 1 }));

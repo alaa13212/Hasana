@@ -166,6 +166,7 @@ internal static class EntityReach
         typeof(SignInProvider),
         typeof(TaskTemplate),
         typeof(TaskTemplateTask),
+        typeof(GoneTeam),
         typeof(TeamDeparture),
         typeof(TeamPolicyChange),
         typeof(TemplateDependency),

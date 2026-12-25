@@ -2,6 +2,7 @@ using Hasana.Domain.People;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Rules;
@@ -16,13 +17,14 @@ internal sealed record FoundThings
 
     public required Dictionary<long, Person> People { get; init; }
 
-    /// <summary>The ids of the teams each assigned person is in but as a Guest, by the person's id.</summary>
+    /// <summary>The ids of the teams that take work and that each assigned person is in but as a Guest, by the person's id.</summary>
     public required ILookup<long, long> TeamsOf { get; init; }
 
     /// <summary>The id of the team that looks after the Rules of each project or Intake.</summary>
     public required Dictionary<RuleHolder, long> Owners { get; init; }
 
-    public required HashSet<long> TeamIds { get; init; }
+    /// <summary>The teams there are, retired ones too.</summary>
+    public required Dictionary<long, Team> Teams { get; init; }
 
     public required Dictionary<long, CustomField> Fields { get; init; }
 
@@ -52,7 +54,7 @@ internal sealed record FoundThings
             RuleThing.Person => ReasonAgainstPerson(use),
             RuleThing.Section => RemovedUnless(IsSectionThere(use)),
             RuleThing.Option => RemovedUnless(OptionIds.Contains(id) || !IsOnList(use.WithinId ?? 0, use.Holder)),
-            RuleThing.Team => RemovedUnless(TeamIds.Contains(id)),
+            RuleThing.Team => Teams.TryGetValue(id, out Team? team) && team.IsRetired ? RuleFaultReason.Retired : RemovedUnless(team is not null),
             RuleThing.Field when use.WrittenKind is { } kind => RemovedUnless(FieldNames.Contains((use.WrittenName?.ToLowerInvariant() ?? string.Empty, kind))),
             RuleThing.Field => RemovedUnless(IsOnList(id, use.Holder)),
             RuleThing.Tag => RemovedUnless(use.Holder.ProjectId is { } projectId ? Tags.Contains((projectId, id)) : Tags.Any(listed => listed.TagId == id)),

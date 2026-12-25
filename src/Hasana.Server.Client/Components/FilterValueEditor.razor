@@ -78,7 +78,7 @@
         FilterValueType.ProjectKind => Named<ProjectKind>(),
         FilterValueType.StatusUpdateValue => Named<StatusUpdateValue>(),
         FilterValueType.Person => [.. Me(FilterValueType.Person), .. Choices.People.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name))],
-        FilterValueType.Team => [.. Me(FilterValueType.Team), .. Of(Choices.Teams)],
+        FilterValueType.Team => [.. Me(FilterValueType.Team), .. Of(Choices.Teams.Where(team => !team.IsRetired || Condition.Values.Contains(team.Id.ToInvariantString())))],
         FilterValueType.Project => Of(Choices.Projects),
         FilterValueType.Section => Of(Choices.Sections),
         FilterValueType.Tag => Choices.Tags.Select(tag => new ChecklistItem(tag.Id.ToInvariantString(), tag.Name)).ToList(),

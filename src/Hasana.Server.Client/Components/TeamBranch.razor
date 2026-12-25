@@ -10,6 +10,7 @@
             <span class="item-name team-name">
                 <NameTile ItemId="team.Id" Name="@team.Name" IsSmall="true"/>
                 <span class="item-words font-medium"><UserText Text="@team.Name"/></span>
+                <RetiredBadge Team="team"/>
             </span>
             <span class="item-cell team-lead">
                 @if (team.Leads is { Count: > 0 } leads)

@@ -116,7 +116,7 @@ internal sealed class TemplateProjects(
         await db.HoldTeamTreeAsync(cancellationToken);
         if (fills.DistinctBy(fill => fill.RoleId).Count() != fills.Count || fills.Any(fill => fill is { PersonId: not null, TeamId: not null })
                                                                          || await db.People.CountAsync(person => personIds.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != personIds.Length
-                                                                         || await db.Teams.CountAsync(team => teamIds.Contains(team.Id), cancellationToken) != teamIds.Length)
+                                                                         || await db.Teams.CountAsync(team => teamIds.Contains(team.Id) && team.RetiredAt == null, cancellationToken) != teamIds.Length)
             throw new RefusedException(Refusal.InvalidTemplateRoleFill);
 
         return fills.Where(fill => fill.IsFilled).ToDictionary(fill => fill.RoleId);

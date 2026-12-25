@@ -1,0 +1,118 @@
+using Hasana.Application.Refusals;
+using Hasana.Application.Teams;
+using Hasana.Domain.Organisations;
+using Hasana.Domain.People;
+using Hasana.Domain.Rules;
+using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.LiveUpdates;
+using Hasana.Infrastructure.People;
+using Hasana.Infrastructure.Rules;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hasana.Infrastructure.Teams;
+
+internal sealed class TeamRemovalService(
+    HasanaDbContext db,
+    IWorkChanges changes,
+    ITeamHindrances hindrances,
+    ITeamUseReader uses,
+    IRuleChecks ruleChecks,
+    ILiveReach reach,
+    ICurrentPerson currentPerson,
+    TimeProvider clock) : ITeamRemovalService
+{
+    public async Task<TeamRemovalCheck> CheckAsync(long teamId, TeamRemoval removal, CancellationToken cancellationToken)
+    {
+        await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+        await db.RequireTeamAsync(teamId, cancellationToken);
+        return new TeamRemovalCheck(await hindrances.FindAsync(teamId, removal, cancellationToken), await uses.ReadAsync(teamId, cancellationToken));
+    }
+
+    public Task DeleteAsync(long teamId, CancellationToken cancellationToken) => ChangeAsync(teamId, async held =>
+    {
+        await RefuseIfHinderedAsync(teamId, TeamRemoval.Delete, cancellationToken);
+        await uses.AssignToNobodyAsync(teamId, cancellationToken);
+        await ForgetInImportAsync(teamId, cancellationToken);
+        db.GoneTeams.Add(new GoneTeam { Id = teamId, Name = held.Team.Name });
+        Record(held, TeamStanding.Deleted);
+        await changes.SaveSoFarAsync(cancellationToken);
+        db.Teams.Remove(held.Team);
+    }, cancellationToken);
+
+    public Task RetireAsync(long teamId, CancellationToken cancellationToken) => ChangeAsync(teamId, async held =>
+    {
+        if (held.Team.IsRetired)
+            return;
+
+        await RefuseIfHinderedAsync(teamId, TeamRemoval.Retire, cancellationToken);
+        Record(held, TeamStanding.Retired);
+        held.Team.RetiredAt = clock.GetUtcNow();
+    }, cancellationToken);
+
+    public Task BringBackAsync(long teamId, CancellationToken cancellationToken) => ChangeAsync(teamId, async held =>
+    {
+        if (!held.Team.IsRetired)
+            return;
+
+        if (held.Team.ParentId is { } parentId && await db.HoldIsRetiredAsync(parentId, cancellationToken))
+            throw new RefusedException(Refusal.ParentTeamRetired);
+
+        Record(held, TeamStanding.InUse);
+        held.Team.RetiredAt = null;
+    }, cancellationToken);
+
+    /// <summary>
+    ///     Runs <paramref name="decide" /> on the team with <paramref name="teamId" /> for a workspace admin while nothing is given to it and no import is loading, then has the Rules that name it
+    ///     or assign someone in it checked.
+    /// </summary>
+    private Task ChangeAsync(long teamId, Func<HeldTeam, Task> decide, CancellationToken cancellationToken) => db.ChangeHoldingImportAsync(async () =>
+    {
+        await db.RefuseWhileLoadingAsync(cancellationToken);
+        await changes.ChangeTeamStandingAsync(teamId, async () =>
+        {
+            long[] memberIds = await db.TeamMemberships.Where(membership => membership.TeamId == teamId).Select(membership => membership.PersonId).ToArrayAsync(cancellationToken);
+            Person admin = await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+            await db.HoldPeopleForAsync(admin.Id, memberIds, cancellationToken);
+            await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
+            Team team = await db.Teams.SingleOrDefaultAsync(candidate => candidate.Id == teamId, cancellationToken) ?? throw new RefusedException(Refusal.UnknownTeam);
+            List<long> ruleIds = await db.Rules.Standing().Where(rule => rule.TeamId != teamId)
+                .Where(rule => rule.Namings.Any(naming => naming.Thing == RuleThing.Team && naming.ThingId == teamId) || rule.Seats.Any(seat => seat.TeamId == teamId))
+                .Select(rule => rule.Id).ToListAsync(cancellationToken);
+            await reach.RecordTeamAsync(db, teamId, cancellationToken);
+            await decide(new HeldTeam(team, admin));
+            await ruleChecks.QueueAsync(ruleIds, cancellationToken);
+        }, cancellationToken);
+    });
+
+    private async Task RefuseIfHinderedAsync(long teamId, TeamRemoval removal, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<TeamHindrance> found = await hindrances.FindAsync(teamId, removal, cancellationToken);
+        if (found.Count > 0)
+            throw new TeamRemovalRefusedException(new TeamRemovalRefusal(removal == TeamRemoval.Delete ? Refusal.TeamNotEmpty : Refusal.TeamHasOpenWork, found));
+    }
+
+    /// <summary>Has the import from Asana put nothing in the team with <paramref name="teamId" />, in what is mapped and in what was loaded.</summary>
+    private async Task ForgetInImportAsync(long teamId, CancellationToken cancellationToken)
+    {
+        await db.ProjectMappings.Where(row => row.TeamId == teamId).ExecuteUpdateAsync(set => set.SetProperty(row => row.TeamId, (long?)null), cancellationToken);
+        await db.AsanaPortfolios.Where(row => row.TeamId == teamId).ExecuteUpdateAsync(set => set.SetProperty(row => row.TeamId, (long?)null), cancellationToken);
+        await db.AsanaGoalTeams.Where(row => row.TeamId == teamId).ExecuteUpdateAsync(set => set.SetProperty(row => row.TeamId, (long?)null), cancellationToken);
+        await db.ImportLoadPortfolios.Where(row => row.TeamId == teamId).ExecuteUpdateAsync(set => set.SetProperty(row => row.TeamId, (long?)null), cancellationToken);
+        await db.ImportLoadGoals.Where(row => row.TeamId == teamId).ExecuteUpdateAsync(set => set.SetProperty(row => row.TeamId, (long?)null), cancellationToken);
+    }
+
+    /// <summary>Lists in the change list that <paramref name="held" /> goes from what it is to <paramref name="standing" />.</summary>
+    private void Record(HeldTeam held, TeamStanding standing)
+    {
+        TeamStanding before = held.Team.IsRetired ? TeamStanding.Retired : TeamStanding.InUse;
+        OrganisationSettingChange change = new() { Setting = OrganisationSetting.TeamStanding, From = [held.Team.Name, before.ToString()], To = [held.Team.Name, standing.ToString()] };
+        change.RecordAuthor(held.Admin, clock.GetUtcNow());
+        db.OrganisationSettingChanges.Add(change);
+    }
+
+    /// <summary>The team being changed and the workspace admin who changes it.</summary>
+    private readonly record struct HeldTeam(Team Team, Person Admin);
+}
