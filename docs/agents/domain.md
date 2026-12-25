@@ -25,7 +25,7 @@ grep -n -i '^_Avoid_.*gantt' GLOSSARY.md                  # whether a word is on
 
 These stay out:
 
-- **General programming and product concepts**, such as session, search, filter, board, widget, malware scan, push device or keyboard shortcut.
+- **General programming and product concepts**, such as session, search, filter, board, timeline, calendar, widget, malware scan, push device or keyboard shortcut.
 - **Implementation details**: storage, formats, protocols, configuration, outside services and how a check is made. They belong in the code or an ADR.
 - **Parts of a screen**, such as a pane, a viewer or a checkbox.
 

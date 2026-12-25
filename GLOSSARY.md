@@ -175,7 +175,7 @@ A project, owned by one team, that never ends. Its List view shows open tasks an
 A Delivery project or Backlog put away, and able to be brought back: it leaves navigation, the default project list and project pickers, but still opens and changes as before and its tasks still count. It owes no Status update while archived.
 
 **Completion filter**:
-The one choice, on a project's views and the Calendar view of My Tasks or a team, of which tasks show by whether they are completed: Incomplete, Incomplete plus completed within a window, Completed only within a window, or All.
+The one choice, on a project's views and the calendar of My Tasks or a team, of which tasks show by whether they are completed: Incomplete, Incomplete plus completed within a window, Completed only within a window, or All.
 
 **Completed task**:
 A task whose status is Done, Approved or Rejected. Every other status leaves it open, Changes requested and Review rejected among them, because the assignee still has to rework or reject the task.
@@ -319,14 +319,6 @@ _Avoid_: Property, attribute
 **Tag**:
 A coloured label that people put on tasks: one for the whole workspace, matched by name without regard to case, and offered by the projects that list it. A task shows a Tag only while one of its Homes lists it.
 _Avoid_: Label, Mention
-
-**Timeline**:
-A Delivery project's view of its dated tasks as bars along a calendar, from Start date to Due date, with Milestones as diamonds and Dependencies as lines. Tasks with no Due date wait in its Unscheduled panel.
-_Avoid_: Gantt, roadmap, Calendar view (that lays tasks on a month or a week)
-
-**Calendar view**:
-A layout of a Delivery project, a Backlog or My Tasks, and a page of a team, that places tasks on the days of a month or a week. Tasks with no Due date wait in its Unscheduled panel.
-_Avoid_: Schedule, agenda, Working calendar (that counts Working days)
 
 **Named view**:
 A page's layout, filter, sort and grouping saved under a name. A project's, an Intake's or a team calendar's are shared with every reader of the page, and one may be marked its default; My Tasks' are personal.
@@ -580,7 +572,7 @@ The date a reviewer should give a verdict by, one per Deliverable, set in Workin
 ## Views and filters
 
 **Saved view**:
-A named record of a page's layout (list, board, Calendar view or Timeline), filter, sort and grouping. The Page default is the one a page opens on; further ones are Named views.
+A named record of a page's layout (list, board, calendar or timeline), filter, sort and grouping. The Page default is the one a page opens on; further ones are Named views.
 _Avoid_: Saved search, preset
 
 **Page default**:
