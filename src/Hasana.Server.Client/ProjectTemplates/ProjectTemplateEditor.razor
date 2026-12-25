@@ -6,6 +6,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.RichText
 @using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Visibility
@@ -42,7 +43,7 @@
         <p class="field-hint">@Localizer["ShiftModeIntro"]</p>
         @if (Template.Kind == ProjectKind.Delivery)
         {
-            <EnumField TEnum="StatusCadence" Id="template-cadence" Label="@Localizer["StatusCadence"]" @bind-Value="Form.StatusCadence"/>
+            <OptionField TValue="StatusCadence" Id="template-cadence" Label="@Localizer["StatusCadence"]" Items="StatusCadenceExtensions.OF_PROJECTS" ItemText="Localizer.Name" @bind-Value="Form.StatusCadence"/>
             <p class="field-hint">@Localizer["StatusCadenceHint"]</p>
         }
         <PickedField TItem="PortfolioSummary" Id="template-portfolios" Label="@Localizer["PortfoliosToJoin"]" Items="Portfolios" ItemText="PortfolioText" @bind-Value="Form.PortfolioIds"/>
@@ -87,14 +88,17 @@
     /// <summary>The portfolios the person may read, those of the template among them.</summary>
     private IReadOnlyList<PortfolioSummary> Portfolios => _portfolios.Count > 0 ? _portfolios : Template.Portfolios;
 
-    /// <summary>What the conditions of a view offer: the template's saved sections and tags, and its fields as they are now.</summary>
+    /// <summary>What the conditions of a view offer: the template's saved sections, tags and Forms, and its fields as they are now.</summary>
     private FilterEditorSetup Setup => new(new FilterChoices(
         _people,
-        _teams?.Teams.Select(FilterChoice.From).ToList() ?? [],
+        _teams?.Teams.Select(FilterChoice.OfTeam).ToList() ?? [],
         [],
         Form.Sections.Where(section => section.Id is not null).Select(FilterChoice.From).ToList(),
         Template.Tags,
-        Form.Fields.Select(custom => new FilterCustomField(custom.Name, custom.Kind, custom.OptionNames)).ToList()), IsInProject: true);
+        Form.Fields.Select(custom => new FilterCustomField(custom.Name, custom.Kind, custom.OptionNames)).ToList())
+    {
+        Forms = Template.Forms,
+    }, IsInProject: true);
 
     protected override Refusal SavedMeanwhile => Refusal.ProjectTemplateSavedMeanwhile;
 

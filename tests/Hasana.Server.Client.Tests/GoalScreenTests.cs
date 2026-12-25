@@ -9,6 +9,7 @@ using Hasana.Application.Teams;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Goals;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Server.Client.Extensions;
@@ -107,7 +108,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
     public void Own_dates_read_by_day_and_month_in_the_lists_on_the_goals_page_and_in_its_activity(DateOnly startsOn, DateOnly endsOn, string words, string arabicWords)
     {
         GoalPeriod period = GoalPeriod.Between(startsOn, endsOn);
-        Server.Answer<IGoalService, IReadOnlyList<GoalSummary>>(service => service.GetGoalsAsync(default!, default), [DefaultServerAnswers.GOALS[0] with { Period = period }]);
+        Server.Answer<IGoalService, GoalList>(service => service.GetGoalsAsync(default!, default), DefaultServerAnswers.GoalsAtTop(DefaultServerAnswers.GOALS[0] with { Period = period }));
         AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with
         {
             Period = period,
@@ -120,7 +121,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
         foreach ((string code, string expected) in new[] { ("en", words), ("ar", arabicWords) })
         {
             UseLanguage(code);
-            Assert.Equal(expected, Render<GoalsPage>().Find("#goals .goal-period").TextContent);
+            Assert.Equal(expected, ShowList("organisation").Find("#goals .goal-period").TextContent);
             IRenderedComponent<GoalPage> page = Show();
             Assert.Equal(expected, page.Find("#goal-period").TextContent);
             Assert.EndsWith(expected, page.Find("#goal-activity .activity-text").TextContent.Trim(), StringComparison.Ordinal);
@@ -134,7 +135,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
 
-        IRenderedComponent<GoalsPage> page = Render<GoalsPage>();
+        IRenderedComponent<GoalsPage> page = ShowList("organisation");
 
         Assert.Equal(heading, page.Find("h1").TextContent.Trim());
         Assert.Equal("النمو في الخليج", page.Find("#goals li:nth-child(1) a bdi").TextContent);
@@ -175,16 +176,16 @@ public sealed class GoalScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", null, "No goals of the Organisation to show.")]
-    [InlineData("ar", null, "لا توجد أهداف للمنظمة لعرضها.")]
+    [InlineData("en", "organisation", "No goals of the Organisation to show.")]
+    [InlineData("ar", "organisation", "لا توجد أهداف للمنظمة لعرضها.")]
     [InlineData("en", "teams", "No goals of this team to show.")]
     [InlineData("ar", "teams", "لا توجد أهداف لهذا الفريق لعرضها.")]
     [InlineData("en", "mine", "You own no goals yet.")]
     [InlineData("ar", "mine", "لا تملك أي هدف بعد.")]
-    public void An_empty_list_says_whose_goals_are_missing(string code, string? list, string words)
+    public void An_empty_list_says_whose_goals_are_missing(string code, string list, string words)
     {
         UseLanguage(code);
-        Server.Answer<IGoalService, IReadOnlyList<GoalSummary>>(service => service.GetGoalsAsync(default!, default), Array.Empty<GoalSummary>());
+        Server.Answer<IGoalService, GoalList>(service => service.GetGoalsAsync(default!, default), DefaultServerAnswers.GoalsAtTop());
 
         Assert.Contains(words, ShowList(list).Markup, StringComparison.Ordinal);
     }
@@ -192,7 +193,22 @@ public sealed class GoalScreenTests : LocalisedContextBase
     [Fact]
     public void Whoever_can_make_no_goal_sees_no_Create_goal()
     {
-        Assert.Empty(Render<GoalsPage>().FindAll("#create-goal-open, #goal-name"));
+        Assert.Empty(ShowList("organisation").FindAll("#create-goal-open, #goal-name"));
+    }
+
+    [Fact]
+    public void A_retired_team_is_offered_no_new_goal_and_its_list_is_not_the_one_to_start_on()
+    {
+        UseLanguage("en");
+        AllowOrganisationGoals();
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
+            DefaultServerAnswers.Retiring(DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(null, TeamRight.Lead)), DefaultServerAnswers.ART));
+
+        IRenderedComponent<GoalsPage> page = ShowList("teams");
+
+        Assert.Equal((GoalScope.Team, (long?)DefaultServerAnswers.CHARACTERS), Assert.Single(Asked()));
+        Assert.Equal(["Organisation goal", "الشخصيات", "Engineering", "Rigging"], page.FindAll("#goal-team option").Select(option => option.TextContent));
+        Assert.Contains("Art", page.FindAll("#goals-team option").Select(option => option.TextContent));
     }
 
     [Theory]
@@ -203,7 +219,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
         UseLanguage(code);
         AllowOrganisationGoals();
         Lead(DefaultServerAnswers.ART);
-        IRenderedComponent<GoalsPage> page = Render<GoalsPage>();
+        IRenderedComponent<GoalsPage> page = ShowList("organisation");
 
         Assert.Equal(create, page.Find("#create-goal-form button[type=submit]").TextContent);
         Assert.Equal([organisation, "Art"], page.FindAll("#goal-team option").Select(option => option.TextContent));
@@ -227,16 +243,16 @@ public sealed class GoalScreenTests : LocalisedContextBase
         UseLanguage(code);
         AllowOrganisationGoals();
 
-        Assert.Empty(Render<GoalsPage>().FindAll("#goal-team-hint"));
+        Assert.Empty(ShowList("organisation").FindAll("#goal-team-hint"));
         Lead(DefaultServerAnswers.ART);
-        Assert.StartsWith(words, Render<GoalsPage>().Find("#goal-team-hint").TextContent, StringComparison.Ordinal);
+        Assert.StartsWith(words, ShowList("organisation").Find("#goal-team-hint").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
     public void A_year_a_half_and_own_dates_are_picked_in_place_of_a_quarter()
     {
         AllowOrganisationGoals();
-        IRenderedComponent<GoalsPage> page = Render<GoalsPage>();
+        IRenderedComponent<GoalsPage> page = ShowList("organisation");
         page.Find("#goal-name").Change("Grow");
 
         page.Find("#goal-period-kind-Half").Change(true);
@@ -294,6 +310,38 @@ public sealed class GoalScreenTests : LocalisedContextBase
 
         Assert.Empty(page.FindAll("#rename-goal-open, #goal-owner-card button, #goal-period-card button, #edit-goal-description"));
         Assert.Equal(DefaultServerAnswers.HUDA.Name, page.Find("#goal-owner").TextContent);
+    }
+
+    [Theory]
+    [InlineData("en", "Status cadence", new[] { "Weekly", "Every 2 weeks", "Monthly", "Quarterly", "Off" }, "changed the status cadence from Monthly to Quarterly")]
+    [InlineData("ar", "وتيرة تحديث الحالة", new[] { "أسبوعيًا", "كل أسبوعين", "شهريًا", "كل ربع سنة", "متوقفة" }, "غيّر وتيرة تحديث الحالة من شهريًا إلى كل ربع سنة")]
+    public void Whoever_may_change_the_goal_picks_its_Status_cadence_and_others_read_it(string code, string heading, string[] cadences, string change)
+    {
+        UseLanguage(code);
+        GoalDetail monthly = DefaultServerAnswers.GROWTH_DETAIL with
+        {
+            StatusCadence = StatusCadence.Monthly,
+            LatestActivity =
+            [
+                new GoalActivityView(DefaultServerAnswers.HUDA.AsActor(), DefaultServerAnswers.POSTED, GoalActivityKind.StatusCadenceChanged) { FromCadence = StatusCadence.Monthly, ToCadence = StatusCadence.Quarterly },
+            ],
+        };
+        AnswerGoal(monthly);
+        IRenderedComponent<GoalPage> page = Show();
+
+        Assert.Equal(heading, page.Find("#goal-cadence-section h2").TextContent);
+        Assert.Equal(cadences, page.FindAll("#goal-cadence option").Select(option => option.TextContent.Trim()));
+        Assert.Equal("2", page.Find("#goal-cadence").GetAttribute("value"));
+        Assert.Contains(change, Flat(page.Find("#goal-activity .activity-text").TextContent), StringComparison.Ordinal);
+        page.Find("#goal-cadence").Change("3");
+
+        GoalCadenceForm sent = Assert.Single(Server.Sent<IGoalService, GoalCadenceForm>(service => service.SetCadenceAsync(default!, default)));
+        Assert.Equal((DefaultServerAnswers.GROWTH, StatusCadence.Quarterly), (sent.GoalId, sent.Cadence));
+
+        AnswerGoal(monthly with { CanEdit = false });
+        page = Show();
+        Assert.Empty(page.FindAll("#goal-cadence, #goal-cadence-note"));
+        Assert.Equal(cadences[2], page.Find("#goal-cadence-text").TextContent);
     }
 
     [Theory]
@@ -620,7 +668,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
         UseLanguage(code);
         AllowOrganisationGoals();
         Lead(DefaultServerAnswers.ART);
-        IRenderedComponent<GoalsPage> page = Render<GoalsPage>();
+        IRenderedComponent<GoalsPage> page = ShowList("organisation");
 
         page.Find("#create-goal-open").Click();
         page.Find("#goal-name").Change("Grow");
@@ -640,13 +688,13 @@ public sealed class GoalScreenTests : LocalisedContextBase
     public void A_Private_goal_is_marked_in_the_list_and_its_activity_tells_when_it_became_so(string code, string restricted, string change)
     {
         UseLanguage(code);
-        Server.Answer<IGoalService, IReadOnlyList<GoalSummary>>(service => service.GetGoalsAsync(default!, default), [DefaultServerAnswers.GOALS[1] with { Visibility = ItemVisibility.Private }]);
+        Server.Answer<IGoalService, GoalList>(service => service.GetGoalsAsync(default!, default), DefaultServerAnswers.GoalsAtTop(DefaultServerAnswers.GOALS[1] with { Visibility = ItemVisibility.Private }));
         AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with
         {
             LatestActivity = [new GoalActivityView(DefaultServerAnswers.HUDA.AsActor(), DefaultServerAnswers.POSTED, GoalActivityKind.VisibilityChanged) { FromVisibility = ItemVisibility.Public, ToVisibility = ItemVisibility.Private }],
         });
 
-        Assert.Equal(restricted, Render<GoalsPage>().Find("#goals .badge-ghost").TextContent);
+        Assert.Equal(restricted, ShowList("organisation").Find("#goals .badge-ghost").TextContent);
         Assert.EndsWith(change, Flat(Show().Find("#goal-activity .activity-text").TextContent).Trim(), StringComparison.Ordinal);
     }
 
@@ -756,9 +804,9 @@ public sealed class GoalScreenTests : LocalisedContextBase
     [Fact]
     public async Task The_lists_and_the_goals_page_read_again_when_a_goal_changes()
     {
-        IRenderedComponent<GoalsPage> list = Render<GoalsPage>();
+        IRenderedComponent<GoalsPage> list = ShowList("organisation");
         Assert.Equal([LiveItem.GoalList], _feed.Watching);
-        Server.Answer<IGoalService, IReadOnlyList<GoalSummary>>(service => service.GetGoalsAsync(default!, default), [DefaultServerAnswers.GOALS[1]]);
+        Server.Answer<IGoalService, GoalList>(service => service.GetGoalsAsync(default!, default), DefaultServerAnswers.GoalsAtTop(DefaultServerAnswers.GOALS[1]));
         await list.InvokeAsync(() => _feed.RaiseAsync(LiveItem.GoalList));
         list.WaitForAssertion(() => Assert.Single(list.FindAll("#goals li")));
 
@@ -772,7 +820,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
 
     private IRenderedComponent<GoalPage> Show() => Render<GoalPage>(parameters => parameters.Add(page => page.GoalId, DefaultServerAnswers.GROWTH));
 
-    private IRenderedComponent<GoalsPage> ShowList(string? list) => Render<GoalsPage>(parameters => parameters.Add(page => page.List, list));
+    private IRenderedComponent<GoalsPage> ShowList(string list) => Render<GoalsPage>(parameters => parameters.Add(page => page.List, list));
 
     private void AnswerGoal(GoalDetail goal) => Server.Answer<IGoalService, GoalDetail>(service => service.GetGoalAsync(0, default), goal);
 

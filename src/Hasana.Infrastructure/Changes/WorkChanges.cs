@@ -43,6 +43,12 @@ internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjec
     public Task ChangeOnProjectsAsync(long[] projectIds, Func<Task> decide, CancellationToken cancellationToken) =>
         ChangeHoldingAsync($"SELECT 1 FROM projects WHERE id = ANY({projectIds}) ORDER BY id FOR NO KEY UPDATE", decide, cancellationToken);
 
+    public Task ChangeOnTeamAsync(TeamHold hold, Func<Task> decide, CancellationToken cancellationToken) =>
+        ChangeHoldingAsync($"SELECT 1 FROM teams WHERE id = {hold.TeamId} FOR NO KEY UPDATE; SELECT 1 FROM projects WHERE id = ANY({hold.ProjectIds}) ORDER BY id FOR NO KEY UPDATE", decide, cancellationToken);
+
+    public Task ChangeTeamStandingAsync(long teamId, Func<Task> decide, CancellationToken cancellationToken) =>
+        ChangeHoldingAsync($"SELECT 1 FROM teams WHERE id = {teamId} FOR UPDATE", decide, cancellationToken);
+
     public Task ChangeProjectAsync(long projectId, Func<Task> decide, CancellationToken cancellationToken) =>
         ChangeHoldingAsync(ProjectHold(projectId), async () =>
         {
@@ -57,6 +63,9 @@ internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjec
             db.Attach(project);
             await decide(project);
         }, cancellationToken);
+
+    public Task ChangeOfPersonAsync(long personId, Func<Task> decide, CancellationToken cancellationToken) =>
+        ChangeHoldingAsync(DbContextExtensions.PersonHold(personId), decide, cancellationToken);
 
     public async Task AddProjectAsync(Project project, CancellationToken cancellationToken)
     {

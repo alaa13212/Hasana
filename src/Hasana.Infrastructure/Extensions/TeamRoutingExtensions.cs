@@ -18,8 +18,8 @@ internal static class TeamRoutingExtensions
     public static Task<Dictionary<long, long[]>> ReadArrivalRecipientsAsync(this HasanaDbContext db, IReadOnlyCollection<long> teamIds, CancellationToken cancellationToken) =>
         db.ReadAlongChainsAsync(teamIds, ArrivalRecipientsOf, cancellationToken);
 
-    /// <summary>The ids of the active people who answer Access requests for items of the team with <paramref name="teamId" />, or, when it is null, for Organisation goals, leaving out <paramref name="exceptPersonId" />.</summary>
-    public static async Task<long[]> ReadAccessAnswerersAsync(this HasanaDbContext db, long? teamId, long? exceptPersonId, CancellationToken cancellationToken) => teamId is { } owningId
+    /// <summary>The ids of the active people asked to act for the team with <paramref name="teamId" />, or, when it is null, of the active Workspace admins, leaving out <paramref name="exceptPersonId" />.</summary>
+    public static async Task<long[]> ReadRoutersOrAdminsAsync(this HasanaDbContext db, long? teamId, long? exceptPersonId, CancellationToken cancellationToken) => teamId is { } owningId
         ? (await db.ReadRoutersAsync([owningId], exceptPersonId, cancellationToken))[owningId]
         : await db.People.Where(Person.IS_ACTIVE_WORKSPACE_ADMIN).Where(person => exceptPersonId == null || person.Id != exceptPersonId.Value)
             .Select(person => person.Id).ToArrayAsync(cancellationToken);

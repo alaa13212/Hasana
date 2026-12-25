@@ -11,16 +11,19 @@ internal sealed class StubBrowserFiles : IBrowserFiles
     /// <summary>What becomes of the files picked next, and of each file offered to a text by its name; one not named here cannot be sent.</summary>
     public List<SentFile> Answer { get; } = new();
 
-    /// <summary>What a file offered to a text waits for before it is sent; null for nothing.</summary>
+    /// <summary>What files wait for before it is sent; null for nothing.</summary>
     public Task? Gate { get; set; }
 
     /// <summary>How many percent of an offered file are sent while it waits.</summary>
     public int Percent { get; set; }
 
-    public Task<IReadOnlyList<SentFile>> SendAsync(ElementReference source, FileDestination destination)
+    public async Task<IReadOnlyList<SentFile>> SendAsync(ElementReference source, FileDestination destination)
     {
         Sent.Add(destination);
-        return Task.FromResult<IReadOnlyList<SentFile>>(Answer.ToList());
+        if (Gate is not null)
+            await Gate;
+
+        return Answer.ToList();
     }
 
     public async Task<SentFile> SendOfferedAsync(FileToSend file, Action<int> sent)

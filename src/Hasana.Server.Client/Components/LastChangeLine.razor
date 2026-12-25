@@ -1,0 +1,11 @@
+@using Hasana.Application.Changes
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<span id="last-change">@Localizer.WithUserText(Change.IsCreation ? "MadeBy" : "ChangedBy", Change.Name) <RelativeTime At="Change.At"/></span>
+
+@code {
+    /// <summary>Who made the last change and when.</summary>
+    [Parameter, EditorRequired]
+    public LastChange Change { get; set; } = null!;
+}

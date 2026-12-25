@@ -1,3 +1,4 @@
+using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
 
 namespace Hasana.Application.Import;
@@ -11,5 +12,17 @@ public sealed record ImportReportRow(long Id, ImportReportKind Kind, string Sour
     /// <summary>Whether the entry is about the whole load instead of one project, portfolio or goal.</summary>
     public bool IsAboutWholeLoad => SourceGid.Length == 0;
 
-    public static ImportReportRow From(ImportReportEntry entry) => new(entry.Id, entry.Kind, entry.SourceGid, entry.SourceName, entry.Subject, entry.Date, entry.WaitsOn);
+    /// <summary>The number the goal was at in Asana, for one that arrived at another figure; null for nowhere and in any other entry. <c>Subject</c> is the figure as Asana showed it, if it did.</summary>
+    public GoalAmount? AsanaFigure { get; init; }
+
+    /// <summary>The number the goal arrived at, for one that arrived at another figure than Asana's; null for nowhere and in any other entry.</summary>
+    public GoalAmount? Figure { get; init; }
+
+    public static ImportReportRow From(ImportReportEntry entry) => new(entry.Id, entry.Kind, entry.SourceGid, entry.SourceName, entry.Subject, entry.Date, entry.WaitsOn)
+    {
+        AsanaFigure = AmountOf(entry.AsanaFigure),
+        Figure = AmountOf(entry.Figure),
+    };
+
+    private static GoalAmount? AmountOf(GoalStanding? standing) => standing?.Measure.AmountOf(standing.Current);
 }

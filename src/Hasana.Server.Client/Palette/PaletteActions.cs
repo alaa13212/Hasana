@@ -17,11 +17,14 @@ namespace Hasana.Server.Client.Palette;
 /// <summary><see cref="IPaletteActions" /> from what Shortcuts act on and the page on the screen.</summary>
 internal sealed class PaletteActions(IShortcuts shortcuts, IPageInView page, ITaskService tasks, ITeamService teams, IStringLocalizer<Strings> localizer) : IPaletteActions
 {
-    /// <summary>How many entries hold the place of a task's actions while it is read.</summary>
+    /// <summary>How many entries hold the place of the actions on a task or a Selection while it is read.</summary>
     private const int AWAITED_COUNT = 3;
 
     public IReadOnlyList<PaletteGroup> ListActs()
     {
+        if (shortcuts.Rows?.Selected is { } selected)
+            return [GroupOf(selected, []) with { AwaitedCount = AWAITED_COUNT }, .. ProjectGroups()];
+
         PaletteTarget target = PaletteTarget.Of(shortcuts);
         if (target.TaskId is null || target.Open?.Standing is not null)
             return GroupsOf(target, target.Open?.Standing);
@@ -32,6 +35,9 @@ internal sealed class PaletteActions(IShortcuts shortcuts, IPageInView page, ITa
 
     public async Task<IReadOnlyList<PaletteGroup>> ReadActsAsync(long personId)
     {
+        if (shortcuts.Rows?.Selected is { } selected)
+            return [GroupOf(selected, await selected.ReadOptionsAsync()), .. ProjectGroups()];
+
         PaletteTarget target = PaletteTarget.Of(shortcuts);
         try
         {
@@ -45,7 +51,7 @@ internal sealed class PaletteActions(IShortcuts shortcuts, IPageInView page, ITa
 
     public async Task<IReadOnlyList<PaletteEntry>> ReadCreatesAsync(CancellationToken cancellationToken)
     {
-        IReadOnlyList<TeamSummary> all = (await teams.GetTeamsAsync(cancellationToken)).Teams;
+        IReadOnlyList<TeamSummary> all = (await teams.GetTeamsAsync(cancellationToken)).ListInUse();
         List<PaletteEntry> entries = [];
         if (all.Any(team => team.Rights.Has(TeamRight.WorkOnProjects)))
         {
@@ -68,6 +74,9 @@ internal sealed class PaletteActions(IShortcuts shortcuts, IPageInView page, ITa
             : new PaletteGroup("PaletteTaskActions", [.. own, .. TaskEntriesOf(target, standing)]) { ItemName = standing.Task.Name };
         return [onItem, .. ProjectGroups()];
     }
+
+    private PaletteGroup GroupOf(ISelectedRows selected, IReadOnlyList<SelectionOption> options) =>
+        new(selected.CountKey, options.Select(option => EntryOf(option.NameKey, option.Shortcut) with { Icon = option.Icon, ActAsync = option.ActAsync }).ToList()) { Count = selected.Count };
 
     private IEnumerable<PaletteGroup> ProjectGroups() =>
         page.Project is { Detail: { } detail } project ? [new PaletteGroup("PaletteProjectActions", EntriesOf(project, detail).ToList()) { ItemName = detail.Name }] : [];

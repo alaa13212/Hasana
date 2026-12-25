@@ -34,7 +34,13 @@
                     bool isCurrent = EqualityComparer<TValue>.Default.Equals(item, Value);
                     @if (place.Group is { } named && (named != above.Group || place.IsRecent != above.IsRecent))
                     {
-                        <li @key="@((named, place.IsRecent, index))" role="presentation" class="picker-group"><UserText Text="@named"/></li>
+                        <li @key="@((named, place.IsRecent, index))" role="presentation" class="picker-group">
+                            <UserText Text="@named"/>
+                            @if (!place.IsRecent && GroupNote?.Invoke(item) is { } groupNote)
+                            {
+                                <span class="picker-group-note">@groupNote</span>
+                            }
+                        </li>
                     }
                     above = place;
                     <li @key="index" role="option" aria-selected="@(isCurrent ? "true" : "false")">
@@ -47,6 +53,10 @@
                             @if (place.Note is { } note)
                             {
                                 <UserText Text="@note" Class="picker-option-note"/>
+                            }
+                            @if ((place.IsRecent ? GroupNote : ItemNote)?.Invoke(item) is { } itemNote)
+                            {
+                                <span class="picker-item-note">@itemNote</span>
                             }
                             @if ((Trailing is not null && !IsEmpty(item)) || isCurrent)
                             {
@@ -155,6 +165,14 @@
     /// <summary>The words above the options an option stands with, which a search finds it by too; null for options in one group.</summary>
     [Parameter]
     public Func<TValue, string?>? GroupText { get; set; }
+
+    /// <summary>What Hasana says of the group an option stands in, beside the group's words and after a recent pick's; null for nothing.</summary>
+    [Parameter]
+    public Func<TValue, string?>? GroupNote { get; set; }
+
+    /// <summary>What Hasana says of an option, after its words; null for nothing.</summary>
+    [Parameter]
+    public Func<TValue, string?>? ItemNote { get; set; }
 
     /// <summary>The recent picks to list below the leading options; an open list takes them in the next time it opens. Null for none.</summary>
     [Parameter]

@@ -28,7 +28,7 @@
     [Parameter, EditorRequired]
     public EventCallback<long?> OnChoose { get; set; }
 
-    private IReadOnlyList<long?> Choices => [.. TeamId is null ? [null] : Array.Empty<long?>(), .. Teams.Select(team => (long?)team.Id)];
+    private IReadOnlyList<long?> Choices => [.. TeamId is null ? [null] : Array.Empty<long?>(), .. Teams.Where(team => !team.IsRetired || team.Id == TeamId).Select(team => (long?)team.Id)];
 
     private string TextOf(long? teamId) => teamId is { } id ? Teams.FirstOrDefault(team => team.Id == id)?.Name ?? string.Empty : Localizer["AsanaChooseTeam"];
 }

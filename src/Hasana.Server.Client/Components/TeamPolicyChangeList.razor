@@ -20,10 +20,11 @@
     private RenderFragment Value(TeamPolicy policy, IReadOnlyList<string> value) => policy switch
     {
         TeamPolicy.WhoAssignsInsideTeam => Words(Localizer[bool.Parse(value[0]) ? "WhoAssignsLeadsOnly" : "WhoAssignsEveryone"]),
-        TeamPolicy.MembersMayClaim => Words(Localizer[bool.Parse(value[0]) ? "SettingOn" : "SettingOff"]),
+        TeamPolicy.MembersMayClaim or TeamPolicy.FormRequirement => Words(Localizer[bool.Parse(value[0]) ? "SettingOn" : "SettingOff"]),
         TeamPolicy.TriageTarget => Words(Localizer["WorkingDaysCount", value[0].ParseInvariant<int>()]),
         TeamPolicy.Dispatchers => Dispatchers(value),
         TeamPolicy.ReviewTypes => ReviewType(value),
+        TeamPolicy.IntakeRules => IntakeRule(value),
         _ => throw new ArgumentOutOfRangeException(nameof(policy), policy, "No words write this policy's value."),
     };
 
@@ -34,6 +35,15 @@
 
         ReviewTypeRecord type = ReviewTypeRecord.From(value);
         return @<span class="flex flex-col items-start"><UserText Text="@type.Name"/><ReviewTypeSummary Type="type"/></span>;
+    }
+
+    private RenderFragment IntakeRule(IReadOnlyList<string> value)
+    {
+        if (value.Count == 0)
+            return Words(Localizer["NoIntakeRule"]);
+
+        IntakeRuleRecord rule = IntakeRuleRecord.From(value);
+        return @<span class="flex flex-col items-start"><UserText Text="@rule.Name"/><span class="text-muted text-sm">@Localizer[rule.IsOn ? "RuleOn" : "RuleOff"]@(rule.IsEdited ? $" · {Localizer["IntakeRuleEdited"]}" : null)</span></span>;
     }
 
     private RenderFragment Words(string text) => @<span dir="auto">@text</span>;

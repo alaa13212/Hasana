@@ -25,6 +25,7 @@ using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Filtering;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Likes;
+using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.Reviews;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -48,6 +49,7 @@ internal sealed class IntakeService(
     IWorkingCalendarService calendars,
     ITeamRights rights,
     ICurrentSession session,
+    IChangeActor actor,
     ITaskFiltering filtering,
     IDependencyLinks dependencies,
     IMemberLoadReader memberLoads,
@@ -100,8 +102,7 @@ internal sealed class IntakeService(
             Comment question = await comments.AddAsync(comment, cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
             activity.Record(task, new ActivityChange(ActivityKind.AskedRequester));
-            long asker = session.RequirePersonId();
-            task.QuestionAskedById = task.RequesterId == asker ? null : asker;
+            task.QuestionAsker = actor.PersonId is { } askerId ? new QuestionAsker(task.RequesterId == askerId ? null : askerId, null) : new QuestionAsker(null, task.AssigneeTeamId);
             await notices.ProduceQuestionAsync(task, question, cancellationToken);
         }, cancellationToken);
     }

@@ -1,0 +1,76 @@
+@using Hasana.Application.Refusals
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="date-saying" role="status">
+    <div class="@(Fault is null ? null : "text-error")">@Words</div>
+    @if (Notes is not null)
+    {
+        @if (Fault is null && Dates.End is null && HeldDate is not null && Notes.Stakes.HasRepeat)
+        {
+            <div class="date-warning">@Localizer["ClearDateStopsRepeat"]</div>
+        }
+        @if (Notes.Stakes.IsRequesterTold)
+        {
+            <div class="text-muted">@(Notes is { IsAccepting: true, Stakes.RequestedDate: not null } ? WithRequested("AcceptTellsRequester") : Localizer["DueDateTellsRequester"])</div>
+        }
+        @if (Notes.ShouldTellLeads)
+        {
+            <div class="@(IsPastRequested ? "date-warning" : "text-muted")">@WithRequested("PastRequestedTellsLeads")</div>
+        }
+        else if (IsPastRequested)
+        {
+            <div class="date-warning">@WithRequested("PastRequested")</div>
+        }
+        @if (Notes.IsPaused)
+        {
+            <div class="text-muted">@Localizer["DueDateClockStopped"]</div>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>The element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The dates as picked and typed so far, or as they would be with the day pointed at.</summary>
+    [Parameter, EditorRequired]
+    public DateRange Dates { get; set; }
+
+    /// <summary>The Due date or single date as saved; null for none.</summary>
+    [Parameter]
+    public DateOnly? HeldDate { get; set; }
+
+    /// <summary>What is wrong with the text typed; null for nothing.</summary>
+    [Parameter]
+    public string? Fault { get; set; }
+
+    /// <summary>What to say of the task beside its dates; null for a date that is no task's.</summary>
+    [Parameter]
+    public DateNotes? Notes { get; set; }
+
+    /// <summary>The organisation's working calendar.</summary>
+    [Parameter, EditorRequired]
+    public WorkingCalendar Calendar { get; set; } = null!;
+
+    private bool IsPastRequested => Notes?.Stakes.RequestedDate is { } requested && Dates.End > requested;
+
+    /// <summary>What was understood of the dates, or what is wrong with them.</summary>
+    private string Words => Fault ?? Dates switch
+    {
+        { Start: null, End: null } => string.Empty,
+        { End: null } => Localizer.Name(Refusal.StartDateNeedsDueDate),
+        { Start: { } start, End: { } end } when start < end => WithRemarks(Localizer["DatesTaking", WordsOf(start).Isolated(), WordsOf(end).Isolated(), Localizer.WorkingDays(Calendar.WorkingDaysBetween(start.AddDays(-1), end))]),
+        { End: { } day } => WithRemarks(day.Year == Calendar.Today.Year ? day.ToWeekdayDayAndMonth() : day.ToWeekdayAndWholeDate()),
+    };
+
+    private string WordsOf(DateOnly day) => day.ToShortWeekdayAndDay(Calendar.Today);
+
+    private string WithRemarks(string words) => new[] { Dates.Start, Dates.End }.OfType<DateOnly>().All(Calendar.IsWorkingDay) ? words : $"{words}. {Localizer["NonWorkingDay"]}";
+
+    /// <summary>The words of <paramref name="key" />, which name the Requested date.</summary>
+    private LocalizedString WithRequested(string key) => Localizer[key, Localizer.ShortDate(Notes!.Stakes.RequestedDate!.Value, Calendar)];
+}

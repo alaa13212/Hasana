@@ -6,7 +6,7 @@
 }
 @if (IsUnread)
 {
-    <p id="@($"{IdPrefix}-unread")" class="alert alert-warning alert-soft text-sm" role="alert">@Localizer["CommentDraftUnreadNote"]</p>
+    <p id="@($"{IdPrefix}-unread")" class="alert alert-warning alert-soft text-sm" role="alert">@Localizer[UnreadKey]</p>
 }
 
 @code {
@@ -15,10 +15,14 @@
     public string IdPrefix { get; set; } = string.Empty;
 
     /// <summary>Whether the task closed after the shown draft was started.</summary>
-    [Parameter, EditorRequired]
+    [Parameter]
     public bool IsTaskClosedSince { get; set; }
 
     /// <summary>Whether the stored draft could not be read.</summary>
     [Parameter, EditorRequired]
     public bool IsUnread { get; set; }
+
+    /// <summary>The key of the words that say the stored draft could not be read.</summary>
+    [Parameter, EditorRequired]
+    public string UnreadKey { get; set; } = string.Empty;
 }

@@ -79,7 +79,7 @@ public sealed record TaskAction(Func<TaskStanding, string> NameKeyOf, Func<TaskS
     /// <summary>The status the action moves the task to; null for an action that sets none.</summary>
     public Func<TaskStanding, WorkStatus>? StatusOf { get; init; }
 
-    /// <summary>Whether the action does nothing for a highlighted row while no task is open.</summary>
+    /// <summary>Whether the action does nothing for a highlighted row that is not selected while no task is open.</summary>
     public bool IsForOpenTaskOnly { get; init; }
 
     /// <summary>The key of the words for why the task does not allow the action; null for one that is just not the person's.</summary>

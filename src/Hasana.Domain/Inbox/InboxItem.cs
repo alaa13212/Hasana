@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations;
+using System.Linq.Expressions;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
@@ -29,6 +31,9 @@ public sealed class InboxItem
     private static readonly TimeSpan ONE_DAY = TimeSpan.FromDays(1);
     private static readonly TimeSpan ONE_WEEK = TimeSpan.FromDays(7);
 
+    private static readonly Expression<Func<InboxItem, DateTimeOffset, bool>> SNOOZED = (item, now) => item.ArchivedAt == null && item.SnoozedUntil != null && item.SnoozedUntil > now;
+    private static readonly Func<InboxItem, DateTimeOffset, bool> IS_SNOOZED = SNOOZED.Compile();
+
     public long Id { get; set; }
 
     public long RecipientId { get; set; }
@@ -46,7 +51,7 @@ public sealed class InboxItem
     /// <summary>The id of the Rule whose change produced the notice, or that skips an action or stopped; null for none.</summary>
     public long? RuleId { get; set; }
 
-    /// <summary>What names the change an item about a task goes back to, the same for all that change and the Rules it set off tell of; null for any other item and one kept behind.</summary>
+    /// <summary>What names the change an item about a task goes back to, the same for all that change and the Rules it set off tell of; null for any other item, one that tells of Appreciations and one kept behind.</summary>
     public Guid? CauseId { get; set; }
 
     /// <summary>The task the notice is about; null for a notice about a new connection, a departure or a crawl.</summary>
@@ -61,7 +66,7 @@ public sealed class InboxItem
     /// <summary>The id of the comment on a Status update the item is about; null when it is about none.</summary>
     public long? StatusUpdateCommentId { get; set; }
 
-    /// <summary>The id of the verdict the item tells of; null for any other kind.</summary>
+    /// <summary>The id of the verdict the item tells of or that mentions the recipient or their team; null for any other kind.</summary>
     public long? VerdictId { get; set; }
 
     /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
@@ -88,7 +93,7 @@ public sealed class InboxItem
     /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>
     public long? PortfolioId { get; set; }
 
-    /// <summary>The id of the goal the recipient was named owner of, added a member of or given access to, whose description or Status update mentions the recipient, or that was closed or reopened; null for any other kind.</summary>
+    /// <summary>The id of the goal the recipient was named owner of, added a member of or given access to, whose description or Status update mentions the recipient, that was closed or reopened, or that owes a Status update or whose Goal period is ending; null for any other kind.</summary>
     public long? GoalId { get; set; }
 
     /// <summary>The result the goal was closed with; null for any other kind.</summary>
@@ -142,7 +147,7 @@ public sealed class InboxItem
     [DeleteBehavior(DeleteBehavior.Cascade)]
     public StatusUpdateComment? StatusUpdateComment { get; set; }
 
-    /// <summary>The verdict the item tells of, whose deletion takes the item with it.</summary>
+    /// <summary>The verdict the item is about, whose deletion takes the item with it.</summary>
     [DeleteBehavior(DeleteBehavior.Cascade)]
     public ReviewVerdict? Verdict { get; set; }
 
@@ -182,6 +187,9 @@ public sealed class InboxItem
     /// <summary>The Decision rounds the item is about.</summary>
     public List<InboxItemDecisionRound> DecisionRounds { get; set; } = new();
 
+    /// <summary>Whether the words of the decider mention the recipient or their team, rather than the context of the Decision request; false for an item about anything else.</summary>
+    public bool IsMentionedInAnswer { get; set; }
+
     /// <summary>What the recipient chooses for a Notice channel to send it by.</summary>
     public NoticeTopic Topic => NoticeFacts.Of(Kind).IsMention ? NoticeTopic.Mentions : Queue switch
     {
@@ -196,8 +204,15 @@ public sealed class InboxItem
     /// <summary>Whether the recipient has not yet seen the item.</summary>
     public bool IsNew => SeenAt is null;
 
-    /// <summary>Whether the item is about a mention in the task's description.</summary>
-    public bool IsInDescription => Kind is NoticeKind.MentionedYou or NoticeKind.MentionedYourTeam && CommentId is null;
+    /// <summary>The text of the task that holds the mention, which <see cref="DecisionRounds" /> must be loaded for; null for an item about anything else.</summary>
+    public MentionPlace? MentionPlace => this switch
+    {
+        { Kind: not (NoticeKind.MentionedYou or NoticeKind.MentionedYourTeam) } => null,
+        { CommentId: not null } => Inbox.MentionPlace.Comment,
+        { VerdictId: not null } => Inbox.MentionPlace.Verdict,
+        { DecisionRounds.Count: > 0 } => Inbox.MentionPlace.Decision,
+        _ => Inbox.MentionPlace.Description,
+    };
 
     /// <summary>The item that records <paramref name="notice" /> in the Inbox of the person with <paramref name="recipientId" />.</summary>
     public static InboxItem Of(Notice notice, long recipientId)
@@ -254,6 +269,7 @@ public sealed class InboxItem
         ProjectId = other.ProjectId;
         ReviewRounds = other.ReviewRounds.Select(link => new InboxItemReviewRound { ReviewRoundId = link.ReviewRoundId }).ToList();
         DecisionRounds = other.DecisionRounds.Select(link => new InboxItemDecisionRound { DecisionRoundId = link.DecisionRoundId }).ToList();
+        IsMentionedInAnswer = other.IsMentionedInAnswer;
         CreatedAt = other.CreatedAt;
         SeenAt = other.SeenAt;
         SnoozedUntil = other.SnoozedUntil;
@@ -311,6 +327,25 @@ public sealed class InboxItem
         Restore();
     }
 
+    /// <summary>Makes the item new again as of <paramref name="now" />, back in its queue unless it is still snoozed then.</summary>
+    public void RenewUnlessSnoozed(DateTimeOffset now)
+    {
+        if (!IsSnoozedAt(now))
+        {
+            Renew(now);
+            return;
+        }
+
+        CreatedAt = now;
+        SeenAt = null;
+    }
+
+    /// <summary>Whether the item stands put away by a snooze that lasts past <paramref name="now" />.</summary>
+    public bool IsSnoozedAt(DateTimeOffset now) => IS_SNOOZED(this, now);
+
+    /// <summary>The items put away by a snooze that lasts past <paramref name="now" />.</summary>
+    public static Expression<Func<InboxItem, bool>> SnoozedAt(DateTimeOffset now) => SNOOZED.With(now);
+
     /// <summary>Puts a snoozed or archived item back in its queue.</summary>
     public void Restore()
     {
@@ -350,6 +385,7 @@ public sealed class InboxItem
         WizardRoundId = notice.WizardRoundId;
         ReviewRounds = notice.ReviewRounds.Select(LinkOf).ToList();
         DecisionRounds = notice.DecisionRounds.Select(LinkOf).ToList();
+        IsMentionedInAnswer = notice.IsMentionedInAnswer;
         CreatedAt = notice.At;
     }
 

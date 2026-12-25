@@ -2,6 +2,7 @@ using Hasana.Application.Extensions;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
@@ -18,6 +19,8 @@ internal readonly record struct TextLimit(int MaxLength, Refusal TooLong)
     public static readonly TextLimit OF_POSTED_COMMENT = OF_COMMENT with { IsTrimmed = true };
     public static readonly TextLimit OF_DESCRIPTION = new(TaskItem.MAX_DESCRIPTION_LENGTH, Refusal.DescriptionTooLong);
 
+    public static readonly TextLimit OF_PRIVATE_NOTE = OF_DESCRIPTION with { TooLong = Refusal.PrivateNoteTextTooLong };
+
     public static readonly TextLimit OF_STATUS_UPDATE_TEXT = new(TaskItem.MAX_DESCRIPTION_LENGTH, Refusal.StatusUpdateTextTooLong) { IsTrimmed = true };
 
     public static readonly TextLimit OF_RECORDED_DECISION_WHY = new(TaskItem.MAX_DESCRIPTION_LENGTH, Refusal.RecordedDecisionWhyTooLong) { IsTrimmed = true };
@@ -29,6 +32,12 @@ internal readonly record struct TextLimit(int MaxLength, Refusal TooLong)
     public static readonly TextLimit OF_FORM_ANSWERS = new(TaskItem.MAX_DESCRIPTION_LENGTH, Refusal.AnswersTooLong);
 
     public static readonly TextLimit OF_FORM_ANSWERS_BELOW = OF_FORM_ANSWERS with { TooLong = Refusal.NoRoomForAnswers };
+
+    public static readonly TextLimit OF_VERDICT_COMMENT = new(ReviewVerdict.MAX_COMMENT_LENGTH, Refusal.VerdictCommentTooLong) { IsTrimmed = true };
+
+    public static readonly TextLimit OF_DECISION_CONTEXT = new(DecisionRound.MAX_CONTEXT_LENGTH, Refusal.DecisionContextTooLong) { IsTrimmed = true };
+
+    public static readonly TextLimit OF_DECISION_ANSWER = new(DecisionRound.MAX_ANSWER_LENGTH, Refusal.DecisionCommentTooLong) { IsTrimmed = true };
 
     /// <summary>Whether white space around the text is left out.</summary>
     public bool IsTrimmed { get; init; }

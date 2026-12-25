@@ -28,6 +28,7 @@
     /// <summary>What the change was, without the person who made it.</summary>
     private RenderFragment Change(ProjectActivityView entry) => entry.Kind switch
     {
+        ProjectActivityKind.Made => Localizer.WithUserText("ProjectActivityMade"),
         ProjectActivityKind.DescriptionChanged => Localizer.WithUserText("ActivityDescriptionChanged"),
         ProjectActivityKind.VisibilityChanged => Localizer.WithUserText("ProjectActivityVisibilityChanged", Localizer.Name(entry.FromVisibility!.Value), Localizer.Name(entry.ToVisibility!.Value)),
         ProjectActivityKind.ReviewRulesChanged => Localizer.WithUserText("ProjectActivityReviewRulesChanged"),

@@ -19,6 +19,9 @@ public sealed class Appreciation : ITaskScoped
     /// <summary>The id of the assignee the task had when it was given; null when it had none.</summary>
     public long? ThankedPersonId { get; set; }
 
+    /// <summary>When it was played for the person it thanks, or counted as played; null until then and when it thanks nobody.</summary>
+    public DateTimeOffset? SeenAt { get; set; }
+
     public TaskItem Task { get; set; } = null!;
 
     public Person Person { get; set; } = null!;

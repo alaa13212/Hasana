@@ -5,6 +5,7 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
+@using Hasana.Domain.Drafts
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Goals
 @using Hasana.Server.Client.Extensions
@@ -23,7 +24,7 @@ else if (_goal is not { } goal)
 }
 else
 {
-    <StatusUpdateComposer TValue="GoalStatus" Form="Form" Values="Values" IsEditing="IsEditing" Crumbs="CrumbsOf(goal)" BackHref="@GoalLink.PathOf(GoalId)" Refusal="Refusal" NotAllowed="NotAllowed"
+    <StatusUpdateComposer TValue="GoalStatus" Form="Form" Values="Values" IsEditing="IsEditing" Place="@(IsEditing ? null : DraftPlace.OfGoalStatusUpdate(GoalId))" Crumbs="CrumbsOf(goal)" BackHref="@GoalLink.PathOf(GoalId)" Refusal="Refusal" NotAllowed="NotAllowed"
                           Progress="@(_edited?.Progress is { } standing ? StandingOf(standing) : null)" Send="SendAsync" OnRefused="ReadChangedAsync">
         <AfterValue>
             @if (IsReopening)

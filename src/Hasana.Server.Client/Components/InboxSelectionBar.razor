@@ -1,0 +1,77 @@
+@implements ISelectedRows
+@using Hasana.Domain.Inbox
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Selecting
+@inject IBrowserElements Elements
+@inject IShortcuts Shortcuts
+@inject IStringLocalizer<Strings> Localizer
+
+<SelectionBarFrame CountText="@(Count > 0 ? Localizer[CountKey.PluralKey(Count), Count].Value : null)" Label="@Localizer["SelectedItems"]" OnClear="OnClear">
+    @foreach (SelectionOption option in Offered)
+    {
+        @if (option.Shortcut == Shortcut.SnoozeItem)
+        {
+            <SnoozeMenu @key="option.NameKey" Key="@SNOOZE_KEY" OnPick="SnoozeAsync"/>
+        }
+        else
+        {
+            <ActionButton @key="option.NameKey" Id="@($"selection-{option.NameKey.ToLowerInvariant()}")" Class="btn-ghost btn-sm" Text="@Localizer[option.NameKey]" title="@Localizer.HintOf(Shortcuts, new KeyedName(option.Shortcut, Localizer[option.NameKey]))"
+                          Shortcut="option.Shortcut" OnClick="option.ActAsync">
+                <Icon Name="option.Icon" Class="size-4"/>
+                <span class="btn-words btn-main-words">@Localizer[option.NameKey]</span>
+            </ActionButton>
+        }
+    }
+</SelectionBarFrame>
+
+@code {
+    private const string SNOOZE_KEY = "selection";
+
+    private readonly ActionQueue _queue = new();
+
+    /// <summary>How many rows are selected, an Inbox group folded in one counting as one.</summary>
+    [Parameter, EditorRequired]
+    public int Count { get; set; }
+
+    /// <summary>What puts them away or back.</summary>
+    [Parameter, EditorRequired]
+    public ItemPutAway PutAway { get; set; } = null!;
+
+    /// <summary>Runs when the person ends the Selection.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClear { get; set; }
+
+    public string CountKey => "ItemsSelected";
+
+    /// <summary>What the view offers to do to the items.</summary>
+    private IEnumerable<SelectionOption> Offered
+    {
+        get
+        {
+            if (PutAway.ArchiveAsync is { } archive)
+                yield return new SelectionOption("Archive", IconName.Archive, () => ChangeAsync(archive)) { Shortcut = Shortcut.ArchiveItem };
+
+            if (PutAway.SnoozeAsync is not null)
+                yield return new SelectionOption("Snooze", IconName.Clock, () => Elements.PressAsync(SnoozeMenu.ButtonIdOf(SNOOZE_KEY))) { Shortcut = Shortcut.SnoozeItem };
+
+            if (PutAway.RestoreAsync is { } restore)
+                yield return new SelectionOption("RestoreToInbox", IconName.ArrowBackUp, () => ChangeAsync(restore)) { Shortcut = Shortcut.RestoreItem };
+        }
+    }
+
+    public Task ActAsync(Shortcut shortcut)
+    {
+        if (Offered.FirstOrDefault(option => option.Shortcut == shortcut) is { } offered)
+            return offered.ActAsync();
+
+        Shortcuts.Say(shortcut is Shortcut.ArchiveItem or Shortcut.SnoozeItem or Shortcut.RestoreItem ? Localizer.NotAvailable(shortcut) : Localizer["ItemsOnlyPutAway"]);
+        return Task.CompletedTask;
+    }
+
+    public Task ChangeAsync(Func<Task> change) => _queue.RunAsync(() => Count > 0 ? change() : Task.CompletedTask);
+
+    public Task<IReadOnlyList<SelectionOption>> ReadOptionsAsync() => Task.FromResult<IReadOnlyList<SelectionOption>>(Offered.ToList());
+
+    private Task SnoozeAsync(SnoozePeriod period) => ChangeAsync(() => PutAway.SnoozeAsync!(period));
+}

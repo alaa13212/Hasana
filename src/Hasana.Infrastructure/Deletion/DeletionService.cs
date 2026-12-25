@@ -87,7 +87,7 @@ internal sealed class DeletionService(
             await relatedTasks.RemoveAllAsync(taskIds, cancellationToken);
             await changes.UpdateInBulkAsync(new BulkUpdate<Project>(db.Projects.Where(item => item.Id == projectId),
                 setters => setters.SetProperty(item => item.DeletedAt, now).SetProperty(item => item.DeletedById, me), await reach.ProjectAccessAsync(db, projectId, cancellationToken)), cancellationToken);
-            await rules.QueueUsersAsync(new NamedThings(RuleThing.Project, [projectId]), cancellationToken);
+            await rules.QueueUsersOfProjectAsync(projectId, cancellationToken);
         }, cancellationToken);
     }
 

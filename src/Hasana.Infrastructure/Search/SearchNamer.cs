@@ -28,7 +28,7 @@ internal sealed class SearchNamer(HasanaDbContext db) : ISearchNamer
         if (form.Scope is { } place && place.ValueType == type && !ids.Contains(place.Id))
             ids.Add(place.Id);
 
-        return ids;
+        return ids.Union(form.Report?.NamedIds(type) ?? []).ToList();
     }
 
     private async Task<Dictionary<long, string>> FindAsync(Wanted wanted, ReadScope scope, CancellationToken cancellationToken)

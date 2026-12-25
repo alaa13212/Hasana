@@ -104,12 +104,11 @@ public sealed class ProjectOwnerTests(PostgresContainer postgres) : IAsyncLifeti
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
         await NameAsync(_mona, (_project, null));
 
-        IReadOnlyList<ProjectActivityView> activity = await ActivityOfAsync(_project);
+        List<ProjectActivityView> activity = (await ActivityOfAsync(_project)).Where(entry => entry.Kind == ProjectActivityKind.OwnerChanged).ToList();
 
         Assert.Equal(
             [("Mona Al-Saud", "Sami Nasser", null), ("Lina Farouk", "Mona Al-Saud", "Sami Nasser")],
             activity.Select(entry => (entry.Actor.Name, entry.FromOwner?.Name, entry.ToOwner?.Name)));
-        Assert.All(activity, entry => Assert.Equal(ProjectActivityKind.OwnerChanged, entry.Kind));
     }
 
     [Fact]
@@ -129,8 +128,8 @@ public sealed class ProjectOwnerTests(PostgresContainer postgres) : IAsyncLifeti
         Assert.Null(await OwnerAsync(samis));
         Assert.Null(await OwnerAsync(_project));
         Assert.Equal(_lina.Id, await OwnerAsync(linas));
-        ProjectActivityView cleared = Assert.Single(await ActivityOfAsync(_project));
-        Assert.Equal((ProjectActivityKind.OwnerChanged, "Mona Al-Saud", null), (cleared.Kind, cleared.FromOwner?.Name, cleared.ToOwner?.Name));
+        ProjectActivityView cleared = Assert.Single(await ActivityOfAsync(_project), entry => entry.Kind == ProjectActivityKind.OwnerChanged);
+        Assert.Equal(("Mona Al-Saud", null), (cleared.FromOwner?.Name, cleared.ToOwner?.Name));
     }
 
     [Fact]

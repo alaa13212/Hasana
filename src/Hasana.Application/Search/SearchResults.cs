@@ -1,6 +1,7 @@
 using Hasana.Application.Goals;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
+using Hasana.Application.Reports;
 using Hasana.Application.Teams;
 
 namespace Hasana.Application.Search;
@@ -18,6 +19,9 @@ public sealed record SearchResults(
     /// <summary>Results with nothing found.</summary>
     public static SearchResults Empty { get; } = new(SearchGroup<TaskResult>.Empty, SearchGroup<ProjectSummary>.Empty, SearchGroup<TeamSummary>.Empty, SearchGroup<PersonSummary>.Empty,
         SearchGroup<RecordedDecisionResult>.Empty, SearchGroup<GoalSummary>.Empty, SearchGroup<FormResult>.Empty);
+
+    /// <summary>What the list behind a Report's number leaves out; null for a search from no Report.</summary>
+    public ReportRemainder? Remainder { get; init; }
 
     /// <summary>Whether nothing of any kind was found.</summary>
     public bool IsEmpty => Tasks.Total + Projects.Total + Teams.Total + People.Total + RecordedDecisions.Total + Goals.Total + Forms.Total == 0;

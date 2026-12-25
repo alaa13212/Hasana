@@ -63,6 +63,39 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
         page.WaitForAssertion(() => Assert.Empty(page.FindAll($"#status-update-{EARLIER}")));
     }
 
+    [Theory]
+    [InlineData("en", "From Asana", "Former Asana user")]
+    [InlineData("ar", "من Asana", "مستخدم سابق في Asana")]
+    public void An_imported_update_is_marked_From_Asana_without_progress_and_one_that_names_nobody_is_by_a_former_user(string code, string mark, string author)
+    {
+        UseLanguage(code);
+        GoalStatusUpdateView imported = Update(LATEST, GoalStatus.AtRisk) with { Progress = null };
+        AnswerUpdates(new GoalStatusUpdateList(true, imported with { Summary = imported.Summary with { Author = null, IsImported = true } }, []));
+
+        IRenderedComponent<GoalPage> page = Show(DefaultServerAnswers.GROWTH_DETAIL);
+
+        IElement latest = page.Find($"#status-update-{LATEST}");
+        Assert.Equal((mark, author), (latest.QuerySelector(".status-update-imported")!.TextContent, latest.QuerySelector(".status-update-former")!.TextContent));
+        Assert.Empty(page.FindAll($"#status-update-progress-{LATEST}"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Made by the import")]
+    [InlineData("ar", "أنشأه الاستيراد")]
+    public void The_update_an_import_made_to_close_a_goal_names_no_former_user(string code, string made)
+    {
+        UseLanguage(code);
+        GoalStatusUpdateView closing = Update(LATEST, GoalStatus.Achieved);
+        AnswerUpdates(new GoalStatusUpdateList(true, closing with { Summary = closing.Summary with { Author = null } }, []));
+
+        IRenderedComponent<GoalPage> page = Show(DefaultServerAnswers.GROWTH_DETAIL);
+
+        Assert.Equal(made, page.Find($"#status-update-{LATEST} .status-update-made").TextContent);
+        Assert.Empty(page.FindAll(".status-update-former, .status-update-imported"));
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public void On_a_phone_the_latest_update_stands_between_the_progress_and_its_line()
     {
@@ -182,6 +215,23 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Leaving_the_form_goes_back_to_the_goal_it_was_opened_from_or_opens_the_goal(bool isOpenedFromGoal)
+    {
+        StubBrowserDocument document = new() { HasPageBefore = isOpenedFromGoal };
+        Services.AddSingleton<IBrowserDocument>(document);
+        IRenderedComponent<GoalStatusUpdateComposerPage> page = Compose(null);
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        string opened = navigation.Uri;
+
+        page.Find("#status-update-cancel").Click();
+
+        Assert.Equal(GoalLink.PathOf(DefaultServerAnswers.GROWTH), Assert.Single(document.BackPaths));
+        Assert.Equal(isOpenedFromGoal ? opened : navigation.ToAbsoluteUri(GoalLink.PathOf(DefaultServerAnswers.GROWTH)).AbsoluteUri, navigation.Uri);
+    }
+
+    [Theory]
     [InlineData("en", "Saving with this status reopens the goal.")]
     [InlineData("ar", "الحفظ بهذه الحالة يعيد فتح الهدف.")]
     public void Editing_the_closing_update_offers_every_status_and_warns_that_an_open_one_reopens_the_goal(string code, string warning)
@@ -237,14 +287,14 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         GoalSummary goal = new(90, "Triage daily", null, null, DefaultServerAnswers.HUDA, DefaultServerAnswers.GROWTH_DETAIL.Period, false, ItemVisibility.Public) { Status = GoalStatus.Missed, IsClosed = true };
-        Server.Answer<IGoalService, IReadOnlyList<GoalSummary>>(service => service.GetGoalsAsync(default!, default), [goal]);
+        Server.Answer<IGoalService, GoalList>(service => service.GetGoalsAsync(default!, default), DefaultServerAnswers.GoalsAtTop(goal));
         Server.Answer<IGoalConnectionService, GoalConnections>(service => service.GetConnectionsAsync(0, default), new GoalConnections([new ConnectedGoalRow(goal, 1, null, GoalItemCounting.Related)], [], [goal], false, false));
 
-        IRenderedComponent<GoalsPage> list = Render<GoalsPage>();
+        IRenderedComponent<GoalsPage> list = Render<GoalsPage>(parameters => parameters.Add(page => page.List, "organisation"));
         list.WaitForAssertion(() => Assert.Equal(status, list.Find("#goals [data-update=Missed]").TextContent));
         AssertFitsAPhone(list);
         IRenderedComponent<GoalPage> page = Show(DefaultServerAnswers.GROWTH_DETAIL);
-        Assert.Equal([status, status], page.FindAll("#sub-goals [data-update=Missed], #parent-goals [data-update=Missed]").Select(badge => badge.TextContent));
+        Assert.Equal([status, status], page.FindAll("#sub-goals .is-table-only [data-update=Missed], #parent-goals [data-update=Missed]").Select(badge => badge.TextContent));
         AssertFitsAPhone(page);
     }
 

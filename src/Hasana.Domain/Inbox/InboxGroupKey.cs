@@ -1,33 +1,37 @@
 using Hasana.Domain.Extensions;
 using Hasana.Domain.People;
+using Hasana.Domain.Rules;
 
 namespace Hasana.Domain.Inbox;
 
-/// <summary>What the items of an Inbox group have in common beside their recipient: the queue, the kind, who made them, the day, for a Rule its project and for the queue Team intake the Intake's team.</summary>
+/// <summary>What the items of an Inbox group have in common beside their recipient: the queue, the kind, who made them, the day, for a Rule its project or Intake and for the queue Team intake the Intake's team.</summary>
 public readonly record struct InboxGroupKey
 {
     public const int MAX_LENGTH = 160;
 
     private const char SEPARATOR = ':';
 
+    /// <summary>Stands before the id of the team whose Intake the Rule is of.</summary>
+    private const string INTAKE_PREFIX = "T";
+
     private readonly InboxQueue _queue;
     private readonly NoticeKind _kind;
     private readonly ActorKind _actorKind;
-    private readonly long? _makerId;
+    private readonly string? _maker;
     private readonly long? _teamId;
     private readonly DateOnly _day;
 
-    /// <summary>The key of <paramref name="item" />, told on <paramref name="day" />, by a Rule of the project with <paramref name="ruleProjectId" /> if by any.</summary>
-    public InboxGroupKey(InboxItem item, long? ruleProjectId, DateOnly day)
+    /// <summary>The key of <paramref name="item" />, told on <paramref name="day" />, by a Rule of <paramref name="holder" /> if by any.</summary>
+    public InboxGroupKey(InboxItem item, RuleHolder? holder, DateOnly day)
     {
         _queue = item.Queue;
         _kind = item.Kind;
         _actorKind = item.ActorKind;
-        _makerId = item.ActorKind == ActorKind.Rule ? ruleProjectId : item.ActorId;
+        _maker = item.ActorKind != ActorKind.Rule ? item.ActorId?.ToInvariantString() : holder is { TeamId: { } teamId } ? INTAKE_PREFIX + teamId.ToInvariantString() : holder?.ProjectId?.ToInvariantString();
         _teamId = item.Queue == InboxQueue.TeamIntake ? item.TeamId : null;
         _day = day;
     }
 
     /// <summary>The key as an Inbox item stores it.</summary>
-    public override string ToString() => string.Join(SEPARATOR, _queue, _kind, _actorKind, _makerId?.ToInvariantString(), _teamId?.ToInvariantString(), _day.ToIsoDate());
+    public override string ToString() => string.Join(SEPARATOR, _queue, _kind, _actorKind, _maker, _teamId?.ToInvariantString(), _day.ToIsoDate());
 }

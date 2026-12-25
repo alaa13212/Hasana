@@ -1,5 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Filtering;
+using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
@@ -72,6 +74,20 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void The_box_has_words_for_every_kind_of_thing_that_can_go(string code)
+    {
+        UseLanguage(code);
+        RuleThing[] things = Enum.GetValues<RuleThing>();
+        Answer(canChange: true, RuleOf(1, things.Select(thing => RuleFault.Of(RulePart.Of(RuleStepKind.Conditions).About(thing, DOING), (RuleFaultReason.Removed, "Launch"))).ToArray()));
+
+        IRenderedComponent<RulePage> page = Open(1);
+
+        Assert.Equal(things.Length, page.FindAll("#rule-faults .rule-fault").Count);
+        Assert.All(page.FindAll("#rule-faults li"), fault => Assert.DoesNotContain("RuleMissing", fault.TextContent, StringComparison.Ordinal));
+    }
+
+    [Theory]
     [InlineData("en", "Crew (a team fills it, and a team cannot follow)")]
     [InlineData("ar", "Crew (يشغله فريق، والفريق لا يمكنه المتابعة)")]
     public void A_role_that_a_team_fills_is_not_called_unfilled(string code, string missing)
@@ -80,6 +96,58 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
         Answer(canChange: true, RuleOf(1, RuleFault.Of(RulePart.Of(RuleStepKind.Action, 1).About(RuleThing.Role, 51), (RuleFaultReason.TeamCannotFollow, "Crew"))));
 
         Assert.Contains(missing, Assert.Single(Open(1).FindAll("#rule-faults li")).TextContent, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en", RuleFaultReason.NotFilled, "Crew (nobody fills it)", "Assignee: whoever fills “Crew (nobody fills it)”")]
+    [InlineData("en", RuleFaultReason.FilledByTeam, "Crew (a team fills it, and this takes a person)", "Assignee: whoever fills")]
+    [InlineData("en", RuleFaultReason.FilledByPerson, "Crew (a person fills it, and this takes a team)", "Assignee: whoever fills")]
+    [InlineData("ar", RuleFaultReason.NotFilled, "Crew (لا أحد يشغله)", "من يشغل دور")]
+    [InlineData("ar", RuleFaultReason.FilledByTeam, "Crew (يشغله فريق، والمطلوب هنا شخص)", "من يشغل دور")]
+    [InlineData("ar", RuleFaultReason.FilledByPerson, "Crew (يشغله شخص، والمطلوب هنا فريق)", "من يشغل دور")]
+    public void A_condition_whose_role_nobody_stands_in_for_says_why_and_takes_somebody_in_its_place(string code, RuleFaultReason reason, string why, string condition)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([new PersonSummary(OMAR, "Omar Haddad", string.Empty)], [], [], [], [], []));
+        Server.Answer<IRuleService, SavedRule>(service => service.SaveRuleAsync(default!, default), new SavedRule(3, 2));
+        Answer(canChange: true, RuleNamingRole(reason));
+
+        IRenderedComponent<ProjectRulesPage> list = Render<ProjectRulesPage>(parameters => parameters.Add(rules => rules.ProjectId, DefaultServerAnswers.LAUNCH));
+        Assert.Contains(why, Plain(list.Find(".rule-only-if .rule-fault")), StringComparison.Ordinal);
+        IRenderedComponent<RulePage> page = Open(3);
+        Assert.Contains(why, Plain(page.Find("#rule-faults li")), StringComparison.Ordinal);
+        Assert.Contains(condition, Plain(page.Find("#rule-conditions")), StringComparison.Ordinal);
+        AssertFitsAPhone(page);
+
+        page.Find("#rule-conditions").Click();
+        page.Find("#rule-filter-0-values-button").Click();
+        page.Find("#rule-filter-0-values-menu input[type=checkbox]").Change(true);
+        page.Find("#rule-builder").Submit();
+
+        RuleForm sent = Assert.Single(Server.Sent<IRuleService, RuleForm>(service => service.SaveRuleAsync(default!, default)));
+        Assert.Equal([$"{OMAR}"], Assert.Single(sent.Conditions!.Conditions).Values);
+    }
+
+    [Theory]
+    [InlineData("en", FilterOperator.IsEmpty)]
+    [InlineData("en", FilterOperator.IsNotEmpty)]
+    [InlineData("ar", FilterOperator.IsEmpty)]
+    [InlineData("ar", FilterOperator.IsNotEmpty)]
+    public void A_comparison_that_takes_no_values_lets_go_of_the_role_it_hides(string code, FilterOperator filterOperator)
+    {
+        UseLanguage(code);
+        Server.Answer<IRuleService, SavedRule>(service => service.SaveRuleAsync(default!, default), new SavedRule(3, 2));
+        RuleView rule = RuleNamingRole(RuleFaultReason.NotFilled);
+        Answer(canChange: true, rule);
+        IRenderedComponent<RulePage> page = Open(3);
+
+        page.Find("#rule-conditions").Click();
+        page.Find("#rule-filter-0-operator").Change($"{FilterFields.OperatorsOf(rule.Conditions!.Conditions[0]).ToList().IndexOf(filterOperator)}");
+        Assert.Empty(page.FindAll("#rule-filter-0-values-button, #rule-filter-0-unavailable"));
+        page.Find("#rule-builder").Submit();
+
+        FilterCondition sent = Assert.Single(Assert.Single(Server.Sent<IRuleService, RuleForm>(service => service.SaveRuleAsync(default!, default))).Conditions!.Conditions);
+        Assert.Equal((filterOperator, 0), (sent.Operator, sent.Values.Count));
     }
 
     [Theory]
@@ -113,7 +181,7 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     public void Removing_what_rules_use_names_them_first_and_goes_on_once_confirmed(string code, string title, string skips, string stops, string more, string hidden)
     {
         UseLanguage(code);
-        Uses(new RulesInUse([new RuleInUse(4, "Tag it", "Launch", HasToStop: false), new RuleInUse(5, "Watch it", "Launch", HasToStop: true)], 3, 1));
+        Uses(new RulesInUse([new RuleInUse(4, "Tag it", "Launch", HasToStop: false), new RuleInUse(5, "Watch it", "Art", HasToStop: true) { IsOfIntake = true }], 3, 1));
         IRenderedComponent<ProjectTags> tags = ShowTags();
 
         tags.Find($"#unlist-tag-{TAG}").Click();
@@ -123,6 +191,7 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
         Assert.Equal(title, tags.Find("#tag-rules-title").TextContent);
         Assert.Contains(skips, tags.Find("#tag-rules-rules-4").TextContent, StringComparison.Ordinal);
         Assert.Contains(stops, tags.Find("#tag-rules-rules-5").TextContent, StringComparison.Ordinal);
+        Assert.Contains(code == "ar" ? "طلبات فريق" : "Intake of", tags.Find("#tag-rules-rules-5").TextContent, StringComparison.Ordinal);
         Assert.Equal((more, hidden), (tags.Find("#tag-rules-rules-more").TextContent, tags.Find("#tag-rules-rules-hidden").TextContent));
         AssertFitsAPhone(tags);
 
@@ -201,6 +270,15 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
         Assert.Single(Removed());
     }
 
+    private static string Plain(IElement element) => Flat(element.TextContent.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty));
+
+    /// <summary>A stopped Rule whose only condition names a Template role that nobody stands in for because of <paramref name="reason" />.</summary>
+    private static RuleView RuleNamingRole(RuleFaultReason reason)
+    {
+        FilterCondition named = new() { Field = FilterField.Assignee, Operator = FilterOperator.Is, Values = [FilterValues.OfRole(51)], IsUnavailable = true };
+        return RuleOf(3, RuleFault.Of(RulePart.Of(RuleStepKind.Conditions).About(RuleThing.Role, 51), (reason, "Crew"))) with { Conditions = new FilterGroup { Conditions = [named] } };
+    }
+
     private static RuleView RuleOf(long id, params RuleFault[] faults) =>
         new(id, $"Rule {id}", IsOn: true, id == 2 ? new RuleTrigger(RuleTriggerKind.AssignedToPerson, RuleTriggerChoice.Chosen, null, null) { PersonId = OMAR } : new RuleTrigger(RuleTriggerKind.AddedToProject, RuleTriggerChoice.Any, null, null),
             [id == 1 ? new RuleEffect(RuleActionKind.MoveToSection, DOING, null) : new RuleEffect(RuleActionKind.SetStatus, null, WorkStatus.Done)])
@@ -209,7 +287,7 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     private void Answer(bool canChange, params RuleView[] rules)
     {
         RuleChoices choices = new([], [], [], [], []);
-        Server.Answer<IRuleService, ProjectRules>(service => service.GetRulesAsync(0, default), new ProjectRules(DefaultServerAnswers.LAUNCH, "Launch", canChange, IsPaused: false, choices, rules));
+        Server.Answer<IRuleService, ProjectRules>(service => service.GetRulesAsync(0, default), new ProjectRules(RuleHolder.OfProject(DefaultServerAnswers.LAUNCH), "Launch", canChange, IsPaused: false, choices, rules));
         Server.Answer<IRuleService, RuleChoices>(service => service.GetRuleChoicesAsync(0, null, default), choices);
     }
 

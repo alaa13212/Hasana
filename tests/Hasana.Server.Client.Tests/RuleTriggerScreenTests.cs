@@ -24,6 +24,7 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
     private const long LARGE = 612;
     private const long NOTES = 62;
     private const long URGENT = 71;
+    private const long BANNER = 81;
     private const long UNSEEN = 99;
 
     private static readonly RuleChoices CHOICES = new(
@@ -34,7 +35,10 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
             new CustomFieldSummary(SIZE, "Size", CustomFieldKind.Dropdown, [new CustomFieldOptionSummary(611, "Small"), new CustomFieldOptionSummary(LARGE, "Large")]),
             new CustomFieldSummary(NOTES, "Notes", CustomFieldKind.Text, []),
         ],
-        [new TagSummary(URGENT, "عاجل", default)]);
+        [new TagSummary(URGENT, "عاجل", default)])
+    {
+        Forms = [new FilterChoice(BANNER, "Banner request")],
+    };
 
     private readonly StubBrowserElements _elements = new();
 
@@ -92,6 +96,25 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
         page.Find("#rule-choice-RuleTriggerKindTagRemovedChosen").Click();
         Pick(page, ("tag", "عاجل"));
         Assert.Equal(new RuleTrigger(RuleTriggerKind.TagRemoved, RuleTriggerChoice.Chosen, null, null) { TagId = URGENT }, Save(page));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Choose a form", "A task is made by the form “Banner request”, or it is filled in on one")]
+    [InlineData("ar", "اختر نموذجًا", "تُنشأ مهمة بواسطة النموذج «Banner request» أو يُعبَّأ على مهمة")]
+    public void A_form_is_picked_from_those_of_the_project_or_any_starts_the_rule(string code, string choose, string sentence)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RulePage> page = OpenTrigger();
+
+        page.Find("#rule-choice-RuleTriggerKindFormFilledInAny").Click();
+        Assert.Equal(Of(RuleTriggerKind.FormFilledIn), Save(page));
+
+        page.Find("#rule-choice-RuleTriggerKindFormFilledInChosen").Click();
+        Assert.Contains(choose, page.Find("#rule-trigger-form").TextContent);
+        Pick(page, ("form", "Banner request"));
+        Assert.Contains(sentence, page.Find("#rule-trigger").TextContent);
+        Assert.Equal(Chosen(RuleTriggerKind.FormFilledIn) with { FormId = BANNER }, Save(page));
         AssertFitsAPhone(page);
     }
 
@@ -199,8 +222,8 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
     public void Every_kind_of_trigger_is_offered_asks_for_what_it_names_and_is_told_with_it(string code)
     {
         UseLanguage(code);
-        List<RuleTrigger> complete = [.. Enum.GetValues<RuleTriggerKind>().SelectMany(CompleteTriggers)];
-        Assert.Equal(Enum.GetValues<RuleTriggerKind>(), complete.Select(trigger => trigger.Kind).Distinct());
+        List<RuleTrigger> complete = [.. Enum.GetValues<RuleTriggerKind>().SelectMany(CompleteTriggers).Where(RuleHolder.OfProject(DefaultServerAnswers.LAUNCH).CanStartOn)];
+        Assert.Equal(Enum.GetValues<RuleTriggerKind>().Except([RuleTriggerKind.TriageTargetPassed]), complete.Select(trigger => trigger.Kind).Distinct());
         IRenderedComponent<RulePage> page = OpenTrigger();
         foreach (IGrouping<string, RuleTrigger> offered in complete.GroupBy(OfferOf))
         {
@@ -220,14 +243,14 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
         }
     }
 
-    private static string OfferOf(RuleTrigger trigger) => RuleText.KeyOf(trigger.Kind, trigger.Kind.HasOneEntry() ? RuleTriggerChoice.Any : trigger.Choice);
+    private static string OfferOf(RuleTrigger trigger) => RuleText.KeyOf(trigger with { Choice = trigger.Kind.HasOneEntry() ? RuleTriggerChoice.Any : trigger.Choice }, isOfIntake: false);
 
     private static bool IsNamingNothing(RuleTrigger trigger) => trigger == new RuleTrigger(trigger.Kind, trigger.Choice, null, null);
 
     /// <summary>Every complete trigger of a kind, each part it names given one value.</summary>
     private static IEnumerable<RuleTrigger> CompleteTriggers(RuleTriggerKind kind) =>
         from choice in Enum.GetValues<RuleTriggerChoice>()
-        from parts in Enumerable.Range(0, 1 << 9)
+        from parts in Enumerable.Range(0, 1 << 10)
         let trigger = new RuleTrigger(kind, choice, Has(parts, 0) ? DOING : null, Has(parts, 1) ? WorkStatus.Done : null)
         {
             PersonId = Has(parts, 2) ? MONA : null,
@@ -237,6 +260,7 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
             TagId = Has(parts, 6) ? URGENT : null,
             Date = Has(parts, 7) ? RuleDate.Due : null,
             Day = Has(parts, 8) ? RuleDay.ON_THE_DATE : null,
+            FormId = Has(parts, 9) ? BANNER : null,
         }
         where trigger.IsComplete
         select trigger;
@@ -256,6 +280,9 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
         yield return (Of(RuleTriggerKind.FieldChanged) with { FieldId = SIZE }, "A task has the field “Size” set, changed or cleared", "في مهمة، يُحدَّد الحقل «Size» أو يتغير أو يُمسح");
         yield return (Chosen(RuleTriggerKind.FieldChanged) with { FieldId = SIZE, OptionId = LARGE }, "A task has the field “Size” set to “Large”", "في مهمة، يُحدَّد الحقل «Size» بالقيمة «Large»");
         yield return (Of(RuleTriggerKind.FieldChanged) with { FieldId = UNSEEN }, "A task has something private set, changed or cleared", "في مهمة، يُحدَّد شيء خاص أو يتغير أو يُمسح");
+        yield return (Of(RuleTriggerKind.FormFilledIn), "A task is made by any form, or one is filled in on it", "تُنشأ مهمة بأي نموذج أو يُعبَّأ عليها");
+        yield return (Chosen(RuleTriggerKind.FormFilledIn) with { FormId = BANNER }, "A task is made by the form “Banner request”, or it is filled in on one", "تُنشأ مهمة بواسطة النموذج «Banner request» أو يُعبَّأ على مهمة");
+        yield return (Chosen(RuleTriggerKind.FormFilledIn) with { FormId = UNSEEN }, "A task is made by something private, or it is filled in on one", "تُنشأ مهمة بواسطة شيء خاص أو يُعبَّأ على مهمة");
         yield return (new RuleTrigger(RuleTriggerKind.DateChanged, RuleTriggerChoice.Set, null, null) { Date = RuleDate.Due }, "A task's due date is set", "يُحدَّد تاريخ الاستحقاق لمهمة");
         yield return (Coming(RuleDate.Due, RuleDay.ON_THE_DATE), "A task's due date comes", "يحل تاريخ الاستحقاق لمهمة");
         yield return (Coming(RuleDate.Due, new RuleDay(-1, RuleDayUnit.Days)), "It is 1 day before a task's due date", "قبل يوم واحد من تاريخ الاستحقاق لمهمة");
@@ -268,7 +295,7 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
 
     private static RuleTrigger Coming(RuleDate date, RuleDay day) => Of(RuleTriggerKind.DateComing) with { Date = date, Day = day };
 
-    private static ProjectRules Rules(RuleChoices choices, params RuleTrigger[] triggers) => new(DefaultServerAnswers.LAUNCH, "Launch", CanChange: true, IsPaused: false, choices,
+    private static ProjectRules Rules(RuleChoices choices, params RuleTrigger[] triggers) => new(RuleHolder.OfProject(DefaultServerAnswers.LAUNCH), "Launch", CanChange: true, IsPaused: false, choices,
         triggers.Select((trigger, index) => new RuleView(index + 1, "Watch", IsOn: true, trigger, [new RuleEffect(RuleActionKind.SetStatus, null, WorkStatus.Done)])).ToList());
 
     /// <summary>Picks the item with a name in the picker of one part of the trigger.</summary>

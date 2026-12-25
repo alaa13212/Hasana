@@ -8,7 +8,7 @@
                       Value="Current" ValueChanged="PickFieldAsync" Class="select-sm w-auto"/>
         <OptionPicker TValue="FilterOperator" Id="@($"{Id}-operator")" Label="@Localizer["FilterOperatorLabel"]" IsLabelHidden="true" Items="FilterFields.OperatorsOf(Condition)"
                       ItemText="Localizer.Name" Value="Condition.Operator" ValueChanged="PickOperatorAsync" Class="select-sm w-auto"/>
-        <FilterValueEditor Id="@Id" Condition="Condition" Choices="Setup.Choices" HasReader="Setup.HasReader" OnChanged="ChangedAsync"/>
+        <FilterValueEditor Id="@Id" Condition="Condition" Choices="Setup.Choices" HasReader="Setup.HasReader" Roles="Setup.Roles" OnChanged="ChangedAsync"/>
         @if (Condition.IsUnavailable)
         {
             <span id="@($"{Id}-unavailable")" class="badge badge-warning badge-sm">@Localizer["FilterUnavailable"]</span>
@@ -66,7 +66,7 @@
             return Localizer.Name(option.Field);
 
         if (option.CustomName is not { } name)
-            return Localizer["RuleSomethingRemoved"];
+            return Localizer[Condition.IsHidden ? "RuleSomethingPrivate" : "RuleSomethingRemoved"];
 
         bool isShared = Setup.Choices.Fields.Count(field => string.Equals(field.Name, name, StringComparison.OrdinalIgnoreCase)) > 1;
         return isShared && option.CustomKind is { } kind ? Localizer.OptionText(new OptionWords("FilterFieldOfKind", name), Localizer.Name(kind)) : name;
@@ -89,6 +89,9 @@
     private Task PickOperatorAsync(FilterOperator filterOperator)
     {
         Condition.Operator = filterOperator;
+        if (FilterFields.IsUnary(filterOperator))
+            Condition.Values = [];
+
         return ChangedAsync();
     }
 

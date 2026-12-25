@@ -1,7 +1,9 @@
+@using Hasana.Application.Intake
 @using Hasana.Application.Teams
 @using Hasana.Domain.Teams
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
+@inject NavigationManager Navigation
 
 <PageHeading Text="@Team.Name" IsTyped="true" TileId="Team.Id" Crumbs="Crumbs">
     <Facts>
@@ -11,6 +13,7 @@
             <span aria-hidden="true">·</span>
         }
         <span>@Localizer["MemberCount", Team.MemberCount]</span>
+        <RetiredBadge Team="Team"/>
     </Facts>
     <Actions>
         @Menu
@@ -19,11 +22,12 @@
 <div class="view-bar">
     <ViewTabs Id="team-views">
         <ViewTab Id="team-overview" IsSelected="Selected == TeamView.Overview" Href="@TeamPage.RouteOf(Team.Id)" Icon="IconName.Overview">@Localizer["ViewOverview"]</ViewTab>
-        <ViewTab Id="team-intake" IsSelected="Selected == TeamView.Intake" Href="@IntakePage.PathOf(Team.Id)" Icon="IconName.Inbox">@Localizer["Intake"]</ViewTab>
+        <ViewTab Id="team-intake" IsSelected="Selected == TeamView.Intake" Href="@IntakeLink.PathOf(Team.Id)" Icon="IconName.Inbox">@Localizer["Intake"]</ViewTab>
         @if (Selected == TeamView.Workload || Team.Rights.Has(TeamRight.SeeWorkload))
         {
-            <ViewTab Id="team-workload" IsSelected="Selected == TeamView.Workload" Href="@WorkloadPage.PathOf(Team.Id)" Icon="IconName.Calendar">@Localizer["Workload"]</ViewTab>
+            <ViewTab Id="team-workload" IsSelected="Selected == TeamView.Workload" Href="@WorkloadPage.PathOf(Team.Id)" Icon="IconName.Table">@Localizer["Workload"]</ViewTab>
         }
+        <ViewTab Id="team-calendar" IsSelected="Selected == TeamView.Calendar" Href="@CalendarAddress" Icon="IconName.Calendar">@Localizer["ViewCalendar"]</ViewTab>
         @if (Selected == TeamView.Report || Team.Rights.Has(TeamRight.SeeWorkload))
         {
             <ViewTab Id="team-report" IsSelected="Selected == TeamView.Report" Href="@TeamReportPage.PathOf(Team.Id)" Icon="IconName.Report">@Localizer["ViewReport"]</ViewTab>
@@ -34,7 +38,7 @@
 
 @code {
     /// <summary>How many tabs a team has for someone who may open all of them.</summary>
-    public const int TAB_COUNT = 4;
+    public const int TAB_COUNT = 5;
 
     /// <summary>The team the page is about.</summary>
     [Parameter, EditorRequired]
@@ -66,6 +70,9 @@
                 .Select(id => Teams.Single(team => team.Id == id))
                 .Select(ancestor => new Crumb(TeamPage.RouteOf(ancestor.Id), ancestor.Name, IsTyped: true)),
         ];
+
+    /// <summary>Where the Calendar tab leads: the address shown while it is open, so that its Show choice and days stay.</summary>
+    private string CalendarAddress => Selected == TeamView.Calendar ? Navigation.Uri : TeamCalendarPage.PathOf(Team.Id);
 
     /// <summary>What the person is to the team; null for nothing.</summary>
     private string? Standing => Team.Rights switch

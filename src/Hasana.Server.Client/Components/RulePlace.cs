@@ -1,6 +1,11 @@
 using Hasana.Application.Rules;
+using Hasana.Domain.Rules;
 
 namespace Hasana.Server.Client.Components;
 
-/// <summary>The project a Rule is made in, with its sections in their order.</summary>
-public readonly record struct RulePlace(long ProjectId, IReadOnlyList<RuleSection> Sections);
+/// <summary>What a Rule is made in, with the sections of a project in their order.</summary>
+public readonly record struct RulePlace(RuleHolder Holder, IReadOnlyList<RuleSection> Sections)
+{
+    /// <summary>The question a ready Rule asks the Requester, in the language of whoever makes it.</summary>
+    public string Question { get; init; } = string.Empty;
+}

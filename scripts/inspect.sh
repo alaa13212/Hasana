@@ -21,8 +21,7 @@ if [ -n "$share" ]; then
   # From the largest file to the smallest, so that the shares weigh about the same.
   folders=$(grep -oE '(src|tests)[\\/]+[^\\/"]+' "${1:-Hasana.slnx}" | tr '\\' '/' | tr -s '/' | sort -u)
   include=$(git -c core.quotePath=false ls-files $folders | tr '\n' '\0' | xargs -0 wc -c | awk '$2 != "total"' |
-    sort -k1,1nr -k2 | awk -v share="${share%/*}" -v shares="${share#*/}" 'NR % shares == share % shares { print $2 }' |
-    paste -sd ';' -)
+    sort -k1,1nr -k2 | awk -v share="${share%/*}" -v shares="${share#*/}" 'NR % shares == share % shares { print $2 }')
   set -- Hasana.slnx
   [ -n "$include" ]
 elif [ -n "${2:-}" ]; then
@@ -31,14 +30,20 @@ elif [ -n "${2:-}" ]; then
     echo "inspectcode: no C# or Razor file changed"
     exit 0
   fi
-  include=$(echo "$changed" | paste -sd ';' -)
-  # Windows takes 32,767 characters on a command line. A longer list inspects every file.
-  if [ "${#include}" -gt 30000 ]; then include=; fi
+  include=$changed
 fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+# The files go in a configuration file: a command line has no room for so many.
+if [ -n "$include" ]; then
+  {
+    echo '<InspectCodeOptions><IncludedFiles>'
+    echo "$include" | sed 's|.*|<IncludedFiles>&</IncludedFiles>|'
+    echo '</IncludedFiles></InspectCodeOptions>'
+  } > "$work/files.xml"
+fi
 status=0
-dotnet jb inspectcode "${1:-Hasana.slnx}" --no-build --properties:RunAnalyzers=false --jobs=0 $swea --severity=WARNING --format=Text ${include:+"--include=$include"} --output="$work/report.txt" --verbosity=WARN > "$work/log.txt" 2>&1 || status=$?
+dotnet jb inspectcode "${1:-Hasana.slnx}" --no-build --properties:RunAnalyzers=false --jobs=0 $swea --severity=WARNING --format=Text ${include:+"--config=$work/files.xml"} --output="$work/report.txt" --verbosity=WARN > "$work/log.txt" 2>&1 || status=$?
 # One such line per Razor project and pass, with nothing to act on.
 grep -v "RazorSourceGenerator' generator detected" "$work/log.txt" || true
 [ "$status" -eq 0 ] || exit "$status"

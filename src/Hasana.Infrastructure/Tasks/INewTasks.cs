@@ -12,6 +12,9 @@ internal interface INewTasks
     /// </summary>
     Task<TaskItem> AddAsync(NewTask wanted, CancellationToken cancellationToken);
 
+    /// <summary>As <see cref="AddAsync" /> for several tasks, at least one and all for the same section of one project, which stand there in their order.</summary>
+    Task<IReadOnlyList<TaskItem>> AddAllAsync(IReadOnlyList<NewTask> wanted, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Adds the subtask <paramref name="wanted" /> under its parent within the open change, which saves it, recording it in its own history alone.
     /// </summary>

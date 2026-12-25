@@ -16,13 +16,7 @@ internal static class FormContentExtensions
     public static void RequireValid(this FormContentForm content, FormTaskPlaces places)
     {
         content.Follow(places.Fields);
-        List<FormQuestionShape> shapes = content.Questions.Select(question => question.ToShape()).ToList();
-        if (!Form.AreQuestionsValid(shapes, content.IsNamedByPattern) || (content.IsNamedByPattern && !content.HasValidNameParts))
-            throw new RefusedException(Refusal.InvalidFormQuestions);
-
-        if (!Form.AreConditionsValid(shapes))
-            throw new RefusedException(Refusal.InvalidCondition);
-
+        content.RequireSound();
         foreach (FormQuestionForm question in content.Questions.Where(question => question.CustomFieldId is not null))
         {
             CustomFieldSummary field = places.FieldOf(question) ?? throw new RefusedException(Refusal.UnknownField);
@@ -33,6 +27,17 @@ internal static class FormContentExtensions
         HashSet<long> tagIds = places.Tags.Select(tag => tag.Id).ToHashSet();
         if (content.Questions.SelectMany(question => question.Options).Any(option => option.TagId is { } id && !tagIds.Contains(id)))
             throw new RefusedException(Refusal.UnknownTag);
+    }
+
+    /// <summary>Refuses questions, conditions and names of tasks in <paramref name="content" /> that do not hold together.</summary>
+    public static void RequireSound(this FormContentForm content)
+    {
+        List<FormQuestionShape> shapes = content.Questions.Select(question => question.ToShape()).ToList();
+        if (!Form.AreQuestionsValid(shapes, content.IsNamedByPattern) || (content.IsNamedByPattern && !content.HasValidNameParts))
+            throw new RefusedException(Refusal.InvalidFormQuestions);
+
+        if (!Form.AreConditionsValid(shapes))
+            throw new RefusedException(Refusal.InvalidCondition);
     }
 
     /// <summary>The ids of the sections <paramref name="content" /> names, each once.</summary>

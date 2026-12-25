@@ -1,6 +1,7 @@
+using Hasana.Application.Changes;
+using Hasana.Application.Filtering;
 using Hasana.Application.Portfolios;
 using Hasana.Application.Tasks;
-using Hasana.Application.Templates;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Visibility;
@@ -50,6 +51,9 @@ public sealed record ProjectTemplateDetail
 
     public required IReadOnlyList<TagSummary> Tags { get; init; }
 
+    /// <summary>The Forms a view may name, in order.</summary>
+    public IReadOnlyList<FilterChoice> Forms { get; init; } = [];
+
     /// <summary>The Named views, the default first and the others by name.</summary>
     public required IReadOnlyList<TemplateViewForm> Views { get; init; }
 
@@ -65,9 +69,9 @@ public sealed record ProjectTemplateDetail
     public required bool CanChange { get; init; }
 
     /// <summary>Who changed the template last; null for a caller who may not change it.</summary>
-    public required TemplateChange? LastChange { get; init; }
+    public required LastChange? LastChange { get; init; }
 
-    /// <summary>The detail of <paramref name="template" />, whose team, sections, roles, fields, maker and last changer are loaded.</summary>
+    /// <summary>The detail of <paramref name="template" />, whose team, sections, roles, fields, Forms, maker and last changer are loaded.</summary>
     public static ProjectTemplateDetail From(ProjectTemplate template, ProjectTemplateReadout readout) => new()
     {
         Id = template.Id,
@@ -87,11 +91,12 @@ public sealed record ProjectTemplateDetail
         Roles = template.Roles.OrderBy(role => role.Position).Select(TemplateRoleAnswer.From).ToList(),
         Fields = template.Fields.OrderBy(field => field.Position).Select(TemplateFieldForm.From).ToList(),
         Tags = readout.Tags,
+        Forms = FilterChoice.FormsOf(template),
         Views = readout.Views,
         Members = readout.Members,
         Portfolios = readout.Portfolios,
         PrivatePortfolioCount = readout.PrivatePortfolioCount,
         CanChange = readout.CanChange,
-        LastChange = readout.CanChange ? TemplateChange.From(template) : null,
+        LastChange = readout.CanChange ? LastChange.From(template) : null,
     };
 }

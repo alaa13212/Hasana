@@ -30,6 +30,7 @@ internal static class RuleExtensions
     public static Refusal ToRefusal(this RuleFault fault) => fault.Part.Thing switch
     {
         RuleThing.Person when fault.Reason == RuleFaultReason.LeftTeam => Refusal.AssigneeNotInTeam,
+        RuleThing.Person or RuleThing.Team when fault.Reason == RuleFaultReason.Retired => Refusal.TeamRetired,
         RuleThing.Section => Refusal.UnknownSection,
         RuleThing.Person => Refusal.UnknownPerson,
         RuleThing.Team => Refusal.UnknownTeam,
@@ -38,6 +39,7 @@ internal static class RuleExtensions
         RuleThing.Tag => Refusal.UnknownTag,
         RuleThing.Project => Refusal.UnknownProject,
         RuleThing.Role => Refusal.UnknownTemplateRole,
+        RuleThing.Form => Refusal.UnknownForm,
         _ => throw new InvalidOperationException($"No trigger or action names a {fault.Part.Thing}."),
     };
 }

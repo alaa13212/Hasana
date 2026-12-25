@@ -98,6 +98,14 @@
     [Parameter]
     public EventCallback<EditContext> OnMarked { get; set; }
 
+    /// <summary>Whether an answer is among those the submit button checks alone, going on with <see cref="OnStepPassed" /> instead of sending; null to check all of them and send.</summary>
+    [Parameter]
+    public Func<FieldIdentifier, bool>? IsInStep { get; set; }
+
+    /// <summary>Runs once the answers <see cref="IsInStep" /> picks pass their rules.</summary>
+    [Parameter]
+    public EventCallback OnStepPassed { get; set; }
+
     /// <summary>Runs with true as the answers are sent and with false once the server answered, for a submit button that stands outside the form.</summary>
     [Parameter]
     public EventCallback<bool> OnSending { get; set; }
@@ -174,6 +182,12 @@
             return;
         }
 
+        if (IsInStep is not null)
+        {
+            await OnStepPassed.InvokeAsync();
+            return;
+        }
+
         RefusedException? refused = await SendAsync();
         if (refused is null)
         {
@@ -212,8 +226,11 @@
         _messages.Clear();
         foreach (object form in RefusalRules.FormsOf(Model))
         {
-            foreach (FieldRefusal refusal in RefusalRules.Check(form))
-                _messages.Add(new FieldIdentifier(form, refusal.Field), Localizer.Name(refusal.Refusal));
+            foreach ((FieldIdentifier answer, Refusal reason) in RefusalRules.Check(form).Select(refusal => (new FieldIdentifier(form, refusal.Field), refusal.Refusal)))
+            {
+                if (IsInStep is null || IsInStep(answer))
+                    _messages.Add(answer, Localizer.Name(reason));
+            }
         }
 
         _editContext.NotifyValidationStateChanged();

@@ -172,7 +172,7 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
         TaskDetail detail = await DetailAsync();
         DecisionRequestView decision = Assert.Single(detail.DecisionRequests!);
         Assert.Equal((WorkStatus.InProgress, false, false, true), (detail.Status, decision.IsWaiting, decision.IsOpen, decision.IsDecided));
-        Assert.Equal((DecisionOutcome.OptionPicked, "", HasanaServer.START), (decision.Rounds[0].Outcome, decision.Rounds[0].Answer, decision.Rounds[0].DecidedAt));
+        Assert.Equal((DecisionOutcome.OptionPicked, "", HasanaServer.START), (decision.Rounds[0].Outcome, decision.Rounds[0].AnswerHtml, decision.Rounds[0].DecidedAt));
         Assert.Equal([false, true], decision.Rounds[0].Options.Select(option => option.IsChosen));
     }
 
@@ -194,8 +194,8 @@ public sealed class DecisionTests(PostgresContainer postgres) : IAsyncLifetime
 
         TaskDetail detail = await DetailAsync();
         DecisionRequestView decision = Assert.Single(detail.DecisionRequests!);
-        Assert.Equal((WorkStatus.InProgress, outcome, "Ask the players first.", isDecided, !isDecided),
-            (detail.Status, decision.Rounds[0].Outcome, decision.Rounds[0].Answer, decision.IsDecided, decision.IsOpen));
+        Assert.Equal((WorkStatus.InProgress, outcome, "<p dir=\"ltr\">Ask the players first.</p>", isDecided, !isDecided),
+            (detail.Status, decision.Rounds[0].Outcome, decision.Rounds[0].AnswerHtml.Trim(), decision.IsDecided, decision.IsOpen));
         Assert.DoesNotContain(decision.Rounds[0].Options, option => option.IsChosen);
     }
 

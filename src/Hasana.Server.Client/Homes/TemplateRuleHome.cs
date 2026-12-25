@@ -1,6 +1,8 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Rules;
+using Hasana.Domain.ProjectTemplates;
+using Hasana.Domain.Rules;
 
 namespace Hasana.Server.Client.Homes;
 
@@ -8,6 +10,8 @@ namespace Hasana.Server.Client.Homes;
 internal sealed class TemplateRuleHome(long templateId, IProjectTemplatePartService parts, ITaskFilterService filters) : IRuleHome
 {
     public bool IsTemplate => true;
+
+    public RuleHolder Holder => RuleHolder.OfProject(ProjectTemplate.NEW_PROJECT_ID);
 
     public string ListPath => ProjectTemplateLink.PathOf(templateId);
 
@@ -20,6 +24,7 @@ internal sealed class TemplateRuleHome(long templateId, IProjectTemplatePartServ
         Projects = [],
         Sections = offered.Sections.Select(FilterChoice.From).ToList(),
         Tags = offered.Tags,
+        Forms = offered.Forms,
         Fields = offered.Fields.Select(field => new FilterCustomField(field.Name, field.Kind, field.Options.Select(option => option.Name).ToList())).ToList(),
     };
 

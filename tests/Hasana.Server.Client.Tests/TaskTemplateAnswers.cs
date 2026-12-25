@@ -1,6 +1,6 @@
+using Hasana.Application.Changes;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
-using Hasana.Application.Templates;
 using Hasana.Domain.Projects;
 
 namespace Hasana.Server.Client.Tests;
@@ -44,7 +44,7 @@ internal static class TaskTemplateAnswers
             Named((SOUND, "Mix sound"), 1) with { Assignee = TemplateAssignee.Person(99, DefaultServerAnswers.ART), PersonName = "Omar Haddad", TeamName = "Art", IsPersonGone = true },
         ],
         CanChange = true,
-        LastChange = new TemplateChange("Sara", CHANGED, false),
+        LastChange = new LastChange("Sara", CHANGED, false),
     };
 
     private static TemplateTaskView Named((long Id, string Name) task, int depth) => new()

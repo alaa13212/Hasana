@@ -4,10 +4,10 @@
 
 <div id="@Id" class="report-figure">
     <dt>@Name</dt>
-    <dd class="report-value">@(Now is { } now ? TextOf(now) : Localizer["ReportNoFigure"].Value)</dd>
+    <dd class="report-value"><ReportNumberLink Text="@(Now is { } now ? TextOf(now) : Localizer["ReportNoFigure"].Value)" Label="@Name" Href="@Href"/></dd>
     @if (Detail is not null)
     {
-        <dd class="report-detail">@Detail</dd>
+        <dd class="report-detail"><ReportNumberLink Text="@Detail" Label="@Name" Href="@DetailHref"/></dd>
     }
     @if (ChildContent is not null)
     {
@@ -61,6 +61,14 @@
     /// <summary>One line under the value; null for none.</summary>
     [Parameter]
     public string? Detail { get; set; }
+
+    /// <summary>The address of the list of what the figure counts; null for a figure that opens nothing.</summary>
+    [Parameter]
+    public string? Href { get; set; }
+
+    /// <summary>The address of the list of what the line under the value counts; null for one that opens nothing.</summary>
+    [Parameter]
+    public string? DetailHref { get; set; }
 
     /// <summary>What draws the value, under it; null for nothing.</summary>
     [Parameter]

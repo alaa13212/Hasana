@@ -21,4 +21,10 @@ public enum OrganisationSetting
     NamedFigures,
     PublicForms,
     TurnstileKeys,
+    SlackMessages,
+    SlackPrivateNames,
+    SlackConnection,
+
+    /// <summary>Whether a team takes work: it was retired, brought back or deleted.</summary>
+    TeamStanding,
 }

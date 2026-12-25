@@ -4,6 +4,7 @@ using Hasana.Application.Import;
 using Hasana.Application.Inbox;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
+using Hasana.Application.Teams;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.SignIn;
@@ -547,6 +548,20 @@ public sealed class AsanaMappingTests(PostgresContainer postgres) : IAsyncLifeti
 
         ProjectMappingRow row = (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).Projects.Single();
         Assert.Equal(("Games", MappingSignOff.Awaiting), (row.TeamName, row.SignOff));
+    }
+
+    [Fact]
+    public async Task A_retired_team_is_matched_to_nothing_and_cannot_be_chosen()
+    {
+        ITeamRemovalService removals = _workspace.Server.Api<ITeamRemovalService>(_workspace.Admin.Browser);
+        await removals.RetireAsync(_concept, Ct);
+        await removals.RetireAsync(_art, Ct);
+        await CrawlOneAsync();
+
+        ProjectMappingRow row = (await Mapping.GetAsync(new AsanaMappingQuery(), Ct)).Projects.Single(project => project.ProjectName == "Spring release");
+
+        Assert.Null(row.TeamId);
+        await TestWorkspace.AssertRefusedAsync(Refusal.TeamRetired, () => Mapping.ChangeTeamAsync(new ProjectTeamChoice { ProjectId = row.ProjectId, TeamId = _art }, Ct));
     }
 
     [Fact]

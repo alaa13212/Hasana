@@ -1,4 +1,5 @@
 @using System.Globalization
+@using Hasana.Application.MyWork
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.CalendarViews
@@ -43,7 +44,7 @@
         @if (Chosen is { } chosen)
         {
             <TimelineAgendaSection Id="calendar-chosen" Heading="@chosen.Date.ToWeekdayDayAndMonth()" Entries="AgendaEntry.ListOf(chosen.Tasks)" TaskIdsInConflict="TaskIdsInConflict" OpenTaskId="OpenTaskId" OnOpen="OnOpen"/>
-            @if (chosen.Tasks.Count == 0)
+            @if (chosen.Tasks.Count == 0 && !IsReading)
             {
                 <EmptyLine Id="calendar-day-empty" Class="agenda-empty" Text="@Localizer[IsFiltered ? "NothingMatchesFilter" : "CalendarDayEmpty"]"/>
             }
@@ -64,11 +65,15 @@
     [Parameter, EditorRequired]
     public DateOnly Day { get; set; }
 
-    /// <summary>Whether a filter hides some of the project's tasks.</summary>
+    /// <summary>Whether a filter hides some of the tasks.</summary>
     [Parameter]
     public bool IsFiltered { get; set; }
 
-    /// <summary>The tasks with no Due date, in the project's order.</summary>
+    /// <summary>Whether the tasks of the days shown are still being read.</summary>
+    [Parameter]
+    public bool IsReading { get; set; }
+
+    /// <summary>The tasks with no Due date, in order.</summary>
     [Parameter]
     public IReadOnlyList<AgendaEntry> Unscheduled { get; set; } = [];
 
@@ -99,12 +104,15 @@
     /// <summary>The project's dates that fall on the days shown.</summary>
     private IReadOnlyList<TimelineLine> Flags => Days.SelectMany(day => day.Flags).ToList();
 
-    /// <summary>The day, how many tasks it has or that the filter leaves none, and the project's dates on it.</summary>
+    /// <summary>The day, how many tasks it has or that the filter leaves none, what the reader owes by it and the project's dates on it.</summary>
     private string LabelOf(CalendarDay day)
     {
+        int count = day.Tasks.Count(task => task.Owed is null);
         string tasks = IsFiltered && day.Tasks.Count == 0
             ? Localizer["CalendarDayFiltered", day.Date.ToWeekdayDayAndMonth()]
-            : Localizer["CalendarDayTasks".PluralKey(day.Tasks.Count), day.Tasks.Count, day.Date.ToWeekdayDayAndMonth()];
-        return string.Join(Localizer["PhraseSeparator"], day.Flags.Select(flag => Localizer[flag.TextKey].Value).Prepend(tasks));
+            : Localizer["CalendarDayTasks".PluralKey(count), count, day.Date.ToWeekdayDayAndMonth()];
+        IEnumerable<string> owed = day.Tasks.Select(task => task.Owed).OfType<OwedOfKind>().GroupBy(owing => owing.Kind)
+            .Select(ofKind => Localizer.Owed(new OwedOfKind(ofKind.Key, ofKind.Sum(owing => owing.Count), day.Date)).Value);
+        return string.Join(Localizer["PhraseSeparator"], [tasks, .. owed, .. day.Flags.Select(flag => Localizer[flag.TextKey].Value)]);
     }
 }

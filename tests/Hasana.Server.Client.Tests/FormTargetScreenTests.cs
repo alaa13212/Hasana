@@ -49,8 +49,8 @@ public sealed class FormTargetScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Services.AddSingleton<IChangeFeed>(_changes);
         Answer(BANNER_FORM);
-        Server.Answer<IFormService, FormContentForm, IReadOnlyList<SavedFormQuestion>>(service => service.SaveFormAsync(default!, default),
-            content => content.Questions.Select((question, place) => new SavedFormQuestion(question.Id ?? 100 + place, new Dictionary<Guid, long>())).ToList());
+        Server.Answer<IFormService, FormContentForm, SavedForm>(service => service.SaveFormAsync(default!, default),
+            content => new SavedForm(content.Saves + 1, content.Questions.Select((question, place) => new SavedFormQuestion(question.Id ?? 100 + place, new Dictionary<Guid, long>())).ToList()));
     }
 
     [Theory]
@@ -102,6 +102,41 @@ public sealed class FormTargetScreenTests : LocalisedContextBase
         page.Find("#replace-form-link-confirm").Click();
         page.WaitForAssertion(() => Assert.EndsWith($"/forms/{replaced}", page.Find("#form-link").GetAttribute("value")));
         AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Film is retired, so tasks go to nobody until you choose another place.")]
+    [InlineData("ar", "الفريق Film موقوف، لذا لا تُسند المهام إلى أحد حتى تختار مكانًا آخر.")]
+    public void A_retired_team_is_named_where_it_was_picked_and_not_offered(string code, string told)
+    {
+        UseLanguage(code);
+        Answer(BANNER_FORM with { Target = new FormTarget(FILM), Teams = [new FilterChoice(ART, "Art"), new FilterChoice(FILM, "Film") { IsRetired = true }] });
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#form-settings").Click();
+
+        Assert.Equal(told, page.Find("#form-target-retired").TextContent);
+        page.Find("#form-target").Click();
+        Assert.Equal(2, page.FindAll("#form-target-options .picker-option").Count);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Film was deleted, so tasks go to nobody until you choose another place.")]
+    [InlineData("ar", "حُذف الفريق Film، لذا لا تُسند المهام إلى أحد حتى تختار مكانًا آخر.")]
+    public void A_deleted_team_is_named_where_it_was_picked_until_someone_picks_again_even_nobody(string code, string told)
+    {
+        UseLanguage(code);
+        Answer(BANNER_FORM with { Target = FormTarget.InPlaceOf(FILM), DeletedTeamName = "Film", Teams = [new FilterChoice(ART, "Art")] });
+        IRenderedComponent<FormBuilderPage> page = ShowBuilder();
+        page.Find("#form-settings").Click();
+        Assert.Equal(told, page.Find("#form-target-deleted").TextContent);
+        AssertFitsAPhone(page);
+
+        page.Find("#form-target").Click();
+        page.Find("#form-target-option-1").Click();
+
+        Assert.Empty(page.FindAll("#form-target-deleted"));
+        Assert.Equal(FormTarget.NOBODY, Save(page).Target);
     }
 
     [Theory]

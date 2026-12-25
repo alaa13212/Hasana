@@ -2,18 +2,24 @@
 @attribute [Route(GoalsPage.ROUTE)]
 @attribute [Route(GoalsPage.LIST_ROUTE)]
 @attribute [Route(GoalsPage.TEAM_ROUTE)]
+@using Hasana.Application.Extensions
 @using Hasana.Application.Goals
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.People
 @using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Goals
 @using Hasana.Domain.Names
 @using Hasana.Domain.Teams
 @using Hasana.Domain.Visibility
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @inject IGoalService GoalService
 @inject ITeamService TeamService
 @inject IOrganisationCalendar OrganisationCalendar
+@inject IBrowserStorage Storage
+@inject IBrowserDocument Document
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -23,7 +29,7 @@
 
         <div class="view-bar">
             <ViewTabs Id="goal-lists">
-                <ViewTab Id="goals-organisation" IsSelected="Scope == GoalScope.Organisation" Href="@GoalLink.ROOT">@Localizer["Organisation"]</ViewTab>
+                <ViewTab Id="goals-organisation" IsSelected="IsListNamed && Scope == GoalScope.Organisation" Href="@GoalLink.ORGANISATION">@Localizer["Organisation"]</ViewTab>
                 <ViewTab Id="goals-teams" IsSelected="Scope == GoalScope.Team" Href="@GoalLink.TEAMS">@Localizer["Teams"]</ViewTab>
                 <ViewTab Id="goals-mine" IsSelected="Scope == GoalScope.Mine" Href="@GoalLink.MINE">@Localizer["MyGoals"]</ViewTab>
             </ViewTabs>
@@ -31,7 +37,7 @@
 
         <RefusalAlert Refusal="Refusal"/>
 
-        @if (CanCreate || Scope == GoalScope.Team)
+        @if (IsListNamed && (CanCreate || Scope == GoalScope.Team || CanFilter))
         {
             <div class="view-toolbar">
                 @if (CanCreate)
@@ -53,37 +59,61 @@
                     <OptionPicker TValue="long?" Id="goals-team" Label="@Localizer["Team"]" IsLabelHidden="true" Items="@Teams.Select(team => (long?)team.Id).ToList()" ItemText="TeamText"
                                   Value="ShownTeamId" ValueChanged="ShowTeam"/>
                 }
+                @if (CanFilter)
+                {
+                    <FilterFold Id="goals" Count="FilterCount">
+                        <OptionPicker TValue="GoalPeriod" Id="goals-period" Class="select-sm" Label="@Localizer["GoalPeriod"]" IsLabelHidden="true" Items="Periods" ItemText="PeriodText"
+                                      Value="PickedPeriod" ValueChanged="PickPeriod"/>
+                        <OptionPicker TValue="GoalStatusFilter?" Id="goals-status" Class="select-sm" Label="@Localizer["Status"]" IsLabelHidden="true" Items="Statuses" ItemText="StatusText"
+                                      Value="PickedStatus" ValueChanged="PickStatus"/>
+                        @if (Scope != GoalScope.Mine)
+                        {
+                            <OptionPicker TValue="long?" Id="goals-owner" Class="select-sm" Label="@Localizer["GoalOwner"]" IsLabelHidden="true" Items="OwnerIds" ItemText="OwnerText"
+                                          Value="PickedOwnerId" ValueChanged="PickOwner"/>
+                        }
+                        <ToggleField Id="goals-closed" Class="toggle-sm" Label="@Localizer["ShowClosedGoals"]" Value="IsClosedShown" ValueChanged="ShowClosed" ValueExpression="() => IsClosedShown"/>
+                    </FilterFold>
+                }
             </div>
         }
 
-        @if (Scope == GoalScope.Team && _teams is { Teams.Count: 0 })
+        @if (!IsListNamed)
+        {
+            <Loading Shape="LoadingShape.Rows"/>
+        }
+        else if (Scope == GoalScope.Team && _teams is { Teams.Count: 0 })
         {
             <EmptyLine Text="@Localizer["NoTeams"]"/>
         }
         else if (!IsMissing)
         {
-            <ItemTable TItem="GoalSummary" Id="goals" Class="goal-list" Columns="Columns" Items="@(_choices is null ? null : _goals)" ItemKey="goal => goal.Id" EmptyText="@EmptyText" EmptyAction="@(CanFill ? CreateLink : null)">
-                <ItemTemplate Context="goal">
-                    <GoalNameCell Goal="goal"/>
+            <ItemTable TItem="GoalLine" Id="goals" Class="@(Scope == GoalScope.Mine ? "goal-list goal-cards has-team" : "goal-list goal-cards")" Columns="Columns" Items="Lines" ItemKey="line => line.Path"
+                       ItemId="@(line => $"goal-{line.Path}")" ItemClass="ClassOf" EmptyText="@EmptyText" EmptyAction="@(CanFill && _goals is { HasGoals: false } ? CreateLink : null)">
+                <ItemTemplate Context="line">
+                    <GoalNameCell Goal="line.Row.Goal" IsStatusElsewhere="true">
+                        <Lead>
+                            <span class="goal-fold" style="--depth: @line.Depth">
+                                @if (line.Row.ListedSubgoalCount > 0)
+                                {
+                                    <ExpandButton Id="@($"goal-fold-{line.Path}")" IsExpanded="line.IsOpen" AriaLabel="@Localizer["ShowSubgoals", line.Row.Goal.Name.Isolated()]" OnClick="() => FoldAsync(line)"/>
+                                }
+                            </span>
+                        </Lead>
+                    </GoalNameCell>
+                    <span class="item-cell goal-status"><GoalStatusBadges Goal="line.Row.Goal" IsNoneTold="true"/></span>
+                    <GoalOwnerCell Owner="line.Row.Goal.Owner"/>
                     @if (Scope == GoalScope.Mine)
                     {
-                        <GoalTeamCell Goal="goal"/>
+                        <GoalTeamCell Goal="line.Row.Goal"/>
                     }
-                    else
-                    {
-                        <span class="item-cell goal-owner">
-                            @if (goal.Owner is { } owner)
-                            {
-                                <PersonAvatar PersonId="owner.Id" Name="@owner.Name" IsSmall="true"/>
-                                <span class="truncate" title="@owner.Name"><UserText Text="@owner.Name"/></span>
-                            }
-                            else
-                            {
-                                <span class="text-muted">@Localizer["NoGoalOwner"]</span>
-                            }
-                        </span>
-                    }
-                    <span class="item-cell goal-period">@Localizer.PeriodName(goal.Period, _choices!.Calendar.Today)</span>
+                    <span class="item-cell goal-period">@Localizer.PeriodName(line.Row.Goal.Period, _choices!.Calendar.Today)</span>
+                    <span class="item-cell goal-item-progress">
+                        @if (line.Row.Standing is { } standing)
+                        {
+                            <GoalStandingFacts Standing="standing"/>
+                        }
+                    </span>
+                    <SubgoalCountCell Count="line.Row.SubgoalCount"/>
                 </ItemTemplate>
             </ItemTable>
         }
@@ -91,21 +121,30 @@
 </PaneLayout>
 
 @code {
-    /// <summary>Where the Organisation's goals live.</summary>
+    /// <summary>Where the list last used in the browser opens, the Organisation's at first.</summary>
     public const string ROUTE = GoalLink.ROOT;
 
     private const string LIST_ROUTE = GoalLink.ROOT + "/{List}";
     private const string TEAM_ROUTE = GoalLink.TEAMS + "/{TeamId:long}";
+    private const string LAST_LIST_KEY = "hasana.goal-list";
+    private const string OPEN_GOALS_KEY = "hasana.open-goals";
+    private const string FROM_QUERY = "from";
+    private const string TO_QUERY = "to";
+    private const string STATUS_QUERY = "status";
+    private const string OWNER_QUERY = "owner";
+    private const string CLOSED_QUERY = "closed";
 
     private readonly NewGoalForm _newGoal = new();
-    private IReadOnlyList<GoalSummary>? _goals;
+    private StoredNames _open = null!;
+    private GoalList? _goals;
     private TeamList? _teams;
     private GoalChoices? _choices;
     private IReadOnlyList<PersonSummary> _people = [];
     private (GoalScope Scope, long? TeamId)? _shown;
     private long _createdId;
+    private bool _isPhone;
 
-    /// <summary>Which list the address names: the last part of <see cref="GoalLink.MINE" /> or <see cref="GoalLink.TEAMS" />; null for the Organisation's goals.</summary>
+    /// <summary>Which list the address names: the last part of <see cref="GoalLink.MINE" /> or <see cref="GoalLink.TEAMS" />, or of <see cref="GoalLink.ORGANISATION" />; null for the list last used.</summary>
     [Parameter]
     public string? List { get; set; }
 
@@ -113,7 +152,30 @@
     [Parameter]
     public long? TeamId { get; set; }
 
-    protected override IEnumerable<LiveItem> Watching => [LiveItem.GoalList];
+    /// <summary>The first day of the Goal period the list is narrowed to; null for any.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = FROM_QUERY)]
+    public DateOnly? From { get; set; }
+
+    /// <summary>The last day of the Goal period the list is narrowed to; null for any.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = TO_QUERY)]
+    public DateOnly? To { get; set; }
+
+    /// <summary>The name of the <see cref="GoalStatusFilter" /> the list is narrowed to; null for any status.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = STATUS_QUERY)]
+    public string? Status { get; set; }
+
+    /// <summary>The id of the Goal owner the list is narrowed to; null for any.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = OWNER_QUERY)]
+    public long? OwnerId { get; set; }
+
+    /// <summary>Whether closed goals are listed too; null for not.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = CLOSED_QUERY)]
+    public bool? Closed { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => IsListNamed ? [LiveItem.GoalList] : [];
+
+    /// <summary>Whether the address names a list; one that does not leads to the list last used.</summary>
+    private bool IsListNamed => List is not null || TeamId is not null;
 
     private GoalScope Scope => TeamId is not null ? GoalScope.Team : $"{GoalLink.ROOT}/{List}" switch
     {
@@ -122,12 +184,22 @@
         _ => GoalScope.Organisation,
     };
 
+    /// <summary>The path of the list shown.</summary>
+    private string ShownPath => Scope switch
+    {
+        GoalScope.Mine => GoalLink.MINE,
+        GoalScope.Team when ShownTeamId is { } teamId => GoalLink.TeamPathOf(teamId),
+        _ => GoalLink.ORGANISATION,
+    };
+
     private IReadOnlyList<TeamSummary> Teams => _teams?.Teams ?? [];
 
-    private IReadOnlyList<TeamSummary> LedTeams => Teams.Where(team => team.Rights.Has(TeamRight.Lead)).ToList();
+    private IReadOnlyList<TeamSummary> TeamsInUse => _teams?.ListInUse() ?? [];
 
-    /// <summary>The team whose goals are listed, on the teams' list: the one the address names, else the first the person leads, else the first.</summary>
-    private long? ShownTeamId => Scope == GoalScope.Team ? TeamId ?? (LedTeams.FirstOrDefault() ?? Teams.FirstOrDefault())?.Id : null;
+    private IReadOnlyList<TeamSummary> LedTeams => TeamsInUse.Where(team => team.Rights.Has(TeamRight.Lead)).ToList();
+
+    /// <summary>The team whose goals are listed, on the teams' list: the one the address names, else the first in use the person leads, else the first in use, else the first.</summary>
+    private long? ShownTeamId => Scope == GoalScope.Team ? TeamId ?? (LedTeams.FirstOrDefault() ?? TeamsInUse.FirstOrDefault() ?? Teams.FirstOrDefault())?.Id : null;
 
     /// <summary>What a new goal may belong to: the Organisation, as null, and the teams the person leads, directly or from a team above.</summary>
     private IReadOnlyList<long?> Makeable =>
@@ -138,10 +210,56 @@
     /// <summary>Whether a goal the person makes can show in the list shown.</summary>
     private bool CanFill => CanCreate && (Scope == GoalScope.Mine || Makeable.Contains(ShownTeamId));
 
-    private IReadOnlyList<ItemColumn> Columns => [new(Localizer["Name"]), new(Scope == GoalScope.Mine ? Localizer["Team"] : Localizer["GoalOwner"]), new(Localizer["GoalPeriod"])];
+    private bool IsClosedShown => Closed == true;
+
+    private GoalStatusFilter? PickedStatus => Enum.TryParse(Status, out GoalStatusFilter status) && Enum.IsDefined(status) && (IsClosedShown || !status.IsOfClosed()) ? status : null;
+
+    /// <summary>The period from the address's first day to its last; null unless it names both, the first no later than the last.</summary>
+    private GoalPeriod? AskedPeriod => From is { } startsOn && To is { } endsOn && startsOn <= endsOn ? GoalPeriod.Between(startsOn, endsOn) : null;
+
+    private GoalPeriod? PickedPeriod => AskedPeriod is { } asked ? Periods.First(period => period is not null && HasSameDates(period, asked)) : null;
+
+    private long? PickedOwnerId => Scope == GoalScope.Mine ? null : OwnerId;
+
+    /// <summary>Whether the list has goals to filter, or a filter to clear.</summary>
+    private bool CanFilter => _choices is not null && _goals is not null && (_goals.HasGoals || FilterCount > 0);
+
+    private int FilterCount => (AskedPeriod is null ? 0 : 1) + (PickedStatus is null ? 0 : 1) + (PickedOwnerId is null ? 0 : 1);
+
+    /// <summary>Any period, the periods of the list's goals, each once, and the one picked.</summary>
+    private IReadOnlyList<GoalPeriod?> Periods
+    {
+        get
+        {
+            List<GoalPeriod?> periods = [null, .. (_goals?.Periods ?? []).DistinctBy(period => (period.StartsOn, period.EndsOn))];
+            if (AskedPeriod is { } asked && !periods.Any(period => period is not null && HasSameDates(period, asked)))
+                periods.Add(asked.NamedInYearsFrom(_choices!.Calendar.YearStartMonth));
+
+            return periods;
+        }
+    }
+
+    /// <summary>Anyone, the owners of the list's goals and the one picked.</summary>
+    private IReadOnlyList<long?> OwnerIds => new long?[] { null }.Concat((_goals?.Owners ?? []).Select(owner => (long?)owner.Id)).Append(PickedOwnerId).Distinct().ToList();
+
+    /// <summary>The ways a goal may be going; the results of closed goals are offered while those are shown.</summary>
+    private IReadOnlyList<GoalStatusFilter?> Statuses => [null, .. Enum.GetValues<GoalStatusFilter>().Where(status => IsClosedShown || !status.IsOfClosed()).Select(status => (GoalStatusFilter?)status)];
+
+    private IReadOnlyList<GoalLine>? Lines => _choices is null || _goals is null ? null : GoalLine.LinesOf(_goals, _open.Contains);
+
+    private IReadOnlyList<ItemColumn> Columns =>
+    [
+        new(Localizer["Name"]),
+        new(Localizer["Status"]),
+        new(Localizer["GoalOwner"]),
+        .. Scope == GoalScope.Mine ? [new ItemColumn(Localizer["Team"], "goal-team")] : Array.Empty<ItemColumn>(),
+        new(Localizer["GoalPeriod"]),
+        new(Localizer["Progress"]),
+    ];
 
     private string EmptyText => Localizer[Scope switch
     {
+        _ when _goals is { HasGoals: true } => FilterCount > 0 ? "NoGoalsMatchFilter" : "OnlyClosedGoals",
         GoalScope.Team => "NoTeamGoals",
         GoalScope.Mine => "NoGoalsOfMine",
         _ => "NoOrganisationGoals",
@@ -151,6 +269,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        DisposeWithComponent(await Document.WatchPhoneAsync(FitAsync));
         _teams = await TeamService.GetTeamsAsync(CancellationToken.None);
         await OrganisationCalendar.ReadAsync(CancellationToken.None);
         await ReadChoicesAsync();
@@ -158,19 +277,88 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        if (!IsListNamed)
+        {
+            Navigation.NavigateTo(await ReadLastListAsync(), replace: true);
+            return;
+        }
+
         if (_shown != (Scope, ShownTeamId))
         {
             _shown = (Scope, ShownTeamId);
             _goals = null;
+            StoredNames open = new(Storage, OPEN_GOALS_KEY + ShownPath);
+            await open.LoadAsync();
+            _open = open;
             _newGoal.TeamId = Makeable.Contains(ShownTeamId) ? ShownTeamId : Makeable.FirstOrDefault();
         }
 
         await base.OnParametersSetAsync();
+        string shown = ShownPath;
         await LoadAsync();
+        if (!IsMissing && _goals is not null)
+            await Storage.SetAsync(LAST_LIST_KEY, shown);
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _goals = Scope == GoalScope.Team && ShownTeamId is null ? [] : await GoalService.GetGoalsAsync(new GoalsQuery { Scope = Scope, TeamId = ShownTeamId }, cancellationToken);
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        if (Scope == GoalScope.Team && ShownTeamId is null)
+            return;
+
+        _goals = await GoalService.GetGoalsAsync(new GoalsQuery
+        {
+            Scope = Scope,
+            TeamId = ShownTeamId,
+            PeriodStartsOn = AskedPeriod?.StartsOn,
+            PeriodEndsOn = AskedPeriod?.EndsOn,
+            Status = PickedStatus,
+            OwnerId = PickedOwnerId,
+            IsClosedShown = IsClosedShown,
+            OpenedIds = _isPhone ? [] : GoalLine.OpenedIdsOf(_open.Names),
+        }, cancellationToken);
+        if (FilterCount == 0)
+            await _open.KeepAsync(path => GoalLine.IsLeading(_goals, path));
+    }
+
+    private static bool HasSameDates(GoalPeriod period, GoalPeriod other) => period.StartsOn == other.StartsOn && period.EndsOn == other.EndsOn;
+
+    private static string ClassOf(GoalLine line) =>
+        string.Join(' ', new[] { "row-linked", line.Depth > 0 ? "is-nested" : null, line.Row.Goal.IsClosed ? "goal-closed" : null }.OfType<string>());
+
+    /// <summary>The path of the list this browser showed last, or the Organisation's where it showed none or its team is gone.</summary>
+    private async Task<string> ReadLastListAsync() =>
+        await Storage.GetAsync(LAST_LIST_KEY) is { } path && (path == GoalLink.MINE || Teams.Any(team => GoalLink.TeamPathOf(team.Id) == path)) ? path : GoalLink.ORGANISATION;
+
+    /// <summary>Shows cards that fold nothing on a phone, and reads what is folded open once the screen is wider.</summary>
+    private Task FitAsync(bool isPhone) => InvokeAsync(async () =>
+    {
+        if (_isPhone == isPhone)
+            return;
+
+        _isPhone = isPhone;
+        if (_goals is not null)
+            await ReloadAsync();
+    });
+
+    private async Task FoldAsync(GoalLine line)
+    {
+        await _open.ToggleAsync(line.Path);
+        if (!line.IsOpen)
+            await ReloadAsync();
+    }
+
+    private void PickPeriod(GoalPeriod? period) => Narrow(new Dictionary<string, object?> { [FROM_QUERY] = period?.StartsOn, [TO_QUERY] = period?.EndsOn });
+
+    private void PickStatus(GoalStatusFilter? status) => Narrow(new Dictionary<string, object?> { [STATUS_QUERY] = status?.ToString() });
+
+    private void PickOwner(long? ownerId) => Narrow(new Dictionary<string, object?> { [OWNER_QUERY] = ownerId });
+
+    /// <summary>Lists closed goals too, or leaves them out along with a filter by a result only they have.</summary>
+    private void ShowClosed(bool isShown) =>
+        Narrow(new Dictionary<string, object?> { [CLOSED_QUERY] = isShown ? true : null, [STATUS_QUERY] = isShown || PickedStatus?.IsOfClosed() != true ? Status : null });
+
+    /// <summary>Writes the filters <paramref name="query" /> holds into the address.</summary>
+    private void Narrow(Dictionary<string, object?> query) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(query), replace: true);
 
     /// <summary>Reads what the dialog that makes a goal offers.</summary>
     private async Task PrepareAsync()
@@ -198,4 +386,16 @@
     private void ShowTeam(long? teamId) => Navigation.NavigateTo(GoalLink.TeamPathOf(teamId!.Value));
 
     private string TeamText(long? teamId) => teamId is null ? Localizer["OrganisationGoal"] : Teams.FirstOrDefault(team => team.Id == teamId)?.Name ?? string.Empty;
+
+    private string PeriodText(GoalPeriod? period) => period is null ? Localizer["GoalsAnyPeriod"] : Localizer.PeriodName(period, _choices!.Calendar.Today);
+
+    private string StatusText(GoalStatusFilter? filter) => filter switch
+    {
+        null => Localizer["GoalsAnyStatus"],
+        GoalStatusFilter.NoStatus => Localizer["NoGoalStatus"],
+        GoalStatusFilter.Overdue => Localizer["GoalOverdue"],
+        { } status => Localizer.Name(status.ToStatus()!.Value),
+    };
+
+    private string OwnerText(long? ownerId) => ownerId is null ? Localizer["GoalsAnyOwner"] : _goals?.Owners.FirstOrDefault(owner => owner.Id == ownerId)?.Name ?? Localizer["GoalsUnknownOwner"];
 }

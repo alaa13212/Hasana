@@ -1,5 +1,6 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reports;
 using Hasana.Application.Validation;
 using Hasana.Domain.SavedSearches;
 
@@ -26,10 +27,13 @@ public sealed class SearchForm
     /// <summary>The place to limit the search to; when present, only tasks are searched and <see cref="Text" /> may be empty. A scope the searcher may not read finds nothing.</summary>
     public SearchScope? Scope { get; set; }
 
+    /// <summary>The number of a Report whose tasks to list, the longest first; when present, only tasks are searched and <see cref="Text" /> may be empty.</summary>
+    public ReportCondition? Report { get; set; }
+
     /// <summary>The kind to show up to <see cref="MAX_COUNT" /> results of; null to show the first few of each kind.</summary>
     public SearchKind? Kind { get; set; }
 
-    /// <summary>How many results of the kind, or of the tasks a filter or scope finds, to skip, for the page after the first; 0 for the first.</summary>
+    /// <summary>How many results of the kind, or of the tasks a filter, a scope or a Report's number finds, to skip, for the page after the first; 0 for the first.</summary>
     public int Offset { get; set; }
 
     /// <summary>How many results of that kind to show, at most <see cref="MAX_COUNT" />; null for <see cref="MAX_COUNT" />.</summary>

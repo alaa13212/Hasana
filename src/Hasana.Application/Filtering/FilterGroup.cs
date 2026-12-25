@@ -23,6 +23,16 @@ public sealed class FilterGroup
     /// <summary>A filter like this one that can be changed on its own.</summary>
     public FilterGroup Copy() => new() { Of = Of, IsAny = IsAny, Conditions = Conditions.Select(condition => condition.Copy()).ToList(), Groups = Groups.Select(inner => inner.Copy()).ToList() };
 
+    /// <summary>A filter like this one that names no Template role.</summary>
+    public FilterGroup WithoutRoles()
+    {
+        FilterGroup copy = Copy();
+        foreach (FilterCondition condition in copy.AllConditions())
+            condition.Values.RemoveAll(value => FilterValues.RoleIdOf(value) is not null);
+
+        return copy;
+    }
+
     /// <summary>A filter of the same kind in which this one and <paramref name="more" /> all have to hold.</summary>
     public FilterGroup With(IReadOnlyList<FilterCondition> more)
     {

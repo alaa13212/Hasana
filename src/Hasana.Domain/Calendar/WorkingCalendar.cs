@@ -62,6 +62,16 @@ public sealed class WorkingCalendar
         return before;
     }
 
+    /// <summary>The last working day from <paramref name="first" /> to <paramref name="last" />; <paramref name="first" /> when none of them is one.</summary>
+    public DateOnly LastWorkingDayWithin(DateOnly first, DateOnly last)
+    {
+        DateOnly day = last;
+        while (day > first && !IsWorkingDay(day))
+            day = day.AddDays(-1);
+
+        return day;
+    }
+
     /// <summary>The first working day after <paramref name="day" />; null when the calendar ends before one.</summary>
     public DateOnly? WorkingDayAfter(DateOnly day)
     {
@@ -173,6 +183,9 @@ public sealed class WorkingCalendar
         DayOfWeek first = Enum.GetValues<DayOfWeek>().Where(_workWeek.Contains).OrderByDescending(DaysOffBefore).First();
         return day.AddDays(-(((int)day.DayOfWeek - (int)first + DAYS_IN_WEEK) % DAYS_IN_WEEK));
     }
+
+    /// <summary>The first working day of next week in the organisation's time zone.</summary>
+    public DateOnly FirstWorkingDayOfNextWeek() => AddWorkingDays(EndOfWeek(StartOfWeek(Today)), 1);
 
     /// <summary>The last working day of the current week in the organisation's time zone.</summary>
     public DateOnly LastWorkingDayOfWeek()

@@ -122,11 +122,11 @@ public sealed class ReportPageTests : LocalisedContextBase
 
         page.Find("#report-period").Change("0");
 
-        page.WaitForAssertion(() => Assert.Equal(2, Server.Sent<IReportService, ReportPeriodQuery>(service => service.GetPortfolioAsync(0, default!, default), 1).Count()));
+        page.WaitForAssertion(() => Assert.Equal(2, Server.Sent<IReportService, ReportQuery>(service => service.GetPortfolioAsync(0, default!, default), 1).Count()));
         Assert.Equal([DefaultServerAnswers.ROADMAP], Server.Sent<IPortfolioService, long>(service => service.GetPortfolioSummaryAsync(0, default)));
     }
 
-    private IReadOnlyList<ReportPeriodQuery> SentToTeams() => Server.Sent<IReportService, ReportPeriodQuery>(service => service.GetTeamAsync(0, default!, default), 1).ToList();
+    private IReadOnlyList<ReportQuery> SentToTeams() => Server.Sent<IReportService, ReportQuery>(service => service.GetTeamAsync(0, default!, default), 1).ToList();
 
     private IRenderedComponent<TeamReportPage> ShowTeam()
     {

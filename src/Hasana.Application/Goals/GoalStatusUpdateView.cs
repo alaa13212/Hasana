@@ -4,7 +4,7 @@ using Hasana.Domain.Goals;
 
 namespace Hasana.Application.Goals;
 
-/// <summary>A goal's Status update in full; its Markdown parts are empty unless <c>CanEdit</c>, and <c>Progress</c> is null for a goal that had no measure.</summary>
+/// <summary>A goal's Status update in full; its Markdown parts are empty unless <c>CanEdit</c>, and <c>Progress</c> is null for a goal that had no measure and for an imported update that did not close it.</summary>
 public sealed record GoalStatusUpdateView(GoalStatusUpdateSummary Summary, long GoalId, bool CanEdit, string CurrentProgress, string CurrentProgressHtml, string NextSteps, string NextStepsHtml, GoalStanding? Progress)
     : IStatusUpdateView<GoalStatus>
 {
@@ -16,7 +16,7 @@ public sealed record GoalStatusUpdateView(GoalStatusUpdateSummary Summary, long 
 
     IStatusUpdateSummary<GoalStatus> IStatusUpdateView<GoalStatus>.Summary => Summary;
 
-    /// <summary>The view of <paramref name="update" />, whose goal and author are loaded, with what <paramref name="readout" /> read beside it.</summary>
+    /// <summary>The view of <paramref name="update" />, whose goal and author, when it has one, are loaded, with what <paramref name="readout" /> read beside it.</summary>
     public static GoalStatusUpdateView From(GoalStatusUpdate update, StatusUpdateReadout readout) =>
         new(GoalStatusUpdateSummary.SUMMARY_OF(update), update.GoalId, readout.CanEdit, readout.CurrentProgress, readout.CurrentProgressHtml, readout.NextSteps, readout.NextStepsHtml, update.Progress)
         {

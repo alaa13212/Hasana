@@ -1,0 +1,41 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<p id="selection-count" class="sr-only" role="status">@CountText</p>
+@if (CountText is not null)
+{
+    <div class="selection-bar-place">
+        <div id="selection-bar" class="selection-bar" role="group" aria-label="@Label">
+            @Messages
+            <div class="selection-bar-line">
+                <span class="selection-bar-count" aria-hidden="true">@CountText</span>
+                @ChildContent
+                <ActionButton Id="selection-clear" Class="btn-ghost btn-sm selection-bar-clear" Text="@Localizer["ClearSelection"]" title="@Localizer["ClearSelection"]" OnClick="OnClear">
+                    <Icon Name="IconName.Close" Class="size-4"/>
+                    <span class="btn-words">@Localizer["ClearSelection"]</span>
+                </ActionButton>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>The words that count what is selected; null while nothing is, which hides the bar.</summary>
+    [Parameter, EditorRequired]
+    public string? CountText { get; set; }
+
+    /// <summary>What the bar is called for a screen reader.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>What stands above the actions, such as a refusal; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Messages { get; set; }
+
+    /// <summary>The actions.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    /// <summary>Runs when the person ends the Selection.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClear { get; set; }
+}

@@ -2,8 +2,10 @@ using System.Text.Json.Nodes;
 using Hasana.Application.Calendar;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
@@ -14,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IImportPeople people, IImportShares shares, IRawCrawl crawl, IWorkingCalendarService calendars, IMarkdownText markdown, TimeProvider clock) : IGoalLoader
+internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IImportPeople people, IImportShares shares, IImportStatusUpdates statusUpdates, IImportGoalItems items, IRawCrawl crawl, IWorkingCalendarService calendars, IMarkdownText markdown, TimeProvider clock) : IGoalLoader
 {
     public async Task LoadAsync(GoalLoad load, CancellationToken cancellationToken)
     {
@@ -25,6 +27,8 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
             await people.EnsureAsync(facts.Shares.People, cancellationToken);
 
         WorkingCalendar calendar = await calendars.ReadCalendarAsync(clock, cancellationToken);
+        IReadOnlyList<PostedStatusUpdate> posted = PostedStatusUpdate.ListOf(facts.StatusUpdates, clock.GetUtcNow());
+        PostedGoalUpdates updates = new(posted, await statusUpdates.EnsurePeopleAsync(posted, cancellationToken), calendar);
         DateOnly undatedDay = facts.NewestUpdateAt is { } postedAt ? calendar.DayOf(postedAt) : calendar.Today;
         (GoalPeriod period, bool isPeriodGiven) = facts.PeriodOf(undatedDay, await db.ReadGoalYearStartMonthAsync(cancellationToken));
         await db.ChangeHoldingImportAsync(async () =>
@@ -44,14 +48,21 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
                 ImportLoadId = load.LoadId,
                 AsanaGid = facts.Gid,
             };
+            goal.ReportEvery(facts.Result is null && facts.StatusUpdates.Count > 0 ? StatusCadence.Monthly : StatusCadence.Off, goal.CreatedAt);
             goal.Describe(StoredText.Of(facts.Description, markdown, cancellationToken));
             if (isPeriodGiven)
                 report.Add(new ReportedLoss(ImportReportKind.GoalPeriodGiven));
 
-            Arrival arrival = new(facts, goal, report);
+            ImportedGoal arrival = new(facts, goal, AsanaGoalMeasure.Of(facts.Record["metric"]), report);
             Measure(arrival);
             await ShareAsync(arrival, cancellationToken);
             db.Goals.Add(goal);
+            GoalStatusUpdate? closing = statusUpdates.AddTo(arrival, updates);
+            await db.SaveChangesAsync(cancellationToken);
+            if (closing is not null)
+                goal.Close(closing);
+
+            await items.ConnectAsync(arrival, cancellationToken);
             db.ImportReportEntries.AddRange(report.Entries);
             await db.SaveChangesAsync(cancellationToken);
             db.ChangeTracker.Clear();
@@ -60,20 +71,23 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
 
     private async Task<GoalFacts> ReadFactsAsync(string gid, CancellationToken cancellationToken)
     {
-        StoredRawItems items = crawl.SharedItems;
+        StoredRawItems stored = crawl.SharedItems;
         JsonObject record = await crawl.FindDefinitionAsync(RawItemKind.Goals, gid, cancellationToken) ?? throw new InvalidOperationException($"The crawl holds no record of the goal {gid}.");
-        AsanaShares sharing = AsanaShares.Of(record, await items.ReadLatestAsync(RawItemKind.GoalMembers, gid, cancellationToken));
-        return new GoalFacts(record, sharing, (await items.ReadAsync(RawItemKind.GoalStatusUpdates, gid, cancellationToken)).RecordsOf().ToList());
+        AsanaShares sharing = AsanaShares.Of(record, await stored.ReadLatestAsync(RawItemKind.GoalMembers, gid, cancellationToken));
+        JsonNode? connected = await stored.ReadAsync(RawItemKind.GoalConnections, gid, cancellationToken);
+        return new GoalFacts(record, sharing, (await stored.ReadAsync(RawItemKind.GoalStatusUpdates, gid, cancellationToken)).RecordsOf().ToList())
+        {
+            Items = connected is null ? null : AsanaGoalItems.Of(connected),
+        };
     }
 
     /// <summary>Measures the goal as Asana did, at the number it was at there, and reports what of that is lost.</summary>
-    private void Measure(Arrival arrival)
+    private void Measure(ImportedGoal arrival)
     {
-        (GoalFacts facts, Goal goal, ImportReport report) = arrival;
-        AsanaGoalMeasure brought = AsanaGoalMeasure.Of(facts.Record["metric"]);
+        (_, Goal goal, AsanaGoalMeasure brought, ImportReport report) = arrival;
         DateTimeOffset now = clock.GetUtcNow();
         goal.MeasureBy(brought.Measure, now);
-        if (brought.Value is { } number)
+        if (goal.Measure.Kind.IsByHand() && brought.Value is { } number)
             db.GoalValues.Add(new GoalValue { Goal = goal, Line = goal.Line, Kind = goal.Measure.Kind, Unit = goal.Measure.Unit, Number = number, At = now });
 
         if (brought.Loss is { } loss)
@@ -81,9 +95,9 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
     }
 
     /// <summary>Makes the Asana owner the Goal owner when they may be, else reports that the goal has none, and adds its Goal members, holding all of them and the teams.</summary>
-    private async Task ShareAsync(Arrival arrival, CancellationToken cancellationToken)
+    private async Task ShareAsync(ImportedGoal arrival, CancellationToken cancellationToken)
     {
-        (GoalFacts facts, Goal goal, ImportReport report) = arrival;
+        (GoalFacts facts, Goal goal, _, ImportReport report) = arrival;
         HeldShares held = await shares.HoldAsync(facts.Shares, cancellationToken);
         await db.HoldTeamTreeAsync(cancellationToken);
         TeamTree tree = await db.ReadTeamTreeAsync(cancellationToken);
@@ -111,7 +125,4 @@ internal sealed class GoalLoader(HasanaDbContext db, IImportedWork imported, IIm
 
         async Task<GoalRights> RightsOfAsync(long personId) => new(tree, await db.ReadStandingAsync(personId, cancellationToken));
     }
-
-    /// <summary>A goal being made, from what, and the report of what it loses.</summary>
-    private readonly record struct Arrival(GoalFacts Facts, Goal Goal, ImportReport Report);
 }

@@ -162,6 +162,129 @@
   <data name="SubTeams" xml:space="preserve">
     <value>Sub-teams</value>
   </data>
+  <data name="DeleteTeam" xml:space="preserve">
+    <value>Delete team</value>
+  </data>
+  <data name="DeleteTeamMessage" xml:space="preserve">
+    <value>{0} is deleted for good, with its policies, saved views, group mappings and the rules of its Intake. Its people lose this team and nothing else, and nobody is told.</value>
+  </data>
+  <data name="RetireTeam" xml:space="preserve">
+    <value>Retire team</value>
+  </data>
+  <data name="RetireTeamMessage" xml:space="preserve">
+    <value>{0} takes no more work, and its open forms close. Its people, projects and history stay as they are, and a workspace admin can bring it back.</value>
+  </data>
+  <data name="BringBackTeam" xml:space="preserve">
+    <value>Bring team back</value>
+  </data>
+  <data name="TeamRemovalChecking" xml:space="preserve">
+    <value>Checking what the team has…</value>
+  </data>
+  <data name="TeamDeleteHindered" xml:space="preserve">
+    <value>{0} cannot be deleted while it has these:</value>
+  </data>
+  <data name="TeamRetireHindered" xml:space="preserve">
+    <value>{0} cannot be retired while these are open:</value>
+  </data>
+  <data name="TeamHindranceMore" xml:space="preserve">
+    <value>And {0} more</value>
+  </data>
+  <data name="TeamHindranceKindSubTeams" xml:space="preserve">
+    <value>Sub-teams</value>
+  </data>
+  <data name="TeamHindranceKindProjects" xml:space="preserve">
+    <value>Projects</value>
+  </data>
+  <data name="TeamHindranceKindPortfolios" xml:space="preserve">
+    <value>Portfolios</value>
+  </data>
+  <data name="TeamHindranceKindGoals" xml:space="preserve">
+    <value>Goals</value>
+  </data>
+  <data name="TeamHindranceKindProjectTemplates" xml:space="preserve">
+    <value>Project templates</value>
+  </data>
+  <data name="TeamHindranceKindTasks" xml:space="preserve">
+    <value>Tasks assigned to it, open or closed</value>
+  </data>
+  <data name="TeamHindranceKindReviews" xml:space="preserve">
+    <value>Tasks it was asked to review</value>
+  </data>
+  <data name="TeamHindranceKindDecisions" xml:space="preserve">
+    <value>Tasks it was asked to decide on</value>
+  </data>
+  <data name="TeamHindranceKindDeletedProjects" xml:space="preserve">
+    <value>Deleted projects that can still be restored</value>
+  </data>
+  <data name="TeamHindranceKindDeletedGoals" xml:space="preserve">
+    <value>Deleted goals that can still be restored</value>
+  </data>
+  <data name="TeamHindranceKindDeletedTasks" xml:space="preserve">
+    <value>Deleted tasks that can still be restored</value>
+  </data>
+  <data name="TeamHindranceKindTeamsInUse" xml:space="preserve">
+    <value>Sub-teams that are not retired</value>
+  </data>
+  <data name="TeamHindranceKindActiveProjects" xml:space="preserve">
+    <value>Active projects</value>
+  </data>
+  <data name="TeamHindranceKindOpenGoals" xml:space="preserve">
+    <value>Open goals</value>
+  </data>
+  <data name="TeamHindranceKindOpenTasks" xml:space="preserve">
+    <value>Open tasks</value>
+  </data>
+  <data name="TeamHindranceKindOpenReviews" xml:space="preserve">
+    <value>Tasks waiting for its review</value>
+  </data>
+  <data name="TeamHindranceKindOpenDecisions" xml:space="preserve">
+    <value>Tasks waiting for its decision</value>
+  </data>
+  <data name="TeamUseAssigning" xml:space="preserve">
+    <value>These assign to nobody until someone changes them:</value>
+  </data>
+  <data name="TeamUseTaskTemplateInProject" xml:space="preserve">
+    <value>Task template in {0}</value>
+  </data>
+  <data name="TeamUseTaskTemplateInProjectTemplate" xml:space="preserve">
+    <value>Task template in the project template {0}</value>
+  </data>
+  <data name="TeamUseFormInProject" xml:space="preserve">
+    <value>Form in {0}</value>
+  </data>
+  <data name="TeamUseFormInProjectTemplate" xml:space="preserve">
+    <value>Form in the project template {0}</value>
+  </data>
+  <data name="TemplateRuleUseHiddenOne" xml:space="preserve">
+    <value>{0} rule in a project template you cannot read.</value>
+  </data>
+  <data name="TemplateRuleUseHiddenTwo" xml:space="preserve">
+    <value>{0} rules in project templates you cannot read.</value>
+  </data>
+  <data name="TemplateRuleUseHiddenFew" xml:space="preserve">
+    <value>{0} rules in project templates you cannot read.</value>
+  </data>
+  <data name="TemplateRuleUseHiddenMany" xml:space="preserve">
+    <value>{0} rules in project templates you cannot read.</value>
+  </data>
+  <data name="TemplateRuleUseHiddenOther" xml:space="preserve">
+    <value>{0} rules in project templates you cannot read.</value>
+  </data>
+  <data name="TeamUseHiddenOne" xml:space="preserve">
+    <value>{0} task template or form in a project or project template you cannot read.</value>
+  </data>
+  <data name="TeamUseHiddenTwo" xml:space="preserve">
+    <value>{0} task templates or forms in projects or project templates you cannot read.</value>
+  </data>
+  <data name="TeamUseHiddenFew" xml:space="preserve">
+    <value>{0} task templates or forms in projects or project templates you cannot read.</value>
+  </data>
+  <data name="TeamUseHiddenMany" xml:space="preserve">
+    <value>{0} task templates or forms in projects or project templates you cannot read.</value>
+  </data>
+  <data name="TeamUseHiddenOther" xml:space="preserve">
+    <value>{0} task templates or forms in projects or project templates you cannot read.</value>
+  </data>
   <data name="NoSubTeams" xml:space="preserve">
     <value>No sub-teams yet.</value>
   </data>
@@ -561,6 +684,18 @@
   <data name="RefusalUnknownTeam" xml:space="preserve">
     <value>This team no longer exists. Reload the page.</value>
   </data>
+  <data name="RefusalTeamNotEmpty" xml:space="preserve">
+    <value>This team still has something in it or was asked for reviews or decisions, so it cannot be deleted.</value>
+  </data>
+  <data name="RefusalTeamHasOpenWork" xml:space="preserve">
+    <value>Something in this team is still open, so it cannot be retired.</value>
+  </data>
+  <data name="RefusalTeamRetired" xml:space="preserve">
+    <value>This team is retired. Choose another team, or ask a workspace admin to bring it back.</value>
+  </data>
+  <data name="RefusalParentTeamRetired" xml:space="preserve">
+    <value>The team above it is retired. Bring that team back first, or place this one elsewhere.</value>
+  </data>
   <data name="RefusalUnknownPerson" xml:space="preserve">
     <value>Choose a person from the list.</value>
   </data>
@@ -625,7 +760,7 @@
     <value>Add to project</value>
   </data>
   <data name="RefusalUnknownStatusCadence" xml:space="preserve">
-    <value>Choose weekly, every 2 weeks, monthly or off.</value>
+    <value>Choose weekly, every 2 weeks, monthly or off, or quarterly for a goal.</value>
   </data>
   <data name="TaskFilterAll" xml:space="preserve">
     <value>All tasks</value>
@@ -779,6 +914,21 @@
   </data>
   <data name="OrganisationSettingGroupMapping" xml:space="preserve">
     <value>Group mapping</value>
+  </data>
+  <data name="OrganisationSettingTeamStanding" xml:space="preserve">
+    <value>Team</value>
+  </data>
+  <data name="TeamStandingOf" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="TeamStandingInUse" xml:space="preserve">
+    <value>In use</value>
+  </data>
+  <data name="TeamStandingRetired" xml:space="preserve">
+    <value>Retired</value>
+  </data>
+  <data name="TeamStandingDeleted" xml:space="preserve">
+    <value>Deleted</value>
   </data>
   <data name="TeamSourceHasana" xml:space="preserve">
     <value>Managed in Hasana</value>
@@ -1536,6 +1686,9 @@
   <data name="SnoozePeriodOneWeek" xml:space="preserve">
     <value>1 week</value>
   </data>
+  <data name="RefusalInboxItemChangedSince" xml:space="preserve">
+    <value>An item changed in the meantime, so nothing was done. Reload the page and try again.</value>
+  </data>
   <data name="RefusalUnknownInboxItem" xml:space="preserve">
     <value>That item is no longer in your Inbox. Reload the page.</value>
   </data>
@@ -1748,6 +1901,9 @@
   </data>
   <data name="NamesTwo" xml:space="preserve">
     <value>{0} and {1}</value>
+  </data>
+  <data name="NamesThree" xml:space="preserve">
+    <value>{0}, {1} and {2}</value>
   </data>
   <data name="ApprovedCountZero" xml:space="preserve">
     <value>{0} of {1} approved</value>
@@ -3043,7 +3199,7 @@
     <value>Showing the first {0} of {1}.</value>
   </data>
   <data name="RefusalDraftGone" xml:space="preserve">
-    <value>This draft was discarded or posted somewhere else.</value>
+    <value>This draft was discarded or sent somewhere else.</value>
   </data>
   <data name="DraftKept" xml:space="preserve">
     <value>Draft saved. Only you can see it.</value>
@@ -3062,9 +3218,6 @@
   </data>
   <data name="DraftNotKept" xml:space="preserve">
     <value>This draft is not being kept. {0}</value>
-  </data>
-  <data name="CommentDraftUnreadNote" xml:space="preserve">
-    <value>Your saved draft could not be loaded, so what you type here is not kept. Posting a comment removes the saved draft. Open the task again to load it.</value>
   </data>
   <data name="ReviewDueDate" xml:space="preserve">
     <value>Review due date</value>
@@ -5034,6 +5187,9 @@
   <data name="SearchOperatorRelated" xml:space="preserve">
     <value>related</value>
   </data>
+  <data name="SearchOperatorForm" xml:space="preserve">
+    <value>form</value>
+  </data>
   <data name="FilterTaskPickerLabel" xml:space="preserve">
     <value>Find a task</value>
   </data>
@@ -5334,6 +5490,12 @@
   <data name="StatusCadenceMonthly" xml:space="preserve">
     <value>Monthly</value>
   </data>
+  <data name="StatusCadenceQuarterly" xml:space="preserve">
+    <value>Quarterly</value>
+  </data>
+  <data name="GoalCadenceHint" xml:space="preserve">
+    <value>The goal owner is reminded on the last working day of each period without an update, starting with the next one, and always as the goal’s period ends.</value>
+  </data>
   <data name="StatusCadenceHint" xml:space="preserve">
     <value>An update is due on the last working day of each calendar period, starting with the next one.</value>
   </data>
@@ -5550,6 +5712,9 @@
   <data name="Workload" xml:space="preserve">
     <value>Workload</value>
   </data>
+  <data name="CalendarOf" xml:space="preserve">
+    <value>Calendar of {0}</value>
+  </data>
   <data name="WorkloadOf" xml:space="preserve">
     <value>Workload of {0}</value>
   </data>
@@ -5585,6 +5750,9 @@
   </data>
   <data name="RefusalInvalidWorkloadRange" xml:space="preserve">
     <value>Those weeks cannot be shown.</value>
+  </data>
+  <data name="ProjectActivityMade" xml:space="preserve">
+    <value>made the project</value>
   </data>
   <data name="ProjectActivityCompleted" xml:space="preserve">
     <value>completed the project</value>
@@ -6057,6 +6225,9 @@
   <data name="FilterFieldMilestone" xml:space="preserve">
     <value>Milestone</value>
   </data>
+  <data name="FilterFieldForm" xml:space="preserve">
+    <value>Form</value>
+  </data>
   <data name="RefusalMilestoneNeedsDeliveryProject" xml:space="preserve">
     <value>Only Delivery projects have milestones.</value>
   </data>
@@ -6368,6 +6539,9 @@
   </data>
   <data name="MoreFields" xml:space="preserve">
     <value>More fields</value>
+  </data>
+  <data name="PortfolioColumnGoals" xml:space="preserve">
+    <value>Goals</value>
   </data>
   <data name="PortfolioColumns" xml:space="preserve">
     <value>Columns</value>
@@ -6858,6 +7032,9 @@
   <data name="LeftOutRolePeople" xml:space="preserve">
     <value>Not shown as project roles because they can't read the project: {0}</value>
   </data>
+  <data name="LeftOutReviewers" xml:space="preserve">
+    <value>Not added as required reviewers because they are deactivated: {0}</value>
+  </data>
   <data name="UsualReviewRulesUsed" xml:space="preserve">
     <value>The project starts with the usual review rules, because only a lead of its team, or of a team above it, can set the template's.</value>
   </data>
@@ -6950,12 +7127,6 @@
   </data>
   <data name="TemplateFor" xml:space="preserve">
     <value>Template for: {0}</value>
-  </data>
-  <data name="TemplateMadeBy" xml:space="preserve">
-    <value>Made by {0},</value>
-  </data>
-  <data name="TemplateChangedBy" xml:space="preserve">
-    <value>Changed by {0},</value>
   </data>
   <data name="UseTemplate" xml:space="preserve">
     <value>Use template</value>
@@ -7223,6 +7394,12 @@
   </data>
   <data name="UnassignedTaskTold" xml:space="preserve">
     <value>{0}'s lead and Dispatchers are told of each task in their Inbox.</value>
+  </data>
+  <data name="FormTeamRetired" xml:space="preserve">
+    <value>{0} is retired, so tasks go to nobody until you choose another place.</value>
+  </data>
+  <data name="FormTeamDeleted" xml:space="preserve">
+    <value>{0} was deleted, so tasks go to nobody until you choose another place.</value>
   </data>
   <data name="FormSection" xml:space="preserve">
     <value>Section</value>
@@ -7538,6 +7715,75 @@
   </data>
   <data name="NoGoalsOfMine" xml:space="preserve">
     <value>You own no goals yet.</value>
+  </data>
+  <data name="GoalsAnyPeriod" xml:space="preserve">
+    <value>Any period</value>
+  </data>
+  <data name="GoalsAnyStatus" xml:space="preserve">
+    <value>Any status</value>
+  </data>
+  <data name="GoalsAnyOwner" xml:space="preserve">
+    <value>Any owner</value>
+  </data>
+  <data name="GoalsUnknownOwner" xml:space="preserve">
+    <value>Unknown person</value>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="NoGoalStatus" xml:space="preserve">
+    <value>No status</value>
+  </data>
+  <data name="ShowClosedGoals" xml:space="preserve">
+    <value>Show closed</value>
+  </data>
+  <data name="ShowSubgoals" xml:space="preserve">
+    <value>Show the sub-goals of {0}</value>
+  </data>
+  <data name="NoGoalsMatchFilter" xml:space="preserve">
+    <value>No goals match the filters.</value>
+  </data>
+  <data name="OnlyClosedGoals" xml:space="preserve">
+    <value>Every goal here is closed. Turn on Show closed to see them.</value>
+  </data>
+  <data name="GoalStatusCount" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="SubgoalCountZero" xml:space="preserve">
+    <value>No sub-goals</value>
+  </data>
+  <data name="SubgoalCountOne" xml:space="preserve">
+    <value>1 sub-goal</value>
+  </data>
+  <data name="SubgoalCountTwo" xml:space="preserve">
+    <value>2 sub-goals</value>
+  </data>
+  <data name="SubgoalCountFew" xml:space="preserve">
+    <value>{0} sub-goals</value>
+  </data>
+  <data name="SubgoalCountMany" xml:space="preserve">
+    <value>{0} sub-goals</value>
+  </data>
+  <data name="SubgoalCountOther" xml:space="preserve">
+    <value>{0} sub-goals</value>
+  </data>
+  <data name="PortfolioGoalsZero" xml:space="preserve">
+    <value>No goals</value>
+  </data>
+  <data name="PortfolioGoalsOne" xml:space="preserve">
+    <value>1 goal: {1}</value>
+  </data>
+  <data name="PortfolioGoalsTwo" xml:space="preserve">
+    <value>2 goals: {1}</value>
+  </data>
+  <data name="PortfolioGoalsFew" xml:space="preserve">
+    <value>{0} goals: {1}</value>
+  </data>
+  <data name="PortfolioGoalsMany" xml:space="preserve">
+    <value>{0} goals: {1}</value>
+  </data>
+  <data name="PortfolioGoalsOther" xml:space="preserve">
+    <value>{0} goals: {1}</value>
   </data>
   <data name="GoalNotFound" xml:space="preserve">
     <value>This goal does not exist.</value>
@@ -8700,6 +8946,12 @@
   <data name="TemplatePersonGone" xml:space="preserve">
     <value>{0} left this team or is deactivated, so the task goes to the team's Intake.</value>
   </data>
+  <data name="TemplateTeamRetired" xml:space="preserve">
+    <value>{0} is retired, so the task goes to nobody until you choose someone else.</value>
+  </data>
+  <data name="TemplateTeamDeleted" xml:space="preserve">
+    <value>{0} was deleted, so the task goes to nobody until you choose someone else.</value>
+  </data>
   <data name="SubtaskNumber" xml:space="preserve">
     <value>Subtask {0}</value>
   </data>
@@ -8881,7 +9133,7 @@
     <value>Nothing waits on others. A task you send for review shows here until the answer comes.</value>
   </data>
   <data name="NoDrafts" xml:space="preserve">
-    <value>No drafts. What you type on a task and don't post yet shows here.</value>
+    <value>No drafts. What you write or fill in on a form and don't post or send yet shows here.</value>
   </data>
   <data name="WidgetKindTodayStrip" xml:space="preserve">
     <value>Today</value>
@@ -8905,7 +9157,7 @@
     <value>Your tasks that wait on someone else, longest first</value>
   </data>
   <data name="AboutWidgetKindDrafts" xml:space="preserve">
-    <value>What you typed and have not posted</value>
+    <value>What you wrote and have not sent yet</value>
   </data>
   <data name="RefusalUnknownWidget" xml:space="preserve">
     <value>There is no such widget.</value>
@@ -9175,7 +9427,7 @@
     <value>This rule does not exist.</value>
   </data>
   <data name="RefusalRuleChangeNotAllowed" xml:space="preserve">
-    <value>Only those who work on the owning team's projects make and change its rules. An agent cannot.</value>
+    <value>Only those who work on the owning team’s projects change a project’s rules, and only the lead or Dispatchers of the team, or of a team above it, change those of its Intake. An agent cannot.</value>
   </data>
   <data name="RefusalMissingRuleName" xml:space="preserve">
     <value>Enter the rule's name.</value>
@@ -9184,7 +9436,7 @@
     <value>Choose what is still missing first.</value>
   </data>
   <data name="RefusalTooManyRules" xml:space="preserve">
-    <value>A project can have at most 50 rules.</value>
+    <value>There can be at most 50 rules here.</value>
   </data>
   <data name="RefusalTooManyRuleActions" xml:space="preserve">
     <value>A rule can have at most 20 actions.</value>
@@ -9328,10 +9580,7 @@
     <value>Push messages</value>
   </data>
   <data name="PushIntro" xml:space="preserve">
-    <value>Hasana can send what arrives in your Inbox to your phone or computer. Turn it on for each device, and choose what is sent.</value>
-  </data>
-  <data name="PushOnThisDevice" xml:space="preserve">
-    <value>This device</value>
+    <value>Get messages on your phone or computer. Turn them on for each device.</value>
   </data>
   <data name="PushTurnOn" xml:space="preserve">
     <value>Turn on</value>
@@ -9504,6 +9753,9 @@
   <data name="RuleGroupFields" xml:space="preserve">
     <value>Fields and tags</value>
   </data>
+  <data name="RuleGroupForms" xml:space="preserve">
+    <value>Forms</value>
+  </data>
   <data name="RuleGroupDates" xml:space="preserve">
     <value>Dates</value>
   </data>
@@ -9530,6 +9782,9 @@
   </data>
   <data name="RuleTag" xml:space="preserve">
     <value>Tag</value>
+  </data>
+  <data name="RuleForm" xml:space="preserve">
+    <value>Form</value>
   </data>
   <data name="RuleField" xml:space="preserve">
     <value>Field</value>
@@ -9564,17 +9819,26 @@
   <data name="RuleChooseTag" xml:space="preserve">
     <value>Choose a tag</value>
   </data>
+  <data name="RuleChooseForm" xml:space="preserve">
+    <value>Choose a form</value>
+  </data>
   <data name="RuleChooseField" xml:space="preserve">
     <value>Choose a field</value>
   </data>
   <data name="FindTag" xml:space="preserve">
     <value>Find a tag</value>
   </data>
+  <data name="FindForm" xml:space="preserve">
+    <value>Find a form</value>
+  </data>
   <data name="FindField" xml:space="preserve">
     <value>Find a field</value>
   </data>
   <data name="RuleNoTags" xml:space="preserve">
     <value>This project lists no tags yet.</value>
+  </data>
+  <data name="RuleNoForms" xml:space="preserve">
+    <value>This project has no forms yet.</value>
   </data>
   <data name="RuleNoFields" xml:space="preserve">
     <value>This project lists no custom fields.</value>
@@ -9594,11 +9858,23 @@
   <data name="RuleFaultLeftTeam" xml:space="preserve">
     <value>{0} (left the team)</value>
   </data>
+  <data name="RuleFaultRetired" xml:space="preserve">
+    <value>{0} (retired)</value>
+  </data>
+  <data name="RuleFaultTeamRetired" xml:space="preserve">
+    <value>{0} (their team is retired)</value>
+  </data>
   <data name="RuleFaultNotFilled" xml:space="preserve">
     <value>{0} (nobody fills it)</value>
   </data>
   <data name="RuleFaultTeamCannotFollow" xml:space="preserve">
     <value>{0} (a team fills it, and a team cannot follow)</value>
+  </data>
+  <data name="RuleFaultFilledByTeam" xml:space="preserve">
+    <value>{0} (a team fills it, and this takes a person)</value>
+  </data>
+  <data name="RuleFaultFilledByPerson" xml:space="preserve">
+    <value>{0} (a person fills it, and this takes a team)</value>
   </data>
   <data name="RuleNeedsFixing" xml:space="preserve">
     <value>Needs fixing</value>
@@ -9638,6 +9914,9 @@
   </data>
   <data name="RuleMissingProject" xml:space="preserve">
     <value>The project {0}</value>
+  </data>
+  <data name="RuleMissingForm" xml:space="preserve">
+    <value>The form {0}</value>
   </data>
   <data name="RuleMissingTask" xml:space="preserve">
     <value>The task {0}</value>
@@ -9783,6 +10062,12 @@
   <data name="RuleTriggerKindTagRemovedChosen" xml:space="preserve">
     <value>A tag you choose is removed from a task</value>
   </data>
+  <data name="RuleTriggerKindFormFilledInAny" xml:space="preserve">
+    <value>A task is made by any form, or one is filled in on it</value>
+  </data>
+  <data name="RuleTriggerKindFormFilledInChosen" xml:space="preserve">
+    <value>A task is made by a form you choose, or it is filled in on it</value>
+  </data>
   <data name="RuleTriggerKindDateChangedAny" xml:space="preserve">
     <value>A date you choose changes</value>
   </data>
@@ -9797,6 +10082,9 @@
   </data>
   <data name="RuleTriggerTagAdded" xml:space="preserve">
     <value>A task gets {0}</value>
+  </data>
+  <data name="RuleTriggerFormFilledIn" xml:space="preserve">
+    <value>A task is made by {0}, or it is filled in on one</value>
   </data>
   <data name="RuleTriggerTagRemoved" xml:space="preserve">
     <value>A task loses {0}</value>
@@ -9849,6 +10137,9 @@
   <data name="RuleTheTag" xml:space="preserve">
     <value>the tag “{0}”</value>
   </data>
+  <data name="RuleTheForm" xml:space="preserve">
+    <value>the form “{0}”</value>
+  </data>
   <data name="RuleTheField" xml:space="preserve">
     <value>the field “{0}”</value>
   </data>
@@ -9872,12 +10163,6 @@
   </data>
   <data name="PersonTaskGroupKindNoDueDate" xml:space="preserve">
     <value>No due date</value>
-  </data>
-  <data name="PushChoices" xml:space="preserve">
-    <value>What is sent</value>
-  </data>
-  <data name="PushChoicesHint" xml:space="preserve">
-    <value>Your choices hold on all your devices, and only you see them. Your Inbox gets everything either way.</value>
   </data>
   <data name="PushOffForEveryone" xml:space="preserve">
     <value>A workspace admin turned push messages off for everyone. Your devices and choices are kept.</value>
@@ -9910,7 +10195,7 @@
     <value>Reminder hour</value>
   </data>
   <data name="ReminderHourHint" xml:space="preserve">
-    <value>Reminders about dates are in the Inbox from the start of the day. From this hour, in the organisation’s time zone, they are sent as push messages.</value>
+    <value>Reminders about dates are in the Inbox from the start of the day. From this hour, in the organisation’s time zone, they go out through people’s notice channels.</value>
   </data>
   <data name="RefusalPushTurnedOff" xml:space="preserve">
     <value>A workspace admin turned push messages off for everyone.</value>
@@ -10327,7 +10612,7 @@
     <value>Some of these tasks stop the change. Nothing was changed.</value>
   </data>
   <data name="RefusalTooManySelected" xml:space="preserve">
-    <value>Select at most 100 tasks at once.</value>
+    <value>Select at most 100 at once.</value>
   </data>
   <data name="RefusalTagNotOffered" xml:space="preserve">
     <value>None of the task’s projects has this tag.</value>
@@ -10497,6 +10782,39 @@
   <data name="SelectionDatesChangedOther" xml:space="preserve">
     <value>Dates changed on {0} tasks</value>
   </data>
+  <data name="SelectedItems" xml:space="preserve">
+    <value>Selected items</value>
+  </data>
+  <data name="ItemsSelectedOne" xml:space="preserve">
+    <value>{0} item selected</value>
+  </data>
+  <data name="ItemsSelectedTwo" xml:space="preserve">
+    <value>{0} items selected</value>
+  </data>
+  <data name="ItemsSelectedFew" xml:space="preserve">
+    <value>{0} items selected</value>
+  </data>
+  <data name="ItemsSelectedMany" xml:space="preserve">
+    <value>{0} items selected</value>
+  </data>
+  <data name="ItemsSelectedOther" xml:space="preserve">
+    <value>{0} items selected</value>
+  </data>
+  <data name="InboxSelectionIsFull" xml:space="preserve">
+    <value>You can select at most {0} items. The rest were left out.</value>
+  </data>
+  <data name="ItemsOnlyPutAway" xml:space="preserve">
+    <value>Selected Inbox items can only be archived, snoozed or moved back.</value>
+  </data>
+  <data name="OneTaskAtATime" xml:space="preserve">
+    <value>This works on one task at a time: {0}. Nothing was changed.</value>
+  </data>
+  <data name="FollowingSelected" xml:space="preserve">
+    <value>You now follow every selected task.</value>
+  </data>
+  <data name="StoppedFollowingSelected" xml:space="preserve">
+    <value>You no longer follow the selected tasks.</value>
+  </data>
   <data name="PaneChangesOnlyThisOne" xml:space="preserve">
     <value>{0} task is selected. Changes made here reach only this one.</value>
   </data>
@@ -10513,10 +10831,10 @@
     <value>{0} tasks are selected. Changes made here reach only this one.</value>
   </data>
   <data name="ShortcutsForSelecting" xml:space="preserve">
-    <value>Selecting tasks</value>
+    <value>Selecting</value>
   </data>
   <data name="SelectingHint" xml:space="preserve">
-    <value>{0} and click adds or removes a task. Shift and click selects a range.</value>
+    <value>{0} and click adds or removes a task or an Inbox item. Shift and click selects a range. The keys that can change several tasks then act on all of them.</value>
   </data>
   <data name="ShortcutSelectUp" xml:space="preserve">
     <value>Select upwards</value>
@@ -10731,6 +11049,9 @@
   <data name="RuleTriggerKindTagRemovedCause" xml:space="preserve">
     <value>Tag removed</value>
   </data>
+  <data name="RuleTriggerKindFormFilledInCause" xml:space="preserve">
+    <value>Form filled in</value>
+  </data>
   <data name="RuleTriggerKindDateChangedCause" xml:space="preserve">
     <value>Date changed</value>
   </data>
@@ -10811,6 +11132,9 @@
   </data>
   <data name="RefusalAgentChangeForOneTaskOnly" xml:space="preserve">
     <value>An agent can change names, descriptions, related tasks, repeats and milestones on one task at a time only.</value>
+  </data>
+  <data name="RefusalAgentPartNotWithTemplate" xml:space="preserve">
+    <value>An agent that uses a template can set only what the template leaves open.</value>
   </data>
   <data name="RefusalSessionEndedBySecurityChange" xml:space="preserve">
     <value>Your password was reset, or your authenticator code added or removed, after you signed in here. Sign in again.</value>
@@ -11197,7 +11521,7 @@
     <value>The task does not have the date to count from.</value>
   </data>
   <data name="RefusalRuleProjectOfOtherTeam" xml:space="preserve">
-    <value>Choose a project of the team that owns this rule's project.</value>
+    <value>Choose a project of the team this rule belongs to.</value>
   </data>
   <data name="RefusalRuleDateMissing" xml:space="preserve">
     <value>The task does not have the date this rule counts from.</value>
@@ -11210,6 +11534,153 @@
   </data>
   <data name="RuleGroupTasks" xml:space="preserve">
     <value>New tasks</value>
+  </data>
+  <data name="IntakeRulesOrder" xml:space="preserve">
+    <value>Rules run by themselves on the tasks waiting in this team’s Intake, from top to bottom. Once a rule assigns or forwards a task, the rules below it leave that task alone. The team’s lead and Dispatchers change them.</value>
+  </data>
+  <data name="NoIntakeRules" xml:space="preserve">
+    <value>No rules yet. A rule can assign, forward or ask about a task while it waits here, without anyone opening it.</value>
+  </data>
+  <data name="NoIntakeRule" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="IntakeRuleEdited" xml:space="preserve">
+    <value>its steps were changed</value>
+  </data>
+  <data name="TeamPolicyIntakeRules" xml:space="preserve">
+    <value>Rules of the Intake</value>
+  </data>
+  <data name="RuleInIntakeOf" xml:space="preserve">
+    <value>Intake of {0}</value>
+  </data>
+  <data name="RuleInProject" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="RuleInProjectTemplate" xml:space="preserve">
+    <value>Project template {0}</value>
+  </data>
+  <data name="RuleFieldOf" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="RuleFieldInProject" xml:space="preserve">
+    <value>{0} of “{1}”</value>
+  </data>
+  <data name="RuleNoFieldsAnywhere" xml:space="preserve">
+    <value>The projects you can read list no custom fields.</value>
+  </data>
+  <data name="RuleNoTagsAnywhere" xml:space="preserve">
+    <value>The projects you can read list no tags.</value>
+  </data>
+  <data name="RuleTriggerLandedHere" xml:space="preserve">
+    <value>A task lands in this Intake, in any way</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeAssigned" xml:space="preserve">
+    <value>A task lands because it was assigned to the team</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeByForm" xml:space="preserve">
+    <value>A task lands by a form</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeForwarded" xml:space="preserve">
+    <value>A task lands because another team forwarded it</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeHandedOff" xml:space="preserve">
+    <value>A task lands because it was handed off to the team</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeReturned" xml:space="preserve">
+    <value>A task lands because it was returned</value>
+  </data>
+  <data name="RuleTriggerKindTriageTargetPassedAny" xml:space="preserve">
+    <value>A task waits here past the Triage target</value>
+  </data>
+  <data name="RuleTriggerKindTriageTargetPassedCause" xml:space="preserve">
+    <value>Triage target passed</value>
+  </data>
+  <data name="RuleTriggerRequestedDateMoves" xml:space="preserve">
+    <value>The Requested date of a task changes</value>
+  </data>
+  <data name="RuleActionAssignMember" xml:space="preserve">
+    <value>Assign the task to a member of the team</value>
+  </data>
+  <data name="RuleActionAddToTeamProject" xml:space="preserve">
+    <value>Add the task to a project of the team</value>
+  </data>
+  <data name="RuleActionKindForward" xml:space="preserve">
+    <value>Forward the task to a team you choose</value>
+  </data>
+  <data name="RuleActionKindAskRequester" xml:space="preserve">
+    <value>Ask the Requester a question you write</value>
+  </data>
+  <data name="RuleActionForwardTo" xml:space="preserve">
+    <value>Forward the task to {0}</value>
+  </data>
+  <data name="RuleActionAsk" xml:space="preserve">
+    <value>Ask the Requester “{0}”</value>
+  </data>
+  <data name="RuleActionAskQuestion" xml:space="preserve">
+    <value>Ask the Requester a question</value>
+  </data>
+  <data name="RuleAssignsHere" xml:space="preserve">
+    <value>{0} gets the task at once. Its Due date starts as the Requested date.</value>
+  </data>
+  <data name="RuleForwardHint" xml:space="preserve">
+    <value>The task leaves this Intake and waits in {0}’s Intake.</value>
+  </data>
+  <data name="RuleAskHint" xml:space="preserve">
+    <value>The task waits for the Requester’s answer, and the team’s lead and Dispatchers are told when it comes. Without a Requester, this action is skipped.</value>
+  </data>
+  <data name="RuleOnSubtasksIntakeHint" xml:space="preserve">
+    <value>Subtasks that land in this Intake. While this is off, the rule leaves them alone.</value>
+  </data>
+  <data name="RuleByRulesIntakeHint" xml:space="preserve">
+    <value>Such as a project’s rule that sends a task here. While this is off, the rule leaves such a task alone. It never runs again because of its own change.</value>
+  </data>
+  <data name="RuleSkipsSubtasksInIntake" xml:space="preserve">
+    <value>It leaves subtasks that land here alone.</value>
+  </data>
+  <data name="RuleNotSetOffByRulesInIntake" xml:space="preserve">
+    <value>It leaves tasks that other rules sent here alone.</value>
+  </data>
+  <data name="RuleMatchesWaitingZero" xml:space="preserve">
+    <value>No waiting tasks match right now.</value>
+  </data>
+  <data name="RuleMatchesWaitingOne" xml:space="preserve">
+    <value>One waiting task matches right now.</value>
+  </data>
+  <data name="RuleMatchesWaitingTwo" xml:space="preserve">
+    <value>{0} waiting tasks match right now.</value>
+  </data>
+  <data name="RuleMatchesWaitingFew" xml:space="preserve">
+    <value>{0} waiting tasks match right now.</value>
+  </data>
+  <data name="RuleMatchesWaitingMany" xml:space="preserve">
+    <value>{0} waiting tasks match right now.</value>
+  </data>
+  <data name="RuleMatchesWaitingOther" xml:space="preserve">
+    <value>{0} waiting tasks match right now.</value>
+  </data>
+  <data name="RuleExampleFormWork" xml:space="preserve">
+    <value>Requests from a form go to one person</value>
+  </data>
+  <data name="RuleExampleAskForDate" xml:space="preserve">
+    <value>No date yet? Ask for one</value>
+  </data>
+  <data name="RuleExampleLongWait" xml:space="preserve">
+    <value>Nothing waits too long</value>
+  </data>
+  <data name="RuleExampleQuestion" xml:space="preserve">
+    <value>When do you need this?</value>
+  </data>
+  <data name="RuleSkippedNoRequester" xml:space="preserve">
+    <value>Nobody asked for the task, so there was nobody to ask.</value>
+  </data>
+  <data name="RuleSkippedAlreadyInThatIntake" xml:space="preserve">
+    <value>The task was in that team’s Intake already.</value>
+  </data>
+  <data name="RuleSkippedNotInIntake" xml:space="preserve">
+    <value>The task was not waiting in the Intake any more.</value>
+  </data>
+  <data name="RefusalRuleStepNotAllowed" xml:space="preserve">
+    <value>A rule here cannot start on this or do this. Choose another step.</value>
   </data>
   <data name="WizardProblemKindWrongRanking" xml:space="preserve">
     <value>a ranking needs 2 to 10 options, so the file shows as code.</value>
@@ -11285,6 +11756,78 @@
   </data>
   <data name="AboutWidgetKindTeamNumbers" xml:space="preserve">
     <value>The same counts for your teams, or for any others you pick</value>
+  </data>
+  <data name="WidgetKindPrivateNotes" xml:space="preserve">
+    <value>Private notes</value>
+  </data>
+  <data name="AboutWidgetKindPrivateNotes" xml:space="preserve">
+    <value>Notes only you can read, with pictures and files</value>
+  </data>
+  <data name="AddPrivateNote" xml:space="preserve">
+    <value>Add note</value>
+  </data>
+  <data name="NoPrivateNotes" xml:space="preserve">
+    <value>No notes yet. What you write here is for you alone, until you turn it into a task.</value>
+  </data>
+  <data name="UntitledPrivateNote" xml:space="preserve">
+    <value>Untitled note</value>
+  </data>
+  <data name="PrivateNoteTitle" xml:space="preserve">
+    <value>Note title</value>
+  </data>
+  <data name="PrivateNoteText" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="EditPrivateNoteText" xml:space="preserve">
+    <value>Edit text</value>
+  </data>
+  <data name="PrivateNoteTextPlaceholder" xml:space="preserve">
+    <value>Write anything. Only you can read it.</value>
+  </data>
+  <data name="TurnIntoTask" xml:space="preserve">
+    <value>Turn into a task</value>
+  </data>
+  <data name="DeletePrivateNote" xml:space="preserve">
+    <value>Delete note</value>
+  </data>
+  <data name="DeletePrivateNoteQuestion" xml:space="preserve">
+    <value>Delete this note and its files for good?</value>
+  </data>
+  <data name="KeepPrivateNote" xml:space="preserve">
+    <value>Keep it</value>
+  </data>
+  <data name="PrivateNoteTaken" xml:space="preserve">
+    <value>From your note</value>
+  </data>
+  <data name="PrivateNoteTakenIntro" xml:space="preserve">
+    <value>This goes with the task, and the note leaves Home once the task is created.</value>
+  </data>
+  <data name="RefusalUnknownPrivateNote" xml:space="preserve">
+    <value>There is no such note.</value>
+  </data>
+  <data name="RefusalTooManyPrivateNotes" xml:space="preserve">
+    <value>You can keep 100 private notes at most. Delete one, or turn one into a task.</value>
+  </data>
+  <data name="RefusalPrivateNoteTitleTooLong" xml:space="preserve">
+    <value>The title can have 500 characters at most.</value>
+  </data>
+  <data name="RefusalPrivateNoteTextTooLong" xml:space="preserve">
+    <value>The text is too long. Shorten it.</value>
+  </data>
+  <data name="UntitledPrivateNoteNumbered" xml:space="preserve">
+    <value>Untitled note {0}</value>
+  </data>
+  <data name="DeleteAttachmentQuestion" xml:space="preserve">
+    <value>Delete {0} for good?</value>
+  </data>
+  <data name="DeleteAttachment" xml:space="preserve">
+    <value>Delete file</value>
+  </data>
+  <data name="KeepAttachment" xml:space="preserve">
+    <value>Keep it</value>
+  </data>
+  <data name="RefusalPrivateNoteNotSaved" xml:space="preserve">
+    <value>Part of the note is not saved yet. Try again in a moment.</value>
   </data>
   <data name="NumberOpen" xml:space="preserve">
     <value>Open tasks</value>
@@ -11824,7 +12367,7 @@
     <value>changed the field “{0}” from “{1}” to “{2}”</value>
   </data>
   <data name="RefusalFormNotOffered" xml:space="preserve">
-    <value>The team no longer offers this form. Pick another, or send without a form.</value>
+    <value>The team no longer offers this form. Pick another.</value>
   </data>
   <data name="RefusalMoreReadersNotConfirmed" xml:space="preserve">
     <value>Sending this form lets more people read the task or its subtasks. Send again to confirm that.</value>
@@ -11927,5 +12470,614 @@
   </data>
   <data name="TurnstileRemoveMessage" xml:space="preserve">
     <value>People without an account will send forms without Cloudflare’s check. Hasana’s own checks stay.</value>
+  </data>
+  <data name="TeamPolicyFormRequirement" xml:space="preserve">
+    <value>Form requirement</value>
+  </data>
+  <data name="PolicyFormRequiredLabel" xml:space="preserve">
+    <value>Other teams and agents assign work to this team only with a form</value>
+  </data>
+  <data name="FormRequirementIdle" xml:space="preserve">
+    <value>This team offers no open form, so requiring one has no effect.</value>
+  </data>
+  <data name="PreviewFormRequiredOn" xml:space="preserve">
+    <value>People outside this team and agents must fill in one of its forms to assign it a task.</value>
+  </data>
+  <data name="PreviewFormRequiredOff" xml:space="preserve">
+    <value>People outside this team can assign it a task without a form.</value>
+  </data>
+  <data name="PreviewFormRequiredIdle" xml:space="preserve">
+    <value>People outside this team can assign it a task without a form until it offers an open one.</value>
+  </data>
+  <data name="NeedsForm" xml:space="preserve">
+    <value>Needs a form</value>
+  </data>
+  <data name="FormRequiredNote" xml:space="preserve">
+    <value>{0} takes work from other teams only with a form.</value>
+  </data>
+  <data name="RequiredFormUnread" xml:space="preserve">
+    <value>The form could not be opened. Pick it to try again.</value>
+  </data>
+  <data name="RefusalFormRequired" xml:space="preserve">
+    <value>This team takes work from other teams only with a form. Open the task and assign the team there to fill one in.</value>
+  </data>
+  <data name="RefusalFormRequiredOneByOne" xml:space="preserve">
+    <value>This team takes work from other teams only with a form. Assign the tasks one by one.</value>
+  </data>
+  <data name="RefusalFormRequiredForMilestone" xml:space="preserve">
+    <value>This team takes work from other teams only with a form. The milestone must be taken off the team before it can become a task.</value>
+  </data>
+  <data name="ImportReportKindGoalItemDropped" xml:space="preserve">
+    <value>Left out of the goal</value>
+  </data>
+  <data name="ImportReportKindGoalCircleDropped" xml:space="preserve">
+    <value>Left out of the goal, which would sit under itself</value>
+  </data>
+  <data name="ImportReportKindGoalTaskDropped" xml:space="preserve">
+    <value>Task not connected: a goal takes no tasks</value>
+  </data>
+  <data name="ImportReportKindGoalItemsUnavailable" xml:space="preserve">
+    <value>Nothing connected: Asana did not show what was</value>
+  </data>
+  <data name="ImportReportKindGoalBacklogNotCounted" xml:space="preserve">
+    <value>Not counted: the project arrived as a Backlog</value>
+  </data>
+  <data name="ImportReportKindGoalFigureChanged" xml:space="preserve">
+    <value>No longer counts all it did in Asana:</value>
+  </data>
+  <data name="ImportReportKindGoalCommentsLeftOut" xml:space="preserve">
+    <value>Comments and history of Asana goals are not brought in</value>
+  </data>
+  <data name="ImportReportFigures" xml:space="preserve">
+    <value>{0} in Asana, {1} in Hasana</value>
+  </data>
+  <data name="ImportReportNoFigure" xml:space="preserve">
+    <value>no figure</value>
+  </data>
+  <data name="ImportReportKindGoalItemWithheld" xml:space="preserve">
+    <value>One connected item left out: Asana did not show it</value>
+  </data>
+  <data name="ImportReportKindGoalSubgoalUnmeasured" xml:space="preserve">
+    <value>Not counted: the sub-goal arrived with no measure</value>
+  </data>
+  <data name="ImportReportKindGoalSubgoalChanged" xml:space="preserve">
+    <value>Sub-goal no longer at its figure in Asana</value>
+  </data>
+  <data name="ImportReportKindGoalClosingDayMissing" xml:space="preserve">
+    <value>Closed on the day of the import: Asana did not give its closing day</value>
+  </data>
+  <data name="StatusUpdateMadeByImport" xml:space="preserve">
+    <value>Made by the import</value>
+  </data>
+  <data name="NoticeChoices" xml:space="preserve">
+    <value>What is sent</value>
+  </data>
+  <data name="NoticeChoicesHint" xml:space="preserve">
+    <value>Your choices hold on all your devices, and only you see them. Your Inbox gets everything either way.</value>
+  </data>
+  <data name="NoticeChannels" xml:space="preserve">
+    <value>Notice channels</value>
+  </data>
+  <data name="NoticeChannelsIntro" xml:space="preserve">
+    <value>What arrives in your Inbox can reach you outside Hasana too. Choose where, and what is sent.</value>
+  </data>
+  <data name="NoticeChannelPush" xml:space="preserve">
+    <value>Push</value>
+  </data>
+  <data name="NoticeChannelSlack" xml:space="preserve">
+    <value>Slack</value>
+  </data>
+  <data name="NoticeChoiceIn" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Slack" xml:space="preserve">
+    <value>Slack</value>
+  </data>
+  <data name="SlackIntro" xml:space="preserve">
+    <value>People who link their Slack account get what arrives in their Inbox as messages from Hasana, to them alone and never in a channel.</value>
+  </data>
+  <data name="SlackConnectedTo" xml:space="preserve">
+    <value>Connected to the Slack workspace {0}.</value>
+  </data>
+  <data name="SlackNotConnectedYet" xml:space="preserve">
+    <value>Slack is not connected.</value>
+  </data>
+  <data name="SlackStopped" xml:space="preserve">
+    <value>Nothing is sent until you paste keys that work.</value>
+  </data>
+  <data name="SlackDisconnect" xml:space="preserve">
+    <value>Disconnect Slack</value>
+  </data>
+  <data name="SlackDisconnectTitle" xml:space="preserve">
+    <value>Disconnect Slack?</value>
+  </data>
+  <data name="SlackDisconnectMessage" xml:space="preserve">
+    <value>This deletes the keys and everyone’s link to their Slack account. If you connect Slack again, each person has to link theirs again. Their choices are kept.</value>
+  </data>
+  <data name="SlackCreateApp" xml:space="preserve">
+    <value>Create the app</value>
+  </data>
+  <data name="SlackCreateAppHint" xml:space="preserve">
+    <value>Slack makes the app from a manifest that has this install’s address. Then install the app to your Slack workspace from its page, with an admin account that will last: the app may stop when the person who installed it leaves.</value>
+  </data>
+  <data name="SlackCreateLink" xml:space="preserve">
+    <value>Create the app in Slack</value>
+  </data>
+  <data name="SlackManifest" xml:space="preserve">
+    <value>Show the manifest</value>
+  </data>
+  <data name="SlackManifestHint" xml:space="preserve">
+    <value>To paste it yourself, choose “From a manifest” when Slack asks how to create the app.</value>
+  </data>
+  <data name="SlackManifestCopy" xml:space="preserve">
+    <value>Copy the manifest</value>
+  </data>
+  <data name="SlackPasteKeys" xml:space="preserve">
+    <value>Paste its keys</value>
+  </data>
+  <data name="SlackReplaceKeys" xml:space="preserve">
+    <value>Replace the keys</value>
+  </data>
+  <data name="SlackPasteKeysHint" xml:space="preserve">
+    <value>Keys of the same Slack workspace keep everyone’s links. Keys of another one delete them.</value>
+  </data>
+  <data name="SlackConnectWorkspace" xml:space="preserve">
+    <value>Connect Slack</value>
+  </data>
+  <data name="SlackBotToken" xml:space="preserve">
+    <value>Bot User OAuth Token</value>
+  </data>
+  <data name="SlackBotTokenHint" xml:space="preserve">
+    <value>In Slack, under OAuth &amp; Permissions. It starts with xoxb-. Hasana stores it encrypted and never shows it again.</value>
+  </data>
+  <data name="SlackClientId" xml:space="preserve">
+    <value>Client ID</value>
+  </data>
+  <data name="SlackClientHint" xml:space="preserve">
+    <value>In Slack, under Basic Information, with the client secret, which Hasana stores encrypted too.</value>
+  </data>
+  <data name="SlackClientSecret" xml:space="preserve">
+    <value>Client Secret</value>
+  </data>
+  <data name="SlackConnect" xml:space="preserve">
+    <value>Connect Slack</value>
+  </data>
+  <data name="SlackConnectAgain" xml:space="preserve">
+    <value>Connect again</value>
+  </data>
+  <data name="SlackUnlink" xml:space="preserve">
+    <value>Stop using Slack</value>
+  </data>
+  <data name="SlackLinkStateNone" xml:space="preserve">
+    <value>Sign in to {0} in Slack once to get messages from Hasana there. Only you get them.</value>
+  </data>
+  <data name="SlackLinkStateLinked" xml:space="preserve">
+    <value>Your messages go to you in {0} in Slack.</value>
+  </data>
+  <data name="SlackLinkStateRefused" xml:space="preserve">
+    <value>Slack refuses messages to your account in {0}. Connect it again to get them.</value>
+  </data>
+  <data name="SlackObstacleTurnedOff" xml:space="preserve">
+    <value>A workspace admin turned Slack messages off for everyone. Your link and choices are kept.</value>
+  </data>
+  <data name="SlackObstacleNotWorking" xml:space="preserve">
+    <value>Slack is not working now, so no messages arrive there. The workspace admins were told.</value>
+  </data>
+  <data name="SlackObstacleNeedsHttps" xml:space="preserve">
+    <value>Linking Slack needs Hasana to have an https address. Whoever runs Hasana has to set it first.</value>
+  </data>
+  <data name="SlackProblemTokenInvalid" xml:space="preserve">
+    <value>Slack no longer accepts the bot token.</value>
+  </data>
+  <data name="SlackProblemTokenRevoked" xml:space="preserve">
+    <value>The bot token was revoked or has expired, or the account that installed the app was closed.</value>
+  </data>
+  <data name="SlackProblemScopeMissing" xml:space="preserve">
+    <value>The app is not allowed to write messages. Install it again with the chat:write scope.</value>
+  </data>
+  <data name="SlackProblemAppRestricted" xml:space="preserve">
+    <value>The Slack workspace does not let the app in, or not post. An admin of that workspace has to allow it.</value>
+  </data>
+  <data name="SlackProblemMessagesTabOff" xml:space="preserve">
+    <value>The app’s Messages tab is off. Turn it on in Slack, under App Home.</value>
+  </data>
+  <data name="SlackProblemTokenUnreadable" xml:space="preserve">
+    <value>Hasana cannot read the stored token, because its secret key changed.</value>
+  </data>
+  <data name="OrganisationSettingSlackMessages" xml:space="preserve">
+    <value>Slack messages</value>
+  </data>
+  <data name="OrganisationSettingSlackPrivateNames" xml:space="preserve">
+    <value>Names of private work in Slack</value>
+  </data>
+  <data name="OrganisationSettingSlackConnection" xml:space="preserve">
+    <value>Slack keys</value>
+  </data>
+  <data name="SlackMessagesHint" xml:space="preserve">
+    <value>Once Slack is connected, off stops its messages for everyone and drops those still waiting. Everyone’s links and choices are kept.</value>
+  </data>
+  <data name="SlackPrivateNamesHint" xml:space="preserve">
+    <value>Slack keeps every message. While this is off, work that not everyone may read shows there without its name or text, such as “a private task”.</value>
+  </data>
+  <data name="RefusalUnknownNoticeChannel" xml:space="preserve">
+    <value>There is no such notice channel.</value>
+  </data>
+  <data name="RefusalMissingSlackToken" xml:space="preserve">
+    <value>Paste the bot token.</value>
+  </data>
+  <data name="RefusalMissingSlackClientId" xml:space="preserve">
+    <value>Paste the client ID.</value>
+  </data>
+  <data name="RefusalMissingSlackClientSecret" xml:space="preserve">
+    <value>Paste the client secret.</value>
+  </data>
+  <data name="RefusalSlackTokenRefused" xml:space="preserve">
+    <value>Slack does not accept this bot token. Copy it again from OAuth &amp; Permissions.</value>
+  </data>
+  <data name="RefusalNotSlackBotToken" xml:space="preserve">
+    <value>This token is a person’s. Copy the Bot User OAuth Token, which starts with xoxb-.</value>
+  </data>
+  <data name="RefusalSlackClientRefused" xml:space="preserve">
+    <value>Slack does not accept this client ID and secret. Copy both again from Basic Information.</value>
+  </data>
+  <data name="RefusalSlackUnreachable" xml:space="preserve">
+    <value>Slack did not answer. Try again in a moment.</value>
+  </data>
+  <data name="RefusalSlackNeedsHttps" xml:space="preserve">
+    <value>Slack needs Hasana to have an https address. Whoever runs Hasana has to set it first.</value>
+  </data>
+  <data name="RefusalSlackNotConnected" xml:space="preserve">
+    <value>Slack is not connected any more.</value>
+  </data>
+  <data name="RefusalSlackNotWorking" xml:space="preserve">
+    <value>Slack is not working now. A workspace admin has to repair its connection first.</value>
+  </data>
+  <data name="RefusalSlackTurnedOff" xml:space="preserve">
+    <value>A workspace admin turned Slack messages off for everyone.</value>
+  </data>
+  <data name="RefusalSlackSignInFailed" xml:space="preserve">
+    <value>Signing in with Slack did not work. Try again.</value>
+  </data>
+  <data name="RefusalOtherSlackWorkspace" xml:space="preserve">
+    <value>You signed in to another Slack workspace. Sign in to the one your organisation connected.</value>
+  </data>
+  <data name="RefusalSlackAccountTaken" xml:space="preserve">
+    <value>Someone else in Hasana uses this Slack account.</value>
+  </data>
+  <data name="PastedLinesIn" xml:space="preserve">
+    <value>Lines pasted in {0}</value>
+  </data>
+  <data name="PastedLinesInNoSection" xml:space="preserve">
+    <value>Lines pasted in no section</value>
+  </data>
+  <data name="PastedLinesAsSubtasks" xml:space="preserve">
+    <value>Lines pasted as subtasks</value>
+  </data>
+  <data name="KeepAsOneTask" xml:space="preserve">
+    <value>Keep as one task</value>
+  </data>
+  <data name="RefusalTooManyTaskLines" xml:space="preserve">
+    <value>Add at most 100 tasks at once.</value>
+  </data>
+  <data name="RefusalInvalidTaskLine" xml:space="preserve">
+    <value>Each line becomes a task’s name, which can have up to 500 characters.</value>
+  </data>
+  <data name="AddPastedTasksZero" xml:space="preserve">
+    <value>Add {0} tasks</value>
+  </data>
+  <data name="AddPastedTasksOne" xml:space="preserve">
+    <value>Add {0} task</value>
+  </data>
+  <data name="AddPastedTasksTwo" xml:space="preserve">
+    <value>Add {0} tasks</value>
+  </data>
+  <data name="AddPastedTasksFew" xml:space="preserve">
+    <value>Add {0} tasks</value>
+  </data>
+  <data name="AddPastedTasksMany" xml:space="preserve">
+    <value>Add {0} tasks</value>
+  </data>
+  <data name="AddPastedTasksOther" xml:space="preserve">
+    <value>Add {0} tasks</value>
+  </data>
+  <data name="DatesDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="DateExamples" xml:space="preserve">
+    <value>28 dec or fri</value>
+  </data>
+  <data name="DateRangeExamples" xml:space="preserve">
+    <value>fri or 20 - 28 dec</value>
+  </data>
+  <data name="DateNotUnderstood" xml:space="preserve">
+    <value>Hasana doesn’t understand this date. Try 28 dec, friday or +3.</value>
+  </data>
+  <data name="DatesTaking" xml:space="preserve">
+    <value>{0} – {1}, {2}</value>
+  </data>
+  <data name="ClearDateStopsRepeat" xml:space="preserve">
+    <value>Clearing the date also stops the Repeat.</value>
+  </data>
+  <data name="DueDateClockStopped" xml:space="preserve">
+    <value>The clock is stopped while a review or a decision is waited for. The Due date moves out by itself afterwards.</value>
+  </data>
+  <data name="PastRequestedTellsLeads" xml:space="preserve">
+    <value>After the Requested date, {0}, the team’s leads are told.</value>
+  </data>
+  <data name="PastRequested" xml:space="preserve">
+    <value>This is after the Requested date, {0}.</value>
+  </data>
+  <data name="DueDateTellsRequester" xml:space="preserve">
+    <value>The Requester is told when the Due date changes.</value>
+  </data>
+  <data name="AcceptTellsRequester" xml:space="preserve">
+    <value>The Requester is told when the Due date changes to another day than the Requested date, {0}.</value>
+  </data>
+  <data name="MadeBy" xml:space="preserve">
+    <value>Made by {0},</value>
+  </data>
+  <data name="ChangedBy" xml:space="preserve">
+    <value>Changed by {0},</value>
+  </data>
+  <data name="RefusalFormSavedMeanwhile" xml:space="preserve">
+    <value>Someone saved this form since you opened it. Reload the page.</value>
+  </data>
+  <data name="DraftKindForm" xml:space="preserve">
+    <value>Form</value>
+  </data>
+  <data name="DraftFormClosed" xml:space="preserve">
+    <value>Closed, so it can’t be sent now</value>
+  </data>
+  <data name="FormStep" xml:space="preserve">
+    <value>Question {0} of {1}</value>
+  </data>
+  <data name="CheckAnswers" xml:space="preserve">
+    <value>Check your answers</value>
+  </data>
+  <data name="CheckAnswersHint" xml:space="preserve">
+    <value>Change anything here before you send.</value>
+  </data>
+  <data name="NextQuestion" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="PreviousQuestion" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="PreviewForm" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="PreviewSendsNothing" xml:space="preserve">
+    <value>This is a preview. Nothing you fill in is sent or saved.</value>
+  </data>
+  <data name="PreviewSendsNothingTakesLinks" xml:space="preserve">
+    <value>This is a preview. Nothing you fill in is sent or saved, and questions for files take only links here.</value>
+  </data>
+  <data name="FormDraftKept" xml:space="preserve">
+    <value>Draft saved. Only you can see it, and you can find it on Home.</value>
+  </data>
+  <data name="FormDraftWaits" xml:space="preserve">
+    <value>Your answers are kept as a draft. You can send them once the form opens again.</value>
+  </data>
+  <data name="FormDraftUnreadNote" xml:space="preserve">
+    <value>Your saved draft could not be loaded, so what you fill in here is not kept. Sending the form removes the saved draft. Open the form again to load it.</value>
+  </data>
+  <data name="FormPace" xml:space="preserve">
+    <value>How the form is shown</value>
+  </data>
+  <data name="FormPaceOnePage" xml:space="preserve">
+    <value>One page</value>
+  </data>
+  <data name="FormPaceOnePageHint" xml:space="preserve">
+    <value>All questions together.</value>
+  </data>
+  <data name="FormPaceOneQuestionAtATime" xml:space="preserve">
+    <value>One question at a time</value>
+  </data>
+  <data name="FormPaceOneQuestionAtATimeHint" xml:space="preserve">
+    <value>With a last page to check and change every answer.</value>
+  </data>
+  <data name="CopyFormElsewhere" xml:space="preserve">
+    <value>Copy to another project</value>
+  </data>
+  <data name="CopyForm" xml:space="preserve">
+    <value>Copy form</value>
+  </data>
+  <data name="CopyFormNowhere" xml:space="preserve">
+    <value>There is no other project you can make forms in.</value>
+  </data>
+  <data name="CopyFormProjectsUnread" xml:space="preserve">
+    <value>Your projects could not be loaded. Close this and try again.</value>
+  </data>
+  <data name="CopyFormHint" xml:space="preserve">
+    <value>The copy starts closed, with a link of its own. Fields, tags and sections the project doesn’t have are left out.</value>
+  </data>
+  <data name="DiscardDraftOf" xml:space="preserve">
+    <value>Discard draft: {0}</value>
+  </data>
+  <data name="LeftDraftNote" xml:space="preserve">
+    <value>You wrote this but did not send it, and it can no longer be sent.</value>
+  </data>
+  <data name="DraftUnreadNote" xml:space="preserve">
+    <value>Your saved draft could not be loaded, so what you type here is not kept. Posting removes the saved draft. Open this page again to load it.</value>
+  </data>
+  <data name="DraftKindComment" xml:space="preserve">
+    <value>Comment</value>
+  </data>
+  <data name="DraftKindStatusUpdate" xml:space="preserve">
+    <value>Status update</value>
+  </data>
+  <data name="DraftKindGoalStatusUpdate" xml:space="preserve">
+    <value>Goal status update</value>
+  </data>
+  <data name="DraftKindStatusUpdateComment" xml:space="preserve">
+    <value>Comment on a status update</value>
+  </data>
+  <data name="DraftKindVerdict" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="ReportGroupBy" xml:space="preserve">
+    <value>Group by</value>
+  </data>
+  <data name="ReportGroupingTeam" xml:space="preserve">
+    <value>Team</value>
+  </data>
+  <data name="ReportGroupingProject" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="ReportGroupingReviewType" xml:space="preserve">
+    <value>Review type</value>
+  </data>
+  <data name="ReportGroupingTag" xml:space="preserve">
+    <value>Tag</value>
+  </data>
+  <data name="ReportGroupingField" xml:space="preserve">
+    <value>Field</value>
+  </data>
+  <data name="ReportNoneTeam" xml:space="preserve">
+    <value>No team</value>
+  </data>
+  <data name="ReportNoneProject" xml:space="preserve">
+    <value>No project</value>
+  </data>
+  <data name="ReportNoneReviewType" xml:space="preserve">
+    <value>No review</value>
+  </data>
+  <data name="ReportNoneTag" xml:space="preserve">
+    <value>No tag</value>
+  </data>
+  <data name="ReportNoneField" xml:space="preserve">
+    <value>No value</value>
+  </data>
+  <data name="ReportPrivateProjects" xml:space="preserve">
+    <value>Private projects</value>
+  </data>
+  <data name="ReportUntypedWorkReview" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="ReportUntypedDecisionRequest" xml:space="preserve">
+    <value>Decision request</value>
+  </data>
+  <data name="ReportTypeWithKind" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="ReportBreakdown" xml:space="preserve">
+    <value>Breakdown</value>
+  </data>
+  <data name="ReportBreakdownHint" xml:space="preserve">
+    <value>A task that belongs in several rows counts in each, and once in All.</value>
+  </data>
+  <data name="ReportBreakdownEmpty" xml:space="preserve">
+    <value>Nothing to break down in this period. A longer period may show some.</value>
+  </data>
+  <data name="ReportBreakdownAll" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="ReportNumberFrom" xml:space="preserve">
+    <value>From the report on {0}:</value>
+  </data>
+  <data name="ReportNumberFromMine" xml:space="preserve">
+    <value>From my report:</value>
+  </data>
+  <data name="ReportNumberOf" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="ReportNumberUnknown" xml:space="preserve">
+    <value>From a report</value>
+  </data>
+  <data name="ReportNumberCompleted" xml:space="preserve">
+    <value>Completed tasks</value>
+  </data>
+  <data name="ReportNumberSlowestTenth" xml:space="preserve">
+    <value>Slowest tenth</value>
+  </data>
+  <data name="ReportNumberReviewWait" xml:space="preserve">
+    <value>Waited for reviews</value>
+  </data>
+  <data name="ReportNumberIntakeWait" xml:space="preserve">
+    <value>Waited in Intake</value>
+  </data>
+  <data name="ReportNumberAsked" xml:space="preserve">
+    <value>Reviews asked</value>
+  </data>
+  <data name="ReportNumberLate" xml:space="preserve">
+    <value>Late reviews</value>
+  </data>
+  <data name="ReportNumberAnswered" xml:space="preserve">
+    <value>Answered reviews</value>
+  </data>
+  <data name="ReportNumberWaiting" xml:space="preserve">
+    <value>Reviews waiting</value>
+  </data>
+  <data name="ReportGivenNumberAsked" xml:space="preserve">
+    <value>Reviews asked of the team</value>
+  </data>
+  <data name="ReportGivenNumberLate" xml:space="preserve">
+    <value>Late reviews by the team</value>
+  </data>
+  <data name="ReportGivenNumberAnswered" xml:space="preserve">
+    <value>Reviews the team answered</value>
+  </data>
+  <data name="ReportGivenNumberWaiting" xml:space="preserve">
+    <value>Reviews waiting on the team</value>
+  </data>
+  <data name="ReportCycleTime" xml:space="preserve">
+    <value>Cycle time</value>
+  </data>
+  <data name="ReportIntakeTime" xml:space="preserve">
+    <value>Wait in Intake</value>
+  </data>
+  <data name="ReportAnswerTime" xml:space="preserve">
+    <value>Time to answer</value>
+  </data>
+  <data name="ReportedReviewAsked" xml:space="preserve">
+    <value>asked {0}</value>
+  </data>
+  <data name="ReportedReviewAnswered" xml:space="preserve">
+    <value>answered in {0}</value>
+  </data>
+  <data name="ReportedReviewWaiting" xml:space="preserve">
+    <value>waiting for {0}</value>
+  </data>
+  <data name="ReportedReviewEnded" xml:space="preserve">
+    <value>ended after {0} without an answer</value>
+  </data>
+  <data name="ReportedReviewLate" xml:space="preserve">
+    <value>{0}, {1} late</value>
+  </data>
+  <data name="ReportListDates" xml:space="preserve">
+    <value>{0}, longest first.</value>
+  </data>
+  <data name="ReportListBack" xml:space="preserve">
+    <value>Back to the report</value>
+  </data>
+  <data name="ReportNumberFromAnother" xml:space="preserve">
+    <value>From another person’s report:</value>
+  </data>
+  <data name="SearchShowMore" xml:space="preserve">
+    <value>Show more</value>
+  </data>
+  <data name="ReportListOnlyPrivate" xml:space="preserve">
+    <value>Every task this number counts is private to others.</value>
+  </data>
+  <data name="ReportListOnlyOthers" xml:space="preserve">
+    <value>Every review this number counts is by other reviewers.</value>
+  </data>
+  <data name="ReportListOnlyHidden" xml:space="preserve">
+    <value>Everything this number counts is private to others or by other reviewers.</value>
+  </data>
+  <data name="ReportListNothing" xml:space="preserve">
+    <value>This number no longer counts any task.</value>
+  </data>
+  <data name="ReportListPrivate" xml:space="preserve">
+    <value>Tasks left out because they are private to others: {0}</value>
+  </data>
+  <data name="ReportListOthers" xml:space="preserve">
+    <value>Reviews left out because they are by other reviewers: {0}</value>
+  </data>
+  <data name="RefusalReportNumberNotShown" xml:space="preserve">
+    <value>This report no longer shows this number, or not to you.</value>
+  </data>
+  <data name="RefusalReportNotForAgents" xml:space="preserve">
+    <value>Agents see no reports, so they cannot list the tasks behind a number of one.</value>
   </data>
 </root>

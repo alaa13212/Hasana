@@ -21,15 +21,15 @@ public static class FilterAddress
     public static string? Write(FilterGroup? filter) =>
         filter is null || (filter.IsEmpty && filter.Of == FilterOf.Tasks) ? null : JsonSerializer.Serialize(filter, OPTIONS);
 
-    /// <summary>The filter <paramref name="text" /> names; null for none, for text that is not a filter and for one that cannot be run.</summary>
-    public static FilterGroup? Read(string? text)
+    /// <summary>The filter <paramref name="text" /> names; null for none, for text that is not a filter and for one <see cref="FilterRules.IsValid" /> turns down.</summary>
+    public static FilterGroup? Read(string? text, bool canNameRoles = false)
     {
         if (string.IsNullOrWhiteSpace(text))
             return null;
 
         try
         {
-            return JsonSerializer.Deserialize<FilterGroup>(text, OPTIONS) is { } filter && FilterRules.IsValid(filter) ? filter : null;
+            return JsonSerializer.Deserialize<FilterGroup>(text, OPTIONS) is { } filter && FilterRules.IsValid(filter, canNameRoles) ? filter : null;
         }
         catch (JsonException)
         {

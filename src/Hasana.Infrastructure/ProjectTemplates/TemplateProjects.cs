@@ -33,6 +33,7 @@ internal sealed class TemplateProjects(
     IProjectOwners owners,
     INoticeProducer notices,
     IPastTargetFinishes pastTargetFinishes,
+    IProjectActivityLog activity,
     IMarkdownText markdownText,
     TimeProvider clock) : ITemplateProjects
 {
@@ -49,19 +50,22 @@ internal sealed class TemplateProjects(
                 db.ProjectTemplates.AsNoTracking().WithSetup().Include(item => item.Views).Include(item => item.RequiredReviewers).ThenInclude(rule => rule.Person), form.TemplateId, cancellationToken);
             Project project = await AddProjectAsync(form, template, cancellationToken);
             Dictionary<long, TemplateRoleFill> fills = await RequireFillsAsync(form.Roles, template, cancellationToken);
-            bool hasUsualReviewRules = !await SetReviewRulesAsync(project, template, cancellationToken);
+            (bool hasUsualReviewRules, List<string> leftOutReviewers) = await SetReviewRulesAsync(project, template, cancellationToken);
             SetupCarry carry = new(project, template, await FillAsync(project, template, cancellationToken) with { Fills = fills });
             List<TemplateMemberSummary> members = await AddMembersAsync(project.Id, template.Id, cancellationToken);
             (List<string> leftOutPortfolios, int privateCount) = await JoinPortfoliosAsync(project.Id, template.Id, cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
             MadeParts madeParts = await parts.MakeAsync(carry, cancellationToken);
+            AddViews(carry with { Ids = madeParts.Ids });
             made = ProjectFromTemplate.From(project.Id, new ProjectFromTemplateReadout(members.Where(member => member.IsDeactivated).Select(member => member.Name).ToList(), leftOutPortfolios, privateCount)
             {
                 RolePeople = await AddRolesAsync(carry, cancellationToken),
                 HasUsualReviewRules = hasUsualReviewRules,
+                Reviewers = leftOutReviewers,
                 FormsWithoutTeam = madeParts.FormsWithoutTeam,
                 RulesToFix = madeParts.RulesToFix,
                 PartialTaskTemplates = madeParts.PartialTaskTemplates,
+                SkippedRoles = template.Roles.Where(role => !fills.ContainsKey(role.Id)).OrderBy(role => role.Position).Select(role => role.Name).ToList(),
             });
             await changes.SaveSoFarAsync(cancellationToken);
             List<long> memberIds = members.Where(member => !member.IsDeactivated).Select(member => member.PersonId).ToList();
@@ -98,6 +102,7 @@ internal sealed class TemplateProjects(
         project.Describe(StoredText.Of(template.Description, markdownText, cancellationToken));
         project.Plan(form.StartDate, form.TargetFinish);
         await changes.AddProjectAsync(project, cancellationToken);
+        activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.Made));
         return project;
     }
 
@@ -116,24 +121,24 @@ internal sealed class TemplateProjects(
         await db.HoldTeamTreeAsync(cancellationToken);
         if (fills.DistinctBy(fill => fill.RoleId).Count() != fills.Count || fills.Any(fill => fill is { PersonId: not null, TeamId: not null })
                                                                          || await db.People.CountAsync(person => personIds.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != personIds.Length
-                                                                         || await db.Teams.CountAsync(team => teamIds.Contains(team.Id), cancellationToken) != teamIds.Length)
+                                                                         || await db.Teams.InUse().CountAsync(team => teamIds.Contains(team.Id), cancellationToken) != teamIds.Length)
             throw new RefusedException(Refusal.InvalidTemplateRoleFill);
 
         return fills.Where(fill => fill.IsFilled).ToDictionary(fill => fill.RoleId);
     }
 
-    /// <summary>Gives <paramref name="project" /> the review rules of <paramref name="template" />, without reviewers whose accounts are off; false when they differ from the usual ones and the caller may not carry them there.</summary>
-    private async Task<bool> SetReviewRulesAsync(Project project, ProjectTemplate template, CancellationToken cancellationToken)
+    /// <summary>Gives <paramref name="project" /> the review rules of <paramref name="template" />, without reviewers whose accounts are off, and answers their names; the usual ones stay when the caller may not carry others there.</summary>
+    private async Task<(bool HasUsual, List<string> LeftOut)> SetReviewRulesAsync(Project project, ProjectTemplate template, CancellationToken cancellationToken)
     {
         if (template.ReviewRules == ReviewRules.USUAL && template.RequiredReviewers.Count == 0)
-            return true;
+            return (false, []);
 
         if (!await reviewRules.CanCarryAsync(template.TeamId, project.TeamId, cancellationToken))
-            return false;
+            return (true, []);
 
         project.ReviewBy(template.ReviewRules);
         db.ProjectRequiredReviewers.AddRange(template.RequiredReviewers.Where(rule => rule.Person.DeactivatedAt is null).Select(rule => new ProjectRequiredReviewer { ProjectId = project.Id, PersonId = rule.PersonId }));
-        return true;
+        return (false, template.RequiredReviewers.Where(rule => rule.Person.DeactivatedAt is not null).OrderBy(rule => rule.Person.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(rule => rule.PersonId).Select(rule => rule.Person.Name).ToList());
     }
 
     /// <summary>Has each person who fills a role of the template hold it as their Project role, several of them as one, and answers the names of those who may not read the project and so hold none.</summary>
@@ -149,7 +154,7 @@ internal sealed class TemplateProjects(
         return await db.People.Where(person => leftOutIds.Contains(person.Id)).OrderBy(person => person.Name).ThenBy(person => person.Id).Select(person => person.Name).ToListAsync(cancellationToken);
     }
 
-    /// <summary>Gives <paramref name="project" /> the sections, Custom fields, Tags and views of <paramref name="template" />, and answers what they are called there.</summary>
+    /// <summary>Gives <paramref name="project" /> the sections, Custom fields and Tags of <paramref name="template" />, and answers what they are called there.</summary>
     private async Task<SetupIds> FillAsync(Project project, ProjectTemplate template, CancellationToken cancellationToken)
     {
         long projectId = project.Id;
@@ -166,14 +171,6 @@ internal sealed class TemplateProjects(
         db.ProjectTags.AddRange(tags.Select(tag => new ProjectTag { ProjectId = projectId, Tag = tag }));
         await changes.SaveSoFarAsync(cancellationToken);
         Dictionary<long, long> sectionIds = sections.ToDictionary(pair => pair.Key, pair => pair.Value.Id);
-        foreach (SavedView view in template.Views)
-        {
-            SavedView copy = view.Copy(sectionIds);
-            copy.ProjectId = projectId;
-            copy.SavedAt = clock.GetUtcNow();
-            db.SavedViews.Add(copy);
-        }
-
         return new SetupIds(ProjectTemplate.NEW_PROJECT_ID, projectId)
         {
             Sections = sectionIds,
@@ -181,6 +178,18 @@ internal sealed class TemplateProjects(
             Options = fields.SelectMany(pair => pair.Key.Options.Zip(pair.Value.Options)).ToDictionary(pair => pair.First.Id, pair => pair.Second.Id),
             TagIds = tagIds.ToHashSet(),
         };
+    }
+
+    /// <summary>Gives the project the views of the template.</summary>
+    private void AddViews(SetupCarry carry)
+    {
+        foreach (SavedView view in carry.Template.Views)
+        {
+            SavedView copy = view.Copy(carry.Ids);
+            copy.ProjectId = carry.Project.Id;
+            copy.SavedAt = clock.GetUtcNow();
+            db.SavedViews.Add(copy);
+        }
     }
 
     /// <summary>Adds the template's active members to the project with <paramref name="projectId" />, and answers all of its members, by name.</summary>

@@ -37,6 +37,8 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
                 return Tagged(new WantedIds(ids, isAny), run);
             case FilterField.RelatedTo:
                 return RelatedTo(new WantedIds(ids, isAny), run);
+            case FilterField.Form:
+                return FilledIn(new WantedIds(ids, isAny));
             default:
                 throw new RefusedException(Refusal.InvalidFilter);
         }
@@ -136,6 +138,14 @@ internal sealed class FieldFilters(HasanaDbContext db) : IFieldFilters
         (IReadOnlyList<long> relatedIds, bool isAny) = wanted;
         IQueryable<long> readable = db.Tasks.Where(run.Scope.Tasks).Select(task => task.Id);
         IQueryable<long> ids = db.RelatedTasks.Where(link => (isAny || relatedIds.Contains(link.RelatedId)) && readable.Contains(link.RelatedId)).Select(link => link.TaskId);
+        return task => ids.Contains(task.Id);
+    }
+
+    /// <summary>The tasks one of the Forms, or any Form, made or was filled in on.</summary>
+    private Expression<Func<TaskItem, bool>> FilledIn(WantedIds wanted)
+    {
+        (IReadOnlyList<long> formIds, bool isAny) = wanted;
+        IQueryable<long> ids = db.FilledForms.Where(filled => isAny || formIds.Contains(filled.FormId)).Select(filled => filled.TaskId);
         return task => ids.Contains(task.Id);
     }
 

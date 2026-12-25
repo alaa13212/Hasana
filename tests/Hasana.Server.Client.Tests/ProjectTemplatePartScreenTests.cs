@@ -1,13 +1,19 @@
+using System.Globalization;
+using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Changes;
+using Hasana.Application.Filtering;
 using Hasana.Application.Forms;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
+using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Projects;
+using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
@@ -19,6 +25,9 @@ namespace Hasana.Server.Client.Tests;
 /// <summary>The Template roles, Forms, Rules, Task templates and review rules of a project template, on its page and in their builders.</summary>
 public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
 {
+    /// <summary>The fields a condition within one project offers, in their order.</summary>
+    private static readonly FilterField[] IN_PROJECT = FilterFields.FieldsOf(FilterOf.Tasks).Where(field => field != FilterField.Project).ToArray();
+
     private ProjectTemplateDetail _template = TemplateAnswers.WithRoles();
     private TemplateFormDetail _form = FormWith(new FormTarget(null), isOffered: true);
 
@@ -156,12 +165,29 @@ public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_condition_of_a_template_rule_calls_a_form_of_the_template_by_its_name(string code)
+    {
+        const long form = ProjectTemplatePart.FIRST_FORM_ID + TemplateAnswers.BANNER;
+        UseLanguage(code);
+        FilterCondition condition = new() { Field = FilterField.Form, Operator = FilterOperator.Is, Values = [form.ToString(CultureInfo.InvariantCulture)] };
+        RuleView rule = TemplateAnswers.RULE with { Conditions = new FilterGroup { Conditions = [condition] } };
+        Server.Answer<IProjectTemplatePartService, ProjectRules>(service => service.GetRulesAsync(0, default), TemplateAnswers.RulesOf(rule));
+        Server.Answer<IProjectTemplatePartService, RuleChoices>(service => service.GetRuleChoicesAsync(0, null, default), TemplateAnswers.CHOICES with { Forms = [new FilterChoice(form, "Banner request")] });
+        Server.Answer<ISearchService, SearchNames>(service => service.NameAsync(default!, default), new SearchNames([new SearchName(FilterValueType.Form, form, null)]));
+
+        IRenderedComponent<RulePage> page = Render<RulePage>(parameters => parameters.Add(shown => shown.TemplateId, TemplateAnswers.RELEASE).Add(shown => shown.RuleId, TemplateAnswers.HAND_OVER));
+
+        Assert.Contains("Banner request", page.Find("#rule-conditions").TextContent, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("en", "Assign the task to whoever fills “Designer”")]
     [InlineData("ar", "«Designer»")]
     public void A_rule_of_the_template_names_roles_and_shows_no_runs(string code, string does)
     {
         UseLanguage(code);
-        IRenderedComponent<RulePage> page = Render<RulePage>(parameters => parameters.Add(rule => rule.TemplateId, TemplateAnswers.RELEASE));
+        IRenderedComponent<RulePage> page = ShowNewRule();
         page.Find("#rule-name").Change("Send on");
         page.Find("#rule-trigger").Click();
         page.Find("#rule-choice-RuleTriggerKindAssignedToTeamChosen").Click();
@@ -181,6 +207,43 @@ public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
         Assert.Equal((TemplateAnswers.PRINTERS, null), (sent.Rule.Trigger.RoleId, sent.Rule.Trigger.TeamId));
         Assert.Equal(RuleEffect.Of(RuleActionKind.Assign) with { RoleId = TemplateAnswers.DESIGNER }, sent.Rule.Actions[0].ToEffect());
         Assert.Equal("/project-templates/71", Address);
+    }
+
+    [Theory]
+    [InlineData("en", "Designer (role)", "Assignee: whoever fills “Designer”", "Assignee is not whoever fills “Designer”")]
+    [InlineData("ar", "Designer (دور)", "المكلَّف: من يشغل دور «Designer»", "من يشغل دور «Designer»")]
+    public void A_condition_of_the_template_names_roles_next_to_people_and_teams(string code, string offered, string says, string denies)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices(TemplateAnswers.CHOICES.People, TemplateAnswers.CHOICES.Teams, [], [], [], []));
+        IRenderedComponent<RulePage> page = ShowNewRule();
+        page.Find("#rule-conditions").Click();
+        page.Find("#rule-filter-add").Click();
+        foreach (FilterField field in new[] { FilterField.AssigneeTeam, FilterField.Assignee })
+        {
+            page.Find("#rule-filter-0-field").Change($"{Array.IndexOf(IN_PROJECT, field)}");
+            page.Find("#rule-filter-0-values-button").Click();
+            string next = field == FilterField.Assignee ? DefaultServerAnswers.HUDA.Name : "Art";
+            Assert.Equal([offered, code == "en" ? "المطبعة (role)" : "المطبعة (دور)", next], page.FindAll("#rule-filter-0-values-menu label").Select(item => Plain(item.TextContent).Trim()));
+            page.Find("#rule-filter-0-values-button").Click();
+        }
+
+        page.Find("#rule-filter-0-values-button").Click();
+        page.Find("#rule-filter-0-values-menu input[type=checkbox]").Change(true);
+        Assert.Contains(says, Words(page.Find("#rule-conditions")), StringComparison.Ordinal);
+        AssertFitsAPhone(page);
+        page.Find("#rule-filter-0-operator").Change("1");
+        Assert.Contains(denies, Words(page.Find("#rule-conditions")), StringComparison.Ordinal);
+        Assert.All(Server.Sent<ISearchService, SearchNameForm>(service => service.NameAsync(default!, default)), asked => Assert.True(asked.Where is null || FilterRules.IsValid(asked.Where)));
+        page.Find("#rule-name").Change("Send on");
+        page.Find("#rule-trigger").Click();
+        page.Find("#rule-choice-RuleTriggerKindAddedToProjectAny").Click();
+        page.Find("#rule-action-0").Click();
+        page.Find("#rule-choice-RuleActionKindRemoveFromProject").Click();
+        page.Find("#rule-builder").Submit();
+
+        TemplateRuleForm sent = Assert.Single(Server.Sent<IProjectTemplatePartService, TemplateRuleForm>(service => service.SaveRuleAsync(default!, default)));
+        Assert.Equal([FilterValues.OfRole(TemplateAnswers.DESIGNER)], Assert.Single(sent.Rule.Conditions!.Conditions).Values);
     }
 
     [Theory]
@@ -219,7 +282,7 @@ public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
         IRenderedComponent<FormBuilderPage> page = ShowForm();
         page.Find("#form-name").Change("Mine");
         Server.Refuse<IProjectTemplatePartService>(service => service.SaveFormAsync(default!, default), Refusal.TemplatePartSavedMeanwhile);
-        _form = _form with { Version = 5, LastSave = new RuleSave("Omar", TemplateAnswers.CHANGED) };
+        _form = _form with { Version = 5, LastSave = new LastSave("Omar", TemplateAnswers.CHANGED) };
 
         page.Find("#form-builder").Submit();
         Assert.StartsWith(who, Flat(page.Find("#form-saved-meanwhile span").TextContent), StringComparison.Ordinal);
@@ -264,7 +327,7 @@ public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
             Teams = TemplateAnswers.CHOICES.Teams,
             Roles = TemplateAnswers.CHOICES.Roles,
         };
-        return new TemplateFormDetail(TemplateAnswers.RELEASE, form, FormContentForm.From(form), 4, new RuleSave("Sara", TemplateAnswers.CHANGED));
+        return new TemplateFormDetail(TemplateAnswers.RELEASE, form, FormContentForm.From(form), 4, new LastSave("Sara", TemplateAnswers.CHANGED));
     }
 
     private static IEnumerable<string> NamesIn(IRenderedComponent<ProjectTemplatePage> page, string list) => page.FindAll($"#{list} a.row-link").Select(link => link.TextContent.Trim());
@@ -277,6 +340,10 @@ public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
         page.Find($"#{choice.Id}").Click();
         page.FindAll($"#{choice.Id}-options .picker-option").Single(option => Plain(option.TextContent).Trim() == choice.Name).Click();
     }
+
+    private static string Words(IElement element) => Flat(Plain(element.TextContent));
+
+    private IRenderedComponent<RulePage> ShowNewRule() => Render<RulePage>(parameters => parameters.Add(rule => rule.TemplateId, TemplateAnswers.RELEASE));
 
     private IRenderedComponent<ProjectTemplatePage> ShowTemplate() => Render<ProjectTemplatePage>(parameters => parameters.Add(page => page.TemplateId, TemplateAnswers.RELEASE));
 

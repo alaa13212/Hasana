@@ -1,6 +1,6 @@
 namespace Hasana.Server.Client.Components;
 
-/// <summary>A ready Rule offered while a project has none.</summary>
+/// <summary>A ready Rule offered while a project or an Intake has none.</summary>
 public enum RuleExample
 {
     /// <summary>A task moved to the last section is set to done.</summary>
@@ -11,4 +11,13 @@ public enum RuleExample
 
     /// <summary>A task added to the project moves to the first section.</summary>
     NewWork,
+
+    /// <summary>A task that lands in the Intake by a form is assigned to one person.</summary>
+    FormWork,
+
+    /// <summary>The Requester of a task that lands without a Requested date is asked for one.</summary>
+    AskForDate,
+
+    /// <summary>A task that waits past the Triage target is assigned to one person.</summary>
+    LongWait,
 }

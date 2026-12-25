@@ -5,6 +5,7 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,9 @@ internal sealed class ProjectAccess(HasanaDbContext db, IVisibility visibility, 
 
     public async Task<IReadOnlySet<long>> WorkedAmongAsync(IEnumerable<long> teamIds, CancellationToken cancellationToken) =>
         (await actor.RightsInEachAsync(teamIds, cancellationToken)).Where(team => team.Value.Has(TeamRight.WorkOnProjects)).Select(team => team.Key).ToHashSet();
+
+    public async Task<IReadOnlySet<long>> DispatchedAmongAsync(IEnumerable<long> teamIds, CancellationToken cancellationToken) =>
+        (await actor.RightsInEachAsync(teamIds, cancellationToken)).Where(team => team.Value.Has(TeamRight.Dispatch)).Select(team => team.Key).ToHashSet();
 
     public Task<bool> CanLeadAsync(long teamId, CancellationToken cancellationToken) => HasAsync(TeamRight.Lead, teamId, cancellationToken);
 
@@ -29,8 +33,7 @@ internal sealed class ProjectAccess(HasanaDbContext db, IVisibility visibility, 
 
     public async Task RequireCreateAsync(long teamId, CancellationToken cancellationToken)
     {
-        if (!await db.Teams.AnyAsync(team => team.Id == teamId, cancellationToken))
-            throw new RefusedException(Refusal.UnknownTeam);
+        await db.RequireTeamInUseAsync(teamId, cancellationToken);
 
         await RequireWorkAsync(teamId, cancellationToken);
     }

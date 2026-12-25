@@ -4,6 +4,7 @@ using Hasana.Domain.Deletion;
 using Hasana.Domain.Import;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -18,6 +19,9 @@ namespace Hasana.Domain.Goals;
 [Index(nameof(ImportLoadId), nameof(AsanaGid))]
 public sealed class Goal : DeletableBase, INamed, IDescribed, ISearchable, IImported
 {
+    private GoalPeriod _period = null!;
+    private StatusCadence _statusCadence = StatusCadence.Monthly;
+
     public long Id { get; set; }
 
     [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
@@ -32,7 +36,33 @@ public sealed class Goal : DeletableBase, INamed, IDescribed, ISearchable, IImpo
     public long? OwnerId { get; set; }
 
     /// <summary>The Goal period.</summary>
-    public GoalPeriod Period { get; set; } = null!;
+    public GoalPeriod Period
+    {
+        get => _period;
+        init => _period = value;
+    }
+
+    /// <summary>How often the goal owes a Status update while it is open.</summary>
+    public StatusCadence StatusCadence
+    {
+        get => _statusCadence;
+        init => _statusCadence = value;
+    }
+
+    /// <summary>When the Status cadence last started: at creation, by a change, or on reopening or restoring the goal.</summary>
+    public DateTimeOffset StatusCadenceSetAt { get; private set; }
+
+    /// <summary>When what the goal's reminders follow last changed; a due day before then is not reminded of.</summary>
+    public DateTimeOffset RemindersSetAt { get; private set; }
+
+    /// <summary>The due day of the last Status update a reminder asked for; null for none.</summary>
+    public DateOnly? UpdateRemindedFor { get; private set; }
+
+    /// <summary>The last day of the last Goal period whose end was reminded of; null for none.</summary>
+    public DateOnly? PeriodRemindedOf { get; private set; }
+
+    /// <summary>When the end of a Goal period was last reminded of; null for never.</summary>
+    public DateTimeOffset? PeriodRemindedAt { get; private set; }
 
     /// <summary>The goal's description as stored: Rich text whose mentions name their items by id.</summary>
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
@@ -102,12 +132,48 @@ public sealed class Goal : DeletableBase, INamed, IDescribed, ISearchable, IImpo
     /// <summary>Closes the goal with <paramref name="update" />, whose status is its result.</summary>
     public void Close(GoalStatusUpdate update) => ClosingUpdate = update;
 
-    /// <summary>Opens the goal again, leaving the Status update that closed it.</summary>
-    public void Reopen()
+    /// <summary>Opens the goal again at <paramref name="at" />, leaving the Status update that closed it, its reminders starting over then.</summary>
+    public void Reopen(DateTimeOffset at)
     {
         ClosingUpdate = null;
         ClosingUpdateId = null;
+        StartReminders(at);
     }
+
+    /// <summary>Starts the Status cadence and the goal's reminders at <paramref name="at" />.</summary>
+    public void StartReminders(DateTimeOffset at)
+    {
+        StatusCadenceSetAt = at;
+        RemindersSetAt = at;
+    }
+
+    /// <summary>Gives the goal another Status cadence, which starts at <paramref name="at" />.</summary>
+    public void ReportEvery(StatusCadence cadence, DateTimeOffset at)
+    {
+        _statusCadence = cadence;
+        StartReminders(at);
+    }
+
+    /// <summary>Moves the goal to <paramref name="period" /> at <paramref name="at" />.</summary>
+    public void MoveTo(GoalPeriod period, DateTimeOffset at)
+    {
+        _period = period;
+        LeavePassedReminders(at);
+    }
+
+    /// <summary>Records that <paramref name="reminder" /> is sent at <paramref name="at" />.</summary>
+    public void Remind(DueGoalReminder reminder, DateTimeOffset at)
+    {
+        UpdateRemindedFor = reminder.UpdateDueOn ?? UpdateRemindedFor;
+        if (!reminder.IsPeriodEnding)
+            return;
+
+        PeriodRemindedOf = Period.EndsOn;
+        PeriodRemindedAt = at;
+    }
+
+    /// <summary>Leaves out the reminders of due days before <paramref name="at" />.</summary>
+    public void LeavePassedReminders(DateTimeOffset at) => RemindersSetAt = at;
 
     /// <summary>Measures the goal by <paramref name="measure" /> from <paramref name="at" /> on, beginning a new line when the way or the unit is another.</summary>
     public void MeasureBy(GoalMeasure measure, DateTimeOffset at)

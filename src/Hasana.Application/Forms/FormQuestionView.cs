@@ -24,6 +24,18 @@ public sealed record FormQuestionView(long Id, FormQuestionKind Kind, FormAnswer
         .Select(question => question with { CustomFieldId = null, IsSectionPicker = false, Options = question.Options.Select(option => option.WithoutLinks()).ToList() })
         .ToList();
 
+    /// <summary>The questions of <paramref name="content" /> as whoever fills it in would see them, each question and option with an id that only this list knows.</summary>
+    public static IReadOnlyList<FormQuestionView> ListOf(FormContentForm content)
+    {
+        Dictionary<Guid, long> optionIds = content.Questions.SelectMany(question => question.Options).Select((option, place) => (option.Key, Id: place + 1L)).ToDictionary(pair => pair.Key, pair => pair.Id);
+        return content.Questions.Select((question, place) => new FormQuestionView(place + 1, question.Kind, question.Fills, question.Label.Trim(), question.HelpText.Trim(), question.IsRequired)
+        {
+            Limits = question.ToShape().Limits,
+            Options = question.Options.Select(option => FormOptionView.From(option, optionIds[option.Key])).ToList(),
+            ShownFor = question.ShownFor.Select(key => optionIds[key]).ToList(),
+        }).ToList();
+    }
+
     /// <summary>The questions of <paramref name="form" />, in the order they are asked, each read with its options and conditions.</summary>
     public static IReadOnlyList<FormQuestionView> LinkedListOf(Form form) => form.Questions.OrderBy(question => question.Position)
         .Select(question => new FormQuestionView(question.Id, question.Kind, question.Fills, question.Label, question.HelpText, question.IsRequired)

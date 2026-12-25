@@ -1,14 +1,16 @@
+@inherits TaskAddingBase<NewSubtasksForm>
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Tasks
 @inject ITaskService TaskService
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm Id="subtask-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="OnAdded" IsInline="true">
+<RefusalForm Id="subtask-form" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddTask"]" OnAccepted="AddedAsync" OnTyped="CloseOffer" IsInline="true">
     <FormSection>
         <TextField Id="@FIELD_ID" Label="@Localizer["SubtaskNameLabel"]" IsLabelHidden="true" Placeholder="@Localizer["AddSubtaskPlaceholder"]"
                    MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
     </FormSection>
 </RefusalForm>
+<PastedTasksOffer @ref="Offer" TForm="NewSubtasksForm" BoxId="@FIELD_ID" Label="@Localizer["PastedLinesAsSubtasks"]" Send="AddManyAsync" OnAdded="AddedAsync"/>
 
 @code {
     /// <summary>The element id of the box for the new subtask's name.</summary>
@@ -20,14 +22,17 @@
     [Parameter, EditorRequired]
     public long TaskId { get; set; }
 
-    /// <summary>Runs once a subtask was added.</summary>
-    [Parameter]
-    public EventCallback OnAdded { get; set; }
-
     private async Task AddAsync(NewSubtaskForm form)
     {
         form.ParentId = TaskId;
         await TaskService.AddSubtaskAsync(form, CancellationToken.None);
         form.Name = string.Empty;
+    }
+
+    private async Task AddManyAsync(NewSubtasksForm form)
+    {
+        _form.ParentId = TaskId;
+        await TaskService.AddSubtasksAsync(NewSubtasksForm.Of(_form, form.Names), CancellationToken.None);
+        _form.Name = string.Empty;
     }
 }

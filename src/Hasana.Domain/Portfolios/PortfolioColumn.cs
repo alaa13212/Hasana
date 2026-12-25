@@ -26,4 +26,7 @@ public enum PortfolioColumn
 
     /// <summary>How many of the project's open tasks wait in a team's Intake.</summary>
     WaitingInIntake,
+
+    /// <summary>The goals the item is connected to.</summary>
+    Goals,
 }

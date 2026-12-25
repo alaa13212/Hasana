@@ -11,4 +11,10 @@ public sealed record OfferedForm(long Id, string Name, long TeamId, string TeamN
 
     /// <summary>What the Form's link names it by.</summary>
     public Guid LinkKey { get; init; }
+
+    /// <summary>Whether the assignment the Form is offered for is refused without a Form of the team.</summary>
+    public bool IsRequired { get; init; }
+
+    /// <summary>The Form, offered for an assignment that is refused without one.</summary>
+    public OfferedForm AsRequired() => this with { IsRequired = true };
 }

@@ -1,6 +1,7 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.Projects;
 using Hasana.Application.Rules;
+using Hasana.Domain.Rules;
 
 namespace Hasana.Server.Client.Homes;
 
@@ -8,6 +9,8 @@ namespace Hasana.Server.Client.Homes;
 internal sealed class ProjectRuleHome(long projectId, IRuleService rules, ITaskFilterService filters) : IRuleHome
 {
     public bool IsTemplate => false;
+
+    public RuleHolder Holder => RuleHolder.OfProject(projectId);
 
     public string ListPath => ProjectLink.RulesPathOf(projectId);
 

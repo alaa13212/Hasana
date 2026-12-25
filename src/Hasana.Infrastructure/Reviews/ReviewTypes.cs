@@ -3,6 +3,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
@@ -15,7 +16,7 @@ internal sealed class ReviewTypes(HasanaDbContext db) : IReviewTypes
         if (task.PersonIdBeforeAssignee(handOffs) is not { } beforeId)
             return null;
 
-        List<long> sources = task.HandOffBeforeAssignee(handOffs) is { } link ? [link.TeamId] : await ReadTeamIdsOfAsync(beforeId, cancellationToken);
+        List<long> sources = task.HandOffBeforeAssignee(handOffs) is { TeamId: { } linkTeamId } ? [linkTeamId] : await ReadTeamIdsOfAsync(beforeId, cancellationToken);
         return await OfferingOfAsync(sources, beforeId, cancellationToken);
     }
 
@@ -56,14 +57,17 @@ internal sealed class ReviewTypes(HasanaDbContext db) : IReviewTypes
         if (task.IsClosed || task.AssigneeId is null)
             return null;
 
-        if (task.HandOffBeforeAssignee(await ReadHandOffsAsync(task.Id, cancellationToken)) is not { } link)
+        if (task.HandOffBeforeAssignee(await ReadHandOffsAsync(task.Id, cancellationToken)) is not { TeamId: { } teamId } link)
+            return null;
+
+        if (!await db.Teams.InUse().AnyAsync(team => team.Id == teamId, cancellationToken))
             return null;
 
         List<long> members = await db.TeamMemberships.AsNoTracking()
-            .Where(membership => membership.TeamId == link.TeamId && membership.Role != TeamRole.Guest)
+            .Where(membership => membership.TeamId == teamId && membership.Role != TeamRole.Guest)
             .Select(membership => membership.PersonId)
             .ToListAsync(cancellationToken);
-        return new ChainReturn(link.Id, link.PersonId, link.TeamId, members.Append(link.PersonId).ToHashSet());
+        return new ChainReturn(link.Id, link.PersonId, teamId, members.Append(link.PersonId).ToHashSet());
     }
 
     private async Task<List<long>> ReadTeamIdsOfAsync(long personId, CancellationToken cancellationToken) =>

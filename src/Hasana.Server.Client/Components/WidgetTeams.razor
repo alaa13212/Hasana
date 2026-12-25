@@ -103,7 +103,7 @@
         await Elements.FocusAsync($"{Id}-search");
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _teams = (await TeamService.GetTeamsAsync(cancellationToken)).Teams;
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _teams = (await TeamService.GetTeamsAsync(cancellationToken)).ListInUse();
 
     /// <summary>Whether the person is more than a guest of the team, or leads or dispatches for one above it.</summary>
     private static bool IsOwn(TeamSummary team) => team.Rights.Has(TeamRight.WorkOnProjects);

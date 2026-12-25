@@ -20,8 +20,9 @@ public sealed class DecideForm
     [Chosen(Refusal.UnknownOption, When = nameof(IsPick))]
     public long? OptionId { get; set; }
 
+    /// <summary>The decider's words as Markdown.</summary>
     [NotBlank(Refusal.MissingDecisionComment, Unless = nameof(IsPick))]
-    [MaxTextLength(Refusal.DecisionCommentTooLong, DecisionRound.MAX_ANSWER_LENGTH)]
+    [MaxTextLength(Refusal.DecisionCommentTooLong, DecisionRound.MAX_TYPED_ANSWER_LENGTH)]
     public string Answer { get; set; } = string.Empty;
 
     /// <summary>Whether an option is picked, the one outcome that needs no words.</summary>

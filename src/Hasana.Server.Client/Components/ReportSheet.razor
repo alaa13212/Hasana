@@ -19,6 +19,11 @@
             <DatePicker Id="report-to" Label="@Localizer["ReportTo"]" Value="Picked.To" ValueChanged="day => PickDates(new DateRange(Picked.From, day))"/>
         </div>
     }
+    @if (Breakdown is { } breakdown)
+    {
+        <OptionPicker TValue="ReportGroupBy" Id="report-group" Label="@Localizer["ReportGroupBy"]" Items="breakdown.Groupings" ItemText="Localizer.GroupingName" Value="breakdown.By"
+                      ValueChanged="PickGrouping"/>
+    }
 </div>
 <RefusalAlert Refusal="Refusal"/>
 @if (Dates is { } dates)
@@ -32,13 +37,17 @@ else if (Refusal is null)
 }
 
 @code {
-    /// <summary>The period picked.</summary>
+    /// <summary>The period and the grouping picked.</summary>
     [Parameter, EditorRequired]
-    public ReportPeriodQuery Picked { get; set; } = null!;
+    public ReportQuery Picked { get; set; } = null!;
 
     /// <summary>The dates of the Report shown; null while there is none.</summary>
     [Parameter, EditorRequired]
     public ReportDates? Dates { get; set; }
+
+    /// <summary>The table of the Report shown, whose grouping is picked here; null while there is none.</summary>
+    [Parameter, EditorRequired]
+    public ReportBreakdown? Breakdown { get; set; }
 
     /// <summary>What the Report was refused for; null when it was not.</summary>
     [Parameter]
@@ -54,6 +63,8 @@ else if (Refusal is null)
 
     /// <summary>Opens the Report on <paramref name="period" />; the reader's own dates start as those shown.</summary>
     private void PickPeriod(ReportPeriod period) => Open(period, period == ReportPeriod.OwnDates ? new DateRange(Dates?.From, Dates?.To) : default);
+
+    private void PickGrouping(ReportGroupBy by) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(ReportAddress.GROUP_QUERY, ReportAddress.WriteGrouping(by)));
 
     private void PickDates(DateRange dates) => Open(ReportPeriod.OwnDates, dates);
 

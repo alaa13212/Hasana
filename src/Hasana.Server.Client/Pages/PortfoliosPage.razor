@@ -67,7 +67,7 @@
     private long _createdId;
 
     /// <summary>No team yet, then the teams the person leads, directly or from a team above.</summary>
-    private IReadOnlyList<long?> Teams => [null, .. _teams?.Teams.Where(team => team.Rights.Has(TeamRight.Lead)).Select(team => (long?)team.Id) ?? []];
+    private IReadOnlyList<long?> Teams => [null, .. _teams?.ListInUse().Where(team => team.Rights.Has(TeamRight.Lead)).Select(team => (long?)team.Id) ?? []];
 
     private bool CanCreate => Teams.Count > 1;
 

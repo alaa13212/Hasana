@@ -1,0 +1,13 @@
+@using Hasana.Application.Teams
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Team.IsRetired)
+{
+    <span class="badge badge-ghost badge-sm">@Localizer["TeamStandingRetired"]</span>
+}
+
+@code {
+    /// <summary>The team; only a retired one is marked.</summary>
+    [Parameter, EditorRequired]
+    public TeamSummary Team { get; set; } = null!;
+}

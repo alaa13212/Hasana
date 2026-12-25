@@ -3,6 +3,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 
 namespace Hasana.Server.Apis.Tests;
@@ -126,7 +127,7 @@ public sealed class ProjectTemplateRoleTests(PostgresContainer postgres) : Proje
         ProjectFromTemplateForm elsewhere = FormFor(Huda);
         elsewhere.TeamId = AirId;
         ProjectFromTemplate asLead = await UseAsync(Huda, elsewhere);
-        TestWorkspace.Member member = await Cast.Workspace.AddPersonToAsync("Rami Saleh", (AirId, Domain.Teams.TeamRole.Member));
+        TestWorkspace.Member member = await Cast.Workspace.AddPersonToAsync("Rami Saleh", (AirId, TeamRole.Member));
         ProjectFromTemplate asMember = await UseAsync(member, elsewhere);
 
         Assert.Equal((false, false, true), (atHome.HasUsualReviewRules, asLead.HasUsualReviewRules, asMember.HasUsualReviewRules));
@@ -136,10 +137,31 @@ public sealed class ProjectTemplateRoleTests(PostgresContainer postgres) : Proje
     }
 
     [Fact]
+    public async Task A_required_reviewer_who_is_deactivated_is_left_out_and_named_where_the_review_rules_come_along()
+    {
+        TemplateReviewRulesForm rules = StrictRules();
+        rules.Rules.RequiredReviewerIds = [Cast.Dina.Id, Huda.Id];
+        await Templates(Cast.Sami).SetReviewRulesAsync(rules, Ct);
+        await Cast.Workspace.Server.Api<IPersonService>(Cast.Workspace.Admin.Browser).DeactivateAsync(Huda.Id, Ct);
+        TestWorkspace.Member member = await Cast.Workspace.AddPersonToAsync("Rami Saleh", (AirId, TeamRole.Member));
+        ProjectFromTemplateForm elsewhere = FormFor(member);
+        elsewhere.TeamId = AirId;
+
+        ProjectFromTemplate made = await UseAsync();
+        ProjectFromTemplate withUsual = await UseAsync(member, elsewhere);
+
+        Assert.Equal((false, false), (made.IsWhole, made.HasUsualReviewRules));
+        Assert.Equal(["Huda Karim"], made.LeftOutReviewers);
+        Assert.Equal((false, 1), await RulesInAsync(made.ProjectId));
+        Assert.True(withUsual.HasUsualReviewRules);
+        Assert.Empty(withUsual.LeftOutReviewers);
+    }
+
+    [Fact]
     public async Task Saving_a_project_keeps_its_review_rules_only_for_its_team_and_below_or_where_the_caller_may_set_them()
     {
         await Cast.Sami.Projects.SetReviewRulesAsync(new ReviewRulesForm { ProjectId = Cast.ProjectId, ShouldCompleteOnApproval = false }, Ct);
-        TestWorkspace.Member both = await Cast.Workspace.AddPersonToAsync("Nour Aziz", (Cast.StudioId, Domain.Teams.TeamRole.Member));
+        TestWorkspace.Member both = await Cast.Workspace.AddPersonToAsync("Nour Aziz", (Cast.StudioId, TeamRole.Member));
 
         long atHome = await SaveAsTemplateAsync(Cast.Mona, Cast.ArtId);
         long above = await SaveAsTemplateAsync(both, Cast.StudioId);

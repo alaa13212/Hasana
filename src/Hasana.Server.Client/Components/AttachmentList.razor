@@ -2,7 +2,10 @@
 @using Hasana.Application.Attachments
 @using Hasana.Domain.Attachments
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @inject IAttachmentService Attachments
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 @if (Items.Count > 0)
@@ -11,35 +14,44 @@
         @foreach (AttachmentView attachment in Items)
         {
             <li @key="attachment.Id" id="@Id-@attachment.Id" class="@($"attachment {(attachment.Scan == ScanState.Ready ? "is-openable" : null)}".TrimEnd())">
-                @if (attachment is { HasSmallCopy: true, Scan: ScanState.Ready })
+                @if (attachment.Id == _askedId)
                 {
-                    <img class="attachment-thumb" src="@attachment.SmallCopyAddress" alt="" loading="lazy"/>
+                    <DeletionQuestion Id="@RemoveIdOf(attachment.Id)" DeleteText="@Localizer["DeleteAttachment"]" KeepText="@Localizer["KeepAttachment"]" OnDelete="() => RemoveAsync(attachment.Id)" OnKeep="() => KeepAsync(attachment.Id)">
+                        @Localizer.WithUserText("DeleteAttachmentQuestion", attachment.Name)
+                    </DeletionQuestion>
                 }
                 else
                 {
-                    <span class="attachment-thumb">
-                        <Icon Name="IconOf(attachment)" Class="size-5"/>
-                    </span>
-                }
-                <div class="flex min-w-0 grow flex-col">
-                    @if (attachment.Scan == ScanState.Ready)
+                    @if (attachment is { HasSmallCopy: true, Scan: ScanState.Ready })
                     {
-                        <AttachmentLink Id="attachment.Id" Name="@attachment.Name" Address="@attachment.Address" IsViewable="attachment.IsViewable"/>
+                        <img class="attachment-thumb" src="@attachment.SmallCopyAddress" alt="" loading="lazy"/>
                     }
                     else
                     {
-                        <span class="attachment-name"><UserText Text="@attachment.Name"/></span>
-                        <ScanBadge Scan="attachment.Scan"/>
+                        <span class="attachment-thumb">
+                            <Icon Name="IconOf(attachment)" Class="size-5"/>
+                        </span>
                     }
-                    @if (attachment.Scan == ScanState.Ready)
+                    <div class="flex min-w-0 grow flex-col">
+                        @if (attachment.Scan == ScanState.Ready)
+                        {
+                            <AttachmentLink Id="attachment.Id" Name="@attachment.Name" Address="@attachment.Address" IsViewable="attachment.IsViewable"/>
+                        }
+                        else
+                        {
+                            <span class="attachment-name"><UserText Text="@attachment.Name"/></span>
+                            <ScanBadge Scan="attachment.Scan"/>
+                        }
+                        @if (attachment.Scan == ScanState.Ready)
+                        {
+                            <AttachmentFacts Attachment="attachment"/>
+                        }
+                    </div>
+                    @if (!IsReadOnly && attachment.CanRemove)
                     {
-                        <AttachmentFacts Attachment="attachment"/>
+                        <ActionButton Id="@RemoveIdOf(attachment.Id)" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" Text="@Localizer["RemoveAttachment", attachment.Name.Isolated()]"
+                                      AriaLabel="@Localizer["RemoveAttachment", attachment.Name.Isolated()]" OnClick="() => AskOrRemoveAsync(attachment.Id)"/>
                     }
-                </div>
-                @if (!IsReadOnly && attachment.CanRemove)
-                {
-                    <ActionButton Id="@($"remove-{Id}-{attachment.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" Text="@Localizer["RemoveAttachment", attachment.Name.Isolated()]"
-                                  AriaLabel="@Localizer["RemoveAttachment", attachment.Name.Isolated()]" OnClick="() => RemoveAsync(attachment.Id)"/>
                 }
             </li>
         }
@@ -48,6 +60,8 @@
 <RefusalAlert Refusal="Refusal"/>
 
 @code {
+    private long? _askedId;
+
     /// <summary>The list's element id, which its items' and buttons' ids hold.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -60,6 +74,14 @@
     [Parameter]
     public bool IsReadOnly { get; set; }
 
+    /// <summary>Whether taking one off deletes it for good, which is asked about in its place first.</summary>
+    [Parameter]
+    public bool IsRemovalFinal { get; set; }
+
+    /// <summary>The element id the focus goes to once one deleted for good is gone; null for none.</summary>
+    [Parameter]
+    public string? AfterRemovalId { get; set; }
+
     /// <summary>The icon of the kind of <paramref name="attachment" />.</summary>
     private static IconName IconOf(AttachmentView attachment)
     {
@@ -70,5 +92,28 @@
         return media.IsPicture ? IconName.Image : media.IsVideo ? IconName.Video : IconName.File;
     }
 
-    private Task RemoveAsync(long attachmentId) => ActAsync(() => Attachments.RemoveAsync(attachmentId, CancellationToken.None));
+    private string RemoveIdOf(long attachmentId) => $"remove-{Id}-{attachmentId}";
+
+    private Task AskOrRemoveAsync(long attachmentId)
+    {
+        if (!IsRemovalFinal)
+            return RemoveAsync(attachmentId);
+
+        _askedId = attachmentId;
+        return Task.CompletedTask;
+    }
+
+    private Task KeepAsync(long attachmentId)
+    {
+        _askedId = null;
+        return Elements.FocusAsync(RemoveIdOf(attachmentId));
+    }
+
+    private async Task RemoveAsync(long attachmentId)
+    {
+        await ActAsync(() => Attachments.RemoveAsync(attachmentId, CancellationToken.None));
+        _askedId = null;
+        if (AfterRemovalId is not null)
+            await Elements.FocusIfLostAsync(AfterRemovalId);
+    }
 }

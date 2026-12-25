@@ -11,13 +11,10 @@ namespace Hasana.Infrastructure.Visibility;
 
 internal sealed class TaskReaders(HasanaDbContext db, IVisibility visibility) : ITaskReaders
 {
-    /// <summary>What everybody in the workspace may read, whatever their teams.</summary>
-    private static readonly ReadScope ANYBODY = new(ReadScope.NOBODY_ID, new ReadReach(false, false, [], []));
-
     public async Task<IReadOnlySet<long>> FindOutsidersAsync(long[] personIds, long taskId, CancellationToken cancellationToken)
     {
         IQueryable<TaskItem> task = db.Tasks.Where(item => item.Id == taskId);
-        if (personIds.Length == 0 || await task.AnyAsync(ANYBODY.Tasks, cancellationToken))
+        if (personIds.Length == 0 || await task.AnyAsync(ReadScope.ANYBODY.Tasks, cancellationToken))
             return new HashSet<long>();
 
         IReadOnlyList<ReadScope> scopes = await visibility.GetScopesOfAsync(personIds, cancellationToken);
@@ -27,7 +24,7 @@ internal sealed class TaskReaders(HasanaDbContext db, IVisibility visibility) : 
 
     public async Task<bool> WouldGainReadersAsync(long taskId, Project project, CancellationToken cancellationToken)
     {
-        if (await db.Tasks.Where(item => item.Id == taskId).AnyAsync(ANYBODY.Tasks, cancellationToken))
+        if (await db.Tasks.Where(item => item.Id == taskId).AnyAsync(ReadScope.ANYBODY.Tasks, cancellationToken))
             return false;
 
         if (project.Visibility == ItemVisibility.Public)

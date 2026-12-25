@@ -11,7 +11,7 @@ internal sealed class SaveReach
 
     public List<long> ClosedAtChangedTaskIds { get; } = new();
 
-    /// <summary>The tasks whose name changed, which reach the projects that list a subtask of theirs.</summary>
+    /// <summary>The tasks whose name changed, which reach the projects that list a subtask of theirs and the calendars and My Tasks that show one.</summary>
     public HashSet<long> RenamedTaskIds { get; } = new();
 
     public List<long> DescendantRoots { get; } = new();
@@ -35,19 +35,22 @@ internal sealed class SaveReach
 
     public HashSet<long> DeactivationIds { get; } = new();
 
-    /// <summary>The projects whose readers or rows changed or that posted a Status update, which reach the portfolios listing them, the portfolios above those and the goals they are connected to.</summary>
+    /// <summary>The projects whose readers or rows changed or that posted a Status update or whose goals changed, which reach the portfolios listing them, the portfolios above those and the goals they are connected to.</summary>
     public HashSet<long> ListedProjectIds { get; } = new();
+
+    /// <summary>The projects whose name or readers changed, which reach the calendars and My Tasks that show a task they list.</summary>
+    public HashSet<long> ResightedProjectIds { get; } = new();
 
     /// <summary>The portfolios whose name, visibility or readers changed, which reach the Overviews of the projects they list and the goals they are connected to.</summary>
     public HashSet<long> ListingPortfolioIds { get; } = new();
 
-    /// <summary>The portfolios whose items changed or that an Access request asks for, which reach their pages, the pages of the portfolios above them and the goals they are connected to.</summary>
+    /// <summary>The portfolios whose items or goals changed or that an Access request asks for, which reach their pages, the pages of the portfolios above them and the goals they are connected to.</summary>
     public HashSet<long> ShownPortfolioIds { get; } = new();
 
     /// <summary>The projects whose Milestones changed, which reach the goals they are connected to and every goal above those.</summary>
     public HashSet<long> MilestoneProjectIds { get; } = new();
 
-    /// <summary>The goals that changed or that an Access request asks for, which reach the pages of every goal above them and of those directly under them.</summary>
+    /// <summary>The goals that changed or that an Access request asks for, which reach the pages of every goal above them and of those directly under them, and the projects and portfolios showing them.</summary>
     public HashSet<long> ConnectedGoalIds { get; } = new();
 
     /// <summary>Whether the save changed a Number field, which reaches every Workload.</summary>

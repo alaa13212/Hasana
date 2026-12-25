@@ -1,0 +1,28 @@
+@using Hasana.Application.Reports
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<ul class="reported-reviews">
+    @foreach (ReportedReview review in Reviews)
+    {
+        <li>
+            <span class="reported-reviewer"><ReviewerName Reviewer="review.Asked"/></span>
+            <span>@Localizer["ReportedReviewAsked", Localizer.ShortDate(DayOf(review), Calendar).Isolated()]</span>
+            <span class="@(review.DaysLate > 0 ? "is-late" : null)">@Localizer.AnswerTime(review)</span>
+        </li>
+    }
+</ul>
+
+@code {
+    /// <summary>The reviews and decisions of one task that a number of a Report counted.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ReportedReview> Reviews { get; set; } = [];
+
+    /// <summary>The organisation's working calendar; null while it is read.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    private DateOnly DayOf(ReportedReview review) => Calendar?.DayOf(review.AskedAt) ?? DateOnly.FromDateTime(review.AskedAt.UtcDateTime);
+}

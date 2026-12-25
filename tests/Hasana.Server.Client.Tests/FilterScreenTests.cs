@@ -23,7 +23,10 @@ public sealed class FilterScreenTests : LocalisedContextBase
         [new FilterChoice(5, "Spring release")],
         [],
         [new TagSummary(9, "Urgent", TagColour.Red)],
-        [new FilterCustomField("Size", CustomFieldKind.Dropdown, ["Falcon", "Hawk"])]);
+        [new FilterCustomField("Size", CustomFieldKind.Dropdown, ["Falcon", "Hawk"])])
+    {
+        Forms = [new FilterChoice(17, "Banner request")],
+    };
 
     public FilterScreenTests()
     {
@@ -100,6 +103,28 @@ public sealed class FilterScreenTests : LocalisedContextBase
         Assert.Null(Query(navigation));
     }
 
+    [Theory]
+    [InlineData("en", "Form", "is", "is not", "is empty", "is not empty")]
+    [InlineData("ar", "النموذج", "هو", "ليس", "فارغ", "غير فارغ")]
+    public void The_builder_offers_the_form_a_task_came_through(string code, string field, params string[] operators)
+    {
+        UseLanguage(code);
+        IRenderedComponent<SearchPage> page = Render<SearchPage>();
+
+        page.Find("#filter-builder-toggle").Click();
+        page.Find("#filter-add-filter").Click();
+        page.Find("#filter-0-field").Change(FieldIndex(page, field));
+        Assert.Equal(operators, page.FindAll("#filter-0-operator option").Select(option => option.TextContent.Trim()));
+        page.Find("#filter-0-values-button").Click();
+        Assert.Equal("Banner request", page.Find("#filter-0-values-menu").TextContent.Trim());
+        page.Find("#filter-0-values-17").Change(true);
+
+        FilterCondition form = Assert.Single(FilterAddress.Read(Query(Services.GetRequiredService<NavigationManager>()))!.Conditions);
+        Assert.Equal((FilterField.Form, FilterOperator.Is), (form.Field, form.Operator));
+        Assert.Equal(["17"], form.Values);
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public void An_address_that_holds_no_filter_says_so_and_filters_nothing()
     {
@@ -162,6 +187,27 @@ public sealed class FilterScreenTests : LocalisedContextBase
         Assert.Empty(box.FindAll("#search-panel"));
         box.Find("#search-box").Click();
         Assert.Empty(box.FindAll("#search-panel"));
+    }
+
+    [Fact]
+    public void A_retired_team_is_a_choice_only_of_a_filter_that_already_has_it()
+    {
+        UseLanguage("en");
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default),
+            CHOICES with { Teams = [new FilterChoice(3, "Art"), new FilterChoice(4, "Film") { IsRetired = true }] });
+
+        Assert.Equal(["My teams", "Art"], Offered("3"));
+        Assert.Equal(["My teams", "Art", "Film"], Offered("4"));
+
+        IReadOnlyList<string> Offered(string teamId)
+        {
+            FilterGroup filter = new() { Conditions = [new FilterCondition { Field = FilterField.AssigneeTeam, Operator = FilterOperator.Is, Values = [teamId] }] };
+            Services.GetRequiredService<NavigationManager>().NavigateTo(SearchPage.ROUTE.WithFilter(FilterAddress.Write(filter)));
+            IRenderedComponent<SearchPage> page = Render<SearchPage>();
+            page.Find("#filter-builder-toggle").Click();
+            page.Find("#filter-0-values-button").Click();
+            return page.FindAll("#filter-0-values-menu label").Select(choice => choice.TextContent.Trim()).ToList();
+        }
     }
 
     [Fact]

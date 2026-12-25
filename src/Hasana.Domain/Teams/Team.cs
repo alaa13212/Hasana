@@ -25,12 +25,20 @@ public sealed class Team : INamed, ISearchable
     /// <summary>How many working days an Intake item may wait before it passes the team's triage target.</summary>
     public int TriageTargetWorkingDays { get; set; } = DEFAULT_TRIAGE_TARGET_WORKING_DAYS;
 
+    /// <summary>Whether outsiders and Agents assign the team a task only by filling in one of its Offered forms, while it has one that takes answers.</summary>
+    public bool IsFormRequired { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>When an admin retired the team, which has no more work since; null while it is in use.</summary>
+    public DateTimeOffset? RetiredAt { get; set; }
 
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 
     public Team? Parent { get; set; }
+
+    public bool IsRetired => RetiredAt is not null;
 
     public TeamNode ToNode() => new(Id, ParentId);
 

@@ -13,7 +13,7 @@ const ROW_OPENER = "a[href], button";
 const ANYWHERE = "body";
 
 /** What must be on the page for a key to do anything, in the order of ShortcutReach. */
-const REACHES = [ANYWHERE, ROWS, COLUMNS, `[${HIGHLIGHTED}]`, SELECTABLE, SELECTION, `${OPEN_TASK}, [${HIGHLIGHTED}]`, OPEN_TASK, INBOX_ITEMS];
+const REACHES = [ANYWHERE, ROWS, COLUMNS, `[${HIGHLIGHTED}]`, SELECTABLE, SELECTION, `${OPEN_TASK}, [${HIGHLIGHTED}], ${SELECTION}`, `${OPEN_TASK}, ${SELECTION}`, INBOX_ITEMS];
 
 /** Where in REACHES a key held down goes on: rows it moves through. */
 const REPEATED = [ROWS, COLUMNS, `[${HIGHLIGHTED}]`, SELECTABLE, SELECTION];
@@ -21,8 +21,8 @@ const REPEATED = [ROWS, COLUMNS, `[${HIGHLIGHTED}]`, SELECTABLE, SELECTION];
 const DIALOG = "dialog[open], [role=dialog]";
 const MENU_BACKDROP = "[data-menu-backdrop]";
 
-/** A menu the browser opens over the page and closes itself, on Escape too. */
-const POPOVER = "[popover]:popover-open";
+/** A menu the browser opens over the page, which closes on Escape by itself, unlike one with a backdrop of its own. */
+const POPOVER = "[popover]:popover-open:not([data-phone-sheet], [data-menu-backdrop])";
 
 /** A list or box open in the page itself, which closes on Escape pressed in it. */
 const OPEN_LIST = "[data-closes-on-escape]";
@@ -86,7 +86,7 @@ export function highlight(elementId, isReached) {
 }
 
 /**
- * Tells the receiver of each Shortcut whose key is pressed where it may act, and has Escape close what is on top: a menu, then a dialog,
+ * Tells the receiver of each Shortcut whose key is pressed where it may act, and whether that was in a field of the pane, and has Escape close what is on top: a menu, then a dialog,
  * then the pane. The returned handle turns the letters on or off and stops listening.
  */
 export function listen(keys, receiver) {
@@ -138,7 +138,7 @@ export function listen(keys, receiver) {
 
             event.preventDefault();
             if (!event.repeat || running === 0)
-                run(found.shortcut);
+                run(found.shortcut, isTyping(event.target) && isForTask(found, event.target));
 
             return;
         }
@@ -148,10 +148,10 @@ export function listen(keys, receiver) {
             first = { key: stroke.key, at: event.timeStamp };
     }
 
-    async function run(shortcut) {
+    async function run(shortcut, isInPaneField = false) {
         running++;
         try {
-            await receiver.invokeMethodAsync("PressedAsync", shortcut);
+            await receiver.invokeMethodAsync("PressedAsync", shortcut, isInPaneField);
         } finally {
             running--;
         }
@@ -315,7 +315,12 @@ function closeMenu(event) {
         return true;
 
     event.stopImmediatePropagation();
-    backdrop.click();
+    const menu = backdrop.nextElementSibling;
+    if (menu?.matches(OPEN_LIST))
+        menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    else
+        backdrop.click();
+
     return true;
 }
 

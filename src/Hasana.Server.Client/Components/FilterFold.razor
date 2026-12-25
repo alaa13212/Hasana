@@ -1,0 +1,26 @@
+@inject IStringLocalizer<Strings> Localizer
+
+<button id="@($"{Id}-filter-chip")" type="button" class="@($"btn btn-sm sm:hidden {(Count > 0 ? "btn-active filter-on" : "btn-ghost")}")"
+        aria-expanded="@(_isOpen ? "true" : "false")" aria-controls="@($"{Id}-filters")" @onclick="() => _isOpen = !_isOpen">
+    <Icon Name="IconName.Filter" Class="size-4"/>
+    @(Count == 0 ? Localizer["FilterBuilder"] : Localizer["FilterBuilderCount", Count])
+</button>
+<div id="@($"{Id}-filters")" class="@($"filter-fold {(_isOpen ? "is-open" : null)}".TrimEnd())">
+    @ChildContent
+</div>
+
+@code {
+    private bool _isOpen;
+
+    /// <summary>What the element ids of the chip and of what it folds start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>How many filters are set, which the chip tells.</summary>
+    [Parameter, EditorRequired]
+    public int Count { get; set; }
+
+    /// <summary>The filters, in a row on a wide screen and folded into the chip on a phone.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+}

@@ -1,18 +1,18 @@
-using Hasana.Server.Client.Browser;
-using Hasana.Server.Client.Tests.Extensions;
-using Hasana.Application.SignIn;
-using Hasana.Application.RichText;
 using Bunit;
+using Hasana.Application.Changes;
 using Hasana.Application.People;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Refusals;
+using Hasana.Application.RichText;
+using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
-using Hasana.Application.Templates;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Views;
 using Hasana.Domain.Visibility;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -44,8 +44,8 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
 
         Assert.Equal("إصدار", page.Find("h1 bdi").TextContent);
         Assert.Equal(kind, page.Find(".page-facts span").TextContent);
-        Assert.StartsWith(change, page.Find("#template-last-change").TextContent, StringComparison.Ordinal);
-        Assert.NotEmpty(page.Find("#template-last-change time").GetAttribute("title")!);
+        Assert.StartsWith(change, page.Find("#last-change").TextContent, StringComparison.Ordinal);
+        Assert.NotEmpty(page.Find("#last-change time").GetAttribute("title")!);
         Assert.Equal((save, count, deactivated), (page.Find("#save-template").TextContent, page.Find("#private-portfolio-count").TextContent, page.Find("#deactivated-members").TextContent));
         AssertFitsAPhone(page);
     }
@@ -65,7 +65,7 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         Assert.Equal(["Board first", "Plan"], page.FindAll("#template-view-list bdi").Select(name => name.TextContent));
         Assert.Single(page.FindAll("#template-portfolio-list li"));
         Assert.NotNull(page.Find("#private-portfolio-count"));
-        Assert.Empty(page.FindAll("#template-form, #save-template, #delete-template, #template-last-change"));
+        Assert.Empty(page.FindAll("#template-form, #save-template, #delete-template, #last-change"));
         AssertFitsAPhone(page);
     }
 
@@ -97,7 +97,7 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         Assert.Equal((TemplateAnswers.RELEASE, "Ship it"), (sent.TemplateId, sent.Description));
         Assert.Equal("Ship it", page.Find("#template-description-text").TextContent.Trim());
         Assert.Equal("Typed", page.Find("#template-name").GetAttribute("value"));
-        Assert.StartsWith(change, page.Find("#template-last-change").TextContent, StringComparison.Ordinal);
+        Assert.StartsWith(change, page.Find("#last-change").TextContent, StringComparison.Ordinal);
         Assert.Empty(Server.CallsTo<IProjectTemplateService>(service => service.ChangeTemplateAsync(default!, default)));
         AssertFitsAPhone(page);
     }
@@ -111,7 +111,8 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         page.Find("#template-sections-add").Click();
         page.Find("#template-sections-1").Change("Done");
         page.Find("#template-members-remove-99").Click();
-        page.Find("#template-cadence").Change("0");
+        Assert.Equal(4, page.FindAll("#template-cadence option").Count);
+        page.Find("#template-cadence").Change("3");
         page.Find("#template-form").Submit();
 
         ProjectTemplateForm sent = Sent();
@@ -395,6 +396,17 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         Assert.EndsWith("/project-templates/73", Services.GetRequiredService<NavigationManager>().Uri);
     }
 
+    [Fact]
+    public void A_retired_team_is_offered_no_template_saved_from_a_project()
+    {
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.Retiring(DefaultServerAnswers.TeamListWithRights(_ => TemplateAnswers.WORKS_ON_PROJECTS), DefaultServerAnswers.ENGINEERING));
+        IRenderedComponent<ProjectPage> page = Render<ProjectPage>(parameters => parameters.Add(project => project.ProjectId, DefaultServerAnswers.LAUNCH));
+
+        page.Find("#project-actions-button").Click();
+
+        Assert.Equal(["Art", "الشخصيات", "Rigging"], page.FindAll("#save-as-template-team option").Skip(1).Select(option => option.TextContent));
+    }
+
     [Theory]
     [InlineData("en", "Its tasks, dates, Key resources, attached files and history stay behind.", "This project is private.")]
     [InlineData("ar", "أما مهامه وتواريخه وموارده الأساسية وملفاته المرفقة وسجله فلا تنتقل.", "هذا المشروع خاص.")]
@@ -425,7 +437,7 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
     /// <summary>Has Omar save the template as <paramref name="version" /> while the page holds an earlier one.</summary>
     private void SaveMeanwhile(int version)
     {
-        _template = _template with { Version = version, Name = "Theirs", LastChange = new TemplateChange("Omar", TemplateAnswers.CHANGED, false) };
+        _template = _template with { Version = version, Name = "Theirs", LastChange = new LastChange("Omar", TemplateAnswers.CHANGED, false) };
         Server.Refuse<IProjectTemplateService>(service => service.ChangeTemplateAsync(default!, default), Refusal.ProjectTemplateSavedMeanwhile);
     }
 }

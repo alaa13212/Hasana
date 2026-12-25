@@ -1,5 +1,6 @@
 using Hasana.Application.Refusals;
 using Hasana.Domain.Activity;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
@@ -44,7 +45,11 @@ internal sealed class AssignmentChangeUndoPart(
         await RequireMayAssignBeforeTeamAsync(task, change, cancellationToken);
         await RequireUnchangedSinceAsync(task, change, cancellationToken);
 
+        QuestionAsker asker = task.QuestionAsker;
         task.UndoAssignmentChange(change);
+        if (asker != change.QuestionAskerAfter)
+            task.KeepQuestion(asker);
+
         if (change.DidDropStartDate && change.StartDateBefore is { } startBefore && task.CheckStartDate(startBefore, task.DueDate) != StartDateFault.None)
             throw new RefusedException(Refusal.UndoChangedSince);
 
@@ -83,7 +88,9 @@ internal sealed class AssignmentChangeUndoPart(
     {
         long beforeTeamId = change.AssigneeTeamIdBefore ?? task.Project.TeamId;
         TeamRights assigner = await actor.RightsInAsync(beforeTeamId, cancellationToken);
-        bool isLeadOnly = await db.Teams.Where(team => team.Id == beforeTeamId).Select(team => team.IsLeadOnly).SingleAsync(cancellationToken);
+        if (await db.Teams.Where(team => team.Id == beforeTeamId).Select(team => (bool?)team.IsLeadOnly).SingleOrDefaultAsync(cancellationToken) is not { } isLeadOnly)
+            throw new RefusedException(Refusal.UndoChangedSince);
+
         if (!AssignmentRule.MayAssign(assigner, isLeadOnly))
             throw new RefusedException(Refusal.AssignmentNotAllowed);
     }
@@ -95,11 +102,10 @@ internal sealed class AssignmentChangeUndoPart(
                                || task.AssigneeTeamId != change.AssigneeTeamIdAfter
                                || task.SuggestedAssigneeId != change.SuggestedAssigneeIdAfter
                                || task.RequesterId != change.RequesterIdAfter
-                               || task.QuestionAskedById != change.QuestionAskedByIdAfter
                                || task.IsClosed != change.IsClosed
                                || task.IsMilestone != change.IsMilestone
                                || change.DidDropStartDate && task.StartDate is not null;
-        if (hasChangedState)
+        if (hasChangedState || task.QuestionAsker != change.QuestionAskerAfter && !await IsAskedBySetOffRuleAsync(task, change, cancellationToken))
             throw new RefusedException(Refusal.UndoChangedSince);
 
         if (change.ActivityIds.Length == 0)
@@ -113,4 +119,10 @@ internal sealed class AssignmentChangeUndoPart(
         if (hasLaterEntry)
             throw new RefusedException(Refusal.UndoChangedSince);
     }
+
+    /// <summary>Whether the unanswered question on <paramref name="task" /> is that of a Rule which <paramref name="change" /> set off.</summary>
+    private async Task<bool> IsAskedBySetOffRuleAsync(TaskItem task, AssignmentChange change, CancellationToken cancellationToken) =>
+        task.QuestionAsker.TeamId is { } teamId && change.CauseId is { } causeId
+        && await db.RuleRuns.AnyAsync(run => run.TaskId == task.Id && run.CauseId == causeId && run.Rule.TeamId == teamId
+                                             && run.Actions.Any(action => action.Kind == RuleActionKind.AskRequester && action.SkippedFor == null), cancellationToken);
 }

@@ -214,7 +214,7 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
         Assert.Empty(tab.Withdrawn.Items);
         Assert.Equal([RecordedDecisionChangeKind.Reinstated, RecordedDecisionChangeKind.Withdrawn, RecordedDecisionChangeKind.Recorded],
             (await Decisions(_mona).GetAsync(recorded, Ct)).History.Items.Select(change => change.Kind));
-        IReadOnlyList<ProjectActivityView> activity = await _workspace.Server.Api<IProjectOverviewService>(_omar.Browser).GetActivityAsync(_project, Ct);
+        List<ProjectActivityView> activity = (await _workspace.Server.Api<IProjectOverviewService>(_omar.Browser).GetActivityAsync(_project, Ct)).Where(entry => entry.Kind != ProjectActivityKind.Made).ToList();
         Assert.Equal(
             [(ProjectActivityKind.DecisionReinstated, "Mona Al-Saud"), (ProjectActivityKind.DecisionWithdrawn, "Lina Farouk"), (ProjectActivityKind.DecisionRecorded, "Mona Al-Saud")],
             activity.Select(entry => (entry.Kind, entry.Actor.Name)));
@@ -339,7 +339,7 @@ public sealed class RecordedDecisionTests(PostgresContainer postgres) : IAsyncLi
         Assert.Empty(read.Attachments);
         Assert.Equal([(RecordedDecisionChangeKind.AttachmentRemoved, "Minutes"), (RecordedDecisionChangeKind.AttachmentAdded, "Minutes")],
             read.History.Items.Take(2).Select(change => (change.Kind, change.AttachmentName!)));
-        Assert.DoesNotContain(await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetActivityAsync(_project, Ct), entry => entry.Kind != ProjectActivityKind.DecisionRecorded);
+        Assert.DoesNotContain(await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetActivityAsync(_project, Ct), entry => entry.Kind is not (ProjectActivityKind.DecisionRecorded or ProjectActivityKind.Made));
     }
 
     [Fact]

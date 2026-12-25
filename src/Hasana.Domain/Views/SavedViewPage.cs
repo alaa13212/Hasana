@@ -9,6 +9,9 @@ public enum SavedViewPage
     /// <summary>A team's Intake page; the default is shared by everyone who opens it.</summary>
     Intake,
 
+    /// <summary>A team's calendar; the default is shared by everyone who opens it.</summary>
+    TeamCalendar,
+
     /// <summary>The member's own My Tasks page; the default is theirs alone.</summary>
     MyTasks,
 

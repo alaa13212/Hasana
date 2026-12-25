@@ -1,6 +1,7 @@
 using System.Globalization;
 using Hasana.Application.Extensions;
 using Hasana.Application.Forms;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
 using Hasana.Server.Client.Localisation;
@@ -8,7 +9,7 @@ using Microsoft.Extensions.Localization;
 
 namespace Hasana.Server.Client.Extensions;
 
-/// <summary>The words that name the questions and options of a Form, and tell what an answer is held to.</summary>
+/// <summary>The words that name the questions and options of a Form, tell what an answer is held to and which team needs a Form.</summary>
 internal static class FormTextExtensions
 {
     /// <summary>The words of <paramref name="question" />, or that it has none yet.</summary>
@@ -19,6 +20,10 @@ internal static class FormTextExtensions
 
         return localizer[question.Kind == FormQuestionKind.Heading ? "HeadingWithoutWords" : "QuestionWithoutWords"];
     }
+
+    /// <summary>The note beside the team with <paramref name="teamId" /> when it is one of <paramref name="teams" /> that takes the task only through a Form; null for any other.</summary>
+    public static string? NeedsFormNote(this IStringLocalizer<Strings> localizer, IEnumerable<TeamChoice> teams, long? teamId) =>
+        teams.Any(team => team.Id == teamId && team.IsFormRequired) ? localizer["NeedsForm"].Value : null;
 
     /// <summary>Whom the tasks of <paramref name="form" /> are assigned to when it sends them to <paramref name="target" />.</summary>
     public static string TargetName(this IStringLocalizer<Strings> localizer, FormTarget target, FormBuilderView form) => target switch

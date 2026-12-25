@@ -18,7 +18,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
-using Hasana.Infrastructure.Push;
+using Hasana.Infrastructure.Inbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -293,7 +293,7 @@ public sealed class PushTests(PostgresContainer postgres) : PushTestsBase(postgr
             Workspace.Server.Clock.Advance(MINUTE);
             await using AsyncServiceScope scope = Workspace.Server.Services.CreateAsyncScope();
             NoticeDeliveries deliveries = ActivatorUtilities.CreateInstance<NoticeDeliveries>(scope.ServiceProvider, Workspace.Server.Clock, logger);
-            foreach (long delivery in await deliveries.ReadDueAsync(Ct))
+            foreach (long delivery in await deliveries.ReadDueAsync(NoticeChannel.Push, Ct))
                 await deliveries.SendAsync(delivery, Ct);
         }
 

@@ -1,3 +1,4 @@
+using Hasana.Application.Filtering;
 using Hasana.Application.Forms;
 using Hasana.Domain.Forms;
 using Hasana.Infrastructure.Database;
@@ -37,6 +38,10 @@ internal sealed class FormCast(ArtTeamCast cast)
     /// <summary>Picks the options at <paramref name="places" /> as the answer.</summary>
     public static void Pick(QuestionAnswer answer, params int[] places) => answer.Picked = places.Select(place => answer.Question.Options[place].Id).ToList();
 
+    /// <summary>The filter of one condition on the Forms a task came through.</summary>
+    public static FilterGroup Where(FilterOperator filterOperator, params long[] forms) =>
+        new() { Conditions = [new FilterCondition { Field = FilterField.Form, Operator = filterOperator, Values = forms.Select(form => $"{form}").ToList() }] };
+
     /// <summary>A required question to add to a Form.</summary>
     public static FormQuestionForm RequiredQuestion(FormQuestionKind kind, string label)
     {
@@ -57,6 +62,14 @@ internal sealed class FormCast(ArtTeamCast cast)
             await ChangeAsync(id, change);
 
         await forms.SetAudienceAsync(new FormAudienceForm { FormId = id, Audience = FormAudience.Organisation }, Ct);
+        return id;
+    }
+
+    /// <summary>Has Dina open a Form of that name as <see cref="OpenAsync" /> does and offer it.</summary>
+    public async Task<long> OfferAsync(string name, long? projectId = null)
+    {
+        long id = await OpenAsync(content => content.Name = name, projectId);
+        await Of(cast.Dina).SetOfferedAsync(new FormOfferForm { FormId = id, IsOffered = true }, Ct);
         return id;
     }
 
@@ -93,4 +106,13 @@ internal sealed class FormCast(ArtTeamCast cast)
     /// <summary>Sends the Form as <see cref="AnswerAsync" /> answers it, and answers the id of the task it made.</summary>
     public async Task<long> SendAsync((TestWorkspace.Member Sender, long FormId, string Name) sent, Action<FormFilling>? answer = null) =>
         (await Of(sent.Sender).SendAsync(await AnswerAsync(sent, answer), Ct)).TaskId;
+
+    /// <summary>Fills an Offered form in on a task as <paramref name="filled" /> says, with the answers <paramref name="answer" /> gives.</summary>
+    public async Task FillInAsync((TestWorkspace.Member Sender, long FormId, long TaskId) filled, Action<FormFilling>? answer = null)
+    {
+        ITaskFormService forms = cast.Workspace.Server.Api<ITaskFormService>(filled.Sender.Browser);
+        FormFilling filling = new(await forms.GetFormAsync(new TaskFormQuery { TaskId = filled.TaskId, Key = await KeyAsync(filled.FormId) }, Ct), DateOnly.MinValue);
+        answer?.Invoke(filling);
+        await forms.SendAsync(new TaskFormSubmission { TaskId = filled.TaskId, Answers = filling.ToSubmission() }, Ct);
+    }
 }

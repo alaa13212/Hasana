@@ -1,0 +1,66 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Slack
+@using Hasana.Domain.Inbox
+@using Hasana.Server.Client.Extensions
+@inject ISlackLinkService Slack
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_view?.WorkspaceName is not null || Refusal is not null)
+{
+    <PageSection Id="slack-link" Heading="@Localizer.Name(NoticeChannel.Slack)">
+        <RefusalAlert Refusal="Refusal"/>
+        @if (_view is { WorkspaceName: { } workspace } view)
+        {
+            if (view.Obstacle is { } obstacle)
+            {
+                <p id="slack-obstacle" class="@(obstacle == SlackObstacle.TurnedOff ? null : "alert alert-soft alert-warning")">@Localizer.Name(obstacle)</p>
+            }
+
+            <div class="push-switch">
+                @if (view.Obstacle is null)
+                {
+                    <p id="slack-state" role="status">@Localizer.WithUserText($"SlackLinkState{view.State}", workspace)</p>
+                }
+                @if (view.State != SlackLinkState.Linked && view.Obstacle is null)
+                {
+                    <ActionButton Id="slack-connect" Class="btn-primary btn-sm" Text="@Localizer[view.State == SlackLinkState.Refused ? "SlackConnectAgain" : "SlackConnect"]" OnClick="ConnectAsync"/>
+                }
+                @if (view.State != SlackLinkState.None)
+                {
+                    <ActionButton Id="slack-unlink" Class="btn-sm" Text="@Localizer["SlackUnlink"]" OnClick="UnlinkAsync"/>
+                }
+            </div>
+        }
+    </PageSection>
+}
+
+@code {
+    private SlackLinkView? _view;
+
+    /// <summary>The code Slack sends the browser back with once the person signed in.</summary>
+    [Parameter]
+    public string? Code { get; set; }
+
+    /// <summary>What was sent to Slack with the sign-in, sent back as it was.</summary>
+    [Parameter]
+    public string? State { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        if (State is not { } state)
+            return;
+
+        if (Code is { } code)
+            await ActAsync(async () => _view = await Slack.CompleteAsync(new SlackSignInAnswer { Code = code, State = state }, CancellationToken.None), shouldReload: false);
+
+        Navigation.NavigateTo(SlackRoutes.NOTICE_CHANNELS_PAGE, replace: true);
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _view = await Slack.GetAsync(cancellationToken);
+
+    private Task ConnectAsync() => ActAsync(async () => Navigation.NavigateTo((await Slack.StartAsync(CancellationToken.None)).Address, forceLoad: true), shouldReload: false);
+
+    private Task UnlinkAsync() => ActAsync(async () => _view = await Slack.RemoveAsync(CancellationToken.None), shouldReload: false);
+}

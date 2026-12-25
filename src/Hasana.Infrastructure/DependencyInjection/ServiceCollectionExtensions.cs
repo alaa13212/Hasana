@@ -29,6 +29,7 @@ using Hasana.Application.Likes;
 using Hasana.Application.Localisation;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.Portfolios;
+using Hasana.Application.PrivateNotes;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Push;
@@ -41,16 +42,19 @@ using Hasana.Application.Setup;
 using Hasana.Application.Shortcuts;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
+using Hasana.Application.TaskCalendars;
 using Hasana.Application.TaskTemplates;
 using Hasana.Application.Teams;
 using Hasana.Application.SavedSearches;
 using Hasana.Application.Palette;
 using Hasana.Infrastructure.Palette;
+using Hasana.Application.Slack;
 using Hasana.Application.Turnstile;
 using Hasana.Application.Views;
 using Hasana.Application.WizardRounds;
 using Hasana.Application.Workload;
 using Hasana.Infrastructure.SavedSearches;
+using Hasana.Infrastructure.Slack;
 using Hasana.Infrastructure.Turnstile;
 using Hasana.Infrastructure.Views;
 using Hasana.Infrastructure.WizardRounds;
@@ -100,6 +104,7 @@ using Hasana.Infrastructure.Localisation;
 using Hasana.Infrastructure.PasswordResets;
 using Hasana.Infrastructure.AccessRequests;
 using Hasana.Infrastructure.Portfolios;
+using Hasana.Infrastructure.PrivateNotes;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.ProjectTemplates;
 using Hasana.Infrastructure.Push;
@@ -119,6 +124,7 @@ using Hasana.Infrastructure.SignIn;
 using Hasana.Infrastructure.Agents;
 using Hasana.Application.Agents;
 using Hasana.Infrastructure.Tasks;
+using Hasana.Infrastructure.TaskCalendars;
 using Hasana.Infrastructure.TaskTemplates;
 using Hasana.Infrastructure.Teams;
 using Hasana.Infrastructure.TeamSources;
@@ -148,7 +154,7 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<HasanaDbContext>((provider, options) => HasanaDatabase.Configure(options,
                 configuration.GetConnectionString(CONNECTION_STRING_NAME)
                 ?? throw new InvalidOperationException($"Set the database connection string in ConnectionStrings__{CONNECTION_STRING_NAME}."))
-            .AddInterceptors(DepartureInterceptor.Create(provider), NoticeDeliveryInterceptor.Create(provider), ChangePublishingInterceptor.Create(provider), AccessRequestSettlingInterceptor.Create(provider),
+            .AddInterceptors(new RetiredTeamInterceptor(), DepartureInterceptor.Create(provider), NoticeDeliveryInterceptor.Create(provider), ChangePublishingInterceptor.Create(provider), AccessRequestSettlingInterceptor.Create(provider),
                 MyTaskLeavingInterceptor.Create(provider), RuleStartingInterceptor.Create(provider), RuleCheckingInterceptor.Create(provider)));
         services.AddDataProtection().SetApplicationName(DATA_PROTECTION_APPLICATION).PersistKeysToDbContext<HasanaDbContext>();
         services.AddScoped<IDatabaseMigrator, DatabaseMigrator>();
@@ -167,7 +173,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITaskFormService, TaskFormService>();
         services.AddScoped<IPublicFormService, PublicFormService>();
         services.AddScoped<IFormSubmissions, FormSubmissions>();
+        services.AddScoped<IFormRequirement, FormRequirement>();
         services.AddScoped<IFormTasks, FormTasks>();
+        services.AddScoped<ITaskFillings, TaskFillings>();
         services.AddScoped<ISendingSums, SendingSums>();
         services.AddScoped<IOutsideLimits, OutsideLimits>();
         services.AddScoped<IOutsideFiles, OutsideFiles>();
@@ -180,7 +188,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRuleService, RuleService>();
         services.AddScoped<IRuleConditions, RuleConditions>();
         services.AddScoped<IRuleRunReader, RuleRunReader>();
+        services.AddScoped<IRuleAccess, RuleAccess>();
+        services.AddScoped<ITeamPolicyLog, TeamPolicyLog>();
         services.AddScoped<IRuleTriggers, RuleTriggers>();
+        services.AddScoped<IRuleIntakeCauses, RuleIntakeCauses>();
         services.AddScoped<IRuleQueue, RuleQueue>();
         services.AddScoped<IRuleEffects, RuleEffects>();
         services.AddScoped<IRuleDateSetter, RuleDateSetter>();
@@ -234,6 +245,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVisibility, VisibilityService>();
         services.AddScoped<ITaskReaders, TaskReaders>();
         services.AddScoped<ITeamService, TeamService>();
+        services.AddScoped<ITeamHindrances, TeamHindrances>();
+        services.AddScoped<ITeamUseReader, TeamUseReader>();
+        services.AddScoped<ITeamRemovalService, TeamRemovalService>();
         services.AddScoped<IWeeklyCapacityService, WeeklyCapacityService>();
         services.AddScoped<IWorkloadService, WorkloadService>();
         services.AddScoped<IWorkloadMoveService, WorkloadMoveService>();
@@ -244,7 +258,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IReportListService, ReportListService>();
         services.AddScoped<IOpenedReports, OpenedReports>();
         services.AddScoped<ICycleTimeReader, CycleTimeReader>();
-        services.AddScoped<IReviewerTableReader, ReviewerTableReader>();
+        services.AddScoped<IReportAskReader, ReportAskReader>();
+        services.AddScoped<IReportReader, ReportReader>();
+        services.AddScoped<IReportGrouper, ReportGrouper>();
+        services.AddScoped<IReportNumberReader, ReportNumberReader>();
         services.AddScoped<ITaskHands, TaskHands>();
         services.AddScoped<INewTasks, NewTasks>();
         services.AddScoped<INewTaskMentions, NewTaskMentions>();
@@ -282,6 +299,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGoalConnectionService, GoalConnectionService>();
         services.AddScoped<IGoalProgressService, GoalProgressService>();
         services.AddScoped<IGoalStatusUpdateService, GoalStatusUpdateService>();
+        services.AddScoped<IGoalListReader, GoalListReader>();
+        services.AddScoped<IConnectedGoalReader, ConnectedGoalReader>();
         services.AddScoped<IGoalStandings, GoalStandings>();
         services.AddScoped<IGoalTrees, GoalTrees>();
         services.AddScoped<IGoalAccess, GoalAccess>();
@@ -324,7 +343,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISharedReads, SharedReads>();
         services.AddScoped<ICommentWriter, CommentWriter>();
         services.AddScoped<IDraftClearing, DraftClearing>();
+        services.AddScoped<IDraftPlaces, DraftPlaces>();
         services.AddScoped<IDraftService, DraftService>();
+        services.AddScoped<IFormDraftService, FormDraftService>();
         services.AddScoped<ITaskFacets, TaskFacets>();
         services.AddScoped<ITaskRows, TaskRows>();
         services.AddScoped<ITaskReviews, TaskReviews>();
@@ -378,11 +399,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ILikeService, LikeService>();
         services.AddScoped<IGivenLikes, GivenLikes>();
         services.AddScoped<IAppreciationService, AppreciationService>();
+        services.AddScoped<IAppreciationNotices, AppreciationNotices>();
         services.AddScoped<IGivenAppreciations, GivenAppreciations>();
         services.AddScoped<IQuestionAnswers, QuestionAnswers>();
         services.AddScoped<ITaskActivityService, TaskActivityService>();
         services.AddScoped<INoticeWriter, NoticeWriter>();
         AddPush(services, configuration);
+        services.AddScoped<IPersonalStates, PersonalStates>();
+        AddSlack(services);
         services.AddScoped<IGatheredNotices, GatheredNotices>();
         services.AddScoped<IInboxGroups, InboxGroups>();
         services.AddScoped<INoticeProducer, NoticeProducer>();
@@ -398,8 +422,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IOwedAnswers, OwedAnswers>();
         services.AddScoped<IMyWorkService, MyWorkService>();
         services.AddScoped<IMyTaskMoves, MyWorkService>();
+        services.AddScoped<IMyTaskOrder, MyWorkService>();
+        services.AddScoped<ICalendarTasks, CalendarTasks>();
+        services.AddScoped<ITaskCalendarService, TaskCalendarService>();
         services.AddJob<MyTaskSectionExpiry, MyTaskSectionExpiryHandler>();
         services.AddScoped<IHomePageService, HomePageService>();
+        services.AddScoped<IPrivateNoteService, PrivateNoteService>();
         services.AddScoped<IWidgetNumbersService, WidgetNumbersService>();
         services.AddScoped<IComputedFilters, ComputedFilters>();
         services.AddScoped<IFieldFilters, FieldFilters>();
@@ -458,6 +486,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<TriageReminderWorker>();
         services.AddHostedService<ReviewReminderWorker>();
         services.AddHostedService<StatusCadenceWorker>();
+        services.AddHostedService<GoalReminderWorker>();
         services.AddHostedService<PastTargetFinishWorker>();
         services.AddHostedService<LateMilestoneWorker>();
         services.AddHostedService<DailyGoalValueWorker>();
@@ -500,10 +529,25 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPushKeys, PushKeys>();
         services.AddScoped<IPushHere, PushHere>();
         services.AddScoped<IPushDeviceService, PushDeviceService>();
-        services.AddScoped<IPushChoiceService, PushChoiceService>();
+        services.AddScoped<INoticeChoiceService, NoticeChoiceService>();
         services.AddScoped<IPushSender, PushSender>();
+        services.AddScoped<IPrivateNamesReader, PrivateNamesReader>();
+        services.AddScoped<INoticeReceivers, PushReceivers>();
+        services.AddScoped<INoticeOutlet, PushOutlet>();
         services.AddScoped<INoticeDeliveries, NoticeDeliveries>();
-        services.AddScoped<INoticeChannel, PushNoticeChannel>();
+        services.AddScoped<INoticeChannel, QueuedNoticeChannel>();
+    }
+
+    private static void AddSlack(IServiceCollection services)
+    {
+        services.AddHttpClient(SlackClient.HTTP_CLIENT_NAME).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
+        services.AddScoped<ISlackClient, SlackClient>();
+        services.AddScoped<ISlackFailures, SlackFailures>();
+        services.AddScoped<ISlackSender, SlackSender>();
+        services.AddScoped<INoticeReceivers, SlackReceivers>();
+        services.AddScoped<INoticeOutlet, SlackOutlet>();
+        services.AddScoped<ISlackConnectionService, SlackConnectionService>();
+        services.AddScoped<ISlackLinkService, SlackLinkService>();
     }
 
     private static void AddGitHub(IServiceCollection services)
@@ -544,6 +588,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectLoader, ProjectLoader>();
         services.AddScoped<IPortfolioLoader, PortfolioLoader>();
         services.AddScoped<IGoalLoader, GoalLoader>();
+        services.AddScoped<IImportGoalItems, ImportGoalItems>();
         services.AddScoped<IImportShares, ImportShares>();
         services.AddScoped<IImportMilestones, ImportMilestones>();
         services.AddScoped<IImportDependencies, ImportDependencies>();
@@ -565,11 +610,15 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAgentConnectionService, AgentConnectionService>();
         services.AddScoped<IAgentTokenService, AgentTokenService>();
         services.AddScoped<IAgentProfileService, AgentProfileService>();
+        services.AddScoped<IAgentSearchQueries, AgentSearchQueries>();
         services.AddScoped<IAgentReader, AgentReader>();
         services.AddScoped<IAgentProjectTasks, AgentProjectTasks>();
         services.AddScoped<IAgentWriter, AgentWriter>();
+        services.AddScoped<IAgentProjectWriter, AgentProjectWriter>();
+        services.AddScoped<IAgentTemplateReader, AgentTemplateReader>();
         services.AddScoped<IAgentTaskListUpdate, AgentTaskListUpdate>();
         services.AddScoped<IAgentAttachments, AgentAttachments>();
+        services.AddScoped<IAgentForms, AgentForms>();
         services.AddScoped<IAgentWizardRounds, AgentWizardRounds>();
     }
 }

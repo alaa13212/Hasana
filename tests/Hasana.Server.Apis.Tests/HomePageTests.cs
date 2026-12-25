@@ -42,7 +42,7 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal(
             [
                 new WidgetPlace(WidgetKind.MyNumbers, true), new WidgetPlace(WidgetKind.TodayStrip), new WidgetPlace(WidgetKind.UpNext), new WidgetPlace(WidgetKind.TeamNumbers, true),
-                new WidgetPlace(WidgetKind.WaitingOnOthers), new WidgetPlace(WidgetKind.Drafts),
+                new WidgetPlace(WidgetKind.WaitingOnOthers), new WidgetPlace(WidgetKind.PrivateNotes), new WidgetPlace(WidgetKind.Drafts),
             ],
             home.Places);
     }
@@ -50,7 +50,7 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Widgets_are_moved_sized_removed_and_added_on_every_device_of_the_person_and_nobody_elses()
     {
-        await RemoveNumbersAsync();
+        await RemoveOtherWidgetsAsync();
         await MoveAsync(WidgetKind.Drafts, WidgetKind.TodayStrip);
         await MoveAsync(WidgetKind.TodayStrip, null);
         await Home(_mona).SizeWidgetAsync(new SizeWidgetForm { Kind = WidgetKind.UpNext, IsFullWidth = true }, Ct);
@@ -85,7 +85,7 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Undoing_a_removal_puts_the_Widget_back_in_its_place_at_its_width_and_keeps_what_was_changed_meanwhile()
     {
-        await RemoveNumbersAsync();
+        await RemoveOtherWidgetsAsync();
         await Home(_mona).SizeWidgetAsync(new SizeWidgetForm { Kind = WidgetKind.UpNext, IsFullWidth = true }, Ct);
         WidgetArrangement earlier = await RemoveAsync(WidgetKind.UpNext);
         await MoveAsync(WidgetKind.Drafts, WidgetKind.TodayStrip);
@@ -108,7 +108,7 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task Reset_returns_the_start_and_its_undo_brings_back_the_whole_arrangement()
     {
-        await RemoveNumbersAsync();
+        await RemoveOtherWidgetsAsync();
         await Home(_mona).SizeWidgetAsync(new SizeWidgetForm { Kind = WidgetKind.Drafts, IsFullWidth = true }, Ct);
         await RemoveAsync(WidgetKind.TodayStrip);
 
@@ -131,13 +131,13 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
 
         await TestWorkspace.AssertRefusedAsync(Refusal.HomePageChangedSince, () => Home(_mona).UndoResetAsync(new UndoHomePageResetForm { Earlier = earlier }, Ct));
 
-        Assert.Equal([WidgetKind.MyNumbers, WidgetKind.TodayStrip, WidgetKind.UpNext, WidgetKind.TeamNumbers, WidgetKind.WaitingOnOthers], (await Home(_mona).GetArrangementAsync(Ct)).Places.Select(place => place.Kind));
+        Assert.Equal([WidgetKind.MyNumbers, WidgetKind.TodayStrip, WidgetKind.UpNext, WidgetKind.TeamNumbers, WidgetKind.WaitingOnOthers, WidgetKind.PrivateNotes], (await Home(_mona).GetArrangementAsync(Ct)).Places.Select(place => place.Kind));
     }
 
     [Fact]
     public async Task Changes_two_tabs_make_at_once_all_land()
     {
-        await RemoveNumbersAsync();
+        await RemoveOtherWidgetsAsync();
         await Task.WhenAll(
             MoveAsync(WidgetKind.Drafts, WidgetKind.TodayStrip),
             RemoveAsync(WidgetKind.WaitingOnOthers),
@@ -266,9 +266,10 @@ public sealed class HomePageTests(PostgresContainer postgres) : IAsyncLifetime
     private async Task<IReadOnlyList<long>?> ChosenAsync(TestWorkspace.Member member) =>
         (await Home(member).GetArrangementAsync(Ct)).Places.Single(place => place.Kind == WidgetKind.TeamNumbers).TeamIds;
 
-    /// <summary>Takes the Widgets of numbers off Mona's Home page, leaving four at half width.</summary>
-    private async Task RemoveNumbersAsync()
+    /// <summary>Takes the Widgets of numbers and of Private notes off Mona's Home page, leaving four at half width.</summary>
+    private async Task RemoveOtherWidgetsAsync()
     {
+        await RemoveAsync(WidgetKind.PrivateNotes);
         await RemoveAsync(WidgetKind.MyNumbers);
         await RemoveAsync(WidgetKind.TeamNumbers);
     }

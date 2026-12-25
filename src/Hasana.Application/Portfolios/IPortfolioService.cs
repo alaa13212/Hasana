@@ -15,14 +15,15 @@ public interface IPortfolioService
     Task<IReadOnlyList<PortfolioSummary>> GetPortfoliosAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Creates a portfolio owned by a team and answers its id; refuses with <see cref="Refusal.UnknownTeam" />, with <see cref="Refusal.PortfolioCreationNotAllowed" />
+    ///     Creates a portfolio owned by a team and answers its id; refuses with <see cref="Refusal.UnknownTeam" />, with <see cref="Refusal.TeamRetired" />, with <see cref="Refusal.PortfolioCreationNotAllowed" />
     ///     unless the caller leads the team or a team above it, and with <see cref="Refusal.UnknownPerson" /> for a member who is not active. Each member is told.
     /// </summary>
     Task<long> CreatePortfolioAsync(NewPortfolioForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     A portfolio with the portfolios nested in it and the projects in it the caller may read, each in the order they were added, each nested portfolio
-    ///     with its rollup and each project with what the table's columns say, its Portfolio fields, and how many items the caller may not read; refuses with <see cref="Refusal.UnknownPortfolio" />.
+    ///     with its rollup and each project with what the table's columns say, its Portfolio fields, how many items the caller may not read, and the goals the caller may read that it
+    ///     and each item in it are connected to; refuses with <see cref="Refusal.UnknownPortfolio" />.
     /// </summary>
     Task<PortfolioDetail> GetPortfolioAsync(long portfolioId, CancellationToken cancellationToken);
 

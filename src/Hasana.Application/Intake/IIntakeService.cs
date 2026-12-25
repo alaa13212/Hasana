@@ -40,7 +40,7 @@ public interface IIntakeService
 
     /// <summary>
     ///     Moves an Intake item to another team's Intake, keeping its Requester and Suggested assignee; refuses as
-    ///     <see cref="AskRequesterAsync" /> does, or with <see cref="Refusal.UnknownTeam" /> or <see cref="Refusal.AlreadyInThatIntake" />.
+    ///     <see cref="AskRequesterAsync" /> does, or with <see cref="Refusal.UnknownTeam" />, <see cref="Refusal.TeamRetired" /> or <see cref="Refusal.AlreadyInThatIntake" />.
     /// </summary>
     Task ForwardAsync(SendToTeamForm form, CancellationToken cancellationToken);
 

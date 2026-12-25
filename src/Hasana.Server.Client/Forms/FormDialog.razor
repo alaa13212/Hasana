@@ -22,13 +22,13 @@
     </button>
 }
 <DialogPlace Section="@DialogSection">
-    <dialog id="@Id" class="modal" aria-labelledby="@TitleId" @onclose="OnClosed">
+    <dialog id="@Id" class="modal" aria-labelledby="@TitleId" @onclose="ClosedAsync">
         <div class="modal-box dialog-box">
             <div class="dialog-bar">
                 <h2 id="@TitleId" class="dialog-title">@Title</h2>
             </div>
             @Header
-            <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="Send" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" BesideSubmit="BesideSubmit" OnAccepted="AcceptedAsync" OnRefused="OnRefused">
+            <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="Send" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" BesideSubmit="BesideSubmit" OnAccepted="AcceptedAsync" OnRefused="OnRefused" OnAnswerChanged="() => _leaving?.Refresh()">
                 <ChildContent>
                     <FormSection>
                         @ChildContent
@@ -41,9 +41,16 @@
             <button tabindex="-1">@Localizer["Close"]</button>
         </form>
     </dialog>
+    @if (IsUnsaved is not null)
+    {
+        <LeaveUnsaved @ref="_leaving" Id="@($"{Id}-leave")" IsUnsaved="IsUnsaved" OnStay="() => Elements.ShowDialogAsync(Id)"/>
+    }
 </DialogPlace>
 
 @code {
+    private LeaveUnsaved? _leaving;
+    private bool _isAccepted;
+
     /// <summary>The dialog's element id, which its button and title ids start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
@@ -104,6 +111,10 @@
     [Parameter]
     public EventCallback OnClosed { get; set; }
 
+    /// <summary>Whether the form holds answers that closing the dialog would lose, which the person is then asked about; null for a dialog that never asks.</summary>
+    [Parameter]
+    public Func<bool>? IsUnsaved { get; set; }
+
     /// <summary>What stands between the heading and the form, such as a choice of which form it is; null for nothing.</summary>
     [Parameter]
     public RenderFragment? Header { get; set; }
@@ -129,7 +140,16 @@
 
     private async Task AcceptedAsync()
     {
+        _isAccepted = true;
         await Elements.CloseDialogAsync(Id);
         await OnAccepted.InvokeAsync();
+    }
+
+    /// <summary>Asks before answers are lost, the dialog opening again when the person stays.</summary>
+    private Task ClosedAsync()
+    {
+        bool isAccepted = _isAccepted;
+        _isAccepted = false;
+        return isAccepted || _leaving is null ? OnClosed.InvokeAsync() : _leaving.AskBeforeAsync(OnClosed.InvokeAsync);
     }
 }

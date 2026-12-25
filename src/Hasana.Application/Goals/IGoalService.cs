@@ -14,14 +14,17 @@ namespace Hasana.Application.Goals;
 [RemoteService]
 public interface IGoalService
 {
-    /// <summary>The goals of the Organisation, of one team or of the caller, as far as the caller may read them, the period that ends first leading, then by name; refuses with <see cref="Refusal.UnknownTeam" />.</summary>
-    Task<IReadOnlyList<GoalSummary>> GetGoalsAsync(GoalsQuery query, CancellationToken cancellationToken);
+    /// <summary>
+    ///     The goals of the Organisation or of one team with every goal under them that the caller reaches through goals they may read, whichever team it is of, or the caller's own goals: open
+    ///     ones alone unless asked otherwise, narrowed by period, status and owner, with the sub-goals of those folded open that pass the same filters. A goal folded open that is not in the list lists none. Refuses with <see cref="Refusal.UnknownTeam" />.
+    /// </summary>
+    Task<GoalList> GetGoalsAsync(GoalsQuery query, CancellationToken cancellationToken);
 
     /// <summary>What making a goal needs, apart from the teams the caller leads.</summary>
     Task<GoalChoices> GetChoicesAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes a goal the caller owns and answers its id; refuses with <see cref="Refusal.UnknownTeam" />, with <see cref="Refusal.UnknownPerson" /> once the caller is deactivated, with <see cref="Refusal.GoalCreationNotAllowed" />
+    ///     Makes a goal the caller owns and answers its id; refuses with <see cref="Refusal.UnknownTeam" />, with <see cref="Refusal.TeamRetired" />, with <see cref="Refusal.UnknownPerson" /> once the caller is deactivated, with <see cref="Refusal.GoalCreationNotAllowed" />
     ///     and with <see cref="Refusal.InvalidGoalPeriod" />. The people it is shared with become its Goal members and are told; refuses with <see cref="Refusal.UnknownPerson" /> for one who is not active.
     /// </summary>
     Task<long> CreateGoalAsync(NewGoalForm form, CancellationToken cancellationToken);
@@ -58,6 +61,12 @@ public interface IGoalService
 
     /// <summary>Changes the Goal period, under the same rule as <see cref="RenameAsync" />; refuses with <see cref="Refusal.InvalidGoalPeriod" />.</summary>
     Task SetPeriodAsync(GoalPeriodForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Changes the Status cadence, under the same rule as <see cref="RenameAsync" />; the period it is changed in owes no update. Refuses with
+    ///     <see cref="Refusal.UnknownStatusCadence" />.
+    /// </summary>
+    Task SetCadenceAsync(GoalCadenceForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Makes a goal Public or Private, keeping its Goal members, under the same rule as <see cref="RenameAsync" />; refuses with <see cref="Refusal.UnknownVisibility" />.

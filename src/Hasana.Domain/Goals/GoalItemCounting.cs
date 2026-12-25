@@ -3,7 +3,7 @@ namespace Hasana.Domain.Goals;
 /// <summary>Whether an item connected to a goal counts towards the goal's progress, or what keeps it out.</summary>
 public enum GoalItemCounting
 {
-    /// <summary>Nothing of its kind counts, which makes it related work.</summary>
+    /// <summary>Nothing of its kind counts, or an import gave it no weight, which makes it related work.</summary>
     Related,
 
     Counted,

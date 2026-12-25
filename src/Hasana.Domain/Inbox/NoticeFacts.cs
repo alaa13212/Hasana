@@ -106,6 +106,12 @@ public sealed record NoticeFacts(InboxQueue Queue, InboxPlace Opens, NoticeStake
         { NoticeKind.TurnstileRefused, new NoticeFacts(InboxQueue.Activity, InboxPlace.OrganisationSettings) },
         { NoticeKind.RuleSkipsAction, new NoticeFacts(InboxQueue.Activity, InboxPlace.Rule) },
         { NoticeKind.RuleStopped, new NoticeFacts(InboxQueue.Activity, InboxPlace.Rule) },
+        { NoticeKind.GoalStatusUpdateDue, new NoticeFacts(InboxQueue.AssignedToMe, InboxPlace.Goal, Subject: InboxSubject.GoalReminder, Answerer: InboxAnswerer.Reader) },
+        { NoticeKind.GoalPeriodEnding, new NoticeFacts(InboxQueue.AssignedToMe, InboxPlace.Goal, Subject: InboxSubject.GoalReminder, Answerer: InboxAnswerer.Reader) },
+        { NoticeKind.GoalPeriodEndingWithUpdateDue, new NoticeFacts(InboxQueue.AssignedToMe, InboxPlace.Goal, Subject: InboxSubject.GoalReminder, Answerer: InboxAnswerer.Reader) },
+        { NoticeKind.SlackRefused, new NoticeFacts(InboxQueue.Activity, InboxPlace.SlackSettings) },
+        { NoticeKind.SlackLinkRefused, new NoticeFacts(InboxQueue.Activity, InboxPlace.NoticeChannels) },
+        { NoticeKind.Appreciated, new NoticeFacts(InboxQueue.Activity, InboxPlace.Nothing) },
     }.ToFrozenDictionary();
 
     /// <summary>Whether the kind tells that a task's Due date moved.</summary>

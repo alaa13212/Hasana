@@ -211,13 +211,26 @@ public sealed class CalendarScreenTests : DatedTasksContextBase
         TaskFilter other = own == TaskFilter.All ? TaskFilter.Incomplete : TaskFilter.All;
         page.Find($"#task-filter-{other}").Change(true);
         Assert.Equal(other, ProjectLoads()[^1].Filter);
+        Assert.Contains($"show={other}", Navigation.Uri);
+        Assert.Contains($"show={other}", page.Find("#view-calendar").GetAttribute("href"));
         page.Find($"#task-filter-{own}").Change(true);
+        Assert.DoesNotContain("show=", Navigation.Uri);
         Assert.Null(ProjectLoads()[^1].Filter);
 
         Navigation.NavigateTo($"{ProjectLink.PathOf(PROJECT)}?sort=DueDate");
 
         ProjectQuery list = ProjectLoads()[^1];
         Assert.Equal((ViewLayout.List, null, TaskSort.DueDate), (list.Layout, list.Filter, list.Sort));
+    }
+
+    [Fact]
+    public void A_link_opens_with_the_tasks_it_shows()
+    {
+        UseLanguage("en");
+
+        ShowCalendar("&day=2026-12-22&show=Incomplete");
+
+        Assert.Equal(TaskFilter.Incomplete, ProjectLoads()[^1].Filter);
     }
 
     [Fact]

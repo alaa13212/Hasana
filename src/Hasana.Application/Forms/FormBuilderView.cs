@@ -1,3 +1,4 @@
+using Hasana.Application.Changes;
 using Hasana.Application.Extensions;
 using Hasana.Application.Filtering;
 using Hasana.Domain.Forms;
@@ -23,6 +24,16 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
 
     /// <summary>Whether people without an account may add files; false on an install without a malware scanner, which takes only links from them.</summary>
     public bool CanTakeOutsideFiles { get; init; }
+
+    /// <summary>How many times it was saved.</summary>
+    public int Saves { get; init; }
+
+    /// <summary>Who saved it last; null for a Form of a project template.</summary>
+    public LastSave? LastSave { get; init; }
+
+    /// <summary>How much of it people see at once.</summary>
+    public FormPace Pace { get; init; }
+
     /// <summary>Whether the Form belongs to a project template.</summary>
     public bool IsInTemplate => Project.Id == ProjectTemplate.NEW_PROJECT_ID;
 
@@ -46,6 +57,9 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
 
     /// <summary>Where the tasks are sent.</summary>
     public FormTarget Target { get; init; }
+
+    /// <summary>The name of the deleted team the Form sent to before nobody; null for none.</summary>
+    public string? DeletedTeamName { get; init; }
 
     /// <summary>Whether the owning team offers the Form while it is open.</summary>
     public bool IsOffered { get; init; }
@@ -74,6 +88,7 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
             NameQuestion = readout.Words.NameQuestion,
             Places = readout.Places,
             Target = target,
+            DeletedTeamName = readout.DeletedTeamName,
             IsOffered = part.IsOn,
             CanBeOffered = target.CanBeOffered,
             Teams = readout.Teams,
@@ -81,7 +96,7 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
         };
     }
 
-    /// <summary>The Form of <paramref name="readout" />, read with its project and team.</summary>
+    /// <summary>The Form of <paramref name="readout" />, read with its project, team and who saved it last.</summary>
     public static FormBuilderView From(FormBuilderReadout readout)
     {
         Form form = readout.Form;
@@ -89,6 +104,9 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
             readout.Words.RequestedDateQuestion)
         {
             LinkKey = form.LinkKey,
+            Saves = form.Saves,
+            LastSave = new LastSave(form.SavedBy.Name, form.SavedAt),
+            Pace = form.Pace,
             CanOpenToAnyone = readout.CanOpenToAnyone,
             CanTakeOutsideFiles = readout.CanTakeOutsideFiles,
             NameAsk = form.NameAsk,
@@ -98,6 +116,7 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
             NameParts = FormNamePartView.ListOf(form),
             Places = readout.Places,
             Target = form.Target,
+            DeletedTeamName = form.DeletedTeam?.Name,
             IsOffered = form.IsOffered,
             CanBeOffered = form.CanBeOffered,
             SectionId = form.SectionId,

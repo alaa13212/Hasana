@@ -11,6 +11,7 @@ using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Intake;
 using Hasana.Infrastructure.Reviews;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
@@ -262,7 +263,7 @@ public sealed class InboxItemSettlingTests(PostgresContainer postgres) : IAsyncL
         long other = await _mona.QuickAddAsync(_project, "Ink the hero");
         await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = other, Deliverables = [new DeliverableForm { Name = "Ink", ReviewerIds = [_sara.Id], DueDate = LATER }] }, Ct);
         await PutAwayAsync(lina, (NoticeKind.TeamDecisionRequested, NoticeKind.TeamReviewRequested));
-        await InboxOf(_sara).ArchiveAsync((await ItemsAsync(_sara)).Single(item => item.Kind == NoticeKind.ReviewRequested).Id, Ct);
+        await InboxOf(_sara).ArchiveAsync((await ItemsAsync(_sara)).Single(item => item.Kind == NoticeKind.ReviewRequested).Id);
         Assert.Equal(("Flat or painted?", new InboxItemStanding(LATER)), OnlyOf(await InboxOf(lina).GetArchivedAsync(Ct)));
         Assert.Equal(("Layout", new InboxItemStanding(LATER)), OnlyOf(await InboxOf(lina).GetSnoozedAsync(Ct)));
         Assert.Equal(("Ink", new InboxItemStanding(LATER)), OnlyOf(await InboxOf(_sara).GetArchivedAsync(Ct)));
@@ -308,8 +309,8 @@ public sealed class InboxItemSettlingTests(PostgresContainer postgres) : IAsyncL
     private async Task PutAwayAsync(TestWorkspace.Member member, (NoticeKind Archived, NoticeKind Snoozed) kinds)
     {
         IReadOnlyList<InboxItemView> items = await ItemsAsync(member);
-        await InboxOf(member).ArchiveAsync(items.Single(item => item.Kind == kinds.Archived).Id, Ct);
-        await InboxOf(member).SnoozeAsync(new SnoozeInboxItemForm { ItemId = items.Single(item => item.Kind == kinds.Snoozed).Id, Period = SnoozePeriod.OneDay }, Ct);
+        await InboxOf(member).ArchiveAsync(items.Single(item => item.Kind == kinds.Archived).Id);
+        await InboxOf(member).SnoozeAsync(new InboxRowPick(items.Single(item => item.Kind == kinds.Snoozed).Id, IsGroup: false), SnoozePeriod.OneDay);
     }
 
     private async Task RemindAfterAsync(int days)

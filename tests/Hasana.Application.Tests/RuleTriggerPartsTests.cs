@@ -17,6 +17,7 @@ public sealed class RuleTriggerPartsTests
         FieldId = 4,
         OptionId = 5,
         TagId = 6,
+        FormId = 7,
         Date = RuleDate.Requested,
         Day = new RuleDay(-7, RuleDayUnit.WorkingDays),
     };

@@ -272,7 +272,7 @@ public sealed class ShellTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData(true, new[] { "Home", "My tasks", "Inbox", "Projects", "Portfolios", "Goals", "Teams", "Reports", "Organisation settings", "People", "Invite people", "Sign-in provider", "Team source", "GitHub", "Import from Asana", "Deleted items", "Agent connections" })]
+    [InlineData(true, new[] { "Home", "My tasks", "Inbox", "Projects", "Portfolios", "Goals", "Teams", "Reports", "Organisation settings", "People", "Invite people", "Sign-in provider", "Team source", "GitHub", "Slack", "Import from Asana", "Deleted items", "Agent connections" })]
     [InlineData(false, new[] { "Home", "My tasks", "Inbox", "Projects", "Portfolios", "Goals", "Teams", "Reports" })]
     public void Only_a_workspace_admin_finds_the_admin_places_in_the_menu(bool isWorkspaceAdmin, string[] places)
     {

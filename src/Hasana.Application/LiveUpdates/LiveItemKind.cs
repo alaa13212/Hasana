@@ -42,6 +42,9 @@ public enum LiveItemKind
     /// <summary>A team's Workload, named by the team's id.</summary>
     Workload,
 
+    /// <summary>The calendar of a team and those below it, named by the team's id.</summary>
+    TeamCalendar,
+
     /// <summary>The workspace's list of portfolios.</summary>
     PortfolioList,
 
@@ -62,4 +65,10 @@ public enum LiveItemKind
 
     /// <summary>The runs of a project's Rules, named by the project's id.</summary>
     RuleRuns,
+
+    /// <summary>The Private notes of one person, named by the person's id, which only that person watches.</summary>
+    PrivateNotes,
+
+    /// <summary>The Rules of a team's Intake and their runs, named by the team's id.</summary>
+    IntakeRules,
 }

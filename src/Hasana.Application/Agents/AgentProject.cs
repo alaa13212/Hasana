@@ -12,6 +12,9 @@ namespace Hasana.Application.Agents;
 /// </summary>
 public sealed record AgentProject(long Id, string Name, string TeamName, ItemVisibility Visibility, string Description, bool CanEdit, AgentNamed? Owner)
 {
+    /// <summary>The project's sections in order, empty ones too; <c>change_sections</c> names them by id.</summary>
+    public IReadOnlyList<AgentNamed> Sections { get; init; } = [];
+
     /// <summary>Whether the project is completed.</summary>
     public bool IsCompleted { get; init; }
 

@@ -72,7 +72,7 @@ public sealed class PrivateGoalTests(PostgresContainer postgres) : IAsyncLifetim
         foreach (TestWorkspace.Member reader in new[] { _workspace.Admin, _sara, _mona })
             Assert.Contains(cash, await ListedAsync(reader, null));
 
-        Assert.Equal(["Cash"], (await Goals(_mona).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Mine }, Ct)).Select(goal => goal.Name));
+        Assert.Equal(["Cash"], (await Goals(_mona).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Mine }, Ct)).Goals.Select(row => row.Goal.Name));
         Assert.False((await Goals(_mona).GetGoalAsync(cash, Ct)).CanEdit);
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownGoal, () => Goals(_lina).GetGoalAsync(cash, Ct));
         Assert.DoesNotContain(cash, await ListedAsync(_lina, null));
@@ -280,7 +280,7 @@ public sealed class PrivateGoalTests(PostgresContainer postgres) : IAsyncLifetim
 
     /// <summary>The ids of the goals of a team, or of the Organisation when it is null, as <paramref name="member" /> sees their list.</summary>
     private async Task<IEnumerable<long>> ListedAsync(TestWorkspace.Member member, long? teamId) =>
-        (await Goals(member).GetGoalsAsync(new GoalsQuery { Scope = teamId is null ? GoalScope.Organisation : GoalScope.Team, TeamId = teamId }, Ct)).Select(goal => goal.Id);
+        (await Goals(member).GetGoalsAsync(new GoalsQuery { Scope = teamId is null ? GoalScope.Organisation : GoalScope.Team, TeamId = teamId }, Ct)).Goals.Select(row => row.Goal.Id);
 
     private Task AddAsync(TestWorkspace.Member member, TestWorkspace.Member added) => Goals(member).AddMemberAsync(new GoalMemberForm { GoalId = _runway, PersonId = added.Id }, Ct);
 

@@ -33,6 +33,9 @@ public static class ProjectLink
     /// <summary>The query name that holds a day of the month or week the Calendar view shows.</summary>
     public const string DAY_QUERY = "day";
 
+    /// <summary>The query name that picks which tasks the Calendar view shows by whether they are completed; one that starts as the page itself does has none.</summary>
+    public const string SHOW_QUERY = "show";
+
     /// <summary>The value of <see cref="VIEW_QUERY" /> that shows the Decisions tab.</summary>
     public const string DECISIONS_VIEW = "decisions";
 
@@ -92,15 +95,6 @@ public static class ProjectLink
 
     /// <summary>The path of a project's Rules page.</summary>
     public static string RulesPathOf(long projectId) => $"{PathOf(projectId)}/{RULES_SEGMENT}";
-
-    /// <summary>The path of the page that makes a new Rule of a project.</summary>
-    public static string NewRulePathOf(long projectId) => $"{RulesPathOf(projectId)}/{NEW_SEGMENT}";
-
-    /// <summary>The path of the page of a project's Rule.</summary>
-    public static string RulePathOf(long projectId, long ruleId) => $"{RulesPathOf(projectId)}/{ruleId}";
-
-    /// <summary>The path of the page of a project's Rule showing what it did.</summary>
-    public static string RuleRunsPathOf(long projectId, long ruleId) => $"{RulePathOf(projectId, ruleId)}?{TAB_QUERY}={RUNS_TAB}";
 
     /// <summary>The path of a project's page with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string TaskPathOf(long projectId, long taskId) => $"{PathOf(projectId)}?{TASK_QUERY}={taskId}";

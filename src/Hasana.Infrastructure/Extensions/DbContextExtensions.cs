@@ -21,6 +21,9 @@ internal static class DbContextExtensions
     /// <summary>The advisory lock that keeps changes to the keys to Cloudflare Turnstile apart.</summary>
     private const long TURNSTILE_LOCK_KEY = 0x48_41_53_41_4E_54;
 
+    /// <summary>The advisory lock that keeps changes to the connection to Slack and to Slack links apart.</summary>
+    private const long SLACK_LOCK_KEY = 0x48_41_53_41_4E_53;
+
     /// <summary>How many times a change is made again before a conflict is given up on.</summary>
     private const int MAX_ATTEMPTS = 50;
 
@@ -215,6 +218,10 @@ internal static class DbContextExtensions
     public static Task ChangeHoldingTurnstileAsync(this DbContext db, Func<Task> change) =>
         db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({TURNSTILE_LOCK_KEY})", change);
 
+    /// <summary>As <see cref="ChangeHoldingAsync" />, while nothing else changes the connection to Slack or a Slack link.</summary>
+    public static Task ChangeHoldingSlackAsync(this DbContext db, Func<Task> change) =>
+        db.ChangeHoldingAsync($"SELECT pg_advisory_xact_lock({SLACK_LOCK_KEY})", change);
+
     /// <summary>Keeps the changes that add dependencies apart until the open transaction ends.</summary>
     public static Task HoldDependenciesAsync(this DbContext db, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({DEPENDENCY_LOCK_KEY})", cancellationToken);
@@ -239,9 +246,10 @@ internal static class DbContextExtensions
     public static bool IsDuplicate(this DbUpdateException exception) =>
         exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 
-    private static FormattableString NobodyConnectsHold() => $"SELECT pg_advisory_xact_lock({CLIENT_BLOCK_LOCK_KEY})";
+    /// <summary>The SQL that holds the row of the person with <paramref name="personId" />.</summary>
+    public static FormattableString PersonHold(long personId) => $"SELECT 1 FROM people WHERE id = {personId} FOR NO KEY UPDATE";
 
-    private static FormattableString PersonHold(long personId) => $"SELECT 1 FROM people WHERE id = {personId} FOR NO KEY UPDATE";
+    private static FormattableString NobodyConnectsHold() => $"SELECT pg_advisory_xact_lock({CLIENT_BLOCK_LOCK_KEY})";
 
     private static FormattableString TeamHold(long teamId) => $"SELECT 1 FROM teams WHERE id = {teamId} FOR NO KEY UPDATE";
 

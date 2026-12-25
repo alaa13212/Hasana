@@ -119,6 +119,12 @@ internal sealed class SelectionReader(HasanaDbContext db, IVisibility visibility
         return (await db.Dependencies.Where(Dependency.IS_HOLDING).Where(link => ids.Contains(link.BlockedTaskId)).Select(link => link.BlockedTaskId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
     }
 
+    public Task<int> CountFollowedAsync(SelectedTasks tasks, CancellationToken cancellationToken)
+    {
+        long[] ids = tasks.Readable.Keys.ToArray();
+        return db.TaskFollowers.CountAsync(follower => follower.PersonId == actor.PersonId && ids.Contains(follower.TaskId), cancellationToken);
+    }
+
     public async Task<IReadOnlySet<long>> FindCoveredIdsAsync(SelectedTasks tasks, CancellationToken cancellationToken)
     {
         long[] ids = tasks.Readable.Keys.ToArray();

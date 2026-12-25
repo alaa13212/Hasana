@@ -1,0 +1,126 @@
+@implements IAsyncDisposable
+@using Hasana.Application.Drafts
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Drafts
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Drafts
+@using Hasana.Server.Client.LiveUpdates
+@inject IDraftService Drafts
+@inject TimeProvider Clock
+@inject IBrowserDocument Document
+@inject IChangeFeed LiveFeed
+
+<DraftNotes IdPrefix="@Id" IsTaskClosedSince="@(_keeper.Shown is { IsTaskClosedSince: true })" IsUnread="_keeper.IsUnread" UnreadKey="DraftUnreadNote"/>
+<fieldset class="@Class" disabled="@(!_keeper.CanTakeTyping)">
+    @ChildContent
+    <div class="draft-place">
+        @if (_keeper.IsKeptOrRefused)
+        {
+            <DraftBar Id="@Id" HasDraft="_keeper.Version > 0" About="@About" KeptKey="DraftKept" NotKept="_keeper.NotKept" OnDiscard="DiscardAsync"/>
+        }
+    </div>
+</fieldset>
+
+@code {
+    private DraftKeeper<SaveDraftForm, DraftView> _keeper = null!;
+    private LiveWatches _watches = null!;
+    private DraftContent _held = null!;
+
+    /// <summary>The element id of the bar that says the draft is kept, which the ids of its button and notes start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Where the draft is written; one place for the component's life.</summary>
+    [Parameter, EditorRequired]
+    public DraftPlace Place { get; set; }
+
+    /// <summary>What the draft is about, as <see cref="DiscardDraftButton.About" /> has it.</summary>
+    [Parameter, EditorRequired]
+    public string About { get; set; } = string.Empty;
+
+    /// <summary>What the editor holds now.</summary>
+    [Parameter, EditorRequired]
+    public DraftContent Content { get; set; } = null!;
+
+    /// <summary>Runs with what the editor should hold, once the stored draft was read, changed elsewhere or thrown away.</summary>
+    [Parameter]
+    public EventCallback<DraftContent> ContentChanged { get; set; }
+
+    /// <summary>What an editor without a draft holds.</summary>
+    [Parameter, EditorRequired]
+    public DraftContent Empty { get; set; } = null!;
+
+    /// <summary>What the editor holds as it opens, given the stored draft, or what it held before when none is stored; null for just that.</summary>
+    [Parameter]
+    public Func<DraftContent, DraftContent>? Restored { get; set; }
+
+    /// <summary>Classes for the box around the editor.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>The editor, which takes no typing until the stored draft is in it.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _watches.DisposeAsync();
+        await _keeper.DisposeAsync();
+    }
+
+    /// <summary>Runs <paramref name="post" />, which takes the draft with it, while nothing is saved.</summary>
+    public Task PostAsync(Func<Task> post) => _keeper.PostAsync(post);
+
+    /// <summary>Starts over from <paramref name="left" /> after a post, keeping it as a new draft when it holds something.</summary>
+    public Task FinishAsync(DraftContent left)
+    {
+        _held = Empty;
+        _keeper.Finish();
+        _held = left;
+        return ContentChanged.InvokeAsync(_held);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _held = Content;
+        _keeper = new DraftKeeper<SaveDraftForm, DraftView>(new DraftEditor<SaveDraftForm, DraftView>(() => _held.ToForm(Place), draft => _held = DraftContent.Of(draft), () => _held = Empty, () => InvokeAsync(StateHasChanged)), new PlacedDraftStore(Drafts, Place), Clock);
+        _watches = new LiveWatches(LiveFeed);
+        if (Me is not null)
+            await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), EventCallback.Factory.Create(this, FollowAsync));
+
+        await ShowAfterAsync(RestoreAsync);
+    }
+
+    protected override void OnParametersSet() => _held = Content;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        _keeper.Notice();
+        if (firstRender)
+            await _keeper.SaveWhenHiddenAsync(Document);
+    }
+
+    private async Task RestoreAsync()
+    {
+        await _keeper.RestoreAsync();
+        if (Restored is not null)
+            _held = Restored(_held);
+    }
+
+    private Task FollowAsync() => ShowAfterAsync(_keeper.FollowAsync);
+
+    private Task DiscardAsync() => ShowAfterAsync(_keeper.DiscardAsync);
+
+    /// <summary>Runs <paramref name="work" /> and puts what it made of the draft in the editor.</summary>
+    private async Task ShowAfterAsync(Func<Task> work)
+    {
+        DraftContent before = _held;
+        await work();
+        if (_held != before)
+            await ContentChanged.InvokeAsync(_held);
+    }
+}

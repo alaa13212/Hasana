@@ -125,13 +125,13 @@ public sealed class RuleTaskMakingTests(PostgresContainer postgres) : RuleAction
     {
         long self = await Rules.MakeAsync(Cast.Mona, new RuleForm
         {
-            ProjectId = Cast.ProjectId,
+            Holder = RuleHolder.OfProject(Cast.ProjectId),
             Name = "Copy",
             Trigger = RuleCast.Added,
             CanBeSetOffByRules = true,
             Actions = [RuleCast.CreateIn(Cast.ProjectId, new RuleNewTaskForm { Name = "Copy of {task}" })],
         });
-        await Rules.MakeAsync(Cast.Mona, new RuleForm { ProjectId = Cast.ProjectId, Name = "Open", Trigger = RuleCast.Added, CanBeSetOffByRules = true, Actions = [RuleCast.Set(WorkStatus.InProgress)] });
+        await Rules.MakeAsync(Cast.Mona, new RuleForm { Holder = RuleHolder.OfProject(Cast.ProjectId), Name = "Open", Trigger = RuleCast.Added, CanBeSetOffByRules = true, Actions = [RuleCast.Set(WorkStatus.InProgress)] });
         await Rules.MakeAsync(("Closed", RuleCast.Added), RuleCast.AssignTo(Cast.Dina));
 
         TaskDetail made = await MadeAsync(await AddAsync("Sketch"));
@@ -155,9 +155,9 @@ public sealed class RuleTaskMakingTests(PostgresContainer postgres) : RuleAction
     public async Task An_action_a_rule_may_not_take_is_refused()
     {
         Assert.Equal(
-            ["MoveToSection", "SetStatus", "Assign", "AddComment", "AddFollowers", "SetField", "ClearField", "AddTag", "RemoveTag", "SetDate", "ClearDate", "AddToProject", "RemoveFromProject", "AddSubtasks", "CreateTask"],
+            ["MoveToSection", "SetStatus", "Assign", "AddComment", "AddFollowers", "SetField", "ClearField", "AddTag", "RemoveTag", "SetDate", "ClearDate", "AddToProject", "RemoveFromProject", "AddSubtasks", "CreateTask", "Forward", "AskRequester"],
             Enum.GetNames<RuleActionKind>());
-        await IncompleteAsync(new RuleActionForm { Kind = (RuleActionKind)99 });
+        await TestWorkspace.AssertRefusedAsync(Refusal.RuleStepNotAllowed, () => Rules.MakeAsync(("Make", RuleCast.Added), new RuleActionForm { Kind = (RuleActionKind)99 }));
         await IncompleteAsync(RuleCast.Set(WorkStatus.Rejected));
     }
 

@@ -1,3 +1,4 @@
+using Hasana.Application.Goals;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Visibility;
 
@@ -14,13 +15,19 @@ public sealed record NestedPortfolioRow(
     PortfolioRollup Rollup,
     IReadOnlyList<PortfolioFieldAnswer> Values)
 {
-    /// <summary>Whether <paramref name="column" /> applies to a nested portfolio.</summary>
-    public static bool IsColumnApplicable(PortfolioColumn column) => column == PortfolioColumn.OwningTeam;
+    /// <summary>The goals it is connected to that the reader may read, the period that ends first leading, then by name.</summary>
+    public IReadOnlyList<GoalSummary> Goals { get; init; } = [];
 
-    /// <summary>The row of <paramref name="item" />, whose values are loaded, with what <paramref name="readout" /> holds of the portfolio it lists.</summary>
-    public static NestedPortfolioRow From(PortfolioItem item, NestedPortfolioReadout readout) =>
-        new(item.Id, readout.Portfolio.Id, readout.Portfolio.Name, readout.Portfolio.Visibility, readout.Portfolio.Team.Name, readout.Rollup,
-            item.Values.Select(PortfolioFieldAnswer.From).ToList());
+    /// <summary>Whether <paramref name="column" /> applies to a nested portfolio.</summary>
+    public static bool IsColumnApplicable(PortfolioColumn column) => column is PortfolioColumn.OwningTeam or PortfolioColumn.Goals;
+
+    /// <summary>The row of <paramref name="listing" /> with what <paramref name="readout" /> holds of the portfolio it lists.</summary>
+    public static NestedPortfolioRow From(PortfolioListing listing, NestedPortfolioReadout readout) =>
+        new(listing.Item.Id, readout.Portfolio.Id, readout.Portfolio.Name, readout.Portfolio.Visibility, readout.Portfolio.Team.Name, readout.Rollup,
+            listing.Item.Values.Select(PortfolioFieldAnswer.From).ToList())
+        {
+            Goals = listing.Goals,
+        };
 }
 
 /// <summary>What a nested portfolio's row shows of it: the portfolio, whose team is loaded, and its rollup.</summary>

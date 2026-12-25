@@ -1,3 +1,4 @@
+using Hasana.Application.Goals;
 using Hasana.Application.Projects;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
@@ -20,15 +21,21 @@ public sealed record PortfolioProjectRow(
     /// <summary>Whether the project is a Delivery project that is completed, which the portfolio's page hides until Show completed is on.</summary>
     public bool IsCompletedDelivery => Headline is { Kind: ProjectKind.Delivery, IsCompleted: true };
 
+    /// <summary>The goals it is connected to that the reader may read, the period that ends first leading, then by name.</summary>
+    public IReadOnlyList<GoalSummary> Goals { get; init; } = [];
+
     /// <summary>Whether <paramref name="column" /> applies to a project of this kind.</summary>
     public bool IsColumnApplicable(PortfolioColumn column) =>
         Headline.Kind == ProjectKind.Delivery
         || column is not (PortfolioColumn.MilestoneProgress or PortfolioColumn.LastStatusUpdate or PortfolioColumn.StartDate or PortfolioColumn.NextMilestone);
 
-    /// <summary>The row of <paramref name="item" />, whose values are loaded, with what <paramref name="readout" /> holds of its project.</summary>
-    public static PortfolioProjectRow From(PortfolioItem item, PortfolioProjectReadout readout) =>
-        new(item.Id, readout.Project.Id, readout.Project.Name, readout.Project.Visibility, readout.Project.Team.Name, readout.Headline, readout.Facts,
-            item.Values.Select(PortfolioFieldAnswer.From).ToList());
+    /// <summary>The row of <paramref name="listing" /> with what <paramref name="readout" /> holds of its project.</summary>
+    public static PortfolioProjectRow From(PortfolioListing listing, PortfolioProjectReadout readout) =>
+        new(listing.Item.Id, readout.Project.Id, readout.Project.Name, readout.Project.Visibility, readout.Project.Team.Name, readout.Headline, readout.Facts,
+            listing.Item.Values.Select(PortfolioFieldAnswer.From).ToList())
+        {
+            Goals = listing.Goals,
+        };
 }
 
 /// <summary>What a project's row in a portfolio shows of the project: the project, whose team is loaded, its headline and what its columns say.</summary>

@@ -35,7 +35,7 @@ internal sealed class MyWorkService(
     ITaskFiltering filtering,
     IStatusOwings owings,
     IJobQueue jobs,
-    TimeProvider clock) : IMyWorkService, IMyTaskMoves
+    TimeProvider clock) : IMyWorkService, IMyTaskMoves, IMyTaskOrder
 {
     public async Task<MyTasks> GetMyTasksAsync(MyTasksQuery query, CancellationToken cancellationToken)
     {
@@ -72,6 +72,14 @@ internal sealed class MyWorkService(
         List<MyTaskRow> RowsOf(IEnumerable<long> taskIds, MyTaskSection? section) => taskIds.Where(taskId => board.SectionOf.GetValueOrDefault(taskId) == section?.Id && read.ContainsKey(taskId))
             .Select(taskId => read[taskId])
             .ToList();
+    }
+
+    public async Task<IReadOnlyList<long>> ReadOrderAsync(CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        List<MyTaskSection> sections = await SectionsAsync(scope.PersonId, cancellationToken);
+        Board board = (await ReadBoardAsync(scope, await owedAnswers.QueryAsync(scope.PersonId, cancellationToken), cancellationToken)).InGroups(sections);
+        return [.. board.YourMove.Union(board.Waiting).Union(board.Order).OrderBy(board.GroupOf)];
     }
 
     public async Task<WaitingTasks> GetWaitingTasksAsync(WaitingTasksQuery query, CancellationToken cancellationToken)

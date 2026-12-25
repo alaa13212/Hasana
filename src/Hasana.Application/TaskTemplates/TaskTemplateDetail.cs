@@ -1,4 +1,4 @@
-using Hasana.Application.Templates;
+using Hasana.Application.Changes;
 using Hasana.Domain.TaskTemplates;
 
 namespace Hasana.Application.TaskTemplates;
@@ -25,7 +25,7 @@ public sealed record TaskTemplateDetail
     public required bool CanChange { get; init; }
 
     /// <summary>Who changed the template last; null for a caller who may not change it.</summary>
-    public required TemplateChange? LastChange { get; init; }
+    public required LastChange? LastChange { get; init; }
 
     /// <summary>The detail of <paramref name="template" />, whose project or project template, maker and last changer are loaded.</summary>
     public static TaskTemplateDetail From(TaskTemplate template, TaskTemplateReadout readout) => new()
@@ -37,6 +37,6 @@ public sealed record TaskTemplateDetail
         Own = readout.Own,
         Tasks = readout.Tasks,
         CanChange = readout.CanChange,
-        LastChange = readout.CanChange ? TemplateChange.From(template) : null,
+        LastChange = readout.CanChange ? LastChange.From(template) : null,
     };
 }

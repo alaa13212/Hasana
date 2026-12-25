@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Comments;
 using Hasana.Domain.People;
 using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
@@ -17,6 +18,12 @@ public sealed class DecisionRound : IWorkRecord, ISearchable, IReminded, IAuthor
     public const int MAX_CONTEXT_LENGTH = 5_000;
 
     public const int MAX_ANSWER_LENGTH = 5_000;
+
+    /// <summary>The longest context as typed, whose mentions still hold names that are not stored.</summary>
+    public const int MAX_TYPED_CONTEXT_LENGTH = MAX_CONTEXT_LENGTH * MentionLink.TYPED_LENGTH_FACTOR;
+
+    /// <summary>The longest answer as typed, as <see cref="MAX_TYPED_CONTEXT_LENGTH" />.</summary>
+    public const int MAX_TYPED_ANSWER_LENGTH = MAX_ANSWER_LENGTH * MentionLink.TYPED_LENGTH_FACTOR;
 
     /// <summary>The outcomes that record a decision; a round sent back records none.</summary>
     public static readonly IReadOnlyList<DecisionOutcome> DECIDING_OUTCOMES = [DecisionOutcome.OptionPicked, DecisionOutcome.Answered, DecisionOutcome.Declined];
@@ -39,7 +46,7 @@ public sealed class DecisionRound : IWorkRecord, ISearchable, IReminded, IAuthor
 
     [StringLength(MAX_QUESTION_LENGTH)] public string Question { get; set; } = string.Empty;
 
-    /// <summary>What the decider should know, as plain text; empty when not said.</summary>
+    /// <summary>What the decider should know, as stored: Rich text whose mentions name their items by id; empty when not said.</summary>
     [StringLength(MAX_CONTEXT_LENGTH)] public string Context { get; set; } = string.Empty;
 
     /// <summary>The date a decision is wanted by.</summary>
@@ -68,7 +75,7 @@ public sealed class DecisionRound : IWorkRecord, ISearchable, IReminded, IAuthor
     /// <summary>The decider's answer; null while the round waits for it.</summary>
     public DecisionOutcome? Outcome { get; set; }
 
-    /// <summary>The decider's words, as plain text; empty for an option picked without any.</summary>
+    /// <summary>The decider's words, stored as <see cref="Context" /> is; empty for an option picked without any.</summary>
     [StringLength(MAX_ANSWER_LENGTH)] public string Answer { get; set; } = string.Empty;
 
     public DateTimeOffset? DecidedAt { get; set; }
@@ -111,5 +118,5 @@ public sealed class DecisionRound : IWorkRecord, ISearchable, IReminded, IAuthor
     }
 
     /// <summary>Folds the question, context and answer into <see cref="SearchText" />.</summary>
-    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Question, Context, Answer);
+    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Question, markdown.TextOf(Context), markdown.TextOf(Answer));
 }

@@ -15,7 +15,7 @@ public enum ActorKind
     /// <summary>Hasana itself, with nobody behind the change, such as a date that passed.</summary>
     Hasana,
 
-    /// <summary>A Rule of a project, no person.</summary>
+    /// <summary>A Rule of a project or an Intake, no person.</summary>
     Rule,
 
     /// <summary>Someone without an account, through a Public form.</summary>

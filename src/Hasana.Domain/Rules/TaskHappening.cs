@@ -21,9 +21,12 @@ public readonly record struct TaskHappening(RuleTriggerKind Kind, long? ProjectI
     /// <summary>The id of the Tag the task got or lost.</summary>
     public long? TagId { get; init; }
 
+    /// <summary>The id of the Form that made the task or was filled in on it.</summary>
+    public long? FormId { get; init; }
+
     /// <summary>The date that changed.</summary>
     public RuleDate? Date { get; init; }
 
-    /// <summary>Whether the value of the field or date was <see cref="RuleTriggerChoice.Set" />, <see cref="RuleTriggerChoice.Changed" /> or <see cref="RuleTriggerChoice.Cleared" />.</summary>
+    /// <summary>Whether the value of the field or date was <see cref="RuleTriggerChoice.Set" />, <see cref="RuleTriggerChoice.Changed" /> or <see cref="RuleTriggerChoice.Cleared" />, or which of <see cref="RuleHolder.LANDINGS" /> brought the task to the Intake.</summary>
     public RuleTriggerChoice? Change { get; init; }
 }

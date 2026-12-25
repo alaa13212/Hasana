@@ -36,6 +36,12 @@ public sealed record OrganisationSettings
     /// <summary>Whether Hasana sends push messages to anyone.</summary>
     public bool IsPushOn { get; init; } = true;
 
+    /// <summary>Whether Hasana sends messages in Slack to anyone, once it is connected.</summary>
+    public bool IsSlackOn { get; init; } = true;
+
+    /// <summary>Whether messages in Slack may name work that not everyone in the workspace may read.</summary>
+    public bool CanSlackNamePrivateWork { get; init; }
+
     /// <summary>The Reminder hour, from 0 to 23, in the organisation's time zone.</summary>
     public int ReminderHour { get; init; } = Organisation.DEFAULT_REMINDER_HOUR;
 
@@ -58,6 +64,8 @@ public sealed record OrganisationSettings
         GoalYearStartMonth = organisation.GoalYearStartMonth,
         IsAuthenticatorCodeRequired = organisation.IsAuthenticatorCodeRequired,
         IsPushOn = organisation.IsPushOn,
+        IsSlackOn = organisation.IsSlackOn,
+        CanSlackNamePrivateWork = organisation.CanSlackNamePrivateWork,
         ReminderHour = organisation.ReminderHour,
         HasNamedFigures = organisation.HasNamedFigures,
         CanOpenFormsToAnyone = organisation.CanOpenFormsToAnyone,

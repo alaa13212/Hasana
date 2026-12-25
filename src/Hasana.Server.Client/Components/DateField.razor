@@ -3,7 +3,7 @@
 @if (CanEdit && Calendar is not null)
 {
     <DatePicker Id="@Id" Label="@Label" IsLabelHidden="true" IsClearable="true" IsIconShown="IsIconShown" HasShortcuts="HasShortcuts" Placeholder="@Placeholder"
-                TriggerClass="@($"{TriggerClass} {Colour}")" Value="Value" ValueChanged="ValueChanged" HasStart="HasStart" Start="Start" RangeChanged="RangeChanged" IsLate="IsLate" Shortcut="Shortcut"/>
+                TriggerClass="@($"{TriggerClass} {Colour}")" Value="Value" ValueChanged="ValueChanged" HasStart="HasStart" Start="Start" RangeChanged="RangeChanged" IsLate="IsLate" Shortcut="Shortcut" Notes="Notes"/>
 }
 else
 {
@@ -52,7 +52,11 @@ else
     [Parameter]
     public DateOnly? Start { get; set; }
 
-    /// <summary>Called with both dates once either is picked or cleared, where <see cref="HasStart" />.</summary>
+    /// <summary>What the picker marks and says of the task the dates are of; null for a date that is no task's.</summary>
+    [Parameter]
+    public DateNotes? Notes { get; set; }
+
+    /// <summary>Called with both dates once they are picked or cleared, where <see cref="HasStart" />.</summary>
     [Parameter]
     public EventCallback<DateRange> RangeChanged { get; set; }
 

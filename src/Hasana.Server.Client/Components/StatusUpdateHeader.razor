@@ -21,9 +21,13 @@
             <PersonAvatar PersonId="author.Id" Name="@author.Name" IsSmall="true"/>
             <span><UserText Text="@author.Name"/></span>
         }
-        else
+        else if (Summary.IsImported)
         {
             <span class="status-update-former">@Localizer["FormerAsanaUser"]</span>
+        }
+        else
+        {
+            <span class="status-update-made text-muted">@Localizer["StatusUpdateMadeByImport"]</span>
         }
         <RelativeTime At="Summary.PostedAt"/>
         @if (Summary.IsImported)

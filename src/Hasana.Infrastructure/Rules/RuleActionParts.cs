@@ -28,22 +28,26 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
             throw new RefusedException(Refusal.IncompleteRule);
     }
 
-    public async Task RequireKnownAsync(long projectId, IReadOnlyCollection<RuleEffect> effects, CancellationToken cancellationToken)
+    public async Task RequireKnownAsync(RuleHolder holder, IReadOnlyCollection<RuleEffect> effects, CancellationToken cancellationToken)
     {
         long[] personIds = PeopleIn(effects);
         if (await db.People.CountAsync(person => personIds.Contains(person.Id) && person.DeactivatedAt == null, cancellationToken) != personIds.Length)
             throw new RefusedException(Refusal.UnknownPerson);
 
         long[] teamIds = TeamsIn(effects);
-        if (await db.Teams.CountAsync(team => teamIds.Contains(team.Id), cancellationToken) != teamIds.Length)
-            throw new RefusedException(Refusal.UnknownTeam);
+        await db.RequireTeamsInUseAsync(teamIds, cancellationToken);
 
         long[] tagIds = TagsIn(effects);
-        if (await db.ProjectTags.CountAsync(listing => listing.ProjectId == projectId && tagIds.Contains(listing.TagId), cancellationToken) != tagIds.Length)
+        IQueryable<Project> own = await OwnProjectsAsync(holder, cancellationToken);
+        if (await db.Tags.CountAsync(tag => tagIds.Contains(tag.Id) && tag.Listings.Any(listing => own.Any(project => project.Id == listing.ProjectId)), cancellationToken) != tagIds.Length)
             throw new RefusedException(Refusal.UnknownTag);
 
-        await RequireFieldsAsync(projectId, effects, cancellationToken);
-        await RequireProjectsAsync(projectId, effects, cancellationToken);
+        await RequireFieldsAsync(own, effects, cancellationToken);
+        long owningTeamId = holder.TeamId ?? await db.Projects.Where(project => project.Id == holder.ProjectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
+        await RequireProjectsAsync(owningTeamId, effects, cancellationToken);
+        long[] assignedIds = AssignedIn(effects);
+        if (holder.IsIntake && await SeatsIn(owningTeamId).CountAsync(seat => assignedIds.Contains(seat.PersonId), cancellationToken) != assignedIds.Length)
+            throw new RefusedException(Refusal.AssigneeNotInTeam);
     }
 
     public async Task<IReadOnlyDictionary<string, string>> NameCommentsAsync(IEnumerable<RuleEffect> effects, CancellationToken cancellationToken)
@@ -57,10 +61,10 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
     {
         (long[] personIds, long[] teamIds, string[] comments) = (PeopleIn(effects), TeamsIn(effects), CommentsIn(effects));
         List<Person> people = await db.People.AsNoTracking().Where(person => personIds.Contains(person.Id)).ToListAsync(cancellationToken);
-        List<FilterChoice> teams = await db.Teams.Where(team => teamIds.Contains(team.Id)).OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FromItem<Team>()).ToListAsync(cancellationToken);
+        List<FilterChoice> teams = await db.Teams.Where(team => teamIds.Contains(team.Id)).OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FROM_TEAM).ToListAsync(cancellationToken);
         (long[] fieldIds, long[] tagIds, long[] projectIds) = (FieldsIn(effects), TagsIn(effects), ProjectsIn(effects));
         IQueryable<Project> readable = db.Projects.Where((await visibility.GetScopeAsync(cancellationToken)).Projects);
-        List<CustomField> fields = await db.CustomFields.AsNoTracking().WithOptions<CustomField, CustomFieldOption>().Where(field => fieldIds.Contains(field.Id)).ToListAsync(cancellationToken);
+        List<CustomField> fields = await db.CustomFields.AsNoTracking().WithOptions<CustomField, CustomFieldOption>().Where(field => fieldIds.Contains(field.Id) && readable.Any(project => project.Id == field.ProjectId)).ToListAsync(cancellationToken);
         List<TagSummary> tags = await db.Tags.Where(tag => tagIds.Contains(tag.Id) && tag.Listings.Any(listing => readable.Any(project => project.Id == listing.ProjectId)))
             .Select(TagSummary.FROM_TAG).ToListAsync(cancellationToken);
         IReadOnlyList<RuleProject> projects = await WithSectionsAsync(readable.Where(project => projectIds.Contains(project.Id)), cancellationToken);
@@ -91,12 +95,21 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
         return seats.DistinctBy(seat => seat.PersonId).Select(seat => new RuleAssignee(seat.PersonId, seat.Team.Name, seat.TeamId == owningTeamId && !seat.Team.IsLeadOnly)).ToList();
     }
 
+    public async Task<IReadOnlyList<RuleAssignee>> ReadMembersAsync(long teamId, long[]? personIds, CancellationToken cancellationToken)
+    {
+        if (personIds is { Length: 0 })
+            return [];
+
+        return await SeatsIn(teamId).Where(seat => personIds == null || personIds.Contains(seat.PersonId)).OrderBy(seat => seat.PersonId)
+            .Select(seat => new RuleAssignee(seat.PersonId, seat.Team.Name, true)).ToListAsync(cancellationToken);
+    }
+
     public async Task<bool> SeatAsync(Rule rule, IReadOnlyCollection<long> chosenIds, CancellationToken cancellationToken) =>
-        (await ReadPlacesAsync(rule.ProjectId, AssignedIn(rule.Actions.Select(action => action.Effect)), cancellationToken)).Seat(rule, chosenIds);
+        (await ReadPlacesAsync(rule.Holder, AssignedIn(rule.Actions.Select(action => action.Effect)), cancellationToken)).Seat(rule, chosenIds);
 
     public async Task SeatNewAsync(long projectId, IReadOnlyCollection<Rule> rules, CancellationToken cancellationToken)
     {
-        SeatPlaces places = await ReadPlacesAsync(projectId, AssignedIn(rules.SelectMany(rule => rule.Actions).Select(action => action.Effect)), cancellationToken);
+        SeatPlaces places = await ReadPlacesAsync(RuleHolder.OfProject(projectId), AssignedIn(rules.SelectMany(rule => rule.Actions).Select(action => action.Effect)), cancellationToken);
         foreach (Rule rule in rules)
             places.Seat(rule, []);
     }
@@ -121,20 +134,29 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
 
     private static IReadOnlyList<RuleNewTask> TasksIn(RuleEffect effect) => effect.NewTasks?.Tasks ?? [];
 
-    /// <summary>Reads where a Rule of the project with <paramref name="projectId" /> can put the people with <paramref name="personIds" />; nothing for nobody.</summary>
-    private async Task<SeatPlaces> ReadPlacesAsync(long projectId, long[] personIds, CancellationToken cancellationToken)
+    /// <summary>The projects whose Custom fields and Tags a Rule of <paramref name="holder" /> may name: its own, or for an Intake every one the caller may read.</summary>
+    private async Task<IQueryable<Project>> OwnProjectsAsync(RuleHolder holder, CancellationToken cancellationToken) =>
+        holder.ProjectId is { } projectId ? db.Projects.Where(project => project.Id == projectId) : db.Projects.Where((await visibility.GetScopeAsync(cancellationToken)).Projects);
+
+    /// <summary>Reads where a Rule of <paramref name="holder" /> can put the people with <paramref name="personIds" />; nothing for nobody.</summary>
+    private async Task<SeatPlaces> ReadPlacesAsync(RuleHolder holder, long[] personIds, CancellationToken cancellationToken)
     {
         if (personIds.Length == 0)
             return new SeatPlaces(Enumerable.Empty<TeamMembership>().ToLookup(seat => seat.PersonId, seat => seat.TeamId));
 
-        long owningTeamId = await db.Projects.Where(project => project.Id == projectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
-        List<TeamMembership> seats = await SeatsFor(owningTeamId).Where(seat => personIds.Contains(seat.PersonId)).AsNoTracking().ToListAsync(cancellationToken);
+        IQueryable<TeamMembership> places = holder.TeamId is { } teamId
+            ? SeatsIn(teamId)
+            : SeatsFor(await db.Projects.Where(project => project.Id == holder.ProjectId).Select(project => project.TeamId).SingleAsync(cancellationToken));
+        List<TeamMembership> seats = await places.Where(seat => personIds.Contains(seat.PersonId)).AsNoTracking().ToListAsync(cancellationToken);
         return new SeatPlaces(seats.ToLookup(seat => seat.PersonId, seat => seat.TeamId));
     }
 
     /// <summary>The places of active people in teams but as Guests, each person's first the one a task of the team with <paramref name="owningTeamId" /> goes to.</summary>
     private IQueryable<TeamMembership> SeatsFor(long owningTeamId) =>
-        db.TeamMemberships.Where(seat => seat.Role != TeamRole.Guest && seat.Person.DeactivatedAt == null).InPlacingOrder(owningTeamId);
+        db.TeamMemberships.Assignable().InPlacingOrder(owningTeamId);
+
+    /// <summary>The places of active people in the team with <paramref name="teamId" /> but as Guests.</summary>
+    private IQueryable<TeamMembership> SeatsIn(long teamId) => db.TeamMemberships.Assignable().Where(seat => seat.TeamId == teamId);
 
     /// <summary>The <paramref name="projects" /> by name, each with its sections in their order.</summary>
     private async Task<IReadOnlyList<RuleProject>> WithSectionsAsync(IQueryable<Project> projects, CancellationToken cancellationToken)
@@ -145,12 +167,12 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
         return named.Select(project => RuleProject.From(project, sections[project.Id])).ToList();
     }
 
-    /// <summary>Refuses unless each field <paramref name="effects" /> name is on the list of the project with <paramref name="projectId" /> and takes the value it is set to.</summary>
-    private async Task RequireFieldsAsync(long projectId, IReadOnlyCollection<RuleEffect> effects, CancellationToken cancellationToken)
+    /// <summary>Refuses unless each field <paramref name="effects" /> name is on the list of one of the projects <paramref name="own" /> and takes the value it is set to.</summary>
+    private async Task RequireFieldsAsync(IQueryable<Project> own, IReadOnlyCollection<RuleEffect> effects, CancellationToken cancellationToken)
     {
         long[] fieldIds = FieldsIn(effects);
         Dictionary<long, CustomField> fields = await db.CustomFields.AsNoTracking().Include(field => field.Options)
-            .Where(field => field.ProjectId == projectId && !field.IsOffList && fieldIds.Contains(field.Id)).ToDictionaryAsync(field => field.Id, cancellationToken);
+            .Where(field => own.Any(project => project.Id == field.ProjectId) && !field.IsOffList && fieldIds.Contains(field.Id)).ToDictionaryAsync(field => field.Id, cancellationToken);
         foreach (RuleEffect effect in effects.Where(effect => effect.FieldId is not null))
         {
             CustomField field = fields.GetValueOrDefault(effect.FieldId!.Value) ?? throw new RefusedException(Refusal.UnknownField);
@@ -159,8 +181,8 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
         }
     }
 
-    /// <summary>Refuses unless each project <paramref name="effects" /> name is one the caller may read, of the team that owns the project with <paramref name="projectId" />, and has the section named with it.</summary>
-    private async Task RequireProjectsAsync(long projectId, IReadOnlyCollection<RuleEffect> effects, CancellationToken cancellationToken)
+    /// <summary>Refuses unless each project <paramref name="effects" /> name is one the caller may read, of the team with <paramref name="owningTeamId" />, and has the section named with it.</summary>
+    private async Task RequireProjectsAsync(long owningTeamId, IReadOnlyCollection<RuleEffect> effects, CancellationToken cancellationToken)
     {
         if (ProjectsIn(effects) is not { Length: > 0 } namedIds)
             return;
@@ -169,7 +191,7 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
         if (namedIds.Any(id => !readable.ContainsKey(id)))
             throw new RefusedException(Refusal.UnknownProject);
 
-        if (await db.Projects.AnyAsync(project => namedIds.Contains(project.Id) && !db.Projects.Any(own => own.Id == projectId && own.TeamId == project.TeamId), cancellationToken))
+        if (await db.Projects.AnyAsync(project => namedIds.Contains(project.Id) && project.TeamId != owningTeamId, cancellationToken))
             throw new RefusedException(Refusal.RuleProjectOfOtherTeam);
 
         if (effects.Any(effect => effect is { ProjectId: { } id, SectionId: { } sectionId } && readable[id].Sections.All(section => section.Id != sectionId)))

@@ -23,17 +23,17 @@ public static class FilterRules
     /// <summary>The longest value a condition compares with.</summary>
     public const int MAX_VALUE_LENGTH = 200;
 
-    /// <summary>Refuses with <see cref="Refusal.InvalidFilter" /> a filter <see cref="IsValid" /> turns down.</summary>
-    public static void Enforce(FilterGroup? filter)
+    /// <summary>Refuses with <see cref="Refusal.InvalidFilter" /> a filter <see cref="IsValid" />, told <paramref name="canNameRoles" />, turns down.</summary>
+    public static void Enforce(FilterGroup? filter, bool canNameRoles = false)
     {
-        if (filter is not null && !IsValid(filter))
+        if (filter is not null && !IsValid(filter, canNameRoles))
             throw new RefusedException(Refusal.InvalidFilter);
     }
 
-    /// <summary>Refuses with <see cref="Refusal.InvalidFilter" /> a filter <see cref="IsValid" /> turns down or one of projects, where only tasks are narrowed.</summary>
-    public static void EnforceTasks(FilterGroup? filter)
+    /// <summary>Refuses with <see cref="Refusal.InvalidFilter" /> a filter <see cref="IsValid" />, told <paramref name="canNameRoles" />, turns down or one of projects, where only tasks are narrowed.</summary>
+    public static void EnforceTasks(FilterGroup? filter, bool canNameRoles = false)
     {
-        Enforce(filter);
+        Enforce(filter, canNameRoles);
         if (filter?.Of == FilterOf.Projects)
             throw new RefusedException(Refusal.InvalidFilter);
     }
@@ -46,8 +46,11 @@ public static class FilterRules
             throw new RefusedException(Refusal.InvalidFilter);
     }
 
-    /// <summary>Whether <paramref name="filter" /> is within the limits and every condition is of the filter's kind and compares what its field takes.</summary>
-    public static bool IsValid(FilterGroup filter)
+    /// <summary>
+    ///     Whether <paramref name="filter" /> is within the limits and every condition is of the filter's kind and compares what its field takes: a Template role in place of a person or team
+    ///     only when <paramref name="canNameRoles" /> says so.
+    /// </summary>
+    public static bool IsValid(FilterGroup filter, bool canNameRoles = false)
     {
         int parts = 0;
         return Enum.IsDefined(filter.Of) && Check(filter, 1);
@@ -59,12 +62,12 @@ public static class FilterRules
 
             parts += group.Conditions.Count + group.Groups.Count;
             return parts <= MAX_PARTS
-                   && group.Conditions.All(condition => IsValidCondition(condition) && FilterFields.Of(condition.Field) == filter.Of)
+                   && group.Conditions.All(condition => IsValidCondition(condition, canNameRoles) && FilterFields.Of(condition.Field) == filter.Of)
                    && group.Groups.All(inner => inner is not null && Check(inner, depth + 1));
         }
     }
 
-    private static bool IsValidCondition(FilterCondition? condition)
+    private static bool IsValidCondition(FilterCondition? condition, bool canNameRoles)
     {
         if (condition?.Values is not { } values || !Enum.IsDefined(condition.Field) || !FilterFields.OperatorsOf(condition).Contains(condition.Operator))
             return false;
@@ -82,8 +85,8 @@ public static class FilterRules
             FilterValueType.DueVersusRequested => IsName<DueVersusRequested>,
             FilterValueType.ProjectKind => IsName<ProjectKind>,
             FilterValueType.StatusUpdateValue => IsName<StatusUpdateValue>,
-            FilterValueType.Person or FilterValueType.Team => value => value == FilterValues.ME || IsId(value),
-            FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag or FilterValueType.Task => IsId,
+            FilterValueType.Person or FilterValueType.Team => value => value == FilterValues.ME || IsId(value) || canNameRoles && FilterValues.RoleIdOf(value) is not null,
+            FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag or FilterValueType.Task or FilterValueType.Form => IsId,
             _ => _ => true,
         };
         return values.All(isValue);

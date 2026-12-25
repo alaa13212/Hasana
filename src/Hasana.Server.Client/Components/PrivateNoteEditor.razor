@@ -1,0 +1,227 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Attachments
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.PrivateNotes
+@using Hasana.Application.Refusals
+@using Hasana.Application.RichText
+@using Hasana.Application.SignIn
+@using Hasana.Application.Tasks
+@using Hasana.Domain.PrivateNotes
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Descriptions
+@using Hasana.Server.Client.Extensions
+@inject IPrivateNoteService Notes
+@inject IBrowserElements Elements
+@inject IBrowserDocument Document
+@inject TimeProvider Clock
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@ID" class="note">
+    <RefusalAlert Refusal="Refusal"/>
+    @if (_note is { } note)
+    {
+        <input id="@TITLE_ID" type="text" class="input task-title-input note-title" dir="auto" autocomplete="off" maxlength="@PrivateNote.MAX_TITLE_LENGTH" aria-label="@Localizer["PrivateNoteTitle"]"
+               placeholder="@Localizer["PrivateNoteTitle"]" value="@_title.Text" @oninput="TypeTitleAsync" @onblur="_title.SaveAsync"/>
+        @if (_title.IsFailing)
+        {
+            <p id="@($"{TITLE_ID}-unsaved")" class="validation-message text-sm" role="alert">
+                @(_title.Refused is { } reason ? Localizer["DescriptionRefused", Localizer.Name(reason)] : Localizer["DescriptionNotSaved"])
+            </p>
+        }
+        <SelfSavingDescription @ref="_text" Id="private-note-text" Label="@Localizer["PrivateNoteText"]" EditText="@Localizer["EditPrivateNoteText"]" Placeholder="@Localizer["PrivateNoteTextPlaceholder"]" IsInSection="true"
+                               Saved="note.Text" Store="_store" FilePlace="_place" OnFileSent="ReloadAsync" OnWritten="GoOnAsync" IsAskingOnLeave="false"/>
+        <AttachmentList Id="private-note-files" Items="note.Files" IsRemovalFinal="true" AfterRemovalId="@($"{ATTACH_ID}-file")" OnChanged="ReloadAsync"/>
+        @if (_isDeleting)
+        {
+            <DeletionQuestion Id="@DELETE_ID" DeleteText="@Localizer["DeletePrivateNote"]" KeepText="@Localizer["KeepPrivateNote"]" OnDelete="DeleteAsync" OnKeep="KeepAsync">
+                @Localizer["DeletePrivateNoteQuestion"]
+            </DeletionQuestion>
+        }
+        else
+        {
+            <div class="note-actions">
+                <AttachmentAdder Id="@ATTACH_ID" Place="_place" Offer="AttachmentOffer.Files" OnSending="isSending => _isAttaching = isSending" OnChanged="ReloadAsync"/>
+                <ActionButton Id="@TURN_ID" Class="btn-ghost btn-sm" LeadingIcon="IconName.Check" Text="@Localizer["TurnIntoTask"]" OnClick="TurnAsync"/>
+                <ActionButton Id="@DELETE_ID" Class="btn-ghost btn-sm" LeadingIcon="IconName.Trash" Text="@Localizer["DeletePrivateNote"]" OnClick="() => _isDeleting = true"/>
+            </div>
+        }
+    }
+    else if (!IsMissing)
+    {
+        <Loading/>
+    }
+</div>
+<LeaveUnsaved @ref="_leaving" Id="private-note-leave" IsUnsaved="() => IsUnsaved" IsLostOnClosing="() => _title.IsLostOnClosing || _text?.IsLostOnClosing == true" Settle="SettleAsync" OnStay="StayAsync"/>
+
+@code {
+    private const string ID = "private-note";
+    private const string TITLE_ID = "private-note-title";
+    private const string TURN_ID = "turn-private-note";
+    private const string DELETE_ID = "delete-private-note";
+    private const string ATTACH_ID = "private-note-attach";
+
+    private DescriptionStore _store = null!;
+    private DescriptionSaver _title = null!;
+    private AttachmentPlace _place = null!;
+    private LeaveUnsaved _leaving = null!;
+    private SelfSavingDescription? _text;
+    private PrivateNoteDetail? _note;
+    private bool _isWatched;
+    private bool _isDeleting;
+    private bool _isAttaching;
+    private bool _isGone;
+
+    /// <summary>The id of the note; the same for the component's life.</summary>
+    [Parameter, EditorRequired]
+    public long NoteId { get; set; }
+
+    /// <summary>Whether the note was just added.</summary>
+    [Parameter]
+    public bool IsNew { get; set; }
+
+    /// <summary>Runs with the title in the field, as it is typed and when a newer one is read.</summary>
+    [Parameter]
+    public EventCallback<string> OnTitled { get; set; }
+
+    /// <summary>Runs with what the pane of a new task starts with, when the person makes a task of the note.</summary>
+    [Parameter]
+    public EventCallback<NewTaskStart> OnTurn { get; set; }
+
+    /// <summary>Runs <see cref="RequireSavedAsync" /> of the editor that shows the note of an id by then, for a task made of the note after this one left the page.</summary>
+    [Parameter, EditorRequired]
+    public Func<long, Task> RequireShownSaved { get; set; } = null!;
+
+    /// <summary>Runs once the note is deleted.</summary>
+    [Parameter]
+    public EventCallback OnDeleted { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    private bool IsUnsaved => _title.IsUnsaved || _text?.IsUnsaved == true;
+
+    protected override IEnumerable<LiveItem> Watching => Me is null ? [] : [new LiveItem(LiveItemKind.PrivateNotes, Me.Id)];
+
+    public override async ValueTask DisposeAsync()
+    {
+        _isGone = true;
+        await _title.DisposeAsync();
+        await base.DisposeAsync();
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>Runs <paramref name="leave" />, which takes the note off the page, once its words are saved or the person agrees to lose what is not.</summary>
+    public Task AskBeforeAsync(Func<Task> leave) => _leaving.AskBeforeAsync(leave);
+
+    /// <summary>Saves what is left, and refuses while a file is on its way to the note or words the person did not agree to lose are not saved.</summary>
+    /// <exception cref="RefusedException"><see cref="Application.Refusals.Refusal.PrivateNoteNotSaved" /></exception>
+    public async Task RequireSavedAsync()
+    {
+        bool isAllSent = _text is null || await _text.WhenFilesSentAsync();
+        if (!_isGone)
+            await SettleAsync();
+
+        if (!isAllSent || _isAttaching || (!_isGone && IsUnsaved))
+            throw new RefusedException(Application.Refusals.Refusal.PrivateNoteNotSaved);
+    }
+
+    protected override Task OnInitializedAsync()
+    {
+        long noteId = NoteId;
+        _place = new AttachmentPlace { PrivateNoteId = noteId };
+        _title = new DescriptionSaver(new DescriptionStore { Save = SaveTitleAsync }, Clock, new DescriptionScreen(() => InvokeAsync(DrawAsync), () => Task.CompletedTask));
+        _store = new DescriptionStore
+        {
+            Save = save => Notes.DescribeNoteAsync(new PrivateNoteTextForm { NoteId = noteId, Description = save.Text, Turn = save.Turn }, CancellationToken.None),
+            Append = markdown => Notes.AddToNoteAsync(new PrivateNoteAdditionForm { NoteId = noteId, Markdown = markdown }, CancellationToken.None),
+        };
+        return LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_note is null || _isWatched)
+            return;
+
+        _isWatched = true;
+        if (IsNew)
+            await Elements.FocusAsync(TITLE_ID);
+
+        DisposeWithComponent(await Document.WatchLeftAsync(_title.AbandonAsync));
+        DisposeWithComponent(await Document.WatchHiddenAsync(_title.SaveAsync));
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        PrivateNoteDetail note = await Notes.GetNoteAsync(NoteId, cancellationToken);
+        await _title.ReadAsync(new SavedDescription(note.Title, string.Empty, note.TitleVersion));
+        if (!_title.IsOpen && !_isGone)
+            _title.Open();
+
+        _note = note;
+        await TellTitleAsync();
+        if (_text is not null)
+            await _text.RefreshFilesAsync();
+    }
+
+    private async Task<SavedDescription> SaveTitleAsync(DescriptionSave save)
+    {
+        int version = await Notes.RenameNoteAsync(new PrivateNoteTitleForm { NoteId = NoteId, Title = save.Text, Turn = save.Turn }, CancellationToken.None);
+        return new SavedDescription(save.Text, string.Empty, version);
+    }
+
+    private async Task TypeTitleAsync(ChangeEventArgs change)
+    {
+        await _title.ChangeAsync((string?)change.Value ?? string.Empty);
+        await TellTitleAsync();
+    }
+
+    private Task TellTitleAsync() => _isGone ? Task.CompletedTask : OnTitled.InvokeAsync(_title.Text);
+
+    private async Task DrawAsync()
+    {
+        await TellTitleAsync();
+        await GoOnAsync();
+        StateHasChanged();
+    }
+
+    /// <summary>Goes where the person asked to, once nothing they wrote is unsaved.</summary>
+    private Task GoOnAsync() => _leaving.GoOnAsync();
+
+    /// <summary>Saves what is left of the title and the text, for as long as <see cref="SelfSavingDescription.SETTLE_LIMIT" />.</summary>
+    private Task SettleAsync() => Task.WhenAll(SettleTitleAsync(), _text?.SettleAsync() ?? Task.CompletedTask);
+
+    private Task SettleTitleAsync() => _title.IsUnsaved ? Task.WhenAny(_title.SaveAsync(), Task.Delay(SelfSavingDescription.SETTLE_LIMIT, Clock)) : Task.CompletedTask;
+
+    private Task StayAsync() => _title.IsUnsaved || _text is null ? Elements.FocusAsync(TITLE_ID) : _text.EditAsync();
+
+    private async Task TurnAsync()
+    {
+        await SettleAsync();
+        long noteId = NoteId;
+        await OnTurn.InvokeAsync(new NewTaskStart { Name = _title.Text, Details = @<PrivateNotePreview NoteId="noteId"/>, Create = CreateTaskAsync, ButtonId = TURN_ID });
+    }
+
+    /// <summary>Makes a task of the note once all of it is saved, wherever it was written.</summary>
+    private async Task<long> CreateTaskAsync(NewTaskForm form)
+    {
+        await RequireSavedAsync();
+        if (_isGone)
+            await RequireShownSaved(NoteId);
+
+        return await Notes.TurnIntoTaskAsync(new PrivateNoteTaskForm { NoteId = NoteId, Name = form.Name, ProjectId = form.ProjectId }, CancellationToken.None);
+    }
+
+    private Task KeepAsync()
+    {
+        _isDeleting = false;
+        return Elements.FocusAsync(DELETE_ID);
+    }
+
+    private async Task DeleteAsync()
+    {
+        await ActAsync(() => Notes.DeleteNoteAsync(NoteId, CancellationToken.None), false);
+        if (Refusal is null)
+            await OnDeleted.InvokeAsync();
+    }
+}

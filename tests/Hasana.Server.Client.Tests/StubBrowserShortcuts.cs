@@ -6,7 +6,7 @@ namespace Hasana.Server.Client.Tests;
 /// <summary>An <see cref="IBrowserShortcuts" /> whose keys the test presses, and which records the row highlighted.</summary>
 internal sealed class StubBrowserShortcuts : IBrowserShortcuts
 {
-    private Func<Shortcut, Task>? _onPressed;
+    private Func<ShortcutPress, Task>? _onPressed;
 
     /// <summary>Whether the keyboard is a Mac's.</summary>
     public bool IsMac { get; init; }
@@ -23,7 +23,7 @@ internal sealed class StubBrowserShortcuts : IBrowserShortcuts
     /// <summary>Whether the page still listens.</summary>
     public bool IsListening { get; private set; }
 
-    public Task<IShortcutListener?> ListenAsync(IReadOnlyList<ShortcutKey> keys, Func<Shortcut, Task> onPressed)
+    public Task<IShortcutListener?> ListenAsync(IReadOnlyList<ShortcutKey> keys, Func<ShortcutPress, Task> onPressed)
     {
         _onPressed = onPressed;
         IsListening = true;
@@ -39,8 +39,8 @@ internal sealed class StubBrowserShortcuts : IBrowserShortcuts
         return Task.CompletedTask;
     }
 
-    /// <summary>Presses the key of <paramref name="shortcut" />.</summary>
-    public Task PressAsync(Shortcut shortcut) => _onPressed!(shortcut);
+    /// <summary>Presses the key of <paramref name="shortcut" />, in a field of the pane or anywhere else.</summary>
+    public Task PressAsync(Shortcut shortcut, bool isInPaneField = false) => _onPressed!(new ShortcutPress(shortcut, isInPaneField));
 
     private sealed class Listener(StubBrowserShortcuts keyboard) : IShortcutListener
     {

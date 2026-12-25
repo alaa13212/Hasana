@@ -1,0 +1,11 @@
+@using Hasana.Server.Client.Reports
+
+<span class="report-split" aria-hidden="true">
+    <span class="report-split-review" style="@ChartScale.ShareStyle(Share * ChartScale.WHOLE)"></span>
+</span>
+
+@code {
+    /// <summary>The share of the time that was Review wait, from 0 to 1; the rest is Working time.</summary>
+    [Parameter, EditorRequired]
+    public double Share { get; set; }
+}

@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Names;
 using Hasana.Server.Client.Localisation;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
@@ -72,6 +73,15 @@ public static class UserTextExtensions
         }
     };
 
+    /// <summary><paramref name="names" />, one or more, in one line of words, with a count of the others if there are any.</summary>
+    public static RenderFragment NamesOf(this IStringLocalizer<Strings> localizer, NamesAndOthers names) => names switch
+    {
+        { Others: > 0 } => localizer.WithUserText("NamesAndOthers".PluralKey(names.Others), names.Names[0], names.Names[1], names.Others.ToString()),
+        { Names: [{ } first, { } second, { } third] } => localizer.WithUserText("NamesThree", first, second, third),
+        { Names: [{ } first, { } second] } => localizer.WithUserText("NamesTwo", first, second),
+        _ => NameOf(names.Names[0]),
+    };
+
     /// <summary>
     ///     <paramref name="option" /> as plain text for an option of a list: its name as it is typed, and each text among <paramref name="others" />,
     ///     which fill <c>{1}</c> on, isolated.
@@ -93,4 +103,11 @@ public static class UserTextExtensions
         LocalizedString separator = localizer["ListSeparator"];
         return new LocalizedString(separator.Name, string.Join(separator, words));
     }
+
+    private static RenderFragment NameOf(string name) => builder =>
+    {
+        builder.OpenComponent<UserText>(0);
+        builder.AddComponentParameter(1, nameof(UserText.Text), name);
+        builder.CloseComponent();
+    };
 }

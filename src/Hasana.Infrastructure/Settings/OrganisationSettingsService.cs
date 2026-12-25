@@ -3,6 +3,7 @@ using Hasana.Application.Settings;
 using Hasana.Application.Validation;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
@@ -40,11 +41,13 @@ internal sealed class OrganisationSettingsService(
         db.OrganisationSettingChanges.AddRange(changes);
 
         await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
+        if (changes.Any(change => change.Setting == OrganisationSetting.GoalYearStart))
+            await db.Goals.Where(goal => goal.ClosingUpdateId == null).ExecuteUpdateAsync(set => set.SetProperty(goal => goal.RemindersSetAt, clock.GetUtcNow()), cancellationToken);
+
         if (!organisation.IsPushOn)
-        {
-            await db.NoticeDeliveries.ExecuteDeleteAsync(cancellationToken);
-            await db.InboxItemsDoneBehind().ExecuteDeleteAsync(cancellationToken);
-        }
+            await db.DropDeliveriesAsync(delivery => delivery.Channel == NoticeChannel.Push, cancellationToken);
+        if (!organisation.IsSlackOn)
+            await db.DropDeliveriesAsync(delivery => delivery.Channel == NoticeChannel.Slack, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
     }

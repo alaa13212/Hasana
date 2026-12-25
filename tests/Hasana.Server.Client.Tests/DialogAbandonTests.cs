@@ -88,6 +88,7 @@ public sealed class DialogAbandonTests : LocalisedContextBase
         Assert.Equal("Abandoned", ValueOf(pane, "#change-7-question"));
 
         Close(pane, "change-decision-7");
+        pane.Find("#change-decision-7-leave").Click();
 
         Assert.Equal("Which vendor, and when?", ValueOf(pane, "#change-7-question"));
     }

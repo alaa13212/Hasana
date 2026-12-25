@@ -3,7 +3,7 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Domain.Rules;
 
-/// <summary>What starts a <see cref="Rule" />. The section, person, team, field, option or Tag it names may have been removed since.</summary>
+/// <summary>What starts a <see cref="Rule" />. The section, person, team, field, option, Tag or Form it names may have been removed since.</summary>
 /// <param name="SectionId">The id of the section a move must reach.</param>
 /// <param name="Status">The status the task must get.</param>
 public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoice Choice, long? SectionId, WorkStatus? Status)
@@ -29,6 +29,9 @@ public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoic
     /// <summary>The id of the Tag the task must get or lose.</summary>
     public long? TagId { get; init; }
 
+    /// <summary>The id of the Form that must make the task or be filled in on it.</summary>
+    public long? FormId { get; init; }
+
     /// <summary>The date that must change, or that <see cref="Day" /> is counted from.</summary>
     public RuleDate? Date { get; init; }
 
@@ -50,6 +53,7 @@ public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoic
             RuleTriggerChoice.Any or RuleTriggerChoice.Chosen => true,
             RuleTriggerChoice.AnyCompleted => happening.Status is { } status && status.IsClosed(),
             RuleTriggerChoice.Set or RuleTriggerChoice.Changed or RuleTriggerChoice.Cleared => happening.Change == Choice,
+            RuleTriggerChoice.Assigned or RuleTriggerChoice.ByForm or RuleTriggerChoice.Forwarded or RuleTriggerChoice.HandedOff or RuleTriggerChoice.Returned => happening.Change == Choice,
             _ => throw new InvalidOperationException($"No rule trigger choice {Choice}."),
         };
 
@@ -63,6 +67,7 @@ public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoic
         && (FieldId is null || FieldId == happening.FieldId)
         && (OptionId is null || OptionId == happening.OptionId)
         && (TagId is null || TagId == happening.TagId)
+        && (FormId is null || FormId == happening.FormId)
         && (Date is null || Date == happening.Date);
 
     /// <summary>What the kind and choice need named; null for a choice the kind does not have.</summary>
@@ -77,10 +82,14 @@ public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoic
         (RuleTriggerKind.AssignedToPerson, RuleTriggerChoice.Chosen) => TriggerParts.Person,
         (RuleTriggerKind.AssignedToTeam or RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Any) => TriggerParts.None,
         (RuleTriggerKind.AssignedToTeam or RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Chosen) => TriggerParts.Team,
+        (RuleTriggerKind.LandedInIntake, _) when RuleHolder.LANDINGS.Contains(Choice) => TriggerParts.None,
+        (RuleTriggerKind.TriageTargetPassed, RuleTriggerChoice.Any) => TriggerParts.None,
         (RuleTriggerKind.FieldChanged, RuleTriggerChoice.Chosen) => TriggerParts.Field | TriggerParts.Option,
         (RuleTriggerKind.FieldChanged, _) when CHANGES.Contains(Choice) => TriggerParts.Field,
         (RuleTriggerKind.TagAdded or RuleTriggerKind.TagRemoved, RuleTriggerChoice.Any) => TriggerParts.None,
         (RuleTriggerKind.TagAdded or RuleTriggerKind.TagRemoved, RuleTriggerChoice.Chosen) => TriggerParts.Tag,
+        (RuleTriggerKind.FormFilledIn, RuleTriggerChoice.Any) => TriggerParts.None,
+        (RuleTriggerKind.FormFilledIn, RuleTriggerChoice.Chosen) => TriggerParts.Form,
         (RuleTriggerKind.DateChanged, _) when CHANGES.Contains(Choice) => TriggerParts.Date,
         (RuleTriggerKind.DateComing, RuleTriggerChoice.Any) => TriggerParts.Date | TriggerParts.Day,
         _ => null,
@@ -94,6 +103,7 @@ public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoic
         | PartIf(FieldId is not null, TriggerParts.Field)
         | PartIf(OptionId is not null, TriggerParts.Option)
         | PartIf(TagId is not null, TriggerParts.Tag)
+        | PartIf(FormId is not null, TriggerParts.Form)
         | PartIf(Date is not null, TriggerParts.Date)
         | PartIf(Day is not null, TriggerParts.Day);
 
@@ -116,5 +126,6 @@ public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoic
         Tag = 64,
         Date = 128,
         Day = 256,
+        Form = 512,
     }
 }

@@ -44,8 +44,8 @@ public sealed class StartDateScreenTests : LocalisedContextBase
 
         Assert.Equal(range, pane.Find("button#task-due-date bdi").TextContent);
         pane.Find("button#task-due-date").Click();
-        Assert.Contains(label, pane.Find("#task-due-date-start").TextContent);
-        Assert.Contains(Written(START), pane.Find("#task-due-date-start").TextContent);
+        Assert.Equal(label, pane.Find("label[for=task-due-date-start]").TextContent);
+        Assert.Equal((Written(START), Written(DUE)), (pane.Find("#task-due-date-start").GetAttribute("value"), pane.Find("#task-due-date-end").GetAttribute("value")));
         AssertFitsAPhone(pane);
     }
 
@@ -68,7 +68,7 @@ public sealed class StartDateScreenTests : LocalisedContextBase
 
         pane.Find("button#task-due-date").Click();
 
-        Assert.Empty(pane.FindAll("#task-due-date-start"));
+        Assert.Empty(pane.FindAll("#task-due-date-start, #task-due-date-start-add"));
     }
 
     [Fact]
@@ -79,27 +79,30 @@ public sealed class StartDateScreenTests : LocalisedContextBase
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
 
         pane.Find("button#task-due-date").Click();
-        pane.Find("#task-due-date-start").Click();
+        pane.Find("#task-due-date-start").Focus();
         pane.Find("#task-due-date-menu button[data-date='2026-12-22']").Click();
+        pane.Find("#task-due-date-done").Click();
         pane.Find("button#task-due-date").Click();
         pane.Find("#task-due-date-start-clear").Click();
+        pane.Find("#task-due-date-done").Click();
 
         Assert.Equal([(new DateOnly(2026, 12, 22), null), (null, null)],
             Server.Sent<ITaskDateService, ChangeDatesForm>(service => service.ChangeDatesAsync(default!, default)).Select(sent => (sent.Start!.Date, sent.Due)));
     }
 
     [Fact]
-    public void A_start_date_after_the_due_date_waits_for_a_new_due_date_and_both_are_saved_together()
+    public void Both_dates_are_saved_together_once_as_the_picker_closes()
     {
         Answer(Detail(canEditStartDate: true) with { CanEditDueDate = true });
         Server.Answer<ITaskDateService, DateChangeResult>(service => service.ChangeDatesAsync(default!, default), new DateChangeResult());
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
 
         pane.Find("button#task-due-date").Click();
-        pane.Find("#task-due-date-start").Click();
+        pane.Find("#task-due-date-menu button[data-date='2026-12-30']").Click();
+        pane.Find("#task-due-date-start").Focus();
         pane.Find("#task-due-date-menu button[data-date='2026-12-28']").Click();
         Assert.Empty(Server.Sent<ITaskDateService, ChangeDatesForm>(service => service.ChangeDatesAsync(default!, default)));
-        pane.Find("#task-due-date-menu button[data-date='2026-12-30']").Click();
+        pane.Find("[data-menu-backdrop]").Click();
 
         ChangeDatesForm sent = Assert.Single(Server.Sent<ITaskDateService, ChangeDatesForm>(service => service.ChangeDatesAsync(default!, default)));
         Assert.Equal((new DateOnly(2026, 12, 28), new DateOnly(2026, 12, 30)), (sent.Start!.Date, sent.Due!.Date));
@@ -138,7 +141,7 @@ public sealed class StartDateScreenTests : LocalisedContextBase
     [Fact]
     public void Picking_a_due_date_in_the_pane_saves_it_at_once_holding_the_notices()
     {
-        Answer(Detail(canEditStartDate: true) with { CanEditDueDate = true });
+        Answer(Detail(canEditStartDate: true, hasStart: false) with { CanEditDueDate = true });
         Server.Answer<ITaskDateService, DateChangeResult>(service => service.ChangeDatesAsync(default!, default), new DateChangeResult());
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(component => component.TaskId, 1));
 

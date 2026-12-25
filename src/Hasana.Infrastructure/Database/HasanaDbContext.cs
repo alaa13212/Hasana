@@ -18,6 +18,7 @@ using Hasana.Domain.Organisations;
 using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
+using Hasana.Domain.PrivateNotes;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Push;
@@ -26,6 +27,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.SavedSearches;
 using Hasana.Domain.SignIn;
+using Hasana.Domain.Slack;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
@@ -83,6 +85,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<Appreciation> Appreciations => Set<Appreciation>();
 
+    public DbSet<AppreciationNews> AppreciationNews => Set<AppreciationNews>();
+
     public DbSet<CommentLike> CommentLikes => Set<CommentLike>();
 
     public DbSet<Organisation> Organisations => Set<Organisation>();
@@ -109,6 +113,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TeamMembership> TeamMemberships => Set<TeamMembership>();
 
+    public DbSet<GoneTeam> GoneTeams => Set<GoneTeam>();
+
     public DbSet<TeamDeparture> TeamDepartures => Set<TeamDeparture>();
 
     public DbSet<WeeklyCapacityDefault> WeeklyCapacityDefaults => Set<WeeklyCapacityDefault>();
@@ -132,6 +138,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<HomePage> HomePages => Set<HomePage>();
 
     public DbSet<PlacedWidget> PlacedWidgets => Set<PlacedWidget>();
+
+    public DbSet<PrivateNote> PrivateNotes => Set<PrivateNote>();
 
     public DbSet<ProjectTemplate> ProjectTemplates => Set<ProjectTemplate>();
 
@@ -243,11 +251,15 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<RuleNaming> RuleNamings => Set<RuleNaming>();
 
+    public DbSet<RuleFieldNaming> RuleFieldNamings => Set<RuleFieldNaming>();
+
     public DbSet<RuleGoneName> RuleGoneNames => Set<RuleGoneName>();
 
     public DbSet<RuleGoneProject> RuleGoneProjects => Set<RuleGoneProject>();
 
     public DbSet<RuleDateCause> RuleDateCauses => Set<RuleDateCause>();
+
+    public DbSet<RuleIntakeCause> RuleIntakeCauses => Set<RuleIntakeCause>();
 
     public DbSet<RuleDateRun> RuleDateRuns => Set<RuleDateRun>();
 
@@ -335,7 +347,11 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
 
-    public DbSet<PushChoice> PushChoices => Set<PushChoice>();
+    public DbSet<NoticeChoice> NoticeChoices => Set<NoticeChoice>();
+
+    public DbSet<SlackConnection> SlackConnections => Set<SlackConnection>();
+
+    public DbSet<SlackLink> SlackLinks => Set<SlackLink>();
 
     public DbSet<TurnstileKeys> TurnstileKeys => Set<TurnstileKeys>();
 
@@ -506,8 +522,11 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
         return new WorkspaceStanding(isWorkspaceAdmin, roles);
     }
 
-    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
         configurationBuilder.Properties<Language>().HaveConversion<LanguageConverter>().HaveMaxLength(LanguageConverter.MAX_LENGTH);
+        configurationBuilder.ComplexProperties<QuestionAsker>();
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

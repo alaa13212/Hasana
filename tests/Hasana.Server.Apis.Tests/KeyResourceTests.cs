@@ -80,7 +80,7 @@ public sealed class KeyResourceTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Equal(brief, Assert.Single(await ResourcesAsync(_mona)).Id);
         IReadOnlyList<ProjectActivityView> activity = await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetActivityAsync(_project, Ct);
         Assert.Equal(
-            [(ProjectActivityKind.KeyResourceRestored, null, "brief.pdf"), (ProjectActivityKind.KeyResourceRemoved, "brief.pdf", null), (ProjectActivityKind.KeyResourceAdded, null, "brief.pdf")],
+            [(ProjectActivityKind.KeyResourceRestored, null, "brief.pdf"), (ProjectActivityKind.KeyResourceRemoved, "brief.pdf", null), (ProjectActivityKind.KeyResourceAdded, null, "brief.pdf"), (ProjectActivityKind.Made, null, null)],
             activity.Select(entry => (entry.Kind, entry.FromLabelOrName, entry.ToLabelOrName)));
     }
 

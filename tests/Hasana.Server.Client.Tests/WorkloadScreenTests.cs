@@ -292,7 +292,7 @@ public sealed class WorkloadScreenTests : LocalisedContextBase
         IRenderedComponent<TeamPage> unseen = Render<TeamPage>(parameters => parameters.Add(team => team.TeamId, DefaultServerAnswers.CHARACTERS));
 
         seen.WaitForAssertion(() => Assert.Equal("/teams/1/workload", seen.Find("#team-workload").GetAttribute("href")));
-        Assert.Equal("/teams/1/report", seen.Find("#team-workload + #team-report").GetAttribute("href"));
+        Assert.Equal("/teams/1/report", seen.Find("#team-workload + #team-calendar + #team-report").GetAttribute("href"));
         unseen.WaitForAssertion(() => Assert.Empty(unseen.FindAll("#team-workload, #team-report")));
     }
 

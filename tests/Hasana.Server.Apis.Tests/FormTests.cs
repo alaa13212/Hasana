@@ -67,7 +67,7 @@ public sealed class FormTests(PostgresContainer postgres) : FormTestsBase(postgr
         {
             await CreateAsync(editor, $"By {editor.Id}");
             await Forms.Of(editor).GetFormAsync(id, Ct);
-            Assert.Equal(content.Questions.Select(question => question.Id!.Value), (await Forms.Of(editor).SaveFormAsync(content, Ct)).Select(question => question.Id));
+            Assert.Equal(content.Questions.Select(question => question.Id!.Value), (await Forms.Of(editor).SaveFormAsync(content, Ct)).Questions.Select(question => question.Id));
             await Forms.Of(editor).SetAudienceAsync(new FormAudienceForm { FormId = id, Audience = FormAudience.Organisation }, Ct);
             Assert.True((await Forms.Of(editor).GetFormsAsync(Cast.ProjectId, Ct)).CanChange);
         }
@@ -227,6 +227,7 @@ public sealed class FormTests(PostgresContainer postgres) : FormTestsBase(postgr
                 (ProjectActivityKind.FormOpened, "Banners", "Sami Nasser"),
                 (ProjectActivityKind.FormChanged, "Banners", "Dina Saleh"),
                 (ProjectActivityKind.FormMade, "Banner request", "Dina Saleh"),
+                (ProjectActivityKind.Made, null, "Mona Al-Saud"),
             ],
             activity.Select(entry => (entry.Kind, entry.ToLabelOrName, entry.Actor.Name)));
     }

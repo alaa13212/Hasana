@@ -210,7 +210,7 @@ public sealed class GoalOwnerTests(PostgresContainer postgres) : IAsyncLifetime
         await leaving;
 
         Assert.Equal(Refusal.UnknownPerson, await making);
-        Assert.Empty(await workspace.Server.Api<IGoalService>(workspace.Admin.Browser).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Team, TeamId = art }, Ct));
+        Assert.Empty((await workspace.Server.Api<IGoalService>(workspace.Admin.Browser).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Team, TeamId = art }, Ct)).Goals);
     }
 
     private async Task AssertClearedByHasanaAsync(long goal, TestWorkspace.Member owner)

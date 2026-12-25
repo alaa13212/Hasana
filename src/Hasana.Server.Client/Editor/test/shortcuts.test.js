@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { listen } from "../../wwwroot/js/shortcuts.js";
 
-const TASK = "#task-pane, [data-highlighted]";
+const SELECTED = "[data-selected]";
+const TASK = `#task-pane, [data-highlighted], ${SELECTED}`;
+const OPEN_TASK = `#task-pane, ${SELECTED}`;
 const DIALOG = "dialog[open], [role=dialog]";
 const COMPLETE = { shortcut: "complete", key: "Enter", isWithControl: true, isWithShift: false, after: null, reach: 6 };
 const FOLLOW = { shortcut: "follow", key: "f", isWithControl: false, isWithShift: false, isPlainCharacter: true, after: null, reach: 6 };
@@ -20,12 +22,17 @@ function elementIn(selectors, isTyped = false) {
 }
 
 /** The Shortcuts run by one press on a page that shows what these selectors find. */
-function press(shown, key, target = elementIn([])) {
+function press(shown, key, target = elementIn([]), onRun = () => {}) {
     const run = [];
     globalThis.window = new EventTarget();
     globalThis.document = { querySelector: selector => shown.includes(selector) ? {} : null, querySelectorAll: () => [] };
     Object.defineProperty(globalThis, "navigator", { value: { platform: "Win32" }, configurable: true });
-    listen([COMPLETE, FOLLOW, SECTION, ARCHIVE], { invokeMethodAsync: async (_, shortcut) => run.push(shortcut) });
+    listen([COMPLETE, FOLLOW, SECTION, ARCHIVE], {
+        invokeMethodAsync: async (_, shortcut, isInPaneField) => {
+            run.push(shortcut);
+            onRun(shortcut, isInPaneField);
+        },
+    });
     const event = new Event("keydown", { cancelable: true });
     Object.defineProperty(event, "target", { value: target });
     window.dispatchEvent(Object.assign(event, { code: "", ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, repeat: false, ...key }));
@@ -36,7 +43,12 @@ test("a letter acts on an open task or highlighted row, and N only on an open ta
     assert.deepEqual(press([TASK], { key: "f" }), ["follow"]);
     assert.deepEqual(press([], { key: "f" }), []);
     assert.deepEqual(press([TASK], { key: "n" }), []);
-    assert.deepEqual(press([TASK, "#task-pane"], { key: "n" }), ["section"]);
+    assert.deepEqual(press([TASK, OPEN_TASK], { key: "n" }), ["section"]);
+});
+
+test("the keys of a task are heard while tasks are selected, N included, with no row highlighted and no task open", () => {
+    for (const [key, shortcut] of [[{ key: "f" }, "follow"], [{ key: "n" }, "section"], [{ key: "Enter", ctrlKey: true }, "complete"]])
+        assert.deepEqual(press([TASK, OPEN_TASK, SELECTED], key), [shortcut]);
 });
 
 test("the letters of the Inbox act only where its items are listed", () => {
@@ -75,8 +87,42 @@ test("Ctrl+Enter leaves the task alone in the comment and the description, and i
     assert.deepEqual(press([TASK], { key: "Enter", ctrlKey: true }, elementIn([], true)), []);
 });
 
+test("Ctrl+Enter tells whether it was typed in a field of the pane, where it is for the open task alone", () => {
+    const told = [];
+    const complete = { key: "Enter", ctrlKey: true };
+    for (const target of [elementIn(["#task-pane"], true), elementIn(["#task-pane"]), elementIn([])])
+        press([TASK, SELECTED], complete, target, (_, isInPaneField) => told.push(isInPaneField));
+
+    assert.deepEqual(told, [true, false, false]);
+});
+
 test("Ctrl+Enter acts though a link or button has focus", () => {
     const link = elementIn(["a, button, input, summary, [tabindex='0']"]);
 
     assert.deepEqual(press([TASK], { key: "Enter", ctrlKey: true }, link), ["complete"]);
 });
+
+test("Escape pressed outside an open date picker is passed to the picker, and closes other menus by their backdrop", () => {
+    assert.deepEqual(escapeOutside("[data-closes-on-escape]"), ["Escape"]);
+    assert.deepEqual(escapeOutside(null), ["backdrop"]);
+});
+
+/** What Escape does to an open menu that answers to this selector: the key it is passed, or the click on its backdrop. */
+function escapeOutside(selector) {
+    const done = [];
+    globalThis.KeyboardEvent = class extends Event {
+        constructor(type, { key, ...init }) {
+            super(type, init);
+            this.key = key;
+        }
+    };
+    const menu = { matches: each => each === selector, contains: () => false, dispatchEvent: event => done.push(event.key) };
+    const backdrop = { parentElement: { contains: () => false }, nextElementSibling: menu, click: () => done.push("backdrop") };
+    globalThis.window = new EventTarget();
+    globalThis.document = { querySelector: () => null, querySelectorAll: each => each === "[data-menu-backdrop]" ? [backdrop] : [] };
+    listen([], { invokeMethodAsync: async () => {} });
+    const event = new Event("keydown", { cancelable: true });
+    Object.defineProperty(event, "target", { value: elementIn([]) });
+    window.dispatchEvent(Object.assign(event, { key: "Escape", code: "Escape", ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, repeat: false }));
+    return done;
+}

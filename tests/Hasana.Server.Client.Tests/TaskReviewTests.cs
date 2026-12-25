@@ -324,7 +324,7 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
         pane.Find($"#verdict-{DELIVERABLE}-RequestChanges").Click();
         Assert.Equal(missing, pane.Find("#verdict-comment-5-refusal").TextContent);
         Assert.Empty(Server.CallsTo<IReviewService>(service => service.GiveVerdictAsync(default!, default)));
-        pane.Find("#verdict-comment-5").Change("Darker");
+        pane.Find("#verdict-comment-5").Input("Darker");
         pane.Find($"#verdict-{DELIVERABLE}-RequestChanges").Click();
 
         VerdictForm sent = Assert.Single(Server.Sent<IReviewService, VerdictForm>(service => service.GiveVerdictAsync(default!, default)));

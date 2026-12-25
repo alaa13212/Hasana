@@ -11,7 +11,9 @@ using Hasana.Application.Projects;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
+using Hasana.Application.Rules;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -82,6 +84,24 @@ public sealed class InboxPageTests : LocalisedContextBase
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
         Assert.Empty(page.FindAll("#inbox-item-5 [data-initials]"));
+    }
+
+    [Theory]
+    [InlineData("en", "\u2068Huda\u2069, \u2068سارة\u2069 and 2 others appreciated \u2068Sketch\u2069")]
+    [InlineData("ar", "وصلك شكر على \u2068Sketch\u2069 من \u2068Huda\u2069، \u2068سارة\u2069 وشخصين آخرين")]
+    public void Appreciations_show_every_giver_they_name_as_who(string code, string text)
+    {
+        UseLanguage(code);
+        Server.Answer<IInboxService, InboxQueue, IReadOnlyList<InboxItemView>>(service => service.GetItemsAsync(default, default), _ =>
+        [
+            new InboxItemView(5, NoticeKind.Appreciated, new PersonSummary(1, "Huda", "huda@alnoor.example").AsActor(), 21, 1, text, DefaultServerAnswers.POSTED, true) { Subject = "Sketch" },
+        ]);
+
+        IRenderedComponent<InboxPage> page = Render<InboxPage>();
+
+        Assert.Equal(["\u2068Huda\u2069", "\u2068سارة\u2069"], page.FindAll("#inbox-item-5 .inbox-who").Select(who => who.TextContent));
+        Assert.Equal("\u2068Sketch\u2069", page.Find("#inbox-item-5 .inbox-which").TextContent);
+        Assert.Equal(text, string.Concat(page.FindAll("#inbox-item-5 .inbox-sentence span").Select(part => part.TextContent)));
     }
 
     [Theory]
@@ -246,7 +266,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         Assert.Single(page.FindAll("#archive-9"));
         Server.Answer<IInboxService, IReadOnlyList<InboxItemView>>(service => service.GetSnoozedAsync(default), Array.Empty<InboxItemView>());
         page.Find("#restore-9").Click();
-        Assert.Equal([9L], Server.Sent<IInboxService, long>(service => service.RestoreAsync(0, default)));
+        Assert.Equal([new InboxRowPick(9, false)], Server.PutAway(service => service.RestoreRowsAsync(default!, default)));
         Assert.Empty(page.FindAll("#inbox-items"));
     }
 
@@ -261,7 +281,7 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         Assert.Empty(page.FindAll("#snooze-9, #archive-9"));
         page.Find("#restore-9").Click();
-        Assert.Equal([9L], Server.Sent<IInboxService, long>(service => service.RestoreAsync(0, default)));
+        Assert.Equal([new InboxRowPick(9, false)], Server.PutAway(service => service.RestoreRowsAsync(default!, default)));
     }
 
     [Fact]
@@ -327,7 +347,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[1], DefaultServerAnswers.INBOX_ITEMS[2]);
         page.Find("#archive-1").Click();
 
-        Assert.Equal([1L], Server.Sent<IInboxService, long>(service => service.ArchiveAsync(0, default)));
+        Assert.Equal([new InboxRowPick(1, false)], Server.PutAway(service => service.ArchiveRowsAsync(default!, default)));
         Assert.Equal(["inbox-item-3", "inbox-item-2"], page.FindAll("#inbox-items > li[id]").Select(item => item.Id));
         Assert.Equal(["1"], page.FindAll("#inbox-views [role=tab] .badge").Select(badge => badge.TextContent));
     }
@@ -348,8 +368,8 @@ public sealed class InboxPageTests : LocalisedContextBase
         AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[1], DefaultServerAnswers.INBOX_ITEMS[2]);
         page.Find($"#snooze-1-{period}").Click();
 
-        SnoozeInboxItemForm sent = Assert.Single(Server.Sent<IInboxService, SnoozeInboxItemForm>(service => service.SnoozeAsync(default!, default)));
-        Assert.Equal((1L, period), (sent.ItemId, sent.Period));
+        SnoozeInboxRowsForm sent = Assert.Single(Server.Sent<IInboxService, SnoozeInboxRowsForm>(service => service.SnoozeRowsAsync(default!, default)));
+        Assert.Equal((new InboxRowPick(1, false), period), (Assert.Single(sent.Rows), sent.Period));
         Assert.Equal(["inbox-item-3", "inbox-item-2"], page.FindAll("#inbox-items > li[id]").Select(item => item.Id));
     }
 
@@ -373,7 +393,7 @@ public sealed class InboxPageTests : LocalisedContextBase
     public void A_refusal_from_the_server_shows_and_leaves_the_row()
     {
         UseLanguage("en");
-        Server.Refuse<IInboxService>(service => service.ArchiveAsync(0, default), Refusal.UnknownInboxItem);
+        Server.Refuse<IInboxService>(service => service.ArchiveRowsAsync(default!, default), Refusal.UnknownInboxItem);
         IRenderedComponent<InboxPage> page = Render<InboxPage>();
 
         page.Find("#archive-1").Click();
@@ -406,7 +426,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         Show(InboxLink.PathOf(InboxView.TeamIntake, 5));
 
         Assert.Equal([5L], Server.Sent<IInboxService, long>(service => service.MarkSeenAsync(0, default)));
-        Assert.EndsWith(IntakePage.PathOf(1), navigation.Uri);
+        Assert.EndsWith(IntakeLink.PathOf(1), navigation.Uri);
     }
 
     [Fact]
@@ -465,6 +485,8 @@ public sealed class InboxPageTests : LocalisedContextBase
 
     [Theory]
     [InlineData(NoticeKind.AgentConnected, null, null, "/connected-agents")]
+    [InlineData(NoticeKind.SlackRefused, null, null, "/admin/slack")]
+    [InlineData(NoticeKind.SlackLinkRefused, null, null, "/notice-channels")]
     [InlineData(NoticeKind.LeftTeam, null, null, "/teams/1/intake")]
     [InlineData(NoticeKind.FileInfected, 2, null, "/projects/2?view=overview")]
     [InlineData(NoticeKind.CrawlFinished, null, null, "/admin/import")]
@@ -517,7 +539,18 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         Show(InboxLink.PathOf(InboxView.All, 5));
 
-        Assert.EndsWith(ProjectLink.RulePathOf(2, 9), Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+        Assert.EndsWith(RuleLink.PathOf(RuleHolder.OfProject(2), 9), Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Opening_an_item_about_a_broken_rule_of_an_Intake_goes_to_the_rule()
+    {
+        UseLanguage("en");
+        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0] with { Id = 5, Kind = NoticeKind.RuleStopped, TaskId = null, ProjectId = null, TeamId = 2, AboutRuleId = 9 });
+
+        Show(InboxLink.PathOf(InboxView.All, 5));
+
+        Assert.EndsWith("/teams/2/intake/rules/9", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -551,6 +584,9 @@ public sealed class InboxPageTests : LocalisedContextBase
     [InlineData(NoticeKind.AddedToGoal)]
     [InlineData(NoticeKind.GoalClosed)]
     [InlineData(NoticeKind.GoalReopened)]
+    [InlineData(NoticeKind.GoalStatusUpdateDue)]
+    [InlineData(NoticeKind.GoalPeriodEnding)]
+    [InlineData(NoticeKind.GoalPeriodEndingWithUpdateDue)]
     [InlineData(NoticeKind.MentionedInGoalStatusUpdate)]
     [InlineData(NoticeKind.MentionedYourTeamInGoalStatusUpdate)]
     [InlineData(NoticeKind.AccessGranted)]
@@ -714,7 +750,7 @@ public sealed class InboxPageTests : LocalisedContextBase
     [Fact]
     public void A_refused_archive_of_the_open_item_leaves_it_open()
     {
-        Server.Refuse<IInboxService>(service => service.ArchiveAsync(0, default), Refusal.UnknownInboxItem);
+        Server.Refuse<IInboxService>(service => service.ArchiveRowsAsync(default!, default), Refusal.UnknownInboxItem);
         IRenderedComponent<InboxPage> page = Show(InboxLink.PathOf(InboxView.All, 1));
 
         page.Find("#archive-1").Click();
@@ -737,7 +773,7 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         Assert.Equal(["intake-team-1"], page.FindAll(".intake-group").Select(group => group.Id));
         Assert.Equal(quiet, page.Find("#intake-quiet > span").TextContent);
-        Assert.Equal(IntakePage.PathOf(2), page.Find("#intake-quiet a").GetAttribute("href"));
+        Assert.Equal(IntakeLink.PathOf(2), page.Find("#intake-quiet a").GetAttribute("href"));
         AssertFitsAPhone(page);
 
         Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default), [DefaultServerAnswers.INTAKE_GROUPS[1]]);

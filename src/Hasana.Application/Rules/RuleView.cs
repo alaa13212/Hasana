@@ -1,7 +1,8 @@
-using Hasana.Domain;
-using System.Text.Json.Serialization;
+using Hasana.Application.Changes;
 using Hasana.Application.Filtering;
+using Hasana.Domain;
 using Hasana.Domain.Rules;
+using System.Text.Json.Serialization;
 
 namespace Hasana.Application.Rules;
 
@@ -11,7 +12,7 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
     /// <summary>The filter a task must pass for the Rule to run; null for none.</summary>
     public FilterGroup? Conditions { get; init; }
 
-    /// <summary>Whether the Rule runs on the subtasks of its project's tasks too.</summary>
+    /// <summary>Whether the Rule runs on subtasks too: those of its project's tasks, or those that land in its Intake.</summary>
     public bool CanRunOnSubtasks { get; init; }
 
     /// <summary>Whether changes made by other Rules start the Rule too.</summary>
@@ -21,7 +22,7 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
     public int Version { get; init; }
 
     /// <summary>Who saved the Rule last and when; null where that is not asked for.</summary>
-    public RuleSave? LastSave { get; init; }
+    public LastSave? LastSave { get; init; }
 
     /// <summary>What the Rule did lately; null when it has no run, stopped ones included, in the days its runs are kept.</summary>
     public RecentRuns? Recent { get; init; }
@@ -39,7 +40,7 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
     /// <summary>The view of <paramref name="rule" />, read with its actions and who saved it last, or with the part of a project template that does what it does.</summary>
     public static RuleView From(Rule rule, RuleReadout readout) =>
         readout.Part is { } part
-            ? Read(rule, readout) with { Id = part.Id, IsOn = part.IsOn, Version = part.Version, LastSave = new RuleSave(part.SavedBy.Name, part.SavedAt) }
+            ? Read(rule, readout) with { Id = part.Id, IsOn = part.IsOn, Version = part.Version, LastSave = new LastSave(part.SavedBy.Name, part.SavedAt) }
             : Read(rule, readout);
 
     private static RuleView Read(Rule rule, RuleReadout readout) =>
@@ -49,7 +50,7 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
             CanRunOnSubtasks = rule.CanRunOnSubtasks,
             CanBeSetOffByRules = rule.CanBeSetOffByRules,
             Version = rule.Version,
-            LastSave = rule.SavedBy is { } person ? new RuleSave(person.Name, rule.SavedAt) : null,
+            LastSave = rule.SavedBy is { } person ? new LastSave(person.Name, rule.SavedAt) : null,
             Recent = readout.Recent,
             Faults = readout.Faults ?? [],
         };

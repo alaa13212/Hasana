@@ -7,6 +7,7 @@ public sealed class NoticeFactsTests
     public static readonly TheoryData<NoticeKind, InboxQueue, NoticeStake, InboxSubject, InboxAnswerer, InboxPlace> KINDS = new()
     {
         { NoticeKind.Assigned, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.Assignment, InboxAnswerer.Reader, InboxPlace.Nothing },
+        { NoticeKind.Appreciated, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.MentionedYou, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.MentionedYourTeam, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.LandedInIntake, InboxQueue.TeamIntake, NoticeStake.None, InboxSubject.Intake, InboxAnswerer.Team, InboxPlace.Nothing },
@@ -86,6 +87,9 @@ public sealed class NoticeFactsTests
         { NoticeKind.AddedToGoal, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Goal },
         { NoticeKind.GoalClosed, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Goal },
         { NoticeKind.GoalReopened, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Goal },
+        { NoticeKind.GoalStatusUpdateDue, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.GoalReminder, InboxAnswerer.Reader, InboxPlace.Goal },
+        { NoticeKind.GoalPeriodEnding, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.GoalReminder, InboxAnswerer.Reader, InboxPlace.Goal },
+        { NoticeKind.GoalPeriodEndingWithUpdateDue, InboxQueue.AssignedToMe, NoticeStake.None, InboxSubject.GoalReminder, InboxAnswerer.Reader, InboxPlace.Goal },
         { NoticeKind.GoalDeleted, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Nothing },
         { NoticeKind.MentionedInGoalStatusUpdate, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Goal },
         { NoticeKind.MentionedYourTeamInGoalStatusUpdate, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Goal },
@@ -98,6 +102,8 @@ public sealed class NoticeFactsTests
         { NoticeKind.TurnstileRefused, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.OrganisationSettings },
         { NoticeKind.RuleSkipsAction, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Rule },
         { NoticeKind.RuleStopped, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.Rule },
+        { NoticeKind.SlackRefused, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.SlackSettings },
+        { NoticeKind.SlackLinkRefused, InboxQueue.Activity, NoticeStake.None, InboxSubject.None, InboxAnswerer.Nobody, InboxPlace.NoticeChannels },
     };
 
     [Theory]

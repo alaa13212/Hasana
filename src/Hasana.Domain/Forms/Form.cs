@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Names;
+using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
@@ -47,6 +48,9 @@ public sealed class Form : INamed, IWorkRecord, ISearchable
     /// <summary>What the form's link names it by, which nobody can guess.</summary>
     public Guid LinkKey { get; private set; } = Guid.NewGuid();
 
+    /// <summary>How much of the form people see at once as they fill it in.</summary>
+    public FormPace Pace { get; set; }
+
     /// <summary>How the form asks someone without an account for their name.</summary>
     public ContactAsk NameAsk { get; set; }
 
@@ -65,11 +69,22 @@ public sealed class Form : INamed, IWorkRecord, ISearchable
     /// <summary>The id of the other team whose Intake the tasks land in; null for the team that owns the project, and when they are assigned to nobody.</summary>
     public long? IntakeTeamId { get; private set; }
 
+    /// <summary>The id of the deleted team the tasks went to before nobody, until a target is chosen again; null for none.</summary>
+    public long? DeletedTeamId { get; private set; }
+
     /// <summary>The id of the section the tasks go in when no answer picks one; null for none.</summary>
     public long? SectionId { get; set; }
 
     /// <summary>How many times the form's texts, questions, target and the way it asks for a name and email were saved.</summary>
     public int Version { get; set; } = 1;
+
+    /// <summary>How many times whoever may change the form saved it, making it included.</summary>
+    public int Saves { get; private set; }
+
+    /// <summary>The id of the person who saved the form last.</summary>
+    public long SavedById { get; private set; }
+
+    public DateTimeOffset SavedAt { get; private set; }
 
     /// <summary>The folded text of the name that search looks in.</summary>
     public string SearchText { get; private set; } = string.Empty;
@@ -78,14 +93,18 @@ public sealed class Form : INamed, IWorkRecord, ISearchable
     public bool IsTakingAnswers => IS_TAKING_ANSWERS(this);
 
     /// <summary>Where the tasks are sent.</summary>
-    public FormTarget Target => new(IntakeTeamId, IsAssigningNobody);
+    public FormTarget Target => new(IntakeTeamId, IsAssigningNobody) { DeletedTeamId = DeletedTeamId };
 
     /// <summary>Whether the form sends to the Intake of the team that owns its project, which alone may offer it.</summary>
     public bool CanBeOffered => Target.CanBeOffered;
 
     public Project Project { get; set; } = null!;
 
+    public Person SavedBy { get; set; } = null!;
+
     public Team? IntakeTeam { get; set; }
+
+    public GoneTeam? DeletedTeam { get; set; }
 
     public Section? Section { get; set; }
 
@@ -97,6 +116,11 @@ public sealed class Form : INamed, IWorkRecord, ISearchable
 
     /// <summary>The forms that whoever has <paramref name="scope" /> finds by name: those taking answers that a team offers or whose project they may read.</summary>
     public static Expression<Func<Form, bool>> IsFoundBy(ReadScope scope) => TAKING_ANSWERS.And(scope.Projects.Of((Form form) => form.Project).Or(form => form.IsOffered));
+
+    /// <summary>
+    ///     Whether the reader of <paramref name="scope" /> may see the Form named: one of a project they may read, taking answers or not, or an Offered form that takes answers.
+    /// </summary>
+    public static Expression<Func<Form, bool>> IsNamedTo(ReadScope scope) => scope.Projects.Of((Form form) => form.Project).Or(IS_OFFERED_AND_OPEN);
 
     /// <summary>Folds the name into <see cref="SearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);
@@ -115,7 +139,15 @@ public sealed class Form : INamed, IWorkRecord, ISearchable
     {
         IsAssigningNobody = target.IsNobody;
         IntakeTeamId = target.IsNobody || target.TeamId == owningTeamId ? null : target.TeamId;
+        DeletedTeamId = target.IsNobody ? target.DeletedTeamId : null;
         Offer(IsOffered);
+    }
+
+    /// <summary>Records that the person with <paramref name="personId" /> saved the form at <paramref name="at" />.</summary>
+    public void MarkSaved(long personId, DateTimeOffset at)
+    {
+        (SavedById, SavedAt) = (personId, at);
+        Saves++;
     }
 
     /// <summary>Gives the form a new link; the one it had leads nowhere.</summary>

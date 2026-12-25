@@ -11,7 +11,14 @@ public abstract class ReportChartBase : ComponentBase
     [Parameter, EditorRequired]
     public IReadOnlyList<ReportPoint> Points { get; set; } = [];
 
+    /// <summary>What every number here shares, such as whose Report it is of.</summary>
+    [Parameter, EditorRequired]
+    public ReportCondition Counted { get; set; } = null!;
+
     /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
     [CascadingParameter]
     protected WorkingCalendar? Calendar { get; set; }
+
+    /// <summary>What every number of <paramref name="point" /> shares.</summary>
+    protected ReportCondition CountedIn(ReportPoint point) => Counted with { Dates = point.Dates, Within = Counted.Dates };
 }

@@ -64,6 +64,10 @@
     [Parameter]
     public bool HasReader { get; set; } = true;
 
+    /// <summary>The Template roles a condition on a person or team may name whoever fills.</summary>
+    [Parameter]
+    public IReadOnlyList<FilterChoice> Roles { get; set; } = [];
+
     /// <summary>Runs once the value of <see cref="Condition" /> was changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
@@ -77,14 +81,17 @@
         FilterValueType.DueVersusRequested => Named<DueVersusRequested>(),
         FilterValueType.ProjectKind => Named<ProjectKind>(),
         FilterValueType.StatusUpdateValue => Named<StatusUpdateValue>(),
-        FilterValueType.Person => [.. Me(FilterValueType.Person), .. Choices.People.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name))],
-        FilterValueType.Team => [.. Me(FilterValueType.Team), .. Of(Choices.Teams)],
+        FilterValueType.Person => [.. Me(FilterValueType.Person), .. RoleItems, .. Choices.People.Select(person => new ChecklistItem(person.Id.ToInvariantString(), person.Name))],
+        FilterValueType.Team => [.. Me(FilterValueType.Team), .. RoleItems, .. Of(Choices.Teams.Where(team => !team.IsRetired || Condition.Values.Contains(team.Id.ToInvariantString())))],
         FilterValueType.Project => Of(Choices.Projects),
         FilterValueType.Section => Of(Choices.Sections),
+        FilterValueType.Form => Of(Choices.Forms),
         FilterValueType.Tag => Choices.Tags.Select(tag => new ChecklistItem(tag.Id.ToInvariantString(), tag.Name)).ToList(),
         _ => Choices.Fields.FirstOrDefault(custom => custom.Kind == Condition.CustomKind && string.Equals(custom.Name, Condition.CustomName, StringComparison.OrdinalIgnoreCase))?
             .Options.Select(option => new ChecklistItem(option, option)).ToList() ?? [],
     };
+
+    private IEnumerable<ChecklistItem> RoleItems => Roles.Select(role => new ChecklistItem(FilterValues.OfRole(role.Id), Localizer.OptionText(new OptionWords("RoleAsAssignee", role.Name))));
 
     private ChecklistItem[] Me(FilterValueType type) => HasReader ? [new(FilterValues.ME, Localizer.Me(type))] : [];
 
@@ -100,9 +107,10 @@
         return OnChanged.InvokeAsync();
     }
 
+    /// <summary>Gives the condition <paramref name="values" /> but the Template roles that are no longer offered.</summary>
     private Task SetAsync(List<string> values)
     {
-        Condition.Values = values;
+        Condition.Values = values.Where(value => FilterValues.RoleIdOf(value) is not { } roleId || Roles.Any(role => role.Id == roleId)).ToList();
         return OnChanged.InvokeAsync();
     }
 

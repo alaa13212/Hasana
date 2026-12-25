@@ -14,4 +14,6 @@ public enum WidgetKind
     MyNumbers,
 
     TeamNumbers,
+
+    PrivateNotes,
 }

@@ -126,7 +126,7 @@ public sealed class RuleCommentTests(PostgresContainer postgres) : RuleActionTes
     public async Task A_rule_of_a_project_the_reader_may_not_see_is_not_named()
     {
         long secret = await Cast.Mona.CreateProjectAsync("Secret launch", (Cast.ArtId, ItemVisibility.Private));
-        await Rules.MakeAsync(Cast.Mona, new RuleForm { ProjectId = secret, Name = "Leak nothing", Trigger = RuleCast.Added, Actions = [RuleCast.Say($"See {Mention(Cast.Omar)}")] });
+        await Rules.MakeAsync(Cast.Mona, new RuleForm { Holder = RuleHolder.OfProject(secret), Name = "Leak nothing", Trigger = RuleCast.Added, Actions = [RuleCast.Say($"See {Mention(Cast.Omar)}")] });
         long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
         await Cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = secret }, Ct);
         await Rules.RunAsync();

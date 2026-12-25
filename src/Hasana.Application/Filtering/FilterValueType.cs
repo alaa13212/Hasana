@@ -25,12 +25,18 @@ public enum FilterValueType
 
     Project,
 
+    /// <summary>A portfolio, by its id, which only a search opened from a Report names.</summary>
+    Portfolio,
+
     Section,
 
     Tag,
 
     /// <summary>A task, by its id.</summary>
     Task,
+
+    /// <summary>A Form, by its id.</summary>
+    Form,
 
     /// <summary>The name of an option of a dropdown Custom field.</summary>
     Option,

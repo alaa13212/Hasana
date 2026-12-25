@@ -1,6 +1,7 @@
 using Hasana.Application.Import;
 using Hasana.Application.Reports;
 using Hasana.Application.Reviews;
+using Hasana.Application.Tasks;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Import;
 using Hasana.Domain.Inbox;
@@ -110,6 +111,21 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
     }
 
     [Fact]
+    public async Task The_words_of_an_approver_show_as_they_were_written_in_Asana()
+    {
+        _crawl.Asana.Changed["tasks/2020/stories"] = """
+            {"data":[{"gid":"4101","type":"comment","text":"# 2 is *not* <b>done</b>\nSee _notes_","created_by":{"gid":"601","name":"Nour Aziz"},"created_at":"2025-02-02T09:00:00.000Z"}]}
+            """;
+
+        await LoadAsync(PENDING_SUBTASK.Replace("\"pending\"", "\"changes_requested\""));
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        TaskItem task = await db.Tasks.SingleAsync(item => item.AsanaGid == "2001", Ct);
+        TaskDetail detail = await _workspace.Admin.Tasks.GetTaskAsync(task.Id, Ct);
+        Assert.Equal("<p dir=\"ltr\"># 2 is *not* &lt;b&gt;done&lt;/b&gt;<br />\nSee _notes_</p>", Assert.Single(detail.Review!.Deliverables[0].Rounds[0].Verdicts).CommentHtml.Trim());
+    }
+
+    [Fact]
     public async Task A_verdict_keeps_the_last_words_of_the_approver_and_the_other_comments_go_to_the_parent_task_under_the_approval_name()
     {
         _crawl.Asana.Changed["tasks/2020/stories"] = """
@@ -214,7 +230,7 @@ public sealed class AsanaApprovalImportTests(PostgresContainer postgres) : IAsyn
     }
 
     private async Task<int> AskedAsync(long personId) =>
-        (await _workspace.Server.Api<IReportService>(_workspace.Server.CreateSessionBrowser(personId)).GetMineAsync(new ReportPeriodQuery(), Ct)).Reviews.Asked;
+        (await _workspace.Server.Api<IReportService>(_workspace.Server.CreateSessionBrowser(personId)).GetMineAsync(new ReportQuery(), Ct)).Reviews.Asked;
 
     private async Task LoadAsync(params string[] subtasks)
     {

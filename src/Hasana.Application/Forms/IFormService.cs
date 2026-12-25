@@ -16,11 +16,20 @@ public interface IFormService
     /// <summary>Makes a closed Form that asks what is needed and when, in the language of the page; answers its id.</summary>
     Task<long> CreateFormAsync(NewFormForm form, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Copies a Form the caller may change into a project whose Forms they may change, closed and with a link of its own; answers the copy's id. In another project it fills the
+    ///     Custom fields, Tags and sections that have the same names there, and lets go of the others.
+    /// </summary>
+    Task<long> CopyFormAsync(CopyFormForm form, CancellationToken cancellationToken);
+
     /// <summary>A Form as whoever may change it edits it.</summary>
     Task<FormBuilderView> GetFormAsync(long formId, CancellationToken cancellationToken);
 
-    /// <summary>Replaces the texts, questions and target of a Form, and how it asks for a name and email; answers the ids of its questions and their options, in the order they are asked.</summary>
-    Task<IReadOnlyList<SavedFormQuestion>> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken);
+    /// <summary>Replaces the texts, questions and target of a Form, and how it asks for a name and email. Refuses with <see cref="Refusal.FormSavedMeanwhile" /> a change of an earlier save than the last.</summary>
+    Task<SavedForm> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken);
+
+    /// <summary>A Form with <paramref name="form" /> as its content, as whoever fills it in would see it; saves nothing.</summary>
+    Task<OpenFormView> PreviewFormAsync(FormContentForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Opens or closes a Form. To anyone, it refuses with <see cref="Refusal.PublicFormsOff" /> while the organisation does not allow that, and with

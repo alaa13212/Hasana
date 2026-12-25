@@ -4,11 +4,12 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<RuleChoicePane TChoice="RuleActionKind?" Title="@Localizer["RuleActionTitle"]" Choices="CHOICES" Picked="Action.Kind" KeyOf="kind => EnumStringExtensions.KeyOf(kind!.Value)"
+<RuleChoicePane TChoice="RuleActionKind?" Title="@Localizer["RuleActionTitle"]" Choices="@(Holder.IsIntake ? INTAKE_CHOICES : CHOICES)" Picked="Action.Kind" KeyOf="kind => RuleActionText.KeyOf(kind!.Value, Holder.IsIntake)"
                 GroupOf="@(kind => Localizer[GroupKeyOf(kind!.Value)])" OnPicked="PickAsync" OnClose="OnClose" Details="Details"/>
 
 @code {
-    private static readonly IReadOnlyList<RuleActionKind?> CHOICES = [.. Enum.GetValues<RuleActionKind>()];
+    private static readonly IReadOnlyList<RuleActionKind?> CHOICES = [.. RuleHolder.PROJECT_ACTIONS];
+    private static readonly IReadOnlyList<RuleActionKind?> INTAKE_CHOICES = [.. RuleHolder.INTAKE_ACTIONS];
 
     /// <summary>The action the pane changes.</summary>
     [Parameter, EditorRequired]
@@ -18,9 +19,9 @@
     [Parameter, EditorRequired]
     public RuleChoices Offered { get; set; } = RuleChoices.NONE;
 
-    /// <summary>The project the Rule belongs to.</summary>
+    /// <summary>What the Rule belongs to.</summary>
     [Parameter, EditorRequired]
-    public long ProjectId { get; set; }
+    public RuleHolder Holder { get; set; }
 
     /// <summary>Closes the pane.</summary>
     [Parameter, EditorRequired]
@@ -37,14 +38,17 @@
     {
         RuleActionKind.MoveToSection => @<RuleSectionPicker Id="rule-action-section" Sections="Offered.Sections" Value="Action.SectionId" ValueChanged="PickSectionAsync"/>,
         RuleActionKind.SetStatus => @<RuleStatusPicker Id="rule-action-status" Statuses="RuleStatuses.Settable" Value="Action.Status" ValueChanged="PickStatusAsync"/>,
-        RuleActionKind.Assign => @<RuleAssignDetails Id="rule-action" Offered="Offered" Value="new RuleAssigneePick(Action.PersonId, Action.TeamId, Action.RoleId)" ValueChanged="AssignAsync"/>,
-        RuleActionKind.AddComment => @<RuleCommentDetails Action="Action" ProjectId="ProjectId" OnChanged="TellAsync"/>,
+        RuleActionKind.Assign => @<RuleAssignDetails Id="rule-action" IsToPersonOnly="Holder.IsIntake" Offered="Offered" Value="new RuleAssigneePick(Action.PersonId, Action.TeamId, Action.RoleId)" ValueChanged="AssignAsync"/>,
+        RuleActionKind.AddComment => @<RuleCommentDetails Action="Action" ProjectId="Holder.ProjectId" OnChanged="TellAsync"/>,
+        RuleActionKind.Forward => @<RuleTeamPicker Id="rule-action-team" Offered="Offered" ExceptTeamId="Holder.TeamId" Value="Action.TeamId" ValueChanged="PickTeamAsync"/>,
+        RuleActionKind.AskRequester => @<RichTextField Id="rule-action-question" Label="@Localizer["QuestionLabel"]" CanMention="true" Value="@Action.Comment" ValueChanged="AskAsync"
+                                                    ValueExpression="() => Action.Comment"/>,
         RuleActionKind.AddFollowers => @<RuleFollowersDetails Action="Action" Offered="Offered" OnChanged="TellAsync"/>,
-        RuleActionKind.SetField or RuleActionKind.ClearField => @<RuleSetFieldDetails Action="Action" Fields="Offered.Fields" OnChanged="TellAsync"/>,
+        RuleActionKind.SetField or RuleActionKind.ClearField => @<RuleSetFieldDetails Action="Action" Offered="Offered" OnChanged="TellAsync"/>,
         RuleActionKind.AddTag or RuleActionKind.RemoveTag => @<RuleNamePicker Id="rule-action-tag" Label="@Localizer["RuleTag"]" SearchLabel="@Localizer["FindTag"]" ChooseText="@Localizer["RuleChooseTag"]"
-                                                                             EmptyText="@Localizer["RuleNoTags"]" UnnamedText="@(Localizer.FaultText(Offered.FaultWith(RuleThing.Tag, Action.TagId)) ?? Localizer["RuleTagOffListChoice"])" Names="Offered.Tags" Value="Action.TagId" ValueChanged="PickTagAsync"/>,
+                                                                             EmptyText="@Localizer[Holder.IsIntake ? "RuleNoTagsAnywhere" : "RuleNoTags"]" UnnamedText="@(Localizer.FaultText(Offered.FaultWith(RuleThing.Tag, Action.TagId)) ?? Localizer[Holder.IsIntake ? "RulePrivateChoice" : "RuleTagOffListChoice"])" Names="Offered.Tags" Value="Action.TagId" ValueChanged="PickTagAsync"/>,
         RuleActionKind.SetDate or RuleActionKind.ClearDate => @<RuleSetDateDetails Action="Action" OnChanged="TellAsync"/>,
-        RuleActionKind.AddToProject => @<RuleProjectDetails Action="Action" GoneText="@Localizer.FaultText(Offered.FaultWith(RuleThing.Project, Action.ProjectId))" Projects="Offered.Projects.Where(project => project.Id != ProjectId).ToList()" OnChanged="TellAsync"/>,
+        RuleActionKind.AddToProject => @<RuleProjectDetails Action="Action" GoneText="@Localizer.FaultText(Offered.FaultWith(RuleThing.Project, Action.ProjectId))" Projects="Offered.Projects.Where(project => project.Id != Holder.ProjectId).ToList()" OnChanged="TellAsync"/>,
         RuleActionKind.AddSubtasks => @<RuleSubtasksDetails Action="Action" Offered="Offered" OnChanged="TellAsync"/>,
         RuleActionKind.CreateTask when Action.NewTasks is [{ } task, ..] =>
             @<text>
@@ -58,7 +62,7 @@
     {
         RuleActionKind.MoveToSection => "RuleGroupSections",
         RuleActionKind.SetStatus => "RuleGroupStatus",
-        RuleActionKind.Assign or RuleActionKind.AddFollowers => "RuleGroupPeople",
+        RuleActionKind.Assign or RuleActionKind.Forward or RuleActionKind.AddFollowers or RuleActionKind.AskRequester => "RuleGroupPeople",
         RuleActionKind.AddComment => "Comment",
         RuleActionKind.SetField or RuleActionKind.ClearField or RuleActionKind.AddTag or RuleActionKind.RemoveTag => "RuleGroupFields",
         RuleActionKind.SetDate or RuleActionKind.ClearDate => "RuleGroupDates",
@@ -85,6 +89,18 @@
     private Task PickStatusAsync(WorkStatus? status)
     {
         Action.Status = status;
+        return TellAsync();
+    }
+
+    private Task PickTeamAsync(long? teamId)
+    {
+        Action.TeamId = teamId;
+        return TellAsync();
+    }
+
+    private Task AskAsync(string question)
+    {
+        Action.Comment = question;
         return TellAsync();
     }
 

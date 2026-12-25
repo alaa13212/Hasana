@@ -9,11 +9,11 @@
     }
     else
     {
-        <span class="text-muted text-sm" role="status">@Localizer["DraftKept"]</span>
+        <span class="text-muted text-sm" role="status">@Localizer[KeptKey]</span>
     }
     @if (HasDraft)
     {
-        <DiscardDraftButton Id="@($"{Id}-discard")" OnDiscard="OnDiscard"/>
+        <DiscardDraftButton Id="@($"{Id}-discard")" About="@About" OnDiscard="OnDiscard"/>
     }
 </div>
 
@@ -22,9 +22,17 @@
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
 
+    /// <summary>What the draft is about, as <see cref="DiscardDraftButton.About" /> has it.</summary>
+    [Parameter, EditorRequired]
+    public string About { get; set; } = string.Empty;
+
     /// <summary>Whether the server keeps a draft, which can be thrown away.</summary>
     [Parameter, EditorRequired]
     public bool HasDraft { get; set; }
+
+    /// <summary>The key of the words that say the draft is kept.</summary>
+    [Parameter, EditorRequired]
+    public string KeptKey { get; set; } = string.Empty;
 
     /// <summary>Why the latest text is not kept; null when it is.</summary>
     [Parameter]

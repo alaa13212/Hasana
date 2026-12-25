@@ -17,6 +17,9 @@ public static class ConditionWordsText
     /// <summary>What <paramref name="condition" /> says, the things it names called as <paramref name="naming" /> says.</summary>
     public static ConditionWords WordsOf(this IStringLocalizer<Strings> localizer, FilterCondition condition, ConditionNaming naming)
     {
+        if (condition.IsHidden)
+            return new ConditionWords(localizer["RuleSomethingPrivate"]);
+
         ConditionWords field = localizer.FieldOf(condition, naming);
         TypedValue? typed = TypedConditions.ValueOf(condition);
         bool isFlag = FilterFields.KindOf(condition) == FilterFieldKind.Flag;
@@ -43,7 +46,7 @@ public static class ConditionWordsText
             FilterValueType.DueVersusRequested => start.Then(localizer.Enums<DueVersusRequested>(condition)),
             FilterValueType.ProjectKind => start.Then(localizer.Enums<ProjectKind>(condition)),
             FilterValueType.StatusUpdateValue => start.Then(localizer.Enums<StatusUpdateValue>(condition)),
-            FilterValueType.Person or FilterValueType.Team or FilterValueType.Project or FilterValueType.Section or FilterValueType.Tag or FilterValueType.Task => start with { Values = condition.Values.Select(value => localizer.NamedValue((FilterFields.ShapeOf(condition).ValueType, value), naming)).ToList() },
+            { } type when FilterFields.NamedTypes.Contains(type) => start with { Values = condition.Values.Select(value => localizer.NamedValue((type, value), naming)).ToList() },
             FilterValueType.Flag => start.Then(localizer[condition.IsNo ? "FilterNo" : "FilterYes"]),
             _ => start with { Values = condition.Values.Select(value => naming.GoneTextOf is { } goneTextOf && condition.GoneOptions?.Contains(value) == true ? new ConditionValue(goneTextOf(value), IsGone: true) : new ConditionValue(value)).ToList() },
         };
@@ -71,6 +74,9 @@ public static class ConditionWordsText
         (FilterValueType type, string value) = compared;
         if (value == FilterValues.ME)
             return new ConditionValue(localizer.Me(type));
+
+        if (naming.RoleOf is { } roleOf && FilterValues.RoleIdOf(value) is { } roleId)
+            return roleOf(roleId);
 
         if (!long.TryParse(value, out long id))
             return new ConditionValue(value);

@@ -1,0 +1,42 @@
+@inherits ActingComponentBase
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.PrivateNotes
+@using Hasana.Application.SignIn
+@inject IPrivateNoteService Notes
+@inject IStringLocalizer<Strings> Localizer
+
+<section id="@ID" class="note-preview" aria-label="@Localizer["PrivateNoteTaken"]">
+    <RefusalAlert Refusal="Refusal"/>
+    @if (_note is { } note)
+    {
+        <p class="text-muted text-sm">@Localizer["PrivateNoteTakenIntro"]</p>
+        @if (note.Text.DescriptionHtml.Length > 0)
+        {
+            <RichTextView Html="@note.Text.DescriptionHtml" EmptyText="@string.Empty" id="@($"{ID}-text")" class="rich-text"/>
+        }
+        <AttachmentList Id="@($"{ID}-files")" Items="note.Files" IsReadOnly="true"/>
+    }
+    else if (!IsMissing)
+    {
+        <Loading/>
+    }
+</section>
+
+@code {
+    private const string ID = "private-note-taken";
+
+    private PrivateNoteDetail? _note;
+
+    /// <summary>The id of the note; the same for the component's life.</summary>
+    [Parameter, EditorRequired]
+    public long NoteId { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => Me is null ? [] : [new LiveItem(LiveItemKind.PrivateNotes, Me.Id)];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _note = await Notes.GetNoteAsync(NoteId, cancellationToken);
+}

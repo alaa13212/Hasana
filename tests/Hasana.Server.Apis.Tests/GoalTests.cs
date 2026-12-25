@@ -139,12 +139,12 @@ public sealed class GoalTests(PostgresContainer postgres) : IAsyncLifetime
         long sooner = await Goals(_lina).CreateGoalAsync(New("Zero defects", _art), Ct);
         long ofOrganisation = await Goals(_sara).CreateGoalAsync(New("Enter Egypt", null), Ct);
 
-        Assert.Equal([sooner, later], (await Goals(_omar).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Team, TeamId = _art }, Ct)).Select(goal => goal.Id));
-        Assert.Equal([sooner, later], (await Goals(_lina).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Mine }, Ct)).Select(goal => goal.Id));
-        IReadOnlyList<GoalSummary> organisations = await Goals(_omar).GetGoalsAsync(new GoalsQuery(), Ct);
+        Assert.Equal([sooner, later], (await Goals(_omar).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Team, TeamId = _art }, Ct)).Goals.Select(row => row.Goal.Id));
+        Assert.Equal([sooner, later], (await Goals(_lina).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Mine }, Ct)).Goals.Select(row => row.Goal.Id));
+        List<GoalSummary> organisations = (await Goals(_omar).GetGoalsAsync(new GoalsQuery(), Ct)).Goals.Select(row => row.Goal).ToList();
         Assert.Contains(ofOrganisation, organisations.Select(goal => goal.Id));
         Assert.All(organisations, goal => Assert.Null(goal.TeamId));
-        Assert.Empty(await Goals(_omar).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Mine }, Ct));
+        Assert.Empty((await Goals(_omar).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Mine }, Ct)).Goals);
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTeam, () => Goals(_omar).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Team }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownGoal, () => Goals(_omar).GetGoalAsync(TestWorkspace.UNKNOWN_ID, Ct));
     }
@@ -157,7 +157,7 @@ public sealed class GoalTests(PostgresContainer postgres) : IAsyncLifetime
         long ended = await Goals(_lina).CreateGoalAsync(new NewGoalForm { Name = "Yesterday", TeamId = _art, Period = GoalPeriod.Between(today.AddDays(-9), today.AddDays(-1)) }, Ct);
 
         Assert.Equal((false, true), ((await Goals(_omar).GetGoalAsync(endsToday, Ct)).IsOverdue, (await Goals(_omar).GetGoalAsync(ended, Ct)).IsOverdue));
-        Assert.Equal([true, false], (await Goals(_omar).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Team, TeamId = _art }, Ct)).Select(goal => goal.IsOverdue));
+        Assert.Equal([true, false], (await Goals(_omar).GetGoalsAsync(new GoalsQuery { Scope = GoalScope.Team, TeamId = _art }, Ct)).Goals.Select(row => row.Goal.IsOverdue));
         await Goals(_lina).RenameAsync(new GoalNameForm { GoalId = ended, Name = "Still open" }, Ct);
         Assert.Equal("Still open", (await Goals(_lina).GetGoalAsync(ended, Ct)).Name);
     }

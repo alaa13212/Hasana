@@ -13,4 +13,7 @@ internal interface INoticeWriter
 
     /// <summary>The words that <paramref name="count" /> more notices tell about the same task, in <paramref name="language" />.</summary>
     string WriteMore(int count, Language language);
+
+    /// <summary>The words of the link that opens a message in Hasana, in <paramref name="language" />.</summary>
+    string WriteOpen(Language language);
 }

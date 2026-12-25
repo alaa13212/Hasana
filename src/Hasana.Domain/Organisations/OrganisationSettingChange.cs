@@ -12,16 +12,17 @@ public sealed class OrganisationSettingChange : SettingChangeBase
 
     [StringLength(MAX_SETTING_LENGTH)] public OrganisationSetting Setting { get; set; }
 
-    /// <summary>The entry, without who or when, for a change to the keys to Cloudflare Turnstile, which says no more of them than whether there were any; null when there were none before or after.</summary>
-    public static OrganisationSettingChange? OfTurnstileKeys(bool hasBefore, bool hasAfter)
+    /// <summary>The entry, without who or when, for a change to the keys of <paramref name="setting" />, which says no more of them than whether there were any; null when there were none before or after.</summary>
+    public static OrganisationSettingChange? OfKeys(OrganisationSetting setting, RecordedKeysChange change)
     {
+        (bool hasBefore, bool hasAfter) = change;
         if (!hasBefore && !hasAfter)
             return null;
 
         RecordedKeys to = hasAfter ? hasBefore ? RecordedKeys.Replaced : RecordedKeys.Set : RecordedKeys.None;
         return new OrganisationSettingChange
         {
-            Setting = OrganisationSetting.TurnstileKeys,
+            Setting = setting,
             From = [(hasBefore ? RecordedKeys.Set : RecordedKeys.None).ToString()],
             To = [to.ToString()],
         };

@@ -1,14 +1,14 @@
+using Hasana.Application.Changes;
 using Hasana.Application.Filtering;
 using Hasana.Application.Projects;
-using Hasana.Application.Rules;
-using Hasana.Domain.ProjectTemplates;
-using Hasana.Domain.Rules;
 using Hasana.Application.ProjectTemplates;
+using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
-using Hasana.Application.Templates;
 using Hasana.Application.Views;
 using Hasana.Domain.Projects;
+using Hasana.Domain.ProjectTemplates;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Views;
@@ -72,7 +72,7 @@ internal static class TemplateAnswers
     }
 
     /// <summary>The Rules of a template that the reader changes.</summary>
-    public static ProjectRules RulesOf(params RuleView[] rules) => new(ProjectTemplate.NEW_PROJECT_ID, "إصدار", CanChange: true, IsPaused: false, CHOICES, rules);
+    public static ProjectRules RulesOf(params RuleView[] rules) => new(RuleHolder.OfProject(ProjectTemplate.NEW_PROJECT_ID), "إصدار", CanChange: true, IsPaused: false, CHOICES, rules);
 
     /// <summary>The template with two Template roles.</summary>
     public static ProjectTemplateDetail WithRoles() => Release() with { Roles = [new TemplateRoleAnswer(DESIGNER, "Designer"), new TemplateRoleAnswer(PRINTERS, "المطبعة")] };
@@ -100,6 +100,6 @@ internal static class TemplateAnswers
         Portfolios = [DefaultServerAnswers.PORTFOLIOS[0]],
         PrivatePortfolioCount = 1,
         CanChange = true,
-        LastChange = new TemplateChange("Sara", CHANGED, false),
+        LastChange = new LastChange("Sara", CHANGED, false),
     };
 }

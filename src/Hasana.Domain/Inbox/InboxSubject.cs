@@ -23,4 +23,7 @@ public enum InboxSubject
 
     /// <summary>A Wizard round.</summary>
     WizardRound,
+
+    /// <summary>What a goal asks of its owner: the Status update it owes or closing it as its Goal period ends.</summary>
+    GoalReminder,
 }

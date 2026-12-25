@@ -149,7 +149,7 @@
         <span>@Localizer["NothingWaitingIn"]</span>
         @foreach (IntakeGroup group in Quiet)
         {
-            <a @key="group.TeamId" class="link" href="@IntakePage.PathOf(group.TeamId)"><UserText Text="@group.TeamName"/></a>
+            <a @key="group.TeamId" class="link" href="@IntakeLink.PathOf(group.TeamId)"><UserText Text="@group.TeamName"/></a>
         }
     </p>
 }

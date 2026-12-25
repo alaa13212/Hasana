@@ -1,51 +1,58 @@
 @attribute [Route(MyTasksPage.ROUTE)]
-@inherits NamedViewPageBase
+@inherits TaskCalendarPageBase
 @using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.MyWork
 @using Hasana.Application.Projects
 @using Hasana.Application.Selections
 @using Hasana.Application.SignIn
+@using Hasana.Application.TaskCalendars
 @using Hasana.Application.Views
-@using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Tasks
 @using Hasana.Domain.Views
 @using Hasana.Server.Client.Browser
-@using Hasana.Server.Client.Calendar
+@using Hasana.Server.Client.CalendarViews
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Selecting
 @using Hasana.Server.Client.Undo
 @inject IMyWorkService MyWork
-@inject ITaskService TaskService
-@inject IUndoOffers UndoOffers
 @inject ISelection Selection
 @inject ISelectionService Selections
 @inject IBrowserDragging Dragging
 @inject IBrowserElements Elements
 @inject IBrowserDocument Document
-@inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
 
 <PaneLayout>
     <ChildContent>
         <PageHeading Text="@Localizer["MyTasks"]"/>
 
-        <RefusalAlert Refusal="Refusal"/>
-        <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
+        @if (!IsDayListed)
+        {
+            @Messages
+        }
 
         <div class="view-bar">
-            @if (!_isPhone)
-            {
-                <ViewTabs Id="view-tabs">
-                    <ViewTab Id="view-list" IsSelected="!IsBoard" Href="@ViewPath(ViewLayout.List)" Icon="IconName.LayoutList">@Localizer["ViewList"]</ViewTab>
+            <ViewTabs Id="view-tabs">
+                <ViewTab Id="view-list" IsSelected="!IsBoard && !IsCalendar" Href="@ViewPath(ViewLayout.List)" Icon="IconName.LayoutList">@Localizer["ViewList"]</ViewTab>
+                @if (!_isPhone)
+                {
                     <ViewTab Id="view-board" IsSelected="IsBoard" Href="@ViewPath(ViewLayout.Board)" Icon="IconName.LayoutBoard">@Localizer["ViewBoard"]</ViewTab>
-                </ViewTabs>
-            }
+                }
+                <ViewTab Id="view-calendar" IsSelected="IsCalendar" Href="@ViewPath(ViewLayout.Calendar)" Icon="IconName.Calendar">@Localizer["ViewCalendar"]</ViewTab>
+            </ViewTabs>
             <div class="view-tools">
-                <FilterBuilder Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu">
+                <FilterBuilder Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu" Summary="@(IsCalendar ? Localizer.Name(CompletionFilter) : null)"
+                               ToggleLabel="@(IsCalendar ? Localizer["FilterTasks", Localizer.Name(CompletionFilter)].Value : null)">
+                    @if (IsCalendar)
+                    {
+                        <div id="filter-panel" class="filter-panel">
+                            <ShowTasksChoice Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" ValueChanged="PickCompletionFilterAsync"/>
+                        </div>
+                    }
                     <div class="filter-popover-section">
                         <h3 class="filter-popover-heading">@Localizer["QuickFilters"]</h3>
                         <div id="quick-filters" class="flex flex-wrap gap-2" role="group" aria-label="@Localizer["QuickFilters"]">
@@ -59,17 +66,32 @@
                         </div>
                     </div>
                 </FilterBuilder>
-                <SortMenu Sort="ShownSort" Sorts="SORTS" PositionText="@Localizer["MyOrder"]" OnSort="SortAsync"/>
-                <FormDialog Id="@ADD_SECTION_ID" Title="@Localizer["AddSection"]" SubmitText="@Localizer["AddSection"]" ButtonIcon="IconName.Plus"
-                            Model="_newSection" Send="AddSectionAsync" OnAccepted="ReloadAsync">
-                    <TextField Id="@($"{ADD_SECTION_ID}-name")" Label="@Localizer["SectionName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newSection.Name"/>
-                </FormDialog>
+                @if (!IsCalendar)
+                {
+                    <SortMenu Sort="ShownSort" Sorts="SORTS" PositionText="@Localizer["MyOrder"]" OnSort="SortAsync"/>
+                    <FormDialog Id="@ADD_SECTION_ID" Title="@Localizer["AddSection"]" SubmitText="@Localizer["AddSection"]" ButtonIcon="IconName.Plus"
+                                Model="_newSection" Send="AddSectionAsync" OnAccepted="ReloadAsync">
+                        <TextField Id="@($"{ADD_SECTION_ID}-name")" Label="@Localizer["SectionName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newSection.Name"/>
+                    </FormDialog>
+                }
                 <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" OnPick="PickViewAsync" OnPickActive="ResetToActiveViewAsync"
                           OnLeave="LeaveViewAsync" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
             </div>
         </div>
 
-        @if (_mine is null)
+        @if (IsCalendar)
+        {
+            @if (Source is { } source)
+            {
+                <CalendarView Source="source" IsReading="IsReadingDays" AddForm="ADD_FORM" IsFiltered="IsNarrowed" Messages="Messages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay"
+                              OpenTaskId="OpenTask" OnMove="MoveCalendar" OnOpen="Open" OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
+            }
+            else
+            {
+                <Loading Shape="LoadingShape.Calendar" RowCount="5" HasToolbar="true"/>
+            }
+        }
+        else if (_mine is null)
         {
             <Loading Shape="@(IsBoard ? LoadingShape.Cards : LoadingShape.Table)" RowCount="8"/>
         }
@@ -163,6 +185,8 @@
         ("DueNextWeek", DueIn(RelativeDay.NextWeek)),
     ];
 
+    private static readonly RenderFragment<CalendarAdding> ADD_FORM = adding => @<MyCalendarAdd Adding="adding"/>;
+
     private readonly NewMyTaskSectionForm _newSection = new();
     private StatusGuard _guard = null!;
     private RowHighlight _highlight = null!;
@@ -189,7 +213,7 @@
     [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
     public long? OpenTask { get; set; }
 
-    /// <summary>How the tasks are shown: "board" for columns, anything else for lists.</summary>
+    /// <summary>How the tasks are shown: "board" for columns, "calendar" for a Calendar view, anything else for lists.</summary>
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.VIEW_QUERY)]
     public string? View { get; set; }
 
@@ -198,8 +222,12 @@
 
     protected override IEnumerable<LiveItem> Watching => Me is null ? [] : [new(LiveItemKind.MyWork, Me.Id)];
 
-    /// <summary>The layout the address names, which a phone does not follow.</summary>
-    private ViewLayout Layout => LayoutAddress.Read(View) == ViewLayout.Board ? ViewLayout.Board : ViewLayout.List;
+    /// <summary>The layout the address names, or the List in place of one My Tasks has none of; a phone shows lists for the Board.</summary>
+    private ViewLayout Layout => LayoutAddress.Read(View) is var named and (ViewLayout.Board or ViewLayout.Calendar) ? named : ViewLayout.List;
+
+    protected override bool IsCalendar => Layout == ViewLayout.Calendar;
+
+    protected override TaskFilter? OwnCompletionFilter => TaskFilter.Incomplete;
 
     private bool IsBoard => !_isPhone && Layout == ViewLayout.Board;
 
@@ -218,10 +246,20 @@
     /// <summary>The address of My Tasks with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string PathOf(long taskId) => $"{ROUTE}?{TASK_QUERY}={taskId}";
 
-    protected override async Task OnInitializedAsync() => DisposeWithComponent(await Document.WatchPhoneAsync(FitAsync));
+    protected override async Task OnInitializedAsync()
+    {
+        DisposeWithComponent(await Document.WatchPhoneAsync(FitAsync));
+        await base.OnInitializedAsync();
+    }
 
     protected override async Task ReadPageAsync(CancellationToken cancellationToken)
     {
+        if (IsCalendar)
+        {
+            await ReadCalendarAsync(cancellationToken);
+            return;
+        }
+
         await OrganisationCalendar.ReadAsync(cancellationToken);
         _mine = await MyWork.GetMyTasksAsync(new MyTasksQuery { Where = Filter }, cancellationToken);
         _waitingIds = _mine.WaitingOnOthers.Select(row => row.Task.Id).ToHashSet();
@@ -236,16 +274,32 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         _dragging ??= DisposeWithComponent(new ListDragging(Dragging, DropAsync));
-        await _dragging.FollowAsync(_root, _mine is null || !CanDrag ? string.Empty : $"{Layout}:{string.Join(',', _mine.Groups.Select(group => group.SectionId))}");
+        await _dragging.FollowAsync(_root, _mine is null || IsCalendar || !CanDrag ? string.Empty : $"{Layout}:{string.Join(',', _mine.Groups.Select(group => group.SectionId))}");
     }
 
     protected override SavedViewTarget Target => new() { Page = SavedViewPage.MyTasks };
 
-    protected override object Asked => FilterAddress.Write(Filter) ?? string.Empty;
+    protected override object Asked => (FilterAddress.Write(Filter), AskedBesides);
 
     protected override bool IsAddressNaming => View is not null || base.IsAddressNaming;
 
-    protected override SavedViewSettings Current => new() { Layout = Layout, Where = Filter, Sort = ShownSort };
+    protected override SavedViewSettings Current => new()
+    {
+        Layout = Layout,
+        CalendarSpan = IsCalendar ? CalendarSpan : null,
+        CompletionFilter = IsCalendar ? PickedCompletionFilter : null,
+        Where = Filter,
+        Sort = ShownSort,
+    };
+
+    protected override void Show(SavedViewSettings settings)
+    {
+        View = LayoutAddress.Write(settings.Layout);
+        base.Show(settings);
+    }
+
+    protected override async Task<CalendarSource> ReadSourceAsync(CalendarQuery query, CancellationToken cancellationToken) =>
+        CalendarSource.From(await TaskCalendars.GetMineAsync(query, cancellationToken));
 
     protected override Dictionary<string, object?> QueryOf(SavedViewSettings settings) => new(base.QueryOf(settings))
     {
@@ -265,6 +319,9 @@
     private string PathWith(ViewLayout layout, long? taskId) => Navigation.GetUriWithQueryParameters(ROUTE, new Dictionary<string, object?>
     {
         [ProjectLink.VIEW_QUERY] = LayoutAddress.Write(layout),
+        [ProjectLink.SPAN_QUERY] = layout == ViewLayout.Calendar ? LayoutAddress.WriteSpan(CalendarSpan) : null,
+        [ProjectLink.DAY_QUERY] = layout == ViewLayout.Calendar ? CalendarDayText : null,
+        [ProjectLink.SHOW_QUERY] = layout == ViewLayout.Calendar ? LayoutAddress.WriteShow(PickedCompletionFilter) : null,
         [TASK_QUERY] = taskId,
         [FilterAddress.QUERY] = string.IsNullOrEmpty(Where) ? null : Where,
         [SortAddress.QUERY] = string.IsNullOrEmpty(SortText) ? null : SortText,
@@ -525,10 +582,12 @@
     private static List<long> ArrangedWith(MyTaskGroup group, long taskId) =>
         new[] { group.YourMove, group.WaitingOnOthers }.FirstOrDefault(rows => rows.Any(row => row.Task.Id == taskId))?.Select(row => row.Task.Id).ToList() ?? [];
 
-    /// <summary>The task right above or below a task among those it is ordered with; null at that end of them.</summary>
-    private long? NeighbourOf(long taskId, bool isUp)
+    private long? NeighbourOf(long taskId, bool isUp) => NeighbourOf(taskId, isUp, []);
+
+    /// <summary>The task right above or below a task among those it is ordered with, leaving out the others of <paramref name="movingIds" />; null at that end of them.</summary>
+    private long? NeighbourOf(long taskId, bool isUp, IReadOnlyList<long> movingIds)
     {
-        List<long> ids = _mine!.Groups.Select(group => ArrangedWith(group, taskId)).FirstOrDefault(found => found.Count > 0) ?? [];
+        List<long> ids = (_mine!.Groups.Select(group => ArrangedWith(group, taskId)).FirstOrDefault(found => found.Count > 0) ?? []).Where(id => id == taskId || !movingIds.Contains(id)).ToList();
         int place = ids.IndexOf(taskId) + (isUp ? -1 : 1);
         return ids.Count > 0 && place >= 0 && place < ids.Count ? ids[place] : null;
     }
@@ -556,7 +615,7 @@
         form.Name = string.Empty;
     }
 
-    private long? ProjectOf(long? taskId) => AllRows().FirstOrDefault(row => row.Task.Id == taskId)?.ProjectId;
+    private long? ProjectOf(long? taskId) => IsCalendar ? CalendarProjectOf(taskId) : AllRows().FirstOrDefault(row => row.Task.Id == taskId)?.ProjectId;
 
     private string RowClass(MyTaskRow row) =>
         $"row-linked {(row.Task.Id == OpenTask ? "task-row-open" : null)} {(row.Task.Status.IsClosed() ? "task-done" : null)} {(row.IsAssigned ? "my-task-assigned" : null)} {(IsWaiting(row) ? "my-task-waiting" : null)}";
@@ -578,26 +637,19 @@
         return Localizer[isNothingOnesMove ? "NothingYourMove" : "NothingYourMoveHere"];
     }
 
-    private Task SetStatusAsync(StatusRequest request) =>
-        ActAsync(() => UndoOffers.SetStatusAsync(TaskService, request));
-
     private Task DropAsync(ItemDrop drop) => InvokeAsync(() =>
     {
         if (drop.IsSection)
             return MoveSectionAsync(drop.ItemId, drop.Position - 1 - SectionIdsOf(_mine!.Groups).IndexOf(drop.ItemId));
 
-        if (!Selection.IsDraggedWith(drop.ItemId))
-            return MoveAsync(drop.ItemId, drop.SectionId, GroupOf(drop.SectionId).TaskAfter(drop, []));
-
-        IReadOnlyList<long> taskIds = Selection.TaskIds;
-        SelectionMyTasksMoveForm form = new() { TaskIds = [.. taskIds], SectionId = drop.SectionId, IsDropped = true, BeforeTaskId = GroupOf(drop.SectionId).TaskAfter(drop, taskIds) };
-        return _highlight.ChangeSelectionAsync(() => Selections.MoveMyTasksAsync(form, CancellationToken.None));
+        IReadOnlyList<long> taskIds = Selection.MovingWith(drop.ItemId);
+        return MoveTogetherAsync(taskIds, drop.SectionId, GroupOf(drop.SectionId).TaskAfter(drop, taskIds));
     });
 
     /// <summary>Moves a task one place up or down in its group by its handle or its menu, whose element with <paramref name="focusedId" /> then has focus where the task went.</summary>
     private async Task StepAsync(RowMove move, string focusedId)
     {
-        if (await MoveWithinGroupAsync(move))
+        if (await MoveWithinGroupAsync(move, [move.Id]))
             await Elements.FocusAsync(focusedId);
     }
 
@@ -608,13 +660,13 @@
         await Elements.FocusAsync(MoreActionsMenu.ButtonIdOf(MenuId(taskId)));
     }
 
-    /// <summary>Moves a task one place up or down among those it is ordered with; false when it is at that end of them.</summary>
-    private async Task<bool> MoveWithinGroupAsync(RowMove move)
+    /// <summary>Moves a task with the others of <paramref name="movingIds" /> one place up or down among those it is ordered with; false when it is at that end of them.</summary>
+    private async Task<bool> MoveWithinGroupAsync(RowMove move, IReadOnlyList<long> movingIds)
     {
-        if (NeighbourOf(move.Id, move.IsUp) is not { } neighbour)
+        if (NeighbourOf(move.Id, move.IsUp, movingIds) is not { } neighbour)
             return false;
 
-        await MoveAsync(move.Id, SectionOf(move.Id), move.IsUp ? neighbour : NeighbourOf(neighbour, false));
+        await MoveTogetherAsync(movingIds, SectionOf(move.Id), move.IsUp ? neighbour : NeighbourOf(neighbour, false, movingIds));
         return true;
     }
 
@@ -648,10 +700,17 @@
         }
     }
 
-    /// <summary>Moves a task one place up or down, in the list also to the end of the group above or the start of the one below, which then unfolds.</summary>
+    /// <summary>Moves a task, and with it the whole Selection when it is one of it, one place up or down, in the list also to the end of the group above or the start of the one below, which then unfolds; on the board those of each column move within it.</summary>
     private async Task MoveRowAsync(RowMove move)
     {
-        if (await MoveWithinGroupAsync(move) || IsBoard || IsOnePicked(_mine!.Groups))
+        IReadOnlyList<long> movingIds = Selection.MovingWith(move.Id);
+        if (IsBoard && movingIds.Count > 1)
+        {
+            await MoveWithinColumnsAsync(movingIds, move.IsUp);
+            return;
+        }
+
+        if (await MoveWithinGroupAsync(move, movingIds) || IsBoard || IsOnePicked(_mine!.Groups))
             return;
 
         List<MyTaskGroup> groups = _mine!.Groups.ToList();
@@ -663,11 +722,49 @@
         if (!IsOpen(into, MyTaskFoldKind.WholeGroup))
             await TurnAsync(into, MyTaskFoldKind.WholeGroup);
 
-        await MoveAsync(move.Id, into.SectionId, move.IsUp ? null : into.YourMove.FirstOrDefault()?.Task.Id);
+        await MoveTogetherAsync(movingIds, into.SectionId, move.IsUp ? null : into.YourMove.FirstOrDefault(row => !movingIds.Contains(row.Task.Id))?.Task.Id);
+    }
+
+    /// <summary>Moves the tasks with <paramref name="movingIds" /> one place up or down, those ordered with one another together.</summary>
+    private Task MoveWithinColumnsAsync(IReadOnlyList<long> movingIds, bool isUp)
+    {
+        List<SelectionMyTasksMoveForm> moves = [];
+        foreach (MyTaskGroup group in _mine!.Groups)
+        {
+            foreach (IReadOnlyList<MyTaskRow> rows in new[] { group.YourMove, group.WaitingOnOthers })
+            {
+                List<long> together = rows.Select(row => row.Task.Id).Where(movingIds.Contains).ToList();
+                if (together.Count > 0 && NeighbourOf(isUp ? together[0] : together[^1], isUp, together) is { } neighbour)
+                    moves.Add(new SelectionMyTasksMoveForm { TaskIds = together, SectionId = group.SectionId, IsDropped = true, BeforeTaskId = isUp ? neighbour : NeighbourOf(neighbour, false, together) });
+            }
+        }
+
+        return moves.Count == 0 ? Task.CompletedTask : _highlight.ChangeSelectionAsync(async () =>
+        {
+            foreach (SelectionMyTasksMoveForm move in moves)
+                await Selections.MoveMyTasksAsync(move, CancellationToken.None);
+        });
+    }
+
+    /// <summary>Moves the tasks with <paramref name="taskIds" />, one or the whole Selection, before another.</summary>
+    private Task MoveTogetherAsync(IReadOnlyList<long> taskIds, long? sectionId, long? beforeTaskId)
+    {
+        if (taskIds.Count == 1)
+            return MoveAsync(taskIds[0], sectionId, beforeTaskId);
+
+        SelectionMyTasksMoveForm form = new() { TaskIds = [.. taskIds], SectionId = sectionId, IsDropped = true, BeforeTaskId = beforeTaskId };
+        return _highlight.ChangeSelectionAsync(() => Selections.MoveMyTasksAsync(form, CancellationToken.None));
     }
 
     private Task MoveAsync(long taskId, long? sectionId, long? beforeTaskId) =>
         ActAsync(() => MyWork.MoveAsync(new MoveMyTaskForm { TaskId = taskId, SectionId = sectionId, BeforeTaskId = beforeTaskId }, CancellationToken.None));
+
+    /// <summary>What the page says of a check, in the Calendar view's list of a day while that is open.</summary>
+    private RenderFragment Messages =>
+        @<text>
+            <RefusalAlert Refusal="Refusal"/>
+            <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
+        </text>;
 
     /// <summary>A list of tasks of a group: its element id, its rows and whether the person orders them.</summary>
     private sealed record MyRows(string Id, IReadOnlyList<MyTaskRow> Rows, bool IsOrdered)

@@ -4,7 +4,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Jobs;
-using Hasana.Infrastructure.Push;
+using Hasana.Infrastructure.Inbox;
 using Hasana.Server.Client.LiveUpdates;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -34,6 +34,8 @@ internal sealed class HasanaSession : IAsyncDisposable
     public FakeGitHub GitHub => _server.GitHub;
 
     public FakeTurnstile Turnstile => _server.Turnstile;
+
+    public FakeSlack Slack => _server.Slack;
 
     public FakeAsana Asana => _server.Asana;
 

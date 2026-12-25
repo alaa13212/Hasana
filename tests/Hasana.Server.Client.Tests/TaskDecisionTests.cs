@@ -45,7 +45,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
 
         Assert.Empty(pane.FindAll("#review-reviewers-0"));
         Assert.Equal(question, pane.Find("label[for=decision-question]").TextContent);
-        Assert.Equal(context, pane.Find("label[for=decision-context]").TextContent);
+        Assert.Equal(context, pane.Find("#decision-context-label").TextContent);
         Assert.Equal(decider, pane.Find("label:has(> #decision-decider) > span").TextContent);
         Assert.Contains(answerBy, pane.Find("#request-approval-form").TextContent, StringComparison.Ordinal);
         Assert.Contains(required, pane.Find("#request-approval-form").TextContent, StringComparison.Ordinal);
@@ -61,7 +61,7 @@ public sealed class TaskDecisionTests : LocalisedContextBase
 
         pane.Find("#review-kind-DecisionRequest").Change(true);
         pane.Find("#decision-question").Change(QUESTION);
-        pane.Find("#decision-context").Change("Two quotes came in.");
+        pane.Find("#decision-context").Input("Two quotes came in.");
         pane.Find("#decision-add-option").Click();
         pane.Find("#decision-option-name-0").Change("Vendor A");
         pane.Find("#decision-option-trade-off-0").Change("Cheaper, slower.");

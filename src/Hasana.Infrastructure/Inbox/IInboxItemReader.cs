@@ -13,6 +13,6 @@ internal interface IInboxItemReader
     /// <summary>As <see cref="ReadableBy" />, with the items kept behind those in the Inbox.</summary>
     IQueryable<InboxItem> ReadableWithBehindBy(ReadScope scope);
 
-    /// <summary>The items of <paramref name="items" />, in its order, worded in the page language, else the saved one of the person of <paramref name="scope" />.</summary>
-    Task<IReadOnlyList<InboxItemView>> ReadAsync(ReadScope scope, IQueryable<InboxItem> items, CancellationToken cancellationToken);
+    /// <summary>The items of <paramref name="items" />, in its order, worded in the page language, else the saved one of the reader of <paramref name="reading" />.</summary>
+    Task<IReadOnlyList<InboxItemView>> ReadAsync(InboxReading reading, IQueryable<InboxItem> items, CancellationToken cancellationToken);
 }

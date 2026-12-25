@@ -1,8 +1,15 @@
 @typeparam TValue where TValue : struct, Enum
+@using Hasana.Application.Drafts
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
+@using Hasana.Domain.Drafts
+@using Hasana.Domain.Goals
 @using Hasana.Domain.Names
+@using Hasana.Domain.Projects
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Drafts
 @using Hasana.Server.Client.Extensions
+@inject IBrowserDocument Document
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -13,43 +20,35 @@
 
     @if (NotAllowed is null)
     {
-        <RefusalForm @key="Form" TModel="StatusUpdateContentBase<TValue>" Id="status-update-form" Model="Form" Send="Send" Class="field-form update-form"
-                     SubmitText="@Localizer[IsEditing ? "Save" : "PostStatusUpdate"]" OnAccepted="Leave" OnRefused="OnRefused">
-            <ChildContent>
-                <FormSection>
-                    <p class="field-name">@Localizer["StatusUpdateValueLabel"]</p>
-                    <OptionField TValue="TValue?" Id="status-update-value" Label="@Localizer["StatusUpdateValueLabel"]" Items="Choices" ItemText="value => Localizer.Name(value!.Value)"
-                                 @bind-Value="Form.Value">
-                        <Control Context="choice">
-                            <ChoiceChips TValue="TValue?" Id="@choice.Id" Class="is-status" Label="@choice.Label" Items="choice.Items" ItemText="choice.ItemText"
-                                         IsPicked="value => Nullable.Equals(value, choice.Value)" ValueChanged="choice.ValueChanged"/>
-                        </Control>
-                    </OptionField>
-                    @AfterValue
-                    <TextField Id="status-update-title" Label="@Localizer["StatusUpdateTitle"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="Form.Title"/>
-                    <RichTextField Id="status-update-current" Label="@Localizer["CurrentProgress"]" CanMention="true" MentionProjectId="MentionProjectId" @bind-Value="Form.CurrentProgress"/>
-                    <RichTextField Id="status-update-next" Label="@Localizer["NextSteps"]" CanMention="true" MentionProjectId="MentionProjectId" @bind-Value="Form.NextSteps"/>
-                    @if (Progress is not null)
-                    {
-                        <div id="status-update-snapshot" class="update-snapshot">
-                            <p class="field-name">@Localizer[IsEditing ? "ProgressAtPosting" : "ProgressNow"]</p>
-                            @Progress
-                        </div>
-                    }
-                </FormSection>
-            </ChildContent>
-            <BesideSubmit>
-                <a id="status-update-cancel" class="btn btn-ghost" href="@BackHref">@Localizer["Cancel"]</a>
-            </BesideSubmit>
-        </RefusalForm>
+        if (Place is { } place)
+        {
+            <KeptDraft @ref="_draft" Id="status-update-draft" Place="place" About="@Localizer.Name(place.Kind)" Content="Content" ContentChanged="Show" Restored="KeepPicked" Empty="_empty">
+                @Editor
+            </KeptDraft>
+        }
+        else
+        {
+            @Editor
+            <LeaveUnsaved Id="status-update-leave" IsUnsaved="() => !_isSaved && Content != _empty"/>
+        }
     }
     else
     {
-        <a id="status-update-cancel" class="btn btn-ghost self-start" href="@BackHref">@Localizer["Cancel"]</a>
+        @if (Place is { } left)
+        {
+            <LeftDraft Id="status-update-left" Place="left" About="@Localizer.Name(left.Kind)"/>
+        }
+        @CancelLink("btn btn-ghost self-start")
     }
 </div>
 
 @code {
+    private KeptDraft? _draft;
+    private StatusUpdateContentBase<TValue>? _started;
+    private DraftContent? _opened;
+    private DraftContent _empty = null!;
+    private bool _isSaved;
+
     /// <summary>What the person writes.</summary>
     [Parameter, EditorRequired]
     public StatusUpdateContentBase<TValue> Form { get; set; } = null!;
@@ -98,7 +97,101 @@
     [Parameter]
     public EventCallback<Refusal> OnRefused { get; set; }
 
+    /// <summary>Where the draft of a new update is kept; null for one already posted, which keeps none.</summary>
+    [Parameter]
+    public DraftPlace? Place { get; set; }
+
+    /// <summary>What the person has written.</summary>
+    private DraftContent Content => new(Form.CurrentProgress, DraftUpdateView.From(new DraftUpdateForm
+    {
+        Value = (object?)Form.Value as StatusUpdateValue?,
+        GoalStatus = (object?)Form.Value as GoalStatus?,
+        Title = Form.Title,
+        NextSteps = Form.NextSteps,
+    }));
+
     private IReadOnlyList<TValue?> Choices => Values.Select(value => (TValue?)value).ToList();
 
-    private void Leave() => Navigation.NavigateTo(BackHref);
+    private RenderFragment Editor =>
+        @<RefusalForm @key="Form" TModel="StatusUpdateContentBase<TValue>" Id="status-update-form" Model="Form" Send="SendAsync" Class="field-form update-form"
+                 SubmitText="@Localizer[IsEditing ? "Save" : "PostStatusUpdate"]" OnAccepted="LeaveAsync" OnRefused="OnRefused">
+        <ChildContent>
+            <FormSection>
+                <p class="field-name">@Localizer["StatusUpdateValueLabel"]</p>
+                <OptionField TValue="TValue?" Id="status-update-value" Label="@Localizer["StatusUpdateValueLabel"]" Items="Choices" ItemText="value => Localizer.Name(value!.Value)"
+                             @bind-Value="Form.Value">
+                    <Control Context="choice">
+                        <ChoiceChips TValue="TValue?" Id="@choice.Id" Class="is-status" Label="@choice.Label" Items="choice.Items" ItemText="choice.ItemText"
+                                     IsPicked="value => Nullable.Equals(value, choice.Value)" ValueChanged="choice.ValueChanged"/>
+                    </Control>
+                </OptionField>
+                @AfterValue
+                <TextField Id="status-update-title" Label="@Localizer["StatusUpdateTitle"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="Form.Title"/>
+                <RichTextField Id="status-update-current" Label="@Localizer["CurrentProgress"]" CanMention="true" MentionProjectId="MentionProjectId" @bind-Value="Form.CurrentProgress"/>
+                <RichTextField Id="status-update-next" Label="@Localizer["NextSteps"]" CanMention="true" MentionProjectId="MentionProjectId" @bind-Value="Form.NextSteps"/>
+                @if (Progress is not null)
+                {
+                    <div id="status-update-snapshot" class="update-snapshot">
+                        <p class="field-name">@Localizer[IsEditing ? "ProgressAtPosting" : "ProgressNow"]</p>
+                        @Progress
+                    </div>
+                }
+            </FormSection>
+        </ChildContent>
+        <BesideSubmit>
+            @CancelLink("btn btn-ghost")
+        </BesideSubmit>
+    </RefusalForm>;
+
+    private RenderFragment CancelLink(string look) => @<a id="status-update-cancel" class="@look" href="@BackHref" @onclick="GoBackAsync" @onclick:preventDefault>@Localizer["Cancel"]</a>;
+
+    protected override void OnParametersSet()
+    {
+        if (_started == Form)
+            return;
+
+        _started = Form;
+        _opened = Content;
+        _empty = Place is null ? Content : new DraftContent(string.Empty, DraftUpdateView.From(new DraftUpdateForm()));
+        _isSaved = false;
+    }
+
+    /// <summary>Puts <paramref name="draft" /> in the form.</summary>
+    private void Show(DraftContent draft)
+    {
+        Form.CurrentProgress = draft.Text;
+        if (draft.Update is not { } update)
+            return;
+
+        Form.Value = (TValue?)(update.Value ?? (object?)update.GoalStatus);
+        Form.Title = update.Title;
+        Form.NextSteps = update.NextSteps;
+    }
+
+    /// <summary>The stored draft with the status the page was opened with, if any, in place of its own, the first time.</summary>
+    private DraftContent KeepPicked(DraftContent stored)
+    {
+        DraftUpdateView? picked = _opened?.Update;
+        _opened = null;
+        return stored with { Update = stored.Update?.Picking(picked) };
+    }
+
+    private Task SendAsync(StatusUpdateContentBase<TValue> form) => _draft is null ? Send(form) : _draft.PostAsync(() => Send(form));
+
+    /// <summary>Goes back once the update is posted, which leaves nothing to ask about or keep.</summary>
+    private async Task LeaveAsync()
+    {
+        _isSaved = true;
+        if (_draft is not null)
+            await _draft.FinishAsync(_empty);
+
+        await GoBackAsync();
+    }
+
+    /// <summary>Opens the page of the project or goal in place of this one, so that going back from there does not come here again.</summary>
+    private async Task GoBackAsync()
+    {
+        if (!await Document.GoBackToAsync(BackHref))
+            Navigation.NavigateTo(BackHref, replace: true);
+    }
 }

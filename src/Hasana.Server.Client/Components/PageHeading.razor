@@ -6,6 +6,10 @@
 else
 {
     <div class="page-head">
+        @if (BackFallback is { } fallback)
+        {
+            <BackButton Fallback="@fallback"/>
+        }
         @if (TileId is { } tileId)
         {
             <NameTile ItemId="tileId" Name="@Text"/>
@@ -62,6 +66,10 @@ else
     [Parameter]
     public IReadOnlyList<Crumb>? Crumbs { get; set; }
 
+    /// <summary>Where the back arrow before the name leads when there is no page to go back to; null for no arrow.</summary>
+    [Parameter]
+    public string? BackFallback { get; set; }
+
     /// <summary>What stands right after the name, such as the button that pins it; null for nothing.</summary>
     [Parameter]
     public RenderFragment? Beside { get; set; }
@@ -74,7 +82,7 @@ else
     [Parameter]
     public RenderFragment? Actions { get; set; }
 
-    private bool IsBare => TileId is null && PersonId is null && Crumbs is null && Beside is null && Facts is null && Actions is null;
+    private bool IsBare => TileId is null && PersonId is null && Crumbs is null && BackFallback is null && Beside is null && Facts is null && Actions is null;
 
     private RenderFragment Heading => @<h1 class="page-title">
         @if (Title is not null)

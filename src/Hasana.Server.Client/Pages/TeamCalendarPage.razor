@@ -1,0 +1,110 @@
+@attribute [Route(TeamCalendarPage.ROUTE)]
+@inherits TaskCalendarPageBase
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.TaskCalendars
+@using Hasana.Application.Teams
+@using Hasana.Application.Views
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Projects
+@using Hasana.Domain.Views
+@using Hasana.Server.Client.CalendarViews
+@using Hasana.Server.Client.Extensions
+@inject ITeamService TeamService
+@inject IStringLocalizer<Strings> Localizer
+
+<PaneLayout>
+    <ChildContent>
+        @if (IsMissing)
+        {
+            <PageHeading Text="@Localizer["TeamNotFound"]"/>
+        }
+        else if (Source is not { } source || _team is not { } team)
+        {
+            <Loading Shape="LoadingShape.Calendar" RowCount="5" HasHeading="true" TabCount="TeamHead.TAB_COUNT" HasToolbar="true"/>
+        }
+        else
+        {
+            <TeamHead Team="team" Teams="_teams" Selected="TeamView.Calendar">
+                <Tools>
+                    <div class="view-tools">
+                        <FilterBuilder @key="TeamId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu" Summary="@Localizer.Name(CompletionFilter)"
+                                       ToggleLabel="@Localizer["FilterTasks", Localizer.Name(CompletionFilter)]">
+                            <div id="filter-panel" class="filter-panel">
+                                <ShowTasksChoice Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" ValueChanged="PickCompletionFilterAsync"/>
+                            </div>
+                        </FilterBuilder>
+                        <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
+                                  OnLeave="LeaveViewAsync" OnReset="ResetAsync" OnChanged="ReadDefaultAsync"/>
+                    </div>
+                </Tools>
+            </TeamHead>
+            <PageTitle>@Localizer["CalendarOf", team.Name.Isolated()]</PageTitle>
+            @if (!IsDayListed)
+            {
+                @Messages
+            }
+            <CalendarView Source="source" IsReading="IsReadingDays" IsFiltered="IsNarrowed" Messages="Messages" OnListOpen="isOpen => IsDayListed = isOpen" Span="CalendarSpan" Day="CalendarDay"
+                          OpenTaskId="TaskId" OnMove="MoveCalendar" OnOpen="Open" OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
+        }
+    </ChildContent>
+    <Pane>
+        <OpenTaskPane TaskId="TaskId" ProjectId="CalendarProjectOf(TaskId)" OnClose="Close" OnOpen="Open" OnChanged="ReloadAsync"/>
+    </Pane>
+</PaneLayout>
+
+@code {
+    /// <summary>Where a team's calendar lives.</summary>
+    public const string ROUTE = "/teams/{TeamId:long}/calendar";
+
+    private const string TASK_QUERY = "task";
+
+    private IReadOnlyList<TeamSummary> _teams = [];
+    private TeamSummary? _team;
+    private StatusGuard _guard = null!;
+
+    /// <summary>The id of the team the page shows.</summary>
+    [Parameter]
+    public long TeamId { get; set; }
+
+    /// <summary>The id of the task the address opens beside the calendar; null for none.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = TASK_QUERY)]
+    public long? TaskId { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => Source is null ? [] : [new(LiveItemKind.TeamCalendar, TeamId)];
+
+    /// <summary>The address of a team's calendar.</summary>
+    public static string PathOf(long teamId) => $"{TeamPage.RouteOf(teamId)}/calendar";
+
+    protected override bool IsCalendar => true;
+
+    protected override TaskFilter? OwnCompletionFilter => TaskFilter.All;
+
+    protected override bool IsAddressNaming => CalendarSpanText is not null || CalendarDayText is not null || ShowText is not null || base.IsAddressNaming;
+
+    protected override SavedViewTarget Target => new() { Page = SavedViewPage.TeamCalendar, TeamId = TeamId };
+
+    protected override SavedViewSettings Current => new() { CalendarSpan = CalendarSpan == CalendarSpan.Week ? CalendarSpan : null, CompletionFilter = PickedCompletionFilter, Where = Filter };
+
+    protected override async Task ReadPageAsync(CancellationToken cancellationToken)
+    {
+        _teams = (await TeamService.GetTeamsAsync(cancellationToken)).Teams;
+        _team = _teams.FirstOrDefault(team => team.Id == TeamId);
+        await ReadCalendarAsync(cancellationToken);
+    }
+
+    protected override async Task<CalendarSource> ReadSourceAsync(CalendarQuery query, CancellationToken cancellationToken) =>
+        CalendarSource.From(await TaskCalendars.GetOfTeamAsync(TeamId, query, cancellationToken));
+
+    private void Open(long taskId) => ShowTask(taskId);
+
+    private void Close() => ShowTask(null);
+
+    private void ShowTask(long? taskId) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(TASK_QUERY, taskId));
+
+    /// <summary>What the page says of a check, in the list of a day while that is open.</summary>
+    private RenderFragment Messages =>
+        @<text>
+            <RefusalAlert Refusal="Refusal"/>
+            <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
+        </text>;
+}

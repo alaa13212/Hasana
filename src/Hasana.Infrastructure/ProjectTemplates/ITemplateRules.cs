@@ -16,6 +16,9 @@ internal interface ITemplateRules
     /// <summary>What <paramref name="part" />, a Rule read with who saved it, does.</summary>
     RuleForm ContentOf(ProjectTemplatePart part);
 
+    /// <summary>Whether <paramref name="part" />, a Rule, names the team with <paramref name="teamId" />.</summary>
+    bool IsNamingTeam(ProjectTemplatePart part, long teamId, CancellationToken cancellationToken);
+
     /// <summary>
     ///     Refuses unless the Rule <paramref name="check" /> is of, complete, may do what it says: everything it names that it does not name now is there and the caller may use it.
     ///     <see cref="Refusal.IncompleteRule" /> and the rest are as saving a Rule of a project refuses.

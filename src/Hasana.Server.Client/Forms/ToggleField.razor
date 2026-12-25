@@ -2,7 +2,7 @@
 
 <label class="label max-w-full gap-2 py-1 whitespace-normal" for="@Id">
     <InputCheckbox id="@Id" class="@($"toggle toggle-primary shrink-0 {Class}")" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression" disabled="@IsDisabled"/>
-    <span class="text-base-content min-w-0 wrap-anywhere">
+    <span class="@(IsLabelHidden ? "sr-only" : "text-base-content min-w-0 wrap-anywhere")">
         @if (IsTypedLabel)
         {
             <UserText Text="@Label"/>
@@ -26,6 +26,10 @@
     /// <summary>Whether the words are ones a person typed, such as a project's name, rather than Hasana's.</summary>
     [Parameter]
     public bool IsTypedLabel { get; set; }
+
+    /// <summary>Whether only a screen reader gets the words, where what surrounds the switch shows them.</summary>
+    [Parameter]
+    public bool IsLabelHidden { get; set; }
 
     /// <summary>Whether the toggle shows its value and cannot be changed.</summary>
     [Parameter]

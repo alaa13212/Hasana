@@ -1,0 +1,368 @@
+using AngleSharp.Dom;
+using Bunit;
+using Hasana.Application.Goals;
+using Hasana.Application.Projects;
+using Hasana.Domain.Goals;
+using Hasana.Domain.Visibility;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Pages;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+public sealed class GoalListScreenTests : LocalisedContextBase
+{
+    private const string LAST_LIST = "hasana.goal-list";
+    private const long PARENT = 12;
+    private const long CHILD = 34;
+    private const long GRANDCHILD = 56;
+
+    private static readonly GoalStanding HALF = new(new GoalMeasure(GoalMeasureKind.Percentage, string.Empty, 0, 100), 50);
+    private static readonly GoalSummary RENDERS = DefaultServerAnswers.GOALS[1];
+
+    /// <summary>A goal on track with a sub-goal at risk, which has a sub-goal without a status.</summary>
+    private static readonly GoalList FOLDED = new(
+        [new GoalListRow(DefaultServerAnswers.GOALS[0] with { Id = PARENT, Status = GoalStatus.OnTrack, IsOverdue = false }, HALF, 2, 1)],
+        [],
+        [DefaultServerAnswers.GOALS[0].Period, RENDERS.Period],
+        [DefaultServerAnswers.HUDA]);
+
+    private static readonly GoalList UNFOLDED = FOLDED with
+    {
+        Opened =
+        [
+            new OpenedGoal(PARENT, [new GoalListRow(RENDERS with { Id = CHILD, Status = GoalStatus.AtRisk }, null, 1, 1)]),
+            new OpenedGoal(CHILD, [new GoalListRow(RENDERS with { Id = GRANDCHILD, Name = "Buy a farm" }, null, 0, 0)]),
+        ],
+    };
+
+    private readonly StubBrowserStorage _storage = new();
+    private readonly StubBrowserDocument _document = new();
+
+    private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
+
+    public GoalListScreenTests()
+    {
+        Services.AddSingleton<IBrowserStorage>(_storage);
+        Services.AddSingleton<IBrowserDocument>(_document);
+    }
+
+    [Theory]
+    [InlineData(null, "/goals/organisation")]
+    [InlineData("/goals/organisation", "/goals/organisation")]
+    [InlineData("/goals/mine", "/goals/mine")]
+    [InlineData("/goals/teams/3", "/goals/teams/3")]
+    [InlineData("/goals/teams/9999", "/goals/organisation")]
+    [InlineData("/settings", "/goals/organisation")]
+    public void The_page_opens_on_the_list_last_used_and_on_the_Organisations_when_it_can_no_longer_be_opened(string? last, string opened)
+    {
+        if (last is not null)
+            _storage.Values[LAST_LIST] = last.Replace("/3", $"/{DefaultServerAnswers.ART}", StringComparison.Ordinal);
+
+        Render<GoalsPage>();
+
+        Assert.EndsWith(opened.Replace("/3", $"/{DefaultServerAnswers.ART}", StringComparison.Ordinal), Navigation.Uri, StringComparison.Ordinal);
+        Assert.Empty(Sent());
+    }
+
+    [Fact]
+    public void A_list_a_link_names_opens_and_is_kept_as_the_one_last_used()
+    {
+        _storage.Values[LAST_LIST] = GoalLink.MINE;
+
+        Render<GoalsPage>(parameters => parameters.Add(page => page.TeamId, DefaultServerAnswers.ART));
+
+        Assert.Equal((GoalScope.Team, (long?)DefaultServerAnswers.ART), (Assert.Single(Sent()).Scope, Sent()[0].TeamId));
+        Assert.Equal(GoalLink.TeamPathOf(DefaultServerAnswers.ART), _storage.Values[LAST_LIST]);
+    }
+
+    [Theory]
+    [InlineData("en", "Name,Status,Goal owner,Goal period,Progress", "On track", "2 sub-goals")]
+    [InlineData("ar", "الاسم,الحالة,مالك الهدف,فترة الهدف,التقدم", "على المسار", "هدفان فرعيان")]
+    public void The_table_tells_the_status_owner_period_and_progress_and_a_card_the_number_of_sub_goals(string code, string heads, string status, string subgoals)
+    {
+        UseLanguage(code);
+        Answer(FOLDED);
+
+        IRenderedComponent<GoalsPage> page = Show();
+
+        Assert.Equal(heads.Split(','), page.FindAll(".goal-list .item-table-head > span").Select(head => head.TextContent));
+        IElement row = page.Find($"#goal-{PARENT}");
+        Assert.Equal(status, row.QuerySelector(".goal-status")!.TextContent.Trim());
+        Assert.Equal(DefaultServerAnswers.HUDA.Name, row.QuerySelector(".goal-owner")!.TextContent.Trim());
+        Assert.NotNull(row.QuerySelector(".goal-item-progress .goal-standing-facts"));
+        Assert.Equal(subgoals, row.QuerySelector(".goal-subgoals.is-card-only")!.TextContent);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Show the sub-goals of", "No status")]
+    [InlineData("ar", "إظهار الأهداف الفرعية للهدف", "بلا حالة")]
+    public void Sub_goals_fold_open_in_place_and_stay_open_in_the_browser(string code, string label, string none)
+    {
+        UseLanguage(code);
+        Answer(FOLDED);
+        IRenderedComponent<GoalsPage> page = Show();
+        IElement fold = page.Find($"#goal-fold-{PARENT}");
+        Assert.Equal("false", fold.GetAttribute("aria-expanded"));
+        Assert.StartsWith(label, fold.GetAttribute("aria-label"), StringComparison.Ordinal);
+
+        Answer(UNFOLDED);
+        fold.Click();
+        page.Find($"#goal-fold-{PARENT}-{CHILD}").Click();
+
+        Assert.Equal([PARENT, CHILD], Sent()[^1].OpenedIds);
+        Assert.Equal([$"goal-{PARENT}", $"goal-{PARENT}-{CHILD}", $"goal-{PARENT}-{CHILD}-{GRANDCHILD}"], page.FindAll("#goals > li").Select(row => row.Id));
+        Assert.Equal(["--depth: 0", "--depth: 1", "--depth: 2"], page.FindAll("#goals .goal-fold").Select(cell => cell.GetAttribute("style")));
+        Assert.Equal(none, page.Find($"#goal-{PARENT}-{CHILD}-{GRANDCHILD} .goal-status").TextContent.Trim());
+        Assert.Equal(3, Show().FindAll("#goals > li").Count);
+        page.Find($"#goal-fold-{PARENT}").Click();
+        Assert.Single(page.FindAll("#goals > li"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Any period,Q3 2026,2027", "Any status,No status,On track,At risk,Off track,Overdue", "Any owner", "Show closed", "Achieved,Partly achieved,Missed,Dropped")]
+    [InlineData("ar", "أي فترة,الربع الثالث 2026,2027", "أي حالة,بلا حالة,على المسار,معرّض للخطر,خارج المسار,انتهت فترته", "أي مالك", "إظهار المغلقة", "تحقق,تحقق جزئيًا,لم يتحقق,متروك")]
+    public void The_filters_offer_the_periods_statuses_and_owners_of_the_list_and_results_with_Show_closed(string code, string periods, string statuses, string anyOwner, string closed, string results)
+    {
+        UseLanguage(code);
+        Answer(FOLDED);
+        IRenderedComponent<GoalsPage> page = Show();
+
+        Assert.Equal(periods.Split(','), Options(page, "#goals-period"));
+        Assert.Equal(statuses.Split(','), Options(page, "#goals-status"));
+        Assert.Equal([anyOwner, DefaultServerAnswers.HUDA.Name], Options(page, "#goals-owner"));
+        Assert.Equal(closed, page.Find("label[for=goals-closed]").TextContent.Trim());
+
+        page.Find("#goals-closed").Change(true);
+
+        Assert.True(Sent()[^1].IsClosedShown);
+        Assert.Equal([.. statuses.Split(','), .. results.Split(',')], Options(page, "#goals-status"));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Filter", "Filters: 3")]
+    [InlineData("ar", "تصفية", "عوامل التصفية: 3")]
+    public void Filters_narrow_the_list_stay_in_the_address_and_fold_into_one_chip(string code, string chip, string set)
+    {
+        UseLanguage(code);
+        Answer(FOLDED);
+        IRenderedComponent<GoalsPage> page = Show();
+        GoalsQuery opened = Assert.Single(Sent());
+        Assert.Equal((null, null, null, null, false), (opened.PeriodStartsOn, opened.PeriodEndsOn, opened.Status, opened.OwnerId, opened.IsClosedShown));
+        Assert.Equal(chip, page.Find("#goals-filter-chip").TextContent.Trim());
+
+        page.Find("#goals-period").Change("1");
+        page.Find("#goals-status").Change("5");
+        page.Find("#goals-owner").Change("1");
+
+        GoalPeriod period = FOLDED.Periods[0];
+        GoalsQuery asked = Sent()[^1];
+        Assert.Equal((period.StartsOn, period.EndsOn, GoalStatusFilter.Overdue, DefaultServerAnswers.HUDA.Id), (asked.PeriodStartsOn, asked.PeriodEndsOn, asked.Status, asked.OwnerId));
+        Assert.Equal(set, page.Find("#goals-filter-chip").TextContent.Trim());
+        Assert.Contains("status=Overdue", Navigation.Uri, StringComparison.Ordinal);
+        Assert.DoesNotContain("is-open", page.Find("#goals-filters").ClassList);
+        page.Find("#goals-filter-chip").Click();
+        Assert.Contains("is-open", page.Find("#goals-filters").ClassList);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Any period,Q3 2026,2027,Q2 2025", "Any owner,Huda Haddad,Unknown person")]
+    [InlineData("ar", "أي فترة,الربع الثالث 2026,2027,الربع الثاني 2025", "أي مالك,Huda Haddad,شخص غير معروف")]
+    public void A_filter_no_goal_of_the_list_has_shows_in_its_picker_and_is_cleared_there(string code, string periods, string owners)
+    {
+        UseLanguage(code);
+        Answer(FOLDED with { Goals = [] });
+        Navigation.NavigateTo("/goals/organisation?from=2025-04-01&to=2025-06-30&owner=9999");
+        IRenderedComponent<GoalsPage> page = Show();
+        Assert.Equal(periods.Split(','), Options(page, "#goals-period"));
+        Assert.Equal(owners.Replace("Huda Haddad", DefaultServerAnswers.HUDA.Name, StringComparison.Ordinal).Split(','), Options(page, "#goals-owner"));
+        Assert.Equal("3", page.Find("#goals-period").GetAttribute("value"));
+        Assert.Equal("2", page.Find("#goals-owner").GetAttribute("value"));
+
+        page.Find("#goals-period").Change("0");
+        page.Find("#goals-owner").Change("0");
+
+        GoalsQuery asked = Sent()[^1];
+        Assert.Equal((null, null, null), (asked.PeriodStartsOn, asked.PeriodEndsOn, asked.OwnerId));
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void A_filter_can_be_cleared_where_the_reader_has_no_goal_to_see()
+    {
+        Answer(new GoalList([], [], [], []));
+        Navigation.NavigateTo("/goals/organisation?from=2025-04-01&to=2025-06-30");
+        IRenderedComponent<GoalsPage> page = Show();
+
+        page.Find("#goals-period").Change("0");
+
+        Assert.Null(Sent()[^1].PeriodStartsOn);
+        Assert.Empty(page.FindAll("#goals-filters"));
+    }
+
+    [Fact]
+    public void Half_a_period_in_the_address_filters_nothing()
+    {
+        Answer(FOLDED);
+        Navigation.NavigateTo("/goals/organisation?from=2025-04-01");
+
+        IRenderedComponent<GoalsPage> page = Show();
+
+        Assert.Null(Assert.Single(Sent()).PeriodStartsOn);
+        Assert.Equal("Filter", page.Find("#goals-filter-chip").TextContent.Trim());
+    }
+
+    [Fact]
+    public void Goals_are_asked_open_only_in_the_list_they_were_opened_in_and_forgotten_once_gone()
+    {
+        string kept = $"hasana.open-goals{GoalLink.ORGANISATION}";
+        _storage.Values[$"hasana.open-goals{GoalLink.MINE}"] = "77";
+        _storage.Values[kept] = $"{PARENT} {PARENT}-{CHILD} {PARENT}-88 99 99-{CHILD} {PARENT}-{CHILD}-{GRANDCHILD}-5 {PARENT}-{CHILD}-{GRANDCHILD}-5-6";
+        Answer(UNFOLDED);
+
+        Show();
+
+        Assert.Equal([PARENT, 99, CHILD, 88], Assert.Single(Sent()).OpenedIds);
+        Assert.Equal($"{PARENT} {PARENT}-{CHILD} {PARENT}-{CHILD}-{GRANDCHILD}-5 {PARENT}-{CHILD}-{GRANDCHILD}-5-6", _storage.Values[kept]);
+        Assert.Equal("77", _storage.Values[$"hasana.open-goals{GoalLink.MINE}"]);
+    }
+
+    [Fact]
+    public async Task A_phone_asks_no_goal_open_until_its_screen_is_wider()
+    {
+        _document.IsPhone = true;
+        _storage.Values[$"hasana.open-goals{GoalLink.ORGANISATION}"] = $"{PARENT}";
+        Answer(FOLDED);
+        IRenderedComponent<GoalsPage> page = Show();
+        Assert.Empty(Assert.Single(Sent()).OpenedIds);
+
+        await page.InvokeAsync(() => _document.ResizeAsync(false));
+
+        Assert.Equal([PARENT], Sent()[^1].OpenedIds);
+    }
+
+    [Theory]
+    [InlineData("en", "Back")]
+    [InlineData("ar", "رجوع")]
+    public void A_goals_page_goes_back_to_where_the_person_came_from_or_to_the_goals_list(string code, string label)
+    {
+        UseLanguage(code);
+        IRenderedComponent<GoalPage> page = Render<GoalPage>(parameters => parameters.Add(shown => shown.GoalId, DefaultServerAnswers.RENDERS));
+        string opened = Navigation.Uri;
+        IElement back = page.Find(".page-head > button");
+        Assert.Equal(label, back.GetAttribute("aria-label"));
+        Assert.Contains("rtl:rotate-180", back.QuerySelector("svg")!.ClassList);
+
+        _document.HasPageBefore = true;
+        back.Click();
+        Assert.Equal((1, opened), (_document.BackSteps, Navigation.Uri));
+
+        _document.HasPageBefore = false;
+        back.Click();
+        Assert.Matches("/goals/(organisation|teams/[0-9]+)$", Navigation.Uri);
+        AssertFitsAPhone(page);
+    }
+
+    [Fact]
+    public void A_result_is_no_longer_filtered_by_once_closed_goals_are_hidden_again()
+    {
+        Answer(FOLDED);
+        IRenderedComponent<GoalsPage> page = Show();
+        page.Find("#goals-closed").Change(true);
+        page.Find("#goals-status").Change("8");
+        Assert.Equal(GoalStatusFilter.Missed, Sent()[^1].Status);
+
+        page.Find("#goals-closed").Change(false);
+
+        Assert.Equal((null, false), (Sent()[^1].Status, Sent()[^1].IsClosedShown));
+        Assert.DoesNotContain("status=", Navigation.Uri, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en", "Every goal here is closed.", "No goals match the filters.", "No goals of the Organisation to show.")]
+    [InlineData("ar", "كل الأهداف هنا مغلقة.", "لا توجد أهداف تطابق عوامل التصفية.", "لا توجد أهداف للمنظمة لعرضها.")]
+    public void An_empty_list_says_whether_goals_are_left_out_or_there_are_none(string code, string onlyClosed, string filtered, string none)
+    {
+        UseLanguage(code);
+        Answer(FOLDED with { Goals = [] });
+        IRenderedComponent<GoalsPage> page = Show();
+        Assert.Contains(onlyClosed, page.Markup, StringComparison.Ordinal);
+
+        page.Find("#goals-status").Change("2");
+        Assert.Contains(filtered, page.Markup, StringComparison.Ordinal);
+
+        Navigation.NavigateTo(GoalLink.ORGANISATION);
+        Answer(new GoalList([], [], [], []));
+        page = Show();
+        Assert.Contains(none, page.Markup, StringComparison.Ordinal);
+        Assert.Empty(page.FindAll("#goals-filters"));
+    }
+
+    [Fact]
+    public void My_goals_offers_no_owner_to_filter_by()
+    {
+        Answer(FOLDED);
+
+        IRenderedComponent<GoalsPage> page = Render<GoalsPage>(parameters => parameters.Add(shown => shown.List, "mine"));
+
+        Assert.NotEmpty(page.FindAll("#goals-status"));
+        Assert.Empty(page.FindAll("#goals-owner"));
+    }
+
+    [Theory]
+    [InlineData("en", "3 sub-goals")]
+    [InlineData("ar", "3 أهداف فرعية")]
+    public void A_goals_page_lists_its_sub_goals_as_the_same_cards(string code, string subgoals)
+    {
+        UseLanguage(code);
+        ConnectedGoalRow row = new(DefaultServerAnswers.GOALS[0], 1, HALF, GoalItemCounting.Counted) { SubgoalCount = 3 };
+        Server.Answer<IGoalConnectionService, GoalConnections>(service => service.GetConnectionsAsync(0, default), new GoalConnections([row], [], [], false, false));
+
+        IRenderedComponent<GoalPage> page = Render<GoalPage>(parameters => parameters.Add(shown => shown.GoalId, DefaultServerAnswers.RENDERS));
+
+        Assert.Equal(subgoals, page.Find("#sub-goals .goal-cards .goal-subgoals").TextContent);
+        Assert.Equal(DefaultServerAnswers.HUDA.Name, page.Find("#sub-goals .goal-owner.is-card-only").TextContent.Trim());
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Goals", "At risk", "No status")]
+    [InlineData("ar", "الأهداف", "معرّض للخطر", "بلا حالة")]
+    public void A_projects_Overview_lists_its_goals_after_its_portfolios(string code, string heading, string status, string none)
+    {
+        UseLanguage(code);
+        ProjectOverview overview = DefaultServerAnswers.LAUNCH_OVERVIEW with
+        {
+            Portfolios = [DefaultServerAnswers.PORTFOLIOS[1]],
+            Goals = [new GoalRow(RENDERS with { Status = GoalStatus.AtRisk }, HALF), new GoalRow(DefaultServerAnswers.GOALS[0] with { Visibility = ItemVisibility.Private }, null)],
+        };
+
+        IRenderedComponent<ProjectOverviewTab> tab = Overview(overview);
+
+        Assert.Equal(heading, tab.Find("#overview-goals-card h2").TextContent);
+        Assert.Equal(["overview-portfolios-card", "overview-goals-card"], tab.FindAll(".overview-side > section").Select(section => section.Id).TakeLast(2));
+        Assert.Equal([GoalLink.PathOf(DefaultServerAnswers.RENDERS), GoalLink.PathOf(DefaultServerAnswers.GROWTH)], tab.FindAll("#overview-goals a").Select(link => link.GetAttribute("href")));
+        Assert.Equal(status, tab.Find("#overview-goals li:nth-child(1) .status-badge").TextContent);
+        Assert.NotNull(tab.Find("#overview-goals li:nth-child(1) .goal-standing-facts"));
+        Assert.Equal(none, tab.Find("#overview-goals li:nth-child(2) .goal-no-status").TextContent);
+        AssertFitsAPhone(tab);
+        Assert.Empty(Overview(overview with { Goals = [] }).FindAll("#overview-goals-card"));
+    }
+
+    private static IEnumerable<string> Options(IRenderedComponent<GoalsPage> page, string picker) => page.FindAll($"{picker} option").Select(option => option.TextContent);
+
+    private IRenderedComponent<GoalsPage> Show() => Render<GoalsPage>(parameters => parameters.Add(page => page.List, "organisation"));
+
+    private IRenderedComponent<ProjectOverviewTab> Overview(ProjectOverview overview) =>
+        Render<ProjectOverviewTab>(parameters => parameters.Add(tab => tab.ProjectId, DefaultServerAnswers.LAUNCH).Add(tab => tab.Overview, overview));
+
+    private void Answer(GoalList list) => Server.Answer<IGoalService, GoalList>(service => service.GetGoalsAsync(default!, default), list);
+
+    private IReadOnlyList<GoalsQuery> Sent() => Server.Sent<IGoalService, GoalsQuery>(service => service.GetGoalsAsync(default!, default));
+}

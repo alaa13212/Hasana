@@ -18,7 +18,16 @@ internal sealed record SystemActor(ActorKind Kind, WorkspaceStanding Standing)
     /// <summary>The Rule it is; null for another kind.</summary>
     public RuleMark? Rule { get; private init; }
 
-    /// <summary>The Rule <paramref name="rule" />, read with its project, with the rights of a plain member of the project's team, set off by <paramref name="cause" />.</summary>
+    /// <summary>
+    ///     The Rule <paramref name="rule" />, read with its project, running after <paramref name="cause" />, with the rights of a plain member of the project's team or, for a Rule of an
+    ///     Intake, of a Dispatcher of the Intake's team.
+    /// </summary>
     public static SystemActor OfRule(Rule rule, RuleCause cause) =>
-        new(ActorKind.Rule, new WorkspaceStanding(false, new Dictionary<long, TeamRole> { [rule.Project.TeamId] = TeamRole.Member })) { Rule = new RuleMark(rule.Id, cause) };
+        new(ActorKind.Rule, new WorkspaceStanding(false, new Dictionary<long, TeamRole> { [rule.OwningTeamId] = rule.Holder.IsIntake ? TeamRole.Dispatcher : TeamRole.Member }))
+        {
+            Rule = new RuleMark(rule.Id, cause),
+        };
+
+    /// <summary>The same Rule with the task with <paramref name="taskId" /> in its hands.</summary>
+    public SystemActor Holding(long taskId) => this with { Rule = Rule! with { HeldTaskId = taskId } };
 }

@@ -3,6 +3,7 @@
 @using Hasana.Application.Comments
 @using Hasana.Domain.Likes
 @using Hasana.Domain.Projects
+@using Hasana.Server.Client.Extensions
 @inject IStatusUpdateService StatusUpdates
 @inject IStatusUpdateCommentService StatusUpdateComments
 @inject IStringLocalizer<Strings> Localizer
@@ -86,7 +87,7 @@
                 }
             </Progress>
             <ChildContent>
-                <StatusUpdateComments StatusUpdateId="update.Summary.Id" ProjectId="ProjectId" Comments="_comments.GetValueOrDefault(update.Summary.Id) ?? []" OnChanged="ReloadAsync"/>
+                <StatusUpdateComments StatusUpdateId="update.Summary.Id" UpdateName="@(update.Summary.Title.Length > 0 ? update.Summary.Title : Localizer.Name(update.Summary.Value))" ProjectId="ProjectId" Comments="_comments.GetValueOrDefault(update.Summary.Id) ?? []" OnChanged="ReloadAsync"/>
             </ChildContent>
         </StatusUpdateArticle>;
 

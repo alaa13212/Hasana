@@ -125,7 +125,7 @@ A person in another team named when assigning that team, or asked for by someone
 How many Working days a team aims to triage an Intake item within; set by its lead as a Team policy.
 
 **Form**:
-A set of questions of one project, or of a Project template that copies them to new projects. It turns each submission into a task, or, filled in when a team is assigned, puts its answers on the task at hand. It assigns a team's Intake or nobody, never a person. The task's name comes from one required question or a **name pattern**: answers, the sender's name and the Form's name put together.
+A set of questions of one project, or of a Project template that copies them to new projects. It turns each submission into a task, or, filled in when a team is assigned, puts its answers on the task at hand; the task remembers it. It assigns a team's Intake or nobody, never a person. The task's name comes from a required question or a **name pattern** of answers, the sender's name and the Form's.
 _Avoid_: Intake form (a Form a team offers is still a Form), survey, template
 
 **Public form**:
@@ -141,7 +141,7 @@ A Form of a team's own project, sending to that team's Intake, that is shown as 
 _Avoid_: Request type (on its own), team form
 
 **Form requirement**:
-A Team policy under which someone outside the team, or an Agent, assigns it a task only by filling in one of its Offered forms. Hand-offs, Forwards, Rules, other teams' Forms and Repeats go through without one.
+A Team policy under which someone outside the team, or an Agent, assigns it a task only by filling in one of its Offered forms. Hand-offs, Forwards, Rules, Task templates, other teams' Forms and Repeats go through without one.
 _Avoid_: Intake form required
 
 **Rule**:
@@ -153,7 +153,7 @@ One time a Rule ran on a task: when, what set it off, and which actions were don
 _Avoid_: Execution, log
 
 **Needs fixing**:
-The mark on a Rule that names something no longer there, such as a removed Section, a person who left the team or a Template role nobody filled. Missing actions are skipped while the rest runs; a missing trigger or condition stops the Rule until it is fixed.
+The mark on a Rule that names something it can no longer use, such as a removed Section, a Retired team, a person who left the team or a Template role nobody filled. Missing actions are skipped while the rest runs; a missing trigger or condition stops the Rule until it is fixed.
 _Avoid_: Broken rule, failed rule
 
 ## Tasks
@@ -258,7 +258,7 @@ A Delivery project's posted report of how it is going: On track, At risk, Off tr
 _Avoid_: Status report, check-in
 
 **Status cadence**:
-How often a Delivery project or a Goal owes a Status update, in calendar periods: weekly, every 2 weeks, monthly or off, with quarterly also for a Goal. An update is due on the last Working day of each period, and any posted in the period counts.
+How often a Delivery project or a Goal owes a Status update, in calendar periods: weekly, every 2 weeks, monthly or off, with the quarters of the goal year also for a Goal. An update is due on the last Working day of each period, and any posted in the period counts.
 
 **Status late**:
 A Delivery project whose Status update is past its due day: its last status still shows, with a late mark, until an update is posted. A Goal is never Status late.
@@ -415,7 +415,7 @@ A person who receives a task's updates and may read it, its subtasks and its par
 _Avoid_: Collaborator
 
 **Agent**:
-An AI assistant a person connects to Hasana, acting as that person with their rights, or only reading with them; its actions are shown as theirs, marked "[bot]" after their name. It may answer and finish a Wizard round for the person, but gives no verdict and answers no Decision request.
+An AI assistant a person connects to Hasana, acting as that person with their rights, or only reading with them; its actions are shown as theirs, marked "[bot]" after their name. It may send Forms for the person, but builds none, and answer and finish a Wizard round, but gives no verdict and answers no Decision request.
 _Avoid_: Bot account (an agent has no account of its own)
 
 **Actor**:
@@ -423,7 +423,7 @@ Who makes a change, a task, a comment or a notice: a person, their Agent, or som
 _Avoid_: User, system user, service account
 
 **Attachment**:
-A file or a link to an outside service on a task, comment, Review round, project (a Key resource) or Task template, downloadable by the people who can read what it is on. A file pasted into a text is one too, and stays one when taken out of the text.
+A file or a link to an outside service on a task, comment, Review round, project (a Key resource), Task template or Private note, downloadable by the people who can read what it is on. A file pasted into a text is one too, and stays one when taken out of the text.
 _Avoid_: File (a link attachment has no file), Version (a same-named upload is a separate attachment)
 
 **Wizard round**:
@@ -437,12 +437,16 @@ _Avoid_: Trashed, Archived (an archived project stays visible)
 ## Inbox
 
 **Notice**:
-What Hasana tells a person when something happens that concerns them, such as being assigned a task or mentioned; produced once, kept in the Inbox, and sent on through the Notice channels its recipient turned on for it.
+What Hasana tells a person when something happens that concerns them, such as being assigned a task or mentioned; produced once, kept in the Inbox, and sent on through the Notice channels its recipient turned on for it, except that of an Appreciation, which stays in the Inbox.
 _Avoid_: Notification, alert
 
 **Notice channel**:
 A way a notice leaves Hasana for its recipient besides the Inbox: Slack or push.
 _Avoid_: Integration, notification settings
+
+**Slack link**:
+The tie between a person and their one account in the Slack workspace the organisation connected, made when the person signs in there.
+_Avoid_: Slack member, matched account
 
 **Reminder hour**:
 The hour, in the organisation's time zone, from which reminders tied to a date are sent through the Notice channels that day; the Inbox has them from the start of the day.
@@ -478,7 +482,7 @@ _Avoid_: Dashboard, Home (that is a project a task is listed in)
 
 **Private note**:
 A titled text, with files, that a person keeps on their Home page and nobody else reads, workspace admins and their own Agents included.
-_Avoid_: Draft (that is text not yet saved on a task or form), Comment
+_Avoid_: Draft (that is text begun on a task, project, goal, Status update or form and not posted yet), Comment
 
 **Today strip**:
 The part of the Home page with what the member should see to today: tasks, verdicts, decisions and Status updates of theirs that are due today or late, Wizard rounds they are asked to answer, and items past the Triage target in the Intake of teams they lead or dispatch for directly.
@@ -487,11 +491,11 @@ The part of the Home page with what the member should see to today: tasks, verdi
 One part of the Inbox: Assigned to me, Team intake (what a team's lead or Dispatcher must handle), Reviews for me (verdicts, decisions and Wizard round answers asked of the member), Waiting on others (what happens on tasks they requested, and answers they wait for) or Activity (everything else).
 
 **Inbox group**:
-Two or more items of one Inbox queue shown as one row with a count, because they are the same kind of notice from the same person, or from the Rules of one project, on the same day; outside requests group by their Form. Anything that asks the member for an answer never groups.
+Two or more items of one Inbox queue shown as one row with a count, because they are the same kind of notice from the same person, or from the Rules of one project or one Intake, on the same day; outside requests group by their Form. Anything that asks the member for an answer never groups.
 _Avoid_: Bundle, digest, thread, stack
 
 **New**:
-An Inbox item its recipient has not yet seen, or one that came back from its snooze. An Inbox group is New while any item in it is.
+An Inbox item its recipient has not yet seen, or not since it came back from its snooze or another person appreciated the task it tells of. An Inbox group is New while any item in it is.
 _Avoid_: Unread
 
 **Snooze**:
@@ -584,11 +588,11 @@ A filter that Hasana offers on the search page: Waiting on me, Requested by me, 
 _Avoid_: Preset, smart filter
 
 **Saved search**:
-A search, its words and filter, that a person keeps under a name in their own sidebar and that runs again each time it opens. Only its owner may change it; anyone with its link sees the results they may read.
+A search, with its words, its filter and the number of a Report it lists, that a person keeps under a name in their own sidebar and that runs again each time it opens. Only its owner may change it; anyone with its link sees the results they may read.
 _Avoid_: Saved filter, smart folder
 
 **Selection**:
-The tasks a person has picked on one page to change together: a change is made to every one of them or to none. Unlike a Saved view, it is never kept.
+The tasks a person has picked on one page to change together: a change is made to every one of them or to none. In the queues of the Inbox it holds items instead, which are only put away or moved back and whose tasks never change; the Intake view there selects tasks. Unlike a Saved view, it is never kept.
 _Avoid_: Multi-select, bulk edit, batch
 
 ## Reports
@@ -663,7 +667,7 @@ What an imported project keeps of its Asana planning: a Delivery project its sta
 _Avoid_: Imported schedule
 
 **Imported status update**:
-A status update of an Asana project that arrived in its Delivery project, marked From Asana, with Asana's status, author and posting time and no frozen progress. It is in no Project activity and never changes whether the project is completed.
+A status update Asana held that arrived with its Delivery project or goal, marked From Asana, with Asana's status, author and posting time and no frozen progress, except the final figure on one that closed a goal. It is in no Project activity and never changes whether a project is completed; the update an import makes itself to close a goal is none.
 _Avoid_: Migrated update
 
 **Project row**:

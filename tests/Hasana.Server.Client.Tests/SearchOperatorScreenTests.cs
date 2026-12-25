@@ -168,6 +168,42 @@ public sealed class SearchOperatorScreenTests : LocalisedContextBase
         Assert.Equal(["7"], picked.Values);
     }
 
+    [Theory]
+    [InlineData("en", "fix form:ban", "Form: Banner request")]
+    [InlineData("ar", "fix النموذج:ban", "النموذج: Banner request")]
+    public void A_form_value_suggests_forms_and_picking_one_makes_a_Form_chip(string code, string typed, string chip)
+    {
+        UseLanguage(code);
+        Server.Answer<ISearchService, IReadOnlyList<SearchSuggestion>>(service => service.SuggestAsync(default!, default), [new SearchSuggestion(7, "Banner request", "Art")]);
+        Server.Answer<ISearchService, SearchNames>(service => service.NameAsync(default!, default), new SearchNames([new SearchName(FilterValueType.Form, 7, "Banner request")]));
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        box.Find("#search-box").Input(typed);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        box.WaitForAssertion(() => Assert.Equal(["Banner request"], box.FindAll("#search-suggestions button .font-medium").Select(name => name.TextContent)));
+        Assert.Equal(SearchOperator.Form, Assert.Single(Server.Sent<ISearchService, SearchSuggestForm>(service => service.SuggestAsync(default!, default))).Operator);
+        box.Find("#search-suggestion-0").Click();
+
+        box.WaitForAssertion(() => Assert.Equal(chip, box.Find(".search-chip-filter").TextContent));
+        FilterCondition picked = Assert.Single(Address.Where!.Conditions);
+        Assert.Equal(FilterField.Form, picked.Field);
+        Assert.Equal(["7"], picked.Values);
+    }
+
+    [Theory]
+    [InlineData("en", "Form: Private")]
+    [InlineData("ar", "النموذج: خاص")]
+    public void A_form_the_reader_may_not_see_is_a_private_chip(string code, string chip)
+    {
+        UseLanguage(code);
+        Server.Answer<ISearchService, SearchNames>(service => service.NameAsync(default!, default), new SearchNames([new SearchName(FilterValueType.Form, 7, null)]));
+        Navigation.NavigateTo(SearchAddress.Write(new SearchQuery(string.Empty, new FilterGroup { Conditions = [new FilterCondition { Field = FilterField.Form, Operator = FilterOperator.Is, Values = ["7"] }] })));
+
+        IRenderedComponent<SearchBox> box = Render<SearchBox>();
+
+        box.WaitForAssertion(() => Assert.Equal(chip, box.Find(".search-chip-filter").TextContent));
+    }
+
     [Fact]
     public void The_arrow_keys_and_enter_pick_a_suggestion()
     {

@@ -1,0 +1,33 @@
+@using Hasana.Application.Goals
+
+<ItemList TItem="GoalRow" Id="@Id" Label="@Label" Items="Goals" IsPlain="true" EmptyText="@string.Empty" ItemKey="row => row.Goal.Id" ItemClass="@(_ => "row-linked")">
+    <ItemTemplate Context="row">
+        <div class="connected-goal list-col-grow">
+            <span class="connected-goal-name">
+                <a class="row-link font-medium" href="@GoalLink.PathOf(row.Goal.Id)" title="@row.Goal.Name"><UserText Text="@row.Goal.Name"/></a>
+                <VisibilityBadge Visibility="row.Goal.Visibility" Class="badge-sm"/>
+            </span>
+            <span class="connected-goal-facts">
+                <GoalStatusBadges Goal="row.Goal" IsNoneTold="true"/>
+                @if (row.Standing is { } standing)
+                {
+                    <GoalStandingFacts Standing="standing"/>
+                }
+            </span>
+        </div>
+    </ItemTemplate>
+</ItemList>
+
+@code {
+    /// <summary>The list's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>What a screen reader calls the list; null for none.</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>The goals a project or portfolio is connected to, in the order they are listed.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<GoalRow> Goals { get; set; } = [];
+}

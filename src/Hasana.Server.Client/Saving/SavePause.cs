@@ -10,8 +10,11 @@ public sealed class SavePause(TimeProvider clock, TimeSpan idle, Func<Task> save
     private static readonly TimeSpan MAX_WAIT = TimeSpan.FromSeconds(10);
 
     private DateTimeOffset? _changedSince;
-    private CancellationTokenSource? _wait;
+    private ITimer? _wait;
     private bool _isDisposed;
+
+    /// <summary>Counts the waits, so that one dropped or replaced can be told from the one that waits now.</summary>
+    private int _turn;
 
     /// <summary>Saves once nothing more is typed for a while.</summary>
     public void Await()
@@ -29,7 +32,7 @@ public sealed class SavePause(TimeProvider clock, TimeSpan idle, Func<Task> save
     /// <summary>Drops the save that waits.</summary>
     public void Cancel()
     {
-        _wait?.Cancel();
+        _turn++;
         _wait?.Dispose();
         _wait = null;
     }
@@ -50,21 +53,24 @@ public sealed class SavePause(TimeProvider clock, TimeSpan idle, Func<Task> save
         if (_isDisposed)
             return;
 
-        _wait = new CancellationTokenSource();
-        _ = SaveAfterAsync(wait, _wait.Token);
+        SynchronizationContext? page = SynchronizationContext.Current;
+        int turn = _turn;
+        _wait = clock.CreateTimer(_ => RunOn(page, () => SaveUnlessDropped(turn)), null, wait, Timeout.InfiniteTimeSpan);
     }
 
-    private async Task SaveAfterAsync(TimeSpan wait, CancellationToken cancellationToken)
+    /// <summary>Runs <paramref name="work" /> on <paramref name="page" />, or right here when there is none.</summary>
+    private static void RunOn(SynchronizationContext? page, Action work)
     {
-        try
-        {
-            await Task.Delay(wait, clock, cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
+        if (page is null)
+            work();
+        else
+            page.Post(_ => work(), null);
+    }
 
-        await save();
+    /// <summary>Saves, unless the wait counted as <paramref name="turn" /> was dropped or replaced.</summary>
+    private void SaveUnlessDropped(int turn)
+    {
+        if (turn == _turn)
+            _ = save();
     }
 }

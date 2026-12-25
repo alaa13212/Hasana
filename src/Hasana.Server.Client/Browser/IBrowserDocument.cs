@@ -25,4 +25,10 @@ public interface IBrowserDocument
 
     /// <summary>Whether the screen is narrower than 64rem, where panes show over the page instead of beside it.</summary>
     Task<bool> IsNarrowAsync();
+
+    /// <summary>Goes back to the page of Hasana open before this one in the same tab; false when there is none.</summary>
+    Task<bool> GoBackAsync();
+
+    /// <summary>Goes back when the page of Hasana open before this one in the same tab is the one at <paramref name="path" />; false when it is not.</summary>
+    Task<bool> GoBackToAsync(string path);
 }

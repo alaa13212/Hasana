@@ -19,19 +19,14 @@
             }
             @if (CanFilter)
             {
-                <button id="decisions-filter-chip" type="button" class="@($"btn btn-sm sm:hidden {(FilterCount > 0 ? "btn-active filter-on" : "btn-ghost")}")"
-                        aria-expanded="@(_isFilterOpen ? "true" : "false")" aria-controls="decisions-filters" @onclick="() => _isFilterOpen = !_isFilterOpen">
-                    <Icon Name="IconName.Filter" Class="size-4"/>
-                    @(FilterCount == 0 ? Localizer["FilterBuilder"] : Localizer["FilterBuilderCount", FilterCount])
-                </button>
-                <div id="decisions-filters" class="@($"decision-filters {(_isFilterOpen ? "is-open" : null)}".TrimEnd())">
+                <FilterFold Id="decisions" Count="FilterCount">
                     <input id="decisions-text" type="search" class="input input-sm" dir="auto" maxlength="@SearchForm.MAX_TEXT_LENGTH" value="@_query.Text"
                            placeholder="@Localizer["DecisionsSearchText"]" aria-label="@Localizer["DecisionsSearchText"]" @oninput="args => TextAsync(args.Value)"/>
                     <OptionPicker TValue="long?" Id="decisions-decider" Class="select-sm" Label="@Localizer["Decider"]" IsLabelHidden="true" Items="DeciderIds"
                                   ItemText="DeciderText" Value="_query.DeciderId" ValueChanged="DeciderAsync"/>
                     <input id="decisions-source" type="search" class="input input-sm" dir="auto" maxlength="@SearchForm.MAX_TEXT_LENGTH" value="@_query.Source"
                            placeholder="@Localizer["DecisionsSource"]" aria-label="@Localizer["DecisionsSource"]" @oninput="args => SourceAsync(args.Value)"/>
-                </div>
+                </FilterFold>
             }
         </div>
     }
@@ -143,7 +138,6 @@
     private readonly ProjectDecisionsQuery _query = new();
     private readonly TypingPause _typing = new();
     private ProjectDecisions? _shown;
-    private bool _isFilterOpen;
     private long? _openDecisionId;
 
     /// <summary>The id of the project whose Decisions show.</summary>
@@ -172,7 +166,7 @@
     private IReadOnlyList<ItemColumn> Columns =>
         [new(Localizer["DecisionsWhat"]), new(Localizer["Decider"]), new(Localizer["DecisionsDate"]), new(Localizer["DecisionsSource"]), new(Localizer["DecisionsOutcome"])];
 
-    private IReadOnlyList<ProjectChoice> RecordIn => [new ProjectChoice(ProjectId, Detail.Name)];
+    private IReadOnlyList<ProjectChoice> RecordIn => [ProjectChoice.From(Detail)];
 
     private IReadOnlyList<long?> DeciderIds => [null, .. _shown?.Deciders.Select(person => (long?)person.Id) ?? []];
 

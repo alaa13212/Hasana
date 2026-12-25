@@ -3,23 +3,30 @@ using System.Resources;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
+using Hasana.Domain.Names;
 using Hasana.Domain.People;
 
 namespace Hasana.Infrastructure.Inbox;
 
 internal sealed class NoticeWriter : INoticeWriter
 {
-    private const string DESCRIPTION_SUFFIX = "InDescription";
+    private const string MENTION_PLACE_PREFIX = "In";
     private const string REFUSED_SUFFIX = "WithRefused";
     private const string PROJECT_SUFFIX = "OnProject";
     private const string NAMED_SUFFIX = "Named";
     private const string PRIVATE_SUFFIX = "Private";
+    private const string HIDDEN_SUFFIX = "Hidden";
     private const string ORGANISATION_SUFFIX = "OfOrganisation";
     private const string RULE_KEY = "ARule";
     private const string NAMED_RULE_KEY = "NamedRule";
     private const string PROJECT_RULES_KEY = "RulesOfProject";
+    private const string INTAKE_RULES_KEY = "RulesOfIntake";
+    private const string INTAKE_SUFFIX = "OfIntake";
     private const string GROUP_PREFIX = "Group";
+    private const string OTHERS_SUFFIX = "AndOthers";
     private const string OUTSIDE_KEY = "Outside";
+    private const string GIVERS_KEY = "Givers";
+    private const string OPEN_KEY = "OpenInHasana";
     private const string MORE_KEY = "MoreAboutTask";
 
     private static readonly ResourceManager STRINGS = new(typeof(NoticeStrings));
@@ -27,13 +34,19 @@ internal sealed class NoticeWriter : INoticeWriter
     public string Write(NoticeWording wording, Language language)
     {
         CultureInfo culture = language.CreateCulture();
-        string key = wording.IsInDescription ? wording.Kind + DESCRIPTION_SUFFIX : wording.Kind.ToString();
+        string key = wording.MentionedIn is null or MentionPlace.Comment ? wording.Kind.ToString() : wording.Kind + MENTION_PLACE_PREFIX + wording.MentionedIn;
         if (wording.RefusedItems is not null)
             key += REFUSED_SUFFIX;
 
         key += wording.GoalResult;
         if (wording is { Kind: NoticeKind.FileInfected, Task: null })
             key += PROJECT_SUFFIX;
+
+        if (wording is { IsPrivate: true, AccessKind: null })
+            return string.Format(culture, TemplateOf(key + HIDDEN_SUFFIX, culture), ActorOf(wording, culture), wording.Team.Isolated());
+
+        if (wording is { Kind: NoticeKind.RuleStopped or NoticeKind.RuleSkipsAction, Project: null })
+            key += INTAKE_SUFFIX;
 
         return string.Format(culture, TemplateOf(key, culture), ActorOf(wording, culture), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture), wording.Rule.Isolated());
     }
@@ -44,7 +57,7 @@ internal sealed class NoticeWriter : INoticeWriter
         string actor = wording switch
         {
             { ActorKind: ActorKind.Rule, Actor.Length: 0 } => TemplateOf(RULE_KEY, culture),
-            { ActorKind: ActorKind.Rule } => string.Format(culture, TemplateOf(PROJECT_RULES_KEY, culture), wording.Actor.Isolated()),
+            { ActorKind: ActorKind.Rule } => string.Format(culture, TemplateOf(wording.IsOfIntakeRules ? INTAKE_RULES_KEY : PROJECT_RULES_KEY, culture), wording.Actor.Isolated()),
             { ActorKind: ActorKind.Outside } => TemplateOf(OUTSIDE_KEY, culture),
             _ => wording.Actor.Isolated(),
         };
@@ -57,14 +70,26 @@ internal sealed class NoticeWriter : INoticeWriter
         return string.Format(culture, TemplateOf(MORE_KEY + count.PluralForm(), culture), count);
     }
 
-    /// <summary>The isolated name of who produced a notice, a Rule's in the words for one, or the words for a Rule that is not named or for someone outside.</summary>
+    public string WriteOpen(Language language) => TemplateOf(OPEN_KEY, language.CreateCulture());
+
+    /// <summary>The isolated name of who produced a notice, a Rule's in the words for one, or the words for a Rule that is not named or for someone outside, or the isolated names of those who gave Appreciations.</summary>
     private static string ActorOf(NoticeWording wording, CultureInfo culture) => wording switch
     {
+        { Givers: { } givers } => GiversOf(givers, culture),
         { ActorKind: ActorKind.Rule, Actor.Length: 0 } => TemplateOf(RULE_KEY, culture),
         { ActorKind: ActorKind.Rule } => string.Format(culture, TemplateOf(NAMED_RULE_KEY, culture), wording.Actor.Isolated()),
         { ActorKind: ActorKind.Outside } => TemplateOf(OUTSIDE_KEY, culture),
         _ => wording.Actor.Isolated(),
     };
+
+    /// <summary>The isolated names of <paramref name="givers" />, with a count of those it leaves unnamed.</summary>
+    private static string GiversOf(NamesAndOthers givers, CultureInfo culture)
+    {
+        string[] names = givers.Names.Select(name => name.Isolated()).ToArray();
+        return givers.Others > 0 ? string.Format(culture, TemplateOf(GIVERS_KEY + OTHERS_SUFFIX + givers.Others.PluralForm(), culture), names[0], names[1], givers.Others)
+            : names.Length == 1 ? names[0]
+            : string.Format(culture, TemplateOf(GIVERS_KEY + names.Length.PluralForm(), culture), names.Cast<object>().ToArray());
+    }
 
     /// <summary>The item a notice names: for an Access request its kind with its name, or as a private item of its owning team or of the Organisation; otherwise the isolated project name.</summary>
     private static string ItemOf(NoticeWording wording, CultureInfo culture)

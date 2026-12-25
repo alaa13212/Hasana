@@ -4,11 +4,11 @@
 <div class="rule-reach field-form">
     <div>
         <ToggleField Id="rule-subtasks" Label="@Localizer["RuleOnSubtasks"]" @bind-Value="Content.CanRunOnSubtasks"/>
-        <p class="field-hint">@Localizer["RuleOnSubtasksHint"]</p>
+        <p class="field-hint">@Localizer[Content.Holder.IsIntake ? "RuleOnSubtasksIntakeHint" : "RuleOnSubtasksHint"]</p>
     </div>
     <div>
         <ToggleField Id="rule-chained" Label="@Localizer["RuleByRules"]" @bind-Value="Content.CanBeSetOffByRules"/>
-        <p class="field-hint">@Localizer["RuleByRulesHint"]</p>
+        <p class="field-hint">@Localizer[Content.Holder.IsIntake ? "RuleByRulesIntakeHint" : "RuleByRulesHint"]</p>
     </div>
 </div>
 

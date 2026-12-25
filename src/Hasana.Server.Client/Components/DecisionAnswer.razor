@@ -8,19 +8,15 @@
     {
         <p class="font-medium"><UserText Text="@Result.Picked"/></p>
     }
-    else if (Result.Outcome == DecisionOutcome.Answered)
-    {
-        <UserText Text="@Result.Picked" IsBlock="true"/>
-    }
-    else
+    else if (Result.Outcome != DecisionOutcome.Answered)
     {
         <p class="font-medium">
             <UserText Text="@Localizer.WordOr(Result.Names?.Of(Result.Outcome), Result.Outcome == DecisionOutcome.Declined ? "ProposalDeclined" : "RevisionAsked")"/>
         </p>
     }
-    @if (IsExplained && Result.Comment.Length > 0)
+    @if (Result.Words.Length > 0 && (IsExplained || Result.Outcome == DecisionOutcome.Answered))
     {
-        <UserText Text="@Result.Comment" IsBlock="true"/>
+        <RichTextView Html="@Result.Words" EmptyText="@string.Empty" class="rich-text"/>
     }
 </div>
 
@@ -29,7 +25,7 @@
     [Parameter, EditorRequired]
     public DecisionResult Result { get; set; } = null!;
 
-    /// <summary>Whether the decider's comment shows too.</summary>
+    /// <summary>Whether what the decider said beside another outcome than a written answer shows too.</summary>
     [Parameter]
     public bool IsExplained { get; set; }
 }

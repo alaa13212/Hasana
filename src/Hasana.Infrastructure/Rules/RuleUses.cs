@@ -2,6 +2,7 @@ using Hasana.Application.Filtering;
 using Hasana.Application.Rules;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Rules;
+using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Extensions;
 
 namespace Hasana.Infrastructure.Rules;
@@ -13,7 +14,7 @@ internal static class RuleUses
     public static IReadOnlyList<RuleUse> Of(Rule rule, CancellationToken cancellationToken) =>
     [
         .. InTrigger(rule),
-        .. (RuleFilter.Read(rule.ConditionsText)?.AllConditions() ?? []).SelectMany(condition => InCondition(condition, rule.ProjectId)).Distinct(),
+        .. (RuleFilter.Read(rule.ConditionsText)?.AllConditions() ?? []).SelectMany(condition => InCondition(condition, rule.Holder)).Distinct(),
         .. rule.Actions.OrderBy(action => action.Position).SelectMany(action => InAction(action, rule, cancellationToken).Distinct()),
     ];
 
@@ -22,31 +23,43 @@ internal static class RuleUses
         Of(rule, cancellationToken).Where(use => use.Part.Id != 0).GroupBy(use => (use.Part.Thing, use.Part.Id), use => use.Part.Step != RuleStepKind.Action)
             .ToDictionary(named => named.Key, named => named.Contains(true));
 
+    /// <summary>The names, lower-cased, and kinds of the Custom fields that conditions of <paramref name="rule" />, one of an Intake, ask for by name.</summary>
+    public static IReadOnlyCollection<(string Name, CustomFieldKind Kind)> FieldNamesOf(Rule rule) =>
+        !rule.Holder.IsIntake
+            ? []
+            : (RuleFilter.Read(rule.ConditionsText)?.AllConditions() ?? []).Where(condition => condition is { Field: FilterField.CustomField, CustomName: not null, CustomKind: not null })
+                .Select(condition => (condition.CustomName!.ToLowerInvariant(), condition.CustomKind!.Value)).ToHashSet();
+
     private static IEnumerable<RuleUse> InTrigger(Rule rule)
     {
         RuleTrigger trigger = rule.Trigger;
-        RuleUse any = new(rule.ProjectId, RulePart.Of(RuleStepKind.Trigger));
+        RuleUse any = new(rule.Holder, RulePart.Of(RuleStepKind.Trigger));
         return
         [
-            .. any.Each(RuleThing.Section, [trigger.SectionId]).Select(use => use with { WithinId = rule.ProjectId }),
+            .. any.Each(RuleThing.Section, [trigger.SectionId]).Select(use => use with { WithinId = rule.Holder.ProjectId }),
             .. any.Each(RuleThing.Person, [trigger.PersonId]),
             .. any.Each(RuleThing.Team, [trigger.TeamId]),
             .. any.Each(RuleThing.Role, [trigger.RoleId]),
             .. any.Each(RuleThing.Field, [trigger.FieldId]),
             .. any.Each(RuleThing.Option, [trigger.OptionId]).Select(use => use with { WithinId = trigger.FieldId }),
             .. any.Each(RuleThing.Tag, [trigger.TagId]),
+            .. any.Each(RuleThing.Form, [trigger.FormId]),
         ];
     }
 
-    private static IEnumerable<RuleUse> InCondition(FilterCondition condition, long projectId)
+    private static IEnumerable<RuleUse> InCondition(FilterCondition condition, RuleHolder holder)
     {
-        RuleUse any = new(projectId, RulePart.Of(RuleStepKind.Conditions));
+        RuleUse any = new(holder, RulePart.Of(RuleStepKind.Conditions));
         if (condition.Field != FilterField.CustomField)
         {
             return RuleThings.NamedBy(FilterFields.ShapeOf(condition).ValueType) is { } thing
-                ? any.Each(thing, condition.NamedIds().Select(id => (long?)id)).Select(use => use with { WithinId = thing == RuleThing.Section ? projectId : null })
+                ? any.Each(thing, condition.NamedIds().Select(id => (long?)id)).Select(use => use with { WithinId = thing == RuleThing.Section ? holder.ProjectId : null })
+                    .Concat(any.Each(RuleThing.Role, condition.NamedRoleIds().Select(id => (long?)id)))
                 : [];
         }
+
+        if (holder.IsIntake)
+            return any.Each(RuleThing.Field, [0]).Select(use => use with { WrittenName = condition.CustomName, WrittenKind = condition.CustomKind });
 
         IEnumerable<RuleUse> field = any.Each(RuleThing.Field, [condition.FieldId ?? 0]).Select(use => use with { WrittenName = condition.CustomName });
         return condition.OptionIds is null
@@ -57,13 +70,13 @@ internal static class RuleUses
     private static IEnumerable<RuleUse> InAction(RuleAction action, Rule rule, CancellationToken cancellationToken)
     {
         RuleEffect effect = action.Effect;
-        RuleUse any = new(rule.ProjectId, RulePart.Of(RuleStepKind.Action, action.Position));
+        RuleUse any = new(rule.Holder, RulePart.Of(RuleStepKind.Action, action.Position));
         IReadOnlyList<RuleNewTask> tasks = effect.NewTasks?.Tasks ?? [];
         IReadOnlyList<MentionLink> mentions = effect.Comment?.Mentions(cancellationToken) ?? [];
         return
         [
             .. any.Each(RuleThing.Project, [effect.ProjectId]),
-            .. any.Each(RuleThing.Section, [effect.SectionId]).Select(use => use with { WithinId = effect.ProjectId ?? rule.ProjectId }),
+            .. any.Each(RuleThing.Section, [effect.SectionId]).Select(use => use with { WithinId = effect.ProjectId ?? rule.Holder.ProjectId }),
             .. any.Each(RuleThing.Field, [effect.FieldId]),
             .. any.Each(RuleThing.Option, [effect.Value?.OptionId]).Select(use => use with { WithinId = effect.FieldId }),
             .. any.Each(RuleThing.Tag, [effect.TagId]),

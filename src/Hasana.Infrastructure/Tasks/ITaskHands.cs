@@ -1,3 +1,4 @@
+using Hasana.Application.Forms;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
@@ -17,6 +18,9 @@ internal interface ITaskHands
 
     /// <summary>The ids of the teams <see cref="MayAssignAsync" /> says yes for.</summary>
     Task<IReadOnlySet<long>> ListAssigningTeamsAsync(CancellationToken cancellationToken);
+
+    /// <summary>The ids of the teams <see cref="MayAssignSelfAsync" /> says yes for.</summary>
+    Task<IReadOnlyList<long>> ListTeamsTakingCallerAsync(CancellationToken cancellationToken);
 
     /// <summary>The active people the caller may assign to the tasks of <paramref name="teamId" />, ordered by name; none when the caller may not assign.</summary>
     Task<IReadOnlyList<PersonSummary>> ListAssignableAsync(long teamId, CancellationToken cancellationToken);
@@ -44,22 +48,22 @@ internal interface ITaskHands
 
     /// <summary>
     ///     Where assigning as <paramref name="form" /> asks places <paramref name="task" />: on the person, or in their team's Intake with them as its Suggested
-    ///     assignee; refuses as assigning does.
+    ///     assignee; refuses as assigning does, except for want of a Form.
     /// </summary>
     Task<AssignmentPlacement> PlaceAsync(TaskItem task, AssignTaskForm form, CancellationToken cancellationToken);
 
-    /// <summary>Assigns the task as <paramref name="form" /> asks, optionally sharing <paramref name="sharedTicket" /> with a Date change made in the same move.</summary>
+    /// <summary>Assigns the task as <paramref name="form" /> asks, optionally sharing <paramref name="sharedTicket" /> with a Date change made in the same move; refuses with a <see cref="FormRequiredException" /> a team that takes it from the Actor only through a Form.</summary>
     Task<AssignmentChangeResult> AssignAsync(AssignTaskForm form, DateChangeTicket? sharedTicket, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Assigns a task of a Selection as <paramref name="form" /> asks, with no Undo; refuses with <see cref="Refusal.AssigneeOnlySuggested" /> a person it would only be
-    ///     suggested for.
+    ///     suggested for, and with <see cref="Refusal.FormRequiredOneByOne" /> a team that takes the task from the Actor only through a Form.
     /// </summary>
     Task AssignInSelectionAsync(AssignTaskForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Sends <paramref name="task" />, within the open change that holds it, to the Intake of the team <paramref name="form" /> names, with the person named, even one the
-    ///     caller could assign, as its Suggested assignee. Refuses as assigning does.
+    ///     caller could assign, as its Suggested assignee. Refuses as assigning does, except for want of a Form.
     /// </summary>
     Task SendToIntakeAsync(TaskItem task, AssignTaskForm form, CancellationToken cancellationToken);
 

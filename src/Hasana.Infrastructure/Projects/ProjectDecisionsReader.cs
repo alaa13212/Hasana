@@ -1,4 +1,5 @@
 using Hasana.Application.Decisions;
+using Hasana.Application.SignIn;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Extensions;
@@ -8,11 +9,12 @@ using Hasana.Domain.Search;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Projects;
 
-internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility visibility, IRecordedDecisionTasks linkedTasks) : IProjectDecisionsReader
+internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility visibility, IRecordedDecisionTasks linkedTasks, IRichText richText, ICurrentSession session) : IProjectDecisionsReader
 {
     public Task<IReadOnlyList<ProjectDecisionEntry>> ReadAsync(ProjectDecisionsQuery query, int count, CancellationToken cancellationToken) =>
         ReadEntriesAsync(new DecisionsRead(query, count, IsSuperseded: false), cancellationToken);
@@ -60,6 +62,7 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
             .Take(count)
             .ToListAsync(cancellationToken);
         IReadOnlySet<long> readableProjectIds = await db.ReadableSupersedingProjectsAsync(scope, asked.Select(round => round.Request), cancellationToken);
+        IReadOnlyList<string> words = await ReadWordsAsync(asked, cancellationToken);
         List<RecordedDecision> recorded = await Recorded(scope, query)
             .Where(decision => decision.WithdrawnAt == null)
             .Superseded(isSuperseded)
@@ -67,12 +70,19 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
             .Take(count)
             .ToListAsync(cancellationToken);
         LinkedTasks tasks = await TasksOfAsync(scope, recorded, cancellationToken);
-        return asked.Select(round => (At: round.DecidedAt!.Value, Entry: ProjectDecisionEntry.From(ProjectDecision.From(round, readableProjectIds))))
+        return asked.Zip(words, (round, said) => (At: round.DecidedAt!.Value, Entry: ProjectDecisionEntry.From(ProjectDecision.From(round, new ProjectDecisionReading(said, readableProjectIds)))))
             .Concat(recorded.Select(decision => (At: decision.ListedAt, Entry: ProjectDecisionEntry.From(RecordedDecisionSummary.From(decision, tasks.Distinct(decision.Tasks.Select(link => link.TaskId)))))))
             .OrderByDescending(item => item.At)
             .Take(count)
             .Select(item => item.Entry)
             .ToList();
+    }
+
+    /// <summary>What the decider said in each of <paramref name="rounds" />, in their order: as HTML, or as Markdown when an agent reads.</summary>
+    private Task<IReadOnlyList<string>> ReadWordsAsync(IReadOnlyList<DecisionRound> rounds, CancellationToken cancellationToken)
+    {
+        List<string> answers = rounds.Select(round => round.Answer).ToList();
+        return session.IsAgent ? richText.NameAllForAgentAsync(answers, isAddressKept: false, cancellationToken) : richText.RenderAllAsync(answers, cancellationToken);
     }
 
     /// <summary>Reads each task <paramref name="decisions" /> link as the reader sees it.</summary>

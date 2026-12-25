@@ -16,7 +16,9 @@
         </div>
         @Head
     </header>
-    @ChildContent
+    <CascadingValue Value="_guards" IsFixed="true">
+        @ChildContent
+    </CascadingValue>
 </aside>
 
 @code {
@@ -28,6 +30,8 @@
 
     /// <summary>A pane that rises from the bottom below 64rem, as tall as its <c>pane-sheet</c> rule lets it.</summary>
     private const string SHEET = "pane-sheet inset-x-0 bottom-0 rounded-t-box border-t border-base-300 shadow-2xl lg:bottom-auto lg:rounded-none lg:border-t-0 lg:shadow-none";
+
+    private readonly LeaveGuards _guards = new();
 
     /// <summary>The pane's element id.</summary>
     [Parameter, EditorRequired]
@@ -76,4 +80,7 @@
     /// <summary>The pane's body, under its head.</summary>
     [Parameter, EditorRequired]
     public RenderFragment ChildContent { get; set; } = null!;
+
+    /// <summary>Runs <paramref name="leave" />, which takes the pane off the page, once everything in its body is saved or the person agrees to lose what is not.</summary>
+    public Task AskBeforeAsync(Func<Task> leave) => _guards.AskBeforeAsync(leave);
 }

@@ -8,7 +8,6 @@ using Hasana.Domain.People;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
-using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -41,7 +40,7 @@ internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRul
     {
         List<ProjectTemplatePart> named = await RulesOf(template).AsNoTracking().Where(part => part.Id == partId).ToListAsync(cancellationToken);
         List<Person> people = await db.People.AsNoTracking().Where(person => person.DeactivatedAt == null).ToListAsync(cancellationToken);
-        List<FilterChoice> teams = await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FromItem<Team>()).ToListAsync(cancellationToken);
+        List<FilterChoice> teams = await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FROM_TEAM).ToListAsync(cancellationToken);
         RuleChoices offered = RuleChoices.NONE with
         {
             People = PersonSummary.ByName(people),
@@ -53,6 +52,9 @@ internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRul
     }
 
     public RuleForm ContentOf(ProjectTemplatePart part) => part.Read<RuleForm>();
+
+    public bool IsNamingTeam(ProjectTemplatePart part, long teamId, CancellationToken cancellationToken) =>
+        RuleUses.ThingsOf(RuleOf(ContentOf(part)), cancellationToken).ContainsKey((RuleThing.Team, teamId));
 
     public async Task RequireKnownAsync(TemplateRuleCheck check, CancellationToken cancellationToken)
     {
@@ -86,18 +88,18 @@ internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRul
     /// <summary>The Rule <paramref name="form" /> makes, which no project has.</summary>
     private Rule RuleOf(RuleForm form)
     {
-        Rule rule = new() { ProjectId = ProjectTemplate.NEW_PROJECT_ID };
+        Rule rule = new() { Holder = RuleHolder.OfProject(ProjectTemplate.NEW_PROJECT_ID) };
         rule.Write(form, clock.GetUtcNow());
         return rule;
     }
 
-    /// <summary>The sections, Custom fields, Tags and roles of <paramref name="template" />, and what <paramref name="rules" /> name besides, as far as the caller may see it.</summary>
+    /// <summary>The sections, Custom fields, Tags, Forms and roles of <paramref name="template" />, and what <paramref name="rules" /> name besides, as far as the caller may see it.</summary>
     private async Task<RuleChoices> ReadNamesAsync(ProjectTemplate template, IReadOnlyList<Rule> rules, CancellationToken cancellationToken)
     {
         long[] personIds = rules.Select(rule => rule.TriggerPersonId).OfType<long>().ToArray();
         long[] teamIds = rules.Select(rule => rule.TriggerTeamId).OfType<long>().ToArray();
         List<Person> people = await db.People.AsNoTracking().Where(person => personIds.Contains(person.Id)).ToListAsync(cancellationToken);
-        List<FilterChoice> teams = await db.Teams.Where(team => teamIds.Contains(team.Id)).Select(FilterChoice.FromItem<Team>()).ToListAsync(cancellationToken);
+        List<FilterChoice> teams = await db.Teams.Where(team => teamIds.Contains(team.Id)).Select(FilterChoice.FROM_TEAM).ToListAsync(cancellationToken);
         return RuleChoices.In(template, template.OwnFields()).With(RuleChoices.NONE with { People = PersonSummary.ByName(people), Teams = teams })
             .With(await parts.ReadNamesAsync(rules.SelectMany(rule => rule.Actions).Select(action => action.Effect).ToList(), cancellationToken));
     }

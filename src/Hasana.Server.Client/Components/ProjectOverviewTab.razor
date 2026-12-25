@@ -94,6 +94,12 @@
                 </ItemList>
             </PageSection>
         }
+        @if (Overview.Goals.Count > 0)
+        {
+            <PageSection Id="overview-goals-card" Heading="@Localizer["Goals"]" Class="order-6">
+                <ConnectedGoalList Id="overview-goals" Goals="Overview.Goals"/>
+            </PageSection>
+        }
     </div>
 </div>
 

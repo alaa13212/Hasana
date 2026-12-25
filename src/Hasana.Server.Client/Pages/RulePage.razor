@@ -1,8 +1,10 @@
 @attribute [Route(RulePage.NEW_ROUTE)]
 @attribute [Route(RulePage.ROUTE)]
+@attribute [Route(RulePage.NEW_INTAKE_ROUTE)]
+@attribute [Route(RulePage.INTAKE_ROUTE)]
 @attribute [Route(RulePage.NEW_TEMPLATE_ROUTE)]
 @attribute [Route(RulePage.TEMPLATE_ROUTE)]
-@inherits AddressedPageBase<(long ProjectId, long? TemplateId, long? RuleId)>
+@inherits AddressedPageBase<(RuleHolder Holder, long? TemplateId, long? RuleId)>
 @using Hasana.Application.Filtering
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
@@ -10,6 +12,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Rules
 @using Hasana.Domain.Names
+@using Hasana.Domain.Rules
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Homes
 @inject IRuleService RuleService
@@ -28,7 +31,7 @@ else if (_content is { } content)
     {
         <div class="rules-page">
             @Heading(rules)
-            <RuleRuns ProjectId="ProjectId" RuleId="ranId" Choices="ChoicesOf(rules)" OnCounted="ShowRunCount"/>
+            <RuleRuns Holder="Home.Holder" RuleId="ranId" Choices="ChoicesOf(rules)" OnCounted="ShowRunCount"/>
         </div>
         return;
     }
@@ -70,11 +73,11 @@ else if (_content is { } content)
                 <Pane>
                     @if (_selected is RuleTriggerForm trigger)
                     {
-                        <RuleTriggerPane Trigger="trigger" Offered="ChoicesOf(rules)" OnClose="ClosePane" OnChanged="ChangeStep"/>
+                        <RuleTriggerPane Trigger="trigger" Holder="Home.Holder" Offered="ChoicesOf(rules)" OnClose="ClosePane" OnChanged="ChangeStep"/>
                     }
                     else if (_selected is RuleActionForm action)
                     {
-                        <RuleActionPane @key="action" Action="action" ProjectId="ProjectId" Offered="ChoicesOf(rules)" OnClose="ClosePane" OnChanged="ChangeStep"/>
+                        <RuleActionPane @key="action" Action="action" Holder="Home.Holder" Offered="ChoicesOf(rules)" OnClose="ClosePane" OnChanged="ChangeStep"/>
                     }
                     else if (_selected is RuleForm)
                     {
@@ -91,7 +94,7 @@ else if (Saved is { } rule)
         @Heading(rules)
         @if (_isOnRuns)
         {
-            <RuleRuns ProjectId="ProjectId" RuleId="rule.Id" Choices="ChoicesOf(rules)" OnCounted="ShowRunCount"/>
+            <RuleRuns Holder="Home.Holder" RuleId="rule.Id" Choices="ChoicesOf(rules)" OnCounted="ShowRunCount"/>
         }
         else
         {
@@ -107,6 +110,12 @@ else if (Saved is { } rule)
 
     /// <summary>Where a Rule is read and changed.</summary>
     public const string ROUTE = ProjectRulesPage.ROUTE + "/{RuleId:long}";
+
+    /// <summary>Where a new Rule of a team's Intake is made.</summary>
+    public const string NEW_INTAKE_ROUTE = ProjectRulesPage.INTAKE_ROUTE + "/" + ProjectLink.NEW_SEGMENT;
+
+    /// <summary>Where a Rule of a team's Intake is read and changed.</summary>
+    public const string INTAKE_ROUTE = ProjectRulesPage.INTAKE_ROUTE + "/{RuleId:long}";
 
     /// <summary>Where a new Rule of a project template is made.</summary>
     public const string NEW_TEMPLATE_ROUTE = TEMPLATE_RULES_ROUTE + "/" + ProjectLink.NEW_SEGMENT;
@@ -132,11 +141,15 @@ else if (Saved is { } rule)
     private bool _isGone;
     private int _runCount;
 
-    /// <summary>The id of the project the Rule belongs to, unless <see cref="TemplateId" /> is set.</summary>
+    /// <summary>The id of the project the Rule belongs to, unless <see cref="TemplateId" /> or <see cref="TeamId" /> is set.</summary>
     [Parameter]
     public long ProjectId { get; set; }
 
-    /// <summary>The id of the project template the Rule belongs to; null for a Rule of a project.</summary>
+    /// <summary>The id of the team whose Intake the Rule belongs to; null for another Rule.</summary>
+    [Parameter]
+    public long? TeamId { get; set; }
+
+    /// <summary>The id of the project template the Rule belongs to; null for another Rule.</summary>
     [Parameter]
     public long? TemplateId { get; set; }
 
@@ -152,12 +165,17 @@ else if (Saved is { } rule)
     [SupplyParameterFromQuery(Name = EXAMPLE_QUERY)]
     private string? Example { get; set; }
 
-    protected override (long ProjectId, long? TemplateId, long? RuleId) Address => (ProjectId, TemplateId, RuleId);
+    protected override (RuleHolder Holder, long? TemplateId, long? RuleId) Address => (Home.Holder, TemplateId, RuleId);
 
-    protected override IEnumerable<LiveItem> Watching => _rules is not null && TemplateId is null ? [new(LiveItemKind.Project, ProjectId)] : [];
+    protected override IEnumerable<LiveItem> Watching => _rules is not null && TemplateId is null ? [LiveItem.RulesOf(Home.Holder)] : [];
 
     /// <summary>What the Rule belongs to.</summary>
-    private IRuleHome Home => TemplateId is { } templateId ? new TemplateRuleHome(templateId, Parts, Filters) : new ProjectRuleHome(ProjectId, RuleService, Filters);
+    private IRuleHome Home => (TemplateId, TeamId) switch
+    {
+        ({ } templateId, _) => new TemplateRuleHome(templateId, Parts, Filters),
+        (_, { } teamId) => new IntakeRuleHome(teamId, RuleService, Filters),
+        _ => new ProjectRuleHome(ProjectId, RuleService, Filters),
+    };
 
     /// <summary>The Rule as it is saved; null for a new one.</summary>
     private RuleView? Saved => _rules?.Rules.FirstOrDefault(rule => rule.Id == RuleId);
@@ -168,7 +186,7 @@ else if (Saved is { } rule)
     private RuleChoices ChoicesOf(ProjectRules rules) => Saved is { } saved ? rules.Choices.For(saved) : rules.Choices;
 
     /// <summary>Where a new Rule starts as <paramref name="example" />.</summary>
-    public static string ExamplePathOf(long projectId, RuleExample example) => $"{ProjectLink.NewRulePathOf(projectId)}?{EXAMPLE_QUERY}={example}";
+    public static string ExamplePathOf(RuleHolder holder, RuleExample example) => $"{RuleLink.NewPathOf(holder)}?{EXAMPLE_QUERY}={example}";
 
     protected override Task OnParametersSetAsync()
     {
@@ -251,12 +269,8 @@ else if (Saved is { } rule)
         }
         </text>;
 
-    private IReadOnlyList<Crumb> Crumbs(ProjectRules rules) => Home.IsTemplate ? [new(Home.ListPath, rules.ProjectName, IsTyped: true)] :
-    [
-        new(ProjectsPage.ROUTE, Localizer["Projects"], IsTyped: false),
-        new(ProjectLink.PathOf(rules.ProjectId), rules.ProjectName, IsTyped: true),
-        new(ProjectLink.RulesPathOf(rules.ProjectId), Localizer["Rules"], IsTyped: false),
-    ];
+    private IReadOnlyList<Crumb> Crumbs(ProjectRules rules) => Home.IsTemplate ? [new(Home.ListPath, rules.HolderName, IsTyped: true)] :
+        [.. Localizer.HolderCrumbs(rules), new Crumb(Home.ListPath, Localizer["Rules"], IsTyped: false)];
 
     /// <summary>Shows the Rule as <paramref name="saved" /> says, or for null a new one, leaving what the person has changed.</summary>
     private void Fill(RuleView? saved)
@@ -269,14 +283,17 @@ else if (Saved is { } rule)
             return;
         }
 
-        _content = saved is null ? NewRule() : RuleForm.From(saved, ProjectId);
+        _content = saved is null ? NewRule() : RuleForm.From(saved, Home.Holder);
         _selected = null;
     }
 
     /// <summary>The answers of a new Rule, those of the example the address names filled in.</summary>
     private RuleForm NewRule()
     {
-        RuleForm rule = Enum.TryParse(Example, out RuleExample example) && Enum.IsDefined(example) ? RuleExampleForms.Of(example, new RulePlace(ProjectId, _rules!.Choices.Sections)) : RuleForm.ForNew(ProjectId);
+        RuleHolder holder = Home.Holder;
+        RuleForm rule = Enum.TryParse(Example, out RuleExample example) && RuleExampleForms.OfferedTo(holder).Contains(example)
+            ? RuleExampleForms.Of(example, new RulePlace(holder, _rules!.Choices.Sections) { Question = Localizer["RuleExampleQuestion"] })
+            : RuleForm.ForNew(holder);
         rule.Name = Localizer.NameFor(rule, _rules!.Choices);
         return rule;
     }

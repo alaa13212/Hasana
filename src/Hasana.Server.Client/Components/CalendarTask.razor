@@ -6,30 +6,48 @@
 @inherits TimelineTaskBase
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="@($"calendar-task {Task.Class} {(Task.StartDate is null ? null : "is-bar")} {(IsOpen ? "is-open" : null)} {Class}")" data-calendar-task="@Task.Row.Id.ToInvariantString()" data-timeline-fixed="@(!Task.CanMove)">
-    <CompletionCheck Task="Task.Row" IdPrefix="@IdPrefix" CanEdit="CanEdit" OnToggle="isDone => OnStatus.InvokeAsync((Task.Row, CompletionCheck.StatusOf(isDone)))"/>
-    <button id="@($"{IdPrefix}task-{Task.Row.Id.ToInvariantString()}")" type="button" class="calendar-task-open" title="@Title" aria-current="@(IsOpen ? "true" : null)"
+<div class="@($"calendar-task {Task.Class} {(Task.StartDate is null ? null : "is-bar")} {(IsOpen ? "is-open" : null)} {Class}")" data-calendar-task="@(Task.Owed is null ? Task.Row.Id.ToInvariantString() : null)" data-timeline-fixed="@(!Task.CanMove)">
+    @if (Task.Owed is { } marked)
+    {
+        <Icon Name="marked.Kind.IconOf()" Class="calendar-owed-icon size-4"/>
+    }
+    else
+    {
+        <CompletionCheck Task="Task.Row" IdPrefix="@IdPrefix" CanEdit="Task.CanComplete" OnToggle="isDone => OnStatus.InvokeAsync((Task.Row, CompletionCheck.StatusOf(isDone)))"/>
+    }
+    <button id="@($"{IdPrefix}task-{Task.Key}")" type="button" class="calendar-task-open" title="@Title" aria-current="@(IsOpen ? "true" : null)"
             commandfor="@DialogId" command="@(DialogId is null ? null : "close")" @onclick="() => OnOpen.InvokeAsync(Task.Row.Id)">
         <span class="calendar-task-text">
             <span class="timeline-task-name" @onclick="OpenNameAsync" @onclick:stopPropagation><UserText Text="@Task.Row.Name"/></span>
-            @if (Task.ParentName is { } parent)
+            @if (Task.Owed is { } owed)
+            {
+                <span class="calendar-owed">@Localizer.Owed(owed)</span>
+            }
+            else if (Task.ParentName is { } parent)
             {
                 <span class="calendar-parent text-muted">@Localizer.WithUserText("SubtaskOf", parent)</span>
             }
+            @if (IsProjectBelow)
+            {
+                <TaskPlaceMark Task="Task"/>
+            }
         </span>
         <span class="sr-only"><WrittenDates Range="Task.Dates"/></span>
-        @if (Task.Row.IsMilestone)
+        @if (Task.Owed is null)
         {
-            <span class="sr-only">@Localizer["Milestone"]</span>
+            @if (Task.Row.IsMilestone)
+            {
+                <span class="sr-only">@Localizer["Milestone"]</span>
+            }
+            @if (IsInConflict)
+            {
+                <TimelineIconBadge Class="calendar-conflict" Icon="IconName.ExclamationMark" Text="@Localizer["DatesBreakDependency"]"/>
+            }
+            <TimelineBadges Task="Task.Row"/>
         }
-        @if (IsInConflict)
+        @if (!IsProjectBelow)
         {
-            <TimelineIconBadge Class="calendar-conflict" Icon="IconName.ExclamationMark" Text="@Localizer["DatesBreakDependency"]"/>
-        }
-        <TimelineBadges Task="Task.Row"/>
-        @if (Task.Row.Assignee is { } assignee)
-        {
-            <PersonAvatar PersonId="assignee.Id" Name="@assignee.Name" IsSmall="true" IsNamed="true"/>
+            <TaskPlaceMark Task="Task"/>
         }
     </button>
 </div>
@@ -45,10 +63,6 @@
     [Parameter]
     public string? Class { get; set; }
 
-    /// <summary>Whether the reader may complete the task.</summary>
-    [Parameter]
-    public bool CanEdit { get; set; }
-
     /// <summary>The element id of the dialog the task is listed in, which closes as the task opens; null for none.</summary>
     [Parameter]
     public string? DialogId { get; set; }
@@ -57,8 +71,18 @@
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
-    /// <summary>The task's whole name, the name of its parent and its dates.</summary>
-    private string Title => string.Join(TITLE_MARK, new[] { Task.Row.Name.Isolated(), Task.ParentName is { } parent ? Localizer["SubtaskOf", parent.Isolated()].Value : null, Localizer.ShortDates(Task.Dates, Calendar).Isolated() }.OfType<string>());
+    /// <summary>Whether the task's project stands under its name: on one day, which has no room beside it as a bar has.</summary>
+    private bool IsProjectBelow => Task is { IsAcrossProjects: true, StartDate: null };
+
+    /// <summary>The task's whole name, what is owed on it, the names of its parent and, among those of other projects, its project, and its dates.</summary>
+    private string Title => string.Join(TITLE_MARK, new[]
+    {
+        Task.Row.Name.Isolated(),
+        Task.Owed is { } owed ? Localizer.Owed(owed).Value : null,
+        Task.ParentName is { } parent ? Localizer["SubtaskOf", parent.Isolated()].Value : null,
+        Task.IsAcrossProjects ? Task.ProjectName?.Isolated() : null,
+        Localizer.ShortDates(Task.Dates, Calendar).Isolated(),
+    }.OfType<string>());
 
     /// <summary>Runs with the task and the status its check moves it to.</summary>
     [Parameter]

@@ -68,6 +68,7 @@ public sealed class ProjectCompletionTests(PostgresContainer postgres) : IAsyncL
             [
                 (ProjectActivityKind.StatusUpdatePosted, "Sami Nasser"), (ProjectActivityKind.Reopened, "Sami Nasser"), (ProjectActivityKind.StatusUpdatePosted, "Sami Nasser"),
                 (ProjectActivityKind.StatusUpdatePosted, "Sami Nasser"), (ProjectActivityKind.Completed, "Mona Al-Saud"), (ProjectActivityKind.StatusUpdatePosted, "Mona Al-Saud"),
+                (ProjectActivityKind.Made, "Mona Al-Saud"),
             ],
             (await ActivityAsync()).Select(entry => (entry.Kind, entry.Actor.Name)));
     }

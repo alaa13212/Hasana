@@ -35,4 +35,10 @@ public enum RuleTriggerKind
 
     /// <summary>A day counted from a date of the task comes.</summary>
     DateComing,
+
+    /// <summary>The task is made by a Form, or a Form is filled in on it.</summary>
+    FormFilledIn,
+
+    /// <summary>The task waited in the Intake past its team's Triage target.</summary>
+    TriageTargetPassed,
 }

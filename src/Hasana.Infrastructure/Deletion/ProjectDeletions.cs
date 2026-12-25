@@ -3,11 +3,11 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Projects;
-using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Activity;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.LiveUpdates;
 using Hasana.Infrastructure.Rules;
 using Hasana.Infrastructure.Tasks;
@@ -45,9 +45,11 @@ internal sealed class ProjectDeletions(HasanaDbContext db, IWorkChanges changes,
             long[] restoredIds = await BringBackAsync(id, listedIds, cancellationToken);
             await TakeBackOwnershipAsync(id, listedIds, cancellationToken);
             await changes.UpdateInBulkAsync(new BulkUpdate<TaskHome>(homes.Where(home => home.DidOwnTaskWhenProjectDeleted), setters => setters.SetProperty(home => home.DidOwnTaskWhenProjectDeleted, false), []), cancellationToken);
-            await rules.QueueUsersAsync(new NamedThings(RuleThing.Project, [id]), cancellationToken);
+            await rules.QueueUsersOfProjectAsync(id, cancellationToken);
             await rules.QueueOfProjectAsync(id, cancellationToken);
             await changes.SaveSoFarAsync(cancellationToken);
+            await db.RequireTeamsInUseAsync(await db.Projects.Where(Project.IS_IN_WORK).Where(project => project.Id == id).Select(project => project.TeamId).ToListAsync(cancellationToken), cancellationToken);
+            await db.RequireOpenTasksOfTeamsInUseAsync(restoredIds, cancellationToken);
             await wizardAsks.TellRestoredAsync(restoredIds, cancellationToken);
         }, cancellationToken);
     }
@@ -71,7 +73,7 @@ internal sealed class ProjectDeletions(HasanaDbContext db, IWorkChanges changes,
             await changes.DeleteInBulkAsync(db.Rules.IgnoreQueryFilters().Where(rule => rule.ProjectId == id), [], cancellationToken);
             await removal.RemoveAsync(taskIds, cancellationToken);
             await ruleNames.KeepProjectAsync(id, cancellationToken);
-            await removal.ReleaseAsync(await db.Attachments.IgnoreQueryFilters().Where(attachment => (attachment.ProjectId == id || attachment.TaskTemplate!.ProjectId == id) && attachment.StorageKey != null)
+            await removal.ReleaseAsync(await db.Attachments.IgnoreQueryFilters().Where(attachment => (attachment.ProjectId == id || attachment.TaskTemplate!.ProjectId == id || attachment.Form!.ProjectId == id) && attachment.StorageKey != null)
                 .Select(attachment => attachment.StorageKey!).ToArrayAsync(cancellationToken), cancellationToken);
             await changes.DeleteInBulkAsync(db.TaskHomes.IgnoreQueryFilters().Where(home => home.ProjectId == id), [], cancellationToken);
             await changes.DeleteInBulkAsync(db.Projects.IgnoreQueryFilters().Where(project => project.Id == id), [LiveItem.ProjectList, new LiveItem(LiveItemKind.Project, id)], cancellationToken);

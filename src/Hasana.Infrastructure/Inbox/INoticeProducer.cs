@@ -56,7 +56,13 @@ internal interface INoticeProducer
     /// <summary>Tells the workspace admins that Cloudflare Turnstile refuses the organisation's secret key.</summary>
     Task ProduceTurnstileRefusedAsync(CancellationToken cancellationToken);
 
-    /// <summary>Tells the people asked to act for the team that owns the project of <paramref name="rule" />, which must be loaded, that the Rule skips an action or does not run any more, as its <see cref="Rule.Health" /> says.</summary>
+    /// <summary>Tells the workspace admins that Slack refuses the organisation's connection.</summary>
+    Task ProduceSlackRefusedAsync(CancellationToken cancellationToken);
+
+    /// <summary>Tells the person with <paramref name="personId" /> that Slack refuses messages to their account.</summary>
+    Task ProduceSlackLinkRefusedAsync(long personId, CancellationToken cancellationToken);
+
+    /// <summary>Tells the people asked to act for the team whose Intake <paramref name="rule" /> belongs to or that owns its project, whichever it has being loaded, that the Rule skips an action or does not run any more, as its <see cref="Rule.Health" /> says.</summary>
     Task ProduceRuleBrokenAsync(Rule rule, CancellationToken cancellationToken);
 
     /// <summary>Tells of each of <paramref name="placed" /> as <see cref="ProduceAssignedAsync" /> does when it goes to a person, else as <see cref="ProduceLandedAsync" /> does, in the same queries however many there are.</summary>
@@ -72,8 +78,8 @@ internal interface INoticeProducer
     /// <summary>Tells the reviewers of <paramref name="asks" />, apart from the caller, that they are asked to review <paramref name="task" />, one notice per person for all rounds asked together.</summary>
     Task ProduceReviewRequestedAsync(TaskItem task, IReadOnlyList<ReviewAsk> asks, CancellationToken cancellationToken);
 
-    /// <summary>Tells the assignee of <paramref name="task" />, or its review's Author while it has none, which <paramref name="verdict" /> a reviewer gave; nobody is told of their own.</summary>
-    Task ProduceVerdictAsync(TaskItem task, ReviewVerdict verdict, CancellationToken cancellationToken);
+    /// <summary>Tells the assignee of <paramref name="task" />, or its review's Author while it has none, which verdict a reviewer gave, and those its words mention; nobody is told of their own.</summary>
+    Task ProduceVerdictAsync(TaskItem task, VerdictGiven given, CancellationToken cancellationToken);
 
     /// <summary>Tells the assignee of <paramref name="task" />, or the round's Author while it has none, what GitHub came to on a pull request.</summary>
     Task ProducePullRequestAsync(TaskItem task, PullRequestNotice pull, CancellationToken cancellationToken);
@@ -83,6 +89,9 @@ internal interface INoticeProducer
 
     /// <summary>Tells the Author of <paramref name="round" /> and the assignee of <paramref name="task" />, apart from the decider, what was decided.</summary>
     Task ProduceDecisionAsync(TaskItem task, DecisionRound round, CancellationToken cancellationToken);
+
+    /// <summary>Tells those whom the context of a Decision request on <paramref name="task" />, or the words of its decider, mention.</summary>
+    Task ProduceDecisionMentionsAsync(TaskItem task, DecisionMentions mentions, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Tells the people <paramref name="comment" /> mentions, and the leads and Dispatchers of the teams it mentions, apart from its author
@@ -155,8 +164,8 @@ internal interface INoticeProducer
     Task ProduceQuestionAsync(TaskItem task, Comment question, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Tells the assignee of <paramref name="task" /> and whoever asked the Requester a question that <paramref name="answer" />
-    ///     answers it, apart from its author.
+    ///     Tells the assignee of <paramref name="task" /> and whoever asked the Requester a question, for a Rule of an Intake the leads and Dispatchers of its team, that
+    ///     <paramref name="answer" /> answers it, apart from its author.
     /// </summary>
     Task ProduceAnswerAsync(TaskItem task, Comment answer, CancellationToken cancellationToken);
 
@@ -230,6 +239,12 @@ internal interface INoticeProducer
     /// <summary>Tells the owner of <paramref name="goal" />, apart from the caller, that it was deleted.</summary>
     Task ProduceGoalDeletedAsync(Goal goal, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Sends the reminder <paramref name="kind" /> of <paramref name="goal" /> to its owner, or with none to the team's own lead and Dispatchers or the nearest
+    ///     lead above, and to the workspace admins for an Organisation goal.
+    /// </summary>
+    Task ProduceGoalReminderAsync(Goal goal, NoticeKind kind, CancellationToken cancellationToken);
+
     /// <summary>Tells the people <paramref name="mentions" /> holds, and the leads and Dispatchers of the teams, apart from the caller and whoever is told already.</summary>
     Task ProduceGoalStatusUpdateMentionsAsync(GoalStatusUpdateMentions mentions, CancellationToken cancellationToken);
 
@@ -258,6 +273,16 @@ internal interface INoticeProducer
 internal readonly record struct ReviewAsk(ReviewRound Round, IReadOnlyList<long> ReviewerIds);
 
 internal readonly record struct TeamReviewAsk(long TeamId, IReadOnlyList<ReviewRound> Rounds);
+
+/// <summary>A verdict just given, and those its words mention.</summary>
+internal readonly record struct VerdictGiven(ReviewVerdict Verdict, IReadOnlyList<MentionLink> Mentioned);
+
+/// <summary>Those a text of <paramref name="Round" /> mentions, and the ids of the people told of the same change already.</summary>
+internal readonly record struct DecisionMentions(DecisionRound Round, IReadOnlyList<MentionLink> Mentioned, params long[] AlreadyTold)
+{
+    /// <summary>Whether the text is what the decider said, rather than the context.</summary>
+    public bool IsInAnswer { get; init; }
+}
 
 internal readonly record struct DecisionAsk(DecisionRound Round, long DeciderId);
 

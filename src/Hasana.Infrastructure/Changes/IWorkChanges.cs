@@ -5,10 +5,10 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Changes;
 
-/// <summary>The one way a task or project is changed.</summary>
+/// <summary>The one way a task, a project or a Private note is changed.</summary>
 /// <remarks>
-///     A decision saves nothing itself, and may run more than once. Rows are held in one order: projects before tasks, and tasks
-///     by id.
+///     A decision saves nothing itself, and may run more than once. Rows are held in one order: teams before projects, projects before tasks, tasks by
+///     id, then the person who keeps the Private notes.
 /// </remarks>
 internal interface IWorkChanges
 {
@@ -44,11 +44,23 @@ internal interface IWorkChanges
     /// <summary>As <see cref="ChangeOnProjectAsync" />, holding several projects and none of the tasks they have.</summary>
     Task ChangeOnProjectsAsync(long[] projectIds, Func<Task> decide, CancellationToken cancellationToken);
 
+    /// <summary>Changes what hangs off a team, holding it and the projects of <paramref name="hold" /> and none of the tasks they have, for a decision that checks the caller's rights.</summary>
+    Task ChangeOnTeamAsync(TeamHold hold, Func<Task> decide, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Changes whether the team with <paramref name="teamId" /> takes work, and what names it, holding it, for a decision that checks the caller's rights and what the
+    ///     team has.
+    /// </summary>
+    Task ChangeTeamStandingAsync(long teamId, Func<Task> decide, CancellationToken cancellationToken);
+
     /// <summary>Changes a project the caller works on; refuses with <see cref="Refusal.UnknownProject" /> or <see cref="Refusal.ProjectChangeNotAllowed" />.</summary>
     Task ChangeProjectAsync(long projectId, Func<Task> decide, CancellationToken cancellationToken);
 
     /// <summary>Changes a project the caller may read, for a decision that checks its own right; refuses with <see cref="Refusal.UnknownProject" />.</summary>
     Task ChangeProjectAsReaderAsync(long projectId, Func<Project, Task> decide, CancellationToken cancellationToken);
+
+    /// <summary>Changes the Private notes of the person with <paramref name="personId" /> or the files on them, holding that person.</summary>
+    Task ChangeOfPersonAsync(long personId, Func<Task> decide, CancellationToken cancellationToken);
 
     /// <summary>Saves a new project with what was added to it.</summary>
     Task AddProjectAsync(Project project, CancellationToken cancellationToken);

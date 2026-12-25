@@ -12,6 +12,9 @@ namespace Hasana.Domain.ProjectTemplates;
 [Index(nameof(SavedById))]
 public sealed class ProjectTemplatePart : INamed, IPositioned
 {
+    /// <summary>The id that stands for the Form with part id 0, above that of every Form of a project.</summary>
+    public const long FIRST_FORM_ID = 1L << 62;
+
     public long Id { get; set; }
 
     public long ProjectTemplateId { get; set; }
@@ -41,6 +44,9 @@ public sealed class ProjectTemplatePart : INamed, IPositioned
     public ProjectTemplate ProjectTemplate { get; set; } = null!;
 
     public Person SavedBy { get; set; } = null!;
+
+    /// <summary>The id by which the Rules and views of the template name the Form.</summary>
+    public long FormId => FIRST_FORM_ID + Id;
 
     /// <summary>Replaces what the part holds.</summary>
     public void Save(ProjectTemplatePartSave save)

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Hasana.Application.Agents;
@@ -77,11 +76,9 @@ internal sealed class PushSender(IHttpClientFactory clients, IPushKeys keys, Pus
     private PushOutcome OutcomeOf(PushServiceClientException exception) => exception.StatusCode switch
     {
         HttpStatusCode.NotFound or HttpStatusCode.Gone => new PushOutcome(PushResult.Gone),
-        HttpStatusCode.TooManyRequests or HttpStatusCode.RequestTimeout or >= HttpStatusCode.InternalServerError => new PushOutcome(PushResult.Trouble, PauseOf(exception.Headers?.RetryAfter), $"status {(int)exception.StatusCode}"),
+        HttpStatusCode.TooManyRequests or HttpStatusCode.RequestTimeout or >= HttpStatusCode.InternalServerError => new PushOutcome(PushResult.Trouble, (exception.Headers?.RetryAfter).PauseFrom(clock.GetUtcNow()), $"status {(int)exception.StatusCode}"),
         _ => new PushOutcome(PushResult.Refused),
     };
-
-    private TimeSpan? PauseOf(RetryConditionHeaderValue? asked) => asked?.Delta ?? asked?.Date - clock.GetUtcNow();
 
     private sealed record Parcel(PushDevice Device, PushMessage Message, PushSigningKeys Signing, string Contact);
 }

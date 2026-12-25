@@ -7,6 +7,9 @@ public interface IBrowserElements
     /// <summary>Moves focus to the text input with <paramref name="elementId" /> and selects all its text.</summary>
     Task SelectTextAsync(string elementId);
 
+    /// <summary>Moves focus to the text input with <paramref name="elementId" /> and selects all its text, unless on a phone; says whether it did.</summary>
+    Task<bool> WriteUnlessPhoneAsync(string elementId);
+
     /// <summary>Makes Enter in the text box with <paramref name="elementId" /> send its form instead of starting a new line.</summary>
     Task SubmitOnEnterAsync(string elementId);
 
@@ -38,7 +41,8 @@ public interface IBrowserElements
 
     /// <summary>
     ///     Shows the whole menu with <paramref name="elementId" />: above what opened it when only that side has the room, and below it otherwise, and
-    ///     lined up with the end of what opened it when it would run off the window from its start.
+    ///     lined up with the end of what opened it when it would run off the window from its start; one that is a popover is over everything, moved until all of it is in
+    ///     the window, and one marked <c>data-phone-sheet</c> is a sheet on a phone.
     /// </summary>
     Task ShowMenuAsync(string elementId);
 

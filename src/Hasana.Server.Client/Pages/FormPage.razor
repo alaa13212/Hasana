@@ -1,19 +1,45 @@
 @attribute [Route(FormPage.ROUTE)]
 @inherits AddressedPageBase<Guid>
+@using Hasana.Application.Drafts
 @using Hasana.Application.Forms
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.Refusals
 @using Hasana.Application.SignIn
 @using Hasana.Domain.Calendar
+@using Hasana.Domain.Drafts
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Drafts
 @using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.LiveUpdates
 @inject IFormService FormService
+@inject IFormDraftService FormDrafts
+@inject IBrowserDocument Document
+@inject IChangeFeed LiveFeed
+@inject TimeProvider Clock
 
-@if (IsMissing || _form is not { } form || _filling is not { } filling)
+@if (_waiting is { } waiting)
+{
+    <div class="update-page">
+        <PageHeading Text="@waiting.Form.Name" IsTyped="true"/>
+        <div id="draft-waits" class="alert alert-soft" role="status">
+            <div>
+                <p>@Localizer.Name(Application.Refusals.Refusal.FormClosed)</p>
+                <p>@Localizer["FormDraftWaits"]</p>
+            </div>
+        </div>
+        <div>
+            <DiscardDraftButton Id="form-draft-discard" About="@Localizer.Name(DraftKind.Form)" OnDiscard="DiscardWaitingAsync"/>
+        </div>
+    </div>
+}
+else if (IsMissing || _kept is not { Keeper.CanTakeTyping: true } kept)
 {
     <PageInWaiting Refusal="Refusal"/>
 }
 else
 {
     <div class="update-page">
-        <PageHeading Text="@form.Name" IsTyped="true"/>
+        <PageHeading Text="@kept.Form.Name" IsTyped="true"/>
 
         @if (_sent is { } sent)
         {
@@ -23,10 +49,17 @@ else
         }
         else
         {
-            <FormFill Form="form" Answers="filling" Model="filling" Send="SendAsync" TakeChanges="TakeChangesAsync" OnAccepted="ShowSent">
-                <Notice><RefusalAlert Refusal="Refusal"/></Notice>
+            <FormFill Form="kept.Form" Answers="kept.Filling" Model="kept.Filling" Send="SendAsync" TakeChanges="TakeChangesAsync" OnAnswerChanged="kept.Keeper.Notice" OnAccepted="ShowSent">
+                <Notice>
+                    <RefusalAlert Refusal="Refusal"/>
+                    <DraftNotes IdPrefix="form-draft" IsUnread="kept.Keeper.IsUnread" UnreadKey="FormDraftUnreadNote"/>
+                </Notice>
                 <AboveQuestions><p id="form-sent-as" class="text-muted text-sm">@Localizer.WithUserText("FormSentAs", Person.Name)</p></AboveQuestions>
             </FormFill>
+            @if (kept.Keeper.IsKeptOrRefused)
+            {
+                <DraftBar Id="form-draft" About="@Localizer.Name(DraftKind.Form)" HasDraft="kept.Keeper.Version > 0" KeptKey="FormDraftKept" NotKept="kept.Keeper.NotKept" OnDiscard="kept.Keeper.DiscardAsync"/>
+            }
         }
     </div>
 }
@@ -36,8 +69,10 @@ else
     public const string ROUTE = FormLink.ROOT + "/{Key:guid}";
 
     private OpenFormView? _form;
-    private FormFilling? _filling;
+    private FormDraftView? _waiting;
+    private KeptFilling? _kept;
     private SentForm? _sent;
+    private LiveWatches _watches = null!;
 
     /// <summary>The key of the Form's link.</summary>
     [Parameter]
@@ -52,29 +87,80 @@ else
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
 
+    public override async ValueTask DisposeAsync()
+    {
+        await _watches.DisposeAsync();
+        if (_kept is not null)
+            await _kept.DisposeAsync();
+
+        await base.DisposeAsync();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _watches = new LiveWatches(LiveFeed);
+        await base.OnInitializedAsync();
+        await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Person.Id), EventCallback.Factory.Create(this, FollowDraftAsync));
+    }
+
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
-        StartFilling();
+        await StartFillingAsync();
     }
 
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _form = await FormService.GetOpenFormAsync(Key, cancellationToken);
+    /// <summary>Reads the Form, or the person's draft of one that takes no answers now.</summary>
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            _form = await FormService.GetOpenFormAsync(Key, cancellationToken);
+        }
+        catch (RefusedException refused) when (refused.Reason == Application.Refusals.Refusal.FormClosed)
+        {
+            _waiting = (await FormDrafts.GetFormDraftAsync(Key, cancellationToken)).Draft;
+            throw;
+        }
+    }
 
     protected override void Forget()
     {
-        _form = null;
-        _filling = null;
-        _sent = null;
+        if (_kept is not null)
+            _ = _kept.DisposeAsync().AsTask();
+
+        (_form, _waiting, _kept, _sent) = (null, null, null, null);
     }
 
-    /// <summary>Starts the answers once both the Form and today's date are known.</summary>
-    private void StartFilling()
+    /// <summary>Starts from the person's draft once both the Form and today's date are known.</summary>
+    private async Task StartFillingAsync()
     {
-        if (_form is not null && Calendar is not null)
-            _filling ??= new FormFilling(_form, Calendar.Today);
+        if (_kept is not null || _form is not { } form || Calendar is not { } calendar)
+            return;
+
+        KeptFilling kept = _kept = new KeptFilling(form, calendar.Today, new DraftKeeping(FormDrafts, Clock, () => InvokeAsync(StateHasChanged)));
+        await kept.Keeper.RestoreAsync();
+        await kept.Keeper.SaveWhenHiddenAsync(Document);
     }
 
-    private async Task SendAsync(FormFilling filling) => _sent = await FormService.SendAsync(filling.ToSubmission(), CancellationToken.None);
+    /// <summary>Shows what another tab or device did to the draft.</summary>
+    private async Task FollowDraftAsync()
+    {
+        if (_kept is { } kept && _sent is null)
+            await kept.Keeper.FollowAsync();
+    }
+
+    private Task DiscardWaitingAsync() => ActAsync(async () =>
+    {
+        await FormDrafts.DiscardFormDraftAsync(_waiting!.Form.Id, CancellationToken.None);
+        _waiting = null;
+    });
+
+    private async Task SendAsync(FormFilling filling)
+    {
+        DraftKeeper<SaveFormDraftForm, FormDraftView> keeper = _kept!.Keeper;
+        await keeper.PostAsync(async () => _sent = await FormService.SendAsync(filling.ToSubmission(), CancellationToken.None));
+        keeper.Finish();
+    }
 
     private void ShowSent() => FocusOnceShown(FormSentNote.ID);
 
@@ -82,14 +168,16 @@ else
     {
         Forget();
         await LoadAsync();
-        StartFilling();
+        await StartFillingAsync();
     }
 
     /// <summary>Reads the Form again and moves the answers to its questions of now; whether it was changed meanwhile.</summary>
-    private Task<bool> TakeChangesAsync() => TakeLatestAsync(new LatestForm<OpenFormView>(() => FormService.GetOpenFormAsync(Key, CancellationToken.None), latest => latest.Version != _form!.Version, latest =>
-    {
-        FormFilling filling = new(latest, Calendar!.Today);
-        filling.KeepAnswersOf(_filling!);
-        (_form, _filling) = (latest, filling);
-    }));
+    private Task<bool> TakeChangesAsync() =>
+        TakeLatestAsync(new LatestForm<LatestFilling>(ReadLatestAsync, latest => latest.Form.Version != _kept!.Form.Version, latest => _kept!.Move(latest.Form, latest.Draft)));
+
+    private async Task<LatestFilling> ReadLatestAsync() =>
+        new(await FormService.GetOpenFormAsync(Key, CancellationToken.None), (await FormDrafts.GetFormDraftAsync(Key, CancellationToken.None)).Draft);
+
+    /// <summary>The Form as it is now, and the person's draft of it; null when there is none.</summary>
+    private readonly record struct LatestFilling(OpenFormView Form, FormDraftView? Draft);
 }

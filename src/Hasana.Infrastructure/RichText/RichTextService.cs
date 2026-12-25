@@ -100,13 +100,18 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         return document.RewriteMentions(markdown, mentions.EditedTextOf);
     }
 
-    public async Task<string> NameForAgentAsync(string markdown, bool isAddressKept, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<string>> NameAllForAgentAsync(IReadOnlyList<string> texts, bool isAddressKept, CancellationToken cancellationToken)
     {
-        if (isAddressKept)
-            return await NameForEditingAsync(markdown, cancellationToken);
+        ReadText[] read = ReadText.ReadAll(texts, _slowReads, cancellationToken);
+        ReaderMentions mentions = await ReadReaderMentionsAsync(read.Select(text => text.Document).ToArray(), cancellationToken);
+        return read.Select(NameIn).ToList();
 
-        MarkdownDocument document = markdown.ParseMarkdown(cancellationToken);
-        return document.ShowMentions(markdown, await ReadReaderMentionsAsync([document], cancellationToken));
+        string NameIn(ReadText text) => text switch
+        {
+            { IsGivenUp: true } => text.Markdown,
+            _ when isAddressKept => text.Document.RewriteMentions(text.Markdown, mentions.EditedTextOf),
+            _ => text.Document.ShowMentions(text.Markdown, mentions),
+        };
     }
 
     public async Task<IReadOnlyList<string>> ExcerptAsync(IReadOnlyList<ExcerptSource> texts, int length, CancellationToken cancellationToken)
@@ -114,6 +119,13 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         MarkdownDocument[] documents = ReadText.ReadAll(texts.Select(text => text.Markdown).ToList(), _slowReads, cancellationToken).Select(text => text.Document).ToArray();
         ReaderMentions mentions = await ReadReaderMentionsAsync(documents, cancellationToken);
         return documents.Zip(texts, (document, text) => document.HasWordsBesides(text.OwnFileIds) ? document.PlainTextNamed(mentions.TextOf).Trim().CutTo(length) : string.Empty).ToList();
+    }
+
+    public async Task<string> ExcerptForAnybodyAsync(string text, int length, CancellationToken cancellationToken)
+    {
+        MarkdownDocument document = ReadText.ReadAll([text], _slowReads, cancellationToken)[0].Document;
+        ReaderMentions mentions = new(await FindItemsAsync(LinkedItems.Of(document), ReadScope.ANYBODY, cancellationToken), await ReadPrivateWordsByKindAsync(cancellationToken));
+        return document.PlainTextNamed(mentions.TextOf).Trim().CutTo(length);
     }
 
     public async Task<IReadOnlyList<ShownText>> ShowAllAsync(IReadOnlyList<string> texts, bool canEdit, CancellationToken cancellationToken)
@@ -178,7 +190,7 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         return kind => STRINGS.GetString($"Private{kind}", culture) ?? throw new InvalidOperationException($"MentionStrings has no Private{kind}.");
     }
 
-    /// <summary>The items as <see cref="FindItemsAsync" /> finds them; null when that takes longer than <paramref name="time" /> allows.</summary>
+    /// <summary>The items as <see cref="FindItemsAsync(LinkedItems, CancellationToken)" /> finds them; null when that takes longer than <paramref name="time" /> allows.</summary>
     private async Task<Dictionary<MentionLink, LinkedItem>?> TryFindItemsAsync(LinkedItems links, TimeBudget time, CancellationToken cancellationToken)
     {
         using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -193,12 +205,16 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         }
     }
 
-    private async Task<Dictionary<MentionLink, LinkedItem>> FindItemsAsync(LinkedItems links, CancellationToken cancellationToken)
+    private async Task<Dictionary<MentionLink, LinkedItem>> FindItemsAsync(LinkedItems links, CancellationToken cancellationToken) =>
+        await FindItemsAsync(links, await visibility.GetScopeAsync(cancellationToken), cancellationToken);
+
+    /// <summary>The items <paramref name="links" /> name that <paramref name="scope" /> may read.</summary>
+    private async Task<Dictionary<MentionLink, LinkedItem>> FindItemsAsync(LinkedItems links, ReadScope scope, CancellationToken cancellationToken)
     {
         Dictionary<MentionLink, LinkedItem> items = new();
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         await AddNamedAsync(new MentionSource<Person>(db.People, MentionKind.Person, links.IdsOf(MentionKind.Person), PersonLink.PathOf), items, cancellationToken);
         await AddNamedAsync(new MentionSource<Team>(db.Teams, MentionKind.Team, links.IdsOf(MentionKind.Team), TeamLink.PathOf), items, cancellationToken);
+        await AddGoneTeamsAsync(links.IdsOf(MentionKind.Team), items, cancellationToken);
         await AddNamedAsync(new MentionSource<Project>(db.Projects.Where(scope.Projects), MentionKind.Project, links.IdsOf(MentionKind.Project), ProjectLink.PathOf), items, cancellationToken);
         await AddNamedAsync(new MentionSource<Portfolio>(db.Portfolios.Where(scope.Portfolios), MentionKind.Portfolio, links.IdsOf(MentionKind.Portfolio), PortfolioLink.PathOf), items, cancellationToken);
         await AddTasksAsync(new TaskMentions(links.IdsOf(MentionKind.Task), scope), items, cancellationToken);
@@ -214,6 +230,17 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         List<Named> named = await source.Items.AsNoTracking().Where(item => source.Ids.Contains(item.Id)).Select(item => new Named(item.Id, item.Name)).ToListAsync(cancellationToken);
         foreach (Named item in named)
             items[new MentionLink(source.Kind, item.Id)] = new LinkedItem(item.Name, source.AddressOf(item.Id));
+    }
+
+    /// <summary>Adds the names the deleted teams among <paramref name="teamIds" /> had, which lead nowhere.</summary>
+    private async Task AddGoneTeamsAsync(long[] teamIds, Dictionary<MentionLink, LinkedItem> items, CancellationToken cancellationToken)
+    {
+        long[] goneIds = teamIds.Where(id => !items.ContainsKey(new MentionLink(MentionKind.Team, id))).ToArray();
+        if (goneIds.Length == 0)
+            return;
+
+        foreach (GoneTeam team in await db.GoneTeams.AsNoTracking().Where(team => goneIds.Contains(team.Id)).ToListAsync(cancellationToken))
+            items[new MentionLink(MentionKind.Team, team.Id)] = new LinkedItem(team.Name, null);
     }
 
     private async Task AddAttachmentsAsync(TaskMentions mentions, Dictionary<MentionLink, LinkedItem> items, CancellationToken cancellationToken)

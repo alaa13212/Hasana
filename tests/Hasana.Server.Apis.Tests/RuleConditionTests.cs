@@ -110,7 +110,7 @@ public sealed class RuleConditionTests(PostgresContainer postgres) : RuleFinishe
         Assert.Equal(1, await CountAsync(Of(Named("Poster")), false));
         Assert.Equal(2, await CountAsync(Of(Named("Poster")), true));
         Assert.Equal(2, await CountAsync(null, false));
-        await TestWorkspace.AssertRefusedAsync(Refusal.RuleChangeNotAllowed, () => Rules.Of(Cast.Omar).CountMatchesAsync(new RuleMatchForm { ProjectId = Cast.ProjectId }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.RuleChangeNotAllowed, () => Rules.Of(Cast.Omar).CountMatchesAsync(new RuleMatchForm { Holder = RuleHolder.OfProject(Cast.ProjectId) }, Ct));
     }
 
     [Fact]
@@ -250,7 +250,7 @@ public sealed class RuleConditionTests(PostgresContainer postgres) : RuleFinishe
 
     private RuleForm Renamed(RuleView rule)
     {
-        RuleForm form = RuleForm.From(rule, Cast.ProjectId);
+        RuleForm form = RuleForm.From(rule, RuleHolder.OfProject(Cast.ProjectId));
         form.Name = "Renamed";
         return form;
     }
@@ -258,7 +258,7 @@ public sealed class RuleConditionTests(PostgresContainer postgres) : RuleFinishe
     /// <summary>Has Mona make a Rule that moves to Finished, changed by <paramref name="change" /> first.</summary>
     private Task<long> MakeAsync((string Name, RuleTriggerForm Trigger) rule, Action<RuleForm> change)
     {
-        RuleForm form = new() { ProjectId = Cast.ProjectId, Name = rule.Name, Trigger = rule.Trigger, Actions = [RuleCast.MoveTo(FinishedId)] };
+        RuleForm form = new() { Holder = RuleHolder.OfProject(Cast.ProjectId), Name = rule.Name, Trigger = rule.Trigger, Actions = [RuleCast.MoveTo(FinishedId)] };
         change(form);
         return Rules.MakeAsync(Cast.Mona, form);
     }
@@ -270,7 +270,7 @@ public sealed class RuleConditionTests(PostgresContainer postgres) : RuleFinishe
     private async Task<IReadOnlyList<RuleRunView>> RunsAsync(long ruleId) => (await Rules.Of(Cast.Mona).GetRunsAsync(new RuleRunsQuery { RuleId = ruleId }, Ct)).Runs;
 
     private async Task<int?> CountAsync(FilterGroup? conditions, bool canRunOnSubtasks) =>
-        (await Rules.Of(Cast.Mona).CountMatchesAsync(new RuleMatchForm { ProjectId = Cast.ProjectId, Conditions = conditions, CanRunOnSubtasks = canRunOnSubtasks }, Ct)).Count;
+        (await Rules.Of(Cast.Mona).CountMatchesAsync(new RuleMatchForm { Holder = RuleHolder.OfProject(Cast.ProjectId), Conditions = conditions, CanRunOnSubtasks = canRunOnSubtasks }, Ct)).Count;
 
     private Task<long> AddSubtaskAsync(long parentId, string name) => Cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = parentId, Name = name }, Ct);
 

@@ -2,6 +2,7 @@ using System.Globalization;
 using Hasana.Application.Forms;
 using Hasana.Application.Goals;
 using Hasana.Application.Inbox;
+using Hasana.Application.Intake;
 using Hasana.Application.Palette;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
@@ -133,7 +134,7 @@ public sealed record PaletteEntry
 
     private static string HrefOf(PaletteItem item) => item.Kind switch
     {
-        PaletteKind.Intake => IntakePage.PathOf(item.Id),
+        PaletteKind.Intake => IntakeLink.PathOf(item.Id),
         PaletteKind.Project => ProjectLink.PathOf(item.Id),
         PaletteKind.Team => TeamLink.PathOf(item.Id),
         PaletteKind.Person => PersonLink.PathOf(item.Id),

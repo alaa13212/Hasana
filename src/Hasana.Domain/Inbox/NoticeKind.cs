@@ -6,10 +6,10 @@ public enum NoticeKind
     /// <summary>The task was assigned to the recipient.</summary>
     Assigned,
 
-    /// <summary>A comment on the task, or its description, mentions the recipient.</summary>
+    /// <summary>A comment on the task, its description, a verdict or a Decision mentions the recipient.</summary>
     MentionedYou,
 
-    /// <summary>A comment on the task, or its description, mentions a team the recipient leads or dispatches.</summary>
+    /// <summary>A comment on the task, its description, a verdict or a Decision mentions a team the recipient leads or dispatches.</summary>
     MentionedYourTeam,
 
     /// <summary>A task landed in the Intake of a team the recipient leads or dispatches, or of a team below with neither a lead nor a Dispatcher when theirs is the nearest led.</summary>
@@ -141,7 +141,7 @@ public enum NoticeKind
     /// <summary>An import from the Raw crawl into Hasana failed and what it had added was removed.</summary>
     ImportFailed,
 
-    /// <summary>The Requester answered a question the recipient asked, or one on a task assigned to the recipient.</summary>
+    /// <summary>The Requester answered a question the recipient asked, one on a task assigned to the recipient, or one a Rule asked for the Intake of a team whose leads and Dispatchers the recipient is among.</summary>
     QuestionAnswered,
 
     /// <summary>Rows of the Asana project mapping await the recipient's sign-off.</summary>
@@ -279,9 +279,27 @@ public enum NoticeKind
     /// <summary>Cloudflare Turnstile came to refuse the organisation's secret key, which the recipient, a workspace admin, can change.</summary>
     TurnstileRefused,
 
-    /// <summary>A Rule of a project whose team the recipient leads or dispatches, or of a team below with neither a lead nor a Dispatcher when theirs is the nearest led, skips an action that needs something that is gone.</summary>
+    /// <summary>A Rule of a team's Intake, or of a project of a team, that the recipient leads or dispatches, or of a team below with neither a lead nor a Dispatcher when theirs is the nearest led, skips an action that needs something that is gone.</summary>
     RuleSkipsAction,
 
     /// <summary>As <see cref="RuleSkipsAction" />, for a Rule that does not run any more.</summary>
     RuleStopped,
+
+    /// <summary>A goal the recipient owns, or without an owner answers for, owes a Status update.</summary>
+    GoalStatusUpdateDue,
+
+    /// <summary>The Goal period of an open goal the recipient owns, or without an owner answers for, is ending.</summary>
+    GoalPeriodEnding,
+
+    /// <summary>As <see cref="GoalPeriodEnding" />, of a goal that also owes a Status update.</summary>
+    GoalPeriodEndingWithUpdateDue,
+
+    /// <summary>Slack came to refuse the organisation's connection, which the recipient, a workspace admin, can repair.</summary>
+    SlackRefused,
+
+    /// <summary>Slack came to refuse messages to the recipient's Slack account, which they can link again.</summary>
+    SlackLinkRefused,
+
+    /// <summary>People gave the task an Appreciation that thanks the recipient, who was its assignee then.</summary>
+    Appreciated,
 }

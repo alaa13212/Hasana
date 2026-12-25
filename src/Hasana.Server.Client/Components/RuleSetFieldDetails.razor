@@ -3,15 +3,16 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Rules
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Fields.Count == 0)
+@if (Offered.Fields.Count == 0)
 {
-    <p id="rule-action-field-none" class="field-hint">@Localizer["RuleNoFields"]</p>
+    <p id="rule-action-field-none" class="field-hint">@Localizer[Offered.IsOfIntake ? "RuleNoFieldsAnywhere" : "RuleNoFields"]</p>
 }
 else
 {
-    <RuleNamePicker Id="rule-action-field" Label="@Localizer["RuleField"]" SearchLabel="@Localizer["FindField"]" ChooseText="@Localizer["RuleChooseField"]" Names="Fields" Value="Action.FieldId"
+    <RuleNamePicker Id="rule-action-field" Label="@Localizer["RuleField"]" SearchLabel="@Localizer["FindField"]" ChooseText="@Localizer["RuleChooseField"]" Names="Localizer.FieldsToPick(Offered)" Value="Action.FieldId"
                     ValueChanged="PickFieldAsync"/>
     @if (Action.Kind == RuleActionKind.SetField && Field is { } field)
     {
@@ -40,15 +41,15 @@ else
     [Parameter, EditorRequired]
     public RuleActionForm Action { get; set; } = null!;
 
-    /// <summary>The project's Custom fields, in their order.</summary>
+    /// <summary>What may be named, the Custom fields in their order among it.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<CustomFieldSummary> Fields { get; set; } = [];
+    public RuleChoices Offered { get; set; } = RuleChoices.NONE;
 
     /// <summary>Runs once the action is changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
-    private CustomFieldSummary? Field => Fields.FirstOrDefault(item => item.Id == Action.FieldId);
+    private CustomFieldSummary? Field => Offered.Fields.FirstOrDefault(item => item.Id == Action.FieldId);
 
     /// <summary>The options, after words that ask for one while none is chosen.</summary>
     private IReadOnlyList<long?> OptionsOf(CustomFieldSummary field) => [.. PickedOf(field) is null ? [null] : Array.Empty<long?>(), .. field.Options.Select(option => option.Id)];

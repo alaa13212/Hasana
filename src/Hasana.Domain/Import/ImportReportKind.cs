@@ -15,7 +15,7 @@ public enum ImportReportKind
     /// <summary>The project has no Project owner: its owner in Asana is no active person who works on the owning team's projects.</summary>
     OwnerDropped,
 
-    /// <summary>A status update of the project was dropped: the project is a Backlog, or Asana gave the update no status Hasana has.</summary>
+    /// <summary>A status update of the project or goal was dropped: the project is a Backlog, or Asana gave the update no status Hasana has.</summary>
     StatusUpdateDropped,
 
     /// <summary>A milestone arrived in a Backlog as an ordinary task, its date as the Due date.</summary>
@@ -54,10 +54,10 @@ public enum ImportReportKind
     /// <summary>A status update arrived with its title or a text part cut to the length Hasana keeps.</summary>
     StatusUpdateShortened,
 
-    /// <summary>Someone Asana named as the author of status updates of the project but no longer lists among its users; those updates show a Former Asana user.</summary>
+    /// <summary>Someone Asana named as the author of status updates of the project or goal but no longer lists among its users; those updates show a Former Asana user.</summary>
     StatusUpdateAuthorDropped,
 
-    /// <summary>The load brought in status updates without the comments they may have in Asana, which are not crawled; one entry about the whole load says it.</summary>
+    /// <summary>The load brought in status updates without the comments they may have in Asana; one entry about the whole load says it.</summary>
     StatusUpdateCommentsLeftOut,
 
     /// <summary>The project arrived Private with its Asana members: Asana gave no privacy setting Hasana knows.</summary>
@@ -101,4 +101,37 @@ public enum ImportReportKind
 
     /// <summary>An Asana team the private goal was shared with, whose people were not made Goal members.</summary>
     GoalSharedTeamDropped,
+
+    /// <summary>Something connected to the goal in Asana was left out: the load did not bring it in.</summary>
+    GoalItemDropped,
+
+    /// <summary>A sub-goal was left out of the goal: it would have closed a circle of goals.</summary>
+    GoalCircleDropped,
+
+    /// <summary>A task connected to the goal in Asana, which a goal in Hasana does not take.</summary>
+    GoalTaskDropped,
+
+    /// <summary>Asana did not share what is connected to the goal, which arrived with nothing connected.</summary>
+    GoalItemsUnavailable,
+
+    /// <summary>A project whose milestones the goal counted in Asana arrived as a Backlog, which has none to count.</summary>
+    GoalBacklogNotCounted,
+
+    /// <summary>The automatic goal, or a sub-goal it counts, lost some of what it counted in Asana; the entry holds its figure there and the one it arrived at.</summary>
+    GoalFigureChanged,
+
+    /// <summary>The load brought in goals without their comments and history in Asana; one entry about the whole load says it.</summary>
+    GoalCommentsLeftOut,
+
+    /// <summary>Something connected to the goal that Asana did not share, neither its name nor what it is.</summary>
+    GoalItemWithheld,
+
+    /// <summary>A sub-goal the goal counted in Asana arrived without a measure, so counts for nothing.</summary>
+    GoalSubgoalUnmeasured,
+
+    /// <summary>A sub-goal the goal counts arrived at another figure than it was at in Asana.</summary>
+    GoalSubgoalChanged,
+
+    /// <summary>The closed goal arrived closed at the import: Asana gave no closing day, and no status update that says its result.</summary>
+    GoalClosingDayMissing,
 }

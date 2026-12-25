@@ -34,6 +34,9 @@ public sealed record DeliverableView(
     DeliverableKindSummary? Kind = null,
     string Link = "")
 {
+    /// <summary>Whether the reader keeps a draft of a Verdict on it.</summary>
+    public bool HasDraft { get; init; }
+
     /// <summary>
     ///     The view of <paramref name="deliverable" /> as <paramref name="reading" /> reads it, which needs its team, kind, reviewers, and rounds
     ///     with their authors, verdicts and attachments loaded.
@@ -51,13 +54,16 @@ public sealed record DeliverableView(
             deliverable.Approvals, deliverable.ApprovalsNeeded,
             reviewers.Select(reviewer => ReviewerView.From(deliverable, reviewer)).ToList(),
             reviewers.Where(reviewer => waiting.Contains(reviewer.PersonId)).Select(reviewer => PersonSummary.From(reviewer.Person)).ToList(),
-            deliverable.Rounds.Select(round => ReviewRoundView.From(round, rights.CanAttach && round == current)).ToList(),
+            deliverable.Rounds.Select(round => ReviewRoundView.From(round, new RoundReading(rights.CanAttach && round == current, reading.Texts))).ToList(),
             rights.CanAnswer,
             rights.CanResubmit, deliverable.ApprovalsAsked, rights.CanAttach,
             deliverable.Team is null ? null : TeamSummary.From(deliverable.Team),
             rights.CanDecline, rights.CanHand, rights.CanRoute, deliverable.IsPending, current.DueDate,
             !reading.Viewer.IsTaskClosed && deliverable.IsReviewLate(reading.Today), deliverable.TypeId, deliverable.Verdicts,
             deliverable.PullRequest is null ? null : PullRequestView.From(deliverable),
-            deliverable.Kind is null ? null : DeliverableKindSummary.From(deliverable.Kind), deliverable.Link);
+            deliverable.Kind is null ? null : DeliverableKindSummary.From(deliverable.Kind), deliverable.Link)
+        {
+            HasDraft = reading.HasDraft,
+        };
     }
 }

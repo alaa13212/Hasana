@@ -1,4 +1,4 @@
 namespace Hasana.Server.Apis.Agents;
 
-/// <summary>What <c>create_task</c> and <c>add_comment</c> answer: the id of what they made.</summary>
+/// <summary>What a tool that makes one thing answers: its id.</summary>
 internal sealed record CreatedItem(long Id);

@@ -1,0 +1,38 @@
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+
+<div class="deletion-question" role="group" aria-labelledby="@($"{Id}-question")">
+    <p id="@($"{Id}-question")">@ChildContent</p>
+    <div class="flex flex-wrap gap-2">
+        <ActionButton Id="@($"{Id}-confirm")" Class="btn-error btn-sm" Text="@DeleteText" OnClick="OnDelete"/>
+        <ActionButton Id="@KeepId" Class="btn-ghost btn-sm" Text="@KeepText" OnClick="OnKeep"/>
+    </div>
+</div>
+
+@code {
+    /// <summary>The element id the ids of the question and its buttons start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The words of the button that deletes.</summary>
+    [Parameter, EditorRequired]
+    public string DeleteText { get; set; } = string.Empty;
+
+    /// <summary>The words of the button that keeps, which has the focus at first.</summary>
+    [Parameter, EditorRequired]
+    public string KeepText { get; set; } = string.Empty;
+
+    /// <summary>The question.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback OnDelete { get; set; }
+
+    [Parameter]
+    public EventCallback OnKeep { get; set; }
+
+    private string KeepId => $"{Id}-keep";
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender ? Elements.FocusAsync(KeepId) : Task.CompletedTask;
+}

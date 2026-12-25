@@ -69,8 +69,8 @@ public sealed class PortfolioCardScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Owning team,Project owner,Late tasks,Waiting in Intake", "Portfolio")]
-    [InlineData("ar", "الفريق المالك,مالك المشروع,المهام المتأخرة,بانتظار طلبات الفريق", "محفظة")]
+    [InlineData("en", "Owning team,Project owner,Late tasks,Waiting in Intake,Goals", "Portfolio")]
+    [InlineData("ar", "الفريق المالك,مالك المشروع,المهام المتأخرة,بانتظار طلبات الفريق,الأهداف", "محفظة")]
     public void A_card_leaves_out_the_columns_that_never_apply_to_its_kind_of_item(string code, string backlog, string kind)
     {
         UseLanguage(code);
@@ -80,7 +80,7 @@ public sealed class PortfolioCardScreenTests : LocalisedContextBase
 
         Assert.Empty(page.FindAll($"{LAUNCH_CARD} .is-inapplicable"));
         Assert.Equal(backlog.Split(','), Labels(page, $"{BACKLOG_CARD} td:not(.is-inapplicable)"));
-        Assert.Equal(backlog.Split(',').Take(1), Labels(page, $"{NESTED_CARD} td:not(.is-inapplicable)"));
+        Assert.Equal([backlog.Split(',')[0], backlog.Split(',')[^1]], Labels(page, $"{NESTED_CARD} td:not(.is-inapplicable)"));
         Assert.Equal(kind, page.Find($"{NESTED_CARD} .portfolio-kind").TextContent);
     }
 

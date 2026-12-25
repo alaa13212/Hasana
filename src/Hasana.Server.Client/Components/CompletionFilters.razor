@@ -6,11 +6,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <div id="filter-panel" class="filter-panel flex flex-col">
-    <section>
-        <h3>@Localizer["ShowTasks"]</h3>
-        <ChoiceChips TValue="TaskFilter" Id="task-filter" Label="@Localizer["ShowTasks"]" Items="Filters" ItemText="Localizer.Name" IsPicked="filter => filter == Detail.Filter"
-                     ValueChanged="OnFilter"/>
-    </section>
+    <ShowTasksChoice Filters="Filters" Value="Detail.Filter" ValueChanged="OnFilter"/>
     @if (IsWindowed)
     {
         <section id="completion-window">

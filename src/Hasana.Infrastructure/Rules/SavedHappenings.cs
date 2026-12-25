@@ -1,3 +1,4 @@
+using Hasana.Domain.Activity;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
@@ -14,6 +15,7 @@ internal static class SavedHappenings
             .Concat(OfTasks(tracker))
             .Concat(OfFields(tracker))
             .Concat(OfTags(tracker))
+            .Concat(OfForms(tracker))
             .ToList();
 
     private static IEnumerable<NotedHappening> OfHome(EntityEntry<TaskHome> home)
@@ -55,14 +57,34 @@ internal static class SavedHappenings
                 yield return new TaskHappening(RuleTriggerKind.AssignedToTeam) { TeamId = teamId };
 
             if (task.IsInIntake && (isOtherTeam || before is not { IsInIntake: true }))
-                yield return new TaskHappening(RuleTriggerKind.LandedInIntake) { TeamId = teamId };
+                yield return new TaskHappening(RuleTriggerKind.LandedInIntake) { TeamId = teamId, Change = LandingOf(entry) };
         }
+
+        if (before is { TriageTargetRemindedAt: null } && task.TriageTargetRemindedAt is not null)
+            yield return new TaskHappening(RuleTriggerKind.TriageTargetPassed);
 
         foreach (RuleDate date in Enum.GetValues<RuleDate>())
         {
             if (ChangeOf(before is null ? null : date.Of(before), date.Of(task)) is { } change)
                 yield return new TaskHappening(RuleTriggerKind.DateChanged) { Date = date, Change = change };
         }
+    }
+
+    /// <summary>Which of <see cref="RuleHolder.LANDINGS" /> brought the task of <paramref name="entry" /> to an Intake, as its history says in the same change.</summary>
+    private static RuleTriggerChoice LandingOf(EntityEntry<TaskItem> entry)
+    {
+        TaskItem task = entry.Entity;
+        List<EntityEntry<TaskActivity>> history = entry.Context.ChangeTracker.Entries<TaskActivity>().Where(item => item.Entity.Task == task || task.Id != 0 && item.Entity.TaskId == task.Id).ToList();
+        if (history.Exists(item => item.Entity.Kind == ActivityKind.CreatedThroughForm))
+            return RuleTriggerChoice.ByForm;
+
+        return history.Where(item => item.State == EntityState.Added).Select(item => item.Entity.Kind switch
+        {
+            ActivityKind.Forwarded => RuleTriggerChoice.Forwarded,
+            ActivityKind.HandedOff => RuleTriggerChoice.HandedOff,
+            ActivityKind.ReturnedToIntake or ActivityKind.ReturnedOnApprovalToIntake => RuleTriggerChoice.Returned,
+            _ => RuleTriggerChoice.Assigned,
+        }).FirstOrDefault(way => way != RuleTriggerChoice.Assigned, RuleTriggerChoice.Assigned);
     }
 
     private static IEnumerable<NotedHappening> OfFields(ChangeTracker tracker)
@@ -104,6 +126,10 @@ internal static class SavedHappenings
 
     private static IEnumerable<NotedHappening> OfTags(IEnumerable<TaskTag> tags, RuleTriggerKind kind) =>
         tags.Select(tag => new NotedHappening(() => tag.TaskId, new TaskHappening(kind) { TagId = tag.TagId }));
+
+    private static IEnumerable<NotedHappening> OfForms(ChangeTracker tracker) => tracker.Entries<TaskActivity>()
+        .Where(entry => entry is { State: EntityState.Added, Entity.Kind: ActivityKind.CreatedThroughForm or ActivityKind.FormFilledIn })
+        .Select(entry => new NotedHappening(() => entry.Entity.TaskId, new TaskHappening(RuleTriggerKind.FormFilledIn) { FormId = entry.Entity.TargetId }));
 
     private static (long TaskId, long TagId) KeyOf(TaskTag tag) => (tag.TaskId, tag.TagId);
 

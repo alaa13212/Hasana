@@ -20,7 +20,8 @@ internal sealed class AgentPortfolioTools(IPortfolioService portfolios, IAgentWr
                  "Each project has its headline: a Delivery project its task progress (subtasks not counted), latest Status update and Target finish, late when passed while open; " +
                  "a Backlog its open tasks, how many it completed in the last windowDays days and the age in days of its oldest open task. Its facts add the Project owner, " +
                  "milestones reached and the next one, late tasks, when its latest Status update was posted, its start date and tasks waiting in Intake, whichever columns people see. " +
-                 "fields lists the Portfolio fields with the options of a Dropdown, and each row's values gives its value for them by fieldId; itemId names the row to update_portfolio.")]
+                 "fields lists the Portfolio fields with the options of a Dropdown, and each row's values gives its value for them by fieldId; itemId names the row to update_portfolio. " +
+                 "goals lists the goals you may read that the portfolio is connected to, each with its status and how far it is, and each row's goals those of its project or portfolio.")]
     public Task<PortfolioDetail> GetPortfolioAsync([Description("The portfolio's id.")] long portfolioId, CancellationToken cancellationToken) =>
         portfolios.GetPortfolioAsync(portfolioId, cancellationToken);
 

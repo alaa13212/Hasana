@@ -14,6 +14,9 @@ public static class AssignmentRule
         return !isLeadOnly && assigner.Role == TeamRole.Member;
     }
 
+    /// <summary>Whether a team with a Form requirement takes a task from someone with <paramref name="assigner" /> rights in it only through a Form: from an agent always, from anyone else unless they belong to the team as more than a Guest, or lead or dispatch above it.</summary>
+    public static bool NeedsForm(TeamRights assigner, bool isAgent) => isAgent || !MayAssign(assigner, isLeadOnly: false);
+
     /// <summary>Whether the person with <paramref name="personId" /> may return a task assigned to <paramref name="assigneeId" /> to its team's Intake or hand it off to another team: only the assignee does, never an Actor that is no person.</summary>
     public static bool MayPassOn(long? assigneeId, long? personId) => personId is not null && assigneeId == personId;
 

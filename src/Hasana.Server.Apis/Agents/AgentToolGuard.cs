@@ -1,7 +1,10 @@
 using System.Security.Claims;
+using Hasana.Application.Agents;
+using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
 using Hasana.Application.Selections;
 using Hasana.Domain.Agents;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -9,7 +12,8 @@ namespace Hasana.Server.Apis.Agents;
 
 /// <summary>
 ///     What every tool call passes: a connection that may only read gets no tool that is not marked read only, and a
-///     refusal reaches the agent as its reason, one of several tasks with each task in the way.
+///     refusal reaches the agent as its reason, one of several tasks with each task in the way, one of a Form's answers with each question in the
+///     way, and one for want of a Form with the id of each Form of the team and a link to it.
 /// </summary>
 internal static class AgentToolGuard
 {
@@ -18,24 +22,39 @@ internal static class AgentToolGuard
         {
             bool canChange = context.User?.FindFirstValue(AgentClaims.ACCESS) == nameof(AgentAccess.ReadAndChange);
             if (!canChange && context.MatchedPrimitive is not McpServerTool { ProtocolTool.Annotations.ReadOnlyHint: true })
-                return Refused(new RefusedException(Refusal.AgentIsReadOnly));
+                return Refused(TextOf(new RefusedException(Refusal.AgentIsReadOnly)));
 
             try
             {
                 return await next(context, cancellationToken);
             }
+            catch (FormRequiredException required)
+            {
+                return Refused(TextOf(required, context.Services!.GetRequiredService<IHasanaAddress>()));
+            }
             catch (RefusedException refused)
             {
-                return Refused(refused);
+                return Refused(TextOf(refused));
             }
         };
 
-    private static CallToolResult Refused(RefusedException refused) =>
-        new() { IsError = true, Content = [new TextContentBlock { Text = TextOf(refused) }] };
+    private static CallToolResult Refused(string text) =>
+        new() { IsError = true, Content = [new TextContentBlock { Text = text }] };
 
-    private static string TextOf(RefusedException refused) => refused is SelectionRefusedException selection
-        ? $"{refused.Message} Nothing was changed. Each task in the way, with its reason:\n{string.Join('\n', selection.Tasks.Select(LineOf))}"
-        : refused.Message;
+    private static string TextOf(RefusedException refused) => refused switch
+    {
+        SelectionRefusedException selection => $"{refused.Message} Nothing was changed. Each task in the way, with its reason:\n{string.Join('\n', selection.Tasks.Select(LineOf))}",
+        AnswersRefusedException answers => $"{refused.Message} Nothing was sent. Each question in the way, with its reason:\n{string.Join('\n', answers.Answers.Select(LineOf))}",
+        { Reason: Refusal.MoreReadersNotConfirmed } =>
+            $"{refused.Message} Nothing was changed. Warning: this lists a private task where more people can read it or its subtasks. Ask your person, and call again with hasConfirmedReaders true if they agree.",
+        _ => refused.Message,
+    };
+
+    private static string TextOf(FormRequiredException required, IHasanaAddress hasana) =>
+        $"{required.Message} Nothing was changed. The team takes tasks from an agent only through its forms, which you can read with get_form and send with send_form, or your person can fill in:\n{string.Join('\n', required.Forms.Select(form => $"{form.Id} \"{form.Name}\": {hasana.Root}{FormLink.PathOf(form.LinkKey)}"))}";
+
+    /// <summary>The id of the question, its words when the Form has it, and the reason.</summary>
+    private static string LineOf(AnswerRefusal answer) => answer.Question.Length == 0 ? $"{answer.QuestionId}: {answer.Reason}" : $"{answer.QuestionId} \"{answer.Question}\": {answer.Reason}";
 
     /// <summary>The id of the task, its name when the agent's person may read it, and the reason.</summary>
     private static string LineOf(BlockingTask task) => task.Name is null ? $"{task.TaskId}: {task.Reason}" : $"{task.TaskId} \"{task.Name}\": {task.Reason}";

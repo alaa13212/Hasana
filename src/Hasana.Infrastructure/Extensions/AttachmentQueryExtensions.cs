@@ -9,12 +9,13 @@ internal static class AttachmentQueryExtensions
 {
     /// <summary>
     ///     The attachments the person of <paramref name="scope" /> may read: the Key resources of projects they may read, those on tasks
-    ///     they may read, those of the Task templates of projects and project templates they may read and those uploaded for a Form, apart from those of a deleted comment and another person's
+    ///     they may read, those of the Task templates of projects and project templates they may read, those uploaded for a Form and, but for an agent, those on their own Private notes, apart from those of a deleted comment and another person's
     ///     upload for a comment, answers or a template not saved yet.
     /// </summary>
     public static IQueryable<Attachment> ReadableAttachments(this HasanaDbContext db, ReadScope scope)
     {
         long personId = scope.PersonId;
+        bool isAgent = scope.IsAgent;
         IQueryable<long> readableTasks = db.Tasks.Where(scope.Tasks).Select(task => task.Id);
         IQueryable<long> readableProjects = db.Projects.Where(scope.Projects).Select(project => project.Id);
         IQueryable<long> readableTemplates = db.ProjectTemplates.Where(scope.ProjectTemplates).Select(template => template.Id);
@@ -22,7 +23,8 @@ internal static class AttachmentQueryExtensions
                                                    || attachment.ProjectId != null && readableProjects.Contains(attachment.ProjectId.Value)
                                                    || attachment.TaskTemplate != null && attachment.TaskTemplate.ProjectId != null && readableProjects.Contains(attachment.TaskTemplate.ProjectId.Value)
                                                    || attachment.TaskTemplate != null && attachment.TaskTemplate.ProjectTemplateId != null && readableTemplates.Contains(attachment.TaskTemplate.ProjectTemplateId.Value)
-                                                   || attachment.Form != null)
+                                                   || attachment.Form != null
+                                                   || !isAgent && attachment.PrivateNote != null && attachment.PrivateNote.PersonId == personId)
                                                   && (attachment.Comment == null || attachment.Comment.DeletedAt == null)
                                                   && (!attachment.IsDraft || attachment.AddedById == personId));
     }

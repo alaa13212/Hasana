@@ -1,39 +1,36 @@
 using Hasana.Application.Drafts;
+using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
-using Hasana.Application.Visibility;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Search;
-using Hasana.Domain.Tasks;
-using Hasana.Domain.Visibility;
-using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
-using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Drafts;
 
-internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IDraftClearing clearing, IVisibility visibility, ICurrentSession session, IRichText richText, IMarkdownText markdown, TimeProvider clock) : IDraftService
+internal sealed class DraftService(HasanaDbContext db, IDraftPlaces places, IDraftClearing clearing, ICurrentSession session, IRichText richText, IMarkdownText markdown, TimeProvider clock) : IDraftService
 {
     private const int EXCERPT_LENGTH = 160;
 
-    public async Task<FoundDraft> GetDraftAsync(long taskId, CancellationToken cancellationToken)
+    public async Task<FoundDraft> GetDraftAsync(DraftPlace place, CancellationToken cancellationToken)
     {
-        if (session.IsAgent || await FindVisibleTaskAsync(taskId, cancellationToken) is not { } task)
+        if (session.IsAgent || !(await places.ReadAsync([place], cancellationToken)).TryGetValue(place, out DraftItem item))
             return new FoundDraft(null);
 
         long me = session.RequirePersonId();
-        Draft? draft = await db.Drafts.AsNoTracking().Include(item => item.Attachments)
-            .Of(me, taskId).SingleOrDefaultAsync(cancellationToken);
+        Draft? draft = await db.Drafts.AsNoTracking().Include(kept => kept.Attachments)
+            .Of(me, place).SingleOrDefaultAsync(cancellationToken);
         if (draft is null || IsEmpty(draft))
             return new FoundDraft(null);
 
-        return new FoundDraft(DraftView.From(draft, new DraftReadout(task, await richText.NameForEditingAsync(draft.Text, cancellationToken))));
+        IReadOnlyList<ShownText> shown = await richText.ShowAllAsync([draft.Text, draft.NextSteps], canEdit: true, cancellationToken);
+        return new FoundDraft(DraftView.From(draft, new DraftReadout(item.IsTaskClosed, shown[0].Markdown, shown[1].Markdown) { Html = shown[0].Html, NextStepsHtml = shown[1].Html }));
     }
 
     public async Task<long> SaveDraftAsync(SaveDraftForm form, CancellationToken cancellationToken)
@@ -42,23 +39,27 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         if (session.IsAgent)
             throw new RefusedException(Refusal.UnknownTask);
 
-        await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-        StoredText text = TextLimit.OF_COMMENT.Store(form.Text, markdown, cancellationToken);
+        if (form.Place.Kind == DraftKind.Form)
+            throw new RefusedException(Refusal.UnknownForm);
+
+        await places.RequireReadAsync(form.Place, cancellationToken);
+        TextLimit limit = DraftKindFacts.Of(form.Place.Kind).Limit;
+        Written written = new(limit.Store(form.Text, markdown, cancellationToken), limit.Store(form.Update?.NextSteps ?? string.Empty, markdown, cancellationToken));
         long version = 0;
-        await changes.ChangeTasksAsync([form.TaskId], async () => version = await KeepAsync(form, text, cancellationToken), cancellationToken);
+        await places.ChangeAsync(form.Place, async () => version = await KeepAsync(form, written, cancellationToken), cancellationToken);
         return version;
     }
 
-    public async Task DiscardDraftAsync(long taskId, CancellationToken cancellationToken)
+    public async Task DiscardDraftAsync(DraftPlace place, CancellationToken cancellationToken)
     {
         if (session.IsAgent)
             return;
 
-        await changes.ChangeTasksAsync([taskId], async () =>
+        await places.ChangeAsync(place, async () =>
         {
             long me = session.RequirePersonId();
             await db.HoldPersonAsync(me, cancellationToken);
-            Draft? draft = await db.Drafts.Of(me, taskId).SingleOrDefaultAsync(cancellationToken);
+            Draft? draft = await db.Drafts.Of(me, place).SingleOrDefaultAsync(cancellationToken);
             if (draft is not null)
                 await clearing.RemoveAsync(draft, cancellationToken);
         }, cancellationToken);
@@ -70,31 +71,43 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
             return [];
 
         long me = session.RequirePersonId();
-        List<Draft> drafts = await db.Drafts.AsNoTracking().Include(item => item.Attachments).Where(item => item.AuthorId == me).OrderByDescending(item => item.UpdatedAt).ToListAsync(cancellationToken);
-        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        long[] taskIds = drafts.Select(item => item.TaskId).Distinct().ToArray();
-        Dictionary<long, TaskItem> readable = await db.Tasks.AsNoTracking().Include(task => task.Project).Where(scope.Tasks).Where(task => taskIds.Contains(task.Id)).ToDictionaryAsync(task => task.Id, cancellationToken);
-        List<Draft> listed = drafts.Where(draft => readable.ContainsKey(draft.TaskId) && !IsEmpty(draft)).ToList();
-        IReadOnlyList<string> excerpts = await richText.ExcerptAsync(listed.Select(draft => draft.Text), EXCERPT_LENGTH, cancellationToken);
-        return listed.Zip(excerpts, (draft, excerpt) => DraftSummary.From(new ListedDraft(draft, readable[draft.TaskId], excerpt))).ToList();
+        List<Draft> drafts = await db.Drafts.AsNoTracking().Include(item => item.Attachments).Include(item => item.Form!.Project).Where(item => item.AuthorId == me).OrderByDescending(item => item.UpdatedAt).ToListAsync(cancellationToken);
+        IReadOnlyDictionary<DraftPlace, DraftItem> readable = await places.ReadAsync(drafts.Select(draft => draft.Place).ToList(), cancellationToken);
+        List<Draft> listed = drafts.Where(draft => readable.ContainsKey(draft.Place) && (draft.FormId is not null || !IsEmpty(draft))).ToList();
+        List<IReadOnlyList<SubmittedAnswer>> answers = listed.Select(draft => draft.ReadAnswers()).ToList();
+        IReadOnlyList<string> excerpts = await richText.ExcerptAsync(listed.Zip(answers, TextOf), EXCERPT_LENGTH, cancellationToken);
+        return listed.Select((draft, index) => DraftSummary.From(new ListedDraft(draft, readable[draft.Place], excerpts[index], CountFiles(draft, answers[index])))).ToList();
     }
 
-    private static bool IsEmpty(Draft draft) => string.IsNullOrWhiteSpace(draft.Text) && draft.Attachments.Count + draft.Links.Count == 0;
+    /// <summary>The text that tells <paramref name="draft" />, whose answers to a Form are <paramref name="answers" />, from others in a list.</summary>
+    private static string TextOf(Draft draft, IReadOnlyList<SubmittedAnswer> answers) =>
+        answers.Select(answer => answer.Text).FirstOrDefault(text => !string.IsNullOrWhiteSpace(text)) ?? (string.IsNullOrWhiteSpace(draft.Text) ? draft.NextSteps : draft.Text);
+
+    /// <summary>How many files and links <paramref name="draft" />, whose answers to a Form are <paramref name="answers" />, holds.</summary>
+    private static int CountFiles(Draft draft, IReadOnlyList<SubmittedAnswer> answers) => draft.FormId is null ? draft.Attachments.Count + draft.Links.Count : answers.Sum(answer => answer.Files?.Count ?? 0);
+
+    private static bool IsEmpty(Draft draft) => string.IsNullOrWhiteSpace(draft.Text) && string.IsNullOrWhiteSpace(draft.NextSteps) && string.IsNullOrWhiteSpace(draft.Title) && draft.Value is null && draft.GoalStatus is null
+                                                 && draft.Attachments.Count + draft.Links.Count == 0;
+
+    /// <summary>The links that stand on the comment the form is a draft of; none for a draft of anything else.</summary>
+    private static List<DraftLink> LinksOf(SaveDraftForm form) =>
+        form.Place.Kind == DraftKind.Comment ? form.Links.Select(link => new DraftLink { Url = link.Url, Name = link.Name.Trim() }).ToList() : [];
 
     private static bool IsChanged(Draft draft, Save save) =>
         draft.Version == 0
-        || draft.Text != save.Text.Value
+        || (draft.Text, draft.NextSteps) != (save.Written.Text.Value, save.Written.NextSteps.Value)
+        || (draft.Title, draft.Value, draft.GoalStatus) != (save.Update.Title, save.Update.Value, save.Update.GoalStatus)
         || !draft.Attachments.Select(file => file.Id).Order().SequenceEqual(save.Files.Select(file => file.Id).Order())
         || !draft.Links.Select(link => (link.Url, link.Name)).SequenceEqual(save.Links.Select(link => (link.Url, link.Name)));
 
-    /// <summary>Keeps or removes the caller's draft, with the task rows held; answers the version it stands at, or 0.</summary>
-    private async Task<long> KeepAsync(SaveDraftForm form, StoredText text, CancellationToken cancellationToken)
+    /// <summary>Keeps or removes the caller's draft, with the row of its item held; answers the version it stands at, or 0.</summary>
+    private async Task<long> KeepAsync(SaveDraftForm form, Written written, CancellationToken cancellationToken)
     {
         long me = session.RequirePersonId();
         await db.HoldPersonAsync(me, cancellationToken);
-        TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
-        Draft? draft = await db.Drafts.Include(item => item.Attachments).Of(me, form.TaskId).SingleOrDefaultAsync(cancellationToken);
-        Save save = new(text, await FindFilesAsync(form, draft?.Id, cancellationToken), form.Links.Select(link => new DraftLink { Url = link.Url, Name = link.Name.Trim() }).ToList());
+        DraftItem item = await places.RequireReadAsync(form.Place, cancellationToken);
+        Draft? draft = await db.Drafts.Include(kept => kept.Attachments).Of(me, form.Place).SingleOrDefaultAsync(cancellationToken);
+        Save save = new(written, form.Update ?? new DraftUpdateForm(), await FindFilesAsync(form, draft?.Id, cancellationToken), LinksOf(form));
         if (save.IsBlank)
         {
             if (draft is not null)
@@ -106,12 +119,13 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         if (draft is null && form.BaseVersion > 0)
             throw new RefusedException(Refusal.DraftGone);
 
-        draft ??= db.Drafts.Add(new Draft
+        if (draft is null)
         {
-            AuthorId = me,
-            TaskId = form.TaskId,
-            IsTaskClosedAtStart = task.IsClosed,
-        }).Entity;
+            draft = Draft.In(form.Place, me);
+            draft.IsTaskClosedAtStart = item.IsTaskClosed;
+            db.Drafts.Add(draft);
+        }
+
         bool isChanged = IsChanged(draft, save);
         foreach (Attachment dropped in draft.Attachments.Where(file => save.Files.All(other => other.Id != file.Id)).ToList())
             await clearing.ReleaseAsync(dropped, cancellationToken);
@@ -121,7 +135,10 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
 
         if (isChanged)
         {
-            draft.Write(save.Text);
+            draft.Write(written.Text, written.NextSteps);
+            draft.Title = save.Update.Title;
+            draft.Value = save.Update.Value;
+            draft.GoalStatus = save.Update.GoalStatus;
             draft.Links = save.Links;
             draft.Version++;
             draft.UpdatedAt = clock.GetUtcNow();
@@ -130,31 +147,27 @@ internal sealed class DraftService(HasanaDbContext db, IWorkChanges changes, ITa
         return draft.Version;
     }
 
-    /// <summary>The task with <paramref name="taskId" />; null when the caller may not read it.</summary>
-    private async Task<TaskItem?> FindVisibleTaskAsync(long taskId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await tasks.RequireReadAsync(taskId, cancellationToken);
-        }
-        catch (RefusedException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>The files the caller uploaded for the comment that the form names and no other draft holds; an id that is none of these is left out.</summary>
+    /// <summary>The files the caller uploaded for the comment that the form names and no other draft holds; an id that is none of these is left out, and a draft of anything else has none.</summary>
     private async Task<List<Attachment>> FindFilesAsync(SaveDraftForm form, long? draftId, CancellationToken cancellationToken)
     {
+        if (form.Place.Kind != DraftKind.Comment)
+            return [];
+
         long me = session.RequirePersonId();
         long[] ids = form.AttachmentIds.Distinct().ToArray();
-        return await db.Attachments.Where(file => ids.Contains(file.Id) && file.IsDraft && file.TaskId == form.TaskId && file.AddedById == me && (file.DraftId == null || file.DraftId == draftId))
+        return await db.Attachments.Where(file => ids.Contains(file.Id) && file.IsDraft && file.TaskId == form.Place.ItemId && file.AddedById == me && (file.DraftId == null || file.DraftId == draftId))
             .ToListAsync(cancellationToken);
     }
 
-    /// <summary>A save of a draft: its text as stored, and the files and links that stand.</summary>
-    private readonly record struct Save(StoredText Text, List<Attachment> Files, List<DraftLink> Links)
+    /// <summary>A save of a draft: its texts, the rest of a Status update, and the files and links that stand.</summary>
+    private readonly record struct Save(Written Written, DraftUpdateForm Update, List<Attachment> Files, List<DraftLink> Links)
     {
-        public bool IsBlank => string.IsNullOrWhiteSpace(Text.Value) && Files.Count + Links.Count == 0;
+        public bool IsBlank => Written.IsBlank && string.IsNullOrWhiteSpace(Update.Title) && Update.Value is null && Update.GoalStatus is null && Files.Count + Links.Count == 0;
+    }
+
+    /// <summary>The texts of a draft as stored.</summary>
+    private readonly record struct Written(StoredText Text, StoredText NextSteps)
+    {
+        public bool IsBlank => string.IsNullOrWhiteSpace(Text.Value) && string.IsNullOrWhiteSpace(NextSteps.Value);
     }
 }

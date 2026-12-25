@@ -10,6 +10,18 @@ public sealed record SelectionStanding(IReadOnlyList<BlockedAction> Blocked, IRe
     /// <summary>The tasks the caller may read, in the order they were named.</summary>
     public IReadOnlyList<SelectedTaskLink> Links { get; init; } = [];
 
+    /// <summary>How many tasks the caller may read are not started.</summary>
+    public int NotStartedCount { get; init; }
+
+    /// <summary>How many tasks the caller may read are in progress.</summary>
+    public int InProgressCount { get; init; }
+
+    /// <summary>How many tasks the caller may read are completed, those Approved included.</summary>
+    public int CompletedCount { get; init; }
+
+    /// <summary>How many tasks the caller follows.</summary>
+    public int FollowedCount { get; init; }
+
     /// <summary>How many tasks that In progress would change wait on open tasks.</summary>
     public int WaitingToStartCount { get; init; }
 
@@ -30,6 +42,10 @@ public sealed record SelectionStanding(IReadOnlyList<BlockedAction> Blocked, IRe
         return new SelectionStanding(blocked, readout.Tags, canDelete ? readout.SubtaskCount : 0)
         {
             Links = readout.Links,
+            NotStartedCount = readout.NotStartedCount,
+            InProgressCount = readout.InProgressCount,
+            CompletedCount = readout.CompletedCount,
+            FollowedCount = readout.FollowedCount,
             WaitingToStartCount = readout.WaitingToStartCount,
             WaitingToCompleteCount = readout.WaitingToCompleteCount,
             Fields = readout.Fields,

@@ -1795,9 +1795,56 @@
         max-inline-size: min(18rem, 100%);
     }
 
+    /* The number's name is what tells this chip from another, so where they came from gives way first. */
+    .search-chip.is-report {
+        max-inline-size: calc(100% - 8rem);
+    }
+
+    .report-source-chip {
+        display: flex;
+        gap: 0.25rem;
+    }
+
+    .report-source-chip > span {
+        overflow: hidden;
+        flex: 0 1 auto;
+        min-inline-size: 0;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .report-source-chip > .report-chip-source {
+        min-inline-size: 4rem;
+    }
+
+    .report-source-chip > .report-chip-number {
+        flex-shrink: 0;
+        max-inline-size: calc(100% - 4.25rem);
+    }
+
+    .report-source-chip > .report-chip-source:empty {
+        display: none;
+    }
+
     @media (width < 40rem) {
-        .search-field:not(.flex-wrap) .search-chip {
+        .search-field:not(.flex-wrap) .search-chip,
+        .search-field .search-chip.is-report {
             max-inline-size: 55%;
+        }
+
+        /* The bar stays one line high. */
+        .search-field:has(> .is-report) > input {
+            flex-basis: 3rem;
+            min-inline-size: 3rem;
+        }
+
+        /* The page under the bar tells the whole of it. */
+        .report-source-chip > .report-chip-source {
+            display: none;
+        }
+
+        .report-source-chip > .report-chip-number {
+            max-inline-size: 100%;
         }
     }
 
@@ -2322,6 +2369,67 @@
         visibility: hidden;
     }
 
+    /* Private notes: their titles in rows of buttons, and the open note under them, as tall as its text. */
+    .note-titles {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem;
+        max-block-size: 11rem;
+        overflow-y: auto;
+        padding-block: 0.25rem;
+    }
+
+    .note-titles > .btn {
+        max-inline-size: min(16rem, 100%);
+        font-weight: 500;
+    }
+
+    .note-titles > .btn > bdi {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .note-titles > .btn[aria-pressed=true] {
+        border-color: var(--color-primary);
+        background: color-mix(in oklab, var(--color-primary) 14%, transparent);
+    }
+
+    .note {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding-block-start: 0.5rem;
+    }
+
+    .note-title {
+        inline-size: calc(100% + 1rem);
+        margin-inline: -0.5rem;
+    }
+
+    .note-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 0.25rem 0.5rem;
+    }
+
+    .deletion-question {
+        display: flex;
+        flex: auto;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding: 0.75rem;
+        border-radius: var(--radius-field);
+        background: color-mix(in oklab, var(--color-error) 10%, transparent);
+    }
+
+    .note-preview {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
     .widget-drop-line {
         position: fixed;
         z-index: 40;
@@ -2536,6 +2644,18 @@
         font-size: 1.5rem;
         font-weight: 600;
         line-height: 1.3;
+    }
+
+    /* A number that opens the list of what it counts looks like a number until pointed at. */
+    .report-number {
+        text-decoration: underline;
+        text-decoration-color: color-mix(in oklab, currentColor 30%, transparent);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.2em;
+    }
+
+    .report-number:is(:hover, :focus-visible) {
+        text-decoration-color: currentColor;
     }
 
     .report-change {
@@ -2843,7 +2963,20 @@
         outline: none;
     }
 
-    .chart-column:is(:hover, :focus) {
+    .chart-link {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+    }
+
+    /* Without a pointer that hovers, the first tap tells a column's facts and the second opens its list. */
+    @media (hover: none) {
+        .chart-column:not(:focus, :focus-within) > .chart-link {
+            pointer-events: none;
+        }
+    }
+
+    .chart-column:is(:hover, :focus, :focus-within) {
         background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
     }
 
@@ -2919,7 +3052,7 @@
         translate: none;
     }
 
-    :is(.chart-column, .goal-line-point):is(:hover, :focus) > .chart-tip {
+    :is(.chart-column, .goal-line-point):is(:hover, :focus, :focus-within) > .chart-tip {
         display: block;
     }
 
@@ -2955,32 +3088,72 @@
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
     }
 
-    .reviewer-table thead th {
+    .figure-table thead th {
         padding-block: 0;
         vertical-align: bottom;
     }
 
-    .reviewer-table thead .btn {
+    .report > :is(section, .report-note) + section {
+        margin-block-start: 1rem;
+    }
+
+    .figure-table td .report-split {
+        min-inline-size: 4rem;
+        max-inline-size: 7rem;
+        margin-block-end: 0;
+    }
+
+    .breakdown-table thead th {
+        padding-block: 0.4rem;
+        font-weight: 500;
+    }
+
+    .figure-table thead .btn {
         margin-inline-start: -0.75rem;
         font-weight: 500;
         text-align: start;
     }
 
-    .reviewer-table thead [aria-sort] .btn {
+    .figure-table thead [aria-sort] .btn {
         color: var(--color-base-content);
     }
 
-    .reviewer-table tbody th {
+    .figure-table tbody th {
         overflow-wrap: anywhere;
     }
 
-    .reviewer-table td.is-late {
+    .figure-table td.is-late {
         color: var(--color-error);
     }
 
-    .reviewer-table tfoot :is(th, td) {
+    .figure-table tfoot :is(th, td) {
         border-block-end: 0;
         font-weight: 600;
+    }
+
+    /* Under a task that a Report's number counts, each of its reviews counted. */
+    .list-row > .reported-reviews {
+        grid-area: 2 / 1 / auto / -1;
+        flex: 1 0 100%;
+        display: grid;
+        gap: 0.25rem;
+        padding-inline-start: var(--item-indent, 1.8rem);
+        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+        font-size: 0.875rem;
+    }
+
+    .reported-reviews > li {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 0.75rem;
+    }
+
+    .reported-reviews .reported-reviewer {
+        font-weight: 500;
+    }
+
+    .reported-reviews .is-late {
+        color: var(--color-error);
     }
 
     .report-day {
@@ -3003,44 +3176,49 @@
         }
 
         /* Each reviewer is a card with its figures named; the headings stay above them to sort by. */
-        .reviewer-table,
-        .reviewer-table :is(thead, tbody, tfoot, tr, th, td) {
+        .figure-table,
+        .figure-table :is(thead, tbody, tfoot, tr, th, td) {
             display: block;
         }
 
-        .reviewer-table thead tr {
+        .figure-table thead tr {
             display: flex;
             flex-wrap: wrap;
             column-gap: 1rem;
         }
 
-        .reviewer-table thead th {
+        .figure-table thead th {
             padding: 0;
             border: 0;
         }
 
-        .reviewer-table :is(tbody, tfoot) tr {
+        .breakdown-table thead {
+            display: none;
+        }
+
+        .figure-table :is(tbody, tfoot) tr {
             margin-block-start: 0.75rem;
             padding: 0.75rem;
             border: 1px solid var(--color-base-300);
             border-radius: var(--radius-box);
         }
 
-        .reviewer-table :is(tbody, tfoot) th {
+        .figure-table :is(tbody, tfoot) th {
             padding: 0 0 0.25rem;
             border: 0;
             font-weight: 600;
         }
 
-        .reviewer-table td {
+        .figure-table td {
             display: flex;
             justify-content: space-between;
+            text-align: end;
             gap: 1rem;
             padding: 0.25rem 0;
             border: 0;
         }
 
-        .reviewer-table td::before {
+        .figure-table td::before {
             color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
             font-weight: 400;
             content: attr(data-title);
@@ -3471,6 +3649,24 @@
         overflow-y: auto;
     }
 
+    .team-hindrances {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        margin-block-start: 0.75rem;
+        max-block-size: 24rem;
+        overflow-y: auto;
+        overflow-wrap: anywhere;
+        background:
+            linear-gradient(var(--color-base-100), var(--color-base-100)) bottom / 100% 0.75rem no-repeat local,
+            linear-gradient(to top, color-mix(in oklab, var(--color-base-content) 20%, transparent), transparent) 50% calc(100% - 1px) / 100% 0.75rem no-repeat;
+    }
+
+    .team-hindrance-names {
+        margin-block-start: 0.25rem;
+        padding-inline-start: 1rem;
+    }
+
     .rule-use {
         display: flex;
         flex-wrap: wrap;
@@ -3671,13 +3867,18 @@
         unicode-bidi: plaintext;
     }
 
-    @media (width < 40rem) {
-        .form-builder .page-head {
-            flex-wrap: wrap;
-        }
+    /* The buttons stand under the name where both do not fit in a line. */
+    .form-builder .page-head {
+        flex-wrap: wrap;
+    }
 
-        .form-builder .page-head-text {
-            flex-basis: 100%;
+    .form-builder .page-head-text {
+        flex-basis: min(100%, 26rem);
+    }
+
+    @media (width < 40rem) {
+        .question-rows .drag-handle {
+            display: none;
         }
     }
 
@@ -4282,6 +4483,31 @@
         gap: 0.5rem 1rem;
     }
 
+    /* Topics by Notice channel, a switch in each cell. */
+    .choice-grid {
+        align-self: flex-start;
+        max-inline-size: 100%;
+
+        th[scope="row"] {
+            padding-block: 0.25rem;
+            padding-inline-end: 1rem;
+            font-weight: 400;
+            text-align: start;
+        }
+
+        th[scope="col"] {
+            padding: 0.25rem 0.5rem;
+            white-space: nowrap;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+
+        td {
+            padding-inline: 0.5rem;
+            text-align: center;
+        }
+    }
+
     .push-steps {
         display: flex;
         flex-direction: column;
@@ -4555,6 +4781,11 @@
         align-items: center;
         gap: 0.75rem;
         min-block-size: 2.25rem;
+    }
+
+    /* The back arrow's own edge is a little outside: its arrow lines up with what is under it. */
+    .page-head > .btn:first-child {
+        margin-inline: -0.65rem -0.35rem;
     }
 
     .page-head:has(> :is(.name-tile, .avatar-initials)) {
@@ -5356,6 +5587,7 @@
     @media (pointer: coarse) {
         .field-form :is(.input, .select),
         .field-form > :is(.form-submit, .form-buttons > .btn),
+        .pasted-lines > .btn,
         .dialog-actions > .btn {
             block-size: 2.95rem;
         }
@@ -5551,101 +5783,267 @@
         padding-inline-start: 0.7rem;
     }
 
-    /* In a dialog, open calendars and pickers float over the dialog's edge. */
-    .modal-box:has(.date-menu),
+    /* In a dialog, open pickers float over the dialog's edge. */
     .modal-box:has(.picker-menu) {
         overflow: visible;
     }
 
     .date-menu {
         --day: 2.25rem;
+        display: flex;
+        flex-direction: column;
         inline-size: calc(7 * var(--day) + 1.5rem + 2px);
-        margin-block-start: 0.375rem;
+        max-block-size: calc(100dvh - 1rem);
+        margin: 0;
         padding: 0.75rem;
         border: 1px solid var(--color-base-300);
         border-radius: var(--radius-box);
         background: var(--color-base-100);
         box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.4);
+        color: var(--color-base-content);
+        font-size: 1rem;
+        font-weight: 400;
+        text-align: start;
+        white-space: normal;
         cursor: default;
+        pointer-events: auto;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .dropdown-content.date-menu {
+        position: fixed;
+        inset: auto;
+    }
+
+    .date-menu:not(:popover-open) {
+        display: none;
+    }
+
+    .date-menu > * {
+        flex: none;
+    }
+
+    [data-menu-backdrop]:popover-open {
+        inline-size: 100%;
+        block-size: 100%;
+        max-inline-size: none;
+        max-block-size: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        pointer-events: auto;
     }
 
     /* A menu opened near the bottom of the window grows upwards. */
-    .dropdown-content:is(.date-menu, .picker-menu, .question-menu, .template-menu).is-above {
+    .dropdown-content:is(.picker-menu, .question-menu, .template-menu).is-above {
         inset-block: auto 100%;
         margin-block: 0 0.25rem;
     }
 
-    .dropdown-content:is(.date-menu, .picker-menu, .question-menu).is-at-end {
+    .dropdown-content:is(.picker-menu, .question-menu).is-at-end {
         inset-inline: auto 0;
-    }
-
-    .cell-edit .date-menu {
-        inset-block-start: 100%;
     }
 
     .date-picker .input > span + span {
         margin-inline-start: -0.25rem;
     }
 
-    /* The two ends of a range, the one the next day picked goes to outlined. */
+    /* The boxes a date is typed in: one, or the two ends of a range, the one the next day picked goes to outlined. */
     .date-ends {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: 0.5rem;
-        margin-block-end: 0.5rem;
     }
 
     .date-end {
         display: flex;
         flex-direction: column;
-        grid-row: 1;
+        justify-content: center;
         min-inline-size: 0;
-        padding: 0.35rem 0.625rem;
+        padding-block: 0.35rem;
+        padding-inline: 0.625rem 0.3rem;
         border: 1px solid var(--color-base-300);
         border-radius: var(--radius-field);
         font-size: 0.875rem;
-        font-weight: 500;
         text-align: start;
-        white-space: nowrap;
-        cursor: pointer;
-    }
-
-    .date-end:first-child {
-        grid-column: 1;
     }
 
     .date-end > .text-muted {
         font-size: 0.75rem;
+    }
+
+    .date-end-line {
+        display: flex;
+        align-items: center;
+        min-block-size: 1.5rem;
+    }
+
+    .date-end input {
+        flex: 1;
+        min-inline-size: 0;
+        outline: none;
+        background: transparent;
+        font-weight: 500;
+        text-overflow: ellipsis;
+    }
+
+    .date-end input::placeholder {
+        color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
         font-weight: 400;
+    }
+
+    .date-end .btn {
+        flex: none;
+        opacity: 0.7;
+    }
+
+    .date-end .btn > svg {
+        inline-size: 0.8rem;
+        block-size: 0.8rem;
     }
 
     .date-end:hover {
         border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
     }
 
-    .date-end[aria-pressed=true] {
+    .date-end:is(.is-picked, :focus-within) {
         border-color: var(--color-primary);
+    }
+
+    .date-ends > .date-end.is-picked {
         background: color-mix(in oklab, var(--color-primary) 8%, transparent);
     }
 
-    /* What clears the Start date sits in the corner of its box. */
-    .date-ends > .btn {
-        grid-area: 1 / 1;
-        place-self: start end;
-        inline-size: 1.375rem;
-        block-size: 1.375rem;
-        margin: 0.2rem;
-        opacity: 0.7;
+    .date-end:focus-within {
+        box-shadow: 0 0 0 1px var(--color-primary);
     }
 
-    .date-ends > .btn > svg {
-        inline-size: 0.8rem;
-        block-size: 0.8rem;
+    .date-end:has([aria-invalid=true]) {
+        border-color: var(--color-error);
+        box-shadow: none;
+    }
+
+    /* What adds a Start date holds the place its box will take. */
+    .date-end-add {
+        border-style: dashed;
+        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+        cursor: pointer;
+    }
+
+    /* What was understood of the dates and what saving them does, which keeps a line of room while it says nothing. */
+    .date-saying {
+        min-block-size: 1.25rem;
+        margin-block: 0.5rem;
+        font-size: 0.8125rem;
+        line-height: 1.25rem;
+    }
+
+    /* What is said stands below the month, or above it in a menu above what opened it. */
+    @media (width >= 40rem) {
+        .date-menu .date-saying {
+            order: 1;
+        }
+
+        .date-menu .date-foot {
+            order: 2;
+            margin-block-start: 0;
+        }
+
+        .date-menu.is-above .date-saying {
+            order: -1;
+            min-block-size: 0;
+            margin-block-start: 0;
+        }
+
+        .date-menu.is-above .date-saying:not(:has(> div:not(:empty))) {
+            margin: 0;
+        }
+
+        .date-menu.is-above .date-foot {
+            margin-block-start: 0.625rem;
+        }
+
+        .date-menu .date-month {
+            margin-block-start: 0.625rem;
+        }
+    }
+
+    .date-saying > div + div {
+        margin-block-start: 0.25rem;
+    }
+
+    .date-warning {
+        padding-inline-start: 0.5rem;
+        border-inline-start: 3px solid var(--color-warning);
+    }
+
+    .date-marks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.125rem 0.75rem;
+        font-size: 0.75rem;
+    }
+
+    .date-mark {
+        display: inline-block;
+        inline-size: 0.7rem;
+        block-size: 0.7rem;
+        margin-inline-end: 0.3rem;
+        border-radius: 9999px;
+        vertical-align: -0.05rem;
+    }
+
+    .date-mark.original-day,
+    .date-day.original-day::after {
+        border: 1.5px dashed color-mix(in oklab, var(--color-base-content) 60%, transparent);
+    }
+
+    .date-mark.requested-day {
+        inline-size: 0.4rem;
+        block-size: 0.4rem;
+        margin-inline: 0.15rem 0.45rem;
+        background: var(--color-accent);
+        vertical-align: 0.1rem;
+    }
+
+    .date-day.original-day::after {
+        content: "";
+        position: absolute;
+        inset: -1px;
+        border-radius: 9999px;
+        pointer-events: none;
+    }
+
+    .date-day.requested-day::before {
+        content: "";
+        position: absolute;
+        inset-block-end: 0.15rem;
+        inset-inline: calc(50% - 0.175rem);
+        block-size: 0.35rem;
+        border-radius: 9999px;
+        background: var(--color-accent);
+    }
+
+    /* The button that saves stays in sight while the rest scrolls in a low window. */
+    .date-foot {
+        position: sticky;
+        inset-block-end: -0.75rem;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-block: 0.625rem -0.75rem;
+        padding-block-end: 0.75rem;
+        background: var(--color-base-100);
     }
 
     .date-shortcuts {
         display: flex;
         gap: 0.375rem;
+        margin-block-start: 0.5rem;
     }
 
     .date-shortcuts > .btn {
@@ -5672,10 +6070,6 @@
         justify-content: space-between;
         font-size: 0.9375rem;
         font-weight: 600;
-    }
-
-    :is(.date-ends, .date-shortcuts) + .date-month {
-        margin-block-start: 0.625rem;
     }
 
     .date-menu table {
@@ -5788,10 +6182,54 @@
         background: transparent;
     }
 
-    /* On a phone the calendar reaches back under the property's name to stay on the screen. */
+    .date-day:disabled {
+        background: transparent;
+        color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
+        text-decoration: line-through;
+    }
+
+    /* On a phone the picker is a sheet from the bottom, with days wide enough for a thumb. */
     @media (width < 40rem) {
-        .task-property .date-menu {
-            margin-inline-start: -4rem;
+        .dropdown-content.date-menu:popover-open {
+            --day: 2.95rem;
+            inset: auto 0 0;
+            inline-size: 100%;
+            max-inline-size: none;
+            max-block-size: 90dvh;
+            padding-block-end: calc(0.75rem + env(safe-area-inset-bottom));
+            border-width: 1px 0 0;
+            border-end-start-radius: 0;
+            border-end-end-radius: 0;
+        }
+
+        .date-menu::backdrop {
+            background: rgb(0 0 0 / 0.4);
+        }
+
+        .date-menu .date-day {
+            inline-size: min(100%, calc(var(--day) - 0.25rem));
+        }
+
+        .date-menu .date-end input {
+            font-size: 1rem;
+        }
+
+        .date-ends > .date-end > .date-end-line {
+            min-block-size: 2.25rem;
+        }
+
+        .date-menu .date-end .btn {
+            inline-size: 2.25rem;
+            block-size: 2.25rem;
+        }
+
+        .date-menu :is(.date-shortcuts > .btn, .date-month .btn, .date-foot > .btn) {
+            block-size: 2.75rem;
+        }
+
+        .date-menu .date-foot {
+            flex-direction: column;
+            align-items: stretch;
         }
     }
 
@@ -6190,6 +6628,18 @@
         box-shadow: 0 16px 40px -16px rgb(0 0 0 / 0.5);
     }
 
+    /* In a filter panel or a dialog an open list of values takes room of its own. */
+    :is(.filter-popover, .modal-box) .filter-condition .dropdown > .dropdown-content.checklist-menu {
+        position: relative;
+        inset: auto;
+        translate: none;
+        margin-block-start: 0.25rem;
+    }
+
+    :is(.filter-popover, .modal-box) .filter-condition:has(.checklist-menu) > div {
+        align-items: flex-start;
+    }
+
     .sort-popover {
         inline-size: min(22rem, calc(100vw - 1.5rem));
         gap: 0.6rem;
@@ -6447,6 +6897,9 @@
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
         font-size: 0.8125rem;
         font-weight: 500;
+        line-height: 1.2;
+        white-space: normal;
+        overflow-wrap: normal;
     }
 
     .portfolio-table .portfolio-summary {
@@ -6549,6 +7002,43 @@
         background: var(--color-base-100);
     }
 
+    /* A goal a project or portfolio is connected to: its name, then its status and progress. */
+    .connected-goal {
+        display: flex;
+        flex-direction: column;
+        min-inline-size: 0;
+    }
+
+    .connected-goal-name,
+    .connected-goal-facts,
+    .portfolio-goals-cell > span {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 0.6rem;
+        min-inline-size: 0;
+    }
+
+    /* Each goal's name is cut where the column ends; the names do not widen the column. */
+    .portfolio-goals-cell {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        min-inline-size: 11rem;
+        contain: inline-size;
+    }
+
+    .portfolio-goals-cell > span {
+        white-space: nowrap;
+    }
+
+    /* Badges that leave a name too little room go under it. */
+    .portfolio-goals-cell a {
+        flex: 1 1 5rem;
+        min-inline-size: 0;
+        max-inline-size: max-content;
+    }
+
     .portfolio-value-refusal {
         inline-size: 14rem;
         white-space: normal;
@@ -6641,7 +7131,7 @@
             display: block;
         }
 
-        .portfolio-table :is(.portfolio-name, .portfolio-summary, .portfolio-more, [colspan]) {
+        .portfolio-table :is(.portfolio-name, .portfolio-summary, .portfolio-more, [data-column=Goals], [colspan]) {
             grid-column: 1 / -1;
         }
 
@@ -6875,7 +7365,7 @@
         }
     }
 
-    /* Beside an open task and on a phone an item is two lines: its words, then when and what stands. */
+    /* Beside an open task and on a phone an item is its words in full, then when and what stands. */
     @container inbox (width < 46rem) {
         .list-plain .list-row.inbox-row {
             position: relative;
@@ -6894,9 +7384,7 @@
 
         .inbox-sentence {
             flex: 1 1 calc(100% - 4rem);
-            display: -webkit-box;
-            -webkit-box-orient: vertical;
-            -webkit-line-clamp: 2;
+            overflow-wrap: anywhere;
             white-space: normal;
         }
 
@@ -7078,7 +7566,7 @@
         min-inline-size: 0;
     }
 
-    .decision-filters {
+    .filter-fold {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -7086,24 +7574,28 @@
         margin-inline-start: auto;
     }
 
-    .decision-filters .input {
+    .filter-fold .input {
         inline-size: 13rem;
     }
 
-    .decision-filters .select {
+    .filter-fold .select {
         inline-size: auto;
     }
 
     @media (width < 40rem) {
-        .decision-filters {
+        .view-toolbar:has(> .filter-fold) {
+            flex-wrap: wrap;
+        }
+
+        .filter-fold {
             flex-basis: 100%;
         }
 
-        .decision-filters:not(.is-open) {
+        .filter-fold:not(.is-open) {
             display: none;
         }
 
-        .decision-filters :is(.input, .select) {
+        .filter-fold :is(.input, .select) {
             inline-size: 100%;
         }
     }
@@ -8059,6 +8551,33 @@
         outline-offset: -1px;
     }
 
+    /* What these rows show starts at their very edge, so their highlight and their fill reach into the page's margin. */
+    :is(.list-plain, .item-table.item-table) .list-row[data-selected],
+    .my-task-table .task-item[data-selected] > .list-row {
+        --fill: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100));
+        border-radius: var(--radius-field);
+        background: var(--fill);
+        box-shadow: 0.6rem 0 0 var(--fill), -0.6rem 0 0 var(--fill);
+    }
+
+    :is(.list-plain, .item-table.item-table) .list-row[data-highlighted],
+    .my-task-table .task-item[data-highlighted] > .list-row {
+        outline: none;
+    }
+
+    :is(.list-plain, .item-table.item-table) .list-row[data-highlighted]::after,
+    .my-task-table .task-item[data-highlighted] > .list-row::after {
+        content: "";
+        display: block;
+        position: absolute;
+        inset-block: 0;
+        inset-inline: -0.6rem;
+        outline: 2px solid var(--color-primary);
+        outline-offset: -2px;
+        border-radius: var(--radius-field);
+        pointer-events: none;
+    }
+
     @media not (any-pointer: fine) {
         .select-tasks {
             display: none;
@@ -8127,6 +8646,12 @@
         font-size: 0.875rem;
         font-weight: 600;
         white-space: nowrap;
+    }
+
+    /* The bar stands at the bottom of the window, so its menu opens over it. */
+    .selection-bar-line > .dropdown > .dropdown-content {
+        inset-block: auto 100%;
+        margin-block: 0 0.35rem;
     }
 
     /* A dimmed action can still be pressed, to say what stops it. */
@@ -8557,7 +9082,7 @@
         border-inline-start: 0;
     }
 
-    :is(.item-table, .portfolio-table) .badge.status-badge {
+    :is(.item-table, .portfolio-table, .connected-goal) .badge.status-badge {
         font-weight: 400;
     }
 
@@ -8623,13 +9148,16 @@
     .home-table { --item-columns: minmax(0, 1fr) 11rem 12.5rem; }
     .side-table { --item-columns: minmax(0, 1fr) auto; }
     .found-task-table { --item-columns: minmax(0, 1fr) 11rem 11rem 13.5rem 9rem; }
+    .found-task-table.is-reported { --item-columns: minmax(0, 1fr) 11rem 8rem 13.5rem 9rem; }
     .found-project-table { --item-columns: minmax(0, 1fr) 11rem 8rem 13.5rem; }
     .found-person-table { --item-columns: minmax(0, 1fr) 20rem; }
     .found-name-table { --item-columns: minmax(0, 1fr); }
     .found-decision-table { --item-columns: 1.8rem minmax(0, 1fr); }
     .portfolio-list { --item-columns: minmax(0, 1fr) 14rem 9rem; }
     .found-form-table { --item-columns: minmax(0, 1fr) 14rem; --item-indent: 0rem; }
-    .goal-list { --item-columns: minmax(0, 1fr) 14rem 13rem; --item-indent: 0rem; }
+    .goal-list { --item-columns: minmax(0, 1fr) 13.5rem 11rem var(--team,) 9rem 11rem; --item-indent: 0rem; }
+    .goal-list.has-team { --team: 9rem; }
+    .found-goal-table { --item-columns: minmax(0, 1fr) 14rem 13rem; --item-indent: 0rem; }
     .report-list { --item-columns: minmax(0, 1fr) minmax(0, 18rem); }
     .goal-item-table { --item-columns: minmax(0, 1fr) var(--fact, 11rem) var(--progress,) var(--weight,) var(--tool,); --item-indent: 0rem; }
     .goal-item-table.has-progress { --fact: 8rem; --progress: 11rem; }
@@ -8653,12 +9181,66 @@
             --item-columns: minmax(0, 1fr) 9rem 12.75rem 8.5rem;
         }
 
+        .found-task-table.is-reported > .item-table-head,
+        .found-task-table.is-reported .list-row {
+            --item-columns: minmax(0, 1fr) 9rem 7rem 12.75rem 8.5rem;
+        }
+
         .found-project-table .list-row {
             --item-columns: minmax(0, 1fr) 9rem 8rem 11.5rem;
         }
 
         :is(.project-table, .found-task-table) .is-wide {
             display: none;
+        }
+    }
+
+    /* A goal's place under those folded open above it, and room for the button that folds it. */
+    .goal-fold {
+        display: grid;
+        align-items: center;
+        justify-content: end;
+        inline-size: calc(1.5rem + min(var(--depth), 8) * 1.5rem);
+        margin-inline-end: -0.35rem;
+    }
+
+    .goal-status {
+        flex-wrap: wrap;
+        gap: 0 0.5rem;
+        padding-block: 0.25rem;
+    }
+
+    .is-table-only {
+        display: contents;
+    }
+
+    .is-card-only {
+        display: none;
+    }
+
+    /* A long name is cut at its own end, whichever way it reads. */
+    :is(.goal-list, .found-goal-table) .row-link > bdi,
+    .portfolio-goals-cell a > bdi {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    @container item-table (width < 78rem) {
+        .goal-list.has-team > .item-table-head,
+        .goal-list.has-team .list-row {
+            --item-columns: minmax(0, 1fr) 13.5rem 11rem 9rem 11rem;
+        }
+
+        .goal-list .goal-team {
+            display: none;
+        }
+    }
+
+    @container item-table (width < 62rem) {
+        .goal-list.goal-list > .item-table-head,
+        .goal-list.goal-list .list-row {
+            --item-columns: minmax(0, 1fr) 8rem 9rem 7rem 9.5rem;
         }
     }
 
@@ -8706,6 +9288,11 @@
             font-size: 0.8125rem;
         }
 
+        /* The row itself is indented here. */
+        .list-row > .reported-reviews {
+            padding-inline-start: 0;
+        }
+
         .item-table.item-table .item-cell:has(> .avatar-initials) {
             min-block-size: 1.85rem;
         }
@@ -8724,6 +9311,35 @@
             position: absolute;
             inset-block: 0;
             inset-inline-end: 0;
+        }
+
+        /* A goal is a card, whose page lists the goals under it. */
+        .goal-cards .list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .item-table.item-table.goal-cards .list-row {
+            padding-block: 0.6rem;
+            padding-inline: 0.75rem max(var(--item-end, 0rem), 0.75rem);
+            border: 1px solid var(--color-base-300);
+            border-radius: var(--radius-box);
+            background: var(--color-base-100);
+        }
+
+        .item-table.goal-cards .is-card-only,
+        .goal-cards .goal-team {
+            display: flex;
+        }
+
+        .goal-cards .goal-subgoals {
+            order: 1;
+        }
+
+        .item-table.item-table.goal-cards .is-nested,
+        .goal-cards :is(.goal-fold, .is-table-only) {
+            display: none;
         }
 
         .goal-weight-refusal {
@@ -9296,6 +9912,31 @@
     .inline-add > .dropdown {
         order: 1;
         color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+    }
+
+    /* What pasted lines can become, under the box they were pasted into. */
+    .pasted-lines {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.5rem;
+        padding-block: 0.5rem;
+    }
+
+    .pasted-lines .form-buttons {
+        margin-block-start: 0;
+    }
+
+    .task-table .pasted-lines {
+        padding-inline-start: calc(var(--task-fold-lane) + var(--task-check-lane));
+    }
+
+    .board-column > .pasted-lines {
+        padding-inline-start: 0.8rem;
+    }
+
+    #subtask-drag > .pasted-lines {
+        padding-inline-start: calc(var(--tick) + var(--tick-gap));
     }
 
     .template-menu-list {
@@ -11233,7 +11874,7 @@
         min-inline-size: 0;
     }
 
-    .calendar-task-text:has(> .calendar-parent) {
+    .calendar-task-text:has(> :is(.calendar-parent, .calendar-owed, .task-project-mark)) {
         padding-block: 0.1rem 0.3rem;
     }
 
@@ -11255,6 +11896,44 @@
 
     .calendar-task-open > .avatar-initials {
         margin-inline-start: auto;
+    }
+
+    /* A review or decision owed is outlined, unlike a task, and has its kind's icon where a task has its check. */
+    :is(.calendar-task, .agenda-task).is-owed {
+        border: 1px dashed color-mix(in oklab, var(--timeline-fill) 60%, var(--color-base-100));
+    }
+
+    .calendar-owed-icon {
+        flex: none;
+        color: var(--timeline-fill);
+    }
+
+    .is-late > .calendar-owed-icon,
+    .is-late .agenda-label > .calendar-owed-icon,
+    .is-late .calendar-owed {
+        color: var(--color-error);
+    }
+
+    .calendar-owed {
+        font-size: 0.6875rem;
+        line-height: 1.2;
+    }
+
+    .task-project-mark {
+        flex: 0 2 auto;
+        min-inline-size: 2.5rem;
+        max-inline-size: 45%;
+        margin-inline-start: auto;
+        overflow: hidden;
+        font-size: 0.6875rem;
+        line-height: 1.4;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .calendar-task-text > .task-project-mark {
+        max-inline-size: 100%;
+        margin-inline-start: 0;
     }
 
     .calendar-conflict {
@@ -12241,14 +12920,20 @@
         }
     }
 
-    /* Where the row holds not both, the bar takes it from the name. */
+    /* Where the row holds not both, the bar takes it from the name; in a dialog it stands under the name. */
     @container (width < 38rem) {
-        .editor-field:focus-within:not(.has-long-label) > .editor-head:has(> .editor-bar) > .label {
+        .editor-field:focus-within:not(.has-long-label, .dialog-box *) > .editor-head:has(> .editor-bar) > .label {
             position: absolute;
             inline-size: 1px;
             block-size: 1px;
             overflow: hidden;
             clip-path: inset(50%);
+        }
+
+        .dialog-box .editor-field:not(.has-long-label) > .editor-head:has(> .editor-bar) {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0.25rem;
         }
     }
 
@@ -12796,6 +13481,20 @@
         padding-block-end: 0;
     }
 
+    /* The line about its draft stands above that last line. */
+    .composer-box.is-plain:has(> .draft-place > *) {
+        padding-block-end: 2.5rem;
+
+        .fieldset {
+            padding-block-end: 0;
+        }
+
+        > .draft-place {
+            padding-inline: 0.75rem 0.25rem;
+            font-size: 0.8125rem;
+        }
+    }
+
     .composer > button[type=submit] {
         position: absolute;
         z-index: 1;
@@ -12832,6 +13531,25 @@
 
         > .composer-files {
             padding-block: 0;
+        }
+    }
+
+    /* A comment left half-written shows its first line until the person goes on with it or presses to send it, which in Safari takes the focus out of the box. */
+    .composer-box:not(:focus-within, :has(button[type=submit]:active, #comment-files, .editor-uploads, [role=alert])):has(#comment-draft) {
+        > .composer .editor-bar {
+            display: none;
+        }
+
+        > .composer .editor-text {
+            min-block-size: 2.5rem;
+            block-size: 2.5rem;
+            padding-block: 0.5rem;
+            overflow: hidden;
+        }
+
+        > .composer > button[type=submit],
+        #comment-attach {
+            display: none;
         }
     }
 
@@ -13278,6 +13996,22 @@
         font-size: 0.8125rem;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    .picker-group-note,
+    .picker-item-note {
+        flex: none;
+        padding: 0.05rem 0.4rem;
+        border-radius: var(--radius-selector);
+        background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+        font-size: 0.75rem;
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+    .picker-group-note {
+        margin-inline-start: 0.35rem;
     }
 
     .picker-option-end {
@@ -14120,6 +14854,10 @@
         .composer > button[type=submit] {
             block-size: 2.95rem;
             padding-inline: 0.65rem;
+        }
+
+        .composer-box.is-plain:has(> .draft-place > *) {
+            padding-block-end: 3.45rem;
         }
 
         .composer .editor-bar .btn {

@@ -60,7 +60,7 @@ public sealed class ProjectTemplateCarryTests(PostgresContainer postgres) : Proj
         TaskDetail added = await Cast.Mona.Tasks.GetTaskAsync(task, Ct);
         Assert.Equal((null, WorkStatus.InProgress), (added.Assignee, added.Status));
 
-        RuleForm mended = RuleForm.From(rule, made.ProjectId);
+        RuleForm mended = RuleForm.From(rule, RuleHolder.OfProject(made.ProjectId));
         mended.Actions[0].RoleId = null;
         mended.Actions[0].PersonId = Cast.Dina.Id;
         await Rules.Of(Cast.Mona).SaveRuleAsync(mended, Ct);
@@ -225,7 +225,8 @@ public sealed class ProjectTemplateCarryTests(PostgresContainer postgres) : Proj
         CustomFieldSummary risk = (await SetupOfAsync(skipped.ProjectId)).Risk;
         Assert.Equal((risk.Id, (long?)risk.Options[1].Id), (Assert.Single(task.Fields).FieldId, task.Fields[0].OptionId));
         Assert.Equal(["Urgent"], task.Tags.Select(tag => tag.Name));
-        Assert.True(byPerson.IsWhole);
+        Assert.Equal((true, true, false, true), (byPerson.IsWhole, byTeam.IsWhole, byStranger.IsWhole, skipped.IsWhole));
+        Assert.Equal(["Launch"], byStranger.PartialTaskTemplates);
     }
 
     [Fact]
@@ -235,7 +236,7 @@ public sealed class ProjectTemplateCarryTests(PostgresContainer postgres) : Proj
         await Rules.MakeAsync(("Into Doing", RuleCast.Added), RuleCast.MoveTo(section));
         long conditional = await Rules.MakeAsync(Cast.Mona, new RuleForm
         {
-            ProjectId = Cast.ProjectId,
+            Holder = RuleHolder.OfProject(Cast.ProjectId),
             Name = "Only there",
             Trigger = RuleCast.Completed,
             Conditions = new FilterGroup { Conditions = [new FilterCondition { Field = FilterField.Section, Operator = FilterOperator.Is, Values = [$"{section}"] }] },

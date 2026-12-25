@@ -38,8 +38,8 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
         Server.Answer<IFormService, ProjectForms>(service => service.GetFormsAsync(0, default),
             new ProjectForms(LAUNCH, CanChange: true, [new FormSummary(BANNER, "Banner request", FormAudience.Nobody) { IntakeTeamName = "Art" }, new FormSummary(VIDEO, "طلب فيديو", FormAudience.Organisation) { LinkKey = VIDEO_KEY }]));
         Server.Answer<IFormService, FormBuilderView>(service => service.GetFormAsync(0, default), BANNER_FORM);
-        Server.Answer<IFormService, FormContentForm, IReadOnlyList<SavedFormQuestion>>(service => service.SaveFormAsync(default!, default),
-            content => content.Questions.Select((question, place) => new SavedFormQuestion(question.Id ?? 100 + place, new Dictionary<Guid, long>())).ToList());
+        Server.Answer<IFormService, FormContentForm, SavedForm>(service => service.SaveFormAsync(default!, default),
+            content => new SavedForm(content.Saves + 1, content.Questions.Select((question, place) => new SavedFormQuestion(question.Id ?? 100 + place, new Dictionary<Guid, long>())).ToList()));
         Server.Answer<IFormService>(service => service.SetAudienceAsync(default!, default));
         Server.Answer<IFormService, long>(service => service.CreateFormAsync(default!, default), 73);
     }
@@ -266,14 +266,14 @@ public sealed class FormMakingScreenTests : LocalisedContextBase
     [InlineData("type")]
     public void Changes_made_while_the_form_is_being_saved_are_not_said_to_be_saved(string change)
     {
-        TaskCompletionSource<IReadOnlyList<SavedFormQuestion>> saving = Server.HoldNext<IFormService, IReadOnlyList<SavedFormQuestion>>(service => service.SaveFormAsync(default!, default));
+        TaskCompletionSource<SavedForm> saving = Server.HoldNext<IFormService, SavedForm>(service => service.SaveFormAsync(default!, default));
         IRenderedComponent<FormBuilderPage> page = ShowBuilder();
         page.Find("#form-question-1").Click();
         page.Find("#add-question").Click();
         page.Find("#form-builder").Submit();
 
         Change(page, change);
-        saving.SetResult([new SavedFormQuestion(1, new Dictionary<Guid, long>()), new SavedFormQuestion(2, new Dictionary<Guid, long>())]);
+        saving.SetResult(new SavedForm(1, [new SavedFormQuestion(1, new Dictionary<Guid, long>()), new SavedFormQuestion(2, new Dictionary<Guid, long>())]));
 
         page.WaitForAssertion(() => Assert.False(page.Find("#form-builder .form-submit").HasAttribute("disabled")));
         Assert.Empty(page.FindAll("#form-saved"));

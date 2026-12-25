@@ -18,6 +18,7 @@ using Hasana.Domain.Organisations;
 using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
+using Hasana.Domain.PrivateNotes;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Push;
@@ -26,6 +27,7 @@ using Hasana.Domain.Reviews;
 using Hasana.Domain.Rules;
 using Hasana.Domain.SavedSearches;
 using Hasana.Domain.SignIn;
+using Hasana.Domain.Slack;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
@@ -58,7 +60,7 @@ internal static class EntityReach
         On<ProjectRequiredReviewer>((reviewer, reach) => reach.Add(LiveItemKind.Project, reviewer.ProjectId)),
         On<ProjectRole>((role, reach) => reach.Add(LiveItemKind.Project, role.ProjectId)),
         On<Section>((section, reach) => reach.Add(LiveItemKind.Project, section.ProjectId)),
-        On<Rule>((rule, reach) => reach.Add(LiveItemKind.Project, rule.ProjectId)),
+        On<Rule>((rule, reach) => reach.Items.Add(LiveItem.RulesOf(rule.Holder))),
         On<StatusUpdate>(AddStatusUpdate),
         On<StatusUpdateLike>(AddStatusUpdateLike),
         OnChange<StatusUpdateComment>(AddStatusUpdateComment),
@@ -89,6 +91,7 @@ internal static class EntityReach
         On<SavedView>(AddSavedView),
         On<HomePage>((page, reach) => reach.Add(LiveItemKind.HomePage, page.PersonId)),
         On<PlacedWidget>((widget, reach) => reach.Add(LiveItemKind.HomePage, widget.PersonId)),
+        On<PrivateNote>((note, reach) => reach.Add(LiveItemKind.PrivateNotes, note.PersonId)),
         On<InboxItem>((item, reach) => reach.Add(LiveItemKind.Inbox, item.RecipientId)),
         On<Attachment>(AddAttachment),
         OnChange<TaskItem>(AddTask),
@@ -117,9 +120,9 @@ internal static class EntityReach
     ]);
 
     /// <summary>
-    ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, Push devices, what is on its way to them and what people choose to have sent there, the histories of settings and team policies, the
+    ///     The entities no watched screen shows: when an Appreciation was last told of, sign-in, secrets, setup and agent access, background jobs, Push devices, the connection to Slack and Slack links, what is on its way to them and what people choose to have sent there, the histories of settings and team policies, the
     ///     workings of an import, Project templates, Task templates, when a person last opened a Report,
-    ///     when one left a team, the dates a Rule started for or led to, what only the choices of a form being filled in show, and what limits and checks Outside requests.
+    ///     when one left a team, the dates a Rule started for or led to, the Intakes it led to, what only the choices of a form being filled in show, and what limits and checks Outside requests.
     /// </summary>
     private static readonly HashSet<Type> UNSEEN =
     [
@@ -127,6 +130,7 @@ internal static class EntityReach
         typeof(AgentAuthorizationCode),
         typeof(AgentClient),
         typeof(AgentConnection),
+        typeof(AppreciationNews),
         typeof(AsanaGoal),
         typeof(AsanaGoalConnection),
         typeof(BrandLogo),
@@ -138,6 +142,7 @@ internal static class EntityReach
         typeof(Invite),
         typeof(Job),
         typeof(RuleDateCause),
+        typeof(RuleIntakeCause),
         typeof(RuleDateRun),
         typeof(RuleProgress),
         typeof(NoticeDelivery),
@@ -158,14 +163,17 @@ internal static class EntityReach
         typeof(ProjectTemplateSection),
         typeof(ProjectTemplateTag),
         typeof(ProviderTokenTrade),
-        typeof(PushChoice),
+        typeof(NoticeChoice),
         typeof(PushDevice),
         typeof(PushKeyPair),
         typeof(ReviewType),
         typeof(SeenGroup),
         typeof(SignInProvider),
+        typeof(SlackConnection),
+        typeof(SlackLink),
         typeof(TaskTemplate),
         typeof(TaskTemplateTask),
+        typeof(GoneTeam),
         typeof(TeamDeparture),
         typeof(TeamPolicyChange),
         typeof(TemplateDependency),
@@ -219,6 +227,7 @@ internal static class EntityReach
         typeof(ProjectPin),
         typeof(RuleGoneName),
         typeof(RuleGoneProject),
+        typeof(RuleFieldNaming),
         typeof(RuleNaming),
         typeof(RuleRun),
         typeof(RuleRunAction),
@@ -252,11 +261,14 @@ internal static class EntityReach
             reach.Add(LiveItemKind.Project, id);
     }
 
-    /// <summary>Adds the project, and its Forms when they begin or cease to take answers.</summary>
+    /// <summary>Adds the project, its tasks' calendars when its name or readers change, and its Forms when they begin or cease to take answers.</summary>
     private static void AddChangedProject(PendingChange change, SaveReach reach)
     {
         Project project = (Project)change.Entity;
-        AddProjectAccess(project.Id, reach);
+        AddListedProject(project.Id, reach);
+        if (change.HasChanged(nameof(Project.Name), nameof(Project.Visibility), nameof(Project.TeamId)))
+            reach.ResightedProjectIds.Add(project.Id);
+
         if (change.HasChanged(nameof(Project.CompletedAt), nameof(Project.IsArchived)))
             reach.FinishedOrResumedProjectIds.Add(project.Id);
     }
@@ -270,6 +282,13 @@ internal static class EntityReach
     }
 
     private static void AddProjectAccess(long projectId, SaveReach reach)
+    {
+        AddListedProject(projectId, reach);
+        reach.ResightedProjectIds.Add(projectId);
+    }
+
+    /// <summary>Adds the project and the lists that show it.</summary>
+    private static void AddListedProject(long projectId, SaveReach reach)
     {
         reach.Items.Add(LiveItem.ProjectList);
         reach.Add(LiveItemKind.Project, projectId);
@@ -353,6 +372,13 @@ internal static class EntityReach
         AddCountedGoal(connection.GoalId, reach);
         if (connection.SubgoalId is { } subgoalId)
             reach.Add(LiveItemKind.Goal, subgoalId);
+
+        AddProject(connection.ProjectId, reach);
+        if (connection.ProjectId is { } projectId)
+            reach.ListedProjectIds.Add(projectId);
+
+        if (connection.PortfolioId is { } portfolioId)
+            reach.ShownPortfolioIds.Add(portfolioId);
     }
 
     private static void AddAccessRequest(AccessRequest request, SaveReach reach)
@@ -429,7 +455,7 @@ internal static class EntityReach
         if (view.ProjectId is { } projectId)
             reach.LoneItems.Add(new LiveItem(LiveItemKind.Project, projectId));
         else if (view.TeamId is { } teamId)
-            reach.LoneItems.Add(new LiveItem(LiveItemKind.Intake, teamId));
+            reach.LoneItems.Add(new LiveItem(view.Page == SavedViewPage.TeamCalendar ? LiveItemKind.TeamCalendar : LiveItemKind.Intake, teamId));
         else if (view.OwnerId is { } ownerId)
             reach.LoneItems.Add(new LiveItem(view.Page == SavedViewPage.Inbox ? LiveItemKind.Inbox : LiveItemKind.MyWork, ownerId));
     }
@@ -442,6 +468,8 @@ internal static class EntityReach
             reach.Add(LiveItemKind.Project, keyResourceOf);
         else if (file.TaskId is { } taskId)
             reach.Add(LiveItemKind.Task, taskId);
+        else if (file is { PrivateNoteId: not null, AddedById: { } keeperId })
+            reach.Add(LiveItemKind.PrivateNotes, keeperId);
     }
 
     private static void AddTask(PendingChange change, SaveReach reach)

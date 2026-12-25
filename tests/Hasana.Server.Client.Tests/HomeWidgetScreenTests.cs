@@ -8,6 +8,7 @@ using Hasana.Application.MyWork;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.HomePages;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
@@ -29,12 +30,13 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     private const string TODAY = "widget-todaystrip";
     private const string UP_NEXT = "widget-upnext";
     private const string WAITING = "widget-waitingonothers";
+    private const string PRIVATE_NOTES = "widget-privatenotes";
     private const string DRAFTS = "widget-drafts";
 
     private static readonly DateTimeOffset NOW = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
 
     /// <summary>A Home page of the Widgets that list something, all at half width.</summary>
-    private static readonly WidgetArrangement LISTS = WidgetArrangement.START.Without(WidgetKind.MyNumbers).Without(WidgetKind.TeamNumbers);
+    private static readonly WidgetArrangement LISTS = WidgetArrangement.START.Without(WidgetKind.MyNumbers).Without(WidgetKind.TeamNumbers).Without(WidgetKind.PrivateNotes);
 
     private readonly StubBrowserDragging _dragging = new();
     private readonly StubBrowserElements _elements = new();
@@ -59,19 +61,19 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", new[] { "My numbers", "Today", "Up next", "Team numbers", "Waiting on others", "Drafts" }, "More actions for \u2068Today\u2069")]
-    [InlineData("ar", new[] { "أرقامي", "اليوم", "التالي", "أرقام الفريق", "بانتظار الآخرين", "المسودات" }, "مزيد من الإجراءات على \u2068اليوم\u2069")]
-    public void Home_starts_with_every_Widget_under_a_chip_for_each_and_the_numbers_at_full_width(string code, string[] names, string actions)
+    [InlineData("en", new[] { "My numbers", "Today", "Up next", "Team numbers", "Waiting on others", "Private notes", "Drafts" }, "More actions for \u2068Today\u2069")]
+    [InlineData("ar", new[] { "أرقامي", "اليوم", "التالي", "أرقام الفريق", "بانتظار الآخرين", "ملاحظات خاصة", "المسودات" }, "مزيد من الإجراءات على \u2068اليوم\u2069")]
+    public void Home_starts_with_every_Widget_under_a_chip_for_each_with_the_numbers_and_the_one_left_over_at_full_width(string code, string[] names, string actions)
     {
         UseLanguage(code);
         _stored = WidgetArrangement.START;
 
         IRenderedComponent<Home> home = Render<Home>();
 
-        Assert.Equal([MY_NUMBERS, TODAY, UP_NEXT, TEAM_NUMBERS, WAITING, DRAFTS], Order(home));
+        Assert.Equal([MY_NUMBERS, TODAY, UP_NEXT, TEAM_NUMBERS, WAITING, PRIVATE_NOTES, DRAFTS], Order(home));
         Assert.Equal(names, home.FindAll(".widget h2").Select(heading => heading.TextContent.Trim()));
         Assert.Equal(names, home.FindAll("#widget-chips button").Select(chip => chip.TextContent.Trim()));
-        Assert.Equal([MY_NUMBERS, TEAM_NUMBERS], Wide(home));
+        Assert.Equal([MY_NUMBERS, TEAM_NUMBERS, DRAFTS], Wide(home));
         Assert.Equal(actions, home.Find($"#{TODAY}-actions-button").GetAttribute("aria-label"));
         AssertFitsAPhone(home);
 
@@ -229,7 +231,7 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
 
         Reset(home);
 
-        Assert.Equal([MY_NUMBERS, TODAY, UP_NEXT, TEAM_NUMBERS, WAITING, DRAFTS], Order(home));
+        Assert.Equal([MY_NUMBERS, TODAY, UP_NEXT, TEAM_NUMBERS, WAITING, PRIVATE_NOTES, DRAFTS], Order(home));
         message.WaitForAssertion(() => Assert.Contains(words, message.Markup));
 
         message.Find("#undo-button").Click();
@@ -242,7 +244,7 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
         message.Find("#undo-button").Click();
 
         Assert.Contains(refused, message.Find("#undo-message").TextContent);
-        Assert.Equal([MY_NUMBERS, TODAY, UP_NEXT, TEAM_NUMBERS, WAITING, DRAFTS], Order(home));
+        Assert.Equal([MY_NUMBERS, TODAY, UP_NEXT, TEAM_NUMBERS, WAITING, PRIVATE_NOTES, DRAFTS], Order(home));
     }
 
     [Fact]
@@ -262,8 +264,8 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Add widget", "Add \u2068Drafts\u2069", "What you typed and have not posted", "Every widget is on your Home.")]
-    [InlineData("ar", "إضافة أداة", "إضافة \u2068المسودات\u2069", "ما كتبته ولم تنشره بعد", "كل الأدوات موجودة في الرئيسية.")]
+    [InlineData("en", "Add widget", "Add \u2068Drafts\u2069", "What you wrote and have not sent yet", "Every widget is on your Home.")]
+    [InlineData("ar", "إضافة أداة", "إضافة \u2068المسودات\u2069", "ما كتبته ولم ترسله بعد", "كل الأدوات موجودة في الرئيسية.")]
     public void Add_widget_lists_what_Home_is_without_and_puts_it_last(string code, string title, string add, string about, string none)
     {
         UseLanguage(code);
@@ -281,7 +283,7 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
 
         home.Find("#add-widget-drafts").Click();
 
-        Assert.Equal([MY_NUMBERS, UP_NEXT, TEAM_NUMBERS, WAITING, DRAFTS], Order(home));
+        Assert.Equal([MY_NUMBERS, UP_NEXT, TEAM_NUMBERS, WAITING, PRIVATE_NOTES, DRAFTS], Order(home));
         Assert.Contains("is-marked", home.Find($"#{DRAFTS}").ClassList);
         Assert.Equal([DRAFTS], _elements.ScrolledInto);
 
@@ -402,14 +404,38 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     public void Drafts_shows_five_at_half_and_the_rest_on_asking()
     {
         Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default),
-            Enumerable.Range(1, 7).Select(id => new DraftSummary(id, $"Task {id}", "Words", 0, NOW)).ToList());
+            Enumerable.Range(1, 7).Select(id => new DraftSummary(DraftPlace.OfComment(id), $"Task {id}", "Words", 0, NOW) { TaskId = id }).ToList());
         IRenderedComponent<Home> home = Render<Home>();
         Assert.Equal(5, home.FindAll("#draft-list > li").Count);
 
         home.Find("#drafts-all").Click();
 
         Assert.Equal(7, home.FindAll("#draft-list > li").Count);
-        Assert.Equal("draft-6-open", _elements.Focused[^1]);
+        Assert.Equal("draft-Comment-6-open", _elements.Focused[^1]);
+    }
+
+    [Theory]
+    [InlineData("en", "Form", "Closed, so it can’t be sent now")]
+    [InlineData("ar", "نموذج", "مغلق، فلا يمكن إرساله الآن")]
+    public void Drafts_of_forms_are_listed_with_the_others_and_open_the_form(string code, string form, string closed)
+    {
+        UseLanguage(code);
+        Guid key = Guid.NewGuid();
+        Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default),
+        [
+            new DraftSummary(DraftPlace.OfForm(71), "Banner request", "A banner", 2, NOW) { Form = new DraftedForm(71, key, "Banner request", IsOpen: true) },
+            new DraftSummary(DraftPlace.OfComment(71), "Logo", "Words", 0, NOW) { TaskId = 71 },
+            new DraftSummary(DraftPlace.OfForm(72), "Video request", string.Empty, 0, NOW) { Form = new DraftedForm(72, Guid.NewGuid(), "Video request", IsOpen: false) },
+        ]);
+        IRenderedComponent<Home> home = Render<Home>();
+
+        Assert.Equal((("Banner request", $"/forms/{key}")), (home.Find("#draft-Form-71-open").TextContent.Trim(), home.Find("#draft-Form-71-open").GetAttribute("href")));
+        Assert.Contains(form, home.Find("#draft-Form-71").TextContent);
+        Assert.DoesNotContain(closed, home.Find("#draft-Form-71").TextContent);
+        Assert.Contains(closed, home.Find("#draft-Form-72").TextContent);
+        Assert.Equal("Logo", home.Find("#draft-Comment-71-open").TextContent.Trim());
+        home.Find("#discard-Form-71-dialog .btn-error, #discard-Form-71-confirm").Click();
+        Assert.Equal([DraftPlace.OfForm(71)], Server.Sent<IDraftService, DraftPlace>(service => service.DiscardDraftAsync(default, default)));
     }
 
     private static List<string?> Order(IRenderedComponent<Home> home) => home.FindAll(".widget").Select(widget => widget.Id).ToList();

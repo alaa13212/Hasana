@@ -1,15 +1,15 @@
-using Hasana.Server.Client.Tests.Extensions;
-using Hasana.Application.SignIn;
-using Hasana.Application.RichText;
 using AngleSharp.Dom;
 using Bunit;
+using Hasana.Application.Changes;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.RichText;
+using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
-using Hasana.Application.Templates;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
+using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -45,7 +45,7 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
         IRenderedComponent<TaskTemplatePage> page = Show();
 
         Assert.Equal("مقطع دعائي", page.Find("h1 bdi").TextContent);
-        Assert.StartsWith(change, page.Find("#template-last-change").TextContent, StringComparison.Ordinal);
+        Assert.StartsWith(change, page.Find("#last-change").TextContent, StringComparison.Ordinal);
         Assert.Equal(user, page.Find("#template-task-assignee bdi").TextContent);
         Assert.Equal(["هدى الحربي", first, team, second, "Omar Haddad"], page.FindAll(".template-task-facts > span").Select(fact => Plain(fact.TextContent).Trim()));
         Assert.Equal(hint, page.Find(".template-save p").TextContent);
@@ -67,6 +67,22 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Art is retired, so the task goes to nobody until you choose someone else.")]
+    [InlineData("ar", "الفريق Art موقوف، لذا لا تُسند المهمة إلى أحد حتى تختار غيره.")]
+    public void A_retired_team_is_marked_and_said_to_get_nothing(string code, string words)
+    {
+        UseLanguage(code);
+        _template = _template with { Tasks = _template.Tasks.Select(task => task with { IsTeamRetired = task.TeamName == "Art" }).ToList() };
+        IRenderedComponent<TaskTemplatePage> page = Show();
+        Assert.Equal(["Art", "Omar Haddad"], page.FindAll(".is-gone bdi").Select(name => name.TextContent));
+
+        page.Find("#template-subtask-3-details").Click();
+
+        Assert.Equal(words, page.Find("#template-subtask-3-retired").TextContent);
+        Assert.Empty(page.FindAll("#template-subtask-3-gone"));
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void A_reader_sees_what_it_holds_and_no_way_to_change_it(string code)
     {
@@ -76,7 +92,7 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
 
         Assert.Equal(["Cut the trailer", "Pick shots", "ترتيب اللقطات", "Mix sound"], page.FindAll(".template-task-view > span > bdi").Select(name => name.TextContent));
         Assert.Equal("new", page.Find("#template-task .rich-text strong").TextContent);
-        Assert.Empty(page.FindAll("#task-template-form, #save-template, #delete-template, #template-last-change"));
+        Assert.Empty(page.FindAll("#task-template-form, #save-template, #delete-template, #last-change"));
         AssertFitsAPhone(page);
     }
 
@@ -112,7 +128,7 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
         TemplateTaskDescriptionForm sent = Assert.Single(Server.Sent<ITaskTemplateService, TemplateTaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default)));
         Assert.Equal((TaskTemplateAnswers.TRAILER, _template.Tasks[1].Id, "Short"), (sent.TemplateId, sent.TemplateTaskId, sent.Description));
         Assert.Equal("Short", page.Find("#template-subtask-1-description-text").TextContent.Trim());
-        Assert.StartsWith(change, Plain(page.Find("#template-last-change").TextContent), StringComparison.Ordinal);
+        Assert.StartsWith(change, Plain(page.Find("#last-change").TextContent), StringComparison.Ordinal);
         Assert.Empty(Server.CallsTo<ITaskTemplateService>(service => service.ChangeTemplateAsync(default!, default)));
         AssertFitsAPhone(page);
     }
@@ -145,6 +161,26 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
         Assert.Equal(TemplateAssignee.Person(DefaultServerAnswers.MONA.Id, DefaultServerAnswers.CHARACTERS), task.Assignee);
         Assert.Equal((null, TemplateAssignee.NOBODY), (sent.Tasks[1].DueAfter, sent.Tasks[1].Assignee));
         Assert.Equal(("Mix", TemplateAssignee.Person(99, DefaultServerAnswers.ART)), (sent.Tasks[3].Name, sent.Tasks[3].Assignee));
+    }
+
+    [Theory]
+    [InlineData("en", "Film was deleted, so the task goes to nobody until you choose someone else.")]
+    [InlineData("ar", "حُذف الفريق Film، لذا لا تُسند المهمة إلى أحد حتى تختار غيره.")]
+    public void A_deleted_team_is_marked_until_someone_picks_again_even_nobody(string code, string words)
+    {
+        UseLanguage(code);
+        _template = _template with { Tasks = _template.Tasks.Select(task => task.Id == TaskTemplateAnswers.ORDER ? task with { Assignee = TemplateAssignee.NOBODY with { DeletedTeamId = 6 }, TeamName = null, DeletedTeamName = "Film" } : task).ToList() };
+        IRenderedComponent<TaskTemplatePage> page = Show();
+        Assert.Equal(["Film", "Omar Haddad"], page.FindAll(".is-gone bdi").Select(name => name.TextContent));
+        page.Find("#template-subtask-2-details").Click();
+        Assert.Equal(words, page.Find("#template-subtask-2-deleted").TextContent);
+        AssertFitsAPhone(page);
+
+        page.Find("#template-subtask-2-assignee").Click();
+        page.Find("#template-subtask-2-assignee-option-0").Click();
+
+        Assert.Empty(page.FindAll("#template-subtask-2-deleted"));
+        Assert.Equal("Omar Haddad", Assert.Single(page.FindAll(".is-gone bdi")).TextContent);
     }
 
     [Fact]
@@ -441,7 +477,7 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
     /// <summary>Has Omar save the template while the page holds an earlier version.</summary>
     private void SaveMeanwhile()
     {
-        _template = _template with { Version = 5, Name = "Theirs", LastChange = new TemplateChange("Omar", TaskTemplateAnswers.CHANGED, false) };
+        _template = _template with { Version = 5, Name = "Theirs", LastChange = new LastChange("Omar", TaskTemplateAnswers.CHANGED, false) };
         Server.Refuse<ITaskTemplateService>(service => service.ChangeTemplateAsync(default!, default), Refusal.TaskTemplateSavedMeanwhile);
     }
 }

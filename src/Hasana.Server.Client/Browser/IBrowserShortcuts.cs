@@ -6,10 +6,10 @@ namespace Hasana.Server.Client.Browser;
 public interface IBrowserShortcuts
 {
     /// <summary>
-    ///     Runs <paramref name="onPressed" /> with the Shortcut of each of <paramref name="keys" /> pressed where it may act, and has Escape
+    ///     Runs <paramref name="onPressed" /> at each press of one of <paramref name="keys" /> where it may act, and has Escape
     ///     close what is on top, until the returned handle is disposed; null when the browser could not listen.
     /// </summary>
-    Task<IShortcutListener?> ListenAsync(IReadOnlyList<ShortcutKey> keys, Func<Shortcut, Task> onPressed);
+    Task<IShortcutListener?> ListenAsync(IReadOnlyList<ShortcutKey> keys, Func<ShortcutPress, Task> onPressed);
 
     /// <summary>
     ///     Marks the row with <paramref name="elementId" /> as the highlighted one, and no other. With <paramref name="shouldReach" />, it is

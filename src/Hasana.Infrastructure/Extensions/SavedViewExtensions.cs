@@ -1,7 +1,7 @@
-using System.Globalization;
 using Hasana.Application.Filtering;
 using Hasana.Application.Views;
 using Hasana.Domain.Views;
+using Hasana.Infrastructure.ProjectTemplates;
 
 namespace Hasana.Infrastructure.Extensions;
 
@@ -12,13 +12,17 @@ internal static class SavedViewExtensions
     private const long MISSING_SECTION_ID = 0;
 
     /// <summary>
-    ///     A new view of a project that belongs to nothing yet, with the name and everything the view holds but its fixed date, each section its conditions name replaced as
-    ///     <paramref name="sectionIds" /> says.
+    ///     A new view of a project that belongs to nothing yet, with the name and everything the view holds but its fixed date, each section and Form its conditions name replaced
+    ///     as <paramref name="ids" /> say.
     /// </summary>
-    public static SavedView Copy(this SavedView view, IReadOnlyDictionary<long, long> sectionIds)
+    public static SavedView Copy(this SavedView view, SetupIds ids)
     {
         SavedView copy = new() { Name = view.Name, IsDefault = view.IsDefault, Page = SavedViewPage.Project };
-        SavedViewSettings.From(view, FilterAddress.Read(view.FilterText)).WriteTo(copy, sectionIds);
+        FilterGroup? filter = FilterAddress.Read(view.FilterText);
+        foreach (FilterCondition condition in filter?.AllConditions().Where(condition => condition.Field == FilterField.Form) ?? [])
+            condition.RenameIds(ids.FormOf);
+
+        SavedViewSettings.From(view, filter).WriteTo(copy, ids.Sections);
         return copy;
     }
 
@@ -30,7 +34,7 @@ internal static class SavedViewExtensions
     {
         IEnumerable<FilterCondition> conditions = settings.Where?.AllConditions() ?? [];
         foreach (FilterCondition condition in conditions.Where(condition => condition.Field == FilterField.Section))
-            condition.Values = condition.NamedIds().Select(id => sectionIds.GetValueOrDefault(id, MISSING_SECTION_ID).ToString(CultureInfo.InvariantCulture)).ToList();
+            condition.RenameIds(id => sectionIds.GetValueOrDefault(id, MISSING_SECTION_ID));
 
         settings.ForPage(SavedViewPage.Project).WriteTo(view);
         view.Since = null;

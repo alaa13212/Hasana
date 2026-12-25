@@ -1,5 +1,6 @@
 using Hasana.Application.People;
 using Hasana.Domain.Goals;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 
 namespace Hasana.Application.Goals;
@@ -26,6 +27,12 @@ public sealed record GoalActivityView(ActorSummary Actor, DateTimeOffset At, Goa
 
     /// <summary>The period after a period change.</summary>
     public GoalPeriod? ToPeriod { get; init; }
+
+    /// <summary>The Status cadence before a change of it.</summary>
+    public StatusCadence? FromCadence { get; init; }
+
+    /// <summary>The Status cadence after a change of it.</summary>
+    public StatusCadence? ToCadence { get; init; }
 
     /// <summary>What was connected, disconnected or reweighted; null for any other change.</summary>
     public GoalItemKind? ItemKind { get; init; }
@@ -67,6 +74,8 @@ public sealed record GoalActivityView(ActorSummary Actor, DateTimeOffset At, Goa
             ToOwner = SummaryOf(entry.ToOwner),
             FromPeriod = entry.FromPeriod,
             ToPeriod = entry.ToPeriod,
+            FromCadence = entry.FromCadence,
+            ToCadence = entry.ToCadence,
             ItemKind = entry.ItemKind,
             ItemName = readout.ItemName,
             FromWeight = entry.FromWeight,

@@ -1,4 +1,5 @@
 using Hasana.Application.People;
+using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
 using Hasana.RemoteService;
@@ -21,11 +22,23 @@ public interface ITaskService
     /// </summary>
     Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Adds a task for each name, in their order and all or none, each under the rules of <see cref="QuickAddAsync" />, and answers their ids. Also refuses with
+    ///     <see cref="Refusal.TooManyTaskLines" /> and <see cref="Refusal.InvalidTaskLine" />.
+    /// </summary>
+    Task<IReadOnlyList<long>> QuickAddManyAsync(QuickAddManyForm form, CancellationToken cancellationToken);
+
     /// <summary>Adds a To do task with no section after the last one of its project and answers its id, under the same rule as <see cref="QuickAddAsync" />.</summary>
     Task<long> CreateTaskAsync(NewTaskForm form, CancellationToken cancellationToken);
 
     /// <summary>Adds a subtask after the task's last one and answers its id, for whoever may change the task: those <see cref="QuickAddAsync" /> accepts, its assignee, and its assignee team's lead and Dispatchers.</summary>
     Task<long> AddSubtaskAsync(NewSubtaskForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Adds a subtask for each name, in their order and all or none, each under the rules of <see cref="AddSubtaskAsync" />, and answers their ids. Also refuses with
+    ///     <see cref="Refusal.TooManyTaskLines" /> and <see cref="Refusal.InvalidTaskLine" />.
+    /// </summary>
+    Task<IReadOnlyList<long>> AddSubtasksAsync(NewSubtasksForm form, CancellationToken cancellationToken);
 
     /// <summary>Renames a task, under the same rule as <see cref="AddSubtaskAsync" />; the last name saved stays.</summary>
     Task RenameTaskAsync(TaskRenameForm form, CancellationToken cancellationToken);
@@ -50,21 +63,21 @@ public interface ITaskService
     /// <summary>
     ///     Assigns a task to a person or a team, for whoever may assign in the team it is assigned to, else its owning team, and answers what changed with the token that undoes it.
     ///     A person the caller cannot assign directly gets their team's Intake the task, as its Suggested assignee.
-    ///     Refuses with <see cref="Refusal.AssignmentNotAllowed" />, <see cref="Refusal.GuestCannotBeAssigned" />, <see cref="Refusal.AssigneeNotInTeam" />, <see cref="Refusal.UnknownPerson" /> or <see cref="Refusal.UnknownTeam" />.
+    ///     Refuses its dates as <see cref="ITaskDateService.ChangeDatesAsync" /> does, and with <see cref="Refusal.AssignmentNotAllowed" />, <see cref="Refusal.GuestCannotBeAssigned" />, <see cref="Refusal.AssigneeNotInTeam" />, <see cref="Refusal.UnknownPerson" />, <see cref="Refusal.UnknownTeam" /> or <see cref="Refusal.TeamRetired" />, and with a <see cref="FormRequiredException" /> a team that takes the task from the caller only through one of its Offered forms.
     /// </summary>
     Task<AssignmentChangeResult> AssignTaskAsync(AssignTaskForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Passes the caller's own open task to another team's Intake, adding them to its Request chain. Refuses
-    ///     with <see cref="Refusal.NotTheAssignee" />, <see cref="Refusal.ClosedTaskNotHandedOff" />, <see cref="Refusal.AlreadyInThatTeam" />
-    ///     or <see cref="Refusal.UnknownTeam" />.
+    ///     with <see cref="Refusal.NotTheAssignee" />, <see cref="Refusal.ClosedTaskNotHandedOff" />, <see cref="Refusal.AlreadyInThatTeam" />,
+    ///     <see cref="Refusal.UnknownTeam" /> or <see cref="Refusal.TeamRetired" />.
     /// </summary>
     Task HandOffAsync(SendToTeamForm form, CancellationToken cancellationToken);
 
     /// <summary>The people of the task's team that <see cref="AssignTaskAsync" /> assigns, by name; none when the caller may not assign it.</summary>
     Task<IReadOnlyList<PersonSummary>> GetAssignableAsync(long taskId, CancellationToken cancellationToken);
 
-    /// <summary>Every team <see cref="AssignTaskAsync" /> accepts for a task, by name, with its people; none when the caller neither may assign it nor is its assignee.</summary>
+    /// <summary>Every team <see cref="AssignTaskAsync" /> accepts for a task, by name, with its people and whether it asks for a Form; none when the caller neither may assign it nor is its assignee.</summary>
     Task<IReadOnlyList<TeamChoice>> GetDestinationsAsync(long taskId, CancellationToken cancellationToken);
 
     /// <summary>
@@ -99,9 +112,8 @@ public interface ITaskService
     Task ChangeRepeatAsync(RepeatForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Marks a task a Milestone, or makes a Milestone an ordinary task again, for whoever may change the task. Marking drops its Start date, any Due date
-    ///     pause and its Original due date, and takes it out of Intake to belong to the owning team; unmarking makes its plain date its Due date and Original
-    ///     due date. Refuses a task a Backlog owns with <see cref="Refusal.MilestoneNeedsDeliveryProject" />.
+    ///     Marks a task a Milestone, or makes a Milestone an ordinary task again, for whoever may change the task. Marking drops its Start date, any Due date pause and its Original due date, and takes it out of Intake to belong to the owning team; unmarking makes its plain date its Due date and Original due date.
+    ///     Refuses to mark a task a Backlog owns with <see cref="Refusal.MilestoneNeedsDeliveryProject" />, and with <see cref="Refusal.FormRequiredForMilestone" /> to unmark one that would enter the Intake of a team that takes tasks from the caller only through a Form.
     /// </summary>
     Task SetMilestoneAsync(MilestoneForm form, CancellationToken cancellationToken);
 }

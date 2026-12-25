@@ -21,4 +21,10 @@ public interface IAppreciationService
 
     /// <summary>Takes the caller's Appreciation back, on a reopened task and as its assignee too; with none given it changes nothing.</summary>
     Task TakeBackAppreciationAsync(long taskId, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Marks the Appreciations of a task that thank the caller seen, with the Inbox item that tells of them unless it is snoozed, and gives those they had not
+    ///     seen, the newest first.
+    /// </summary>
+    Task<IReadOnlyList<AppreciationView>> SeeAppreciationsAsync(long taskId, CancellationToken cancellationToken);
 }

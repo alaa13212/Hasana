@@ -1,8 +1,10 @@
+using Hasana.Application.Forms;
 using Hasana.Application.Intake;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Application.Workload;
+using Hasana.Domain.Forms;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 
@@ -140,6 +142,26 @@ public sealed class WorkloadMoveTests(PostgresContainer postgres) : WorkloadTest
         Assert.Equal((new WorkloadSeat(Cast.ArtId, Cast.Mona.Id), false, (Refusal?)null), SeatOf(byMona, Cast.Mona));
         Assert.Equal(new[] { Cast.Lead.Id, Cast.Mona.Id }.Order(), byMona.Seats.Where(choice => choice.IsPickable).Select(choice => choice.Seat.PersonId).Order());
         Assert.Empty(leadOnly.Seats);
+    }
+
+    [Fact]
+    public async Task A_seat_in_a_team_that_asks_for_a_form_is_refused_in_the_choices_and_by_the_move()
+    {
+        long task = await TaskOfAsync(Cast.Lead, new Work("Sketches", Cast.Week.AddDays(2)));
+        long project = await Cast.Lead.CreateProjectAsync("Requests", Cast.CharactersId);
+        IFormService forms = Cast.Workspace.Server.Api<IFormService>(Cast.Lead.Browser);
+        long form = await forms.CreateFormAsync(new NewFormForm { ProjectId = project, Name = "Character request" }, Ct);
+        await forms.SetAudienceAsync(new FormAudienceForm { FormId = form, Audience = FormAudience.Organisation }, Ct);
+        await forms.SetOfferedAsync(new FormOfferForm { FormId = form, IsOffered = true }, Ct);
+        await Cast.Lead.Teams.ChangePoliciesAsync(new TeamPoliciesForm { TeamId = Cast.CharactersId, IsFormRequired = true }, Ct);
+
+        WorkloadMoveChoices byMona = await Moves(Cast.Mona).GetChoicesAsync(new WorkloadTaskQuery { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task }, Ct);
+        WorkloadMoveForm move = new() { Scope = WorkloadScope.OfTeam(Cast.ArtId), TaskId = task, Seat = new WorkloadSeat(Cast.CharactersId, Cast.Sara.Id) };
+
+        Assert.Equal((move.Seat, false, (Refusal?)Refusal.FormRequired), SeatOf(byMona, Cast.Sara));
+        await Assert.ThrowsAsync<FormRequiredException>(() => Moves(Cast.Mona).MoveAsync(move, Ct));
+        await Moves(Cast.Lead).MoveAsync(move, Ct);
+        Assert.Equal(Cast.Sara.Id, (await Cast.Lead.Tasks.GetTaskAsync(task, Ct)).Assignee!.Id);
     }
 
     [Fact]

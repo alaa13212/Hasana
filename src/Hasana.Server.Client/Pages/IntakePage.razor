@@ -1,10 +1,12 @@
-@attribute [Route(IntakePage.ROUTE)]
+@attribute [Route(IntakeLink.ROUTE)]
 @inherits NamedViewPageBase
 @using Hasana.Application.Intake
 @using Hasana.Application.LiveUpdates
+@using Hasana.Application.Rules
 @using Hasana.Application.Teams
 @using Hasana.Application.Views
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Rules
 @using Hasana.Domain.Views
 @inject IIntakeService Intake
 @inject ITeamService TeamService
@@ -35,6 +37,12 @@
                     </Tools>
                     <Menu>
                         <RequestWorkMenu TeamId="TeamId" PageRead="_groups"/>
+                        <MoreActionsMenu Id="intake-actions" @bind-IsOpen="_isMenuOpen">
+                            <a id="intake-rules" class="btn btn-ghost btn-sm justify-start" href="@RuleLink.ListPathOf(RuleHolder.OfIntake(TeamId))">
+                                <Icon Name="IconName.Bolt" Class="size-4"/>
+                                @Localizer["Rules"]
+                            </a>
+                        </MoreActionsMenu>
                     </Menu>
                 </TeamHead>
             }
@@ -50,14 +58,12 @@
 </PaneLayout>
 
 @code {
-    /// <summary>Where a team's Intake lives.</summary>
-    public const string ROUTE = "/teams/{TeamId:long}/intake";
-
     private const string TASK_QUERY = "task";
 
     private IReadOnlyList<IntakeGroup>? _groups;
     private IReadOnlyList<TeamSummary> _teams = [];
     private TeamSummary? _team;
+    private bool _isMenuOpen;
 
     /// <summary>The id of the team the page shows.</summary>
     [Parameter]
@@ -70,11 +76,8 @@
     protected override IEnumerable<LiveItem> Watching =>
         _groups?.Select(group => new LiveItem(LiveItemKind.Intake, group.TeamId)) ?? [];
 
-    /// <summary>The address of a team's Intake.</summary>
-    public static string PathOf(long teamId) => $"{TeamPage.RouteOf(teamId)}/intake";
-
     /// <summary>The address of a team's Intake with a task open beside it.</summary>
-    public static string PathOf(long teamId, long taskId) => $"{PathOf(teamId)}?{TASK_QUERY}={taskId}";
+    public static string PathOf(long teamId, long taskId) => $"{IntakeLink.PathOf(teamId)}?{TASK_QUERY}={taskId}";
 
     protected override SavedViewTarget Target => new() { Page = SavedViewPage.Intake, TeamId = TeamId };
 
@@ -95,5 +98,5 @@
 
     private void Open(long taskId) => Navigation.NavigateTo(WithPageState(PathOf(TeamId, taskId)));
 
-    private void Close() => Navigation.NavigateTo(WithPageState(PathOf(TeamId)));
+    private void Close() => Navigation.NavigateTo(WithPageState(IntakeLink.PathOf(TeamId)));
 }

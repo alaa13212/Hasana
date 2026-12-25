@@ -7,7 +7,7 @@
 
 @if (_isNaming)
 {
-    <NewTaskPane ProjectId="NewTaskProjectId" IsOwn="_isOwn" OnClose="StopNaming" OnCreated="ShowCreatedAsync"/>
+    <NewTaskPane @key="_beginning" ProjectId="NewTaskProjectId" IsOwn="_isOwn" Start="_start" OnClose="StopNamingAsync" OnCreated="ShowCreatedAsync"/>
 }
 else if (TaskId is { } taskId)
 {
@@ -23,6 +23,8 @@ else
     private long? _shownTaskId;
     private bool _isNaming;
     private bool _isOwn;
+    private NewTaskStart? _start;
+    private int _beginning;
     private bool _isFocusOwed;
 
     /// <summary>The task whose pane is open beside a page's tasks; null for none.</summary>
@@ -71,17 +73,24 @@ else
 
     public void Dispose() => Page.Leave(this);
 
-    public Task BeginTaskAsync() => AskBeforeAsync(BeginAsync);
+    public Task BeginTaskAsync() => AskBeforeAsync(() => BeginAsync(null));
+
+    /// <summary>Opens the pane of a new task that is made of something else.</summary>
+    public Task BeginTaskAsync(NewTaskStart start) => AskBeforeAsync(() => BeginAsync(start));
 
     /// <summary>Runs <paramref name="leave" />, which takes the open task off the page, once its description is saved or the person agrees to lose what is not; at once when no task is open.</summary>
     public Task AskBeforeAsync(Func<Task> leave) => TaskId is null || _isNaming || _pane is null ? leave() : _pane.AskBeforeAsync(leave);
 
-    private async Task BeginAsync()
+    private async Task BeginAsync(NewTaskStart? start)
     {
         if (TaskId is not null)
             await OnClose.InvokeAsync();
 
         _isOwn = AreNewTasksOwn;
+        if (_start is not null || start is not null)
+            _beginning++;
+
+        _start = start;
         _isNaming = true;
         StateHasChanged();
     }
@@ -109,7 +118,15 @@ else
         await Elements.FocusIfLostAsync(TaskPane.PANE_ID);
     }
 
-    private void StopNaming() => _isNaming = false;
+    private async Task StopNamingAsync()
+    {
+        _isNaming = false;
+        if (_start is not { ButtonId: var buttonId })
+            return;
+
+        _start = null;
+        await Elements.FocusIfLostAsync(buttonId);
+    }
 
     private async Task ShowCreatedAsync(long taskId)
     {

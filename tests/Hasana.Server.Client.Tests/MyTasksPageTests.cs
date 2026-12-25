@@ -578,7 +578,7 @@ public sealed class MyTasksPageTests : LocalisedContextBase
 
         IRenderedComponent<MyTasksPage> page = Show();
 
-        Assert.Empty(page.FindAll("#my-board, #view-tabs, [data-drag-handle]"));
+        Assert.Empty(page.FindAll("#my-board, #view-board, [data-drag-handle]"));
         Assert.False(_dragging.IsDragging);
         Assert.Equal(label, page.Find("#my-groups").GetAttribute("aria-label"));
         Assert.Equal([all, recent, "\u2068Later\u2069"], page.FindAll("#my-groups input").Select(chip => chip.GetAttribute("aria-label")));

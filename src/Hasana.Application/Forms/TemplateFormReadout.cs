@@ -15,4 +15,7 @@ public readonly record struct TemplateFormReadout(ProjectTemplatePart Part, Proj
 
     /// <summary>Every team, by name.</summary>
     public required IReadOnlyList<FilterChoice> Teams { get; init; }
+
+    /// <summary>The name of the deleted team the content sent to before nobody; null for none.</summary>
+    public required string? DeletedTeamName { get; init; }
 }

@@ -1,0 +1,65 @@
+@using Hasana.Application.Forms
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Forms
+@using Hasana.Server.Client.Browser
+@inject IFormService FormService
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<Modal Id="@ID" Title="@Localizer["PreviewForm"]" BoxClass="is-wide fills-phone" OnClosed="Leave">
+    @if (_form is { } form && _filling is { } filling)
+    {
+        <div class="assignment-form">
+            <p id="preview-note" class="alert alert-soft text-sm" role="note">@Localizer[form.Questions.Any(question => question.Kind == FormQuestionKind.Files) ? "PreviewSendsNothingTakesLinks" : "PreviewSendsNothing"]</p>
+            <h3 class="text-xl font-semibold"><UserText Text="@form.Name"/></h3>
+            @if (_isSent)
+            {
+                <FormSentNote AfterSending="@_afterSending">
+                    <button id="close-preview" type="button" class="btn btn-primary" commandfor="@ID" command="close">@Localizer["Close"]</button>
+                </FormSentNote>
+            }
+            else
+            {
+                <FormFill @key="filling" Form="form" Answers="filling.Answers" Contact="filling.Contact" IsPreview="true" Model="filling" Send="EndAsync" TakeChanges="() => Task.FromResult(false)"
+                          OnAccepted="() => _focus.Ask(FormSentNote.ID)"/>
+            }
+        </div>
+    }
+</Modal>
+
+@code {
+    private const string ID = "form-preview";
+
+    private OpenFormView? _form;
+    private PreviewFilling? _filling;
+    private string _afterSending = string.Empty;
+    private bool _isSent;
+    private readonly PendingFocus _focus = new();
+
+    /// <summary>The organisation's working calendar; null while it is read.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    /// <summary>Shows the Form as <paramref name="content" /> would have it to <paramref name="audience" />, with nothing answered; does nothing until today's date is known.</summary>
+    public async Task ShowAsync(FormContentForm content, FormAudience audience)
+    {
+        if (Calendar is null)
+            return;
+
+        OpenFormView form = await FormService.PreviewFormAsync(content, CancellationToken.None);
+        SenderContact? contact = audience == FormAudience.Anyone ? new SenderContact(content.NameAsk, content.EmailAsk) : null;
+        (_form, _filling, _afterSending, _isSent) = (form, new PreviewFilling(new FormFilling(form, Calendar.Today), contact), content.AfterSending.Trim(), false);
+        StateHasChanged();
+        await Elements.ShowDialogAsync(ID);
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _focus.GiveAsync(Elements);
+
+    private Task EndAsync(PreviewFilling filling)
+    {
+        _isSent = true;
+        return Task.CompletedTask;
+    }
+
+    private void Leave() => (_form, _filling) = (null, null);
+}

@@ -1,5 +1,6 @@
 using Hasana.Application.Drafts;
 using Hasana.Application.Goals;
+using Hasana.Application.PrivateNotes;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Tasks;
@@ -9,7 +10,7 @@ using Microsoft.AspNetCore.Components.WebAssembly.Http;
 
 namespace Hasana.Server.Client.Browser;
 
-/// <summary>Lets the save of a draft or description finish although the page it was sent from is closed or left.</summary>
+/// <summary>Lets the save of a draft, a description or a Private note finish although the page it was sent from is closed or left.</summary>
 public sealed class KeptAliveSaveHandler : DelegatingHandler
 {
     /// <summary>The largest save that finishes so, in bytes.</summary>
@@ -19,6 +20,7 @@ public sealed class KeptAliveSaveHandler : DelegatingHandler
     private static readonly HashSet<string> ROUTES =
     [
         RouteOf(nameof(IDraftService), nameof(IDraftService.SaveDraftAsync)),
+        RouteOf(nameof(IFormDraftService), nameof(IFormDraftService.SaveFormDraftAsync)),
         RouteOf(nameof(ITaskService), nameof(ITaskService.DescribeTaskAsync)),
         RouteOf(nameof(ITaskService), nameof(ITaskService.AddToTaskDescriptionAsync)),
         RouteOf(nameof(ITaskService), nameof(ITaskService.LeaveTaskDescriptionAsync)),
@@ -28,6 +30,9 @@ public sealed class KeptAliveSaveHandler : DelegatingHandler
         RouteOf(nameof(IGoalService), nameof(IGoalService.LeaveDescriptionAsync)),
         RouteOf(nameof(IProjectTemplateService), nameof(IProjectTemplateService.DescribeTemplateAsync)),
         RouteOf(nameof(ITaskTemplateService), nameof(ITaskTemplateService.DescribeTaskAsync)),
+        RouteOf(nameof(IPrivateNoteService), nameof(IPrivateNoteService.RenameNoteAsync)),
+        RouteOf(nameof(IPrivateNoteService), nameof(IPrivateNoteService.DescribeNoteAsync)),
+        RouteOf(nameof(IPrivateNoteService), nameof(IPrivateNoteService.AddToNoteAsync)),
     ];
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

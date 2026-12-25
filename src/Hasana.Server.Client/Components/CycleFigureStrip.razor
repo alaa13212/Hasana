@@ -6,14 +6,13 @@
 
 <dl class="report-figures">
     <ReportFigure Id="report-cycle" Name="@Localizer["ReportTypicalCycle"]" Now="Report.Tasks.Typical?.ToShownHours()" Before="Report.TasksBefore.Typical?.ToShownHours()"
-                  TextOf="Localizer.Duration" PhraseOf="Localizer.DurationInPhrase" LeastExact="ReportText.LEAST_EXACT_HOURS" IsLessBetter="true" Detail="@SlowestDetail"/>
+                  TextOf="Localizer.Duration" PhraseOf="Localizer.DurationInPhrase" LeastExact="ReportText.LEAST_EXACT_HOURS" IsLessBetter="true" Detail="@SlowestDetail"
+                  Href="@Counted.HrefOf(ReportNumber.Completed, Report.Tasks)" DetailHref="@Counted.HrefOf(ReportNumber.SlowestTenth, Report.Tasks)"/>
     <ReportFigure Id="report-review-wait" Name="@Localizer["ReportWaitingForReviews"]" Now="ReviewShare" Before="Report.TasksBefore.ReviewShare?.ToShownShare()"
-                  TextOf="ReportText.ToShareText" DifferenceOf="Localizer.PercentagePoints" IsLessBetter="true">
+                  TextOf="ReportText.ToShareText" DifferenceOf="Localizer.PercentagePoints" IsLessBetter="true" Href="@Counted.HrefOf(ReportNumber.ReviewWait, Report.Tasks)">
         @if (ReviewShare is { } share)
         {
-            <span class="report-split" aria-hidden="true">
-                <span class="report-split-review" style="@ChartScale.ShareStyle(share * ChartScale.WHOLE)"></span>
-            </span>
+            <ReviewSplit Share="share"/>
             <span class="report-legend">
                 <span class="report-key is-working">@Localizer["ReportWorkingTime"]</span>
                 <span class="report-key is-review">@Localizer["ReportReviewWait"]</span>
@@ -24,16 +23,21 @@
     {
         <ReportFigure Id="report-late" Name="@Localizer["ReportLateReviews"]" Now="Report.Reviews.LateShare?.ToShownShare()" Before="Report.ReviewsBefore.LateShare?.ToShownShare()"
                       TextOf="ReportText.ToShareText" DifferenceOf="Localizer.PercentagePoints" IsLessBetter="true"
-                      Detail="@(Report.Reviews.Asked == 0 ? null : Localizer["ReportLateOf", Report.Reviews.Late, Report.Reviews.Asked].Value)"/>
+                      Detail="@(Report.Reviews.Asked == 0 ? null : Localizer["ReportLateOf", Report.Reviews.Late, Report.Reviews.Asked].Value)" Href="@Counted.HrefOf(ReportNumber.Late, Report.Reviews)"/>
     }
     <ReportFigure Id="report-intake" Name="@Localizer["ReportIntakeWait"]" Now="Report.Tasks.TypicalIntakeWait?.ToShownHours()" Before="Report.TasksBefore.TypicalIntakeWait?.ToShownHours()"
-                  TextOf="Localizer.Duration" PhraseOf="Localizer.DurationInPhrase" LeastExact="ReportText.LEAST_EXACT_HOURS" IsLessBetter="true" Detail="@Localizer["ReportIntakeWaitHint"]"/>
+                  TextOf="Localizer.Duration" PhraseOf="Localizer.DurationInPhrase" LeastExact="ReportText.LEAST_EXACT_HOURS" IsLessBetter="true" Detail="@Localizer["ReportIntakeWaitHint"]"
+                  Href="@Counted.HrefOf(ReportNumber.IntakeWait, Report.Tasks)"/>
 </dl>
 
 @code {
     /// <summary>The Report whose figures stand here.</summary>
     [Parameter, EditorRequired]
     public WorkReport Report { get; set; } = null!;
+
+    /// <summary>What every number here shares, such as whose Report it is of.</summary>
+    [Parameter, EditorRequired]
+    public ReportCondition Counted { get; set; } = null!;
 
     /// <summary>Whether the share of late reviews stands among them.</summary>
     [Parameter]

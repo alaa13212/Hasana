@@ -3,9 +3,11 @@ using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
 using Hasana.Application.Validation;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.Forms;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
 using Hasana.Infrastructure.RichText;
@@ -20,6 +22,7 @@ internal sealed class FormSubmissions(
     IFormTasks formTasks,
     INewTaskMentions mentions,
     IOutsideLimits limits,
+    IDraftClearing drafts,
     IWorkingCalendarService calendar,
     IChangeActor actor,
     TimeProvider clock) : IFormSubmissions
@@ -69,6 +72,7 @@ internal sealed class FormSubmissions(
 
             FormContent content = read ?? new FormContent(Receive(opened, today));
             sent = new SentForm(await formTasks.MakeAsync(opened.Form, content, cancellationToken), opened.Form.AfterSending);
+            await drafts.ClearAsync(DraftPlace.OfForm(opened.Form.Id), cancellationToken);
         }, cancellationToken);
         return sent!;
     }

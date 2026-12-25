@@ -23,7 +23,7 @@ public sealed class FilterCondition
     /// <summary>The ids of the options in <see cref="Values" /> by their name there, for a filter that follows them when they are renamed; null for one that goes by name.</summary>
     public Dictionary<string, long>? OptionIds { get; set; }
 
-    /// <summary>The ids, enum names, option names, words or number compared with, none for a flag; <see cref="FilterValues.ME" /> stands for the reader.</summary>
+    /// <summary>The ids, enum names, option names, words or number compared with, none for a flag; <see cref="FilterValues.ME" /> stands for the reader and <see cref="FilterValues.OfRole" /> for whoever fills a Template role.</summary>
     public List<string> Values { get; set; } = new();
 
     /// <summary>The day or period compared with, for a date.</summary>
@@ -48,6 +48,10 @@ public sealed class FilterCondition
     [JsonIgnore]
     public bool IsFieldGone => Field == FilterField.CustomField && IsUnavailable && GoneOptions is null;
 
+    /// <summary>Whether the condition is on a Custom field the reader may not know, as <see cref="Hide" /> leaves it.</summary>
+    [JsonIgnore]
+    public bool IsHidden => Field == FilterField.CustomField && !IsUnavailable && CustomName is null;
+
     /// <summary>The id kept for the option called <paramref name="name" /> in <see cref="Values" />; null for none.</summary>
     public long? OptionIdOf(string name) => OptionIds is { } ids && ids.TryGetValue(name, out long id) ? id : null;
 
@@ -57,11 +61,22 @@ public sealed class FilterCondition
             ? Math.Clamp(number, int.MinValue, int.MaxValue)
             : null;
 
-    /// <summary>The ids the values name, <see cref="FilterValues.ME" /> and what is no id left out.</summary>
+    /// <summary>The ids the values name, <see cref="FilterValues.ME" />, Template roles and what is no id left out.</summary>
     public List<long> NamedIds() => Values.Where(value => value != FilterValues.ME).Select(value => long.TryParse(value, out long id) ? (long?)id : null).OfType<long>().ToList();
+
+    /// <summary>The ids of the Template roles the values name; none where the comparison takes no values.</summary>
+    public List<long> NamedRoleIds() => FilterFields.IsUnary(Operator) ? [] : Values.Select(FilterValues.RoleIdOf).OfType<long>().ToList();
 
     /// <summary>The values as names of <typeparamref name="T" />.</summary>
     public List<T> Named<T>() where T : struct, Enum => Values.Select(Enum.Parse<T>).ToList();
+
+    /// <summary>Takes out everything that tells which Custom field the condition is on and what it asks of it.</summary>
+    public void Hide()
+    {
+        (CustomName, FieldId, OptionIds, GoneOptions, Date) = (null, null, null, null, null);
+        (Operator, IsNo) = (FilterOperator.IsNotEmpty, false);
+        Values = new List<string>();
+    }
 
     /// <summary>A condition like this one that can be changed on its own.</summary>
     public FilterCondition Copy()

@@ -1,4 +1,5 @@
 @using Hasana.Application.Filtering
+@using Hasana.Application.Reports
 @using Hasana.Application.Search
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
@@ -9,7 +10,7 @@
         string? written = FilterAddress.Write(ReadyFilters.Of(ready));
         bool isShown = written == Shown;
         <a id="@($"ready-{ready}")" class="@(isShown ? "ready-filter is-shown" : "ready-filter")" aria-current="@(isShown ? "true" : null)"
-           href="@SearchAddress.Write(new SearchQuery(Text ?? string.Empty, ReadyFilters.Of(ready), Scope))">@Localizer.Name(ready)</a>
+           href="@SearchAddress.Write(new SearchQuery(Text ?? string.Empty, ReadyFilters.Of(ready), Scope, Report: Report))">@Localizer.Name(ready)</a>
     }
 </div>
 
@@ -23,6 +24,10 @@
     /// <summary>The place a ready-made filter is searched in; null for the whole workspace.</summary>
     [Parameter]
     public SearchScope? Scope { get; set; }
+
+    /// <summary>The number of a Report whose tasks a ready-made filter narrows; null for none.</summary>
+    [Parameter]
+    public ReportCondition? Report { get; set; }
 
     /// <summary>The filter now shown, as an address writes it; null for none.</summary>
     [Parameter]

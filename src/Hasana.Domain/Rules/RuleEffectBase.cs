@@ -21,13 +21,13 @@ public abstract class RuleEffectBase
     /// <summary>The id of the person to assign to; null for another kind and for a team.</summary>
     public long? PersonId { get; private set; }
 
-    /// <summary>The id of the team whose Intake to send to; null for another kind and for a person.</summary>
+    /// <summary>The id of the team whose Intake to send or Forward to; null for another kind and for a person.</summary>
     public long? TeamId { get; private set; }
 
     /// <summary>The id of the Template role whose filler to assign to; null for another kind, for a person and for a team.</summary>
     public long? RoleId { get; private set; }
 
-    /// <summary>The comment to add, as Markdown; null for another kind.</summary>
+    /// <summary>The comment to add or the question to ask, as Markdown; null for another kind.</summary>
     [StringLength(RuleEffect.MAX_COMMENT_LENGTH)]
     public string? Comment { get; private set; }
 

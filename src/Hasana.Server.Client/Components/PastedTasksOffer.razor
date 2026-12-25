@@ -1,0 +1,132 @@
+@typeparam TForm where TForm : TaskNamesFormBase, new()
+@implements IAsyncDisposable
+@using Hasana.Application.Refusals
+@using Hasana.Application.Tasks
+@using Hasana.Application.Validation
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IBrowserClipboard Clipboard
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+@if (_form is { } form)
+{
+    <div id="@Id" class="pasted-lines" role="group" aria-label="@Label" tabindex="-1" data-closes-on-escape @onkeydown="KeepOnEscapeAsync" @onkeydown:stopPropagation="true">
+        @if (_refusal is not null)
+        {
+            <RefusalAlert Refusal="_refusal" IsSmall="true"/>
+            @Keep(false)
+        }
+        else
+        {
+            <RefusalForm @key="form" Id="@($"{Id}-form")" Model="form" Send="Send" OnSending="ShowSendingAsync" OnAccepted="AddedAsync" OnRefused="() => _isFocusDue = true">
+                <Buttons Context="isSending">
+                    <SubmitButton Id="@AddId" Text="@Localizer["AddPastedTasks".PluralKey(form.Names.Count), form.Names.Count]" IsSending="isSending"/>
+                    @Keep(isSending)
+                </Buttons>
+            </RefusalForm>
+        }
+    </div>
+}
+
+@code {
+    private TForm? _form;
+    private Refusal? _refusal;
+    private IAsyncDisposable? _watch;
+    private bool _isSending;
+    private bool _isFocusDue;
+    private bool _isDisposed;
+
+    /// <summary>The element id of the text box a new task's name is typed in, whose pasted lines are offered.</summary>
+    [Parameter, EditorRequired]
+    public string BoxId { get; set; } = string.Empty;
+
+    /// <summary>What a screen reader calls the offer, which says where the tasks go.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>Adds a task for each name of the form.</summary>
+    [Parameter, EditorRequired]
+    public Func<TForm, Task> Send { get; set; } = null!;
+
+    /// <summary>Runs once the tasks were added.</summary>
+    [Parameter]
+    public EventCallback OnAdded { get; set; }
+
+    private string Id => $"{BoxId}-lines";
+
+    private string AddId => $"{Id}-add";
+
+    private string KeepId => $"{Id}-keep";
+
+    private RenderFragment<bool> Keep => isSending => @<ActionButton Id="@KeepId" Class="btn-ghost" Text="@Localizer["KeepAsOneTask"]" IsDisabled="isSending" OnClick="KeepAsync"/>;
+
+    public async ValueTask DisposeAsync()
+    {
+        _isDisposed = true;
+        if (_watch is not null)
+            await _watch.DisposeAsync();
+    }
+
+    /// <summary>Takes the offer away, leaving the text box as it is; nothing while the tasks are being added.</summary>
+    public void Close()
+    {
+        if (_form is null || _isSending)
+            return;
+
+        _form = null;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            IAsyncDisposable watch = await Clipboard.WatchLinesAsync(BoxId, OfferAsync);
+            if (_isDisposed)
+                await watch.DisposeAsync();
+            else
+                _watch = watch;
+        }
+
+        if (!_isFocusDue)
+            return;
+
+        _isFocusDue = false;
+        await Elements.FocusAsync(_refusal is null ? AddId : KeepId);
+    }
+
+    private Task OfferAsync(string text) => InvokeAsync(() =>
+    {
+        List<string> names = text.ToTaskNames();
+        _form = names.Count > 1 ? new TForm { Names = names } : null;
+        _refusal = _form is null ? null : RefusalRules.Check(_form).Select(broken => (Refusal?)broken.Refusal).FirstOrDefault();
+        _isFocusDue = _form is not null;
+        StateHasChanged();
+    });
+
+    /// <summary>Holds the focus on the offer, whose buttons are off, while the tasks are being added.</summary>
+    private async Task ShowSendingAsync(bool isSending)
+    {
+        _isSending = isSending;
+        if (isSending)
+            await Elements.FocusAsync(Id);
+    }
+
+    private Task KeepAsync()
+    {
+        if (_isSending)
+            return Task.CompletedTask;
+
+        Close();
+        return Elements.FocusAsync(BoxId);
+    }
+
+    private Task KeepOnEscapeAsync(KeyboardEventArgs pressed) => pressed.Key == KeyNames.ESCAPE ? KeepAsync() : Task.CompletedTask;
+
+    private async Task AddedAsync()
+    {
+        await KeepAsync();
+        await OnAdded.InvokeAsync();
+    }
+}

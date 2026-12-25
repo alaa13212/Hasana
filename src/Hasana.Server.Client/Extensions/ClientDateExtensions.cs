@@ -8,6 +8,7 @@ public static class ClientDateExtensions
 
     private const string DAY_AND_MONTH_FORMAT = "d MMM";
     private const string WHOLE_DATE_FORMAT = "d";
+    private const string SHORT_WEEKDAY_FORMAT = "ddd";
     private const string WEEKDAY_DAY_AND_MONTH_FORMAT = "dddd d MMMM";
     private const string WEEKDAY_AND_WHOLE_DATE_FORMAT = "dddd d MMMM yyyy";
     private const string MONTH_AND_YEAR_FORMAT = "MMMM yyyy";
@@ -18,6 +19,9 @@ public static class ClientDateExtensions
     /// <summary>The day and month of <paramref name="date" />, such as "24 Dec", with its year when that is not the year of <paramref name="today" />.</summary>
     public static string ToDayAndMonth(this DateOnly date, DateOnly today) =>
         date.Year == today.Year ? date.ToString(DAY_AND_MONTH_FORMAT, CultureInfo.CurrentCulture) : date.ToWholeDate();
+
+    /// <summary>The short day of the week with the day and month of <paramref name="date" />, such as "Thu 24 Dec", with its year when that is not the year of <paramref name="today" />.</summary>
+    public static string ToShortWeekdayAndDay(this DateOnly date, DateOnly today) => $"{date.ToString(SHORT_WEEKDAY_FORMAT, CultureInfo.CurrentCulture)} {date.ToDayAndMonth(today)}";
 
     /// <summary>The day of the week, day and month of <paramref name="date" />, such as "Thursday 24 December".</summary>
     public static string ToWeekdayDayAndMonth(this DateOnly date) => date.ToString(WEEKDAY_DAY_AND_MONTH_FORMAT, CultureInfo.CurrentCulture);

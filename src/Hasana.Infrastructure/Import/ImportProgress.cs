@@ -77,7 +77,7 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
         ImportLoad load = await db.ImportLoads.SingleAsync(row => row.Id == loadId, cancellationToken);
         load.End(state, clock.GetUtcNow());
         if (state == ImportLoadState.Finished)
-            await statusUpdates.ReportLeftOutCommentsAsync(loadId, cancellationToken);
+            await statusUpdates.ReportLeftOutAsync(loadId, cancellationToken);
 
         load.Slice++;
         if (state != ImportLoadState.Stopped)
@@ -102,7 +102,7 @@ internal sealed class ImportProgress(HasanaDbContext db, IImportedWork imported,
             if (hasEnded && step.Kind == ImportStepKind.Link)
             {
                 load.FailKeeping(clock.GetUtcNow());
-                await statusUpdates.ReportLeftOutCommentsAsync(load.Id, cancellationToken);
+                await statusUpdates.ReportLeftOutAsync(load.Id, cancellationToken);
                 load.Slice++;
                 await notices.ProduceImportEndedAsync(new ImportEnding(NoticeKind.ImportLinksFailed, load.StartedById), cancellationToken);
             }

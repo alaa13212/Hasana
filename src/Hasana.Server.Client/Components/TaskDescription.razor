@@ -34,9 +34,6 @@
     /// <summary>Opens the editor for typing.</summary>
     public Task EditAsync() => _description.EditAsync();
 
-    /// <summary>Runs <paramref name="leave" />, which closes the task, once the description is saved or the person agrees to lose what is not.</summary>
-    public Task AskBeforeAsync(Func<Task> leave) => _description.AskBeforeAsync(leave);
-
     protected override void OnInitialized()
     {
         long taskId = Detail.Id;

@@ -43,6 +43,34 @@ public sealed class NewProjectFromTemplateTests : LocalisedContextBase
     }
 
     [Fact]
+    public void A_retired_team_is_offered_no_new_project()
+    {
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.Retiring(DefaultServerAnswers.TeamListWithRights(_ => TemplateAnswers.WORKS_ON_PROJECTS), DefaultServerAnswers.ENGINEERING));
+
+        IRenderedComponent<ProjectsPage> page = RenderSignedIn<ProjectsPage>(ME);
+
+        Assert.DoesNotContain("Engineering", page.FindAll("#project-team option").Select(option => option.TextContent));
+        page.Find("#project-template").Change("1");
+        Assert.DoesNotContain("Engineering", page.FindAll("#project-team option").Select(option => option.TextContent));
+        Assert.Contains("Art", page.FindAll("#project-team option").Select(option => option.TextContent));
+    }
+
+    [Fact]
+    public void A_retired_team_is_not_offered_for_a_role_of_the_template()
+    {
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.Retiring(DefaultServerAnswers.TeamListWithRights(_ => TemplateAnswers.WORKS_ON_PROJECTS), DefaultServerAnswers.ENGINEERING));
+        Server.Answer<IProjectTemplateService, IReadOnlyList<ProjectTemplateSummary>>(service => service.GetTemplatesAsync(default), [TemplateAnswers.TEMPLATES[0] with { Roles = TemplateAnswers.WithRoles().Roles }]);
+        IRenderedComponent<ProjectsPage> page = RenderSignedIn<ProjectsPage>(ME);
+        page.Find("#project-template").Change("1");
+
+        page.Find($"#project-role-{TemplateAnswers.PRINTERS}").Click();
+
+        IReadOnlyList<string> offered = page.FindAll($"#project-role-{TemplateAnswers.PRINTERS}-options .picker-option").Select(option => Flat(option.TextContent).Trim()).ToList();
+        Assert.Contains(offered, name => name.StartsWith("Art", StringComparison.Ordinal));
+        Assert.DoesNotContain(offered, name => name.StartsWith("Engineering", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Creating_from_a_template_sends_the_answers_with_its_team_and_the_person_as_the_first_choice()
     {
         IRenderedComponent<ProjectsPage> page = RenderSignedIn<ProjectsPage>(ME);
@@ -143,16 +171,19 @@ public sealed class NewProjectFromTemplateTests : LocalisedContextBase
 
     [Theory]
     [InlineData("en", "Not shown as project roles because they can't read the project: Lina", "The project starts with the usual review rules, because only a lead of its team, or of a team above it, can set the template's.",
+        "Not added as required reviewers because they are deactivated: Huda",
         "Forms that assign nobody until you set their place: Banner", "Rules that need fixing: Hand over", "Task templates that came without everything they hold: Trailer")]
     [InlineData("ar", "لم يظهروا ضمن أدوار المشروع لأنهم لا يستطيعون قراءته: Lina", "يبدأ المشروع بقواعد المراجعة المعتادة، لأن قواعد القالب لا يضعها إلا قائد فريق المشروع أو قائد فريق أعلى منه.",
+        "لم يُضافوا كمراجعين إلزاميين لأن حساباتهم معطّلة: Huda",
         "نماذج لا تُسند إلى أحد حتى تحدد مكانها: Banner", "قواعد تحتاج إلى إصلاح: Hand over", "قوالب مهام وصلت دون كل ما فيها: Trailer")]
-    public void Whoever_makes_the_project_is_told_what_waits_for_them_in_it(string code, string roles, string review, string forms, string rules, string taskTemplates)
+    public void Whoever_makes_the_project_is_told_what_waits_for_them_in_it(string code, string roles, string review, string reviewers, string forms, string rules, string taskTemplates)
     {
         UseLanguage(code);
         Server.Answer<IProjectTemplateService, ProjectFromTemplate>(service => service.CreateProjectAsync(default!, default), new ProjectFromTemplate(301, [], [], 0)
         {
             LeftOutRolePeople = ["Lina"],
             HasUsualReviewRules = true,
+            LeftOutReviewers = ["Huda"],
             FormsWithoutTeam = ["Banner"],
             RulesToFix = ["Hand over"],
             PartialTaskTemplates = ["Trailer"],
@@ -162,8 +193,8 @@ public sealed class NewProjectFromTemplateTests : LocalisedContextBase
         page.Find("#project-name").Change("Release 2");
         page.Find("#create-project-form").Submit();
 
-        Assert.Equal([roles, review, forms, rules, taskTemplates],
-            new[] { "#not-added-roles", "#usual-review-rules", "#forms-without-team", "#rules-to-fix", "#partial-task-templates" }.Select(selector => Words(page, selector)));
+        Assert.Equal([roles, review, reviewers, forms, rules, taskTemplates],
+            new[] { "#not-added-roles", "#usual-review-rules", "#not-added-reviewers", "#forms-without-team", "#rules-to-fix", "#partial-task-templates" }.Select(selector => Words(page, selector)));
         AssertFitsAPhone(page);
     }
 

@@ -4,12 +4,18 @@ using Hasana.RemoteService;
 
 namespace Hasana.Application.Rules;
 
-/// <summary>Makes, changes, orders, switches and deletes a project's Rules.</summary>
+/// <summary>Makes, changes, orders, switches and deletes the Rules of projects and Intakes.</summary>
 [RemoteService]
 public interface IRuleService
 {
     /// <summary>The Rules of a project the caller may read, in the order they run, with what they name.</summary>
     Task<ProjectRules> GetRulesAsync(long projectId, CancellationToken cancellationToken);
+
+    /// <summary>The Rules of the Intake of the team with <paramref name="teamId" />, in the order they run, for whoever reads the Intake, with what they name that the caller may see; refuses with <see cref="Refusal.UnknownTeam" />.</summary>
+    Task<ProjectRules> GetIntakeRulesAsync(long teamId, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="GetRuleChoicesAsync" /> for a Rule of the Intake of the team with <paramref name="teamId" />, for its lead and Dispatchers and those above.</summary>
+    Task<RuleChoices> GetIntakeRuleChoicesAsync(long teamId, long? ruleId, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Everything a Rule of the project may name, and what the Rule with <paramref name="ruleId" />, null for a new one, names already; refuses with
@@ -18,7 +24,7 @@ public interface IRuleService
     Task<RuleChoices> GetRuleChoicesAsync(long projectId, long? ruleId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes a Rule, last in its project's order and switched on, or changes one. Refuses with <see cref="Refusal.IncompleteRule" /> one that
+    ///     Makes a Rule, last in the order of its project or Intake and switched on, or changes one. Refuses with <see cref="Refusal.IncompleteRule" /> one that
     ///     misses its trigger, an action or what either names, or has a condition with something left to choose, with <see cref="Refusal.InvalidFilter" /> conditions that ask for the
     ///     reader or name what the caller may not read, and with <see cref="Refusal.RuleSavedMeanwhile" /> a change of another version than the form's.
     /// </summary>
@@ -27,7 +33,7 @@ public interface IRuleService
     /// <summary>How many open tasks a Rule with these conditions would be about now, counting only those the caller may read; no number when a condition names something that is gone or the caller may not read.</summary>
     Task<RuleMatches> CountMatchesAsync(RuleMatchForm form, CancellationToken cancellationToken);
 
-    /// <summary>The runs of a Rule in the last <see cref="RuleRun.DAYS_KEPT" /> days, for whoever may read its project.</summary>
+    /// <summary>The runs of a Rule in the last <see cref="RuleRun.DAYS_KEPT" /> days, for whoever may read its project or Intake.</summary>
     Task<RuleRunList> GetRunsAsync(RuleRunsQuery query, CancellationToken cancellationToken);
 
     /// <summary>Adds a copy of a Rule right below it, switched off and without its runs; answers the copy's id.</summary>
@@ -36,7 +42,7 @@ public interface IRuleService
     /// <summary>Switches a Rule on or off.</summary>
     Task SetOnAsync(RuleSwitchForm form, CancellationToken cancellationToken);
 
-    /// <summary>Moves a Rule among its project's Rules.</summary>
+    /// <summary>Moves a Rule among those of its project or Intake.</summary>
     Task MoveRuleAsync(MoveRuleForm form, CancellationToken cancellationToken);
 
     /// <summary>Deletes a Rule for good.</summary>

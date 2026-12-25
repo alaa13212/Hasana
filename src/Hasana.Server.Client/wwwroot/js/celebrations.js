@@ -28,10 +28,10 @@ const LARGE = { trophy: [], goldstar: [], highfive: [LEFT_HAND, RIGHT_HAND], flo
 let endCurrent = null;
 
 /**
- * Plays the celebration with this name on the canvas, in place of the one that plays, and resolves once it is over: at its end, on Escape,
+ * Plays the celebrations with these names together on the canvas, in place of what plays, and resolves once they are over: at their end, on Escape,
  * when another begins or when the canvas leaves the page. Plays nothing for someone who asks for reduced motion.
  */
-export async function play(canvas, name) {
+export async function play(canvas, names) {
     endCurrent?.();
     if (matchMedia("(prefers-reduced-motion: reduce)").matches)
         return;
@@ -55,8 +55,13 @@ export async function play(canvas, name) {
     }, { capture: true, signal: removal.signal });
 
     try {
-        const pictures = LARGE[name] ? await loadPictures(name, LARGE[name], removal.signal) : [];
-        const stage = stageOf(canvas, pictures);
+        const large = names.filter(name => LARGE[name]);
+        const pictures = await Promise.all(large.map(name => loadPictures(name, LARGE[name], removal.signal)));
+        const stage = stageOf(canvas);
+        const scenes = [
+            ...names.filter(name => !LARGE[name]).map(name => ({ draw: SCENES[name], stage })),
+            ...large.map((name, place) => ({ draw: SCENES[name], stage: partOfStage(stage, { place, count: large.length, pictures: pictures[place] }) })),
+        ];
         const start = performance.now();
         while (!isOver && canvas.isConnected) {
             const second = (await nextFrame() - start) / 1000;
@@ -65,7 +70,7 @@ export async function play(canvas, name) {
 
             canvas.parentElement.style.opacity = within((LENGTH - second) / FADE);
             stage.context.clearRect(0, 0, stage.width, stage.height);
-            SCENES[name](stage, Math.max(0, second));
+            scenes.forEach(scene => scene.draw(scene.stage, Math.max(0, second)));
         }
     } catch (error) {
         if (!isOver)
@@ -75,8 +80,23 @@ export async function play(canvas, name) {
     }
 }
 
-/** The canvas as a scene draws on it: its size in page pixels, the middle of its width, and the size and pictures of what is drawn large. */
-function stageOf(canvas, pictures) {
+/** Resolves once the page shows: at once unless its tab is hidden. */
+export function whenShown() {
+    return new Promise(resolve => {
+        const check = () => {
+            if (document.visibilityState === "hidden")
+                return;
+
+            document.removeEventListener("visibilitychange", check);
+            resolve();
+        };
+        document.addEventListener("visibilitychange", check);
+        check();
+    });
+}
+
+/** The canvas as a scene draws on it: its size in page pixels, the middle of its width, and the size of what is drawn large. */
+function stageOf(canvas) {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     const density = Math.min(2, devicePixelRatio || 1);
@@ -84,7 +104,12 @@ function stageOf(canvas, pictures) {
     canvas.height = height * density;
     const context = canvas.getContext("2d");
     context.scale(density, density);
-    return { context, width, height, middle: width / 2, size: Math.min(width * 0.8, height * 0.5, Math.max(width, height) * 0.42), pictures };
+    return { context, width, height, middle: width / 2, size: Math.min(width * 0.8, height * 0.5, Math.max(width, height) * 0.42) };
+}
+
+/** The stage for one of the large drawings that play side by side, each around the middle of its own part of the width. */
+function partOfStage(stage, { place, count, pictures }) {
+    return { ...stage, pictures, middle: stage.width * (place + 0.5) / count, size: Math.min(stage.size, stage.width * 0.8 / count) };
 }
 
 /** The drawing of a celebration as pictures: one for each of its parts, or a single one of the whole. Loading ends with the signal. */

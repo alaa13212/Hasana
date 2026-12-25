@@ -1,4 +1,5 @@
 using Hasana.Application.Projects;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Views;
 
 namespace Hasana.Server.Client.Extensions;
@@ -31,4 +32,10 @@ public static class LayoutAddress
 
     /// <summary>The <see cref="ProjectLink.SPAN_QUERY" /> value for <paramref name="span" />; null for a month, which has none.</summary>
     public static string? WriteSpan(CalendarSpan? span) => span == CalendarSpan.Week ? ProjectLink.WEEK_SPAN : null;
+
+    /// <summary>The completion filter the address's <see cref="ProjectLink.SHOW_QUERY" /> value picks; null for none or an unknown one.</summary>
+    public static TaskFilter? ReadShow(string? text) => Enum.TryParse(text, out TaskFilter filter) && Enum.IsDefined(filter) ? filter : null;
+
+    /// <summary>The <see cref="ProjectLink.SHOW_QUERY" /> value for <paramref name="filter" />; null for none picked.</summary>
+    public static string? WriteShow(TaskFilter? filter) => filter?.ToString();
 }

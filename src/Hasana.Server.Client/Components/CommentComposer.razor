@@ -4,9 +4,11 @@
 @using Hasana.Application.Drafts
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.SignIn
+@using Hasana.Domain.Drafts
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Drafts
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.LiveUpdates
 @inject ICommentService Comments
 @inject IAttachmentService Attachments
@@ -17,7 +19,7 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<DraftNotes IdPrefix="comment-draft" IsTaskClosedSince="_keeper.IsTaskClosedSince" IsUnread="_keeper.IsUnread"/>
+<DraftNotes IdPrefix="comment-draft" IsTaskClosedSince="@(_keeper.Shown is { IsTaskClosedSince: true })" IsUnread="_keeper.IsUnread" UnreadKey="DraftUnreadNote"/>
 <div class="composer-line">
     @if (Me is { } me)
     {
@@ -47,7 +49,7 @@
             <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendFiles="source => _editor!.OfferFilesAsync(source)" SendLink="KeepLinkAsync"/>
             @if (_keeper.IsKeptOrRefused)
             {
-                <DraftBar Id="comment-draft" HasDraft="_keeper.Version > 0" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
+                <DraftBar Id="comment-draft" About="@Localizer.Name(DraftKind.Comment)" HasDraft="_keeper.Version > 0" KeptKey="DraftKept" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
             }
         </div>
     </fieldset>
@@ -60,7 +62,7 @@
     private readonly NewCommentForm _form = new();
     private readonly List<SentFile> _files = new();
     private LiveWatches _watches = null!;
-    private DraftKeeper _keeper = null!;
+    private DraftKeeper<SaveDraftForm, DraftView> _keeper = null!;
     private RichTextField? _editor;
     private UnsentFiles _uploads = null!;
     private NewCommentForm _sent = new();
@@ -99,7 +101,7 @@
     protected override async Task OnInitializedAsync()
     {
         _form.TaskId = TaskId;
-        _keeper = new DraftKeeper(new DraftEditor(TaskId, Snapshot, Show, Clear, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
+        _keeper = new DraftKeeper<SaveDraftForm, DraftView>(new DraftEditor<SaveDraftForm, DraftView>(Snapshot, Show, Clear, () => InvokeAsync(StateHasChanged)), new PlacedDraftStore(Drafts, DraftPlace.OfComment(TaskId)), Clock);
         _watches = new LiveWatches(LiveFeed);
         _uploads = new UnsentFiles(Attachments);
         await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshFilesAsync));
@@ -137,7 +139,7 @@
         if (_editor is not null)
             await _editor.FlushAsync();
 
-        string typed = _form.Body == _sent.Body ? string.Empty : _form.Body.StartsWith(_sent.Body, StringComparison.Ordinal) ? _form.Body[_sent.Body.Length..].TrimStart() : _form.Body;
+        string typed = DraftContent.TypedSince(_form.Body, _sent.Body);
         List<SentFile> files = _files.Where(file => !_sent.AttachmentIds.Contains(file.Id!.Value)).ToList();
         List<NewLinkForm> links = _form.Links.Except(_sent.Links).ToList();
         Clear();
@@ -169,7 +171,7 @@
 
     private SaveDraftForm Snapshot() => new()
     {
-        TaskId = TaskId,
+        Place = DraftPlace.OfComment(TaskId),
         Text = _form.Body,
         AttachmentIds = [.. _form.AttachmentIds],
         Links = [.. _form.Links],

@@ -20,7 +20,7 @@
         }
     </ul>
 }
-<AttachmentAdder Id="@($"{Id}-attach")" Place="Place" IsLinksOnly="Outside is { Files: null }" Destination="Outside?.Files" DialogSection="@Id" SendLink="KeepLinkAsync" OnSending="ShowSending" OnSent="Keep" OnChanged="ReadScansAsync"/>
+<AttachmentAdder Id="@($"{Id}-attach")" Place="Place" Offer="Outside is { Files: null } ? AttachmentOffer.Links : AttachmentOffer.FilesAndLinks" Destination="Outside?.Files" DialogSection="@Id" SendLink="KeepLinkAsync" OnSending="ShowSending" OnSent="Keep" OnChanged="ReadScansAsync"/>
 
 @code {
     private LiveWatches _watches = null!;

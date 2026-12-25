@@ -156,7 +156,7 @@ public enum Refusal
     /// <summary>The visibility of a project, portfolio or goal is not Public or Private.</summary>
     UnknownVisibility,
 
-    /// <summary>The Status cadence is not weekly, every 2 weeks, monthly or off.</summary>
+    /// <summary>The Status cadence is not weekly, every 2 weeks, monthly, off or, for a goal, quarterly.</summary>
     UnknownStatusCadence,
 
     /// <summary>The Shift mode is not None, Maintain buffer or Consume buffer.</summary>
@@ -192,7 +192,7 @@ public enum Refusal
     /// <summary>No comment the caller may see has this id.</summary>
     UnknownComment,
 
-    /// <summary>Only a comment's author, or for a Rule's comment whoever works on the projects of the Rule's team, deletes it or restores it from the task; a workspace admin restores any comment from the deleted list.</summary>
+    /// <summary>Only a comment's author, or for a Rule's comment whoever works on the projects of the Rule's team, or triages the Intake the Rule belongs to, deletes it or restores it from the task; a workspace admin restores any comment from the deleted list.</summary>
     CommentChangeNotAllowed,
 
     /// <summary>The status is not one of the task statuses.</summary>
@@ -304,6 +304,8 @@ public enum Refusal
     UnknownTeamSource,
     /// <summary>No Inbox item of the caller has this id, or the task it is about is not one they may read.</summary>
     UnknownInboxItem,
+    /// <summary>An Inbox item to put away or back changed after it was read.</summary>
+    InboxItemChangedSince,
     /// <summary>The snooze period is not one of the named periods.</summary>
     UnknownSnoozePeriod,
 
@@ -433,7 +435,7 @@ public enum Refusal
     /// <summary>A closed task is not handed off.</summary>
     ClosedTaskNotHandedOff,
 
-    /// <summary>A closed task is assigned only to a person of the team it is in, not to a team or to a person of another one.</summary>
+    /// <summary>A closed task is assigned only to a person of the team it is in, not to a team or to a person of another one, unless its team is retired.</summary>
     ClosedTaskNotSentToTeam,
 
     /// <summary>The question is longer than the limit.</summary>
@@ -652,7 +654,7 @@ public enum Refusal
     /// <summary>The task has no description change with this id.</summary>
     UnknownDescriptionChange,
 
-    /// <summary>The draft was discarded or posted since the caller last saw it.</summary>
+    /// <summary>The draft was discarded, posted or sent since the caller last saw it.</summary>
     DraftGone,
 
     /// <summary>A task whose work was rejected is not marked Done until a new round is approved.</summary>
@@ -1295,7 +1297,7 @@ public enum Refusal
     /// <summary>No Rule has this id, or the caller may not read the project of the Rule they would change.</summary>
     UnknownRule,
 
-    /// <summary>Only whoever works on the owning team's projects makes, changes, orders, switches and deletes a project's Rules, and no agent does.</summary>
+    /// <summary>Only whoever works on the owning team's projects makes, changes, orders, switches and deletes a project's Rules, only the team's lead and Dispatchers and those above do so with its Intake's, and no agent does.</summary>
     RuleChangeNotAllowed,
 
     /// <summary>The Rule's name is empty, longer than the limit or holds a control character.</summary>
@@ -1304,8 +1306,11 @@ public enum Refusal
     /// <summary>The Rule misses its trigger, an action or something one of them names, names more than its trigger needs, or names a status no Rule sets.</summary>
     IncompleteRule,
 
-    /// <summary>The project has as many Rules as a project may.</summary>
+    /// <summary>The project or Intake has as many Rules as one may.</summary>
     TooManyRules,
+
+    /// <summary>What the Rule belongs to, a project or an Intake, can have no Rule with this trigger or action.</summary>
+    RuleStepNotAllowed,
 
     /// <summary>The Rule has more actions than a Rule may.</summary>
     TooManyRuleActions,
@@ -1379,7 +1384,7 @@ public enum Refusal
     /// <summary>Some task of the Selection refuses the change, so none was changed.</summary>
     SelectionRefused,
 
-    /// <summary>More tasks are named than a Selection holds.</summary>
+    /// <summary>More tasks, or rows of the Inbox, are named than a Selection holds.</summary>
     TooManySelected,
 
     /// <summary>No project of the task that the caller may read lists the tag.</summary>
@@ -1426,6 +1431,9 @@ public enum Refusal
 
     /// <summary>An agent asks a change of several tasks that only one task at a time takes.</summary>
     AgentChangeForOneTaskOnly,
+
+    /// <summary>An agent uses a template and also asks for something the template sets.</summary>
+    AgentPartNotWithTemplate,
 
     /// <summary>The person's password was reset, or their authenticator code added or removed, since the session started, so it ends at its next re-check.</summary>
     SessionEndedBySecurityChange,
@@ -1549,4 +1557,100 @@ public enum Refusal
 
     /// <summary>Someone saved the Form or Rule of the project template after the caller opened it.</summary>
     TemplatePartSavedMeanwhile,
+
+    /// <summary>The team takes a task from the caller only through one of its Offered forms.</summary>
+    FormRequired,
+
+    /// <summary>The team takes a task from the caller only through one of its Offered forms, which are filled in for one task at a time and not for a Selection.</summary>
+    FormRequiredOneByOne,
+
+    /// <summary>The Milestone would become a task in the Intake of a team that takes tasks from the caller only through one of its Offered forms.</summary>
+    FormRequiredForMilestone,
+
+    /// <summary>There is no such Notice channel to choose for.</summary>
+    UnknownNoticeChannel,
+
+    /// <summary>No bot token was given for Slack.</summary>
+    MissingSlackToken,
+
+    /// <summary>No client ID was given for Slack.</summary>
+    MissingSlackClientId,
+
+    /// <summary>No client secret was given for Slack.</summary>
+    MissingSlackClientSecret,
+
+    /// <summary>Slack does not accept the bot token given.</summary>
+    SlackTokenRefused,
+
+    /// <summary>The token given for Slack is a person's, not a bot's.</summary>
+    NotSlackBotToken,
+
+    /// <summary>Slack does not accept the client ID and secret given.</summary>
+    SlackClientRefused,
+
+    /// <summary>Slack could not be reached, or gave no clear answer.</summary>
+    SlackUnreachable,
+
+    /// <summary>The install has no https address, which Slack needs.</summary>
+    SlackNeedsHttps,
+
+    /// <summary>The organisation has no connection to Slack.</summary>
+    SlackNotConnected,
+
+    /// <summary>Slack refuses the organisation's connection.</summary>
+    SlackNotWorking,
+
+    /// <summary>A workspace admin turned Slack messages off for everyone.</summary>
+    SlackTurnedOff,
+
+    /// <summary>A sign-in with Slack is not the caller's, too old, or not confirmed by Slack.</summary>
+    SlackSignInFailed,
+
+    /// <summary>The caller signed in to another Slack workspace than the connected one.</summary>
+    OtherSlackWorkspace,
+
+    /// <summary>Another person is linked to the Slack account.</summary>
+    SlackAccountTaken,
+
+    /// <summary>More tasks are named than are added at once.</summary>
+    TooManyTaskLines,
+
+    /// <summary>One of the names of several new tasks is empty or longer than the limit.</summary>
+    InvalidTaskLine,
+
+    /// <summary>Someone saved the Form after the caller opened it.</summary>
+    FormSavedMeanwhile,
+
+    /// <summary>The caller keeps no Private note with this id.</summary>
+    UnknownPrivateNote,
+
+    /// <summary>The caller keeps the most Private notes there may be.</summary>
+    TooManyPrivateNotes,
+
+    /// <summary>The title of a Private note is too long.</summary>
+    PrivateNoteTitleTooLong,
+
+    /// <summary>The text of a Private note is too long.</summary>
+    PrivateNoteTextTooLong,
+
+    /// <summary>The Private note to be made a task holds words or files that are not saved.</summary>
+    PrivateNoteNotSaved,
+
+    /// <summary>A search names no number of a Report, or one the reader's Report does not show, such as that of a reviewer whose figures they may not see.</summary>
+    ReportNumberNotShown,
+
+    /// <summary>An Agent asked for the tasks behind a number of a Report.</summary>
+    ReportNotForAgents,
+
+    /// <summary>The team has or had something that keeps it from being deleted.</summary>
+    TeamNotEmpty,
+
+    /// <summary>The team has something open that keeps it from being retired.</summary>
+    TeamHasOpenWork,
+
+    /// <summary>The team is retired and takes no work.</summary>
+    TeamRetired,
+
+    /// <summary>The team is under a retired one, which has to be brought back first.</summary>
+    ParentTeamRetired,
 }

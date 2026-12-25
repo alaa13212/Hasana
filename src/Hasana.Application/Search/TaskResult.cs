@@ -1,3 +1,4 @@
+using Hasana.Application.Reports;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
@@ -10,13 +11,17 @@ public sealed record TaskResult(long Id, string Name, WorkStatus Status, long? P
     /// <summary>The task as every task list shows it; null where the search did not read it.</summary>
     public TaskRow? Row { get; init; }
 
+    /// <summary>What a number of a Report counted the task for; null for a search from no Report.</summary>
+    public ReportedTask? Reported { get; init; }
+
     /// <summary>The result for <paramref name="task" /> with what <paramref name="readout" /> read beside it.</summary>
     public static TaskResult From(TaskItem task, TaskResultReadout readout) =>
         new(task.Id, task.Name, task.Status, readout.Page?.Id, readout.Page?.Name, task.PendingTypeName)
         {
-            Row = readout.Row
+            Row = readout.Row,
+            Reported = readout.Reported,
         };
 }
 
-/// <summary>What a search reads beside a task it found: the project whose page shows it to the searcher, or null when no readable project page does, and its row.</summary>
-public readonly record struct TaskResultReadout(Project? Page, TaskRow? Row);
+/// <summary>What a search reads beside a task it found: the project whose page shows it to the searcher, or null when no readable project page does, its row, and what a number of a Report counted it for, or null for a search from no Report.</summary>
+public readonly record struct TaskResultReadout(Project? Page, TaskRow? Row, ReportedTask? Reported);

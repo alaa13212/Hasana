@@ -1,0 +1,60 @@
+@inherits ActingComponentBase
+@using Hasana.Application.Teams
+@using Hasana.Server.Client.Extensions
+@inject ITeamRemovalService Removals
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="rule-use-note" role="status">
+    <RefusalAlert Refusal="Refusal"/>
+    @if (_check is null && Refusal is null)
+    {
+        <p class="text-muted">@Localizer["TeamRemovalChecking"]</p>
+    }
+    else if (_check is { IsClear: false } hindered)
+    {
+        <p>@Localizer.WithUserText(Removal == TeamRemoval.Delete ? "TeamDeleteHindered" : "TeamRetireHindered", Team.Name)</p>
+        <TeamHindranceList Id="@($"{Id}-hindrances")" Hindrances="hindered.Hindrances"/>
+    }
+    else if (_check is { } clear)
+    {
+        <TeamUseList Id="@($"{Id}-uses")" Uses="clear.Uses"/>
+    }
+</div>
+
+@code {
+    private TeamRemovalCheck? _check;
+
+    /// <summary>The dialog the note stands in, which can be confirmed only once nothing is in the way.</summary>
+    [CascadingParameter]
+    private ConfirmDialog Dialog { get; set; } = null!;
+
+    /// <summary>The element id of the note.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The team to delete or retire, asked about once.</summary>
+    [Parameter, EditorRequired]
+    public TeamSummary Team { get; set; } = null!;
+
+    /// <summary>What is to be done to the team.</summary>
+    [Parameter, EditorRequired]
+    public TeamRemoval Removal { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Dialog.HoldConfirm();
+        try
+        {
+            await LoadAsync();
+        }
+        finally
+        {
+            Dialog.ReleaseConfirm();
+        }
+
+        if (Refusal is not null || _check is { IsClear: false })
+            Dialog.WithholdConfirm();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _check = await Removals.CheckAsync(Team.Id, Removal, cancellationToken);
+}

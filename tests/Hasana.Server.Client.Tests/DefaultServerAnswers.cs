@@ -29,6 +29,7 @@ using Hasana.Application.Palette;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
+using Hasana.Application.PrivateNotes;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Push;
@@ -43,6 +44,8 @@ using Hasana.Application.Settings;
 using Hasana.Application.Setup;
 using Hasana.Application.Shortcuts;
 using Hasana.Application.SignIn;
+using Hasana.Application.Slack;
+using Hasana.Application.TaskCalendars;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Application.TeamSources;
@@ -297,6 +300,10 @@ internal static class DefaultServerAnswers
         ConfigureTasksAndCollaboration(server);
     }
 
+    /// <summary>A list of <paramref name="goals" />, each at the top, nowhere yet and without sub-goals.</summary>
+    public static GoalList GoalsAtTop(params GoalSummary[] goals) =>
+        new([.. goals.Select(goal => new GoalListRow(goal, null, 0, 0))], [], [.. goals.Select(goal => goal.Period).Distinct()], [.. goals.Select(goal => goal.Owner).OfType<PersonSummary>().Distinct()]);
+
     public static void AnswerProject(FakeRemoteServer server, ProjectDetail launch) =>
         server.Answer<IProjectService, ProjectQuery, ProjectDetail>(service => service.GetProjectAsync(default!, default), query =>
         {
@@ -317,6 +324,9 @@ internal static class DefaultServerAnswers
 
     public static TeamList TeamListWithRights(Func<TeamSummary, TeamRights> rights) =>
         new(false, TEAM_LIST.Teams.Select(team => team with { Rights = rights(team) }).ToList());
+
+    /// <summary><paramref name="list" /> with the team <paramref name="teamId" /> retired.</summary>
+    public static TeamList Retiring(TeamList list, long teamId) => list with { Teams = list.Teams.Select(team => team with { IsRetired = team.Id == teamId }).ToList() };
 
     private static void ConfigureIdentityAndAdmin(FakeRemoteServer server)
     {
@@ -339,8 +349,9 @@ internal static class DefaultServerAnswers
         server.Answer<IPushDeviceService>(service => service.TurnOnAsync(default!, default));
         server.Answer<IPushDeviceService, bool>(service => service.RenewAsync(default!, default), true);
         server.Answer<IPushDeviceService>(service => service.RemoveAsync(default, default));
-        server.Answer<IPushChoiceService, IReadOnlyList<PushChoiceView>>(service => service.GetAsync(default), PushChoiceView.ListOf([]));
-        server.Answer<IPushChoiceService>(service => service.SetAsync(default!, default));
+        server.Answer<INoticeChoiceService, IReadOnlyList<NoticeChoiceView>>(service => service.GetAsync(default), NoticeChoiceView.ListOf([], hasSlack: false));
+        server.Answer<INoticeChoiceService>(service => service.SetAsync(default!, default));
+        server.Answer<ISlackLinkService, SlackLinkView>(service => service.GetAsync(default), SlackLinkView.NOT_CONNECTED);
 
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.GetSettingsAsync(default), new SignInProviderSettings(null, true, false));
         server.Answer<ISignInProviderService, SignInProviderSettings>(service => service.ConnectAsync(default!, default), new SignInProviderSettings(null, true, false));
@@ -380,10 +391,13 @@ internal static class DefaultServerAnswers
         server.Answer<ISelectionService, SelectionDatesResult>(service => service.ChangeDatesAsync(default!, default), new SelectionDatesResult(0));
 
         server.Answer<IDeletionService>(service => service.DeleteTaskAsync(0, default));
-        server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(0, default), new FoundDraft(null));
+        server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default), new FoundDraft(null));
         server.Answer<IDraftService, long>(service => service.SaveDraftAsync(default!, default), 1);
-        server.Answer<IDraftService>(service => service.DiscardDraftAsync(0, default));
+        server.Answer<IDraftService>(service => service.DiscardDraftAsync(default, default));
         server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default), []);
+        server.Answer<IFormDraftService, FoundFormDraft>(service => service.GetFormDraftAsync(Guid.Empty, default), new FoundFormDraft(null));
+        server.Answer<IFormDraftService, long>(service => service.SaveFormDraftAsync(default!, default), 1);
+        server.Answer<IFormDraftService>(service => service.DiscardFormDraftAsync(0, default));
         server.Answer<IDeletionService>(service => service.DeleteProjectAsync(0, default));
         server.Answer<IDeletionService>(service => service.RestoreAsync(default!, default));
         server.Answer<IDeletionService>(service => service.PurgeAsync(default!, default));
@@ -455,7 +469,7 @@ internal static class DefaultServerAnswers
         server.Answer<IProjectService, IReadOnlyList<ProjectSummary>>(service => service.GetActiveProjectsAsync(default), PROJECTS);
         AnswerProject(server, LAUNCH_DETAIL);
         server.Answer<IProjectService, ProjectSettings>(service => service.GetProjectSettingsAsync(0, default), LAUNCH_SETTINGS);
-        server.Answer<IGoalService, IReadOnlyList<GoalSummary>>(service => service.GetGoalsAsync(default!, default), GOALS);
+        server.Answer<IGoalService, GoalList>(service => service.GetGoalsAsync(default!, default), GoalsAtTop([.. GOALS]));
         server.Answer<IGoalService, GoalChoices>(service => service.GetChoicesAsync(default), new GoalChoices(false, GOAL_CALENDAR));
         server.Answer<IGoalService, long>(service => service.CreateGoalAsync(default!, default), GROWTH);
         server.Answer<IGoalService, GoalDetail>(service => service.GetGoalAsync(0, default), GROWTH_DETAIL);
@@ -464,6 +478,7 @@ internal static class DefaultServerAnswers
         server.Answer<IGoalService>(service => service.DescribeAsync(default!, default));
         server.Answer<IGoalService>(service => service.SetOwnerAsync(default!, default));
         server.Answer<IGoalService>(service => service.SetPeriodAsync(default!, default));
+        server.Answer<IGoalService>(service => service.SetCadenceAsync(default!, default));
         server.Answer<IGoalService>(service => service.SetVisibilityAsync(default!, default));
         server.Answer<IGoalService>(service => service.AddMemberAsync(default!, default));
         server.Answer<IGoalService>(service => service.RemoveMemberAsync(default!, default));
@@ -570,10 +585,14 @@ internal static class DefaultServerAnswers
         server.Answer<IMyWorkService, MyTasks>(service => service.GetMyTasksAsync(default!, default), MyTaskLists.Of());
         server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([], [], [], []));
         server.Answer<IMyWorkService, WaitingTasks>(service => service.GetWaitingTasksAsync(default!, default), new WaitingTasks(0, []));
+        server.Answer<ITaskCalendarService, MyCalendar>(service => service.GetMineAsync(default!, default), new MyCalendar([], []));
+        server.Answer<ITaskCalendarService, IReadOnlyList<CalendarTaskView>>(service => service.GetOfTeamAsync(default, default!, default), []);
+        server.Answer<ITaskCalendarService, IReadOnlyList<ProjectChoice>>(service => service.GetProjectsTakingOwnAsync(default), []);
         server.Answer<IHomePageService, WidgetArrangement>(service => service.GetArrangementAsync(default), WidgetArrangement.START);
         server.Answer<IHomePageService>(service => service.TickTeamsAsync(default!, default));
         server.Answer<IHomePageService>(service => service.UntickTeamAsync(default!, default));
         server.Answer<IHomePageService>(service => service.FollowOwnTeamsAsync(default!, default));
+        server.Answer<IPrivateNoteService, IReadOnlyList<PrivateNoteSummary>>(service => service.GetNotesAsync(default), []);
         server.Answer<IWidgetNumbersService, MyNumbers>(service => service.GetMineAsync(default), new MyNumbers(0, 0, 0, 0, 0));
         server.Answer<IWidgetNumbersService, IReadOnlyList<TeamNumbers>>(service => service.GetTeamsAsync(default!, default), []);
         server.Answer<IMyWorkService>(service => service.MoveAsync(default!, default));
@@ -653,6 +672,7 @@ internal static class DefaultServerAnswers
         server.Answer<IAppreciationService>(service => service.GiveAppreciationAsync(default!, default));
         server.Answer<IAppreciationService>(service => service.ChangeAppreciationAsync(default!, default));
         server.Answer<IAppreciationService>(service => service.TakeBackAppreciationAsync(default, default));
+        server.Answer<IAppreciationService, IReadOnlyList<AppreciationView>>(service => service.SeeAppreciationsAsync(default, default), Array.Empty<AppreciationView>());
 
         server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), ACTIVITY);
         server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default), Array.Empty<AgentActionView>());
@@ -703,13 +723,10 @@ internal static class DefaultServerAnswers
         server.Answer<IInboxService, IReadOnlyList<InboxItemView>>(service => service.GetSnoozedAsync(default), Array.Empty<InboxItemView>());
         server.Answer<IInboxService, IReadOnlyList<InboxItemView>>(service => service.GetArchivedAsync(default), Array.Empty<InboxItemView>());
         server.Answer<IInboxService>(service => service.MarkQueueSeenAsync(default, default));
-        server.Answer<IInboxService>(service => service.SnoozeAsync(default!, default));
-        server.Answer<IInboxService>(service => service.ArchiveAsync(0, default));
+        server.Answer<IInboxService>(service => service.SnoozeRowsAsync(default!, default));
+        server.Answer<IInboxService>(service => service.ArchiveRowsAsync(default!, default));
         server.Answer<IInboxService>(service => service.MarkSeenAsync(0, default));
         server.Answer<IInboxService>(service => service.MarkItemsSeenAsync(default!, default));
-        server.Answer<IInboxService>(service => service.RestoreAsync(0, default));
-        server.Answer<IInboxService>(service => service.SnoozeGroupAsync(default!, default));
-        server.Answer<IInboxService>(service => service.ArchiveGroupAsync(0, default));
-        server.Answer<IInboxService>(service => service.RestoreGroupAsync(0, default));
+        server.Answer<IInboxService>(service => service.RestoreRowsAsync(default!, default));
     }
 }

@@ -26,7 +26,7 @@
         <RefusalAlert Refusal="Refusal"/>
         @if (Rows.Count > 0 || EmptyText is not null)
         {
-            <ItemTable TItem="TRow" Id="@($"{Id}-list")" Label="@Heading" Class="@($"goal-item-table {(Progress is null ? null : "has-progress")} {(HasWeights ? "has-weights" : null)} {(CanEdit ? "has-tools" : null)}")" Columns="Columns" Items="Rows" ItemKey="row => LineOf(row).Item"
+            <ItemTable TItem="TRow" Id="@($"{Id}-list")" Label="@Heading" Class="@($"goal-item-table {(CardCells is null ? null : "goal-cards")} {(Progress is null ? null : "has-progress")} {(HasWeights ? "has-weights" : null)} {(CanEdit ? "has-tools" : null)}")" Columns="Columns" Items="Rows" ItemKey="row => LineOf(row).Item"
                        ItemId="@(row => $"goal-item-{LineOf(row).Key}")" EmptyText="@(EmptyText ?? string.Empty)">
                 <ItemTemplate Context="row">
                     @{ GoalItemLine line = LineOf(row); }
@@ -38,12 +38,17 @@
                         <a class="row-link truncate font-medium" href="@line.Href" title="@line.Name"><UserText Text="@line.Name"/></a>
                         @Badges(row)
                     </span>
+                    @CardCells?.Invoke(row)
                     <span class="item-cell">@Fact(row)</span>
                     @if (Progress is not null)
                     {
                         <span class="item-cell goal-item-progress">@Progress(row)</span>
                     }
-                    @if (HasWeights)
+                    @if (HasWeights && !(IsWeighed?.Invoke(row) ?? true))
+                    {
+                        <span class="item-cell"></span>
+                    }
+                    else if (HasWeights)
                     {
                         <span class="item-cell goal-weight-cell">
                             <span class="cell-words">@Localizer["Weight"]</span>
@@ -109,9 +114,17 @@
     [Parameter]
     public RenderFragment<TRow>? Progress { get; set; }
 
+    /// <summary>The cells that only the cards of a phone show, each an <c>item-cell is-card-only</c>; null for plain rows there.</summary>
+    [Parameter]
+    public RenderFragment<TRow>? CardCells { get; set; }
+
     /// <summary>Whether the items' weights are shown.</summary>
     [Parameter]
     public bool HasWeights { get; set; }
+
+    /// <summary>Whether a row shows its weight while <see cref="HasWeights" />; null for every row.</summary>
+    [Parameter]
+    public Func<TRow, bool>? IsWeighed { get; set; }
 
     /// <summary>What may be connected here, each kind with its own picker.</summary>
     [Parameter, EditorRequired]

@@ -6,7 +6,8 @@
 @inject ISelectionService Selections
 @inject IStringLocalizer<Strings> Localizer
 
-<PropertyPicker TValue="SelectionHands" Id="selection-assign" Label="@Localizer["Assignee"]" Items="Choices" ItemText="TextOf" GroupText="GroupOf" SearchLabel="@Localizer["FindAssignee"]" Value="NONE_YET"
+<PropertyPicker TValue="SelectionHands" Id="@ID" Shortcut="Shortcut.AssignTask" Label="@Localizer["Assignee"]" Items="Choices" ItemText="TextOf" GroupText="GroupOf" GroupNote="@(choice => choice.PersonId is null ? null : NoteOf(choice))" ItemNote="@(choice => choice.PersonId is null ? NoteOf(choice) : null)"
+                SearchLabel="@Localizer["FindAssignee"]" Value="NONE_YET"
                 ValueChanged="PickAsync" IsReader="choice => choice.PersonId == Me?.Id" IsReading="_isReading" EmptyText="@(_isReading ? null : Localizer["NobodyToAssign"].Value)" OnOpening="ReadAsync">
     <Face>
         <Icon Name="IconName.Person" Class="size-4"/>
@@ -25,6 +26,9 @@
 </PropertyPicker>
 
 @code {
+    /// <summary>The element id of the button that opens the picker.</summary>
+    public const string ID = "selection-assign";
+
     /// <summary>What the picker holds before anything is picked, which is no choice in it.</summary>
     private static readonly SelectionHands NONE_YET = new(0, 0);
 
@@ -81,6 +85,8 @@
     private string? GroupOf(SelectionHands choice) => choice.TeamId is null ? null : choice.PersonId is null ? Localizer["Teams"] : TeamNameOf(choice);
 
     private string? TeamNameOf(SelectionHands choice) => _teams.FirstOrDefault(team => team.Id == choice.TeamId)?.Name;
+
+    private string? NoteOf(SelectionHands choice) => Localizer.NeedsFormNote(_teams, choice.TeamId);
 
     private Task PickAsync(SelectionHands choice) => OnPick.InvokeAsync(choice);
 }

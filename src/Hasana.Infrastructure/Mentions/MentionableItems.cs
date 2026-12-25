@@ -28,7 +28,7 @@ internal sealed class MentionableItems
     public MentionableItems(HasanaDbContext db, ReadScope scope, long? projectId) => _byKind = new Dictionary<MentionKind, IQueryable<MentionCandidate>>
     {
         [MentionKind.Person] = CandidatesOf(db.People.Where(person => person.DeactivatedAt == null), MentionKind.Person),
-        [MentionKind.Team] = CandidatesOf(db.Teams, MentionKind.Team),
+        [MentionKind.Team] = CandidatesOf(db.Teams.InUse(), MentionKind.Team),
         [MentionKind.Project] = CandidatesOf(db.Projects.Where(scope.Projects).Where(Project.IsActive), MentionKind.Project),
         [MentionKind.Portfolio] = CandidatesOf(db.Portfolios.Where(scope.Portfolios), MentionKind.Portfolio),
         [MentionKind.Task] = db.Tasks.Where(scope.Tasks).Select(task => new MentionCandidate

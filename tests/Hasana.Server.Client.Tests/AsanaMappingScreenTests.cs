@@ -3,6 +3,7 @@ using Hasana.Application.Import;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Application.Teams;
 using Hasana.Domain.Import;
 using Hasana.Domain.Projects;
 using Hasana.Server.Client.Pages;
@@ -71,6 +72,19 @@ public sealed class AsanaMappingScreenTests : LocalisedContextBase
 
         IRenderedComponent<ImportPage> closed = ShowAsAdmin(code, view with { IsClosed = true });
         Assert.DoesNotContain(reason, closed.Find("#asana-user-10").TextContent);
+    }
+
+    [Fact]
+    public void A_retired_team_is_offered_only_where_a_row_already_has_it()
+    {
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.Retiring(DefaultServerAnswers.TEAM_LIST, ENGINEERING));
+
+        IRenderedComponent<ImportPage> page = ShowAsAdmin("en");
+
+        Assert.Contains("Engineering", OfferedFor(SENT_BACK));
+        Assert.DoesNotContain("Engineering", OfferedFor(NO_TEAM));
+
+        IEnumerable<string> OfferedFor(ProjectMappingRow row) => page.FindAll($"#mapping-team-{row.ProjectId} option").Select(option => option.TextContent);
     }
 
     [Theory]
