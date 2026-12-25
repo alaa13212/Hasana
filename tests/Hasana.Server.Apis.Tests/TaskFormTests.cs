@@ -321,6 +321,7 @@ public sealed class TaskFormTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Equal("Name the price", (await _cast.Omar.Tasks.GetTaskAsync(other, Ct)).Name);
     }
 
+    // ReSharper disable AccessToDisposedClosure -- each change is awaited before the database is disposed.
     [Theory]
     [InlineData("nothing", true)]
     [InlineData("guest of its team", true)]
@@ -391,6 +392,7 @@ public sealed class TaskFormTests(PostgresContainer postgres) : IAsyncLifetime
             await db.TeamMemberships.Where(seat => seat.PersonId == omar).ExecuteDeleteAsync(Ct);
         }
     }
+    // ReSharper restore AccessToDisposedClosure
 
     [Fact]
     public async Task A_Private_project_lists_the_task_with_its_linked_answers_in_the_description_too()

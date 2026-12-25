@@ -80,7 +80,7 @@ internal sealed class GoalRows(HasanaDbContext db, IRawCrawl crawl, IAsanaTeams 
     }
 
     /// <summary>The goals that the projects and portfolios with the Asana ids <paramref name="gids" /> are connected to, and every goal above those.</summary>
-    private IQueryable<AsanaGoal> ConnectedTo(string[] gids) => db.AsanaGoals.FromSql($"""
+    private IQueryable<AsanaGoal> ConnectedTo(List<string> gids) => db.AsanaGoals.FromSql($"""
         WITH RECURSIVE chosen(id) AS (
             SELECT connection.goal_id
             FROM asana_goal_connections connection

@@ -35,7 +35,7 @@ public sealed class ProjectTemplateField : IValueField<ProjectTemplateFieldOptio
         for (int index = 0; index < names.Count; index++)
         {
             ProjectTemplateFieldOption? option = offered[index] ?? left.ElementAtOrDefault(index);
-            if (option is null || offered.Where((other, place) => place != index).Contains(option))
+            if (option is null || offered.Where((_, place) => place != index).Contains(option))
                 Options.Add(option = new ProjectTemplateFieldOption());
 
             offered[index] = option;

@@ -88,7 +88,7 @@ public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLif
     [Fact]
     public async Task A_wrong_file_is_answered_with_every_mistake_and_nothing_is_added()
     {
-        const string WRONG = """
+        const string wrong = """
             { "config": { "needs_wizard": "new" }, "questions": [
               { "id": "a", "section": "S", "title": "A", "options": ["One", "One"] },
               { "id": "b", "section": "S", "title": "B", "options": ["One", "Two"] },
@@ -97,7 +97,7 @@ public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLif
             ] }
             """;
 
-        Assert.Equal("Refused: WrongWizardRound. Nothing was added. Each mistake:\nMissingTitle\nWrongVersion\nquestion 1: RepeatedOption\nquestion 3: RepeatedId\nquestion 4: WrongRanking", await TryAddAsync(WRONG));
+        Assert.Equal("Refused: WrongWizardRound. Nothing was added. Each mistake:\nMissingTitle\nWrongVersion\nquestion 1: RepeatedOption\nquestion 3: RepeatedId\nquestion 4: WrongRanking", await TryAddAsync(wrong));
         Assert.EndsWith("\nNotJson", await TryAddAsync(WizardFiles.ROUND + ","), StringComparison.Ordinal);
         Assert.EndsWith("\nNotRound", await TryAddAsync("""{ "name": "package" }"""), StringComparison.Ordinal);
         Assert.EndsWith("\nBackup", await TryAddAsync("""{ "meta": { "kind": "backup" }, "rounds": [] }"""), StringComparison.Ordinal);
@@ -204,13 +204,13 @@ public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLif
     [InlineData(false)]
     public async Task An_agent_may_not_close_a_follow_up_its_person_answered_or_noted(bool isAnswered)
     {
-        const string REFUSED = "Refused: WizardFollowUpAnswered. Question hero. No answer of the call was saved.";
+        const string refused = "Refused: WizardFollowUpAnswered. Question hero. No answer of the call was saved.";
         long round = await AddAsync(_mona);
         await AnswerAsync(round, new { questionId = "hero", choice = "Blue" });
         await Rounds(_mona).AnswerAsync(WizardAnswerForm.Of(round, isAnswered ? new WizardReply("shade") { Choice = "Dark" } : new WizardReply("shade") { Note = "Ask Sara" }), Ct);
 
-        Assert.Equal(REFUSED, await TryAnswerAsync(round, new { questionId = "size", number = 3 }, new { questionId = "hero", choice = "Red" }));
-        Assert.Equal(REFUSED, await TryAnswerAsync(round, new { questionId = "hero" }));
+        Assert.Equal(refused, await TryAnswerAsync(round, new { questionId = "size", number = 3 }, new { questionId = "hero", choice = "Red" }));
+        Assert.Equal(refused, await TryAnswerAsync(round, new { questionId = "hero" }));
         CallToolResult finishing = await _agent.CallToolAsync("answer_wizard_round",
             McpClientCalls.Args(new { answers = new { attachmentId = round, answers = new object[] { new { questionId = "hero", choice = "Red" } }, shouldFinish = true } }), cancellationToken: Ct);
 
@@ -325,15 +325,15 @@ public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLif
     [Fact]
     public async Task A_picture_the_file_holds_is_left_out_of_what_an_agent_reads()
     {
-        const string PICTURE = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+        const string picture = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
         CreatedItem added = await _agent.ReadAsync<CreatedItem>("add_wizard_round",
-            NewRound($$"""{ "config": { "title": "T" }, "questions": [{ "id": "a", "section": "S", "title": "A", "options": ["One"], "detail": [{ "kind": "image", "src": "{{PICTURE}}", "text": "The hero" }] }] }"""));
+            NewRound($$"""{ "config": { "title": "T" }, "questions": [{ "id": "a", "section": "S", "title": "A", "options": ["One"], "detail": [{ "kind": "image", "src": "{{picture}}", "text": "The hero" }] }] }"""));
 
         AgentWizardRound read = await _agent.ReadAsync<AgentWizardRound>("get_wizard_round", new { attachmentId = added.Id });
 
         WizardEvidence shown = Assert.Single(read.Questions[0].Evidence);
         Assert.Equal((WizardEvidenceKind.Picture, "The hero", null), (shown.Kind, shown.Text, shown.Picture));
-        Assert.Equal(PICTURE, (await Rounds(_mona).GetFileAsync(added.Id, Ct)).Round!.Questions[0].Evidence[0].Picture);
+        Assert.Equal(picture, (await Rounds(_mona).GetFileAsync(added.Id, Ct)).Round!.Questions[0].Evidence[0].Picture);
     }
 
     [Fact]

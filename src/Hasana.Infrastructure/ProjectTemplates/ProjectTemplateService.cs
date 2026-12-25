@@ -205,11 +205,11 @@ internal sealed class ProjectTemplateService(
         return await owners.ReadCandidatesAsync(teamId, cancellationToken);
     }
 
-    /// <summary>Those of <paramref name="templates" /> the caller may use, by name.</summary>
-    private async Task<IReadOnlyList<ProjectTemplateSummary>> SummariesAsync(IQueryable<ProjectTemplate> templates, CancellationToken cancellationToken)
+    /// <summary>Those of <paramref name="among" /> the caller may use, by name.</summary>
+    private async Task<IReadOnlyList<ProjectTemplateSummary>> SummariesAsync(IQueryable<ProjectTemplate> among, CancellationToken cancellationToken)
     {
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
-        return await templates.Where(scope.ProjectTemplates).OrderBy(template => template.Name).ThenBy(template => template.Id)
+        return await among.Where(scope.ProjectTemplates).OrderBy(template => template.Name).ThenBy(template => template.Id)
             .Select(ProjectTemplateSummary.FROM_TEMPLATE).ToListAsync(cancellationToken);
     }
 

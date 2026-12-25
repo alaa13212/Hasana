@@ -189,10 +189,10 @@ public sealed class ProjectTemplatePartTests(PostgresContainer postgres) : Proje
     [Fact]
     public async Task What_the_template_does_not_have_is_refused()
     {
-        const long SECTION_ID = long.MaxValue;
+        const long sectionId = long.MaxValue;
         (Refusal Expected, RuleActionForm Action)[] actions =
         [
-            (Refusal.UnknownSection, RuleCast.MoveTo(SECTION_ID)),
+            (Refusal.UnknownSection, RuleCast.MoveTo(sectionId)),
             (Refusal.UnknownTemplateRole, new RuleActionForm { Kind = RuleActionKind.Assign, RoleId = 0 }),
             (Refusal.UnknownField, RuleCast.ClearField(0)),
             (Refusal.UnknownTag, RuleCast.AddTag(0)),
@@ -207,7 +207,7 @@ public sealed class ProjectTemplatePartTests(PostgresContainer postgres) : Proje
         [
             (Refusal.UnknownTemplateRole, content => content.Target = FormTarget.Role(0)),
             (Refusal.UnknownTeam, content => content.Target = new FormTarget(0)),
-            (Refusal.UnknownSection, content => content.SectionId = SECTION_ID),
+            (Refusal.UnknownSection, content => content.SectionId = sectionId),
             (Refusal.MissingFormName, content => content.Name = " "),
         ];
         foreach ((Refusal expected, Action<FormContentForm> spoil) in contents)

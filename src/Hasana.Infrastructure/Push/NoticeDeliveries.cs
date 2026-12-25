@@ -172,7 +172,7 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, INoticeJoiner joiner,
             long recipientId = beside[0].InboxItem.RecipientId;
             IReadOnlySet<NoticeTopic> topics = (await ReadTopicsAsync([recipientId], cancellationToken))[recipientId];
             List<WaitingNotice> waiting = beside.Select(delivery => new WaitingNotice(delivery.Id, delivery.InboxItem, delivery.QueuedAt)).ToList();
-            return await joiner.JoinAsync(new WaitingNotices(deliveryId, waiting, topics), cancellationToken);
+            return await joiner.JoinAsync(new WaitingNotices(waiting.Single(notice => notice.Id == deliveryId), waiting, topics), cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {

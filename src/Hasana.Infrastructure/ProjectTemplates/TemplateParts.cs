@@ -192,7 +192,7 @@ internal sealed class TemplateParts(
         if (fill.TeamId is { } teamId)
             return TemplateAssignee.Team(teamId);
 
-        return seats.Find(seat => seat.PersonId == fill.PersonId) is { } seat ? TemplateAssignee.Person(seat.PersonId, seat.TeamId) : TemplateAssignee.NOBODY;
+        return seats.Find(item => item.PersonId == fill.PersonId) is { } seat ? TemplateAssignee.Person(seat.PersonId, seat.TeamId) : TemplateAssignee.NOBODY;
     }
 
     /// <summary>What a project template keeps of a Form or Rule besides its content.</summary>

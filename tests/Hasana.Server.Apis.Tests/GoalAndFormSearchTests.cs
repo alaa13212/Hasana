@@ -39,7 +39,7 @@ public sealed class GoalAndFormSearchTests(PostgresContainer postgres) : FormTes
         Assert.Equal([open, closed, inDescription], found.Goals.Items.Select(goal => goal.Id));
         Assert.Equal(3, found.Goals.Total);
         Assert.Equal(("Art", PERIOD, (GoalStatus?)GoalStatus.AtRisk, false), (found.Goals.Items[0].TeamName, found.Goals.Items[0].Period, found.Goals.Items[0].Status, found.Goals.Items[0].IsClosed));
-        Assert.Equal((null, (GoalStatus?)GoalStatus.Missed, true), (found.Goals.Items[1].TeamName, found.Goals.Items[1].Status, found.Goals.Items[1].IsClosed));
+        Assert.Equal((null, GoalStatus.Missed, true), (found.Goals.Items[1].TeamName, found.Goals.Items[1].Status, found.Goals.Items[1].IsClosed));
         Assert.True((await SearchAsync(Cast.Omar, "nebula")).IsEmpty);
     }
 

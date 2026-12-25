@@ -51,7 +51,9 @@ internal sealed class TurnstileClient(IHttpClientFactory clients, ILogger<Turnst
     }
 
     /// <summary>What Cloudflare is asked.</summary>
+    // ReSharper disable NotAccessedPositionalProperty.Local -- Cloudflare reads these, not this code.
     private sealed record Question([property: JsonPropertyName("secret")] string Secret, [property: JsonPropertyName("response")] string Token);
+    // ReSharper restore NotAccessedPositionalProperty.Local
 
     /// <summary>What Cloudflare answers.</summary>
     private sealed record Verdict([property: JsonPropertyName("success")] bool IsPassed, [property: JsonPropertyName("error-codes")] string[]? Errors);

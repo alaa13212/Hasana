@@ -296,7 +296,7 @@
     private long? NamedId => Item ?? GroupId;
 
     /// <summary>The first item whose Inbox group the address shows unfolded; null for none.</summary>
-    private long? GroupId => Group is [long first, ..] ? first : null;
+    private long? GroupId => Group is [_, ..] ? Group[0] : null;
 
     /// <summary>Whether the address names an item that is not listed and that the list was not read for.</summary>
     private bool IsReadOwed => NamedId is { } asked && _itemsReadFor != asked && _items!.All(item => item.Id != asked);

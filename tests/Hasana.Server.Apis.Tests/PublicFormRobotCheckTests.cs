@@ -97,6 +97,7 @@ public sealed class PublicFormRobotCheckTests(PostgresContainer postgres) : Publ
         Assert.True((await Keys().GetSettingsAsync(Ct)).IsSecretReadable);
     }
 
+    // ReSharper disable AccessToDisposedClosure -- the server writes to the log only within the test.
     [Fact]
     public async Task An_answer_that_is_no_verdict_is_logged_with_its_status()
     {
@@ -110,6 +111,7 @@ public sealed class PublicFormRobotCheckTests(PostgresContainer postgres) : Publ
         Assert.True(log.Has("answered with something other than a verdict. Status=502"));
         Assert.False(log.Has("could not be reached"));
     }
+    // ReSharper restore AccessToDisposedClosure
 
     [Fact]
     public async Task A_pass_is_good_for_one_sending()

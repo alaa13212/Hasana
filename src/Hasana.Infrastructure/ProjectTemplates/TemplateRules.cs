@@ -64,8 +64,8 @@ internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRul
         Rule rule = RuleOf(form);
         List<Rule> rules = saved is null ? [rule] : [rule, RuleOf(saved)];
         IReadOnlyDictionary<Rule, IReadOnlyList<RuleFault>> found = await faults.ReadInTemplateAsync(template, rules, cancellationToken);
-        HashSet<(RuleThing, long)> known = rules.Skip(1).SelectMany(held => found[held]).Select(fault => (fault.Part.Thing, fault.Part.Id)).ToHashSet();
-        if (found[rule].FirstOrDefault(fault => fault.Part.Step != RuleStepKind.Conditions && !known.Contains((fault.Part.Thing, fault.Part.Id))) is { } fault)
+        HashSet<(RuleThing, long)> known = rules.Skip(1).SelectMany(held => found[held]).Select(item => (item.Part.Thing, item.Part.Id)).ToHashSet();
+        if (found[rule].FirstOrDefault(item => item.Part.Step != RuleStepKind.Conditions && !known.Contains((item.Part.Thing, item.Part.Id))) is { } fault)
             throw new RefusedException(fault.ToRefusal());
 
         List<RuleEffect> held = saved?.Actions.Select(action => action.ToEffect()).OfType<RuleEffect>().ToList() ?? [];

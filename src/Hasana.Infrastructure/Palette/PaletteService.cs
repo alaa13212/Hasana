@@ -48,7 +48,7 @@ internal sealed class PaletteService(HasanaDbContext db, IVisibility visibility,
             .. await DescribeAsync(await FirstOfAsync(GoalsOf(scope), words, cancellationToken),
                 new Places(PaletteKind.Goal, db.Goals.Select(goal => new Placed { Id = goal.Id, Place = goal.Team == null ? null : goal.Team.Name })), cancellationToken),
             .. await DescribeAsync(await FirstOfAsync(FormsOf(scope), words, cancellationToken),
-                new Places(PaletteKind.Form, db.Forms.Select(form => new Placed { Id = form.Id, Place = form.Project.Team.Name, LinkKey = form.LinkKey })), cancellationToken),
+                new Places(PaletteKind.Form, db.Forms.Select(item => new Placed { Id = item.Id, Place = item.Project.Team.Name, LinkKey = item.LinkKey })), cancellationToken),
         ];
     }
 

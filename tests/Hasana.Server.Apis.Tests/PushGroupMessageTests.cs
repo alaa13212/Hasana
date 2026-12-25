@@ -66,10 +66,10 @@ public sealed class PushGroupMessageTests(PostgresContainer postgres) : PushTest
     [Fact]
     public async Task A_change_to_many_tasks_is_one_message_that_counts_all_and_names_none_private_or_not()
     {
-        const int COUNT = 60;
+        const int count = 60;
         long secret = await Mona.CreateProjectAsync("Quiet work", (ArtId, ItemVisibility.Private));
         List<long> tasks = [];
-        for (int task = 0; task < COUNT; task++)
+        for (int task = 0; task < count; task++)
             tasks.Add(await Mona.QuickAddAsync(task % 2 == 0 ? secret : ProjectId, "Plan the surprise"));
         await Workspace.Server.Api<ISelectionService>(Mona.Browser).AssignAsync(new SelectionAssignmentForm { TaskIds = tasks, PersonId = Huda.Id }, Ct);
 

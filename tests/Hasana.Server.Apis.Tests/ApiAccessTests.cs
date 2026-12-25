@@ -15,6 +15,7 @@ public sealed class ApiAccessTests(PostgresContainer postgres)
     private static readonly string[] OPEN_TO_ANYONE =
     [
         "AboutService/GetAbout",
+        "attachments/links/{token}",
         "branding/logos/{id:long}/{image}",
         "InviteService/Accept",
         "InviteService/Open",
