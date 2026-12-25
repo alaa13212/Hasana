@@ -21,7 +21,7 @@
             RuleActionForm action = Content.Actions[place];
 
             <li @key="action" class="rule-link" data-drag-id="@place">
-                <RuleStep Id="@ActionId(place)" Icon="IconName.ChevronRight" Order="@OrderOf(place)" Sentence="Localizer.Draft(action, Choices)" IsSelected="Selected == action"
+                <RuleStep Id="@ActionId(place)" Icon="IconName.ChevronRight" Order="@OrderOf(place)" Sentence="Localizer.Draft(action, Choices)" Hint="Localizer.Hint(action.ToEffect(), Choices)" IsSelected="Selected == action"
                           Marks="new FieldIdentifier(action, nameof(RuleActionForm.IsComplete))" OnOpened="() => OnOpened.InvokeAsync(action)">
                     <Handle>
                         @if (Content.Actions.Count > 1)

@@ -24,4 +24,6 @@ public sealed class RecordingNoticeChannel : INoticeChannel
 
         return Task.CompletedTask;
     }
+
+    public Task KeepBehindAsync(IReadOnlyList<InboxItem> behind, CancellationToken cancellationToken) => Task.CompletedTask;
 }

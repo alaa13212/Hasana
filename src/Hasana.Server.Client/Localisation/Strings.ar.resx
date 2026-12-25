@@ -8730,6 +8730,84 @@
   <data name="RuleActionSetTo" xml:space="preserve">
     <value>غيّر حالة المهمة إلى «{0}»</value>
   </data>
+  <data name="RuleActionKindAssign" xml:space="preserve">
+    <value>أسنِد المهمة إلى شخص أو فريق تختاره</value>
+  </data>
+  <data name="RuleActionKindAddComment" xml:space="preserve">
+    <value>أضف تعليقًا تكتبه</value>
+  </data>
+  <data name="RuleActionKindAddFollowers" xml:space="preserve">
+    <value>أضف متابعين تختارهم</value>
+  </data>
+  <data name="RuleActionAssignTo" xml:space="preserve">
+    <value>أسنِد المهمة إلى {0}</value>
+  </data>
+  <data name="RuleActionAssigneeRemoved" xml:space="preserve">
+    <value>أسنِد المهمة إلى شخص أو فريق أُزيل</value>
+  </data>
+  <data name="RuleActionComment" xml:space="preserve">
+    <value>أضف تعليقًا</value>
+  </data>
+  <data name="RuleActionCommentThat" xml:space="preserve">
+    <value>أضف التعليق «{0}»</value>
+  </data>
+  <data name="RuleActionMentioning" xml:space="preserve">
+    <value>{0} مع الإشارة إلى {1}</value>
+  </data>
+  <data name="RuleActionFollow" xml:space="preserve">
+    <value>أضف متابعين: {0}</value>
+  </data>
+  <data name="RuleListed" xml:space="preserve">
+    <value>{0}، {1}</value>
+  </data>
+  <data name="RuleRolesAssignee" xml:space="preserve">
+    <value>المُسنَد إليه</value>
+  </data>
+  <data name="RuleRolesRequester" xml:space="preserve">
+    <value>طالب المهمة</value>
+  </data>
+  <data name="RuleRolesSetOffBy" xml:space="preserve">
+    <value>من شغّل القاعدة</value>
+  </data>
+  <data name="RuleRolesAssigneeInPhrase" xml:space="preserve">
+    <value>المُسنَد إليه</value>
+  </data>
+  <data name="RuleRolesRequesterInPhrase" xml:space="preserve">
+    <value>طالب المهمة</value>
+  </data>
+  <data name="RuleRolesSetOffByInPhrase" xml:space="preserve">
+    <value>من شغّل القاعدة</value>
+  </data>
+  <data name="RuleGoesToPerson" xml:space="preserve">
+    <value>تذهب المهمة إلى {0} مباشرة.</value>
+  </data>
+  <data name="RuleGoesToIntake" xml:space="preserve">
+    <value>تذهب المهمة إلى طلبات فريق {0}.</value>
+  </data>
+  <data name="RuleGoesToIntakeFor" xml:space="preserve">
+    <value>تذهب المهمة إلى طلبات فريق {0}، و{1} المُسنَد إليه المقترح.</value>
+  </data>
+  <data name="RuleCannotBeAssigned" xml:space="preserve">
+    <value>لا ينتمي {0} إلى أي فريق يستقبل المهام، لذلك يُتخطى هذا الإجراء.</value>
+  </data>
+  <data name="RuleCommentHint" xml:space="preserve">
+    <value>يظهر التعليق باسم القاعدة. ويصل إشعار إلى من يشير إليهم ويتابعون المهمة.</value>
+  </data>
+  <data name="RuleFollowersHint" xml:space="preserve">
+    <value>يمكنهم قراءة المهمة، ولا يصلهم إشعار بإضافتهم. ولا يُضاف من أوقف متابعتها.</value>
+  </data>
+  <data name="RuleAssignTo" xml:space="preserve">
+    <value>الإسناد إلى</value>
+  </data>
+  <data name="RuleAlsoMention" xml:space="preserve">
+    <value>أشر أيضًا إلى</value>
+  </data>
+  <data name="RuleFollowingPeople" xml:space="preserve">
+    <value>المتابعون</value>
+  </data>
+  <data name="RuleAlsoFollowing" xml:space="preserve">
+    <value>أضف أيضًا</value>
+  </data>
   <data name="ARule" xml:space="preserve">
     <value>إحدى القواعد</value>
   </data>
@@ -10080,6 +10158,27 @@
   <data name="RuleSkippedUnknownSection" xml:space="preserve">
     <value>أُزيل القسم.</value>
   </data>
+  <data name="RuleSkippedUnknownPerson" xml:space="preserve">
+    <value>أُزيل الشخص أو عُطّل حسابه.</value>
+  </data>
+  <data name="RuleSkippedUnknownTeam" xml:space="preserve">
+    <value>أُزيل الفريق.</value>
+  </data>
+  <data name="RuleSkippedAssigneeNotInTeam" xml:space="preserve">
+    <value>لا ينتمي الشخص إلى فريق يمكن أن تذهب إليه المهمة.</value>
+  </data>
+  <data name="RuleSkippedGuestCannotBeAssigned" xml:space="preserve">
+    <value>الشخص ضيف فقط، ولا تُسنَد المهام إلى الضيوف.</value>
+  </data>
+  <data name="RuleSkippedClosedTaskNotSentToTeam" xml:space="preserve">
+    <value>المهمة مغلقة، فلم تُرسل إلى فريق.</value>
+  </data>
+  <data name="RuleSkippedRuleNobodyToMention" xml:space="preserve">
+    <value>لم يكن في المهمة من يُشار إليه.</value>
+  </data>
+  <data name="RuleSkippedRuleNobodyToFollow" xml:space="preserve">
+    <value>لم يكن هناك من يُضاف متابعًا.</value>
+  </data>
   <data name="RuleSkippedTaskNotInProject" xml:space="preserve">
     <value>المشروع لا يضم هذه المهمة مباشرة.</value>
   </data>
@@ -10175,6 +10274,15 @@
   </data>
   <data name="RefusalRuleSwitchedOff" xml:space="preserve">
     <value>أُوقفت هذه القاعدة أثناء عملها.</value>
+  </data>
+  <data name="RefusalRuleCommentTooLong" xml:space="preserve">
+    <value>التعليق أطول مما تسمح به القاعدة. اختصره.</value>
+  </data>
+  <data name="RefusalRuleNobodyToMention" xml:space="preserve">
+    <value>لم يكن في المهمة من يشير إليه تعليق هذه القاعدة.</value>
+  </data>
+  <data name="RefusalRuleNobodyToFollow" xml:space="preserve">
+    <value>لم يكن هناك من تضيفه هذه القاعدة متابعًا.</value>
   </data>
   <data name="RefusalRuleChanged" xml:space="preserve">
     <value>تغيّرت هذه القاعدة أثناء عملها.</value>

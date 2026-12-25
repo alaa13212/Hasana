@@ -19,6 +19,20 @@ public sealed record RuleChoices(
     /// <summary>Nothing to choose.</summary>
     public static readonly RuleChoices NONE = new([], [], [], [], []);
 
+    /// <summary>Where a task goes that a Rule assigns to a person, for those of <see cref="People" /> it can go to.</summary>
+    public IReadOnlyList<RuleAssignee> Assignees { get; init; } = [];
+
+    /// <summary>The start of each comment the Rules add.</summary>
+    public IReadOnlyList<RuleCommentExcerpt> Comments { get; init; } = [];
+
+    /// <summary>These with the people, teams and comments of <paramref name="other" />.</summary>
+    public RuleChoices With(RuleChoices other) => this with
+    {
+        People = People.UnionBy(other.People, person => person.Id).ToList(),
+        Teams = Teams.UnionBy(other.Teams, team => team.Id).ToList(),
+        Comments = Comments.UnionBy(other.Comments, comment => comment.Comment).ToList(),
+    };
+
     /// <summary>Why <paramref name="trigger" /> names something that is not here; null when everything is.</summary>
     public Refusal? FaultOf(RuleTrigger trigger)
     {

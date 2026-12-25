@@ -31,7 +31,7 @@ internal sealed class AssignmentChangeUndoPart(
     public async Task<UndoPartInfo?> FindAsync(Guid token, CancellationToken cancellationToken)
     {
         AssignmentChange? change = await db.AssignmentChanges.AsNoTracking().SingleOrDefaultAsync(item => item.Token == token, cancellationToken);
-        return change is null ? null : new UndoPartInfo(change.ActorId, change.ExpiresAt, [change.TaskId]);
+        return change is null ? null : new UndoPartInfo(change.ActorId, change.ExpiresAt, [change.TaskId]) { CauseId = change.CauseId };
     }
 
     public async Task UndoAsync(Guid token, CancellationToken cancellationToken)

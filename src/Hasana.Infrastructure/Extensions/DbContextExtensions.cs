@@ -27,6 +27,9 @@ internal static class DbContextExtensions
     /// <summary>The class of the two-key advisory locks that keep two trades of one provider refresh token apart.</summary>
     private const int PROVIDER_TOKEN_LOCK_CLASS = 0x48_41_53_54;
 
+    /// <summary>What names the open change; null outside a transaction.</summary>
+    public static Guid? ChangeId(this DbContext db) => db.Database.CurrentTransaction?.TransactionId;
+
     /// <summary>
     ///     Runs <paramref name="change" />, which reads what it changes and saves it, again on fresh data while another save of the
     ///     same rows wins the race.

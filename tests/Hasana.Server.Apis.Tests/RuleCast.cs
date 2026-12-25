@@ -1,8 +1,11 @@
 using System.Text.Json;
 using Hasana.Application.Activity;
+using Hasana.Application.Inbox;
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Jobs;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
@@ -39,6 +42,15 @@ internal sealed class RuleCast(ArtTeamCast cast)
     public static RuleActionForm MoveTo(long sectionId) => new() { Kind = RuleActionKind.MoveToSection, SectionId = sectionId };
 
     public static RuleActionForm Set(WorkStatus status) => new() { Kind = RuleActionKind.SetStatus, Status = status };
+
+    public static RuleActionForm AssignTo(TestWorkspace.Member member) => new() { Kind = RuleActionKind.Assign, PersonId = member.Id };
+
+    public static RuleActionForm SendTo(long teamId) => new() { Kind = RuleActionKind.Assign, TeamId = teamId };
+
+    public static RuleActionForm Say(string comment, RuleRoles mentioned = RuleRoles.None) => new() { Kind = RuleActionKind.AddComment, Comment = comment, Roles = mentioned };
+
+    public static RuleActionForm Follow(RuleRoles roles, params TestWorkspace.Member[] people) =>
+        new() { Kind = RuleActionKind.AddFollowers, FollowerIds = people.Select(person => person.Id).ToList(), Roles = roles };
 
     /// <summary>Starts a cast on a server that runs every background worker.</summary>
     public static async Task<(ArtTeamCast Cast, RuleCast Rules)> StartWithWorkersAsync(PostgresContainer postgres)
@@ -121,6 +133,25 @@ internal sealed class RuleCast(ArtTeamCast cast)
     /// <summary>The task's activity history as <paramref name="reader" /> sees it.</summary>
     public Task<IReadOnlyList<ActivityView>> HistoryAsync(TestWorkspace.Member reader, long taskId) =>
         cast.Workspace.Server.Api<ITaskActivityService>(reader.Browser).GetActivityAsync(taskId, Ct);
+
+    /// <summary>The items about the task in the Inbox of <paramref name="member" />, queue by queue.</summary>
+    public async Task<IReadOnlyList<(InboxQueue Queue, InboxItemView Item)>> InboxAsync(TestWorkspace.Member member, long taskId)
+    {
+        IInboxService inbox = cast.Workspace.Server.Api<IInboxService>(member.Browser);
+        List<(InboxQueue Queue, InboxItemView Item)> found = [];
+        foreach (InboxQueue queue in Enum.GetValues<InboxQueue>())
+            found.AddRange((await inbox.GetItemsAsync(queue, Ct)).Where(item => item.TaskId == taskId).Select(item => (queue, item)));
+
+        return found;
+    }
+
+    /// <summary>What the actions of the newest run of the Rule came to, as Mona reads it: why each was skipped, null for done.</summary>
+    public async Task<IReadOnlyList<Refusal?>> SkippedAsync(long ruleId)
+    {
+        await RunAsync();
+        RuleRunList runs = await Of(cast.Mona).GetRunsAsync(new RuleRunsQuery { RuleId = ruleId }, Ct);
+        return runs.Runs[0].Actions.Select(action => action.SkippedFor).ToList();
+    }
 
     /// <summary>Has Mona move the task to a section of the cast's project, or to none.</summary>
     public Task MoveAsync(long taskId, long? sectionId) =>

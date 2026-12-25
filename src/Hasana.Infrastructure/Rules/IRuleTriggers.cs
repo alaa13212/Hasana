@@ -6,7 +6,7 @@ namespace Hasana.Infrastructure.Rules;
 /// <summary>Notes what a save does to tasks and queues the Rules it starts.</summary>
 internal interface IRuleTriggers
 {
-    /// <summary>Notes what the save that is about to run does to tasks, as <see cref="TaskHappening" /> tells it.</summary>
+    /// <summary>Notes what the save that is about to run does to tasks, as <see cref="TaskHappening" /> tells it, and names the open change in each change it adds that can be undone.</summary>
     void Note();
 
     /// <summary>Queues a <see cref="RunRules" /> for each noted task whose projects have Rules it starts, once the save ran; for a change a Rule made, only Rules that others may set off, and none that led to it.</summary>

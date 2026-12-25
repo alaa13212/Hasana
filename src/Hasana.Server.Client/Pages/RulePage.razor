@@ -63,7 +63,7 @@ else if (_content is { } content)
                     }
                     else if (_selected is RuleActionForm action)
                     {
-                        <RuleActionPane @key="action" Action="action" Sections="rules.Choices.Sections" OnClose="ClosePane" OnChanged="ChangeStep"/>
+                        <RuleActionPane @key="action" Action="action" ProjectId="ProjectId" Offered="rules.Choices" OnClose="ClosePane" OnChanged="ChangeStep"/>
                     }
                     else if (_selected is RuleForm)
                     {
@@ -351,7 +351,7 @@ else if (Saved is { } rule)
             Open(content.Trigger);
         else if (!marks.IsValid(() => content.HasCompleteConditions))
             Open(content);
-        else if (content.Actions.FirstOrDefault(action => !marks.IsValid(() => action.IsComplete)) is { } marked)
+        else if (content.Actions.FirstOrDefault(action => !marks.IsValid(() => action.IsComplete) || !marks.IsValid(() => action.Comment)) is { } marked)
             Open(marked);
         else if (isNameMarked)
             FocusOnceShown(NAME_ID);

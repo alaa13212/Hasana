@@ -29,7 +29,7 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
 
     /// <summary>The view of <paramref name="rule" />, read with its actions and who saved it last.</summary>
     public static RuleView From(Rule rule, RuleReadout readout) =>
-        new(rule.Id, rule.Name, rule.IsOn, rule.Trigger, rule.Actions.OrderBy(action => action.Position).Select(action => action.Effect).ToList())
+        new(rule.Id, rule.Name, rule.IsOn, rule.Trigger, rule.Actions.OrderBy(action => action.Position).Select(action => Shown(action.Effect, readout)).ToList())
         {
             Conditions = readout.Conditions,
             CanRunOnSubtasks = rule.CanRunOnSubtasks,
@@ -38,4 +38,7 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
             LastSave = rule.SavedBy is { } person ? new RuleSave(person.Name, rule.SavedAt) : null,
             Recent = readout.Recent,
         };
+
+    private static RuleEffect Shown(RuleEffect effect, RuleReadout readout) =>
+        effect.Comment is { } comment && readout.NamedComments is { } named ? effect with { Comment = named[comment] } : effect;
 }

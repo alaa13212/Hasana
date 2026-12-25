@@ -14,9 +14,13 @@
     [Parameter, EditorRequired]
     public RuleActionForm Action { get; set; } = null!;
 
-    /// <summary>The sections the action may name.</summary>
+    /// <summary>What the action may name.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<RuleSection> Sections { get; set; } = [];
+    public RuleChoices Offered { get; set; } = RuleChoices.NONE;
+
+    /// <summary>The project the Rule belongs to.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
 
     /// <summary>Closes the pane.</summary>
     [Parameter, EditorRequired]
@@ -31,8 +35,11 @@
 
     private RenderFragment? Details => Action.Kind switch
     {
-        RuleActionKind.MoveToSection => @<RuleSectionPicker Id="rule-action-section" Sections="Sections" Value="Action.SectionId" ValueChanged="PickSectionAsync"/>,
+        RuleActionKind.MoveToSection => @<RuleSectionPicker Id="rule-action-section" Sections="Offered.Sections" Value="Action.SectionId" ValueChanged="PickSectionAsync"/>,
         RuleActionKind.SetStatus => @<RuleStatusPicker Id="rule-action-status" Statuses="RuleStatuses.Settable" Value="Action.Status" ValueChanged="PickStatusAsync"/>,
+        RuleActionKind.Assign => @<RuleAssignDetails Action="Action" Offered="Offered" OnChanged="TellAsync"/>,
+        RuleActionKind.AddComment => @<RuleCommentDetails Action="Action" ProjectId="ProjectId" OnChanged="TellAsync"/>,
+        RuleActionKind.AddFollowers => @<RuleFollowersDetails Action="Action" People="Offered.People" OnChanged="TellAsync"/>,
         _ => null,
     };
 
@@ -40,6 +47,8 @@
     {
         RuleActionKind.MoveToSection => "RuleGroupSections",
         RuleActionKind.SetStatus => "RuleGroupStatus",
+        RuleActionKind.Assign or RuleActionKind.AddFollowers => "RuleGroupPeople",
+        RuleActionKind.AddComment => "Comment",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -48,9 +57,7 @@
         if (kind == Action.Kind)
             return Task.CompletedTask;
 
-        Action.Kind = kind;
-        Action.SectionId = null;
-        Action.Status = null;
+        Action.Become(kind);
         return TellAsync();
     }
 

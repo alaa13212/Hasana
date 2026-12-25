@@ -1,0 +1,33 @@
+@using Hasana.Application.Rules
+@using Hasana.Domain.Rules
+@inject IStringLocalizer<Strings> Localizer
+
+<RichTextField Id="rule-action-comment" Label="@Localizer["Comment"]" Placeholder="@Localizer["CommentPlaceholder"]" CanMention="true" MentionProjectId="ProjectId" Value="@Action.Comment"
+               ValueChanged="WriteAsync" ValueExpression="() => Action.Comment"/>
+<RuleRolePicker Id="rule-action-mentions" Label="@Localizer["RuleAlsoMention"]" Allowed="RuleEffect.MENTIONED_ROLES" Value="Action.Roles" ValueChanged="PickRolesAsync"/>
+
+@code {
+    /// <summary>The action that comments, which is written here.</summary>
+    [Parameter, EditorRequired]
+    public RuleActionForm Action { get; set; } = null!;
+
+    /// <summary>The project whose tasks come first among those to mention.</summary>
+    [Parameter, EditorRequired]
+    public long ProjectId { get; set; }
+
+    /// <summary>Runs once the action is changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private Task WriteAsync(string comment)
+    {
+        Action.Comment = comment;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task PickRolesAsync(RuleRoles roles)
+    {
+        Action.Roles = roles;
+        return OnChanged.InvokeAsync();
+    }
+}

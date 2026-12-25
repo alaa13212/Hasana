@@ -8730,6 +8730,84 @@
   <data name="RuleActionSetTo" xml:space="preserve">
     <value>Set the task to {0}</value>
   </data>
+  <data name="RuleActionKindAssign" xml:space="preserve">
+    <value>Assign the task to a person or team you choose</value>
+  </data>
+  <data name="RuleActionKindAddComment" xml:space="preserve">
+    <value>Add a comment you write</value>
+  </data>
+  <data name="RuleActionKindAddFollowers" xml:space="preserve">
+    <value>Add followers you choose</value>
+  </data>
+  <data name="RuleActionAssignTo" xml:space="preserve">
+    <value>Assign the task to {0}</value>
+  </data>
+  <data name="RuleActionAssigneeRemoved" xml:space="preserve">
+    <value>Assign the task to a person or team that was removed</value>
+  </data>
+  <data name="RuleActionComment" xml:space="preserve">
+    <value>Add a comment</value>
+  </data>
+  <data name="RuleActionCommentThat" xml:space="preserve">
+    <value>Add the comment “{0}”</value>
+  </data>
+  <data name="RuleActionMentioning" xml:space="preserve">
+    <value>{0} and mention {1}</value>
+  </data>
+  <data name="RuleActionFollow" xml:space="preserve">
+    <value>Add followers: {0}</value>
+  </data>
+  <data name="RuleListed" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="RuleRolesAssignee" xml:space="preserve">
+    <value>The assignee</value>
+  </data>
+  <data name="RuleRolesRequester" xml:space="preserve">
+    <value>The Requester</value>
+  </data>
+  <data name="RuleRolesSetOffBy" xml:space="preserve">
+    <value>Whoever set the rule off</value>
+  </data>
+  <data name="RuleRolesAssigneeInPhrase" xml:space="preserve">
+    <value>the assignee</value>
+  </data>
+  <data name="RuleRolesRequesterInPhrase" xml:space="preserve">
+    <value>the Requester</value>
+  </data>
+  <data name="RuleRolesSetOffByInPhrase" xml:space="preserve">
+    <value>whoever set the rule off</value>
+  </data>
+  <data name="RuleGoesToPerson" xml:space="preserve">
+    <value>The task goes straight to {0}.</value>
+  </data>
+  <data name="RuleGoesToIntake" xml:space="preserve">
+    <value>The task goes to {0}'s Intake.</value>
+  </data>
+  <data name="RuleGoesToIntakeFor" xml:space="preserve">
+    <value>The task goes to {0}'s Intake, with {1} as Suggested assignee.</value>
+  </data>
+  <data name="RuleCannotBeAssigned" xml:space="preserve">
+    <value>{0} is in no team that takes tasks, so this action is skipped.</value>
+  </data>
+  <data name="RuleCommentHint" xml:space="preserve">
+    <value>The comment is the rule's own. The people it mentions are told and follow the task.</value>
+  </data>
+  <data name="RuleFollowersHint" xml:space="preserve">
+    <value>They can read the task and are not told that they were added. Anyone who stopped following it is left out.</value>
+  </data>
+  <data name="RuleAssignTo" xml:space="preserve">
+    <value>Assign to</value>
+  </data>
+  <data name="RuleAlsoMention" xml:space="preserve">
+    <value>Also mention</value>
+  </data>
+  <data name="RuleFollowingPeople" xml:space="preserve">
+    <value>People who follow</value>
+  </data>
+  <data name="RuleAlsoFollowing" xml:space="preserve">
+    <value>Also add</value>
+  </data>
   <data name="ARule" xml:space="preserve">
     <value>A rule</value>
   </data>
@@ -10080,6 +10158,27 @@
   <data name="RuleSkippedUnknownSection" xml:space="preserve">
     <value>The section was removed.</value>
   </data>
+  <data name="RuleSkippedUnknownPerson" xml:space="preserve">
+    <value>The person was removed or deactivated.</value>
+  </data>
+  <data name="RuleSkippedUnknownTeam" xml:space="preserve">
+    <value>The team was removed.</value>
+  </data>
+  <data name="RuleSkippedAssigneeNotInTeam" xml:space="preserve">
+    <value>The person is in no team the task can go to.</value>
+  </data>
+  <data name="RuleSkippedGuestCannotBeAssigned" xml:space="preserve">
+    <value>The person is only a guest, and guests are never assigned.</value>
+  </data>
+  <data name="RuleSkippedClosedTaskNotSentToTeam" xml:space="preserve">
+    <value>The task is closed, so it was not sent to a team.</value>
+  </data>
+  <data name="RuleSkippedRuleNobodyToMention" xml:space="preserve">
+    <value>The task had nobody to mention.</value>
+  </data>
+  <data name="RuleSkippedRuleNobodyToFollow" xml:space="preserve">
+    <value>There was nobody to add as a follower.</value>
+  </data>
   <data name="RuleSkippedTaskNotInProject" xml:space="preserve">
     <value>The project does not list this task itself.</value>
   </data>
@@ -10175,6 +10274,15 @@
   </data>
   <data name="RefusalRuleSwitchedOff" xml:space="preserve">
     <value>This rule was switched off while it ran.</value>
+  </data>
+  <data name="RefusalRuleCommentTooLong" xml:space="preserve">
+    <value>The comment is too long for a rule. Shorten it.</value>
+  </data>
+  <data name="RefusalRuleNobodyToMention" xml:space="preserve">
+    <value>The task had nobody for this rule's comment to mention.</value>
+  </data>
+  <data name="RefusalRuleNobodyToFollow" xml:space="preserve">
+    <value>There was nobody this rule could add as a follower.</value>
   </data>
   <data name="RefusalRuleChanged" xml:space="preserve">
     <value>This rule was changed while it ran.</value>

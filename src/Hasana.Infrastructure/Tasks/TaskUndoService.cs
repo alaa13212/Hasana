@@ -3,6 +3,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.People;
 
 namespace Hasana.Infrastructure.Tasks;
@@ -12,6 +13,7 @@ internal sealed class TaskUndoService(
     IWorkChanges changes,
     ICurrentSession session,
     IChangeActor actor,
+    IGatheredNotices gathered,
     TimeProvider clock) : ITaskUndoService, ITaskUndoCoordinator
 {
     private readonly IReadOnlyList<ITaskUndoPart> _orderedParts = parts.OrderBy(part => part.UndoOrder).ToList();
@@ -32,6 +34,7 @@ internal sealed class TaskUndoService(
         long[] taskIds = found.SelectMany(item => item.Info.TaskIds).Distinct().ToArray();
         await changes.ChangeTasksAsync(taskIds, async () =>
         {
+            gathered.GoBackTo(found[0].Info.CauseId);
             foreach (ITaskUndoPart part in _orderedParts)
                 await part.SendHeldAsync(undoToken, cancellationToken);
         }, cancellationToken);
@@ -48,6 +51,7 @@ internal sealed class TaskUndoService(
         await changes.ChangeTasksAsync(taskIds, async () =>
         {
             actor.RecordAs(actorId);
+            gathered.GoBackTo(found[0].Info.CauseId);
             foreach (ITaskUndoPart part in _orderedParts)
                 await part.ExpireAsync(undoToken, cancellationToken);
         }, cancellationToken);

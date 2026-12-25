@@ -25,6 +25,7 @@ internal sealed class TaskHands(
     ITriageGate triage,
     IActivityLog activity,
     INoticeProducer notices,
+    IGatheredNotices gathered,
     IDateShifts shifts,
     IDueDateMoves moves,
     IJobQueue jobs,
@@ -90,7 +91,7 @@ internal sealed class TaskHands(
             .Select(entries => entries.Key)
             .Take(MAX_RECENT_ASSIGNEES)
             .ToListAsync(cancellationToken);
-        List<TeamMembership> theirs = await InPlacingOrder(seats.Where(seat => recent.Contains(seat.PersonId)), teamId).ToListAsync(cancellationToken);
+        List<TeamMembership> theirs = await seats.Where(seat => recent.Contains(seat.PersonId)).InPlacingOrder(teamId).ToListAsync(cancellationToken);
         return recent
             .Select(personId => theirs.FirstOrDefault(seat => seat.PersonId == personId))
             .OfType<TeamMembership>()
@@ -113,7 +114,10 @@ internal sealed class TaskHands(
         AssignmentChangeResult result = new();
         await shifts.ChangeWithDependentsAsync(new ShiftRoots([form.TaskId], () => MayPushDueLaterAsync(form, cancellationToken)), downstream => changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
-            bool isInIntake = task.IsInIntake;
+            if (actor.Rule is not null && IsWhereAsked(task, form))
+                return;
+
+            (bool isInIntake, long? teamIdBefore) = (task.IsInIntake, task.AssigneeTeamId);
             AssignmentPlacement placement = await PlaceAsync(task, form, cancellationToken);
             AssignmentTrace? trace = actor.Kind == ActorKind.Person && (sharedTicket ?? shifts.IssueTicket(form.IsNoticeHeld)) is { } ticket ? StartTrace(task, ticket) : null;
 
@@ -122,6 +126,9 @@ internal sealed class TaskHands(
                 dateResult = await ApplyDirectAssignmentAsync(task, new DirectAssignment(placement, form.DueDate, isInIntake) { Downstream = downstream, Trace = trace }, cancellationToken);
             else
                 await ApplyIntakeArrivalAsync(task, new IntakeArrival(placement, trace), cancellationToken);
+
+            if (actor.Rule is not null && (task.AssigneeId is not null || task.AssigneeTeamId != teamIdBefore))
+                await gathered.TakeBackArrivalAsync(task.Id, cancellationToken);
 
             result = await FinishAssignmentAsync(new AssignmentOutcome(task, trace, dateResult, sharedTicket is not null), cancellationToken);
         }, cancellationToken), cancellationToken);
@@ -171,9 +178,9 @@ internal sealed class TaskHands(
             _ => throw new ArgumentOutOfRangeException(nameof(intention)),
         };
 
-    /// <summary>Memberships in the order a person's teams are tried for a task of <paramref name="taskTeamId" />: that team, then the others by name.</summary>
-    private static IQueryable<TeamMembership> InPlacingOrder(IQueryable<TeamMembership> memberships, long taskTeamId) =>
-        memberships.OrderByDescending(membership => membership.TeamId == taskTeamId).ThenBy(membership => membership.Team.Name).ThenBy(membership => membership.TeamId);
+    /// <summary>Whether <paramref name="task" /> is with the person, or with nobody in the team, <paramref name="form" /> asks for.</summary>
+    private static bool IsWhereAsked(TaskItem task, AssignTaskForm form) =>
+        form.PersonId is { } personId ? task.AssigneeId == personId : task.AssigneeId is null && task.AssigneeTeamId == form.TeamId;
 
     /// <summary>The ids of the teams the Actor assigns in.</summary>
     private async Task<long[]> ReadAssigningTeamsAsync(CancellationToken cancellationToken)
@@ -475,7 +482,7 @@ internal sealed class TaskHands(
 
     private async Task<AssignmentPlacement> PlaceInTeamAsync(long teamId, AssignTaskForm form, CancellationToken cancellationToken)
     {
-        if (!await MayAssignAsync(teamId, cancellationToken))
+        if (!await MayAssignAsync(teamId, cancellationToken) && !await MaySendAsRuleAsync(teamId, cancellationToken))
             throw new RefusedException(Refusal.AssignmentNotAllowed);
 
         if (form.PersonId is { } personId)
@@ -487,6 +494,10 @@ internal sealed class TaskHands(
         await RequireTeamExistsAsync(destination, cancellationToken);
         return new AssignmentPlacement(destination);
     }
+
+    /// <summary>Whether the Actor is a Rule of a project of <paramref name="teamId" />, which sends that team's tasks to an Intake also where only leads assign.</summary>
+    private async Task<bool> MaySendAsRuleAsync(long teamId, CancellationToken cancellationToken) =>
+        actor.Rule is not null && (await actor.RightsInAsync(teamId, cancellationToken)).Role == TeamRole.Member;
 
     private async Task<AssignmentPlacement> PlacePersonAsync(AssigneeWish wanted, CancellationToken cancellationToken)
     {
@@ -520,7 +531,7 @@ internal sealed class TaskHands(
     {
         IQueryable<TeamMembership> theirs = db.TeamMemberships.AsNoTracking()
             .Where(membership => membership.PersonId == wish.PersonId && (wish.NamedTeamId == null || membership.TeamId == wish.NamedTeamId));
-        return InPlacingOrder(theirs, wish.TaskTeamId).ToListAsync(cancellationToken);
+        return theirs.InPlacingOrder(wish.TaskTeamId).ToListAsync(cancellationToken);
     }
 
     /// <summary>The first of <paramref name="seats" /> in which the Actor may assign its person; null for none.</summary>
@@ -535,9 +546,13 @@ internal sealed class TaskHands(
         return null;
     }
 
+    /// <summary>
+    ///     <paramref name="placement" />, or for a task in an Intake the Actor does not triage the Intake of its team with the person as Suggested assignee, refusing one in the same team. A Rule assigns
+    ///     out of the Intake of its project's team wherever it may assign there.
+    /// </summary>
     private async Task<AssignmentPlacement> KeepWaitingUnlessTriagedAsync(TaskItem task, AssignmentPlacement placement, CancellationToken cancellationToken)
     {
-        if (placement.AssigneeId is null || !task.IsInIntake || await triage.MayTriageAsync(task, cancellationToken))
+        if (placement.AssigneeId is null || !task.IsInIntake || actor.Rule is not null || await triage.MayTriageAsync(task, cancellationToken))
             return placement;
 
         if (placement.TeamId == task.AssigneeTeamId)

@@ -332,7 +332,7 @@ A link in a text that names a person, task, team, project or portfolio and shows
 _Avoid_: Tag, @-name
 
 **Comment**:
-What a person writes on a task, with Attachments, or on a Status update, without them. Anyone who can read the task or the update's project may add one; only those on a task record their Mentions and make Followers.
+What a person or a Rule writes on a task, with Attachments, or on a Status update, without them. Anyone who can read the task or the update's project may add one; only those on a task record their Mentions and make Followers.
 _Avoid_: Reply, Note
 
 **Like**:
@@ -411,7 +411,7 @@ _Avoid_: Recurring task (that makes its own next copy), Draft
 The people a task has passed through by hand-off, from its Requester to its assignee; each hand-off adds the one who made it, while Forwards, returns and Claims add nobody. The person just before the assignee decides which Review types the task offers, and the task returns to them when they or someone of their team approved its Work review.
 
 **Follower**:
-A person who receives a task's updates and may read it, its subtasks and its parent tasks whatever its projects' visibility. People follow by choice, or by being its Requester, assigned it, handing it off, newly mentioned or added by a Rule.
+A person who receives a task's updates and may read it, its subtasks and its parent tasks whatever its projects' visibility. People follow by choice, or by being its Requester, assigned it, handing it off, newly mentioned or added by a Rule, which leaves out whoever stopped following.
 _Avoid_: Collaborator
 
 **Agent**:
@@ -449,7 +449,7 @@ The hour, in the organisation's time zone, from which reminders tied to a date a
 _Avoid_: Quiet hours
 
 **Inbox**:
-A member's own list of notices, split into Inbox queues, which nobody else reads. When one change concerns a member in several ways on one task, they get one item, for what asks most of them.
+A member's own list of notices, split into Inbox queues, which nobody else reads. When one change and the Rules it sets off concern a member in several ways on one task, they get one item, for what asks most of them.
 
 **My Tasks**:
 A member's own page of the tasks assigned to them and the tasks whose Work review verdict, decision or Wizard round answers they owe, grouped into Recently assigned and the member's own My Tasks sections.

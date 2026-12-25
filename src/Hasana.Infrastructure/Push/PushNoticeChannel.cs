@@ -1,4 +1,5 @@
 using Hasana.Application.Inbox;
+using Hasana.Domain.Inbox;
 using Hasana.Domain.Push;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,20 @@ internal sealed class PushNoticeChannel(HasanaDbContext db, TimeProvider clock) 
             db.NoticeDeliveries.AddRange(devices[notice.Recipient.Id].Select(deviceId =>
                 new NoticeDelivery { InboxItem = notice.Item, PushDeviceId = deviceId, DueAt = dueAt, ShouldWaitForReminderHour = notice.Notice.ShouldWaitForReminderHour }));
             db.InboxItems.AddRange(notice.Behind);
+        }
+    }
+
+    public async Task KeepBehindAsync(IReadOnlyList<InboxItem> behind, CancellationToken cancellationToken)
+    {
+        if (behind.Count == 0)
+            return;
+
+        long[] inFrontIds = behind.Select(item => item.InFront!.Id).Distinct().ToArray();
+        HashSet<long> waiting = (await db.NoticeDeliveries.Where(delivery => inFrontIds.Contains(delivery.InboxItemId)).Select(delivery => delivery.InboxItemId).ToListAsync(cancellationToken)).ToHashSet();
+        foreach (InboxItem item in behind)
+        {
+            if (waiting.Contains(item.InFront!.Id))
+                db.InboxItems.Add(item);
         }
     }
 }

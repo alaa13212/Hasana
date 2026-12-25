@@ -30,7 +30,7 @@ internal sealed class CommentWriter(HasanaDbContext db, ITaskAccess tasks, INoti
     {
         (NewCommentForm form, StoredText body, IReadOnlyList<MentionLink> links) = comment;
         Maker maker = actor.RequireMaker();
-        Comment added = new() { TaskId = form.TaskId, AuthorId = maker.PersonId, AuthorKind = maker.Kind, CreatedAt = clock.GetUtcNow() };
+        Comment added = new() { TaskId = form.TaskId, AuthorId = maker.PersonId, AuthorKind = maker.Kind, RuleId = actor.Rule?.RuleId, CreatedAt = clock.GetUtcNow() };
         added.Write(body);
         added.Mentions.AddRange(links.Select(link => link.ToMention()));
         db.Comments.Add(added);

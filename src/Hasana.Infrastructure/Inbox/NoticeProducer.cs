@@ -533,6 +533,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
         foreach (Delivery delivery in deliveries)
         {
+            ActorKind kind = KindOf(delivery);
             TaskItem? task = delivery.Notice.TaskId is { } about ? tasks.GetValueOrDefault(about) : null;
             List<Person> recipients = active.Where(person => (delivery.ShouldIncludeActor || person.Id != delivery.Notice.ActorId) && delivery.PersonIds.Contains(person.Id)).ToList();
             if (recipients.Count == 0)
@@ -540,7 +541,8 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
             gathered.Add(delivery.Notice with
             {
-                ActorKind = KindOf(delivery),
+                ActorKind = kind,
+                RuleId = kind == ActorKind.Rule ? actor.Rule?.RuleId : null,
                 RequesterId = task?.RequesterId,
                 AssigneeId = task?.AssigneeId,
                 ShouldWaitForReminderHour = delivery.Notice.ShouldWaitForReminderHour || actor.Rule is { IsStartedByDay: true },
