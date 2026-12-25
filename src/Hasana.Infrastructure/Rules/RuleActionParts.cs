@@ -125,11 +125,11 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
     private async Task<SeatPlaces> ReadPlacesAsync(long projectId, long[] personIds, CancellationToken cancellationToken)
     {
         if (personIds.Length == 0)
-            return new SeatPlaces(0, Enumerable.Empty<TeamMembership>().ToLookup(seat => seat.PersonId, seat => seat.TeamId));
+            return new SeatPlaces(Enumerable.Empty<TeamMembership>().ToLookup(seat => seat.PersonId, seat => seat.TeamId));
 
         long owningTeamId = await db.Projects.Where(project => project.Id == projectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
         List<TeamMembership> seats = await SeatsFor(owningTeamId).Where(seat => personIds.Contains(seat.PersonId)).AsNoTracking().ToListAsync(cancellationToken);
-        return new SeatPlaces(owningTeamId, seats.ToLookup(seat => seat.PersonId, seat => seat.TeamId));
+        return new SeatPlaces(seats.ToLookup(seat => seat.PersonId, seat => seat.TeamId));
     }
 
     /// <summary>The places of active people in teams but as Guests, each person's first the one a task of the team with <paramref name="owningTeamId" /> goes to.</summary>
@@ -176,8 +176,8 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
             throw new RefusedException(Refusal.UnknownSection);
     }
 
-    /// <summary>The id of the team that owns a project, and the ids of the teams each person can be assigned in there, the one a task goes to first.</summary>
-    private readonly record struct SeatPlaces(long OwningTeamId, ILookup<long, long> TeamsOf)
+    /// <summary>The ids of the teams each person can be assigned in from a project, the one a task goes to first.</summary>
+    private readonly record struct SeatPlaces(ILookup<long, long> TeamsOf)
     {
         /// <summary>Seats everyone <paramref name="rule" /> assigns tasks to as <see cref="IRuleActionParts.SeatAsync" /> says, those with <paramref name="chosenIds" /> anew.</summary>
         public bool Seat(Rule rule, IReadOnlyCollection<long> chosenIds)
