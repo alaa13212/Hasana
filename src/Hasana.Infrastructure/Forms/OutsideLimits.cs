@@ -22,6 +22,12 @@ internal sealed class OutsideLimits(
             throw new RefusedException(Refusal.TooManyFromConnection);
     }
 
+    public void CountUpload()
+    {
+        if (!connection.TryUpload())
+            throw new RefusedException(Refusal.TooManyFromConnection);
+    }
+
     public async Task RequireNotFullAsync(long formId, CancellationToken cancellationToken) =>
         RequireNotFull(await db.OutsideDays.AsNoTracking().SingleOrDefaultAsync(day => day.FormId == formId, cancellationToken), await ReadTodayAsync(cancellationToken));
 

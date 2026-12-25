@@ -243,7 +243,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         pane.Find("#task-attach-file").Change("huge.mov");
 
         FileDestination destination = Assert.Single(_files.Sent);
-        Assert.Equal((TASK, false, DefaultServerAnswers.SIZE_LIMIT), (destination.Place.TaskId, destination.Place.IsForComment, destination.SizeLimit));
+        Assert.Equal(FileDestination.For(new AttachmentPlace { TaskId = TASK }, DefaultServerAnswers.SIZE_LIMIT), destination);
         Assert.Equal([tooLarge, refused], pane.FindAll("#task-attach [role=alert]").Select(alert => alert.TextContent.Trim()));
     }
 
@@ -280,7 +280,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
 
         pane.WaitForAssertion(() =>
         {
-            Assert.All(_files.Sent, destination => Assert.True(destination.Place.IsForComment));
+            Assert.All(_files.Sent, destination => Assert.Contains($"{AttachmentRoutes.COMMENT_PARAMETER}=true", destination.Address));
             Assert.Equal([32], Server.Sent<IAttachmentService, long>(service => service.RemoveAsync(0, default)));
             Assert.Equal(2, pane.FindAll("#comment-files li").Count);
         });
@@ -358,7 +358,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         pane.Find("#round-attach-5-file").Change("hero.png");
         pane.Find("#verdict-form-5").Submit();
 
-        Assert.Equal((5L, 1), (Assert.Single(_files.Sent).Place.DeliverableId, _files.Sent[0].Place.Round));
+        Assert.EndsWith($"{AttachmentRoutes.DELIVERABLE_PARAMETER}=5&{AttachmentRoutes.ROUND_PARAMETER}=1", Assert.Single(_files.Sent).Address);
         Assert.Equal(3, Assert.Single(Server.Sent<IReviewService, VerdictForm>(service => service.GiveVerdictAsync(default!, default))).Revision);
     }
 

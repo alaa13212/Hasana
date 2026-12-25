@@ -1477,4 +1477,25 @@ public enum Refusal
 
     /// <summary>The person the workspace admin confirmed an invite for no longer has its email.</summary>
     InvitedPersonChanged,
+
+    /// <summary>No site key was given for Cloudflare Turnstile.</summary>
+    MissingTurnstileSiteKey,
+
+    /// <summary>No secret key was given for Cloudflare Turnstile.</summary>
+    MissingTurnstileSecret,
+
+    /// <summary>Cloudflare does not know the secret key given for Turnstile.</summary>
+    TurnstileKeysRefused,
+
+    /// <summary>Someone without an account sent a Public form without passing the check of Cloudflare Turnstile.</summary>
+    RobotCheckNotPassed,
+
+    /// <summary>Cloudflare Turnstile cannot check whoever sends a Public form without an account now.</summary>
+    RobotCheckUnreachable,
+
+    /// <summary>The install has no malware scanner, and so takes no files from people without an account.</summary>
+    OutsideFilesNotTaken,
+
+    /// <summary>Someone without an account sends more files with one Public form than it takes.</summary>
+    TooManyOutsideFiles,
 }

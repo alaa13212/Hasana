@@ -73,7 +73,8 @@ else
                 <Pane>
                     @if (_selected is { } question)
                     {
-                        <FormQuestionSettings Content="content" Question="question" Places="form.Places" ProjectId="ProjectId" ReadPlaces="ReadPlacesAsync" OnClose="ClosePane" OnChanged="MarkChanged"/>
+                        <FormQuestionSettings Content="content" Question="question" Places="form.Places" ProjectId="ProjectId" IsOutsideLinksOnly="form is { Audience: FormAudience.Anyone, CanTakeOutsideFiles: false }"
+                                              ReadPlaces="ReadPlacesAsync" OnClose="ClosePane" OnChanged="MarkChanged"/>
                     }
                     else if (_isInSettings)
                     {

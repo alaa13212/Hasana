@@ -57,7 +57,7 @@ public sealed class TextFilesTests : LocalisedContextBase
         Assert.Equal([new FileInText("a", "![hero1.png](hasana:attachment/31)"), new FileInText("b", "![song.mp3](hasana:attachment/32)"), new FileInText("c", null)], _textArea.Files);
         Assert.Equal("![hero1.png](hasana:attachment/31)![song.mp3](hasana:attachment/32)", pane.Find(COMMENT).GetAttribute("value"));
         Assert.Equal(["comment-file-31", "comment-file-32", "comment-file-33"], pane.FindAll("#comment-files li").Select(file => file.Id));
-        Assert.All(_files.Sent, destination => Assert.True(destination.Place.IsForComment));
+        Assert.All(_files.Sent, destination => Assert.Contains($"{AttachmentRoutes.COMMENT_PARAMETER}=true", destination.Address));
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class TextFilesTests : LocalisedContextBase
 
         Assert.Equal("![hero1.png](hasana:attachment/31)", pane.Find(DESCRIPTION).GetAttribute("value"));
         FileDestination destination = Assert.Single(_files.Sent);
-        Assert.Equal((DefaultServerAnswers.SETUP_TASK, false, DefaultServerAnswers.SIZE_LIMIT), (destination.Place.TaskId, destination.Place.IsForComment, destination.SizeLimit));
+        Assert.Equal(FileDestination.For(new AttachmentPlace { TaskId = DefaultServerAnswers.SETUP_TASK }, DefaultServerAnswers.SIZE_LIMIT), destination);
     }
 
     [Theory]

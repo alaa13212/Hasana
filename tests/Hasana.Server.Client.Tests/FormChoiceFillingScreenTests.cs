@@ -168,7 +168,7 @@ public sealed class FormChoiceFillingScreenTests : LocalisedContextBase
         page.Find("#question-6-attach-link-url").Change("https://example.com/brief");
         page.Find("#question-6-attach-link-form").Submit();
 
-        Assert.Equal(BANNER, Assert.Single(_files.Sent).Place.FormId);
+        Assert.Equal(AttachmentRoutes.UploadPathOf(new AttachmentPlace { FormId = BANNER }), Assert.Single(_files.Sent).Address);
         Assert.Contains("big.mov", page.Find("#question-6-attach").TextContent);
         Assert.Equal(3, page.FindAll("#question-6-files > li").Count);
         Assert.Equal(scanning, page.Find("#question-6-file-81 .scan-state").TextContent);

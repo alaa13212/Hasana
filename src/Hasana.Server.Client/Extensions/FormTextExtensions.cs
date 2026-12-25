@@ -43,8 +43,8 @@ internal static class FormTextExtensions
         .Select(option => option.Name)
         .ToList();
 
-    /// <summary>What the answer to <paramref name="question" /> is held to, as one line; empty for nothing.</summary>
-    public static string LimitsOf(this IStringLocalizer<Strings> localizer, FormQuestionView question, bool isLinksOnly)
+    /// <summary>What the answer to <paramref name="question" /> is held to, as one line, with <paramref name="filesLimit" /> for a question for files; empty for nothing.</summary>
+    public static string LimitsOf(this IStringLocalizer<Strings> localizer, FormQuestionView question, string filesLimit)
     {
         FormAnswerLimits limits = question.Limits;
         List<string> words = new();
@@ -62,7 +62,7 @@ internal static class FormTextExtensions
             words.Add(localizer["AnswerMostCharacters", Written(characters).Isolated()]);
 
         if (question.Kind == FormQuestionKind.Files)
-            words.Add(localizer[isLinksOnly ? "AnswerMostLinks" : "AnswerMostFiles", Written(FormQuestion.MAX_FILES).Isolated()]);
+            words.Add(filesLimit);
 
         return localizer.ListOfWords(words);
     }

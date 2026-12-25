@@ -20,6 +20,9 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
     /// <summary>Whether the organisation lets Forms be opened to anyone.</summary>
     public bool CanOpenToAnyone { get; init; }
 
+    /// <summary>Whether people without an account may add files; false on an install without a malware scanner, which takes only links from them.</summary>
+    public bool CanTakeOutsideFiles { get; init; }
+
     /// <summary>How the Form asks someone without an account for their name.</summary>
     public ContactAsk NameAsk { get; init; }
 
@@ -65,6 +68,7 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
         {
             LinkKey = form.LinkKey,
             CanOpenToAnyone = readout.CanOpenToAnyone,
+            CanTakeOutsideFiles = readout.CanTakeOutsideFiles,
             NameAsk = form.NameAsk,
             EmailAsk = form.EmailAsk,
             NameQuestion = readout.Words.NameQuestion,

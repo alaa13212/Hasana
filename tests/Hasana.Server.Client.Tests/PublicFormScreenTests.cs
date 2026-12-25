@@ -33,6 +33,8 @@ public sealed class PublicFormScreenTests : LocalisedContextBase
     private readonly StubBrowserElements _elements = new();
     private readonly StubBrowserStorage _storage = new();
     private readonly StubBrowserTextArea _textArea = new();
+    private readonly StubBrowserFiles _files = new();
+    private readonly StubBrowserRobotCheck _robotCheck = new();
 
     private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
 
@@ -41,6 +43,8 @@ public sealed class PublicFormScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserTextArea>(_textArea);
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IBrowserStorage>(_storage);
+        Services.AddSingleton<IBrowserFiles>(_files);
+        Services.AddSingleton<IBrowserRobotCheck>(_robotCheck);
         Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero)));
         Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, false));
         Server.Answer<IOrganisationBrandingService, OrganisationBranding>(service => service.GetAsync(default), new OrganisationBranding { Name = "Al Noor", LogoId = 5 });
@@ -69,7 +73,7 @@ public sealed class PublicFormScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_long_answer_has_formatting_only_and_a_question_for_files_takes_links_alone()
+    public void A_long_answer_has_formatting_only_and_a_question_for_files_takes_links_alone_without_a_scanner()
     {
         IRenderedComponent<MainLayout> page = Show();
 
@@ -279,6 +283,138 @@ public sealed class PublicFormScreenTests : LocalisedContextBase
 
         Assert.EndsWith("/sign-in", Navigation.Uri);
     }
+
+    [Theory]
+    [InlineData("en", "Up to 10 files in the whole form, 25 MB each at most, and links", "Your answers are kept in this browser until you send them, except the files.")]
+    [InlineData("ar", "بحد أقصى 10 من الملفات في النموذج كله، ولا يتجاوز حجم كل منها 25 MB، إضافة إلى الروابط", "تبقى إجاباتك محفوظة في هذا المتصفح حتى ترسلها، ما عدا الملفات.")]
+    public void With_a_scanner_files_go_with_the_form_and_are_not_kept_in_the_browser(string code, string limits, string kept)
+    {
+        UseLanguage(code);
+        AnswerForm(BANNER_FORM with { FileSizeLimit = OutsideSending.MAX_FILE_BYTES });
+        _files.Answer.Add(new SentFile("hero.png", 5) { Seal = "sealed" });
+        IRenderedComponent<MainLayout> page = Show();
+        Assert.Contains(limits, Flat(page.Find("#question-4 legend").TextContent));
+        Assert.Equal(kept, page.Find("#form-kept").TextContent);
+
+        page.Find("#question-4-attach-file").Change("hero.png");
+        page.WaitForAssertion(() => Assert.Contains("hero.png", page.Find("#question-4-files").TextContent));
+        page.Find("#sender-name").Change("Nada");
+        page.Find("#question-1").Change("A banner");
+
+        Assert.Equal(new FileDestination(PublicFormRoutes.UploadPathOf(KEY), OutsideSending.MAX_FILE_BYTES), Assert.Single(_files.Sent));
+        Assert.DoesNotContain("hero.png", Assert.Single(_storage.Values.Values));
+        Assert.Empty(page.FindAll("#question-4-files a"));
+        AssertFitsAPhone(page);
+        page.Find("#fill-form").Submit();
+        page.WaitForAssertion(() => Assert.Equal(new AnswerFile("hero.png", Seal: "sealed"), Assert.Single(Assert.Single(Sent()).Answers.Answers.Single(answer => answer.QuestionId == 4).Files!)));
+    }
+
+    [Theory]
+    [InlineData("en", "Add at most 10 files in the whole form. For more, add links.")]
+    [InlineData("ar", "لا يزيد عدد الملفات في النموذج كله على 10. لإضافة المزيد استخدم الروابط.")]
+    public void An_11th_file_is_marked_before_the_form_is_sent(string code, string told)
+    {
+        UseLanguage(code);
+        AnswerForm(BANNER_FORM with { FileSizeLimit = OutsideSending.MAX_FILE_BYTES });
+        _files.Answer.AddRange(Enumerable.Range(0, OutsideSending.MAX_FILES + 1).Select(number => new SentFile($"{number}.png", 5) { Seal = $"sealed {number}" }));
+        IRenderedComponent<MainLayout> page = Show();
+        page.Find("#sender-name").Change("Nada");
+        page.Find("#question-1").Change("A banner");
+        page.Find("#question-4-attach-file").Change("many");
+        page.WaitForAssertion(() => page.Find("#question-4-files"));
+
+        page.Find("#fill-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal(told, page.Find("#question-4-refusal").TextContent.Trim()));
+        Assert.Empty(Sent());
+    }
+
+    [Fact]
+    public void Without_keys_no_check_is_started()
+    {
+        IRenderedComponent<MainLayout> page = Show();
+
+        Assert.Empty(page.FindAll("#robot-check"));
+        Assert.Empty(_robotCheck.Started);
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void With_keys_the_check_shows_in_the_pages_language_and_what_it_gave_goes_with_the_form(string code)
+    {
+        UseLanguage(code);
+        AnswerForm(BANNER_FORM with { TurnstileSiteKey = "site" });
+        IRenderedComponent<MainLayout> page = Show();
+        Assert.Equal(new RobotCheckPlace("robot-check", "site", code), Assert.Single(_robotCheck.Started));
+
+        Fill(page);
+        page.Find("#fill-form").Submit();
+
+        page.WaitForAssertion(() => page.Find("#form-sent"));
+        Assert.Equal("a-pass", Assert.Single(Sent()).RobotCheck);
+    }
+
+    [Theory]
+    [InlineData("en", true, "Complete the check that you are not a robot, then send again.")]
+    [InlineData("ar", true, "أكمل التحقق من أنك لست روبوتًا، ثم أرسل من جديد.")]
+    [InlineData("en", false, "The check that you are not a robot is out of reach, so this form cannot be sent right now.")]
+    [InlineData("ar", false, "تعذّر الوصول إلى التحقق من أنك لست روبوتًا، لذا لا يمكن إرسال هذا النموذج الآن.")]
+    public void Without_a_passed_check_nothing_is_sent_and_the_page_says_why_and_keeps_the_answers(string code, bool isReached, string told)
+    {
+        UseLanguage(code);
+        AnswerForm(BANNER_FORM with { TurnstileSiteKey = "site" });
+        _robotCheck.Answer = new RobotCheckAnswer(null, isReached);
+        IRenderedComponent<MainLayout> page = Show();
+        Fill(page);
+
+        page.Find("#fill-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Contains(told, page.Find("#fill-form").TextContent));
+        Assert.Empty(Sent());
+        Assert.Equal("A banner", page.Find("#question-1").GetAttribute("value"));
+        Assert.Single(_storage.Values);
+        _robotCheck.Answer = new RobotCheckAnswer("a-pass", IsReached: true);
+        page.Find("#fill-form").Submit();
+        page.WaitForAssertion(() => page.Find("#form-sent"));
+    }
+
+    [Fact]
+    public void Each_sending_that_is_refused_has_the_visitor_checked_again()
+    {
+        AnswerForm(BANNER_FORM with { TurnstileSiteKey = "site" });
+        IRenderedComponent<MainLayout> page = Show();
+        Fill(page);
+        Server.Refuse<IPublicFormService, PublicFormReceipt>(service => service.SendPublicFormAsync(default!, default), Refusal.RobotCheckUnreachable);
+
+        page.Find("#fill-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Contains("out of reach", page.Find("#fill-form").TextContent));
+        Assert.Equal(1, _robotCheck.Renewals);
+    }
+
+    [Fact]
+    public void Keys_entered_while_the_form_was_filled_in_bring_their_check_once_it_is_sent()
+    {
+        IRenderedComponent<MainLayout> page = Show();
+        Fill(page);
+        AnswerForm(BANNER_FORM with { TurnstileSiteKey = "new" });
+        Server.Refuse<IPublicFormService, PublicFormReceipt>(service => service.SendPublicFormAsync(default!, default), Refusal.RobotCheckNotPassed);
+
+        page.Find("#fill-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal("new", Assert.Single(_robotCheck.Started).SiteKey));
+        Assert.Contains("Complete the check", page.Find("#fill-form").TextContent);
+        Assert.Equal("A banner", page.Find("#question-1").GetAttribute("value"));
+    }
+
+    private static void Fill(IRenderedComponent<MainLayout> page)
+    {
+        page.Find("#sender-name").Change("Nada");
+        page.Find("#question-1").Change("A banner");
+    }
+
+    private void AnswerForm(PublicFormView form) => Server.Answer<IPublicFormService, PublicFormView>(service => service.GetPublicFormAsync(Guid.Empty, default), form);
 
     private IReadOnlyList<PublicFormSubmission> Sent() => Server.Sent<IPublicFormService, PublicFormSubmission>(service => service.SendPublicFormAsync(default!, default));
 

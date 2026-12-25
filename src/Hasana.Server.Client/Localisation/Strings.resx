@@ -499,7 +499,7 @@
     <value>Hasana could not read the provider's settings at that issuer address. Check the address and try again.</value>
   </data>
   <data name="RefusalSecretKeyNotSet" xml:space="preserve">
-    <value>Whoever runs this install must set Hasana__SecretKey before a sign-in provider can be connected.</value>
+    <value>Whoever runs this install must set Hasana__SecretKey before Hasana can keep a secret such as this one.</value>
   </data>
   <data name="RefusalProviderSignInFailed" xml:space="preserve">
     <value>Sign-in with your organisation account did not finish. Please try again.</value>
@@ -11387,5 +11387,86 @@
   </data>
   <data name="RefusalInvitedPersonChanged" xml:space="preserve">
     <value>The person you confirmed no longer has this email, so nothing was sent. Send the invite again to see whose it is now.</value>
+  </data>
+  <data name="RefusalMissingTurnstileSiteKey" xml:space="preserve">
+    <value>Enter the site key.</value>
+  </data>
+  <data name="RefusalMissingTurnstileSecret" xml:space="preserve">
+    <value>Enter the secret key.</value>
+  </data>
+  <data name="RefusalTurnstileKeysRefused" xml:space="preserve">
+    <value>Cloudflare does not accept this secret key. Copy it again from your Turnstile widget.</value>
+  </data>
+  <data name="RefusalRobotCheckNotPassed" xml:space="preserve">
+    <value>Complete the check that you are not a robot, then send again.</value>
+  </data>
+  <data name="RefusalRobotCheckUnreachable" xml:space="preserve">
+    <value>The check that you are not a robot is out of reach, so this form cannot be sent right now. What you filled in is still here. Try again in a while.</value>
+  </data>
+  <data name="RefusalOutsideFilesNotTaken" xml:space="preserve">
+    <value>This form takes only links, not files. Remove the files and add links to them.</value>
+  </data>
+  <data name="RefusalTooManyOutsideFiles" xml:space="preserve">
+    <value>Add at most 10 files in the whole form. For more, add links.</value>
+  </data>
+  <data name="AnswerMostOutsideFiles" xml:space="preserve">
+    <value>Up to {0} files in the whole form, {1} each at most, and links</value>
+  </data>
+  <data name="AnswersWithoutFilesKeptHere" xml:space="preserve">
+    <value>Your answers are kept in this browser until you send them, except the files.</value>
+  </data>
+  <data name="OutsideLinksOnly" xml:space="preserve">
+    <value>People without an account can add only links here, not files, because this install has no malware scanner.</value>
+  </data>
+  <data name="OrganisationSettingTurnstileKeys" xml:space="preserve">
+    <value>Cloudflare Turnstile keys</value>
+  </data>
+  <data name="RecordedKeysNone" xml:space="preserve">
+    <value>No keys</value>
+  </data>
+  <data name="RecordedKeysSet" xml:space="preserve">
+    <value>Keys entered</value>
+  </data>
+  <data name="RecordedKeysReplaced" xml:space="preserve">
+    <value>New keys entered</value>
+  </data>
+  <data name="TurnstileKeyStateUnchecked" xml:space="preserve">
+    <value>Saved without a check, because Cloudflare could not be reached. The next form sent from outside checks the keys.</value>
+  </data>
+  <data name="TurnstileKeyStateAccepted" xml:space="preserve">
+    <value>Cloudflare accepts the keys.</value>
+  </data>
+  <data name="TurnstileKeyStateRefused" xml:space="preserve">
+    <value>Cloudflare refuses the keys, so nobody without an account can send a form. Enter new keys.</value>
+  </data>
+  <data name="TurnstileHeading" xml:space="preserve">
+    <value>Check for robots on public forms</value>
+  </data>
+  <data name="TurnstileHint" xml:space="preserve">
+    <value>With keys to Cloudflare Turnstile, people without an account pass its check before they send a form. Without keys, nothing is asked of Cloudflare.</value>
+  </data>
+  <data name="TurnstileSiteKey" xml:space="preserve">
+    <value>Site key</value>
+  </data>
+  <data name="TurnstileSecret" xml:space="preserve">
+    <value>Secret key</value>
+  </data>
+  <data name="TurnstileSecretHint" xml:space="preserve">
+    <value>Stored encrypted and not shown again.</value>
+  </data>
+  <data name="TurnstileSave" xml:space="preserve">
+    <value>Save keys</value>
+  </data>
+  <data name="TurnstileReplace" xml:space="preserve">
+    <value>Replace keys</value>
+  </data>
+  <data name="TurnstileRemove" xml:space="preserve">
+    <value>Remove keys</value>
+  </data>
+  <data name="TurnstileRemoveTitle" xml:space="preserve">
+    <value>Remove the Turnstile keys?</value>
+  </data>
+  <data name="TurnstileRemoveMessage" xml:space="preserve">
+    <value>People without an account will send forms without Cloudflare’s check. Hasana’s own checks stay.</value>
   </data>
 </root>

@@ -2019,6 +2019,12 @@
         font-size: 0.875rem;
     }
 
+    /* As tall as the check it takes in, so that the button below stays where it is. */
+    .robot-check {
+        min-block-size: 4.0625rem;
+        margin-block-start: 0.75rem;
+    }
+
     .public-form-body {
         display: flex;
         flex-direction: column;

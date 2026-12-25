@@ -14,6 +14,7 @@ using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -33,7 +34,8 @@ internal sealed class FormService(
     IRichText richText,
     IMarkdownText markdownText,
     ICurrentSession session,
-    IPageLanguage pageLanguage) : IFormService
+    IPageLanguage pageLanguage,
+    MalwareScanSettings scanning) : IFormService
 {
     private const string NAME_QUESTION_KEY = "WhatDoYouNeed";
     private const string DATE_QUESTION_KEY = "WhenDoYouNeedIt";
@@ -73,7 +75,7 @@ internal sealed class FormService(
         FormStartingWords words = new(InPageLanguage(NAME_QUESTION_KEY), InPageLanguage(DATE_QUESTION_KEY));
         return FormBuilderView.From(new FormBuilderReadout(form, await richText.NameForEditingAsync(form.Introduction, cancellationToken), words, await ReadPlacesAsync(form, cancellationToken),
             await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id).Select(FilterChoice.FromItem<Team>()).ToListAsync(cancellationToken),
-            await db.CanOpenFormsToAnyoneAsync(cancellationToken)));
+            await db.CanOpenFormsToAnyoneAsync(cancellationToken), scanning.IsEnabled));
     }
 
     public async Task<IReadOnlyList<SavedFormQuestion>> SaveFormAsync(FormContentForm form, CancellationToken cancellationToken)

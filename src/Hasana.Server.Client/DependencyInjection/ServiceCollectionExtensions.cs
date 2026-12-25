@@ -43,6 +43,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBrowserClipboard, BrowserClipboard>();
         services.AddSingleton<IBrowserPush, BrowserPush>();
         services.AddScoped<IBrowserFiles, BrowserFiles>();
+        services.AddSingleton<IBrowserRobotCheck, BrowserRobotCheck>();
         services.AddSingleton<IBrowserViewer, BrowserViewer>();
         services.AddScoped<IViewerRequests, ViewerRequests>();
         services.AddSingleton<IFormatter, Formatter>();

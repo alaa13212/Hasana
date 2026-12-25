@@ -8,6 +8,7 @@ using Hasana.Domain.Forms;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.RichText;
+using Hasana.Infrastructure.Turnstile;
 
 namespace Hasana.Infrastructure.Forms;
 
@@ -16,6 +17,8 @@ internal sealed class PublicFormService(
     IFormSubmissions submissions,
     ISendingSums sums,
     IOutsideLimits limits,
+    IRobotChecks robots,
+    IOutsideFiles files,
     IRichText richText,
     IWorkingCalendarService calendar,
     ICurrentSession session,
@@ -34,7 +37,11 @@ internal sealed class PublicFormService(
             await limits.RequireNotFullAsync(form.Id, cancellationToken);
 
         CalendarSettings settings = await calendar.GetCalendarSettingsAsync(cancellationToken);
-        return PublicFormView.From(new PublicFormReadout(form, await richText.RenderForOutsideAsync(form.Introduction, cancellationToken), settings));
+        return PublicFormView.From(new PublicFormReadout(form, await richText.RenderForOutsideAsync(form.Introduction, cancellationToken), settings)
+        {
+            FileSizeLimit = await files.FindSizeLimitAsync(cancellationToken),
+            TurnstileSiteKey = await robots.FindSiteKeyAsync(cancellationToken),
+        });
     }
 
     public Task<SendingSum> GetSumAsync(CancellationToken cancellationToken)
@@ -62,6 +69,7 @@ internal sealed class PublicFormService(
             throw new RefusedException(Refusal.SendingNotChecked);
 
         await sums.UseAsync(submission.Sum, cancellationToken);
+        await robots.RequirePassedAsync(submission.RobotCheck, cancellationToken);
         return PublicFormReceipt.From(await submissions.SendFromOutsideAsync(submission.Answers, submission.Contact, cancellationToken));
     }
 }

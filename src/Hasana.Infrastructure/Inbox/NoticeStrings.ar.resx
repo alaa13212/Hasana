@@ -246,6 +246,9 @@
   <data name="FormFullToday" xml:space="preserve">
     <value>استقبل النموذج {7} آخر طلب يقبله من الخارج اليوم</value>
   </data>
+  <data name="TurnstileRefused" xml:space="preserve">
+    <value>لم يعد Cloudflare يقبل مفتاحي Turnstile، فلا يستطيع أحد بلا حساب إرسال نموذج عام</value>
+  </data>
   <data name="FormTaskUnassigned" xml:space="preserve">
     <value>أرسل {0} المهمة {1} عبر نموذج، ولم تُسنَد إلى أحد</value>
   </data>

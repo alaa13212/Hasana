@@ -65,6 +65,8 @@ A background job makes a small copy of each PNG, JPG, GIF, WebP and BMP picture 
 
 With `Hasana__ClamAv` set, each new upload is blocked as scanning until a background job has had ClamAV check it; files uploaded before stay downloadable and are not scanned. Web and worker containers must use the same setting, and need `Hasana__Redis` for an open page to show a scan's answer without a reload. While ClamAV gives no answer the files wait and are tried every minute; a file it answers with an error for, or whose content is missing from storage, is tried three times and then stays blocked as "Could not be scanned", with the reason in the log. Scans run beside the other background jobs, and turning scanning off leaves waiting files blocked until it is on again. Set ClamAV's `StreamMaxLength`, `MaxFileSize` and `MaxScanSize` to at least `Hasana__UploadCeilingMegabytes`: a file over the stream limit stays blocked as "Could not be scanned". Set `AlertExceedsMax yes` too, or ClamAV can call a file over its other limits clean without reading all of it.
 
+People without an account can add files to a form only while scanning is on; see [Public forms](docs/install.md#public-forms).
+
 ## Guides
 
 - [Install with Docker Compose](docs/install.md), including upgrades.

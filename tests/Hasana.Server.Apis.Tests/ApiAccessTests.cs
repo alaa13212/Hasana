@@ -21,6 +21,7 @@ public sealed class ApiAccessTests(PostgresContainer postgres)
         "OrganisationBrandingService/Get",
         "PasswordResetService/Request",
         "PasswordResetService/Reset",
+        "public-forms/files",
         "PublicFormService/GetPublicForm",
         "PublicFormService/GetSum",
         "PublicFormService/SendPublicForm",

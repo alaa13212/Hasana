@@ -47,7 +47,7 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
 
     private static object RequestTo(FileDestination destination) => new
     {
-        Address = AttachmentRoutes.UploadPathOf(destination.Place),
+        destination.Address,
         NameParameter = AttachmentRoutes.NAME_PARAMETER,
         ContentType = AttachmentRoutes.UPLOAD_CONTENT_TYPE,
         destination.SizeLimit,
@@ -66,8 +66,8 @@ internal sealed class BrowserFiles(IJSRuntime js, NavigationManager navigation, 
         }
 
         RemoteEnvelope? envelope = Parse(response.Body);
-        if (envelope is { Status: RemoteStatus.Ok, Result: { } id })
-            return file with { Id = id.GetInt64() };
+        if (envelope is { Status: RemoteStatus.Ok, Result: { } taken })
+            return taken.ValueKind == JsonValueKind.String ? file with { Seal = taken.GetString() } : file with { Id = taken.GetInt64() };
 
         return envelope?.Error is { } error ? file with { Refusal = RefusalOf(error) } : file;
     }

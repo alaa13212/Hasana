@@ -1,4 +1,5 @@
 using Hasana.Application.Attachments;
+using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Attachments;
 using Hasana.RemoteService;
@@ -18,7 +19,10 @@ public static class AttachmentEndpointExtensions
     /// <summary>What a downloaded file may do when a browser opens it anyway: nothing.</summary>
     private const string DOWNLOAD_POLICY = "default-src 'none'; sandbox";
 
-    /// <summary>Maps the addresses under <see cref="AttachmentRoutes.PREFIX" /> that take files in and give them out, open to signed-in people only.</summary>
+    /// <summary>
+    ///     Maps the addresses under <see cref="AttachmentRoutes.PREFIX" /> that take files in and give them out, open to signed-in people only, and <see cref="PublicFormRoutes.UPLOAD" />, which only
+    ///     takes files in, from anyone.
+    /// </summary>
     public static IEndpointRouteBuilder MapAttachments(this IEndpointRouteBuilder endpoints)
     {
         RouteGroupBuilder group = endpoints.MapGroup("/" + AttachmentRoutes.PREFIX);
@@ -26,26 +30,41 @@ public static class AttachmentEndpointExtensions
         group.MapPost("/" + AttachmentRoutes.UPLOAD, (Delegate)UploadAsync);
         group.MapGet("/{id:long}", DownloadAsync);
         group.MapGet("/{id:long}/" + AttachmentRoutes.SMALL_COPY, ShowSmallCopyAsync);
+        endpoints.MapPost("/" + PublicFormRoutes.UPLOAD, (Delegate)UploadToPublicFormAsync).AllowAnonymous();
         return endpoints;
     }
 
-    private static async Task<IResult> UploadAsync(HttpContext http)
+    private static Task<IResult> UploadAsync(HttpContext http)
     {
         IAttachmentContentService attachments = http.RequestServices.GetRequiredService<IAttachmentContentService>();
+        return TakeInAsync<long>(http, PlaceOf(http.Request.Query) is { } place
+            ? () => attachments.AddAsync(new NewAttachment(place, NameOf(http), http.Request.Body, http.Request.ContentLength), http.RequestAborted)
+            : null);
+    }
+
+    private static Task<IResult> UploadToPublicFormAsync(HttpContext http)
+    {
+        IPublicFormFileService files = http.RequestServices.GetRequiredService<IPublicFormFileService>();
+        return TakeInAsync<string>(http, Guid.TryParse(http.Request.Query[PublicFormRoutes.KEY_PARAMETER], out Guid key)
+            ? () => files.AddAsync(new NewPublicFormFile(key, NameOf(http), http.Request.Body, http.Request.ContentLength), http.RequestAborted)
+            : null);
+    }
+
+    /// <summary>Answers what <paramref name="add" /> makes of the file sent, or what it is refused for; null for a request that does not say where the file goes.</summary>
+    private static async Task<IResult> TakeInAsync<T>(HttpContext http, Func<Task<T>>? add)
+    {
         if (!string.Equals(http.Request.ContentType, AttachmentRoutes.UPLOAD_CONTENT_TYPE, StringComparison.OrdinalIgnoreCase))
             return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
 
-        if (PlaceOf(http.Request.Query) is not { } place)
+        if (add is null)
             return Results.BadRequest();
 
         if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
             size.MaxRequestBodySize = null;
 
-        NewAttachment file = new(place, http.Request.Query[AttachmentRoutes.NAME_PARAMETER].ToString(), http.Request.Body, http.Request.ContentLength);
         try
         {
-            long id = await attachments.AddAsync(file, http.RequestAborted);
-            return Results.Json(new RemoteEnvelope { Status = RemoteStatus.Ok, Result = RemoteJson.ToElement(id) }, RemoteJson.OPTIONS);
+            return Results.Json(new RemoteEnvelope { Status = RemoteStatus.Ok, Result = RemoteJson.ToElement(await add()) }, RemoteJson.OPTIONS);
         }
         catch (RefusedException refused)
         {
@@ -58,6 +77,8 @@ public static class AttachmentEndpointExtensions
             throw;
         }
     }
+
+    private static string NameOf(HttpContext http) => http.Request.Query[AttachmentRoutes.NAME_PARAMETER].ToString();
 
     private static async Task<IResult> DownloadAsync(long id, HttpContext http)
     {

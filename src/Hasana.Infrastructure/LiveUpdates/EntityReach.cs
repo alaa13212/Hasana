@@ -29,6 +29,7 @@ using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Turnstile;
 using Hasana.Domain.Views;
 using Hasana.Domain.WizardRounds;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -117,7 +118,7 @@ internal static class EntityReach
     /// <summary>
     ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, Push devices, what is on its way to them and what people choose to have sent there, the histories of settings and team policies, the
     ///     workings of an import, Project templates, Task templates, when a person last opened a Report,
-    ///     when one left a team, the dates a Rule started for or led to, what only the choices of a form being filled in show, and what limits Outside requests.
+    ///     when one left a team, the dates a Rule started for or led to, what only the choices of a form being filled in show, and what limits and checks Outside requests.
     /// </summary>
     private static readonly HashSet<Type> UNSEEN =
     [
@@ -165,6 +166,7 @@ internal static class EntityReach
         typeof(TemplateTaskFollower),
         typeof(TemplateTaskProject),
         typeof(TemplateTaskTag),
+        typeof(TurnstileKeys),
         typeof(UsedSum),
         typeof(WrongPasswordCount),
     ];

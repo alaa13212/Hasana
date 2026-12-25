@@ -136,6 +136,9 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         await DeliverAsync([new Delivery(notice, await TeamLeadersOrAncestorLeadsAsync(form.Project.TeamId, exceptPersonId: null, cancellationToken))], cancellationToken);
     }
 
+    public Task ProduceTurnstileRefusedAsync(CancellationToken cancellationToken) =>
+        ProduceToAdminsAsync(new Notice { Kind = NoticeKind.TurnstileRefused, ActorId = null, At = clock.GetUtcNow() }, cancellationToken);
+
     public async Task ProducePlacedAsync(IReadOnlyCollection<PlacedTask> placed, CancellationToken cancellationToken)
     {
         long[] teamIds = placed.Where(task => task.Placement.AssigneeId is null).Select(task => task.Placement.TeamId).Distinct().ToArray();

@@ -499,7 +499,7 @@
     <value>تعذّر على Hasana قراءة إعدادات المزوّد على عنوان المُصدِر هذا. تحقّق من العنوان وحاول مجددًا.</value>
   </data>
   <data name="RefusalSecretKeyNotSet" xml:space="preserve">
-    <value>على من يشغّل هذا التثبيت ضبط Hasana__SecretKey قبل ربط مزوّد تسجيل دخول.</value>
+    <value>على من يشغّل هذا التثبيت ضبط Hasana__SecretKey قبل أن يستطيع Hasana حفظ سرّ كهذا.</value>
   </data>
   <data name="RefusalProviderSignInFailed" xml:space="preserve">
     <value>لم يكتمل تسجيل الدخول بحساب منظمتك. حاول مرة أخرى.</value>
@@ -11387,5 +11387,86 @@
   </data>
   <data name="RefusalInvitedPersonChanged" xml:space="preserve">
     <value>لم يعد هذا البريد الإلكتروني للشخص الذي أكّدته، فلم يُرسل شيء. أرسل الدعوة مجددًا لترى لمن هو الآن.</value>
+  </data>
+  <data name="RefusalMissingTurnstileSiteKey" xml:space="preserve">
+    <value>أدخل مفتاح الموقع.</value>
+  </data>
+  <data name="RefusalMissingTurnstileSecret" xml:space="preserve">
+    <value>أدخل المفتاح السري.</value>
+  </data>
+  <data name="RefusalTurnstileKeysRefused" xml:space="preserve">
+    <value>لا يقبل Cloudflare هذا المفتاح السري. انسخه من جديد من أداة Turnstile لديك.</value>
+  </data>
+  <data name="RefusalRobotCheckNotPassed" xml:space="preserve">
+    <value>أكمل التحقق من أنك لست روبوتًا، ثم أرسل من جديد.</value>
+  </data>
+  <data name="RefusalRobotCheckUnreachable" xml:space="preserve">
+    <value>تعذّر الوصول إلى التحقق من أنك لست روبوتًا، لذا لا يمكن إرسال هذا النموذج الآن. ما أدخلته ما زال هنا. حاول مرة أخرى بعد قليل.</value>
+  </data>
+  <data name="RefusalOutsideFilesNotTaken" xml:space="preserve">
+    <value>يقبل هذا النموذج الروابط فقط دون الملفات. أزل الملفات وأضف روابطها.</value>
+  </data>
+  <data name="RefusalTooManyOutsideFiles" xml:space="preserve">
+    <value>لا يزيد عدد الملفات في النموذج كله على 10. لإضافة المزيد استخدم الروابط.</value>
+  </data>
+  <data name="AnswerMostOutsideFiles" xml:space="preserve">
+    <value>بحد أقصى {0} من الملفات في النموذج كله، ولا يتجاوز حجم كل منها {1}، إضافة إلى الروابط</value>
+  </data>
+  <data name="AnswersWithoutFilesKeptHere" xml:space="preserve">
+    <value>تبقى إجاباتك محفوظة في هذا المتصفح حتى ترسلها، ما عدا الملفات.</value>
+  </data>
+  <data name="OutsideLinksOnly" xml:space="preserve">
+    <value>لا يستطيع من ليس لديهم حساب إضافة ملفات هنا، بل روابط فقط، لأن هذا التثبيت بلا فاحص للبرمجيات الخبيثة.</value>
+  </data>
+  <data name="OrganisationSettingTurnstileKeys" xml:space="preserve">
+    <value>مفتاحا Cloudflare Turnstile</value>
+  </data>
+  <data name="RecordedKeysNone" xml:space="preserve">
+    <value>بلا مفتاحين</value>
+  </data>
+  <data name="RecordedKeysSet" xml:space="preserve">
+    <value>تم إدخال المفتاحين</value>
+  </data>
+  <data name="RecordedKeysReplaced" xml:space="preserve">
+    <value>تم إدخال مفتاحين جديدين</value>
+  </data>
+  <data name="TurnstileKeyStateUnchecked" xml:space="preserve">
+    <value>حُفظ المفتاحان دون تحقق لأن الوصول إلى Cloudflare تعذّر. سيتحقق منهما أول نموذج يُرسل من الخارج.</value>
+  </data>
+  <data name="TurnstileKeyStateAccepted" xml:space="preserve">
+    <value>يقبل Cloudflare المفتاحين.</value>
+  </data>
+  <data name="TurnstileKeyStateRefused" xml:space="preserve">
+    <value>يرفض Cloudflare المفتاحين، لذا لا يستطيع أحد بلا حساب إرسال نموذج. أدخل مفتاحين جديدين.</value>
+  </data>
+  <data name="TurnstileHeading" xml:space="preserve">
+    <value>التحقق من الروبوتات في النماذج العامة</value>
+  </data>
+  <data name="TurnstileHint" xml:space="preserve">
+    <value>عند إدخال مفتاحي Cloudflare Turnstile يجتاز من ليس لديهم حساب تحققه قبل إرسال أي نموذج. ودون المفتاحين لا يُطلب شيء من Cloudflare.</value>
+  </data>
+  <data name="TurnstileSiteKey" xml:space="preserve">
+    <value>مفتاح الموقع</value>
+  </data>
+  <data name="TurnstileSecret" xml:space="preserve">
+    <value>المفتاح السري</value>
+  </data>
+  <data name="TurnstileSecretHint" xml:space="preserve">
+    <value>يُخزَّن مشفّرًا ولا يظهر مرة أخرى.</value>
+  </data>
+  <data name="TurnstileSave" xml:space="preserve">
+    <value>حفظ المفتاحين</value>
+  </data>
+  <data name="TurnstileReplace" xml:space="preserve">
+    <value>استبدال المفتاحين</value>
+  </data>
+  <data name="TurnstileRemove" xml:space="preserve">
+    <value>إزالة المفتاحين</value>
+  </data>
+  <data name="TurnstileRemoveTitle" xml:space="preserve">
+    <value>هل تريد إزالة مفتاحي Turnstile؟</value>
+  </data>
+  <data name="TurnstileRemoveMessage" xml:space="preserve">
+    <value>سيرسل من ليس لديهم حساب النماذج دون تحقق Cloudflare. وتبقى فحوص Hasana نفسها.</value>
   </data>
 </root>

@@ -23,6 +23,7 @@ internal sealed class FormTasks(
     INewTasks newTasks,
     ITaskHands hands,
     INoticeProducer notices,
+    IOutsideFiles outsideFiles,
     IMarkdownText markdownText,
     IChangeActor actor,
     TimeProvider clock) : IFormTasks
@@ -46,7 +47,7 @@ internal sealed class FormTasks(
         db.FormMadeTasks.Add(new FormMadeTask { Task = task, FormId = form.Id });
         List<QuestionAnswer> withFiles = filling.Answers.Where(answer => answer.Question.Fills == FormAnswerPlace.Attachments && answer.IsGiven).ToList();
         IReadOnlyList<Attachment> uploads = await FindUploadsAsync(form.Id, withFiles, cancellationToken);
-        List<Attachment> links = withFiles.SelectMany(answer => answer.Files).Where(file => file.AttachmentId is null).Select(LinkOf).ToList();
+        List<Attachment> links = withFiles.SelectMany(answer => answer.Files).Where(file => !file.IsUpload).Select(LinkOf).ToList();
         db.Attachments.AddRange(links);
         foreach (Attachment file in uploads.Concat(links))
             (file.Task, file.FormId, file.IsDraft) = (task, null, false);
@@ -92,19 +93,30 @@ internal sealed class FormTasks(
     }
 
     /// <summary>
-    ///     The files the sender uploaded for the Form with <paramref name="formId" /> and gave in <paramref name="answers" />; refuses with <see cref="Refusal.AnswerFileGone" />
-    ///     every answer with a file that is not one of those, or that was sent already, and every file of someone without an account.
+    ///     The files the sender uploaded for the Form with <paramref name="formId" /> and gave in <paramref name="answers" />, someone without an account by their seals; refuses with
+    ///     <see cref="Refusal.AnswerFileGone" /> every answer with a file that is not one of those, or that was sent already, and with <see cref="Refusal.OutsideFilesNotTaken" /> files from outside
+    ///     while the install takes none.
     /// </summary>
     private async Task<IReadOnlyList<Attachment>> FindUploadsAsync(long formId, IReadOnlyList<QuestionAnswer> answers, CancellationToken cancellationToken)
     {
         long? senderId = actor.PersonId;
-        List<long> ids = answers.SelectMany(answer => answer.Files).Select(file => file.AttachmentId).OfType<long>().Distinct().ToList();
-        List<Attachment> uploads = await db.Attachments.Where(upload => senderId != null && ids.Contains(upload.Id) && upload.IsDraft && upload.FormId == formId && upload.AddedById == senderId).ToListAsync(cancellationToken);
+        Dictionary<AnswerFile, long?> ids = answers.SelectMany(answer => answer.Files).Where(file => file.IsUpload).Distinct()
+            .ToDictionary(file => file, file => senderId is null ? outsideFiles.FindIdOf(file.Seal) : file.AttachmentId);
+        if (ids.Count == 0)
+            return [];
+
+        if (senderId is null && !outsideFiles.CanTake)
+            throw RefusedFor(Refusal.OutsideFilesNotTaken, answers.Where(answer => answer.Files.Any(ids.ContainsKey)));
+
+        List<long> wanted = ids.Values.OfType<long>().Distinct().ToList();
+        List<Attachment> uploads = await db.Attachments.Where(upload => wanted.Contains(upload.Id) && upload.IsDraft && upload.FormId == formId && upload.AddedById == senderId).ToListAsync(cancellationToken);
         HashSet<long> found = uploads.Select(upload => upload.Id).ToHashSet();
-        List<AnswerRefusal> refused = answers.Where(answer => answer.Files.Any(file => file.AttachmentId is { } id && !found.Contains(id)))
-            .Select(answer => new AnswerRefusal(answer.Question.Id, answer.Question.Label, Refusal.AnswerFileGone)).ToList();
-        return refused.Count == 0 ? uploads : throw new AnswersRefusedException(refused);
+        List<QuestionAnswer> refused = answers.Where(answer => answer.Files.Any(file => file.IsUpload && !(ids[file] is { } id && found.Contains(id)))).ToList();
+        return refused.Count == 0 ? uploads : throw RefusedFor(Refusal.AnswerFileGone, refused);
     }
+
+    private static AnswersRefusedException RefusedFor(Refusal reason, IEnumerable<QuestionAnswer> answers) =>
+        new(answers.Select(answer => new AnswerRefusal(answer.Question.Id, answer.Question.Label, reason)).ToList());
 
     private Attachment LinkOf(AnswerFile file)
     {

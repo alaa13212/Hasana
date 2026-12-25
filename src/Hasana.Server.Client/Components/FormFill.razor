@@ -44,10 +44,11 @@
         @foreach (QuestionAnswer answer in Answers.Answers.Where(answer => answer.IsShown))
         {
             <div @key="answer" class="field-block form-question">
-                <QuestionField Answer="answer" FormId="Form.Id" IsForOutside="Contact is not null"/>
+                <QuestionField Answer="answer" FormId="Form.Id" IsForOutside="Contact is not null" OutsideFiles="OutsideFiles"/>
             </div>
         }
     </FormSection>
+    @BelowQuestions
 </RefusalForm>
 @foreach (QuestionAnswer answer in Answers.Answers.Where(answer => answer.IsShown && answer.Question.Kind == FormQuestionKind.Files))
 {
@@ -74,6 +75,10 @@
     [Parameter]
     public SenderContact? Contact { get; set; }
 
+    /// <summary>Where someone without an account sends files; null when they give only links.</summary>
+    [Parameter]
+    public FileDestination? OutsideFiles { get; set; }
+
     /// <summary>Everything checked and sent together, <see cref="Answers" /> among it.</summary>
     [Parameter, EditorRequired]
     public TModel Model { get; set; } = null!;
@@ -93,6 +98,10 @@
     /// <summary>What stands above the first question, such as who sends the Form or the question people do not see; null for nothing.</summary>
     [Parameter]
     public RenderFragment? AboveQuestions { get; set; }
+
+    /// <summary>What stands between the last question and the button that sends, such as the check of who sends the Form; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? BelowQuestions { get; set; }
 
     /// <summary>Runs as an answer changes.</summary>
     [Parameter]

@@ -13,4 +13,7 @@ public sealed class PublicFormSubmission
 
     /// <summary>The answer to a sum set for this sending; null when it was not worked out.</summary>
     public SumAnswer? Sum { get; set; }
+
+    /// <summary>What Cloudflare Turnstile gave the browser for passing its check; null when it did not pass or the organisation has no keys to it.</summary>
+    public string? RobotCheck { get; set; }
 }

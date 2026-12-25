@@ -10,4 +10,6 @@ internal sealed class NoVisitorConnection : IVisitorConnection
     public string Address => throw new InvalidOperationException(NO_REQUEST);
 
     public bool TryRead() => throw new InvalidOperationException(NO_REQUEST);
+
+    public bool TryUpload() => throw new InvalidOperationException(NO_REQUEST);
 }

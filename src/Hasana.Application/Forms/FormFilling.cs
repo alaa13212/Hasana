@@ -24,7 +24,7 @@ public sealed class FormFilling : ICompositeForm
         foreach (FormQuestionView question in form.Questions)
         {
             QuestionAnswer? earlier = answers.Find(answer => answer.Question.Options.Any(option => question.ShownFor.Contains(option.Id)));
-            answers.Add(new QuestionAnswer(question, today) { Earlier = earlier });
+            answers.Add(new QuestionAnswer(question, today) { Earlier = earlier, Previous = answers.LastOrDefault() });
         }
 
         Answers = answers;

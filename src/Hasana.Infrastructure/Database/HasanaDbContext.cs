@@ -29,6 +29,7 @@ using Hasana.Domain.SignIn;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Turnstile;
 using Hasana.Domain.Views;
 using Hasana.Domain.WizardRounds;
 using Hasana.Infrastructure.Filtering;
@@ -309,6 +310,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
 
     public DbSet<PushChoice> PushChoices => Set<PushChoice>();
+
+    public DbSet<TurnstileKeys> TurnstileKeys => Set<TurnstileKeys>();
 
     public DbSet<PushKeyPair> PushKeyPairs => Set<PushKeyPair>();
 

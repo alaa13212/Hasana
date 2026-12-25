@@ -5,7 +5,7 @@
 @inject IFormatter Formatter
 @inject IStringLocalizer<Strings> Localizer
 
-@foreach (SentFile file in Files.Where(file => file.Id is null))
+@foreach (SentFile file in Files.Where(file => !file.IsTaken))
 {
     <p class="validation-message text-sm" role="alert">
         @if (file.Refusal is Refusal.AttachmentTooLarge)
@@ -20,7 +20,7 @@
 }
 
 @code {
-    /// <summary>The files that were to be sent; those that became attachments are left out.</summary>
+    /// <summary>The files that were to be sent; those the server took are left out.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<SentFile> Files { get; set; } = [];
 
