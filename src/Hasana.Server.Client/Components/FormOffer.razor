@@ -1,0 +1,35 @@
+@using Hasana.Application.Forms
+@using Hasana.Domain.Forms
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="flex flex-col items-start gap-2">
+    <p id="form-offer-state">@Localizer.WithUserText(StateKey, Form.Project.TeamName)</p>
+    @if (Form.Target == FormTarget.OWN_INTAKE)
+    {
+        <ActionButton Id="form-offer" Class="btn-sm" Text="@Localizer[Form.IsOffered ? "StopOfferingForm" : "OfferForm"]" OnClick="OnToggled"/>
+    }
+</div>
+
+@code {
+    /// <summary>The Form as it is saved.</summary>
+    [Parameter, EditorRequired]
+    public FormBuilderView Form { get; set; } = null!;
+
+    /// <summary>Where the Form sends once its changes are saved.</summary>
+    [Parameter, EditorRequired]
+    public FormTarget Target { get; set; }
+
+    /// <summary>Has the team offer the Form, or offer it no more.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnToggled { get; set; }
+
+    private string StateKey => Form switch
+    {
+        { IsOffered: true } when Target != FormTarget.OWN_INTAKE => "FormOfferEndsOnSave",
+        { IsOffered: true, IsOpen: true } => "FormIsOffered",
+        { IsOffered: true } => "FormIsOfferedOnceOpen",
+        _ when Form.Target != FormTarget.OWN_INTAKE => "FormCannotBeOffered",
+        _ => "FormIsNotOffered",
+    };
+}

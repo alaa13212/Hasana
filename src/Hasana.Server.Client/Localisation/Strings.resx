@@ -7044,6 +7044,39 @@
   <data name="CloseFormForAnswers" xml:space="preserve">
     <value>Stop taking answers</value>
   </data>
+  <data name="FormIsOffered" xml:space="preserve">
+    <value>Offered on {0}'s Intake</value>
+  </data>
+  <data name="FormIsOfferedOnceOpen" xml:space="preserve">
+    <value>Offered on {0}'s Intake once it opens</value>
+  </data>
+  <data name="FormIsNotOffered" xml:space="preserve">
+    <value>Not offered on {0}'s Intake</value>
+  </data>
+  <data name="FormCannotBeOffered" xml:space="preserve">
+    <value>{0} can offer only a form that sends to its own Intake.</value>
+  </data>
+  <data name="FormOfferEndsOnSave" xml:space="preserve">
+    <value>Once saved, it sends elsewhere and {0} no longer offers it.</value>
+  </data>
+  <data name="OfferForm" xml:space="preserve">
+    <value>Offer on the Intake</value>
+  </data>
+  <data name="StopOfferingForm" xml:space="preserve">
+    <value>Stop offering</value>
+  </data>
+  <data name="RequestWork" xml:space="preserve">
+    <value>Request work</value>
+  </data>
+  <data name="CreateMenu" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="FindOfferedForm" xml:space="preserve">
+    <value>Find a form or team</value>
+  </data>
+  <data name="NoOfferedForms" xml:space="preserve">
+    <value>No team offers an open form.</value>
+  </data>
   <data name="FormSettings" xml:space="preserve">
     <value>Form settings</value>
   </data>
@@ -7224,11 +7257,20 @@
   <data name="ProjectActivityFormClosed" xml:space="preserve">
     <value>closed the form “{0}”</value>
   </data>
+  <data name="ProjectActivityFormOffered" xml:space="preserve">
+    <value>offered the form “{0}” on the team's Intake</value>
+  </data>
+  <data name="ProjectActivityFormTakenOffIntake" xml:space="preserve">
+    <value>took the form “{0}” off the team's Intake</value>
+  </data>
   <data name="RefusalUnknownForm" xml:space="preserve">
     <value>This form does not exist.</value>
   </data>
   <data name="RefusalFormChangeNotAllowed" xml:space="preserve">
     <value>Only the lead and Dispatchers of the owning team, or of a team above it, make and change its forms. An agent cannot.</value>
+  </data>
+  <data name="RefusalFormNotOfferable" xml:space="preserve">
+    <value>A team can offer only a form that sends to its own Intake.</value>
   </data>
   <data name="RefusalFormClosed" xml:space="preserve">
     <value>This form is closed and takes no answers now.</value>

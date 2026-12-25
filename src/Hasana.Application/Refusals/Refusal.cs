@@ -1085,8 +1085,11 @@ public enum Refusal
     /// <summary>No Form has this id, or the caller may not read the project of the Form they would change.</summary>
     UnknownForm,
 
-    /// <summary>Only the lead and Dispatchers of the team that owns the project, and those of teams above it, make, change, open and close its Forms, and no agent does.</summary>
+    /// <summary>Only the lead and Dispatchers of the team that owns the project, and those of teams above it, make, change, open, close and offer its Forms, and no agent does.</summary>
     FormChangeNotAllowed,
+
+    /// <summary>The Form sends to another team's Intake or to nobody, so its team cannot offer it.</summary>
+    FormNotOfferable,
 
     /// <summary>The Form is closed, or its project is completed or archived, so it takes no answers.</summary>
     FormClosed,

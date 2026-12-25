@@ -25,6 +25,18 @@ public interface IFormService
     /// <summary>Opens or closes a Form.</summary>
     Task SetOpenAsync(FormOpenForm form, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Offers a Form as one of the request types of the team that owns its project, or takes it off them. Refuses with <see cref="Refusal.FormNotOfferable" />
+    ///     one that sends to another team's Intake or to nobody.
+    /// </summary>
+    Task SetOfferedAsync(FormOfferForm form, CancellationToken cancellationToken);
+
+    /// <summary>The Offered forms that take answers, by the name of their team and then their own, for anyone signed in.</summary>
+    Task<IReadOnlyList<OfferedForm>> GetOfferedFormsAsync(OfferedFormsQuery query, CancellationToken cancellationToken);
+
+    /// <summary>Whether any team has an Offered form that takes answers.</summary>
+    Task<bool> HasOfferedFormsAsync(CancellationToken cancellationToken);
+
     /// <summary>An open Form as anyone signed in fills it in; refuses with <see cref="Refusal.FormClosed" /> while it takes no answers.</summary>
     Task<OpenFormView> GetOpenFormAsync(long formId, CancellationToken cancellationToken);
 

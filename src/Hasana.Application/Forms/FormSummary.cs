@@ -11,8 +11,12 @@ public sealed record FormSummary(long Id, string Name, bool IsOpen, bool HasMiss
         form.Questions.Any(question => question.Fills == FormAnswerPlace.CustomField && (question.CustomField == null || question.CustomField.IsOffList)))
     {
         IntakeTeamName = form.IsAssigningNobody ? null : form.IntakeTeam == null ? form.Project.Team.Name : form.IntakeTeam.Name,
+        IsOffered = form.IsOffered,
     };
 
     /// <summary>The name of the team whose Intake the Form sends to; null when it assigns nobody.</summary>
     public string? IntakeTeamName { get; init; }
+
+    /// <summary>Whether its team offers the Form while it is open.</summary>
+    public bool IsOffered { get; init; }
 }

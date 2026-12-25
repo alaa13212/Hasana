@@ -1,0 +1,35 @@
+@attribute [Route(RequestWorkPage.ROUTE)]
+@inherits ActingComponentBase
+@using Hasana.Application.Forms
+@using Hasana.Server.Client.Navigation
+@inject IFormService FormService
+@inject IOfferedForms Offered
+@inject IStringLocalizer<Strings> Localizer
+
+<div class="update-page">
+    <PageHeading Text="@Localizer["RequestWork"]"/>
+    <RefusalAlert Refusal="Refusal"/>
+    @if (_forms is { } forms)
+    {
+        <OfferedFormList Forms="forms"/>
+    }
+    else if (!IsMissing)
+    {
+        <Loading Shape="LoadingShape.Rows"/>
+    }
+</div>
+
+@code {
+    /// <summary>Where every team's Offered forms are listed.</summary>
+    public const string ROUTE = "/request-work";
+
+    private IReadOnlyList<OfferedForm>? _forms;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        await Offered.LoadAsync();
+    }
+
+    protected override async Task ReadAsync(CancellationToken cancellationToken) => _forms = await FormService.GetOfferedFormsAsync(new OfferedFormsQuery(), cancellationToken);
+}

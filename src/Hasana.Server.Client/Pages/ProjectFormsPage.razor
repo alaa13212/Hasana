@@ -4,7 +4,9 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Domain.Names
+@using Hasana.Server.Client.Navigation
 @inject IFormService FormService
+@inject IOfferedForms Offered
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
@@ -89,5 +91,9 @@ else
 
     private void OpenCreated() => Navigation.NavigateTo(ProjectLink.FormPathOf(ProjectId, _createdId));
 
-    private Task SetOpenAsync(long formId, bool isOpen) => ActAsync(() => FormService.SetOpenAsync(new FormOpenForm { FormId = formId, IsOpen = isOpen }, CancellationToken.None));
+    private async Task SetOpenAsync(long formId, bool isOpen)
+    {
+        await ActAsync(() => FormService.SetOpenAsync(new FormOpenForm { FormId = formId, IsOpen = isOpen }, CancellationToken.None));
+        await Offered.LoadAsync();
+    }
 }

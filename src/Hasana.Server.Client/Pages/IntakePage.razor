@@ -1,5 +1,6 @@
 @attribute [Route(IntakePage.ROUTE)]
 @inherits NamedViewPageBase
+@using Hasana.Application.Forms
 @using Hasana.Application.Intake
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Teams
@@ -7,6 +8,7 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Views
 @inject IIntakeService Intake
+@inject IFormService FormService
 @inject ITeamService TeamService
 @inject IStringLocalizer<Strings> Localizer
 
@@ -24,7 +26,7 @@
         {
             @if (_team is { } team)
             {
-                <TeamHead Team="team" Teams="_teams" Selected="TeamView.Intake">
+                <TeamHead Team="team" Teams="_teams" Selected="TeamView.Intake" OfferedForms="_offered">
                     <Tools>
                         <div class="view-tools">
                             <FilterBuilder Text="@Where" TextChanged="WriteFilter"/>
@@ -57,6 +59,7 @@
 
     private IReadOnlyList<IntakeGroup>? _groups;
     private IReadOnlyList<TeamSummary> _teams = [];
+    private IReadOnlyList<OfferedForm> _offered = [];
     private TeamSummary? _team;
 
     /// <summary>The id of the team the page shows.</summary>
@@ -90,6 +93,7 @@
     {
         _teams = (await TeamService.GetTeamsAsync(cancellationToken)).Teams;
         _team = _teams.FirstOrDefault(team => team.Id == TeamId);
+        _offered = await FormService.GetOfferedFormsAsync(new OfferedFormsQuery { TeamId = TeamId }, cancellationToken);
         _groups = await Intake.GetIntakeAsync(new IntakeQuery { TeamId = TeamId, Where = Filter, Sort = Sort, IsSortDescending = IsSortDescending }, cancellationToken);
     }
 

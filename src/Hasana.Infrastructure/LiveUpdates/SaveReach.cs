@@ -62,6 +62,12 @@ internal sealed class SaveReach
     /// <summary>The comments on Status updates that were deleted or brought back, which reach the Inboxes holding an item about them.</summary>
     public HashSet<long> HiddenOrShownCommentIds { get; } = new();
 
+    /// <summary>The projects with an Offered form that changed, or a Form that was offered or taken off, which reach the Intake of the team that owns them.</summary>
+    public HashSet<long> OfferingProjectIds { get; } = new();
+
+    /// <summary>The projects whose Forms began or ceased to take answers, which reach the Intake of the team that owns them when one of the Forms is offered.</summary>
+    public HashSet<long> FinishedOrResumedProjectIds { get; } = new();
+
     /// <summary>Whether the save changed the capacity every Intake shows.</summary>
     public bool IsEveryIntakeReached { get; set; }
 

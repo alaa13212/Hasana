@@ -2,6 +2,7 @@
 @inherits LoadOnParametersComponentBase
 @using Hasana.Application.ActivityGrids
 @using Hasana.Application.Capacity
+@using Hasana.Application.Forms
 @using Hasana.Application.People
 @using Hasana.Application.Projects
 @using Hasana.Application.Teams
@@ -16,6 +17,7 @@
 @inject ITeamService TeamService
 @inject IWeeklyCapacityService CapacityService
 @inject IProjectService ProjectService
+@inject IFormService FormService
 @inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
 
@@ -31,7 +33,7 @@ else
 {
     <PaneLayout @key="TeamId">
         <ChildContent>
-            <TeamHead Team="team" Teams="_list.Teams">
+            <TeamHead Team="team" Teams="_list.Teams" OfferedForms="_offered">
                 <Menu>
                     <MoreActionsMenu Id="team-actions" @bind-IsOpen="_isMenuOpen">
                         <ActionButton Id="team-policies-button" Class="btn-ghost btn-sm justify-start" Text="@Localizer["TeamPolicies"]" OnClick="OpenPolicies">
@@ -171,6 +173,7 @@ else
     private IReadOnlyList<PersonSummary> _people = [];
     private IReadOnlyDictionary<long, MemberWeeklyCapacities> _capacities = new Dictionary<long, MemberWeeklyCapacities>();
     private IReadOnlyList<ProjectSummary> _projects = [];
+    private IReadOnlyList<OfferedForm> _offered = [];
     private bool _isPoliciesOpen;
     private bool _isMenuOpen;
 
@@ -227,6 +230,7 @@ else
 
         _members = await TeamService.GetMembersAsync(TeamId, cancellationToken);
         _projects = (await ProjectService.GetActiveProjectsAsync(cancellationToken)).Where(project => project.TeamId == TeamId).ToList();
+        _offered = await FormService.GetOfferedFormsAsync(new OfferedFormsQuery { TeamId = TeamId }, cancellationToken);
         _capacities = CanSetCapacity
             ? (await CapacityService.GetForTeamAsync(TeamId, cancellationToken)).ToDictionary(capacities => capacities.PersonId)
             : new Dictionary<long, MemberWeeklyCapacities>();

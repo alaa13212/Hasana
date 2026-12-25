@@ -18,6 +18,7 @@
                     <CopyLink Id="form-link" Label="@Localizer["FormLinkLabel"]" Link="@Navigation.ToAbsoluteUri(FormLink.PathOf(Form.Id)).ToString()"/>
                 </div>
             }
+            <FormOffer Form="Form" Target="Content.Target" OnToggled="OnOfferToggled"/>
             <FormDestination Form="Form" Content="Content" OnChanged="OnChanged"/>
             <FormNaming Content="Content" NameQuestion="@Form.NameQuestion" OnChanged="OnChanged"/>
             <div class="field-form">
@@ -43,6 +44,10 @@
     /// <summary>Opens the Form for answers, or closes an open one.</summary>
     [Parameter, EditorRequired]
     public EventCallback OnToggled { get; set; }
+
+    /// <summary>Has the team offer the Form, or offer it no more.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnOfferToggled { get; set; }
 
     /// <summary>Runs once tasks are named another way or go elsewhere.</summary>
     [Parameter]

@@ -114,6 +114,32 @@ internal sealed class FormService(
             return Task.CompletedTask;
         }, cancellationToken);
 
+    public Task SetOfferedAsync(FormOfferForm form, CancellationToken cancellationToken) =>
+        ChangeFormAsync(form.FormId, changed =>
+        {
+            if (form.IsOffered && !changed.CanBeOffered)
+                throw new RefusedException(Refusal.FormNotOfferable);
+
+            if (changed.IsOffered == form.IsOffered)
+                return Task.CompletedTask;
+
+            changed.Offer(form.IsOffered);
+            Record(changed, form.IsOffered ? ProjectActivityKind.FormOffered : ProjectActivityKind.FormTakenOffIntake);
+            return Task.CompletedTask;
+        }, cancellationToken);
+
+    public async Task<IReadOnlyList<OfferedForm>> GetOfferedFormsAsync(OfferedFormsQuery query, CancellationToken cancellationToken)
+    {
+        IQueryable<Form> offered = db.Forms.Where(Form.IS_OFFERED_AND_OPEN);
+        if (query.TeamId is { } teamId)
+            offered = offered.Where(form => form.Project.TeamId == teamId);
+
+        return await offered.OrderBy(form => form.Project.Team.Name).ThenBy(form => form.Project.TeamId).ThenBy(form => form.Name).ThenBy(form => form.Id)
+            .Select(OfferedForm.FROM_FORM).ToListAsync(cancellationToken);
+    }
+
+    public Task<bool> HasOfferedFormsAsync(CancellationToken cancellationToken) => db.Forms.AnyAsync(Form.IS_OFFERED_AND_OPEN, cancellationToken);
+
     public async Task<OpenFormView> GetOpenFormAsync(long formId, CancellationToken cancellationToken)
     {
         Form form = await db.Forms.FindOpenAsync(formId, cancellationToken);
@@ -169,10 +195,11 @@ internal sealed class FormService(
         return form.WriteQuestions(content);
     }
 
-    /// <summary>Has <paramref name="form" /> send to <paramref name="target" /> and records it; false when it does already. Refuses with <see cref="Refusal.UnknownTeam" />.</summary>
+    /// <summary>Has <paramref name="form" /> send to <paramref name="target" /> and records it, with the end of its offer; false when it does already. Refuses with <see cref="Refusal.UnknownTeam" />.</summary>
     private async Task<bool> SendToAsync(FormTarget target, Form form, CancellationToken cancellationToken)
     {
         FormTarget before = form.Target;
+        bool isOffered = form.IsOffered;
         Team owning = await db.Projects.AsNoTracking().Where(project => project.Id == form.ProjectId).Select(project => project.Team).SingleAsync(cancellationToken);
         form.SendTo(target, owning.Id);
         if (form.Target == before)
@@ -183,6 +210,9 @@ internal sealed class FormService(
             intake = await db.Teams.Where(team => team.Id == teamId).Select(team => team.Name).SingleOrDefaultAsync(cancellationToken) ?? throw new RefusedException(Refusal.UnknownTeam);
 
         activity.Record(form.ProjectId, new ProjectActivityChange(ProjectActivityKind.FormTargetChanged) { FromLabelOrName = form.Name, ToLabelOrName = intake });
+        if (isOffered && !form.IsOffered)
+            Record(form, ProjectActivityKind.FormTakenOffIntake);
+
         return true;
     }
 

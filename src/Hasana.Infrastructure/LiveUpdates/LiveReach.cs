@@ -144,7 +144,12 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
     }
 
     public async Task<IReadOnlyList<LiveItem>> ProjectAccessAsync(HasanaDbContext db, long projectId, CancellationToken cancellationToken) =>
-        [LiveItem.ProjectList, new LiveItem(LiveItemKind.Project, projectId), .. await ReachOfListingsAsync(db, new ListingReach([projectId], [], []), cancellationToken)];
+        [
+            LiveItem.ProjectList,
+            new LiveItem(LiveItemKind.Project, projectId),
+            .. await ReachOfListingsAsync(db, new ListingReach([projectId], [], []), cancellationToken),
+            .. await IntakesOfferingAsync(db, new OfferReach([], [projectId]), cancellationToken),
+        ];
 
     public IReadOnlyList<LiveItem> HandOver(HandOver handOver) =>
         [
@@ -250,10 +255,28 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
             reach.Items.UnionWith(await RuleRunsAsync(db.RuleRuns.Where(run => taskIds.Contains(run.TaskId)), cancellationToken));
     }
 
-    /// <summary>Adds the items reached on their own, the projects listing a task whose Likes changed, every Intake or Backlog when the save reaches every one, and the tasks with a deliverable of a restyled kind.</summary>
+    /// <summary>The Intakes of the teams whose Offered forms <paramref name="offers" /> changed.</summary>
+    private static async Task<IReadOnlyList<LiveItem>> IntakesOfferingAsync(HasanaDbContext db, OfferReach offers, CancellationToken cancellationToken)
+    {
+        IReadOnlyCollection<long> offeringIds = offers.OfferingProjectIds;
+        IReadOnlyCollection<long> projectIds = offers.ProjectIds;
+        if (offeringIds.Count == 0 && projectIds.Count == 0)
+            return [];
+
+        List<long> teamIds = await db.Projects.AsNoTracking().IgnoreQueryFilters()
+            .Where(project => offeringIds.Contains(project.Id)
+                              || (projectIds.Contains(project.Id) && db.Forms.IgnoreQueryFilters().Any(form => form.ProjectId == project.Id && form.IsOffered)))
+            .Select(project => project.TeamId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return teamIds.Select(id => new LiveItem(LiveItemKind.Intake, id)).ToList();
+    }
+
+    /// <summary>Adds the items reached on their own, the Intakes whose Offered forms changed, the projects listing a task whose Likes changed, every Intake or Backlog when the save reaches every one, and the tasks with a deliverable of a restyled kind.</summary>
     private async Task AddLoneItemsAsync(HasanaDbContext db, SaveReach reach, CancellationToken cancellationToken)
     {
         reach.Items.UnionWith(reach.LoneItems);
+        reach.Items.UnionWith(await IntakesOfferingAsync(db, new OfferReach(reach.OfferingProjectIds, reach.FinishedOrResumedProjectIds), cancellationToken));
         reach.Items.UnionWith(await ProjectsListingAsync(db, reach.LikedTaskIds, cancellationToken));
         if (reach.IsEveryIntakeReached)
         {
@@ -565,6 +588,9 @@ internal sealed class LiveReach(IChangePublisher publisher, ILogger<LiveReach> l
 
     /// <summary>The projects and portfolios whose listings a change reaches.</summary>
     private sealed record ListingReach(IReadOnlyCollection<long> ProjectIds, IReadOnlyCollection<long> PortfolioIds, IReadOnlyCollection<long> ShownPortfolioIds);
+
+    /// <summary>The projects whose Offered forms changed, and those that reach an Intake only when they have one.</summary>
+    private sealed record OfferReach(IReadOnlyCollection<long> OfferingProjectIds, IReadOnlyCollection<long> ProjectIds);
 
     /// <summary>
     ///     What reaches portfolio Workloads: projects and portfolios, the people and teams whose open, dated tasks' projects count, the people deactivated or

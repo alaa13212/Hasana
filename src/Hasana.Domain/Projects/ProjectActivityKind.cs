@@ -96,6 +96,12 @@ public enum ProjectActivityKind
     /// <summary>A Form was closed, with its name.</summary>
     FormClosed,
 
+    /// <summary>A Form was offered on the Intake of the team that owns the project, with its name.</summary>
+    FormOffered,
+
+    /// <summary>A Form was taken off the forms its team offers, by hand or by sending elsewhere, with its name.</summary>
+    FormTakenOffIntake,
+
     /// <summary>A Rule was made, with its name.</summary>
     RuleMade,
 

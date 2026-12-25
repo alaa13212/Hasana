@@ -1,0 +1,21 @@
+@using Hasana.Server.Client.Navigation
+@implements IDisposable
+@inject IOfferedForms Offered
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Offered.HasAny)
+{
+    <SideNavLink Id="nav-request-work" Href="@RequestWorkPage.ROUTE.TrimStart('/')" Text="@Localizer["RequestWork"]" Icon="IconName.File"/>
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Offered.Changed += Refresh;
+        await Offered.LoadAsync();
+    }
+
+    public void Dispose() => Offered.Changed -= Refresh;
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+}

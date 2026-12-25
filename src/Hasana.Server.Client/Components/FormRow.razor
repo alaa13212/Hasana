@@ -13,6 +13,10 @@
     <span id="@($"form-target-{Form.Id}")" class="text-muted text-sm">
         @(Form.IntakeTeamName is { } team ? Localizer.WithUserText("FormSendsToIntake", team) : Localizer.WithUserText("FormAssignsNobody"))
     </span>
+    @if (CanChange && Form is { IsOffered: true, IntakeTeamName: { } offering })
+    {
+        <span id="@($"form-offered-{Form.Id}")" class="text-muted text-sm">@Localizer.WithUserText(Form.IsOpen ? "FormIsOffered" : "FormIsOfferedOnceOpen", offering)</span>
+    }
     @if (CanChange && Form.HasMissingField)
     {
         <span id="@($"form-missing-field-{Form.Id}")" class="badge badge-soft badge-warning badge-sm">@Localizer["FieldIsMissing"]</span>

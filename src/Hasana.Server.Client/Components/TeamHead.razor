@@ -1,3 +1,4 @@
+@using Hasana.Application.Forms
 @using Hasana.Application.Teams
 @using Hasana.Domain.Teams
 @using Hasana.Server.Client.Extensions
@@ -13,6 +14,7 @@
         <span>@Localizer["MemberCount", Team.MemberCount]</span>
     </Facts>
     <Actions>
+        <RequestWorkMenu Forms="OfferedForms"/>
         @Menu
     </Actions>
 </PageHeading>
@@ -47,6 +49,10 @@
     /// <summary>The view the page shows.</summary>
     [Parameter]
     public TeamView Selected { get; set; }
+
+    /// <summary>The team's Offered forms that take answers, to request work through.</summary>
+    [Parameter]
+    public IReadOnlyList<OfferedForm> OfferedForms { get; set; } = [];
 
     /// <summary>The menu of what is rarely done to the team; null for none.</summary>
     [Parameter]

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Linq.Expressions;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Names;
 using Hasana.Domain.Projects;
@@ -16,6 +17,9 @@ public sealed class Form : INamed, IWorkRecord
     public const int MAX_INTRODUCTION_LENGTH = 20_000;
     public const int MAX_AFTER_SENDING_LENGTH = 2000;
 
+    /// <summary>Whether the owning team offers the form and it takes answers.</summary>
+    public static readonly Expression<Func<Form, bool>> IS_OFFERED_AND_OPEN = form => form.IsOffered && form.IsOpen && form.Project.CompletedAt == null && !form.Project.IsArchived;
+
     public long Id { get; set; }
 
     public long ProjectId { get; set; }
@@ -30,6 +34,9 @@ public sealed class Form : INamed, IWorkRecord
 
     /// <summary>Whether the form takes answers.</summary>
     public bool IsOpen { get; set; }
+
+    /// <summary>Whether the team that owns the project shows the form as one of its request types while the form is open.</summary>
+    public bool IsOffered { get; private set; }
 
     /// <summary>Whether tasks are named by <see cref="NameParts" /> instead of by the question that fills the name.</summary>
     public bool IsNamedByPattern { get; set; }
@@ -52,6 +59,9 @@ public sealed class Form : INamed, IWorkRecord
     /// <summary>Where the tasks are sent.</summary>
     public FormTarget Target => new(IntakeTeamId, IsAssigningNobody);
 
+    /// <summary>Whether the form sends to the Intake of the team that owns its project, which alone may offer it.</summary>
+    public bool CanBeOffered => Target == FormTarget.OWN_INTAKE;
+
     public Project Project { get; set; } = null!;
 
     public Team? IntakeTeam { get; set; }
@@ -67,11 +77,18 @@ public sealed class Form : INamed, IWorkRecord
     /// <summary>Replaces the text above the questions.</summary>
     public void Introduce(StoredText introduction) => Introduction = introduction.Value;
 
-    /// <summary>Sends tasks to <paramref name="target" /> from now on; the team that owns the project, with <paramref name="owningTeamId" />, is its own Intake however it is named.</summary>
+    /// <summary>Has the owning team offer the form, unless it cannot be offered, or offer it no more.</summary>
+    public void Offer(bool isOffered) => IsOffered = isOffered && CanBeOffered;
+
+    /// <summary>
+    ///     Sends tasks to <paramref name="target" /> from now on, and ends the offer of a form that leaves its own team's Intake; the team that owns the project, with
+    ///     <paramref name="owningTeamId" />, is its own Intake however it is named.
+    /// </summary>
     public void SendTo(FormTarget target, long owningTeamId)
     {
         IsAssigningNobody = target.IsNobody;
         IntakeTeamId = target.IsNobody || target.TeamId == owningTeamId ? null : target.TeamId;
+        Offer(IsOffered);
     }
 
     /// <summary>

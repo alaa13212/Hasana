@@ -26,6 +26,9 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
     /// <summary>Where the tasks are sent.</summary>
     public FormTarget Target { get; init; }
 
+    /// <summary>Whether the owning team offers the Form while it is open.</summary>
+    public bool IsOffered { get; init; }
+
     /// <summary>The id of the section the tasks go in when no answer picks one; null for none.</summary>
     public long? SectionId { get; init; }
 
@@ -47,6 +50,7 @@ public sealed record FormBuilderView(long Id, FormProject Project, string Name, 
             NameParts = FormNamePartView.ListOf(form),
             Places = readout.Places,
             Target = form.Target,
+            IsOffered = form.IsOffered,
             SectionId = form.SectionId,
             Teams = readout.Teams,
         };
