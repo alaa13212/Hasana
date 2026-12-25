@@ -400,7 +400,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTest
         PublicFormSubmission filled = await FillAsync(await Forms.KeyAsync(id), filling => (filling.Answers[2].Text, filling.Answers[3].Text) = ("More", string.Concat(Enumerable.Repeat("[a](", 10_000))));
         filled.Answers.Answers.Single(answer => answer.Text == "More").Text = "  ";
 
-        AnswersRefusedException refused = await Assert.ThrowsAsync<AnswersRefusedException>(() => Outside.SendPublicFormAsync(filled, Ct));
+        AnswersRefusedException refused = await Assert.ThrowsAsync<AnswersRefusedException>(() => SendFilledAsync(filled));
 
         Assert.Equal([("Tell us more", Refusal.MissingAnswer)], refused.Answers.Select(answer => (answer.Question, answer.Reason)));
     }
@@ -508,7 +508,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTest
         Assert.DoesNotContain(stored.ParseMarkdown(Ct).Descendants<LinkInline>(), link => MentionLink.TryParseKind(link.Url, out _));
     }
 
-    /// <summary>A new Public form filled in as <see cref="FillAsync" /> does, with two long answers.</summary>
+    /// <summary>A new Public form filled in as <see cref="PublicFormTestsBase.FillAsync" /> does, with two long answers.</summary>
     private async Task<PublicFormSubmission> FillLongAsync(string first, string second)
     {
         long id = await OpenToAnyoneAsync(content => content.Questions.AddRange([FormCast.Question(FormQuestionKind.LongText, "Tell us more"), FormCast.Question(FormQuestionKind.LongText, "Anything else?")]));
