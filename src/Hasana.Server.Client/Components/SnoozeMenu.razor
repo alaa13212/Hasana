@@ -3,7 +3,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<DropdownMenu ButtonId="@($"snooze-{ItemId}")" ContentId="@($"snooze-menu-{ItemId}")" ButtonIcon="IconName.Clock" ButtonText="@Localizer["Snooze"]" AriaLabel="@Localizer["SnoozeItem", ItemText.Isolated()]"
+<DropdownMenu ButtonId="@ButtonIdOf(ItemId)" Shortcut="Shortcut.SnoozeItem" ContentId="@($"snooze-menu-{ItemId}")" ButtonIcon="IconName.Clock" ButtonText="@Localizer["Snooze"]" AriaLabel="@Localizer["SnoozeItem", ItemText.Isolated()]"
               ContentClass="w-48 p-2" @bind-IsOpen="_isOpen">
     @foreach (SnoozePeriod period in PERIODS)
     {
@@ -27,6 +27,9 @@
     /// <summary>Runs with the period the person picked.</summary>
     [Parameter]
     public EventCallback<SnoozePeriod> OnPick { get; set; }
+
+    /// <summary>The element id of the button that opens the menu for the item <paramref name="itemId" />.</summary>
+    public static string ButtonIdOf(long itemId) => $"snooze-{itemId}";
 
     private async Task PickAsync(SnoozePeriod period)
     {

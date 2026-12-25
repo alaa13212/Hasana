@@ -1,5 +1,10 @@
+@implements IDisposable
+@using Hasana.Server.Client.Extensions
+@inject IShortcuts Shortcuts
+@inject IStringLocalizer<Strings> Localizer
+
 <div class="@($"dropdown {(IsStartAligned ? "dropdown-start" : "dropdown-end")} {(IsOpen ? "dropdown-open" : null)}")" @onkeydown="CloseOnEscapeAsync" @onkeydown:stopPropagation="IsOpen || _didCloseOnKey">
-    <button @ref="_button" id="@ButtonId" type="button" class="@($"btn {ButtonClass}")" aria-expanded="@(IsOpen ? "true" : "false")" aria-label="@AriaLabel" title="@Title"
+    <button @ref="_button" id="@ButtonId" type="button" class="@($"btn {ButtonClass}")" aria-expanded="@(IsOpen ? "true" : "false")" aria-label="@AriaLabel" title="@Localizer.HintOf(Shortcuts, new KeyedName(Shortcut, Title))" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut)"
             @onclick="ToggleAsync">
         @ButtonContent
     </button>
@@ -44,6 +49,10 @@
     [Parameter]
     public string? Title { get; set; }
 
+    /// <summary>The Shortcut that does the same as the button, whose key its hint names; null for none.</summary>
+    [Parameter]
+    public Shortcut? Shortcut { get; set; }
+
     /// <summary>What the button is called for a screen reader.</summary>
     [Parameter, EditorRequired]
     public string AriaLabel { get; set; } = string.Empty;
@@ -59,6 +68,12 @@
     /// <summary>What the dropdown holds.</summary>
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    public void Dispose() => Shortcuts.Changed -= Refresh;
+
+    protected override void OnInitialized() => Shortcuts.Changed += Refresh;
+
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
 
     private Task ToggleAsync() => IsOpenChanged.InvokeAsync(!IsOpen);
 

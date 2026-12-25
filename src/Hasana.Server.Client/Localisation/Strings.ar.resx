@@ -10221,4 +10221,79 @@
   <data name="SwitchToProviderGroupsPasswords" xml:space="preserve">
     <value>ويُسجّل التبديل أيضًا خروج كل من دخل بكلمة مرور، وأنت منهم إن دخلت بها، ويُنهي ارتباطات وكلائهم خلال 30 دقيقة، ثم يسجّلون الدخول عبر المزوّد.</value>
   </data>
+  <data name="ShortcutsOnTask" xml:space="preserve">
+    <value>على المهمة المفتوحة أو الصف المحدد</value>
+  </data>
+  <data name="ShortcutsInInbox" xml:space="preserve">
+    <value>في الوارد</value>
+  </data>
+  <data name="ShortcutCompleteTask" xml:space="preserve">
+    <value>تحديد كمكتملة أو إعادتها للتنفيذ</value>
+  </data>
+  <data name="ShortcutAssignTask" xml:space="preserve">
+    <value>اختيار المُسنَد إليه</value>
+  </data>
+  <data name="ShortcutAssignToMe" xml:space="preserve">
+    <value>إسنادها إليّ أو تولّيها</value>
+  </data>
+  <data name="ShortcutSetTaskDates" xml:space="preserve">
+    <value>تحديد التواريخ</value>
+  </data>
+  <data name="ShortcutDescribeTask" xml:space="preserve">
+    <value>تعديل الوصف</value>
+  </data>
+  <data name="ShortcutCommentOnTask" xml:space="preserve">
+    <value>كتابة تعليق</value>
+  </data>
+  <data name="ShortcutAddSubtask" xml:space="preserve">
+    <value>إضافة مهمة فرعية</value>
+  </data>
+  <data name="ShortcutAddSubtaskSection" xml:space="preserve">
+    <value>إضافة قسم إلى المهام الفرعية للمهمة المفتوحة</value>
+  </data>
+  <data name="ShortcutTagTask" xml:space="preserve">
+    <value>إضافة وسم</value>
+  </data>
+  <data name="ShortcutAddToProject" xml:space="preserve">
+    <value>إضافة إلى مشروع</value>
+  </data>
+  <data name="ShortcutFollowTask" xml:space="preserve">
+    <value>متابعة أو إلغاء المتابعة</value>
+  </data>
+  <data name="ShortcutLikeTask" xml:space="preserve">
+    <value>إعجاب أو التراجع عنه</value>
+  </data>
+  <data name="ShortcutHandOffTask" xml:space="preserve">
+    <value>تسليم لفريق آخر</value>
+  </data>
+  <data name="ShortcutArchiveItem" xml:space="preserve">
+    <value>أرشفة</value>
+  </data>
+  <data name="ShortcutSnoozeItem" xml:space="preserve">
+    <value>تأجيل</value>
+  </data>
+  <data name="ShortcutRestoreItem" xml:space="preserve">
+    <value>إعادة إلى الوارد</value>
+  </data>
+  <data name="ShortcutNotAvailable" xml:space="preserve">
+    <value>غير متاح لك هنا: {0}.</value>
+  </data>
+  <data name="TaskAlreadyYours" xml:space="preserve">
+    <value>هذه المهمة مُسنَدة إليك بالفعل.</value>
+  </data>
+  <data name="FollowingNamed" xml:space="preserve">
+    <value>أنت تتابع {0} الآن.</value>
+  </data>
+  <data name="StoppedFollowingNamed" xml:space="preserve">
+    <value>لم تعد تتابع {0}.</value>
+  </data>
+  <data name="LikedNamed" xml:space="preserve">
+    <value>أعجبتك {0}.</value>
+  </data>
+  <data name="LikeTakenBackNamed" xml:space="preserve">
+    <value>تراجعت عن إعجابك بـ {0}.</value>
+  </data>
+  <data name="ClaimedNamed" xml:space="preserve">
+    <value>{0} مُسنَدة إليك الآن.</value>
+  </data>
 </root>

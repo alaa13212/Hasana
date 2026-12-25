@@ -20,6 +20,7 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string SCROLL_SIDEWAYS_BY = "scrollSidewaysBy";
     private const string SCROLL_TO_OPENING = "scrollToOpening";
     private const string SCROLL_INTO_VIEW = "scrollIntoView";
+    private const string PRESS = "press";
     private const string REVEAL = "reveal";
     private const string LEAVE_DIALOGS = "leaveDialogs";
     private const string ENABLE_RESIZING = "enableResizing";
@@ -33,6 +34,19 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     public Task FoldOverflowAsync(string elementId) => CallAsync(FOLD_OVERFLOW, elementId);
 
     public Task FocusAsync(string elementId) => CallAsync(FOCUS, elementId);
+
+    public async Task<bool> PressAsync(string elementId)
+    {
+        try
+        {
+            await using IJSObjectReference module = await js.InvokeAsync<IJSObjectReference>(IMPORT, MODULE);
+            return await module.InvokeAsync<bool>(PRESS, elementId);
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
 
     public Task FocusIfLostAsync(string elementId) => CallAsync(FOCUS_IF_LOST, elementId);
 

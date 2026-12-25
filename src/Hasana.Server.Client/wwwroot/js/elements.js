@@ -17,7 +17,7 @@ export function selectText(elementId) {
 export function submitOnEnter(elementId) {
     const element = document.getElementById(elementId);
     element?.addEventListener("keydown", event => {
-        if (event.key !== "Enter" || event.isComposing)
+        if (event.key !== "Enter" || event.ctrlKey || event.metaKey || event.isComposing)
             return;
 
         event.preventDefault();
@@ -168,6 +168,20 @@ export function foldOverflow(elementId) {
 export function focusIfLost(elementId) {
     if (!document.activeElement || document.activeElement === document.body)
         focus(elementId);
+}
+
+/** Presses the control with this id as a click would and leaves focus on it, showing it first when its row folded it away. Returns whether there was one to press. */
+export function press(elementId) {
+    const control = document.getElementById(elementId);
+    if (!control || control.disabled)
+        return false;
+
+    const folded = control.closest("[data-folded]");
+    folded?.removeAttribute("data-folded");
+    folded?.parentElement.querySelector(":scope > .overflow-more")?.click();
+    control.focus();
+    control.click();
+    return true;
 }
 
 /** Moves focus to the element with this id. */

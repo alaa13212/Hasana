@@ -36,6 +36,22 @@ public sealed record ShortcutKey(Shortcut Shortcut, string Key)
         new(Shortcut.SelectDown, KeyNames.ARROW_DOWN) { IsWithShift = true, Reach = ShortcutReach.SelectableRows },
         new(Shortcut.SelectDown, "j") { IsWithShift = true, IsPlainCharacter = true, Reach = ShortcutReach.SelectableRows },
         new(Shortcut.CopySelection, "c") { IsWithControl = true, Reach = ShortcutReach.Selection },
+        new(Shortcut.CompleteTask, KeyNames.ENTER) { IsWithControl = true, Reach = ShortcutReach.Task },
+        new(Shortcut.AssignTask, "a") { IsPlainCharacter = true, Reach = ShortcutReach.Task },
+        new(Shortcut.AssignToMe, "m") { IsPlainCharacter = true, Reach = ShortcutReach.Task },
+        new(Shortcut.SetTaskDates, "d") { IsPlainCharacter = true, Reach = ShortcutReach.Task },
+        new(Shortcut.DescribeTask, "r") { IsPlainCharacter = true, Reach = ShortcutReach.Task },
+        new(Shortcut.CommentOnTask, "c") { IsPlainCharacter = true, Reach = ShortcutReach.Task },
+        new(Shortcut.AddSubtask, "s") { IsPlainCharacter = true, Reach = ShortcutReach.Task },
+        new(Shortcut.AddSubtaskSection, "n") { IsPlainCharacter = true, Reach = ShortcutReach.OpenTask },
+        new(Shortcut.TagTask, "t") { IsPlainCharacter = true, Reach = ShortcutReach.Task },
+        new(Shortcut.AddToProject, "p") { IsPlainCharacter = true, Reach = ShortcutReach.Task },
+        new(Shortcut.FollowTask, "f") { IsPlainCharacter = true, Reach = ShortcutReach.Task },
+        new(Shortcut.LikeTask, "l") { IsPlainCharacter = true, Reach = ShortcutReach.Task },
+        new(Shortcut.HandOffTask, "h") { IsPlainCharacter = true, Reach = ShortcutReach.Task },
+        new(Shortcut.ArchiveItem, "e") { IsPlainCharacter = true, Reach = ShortcutReach.InboxItems },
+        new(Shortcut.SnoozeItem, "z") { IsPlainCharacter = true, Reach = ShortcutReach.InboxItems },
+        new(Shortcut.RestoreItem, "u") { IsPlainCharacter = true, Reach = ShortcutReach.InboxItems },
     ];
 
     /// <summary>The key pressed just before this one; null for a key that stands alone.</summary>

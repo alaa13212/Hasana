@@ -1,0 +1,87 @@
+@implements IDisposable
+@using Hasana.Application.Refusals
+@using Hasana.Application.SignIn
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@inject ITaskService Tasks
+@inject IQuickTaskActions QuickActions
+@inject IShortcuts Shortcuts
+@inject IStringLocalizer<Strings> Localizer
+
+@code {
+    private Task _last = Task.CompletedTask;
+    private bool _isDisposed;
+
+    /// <summary>Runs after a task was changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    public void Dispose() => _isDisposed = true;
+
+    /// <summary>
+    ///     Runs the action of <paramref name="shortcut" /> on the task of <paramref name="row" /> once the one before has ended, or opens the task
+    ///     for an action that asks something; says so when the person may not take it.
+    /// </summary>
+    public Task ActAsync(ShortcutTarget row, Shortcut shortcut) => _last = ActAfterAsync(_last, () => ActNowAsync(row, shortcut));
+
+    private static async Task ActAfterAsync(Task before, Func<Task> act)
+    {
+        await before.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        await act();
+    }
+
+    private async Task ActNowAsync(ShortcutTarget row, Shortcut shortcut)
+    {
+        if (row.TaskId is not { } taskId || TaskAction.Of(shortcut) is not { IsForOpenTaskOnly: false } action)
+            return;
+
+        try
+        {
+            TaskDetail task = await Tasks.GetTaskAsync(taskId, CancellationToken.None);
+            TaskStanding standing = new(task, await AssigneeCandidates.ReadAsync(Tasks, task), Me?.Id);
+            if (_isDisposed)
+                return;
+
+            if (!action.IsAllowed(standing))
+                Shortcuts.Say(Localizer.WhyNot(action, standing));
+            else if (action.ControlId is not null || (shortcut == Shortcut.CompleteTask && StatusRequest.From(standing.Task, standing.NextStatus).ShouldWarn))
+                await OpenForAsync(row, shortcut);
+            else
+                await RunAsync(shortcut, standing);
+        }
+        catch (RefusedException refused)
+        {
+            Shortcuts.Say(Localizer.Name(refused.Reason));
+        }
+    }
+
+    /// <summary>Opens the task of <paramref name="row" />, whose pane then runs <paramref name="shortcut" />.</summary>
+    private Task OpenForAsync(ShortcutTarget row, Shortcut shortcut)
+    {
+        Shortcuts.Await(row.TaskId!.Value, shortcut);
+        return row.OpenAsync();
+    }
+
+    private async Task RunAsync(Shortcut shortcut, TaskStanding standing)
+    {
+        await QuickActions.RunAsync(shortcut, standing);
+        if (DoneKeyOf(shortcut, standing.Task) is { } done)
+            Shortcuts.Say(Localizer[done, standing.Task.Name.Isolated()]);
+
+        if (!_isDisposed)
+            await OnChanged.InvokeAsync();
+    }
+
+    /// <summary>The words for what was done to <paramref name="task" />; null for what the message that offers to undo it says.</summary>
+    private static string? DoneKeyOf(Shortcut shortcut, TaskDetail task) => shortcut switch
+    {
+        Shortcut.FollowTask => task.IsFollowing ? "StoppedFollowingNamed" : "FollowingNamed",
+        Shortcut.LikeTask => task.Likes.IsLiked ? "LikeTakenBackNamed" : "LikedNamed",
+        Shortcut.AssignToMe when task.Triage.CanClaim => "ClaimedNamed",
+        _ => null,
+    };
+}

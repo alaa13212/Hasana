@@ -20,4 +20,13 @@ public enum ShortcutReach
 
     /// <summary>A Selection.</summary>
     Selection,
+
+    /// <summary>A task open in the pane, or a row the keys have highlighted.</summary>
+    Task,
+
+    /// <summary>A task open in the pane.</summary>
+    OpenTask,
+
+    /// <summary>A list of items of the Inbox.</summary>
+    InboxItems,
 }

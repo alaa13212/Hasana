@@ -12,6 +12,12 @@ public sealed record ShortcutTarget(string ElementId, long Id, Func<Task> OpenAs
     /// <summary>Whether the row shows a task, which can then be selected.</summary>
     public bool IsTask { get; init; }
 
+    /// <summary>The id of the task the row is about, which Shortcuts act on; null for a row about none.</summary>
+    public long? TaskId { get => field ?? (IsTask ? Id : null); init; }
+
+    /// <summary>The actions of the row itself, whatever its task allows.</summary>
+    public IReadOnlyList<RowAction> Actions { get; init; } = [];
+
     /// <summary>What tells the row's section from the others for selecting all its tasks; null for rows in none.</summary>
     public string? Group { get; init; }
 

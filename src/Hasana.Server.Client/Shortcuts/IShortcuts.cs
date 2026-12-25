@@ -18,6 +18,9 @@ public interface IShortcuts
     /// <summary>The rows on the screen that Shortcuts act on; null while there are none.</summary>
     IShortcutRows? Rows { get; }
 
+    /// <summary>The task in the pane that Shortcuts act on; null while no pane is open.</summary>
+    IShortcutTask? OpenTask { get; }
+
     /// <summary>Turns the letters on or off on this page.</summary>
     void TurnLetters(bool isOn);
 
@@ -29,6 +32,18 @@ public interface IShortcuts
 
     /// <summary>Stops acting on <paramref name="rows" />, unless others took their place.</summary>
     void Leave(IShortcutRows rows);
+
+    /// <summary>Has Shortcuts act on <paramref name="task" />.</summary>
+    void Follow(IShortcutTask task);
+
+    /// <summary>Stops acting on <paramref name="task" />, unless another took its place.</summary>
+    void Leave(IShortcutTask task);
+
+    /// <summary>Leaves <paramref name="shortcut" /> for the pane of the task <paramref name="taskId" />, which is about to open.</summary>
+    void Await(long taskId, Shortcut shortcut);
+
+    /// <summary>Takes the Shortcut left for the pane of the task <paramref name="taskId" />; null when none was. What was left for another task is forgotten.</summary>
+    Shortcut? TakeAwaited(long taskId);
 
     /// <summary>Shows the person <paramref name="words" /> for a moment.</summary>
     void Say(string words);

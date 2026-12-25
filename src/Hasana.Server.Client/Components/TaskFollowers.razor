@@ -36,7 +36,7 @@
         }
         @if (Detail.IsFollowing || Detail.CanFollow)
         {
-            <ActionButton Id="follow-task" Class="btn-ghost btn-sm" Text="@Localizer[Detail.IsFollowing ? "Unfollow" : "Follow"]" OnClick="ToggleAsync"/>
+            <ActionButton Id="follow-task" Class="btn-ghost btn-sm" Text="@Localizer[Detail.IsFollowing ? "Unfollow" : "Follow"]" Shortcut="Shortcut.FollowTask" OnClick="ToggleAsync"/>
         }
         else if (Detail.Followers.Count == 0)
         {

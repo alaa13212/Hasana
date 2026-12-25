@@ -6,12 +6,13 @@
 @using Hasana.Server.Client.Extensions
 @inject ILikeService LikeService
 @inject IBrowserElements Elements
+@inject IShortcuts Shortcuts
 @inject TimeProvider Clock
 @inject IStringLocalizer<Strings> Localizer
 
 <span class="like" @onclick:stopPropagation>
     <button id="@Id" type="button" class="@ButtonClass" aria-pressed="@(Likes.IsLiked ? "true" : "false")"
-            aria-label="@Label" aria-describedby="@(Likes.Count > 0 ? NamesId : null)" @onclick="ClickAsync"
+            aria-label="@Label" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut)" aria-describedby="@(Likes.Count > 0 ? NamesId : null)" @onclick="ClickAsync"
             @onpointerdown="Press" @onpointerup="Release" @onpointercancel="Release" @onpointerleave="Release" @onfocusout="() => _areNamesHeld = false"
             @oncontextmenu:preventDefault="_isTouched" @onmousedown:preventDefault="_wasHeld">
         <Icon Name="IconName.ThumbUp" Class="size-4"/>
@@ -30,7 +31,7 @@
         }
         else
         {
-            @Localizer["Like"]
+            @Localizer.HintOf(Shortcuts, new KeyedName(Shortcut, Localizer["Like"]))
         }</span>
     <RefusalAlert Refusal="Refusal" IsSmall="true"/>
 </span>
@@ -76,6 +77,10 @@
     /// <summary>The button's accessible name, which names the item.</summary>
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
+
+    /// <summary>The Shortcut that does the same as the button, whose key its hint names; null for none.</summary>
+    [Parameter]
+    public Shortcut? Shortcut { get; set; }
 
     private string NamesId => $"{Id}-names";
 

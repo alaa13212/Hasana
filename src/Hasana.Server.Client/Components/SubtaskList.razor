@@ -45,6 +45,9 @@
 </PageSection>
 
 @code {
+    /// <summary>The element id of the dialog that adds a section.</summary>
+    public const string NEW_SECTION_ID = "new-subtask-section";
+
     private const string SECTION_PREFIX = "subtask-section-";
 
     private readonly NewSubtaskSectionForm _section = new();
@@ -92,7 +95,7 @@
 
     private RenderFragment AddSection => __builder =>
     {
-        <FormDialog Id="new-subtask-section" Title="@Localizer["AddSection"]" Model="_section" Send="AddSectionAsync" OnAccepted="SectionAddedAsync">
+        <FormDialog Id="@NEW_SECTION_ID" Shortcut="Shortcut.AddSubtaskSection" Title="@Localizer["AddSection"]" Model="_section" Send="AddSectionAsync" OnAccepted="SectionAddedAsync">
             <TextField Id="new-subtask-section-name" Label="@Localizer["SectionName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_section.Name"/>
         </FormDialog>
     };

@@ -119,7 +119,7 @@ else
                         </TaskRowEditing>
                     </div>
                 }
-                <RowHighlight @key="IsBoard" Rows="VisibleRows(shown)" IsPaneOpen="OpenTask is not null"/>
+                <RowHighlight @key="IsBoard" Rows="VisibleRows(shown)" IsPaneOpen="OpenTask is not null" OnChanged="ReloadAsync"/>
             }
         </ChildContent>
         <Pane>

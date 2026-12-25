@@ -25,6 +25,12 @@ public interface IBrowserElements
     /// <summary>Moves focus to the element with <paramref name="elementId" />.</summary>
     Task FocusAsync(string elementId);
 
+    /// <summary>
+    ///     Presses the control with <paramref name="elementId" /> as a click would and leaves focus on it, showing it first when its row hid it for want
+    ///     of room; false when there is none to press.
+    /// </summary>
+    Task<bool> PressAsync(string elementId);
+
     /// <summary>Moves focus to the element with <paramref name="elementId" /> unless another element has it.</summary>
     Task FocusIfLostAsync(string elementId);
 

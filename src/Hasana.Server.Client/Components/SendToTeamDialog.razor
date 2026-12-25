@@ -1,7 +1,7 @@
 @using Hasana.Application.Tasks
 @inject IStringLocalizer<Strings> Localizer
 
-<FormDialog Id="@Id" Title="@Title" ButtonIcon="IconName.Exchange" ButtonClass="@ButtonClass" Model="_form" Send="Send" OnAccepted="SentAsync">
+<FormDialog Id="@Id" Title="@Title" ButtonIcon="IconName.Exchange" ButtonClass="@ButtonClass" Shortcut="Shortcut" Model="_form" Send="Send" OnAccepted="SentAsync">
     <OptionField TValue="long?" Id="@TeamFieldId" Label="@TeamLabel" Items="OtherTeams" ItemText="TeamText" @bind-Value="_form.TeamId"/>
 </FormDialog>
 
@@ -22,6 +22,10 @@
 
     [Parameter, EditorRequired]
     public string ButtonClass { get; set; } = string.Empty;
+
+    /// <summary>The Shortcut that does the same as the button, whose key its hint names; null for none.</summary>
+    [Parameter]
+    public Shortcut? Shortcut { get; set; }
 
     /// <summary>The task to send.</summary>
     [Parameter, EditorRequired]

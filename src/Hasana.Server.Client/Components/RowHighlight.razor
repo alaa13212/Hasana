@@ -1,6 +1,7 @@
 @implements IShortcutRows
 @implements IDisposable
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Selecting
 @inject IShortcuts Shortcuts
 @inject IBrowserShortcuts Browser
@@ -9,9 +10,10 @@
 
 @if (Rows.Count > 0)
 {
-    <span hidden data-shortcut-rows="@(Rows.Any(row => row.Column is not null) ? "columns" : "rows")" data-selectable="@(HasTasks ? "" : null)"></span>
+    <span hidden data-shortcut-rows="@(Rows.Any(row => row.Column is not null) ? "columns" : "rows")" data-inbox="@(Rows.Any(row => row.Actions.Count > 0) ? "" : null)" data-selectable="@(HasTasks ? "" : null)"></span>
 }
 <RowSelection @ref="_selection" Rows="Rows" CurrentElementId="() => CurrentElementId" HighlightAsync="HighlightOrDropAsync" OnChanged="OnChanged"/>
+<RowActions @ref="_actions" OnChanged="OnChanged"/>
 
 @code {
     private const int NOWHERE = -1;
@@ -22,6 +24,7 @@
     private bool _isShown;
     private Task _lastMove = Task.CompletedTask;
     private RowSelection _selection = null!;
+    private RowActions _actions = null!;
 
     /// <summary>The rows that can be seen, in the order they stand on the page.</summary>
     [Parameter, EditorRequired]
@@ -35,7 +38,7 @@
     [Parameter]
     public EventCallback<RowMove> OnMove { get; set; }
 
-    /// <summary>Runs after the selected tasks were changed.</summary>
+    /// <summary>Runs after the highlighted task or the selected ones were changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
@@ -95,6 +98,28 @@
 
         Selection.ExtendTo(new RowPick(next.ElementId, currentId));
         return HighlightAsync(next.ElementId, true);
+    }
+
+    public async Task ActAsync(Shortcut shortcut)
+    {
+        if (Rows.FirstOrDefault(row => row.ElementId == CurrentElementId) is not { } current)
+            return;
+
+        if (current.Actions.FirstOrDefault(action => action.Shortcut == shortcut) is not { } own)
+        {
+            await _actions.ActAsync(current, shortcut);
+            return;
+        }
+
+        if (!own.IsAllowed)
+        {
+            Shortcuts.Say(Localizer.NotAvailable(shortcut));
+            return;
+        }
+
+        await own.RunAsync();
+        if (!IsPaneOpen && Rows.Count > 0 && PlaceOf(current.ElementId) == NOWHERE)
+            await HighlightAsync(Rows[Math.Min(_place, Rows.Count - 1)].ElementId, false);
     }
 
     public Task CopyAsync() => _selection.CopyAsync();

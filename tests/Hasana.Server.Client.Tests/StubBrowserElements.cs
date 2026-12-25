@@ -34,6 +34,12 @@ internal sealed class StubBrowserElements : IBrowserElements
     /// <summary>The ids of the elements the page scrolled itself to.</summary>
     public List<string> ScrolledInto { get; } = new();
 
+    /// <summary>Clicks the element with the id the page pressed, and says whether it was there; null for a page the test only watches.</summary>
+    public Func<string, bool>? OnPress { get; set; }
+
+    /// <summary>The ids of the elements the page pressed.</summary>
+    public List<string> Pressed { get; } = new();
+
     public Task SelectTextAsync(string elementId)
     {
         Selections++;
@@ -50,6 +56,12 @@ internal sealed class StubBrowserElements : IBrowserElements
     {
         Focused.Add(elementId);
         return Task.CompletedTask;
+    }
+
+    public Task<bool> PressAsync(string elementId)
+    {
+        Pressed.Add(elementId);
+        return Task.FromResult(OnPress?.Invoke(elementId) ?? true);
     }
 
     public Task FocusIfLostAsync(string elementId) => FocusAsync(elementId);

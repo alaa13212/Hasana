@@ -2,8 +2,10 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject ITagService TagService
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsAdding)
@@ -40,6 +42,9 @@ else if (Detail.Tags.Count > 0 || Refusal is not null)
 }
 
 @code {
+    /// <summary>The element id of the button that opens the tags to add.</summary>
+    public const string PICKER_ID = "add-tag-button";
+
     private static readonly TaskTagChoices NO_CHOICES = new([], null);
 
     private readonly NewTaskTagForm _new = new();
@@ -62,7 +67,7 @@ else if (Detail.Tags.Count > 0 || Refusal is not null)
 
     /// <summary>The button that adds a tag, with the tags it offers.</summary>
     private RenderFragment Picker =>
-        @<DropdownMenu @bind-IsOpen="_isPicking" ButtonId="add-tag-button" ContentId="tag-choices" ButtonIcon="IconName.Plus" ButtonText="@Localizer[IsAdding ? "Tag" : "AddTag"]"
+        @<DropdownMenu @bind-IsOpen="_isPicking" ButtonId="@PICKER_ID" Shortcut="Shortcut.TagTask" ContentId="tag-choices" ButtonIcon="IconName.Plus" ButtonText="@Localizer[IsAdding ? "Tag" : "AddTag"]"
                       IsTextShown="true" IsStartAligned="true" AriaLabel="@Localizer["AddTag"]" ContentClass="picker-menu tag-menu">
             @foreach (TagSummary tag in Unpicked)
             {
@@ -91,6 +96,17 @@ else if (Detail.Tags.Count > 0 || Refusal is not null)
     private IEnumerable<TagSummary> Unpicked => _choices.Offered.Where(offered => Detail.Tags.All(tag => tag.Id != offered.Id));
 
     private bool CanPick => Detail.CanEdit && (_choices.NewTagProject is not null || Unpicked.Any());
+
+    /// <summary>Opens the tags to add once they are read; false when there is none.</summary>
+    public async Task<bool> OpenAsync()
+    {
+        await WhenReadAsync();
+        if (!CanPick)
+            return false;
+
+        StateHasChanged();
+        return await Elements.PressAsync(PICKER_ID);
+    }
 
     /// <summary>Reads the tags to pick from; none when the person may no longer change the task.</summary>
     protected override async Task ReadAsync(CancellationToken cancellationToken)

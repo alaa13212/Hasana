@@ -133,13 +133,13 @@
                                 }
                                 else
                                 {
-                                    <ActionButton Id="@($"restore-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.ArrowBackUp" Text="@Localizer["RestoreToInbox"]" AriaLabel="@Localizer["RestoreItem", item.Text.Isolated()]"
-                                                  OnClick="() => PutAwayAsync(item, () => Inbox.RestoreAsync(item.Id, CancellationToken.None))"/>
+                                    <ActionButton Id="@($"restore-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.ArrowBackUp" Text="@Localizer["RestoreToInbox"]" AriaLabel="@Localizer["RestoreItem", item.Text.Isolated()]" Shortcut="Shortcut.RestoreItem"
+                                                  OnClick="() => RestoreAsync(item)"/>
                                 }
-                                @if (Shown != InboxView.Archived)
+                                @if (CanArchive)
                                 {
-                                    <ActionButton Id="@($"archive-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Archive" Text="@Localizer["Archive"]" AriaLabel="@Localizer["ArchiveItem", item.Text.Isolated()]"
-                                                  OnClick="() => PutAwayAsync(item, () => Inbox.ArchiveAsync(item.Id, CancellationToken.None))"/>
+                                    <ActionButton Id="@($"archive-{item.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Archive" Text="@Localizer["Archive"]" AriaLabel="@Localizer["ArchiveItem", item.Text.Isolated()]" Shortcut="Shortcut.ArchiveItem"
+                                                  OnClick="() => ArchiveAsync(item)"/>
                                 }
                             </div>
                         </div>
@@ -149,7 +149,7 @@
                         }
                     </ItemTemplate>
                 </ItemList>
-                <RowHighlight @key="_itemsView" Rows="Rows" IsPaneOpen="_openTaskId is not null"/>
+                <RowHighlight @key="_itemsView" Rows="Rows" IsPaneOpen="_openTaskId is not null" OnChanged="ReloadAsync"/>
             }
         }
     </ChildContent>
@@ -235,8 +235,11 @@
 
     /// <summary>The items listed, as Shortcuts act on them.</summary>
     private List<ShortcutTarget> Rows => _items!
-        .Select(item => new ShortcutTarget(ItemElementId(item), item.Id, () => InvokeAsync(() => Navigation.NavigateTo(InboxLink.PathOf(Shown, item.Id)))) { IsOpen = item.Id == Item, IsOpenedBeside = item.TaskId is not null })
+        .Select(item => new ShortcutTarget(ItemElementId(item), item.Id, () => InvokeAsync(() => Navigation.NavigateTo(InboxLink.PathOf(Shown, item.Id)))) { IsOpen = item.Id == Item, IsOpenedBeside = item.TaskId is not null, TaskId = item.TaskId, Actions = ActionsOf(item) })
         .ToList();
+
+    /// <summary>Whether the items listed can be archived.</summary>
+    private bool CanArchive => Shown != InboxView.Archived;
 
     /// <summary>What the address opens, by its id in <see cref="StepIds" />; null for none.</summary>
     private long? OpenedId => Shown == InboxView.Intake ? IntakeTask : Item;
@@ -498,6 +501,18 @@
         foreach (InboxQueue each in queues)
             await Inbox.MarkQueueSeenAsync(each, CancellationToken.None);
     });
+
+    /// <summary>What Shortcuts do to <paramref name="item" /> itself: each presses the button its row shows.</summary>
+    private IReadOnlyList<RowAction> ActionsOf(InboxItemView item) =>
+    [
+        new(Shortcut.ArchiveItem, () => InvokeAsync(() => ArchiveAsync(item))) { IsAllowed = CanArchive },
+        new(Shortcut.SnoozeItem, () => Elements.PressAsync(SnoozeMenu.ButtonIdOf(item.Id))) { IsAllowed = IsFeed },
+        new(Shortcut.RestoreItem, () => InvokeAsync(() => RestoreAsync(item))) { IsAllowed = !IsFeed },
+    ];
+
+    private Task ArchiveAsync(InboxItemView item) => PutAwayAsync(item, () => Inbox.ArchiveAsync(item.Id, CancellationToken.None));
+
+    private Task RestoreAsync(InboxItemView item) => PutAwayAsync(item, () => Inbox.RestoreAsync(item.Id, CancellationToken.None));
 
     private Task SnoozeAsync(InboxItemView item, SnoozePeriod period) =>
         PutAwayAsync(item, () => Inbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = item.Id, Period = period }, CancellationToken.None));

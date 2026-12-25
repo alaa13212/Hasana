@@ -32,6 +32,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBrowserKeyboard, BrowserKeyboard>();
         services.AddSingleton<IBrowserShortcuts, BrowserShortcuts>();
         services.AddScoped<IShortcuts, ShortcutState>();
+        services.AddScoped<IQuickTaskActions, QuickTaskActions>();
         services.AddSingleton<IBrowserSelecting, BrowserSelecting>();
         services.AddScoped<ISelection, SelectionState>();
         services.AddSingleton<IBrowserTextArea, BrowserTextArea>();

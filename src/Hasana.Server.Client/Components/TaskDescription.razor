@@ -39,7 +39,7 @@ else
             <h3 id="task-description-heading" class="section-title">@Localizer["Description"]</h3>
             @if (Detail.CanEdit)
             {
-                <ActionButton Id="@EDIT_ID" Class="btn-ghost btn-sm btn-square" Icon="IconName.Pencil" Text="@Localizer["EditDescription"]"
+                <ActionButton Id="@EDIT_ID" Class="btn-ghost btn-sm btn-square" Icon="IconName.Pencil" Text="@Localizer["EditDescription"]" Shortcut="Shortcut.DescribeTask"
                               AriaLabel="@Localizer["EditDescription"]" IsDisabled="!Editor.Draft.CanTakeTyping" OnClick="Open"/>
             }
         </div>
@@ -49,7 +49,8 @@ else
 }
 
 @code {
-    private const string FIELD_ID = "task-description";
+    /// <summary>The element id of the box the description is written in.</summary>
+    public const string FIELD_ID = "task-description";
     private const string EDIT_ID = "edit-description";
 
     /// <summary>What makes the form send itself as focus leaves it, changed or not.</summary>
@@ -57,6 +58,7 @@ else
 
     private RichTextField? _field;
     private bool _isToFocus;
+    private bool _isAsked;
 
     /// <summary>The task as the pane last read it.</summary>
     [Parameter, EditorRequired]
@@ -81,9 +83,24 @@ else
     /// <summary>Asks again for each file in the text being written that did not show.</summary>
     public Task RefreshFilesAsync() => _field?.RefreshFilesAsync() ?? Task.CompletedTask;
 
+    /// <summary>Opens the editor for typing, as soon as the person's draft is in it.</summary>
+    public void Edit()
+    {
+        _isAsked = true;
+        StateHasChanged();
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         Editor.Draft.Notice();
+        if (_isAsked && Editor.Draft.CanTakeTyping)
+        {
+            _isAsked = false;
+            Open();
+            StateHasChanged();
+            return;
+        }
+
         if (!_isToFocus)
             return;
 
