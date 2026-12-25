@@ -410,8 +410,10 @@
     private string? _toFocus;
     private bool _isHandingOff;
 
-    /// <summary>What a Shortcut asked for before the task was read; null for nothing.</summary>
-    private Shortcut? _awaited;
+    /// <summary>The Shortcuts pressed before the task was read, the first pressed first.</summary>
+    private readonly List<Shortcut> _awaited = new();
+
+    private readonly ActionQueue _presses = new();
 
     /// <summary>The id of the task the pane shows.</summary>
     [Parameter, EditorRequired]
@@ -464,28 +466,15 @@
         await base.DisposeAsync();
     }
 
-    public async Task ActAsync(Shortcut shortcut)
-    {
-        if (_task is null)
-        {
-            _awaited = shortcut;
-            return;
-        }
-
-        if (TaskAction.Of(shortcut) is not { } action)
-            return;
-
-        if (!action.IsAllowed(Standing))
-            Shortcuts.Say(Localizer.WhyNot(action, Standing));
-        else if (!await RunAsync(action))
-            Shortcuts.Say(Localizer.NotAvailable(shortcut));
-    }
+    public Task ActAsync(Shortcut shortcut) => _presses.RunAsync(() => ActNowAsync(shortcut));
 
     protected override async Task OnInitializedAsync()
     {
         Shortcuts.Changed += Redraw;
         Shortcuts.Follow(this);
-        _awaited = Shortcuts.TakeAwaited(TaskId);
+        if (Shortcuts.TakeAwaited(TaskId) is { } awaited)
+            _awaited.Add(awaited);
+
         _description = new DescriptionEditor(TaskId, TaskService, Drafts, Clock, () => InvokeAsync(StateHasChanged));
         _isNamePending = SelectName;
         _watches = new LiveWatches(LiveFeed);
@@ -525,11 +514,12 @@
             await Elements.PressAsync(FormDialog<SendToTeamForm>.OpenIdOf(HAND_OFF_ID));
         }
 
-        if (_awaited is { } awaited && _task is not null)
+        if (_awaited.Count > 0 && _task is not null)
         {
-            _awaited = null;
+            Shortcut[] awaited = _awaited.ToArray();
+            _awaited.Clear();
             await Task.Yield();
-            await ActAsync(awaited);
+            await Task.WhenAll(awaited.Select(ActAsync));
         }
 
         if (_task is not { CanEdit: true })
@@ -576,6 +566,21 @@
     private static RenderFragment CountOf(int count) => @<span class="section-count">@count.ToString(CultureInfo.CurrentCulture)</span>;
 
     private void Redraw(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    private async Task ActNowAsync(Shortcut shortcut)
+    {
+        if (Shortcuts.OpenTask != this || TaskAction.Of(shortcut) is not { } action)
+            return;
+
+        if (_isMissing)
+            Shortcuts.Say(Localizer.NotAvailable(shortcut));
+        else if (_task is null)
+            _awaited.Add(shortcut);
+        else if (!action.IsAllowed(Standing))
+            Shortcuts.Say(Localizer.WhyNot(action, Standing));
+        else if (!await RunAsync(action))
+            Shortcuts.Say(Localizer.NotAvailable(shortcut));
+    }
 
     /// <summary>Runs <paramref name="action" />, or opens its control for the person's answer; false when the pane shows no such control.</summary>
     private async Task<bool> RunAsync(TaskAction action)
@@ -672,6 +677,7 @@
             _isRelating = false;
             _return.Note = string.Empty;
             _isMissing = true;
+            _awaited.Clear();
             return false;
         }
 

@@ -16,6 +16,9 @@ public static class WorkStatusExtensions
     /// <summary>Whether moving a task to the status starts or completes it: In progress or Done.</summary>
     public static bool StartsOrCompletes(this WorkStatus status) => status is WorkStatus.InProgress or WorkStatus.Done;
 
+    /// <summary>The status that completes a task by hand, or takes a closed one back: Done, or To do.</summary>
+    public static WorkStatus NextByHand(this WorkStatus status) => status.IsClosed() ? WorkStatus.ToDo : WorkStatus.Done;
+
     /// <summary>Whether a task in the status is on the review path, where it can go many ways, and not on the simple one between open and Done.</summary>
     public static bool IsOnReviewPath(this WorkStatus status) => status is not (WorkStatus.ToDo or WorkStatus.InProgress or WorkStatus.Done);
 }

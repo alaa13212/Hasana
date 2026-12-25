@@ -30,8 +30,8 @@ const OPEN_LIST = "[data-closes-on-escape]";
 const PANE_CLOSE = "[data-pane-close]";
 const PANE = ".task-pane";
 
-/** What holds an unsent answer in the pane, where Ctrl+Enter is not for the task. */
-const ANSWER = ".editor-field, form:not(.autosave) textarea";
+/** Where in the pane Ctrl+Enter is for the text being written: the comment, which it posts, and the description. */
+const OWN_ENTER = "#comment-form, #task-form";
 
 /** What takes no text though it is an input. */
 const NOT_TYPED = ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"];
@@ -191,9 +191,9 @@ export function listen(keys, receiver) {
     };
 }
 
-/** Whether the key is Ctrl+Enter pressed in a field of the pane whose answer it cannot be sending. */
+/** Whether the key is Ctrl+Enter pressed in a field of the pane that has no use for it. */
 function isForTask(key, target) {
-    return key.key === "Enter" && key.isWithControl && !!target.closest(OPEN_TASK) && !target.closest(ANSWER);
+    return key.key === "Enter" && key.isWithControl && !!target.closest(OPEN_TASK) && !target.closest(OWN_ENTER);
 }
 
 /** The press of Shift under way after this key went down: the first or second of two, or null when it is another key, held down or held with others. */

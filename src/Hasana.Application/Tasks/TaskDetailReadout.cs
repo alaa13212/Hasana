@@ -2,6 +2,7 @@ using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Likes;
 using Hasana.Application.People;
+using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Sections;
 using Hasana.Domain.Tasks;
@@ -66,4 +67,7 @@ public sealed record TaskDetailReadout
     public required bool CanFollow { get; init; }
 
     public required LikesView Likes { get; init; }
+
+    /// <summary>Why the task is not completed by hand, or taken back to To do once it is closed; null when it is.</summary>
+    public required Refusal? CompletionRefusal { get; init; }
 }

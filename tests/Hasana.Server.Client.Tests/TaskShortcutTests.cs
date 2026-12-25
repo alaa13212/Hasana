@@ -4,19 +4,24 @@ using Bunit.TestDoubles;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
 using Hasana.Application.Likes;
+using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
+using Hasana.Application.Reviews;
 using Hasana.Application.Sections;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Pages;
 using Hasana.Server.Client.Shortcuts;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Client.Tests;
@@ -34,6 +39,8 @@ public sealed class TaskShortcutTests : LocalisedContextBase
 
     /// <summary>A task the person may only read.</summary>
     private static readonly TaskDetail READ_ONLY = MINE_TO_CHANGE with { CanEdit = false, CanAssign = false, CanEditDueDate = false, CanReturn = false, CanAddToProject = false, CanFollow = false };
+
+    private static readonly WorkReviewView ENDED_REVIEW = new(ReviewOutcome.Pending, false, []);
 
     private readonly StubBrowserShortcuts _keyboard = new();
     private readonly StubBrowserElements _elements = new();
@@ -179,23 +186,71 @@ public sealed class TaskShortcutTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", WorkStatus.InReview, "This task has an open review or decision. Answer it, resubmit it or withdraw it before changing the status.")]
-    [InlineData("en", WorkStatus.Approved, "A task a review closed is not reopened by hand. Ask a new review round to change its status.")]
-    [InlineData("ar", WorkStatus.InReview, null)]
-    public async Task On_a_task_under_review_Ctrl_Enter_says_why_it_cannot(string code, WorkStatus status, string? words)
+    [InlineData("en", WorkStatus.InReview, Refusal.ReviewOrDecisionOpen, "This task has an open review or decision. Answer it, resubmit it or withdraw it before changing the status.")]
+    [InlineData("en", WorkStatus.Approved, Refusal.ClosedByReviewNotReopened, "A task a review closed is not reopened by hand. Ask a new review round to change its status.")]
+    [InlineData("en", WorkStatus.InProgress, Refusal.RejectedWorkNotCompleted, null)]
+    [InlineData("ar", WorkStatus.InReview, Refusal.ReviewOrDecisionOpen, null)]
+    public async Task On_a_task_its_review_holds_Ctrl_Enter_says_why_it_cannot_and_the_button_is_left_out(string code, WorkStatus status, Refusal why, string? words)
     {
         UseLanguage(code);
-        Answer(MINE_TO_CHANGE with { Status = status });
-        ShowPane();
+        Answer(MINE_TO_CHANGE with { Status = status, Review = ENDED_REVIEW, CompletionRefusal = why });
+        IRenderedComponent<TaskPane> pane = ShowPane();
+        Assert.Empty(pane.FindAll("#pane-complete"));
 
         await _keyboard.PressAsync(Shortcut.CompleteTask);
 
-        if (words is null)
+        if (words is not null)
+            Assert.Equal(words, Said);
+        else if (code == "ar")
             Assert.Matches(@"\p{IsArabic}", Said);
         else
-            Assert.Equal(words, Said);
+            Assert.StartsWith("This work was rejected.", Said, StringComparison.Ordinal);
 
         Assert.Empty(Statuses());
+    }
+
+    [Theory]
+    [InlineData(WorkStatus.InProgress, WorkStatus.Done)]
+    [InlineData(WorkStatus.Done, WorkStatus.ToDo)]
+    public async Task On_a_task_whose_review_has_ended_the_key_and_the_button_complete_it_or_take_it_back(WorkStatus from, WorkStatus to)
+    {
+        Answer(MINE_TO_CHANGE with { Status = from, Review = ENDED_REVIEW });
+        IRenderedComponent<TaskPane> pane = ShowPane();
+
+        await _keyboard.PressAsync(Shortcut.CompleteTask);
+        await pane.Find("#pane-complete").ClickAsync(new MouseEventArgs());
+
+        Assert.Equal([to, to], Statuses());
+        Assert.Empty(Said);
+    }
+
+    [Theory]
+    [InlineData(Shortcut.FollowTask)]
+    [InlineData(Shortcut.LikeTask)]
+    [InlineData(Shortcut.CompleteTask)]
+    public async Task The_second_of_two_quick_presses_takes_the_first_back(Shortcut key)
+    {
+        ShowPane();
+        TaskCompletionSource<TaskDetail> reading = Server.HoldNext<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+
+        Task first = _keyboard.PressAsync(key);
+        Task second = _keyboard.PressAsync(key);
+        reading.SetResult(MINE_TO_CHANGE with { Status = WorkStatus.Done, IsFollowing = true, Likes = new LikesView(["Huda"], true) });
+        await Task.WhenAll(first, second);
+
+        switch (key)
+        {
+            case Shortcut.FollowTask:
+                Assert.Single(Server.CallsTo<IFollowerService>(service => service.FollowTaskAsync(0, default)));
+                Assert.Single(Server.CallsTo<IFollowerService>(service => service.UnfollowTaskAsync(0, default)));
+                break;
+            case Shortcut.LikeTask:
+                Assert.Equal([true, false], Server.Sent<ILikeService, LikeForm>(service => service.SetLikeAsync(default!, default)).Select(form => form.IsLiked));
+                break;
+            default:
+                Assert.Equal([WorkStatus.Done, WorkStatus.ToDo], Statuses());
+                break;
+        }
     }
 
     [Theory]
@@ -267,6 +322,74 @@ public sealed class TaskShortcutTests : LocalisedContextBase
         reading.SetResult(MINE_TO_CHANGE);
 
         pane.WaitForElement("#task-assignee-menu");
+    }
+
+    [Fact]
+    public async Task Every_key_pressed_while_the_task_is_read_runs_in_order_once_it_shows()
+    {
+        TaskCompletionSource<TaskDetail> reading = Server.HoldNext<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+        ShowKeys();
+        IRenderedComponent<TaskPane> pane = Clicking(RenderSignedIn<TaskPane>(ME, parameters => parameters.Add(opened => opened.TaskId, TASK)));
+
+        await _keyboard.PressAsync(Shortcut.SetTaskDates);
+        await _keyboard.PressAsync(Shortcut.CommentOnTask);
+        reading.SetResult(MINE_TO_CHANGE);
+
+        pane.WaitForElement("#task-due-date-menu");
+        pane.WaitForAssertion(() => Assert.Contains("comment-body", _elements.Focused));
+    }
+
+    [Theory]
+    [InlineData("en", "Not available to you here: Follow, or stop following.")]
+    [InlineData("ar", null)]
+    public async Task On_a_task_that_is_not_found_a_key_says_so_and_never_runs_when_access_returns(string code, string? words)
+    {
+        UseLanguage(code);
+        StubChangeFeed changes = new();
+        Services.AddSingleton<IChangeFeed>(changes);
+        TaskCompletionSource<TaskDetail> reading = Server.HoldNext<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+        ShowKeys();
+        IRenderedComponent<TaskPane> pane = Clicking(RenderSignedIn<TaskPane>(ME, parameters => parameters.Add(opened => opened.TaskId, TASK)));
+        await _keyboard.PressAsync(Shortcut.LikeTask);
+        reading.SetException(new RefusedException(Refusal.UnknownTask));
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll(".loading")));
+        Assert.Empty(Said);
+
+        await _keyboard.PressAsync(Shortcut.FollowTask);
+
+        if (words is null)
+            Assert.Matches(@"\p{IsArabic}", Said);
+        else
+            Assert.Equal(words, Said);
+
+        await pane.InvokeAsync(() => changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        pane.WaitForElement("#pane-complete");
+        Assert.Empty(Server.CallsTo<ILikeService>(service => service.SetLikeAsync(default!, default)));
+        Assert.Empty(Server.CallsTo<IFollowerService>(service => service.FollowTaskAsync(0, default)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_second_key_on_a_row_whose_pane_is_opening_acts_in_that_pane_and_not_the_next_time(bool isQuick)
+    {
+        IRenderedComponent<ProjectPage> page = await ShowRowAsync();
+        TaskCompletionSource<TaskDetail> row = Server.HoldNext<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+        TaskCompletionSource<TaskDetail> pane = Server.HoldNext<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default));
+
+        Task first = _keyboard.PressAsync(Shortcut.SetTaskDates);
+        Task second = _keyboard.PressAsync(isQuick ? Shortcut.LikeTask : Shortcut.CommentOnTask);
+        row.SetResult(MINE_TO_CHANGE);
+        await Task.WhenAll(first, second);
+        pane.SetResult(MINE_TO_CHANGE);
+
+        page.WaitForElement("#task-pane #task-due-date-menu");
+        if (isQuick)
+            page.WaitForAssertion(() => Assert.Single(Server.CallsTo<ILikeService>(service => service.SetLikeAsync(default!, default))));
+        else
+            page.WaitForAssertion(() => Assert.Contains("comment-body", _elements.Focused));
+
+        Assert.Null(Services.GetRequiredService<IShortcuts>().TakeAwaited(TASK));
     }
 
     [Theory]
