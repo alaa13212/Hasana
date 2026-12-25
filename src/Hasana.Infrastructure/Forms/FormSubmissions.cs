@@ -94,7 +94,8 @@ internal sealed class FormSubmissions(
     private static FormFilling Receive(OpenedForm opened, DateOnly today)
     {
         FormFilling filling = new(OpenFormView.From(opened.Form, string.Empty), today);
-        return filling.Receive(opened.Answers) is { Count: > 0 } refused ? throw new AnswersRefusedException(refused) : filling;
+        filling.Accept(opened.Answers);
+        return filling;
     }
 
     /// <summary>The name and email of <paramref name="contact" /> that <paramref name="form" /> asks for; refuses one that is missing or wrong.</summary>

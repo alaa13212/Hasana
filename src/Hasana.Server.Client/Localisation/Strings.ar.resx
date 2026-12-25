@@ -11541,4 +11541,52 @@
   <data name="ImportReportKindGoalSumMadeAverage" xml:space="preserve">
     <value>صار متوسط أهدافه الفرعية بعد أن كانت Asana تجمعها دون مستهدف صالح، وكان عند</value>
   </data>
+  <data name="AssignmentFormChoice" xml:space="preserve">
+    <value>ماذا تحتاج من {0}؟</value>
+  </data>
+  <data name="AssignmentFormHint" xml:space="preserve">
+    <value>تحتفظ المهمة باسمها، وتوضع إجاباتك أسفل وصفها.</value>
+  </data>
+  <data name="AssignmentFormMoreReaders" xml:space="preserve">
+    <value>إرسال هذا النموذج يتيح لأشخاص أكثر قراءة المهمة أو مهامها الفرعية، لأنه يضعها أيضًا في مشروع النموذج.</value>
+  </data>
+  <data name="SendWithoutForm" xml:space="preserve">
+    <value>إرسال دون نموذج</value>
+  </data>
+  <data name="OtherForms" xml:space="preserve">
+    <value>نماذج أخرى</value>
+  </data>
+  <data name="NoRequestedDate" xml:space="preserve">
+    <value>لا تاريخ مطلوب</value>
+  </data>
+  <data name="RequestedDateSettled" xml:space="preserve">
+    <value>يحدد طالب المهمة هذا التاريخ.</value>
+  </data>
+  <data name="ActivityFormFilledIn" xml:space="preserve">
+    <value>عبّأ النموذج «{0}»</value>
+  </data>
+  <data name="ActivityFilledInHiddenForm" xml:space="preserve">
+    <value>عبّأ نموذجًا</value>
+  </data>
+  <data name="ActivityFieldReplaced" xml:space="preserve">
+    <value>غيّر الحقل «{0}» من «{1}» إلى «{2}»</value>
+  </data>
+  <data name="RefusalFormNotOffered" xml:space="preserve">
+    <value>لم يعد الفريق يعرض هذا النموذج. اختر غيره أو أرسل دون نموذج.</value>
+  </data>
+  <data name="RefusalMoreReadersNotConfirmed" xml:space="preserve">
+    <value>إرسال هذا النموذج يتيح لأشخاص أكثر قراءة المهمة أو مهامها الفرعية. أرسل من جديد لتأكيد ذلك.</value>
+  </data>
+  <data name="RefusalMilestoneNotForIntake" xml:space="preserve">
+    <value>لا يذهب المعلم إلى طلبات أي فريق، فلا يُعبّأ له نموذج.</value>
+  </data>
+  <data name="RefusalNoRoomForAnswers" xml:space="preserve">
+    <value>لا يتسع وصف المهمة لهذه الإجابات. اختصرها أو اختصر الوصف.</value>
+  </data>
+  <data name="AssignmentFormUnread" xml:space="preserve">
+    <value>تعذّر فتح النموذج. اختره لتحاول مجددًا، أو أرسل دون نموذج.</value>
+  </data>
+  <data name="AssignmentFormChanged" xml:space="preserve">
+    <value>تغيّر النموذج أو المهمة أثناء تعبئتك له. إجاباتك محفوظة. راجعها ثم أرسل من جديد.</value>
+  </data>
 </root>

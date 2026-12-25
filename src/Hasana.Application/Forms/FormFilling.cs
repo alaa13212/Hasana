@@ -15,7 +15,7 @@ public sealed class FormFilling : ICompositeForm
 
     IEnumerable<object> ICompositeForm.Parts => Answers.Where(answer => answer.IsShown);
 
-    /// <summary>The Form <paramref name="form" /> with nothing answered yet, on <paramref name="today" />.</summary>
+    /// <summary>The Form <paramref name="form" /> with nothing answered yet but the Requested date of a task it is filled in on, on <paramref name="today" />.</summary>
     public FormFilling(OpenFormView form, DateOnly today)
     {
         _key = form.Key;
@@ -24,7 +24,8 @@ public sealed class FormFilling : ICompositeForm
         foreach (FormQuestionView question in form.Questions)
         {
             QuestionAnswer? earlier = answers.Find(answer => answer.Question.Options.Any(option => question.ShownFor.Contains(option.Id)));
-            answers.Add(new QuestionAnswer(question, today) { Earlier = earlier });
+            FilledTask? dated = question.Fills == FormAnswerPlace.RequestedDate ? form.Task : null;
+            answers.Add(new QuestionAnswer(question, today) { Earlier = earlier, TaskDate = dated?.RequestedDate, Date = dated?.RequestedDate, IsSettled = dated is { IsDateSettled: true } });
         }
 
         Answers = answers;
@@ -48,7 +49,7 @@ public sealed class FormFilling : ICompositeForm
     }
 
     /// <summary>
-    ///     Takes the answers sent, less those to questions the others hide; every one that is missing or wrong, in the order the questions are asked, one to a question.
+    ///     Takes the answers sent, less those to questions the others hide; every one that is missing or wrong, or that the task settles, in the order the questions are asked, one to a question.
     /// </summary>
     public IReadOnlyList<AnswerRefusal> Receive(IReadOnlyCollection<SubmittedAnswer> submitted)
     {
@@ -57,6 +58,14 @@ public sealed class FormFilling : ICompositeForm
         foreach (QuestionAnswer answer in Answers.Where(answer => answer.IsShown))
         {
             List<SubmittedAnswer> given = submitted.Where(item => item.QuestionId == answer.Question.Id).ToList();
+            if (answer.IsSettled)
+            {
+                if (given.Count > 0)
+                    refused.Add(new AnswerRefusal(answer.Question.Id, answer.Question.Label, Refusal.RequestedDateNotAllowed));
+
+                continue;
+            }
+
             bool isReadable = given.Count == 0 || (given.Count == 1 && answer.Take(given[0]));
             Refusal? reason = isReadable ? RefusalRules.Check(answer).Select(rule => (Refusal?)rule.Refusal).FirstOrDefault() : Refusal.UnreadableAnswer;
             if (reason is { } found)
@@ -66,12 +75,19 @@ public sealed class FormFilling : ICompositeForm
         return refused;
     }
 
-    /// <summary>The answers given to the questions that show, to be sent.</summary>
+    /// <summary>Takes the answers sent, as <see cref="Receive" /> does; refuses with an <see cref="AnswersRefusedException" /> when any is missing or wrong.</summary>
+    public void Accept(IReadOnlyCollection<SubmittedAnswer> submitted)
+    {
+        if (Receive(submitted) is { Count: > 0 } refused)
+            throw new AnswersRefusedException(refused);
+    }
+
+    /// <summary>The answers given to the questions that show, less the date the task has already, to be sent.</summary>
     public FormSubmission ToSubmission() => new()
     {
         Key = _key,
         Version = _version,
-        Answers = Answers.Where(answer => answer.IsGiven).Select(answer => answer.ToSubmitted()).ToList(),
+        Answers = Answers.Where(answer => answer.IsGiven && (answer.TaskDate is null || !answer.IsTaskDate)).Select(answer => answer.ToSubmitted()).ToList(),
     };
 
     /// <summary>The answer that fills <paramref name="place" />; null when no question that shows does.</summary>

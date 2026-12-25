@@ -39,7 +39,7 @@ public enum ActivityKind
     /// <summary>A subtask moved to another section, with its name as the from value, the section's name as the to value (none for no section) and the subtask's id as the target id.</summary>
     SubtaskSectioned,
 
-    /// <summary>A custom field's value was set, with the field's name as the from value, the value as the to value and the field's id as the target id.</summary>
+    /// <summary>A custom field's value was set, with the field's name as the from value, the value as the to value, the value it replaced, if any, and the field's id as the target id.</summary>
     FieldSet,
 
     /// <summary>A custom field's value was cleared, with the field's name as the from value and the field's id as the target id.</summary>
@@ -233,4 +233,7 @@ public enum ActivityKind
 
     /// <summary>Someone finished a Wizard round, for the first time or after a change, with its title as the to value.</summary>
     WizardRoundFinished,
+
+    /// <summary>A Form was filled in on the task, with the Form's name as the to value and its id as the target id.</summary>
+    FormFilledIn,
 }

@@ -86,20 +86,10 @@ else
     }
 
     /// <summary>Reads the Form again and moves the answers to its questions of now; whether it was changed meanwhile.</summary>
-    private async Task<bool> TakeChangesAsync()
+    private Task<bool> TakeChangesAsync() => TakeLatestAsync(new LatestForm<OpenFormView>(() => FormService.GetOpenFormAsync(Key, CancellationToken.None), latest => latest.Version != _form!.Version, latest =>
     {
-        OpenFormView? latest = null;
-        await ActAsync(async () => latest = await FormService.GetOpenFormAsync(Key, CancellationToken.None), shouldReload: false);
-        bool isChanged = latest is not null && latest.Version != _form!.Version;
-        if (isChanged)
-        {
-            FormFilling filling = new(latest!, Calendar!.Today);
-            filling.KeepAnswersOf(_filling!);
-            _form = latest;
-            _filling = filling;
-        }
-
-        StateHasChanged();
-        return isChanged;
-    }
+        FormFilling filling = new(latest, Calendar!.Today);
+        filling.KeepAnswersOf(_filling!);
+        (_form, _filling) = (latest, filling);
+    }));
 }

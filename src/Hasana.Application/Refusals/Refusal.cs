@@ -1495,4 +1495,16 @@ public enum Refusal
 
     /// <summary>A goal the import would load belongs to an Asana team whose Goal team row has no Hasana team.</summary>
     ImportGoalTeamsHaveNoTeam,
+
+    /// <summary>The team does not offer the Form, so it is not filled in on a task the team is assigned.</summary>
+    FormNotOffered,
+
+    /// <summary>More people can read the task once it is listed in the Form's project, and the sender has not confirmed that.</summary>
+    MoreReadersNotConfirmed,
+
+    /// <summary>A Milestone waits in no Intake, so no Form is filled in on it.</summary>
+    MilestoneNotForIntake,
+
+    /// <summary>The answers to a Form do not fit in the task's description below what it says already.</summary>
+    NoRoomForAnswers,
 }

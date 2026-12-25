@@ -3,10 +3,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Forms;
 
-/// <summary>A task made through a <see cref="Form" />.</summary>
+/// <summary>A <see cref="Form" /> that made a task or was filled in on it later, once however often it was.</summary>
 [PrimaryKey(nameof(TaskId), nameof(FormId))]
 [Index(nameof(FormId))]
-public sealed class FormMadeTask : ITaskScoped
+public sealed class FilledForm : ITaskScoped
 {
     public long TaskId { get; set; }
 

@@ -122,20 +122,10 @@
     }
 
     /// <summary>Reads the Form again and moves what was filled in to its questions of now; whether it was changed meanwhile.</summary>
-    private async Task<bool> TakeChangesAsync()
+    private Task<bool> TakeChangesAsync() => TakeLatestAsync(new LatestForm<PublicFormView>(() => PublicForms.GetPublicFormAsync(Key, CancellationToken.None), latest => latest.Form.Version != _form!.Form.Version, latest =>
     {
-        PublicFormView? latest = null;
-        await ActAsync(async () => latest = await PublicForms.GetPublicFormAsync(Key, CancellationToken.None), shouldReload: false);
-        bool isChanged = latest is not null && latest.Form.Version != _form!.Form.Version;
-        if (isChanged)
-        {
-            PublicFormFilling filling = Fill(latest!);
-            filling.KeepAnswersOf(_filling!);
-            _form = latest;
-            _filling = filling;
-        }
-
-        StateHasChanged();
-        return isChanged;
-    }
+        PublicFormFilling filling = Fill(latest);
+        filling.KeepAnswersOf(_filling!);
+        (_form, _filling) = (latest, filling);
+    }));
 }

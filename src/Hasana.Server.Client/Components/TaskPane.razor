@@ -197,6 +197,7 @@
             else
             {
                 <RefusalAlert Refusal="Refusal"/>
+                <AssignmentForms @ref="_assignmentForms" OnAssign="AssignAndOfferAsync" OnSent="ReloadPaneAsync"/>
 
                 <TaskTriage @ref="_triage" Detail="task" Teams="_candidates.Destinations" OnChanged="ReloadPaneAsync"/>
                 @if (task.IsReviewAwaited())
@@ -222,10 +223,10 @@
                         <div class="assignee-property">
                             @if (task.CanAssign)
                             {
-                                <AssigneePicker Id="@ASSIGNEE_ID" Shortcut="Shortcut.AssignTask" Detail="task" Candidates="_candidates" OnAssign="AssignAndOfferAsync"/>
+                                <AssigneePicker Id="@ASSIGNEE_ID" Shortcut="Shortcut.AssignTask" Detail="task" Candidates="_candidates" OnAssign="form => _assignmentForms.AssignAsync(Asked(form))"/>
                                 @if (task.Assignee is null && !task.IsTriageAwaited() && Standing?.OwnChoice is { } own)
                                 {
-                                    <ActionButton Id="assign-to-me" Class="btn-ghost btn-sm text-primary" Shortcut="Shortcut.AssignToMe" Text="@Localizer["AssignToMe"]" OnClick="() => AssignAndOfferAsync(own.FormFor(TaskId))"/>
+                                    <ActionButton Id="assign-to-me" Class="btn-ghost btn-sm text-primary" Shortcut="Shortcut.AssignToMe" Text="@Localizer["AssignToMe"]" OnClick="() => AssignAndOfferAsync(Asked(own.FormFor(TaskId)))"/>
                                 }
                             }
                             else
@@ -412,6 +413,7 @@
     private AssigneeCandidates _candidates = AssigneeCandidates.NONE;
     private bool _isMissing;
     private StatusGuard _guard = null!;
+    private AssignmentForms _assignmentForms = null!;
     private bool _isMenuOpen;
     private bool _isNamePending;
     private bool _isEnterSubmitting;
@@ -756,13 +758,11 @@
     private string TeamText(long? teamId) => _candidates.TeamNameOf(teamId) ?? Localizer["NoTeam"];
 
     private Task AssignTeamAsync(long? teamId) =>
-        teamId is not { } destination ? Task.CompletedTask : AssignAndOfferAsync(new AssignTaskForm { TaskId = TaskId, TeamId = destination, IsNoticeHeld = true });
+        teamId is not { } destination ? Task.CompletedTask : _assignmentForms.AssignAsync(Asked(new AssignTaskForm { TaskId = TaskId, TeamId = destination, IsNoticeHeld = true }));
 
-    private Task AssignAndOfferAsync(AssignTaskForm form)
-    {
-        string taskName = _task!.Name;
-        return ChangeAsync(() => UndoableAssignments.AssignAsync(taskName, form));
-    }
+    private TaskAssignment Asked(AssignTaskForm form) => new(_task!.Name, form);
+
+    private Task AssignAndOfferAsync(TaskAssignment asked) => ChangeAsync(() => UndoableAssignments.AssignAsync(asked.TaskName, asked.Form));
 
     private Task HandOffAsync(SendToTeamForm form) => TaskService.HandOffAsync(form, CancellationToken.None);
 

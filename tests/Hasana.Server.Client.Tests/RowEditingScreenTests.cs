@@ -1,6 +1,8 @@
 using Bunit;
+using Hasana.Application.Forms;
 using Hasana.Application.MyWork;
 using Hasana.Application.People;
+using Hasana.Application.Projects;
 using Hasana.Application.Sections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
@@ -17,13 +19,16 @@ public sealed class RowEditingScreenTests : ProjectPageContextBase
     private const long EMPTY = 51;
     private const long PAUSED = 52;
     private const long OTHERS = 53;
+    private const long SUBTASK = 41;
 
     private static readonly DateOnly DUE = new(2026, 12, 10);
     private static readonly PersonSummary HUDA = new(7, "Huda Karim", "huda@alnoor.example");
 
+    private static readonly OfferedForm BANNER = new(71, "Banner request", 5, "Art") { LinkKey = new Guid("5f1c7f0e-52a5-4b52-9b4e-1f1c2f5a7a01") };
+
     private static readonly SectionView TASKS = new(null, null,
     [
-        new TaskRow(OPEN, "Set up the rig", WorkStatus.InProgress, 0, MONA, DueDate: DUE),
+        new TaskRow(OPEN, "Set up the rig", WorkStatus.InProgress, 1, MONA, DueDate: DUE),
         new TaskRow(EMPTY, "Pick a palette", WorkStatus.ToDo, 0),
         new TaskRow(PAUSED, "Judge the walk", WorkStatus.InReview, 0, MONA, DueDate: DUE, IsPaused: true),
         new TaskRow(OTHERS, "Mix the sound", WorkStatus.ToDo, 0, MONA, DueDate: DUE),
@@ -37,6 +42,7 @@ public sealed class RowEditingScreenTests : ProjectPageContextBase
             new TaskRowRights(OPEN, true, new TaskDateRights(OPEN, true, true, "Design")),
             new TaskRowRights(EMPTY, true, new TaskDateRights(EMPTY, true, false, "Design")),
             new TaskRowRights(PAUSED, true, new TaskDateRights(PAUSED, false, false, "Design")),
+            new TaskRowRights(SUBTASK, true, new TaskDateRights(SUBTASK, false, false, "Design")),
             new TaskRowRights(OTHERS, false, new TaskDateRights(OTHERS, false, false, "Sound")),
         ]);
         Server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default), [HUDA, MONA]);
@@ -76,6 +82,45 @@ public sealed class RowEditingScreenTests : ProjectPageContextBase
 
         page.WaitForAssertion(() => Assert.Equal(HUDA.Id, Assert.Single(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default))).PersonId));
         Assert.Empty(page.FindAll(".task-pane-title"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Picking_a_person_on_a_row_or_a_subtasks_row_offers_the_forms_of_their_team_before_it_assigns(bool isSubtask)
+    {
+        AnswerByTask();
+        Server.Answer<ITaskFormService, IReadOnlyList<OfferedForm>>(service => service.GetAssignmentFormsAsync(default!, default), [BANNER, BANNER with { Id = 72 }]);
+        IRenderedComponent<ProjectPage> page = ShowRows();
+        if (isSubtask)
+            page.Find($"#task-expand-{OPEN}").Click();
+
+        long task = isSubtask ? SUBTASK : OPEN;
+        PickHuda(page, task);
+
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll("#assignment-form-choices button").Count));
+        AssignmentFormsQuery asked = Assert.Single(Server.Sent<ITaskFormService, AssignmentFormsQuery>(service => service.GetAssignmentFormsAsync(default!, default)));
+        Assert.Equal((task, HUDA.Id), (asked.TaskId, asked.PersonId));
+        Assert.Empty(Server.Sent<ITaskService, AssignTaskForm>(service => service.AssignTaskAsync(default!, default)));
+        Assert.Empty(page.FindAll(".task-pane-title"));
+    }
+
+    [Fact]
+    public void Assigning_a_second_row_while_the_forms_of_the_first_are_read_names_each_task_in_its_own_offer()
+    {
+        AnswerByTask();
+        Server.Answer<ITaskService, AssignmentChangeResult>(service => service.AssignTaskAsync(default!, default), new AssignmentChangeResult { UndoToken = Guid.NewGuid(), AssigneeName = HUDA.Name, TeamName = "Art" });
+        Server.Answer<ITaskFormService, IReadOnlyList<OfferedForm>>(service => service.GetAssignmentFormsAsync(default!, default), []);
+        TaskCompletionSource<IReadOnlyList<OfferedForm>> first = Server.HoldNext<ITaskFormService, IReadOnlyList<OfferedForm>>(service => service.GetAssignmentFormsAsync(default!, default));
+        IRenderedComponent<ProjectPage> page = ShowKeepingOffers(ProjectLink.PathOf(DefaultServerAnswers.LAUNCH));
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll(".cell-button")));
+
+        PickHuda(page, OPEN);
+        PickHuda(page, EMPTY);
+        page.WaitForAssertion(() => Assert.Single(Offers));
+        first.SetResult([]);
+
+        page.WaitForAssertion(() => Assert.Equal(["Pick a palette", "Set up the rig"], Offers.Select(offer => offer.TaskName)));
     }
 
     [Fact]
@@ -132,6 +177,21 @@ public sealed class RowEditingScreenTests : ProjectPageContextBase
 
         page.WaitForAssertion(() => page.Find($"#my-task-{EMPTY} #due-of-{EMPTY}").Click());
         Assert.Single(page.FindAll(".date-menu"));
+    }
+
+    /// <summary>Has the server answer each task under its own id, the first with a subtask.</summary>
+    private void AnswerByTask() => Server.Answer<ITaskService, long, TaskDetail>(service => service.GetTaskAsync(0, default), id => DefaultServerAnswers.SETUP_TASK_DETAIL with
+    {
+        Id = id,
+        Assignee = null,
+        SubtaskSections = [new SectionView(null, null, [new TaskRow(SUBTASK, "Skeleton", WorkStatus.ToDo, 0)])],
+    });
+
+    private static void PickHuda(IRenderedComponent<ProjectPage> page, long task)
+    {
+        page.WaitForElement($"#assignee-of-{task}").Click();
+        page.WaitForAssertion(() => Assert.Contains("Huda Karim", page.Find($"#assignee-of-{task}-options").TextContent));
+        page.FindAll($"#assignee-of-{task}-options button").First(option => option.TextContent.Contains("Huda Karim", StringComparison.Ordinal)).Click();
     }
 
     private static string PlainNameOf(IRenderedComponent<ProjectPage> page, string selector) =>

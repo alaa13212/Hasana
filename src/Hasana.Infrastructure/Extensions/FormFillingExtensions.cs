@@ -12,7 +12,7 @@ using Markdig.Syntax;
 
 namespace Hasana.Infrastructure.Extensions;
 
-/// <summary>Writes a filled in Form as the description of the task it makes.</summary>
+/// <summary>Writes a filled in Form as the description of the task it makes, or below that of the task it is filled in on.</summary>
 internal static class FormFillingExtensions
 {
     private const string PARAGRAPH_BREAK = "\n\n";
@@ -34,6 +34,10 @@ internal static class FormFillingExtensions
         IEnumerable<string> written = outcome.Written.Select(answer => UnderQuestion(answer.Question.Label, MarkdownOf(answer, read)));
         return string.Join(PARAGRAPH_BREAK, outcome.ContactLines().Concat(outcome.Opening is { } opening ? written.Prepend(MarkdownOf(opening, read)) : written));
     }
+
+    /// <summary><paramref name="markdown" />, which <paramref name="read" /> reads the syntax tree of, with <paramref name="answers" /> in a block below it.</summary>
+    public static string WithBelow(this string markdown, string answers, Func<string, MarkdownDocument> read) =>
+        string.IsNullOrWhiteSpace(markdown) ? answers : $"{markdown.TrimEnd().WithClosedCode(read)}{PARAGRAPH_BREAK}{answers}";
 
     /// <summary>
     ///     <paramref name="answers" /> to <paramref name="form" />, those to long text questions as blocks of code when reading them takes more than <paramref name="work" />. One blank or too

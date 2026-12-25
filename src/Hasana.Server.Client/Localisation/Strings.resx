@@ -11541,4 +11541,52 @@
   <data name="ImportReportKindGoalSumMadeAverage" xml:space="preserve">
     <value>Now the average of its sub-goals: Asana added them up but gave no usable target, and it was at</value>
   </data>
+  <data name="AssignmentFormChoice" xml:space="preserve">
+    <value>What do you need from {0}?</value>
+  </data>
+  <data name="AssignmentFormHint" xml:space="preserve">
+    <value>The task keeps its name. Your answers go below its description.</value>
+  </data>
+  <data name="AssignmentFormMoreReaders" xml:space="preserve">
+    <value>Sending this form lets more people read the task or its subtasks, because it also puts the task in the form's project.</value>
+  </data>
+  <data name="SendWithoutForm" xml:space="preserve">
+    <value>Send without a form</value>
+  </data>
+  <data name="OtherForms" xml:space="preserve">
+    <value>Other forms</value>
+  </data>
+  <data name="NoRequestedDate" xml:space="preserve">
+    <value>No requested date</value>
+  </data>
+  <data name="RequestedDateSettled" xml:space="preserve">
+    <value>The task's Requester sets this date.</value>
+  </data>
+  <data name="ActivityFormFilledIn" xml:space="preserve">
+    <value>filled in the form “{0}”</value>
+  </data>
+  <data name="ActivityFilledInHiddenForm" xml:space="preserve">
+    <value>filled in a form</value>
+  </data>
+  <data name="ActivityFieldReplaced" xml:space="preserve">
+    <value>changed the field “{0}” from “{1}” to “{2}”</value>
+  </data>
+  <data name="RefusalFormNotOffered" xml:space="preserve">
+    <value>The team no longer offers this form. Pick another, or send without a form.</value>
+  </data>
+  <data name="RefusalMoreReadersNotConfirmed" xml:space="preserve">
+    <value>Sending this form lets more people read the task or its subtasks. Send again to confirm that.</value>
+  </data>
+  <data name="RefusalMilestoneNotForIntake" xml:space="preserve">
+    <value>A milestone does not go to an Intake, so no form can be filled in on it.</value>
+  </data>
+  <data name="RefusalNoRoomForAnswers" xml:space="preserve">
+    <value>The task's description has no room for these answers. Shorten them, or the description.</value>
+  </data>
+  <data name="AssignmentFormUnread" xml:space="preserve">
+    <value>The form could not be opened. Pick it to try again, or send without a form.</value>
+  </data>
+  <data name="AssignmentFormChanged" xml:space="preserve">
+    <value>The form or the task was changed while you were filling this in. Your answers are kept. Check them, then send again.</value>
+  </data>
 </root>

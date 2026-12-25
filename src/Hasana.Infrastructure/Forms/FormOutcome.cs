@@ -19,6 +19,7 @@ internal sealed class FormOutcome
     private readonly Dictionary<long, FieldAnswer> _fields = new();
     private readonly HashSet<long> _tagIds = new();
 
+    /// <summary>The name for a task it makes; the Form's own for a task there is, which keeps its name.</summary>
     public string Name { get; }
 
     public long? SectionId { get; }
@@ -77,7 +78,7 @@ internal sealed class FormOutcome
     private static string NameOf(FormSending sending)
     {
         if (!sending.Form.IsNamedByPattern)
-            return sending.Filling.AnswerFor(FormAnswerPlace.Name)!.ToLine();
+            return sending.Filling.AnswerFor(FormAnswerPlace.Name)?.ToLine() ?? sending.Form.Name;
 
         string name = string.Join(NAME_SEPARATOR, sending.Form.NameParts.OrderBy(part => part.Position).Select(part => WordsOf(part, sending)).Where(words => words.Length > 0));
         return name.Length > 0 ? name : sending.Form.Name;

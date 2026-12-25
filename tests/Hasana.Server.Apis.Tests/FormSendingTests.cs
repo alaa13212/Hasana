@@ -88,7 +88,7 @@ public sealed class FormSendingTests(PostgresContainer postgres) : IAsyncLifetim
         ProjectDetail project = await _cast.Mona.Projects.GetProjectAsync(new ProjectQuery { ProjectId = _cast.ProjectId }, Ct);
         Assert.Equal([task], project.Sections.Single(section => section.Id is null).Tasks.Select(item => item.Id));
         await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
-        Assert.Equal([(task, form)], (await db.FormMadeTasks.ToListAsync(Ct)).Select(made => (made.TaskId, made.FormId)));
+        Assert.Equal([(task, form)], (await db.FilledForms.ToListAsync(Ct)).Select(made => (made.TaskId, made.FormId)));
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public sealed class FormSendingTests(PostgresContainer postgres) : IAsyncLifetim
             refused.Answers.Select(answer => (answer.Question, answer.Reason)));
         Assert.Equal(Refusal.MissingAnswer, refused.Reason);
         await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
-        Assert.False(await db.FormMadeTasks.AnyAsync(Ct));
+        Assert.False(await db.FilledForms.AnyAsync(Ct));
     }
 
     [Fact]
@@ -303,7 +303,7 @@ public sealed class FormSendingTests(PostgresContainer postgres) : IAsyncLifetim
         await held.CommitAsync(Ct);
 
         Assert.Equal(Refusal.FormClosed, await sending);
-        Assert.False(await db.FormMadeTasks.AnyAsync(Ct));
+        Assert.False(await db.FilledForms.AnyAsync(Ct));
     }
 
     [Fact]
