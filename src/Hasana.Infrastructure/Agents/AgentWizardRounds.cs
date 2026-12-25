@@ -4,16 +4,18 @@ using Hasana.Application.Attachments;
 using Hasana.Application.Refusals;
 using Hasana.Application.WizardRounds;
 using Hasana.Domain.Attachments;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.WizardRounds;
-using Hasana.Infrastructure.Changes;
+using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Tasks;
 using Hasana.Infrastructure.WizardRounds;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWizardRounds(HasanaDbContext db, IWorkChanges changes, IAgentAttachments attachments, IWizardRoundService rounds, IWizardAnswering answering, IWizardAsks asks, IWizardProgressReader progress) : IAgentWizardRounds
+internal sealed class AgentWizardRounds(HasanaDbContext db, ITaskAccess tasks, IAttachmentAdding attachments, IWizardRoundService rounds, IWizardAnswering answering, IWizardAsks asks, IWizardProgressReader progress) : IAgentWizardRounds
 {
     private const string EXTENSION = ".json";
 
@@ -26,21 +28,16 @@ internal sealed class AgentWizardRounds(HasanaDbContext db, IWorkChanges changes
         byte[] content = Encoding.UTF8.GetBytes(added.Content);
         WizardRound round = Read(content);
         long[] personIds = (added.PersonIds ?? []).Distinct().ToArray();
-        DecodedFile file = new(NameOf(added.Name), content);
-        long id = 0;
-        await changes.ChangeTogetherAsync(async () =>
+        RequireOpen(await tasks.FindForChangeAsync(added.TaskId, cancellationToken));
+        await asks.RequireActiveAsync(personIds, cancellationToken);
+        await using MemoryStream stream = new(content);
+        NewAttachment file = new(new AttachmentPlace { TaskId = added.TaskId }, NameOf(added.Name), stream, content.Length);
+        return await attachments.AddAsync(file, async stored =>
         {
-            id = (await attachments.StoreAsync(new AttachmentPlace { TaskId = added.TaskId }, [file], cancellationToken))[0];
-            await changes.ChangeTaskAsync(added.TaskId, async task =>
-            {
-                if (task.IsClosed)
-                    throw new RefusedException(Refusal.WizardRoundClosed);
-
-                Attachment stored = await db.Attachments.SingleAsync(attachment => attachment.Id == id, cancellationToken);
-                await asks.NameAsync(new WizardNaming(task, await db.KeepWizardRoundAsync(stored, round, cancellationToken), personIds), cancellationToken);
-            }, cancellationToken);
+            TaskItem task = stored.Task!;
+            RequireOpen(task);
+            await asks.NameAsync(new WizardNaming(task, await db.KeepWizardRoundAsync(stored, round, cancellationToken), personIds), cancellationToken);
         }, cancellationToken);
-        return id;
     }
 
     public async Task<AgentWizardRound> GetAsync(long attachmentId, CancellationToken cancellationToken)
@@ -64,6 +61,12 @@ internal sealed class AgentWizardRounds(HasanaDbContext db, IWorkChanges changes
 
         if (answers.ShouldFinish)
             await rounds.FinishAsync(answers.AttachmentId, cancellationToken);
+    }
+
+    private static void RequireOpen(TaskItem task)
+    {
+        if (task.IsClosed)
+            throw new RefusedException(Refusal.WizardRoundClosed);
     }
 
     /// <summary>The round <paramref name="content" /> holds; refuses with <see cref="WizardRoundRefusedException" /> when it holds none.</summary>

@@ -63,7 +63,7 @@ internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges change
 
         long me = session.RequirePersonId();
         WizardAnswersFile? finished = await db.FinishedWizardFiles([attachmentId]).SingleOrDefaultAsync(file => file.Attachment.AddedById == me, cancellationToken);
-        return view.AnsweredSoFar(mine.ToReplies(), WizardProgress.OfMine(mine, finished));
+        return view.AnsweredSoFar(mine.ToReplies(), WizardProgress.OfMine(mine, finished).Begun(mine.Answers.Count > 0));
     }
 
     public Task AnswerAsync(WizardAnswerForm form, CancellationToken cancellationToken) => AnswerAllAsync(form.AttachmentId, [form], cancellationToken);
@@ -88,6 +88,9 @@ internal sealed class WizardRoundService(HasanaDbContext db, IWorkChanges change
             {
                 if (reply.IsByAgent && !set.TakesFromAgent(reply))
                     throw new WizardAnswerRefusedException(Refusal.WizardAnswerNotOpen, reply);
+
+                if (reply.IsByAgent && set.WouldCloseOwnAnswer(reply, round))
+                    throw new WizardAnswerRefusedException(Refusal.WizardFollowUpAnswered, reply);
 
                 set.Take(reply, round);
             }

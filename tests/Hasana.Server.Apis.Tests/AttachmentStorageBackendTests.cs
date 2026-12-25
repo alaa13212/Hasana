@@ -236,7 +236,7 @@ public sealed class AttachmentStorageBackendTests(PostgresContainer postgres, Ob
             return await agent.ReadAsync<AttachmentLink>("get_attachment_link", new { attachmentId = attachment });
         }
 
-        /// <summary>Puts the server's clock <paramref name="time" /> behind, so that the links it signs are that old.</summary>
+        /// <summary>Puts the server's clock <paramref name="time" /> behind.</summary>
         public void TurnBack(TimeSpan time) => _workspace.Server.Clock.AdjustTime(TimeProvider.System.GetUtcNow() - time);
 
         /// <summary>Takes the file of an attachment out of the storage, as a file that was never moved to it.</summary>

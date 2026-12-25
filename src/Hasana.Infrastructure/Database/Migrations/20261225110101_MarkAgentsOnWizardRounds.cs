@@ -18,6 +18,13 @@ internal partial class MarkAgentsOnWizardRounds : Migration
             defaultValue: false);
 
         migrationBuilder.AddColumn<bool>(
+            name: "is_told",
+            table: "wizard_asks",
+            type: "boolean",
+            nullable: false,
+            defaultValue: false);
+
+        migrationBuilder.AddColumn<bool>(
             name: "is_by_agent",
             table: "wizard_answers_files",
             type: "boolean",
@@ -37,6 +44,10 @@ internal partial class MarkAgentsOnWizardRounds : Migration
     {
         migrationBuilder.DropColumn(
             name: "is_by_agent",
+            table: "wizard_asks");
+
+        migrationBuilder.DropColumn(
+            name: "is_told",
             table: "wizard_asks");
 
         migrationBuilder.DropColumn(

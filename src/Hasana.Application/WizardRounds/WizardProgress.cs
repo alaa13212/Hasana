@@ -15,7 +15,7 @@ public sealed record WizardProgress(PersonSummary Person)
     /// <summary>Whether their Agent finished for them.</summary>
     public bool IsFinishedByAgent { get; init; }
 
-    /// <summary>Whether they answered or noted anything.</summary>
+    /// <summary>Whether they have an answer or a note saved, or finished, even with everything open.</summary>
     public bool HasBegun { get; init; }
 
     /// <summary>The id of the attachment that is their answers file; null before they finish.</summary>
@@ -37,12 +37,14 @@ public sealed record WizardProgress(PersonSummary Person)
             Answered = file?.Answered ?? set.Answered,
             FinishedAt = file?.Attachment.AddedAt,
             IsFinishedByAgent = file?.IsByAgent == true,
-            HasBegun = file is not null || set.Id != 0,
             FileId = file?.AttachmentId,
         };
 
     /// <summary>As <see cref="Of" />, to the person themselves.</summary>
     public static WizardProgress OfMine(WizardAnswerSet set, WizardAnswersFile? file) => Of(set, file) with { Answered = set.Answered, IsMine = true, IsChangedSince = set.IsChangedSince };
+
+    /// <summary>The progress of someone who has an answer or a note saved when <paramref name="hasSaved" />.</summary>
+    public WizardProgress Begun(bool hasSaved) => this with { HasBegun = hasSaved || FinishedAt is not null };
 
     /// <summary>The progress of someone who is asked to answer when <paramref name="isAsked" />.</summary>
     public WizardProgress Asked(bool isAsked) => this with { IsAsked = isAsked };

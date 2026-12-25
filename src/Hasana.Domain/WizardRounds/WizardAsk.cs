@@ -24,6 +24,9 @@ public sealed class WizardAsk : ITaskScoped
     /// <summary>Whether the Agent of whoever named the person did it for them.</summary>
     public bool IsByAgent { get; set; }
 
+    /// <summary>Whether the person was told of it; false until the round's file may be opened while the round is open.</summary>
+    public bool IsTold { get; set; }
+
     /// <summary>When the person was last asked: as they were named, or as the round came back to them.</summary>
     public DateTimeOffset AskedAt { get; set; }
 

@@ -9918,6 +9918,9 @@
   <data name="RefusalWizardAnswerNotOpen" xml:space="preserve">
     <value>This question already has an answer that an agent may not change.</value>
   </data>
+  <data name="RefusalWizardFollowUpAnswered" xml:space="preserve">
+    <value>This change would close a follow-up question that the person answered or put a note on, so an agent may not make it.</value>
+  </data>
   <data name="RefusalAttachmentBlocked" xml:space="preserve">
     <value>This file is still being scanned for malware or was blocked, so nobody can open it.</value>
   </data>

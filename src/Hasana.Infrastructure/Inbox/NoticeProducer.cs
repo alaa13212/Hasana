@@ -615,7 +615,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
         if (delivery.Notice.ActorId is not { } actorId)
             return actor.Kind.HasPerson() ? ActorKind.Hasana : actor.Kind;
 
-        return !delivery.ShouldIncludeActor && actor.IsAgent && actorId == actor.PersonId ? ActorKind.Agent : ActorKind.Person;
+        return Maker.Of(actorId, !delivery.ShouldIncludeActor && actor.IsAgent && actorId == actor.PersonId).Kind;
     }
 
     private async Task ProduceToOneAsync(OnePersonNotice told, CancellationToken cancellationToken)

@@ -3,6 +3,7 @@ using Hasana.Application.Agents;
 using Hasana.Application.Attachments;
 using Hasana.Application.Deletion;
 using Hasana.Application.Inbox;
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.WizardRounds;
@@ -12,8 +13,12 @@ using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Domain.WizardRounds;
+using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Agents;
 using Hasana.Server.Apis.Tests.Extensions;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -23,6 +28,12 @@ namespace Hasana.Server.Apis.Tests;
 public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLifetime
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>Runs before a stored file is attached.</summary>
+    private readonly BeforeQuery _attaching = new("INSERT INTO attachments");
+
+    /// <summary>Runs before someone new to the task is made its Follower.</summary>
+    private readonly BeforeQuery _following = new("INSERT INTO task_followers");
 
     private TestWorkspace _workspace = null!;
 
@@ -39,7 +50,11 @@ public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLif
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres);
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
+        {
+            HasanaServer.WebOnly(builder);
+            builder.ConfigureTestServices(services => services.ConfigureDbContext<HasanaDbContext>(options => options.AddInterceptors(_attaching, _following)));
+        });
         long art = await _workspace.CreateTeamAsync("Art");
         _mona = await _workspace.AddPersonToAsync("Mona Al-Saud", (art, TeamRole.Lead));
         _sara = await _workspace.AddPersonToAsync("Sara Nasser", (art, TeamRole.Member));
@@ -99,7 +114,48 @@ public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLif
         await using McpClient outsider = await OpenAsync(_omar);
         await outsider.AssertRefusedAsync(Refusal.UnknownTask, ("add_wizard_round", McpClientCalls.Args(NewRound(WizardFiles.ROUND, _omar.Id))));
 
+        await _mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = _task, Status = WorkStatus.Done }, Ct);
+        await _agent.AssertRefusedAsync(Refusal.WizardRoundClosed, ("add_wizard_round", McpClientCalls.Args(NewRound(WizardFiles.ROUND, _mona.Id))));
+
         Assert.Empty((await _mona.Tasks.GetTaskAsync(_task, Ct)).Attachments!);
+        Assert.Empty(_workspace.Server.Files.Keys);
+        await using HasanaDbContext db = _workspace.OpenDatabase();
+        Assert.False(await db.Jobs.AnyAsync(job => job.Type.Contains("ReleaseAttachmentContent"), Ct));
+    }
+
+    [Fact]
+    public async Task A_person_deactivated_while_the_round_is_added_leaves_no_content_in_the_storage()
+    {
+        _attaching.Run(async () =>
+        {
+            Assert.Single(_workspace.Server.Files.Keys);
+            await _workspace.Server.Api<IPersonService>(_workspace.Admin.Browser).DeactivateAsync(_omar.Id, Ct);
+        });
+
+        await _agent.AssertRefusedAsync(Refusal.PersonDeactivated, ("add_wizard_round", McpClientCalls.Args(NewRound(WizardFiles.ROUND, _omar.Id))));
+
+        Assert.Empty(_workspace.Server.Files.Keys);
+        Assert.Empty((await _mona.Tasks.GetTaskAsync(_task, Ct)).Attachments!);
+    }
+
+    [Fact]
+    public async Task A_round_whose_adding_loses_a_race_is_added_again_with_one_copy_of_its_content()
+    {
+        int follows = 0;
+        _following.Run(async () =>
+        {
+            follows++;
+            await using HasanaDbContext db = _workspace.OpenDatabase();
+            db.TaskFollowers.Add(new TaskFollower { TaskId = _task, PersonId = _omar.Id });
+            await db.SaveChangesAsync(Ct);
+        });
+
+        await AddAsync(_omar);
+
+        Assert.Equal(1, follows);
+        Assert.Single(_workspace.Server.Files.Keys);
+        Assert.Single((await _mona.Tasks.GetTaskAsync(_task, Ct)).Attachments!);
+        Assert.Equal(1, await _workspace.ToldAsync(_omar, NoticeKind.WizardRoundAsked));
     }
 
     [Fact]
@@ -141,6 +197,52 @@ public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLif
 
         Assert.StartsWith("Refused: WizardAnswerNotOpen. Question size.", await TryAnswerAsync(round, new { questionId = "size", number = 6 }), StringComparison.Ordinal);
         Assert.Equal(5, (await Rounds(_mona).GetFileAsync(round, Ct)).Replies.Single(reply => reply.QuestionId == "size").Number);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_agent_may_not_close_a_follow_up_its_person_answered_or_noted(bool isAnswered)
+    {
+        const string REFUSED = "Refused: WizardFollowUpAnswered. Question hero. No answer of the call was saved.";
+        long round = await AddAsync(_mona);
+        await AnswerAsync(round, new { questionId = "hero", choice = "Blue" });
+        await Rounds(_mona).AnswerAsync(WizardAnswerForm.Of(round, isAnswered ? new WizardReply("shade") { Choice = "Dark" } : new WizardReply("shade") { Note = "Ask Sara" }), Ct);
+
+        Assert.Equal(REFUSED, await TryAnswerAsync(round, new { questionId = "size", number = 3 }, new { questionId = "hero", choice = "Red" }));
+        Assert.Equal(REFUSED, await TryAnswerAsync(round, new { questionId = "hero" }));
+        CallToolResult finishing = await _agent.CallToolAsync("answer_wizard_round",
+            McpClientCalls.Args(new { answers = new { attachmentId = round, answers = new object[] { new { questionId = "hero", choice = "Red" } }, shouldFinish = true } }), cancellationToken: Ct);
+
+        Assert.True(finishing.IsError);
+        Assert.Equal(["hero True", "shade False"], await MineAsync(round, reply => $"{reply.QuestionId} {reply.IsByAgent}"));
+        Assert.Null((await Rounds(_mona).GetFileAsync(round, Ct)).Mine!.FinishedAt);
+        await AnswerAsync(round, new { questionId = "hero", choice = "Blue", note = "Calm" });
+    }
+
+    [Fact]
+    public async Task An_agent_may_close_a_follow_up_it_answered_itself()
+    {
+        long round = await AddAsync(_mona);
+        await AnswerAsync(round, new { questionId = "hero", choice = "Blue" }, new { questionId = "shade", choice = "Dark" });
+
+        await AnswerAsync(round, new { questionId = "hero", choice = "Red" });
+
+        Assert.Equal("Red", (await Rounds(_mona).GetFileAsync(round, Ct)).Replies.Single(reply => reply.QuestionId == "hero").Choice);
+    }
+
+    [Fact]
+    public async Task Someone_who_took_back_all_they_said_has_not_begun_and_someone_who_finished_with_nothing_has()
+    {
+        long round = await AddAsync(_mona, _sara);
+        await Rounds(_mona).AnswerAsync(WizardAnswerForm.Of(round, new WizardReply("size") { Number = 7 }), Ct);
+        await Rounds(_mona).AnswerAsync(WizardAnswerForm.Of(round, new WizardReply("size")), Ct);
+        await Rounds(_sara).FinishAsync(round, Ct);
+
+        IReadOnlyList<WizardProgress> people = Assert.Single(await Rounds(_mona).GetRoundsAsync(_task, Ct)).People;
+
+        Assert.Equal([(_mona.Id, false), (_sara.Id, true)], people.Select(person => (person.Person.Id, person.HasBegun)));
+        Assert.False((await Rounds(_mona).GetFileAsync(round, Ct)).Mine!.HasBegun);
     }
 
     [Fact]
@@ -249,7 +351,7 @@ public sealed class AgentWizardToolTests(PostgresContainer postgres) : IAsyncLif
     }
 
     [Fact]
-    public async Task A_connection_that_may_only_read_is_refused_asking_and_answering_and_no_tool_closes_a_round_or_decides()
+    public async Task A_connection_that_may_only_read_is_refused_attaching_and_answering_and_no_tool_closes_a_round_or_decides()
     {
         long round = await AddAsync(_mona);
         await using McpClient reader = await OpenAsync(_mona, AgentAccess.ReadOnly);

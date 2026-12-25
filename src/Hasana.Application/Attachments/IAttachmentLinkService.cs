@@ -11,6 +11,6 @@ public interface IAttachmentLinkService
     /// </summary>
     Task<AttachmentLink> CreateAsync(long attachmentId, CancellationToken cancellationToken);
 
-    /// <summary>The file that a link with <paramref name="token" /> to Hasana itself gives, to be saved; null when Hasana made no such link, it is over, or the file is gone or blocked.</summary>
+    /// <summary>The file that a link with <paramref name="token" /> to Hasana itself gives, to be saved; null when Hasana made no such link, it is over, the file is blocked, or the file, its task or its comment is Deleted.</summary>
     Task<AttachmentContent?> OpenAsync(string token, CancellationToken cancellationToken);
 }

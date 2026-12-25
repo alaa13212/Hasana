@@ -1364,6 +1364,9 @@ public enum Refusal
     /// <summary>An agent answers a question of a Wizard round that its person answered or put a note on, or changes an answer of a set that was finished.</summary>
     WizardAnswerNotOpen,
 
+    /// <summary>An agent's change to its own answer of a Wizard round would close a follow-up that its person answered or put a note on.</summary>
+    WizardFollowUpAnswered,
+
     /// <summary>The file waits for a malware scan, or one found malware in it or could not check it.</summary>
     AttachmentBlocked,
 

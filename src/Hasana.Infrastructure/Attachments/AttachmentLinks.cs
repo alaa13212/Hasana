@@ -29,7 +29,7 @@ internal sealed class AttachmentLinks(HasanaDbContext db, IVisibility visibility
             throw new RefusedException(Refusal.AttachmentBlocked);
 
         DateTimeOffset expiresAt = clock.GetUtcNow() + AttachmentDownload.LINK_LIFETIME;
-        AttachmentContent content = await storage.FindDownloadAsync(file, cancellationToken) ?? throw new RefusedException(Refusal.UnknownAttachment);
+        AttachmentContent content = await storage.FindContentAsync(file, AttachmentMedia.SavedOf(file.Name), cancellationToken) ?? throw new RefusedException(Refusal.UnknownAttachment);
         if (content.Source is AttachmentSignedLink signed)
             return AttachmentLink.To(file, new AttachmentLinkTarget(signed.Address.AbsoluteUri, expiresAt));
 
@@ -43,9 +43,9 @@ internal sealed class AttachmentLinks(HasanaDbContext db, IVisibility visibility
         if (Open(token) is not { } made || made.ExpiresAt <= clock.GetUtcNow())
             return null;
 
-        Attachment? file = await db.Attachments.AsNoTracking()
+        Attachment? file = await db.Attachments.AsNoTracking().OnStandingTasks(db)
             .SingleOrDefaultAsync(attachment => attachment.Id == made.AttachmentId && attachment.StorageKey != null && attachment.Scan == ScanState.Ready, cancellationToken);
-        return file is null ? null : await storage.FindDownloadAsync(file, cancellationToken);
+        return file is null ? null : await storage.FindContentAsync(file, AttachmentMedia.SavedOf(file.Name), cancellationToken);
     }
 
     /// <summary>What <paramref name="token" /> holds; null when Hasana did not make it.</summary>

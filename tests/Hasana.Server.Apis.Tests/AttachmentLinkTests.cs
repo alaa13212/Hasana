@@ -1,6 +1,7 @@
 using System.Net;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
+using Hasana.Application.Deletion;
 using Hasana.Application.Refusals;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
@@ -61,6 +62,8 @@ public sealed class AttachmentLinkTests(PostgresContainer postgres) : IAsyncLife
         Assert.Equal([1, 2, 3], await given.Content.ReadAsByteArrayAsync(Ct));
         Assert.Equal(("attachment", "مشهد.svg"), (given.Content.Headers.ContentDisposition!.DispositionType, given.Content.Headers.ContentDisposition.FileNameStar));
         Assert.True(given.Headers.CacheControl!.NoStore);
+        Assert.EndsWith("; sandbox", Assert.Single(given.Headers.GetValues("Content-Security-Policy")));
+        Assert.Equal("nosniff", Assert.Single(given.Headers.GetValues("X-Content-Type-Options")));
 
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
         Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(link.Url));
@@ -81,6 +84,31 @@ public sealed class AttachmentLinkTests(PostgresContainer postgres) : IAsyncLife
         await SetScanAsync(file, ScanState.Ready);
         await Files.Service.RemoveAsync(file, Ct);
         Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(link));
+    }
+
+    [Fact]
+    public async Task A_link_gives_nothing_while_the_comment_the_task_or_the_project_of_its_file_is_deleted()
+    {
+        ICommentService comments = _workspace.Server.Api<ICommentService>(_mona.Browser);
+        IDeletionService deletion = _workspace.Server.Api<IDeletionService>(_mona.Browser);
+        long onComment = await Files.UploadAsync(new AttachmentPlace { TaskId = _task, IsForComment = true }, "note.txt");
+        await comments.AddCommentAsync(new NewCommentForm { TaskId = _task, Body = "Look", AttachmentIds = [onComment] }, Ct);
+        long comment = Assert.Single(await comments.GetCommentsAsync(_task, Ct)).Id;
+        string link = (await LinkAsync(onComment)).Url;
+        string onTask = (await LinkAsync(await Files.UploadAsync(new AttachmentPlace { TaskId = _task }, "hero.png"))).Url;
+
+        await comments.DeleteCommentAsync(comment, Ct);
+        Assert.Equal((HttpStatusCode.NotFound, HttpStatusCode.OK), (await StatusAsync(link), await StatusAsync(onTask)));
+        await comments.RestoreCommentAsync(comment, Ct);
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(link));
+
+        await deletion.DeleteTaskAsync(_task, Ct);
+        Assert.Equal((HttpStatusCode.NotFound, HttpStatusCode.NotFound), (await StatusAsync(link), await StatusAsync(onTask)));
+        await _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Task, Id = _task }, Ct);
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (await StatusAsync(link), await StatusAsync(onTask)));
+
+        await deletion.DeleteProjectAsync(_project, Ct);
+        Assert.Equal((HttpStatusCode.NotFound, HttpStatusCode.NotFound), (await StatusAsync(link), await StatusAsync(onTask)));
     }
 
     [Theory]

@@ -97,12 +97,11 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
         if (scanned.Find(attachment => attachment.ShouldGetSmallCopy) is { StorageKey: { } key })
             await jobs.EnqueueAsync(new MakeSmallCopy(key), cancellationToken);
 
-        List<Attachment> rounds = scanned.Where(attachment => attachment is { Scan: ScanState.Ready, IsOnTaskItself: true } && AttachmentMedia.IsJson(attachment.Name)).ToList();
-        if (rounds.Count == 0)
+        long[] roundIds = scanned.Where(attachment => attachment is { Scan: ScanState.Ready, IsOnTaskItself: true } && AttachmentMedia.IsJson(attachment.Name)).Select(attachment => attachment.Id).ToArray();
+        if (roundIds.Length == 0)
             return;
 
         await changes.SaveSoFarAsync(cancellationToken);
-        foreach (Attachment round in rounds)
-            await wizardAsks.TellNamedAsync(round.Id, cancellationToken);
+        await wizardAsks.TellNamedAsync(roundIds, cancellationToken);
     }
 }

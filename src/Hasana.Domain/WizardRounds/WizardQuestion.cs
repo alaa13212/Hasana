@@ -75,7 +75,7 @@ public sealed record WizardQuestion(string Id, string Section, string Title, Wiz
     public WizardQuestion WithoutPictureData() => this with
     {
         Evidence = Evidence.Select(piece => piece.WithoutPictureData()).ToList(),
-        Popups = Popups.Select(popup => popup with { Evidence = popup.Evidence.Select(piece => piece.WithoutPictureData()).ToList() }).ToList(),
+        Popups = Popups.Select(popup => popup.WithoutPictureData()).ToList(),
         FollowUps = FollowUps.Select(followUp => followUp.WithoutPictureData()).ToList(),
     };
 

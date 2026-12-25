@@ -52,6 +52,15 @@ public sealed class WizardAnswerSet : ITaskScoped
     public bool TakesFromAgent(WizardReply reply) =>
         FindAnswer(reply) is not { } standing || standing.ToReply().SaysSameAs(reply) || (standing.IsByAgent && FinishedRevision is null);
 
+    /// <summary>Whether <paramref name="reply" />, from the person's Agent, would close a follow-up of <paramref name="round" /> that is open and that the person answered or put a note on themselves.</summary>
+    public bool WouldCloseOwnAnswer(WizardReply reply, WizardRound round)
+    {
+        WizardReplies replies = ToReplies();
+        List<string> ownIds = replies.NeededIn(round).Where(said => !said.IsByAgent).Select(said => said.QuestionId).ToList();
+        replies.Set(reply);
+        return ownIds.Except(replies.NeededIn(round).Select(said => said.QuestionId)).Any();
+    }
+
     /// <summary>Puts <paramref name="reply" />, to a question of <paramref name="round" />, in place of what was said to it before; an empty one clears that, and one that says the same changes nothing.</summary>
     public void Take(WizardReply reply, WizardRound round)
     {

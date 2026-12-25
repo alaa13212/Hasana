@@ -18,7 +18,7 @@ public interface IAgentWizardRounds
 
     /// <summary>
     ///     Saves the answers for the person, all or none, and finishes when asked to. Refuses as <see cref="IWizardRoundService.AnswerAsync" /> does, or with
-    ///     <see cref="Refusal.WizardAnswerNotOpen" />.
+    ///     <see cref="Refusal.WizardAnswerNotOpen" /> or <see cref="Refusal.WizardFollowUpAnswered" />.
     /// </summary>
     Task AnswerAsync(AgentWizardAnswers answers, CancellationToken cancellationToken);
 }

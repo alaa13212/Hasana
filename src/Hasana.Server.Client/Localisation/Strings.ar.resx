@@ -9918,6 +9918,9 @@
   <data name="RefusalWizardAnswerNotOpen" xml:space="preserve">
     <value>لهذا السؤال إجابة لا يجوز لوكيل تغييرها.</value>
   </data>
+  <data name="RefusalWizardFollowUpAnswered" xml:space="preserve">
+    <value>سيغلق هذا التغيير سؤال متابعة أجاب عنه الشخص أو كتب عليه ملاحظة، فلا يجوز لوكيل إجراؤه.</value>
+  </data>
   <data name="RefusalAttachmentBlocked" xml:space="preserve">
     <value>ما زال هذا الملف قيد الفحص بحثًا عن برمجيات خبيثة أو حُظر، لذا لا يمكن لأحد فتحه.</value>
   </data>

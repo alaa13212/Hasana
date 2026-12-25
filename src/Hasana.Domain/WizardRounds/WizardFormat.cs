@@ -15,6 +15,9 @@ internal static class WizardFormat
     /// <summary>The name of the flag, Hasana's own, of an answer that the person's Agent gave.</summary>
     public const string BY_AGENT = "answered_by_agent";
 
+    /// <summary>The name of the flag, Hasana's own, of a file that the person's Agent finished.</summary>
+    public const string FINISHED_BY_AGENT = "finished_by_agent";
+
     public const string TYPE_TABLE = "batch";
 
     public const string TYPE_NUMBER = "number";

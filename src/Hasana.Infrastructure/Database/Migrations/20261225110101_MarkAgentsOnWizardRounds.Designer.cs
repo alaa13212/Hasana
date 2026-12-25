@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261225091544_MarkAgentsOnWizardRounds")]
+[Migration("20261225110101_MarkAgentsOnWizardRounds")]
 partial class MarkAgentsOnWizardRounds
 {
     /// <inheritdoc />
@@ -8683,6 +8683,10 @@ partial class MarkAgentsOnWizardRounds
                 b.Property<bool>("IsByAgent")
                     .HasColumnType("boolean")
                     .HasColumnName("is_by_agent");
+
+                b.Property<bool>("IsTold")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_told");
 
                 b.Property<long>("TaskId")
                     .HasColumnType("bigint")

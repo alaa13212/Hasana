@@ -65,7 +65,7 @@ public sealed class WizardAnswersWriter
         _json.WriteEndObject();
         _json.WriteString("finished_at", moment);
         if (_finish.IsByAgent)
-            _json.WriteBoolean("finished_by_agent", true);
+            _json.WriteBoolean(WizardFormat.FINISHED_BY_AGENT, true);
 
         _json.WriteEndObject();
     }

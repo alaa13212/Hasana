@@ -393,6 +393,7 @@ public static class ServiceCollectionExtensions
         AddAttachmentStorage(services, configuration);
         services.AddScoped<IAttachmentService, AttachmentService>();
         services.AddScoped<IAttachmentContentService, AttachmentService>();
+        services.AddScoped<IAttachmentAdding, AttachmentService>();
         services.AddScoped<IAttachmentLinkService, AttachmentLinks>();
         services.AddScoped<IAttachmentTextService, AttachmentTextService>();
         services.AddSingleton<IWizardFiles, WizardFiles>();

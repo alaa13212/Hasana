@@ -104,6 +104,9 @@ public readonly record struct AttachmentMedia(string ContentType, AttachmentDisp
         return KNOWN.TryGetValue(extension, out AttachmentMedia known) ? known : KNOWN_TEXTS.GetValueOrDefault(extension, UNKNOWN);
     }
 
+    /// <summary>As <see cref="Of" />, for a file to be saved whatever its kind.</summary>
+    public static AttachmentMedia SavedOf(string name) => Of(name) with { Display = AttachmentDisplay.Download };
+
     /// <summary>The endings, such as <c>.cs</c>, of the files that hold text of <paramref name="kind" />.</summary>
     public static IReadOnlyList<string> ExtensionsOf(AttachmentTextKind kind) => TEXTS.Single(text => text.Kind == kind).Extensions;
 
