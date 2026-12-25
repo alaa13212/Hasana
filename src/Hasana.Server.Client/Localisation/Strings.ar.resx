@@ -625,7 +625,7 @@
     <value>إضافة إلى المشروع</value>
   </data>
   <data name="RefusalUnknownStatusCadence" xml:space="preserve">
-    <value>اختر أسبوعيًا أو كل أسبوعين أو شهريًا أو متوقفًا.</value>
+    <value>اختر أسبوعيًا أو كل أسبوعين أو شهريًا أو متوقفة، أو كل ربع سنة للأهداف.</value>
   </data>
   <data name="TaskFilterAll" xml:space="preserve">
     <value>كل المهام</value>

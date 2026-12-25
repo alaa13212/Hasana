@@ -88,7 +88,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
     public async Task ProduceGoalReminderAsync(Goal goal, NoticeKind kind, CancellationToken cancellationToken)
     {
-        long[] recipients = goal.OwnerId is { } ownerId ? [ownerId] : await db.ReadAccessAnswerersAsync(goal.TeamId, exceptPersonId: null, cancellationToken);
+        long[] recipients = goal.OwnerId is { } ownerId ? [ownerId] : await db.ReadRoutersOrAdminsAsync(goal.TeamId, exceptPersonId: null, cancellationToken);
         Notice notice = new() { Kind = kind, ActorId = null, ShouldWaitForReminderHour = true, GoalId = goal.Id, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, recipients, ShouldIncludeActor: true)], cancellationToken);
     }
@@ -102,7 +102,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
     public async Task ProduceAccessRequestedAsync(AccessRequest request, long? teamId, CancellationToken cancellationToken)
     {
-        long[] recipients = await db.ReadAccessAnswerersAsync(teamId, request.RequesterId, cancellationToken);
+        long[] recipients = await db.ReadRoutersOrAdminsAsync(teamId, request.RequesterId, cancellationToken);
         Notice notice = new() { Kind = NoticeKind.AccessRequested, ActorId = request.RequesterId, AccessRequestId = request.Id, At = request.CreatedAt };
         await DeliverAsync([new Delivery(notice, recipients)], cancellationToken);
     }

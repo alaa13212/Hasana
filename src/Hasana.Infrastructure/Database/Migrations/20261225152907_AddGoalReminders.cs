@@ -11,8 +11,14 @@ internal partial class AddGoalReminders : Migration
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.AddColumn<DateTimeOffset>(
+            name: "period_reminded_at",
+            table: "goals",
+            type: "timestamp with time zone",
+            nullable: true);
+
         migrationBuilder.AddColumn<DateOnly>(
-            name: "reminded_on",
+            name: "period_reminded_of",
             table: "goals",
             type: "date",
             nullable: true);
@@ -38,6 +44,12 @@ internal partial class AddGoalReminders : Migration
             nullable: false,
             defaultValue: new DateTimeOffset(new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)));
 
+        migrationBuilder.AddColumn<DateOnly>(
+            name: "update_reminded_for",
+            table: "goals",
+            type: "date",
+            nullable: true);
+
         migrationBuilder.AddColumn<int>(
             name: "from_cadence",
             table: "goal_activities",
@@ -55,7 +67,11 @@ internal partial class AddGoalReminders : Migration
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropColumn(
-            name: "reminded_on",
+            name: "period_reminded_at",
+            table: "goals");
+
+        migrationBuilder.DropColumn(
+            name: "period_reminded_of",
             table: "goals");
 
         migrationBuilder.DropColumn(
@@ -68,6 +84,10 @@ internal partial class AddGoalReminders : Migration
 
         migrationBuilder.DropColumn(
             name: "status_cadence_set_at",
+            table: "goals");
+
+        migrationBuilder.DropColumn(
+            name: "update_reminded_for",
             table: "goals");
 
         migrationBuilder.DropColumn(

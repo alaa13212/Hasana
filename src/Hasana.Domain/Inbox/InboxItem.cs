@@ -88,7 +88,7 @@ public sealed class InboxItem
     /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>
     public long? PortfolioId { get; set; }
 
-    /// <summary>The id of the goal the recipient was named owner of, added a member of or given access to, whose description or Status update mentions the recipient, or that was closed or reopened; null for any other kind.</summary>
+    /// <summary>The id of the goal the recipient was named owner of, added a member of or given access to, whose description or Status update mentions the recipient, that was closed or reopened, or that owes a Status update or whose Goal period is ending; null for any other kind.</summary>
     public long? GoalId { get; set; }
 
     /// <summary>The result the goal was closed with; null for any other kind.</summary>

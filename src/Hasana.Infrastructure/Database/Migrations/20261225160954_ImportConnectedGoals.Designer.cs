@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261225151429_ImportConnectedGoals")]
+[Migration("20261225160954_ImportConnectedGoals")]
 partial class ImportConnectedGoals
 {
     /// <inheritdoc />
@@ -1551,9 +1551,13 @@ partial class ImportConnectedGoals
                     .HasColumnType("bigint")
                     .HasColumnName("owner_id");
 
-                b.Property<DateOnly?>("RemindedOn")
+                b.Property<DateTimeOffset?>("PeriodRemindedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("period_reminded_at");
+
+                b.Property<DateOnly?>("PeriodRemindedOf")
                     .HasColumnType("date")
-                    .HasColumnName("reminded_on");
+                    .HasColumnName("period_reminded_of");
 
                 b.Property<DateTimeOffset>("RemindersSetAt")
                     .HasColumnType("timestamp with time zone")
@@ -1575,6 +1579,10 @@ partial class ImportConnectedGoals
                 b.Property<long?>("TeamId")
                     .HasColumnType("bigint")
                     .HasColumnName("team_id");
+
+                b.Property<DateOnly?>("UpdateRemindedFor")
+                    .HasColumnType("date")
+                    .HasColumnName("update_reminded_for");
 
                 b.Property<int>("Visibility")
                     .HasColumnType("integer")

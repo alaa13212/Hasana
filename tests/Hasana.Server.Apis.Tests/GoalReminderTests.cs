@@ -71,7 +71,7 @@ public sealed class GoalReminderTests(PostgresContainer postgres) : GoalStatusUp
         Assert.Empty(await ItemsAsync(Lina, InboxQueue.Activity));
         Assert.Empty((await TodayAsync(Mona)).StatusUpdates);
 
-        await GoalsNow(Mona).SetPeriodAsync(new GoalPeriodForm { GoalId = Goal, Period = new GoalYear(new DateOnly(2028, 1, 1)).PeriodOf(GoalPeriodKind.Year, 1) }, Ct);
+        await SetPeriodAsync(new GoalYear(new DateOnly(2028, 1, 1)).PeriodOf(GoalPeriodKind.Year, 1));
         Assert.True(Assert.Single(await RemindersAsync(Mona)).Standing.IsSettled);
     }
 
@@ -148,10 +148,66 @@ public sealed class GoalReminderTests(PostgresContainer postgres) : GoalStatusUp
         await CheckOnAsync(FEBRUARY_DUE);
         MoveTo(new DateOnly(2027, 3, 2));
         await UpdatesNow(Mona).DeleteAsync(update, Ct);
-        await GoalsNow(Mona).SetPeriodAsync(new GoalPeriodForm { GoalId = Goal, Period = GoalPeriod.Between(new DateOnly(2027, 1, 1), new DateOnly(2027, 2, 20)) }, Ct);
+        await SetPeriodAsync(GoalPeriod.Between(new DateOnly(2027, 1, 1), new DateOnly(2027, 2, 20)));
         await CheckOnAsync(new DateOnly(2027, 3, 3));
 
         Assert.Single(await RemindersAsync(Mona));
+    }
+
+    [Fact]
+    public async Task Another_work_week_neither_sends_a_reminder_again_nor_settles_it()
+    {
+        await SetCadenceAsync((Goal, StatusCadence.Off));
+        await CheckOnAsync(YEAR_DUE);
+
+        await using HasanaDbContext db = Workspace.OpenDatabase();
+        DayOfWeek[] workWeek = [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday];
+        await db.Organisations.ExecuteUpdateAsync(set => set.SetProperty(organisation => organisation.WorkWeek, workWeek), Ct);
+        await CheckOnAsync(YEAR_DUE.AddDays(1));
+        await CheckOnAsync(new DateOnly(2028, 3, 1));
+
+        Assert.False(Assert.Single(await RemindersAsync(Mona)).Standing.IsSettled);
+    }
+
+    [Fact]
+    public async Task Another_goal_year_leaves_the_due_days_that_passed_behind()
+    {
+        await SetCadenceAsync((Goal, StatusCadence.Quarterly));
+        await CheckOnAsync(MARCH_DUE);
+        MoveTo(new DateOnly(2027, 8, 2));
+        await PostAsync();
+        MoveTo(new DateOnly(2027, 12, 6));
+
+        await StartGoalYearInAsync(3);
+        await CheckOnAsync(new DateOnly(2027, 12, 7));
+        Assert.Single(await RemindersAsync(Mona));
+
+        await CheckOnAsync(new DateOnly(2028, 2, 29));
+        Assert.Equal([new DateOnly(2028, 2, 29), MARCH_DUE], await DaysAsync(Mona));
+    }
+
+    [Fact]
+    public async Task Moving_the_goal_to_a_period_that_has_not_begun_settles_the_reminder_of_its_update()
+    {
+        await CheckOnAsync(JANUARY_DUE);
+        await SetPeriodAsync(GoalPeriod.Between(new DateOnly(2027, 4, 1), new DateOnly(2027, 6, 30)));
+
+        Assert.True(Assert.Single(await RemindersAsync(Mona)).Standing.IsSettled);
+        MoveTo(new DateOnly(2027, 4, 1));
+        Assert.True(Assert.Single(await RemindersAsync(Mona)).Standing.IsSettled);
+    }
+
+    [Fact]
+    public async Task A_period_shortened_to_end_today_is_reminded_of_after_the_cadence_s_reminder_went_out()
+    {
+        await CheckOnAsync(JANUARY_DUE);
+        await SetPeriodAsync(GoalPeriod.Between(new DateOnly(2027, 1, 1), JANUARY_DUE));
+        await CheckOnAsync(JANUARY_DUE);
+        await CheckOnAsync(JANUARY_DUE);
+
+        IReadOnlyList<InboxItemView> reminders = await RemindersAsync(Mona);
+        Assert.Equal([NoticeKind.GoalPeriodEnding, NoticeKind.GoalStatusUpdateDue], reminders.Select(item => item.Kind).Order().Reverse());
+        Assert.All(reminders, item => Assert.False(item.Standing.IsSettled));
     }
 
     [Fact]
@@ -178,10 +234,7 @@ public sealed class GoalReminderTests(PostgresContainer postgres) : GoalStatusUp
     [Fact]
     public async Task Quarterly_follows_the_quarters_of_the_goal_year()
     {
-        IOrganisationSettingsService settings = Workspace.Server.Api<IOrganisationSettingsService>(Workspace.Admin.Browser);
-        OrganisationSettingsForm form = (await settings.GetAsync(Ct)).ToForm();
-        form.GoalYearStartMonth = 2;
-        await settings.ChangeAsync(form, Ct);
+        await StartGoalYearInAsync(2);
         await SetCadenceAsync((Goal, StatusCadence.Quarterly));
 
         await CheckOnAsync(JANUARY_DUE);
@@ -231,6 +284,16 @@ public sealed class GoalReminderTests(PostgresContainer postgres) : GoalStatusUp
     }
 
     private Task SetCadenceAsync((long GoalId, StatusCadence Cadence) change) => Goals(Mona).SetCadenceAsync(new GoalCadenceForm { GoalId = change.GoalId, Cadence = change.Cadence }, Ct);
+
+    private Task SetPeriodAsync(GoalPeriod period) => GoalsNow(Mona).SetPeriodAsync(new GoalPeriodForm { GoalId = Goal, Period = period }, Ct);
+
+    private async Task StartGoalYearInAsync(int month)
+    {
+        IOrganisationSettingsService settings = Workspace.Server.Api<IOrganisationSettingsService>(BrowserOf(Workspace.Admin));
+        OrganisationSettingsForm form = (await settings.GetAsync(Ct)).ToForm();
+        form.GoalYearStartMonth = month;
+        await settings.ChangeAsync(form, Ct);
+    }
 
     private Task<long> PostAsync() => UpdatesNow(Mona).PostAsync(Reporting((Goal, GoalStatus.OnTrack)), Ct);
 
