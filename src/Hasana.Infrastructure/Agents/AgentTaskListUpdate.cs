@@ -28,7 +28,7 @@ internal sealed class AgentTaskListUpdate(ISelectionService selections, ISelecti
             else
                 await changes.ChangeProjectAsync(move.ProjectId, ChangeHeldAsync, cancellationToken);
 
-            Task ChangeHeldAsync() => shifts.ChangeWithDependentsAsync(new ShiftRoots(ids, () => MayPushLaterAsync(ids, update, cancellationToken)), _ => ChangeEachPartAsync(update, move, cancellationToken), cancellationToken);
+            Task ChangeHeldAsync() => shifts.ChangeWithDependentsAsync(new ShiftRoots(ids, () => FindPushedLaterAsync(ids, update, cancellationToken)), _ => ChangeEachPartAsync(update, move, cancellationToken), cancellationToken);
         }, cancellationToken);
     }
 
@@ -60,9 +60,9 @@ internal sealed class AgentTaskListUpdate(ISelectionService selections, ISelecti
         SelectedTasks.RefuseWhenBlocked(blocking.Distinct().ToList());
     }
 
-    /// <summary>Whether giving the tasks to a person may accept one from an Intake with a later Due date.</summary>
-    private async Task<bool> MayPushLaterAsync(long[] ids, AgentTaskUpdate update, CancellationToken cancellationToken) =>
-        update.AssigneeId is not null && await hands.MayAcceptingPushLaterAsync((await reader.ReadAsync(ids, cancellationToken)).Readable.Values.ToList(), cancellationToken);
+    /// <summary>The ids of the tasks that giving them to a person may accept from an Intake with a later Due date.</summary>
+    private async Task<long[]> FindPushedLaterAsync(long[] ids, AgentTaskUpdate update, CancellationToken cancellationToken) =>
+        update.AssigneeId is null ? [] : await hands.FindPushedByAcceptingAsync((await reader.ReadAsync(ids, cancellationToken)).Readable.Values.ToList(), cancellationToken);
 
     /// <summary>The move to the section <paramref name="update" /> names, in the project it names or the only one all the tasks share; null when it names none.</summary>
     private async Task<SelectionMoveForm?> MoveOfAsync(long[] ids, AgentTaskUpdate update, CancellationToken cancellationToken)
