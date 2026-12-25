@@ -3,11 +3,11 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<DropdownMenu ButtonId="@($"snooze-{ItemId}")" ContentId="@($"snooze-menu-{ItemId}")" ButtonIcon="IconName.Clock" ButtonText="@Localizer["Snooze"]" AriaLabel="@Localizer["SnoozeItem", ItemText.Isolated()]"
+<DropdownMenu ButtonId="@($"snooze-{Key}")" ContentId="@($"snooze-menu-{Key}")" ButtonIcon="IconName.Clock" ButtonText="@Localizer["Snooze"]" AriaLabel="@Localizer["SnoozeItem", ItemText.Isolated()]"
               ContentClass="w-48 p-2" @bind-IsOpen="_isOpen">
     @foreach (SnoozePeriod period in PERIODS)
     {
-        <ActionButton Id="@($"snooze-{ItemId}-{period}")" Class="btn-ghost btn-sm justify-start" Text="@Localizer.Name(period)" OnClick="() => PickAsync(period)"/>
+        <ActionButton Id="@($"snooze-{Key}-{period}")" Class="btn-ghost btn-sm justify-start" Text="@Localizer.Name(period)" OnClick="() => PickAsync(period)"/>
     }
 </DropdownMenu>
 
@@ -16,11 +16,11 @@
 
     private bool _isOpen;
 
-    /// <summary>The id of the Inbox item the menu snoozes.</summary>
+    /// <summary>What tells the menu's elements from those of the Inbox's other rows.</summary>
     [Parameter, EditorRequired]
-    public long ItemId { get; set; }
+    public string Key { get; set; } = string.Empty;
 
-    /// <summary>The words of the item, which name it for a screen reader.</summary>
+    /// <summary>The words of the row, which name it for a screen reader.</summary>
     [Parameter, EditorRequired]
     public string ItemText { get; set; } = string.Empty;
 

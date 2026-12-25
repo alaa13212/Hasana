@@ -92,11 +92,20 @@ public sealed class NoticeFactsTests
     [Theory]
     [MemberData(nameof(KINDS))]
     public void A_kind_keeps_its_queue_subject_answerer_and_place(NoticeKind kind, InboxQueue queue, NoticeStake waiting, InboxSubject subject, InboxAnswerer answerer, InboxPlace opens) =>
-        Assert.Equal(new NoticeFacts(queue, opens, waiting, subject, answerer), NoticeFacts.Of(kind) with { LeastWeight = NoticeWeight.Other, IsMention = false });
+        Assert.Equal(new NoticeFacts(queue, opens, waiting, subject, answerer), NoticeFacts.Of(kind) with { LeastWeight = NoticeWeight.Other, IsMention = false, CanGroup = false });
 
     [Fact]
     public void The_kinds_that_tell_of_a_mention_are_those_named_so() =>
         Assert.All(Enum.GetValues<NoticeKind>(), kind => Assert.Equal(kind.ToString().StartsWith("Mentioned", StringComparison.Ordinal), NoticeFacts.Of(kind).IsMention));
+
+    [Fact]
+    public void Only_these_kinds_fold_into_an_Inbox_group() =>
+        Assert.Equal(
+            [
+                NoticeKind.Assigned, NoticeKind.LandedInIntake, NoticeKind.ReviewApproved, NoticeKind.Declined, NoticeKind.MergedAsDuplicate, NoticeKind.TriageTargetPassed,
+                NoticeKind.BlockingTaskAdded, NoticeKind.BlockingTaskCompleted, NoticeKind.FormTaskUnassigned,
+            ],
+            Enum.GetValues<NoticeKind>().Where(kind => NoticeFacts.Of(kind).CanGroup));
 
     [Fact]
     public void Every_kind_has_facts() =>

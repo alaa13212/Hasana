@@ -1,0 +1,18 @@
+<button id="@Row.LinkId" type="button" class="row-link inbox-fold" title="@Row.Text" aria-expanded="@(IsOpen ? "true" : "false")" @onclick="OnTurn">
+    <span class="inbox-sentence"><InboxSentence Row="Row"/></span>
+    <Icon Name="IconName.ChevronRight" Class="size-4"/>
+</button>
+
+@code {
+    /// <summary>The row of the Inbox group the button folds.</summary>
+    [Parameter, EditorRequired]
+    public InboxRow Row { get; set; } = null!;
+
+    /// <summary>Whether the group's items show below it.</summary>
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary>Runs when the person unfolds or folds the group.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnTurn { get; set; }
+}

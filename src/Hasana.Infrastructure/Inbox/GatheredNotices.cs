@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, IEnumerable<INoticeChannel> channels) : IGatheredNotices
+internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, IInboxGroups groups, IEnumerable<INoticeChannel> channels) : IGatheredNotices
 {
     private readonly List<Told> _gathered = [];
 
@@ -82,12 +82,13 @@ internal sealed class GatheredNotices(HasanaDbContext db, IChangeActor actor, IE
         db.InboxItems.RemoveRange(earlier.Values.Where(IsLeft));
         _gathered.Clear();
         _movedOn.Clear();
-        db.InboxItems.AddRange(delivered.Select(notice => notice.Item).Where(item => item.Id == 0));
-        db.InboxItems.AddRange(delivered.SelectMany(notice => notice.Behind).Concat(behind).Where(item => NoticeFacts.ARRIVALS.Contains(item.InFront!.Kind)));
+        IReadOnlyList<DeliveredNotice> placed = await groups.PlaceAsync(delivered, cancellationToken);
+        db.InboxItems.AddRange(placed.Select(notice => notice.Item).Where(item => item.Id == 0));
+        db.InboxItems.AddRange(placed.SelectMany(notice => notice.Behind).Concat(behind).Where(item => NoticeFacts.ARRIVALS.Contains(item.InFront!.Kind)));
         foreach (INoticeChannel channel in channels)
         {
             await channel.KeepBehindAsync(behind, cancellationToken);
-            await channel.DeliverAsync(delivered, cancellationToken);
+            await channel.DeliverAsync(placed, cancellationToken);
         }
 
         return true;

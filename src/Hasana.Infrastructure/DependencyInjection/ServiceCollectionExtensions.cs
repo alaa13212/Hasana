@@ -339,6 +339,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INoticeWriter, NoticeWriter>();
         AddPush(services, configuration);
         services.AddScoped<IGatheredNotices, GatheredNotices>();
+        services.AddScoped<IInboxGroups, InboxGroups>();
         services.AddScoped<INoticeProducer, NoticeProducer>();
         services.AddScoped<IInboxStandingReader, InboxStandingReader>();
         services.AddScoped<IInboxItemReader, InboxItemReader>();

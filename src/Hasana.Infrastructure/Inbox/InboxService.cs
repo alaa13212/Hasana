@@ -15,9 +15,10 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     public async Task<IReadOnlyList<InboxQueueSummary>> GetQueuesAsync(CancellationToken cancellationToken)
     {
         IQueryable<InboxItem> listed = ListedIn(await OwnAsync(cancellationToken));
-        Dictionary<InboxQueue, int> counts = await listed.Where(item => item.SeenAt == null).GroupBy(item => item.Queue)
-            .Select(group => new { Queue = group.Key, Count = group.Count() })
-            .ToDictionaryAsync(group => group.Queue, group => group.Count, cancellationToken);
+        Dictionary<InboxQueue, int> counts = await listed.Where(item => item.SeenAt == null)
+            .Select(item => new { item.Queue, item.GroupKey, item.GroupNumber, LoneId = item.GroupKey == null ? item.Id : 0 }).Distinct().GroupBy(row => row.Queue)
+            .Select(queue => new { Queue = queue.Key, Count = queue.Count() })
+            .ToDictionaryAsync(queue => queue.Queue, queue => queue.Count, cancellationToken);
         return InboxQueueSummary.ListOf(counts);
     }
 
@@ -56,23 +57,73 @@ internal sealed class InboxService(HasanaDbContext db, IVisibility visibility, I
     public async Task SnoozeAsync(SnoozeInboxItemForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        InboxItem item = await FindAsync(form.ItemId, cancellationToken);
-        item.Snooze(clock.GetUtcNow(), form.Period);
-        await jobs.EnqueueAtAsync(new SnoozeEnd(item.Id), item.SnoozedUntil!.Value, cancellationToken);
+        await SnoozeAsync(await TakeOutAsync(form.ItemId, cancellationToken), form.Period, cancellationToken);
     }
 
-    public async Task ArchiveAsync(long itemId, CancellationToken cancellationToken)
+    public async Task SnoozeGroupAsync(SnoozeInboxItemForm form, CancellationToken cancellationToken)
     {
-        InboxItem item = await FindAsync(itemId, cancellationToken);
-        item.Archive(clock.GetUtcNow());
+        RefusalRules.Enforce(form);
+        await SnoozeAsync(await CloseGroupAsync(form.ItemId, cancellationToken), form.Period, cancellationToken);
+    }
+
+    public async Task ArchiveAsync(long itemId, CancellationToken cancellationToken) => await ArchiveAsync(await TakeOutAsync(itemId, cancellationToken), cancellationToken);
+
+    public async Task ArchiveGroupAsync(long itemId, CancellationToken cancellationToken) => await ArchiveAsync(await CloseGroupAsync(itemId, cancellationToken), cancellationToken);
+
+    public async Task RestoreAsync(long itemId, CancellationToken cancellationToken) => await RestoreAsync(await TakeOutAsync(itemId, cancellationToken), cancellationToken);
+
+    public async Task RestoreGroupAsync(long itemId, CancellationToken cancellationToken) => await RestoreAsync(await CloseGroupAsync(itemId, cancellationToken), cancellationToken);
+
+    private async Task SnoozeAsync(IReadOnlyList<InboxItem> together, SnoozePeriod period, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        foreach (InboxItem item in together)
+            item.Snooze(now, period);
+
+        await jobs.EnqueueAtAsync(new SnoozeEnd(together[0].RecipientId, together[0].SnoozedUntil!.Value), together[0].SnoozedUntil!.Value, cancellationToken);
+    }
+
+    private async Task ArchiveAsync(IReadOnlyList<InboxItem> together, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = clock.GetUtcNow();
+        foreach (InboxItem item in together)
+            item.Archive(now);
+
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task RestoreAsync(long itemId, CancellationToken cancellationToken)
+    private async Task RestoreAsync(IReadOnlyList<InboxItem> together, CancellationToken cancellationToken)
+    {
+        foreach (InboxItem item in together)
+            item.Restore();
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The item alone, no longer of its Inbox group.</summary>
+    private async Task<IReadOnlyList<InboxItem>> TakeOutAsync(long itemId, CancellationToken cancellationToken)
     {
         InboxItem item = await FindAsync(itemId, cancellationToken);
-        item.Restore();
-        await db.SaveChangesAsync(cancellationToken);
+        item.LeaveGroup();
+        return [item];
+    }
+
+    /// <summary>The item and those of its Inbox group that are no newer and put away as it is, if it is, which take no more arrivals.</summary>
+    private async Task<IReadOnlyList<InboxItem>> CloseGroupAsync(long itemId, CancellationToken cancellationToken)
+    {
+        InboxItem shown = await FindAsync(itemId, cancellationToken);
+        if (shown.GroupKey is null)
+            return [shown];
+
+        List<InboxItem> together = await db.InboxItems
+            .Where(item => item.RecipientId == shown.RecipientId && item.GroupKey == shown.GroupKey && item.GroupNumber == shown.GroupNumber
+                           && item.ArchivedAt == shown.ArchivedAt && item.SnoozedUntil == shown.SnoozedUntil
+                           && (item.CreatedAt < shown.CreatedAt || item.CreatedAt == shown.CreatedAt && item.Id <= shown.Id))
+            .ToListAsync(cancellationToken);
+        foreach (InboxItem item in together)
+            item.CloseGroup();
+
+        return together;
     }
 
     private async Task MarkSeenAsync(IQueryable<InboxItem> listed, CancellationToken cancellationToken)

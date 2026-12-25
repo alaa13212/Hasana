@@ -664,5 +664,8 @@ internal static class DefaultServerAnswers
         server.Answer<IInboxService>(service => service.MarkSeenAsync(0, default));
         server.Answer<IInboxService>(service => service.MarkItemsSeenAsync(default!, default));
         server.Answer<IInboxService>(service => service.RestoreAsync(0, default));
+        server.Answer<IInboxService>(service => service.SnoozeGroupAsync(default!, default));
+        server.Answer<IInboxService>(service => service.ArchiveGroupAsync(0, default));
+        server.Answer<IInboxService>(service => service.RestoreGroupAsync(0, default));
     }
 }
