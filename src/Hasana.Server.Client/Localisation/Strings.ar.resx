@@ -730,10 +730,13 @@
     <value>إعداد رمز مصادقة</value>
   </data>
   <data name="AuthenticatorSetupSteps" xml:space="preserve">
-    <value>أضف هذا السر إلى تطبيق المصادقة، ثم اكتب الرمز الذي يعرضه.</value>
+    <value>امسح رمز QR بتطبيق المصادقة، أو أضف إليه السر أدناه، ثم اكتب الرمز الذي يعرضه.</value>
   </data>
   <data name="AuthenticatorSetupStepsWithPassword" xml:space="preserve">
-    <value>أضف هذا السر إلى تطبيق المصادقة، ثم أدخل كلمة مرورك والرمز الذي يعرضه التطبيق.</value>
+    <value>امسح رمز QR بتطبيق المصادقة، أو أضف إليه السر أدناه، ثم أدخل كلمة مرورك والرمز الذي يعرضه التطبيق.</value>
+  </data>
+  <data name="AuthenticatorQrCode" xml:space="preserve">
+    <value>رمز QR للسر، لتطبيق المصادقة</value>
   </data>
   <data name="OpenInAuthenticatorApp" xml:space="preserve">
     <value>فتح في تطبيق المصادقة</value>

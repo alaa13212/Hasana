@@ -730,10 +730,13 @@
     <value>Set up an authenticator code</value>
   </data>
   <data name="AuthenticatorSetupSteps" xml:space="preserve">
-    <value>Add this secret to your authenticator app, then type the code it shows.</value>
+    <value>Scan the QR code with your authenticator app, or add the secret below to it, then type the code it shows.</value>
   </data>
   <data name="AuthenticatorSetupStepsWithPassword" xml:space="preserve">
-    <value>Add this secret to your authenticator app, then enter your password and the code the app shows.</value>
+    <value>Scan the QR code with your authenticator app, or add the secret below to it, then enter your password and the code the app shows.</value>
+  </data>
+  <data name="AuthenticatorQrCode" xml:space="preserve">
+    <value>QR code of the secret for your authenticator app</value>
   </data>
   <data name="OpenInAuthenticatorApp" xml:space="preserve">
     <value>Open in authenticator app</value>

@@ -106,7 +106,7 @@ internal static class DefaultServerAnswers
     private static readonly PersonSummary MONA_AL_SAUD = new(8, "Mona Al-Saud", "mona@alnoor.example");
 
     public static readonly InviteDetails INVITE_DETAILS = new("استوديو النور", "عمر حداد", "omar@alnoor.example");
-    public static readonly AuthenticatorSetup AUTHENTICATOR_SETUP = new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "otpauth://totp/Al-Noor:omar%40alnoor.example?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+    public static readonly AuthenticatorSetup AUTHENTICATOR_SETUP = new("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "otpauth://totp/Al-Noor:omar%40alnoor.example?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", new QrCode(2, "M0 0h1v1h-1zM1 1h1v1h-1z"));
     public static readonly ConsentView CONSENT = new("Desk helper", null, "http://127.0.0.1:5000/callback", true, "Al-Noor Studio", "هدى الحربي");
 
     public static readonly AgentConnectionView CONNECTION = new(
