@@ -9,7 +9,7 @@ internal interface IDateShifts
     DateChangeTicket? IssueTicket(bool isNoticeHeld);
 
     /// <summary>
-    ///     Runs <paramref name="decide" /> in one change holding the roots, and every task downstream of them when the roots may move later;
+    ///     Runs <paramref name="decide" /> in one change holding the roots, and every task downstream of those that may move later;
     ///     <paramref name="decide" /> gets the downstream it holds, or null. Refuses with
     ///     <see cref="Refusal.TooManyDependentsToShift" /> past <see cref="HeldDownstream.MAX_TASKS" /> tasks or <see cref="HeldDownstream.MAX_DEPTH" /> steps.
     /// </summary>

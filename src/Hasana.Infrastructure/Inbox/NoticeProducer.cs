@@ -9,6 +9,7 @@ using Hasana.Domain.People;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Tasks;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
@@ -19,7 +20,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Inbox;
 
-internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gathered, IDependencyConflicts conflicts, IChangeActor actor, TimeProvider clock) : INoticeProducer
+internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gathered, IDependencyConflicts conflicts, IChangeActor actor, ISharedReads reads, TimeProvider clock) : INoticeProducer
 {
     public async Task ProduceAgentConnectedAsync(AgentConnection connection, CancellationToken cancellationToken)
     {
@@ -128,7 +129,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public async Task ProducePlacedAsync(IReadOnlyCollection<PlacedTask> placed, CancellationToken cancellationToken)
     {
         long[] teamIds = placed.Where(task => task.Placement.AssigneeId is null).Select(task => task.Placement.TeamId).Distinct().ToArray();
-        Dictionary<long, long[]> told = await db.ReadArrivalRecipientsAsync(teamIds, cancellationToken);
+        Dictionary<long, long[]> told = await ReadArrivalRecipientsAsync(teamIds, cancellationToken);
         Notice notice = new() { Kind = NoticeKind.Assigned, ActorId = MakerId(), At = clock.GetUtcNow() };
         await DeliverAsync(placed.Select(task => task.Placement.AssigneeId is { } assigneeId
             ? new Delivery(notice with { TaskId = task.Task.Id }, [assigneeId])
@@ -532,6 +533,10 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     /// <summary>The leads of <paramref name="teamId" />, or of the nearest team above it that has one.</summary>
     private async Task<long[]> TeamLeadsForAsync(long teamId, CancellationToken cancellationToken) =>
         (await db.ReadNearestLeadsAsync([teamId], cancellationToken))[teamId];
+
+    /// <summary>Who is told of what lands in the Intake of each of <paramref name="teamIds" />.</summary>
+    private Task<Dictionary<long, long[]>> ReadArrivalRecipientsAsync(long[] teamIds, CancellationToken cancellationToken) =>
+        reads.OnceAsync((nameof(NoticeKind.LandedInIntake), string.Join(',', teamIds)), () => db.ReadArrivalRecipientsAsync(teamIds, cancellationToken));
 
     private async Task ProduceToAdminsAsync(Notice notice, CancellationToken cancellationToken)
     {

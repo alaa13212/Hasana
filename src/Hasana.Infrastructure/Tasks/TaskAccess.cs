@@ -23,6 +23,17 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
             throw new RefusedException(Refusal.DueDateNotAllowed);
     }
 
+    public async Task RequireMayChangeDatesOfAllAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken)
+    {
+        await RequireReadAllAsync(taskIds, cancellationToken);
+        IReadOnlyList<TaskDateRights> open = await ReadDateRightsAsync(db.Tasks.Where(task => taskIds.Contains(task.Id)), null, cancellationToken);
+        if (open.Count < taskIds.Count)
+            throw new RefusedException(Refusal.ClosedTaskDatesNotChanged);
+
+        if (open.Any(task => !task.CanChange))
+            throw new RefusedException(Refusal.DueDateNotAllowed);
+    }
+
     public async Task<IReadOnlyList<TaskDateRights>> ReadDateRightsAsync(IQueryable<TaskItem> tasks, long? projectId, CancellationToken cancellationToken)
     {
         IQueryable<TaskItem> open = tasks.Where(task => task.ClosedAt == null);

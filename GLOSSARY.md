@@ -587,6 +587,10 @@ _Avoid_: Preset, smart filter
 A search, its words and filter, that a person keeps under a name in their own sidebar and that runs again each time it opens. Only its owner may change it; anyone with its link sees the results they may read.
 _Avoid_: Saved filter, smart folder
 
+**Selection**:
+The tasks a person has picked on one page to change together: a change is made to every one of them or to none. Unlike a Saved view, it is never kept.
+_Avoid_: Multi-select, bulk edit, batch
+
 ## Reports
 
 **Report**:

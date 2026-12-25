@@ -18,6 +18,9 @@ public sealed record DateChangeResult
     /// <summary>Whether the task is a Milestone, whose plain date asks no reason.</summary>
     public bool IsMilestone { get; init; }
 
+    /// <summary>Whether the Due date moved later on a task that is no Milestone, which a reason may explain.</summary>
+    public bool IsPushedLater => !IsMilestone && Due.To > Due.From;
+
     /// <summary>Whether clearing the Due date stopped the task's Repeat.</summary>
     public bool DidStopRepeat { get; init; }
 

@@ -1,11 +1,13 @@
 using Hasana.Application.Projects;
 using Hasana.Application.Sections;
+using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Extensions;
 using Hasana.Server.Client.Localisation;
+using Hasana.Server.Client.Selecting;
 using Hasana.Server.Client.Shortcuts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
@@ -50,11 +52,23 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     [Inject]
     protected IStringLocalizer<Strings> Localizer { get; set; } = null!;
 
+    /// <summary>The rows or cards as Shortcuts and a Selection act on them.</summary>
+    protected RowHighlight Highlight { get; set; } = null!;
+
+    /// <summary>The page as a Selection on it moves between its sections.</summary>
+    protected SelectionPlace Place => SelectionPlace.Of(Detail, Localizer["NoSection"]);
+
     /// <summary>Whether Shortcuts move a task on into the section above or below its own.</summary>
     protected abstract bool CanMovePastSection { get; }
 
     [Inject]
     private ITaskHomeService HomeService { get; set; } = null!;
+
+    [Inject]
+    private ISelection Selection { get; set; } = null!;
+
+    [Inject]
+    private ISelectionService Selections { get; set; } = null!;
 
     [Inject]
     private IProjectService ProjectService { get; set; } = null!;
@@ -117,6 +131,18 @@ public abstract class TaskArrangementBase : SectionArrangementBase
     }
 
     protected override string DropListName(SectionView section) => section is { Id: null, Tasks.Count: 0 } ? "empty" : base.DropListName(section);
+
+    /// <summary>Moves the dragged task, and with it the whole Selection when the task is one of it.</summary>
+    protected override Task DropDraggedAsync(ItemDrop drop)
+    {
+        if (!Selection.IsDraggedWith(drop.ItemId))
+            return DropItemAsync(drop);
+
+        IReadOnlyList<long> taskIds = Selection.TaskIds;
+        Neighbour neighbour = DropSections.NeighbourOf(drop, taskIds);
+        SelectionMoveForm form = new() { TaskIds = [.. taskIds], ProjectId = Detail.Id, SectionId = drop.SectionId, IsDropped = true, NeighbourId = neighbour.TaskId, IsAfterNeighbour = neighbour.IsAfter };
+        return Highlight.ChangeSelectionAsync(() => Selections.MoveAsync(form, CancellationToken.None));
+    }
 
     protected override Task MoveItemAsync(ItemDrop drop, Neighbour neighbour)
     {

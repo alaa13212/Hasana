@@ -23,6 +23,8 @@ internal sealed class SelectionState(IShortcuts shortcuts, IStringLocalizer<Stri
 
     public Task Renames { get; private set; } = Task.CompletedTask;
 
+    public bool IsDraggedWith(long taskId) => TaskIds.Count > 1 && TaskIds.Contains(taskId);
+
     public async Task RenameAsync(Func<Task> save)
     {
         TaskCompletionSource saved = new(TaskCreationOptions.RunContinuationsAsynchronously);

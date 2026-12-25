@@ -1,4 +1,5 @@
 using Hasana.Application.People;
+using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Shifting;
@@ -24,6 +25,15 @@ internal interface ITaskHands
     Task<IReadOnlyList<TeamChoice>> ListDestinationsAsync(CancellationToken cancellationToken);
 
     /// <summary>
+    ///     Every team, by name, with those of its people whom the caller may give each of <paramref name="given" /> at once, rather than only suggest them; none when they may not
+    ///     assign one of the tasks.
+    /// </summary>
+    Task<IReadOnlyList<TeamChoice>> ListChoicesForAllAsync(IReadOnlyCollection<TaskItem> given, CancellationToken cancellationToken);
+
+    /// <summary>The ids of those of <paramref name="given" /> that wait in an Intake and get a span, or a later Start date or Due date, when they are accepted with no Due date named.</summary>
+    Task<long[]> FindPushedByAcceptingAsync(IReadOnlyCollection<TaskItem> given, CancellationToken cancellationToken);
+
+    /// <summary>
     ///     The other people the caller last assigned tasks to and may assign to a task of <paramref name="teamId" />, most recent first, a handful at most;
     ///     only people of that team when <paramref name="isTeamOnly" />.
     /// </summary>
@@ -37,6 +47,12 @@ internal interface ITaskHands
 
     /// <summary>Assigns the task as <paramref name="form" /> asks, optionally sharing <paramref name="sharedTicket" /> with a Date change made in the same move.</summary>
     Task<AssignmentChangeResult> AssignAsync(AssignTaskForm form, DateChangeTicket? sharedTicket, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Assigns a task of a Selection as <paramref name="form" /> asks, with no Undo; refuses with <see cref="Refusal.AssigneeOnlySuggested" /> a person it would only be
+    ///     suggested for.
+    /// </summary>
+    Task AssignInSelectionAsync(AssignTaskForm form, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Where a new task of a project goes that <paramref name="wish" /> wants done by a person: to the person when the caller may assign them, else to their team's Intake

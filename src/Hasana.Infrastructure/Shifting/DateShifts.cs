@@ -37,16 +37,17 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITask
     public Task ChangeWithDependentsAsync(ShiftRoots roots, Func<HeldDownstream?, Task> decide, CancellationToken cancellationToken) =>
         changes.ChangeTogetherAsync(async () =>
         {
-            if (!await roots.MayPushLater())
+            long[] pushed = await roots.FindPushedLater();
+            if (pushed.Length == 0)
             {
                 await changes.ChangeTasksAsync(roots.TaskIds, () => decide(null), cancellationToken);
                 return;
             }
 
-            long[] downstream = await WalkAsync(roots.TaskIds, cancellationToken);
+            long[] downstream = await WalkAsync(pushed, cancellationToken);
             await changes.ChangeTasksAsync(roots.TaskIds.Union(downstream).ToArray(), async () =>
             {
-                await RequireNoNewDependentsAsync(roots.TaskIds, downstream, cancellationToken);
+                await RequireNoNewDependentsAsync(pushed, downstream, cancellationToken);
                 await decide(new HeldDownstream(downstream));
             }, cancellationToken);
         }, cancellationToken);
@@ -89,6 +90,14 @@ internal sealed class DateShifts(HasanaDbContext db, IWorkChanges changes, ITask
         {
             if (cause.Moved.ContainsKey(task.Id) || TaskSpan.Of(task) is not { } span || run.PullOn(task, span) is not { } pull)
                 continue;
+
+            if (cause.Fixed.Contains(task.Id))
+            {
+                if (pull.OverlapDays > 0 && !task.IsClosed)
+                    run.Conflicts.Add(task.Id);
+
+                continue;
+            }
 
             if (KeptReason(task, run) is { } reason)
             {

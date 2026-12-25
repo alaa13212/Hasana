@@ -30,18 +30,19 @@ internal static class SectionListExtensions
     }
 
     /// <summary>
-    ///     Puts <paramref name="item" /> where <paramref name="place" /> says among <paramref name="others" />, every other item there in order,
-    ///     and numbers them; false when it stays where it was.
+    ///     Puts <paramref name="moving" />, at least one, one after another where <paramref name="place" /> says among <paramref name="others" />, every other item there in
+    ///     order, and numbers them; answers those that did not stay where they were.
     /// </summary>
-    public static bool MoveInto<T>(this List<T> others, T item, SectionPlace<T> place) where T : class, ISectioned
+    public static IReadOnlyList<T> MoveInto<T>(this List<T> others, IReadOnlyList<T> moving, SectionPlace<T> place) where T : class, ISectioned
     {
-        long? from = item.SectionId;
-        int fromPosition = item.Position;
-        int unnamedPlace = from == place.Move.SectionId ? others.Count(other => other.Position < fromPosition) : others.Count;
-        others.Insert(others.PlaceBeside(place) ?? unnamedPlace, item);
-        item.SectionId = place.Move.SectionId;
+        List<(T Item, long? SectionId, int Position)> before = moving.Select(item => (item, item.SectionId, item.Position)).ToList();
+        int unnamedPlace = before[0].SectionId == place.Move.SectionId ? others.Count(other => other.Position < before[0].Position) : others.Count;
+        others.InsertRange(others.PlaceBeside(place) ?? unnamedPlace, moving);
+        foreach (T item in moving)
+            item.SectionId = place.Move.SectionId;
+
         PositionedList.Number(others);
-        return from != place.Move.SectionId || fromPosition != item.Position;
+        return before.Where(was => was.SectionId != was.Item.SectionId || was.Position != was.Item.Position).Select(was => was.Item).ToList();
     }
 
     private static void MoveToNoSection<T>(this IReadOnlyList<T> held, IReadOnlyList<T> loose) where T : class, ISectioned

@@ -1,3 +1,4 @@
+using Hasana.Application.Projects;
 using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
@@ -8,6 +9,9 @@ namespace Hasana.Server.Apis.Tests;
 /// <summary>What a Selection asks of the database.</summary>
 public sealed class SelectionQueryTests(PostgresContainer postgres) : IAsyncLifetime
 {
+    /// <summary>The tables of what the tasks of a Selection have in common.</summary>
+    private static readonly string[] SHARED_TABLES = ["people", "teams", "sections", "custom_fields"];
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private readonly QueryCount _queries = new();
@@ -65,20 +69,105 @@ public sealed class SelectionQueryTests(PostgresContainer postgres) : IAsyncLife
         Assert.Equal(one + 2 * 2, many);
     }
 
-    private async Task AssertReadsAlikeAsync(Func<long[], Task> call)
+    [Fact]
+    public async Task Moving_many_tasks_reads_as_often_as_moving_one()
     {
-        (int one, int many) = await CountAsync(call);
+        long review = await _mona.Projects.AddSectionAsync(new NewSectionForm { ProjectId = _project, Name = "Review" }, Ct);
+
+        await AssertReadsAlikeAsync(taskIds => Selections.MoveAsync(new SelectionMoveForm { TaskIds = [.. taskIds], ProjectId = _project, SectionId = review }, Ct));
+        await AssertReadsAlikeAsync(taskIds => Selections.MoveAsync(new SelectionMoveForm { TaskIds = [.. taskIds], ProjectId = _project, SectionId = review, IsDropped = true }, Ct));
+    }
+
+    [Fact]
+    public async Task Dating_many_tasks_and_giving_the_reason_read_as_often_as_for_one()
+    {
+        DateUpdate due = new(DateOnly.FromDateTime(_workspace.Server.Clock.GetUtcNow().Date.AddDays(7)));
+        Dictionary<int, SelectionDatesResult> changed = [];
+        await AssertReadsAlikeAsync(async taskIds => changed[taskIds.Length] = await Selections.ChangeDatesAsync(new SelectionDatesForm { TaskIds = [.. taskIds], Due = due }, Ct), AssignMineAsync);
+
+        int one = await _queries.OfAsync(() => GiveReasonAsync(changed[1]));
+        Assert.Equal(one, await _queries.OfAsync(() => GiveReasonAsync(changed[3])));
+
+        Task GiveReasonAsync(SelectionDatesResult result) => _mona.Dates.GiveDateChangeReasonAsync(new DateChangeReasonForm { UndoToken = result.UndoToken!.Value, ReasonText = "Scope grew" }, Ct);
+    }
+
+    [Theory]
+    [InlineData("assign")]
+    [InlineData("claim")]
+    [InlineData("hand off")]
+    [InlineData("requested date")]
+    [InlineData("field")]
+    [InlineData("add to project")]
+    [InlineData("remove from project")]
+    public async Task Who_acts_and_what_is_chosen_are_read_once_for_many_tasks(string change)
+    {
+        long art = (await _mona.Projects.GetActiveProjectsAsync(Ct)).Single(project => project.Id == _project).TeamId;
+        long rigging = await _workspace.CreateTeamAsync("Rigging");
+        await _workspace.AllowClaimingAsync(art);
+        long ideas = await _mona.CreateProjectAsync("Ideas", art);
+        long size = await _mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = _project, Name = "Size", Kind = CustomFieldKind.Number }, Ct);
+        Func<long[], Task> call = change switch
+        {
+            "assign" => taskIds => Selections.AssignAsync(new SelectionAssignmentForm { TaskIds = [.. taskIds], PersonId = _mona.Id }, Ct),
+            "claim" => taskIds => Selections.ClaimAsync(taskIds, Ct),
+            "hand off" => taskIds => Selections.HandOffAsync(new SelectionTeamForm { TaskIds = [.. taskIds], TeamId = rigging }, Ct),
+            "requested date" => taskIds => Selections.SetRequestedDateAsync(new SelectionRequestedDateForm { TaskIds = [.. taskIds], Date = new DateOnly(2030, 1, 1) }, Ct),
+            "field" => taskIds => Selections.SetFieldValueAsync(new SelectionFieldForm { TaskIds = [.. taskIds], FieldId = size, Number = 3 }, Ct),
+            "add to project" => taskIds => Selections.AddToProjectAsync(new SelectionHomeForm { TaskIds = [.. taskIds], ProjectId = ideas }, Ct),
+            _ => taskIds => Selections.RemoveFromProjectAsync(new SelectionProjectForm { TaskIds = [.. taskIds], ProjectId = ideas }, Ct),
+        };
+
+        long[] single = await AddTasksAsync(1);
+        long[] several = await AddTasksAsync(3);
+        await ReadyAsync([.. single, .. several]);
+        await _queries.OfAsync(() => call(single));
+        int[] one = SHARED_TABLES.Select(_queries.OfTable).ToArray();
+        await _queries.OfAsync(() => call(several));
+
+        Assert.True(one.Sum() > 0);
+        Assert.Equal(one, SHARED_TABLES.Select(_queries.OfTable));
+
+        async Task ReadyAsync(long[] taskIds)
+        {
+            foreach (long taskId in taskIds)
+            {
+                if (change == "claim")
+                    await _mona.AssignTeamAsync(taskId, art);
+                else if (change == "hand off")
+                    await _mona.AssignAsync(taskId, _mona.Id);
+                else if (change == "remove from project")
+                    await _mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = taskId, ProjectId = ideas }, Ct);
+            }
+        }
+    }
+
+    private async Task AssignMineAsync(long[] taskIds)
+    {
+        foreach (long taskId in taskIds)
+            await _mona.AssignAsync(taskId, _mona.Id);
+    }
+
+    private async Task AssertReadsAlikeAsync(Func<long[], Task> call, Func<long[], Task>? ready = null)
+    {
+        (int one, int many) = await CountAsync(call, ready);
 
         Assert.True(one > 0);
         Assert.Equal(one, many);
     }
 
-    /// <summary>How many queries <paramref name="call" /> sends for one new task and for three, after a first call that fills the caches.</summary>
-    private async Task<(int One, int Many)> CountAsync(Func<long[], Task> call)
+    /// <summary>
+    ///     How many queries <paramref name="call" /> sends for one new task and for three, each first readied by <paramref name="ready" />, after a first call that fills the
+    ///     caches.
+    /// </summary>
+    private async Task<(int One, int Many)> CountAsync(Func<long[], Task> call, Func<long[], Task>? ready = null)
     {
-        await call(await AddTasksAsync(3));
+        long[] first = await AddTasksAsync(3);
         long[] single = await AddTasksAsync(1);
         long[] several = await AddTasksAsync(3);
+        if (ready is not null)
+            await ready([.. first, .. single, .. several]);
+
+        await call(first);
         return (await _queries.OfAsync(() => call(single)), await _queries.OfAsync(() => call(several)));
     }
 

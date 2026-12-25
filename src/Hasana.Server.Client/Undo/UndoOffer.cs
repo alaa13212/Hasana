@@ -1,3 +1,4 @@
+using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
 using Hasana.Application.Workload;
 using Hasana.Domain.Tasks;
@@ -10,7 +11,7 @@ public sealed record UndoOffer
     /// <summary>The name of the task changed; null for a change of an arrangement.</summary>
     public string? TaskName { get; init; }
 
-    /// <summary>What the change of an arrangement did, in words; null for a change of a task.</summary>
+    /// <summary>What the change of an arrangement or of a Selection did, in words; null for a change of a task.</summary>
     public string? Words { get; init; }
 
     /// <summary>Puts back what the change of an arrangement took away; null when it took nothing, and for a change of a task.</summary>
@@ -21,6 +22,9 @@ public sealed record UndoOffer
 
     /// <summary>The Date change made, when the change moved dates or shifted dependents.</summary>
     public DateChangeResult? Dates { get; init; }
+
+    /// <summary>Whether the change moved a Due date later, which a reason may explain.</summary>
+    public bool IsReasonAsked { get; private init; }
 
     /// <summary>The assignment made, when the change assigned the task.</summary>
     public AssignmentChangeResult? Assignment { get; init; }
@@ -36,23 +40,29 @@ public sealed record UndoOffer
 
     /// <summary>An offer for a Date change or dependency shift.</summary>
     public static UndoOffer OfDates(string taskName, DateChangeResult change) =>
-        new() { TaskName = taskName, UndoToken = change.UndoToken, Dates = change };
+        new() { TaskName = taskName, UndoToken = change.UndoToken, Dates = change, IsReasonAsked = change.IsPushedLater };
+
+    /// <summary>An offer for the Date change of a Selection, which <paramref name="words" /> tell of.</summary>
+    public static UndoOffer OfDates(string words, SelectionDatesResult change) => new()
+    {
+        Words = words,
+        UndoToken = change.UndoToken,
+        Dates = new DateChangeResult { UndoToken = change.UndoToken, UndoExpiresAt = change.UndoExpiresAt, Shifted = change.Shifted, Kept = change.Kept },
+        IsReasonAsked = change.IsDueDateLater,
+    };
 
     /// <summary>An offer for an assignment and any Due date change it made.</summary>
     public static UndoOffer OfAssignment(string taskName, AssignmentChangeResult change) =>
-        new() { TaskName = taskName, UndoToken = change.UndoToken, Assignment = change, Dates = change.Dates };
+        new() { TaskName = taskName, UndoToken = change.UndoToken, Assignment = change, Dates = change.Dates, IsReasonAsked = change.Dates?.IsPushedLater == true };
 
     /// <summary>An offer for completing, reopening or declining a task.</summary>
     public static UndoOffer OfStatus(string taskName, StatusChangeResult change) =>
         new() { TaskName = taskName, UndoToken = change.UndoToken, Status = change.Status };
 
     /// <summary>An offer for a Workload move: dates, assignment, or both under one token.</summary>
-    public static UndoOffer OfWorkloadMove(string taskName, WorkloadMoveResult move) =>
-        new()
-        {
-            TaskName = taskName,
-            UndoToken = move.UndoToken,
-            Dates = move.Dates.UndoToken is not null || move.Dates.Shifted.Count + move.Dates.Kept.Count > 0 ? move.Dates : move.Assignment?.Dates,
-            Assignment = move.Assignment,
-        };
+    public static UndoOffer OfWorkloadMove(string taskName, WorkloadMoveResult move)
+    {
+        DateChangeResult? dates = move.Dates.UndoToken is not null || move.Dates.Shifted.Count + move.Dates.Kept.Count > 0 ? move.Dates : move.Assignment?.Dates;
+        return new UndoOffer { TaskName = taskName, UndoToken = move.UndoToken, Dates = dates, Assignment = move.Assignment, IsReasonAsked = dates?.IsPushedLater == true };
+    }
 }

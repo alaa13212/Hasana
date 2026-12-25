@@ -1370,6 +1370,18 @@ public enum Refusal
     /// <summary>No project of the task that the caller may read lists the tag.</summary>
     TagNotOffered,
 
+    /// <summary>The person could only be suggested for the task, not assigned at once with the others of a Selection.</summary>
+    AssigneeOnlySuggested,
+
+    /// <summary>The task is in the project only through a task above it, with no place of its own there.</summary>
+    InheritsProject,
+
+    /// <summary>The task is not on the caller's My Tasks.</summary>
+    NotOnMyTasks,
+
+    /// <summary>Nothing was chosen for the tasks of a Selection to get, and they were not asked to be cleared of it either.</summary>
+    MissingValue,
+
     /// <summary>Someone saved the Rule after the caller opened it.</summary>
     RuleSavedMeanwhile,
 

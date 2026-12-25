@@ -10035,6 +10035,18 @@
   <data name="RefusalTagNotOffered" xml:space="preserve">
     <value>None of the task’s projects has this tag.</value>
   </data>
+  <data name="RefusalAssigneeOnlySuggested" xml:space="preserve">
+    <value>You can only suggest this person for the task, because their team triages it first. Assign it on its own.</value>
+  </data>
+  <data name="RefusalInheritsProject" xml:space="preserve">
+    <value>The task is in the project only through the task above it. Move or remove that one.</value>
+  </data>
+  <data name="RefusalNotOnMyTasks" xml:space="preserve">
+    <value>The task is not on your My Tasks any more. Reload the page.</value>
+  </data>
+  <data name="RefusalMissingValue" xml:space="preserve">
+    <value>Choose a value, or clear it on every task.</value>
+  </data>
   <data name="Selection" xml:space="preserve">
     <value>Selected tasks</value>
   </data>
@@ -10157,6 +10169,36 @@
   </data>
   <data name="SelectionBlockedUnseenOther" xml:space="preserve">
     <value>{0} selected tasks are gone, or you can no longer see them.</value>
+  </data>
+  <data name="SelectionMove" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="SelectionRemoveFromProject" xml:space="preserve">
+    <value>Remove from this project</value>
+  </data>
+  <data name="SelectionClearDueDate" xml:space="preserve">
+    <value>Clear Due date</value>
+  </data>
+  <data name="SelectionFieldsOf" xml:space="preserve">
+    <value>Fields of {0}</value>
+  </data>
+  <data name="SelectionClearValue" xml:space="preserve">
+    <value>Clear on every task</value>
+  </data>
+  <data name="SelectionDatesChangedOne" xml:space="preserve">
+    <value>Dates changed on {0} task</value>
+  </data>
+  <data name="SelectionDatesChangedTwo" xml:space="preserve">
+    <value>Dates changed on {0} tasks</value>
+  </data>
+  <data name="SelectionDatesChangedFew" xml:space="preserve">
+    <value>Dates changed on {0} tasks</value>
+  </data>
+  <data name="SelectionDatesChangedMany" xml:space="preserve">
+    <value>Dates changed on {0} tasks</value>
+  </data>
+  <data name="SelectionDatesChangedOther" xml:space="preserve">
+    <value>Dates changed on {0} tasks</value>
   </data>
   <data name="PaneChangesOnlyThisOne" xml:space="preserve">
     <value>{0} task is selected. Changes made here reach only this one.</value>

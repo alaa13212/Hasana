@@ -10035,6 +10035,18 @@
   <data name="RefusalTagNotOffered" xml:space="preserve">
     <value>لا يوجد هذا الوسم في أي من مشاريع المهمة.</value>
   </data>
+  <data name="RefusalAssigneeOnlySuggested" xml:space="preserve">
+    <value>يمكنك اقتراح هذا الشخص للمهمة فقط، لأن فريقه يفرز طلباته أولًا. أسند المهمة وحدها.</value>
+  </data>
+  <data name="RefusalInheritsProject" xml:space="preserve">
+    <value>المهمة في المشروع عبر المهمة التي فوقها فقط. انقل تلك المهمة أو أزلها.</value>
+  </data>
+  <data name="RefusalNotOnMyTasks" xml:space="preserve">
+    <value>لم تعد المهمة ضمن مهامك. أعد تحميل الصفحة.</value>
+  </data>
+  <data name="RefusalMissingValue" xml:space="preserve">
+    <value>اختر قيمة، أو امسحها من كل المهام.</value>
+  </data>
   <data name="Selection" xml:space="preserve">
     <value>المهام المحددة</value>
   </data>
@@ -10157,6 +10169,36 @@
   </data>
   <data name="SelectionBlockedUnseenOther" xml:space="preserve">
     <value>{0} مهمة محددة لم تعد موجودة أو لم يعد بإمكانك رؤيتها.</value>
+  </data>
+  <data name="SelectionMove" xml:space="preserve">
+    <value>نقل</value>
+  </data>
+  <data name="SelectionRemoveFromProject" xml:space="preserve">
+    <value>إزالة من هذا المشروع</value>
+  </data>
+  <data name="SelectionClearDueDate" xml:space="preserve">
+    <value>مسح تاريخ الاستحقاق</value>
+  </data>
+  <data name="SelectionFieldsOf" xml:space="preserve">
+    <value>حقول {0}</value>
+  </data>
+  <data name="SelectionClearValue" xml:space="preserve">
+    <value>مسح من كل المهام</value>
+  </data>
+  <data name="SelectionDatesChangedOne" xml:space="preserve">
+    <value>تغيّرت تواريخ مهمة واحدة</value>
+  </data>
+  <data name="SelectionDatesChangedTwo" xml:space="preserve">
+    <value>تغيّرت تواريخ مهمتين</value>
+  </data>
+  <data name="SelectionDatesChangedFew" xml:space="preserve">
+    <value>تغيّرت تواريخ {0} مهام</value>
+  </data>
+  <data name="SelectionDatesChangedMany" xml:space="preserve">
+    <value>تغيّرت تواريخ {0} مهمة</value>
+  </data>
+  <data name="SelectionDatesChangedOther" xml:space="preserve">
+    <value>تغيّرت تواريخ {0} مهمة</value>
   </data>
   <data name="PaneChangesOnlyThisOne" xml:space="preserve">
     <value>حُددت مهمة واحدة. التغييرات هنا تخص هذه المهمة وحدها.</value>

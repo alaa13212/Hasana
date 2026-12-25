@@ -25,6 +25,9 @@ internal interface ITaskAccess
     /// </summary>
     Task RequireMayChangeDatesAsync(TaskItem task, CancellationToken cancellationToken);
 
+    /// <summary>As <see cref="RequireMayChangeDatesAsync" /> for each of the tasks with <paramref name="taskIds" />, in the same queries however many there are; also refuses with <see cref="Refusal.UnknownTask" />.</summary>
+    Task RequireMayChangeDatesOfAllAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken);
+
     /// <summary>
     ///     What the caller may do to the dates of each open task among <paramref name="tasks" />, which they may read, by the rule of
     ///     <see cref="RequireMayChangeDatesAsync" />, as shown in the project with <paramref name="projectId" />, or in none.

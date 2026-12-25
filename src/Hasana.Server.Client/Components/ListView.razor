@@ -86,7 +86,7 @@
     }
     </TaskRowEditing>
 </div>
-<RowHighlight Rows="VisibleRows()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
+<RowHighlight @ref="Highlight" Place="Place" Rows="VisibleRows()" IsPaneOpen="OpenTaskId is not null" OnMove="MoveRowAsync" OnChanged="OnChanged"/>
 
 @code {
     /// <summary>Whether a filter narrows the list.</summary>

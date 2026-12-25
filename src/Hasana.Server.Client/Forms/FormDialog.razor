@@ -28,10 +28,12 @@
                 <h2 id="@TitleId" class="dialog-title">@Title</h2>
             </div>
             @Header
-            <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="Send" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" OnAccepted="AcceptedAsync" OnRefused="OnRefused">
-                <FormSection>
-                    @ChildContent
-                </FormSection>
+            <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="Send" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" BesideSubmit="BesideSubmit" OnAccepted="AcceptedAsync" OnRefused="OnRefused">
+                <ChildContent>
+                    <FormSection>
+                        @ChildContent
+                    </FormSection>
+                </ChildContent>
             </RefusalForm>
             <DialogClose DialogId="@Id"/>
         </div>
@@ -61,6 +63,10 @@
     /// <summary>The words on the submit button; null for the title.</summary>
     [Parameter]
     public string? SubmitText { get; set; }
+
+    /// <summary>What stands after the submit button, such as another button that sends the form; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? BesideSubmit { get; set; }
 
     /// <summary>The icon on the button that opens the dialog.</summary>
     [Parameter]

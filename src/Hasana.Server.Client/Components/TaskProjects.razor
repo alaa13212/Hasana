@@ -2,7 +2,6 @@
 @using System.Globalization
 @using Hasana.Application.Projects
 @using Hasana.Application.Sections
-@using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
@@ -142,7 +141,7 @@
             await PickProjectAsync(null);
 
         foreach (TaskHomeView home in Detail.Homes.Where(home => home is { CanEdit: true, IsInherited: false } && IsStale(home)))
-            _homeSections[home.ProjectId] = await ReadSectionsAsync(home.ProjectId, cancellationToken);
+            _homeSections[home.ProjectId] = await ProjectService.GetSectionChoicesAsync(home.ProjectId, cancellationToken);
     }
 
     /// <summary>Whether the sections read for <paramref name="home" /> are missing, or lack or misname the one the task is in now.</summary>
@@ -173,20 +172,6 @@
     private Task MoveAsync(TaskHomeView home, long? sectionId) =>
         ActAsync(() => HomeService.MoveTaskAsync(new MoveTaskForm { TaskId = Detail.Id, ProjectId = home.ProjectId, SectionId = sectionId }, CancellationToken.None));
 
-    /// <summary>The named sections of the project <paramref name="projectId" />, after no section; only no section when the person may not read them.</summary>
-    private async Task<IReadOnlyList<SectionView>> ReadSectionsAsync(long projectId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            ProjectDetail project = await ProjectService.GetProjectAsync(new ProjectQuery { ProjectId = projectId }, cancellationToken);
-            return [SectionView.None, .. project.Sections.Where(section => section.Id is not null)];
-        }
-        catch (RefusedException)
-        {
-            return [SectionView.None];
-        }
-    }
-
     private string ProjectText(long? projectId) =>
         _candidates.FirstOrDefault(project => project.Id == projectId)?.Name ?? Localizer["ChooseProject"];
 
@@ -197,7 +182,7 @@
     {
         _form.ProjectId = projectId;
         _form.SectionId = null;
-        _sections = projectId is { } picked ? await ReadSectionsAsync(picked, CancellationToken.None) : [];
+        _sections = projectId is { } picked ? await ProjectService.GetSectionChoicesAsync(picked, CancellationToken.None) : [];
     }
 
     private Task AddAsync(AddHomeForm form) => HomeService.AddHomeAsync(form, CancellationToken.None);

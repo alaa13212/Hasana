@@ -40,6 +40,9 @@ internal sealed class StubBrowserElements : IBrowserElements
     /// <summary>The ids of the elements the page pressed.</summary>
     public List<string> Pressed { get; } = new();
 
+    /// <summary>Ends once a menu that is shown stands in its place.</summary>
+    public Task MenuPlaced { get; init; } = Task.CompletedTask;
+
     public Task SelectTextAsync(string elementId)
     {
         Selections++;
@@ -93,7 +96,7 @@ internal sealed class StubBrowserElements : IBrowserElements
     public Task ShowMenuAsync(string elementId)
     {
         Shown.Add(elementId);
-        return Task.CompletedTask;
+        return MenuPlaced;
     }
 
     public Task ScrollSidewaysToAsync(string elementId, int left)
