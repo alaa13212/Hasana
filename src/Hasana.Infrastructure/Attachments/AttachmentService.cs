@@ -32,6 +32,7 @@ namespace Hasana.Infrastructure.Attachments;
 internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, IProjectAccess projects, ITaskTemplateAccess templates, IProjectActivityLog projectActivity, IRecordedDecisionLog decisionHistory, ITaskReviews reviews, IWizardAnswerKeeper wizardAnswers, IAttachmentStorage storage, IJobQueue jobs, IActivityLog activity, IReviewFollowUp followUp, INoticeProducer notices, IVisibility visibility, IWorkingCalendarService calendars, ICurrentSession session, UploadCeiling ceiling, MalwareScanSettings scanning, TimeProvider clock, ILogger<AttachmentService> logger) : IAttachmentService, IAttachmentContentService
 {
     private const long BYTES_PER_MEGABYTE = 1024 * 1024;
+    private const string SMALL_COPY_EXTENSION = ".webp";
 
     /// <summary>How long an upload for a comment, a Form or a Task template waits to be sent or saved, unless a draft holds it.</summary>
     private static readonly TimeSpan DRAFT_LIFETIME = TimeSpan.FromDays(1);
@@ -105,6 +106,19 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
         AttachmentSourceBase? source = media.IsSvg && !isDownload
             ? await StreamAsync(found.StorageKey!, cancellationToken)
             : await storage.FindAsync(new AttachmentDownload(found.StorageKey!, media.ContentType, disposition), cancellationToken);
+        return source is null ? null : new AttachmentContent(media, disposition, source);
+    }
+
+    public async Task<AttachmentContent?> OpenSmallCopyAsync(long attachmentId, CancellationToken cancellationToken)
+    {
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        if (await db.FindOpenableFileAsync(scope, attachmentId, cancellationToken) is not { HasSmallCopy: true, StorageKey: { } key } found)
+            return null;
+
+        string name = Path.ChangeExtension(found.Name, SMALL_COPY_EXTENSION);
+        AttachmentMedia media = AttachmentMedia.Of(name);
+        string disposition = name.ToContentDisposition(media.Display);
+        AttachmentSourceBase? source = await storage.FindAsync(new AttachmentDownload(key.ToSmallCopyKey(), media.ContentType, disposition), cancellationToken);
         return source is null ? null : new AttachmentContent(media, disposition, source);
     }
 
@@ -257,6 +271,8 @@ internal sealed class AttachmentService(HasanaDbContext db, IWorkChanges changes
             saved = added;
             if (added is { Scan: ScanState.Scanning, StorageKey: { } key })
                 await jobs.EnqueueAsync(new ScanAttachment(key), cancellationToken);
+            else if (added.ShouldGetSmallCopy)
+                await jobs.EnqueueAsync(new MakeSmallCopy(added.StorageKey!), cancellationToken);
         };
         await changes.ChangeAsCallerAsync(await FindHolderAsync(place, cancellationToken), attach, cancellationToken);
 

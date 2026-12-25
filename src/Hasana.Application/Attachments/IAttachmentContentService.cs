@@ -17,4 +17,7 @@ public interface IAttachmentContentService
     ///     <paramref name="isDownload" />; null when the caller may read none by that id or it is not ready.
     /// </summary>
     Task<AttachmentContent?> OpenAsync(long attachmentId, bool isDownload, CancellationToken cancellationToken);
+
+    /// <summary>The small copy of the picture of the attachment with <paramref name="attachmentId" />; null when the caller may read none by that id or it has none.</summary>
+    Task<AttachmentContent?> OpenSmallCopyAsync(long attachmentId, CancellationToken cancellationToken);
 }

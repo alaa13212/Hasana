@@ -10,4 +10,11 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Hasana.Server.Apis.Tests" />
   </ItemGroup>
+  <!-- Publishes SkiaSharp's native library for this machine's platform only. -->
+  <Target Name="LeaveOutForeignSkiaSharp" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(RuntimeIdentifier)' == ''">
+    <ItemGroup>
+      <ForeignSkiaSharp Include="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('libSkiaSharp')) And !$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/').Contains('runtimes/$(NETCoreSdkPortableRuntimeIdentifier)/'))" />
+      <ResolvedFileToPublish Remove="@(ForeignSkiaSharp)" />
+    </ItemGroup>
+  </Target>
 </Project>

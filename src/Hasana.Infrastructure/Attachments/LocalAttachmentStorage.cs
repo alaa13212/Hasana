@@ -19,7 +19,7 @@ internal sealed class LocalAttachmentStorage(AttachmentStorageSettings settings)
             await using (FileStream file = new(partial, FileMode.Create, FileAccess.Write, FileShare.None, BUFFER_SIZE, true))
                 await content.CopyToAsync(file, cancellationToken);
 
-            File.Move(partial, path);
+            File.Move(partial, path, true);
         }
         finally
         {

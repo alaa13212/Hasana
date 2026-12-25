@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Hasana.Infrastructure.Attachments;
 
-/// <summary>Has a waiting file scanned and records the answer; deletes the content of an infected one and tells whoever uploaded it, once it is on a task or a project.</summary>
+/// <summary>Has a waiting file scanned, records the answer and has a small copy made of a clean picture; deletes the content of an infected one and tells whoever uploaded it, once it is on a task or a project.</summary>
 internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges changes, IAttachmentStorage storage, IMalwareScanner scanner, MalwareScanSettings settings, IJobQueue jobs, INoticeProducer notices, TimeProvider clock, ILogger<ScanAttachmentHandler> logger) : IJobHandler<ScanAttachment>
 {
     /// <summary>How often a file is tried before the scanner's errors or missing content leave it unscannable.</summary>
@@ -85,11 +85,15 @@ internal sealed class ScanAttachmentHandler(HasanaDbContext db, IWorkChanges cha
 
     private async Task RecordAsync(IQueryable<Attachment> rows, ScanState state, CancellationToken cancellationToken)
     {
-        foreach (Attachment attachment in await rows.Where(attachment => attachment.Scan == ScanState.Scanning).ToListAsync(cancellationToken))
+        List<Attachment> scanned = await rows.Where(attachment => attachment.Scan == ScanState.Scanning).ToListAsync(cancellationToken);
+        foreach (Attachment attachment in scanned)
         {
             attachment.Scan = state;
             if (state == ScanState.Infected && (attachment.TaskId ?? attachment.ProjectId) is not null)
                 await notices.ProduceFileInfectedAsync(attachment, cancellationToken);
         }
+
+        if (scanned.Find(attachment => attachment.ShouldGetSmallCopy) is { StorageKey: { } key })
+            await jobs.EnqueueAsync(new MakeSmallCopy(key), cancellationToken);
     }
 }

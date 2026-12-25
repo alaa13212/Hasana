@@ -26,6 +26,7 @@ The npm packages joined into `wwwroot/js/editor.js`.
 | Tabler Icons (the outline paths copied into `TablerIcons.cs`) | v3.51.0 | MIT | Copyright (c) 2020-2026 Paweł Kuna | https://github.com/tabler/tabler-icons/blob/main/LICENSE |
 | SortableJS (`wwwroot/js/sortable.esm.js`, the Board's drag-and-drop) | v1.15.6 | MIT | Copyright (c) 2019 All contributors to Sortable | https://github.com/SortableJS/Sortable/blob/master/LICENSE |
 | Visual Studio Code's TextMate grammars (inside `TextMateSharp.Grammars`, the colours of code) | the version of that package | MIT; the notices of the grammars it gathers are in its own file | Copyright (c) Microsoft Corporation | https://github.com/microsoft/vscode/blob/main/LICENSE.txt and https://github.com/microsoft/vscode/blob/main/ThirdPartyNotices.txt |
+| Skia and the libraries it is built with, such as libjpeg-turbo, libpng, libwebp and zlib (inside `SkiaSharp.NativeAssets.Linux.NoDependencies`, the small copies of pictures) | the version of that package | BSD-3-Clause for Skia; the notices of the others are in the package's own file | Copyright (c) 2011 Google Inc. | https://github.com/google/skia/blob/main/LICENSE and https://www.nuget.org/packages/SkiaSharp.NativeAssets.Linux.NoDependencies |
 
 The Docker image's base image, `mcr.microsoft.com/dotnet/aspnet`, carries its operating-system packages under their own licences, listed in `/usr/share/doc` inside the image.
 

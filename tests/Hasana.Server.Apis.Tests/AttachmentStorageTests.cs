@@ -3,6 +3,7 @@ using System.Text;
 using Hasana.Application.Attachments;
 using Hasana.Application.Refusals;
 using Hasana.Infrastructure.Attachments;
+using Hasana.Infrastructure.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Hasana.Server.Apis.Tests;
@@ -70,6 +71,28 @@ public sealed class AttachmentStorageTests(ObjectStorageContainers containers) :
         byte[] read = await ReadAsync((await storage.FindAsync(Download(key), Ct))!);
         Assert.True(large.SequenceEqual(read));
         Assert.Empty(await ReadAsync((await storage.FindAsync(Download(empty), Ct))!));
+    }
+
+    [Theory]
+    [InlineData(Backend.InMemory)]
+    [InlineData(Backend.Disk)]
+    [InlineData(Backend.S3)]
+    [InlineData(Backend.AzureBlob)]
+    public async Task A_small_copy_is_kept_beside_its_picture_and_can_be_made_again(Backend backend)
+    {
+        IAttachmentStorage storage = Storage(backend);
+        string key = NewKey();
+        string small = key.ToSmallCopyKey();
+        await storage.SaveAsync(key, new MemoryStream([1, 2, 3, 4]), Ct);
+        await storage.SaveAsync(small, new MemoryStream([5]), Ct);
+
+        await storage.SaveAsync(small, new MemoryStream([6]), Ct);
+
+        Assert.Equal([6], await ReadAsync((await storage.FindAsync(Download(small), Ct))!));
+        Assert.Equal(key.ToStoredPath() + ".small", small.ToStoredPath());
+        await storage.DeleteAsync(small, Ct);
+        Assert.Null(await storage.OpenAsync(small, Ct));
+        Assert.Equal([1, 2, 3, 4], await ReadAsync((await storage.FindAsync(Download(key), Ct))!));
     }
 
     [Theory]

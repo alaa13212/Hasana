@@ -84,6 +84,9 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 
     public ScanState Scan { get; set; }
 
+    /// <summary>Whether a small copy of the picture is kept beside it.</summary>
+    public bool HasSmallCopy { get; set; }
+
     public long AddedById { get; set; }
 
     public DateTimeOffset AddedAt { get; set; }
@@ -122,8 +125,11 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
     /// <summary>Whether it is on a task and not on a comment or round of it.</summary>
     public bool IsOnTaskItself => TaskId is not null && CommentId is null && !IsOnRound && !IsDraft;
 
+    /// <summary>Whether it is a ready picture that a small copy can be made of and has none.</summary>
+    public bool ShouldGetSmallCopy => StorageKey is not null && Scan == ScanState.Ready && !HasSmallCopy && AttachmentMedia.Of(Name).IsShrinkable;
+
     /// <summary>A new attachment of the same file or link, on nothing yet, sharing the stored file.</summary>
-    public Attachment Copy() => new() { Name = Name, Url = Url, StorageKey = StorageKey, Size = Size, Scan = Scan, AddedById = AddedById, AddedAt = AddedAt, SearchText = SearchText };
+    public Attachment Copy() => new() { Name = Name, Url = Url, StorageKey = StorageKey, Size = Size, Scan = Scan, HasSmallCopy = HasSmallCopy, AddedById = AddedById, AddedAt = AddedAt, SearchText = SearchText };
 
     /// <summary>Folds the name into <see cref="SearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Name);

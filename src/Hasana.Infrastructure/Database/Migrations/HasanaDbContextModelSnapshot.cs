@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225025149_TrackAccess";
+    public override string LastMigrationId => "20261225052657_AddSmallCopies";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -524,6 +524,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<long?>("FormId")
                     .HasColumnType("bigint")
                     .HasColumnName("form_id");
+
+                b.Property<bool>("HasSmallCopy")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_small_copy");
 
                 b.Property<bool>("IsDraft")
                     .HasColumnType("boolean")

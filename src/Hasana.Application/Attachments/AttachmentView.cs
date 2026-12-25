@@ -4,13 +4,14 @@ using Hasana.Domain.Attachments;
 namespace Hasana.Application.Attachments;
 
 /// <summary>An attachment as a screen lists it; <c>Url</c> is null for a file and <c>CommentId</c> for one that is on no comment.</summary>
+/// <param name="HasSmallCopy">Whether <see cref="SmallCopyAddress" /> gives a small copy of the picture.</param>
 /// <param name="CanRemove">Whether the caller may take it off.</param>
 public sealed record AttachmentView(
     long Id,
     string Name,
     string? Url,
     long Size,
-    bool IsImage,
+    bool HasSmallCopy,
     PersonSummary AddedBy,
     DateTimeOffset AddedAt,
     bool CanRemove = false,
@@ -19,6 +20,9 @@ public sealed record AttachmentView(
 {
     /// <summary>Where the file is read from, or where the link leads.</summary>
     public string Address => Url ?? AttachmentRoutes.ContentPathOf(Id);
+
+    /// <summary>Where the small copy of the picture is read from, when there is one.</summary>
+    public string SmallCopyAddress => AttachmentRoutes.SmallCopyPathOf(Id);
 
     /// <summary>Whether a click on it opens the Attachment viewer: a ready file of a kind the viewer shows.</summary>
     public bool IsViewable => Scan == ScanState.Ready && AttachmentMedia.IsViewable(Name, Url);
@@ -35,6 +39,6 @@ public sealed record AttachmentView(
     /// <summary>The view of <paramref name="attachment" />, which needs whoever added it loaded.</summary>
     public static AttachmentView From(Attachment attachment, bool canRemove) =>
         new(attachment.Id, attachment.Name, attachment.Url, attachment.Size,
-            attachment.Url is null && AttachmentMedia.Of(attachment.Name).Display == AttachmentDisplay.Image,
+            attachment.HasSmallCopy,
             PersonSummary.From(attachment.AddedBy), attachment.AddedAt, canRemove, attachment.CommentId, attachment.Scan);
 }

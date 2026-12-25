@@ -50,7 +50,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         Assert.Equal(heading, pane.Find("#task-attachments h3").TextContent.Trim());
         Assert.Equal(["/api/v1/attachments/1", "https://drive.example/brief"], pane.FindAll("#task-files a").Select(anchor => anchor.GetAttribute("href")));
         Assert.All(pane.FindAll("#task-files a"), anchor => Assert.Equal(("_blank", "noopener"), (anchor.GetAttribute("target"), anchor.GetAttribute("rel"))));
-        Assert.Equal("/api/v1/attachments/1", pane.Find("#task-files-1 img").GetAttribute("src"));
+        Assert.Equal("/api/v1/attachments/1/small", pane.Find("#task-files-1 img").GetAttribute("src"));
         Assert.Equal("2 KB", pane.Find("#task-files-1 span[dir=ltr]").TextContent);
         Assert.Equal(attach, pane.Find("#task-attach label span").TextContent);
         Assert.Equal(link, pane.Find("#task-attach-link-open").TextContent.Trim());
@@ -62,7 +62,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
     public void Only_a_file_the_viewer_shows_is_marked_to_open_there_in_the_list_and_on_a_comment_being_written()
     {
         UseLanguage("en");
-        Attached(File(1, ("hero.png", true)), File(2, ("drawing.svg", true)), File(3, ("take.mp4", false)), File(4, ("theme.mp3", false)), File(5, ("brief.pdf", false)),
+        Attached(File(1, ("hero.png", true)), File(2, ("drawing.svg", false)), File(3, ("take.mp4", false)), File(4, ("theme.mp3", false)), File(5, ("brief.pdf", false)),
             File(6, ("notes.docx", false)), Link(7, ("shot.png", "https://drive.example/shot.png")));
         _files.Answer.AddRange([new SentFile("draft.png", 1, 8), new SentFile("draft.zip", 1, 9)]);
         _textAreas.Picked.AddRange([new OfferedFile("a", "draft.png", 1), new OfferedFile("b", "draft.zip", 1)]);
@@ -73,6 +73,23 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         Assert.Equal(["1", "2", "3", "4", null, null, null], pane.FindAll("#task-files a").Select(link => link.GetAttribute(ViewerLinkMarkup.ATTRIBUTE)));
         Assert.Equal([("/api/v1/attachments/8", "8"), ("/api/v1/attachments/9", null)],
             pane.FindAll("#comment-files a").Select(link => (link.GetAttribute("href"), link.GetAttribute(ViewerLinkMarkup.ATTRIBUTE))));
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void Only_a_picture_with_a_small_copy_shows_it_and_the_rest_show_the_icon_of_their_kind(string code)
+    {
+        UseLanguage(code);
+        Attached(File(1, ("hero.png", true)), File(2, ("new.png", false)), File(3, ("drawing.svg", false)), File(4, ("take.mp4", false)), File(5, ("brief.pdf", false)),
+            Link(6, ("shot.png", "https://drive.example/shot.png")), File(7, ("held.png", true)) with { Scan = ScanState.Scanning });
+
+        IRenderedComponent<TaskPane> pane = Show();
+
+        Assert.Equal("/api/v1/attachments/1/small", Assert.Single(pane.FindAll("#task-files img")).GetAttribute("src"));
+        IconName[] icons = [IconName.Image, IconName.Image, IconName.Video, IconName.File, IconName.Link, IconName.Image];
+        Assert.Equal(icons.Select(icon => Render<Icon>(parameters => parameters.Add(shown => shown.Name, icon)).FindAll("path").Select(path => path.GetAttribute("d"))),
+            pane.FindAll("#task-files span.attachment-thumb").Select(thumb => thumb.QuerySelectorAll("path").Select(path => path.GetAttribute("d"))));
     }
 
     [Fact]
@@ -345,7 +362,7 @@ public sealed class AttachmentScreenTests : LocalisedContextBase
         Assert.Equal(3, Assert.Single(Server.Sent<IReviewService, VerdictForm>(service => service.GiveVerdictAsync(default!, default))).Revision);
     }
 
-    private static AttachmentView File(long id, (string Name, bool IsImage) file) => new(id, file.Name, null, 2048, file.IsImage, HUDA, DefaultServerAnswers.POSTED, true);
+    private static AttachmentView File(long id, (string Name, bool HasSmallCopy) file) => new(id, file.Name, null, 2048, file.HasSmallCopy, HUDA, DefaultServerAnswers.POSTED, true);
 
     private static AttachmentView Link(long id, (string Name, string Url) link) => new(id, link.Name, link.Url, 0, false, HUDA, DefaultServerAnswers.POSTED, true);
 

@@ -3,7 +3,7 @@
 Hasana has no backup or restore command. You back up with the standard tools of PostgreSQL and of wherever the files live. A complete backup is three things:
 
 1. **The database**, which holds everything people typed, every reference to a file and the key pair that signs push messages.
-2. **The files**: attachments, logos and the Raw crawl of an Asana import (kept under `crawl/`).
+2. **The files**: attachments with the small copies of pictures, logos and the Raw crawl of an Asana import (kept under `crawl/`).
 3. **`Hasana__SecretKey`**, kept with the backup; [Install](install.md#start-it) says what it protects. The push key pair must be kept too: if it is lost, or cannot be read without this key, Hasana makes a new one, and each device gets no push messages until its person next opens Hasana there.
 
 ## Take the database first, then the files

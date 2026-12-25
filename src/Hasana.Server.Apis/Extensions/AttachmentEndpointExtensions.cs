@@ -25,6 +25,7 @@ public static class AttachmentEndpointExtensions
         group.RequireAuthorization();
         group.MapPost("/" + AttachmentRoutes.UPLOAD, (Delegate)UploadAsync);
         group.MapGet("/{id:long}", DownloadAsync);
+        group.MapGet("/{id:long}/" + AttachmentRoutes.SMALL_COPY, ShowSmallCopyAsync);
         return endpoints;
     }
 
@@ -62,7 +63,19 @@ public static class AttachmentEndpointExtensions
     {
         IAttachmentContentService attachments = http.RequestServices.GetRequiredService<IAttachmentContentService>();
         bool isDownload = bool.TryParse(http.Request.Query[AttachmentRoutes.DOWNLOAD_PARAMETER], out bool shouldSave) && shouldSave;
-        if (await attachments.OpenAsync(id, isDownload, http.RequestAborted) is not { } file)
+        return Serve(http, await attachments.OpenAsync(id, isDownload, http.RequestAborted));
+    }
+
+    private static async Task<IResult> ShowSmallCopyAsync(long id, HttpContext http)
+    {
+        IAttachmentContentService attachments = http.RequestServices.GetRequiredService<IAttachmentContentService>();
+        return Serve(http, await attachments.OpenSmallCopyAsync(id, http.RequestAborted));
+    }
+
+    /// <summary>The answer that gives <paramref name="file" />: its bytes or a redirect to them, or not found for null.</summary>
+    private static IResult Serve(HttpContext http, AttachmentContent? file)
+    {
+        if (file is null)
             return Results.NotFound();
 
         IHeaderDictionary headers = http.Response.Headers;
