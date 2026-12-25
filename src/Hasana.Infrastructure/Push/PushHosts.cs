@@ -29,9 +29,9 @@ internal sealed class PushHosts
         return new PushHosts([.. KNOWN, .. added]);
     }
 
-    /// <summary>Whether <paramref name="address" /> is an https address at one of the hosts.</summary>
+    /// <summary>Whether <paramref name="address" /> is an https address on the default port of one of the hosts.</summary>
     public bool Allows(string address) =>
-        Uri.TryCreate(address, UriKind.Absolute, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps && _hosts.Any(host => Matches(host, uri.IdnHost));
+        Uri.TryCreate(address, UriKind.Absolute, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && _hosts.Any(host => Matches(host, uri.IdnHost));
 
     private static bool Matches(string host, string named) =>
         host.StartsWith(ANY_BELOW, StringComparison.Ordinal) ? named.EndsWith($".{NameOf(host)}", StringComparison.OrdinalIgnoreCase) : string.Equals(host, named, StringComparison.OrdinalIgnoreCase);

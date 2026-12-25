@@ -68,8 +68,8 @@ internal sealed class PushDeviceService(HasanaDbContext db, IChangeActor actor, 
     private async Task<string?> FindPublicKeyAsync(CancellationToken cancellationToken) => address.FindPushContact() is null ? null : await keys.ReadPublicKeyAsync(cancellationToken);
 
     /// <summary>
-    ///     Writes <paramref name="form" /> to the device <paramref name="choose" /> gives for the caller's own in the calling browser, null when they have none, and
-    ///     ends push there for anyone else; answers whether a device was chosen.
+    ///     Writes <paramref name="form" /> to the device <paramref name="choose" /> gives for the caller's own in the calling browser, null when they have none,
+    ///     ends push there for anyone else, and on the caller's devices past <see cref="PushDevice.MAX_PER_PERSON" />; answers whether a device was chosen.
     /// </summary>
     private async Task<bool> ChangeHereAsync(PushDeviceForm form, Func<PushDevice?, long, PushDevice?> choose, CancellationToken cancellationToken)
     {
@@ -91,9 +91,16 @@ internal sealed class PushDeviceService(HasanaDbContext db, IChangeActor actor, 
                 Write(kept, form);
 
             await db.SaveChangesAsync(cancellationToken);
+            if (kept is not null)
+                await MakeRoomAsync(kept, cancellationToken);
         });
         return kept is not null;
     }
+
+    /// <summary>Ends push on the devices used longest ago of the person of <paramref name="kept" />, never on it, while they have more than <see cref="PushDevice.MAX_PER_PERSON" />.</summary>
+    private Task MakeRoomAsync(PushDevice kept, CancellationToken cancellationToken) =>
+        db.PushDevices.Where(device => device.PersonId == kept.PersonId && device.Id != kept.Id)
+            .OrderByDescending(device => device.LastUsedAt).ThenByDescending(device => device.Id).Skip(PushDevice.MAX_PER_PERSON - 1).ExecuteDeleteAsync(cancellationToken);
 
     private void Write(PushDevice device, PushDeviceForm form)
     {

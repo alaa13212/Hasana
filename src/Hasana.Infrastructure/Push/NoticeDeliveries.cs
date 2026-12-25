@@ -11,6 +11,9 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, IPushMessages message
     /// <summary>How many deliveries are read at a time.</summary>
     private const int BATCH_SIZE = 64;
 
+    /// <summary>The most deliveries to one person read at a time.</summary>
+    private const int MAX_PER_PERSON = 8;
+
     /// <summary>The most deliveries one message stands for.</summary>
     private const int MAX_JOINED = 50;
 
@@ -20,8 +23,10 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, IPushMessages message
     public async Task<IReadOnlyList<long>> ReadDueAsync(CancellationToken cancellationToken)
     {
         DateTimeOffset now = clock.GetUtcNow();
-        return await (await ReadyAsync(cancellationToken)).Where(delivery => delivery.DueAt <= now).OrderBy(delivery => delivery.DueAt).ThenBy(delivery => delivery.Id)
-            .Take(BATCH_SIZE).Select(delivery => delivery.Id).ToListAsync(cancellationToken);
+        IQueryable<NoticeDelivery> due = (await ReadyAsync(cancellationToken)).Where(delivery => delivery.DueAt <= now);
+        return await db.People
+            .SelectMany(person => due.Where(delivery => delivery.InboxItem.RecipientId == person.Id).OrderBy(delivery => delivery.DueAt).ThenBy(delivery => delivery.Id).Take(MAX_PER_PERSON))
+            .OrderBy(delivery => delivery.DueAt).ThenBy(delivery => delivery.Id).Take(BATCH_SIZE).Select(delivery => delivery.Id).ToListAsync(cancellationToken);
     }
 
     public async Task SendAsync(long deliveryId, CancellationToken cancellationToken)

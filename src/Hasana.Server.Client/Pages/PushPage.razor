@@ -1,6 +1,7 @@
 @attribute [Route(PushPage.ROUTE)]
 @inherits ActingComponentBase
 @using Hasana.Application.Push
+@using Hasana.Application.Refusals
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Push
 @using Hasana.Server.Client.Browser
@@ -108,8 +109,20 @@
 
     private Task RemoveAsync(PushDeviceView device) => ActAsync(async () =>
     {
-        await Devices.RemoveAsync(device.Id, CancellationToken.None);
+        await EndAsync(device);
         if (device.IsHere)
             await Push.EndAsync();
     });
+
+    /// <summary>Ends push on <paramref name="device" />, which may have ended already.</summary>
+    private async Task EndAsync(PushDeviceView device)
+    {
+        try
+        {
+            await Devices.RemoveAsync(device.Id, CancellationToken.None);
+        }
+        catch (RefusedException refused) when (refused.Reason == Application.Refusals.Refusal.UnknownPushDevice)
+        {
+        }
+    }
 }

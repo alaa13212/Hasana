@@ -168,6 +168,25 @@ public sealed class PushScreenTests : LocalisedContextBase
         Assert.Null(Push.Held);
     }
 
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void Turning_push_off_where_it_ended_meanwhile_shows_it_off_and_no_refusal(string code)
+    {
+        UseLanguage(code);
+        Push.Ability = PushAbility.Allowed;
+        Push.Held = StubBrowserPush.REGISTRATION;
+        AnswerWith(new PushSetup(KEY, true, [HERE]));
+        IRenderedComponent<PushPage> page = Render<PushPage>();
+        Server.Refuse<IPushDeviceService>(service => service.RemoveAsync(default, default), Refusal.UnknownPushDevice);
+        AnswerWith(new PushSetup(KEY, false, []));
+
+        page.Find("#push-turn-off").Click();
+
+        Assert.NotNull(page.Find("#push-turn-on"));
+        Assert.Empty(page.FindAll("[role=alert]"));
+        Assert.Null(Push.Held);
+    }
+
     [Fact]
     public void A_browser_that_cannot_register_says_so()
     {
