@@ -329,6 +329,35 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
         });
     }
 
+    [Fact]
+    public void What_is_added_to_a_note_left_and_opened_again_holds_its_task_back_too()
+    {
+        TaskCompletionSource sent = new();
+        _files.Gate = sent.Task;
+        IRenderedComponent<Home> home = Show();
+        home.Find("#turn-private-note").Click();
+        PickProject(home);
+        TitleOf(home, IDEAS).Click();
+        home.WaitForAssertion(() => Assert.Equal("Ideas", home.Find(TITLE).GetAttribute("value")));
+        TitleOf(home, PAPER).Click();
+        home.WaitForAssertion(() => Assert.Equal("Paper", home.Find(TITLE).GetAttribute("value")));
+        home.Find("#private-note-attach-file").Change("picked");
+
+        home.Find("#new-task-form").Submit();
+
+        home.WaitForAssertion(() => Assert.Contains("Part of the note is not saved yet.", home.Find(PANE).TextContent, StringComparison.Ordinal));
+        Assert.Empty(Turned);
+
+        home.Find(TITLE).Input("Paper and ink");
+        sent.SetResult();
+        home.WaitForAssertion(() =>
+        {
+            home.Find("#new-task-form").Submit();
+            Assert.Equal(PAPER, Assert.Single(Turned).NoteId);
+        });
+        Assert.Equal("Paper and ink", Assert.Single(Titles).Title);
+    }
+
     [Theory]
     [InlineData("en", "for good?", "Delete file", "Keep it")]
     [InlineData("ar", "نهائيًا؟", "حذف الملف", "إبقاؤه")]

@@ -30,7 +30,8 @@
             </div>
             @if (_openId is { } openId)
             {
-                <PrivateNoteEditor @key="openId" @ref="_editor" NoteId="openId" IsNew="openId == _addedId" OnTitled="title => _typedTitle = title" OnTurn="OnTurn" OnDeleted="ShowNextAsync"/>
+                <PrivateNoteEditor @key="openId" @ref="_editor" NoteId="openId" IsNew="openId == _addedId" OnTitled="title => _typedTitle = title" OnTurn="OnTurn"
+                                   RequireShownSaved="RequireShownSavedAsync" OnDeleted="ShowNextAsync"/>
             }
         }
         else if (!IsMissing)
@@ -96,6 +97,8 @@
         string title = note.Id == _openId && _typedTitle is not null ? _typedTitle : note.Title;
         return string.IsNullOrWhiteSpace(title) ? note.Excerpt.Trim() : title;
     }
+
+    private Task RequireShownSavedAsync(long noteId) => noteId == _openId && _editor is not null ? _editor.RequireSavedAsync() : Task.CompletedTask;
 
     private Task OpenAsync(long noteId) => noteId == _openId ? Task.CompletedTask : AskBeforeAsync(() => ShowAsync(noteId));
 
