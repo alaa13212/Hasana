@@ -62,7 +62,7 @@ internal interface INoticeProducer
     /// <summary>Tells the person with <paramref name="personId" /> that Slack refuses messages to their account.</summary>
     Task ProduceSlackLinkRefusedAsync(long personId, CancellationToken cancellationToken);
 
-    /// <summary>Tells the people asked to act for the team that owns the project of <paramref name="rule" />, which must be loaded, that the Rule skips an action or does not run any more, as its <see cref="Rule.Health" /> says.</summary>
+    /// <summary>Tells the people asked to act for the team whose Intake <paramref name="rule" /> belongs to or that owns its project, whichever it has being loaded, that the Rule skips an action or does not run any more, as its <see cref="Rule.Health" /> says.</summary>
     Task ProduceRuleBrokenAsync(Rule rule, CancellationToken cancellationToken);
 
     /// <summary>Tells of each of <paramref name="placed" /> as <see cref="ProduceAssignedAsync" /> does when it goes to a person, else as <see cref="ProduceLandedAsync" /> does, in the same queries however many there are.</summary>
@@ -164,8 +164,8 @@ internal interface INoticeProducer
     Task ProduceQuestionAsync(TaskItem task, Comment question, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Tells the assignee of <paramref name="task" /> and whoever asked the Requester a question that <paramref name="answer" />
-    ///     answers it, apart from its author.
+    ///     Tells the assignee of <paramref name="task" /> and whoever asked the Requester a question, for a Rule of an Intake the leads and Dispatchers of its team, that
+    ///     <paramref name="answer" /> answers it, apart from its author.
     /// </summary>
     Task ProduceAnswerAsync(TaskItem task, Comment answer, CancellationToken cancellationToken);
 

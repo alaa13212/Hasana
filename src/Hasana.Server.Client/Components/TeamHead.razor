@@ -1,3 +1,4 @@
+@using Hasana.Application.Intake
 @using Hasana.Application.Teams
 @using Hasana.Domain.Teams
 @using Hasana.Server.Client.Extensions
@@ -20,7 +21,7 @@
 <div class="view-bar">
     <ViewTabs Id="team-views">
         <ViewTab Id="team-overview" IsSelected="Selected == TeamView.Overview" Href="@TeamPage.RouteOf(Team.Id)" Icon="IconName.Overview">@Localizer["ViewOverview"]</ViewTab>
-        <ViewTab Id="team-intake" IsSelected="Selected == TeamView.Intake" Href="@IntakePage.PathOf(Team.Id)" Icon="IconName.Inbox">@Localizer["Intake"]</ViewTab>
+        <ViewTab Id="team-intake" IsSelected="Selected == TeamView.Intake" Href="@IntakeLink.PathOf(Team.Id)" Icon="IconName.Inbox">@Localizer["Intake"]</ViewTab>
         @if (Selected == TeamView.Workload || Team.Rights.Has(TeamRight.SeeWorkload))
         {
             <ViewTab Id="team-workload" IsSelected="Selected == TeamView.Workload" Href="@WorkloadPage.PathOf(Team.Id)" Icon="IconName.Table">@Localizer["Workload"]</ViewTab>

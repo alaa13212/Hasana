@@ -308,7 +308,7 @@ internal sealed class TaskHands(
             IntakeEnteredAtBefore = task.IntakeEnteredAt,
             TriageTargetRemindedAtBefore = task.TriageTargetRemindedAt,
             RequesterIdBefore = task.RequesterId,
-            QuestionAskedByIdBefore = task.QuestionAskedById,
+            QuestionAskerBefore = task.QuestionAsker,
             StartDateBefore = task.StartDate,
             IsClosed = task.IsClosed,
             IsMilestone = task.IsMilestone,
@@ -342,7 +342,7 @@ internal sealed class TaskHands(
             record.AssigneeTeamIdAfter = task.AssigneeTeamId;
             record.SuggestedAssigneeIdAfter = task.SuggestedAssigneeId;
             record.RequesterIdAfter = task.RequesterId;
-            record.QuestionAskedByIdAfter = task.QuestionAskedById;
+            record.QuestionAskerAfter = task.QuestionAsker;
             record.AddedFollowerIds = trace.AddedFollowerIds.Distinct().ToArray();
             await changes.SaveSoFarAsync(cancellationToken);
             record.ActivityIds = trace.Entries.Select(entry => entry.Id).ToArray();
@@ -440,6 +440,8 @@ internal sealed class TaskHands(
 
             await RequireTeamExistsAsync(teamId, cancellationToken);
             await ApplyIntakeArrivalAsync(task, new IntakeArrival(new AssignmentPlacement(teamId)), cancellationToken);
+            if (actor.Rule is not null)
+                await gathered.TakeBackArrivalAsync(task.Id, cancellationToken);
         }, cancellationToken);
     }
 

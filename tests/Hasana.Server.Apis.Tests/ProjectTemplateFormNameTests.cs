@@ -41,7 +41,7 @@ public sealed class ProjectTemplateFormNameTests(PostgresContainer postgres) : P
     {
         long form = await Forms.OpenAsync();
         RuleForm rule = RuleOf(("Thank", ChosenForm(form)), RuleCast.Say("Thanks"));
-        (rule.ProjectId, rule.Conditions) = (Cast.ProjectId, FormCast.Where(FilterOperator.Is, form));
+        (rule.Holder, rule.Conditions) = (RuleHolder.OfProject(Cast.ProjectId), FormCast.Where(FilterOperator.Is, form));
         await Rules.MakeAsync(Cast.Mona, rule);
         ISavedViewService views = Cast.Workspace.Server.Api<ISavedViewService>(Cast.Mona.Browser);
         await views.CreateViewAsync(new NewViewForm { Target = PageOf(Cast.ProjectId), Name = "Banners", Settings = new SavedViewSettings { Where = FormCast.Where(FilterOperator.Is, form) } }, Ct);

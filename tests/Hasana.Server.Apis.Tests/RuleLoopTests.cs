@@ -99,7 +99,7 @@ public sealed class RuleLoopTests(PostgresContainer postgres) : RuleFinishedTest
         await Rules.MakeAsync(("Flicker", RuleCast.Added), Enumerable.Range(0, times).SelectMany(_ => new[] { RuleCast.Set(WorkStatus.Done), RuleCast.Set(WorkStatus.ToDo) }).ToArray());
         long rule = await Rules.MakeAsync(Cast.Mona, new RuleForm
         {
-            ProjectId = Cast.ProjectId,
+            Holder = RuleHolder.OfProject(Cast.ProjectId),
             Name = "File",
             Trigger = RuleCast.Gets(WorkStatus.Done),
             CanBeSetOffByRules = true,

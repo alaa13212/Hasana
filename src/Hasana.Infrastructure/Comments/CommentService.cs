@@ -74,19 +74,20 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
     /// <summary>Takes a comment of the Requester as the answer to an open question, which brings the task back to its assignee.</summary>
     private async Task AnswerAsync(TaskItem task, Comment comment, CancellationToken cancellationToken)
     {
-        if (task.QuestionAskedById is null || comment.AuthorId is null || task.RequesterId != comment.AuthorId)
+        if (task.QuestionAsker.IsNobody || comment.AuthorId is null || task.RequesterId != comment.AuthorId)
             return;
 
         await changes.SaveSoFarAsync(cancellationToken);
         await answers.TakeAsync(task, comment, cancellationToken);
     }
 
-    /// <summary>The ids of those Rules that added any of <paramref name="comments" /> whose team's projects the caller works on.</summary>
+    /// <summary>The ids of those Rules that added any of <paramref name="comments" /> the caller may take back: those of projects they work on, and of Intakes they are a Dispatcher of.</summary>
     private async Task<long[]> ReadOwnRulesAsync(IQueryable<Comment> comments, CancellationToken cancellationToken)
     {
-        var rules = await comments.Where(comment => comment.RuleId != null).Select(comment => new { RuleId = comment.RuleId!.Value, comment.Rule!.Project.TeamId }).Distinct().ToListAsync(cancellationToken);
-        IReadOnlySet<long> worked = await projects.WorkedAmongAsync(rules.Select(rule => rule.TeamId).Distinct(), cancellationToken);
-        return rules.Where(rule => worked.Contains(rule.TeamId)).Select(rule => rule.RuleId).ToArray();
+        var rules = await comments.Where(comment => comment.RuleId != null).Select(comment => new { RuleId = comment.RuleId!.Value, IntakeTeamId = comment.Rule!.TeamId, OwnerId = (long?)comment.Rule.Project!.TeamId }).Distinct().ToListAsync(cancellationToken);
+        IReadOnlySet<long> worked = await projects.WorkedAmongAsync(rules.Select(rule => rule.OwnerId).OfType<long>().Distinct(), cancellationToken);
+        IReadOnlySet<long> dispatched = await projects.DispatchedAmongAsync(rules.Select(rule => rule.IntakeTeamId).OfType<long>().Distinct(), cancellationToken);
+        return rules.Where(rule => rule.IntakeTeamId is { } teamId ? dispatched.Contains(teamId) : rule.OwnerId is { } ownerId && worked.Contains(ownerId)).Select(rule => rule.RuleId).ToArray();
     }
 
     /// <summary>Changes a comment of the caller, refused as <see cref="FindOwnAsync" /> refuses.</summary>

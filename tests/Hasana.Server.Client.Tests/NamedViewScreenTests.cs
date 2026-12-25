@@ -317,7 +317,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, TEAM));
         Server.ClearCalls();
 
-        Navigation.NavigateTo($"{IntakePage.PathOf(TEAM)}?named={BY_DUE_DATE}");
+        Navigation.NavigateTo($"{IntakeLink.PathOf(TEAM)}?named={BY_DUE_DATE}");
 
         IntakeQuery sent = Assert.Single(IntakeLoads());
         Assert.Equal(TaskSort.DueDate, sent.Sort);
@@ -506,7 +506,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
     public void The_Intake_tab_leaves_a_view_for_the_Intakes_own_order()
     {
         UseLanguage("en");
-        Navigation.NavigateTo($"{IntakePage.PathOf(TEAM)}?named={BY_DUE_DATE}");
+        Navigation.NavigateTo($"{IntakeLink.PathOf(TEAM)}?named={BY_DUE_DATE}");
         IRenderedComponent<IntakePage> page = Render<IntakePage>(parameters => parameters.Add(intake => intake.TeamId, TEAM));
         Server.ClearCalls();
 

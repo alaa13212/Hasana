@@ -19,7 +19,8 @@ public sealed class StatusChange : LateNewsChangeBase
     /// <summary>Whether the change declined the task in triage.</summary>
     public bool IsDecline { get; set; }
 
-    public long? QuestionAskedByIdBefore { get; set; }
+    /// <summary>Whose question to the Requester was unanswered before the change.</summary>
+    public QuestionAsker QuestionAskerBefore { get; set; }
 
     public DateTimeOffset? IntakeEnteredAtBefore { get; set; }
 
@@ -68,7 +69,7 @@ public sealed class StatusChange : LateNewsChangeBase
         TaskId = task.Id,
         StatusBefore = task.Status,
         ClosedAtBefore = task.ClosedAt,
-        QuestionAskedByIdBefore = task.QuestionAskedById,
+        QuestionAskerBefore = task.QuestionAsker,
         IntakeEnteredAtBefore = task.IntakeEnteredAt,
         TriageTargetRemindedAtBefore = task.TriageTargetRemindedAt,
         StartDateBefore = task.StartDate,
@@ -93,7 +94,7 @@ public sealed class StatusChange : LateNewsChangeBase
         && task.ClosedAt == ClosedAtAfter
         && !(StatusBefore.IsClosed() && task.Repeat is not null)
         && task.IsMilestone == IsMilestone
-        && task.QuestionAskedById is null
+        && task.QuestionAsker.IsNobody
         && (!DidMoveIntake || task.AssigneeId == AssigneeId && task.AssigneeTeamId == AssigneeTeamId && task.IntakeEnteredAt == IntakeEnteredAtAfter)
         && !(DidDropStartDate && task.StartDate is not null);
 }

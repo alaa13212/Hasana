@@ -19,13 +19,13 @@ public readonly record struct RuleEffect(RuleActionKind Kind, long? SectionId, W
     /// <summary>The id of the person to assign to; null for another kind and for a team.</summary>
     public long? PersonId { get; init; }
 
-    /// <summary>The id of the team whose Intake to send to; null for another kind and for a person.</summary>
+    /// <summary>The id of the team whose Intake to send or Forward to; null for another kind and for a person.</summary>
     public long? TeamId { get; init; }
 
     /// <summary>The id of the Template role whose filler to assign to; null for another kind, for a person and for a team.</summary>
     public long? RoleId { get; init; }
 
-    /// <summary>The comment to add, as Markdown; null for another kind.</summary>
+    /// <summary>The comment to add or the question to ask, as Markdown; null for another kind.</summary>
     public string? Comment { get; init; }
 
     /// <summary>The people who are to follow; null for another kind and when none is named.</summary>
@@ -78,6 +78,8 @@ public readonly record struct RuleEffect(RuleActionKind Kind, long? SectionId, W
         RuleActionKind.AddToProject => ProjectId is not null && this == Of(Kind) with { ProjectId = ProjectId, SectionId = SectionId },
         RuleActionKind.RemoveFromProject => this == Of(Kind),
         RuleActionKind.AddSubtasks => NewTasks is { IsComplete: true } && this == Of(Kind) with { NewTasks = NewTasks },
+        RuleActionKind.Forward => TeamId is not null && this == Of(Kind) with { TeamId = TeamId },
+        RuleActionKind.AskRequester => !string.IsNullOrWhiteSpace(Comment) && this == Of(Kind) with { Comment = Comment },
         RuleActionKind.CreateTask => ProjectId is not null && NewTasks is { IsComplete: true, Tasks.Count: 1 }
                                                           && this == Of(Kind) with { ProjectId = ProjectId, SectionId = SectionId, NewTasks = NewTasks },
         _ => false,

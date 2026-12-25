@@ -1,13 +1,17 @@
 using Hasana.Application.Filtering;
 using Hasana.Application.Rules;
+using Hasana.Domain.Rules;
 
 namespace Hasana.Server.Client.Homes;
 
-/// <summary>What a Rule that is read or changed belongs to: a project, or a project template, whose Rules never run.</summary>
+/// <summary>What a Rule that is read or changed belongs to: a project, an Intake, or a project template, whose Rules never run.</summary>
 public interface IRuleHome
 {
     /// <summary>Whether it is a project template.</summary>
     bool IsTemplate { get; }
+
+    /// <summary>The project or Intake itself; for a template the project that will be made from it.</summary>
+    RuleHolder Holder { get; }
 
     /// <summary>The path of the page that lists its Rules.</summary>
     string ListPath { get; }

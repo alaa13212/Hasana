@@ -47,7 +47,7 @@ public sealed class RuleAssignTests(PostgresContainer postgres) : RuleActionTest
         await forms.Of(Cast.Dina).SetOfferedAsync(new FormOfferForm { FormId = await forms.OpenAsync(), IsOffered = true }, Ct);
         await Cast.Sami.Teams.ChangePoliciesAsync(new TeamPoliciesForm { TeamId = Cast.ArtId, IsFormRequired = true, DispatcherIds = null }, Ct);
         long desk = await Cast.Lina.CreateProjectAsync("Studio desk", Cast.StudioId);
-        await Rules.MakeAsync(Cast.Lina, new RuleForm { ProjectId = desk, Name = "To Art", Trigger = RuleCast.Added, Actions = [RuleCast.SendTo(Cast.ArtId)] });
+        await Rules.MakeAsync(Cast.Lina, new RuleForm { Holder = RuleHolder.OfProject(desk), Name = "To Art", Trigger = RuleCast.Added, Actions = [RuleCast.SendTo(Cast.ArtId)] });
 
         long task = await Cast.Lina.QuickAddAsync(desk, "Sketch");
         await Rules.RunAsync();
@@ -75,7 +75,7 @@ public sealed class RuleAssignTests(PostgresContainer postgres) : RuleActionTest
     public async Task Sending_a_task_on_is_no_Hand_off_and_makes_its_creator_the_Requester_also_a_deactivated_one()
     {
         long task = await Cast.Mona.QuickAddOwnAsync(Cast.ProjectId, "Sketch");
-        await Rules.MakeAsync(Cast.Sami, new RuleForm { ProjectId = Cast.ProjectId, Name = "To Studio", Trigger = RuleCast.Gets(WorkStatus.InProgress), Actions = [RuleCast.SendTo(Cast.StudioId)] });
+        await Rules.MakeAsync(Cast.Sami, new RuleForm { Holder = RuleHolder.OfProject(Cast.ProjectId), Name = "To Studio", Trigger = RuleCast.Gets(WorkStatus.InProgress), Actions = [RuleCast.SendTo(Cast.StudioId)] });
         await Cast.Workspace.Server.Api<IPersonService>(Cast.Workspace.Admin.Browser).DeactivateAsync(Cast.Mona.Id, Ct);
 
         await Cast.Sami.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.InProgress }, Ct);

@@ -10,9 +10,9 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Rules;
 
-/// <summary>What a project's Rules name and the reader may see, or everything one of them may name.</summary>
-/// <param name="Sections">The project's sections, in their order.</param>
-/// <param name="Fields">The project's Custom fields, in their order.</param>
+/// <summary>What the Rules of a project or an Intake name and the reader may see, or everything one of them may name.</summary>
+/// <param name="Sections">The project's sections, in their order; none for an Intake.</param>
+/// <param name="Fields">The project's Custom fields, in their order; for an Intake those of every project the reader may read.</param>
 public sealed record RuleChoices(
     IReadOnlyList<RuleSection> Sections,
     IReadOnlyList<PersonSummary> People,
@@ -26,7 +26,7 @@ public sealed record RuleChoices(
     /// <summary>Where a task goes that a Rule assigns to a person, for those of <see cref="People" /> it can go to.</summary>
     public IReadOnlyList<RuleAssignee> Assignees { get; init; } = [];
 
-    /// <summary>The projects of the same team that a task can be added to or made in, by name, the Rules' own among them.</summary>
+    /// <summary>The projects of the same team, or for an Intake of its team, that a task can be added to or made in, by name, the Rules' own among them.</summary>
     public IReadOnlyList<RuleProject> Projects { get; init; } = [];
 
     /// <summary>The Forms of the project, by name, those that take no answers now among them.</summary>
@@ -34,6 +34,12 @@ public sealed record RuleChoices(
 
     /// <summary>The Template roles of the project template the Rule belongs to, in their order; empty for a Rule of a project.</summary>
     public IReadOnlyList<FilterChoice> Roles { get; init; } = [];
+
+    /// <summary>The names of the projects of <see cref="Fields" /> for an Intake, by the id of the field; empty for a project.</summary>
+    public IReadOnlyDictionary<long, string> FieldProjects { get; init; } = new Dictionary<long, string>();
+
+    /// <summary>Whether the Rules belong to an Intake.</summary>
+    public bool IsOfIntake { get; init; }
 
     /// <summary>The start of each comment the Rules add.</summary>
     public IReadOnlyList<RuleCommentExcerpt> Comments { get; init; } = [];

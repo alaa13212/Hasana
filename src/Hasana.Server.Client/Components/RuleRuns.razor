@@ -3,6 +3,7 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.Rules
+@using Hasana.Domain.Rules
 @using Hasana.Server.Client.Extensions
 @inject IRuleService RuleService
 @inject IStringLocalizer<Strings> Localizer
@@ -75,9 +76,9 @@ else if (!IsMissing)
     private RuleRunList? _runs;
     private int _pages = 1;
 
-    /// <summary>The project the Rule belongs to.</summary>
+    /// <summary>What the Rule belongs to.</summary>
     [Parameter, EditorRequired]
-    public long ProjectId { get; set; }
+    public RuleHolder Holder { get; set; }
 
     /// <summary>The Rule whose runs are listed.</summary>
     [Parameter, EditorRequired]
@@ -91,7 +92,7 @@ else if (!IsMissing)
     [Parameter]
     public EventCallback<int> OnCounted { get; set; }
 
-    protected override IEnumerable<LiveItem> Watching => [new(LiveItemKind.RuleRuns, ProjectId)];
+    protected override IEnumerable<LiveItem> Watching => [LiveItem.RuleRunsOf(Holder)];
 
     protected override ReadSource LoadsFor => new(RuleService, RuleId);
 

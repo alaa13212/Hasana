@@ -1,4 +1,5 @@
 using Hasana.Application.Filtering;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Search;
 
 namespace Hasana.Application.Rules;
@@ -20,8 +21,8 @@ public static class RuleFilter
     public static bool IsSame(FilterGroup? one, FilterGroup? other) =>
         TextByName(one) == TextByName(other) && (one is null || other is null || one.AllConditions().Zip(other.AllConditions()).All(pair => IsSameField(pair.First, pair.Second)));
 
-    /// <summary>Whether <paramref name="condition" /> is marked <see cref="FilterCondition.IsUnavailable" />, or is on a Custom field whose id it does not keep.</summary>
-    public static bool IsGone(FilterCondition condition) => condition.IsUnavailable || condition is { Field: FilterField.CustomField, FieldId: null };
+    /// <summary>Whether <paramref name="condition" /> of a Rule of <paramref name="holder" /> is marked <see cref="FilterCondition.IsUnavailable" />, or is on a Custom field whose id a Rule of a project does not keep.</summary>
+    public static bool IsGone(FilterCondition condition, RuleHolder holder) => condition.IsUnavailable || !holder.IsIntake && condition is { Field: FilterField.CustomField, FieldId: null };
 
     /// <summary>Whether no condition of <paramref name="conditions" /> misses what it compares with, and no group is empty.</summary>
     public static bool IsComplete(FilterGroup conditions) => !conditions.IsEmpty && conditions.Conditions.All(IsComplete) && conditions.Groups.All(IsComplete);

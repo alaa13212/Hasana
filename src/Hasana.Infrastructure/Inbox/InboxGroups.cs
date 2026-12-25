@@ -2,6 +2,7 @@ using Hasana.Application.Inbox;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -19,10 +20,10 @@ internal sealed class InboxGroups(HasanaDbContext db, IVisibility visibility, II
 
         WorkingCalendar? calendar = await db.FindCalendarAsync(clock, cancellationToken);
         long[] ruleIds = grouping.Select(notice => notice.Notice.RuleId).OfType<long>().Distinct().ToArray();
-        Dictionary<long, long> projects = ruleIds.Length == 0
+        Dictionary<long, RuleHolder> holders = ruleIds.Length == 0
             ? []
-            : await db.Rules.IgnoreQueryFilters().Where(rule => ruleIds.Contains(rule.Id)).ToDictionaryAsync(rule => rule.Id, rule => rule.ProjectId, cancellationToken);
-        return grouping.ToDictionary(notice => notice, notice => new InboxGroupKey(InboxItem.Of(notice.Notice, notice.RecipientId), notice.Notice.RuleId is { } ruleId ? projects[ruleId] : null,
+            : await db.Rules.IgnoreQueryFilters().Where(rule => ruleIds.Contains(rule.Id)).Select(rule => new { rule.Id, rule.ProjectId, rule.TeamId }).ToDictionaryAsync(rule => rule.Id, rule => new RuleHolder(rule.ProjectId, rule.TeamId), cancellationToken);
+        return grouping.ToDictionary(notice => notice, notice => new InboxGroupKey(InboxItem.Of(notice.Notice, notice.RecipientId), notice.Notice.RuleId is { } ruleId ? holders[ruleId] : null,
             calendar?.DayOf(notice.Notice.At) ?? DateOnly.FromDateTime(notice.Notice.At.UtcDateTime)));
     }
 

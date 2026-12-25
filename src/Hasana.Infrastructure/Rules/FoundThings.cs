@@ -20,16 +20,20 @@ internal sealed record FoundThings
     /// <summary>The ids of the teams each assigned person is in but as a Guest, by the person's id.</summary>
     public required ILookup<long, long> TeamsOf { get; init; }
 
-    /// <summary>The id of the team that owns each of the Rules' projects, by the project's id.</summary>
-    public required Dictionary<long, long> Owners { get; init; }
+    /// <summary>The id of the team that looks after the Rules of each project or Intake.</summary>
+    public required Dictionary<RuleHolder, long> Owners { get; init; }
 
     public required HashSet<long> TeamIds { get; init; }
 
+    /// <summary>The Custom fields of projects that are not deleted, by their ids.</summary>
     public required Dictionary<long, CustomField> Fields { get; init; }
+
+    /// <summary>The names, lower-cased, and kinds of the Custom fields on the list of any project, of those the Rules of Intakes know by name.</summary>
+    public required HashSet<(string Name, CustomFieldKind Kind)> FieldNames { get; init; }
 
     public required HashSet<long> OptionIds { get; init; }
 
-    /// <summary>The Tags the Rules' projects list.</summary>
+    /// <summary>The Tags the Rules' projects list, and for the Rules of Intakes those any project does, deleted projects left out.</summary>
     public required HashSet<(long ProjectId, long TagId)> Tags { get; init; }
 
     /// <summary>The id of the project that owns each task, by the task's id.</summary>
@@ -51,14 +55,15 @@ internal sealed record FoundThings
         return use.Part.Thing switch
         {
             RuleThing.Person => ReasonAgainstPerson(use),
-            RuleThing.Section => RemovedUnless(Sections.Contains((use.WithinId!.Value, id)) || use.WithinId != use.ProjectId && !ProjectIds.Contains(use.WithinId.Value)),
-            RuleThing.Option => RemovedUnless(OptionIds.Contains(id) || !IsOnList(use.WithinId ?? 0, use.ProjectId)),
+            RuleThing.Section => RemovedUnless(IsSectionThere(use)),
+            RuleThing.Option => RemovedUnless(OptionIds.Contains(id) || !IsOnList(use.WithinId ?? 0, use.Holder)),
             RuleThing.Team => RemovedUnless(TeamIds.Contains(id)),
-            RuleThing.Field => RemovedUnless(IsOnList(id, use.ProjectId)),
-            RuleThing.Tag => RemovedUnless(Tags.Contains((use.ProjectId, id))),
+            RuleThing.Field when use.WrittenKind is { } kind => RemovedUnless(FieldNames.Contains((use.WrittenName?.ToLowerInvariant() ?? string.Empty, kind))),
+            RuleThing.Field => RemovedUnless(IsOnList(id, use.Holder)),
+            RuleThing.Tag => RemovedUnless(use.Holder.ProjectId is { } projectId ? Tags.Contains((projectId, id)) : Tags.Any(listed => listed.TagId == id)),
             RuleThing.Project => RemovedUnless(ProjectIds.Contains(id)),
             RuleThing.Role when RoleIds is { } roleIds => RemovedUnless(roleIds.Contains(id)),
-            RuleThing.Role => (RoleFillings.GetValueOrDefault((use.ProjectId, id)), use.Part.Step) switch
+            RuleThing.Role => (RoleFillings.GetValueOrDefault((use.Holder.ProjectId ?? 0, id)), use.Part.Step) switch
             {
                 (RoleFilling.Team, RuleStepKind.Conditions) => RuleFaultReason.FilledByTeam,
                 (RoleFilling.Team, _) => RuleFaultReason.TeamCannotFollow,
@@ -66,7 +71,7 @@ internal sealed record FoundThings
                 _ => RuleFaultReason.NotFilled,
             },
             RuleThing.Form => RemovedUnless(FormIds.Contains(id)),
-            RuleThing.Task => RemovedUnless(Tasks.GetValueOrDefault(id) == use.ProjectId),
+            RuleThing.Task => RemovedUnless(Tasks.TryGetValue(id, out long ownerId) && (use.Holder.IsIntake || ownerId == use.Holder.ProjectId)),
             _ => throw new InvalidOperationException($"No rule thing {use.Part.Thing}."),
         };
     }
@@ -79,7 +84,7 @@ internal sealed record FoundThings
         {
             ProjectIds = [.. ProjectIds, ProjectTemplate.NEW_PROJECT_ID],
             Sections = [.. Sections, .. template.Sections.Select(section => (ProjectTemplate.NEW_PROJECT_ID, section.Id))],
-            Owners = new Dictionary<long, long> { [ProjectTemplate.NEW_PROJECT_ID] = template.TeamId },
+            Owners = new Dictionary<RuleHolder, long> { [RuleHolder.OfProject(ProjectTemplate.NEW_PROJECT_ID)] = template.TeamId },
             Fields = fields.ToDictionary(field => field.Id),
             OptionIds = fields.SelectMany(field => field.Options).Select(option => option.Id).ToHashSet(),
             Tags = template.Tags.Select(listed => (ProjectTemplate.NEW_PROJECT_ID, listed.TagId)).ToHashSet(),
@@ -90,7 +95,17 @@ internal sealed record FoundThings
 
     private static RuleFaultReason? RemovedUnless(bool isThere) => isThere ? null : RuleFaultReason.Removed;
 
-    private bool IsOnList(long fieldId, long projectId) => Fields.TryGetValue(fieldId, out CustomField? field) && !field.IsOffList && field.ProjectId == projectId;
+    /// <summary>Whether the Custom field is on the list of its project, which for a Rule of a project is that project.</summary>
+    private bool IsOnList(long fieldId, RuleHolder holder) => Fields.TryGetValue(fieldId, out CustomField? field) && !field.IsOffList && (holder.IsIntake || field.ProjectId == holder.ProjectId);
+
+    /// <summary>Whether the section <paramref name="use" /> names is there, or the other project it must be in is what is gone.</summary>
+    private bool IsSectionThere(RuleUse use)
+    {
+        if (use.WithinId is not { } withinId)
+            return Sections.Any(section => section.SectionId == use.Part.Id);
+
+        return Sections.Contains((withinId, use.Part.Id)) || withinId != use.Holder.ProjectId && !ProjectIds.Contains(withinId);
+    }
 
     /// <summary>As <see cref="ReasonAgainst" />, for a person: one assigned to must be in the team of their seat or in the one that owns the project.</summary>
     private RuleFaultReason? ReasonAgainstPerson(RuleUse use)
@@ -104,6 +119,6 @@ internal sealed record FoundThings
         if (!use.IsAssigned)
             return null;
 
-        return use.IsSeatedIn(TeamsOf[use.Part.Id].ToList(), Owners[use.ProjectId]) ? null : RuleFaultReason.LeftTeam;
+        return use.IsSeatedIn(TeamsOf[use.Part.Id].ToList(), Owners[use.Holder]) ? null : RuleFaultReason.LeftTeam;
     }
 }

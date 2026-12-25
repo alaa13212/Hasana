@@ -17,6 +17,9 @@ public static class ConditionWordsText
     /// <summary>What <paramref name="condition" /> says, the things it names called as <paramref name="naming" /> says.</summary>
     public static ConditionWords WordsOf(this IStringLocalizer<Strings> localizer, FilterCondition condition, ConditionNaming naming)
     {
+        if (condition.IsHidden)
+            return new ConditionWords(localizer["RuleSomethingPrivate"]);
+
         ConditionWords field = localizer.FieldOf(condition, naming);
         TypedValue? typed = TypedConditions.ValueOf(condition);
         bool isFlag = FilterFields.KindOf(condition) == FilterFieldKind.Flag;

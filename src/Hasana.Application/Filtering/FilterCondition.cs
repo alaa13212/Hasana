@@ -48,6 +48,10 @@ public sealed class FilterCondition
     [JsonIgnore]
     public bool IsFieldGone => Field == FilterField.CustomField && IsUnavailable && GoneOptions is null;
 
+    /// <summary>Whether the condition is on a Custom field the reader may not know, as <see cref="Hide" /> leaves it.</summary>
+    [JsonIgnore]
+    public bool IsHidden => Field == FilterField.CustomField && !IsUnavailable && CustomName is null;
+
     /// <summary>The id kept for the option called <paramref name="name" /> in <see cref="Values" />; null for none.</summary>
     public long? OptionIdOf(string name) => OptionIds is { } ids && ids.TryGetValue(name, out long id) ? id : null;
 
@@ -65,6 +69,14 @@ public sealed class FilterCondition
 
     /// <summary>The values as names of <typeparamref name="T" />.</summary>
     public List<T> Named<T>() where T : struct, Enum => Values.Select(Enum.Parse<T>).ToList();
+
+    /// <summary>Takes out everything that tells which Custom field the condition is on and what it asks of it.</summary>
+    public void Hide()
+    {
+        (CustomName, FieldId, OptionIds, GoneOptions, Date) = (null, null, null, null, null);
+        (Operator, IsNo) = (FilterOperator.IsNotEmpty, false);
+        Values = new List<string>();
+    }
 
     /// <summary>A condition like this one that can be changed on its own.</summary>
     public FilterCondition Copy()

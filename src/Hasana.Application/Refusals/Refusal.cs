@@ -192,7 +192,7 @@ public enum Refusal
     /// <summary>No comment the caller may see has this id.</summary>
     UnknownComment,
 
-    /// <summary>Only a comment's author, or for a Rule's comment whoever works on the projects of the Rule's team, deletes it or restores it from the task; a workspace admin restores any comment from the deleted list.</summary>
+    /// <summary>Only a comment's author, or for a Rule's comment whoever works on the projects of the Rule's team, or triages the Intake the Rule belongs to, deletes it or restores it from the task; a workspace admin restores any comment from the deleted list.</summary>
     CommentChangeNotAllowed,
 
     /// <summary>The status is not one of the task statuses.</summary>
@@ -1295,7 +1295,7 @@ public enum Refusal
     /// <summary>No Rule has this id, or the caller may not read the project of the Rule they would change.</summary>
     UnknownRule,
 
-    /// <summary>Only whoever works on the owning team's projects makes, changes, orders, switches and deletes a project's Rules, and no agent does.</summary>
+    /// <summary>Only whoever works on the owning team's projects makes, changes, orders, switches and deletes a project's Rules, only the team's lead and Dispatchers and those above do so with its Intake's, and no agent does.</summary>
     RuleChangeNotAllowed,
 
     /// <summary>The Rule's name is empty, longer than the limit or holds a control character.</summary>
@@ -1304,8 +1304,11 @@ public enum Refusal
     /// <summary>The Rule misses its trigger, an action or something one of them names, names more than its trigger needs, or names a status no Rule sets.</summary>
     IncompleteRule,
 
-    /// <summary>The project has as many Rules as a project may.</summary>
+    /// <summary>The project or Intake has as many Rules as one may.</summary>
     TooManyRules,
+
+    /// <summary>What the Rule belongs to, a project or an Intake, can have no Rule with this trigger or action.</summary>
+    RuleStepNotAllowed,
 
     /// <summary>The Rule has more actions than a Rule may.</summary>
     TooManyRuleActions,

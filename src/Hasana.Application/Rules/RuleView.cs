@@ -12,7 +12,7 @@ public sealed record RuleView(long Id, string Name, bool IsOn, RuleTrigger Trigg
     /// <summary>The filter a task must pass for the Rule to run; null for none.</summary>
     public FilterGroup? Conditions { get; init; }
 
-    /// <summary>Whether the Rule runs on the subtasks of its project's tasks too.</summary>
+    /// <summary>Whether the Rule runs on subtasks too: those of its project's tasks, or those that land in its Intake.</summary>
     public bool CanRunOnSubtasks { get; init; }
 
     /// <summary>Whether changes made by other Rules start the Rule too.</summary>

@@ -94,7 +94,7 @@ public sealed class RuleHistoryTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task The_runs_of_a_private_project_s_rule_are_unknown_to_whoever_may_not_read_it()
     {
         long hidden = await _cast.Mona.CreateProjectAsync("Secret launch", (_cast.ArtId, ItemVisibility.Private));
-        long rule = await _rules.MakeAsync(_cast.Mona, new RuleForm { ProjectId = hidden, Name = "Start", Trigger = RuleCast.Added, Actions = [RuleCast.Set(WorkStatus.InProgress)] });
+        long rule = await _rules.MakeAsync(_cast.Mona, new RuleForm { Holder = RuleHolder.OfProject(hidden), Name = "Start", Trigger = RuleCast.Added, Actions = [RuleCast.Set(WorkStatus.InProgress)] });
 
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownRule, () => ReadAsync(_cast.Omar, rule));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownRule, () => ReadAsync(_cast.Mona, TestWorkspace.UNKNOWN_ID));
@@ -204,7 +204,7 @@ public sealed class RuleHistoryTests(PostgresContainer postgres) : IAsyncLifetim
     {
         RuleForm form = new()
         {
-            ProjectId = _cast.ProjectId,
+            Holder = RuleHolder.OfProject(_cast.ProjectId),
             Name = "Close",
             Trigger = RuleCast.Added,
             Conditions = new() { Conditions = [new() { Field = FilterField.Status, Operator = FilterOperator.Is, Values = [nameof(WorkStatus.ToDo)] }] },
@@ -212,7 +212,7 @@ public sealed class RuleHistoryTests(PostgresContainer postgres) : IAsyncLifetim
         };
         long rule = await _rules.MakeAsync(_cast.Mona, form);
         long task;
-        await using (await FailingMoves.StartAsync(_cast))
+        await using (await FailingWrites.OfMovesAsync(_cast))
         {
             task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch");
             await _rules.RunUntilFailedAsync(1);
@@ -226,8 +226,8 @@ public sealed class RuleHistoryTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task Another_project_s_rule_that_set_one_off_is_named_only_to_whoever_may_read_that_project()
     {
         long secret = await _cast.Mona.CreateProjectAsync("Secret launch", (_cast.ArtId, ItemVisibility.Private));
-        await _rules.MakeAsync(_cast.Mona, new RuleForm { ProjectId = secret, Name = "Hidden close", Trigger = RuleCast.Gets(WorkStatus.InProgress), Actions = [RuleCast.Set(WorkStatus.Done)] });
-        long rule = await _rules.MakeAsync(_cast.Mona, new RuleForm { ProjectId = _cast.ProjectId, Name = "File", Trigger = RuleCast.Completed, CanBeSetOffByRules = true, Actions = [RuleCast.MoveTo(_doing)] });
+        await _rules.MakeAsync(_cast.Mona, new RuleForm { Holder = RuleHolder.OfProject(secret), Name = "Hidden close", Trigger = RuleCast.Gets(WorkStatus.InProgress), Actions = [RuleCast.Set(WorkStatus.Done)] });
+        long rule = await _rules.MakeAsync(_cast.Mona, new RuleForm { Holder = RuleHolder.OfProject(_cast.ProjectId), Name = "File", Trigger = RuleCast.Completed, CanBeSetOffByRules = true, Actions = [RuleCast.MoveTo(_doing)] });
         long task = await _cast.Mona.QuickAddAsync(_cast.ProjectId, "Sketch");
         await _cast.Mona.Homes.AddHomeAsync(new AddHomeForm { TaskId = task, ProjectId = secret }, Ct);
         await _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.InProgress }, Ct);
@@ -243,7 +243,7 @@ public sealed class RuleHistoryTests(PostgresContainer postgres) : IAsyncLifetim
     private async Task<RuleView> RuleAsync(long ruleId) => (await _rules.Of(_cast.Mona).GetRulesAsync(_cast.ProjectId, Ct)).Rules.Single(rule => rule.Id == ruleId);
 
     private Task<long> MakeDeepAsync() =>
-        _rules.MakeAsync(_cast.Mona, new RuleForm { ProjectId = _cast.ProjectId, Name = "Deep", Trigger = RuleCast.Added, CanRunOnSubtasks = true, Actions = [RuleCast.MoveTo(_doing)] });
+        _rules.MakeAsync(_cast.Mona, new RuleForm { Holder = RuleHolder.OfProject(_cast.ProjectId), Name = "Deep", Trigger = RuleCast.Added, CanRunOnSubtasks = true, Actions = [RuleCast.MoveTo(_doing)] });
 
     /// <summary>Makes every run older by <paramref name="time" />.</summary>
     private static Task AgeAsync(HasanaDbContext db, TimeSpan time) => db.RuleRuns.ExecuteUpdateAsync(setters => setters.SetProperty(run => run.At, run => run.At - time), Ct);

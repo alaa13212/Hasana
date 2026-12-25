@@ -19,7 +19,7 @@ internal sealed class RuleQueue(HasanaDbContext db, IJobQueue jobs) : IRuleQueue
         foreach (IGrouping<long, RuleStart> task in starts.GroupBy(start => start.TaskId).OrderBy(task => task.Key))
         {
             Rule[] rules = task.Select(start => start.Rule)
-                .OrderByDescending(rule => owners.TryGetValue(task.Key, out long ownerId) && rule.ProjectId == ownerId).ThenBy(rule => rule.ProjectId).ThenBy(rule => rule.Position)
+                .OrderBy(rule => rule.TeamId is not null).ThenByDescending(rule => owners.TryGetValue(task.Key, out long ownerId) && rule.ProjectId == ownerId).ThenBy(rule => rule.ProjectId).ThenBy(rule => rule.Position)
                 .ToArray();
             RuleDateRun[] dateRuns = task.Select(start => start.DateRun).OfType<RuleDateRun>().ToArray();
             RuleProgress progress = new() { Id = Guid.NewGuid() };

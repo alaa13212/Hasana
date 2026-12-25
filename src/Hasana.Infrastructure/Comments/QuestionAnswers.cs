@@ -10,7 +10,7 @@ internal sealed class QuestionAnswers(INoticeProducer notices, IMyTaskPlaces pla
     public async Task TakeAsync(TaskItem task, Comment answer, CancellationToken cancellationToken)
     {
         await notices.ProduceAnswerAsync(task, answer, cancellationToken);
-        task.QuestionAskedById = null;
+        task.QuestionAsker = default;
         if (!task.IsWithReviewers)
             await places.BringBackAsync(task, cancellationToken);
     }

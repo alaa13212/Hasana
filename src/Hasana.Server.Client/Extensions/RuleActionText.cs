@@ -22,16 +22,26 @@ public static class RuleActionText
     /// <summary>The sentence for an action being chosen, which asks for what is still to choose.</summary>
     public static RenderFragment Draft(this IStringLocalizer<Strings> localizer, RuleActionForm action, RuleChoices choices) => localizer.Drafted(action, choices).Shown(localizer);
 
+    /// <summary>The key of the words that offer an action of <paramref name="kind" /> to choose, those of an Intake naming what it can do there.</summary>
+    public static string KeyOf(RuleActionKind kind, bool isOfIntake) => (isOfIntake, kind) switch
+    {
+        (true, RuleActionKind.Assign) => "RuleActionAssignMember",
+        (true, RuleActionKind.AddToProject) => "RuleActionAddToTeamProject",
+        _ => EnumStringExtensions.KeyOf(kind),
+    };
+
     /// <summary>What will come of <paramref name="action" />, such as whose Intake the task goes to; null for one that says it all or still lacks a choice.</summary>
     public static RenderFragment? Hint(this IStringLocalizer<Strings> localizer, RuleEffect? action, RuleChoices choices) => (action switch
     {
         { Kind: RuleActionKind.Assign, PersonId: { } personId } when choices.FaultWith(RuleThing.Person, personId) is not null => null,
         { Kind: RuleActionKind.Assign, PersonId: { } personId } => AssigneeHint(personId, choices),
+        { Kind: RuleActionKind.Forward, TeamId: { } teamId } when choices.FaultWith(RuleThing.Team, teamId) is null && choices.Teams.NameOf(teamId) is { } team => new RulePhrase("RuleForwardHint", team),
+        { Kind: RuleActionKind.AskRequester } => new RulePhrase("RuleAskHint"),
         { Kind: RuleActionKind.Assign, TeamId: { } teamId } when choices.Teams.NameOf(teamId) is { } team => new RulePhrase("RuleGoesToIntake", team),
         { Kind: RuleActionKind.Assign, RoleId: { } roleId } when choices.Roles.NameOf(roleId) is not null => new RulePhrase("RuleRoleHint"),
         { Kind: RuleActionKind.AddComment } => new RulePhrase("RuleCommentHint"),
         { Kind: RuleActionKind.AddFollowers } => new RulePhrase("RuleFollowersHint"),
-        { Kind: RuleActionKind.SetDate or RuleActionKind.ClearDate, Date: { } date } => new RulePhrase(date == RuleDate.Requested ? "RuleRequestedDateHint" : "RuleTeamDateHint"),
+        { Kind: RuleActionKind.SetDate or RuleActionKind.ClearDate, Date: { } date } when date == RuleDate.Requested || !choices.IsOfIntake => new RulePhrase(date == RuleDate.Requested ? "RuleRequestedDateHint" : "RuleTeamDateHint"),
         { Kind: RuleActionKind.RemoveFromProject } => new RulePhrase("RuleRemoveHint"),
         { Kind: RuleActionKind.CreateTask, IsComplete: true } => new RulePhrase("RuleCreateHint"),
         _ => null,
@@ -44,13 +54,15 @@ public static class RuleActionText
         { Kind: RuleActionKind.MoveToSection, SectionId: { } sectionId } => RuleText.SectionName(sectionId, choices) is { } section ? new RulePhrase("RuleActionMoveTo", section) : new RulePhrase("RuleActionSectionRemoved") { IsFault = true },
         { Status: { } status } => new RulePhrase("RuleActionSetTo", RuleText.Words(status)),
         { PersonId: { } personId } => new RulePhrase("RuleActionAssignTo", RuleText.AssigneeName(personId, choices)),
+        { Kind: RuleActionKind.Forward, TeamId: { } teamId } => new RulePhrase("RuleActionForwardTo", RuleText.TeamName(teamId, choices)),
         { TeamId: { } teamId } => new RulePhrase("RuleActionAssignTo", RuleText.TeamName(teamId, choices)),
         { RoleId: { } roleId } => new RulePhrase("RuleActionAssignTo", RuleText.RoleName(roleId, choices)),
         { Kind: RuleActionKind.AddComment, IsComplete: true } => CommentPhrase(action, choices),
+        { Kind: RuleActionKind.AskRequester, IsComplete: true } => ExcerptOf(action, choices) is { } question ? new RulePhrase("RuleActionAsk", question) : new RulePhrase("RuleActionAskQuestion"),
         { Kind: RuleActionKind.AddFollowers, IsComplete: true } => new RulePhrase("RuleActionFollow", Joined(
             [.. action.FollowerIds.Select(id => RuleText.PersonName(id, choices)), .. action.FollowerRoleIds.Select(id => RuleText.RoleName(id, choices)), .. RoleWords(action.Roles)])),
         { IsComplete: true } when localizer.Told(action.ToEffect()!.Value, choices) is { } told => told,
-        _ => new RulePhrase(EnumStringExtensions.KeyOf(action.Kind.Value)),
+        _ => new RulePhrase(KeyOf(action.Kind.Value, choices.IsOfIntake)),
     };
 
     /// <summary><paramref name="name" />, as a Rule keeps it, with words in place of the mark for the name of the task that starts the Rule.</summary>
@@ -141,15 +153,20 @@ public static class RuleActionText
         return choices.Assignees.FirstOrDefault(assignee => assignee.PersonId == personId) switch
         {
             null => new RulePhrase("RuleCannotBeAssigned", person),
+            _ when choices.IsOfIntake => new RulePhrase("RuleAssignsHere", person),
             { IsDirect: true } => new RulePhrase("RuleGoesToPerson", person),
             { TeamName: { } team } => new RulePhrase("RuleGoesToIntakeFor", team, person),
         };
     }
 
+    /// <summary>How the comment or question of <paramref name="action" /> starts; null where <paramref name="choices" /> do not tell.</summary>
+    private static string? ExcerptOf(RuleActionForm action, RuleChoices choices) =>
+        choices.Comments.FirstOrDefault(comment => comment.Comment == action.Comment)?.Excerpt is { Length: > 0 } excerpt ? excerpt : null;
+
     /// <summary>The words for a comment: how it starts, where <paramref name="choices" /> tell, and whom it mentions by their role.</summary>
     private static RulePhrase CommentPhrase(RuleActionForm action, RuleChoices choices)
     {
-        RulePhrase words = choices.Comments.FirstOrDefault(comment => comment.Comment == action.Comment)?.Excerpt is { Length: > 0 } excerpt
+        RulePhrase words = ExcerptOf(action, choices) is { } excerpt
             ? new RulePhrase("RuleActionCommentThat", excerpt)
             : new RulePhrase("RuleActionComment");
         return action.Roles == RuleRoles.None ? words : new RulePhrase("RuleActionMentioning", words, Joined([.. RoleWords(action.Roles)]));

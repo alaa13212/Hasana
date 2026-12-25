@@ -19,8 +19,8 @@
     </ol>
 </div>
 <p id="rule-reach" class="text-muted text-sm">
-    @Localizer[Rule.CanRunOnSubtasks ? "RuleRunsOnSubtasks" : "RuleSkipsSubtasks"]
-    @Localizer[Rule.CanBeSetOffByRules ? "RuleSetOffByRules" : "RuleNotSetOffByRules"]
+    @Localizer[Rule.CanRunOnSubtasks ? "RuleRunsOnSubtasks" : Choices.IsOfIntake ? "RuleSkipsSubtasksInIntake" : "RuleSkipsSubtasks"]
+    @Localizer[Rule.CanBeSetOffByRules ? "RuleSetOffByRules" : Choices.IsOfIntake ? "RuleNotSetOffByRulesInIntake" : "RuleNotSetOffByRules"]
 </p>
 
 @code {

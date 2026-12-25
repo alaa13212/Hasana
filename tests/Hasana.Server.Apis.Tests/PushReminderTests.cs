@@ -117,7 +117,7 @@ public sealed class PushReminderTests(PostgresContainer postgres) : PushTestsBas
         await Workspace.Server.Api<IDependencyService>(Mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = waiting, OtherTaskId = TaskId, Direction = DependencyDirection.BlockedBy }, Ct);
         await Workspace.Server.Api<IRuleService>(Mona.Browser).SaveRuleAsync(new RuleForm
         {
-            ProjectId = ProjectId,
+            Holder = RuleHolder.OfProject(ProjectId),
             Name = "Finish",
             Trigger = isStartedByDay && !isSetOffByRule ? RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE) : RuleCast.Gets(WorkStatus.InProgress),
             CanBeSetOffByRules = isSetOffByRule,
@@ -127,7 +127,7 @@ public sealed class PushReminderTests(PostgresContainer postgres) : PushTestsBas
         {
             await Workspace.Server.Api<IRuleService>(Mona.Browser).SaveRuleAsync(new RuleForm
             {
-                ProjectId = ProjectId,
+                Holder = RuleHolder.OfProject(ProjectId),
                 Name = "Start",
                 Trigger = RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE),
                 Actions = [RuleCast.Set(WorkStatus.InProgress)],

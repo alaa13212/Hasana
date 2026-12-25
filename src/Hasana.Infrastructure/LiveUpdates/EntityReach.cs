@@ -60,7 +60,7 @@ internal static class EntityReach
         On<ProjectRequiredReviewer>((reviewer, reach) => reach.Add(LiveItemKind.Project, reviewer.ProjectId)),
         On<ProjectRole>((role, reach) => reach.Add(LiveItemKind.Project, role.ProjectId)),
         On<Section>((section, reach) => reach.Add(LiveItemKind.Project, section.ProjectId)),
-        On<Rule>((rule, reach) => reach.Add(LiveItemKind.Project, rule.ProjectId)),
+        On<Rule>((rule, reach) => reach.Items.Add(LiveItem.RulesOf(rule.Holder))),
         On<StatusUpdate>(AddStatusUpdate),
         On<StatusUpdateLike>(AddStatusUpdateLike),
         OnChange<StatusUpdateComment>(AddStatusUpdateComment),
@@ -122,7 +122,7 @@ internal static class EntityReach
     /// <summary>
     ///     The entities no watched screen shows: when an Appreciation was last told of, sign-in, secrets, setup and agent access, background jobs, Push devices, the connection to Slack and Slack links, what is on its way to them and what people choose to have sent there, the histories of settings and team policies, the
     ///     workings of an import, Project templates, Task templates, when a person last opened a Report,
-    ///     when one left a team, the dates a Rule started for or led to, what only the choices of a form being filled in show, and what limits and checks Outside requests.
+    ///     when one left a team, the dates a Rule started for or led to, the Intakes it led to, what only the choices of a form being filled in show, and what limits and checks Outside requests.
     /// </summary>
     private static readonly HashSet<Type> UNSEEN =
     [
@@ -142,6 +142,7 @@ internal static class EntityReach
         typeof(Invite),
         typeof(Job),
         typeof(RuleDateCause),
+        typeof(RuleIntakeCause),
         typeof(RuleDateRun),
         typeof(RuleProgress),
         typeof(NoticeDelivery),
@@ -225,6 +226,7 @@ internal static class EntityReach
         typeof(ProjectPin),
         typeof(RuleGoneName),
         typeof(RuleGoneProject),
+        typeof(RuleFieldNaming),
         typeof(RuleNaming),
         typeof(RuleRun),
         typeof(RuleRunAction),

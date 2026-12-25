@@ -86,7 +86,7 @@ internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRul
     /// <summary>The Rule <paramref name="form" /> makes, which no project has.</summary>
     private Rule RuleOf(RuleForm form)
     {
-        Rule rule = new() { ProjectId = ProjectTemplate.NEW_PROJECT_ID };
+        Rule rule = new() { Holder = RuleHolder.OfProject(ProjectTemplate.NEW_PROJECT_ID) };
         rule.Write(form, clock.GetUtcNow());
         return rule;
     }

@@ -30,7 +30,7 @@ public sealed class RuleScreenTests : LocalisedContextBase
     private static readonly RuleView STARTING = new(STARTS, "Start", IsOn: false, new RuleTrigger(RuleTriggerKind.AddedToProject, RuleTriggerChoice.Any, null, null),
         [new RuleEffect(RuleActionKind.MoveToSection, 99, null)]);
 
-    private static readonly ProjectRules RULES = new(DefaultServerAnswers.LAUNCH, "Launch", CanChange: true, IsPaused: false, RuleChoices.NONE with { Sections = SECTIONS }, [CLOSING, STARTING]);
+    private static readonly ProjectRules RULES = new(RuleHolder.OfProject(DefaultServerAnswers.LAUNCH), "Launch", CanChange: true, IsPaused: false, RuleChoices.NONE with { Sections = SECTIONS }, [CLOSING, STARTING]);
 
     private readonly StubBrowserElements _elements = new();
     private readonly StubBrowserDragging _dragging = new();
@@ -144,8 +144,8 @@ public sealed class RuleScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "This project is completed, so its rules wait until it is reopened.", "No rules yet.", "A project can have at most 50 rules.")]
-    [InlineData("ar", "هذا المشروع مكتمل، لذا تنتظر قواعده حتى يُعاد فتحه.", "لا قواعد بعد.", "لا يزيد المشروع على 50 قاعدة.")]
+    [InlineData("en", "This project is completed, so its rules wait until it is reopened.", "No rules yet.", "There can be at most 50 rules here.")]
+    [InlineData("ar", "هذا المشروع مكتمل، لذا تنتظر قواعده حتى يُعاد فتحه.", "لا قواعد بعد.", "لا يزيد عدد القواعد هنا على 50 قاعدة.")]
     public void The_page_says_when_rules_wait_when_there_are_none_and_when_there_is_no_room(string code, string paused, string none, string full)
     {
         UseLanguage(code);
@@ -154,7 +154,7 @@ public sealed class RuleScreenTests : LocalisedContextBase
         Assert.Equal(paused, page.Find("#rules-paused").TextContent);
         Assert.StartsWith(none, page.Find("#no-rules").TextContent);
 
-        Answer(RULES with { Rules = Enumerable.Range(1, Rule.MAX_PER_PROJECT).Select(id => STARTING with { Id = id }).ToList() });
+        Answer(RULES with { Rules = Enumerable.Range(1, Rule.MAX_PER_HOLDER).Select(id => STARTING with { Id = id }).ToList() });
         page = ShowRules();
         Assert.Equal(full, page.Find("#rules-full").TextContent);
         Assert.Empty(page.FindAll("#new-rule"));
@@ -185,7 +185,7 @@ public sealed class RuleScreenTests : LocalisedContextBase
         page.Find("#rule-builder").Submit();
 
         RuleForm sent = Assert.Single(Saved());
-        Assert.Equal((DefaultServerAnswers.LAUNCH, null, "Approved is done"), (sent.ProjectId, sent.RuleId, sent.Name));
+        Assert.Equal((DefaultServerAnswers.LAUNCH, null, "Approved is done"), (sent.Holder.ProjectId, sent.RuleId, sent.Name));
         Assert.Equal(new RuleTrigger(RuleTriggerKind.StatusSet, RuleTriggerChoice.Chosen, null, WorkStatus.Approved), sent.Trigger.ToTrigger());
         Assert.Equal((RuleActionKind.MoveToSection, DONE), (sent.Actions[0].Kind, sent.Actions[0].SectionId));
         page.WaitForAssertion(() => Assert.EndsWith("/projects/1/rules", Navigation.Uri));

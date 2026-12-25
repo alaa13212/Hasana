@@ -12,6 +12,9 @@ internal interface IProjectAccess
     /// <summary>Those of <paramref name="teamIds" /> whose projects the caller works on.</summary>
     Task<IReadOnlySet<long>> WorkedAmongAsync(IEnumerable<long> teamIds, CancellationToken cancellationToken);
 
+    /// <summary>Those of <paramref name="teamIds" /> whose Intake the caller triages as a Dispatcher.</summary>
+    Task<IReadOnlySet<long>> DispatchedAmongAsync(IEnumerable<long> teamIds, CancellationToken cancellationToken);
+
     /// <summary>Whether the caller leads <paramref name="teamId" />, as its lead or the lead of a team above it.</summary>
     Task<bool> CanLeadAsync(long teamId, CancellationToken cancellationToken);
 

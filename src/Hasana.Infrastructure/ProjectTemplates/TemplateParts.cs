@@ -56,8 +56,8 @@ internal sealed class TemplateParts(
 
         List<Rule> rules = await db.Rules.AsNoTracking().Standing().Include(rule => rule.Actions).Where(rule => rule.ProjectId == project.Id)
             .OrderBy(rule => rule.Position).ThenBy(rule => rule.Id).ToListAsync(cancellationToken);
-        List<RuleForm> contents = rules.Select(rule => RuleForm.From(RuleView.From(rule), project.Id)).ToList();
-        await conditions.FollowAsync(contents.Select(content => content.Conditions).OfType<FilterGroup>().ToList(), project.Id, cancellationToken);
+        List<RuleForm> contents = rules.Select(rule => RuleForm.From(RuleView.From(rule), RuleHolder.OfProject(project.Id))).ToList();
+        await conditions.FollowAsync(contents.Select(content => content.Conditions).OfType<FilterGroup>().ToList(), RuleHolder.OfProject(project.Id), cancellationToken);
         await ruleNames.HideProjectsAsync(contents, cancellationToken);
         foreach ((Rule rule, RuleForm content) in rules.Zip(contents))
         {
@@ -133,7 +133,7 @@ internal sealed class TemplateParts(
         foreach ((ProjectTemplatePart part, RuleForm content) in parts.Zip(contents))
         {
             content.Follow(named);
-            Rule rule = new() { ProjectId = project.Id };
+            Rule rule = new() { Holder = RuleHolder.OfProject(project.Id) };
             rule.Write(content, now);
             rule.MarkSaved(session.RequirePersonId(), now);
             if (part.IsOn)

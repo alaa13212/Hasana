@@ -276,8 +276,14 @@
   <data name="RuleSkipsAction" xml:space="preserve">
     <value>The rule {8} on {7} needs fixing: it skips an action, because something the action needs is gone</value>
   </data>
+  <data name="RuleSkipsActionOfIntake" xml:space="preserve">
+    <value>The rule {8} in {2}'s Intake needs fixing: it skips an action, because something the action needs is gone</value>
+  </data>
   <data name="RuleStopped" xml:space="preserve">
     <value>The rule {8} on {7} needs fixing: it has stopped, because something it needs is gone</value>
+  </data>
+  <data name="RuleStoppedOfIntake" xml:space="preserve">
+    <value>The rule {8} in {2}'s Intake needs fixing: it has stopped, because something it needs is gone</value>
   </data>
   <data name="FormTaskUnassigned" xml:space="preserve">
     <value>{0} sent {1} through a form, and nobody is assigned to it</value>
@@ -371,6 +377,9 @@
   </data>
   <data name="RulesOfProject" xml:space="preserve">
     <value>The rules of {0}</value>
+  </data>
+  <data name="RulesOfIntake" xml:space="preserve">
+    <value>The rules of {0}'s Intake</value>
   </data>
   <data name="GroupAssignedTwo" xml:space="preserve">
     <value>{0} assigned you {1:N0} tasks</value>

@@ -16,7 +16,7 @@ public static class TaskWaits
 
     /// <summary>Whether a task's Requester, still active, has a question to answer.</summary>
     public static readonly Expression<Func<TaskItem, bool>> HAS_QUESTION_FOR_REQUESTER = task =>
-        task.QuestionAskedById != null && task.Requester != null && task.Requester.DeactivatedAt == null;
+        (task.QuestionAskedById != null || task.QuestionAskedByTeamId != null) && task.Requester != null && task.Requester.DeactivatedAt == null;
 
     /// <summary>
     ///     Whether an open task waits on a person: a deliverable of its Work review sits with its reviewers, a Decision request waits on

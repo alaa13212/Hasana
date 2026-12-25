@@ -11,7 +11,9 @@ using Hasana.Application.Projects;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Teams;
+using Hasana.Application.Rules;
 using Hasana.Domain.Inbox;
+using Hasana.Domain.Rules;
 using Hasana.Domain.Teams;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
@@ -424,7 +426,7 @@ public sealed class InboxPageTests : LocalisedContextBase
         Show(InboxLink.PathOf(InboxView.TeamIntake, 5));
 
         Assert.Equal([5L], Server.Sent<IInboxService, long>(service => service.MarkSeenAsync(0, default)));
-        Assert.EndsWith(IntakePage.PathOf(1), navigation.Uri);
+        Assert.EndsWith(IntakeLink.PathOf(1), navigation.Uri);
     }
 
     [Fact]
@@ -537,7 +539,18 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         Show(InboxLink.PathOf(InboxView.All, 5));
 
-        Assert.EndsWith(ProjectLink.RulePathOf(2, 9), Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+        Assert.EndsWith(RuleLink.PathOf(RuleHolder.OfProject(2), 9), Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Opening_an_item_about_a_broken_rule_of_an_Intake_goes_to_the_rule()
+    {
+        UseLanguage("en");
+        AnswerInbox(DefaultServerAnswers.INBOX_ITEMS[0] with { Id = 5, Kind = NoticeKind.RuleStopped, TaskId = null, ProjectId = null, TeamId = 2, AboutRuleId = 9 });
+
+        Show(InboxLink.PathOf(InboxView.All, 5));
+
+        Assert.EndsWith("/teams/2/intake/rules/9", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -760,7 +773,7 @@ public sealed class InboxPageTests : LocalisedContextBase
 
         Assert.Equal(["intake-team-1"], page.FindAll(".intake-group").Select(group => group.Id));
         Assert.Equal(quiet, page.Find("#intake-quiet > span").TextContent);
-        Assert.Equal(IntakePage.PathOf(2), page.Find("#intake-quiet a").GetAttribute("href"));
+        Assert.Equal(IntakeLink.PathOf(2), page.Find("#intake-quiet a").GetAttribute("href"));
         AssertFitsAPhone(page);
 
         Server.Answer<IIntakeService, IReadOnlyList<IntakeGroup>>(service => service.GetIntakeAsync(default!, default), [DefaultServerAnswers.INTAKE_GROUPS[1]]);

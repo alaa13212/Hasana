@@ -68,4 +68,7 @@ public enum LiveItemKind
 
     /// <summary>The Private notes of one person, named by the person's id, which only that person watches.</summary>
     PrivateNotes,
+
+    /// <summary>The Rules of a team's Intake and their runs, named by the team's id.</summary>
+    IntakeRules,
 }

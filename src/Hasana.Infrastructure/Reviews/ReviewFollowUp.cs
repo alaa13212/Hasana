@@ -98,7 +98,7 @@ internal sealed class ReviewFollowUp(HasanaDbContext db, IActivityLog activity, 
     }
 
     private async Task<bool> IsAskingAsync(TaskItem task, CancellationToken cancellationToken) =>
-        task.QuestionAskedById is not null && await db.People.AnyAsync(person => person.Id == task.RequesterId && person.DeactivatedAt == null, cancellationToken);
+        !task.QuestionAsker.IsNobody && await db.People.AnyAsync(person => person.Id == task.RequesterId && person.DeactivatedAt == null, cancellationToken);
 
     private Task<DueDatePause?> FindOpenAsync(long taskId, CancellationToken cancellationToken) =>
         db.OpenDueDatePauses.SingleOrDefaultAsync(pause => pause.TaskId == taskId, cancellationToken);

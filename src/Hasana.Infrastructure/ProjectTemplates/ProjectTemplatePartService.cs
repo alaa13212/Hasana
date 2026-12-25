@@ -134,7 +134,7 @@ internal sealed class ProjectTemplatePartService(
     public async Task<SavedRule> SaveRuleAsync(TemplateRuleForm form, CancellationToken cancellationToken)
     {
         RuleForm rule = form.Rule;
-        rule.ProjectId = ProjectTemplate.NEW_PROJECT_ID;
+        rule.Holder = RuleHolder.OfProject(ProjectTemplate.NEW_PROJECT_ID);
         RefusalRules.Enforce(form);
         ruleParts.StoreComments(rule.Actions, cancellationToken);
         ProjectTemplatePart? saved = null;
@@ -148,7 +148,7 @@ internal sealed class ProjectTemplatePartService(
                 if (saved.Version != rule.Version)
                     throw new RefusedException(Refusal.RuleSavedMeanwhile);
             }
-            else if (held.Count >= Rule.MAX_PER_PROJECT)
+            else if (held.Count >= Rule.MAX_PER_HOLDER)
                 throw new RefusedException(Refusal.TooManyRules);
 
             await rules.RequireKnownAsync(new TemplateRuleCheck(template, rule, saved is null ? null : rules.ContentOf(saved)), cancellationToken);

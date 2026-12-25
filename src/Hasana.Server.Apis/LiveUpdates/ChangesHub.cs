@@ -93,6 +93,7 @@ internal sealed class ChangesHub(IHttpContextAccessor accessor, IProjectService 
         LiveItemKind.ProjectFields => fields.GetProjectFieldsAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.ProjectTags => tags.GetProjectTagsAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.RuleRuns => rules.GetRulesAsync(item.Id, Context.ConnectionAborted),
+        LiveItemKind.IntakeRules => rules.GetIntakeRulesAsync(item.Id, Context.ConnectionAborted),
         LiveItemKind.Import => import.GetAsync(Context.ConnectionAborted),
         LiveItemKind.ImportMapping => mapping.GetAsync(new AsanaMappingQuery(), Context.ConnectionAborted),
         LiveItemKind.Drafts or LiveItemKind.Inbox or LiveItemKind.MyWork or LiveItemKind.SavedSearches or LiveItemKind.HomePage or LiveItemKind.PrivateNotes when item.Id == session.PersonId && !session.IsAgent => Task.CompletedTask,

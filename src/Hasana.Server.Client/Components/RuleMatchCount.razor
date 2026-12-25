@@ -8,7 +8,7 @@
 <RefusalAlert Refusal="Refusal" IsSmall="true"/>
 @if (Content.HasCompleteConditions && !IsMissing && _count is { } count)
 {
-    <p id="rule-matches" class="text-muted text-sm" role="status">@Localizer["RuleMatches".PluralKey(count), count] @Localizer["RuleMatchesStay"]</p>
+    <p id="rule-matches" class="text-muted text-sm" role="status">@Localizer[(Content.Holder.IsIntake ? "RuleMatchesWaiting" : "RuleMatches").PluralKey(count), count] @Localizer["RuleMatchesStay"]</p>
 }
 
 @code {
@@ -22,5 +22,5 @@
     protected override ReadSource? LoadsFor => Content.HasCompleteConditions ? new ReadSource(Content, FilterAddress.Write(Content.Conditions), Content.CanRunOnSubtasks) : null;
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) =>
-        _count = (await RuleService.CountMatchesAsync(new RuleMatchForm { ProjectId = Content.ProjectId, Conditions = Content.Conditions, CanRunOnSubtasks = Content.CanRunOnSubtasks }, cancellationToken)).Count;
+        _count = (await RuleService.CountMatchesAsync(new RuleMatchForm { Holder = Content.Holder, Conditions = Content.Conditions, CanRunOnSubtasks = Content.CanRunOnSubtasks }, cancellationToken)).Count;
 }

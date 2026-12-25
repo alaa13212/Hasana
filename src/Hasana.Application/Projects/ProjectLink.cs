@@ -96,15 +96,6 @@ public static class ProjectLink
     /// <summary>The path of a project's Rules page.</summary>
     public static string RulesPathOf(long projectId) => $"{PathOf(projectId)}/{RULES_SEGMENT}";
 
-    /// <summary>The path of the page that makes a new Rule of a project.</summary>
-    public static string NewRulePathOf(long projectId) => $"{RulesPathOf(projectId)}/{NEW_SEGMENT}";
-
-    /// <summary>The path of the page of a project's Rule.</summary>
-    public static string RulePathOf(long projectId, long ruleId) => $"{RulesPathOf(projectId)}/{ruleId}";
-
-    /// <summary>The path of the page of a project's Rule showing what it did.</summary>
-    public static string RuleRunsPathOf(long projectId, long ruleId) => $"{RulePathOf(projectId, ruleId)}?{TAB_QUERY}={RUNS_TAB}";
-
     /// <summary>The path of a project's page with the pane of the task <paramref name="taskId" /> open.</summary>
     public static string TaskPathOf(long projectId, long taskId) => $"{PathOf(projectId)}?{TASK_QUERY}={taskId}";
 

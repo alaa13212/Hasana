@@ -53,6 +53,7 @@ public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoic
             RuleTriggerChoice.Any or RuleTriggerChoice.Chosen => true,
             RuleTriggerChoice.AnyCompleted => happening.Status is { } status && status.IsClosed(),
             RuleTriggerChoice.Set or RuleTriggerChoice.Changed or RuleTriggerChoice.Cleared => happening.Change == Choice,
+            RuleTriggerChoice.Assigned or RuleTriggerChoice.ByForm or RuleTriggerChoice.Forwarded or RuleTriggerChoice.HandedOff or RuleTriggerChoice.Returned => happening.Change == Choice,
             _ => throw new InvalidOperationException($"No rule trigger choice {Choice}."),
         };
 
@@ -81,6 +82,8 @@ public readonly record struct RuleTrigger(RuleTriggerKind Kind, RuleTriggerChoic
         (RuleTriggerKind.AssignedToPerson, RuleTriggerChoice.Chosen) => TriggerParts.Person,
         (RuleTriggerKind.AssignedToTeam or RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Any) => TriggerParts.None,
         (RuleTriggerKind.AssignedToTeam or RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Chosen) => TriggerParts.Team,
+        (RuleTriggerKind.LandedInIntake, _) when RuleHolder.LANDINGS.Contains(Choice) => TriggerParts.None,
+        (RuleTriggerKind.TriageTargetPassed, RuleTriggerChoice.Any) => TriggerParts.None,
         (RuleTriggerKind.FieldChanged, RuleTriggerChoice.Chosen) => TriggerParts.Field | TriggerParts.Option,
         (RuleTriggerKind.FieldChanged, _) when CHANGES.Contains(Choice) => TriggerParts.Field,
         (RuleTriggerKind.TagAdded or RuleTriggerKind.TagRemoved, RuleTriggerChoice.Any) => TriggerParts.None,

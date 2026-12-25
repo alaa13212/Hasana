@@ -43,7 +43,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
         Recent = new RecentRuns(NOW.AddHours(-3), HasLastSkipped: true, 3),
     };
 
-    private static readonly ProjectRules RULES = new(DefaultServerAnswers.LAUNCH, "Launch", CanChange: true, IsPaused: false,
+    private static readonly ProjectRules RULES = new(RuleHolder.OfProject(DefaultServerAnswers.LAUNCH), "Launch", CanChange: true, IsPaused: false,
         RuleChoices.NONE with { Sections = [new RuleSection(FIRST, "Doing"), new RuleSection(LAST, "Finished")] }, [CLOSING, CLOSING with { Id = 82, Conditions = null, Recent = null }])
     {
         ConditionNames = new SearchNames([new SearchName(FilterValueType.Person, SARA, "Sara Haddad"), new SearchName(FilterValueType.Tag, 99, null)]),
@@ -106,7 +106,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
     public void A_full_project_offers_no_copy(string code)
     {
         UseLanguage(code);
-        Answer(RULES with { Rules = Enumerable.Range(1, Rule.MAX_PER_PROJECT).Select(id => CLOSING with { Id = id }).ToList() });
+        Answer(RULES with { Rules = Enumerable.Range(1, Rule.MAX_PER_HOLDER).Select(id => CLOSING with { Id = id }).ToList() });
         IRenderedComponent<ProjectRulesPage> page = ShowRules();
 
         page.Find("#rule-actions-1-button").Click();
@@ -195,7 +195,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
         page.Find("#rule-chained").Change(true);
 
         RuleMatchForm counted = Server.Sent<IRuleService, RuleMatchForm>(service => service.CountMatchesAsync(default!, default))[^1];
-        Assert.Equal((DefaultServerAnswers.LAUNCH, true), (counted.ProjectId, counted.CanRunOnSubtasks));
+        Assert.Equal((DefaultServerAnswers.LAUNCH, true), (counted.Holder.ProjectId, counted.CanRunOnSubtasks));
         Assert.NotNull(page.Find("#rule-matches"));
         page.Find("#rule-builder").Submit();
         RuleForm sent = Assert.Single(Saved());

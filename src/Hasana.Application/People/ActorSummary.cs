@@ -1,4 +1,4 @@
-using Hasana.Application.Projects;
+using Hasana.Application.Rules;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
@@ -40,5 +40,5 @@ public sealed record ActorSummary(long? Id, string Name, ActorKind Kind)
     public static ActorSummary OfRule(Rule? rule) =>
         rule is null
             ? Of(null, ActorKind.Rule)
-            : new ActorSummary(null, rule.Name, ActorKind.Rule) { Path = rule.RemovedAt is null ? ProjectLink.RulePathOf(rule.ProjectId, rule.Id) : null };
+            : new ActorSummary(null, rule.Name, ActorKind.Rule) { Path = rule.RemovedAt is null ? RuleLink.PathOf(rule.Holder, rule.Id) : null };
 }

@@ -6,13 +6,13 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-@if (Fields.Count == 0)
+@if (Offered.Fields.Count == 0)
 {
-    <p id="rule-trigger-field-none" class="field-hint">@Localizer["RuleNoFields"]</p>
+    <p id="rule-trigger-field-none" class="field-hint">@Localizer[Offered.IsOfIntake ? "RuleNoFieldsAnywhere" : "RuleNoFields"]</p>
 }
 else
 {
-    <RuleNamePicker Id="rule-trigger-field" Label="@Localizer["RuleField"]" SearchLabel="@Localizer["FindField"]" ChooseText="@Localizer["RuleChooseField"]" Names="Fields" Value="Trigger.FieldId"
+    <RuleNamePicker Id="rule-trigger-field" Label="@Localizer["RuleField"]" SearchLabel="@Localizer["FindField"]" ChooseText="@Localizer["RuleChooseField"]" Names="Localizer.FieldsToPick(Offered)" Value="Trigger.FieldId"
                     ValueChanged="PickFieldAsync"/>
     @if (Field is { } field)
     {
@@ -26,15 +26,15 @@ else
     [Parameter, EditorRequired]
     public RuleTriggerForm Trigger { get; set; } = null!;
 
-    /// <summary>The project's Custom fields, in their order.</summary>
+    /// <summary>What may be named, the Custom fields in their order among it.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<CustomFieldSummary> Fields { get; set; } = [];
+    public RuleChoices Offered { get; set; } = RuleChoices.NONE;
 
     /// <summary>Runs once the trigger is changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
-    private CustomFieldSummary? Field => Fields.FirstOrDefault(item => item.Id == Trigger.FieldId);
+    private CustomFieldSummary? Field => Offered.Fields.FirstOrDefault(item => item.Id == Trigger.FieldId);
 
     /// <summary>The changes and options to choose from, after an option that was removed while the trigger names it.</summary>
     private IReadOnlyList<FieldValueChoice> ValuesOf(CustomFieldSummary field) =>
