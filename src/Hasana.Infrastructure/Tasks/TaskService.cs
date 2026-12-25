@@ -92,7 +92,6 @@ internal sealed class TaskService(
         bool canChange = await tasks.CanChangeAsync(task, cancellationToken);
         long callerId = session.RequirePersonId();
         TeamRights teamRights = await rights.GetAsync(callerId, task.AssigningTeamId, cancellationToken);
-        TaskChanger changer = new(callerId, canChange);
         WorkReviewView? review = await reviews.ReadAsync(task, canChange, cancellationToken);
         if (!task.IsClosed && review is not null && review.Deliverables.Any(deliverable => deliverable.PullRequest is not null))
             await pullRequests.RequestRefreshAsync(task.Id, cancellationToken);
@@ -100,38 +99,33 @@ internal sealed class TaskService(
         IReadOnlyList<DecisionRequestView> decisions = await reviews.ReadDecisionsAsync(task, canChange, cancellationToken);
         DueDatePause? pause = task.IsClosed ? null : await db.OpenDueDatePauses.AsNoTracking().SingleOrDefaultAsync(item => item.TaskId == taskId, cancellationToken);
         (string description, string descriptionHtml) = await richText.ShowAsync(task.Description, canChange, cancellationToken);
-        return new TaskDetail(task.Id, task.ProjectId, homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name,
-            description, descriptionHtml, task.Status,
-            canChange, subtasks,
-            SummaryOf(task.Assignee), await hands.MayAssignAsync(task.AssigningTeamId, cancellationToken),
-            homes, await facets.ReadFieldsAsync(task.Id, homes, cancellationToken),
-            await facets.ReadTagsAsync(task.Id, homes, cancellationToken), followers, followers.Any(follower => follower.Id == callerId),
-            isReadThroughProject && scope.CanWorkOnProjects,
-            await facets.ReadDependenciesAsync(taskId, canChange, cancellationToken),
-            task.AssigneeTeam is null ? null : new AssigneeTeam(task.AssigneeTeam.Id, task.AssigneeTeam.Name),
-            SummaryOf(task.Requester), SummaryOf(task.SuggestedAssignee), AssignmentRule.MayPassOn(task.AssigneeId, callerId) && !task.IsClosed,
-            review,
-            new TriageRights(await triage.MayTriageAsync(task, cancellationToken), await triage.MayClaimAsync(task, cancellationToken)),
-            task.HandOffs.Count == 0 ? null : task.RequestChain().Select(PersonSummary.From).ToList(), SummaryOf(task.PersonBeforeAssignee()),
-            decisions,
-            await ReadAttachmentsAsync(taskId, canChange, cancellationToken),
-            await db.TasksToReassign.AnyAsync(item => item.Id == taskId, cancellationToken),
-            task.RequestedDate, task.DueDate, task.OriginalDueDate, task.PushCount, task.ShiftPushCount,
-            task.MayChangeRequestedDate(changer),
-            task.MayChangeDates(changer, teamRights),
-            pause is null && !task.IsClosed && task.DueDate is { } due && workingCalendar.IsLate(due),
-            await deletionRights.MayDeleteTaskAsync(task, cancellationToken),
-            pause is null ? null : DuePauseView.From(new DuePauseFacts(pause.PausedAt, pause.LateDays, review, decisions, workingCalendar)),
-            task.PendingTypeName, canChange ? task.Description : string.Empty, task.StartDate,
-            task.MayChangeStartDate(changer, teamRights),
-            await relatedTasks.ReadAsync(taskId, canChange, cancellationToken),
-            task.Repeat is { } repeat ? RepeatView.From(repeat) : null, task.MayChangeRepeat(changer) && (task.Repeat is not null || task.CanHaveRepeat),
-            task.IsInIntake && await db.IsRepeatCopyAsync(taskId, cancellationToken),
-            task.IsMilestone, task.MayMarkMilestone(canChange),
-            !await db.Tasks.Where(scope.TasksOnlyFromBelow).AnyAsync(item => item.Id == taskId, cancellationToken))
+        return TaskDetail.From(task, new TaskDetailReadout
         {
+            Caller = new TaskChanger(callerId, canChange),
+            TeamRights = teamRights,
+            Description = description,
+            DescriptionHtml = descriptionHtml,
+            SubtaskSections = subtasks,
+            CanAssign = await hands.MayAssignAsync(task.AssigningTeamId, cancellationToken),
+            Homes = homes,
+            Fields = await facets.ReadFieldsAsync(task.Id, homes, cancellationToken),
+            Tags = await facets.ReadTagsAsync(task.Id, homes, cancellationToken),
+            Followers = followers,
+            CanAddToProject = isReadThroughProject && scope.CanWorkOnProjects,
+            Dependencies = await facets.ReadDependenciesAsync(taskId, canChange, cancellationToken),
+            Review = review,
+            Triage = new TriageRights(await triage.MayTriageAsync(task, cancellationToken), await triage.MayClaimAsync(task, cancellationToken)),
+            DecisionRequests = decisions,
+            Attachments = await ReadAttachmentsAsync(taskId, canChange, cancellationToken),
+            IsToReassign = await db.TasksToReassign.AnyAsync(item => item.Id == taskId, cancellationToken),
+            IsLate = pause is null && !task.IsClosed && task.DueDate is { } due && workingCalendar.IsLate(due),
+            CanDelete = await deletionRights.MayDeleteTaskAsync(task, cancellationToken),
+            Pause = pause is null ? null : DuePauseView.From(new DuePauseFacts(pause.PausedAt, pause.LateDays, review, decisions, workingCalendar)),
+            RelatedTasks = await relatedTasks.ReadAsync(taskId, canChange, cancellationToken),
+            IsRepeatCopyInIntake = task.IsInIntake && await db.IsRepeatCopyAsync(taskId, cancellationToken),
+            CanFollow = !await db.Tasks.Where(scope.TasksOnlyFromBelow).AnyAsync(item => item.Id == taskId, cancellationToken),
             Likes = (await likes.ReadOfTasksAsync([taskId], cancellationToken))[taskId],
-        };
+        });
     }
 
     public async Task<IReadOnlyList<TaskRowRights>> GetRowRightsAsync(TaskRowRightsQuery query, CancellationToken cancellationToken)
@@ -421,8 +415,6 @@ internal sealed class TaskService(
     private Task<bool> IsAboveOrBelowRepeatAsync(long taskId, CancellationToken cancellationToken) =>
         db.Tasks.AnyAsync(other => other.Repeat != null && (db.TaskAncestors.Any(link => link.TaskId == taskId && link.AncestorId == other.Id)
                                                             || db.TaskAncestors.Any(link => link.TaskId == other.Id && link.AncestorId == taskId)), cancellationToken);
-
-    private static PersonSummary? SummaryOf(Person? person) => person is null ? null : PersonSummary.From(person);
 
     /// <summary>The readable subtasks of a task by its sections, those in no section first.</summary>
     private async Task<List<SectionView>> ReadSubtasksAsync(long taskId, TaskRowsReader reader, CancellationToken cancellationToken)

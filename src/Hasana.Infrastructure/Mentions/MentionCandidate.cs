@@ -1,9 +1,10 @@
+using Hasana.Domain;
 using Hasana.Domain.Comments;
 
 namespace Hasana.Infrastructure.Mentions;
 
 /// <summary>An item a person may mention or open by its name.</summary>
-internal sealed record MentionCandidate
+internal sealed record MentionCandidate : INamed
 {
     public required MentionKind Kind { get; init; }
 

@@ -5,6 +5,8 @@ namespace Hasana.Analyzers.Extensions;
 /// <summary>Queries on symbols shared by the analyzers.</summary>
 internal static class SymbolExtensions
 {
+    private const string COMPILER_GENERATED = "CompilerGeneratedAttribute";
+
     /// <summary>Whether the symbol's name is set by a base member or an interface it implements.</summary>
     public static bool IsInherited(this ISymbol symbol)
     {
@@ -51,6 +53,16 @@ internal static class SymbolExtensions
 
         return type;
     }
+
+    /// <summary>Whether the type is a record, a record struct of a compiled assembly too, which the compiler reads as a plain struct.</summary>
+    public static bool IsRecordType(this INamedTypeSymbol type) =>
+        type.IsRecord
+        || type.TypeKind == TypeKind.Struct
+        && type.GetMembers(WellKnownMemberNames.EqualityOperatorName).Any(member => member.GetAttributes().Any(mark => mark.AttributeClass?.Name == COMPILER_GENERATED));
+
+    /// <summary>The types the namespace and those inside it hold, without nested types.</summary>
+    public static IEnumerable<INamedTypeSymbol> AllTypes(this INamespaceSymbol space) =>
+        space.GetTypeMembers().Concat(space.GetNamespaceMembers().SelectMany(AllTypes));
 
     /// <summary>Whether the type is bool or bool?.</summary>
     public static bool IsBoolean(this ITypeSymbol? type) =>

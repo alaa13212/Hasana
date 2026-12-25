@@ -71,7 +71,7 @@ internal sealed class TaskHands(
             .OrderBy(membership => membership.Person.Name).ThenBy(membership => membership.PersonId)
             .ToListAsync(cancellationToken);
         ILookup<long, PersonSummary> people = memberships.ToLookup(membership => membership.TeamId, membership => PersonSummary.From(membership.Person));
-        return teams.Select(team => new TeamChoice(team.Id, team.Name, people[team.Id].ToList())).ToList();
+        return teams.Select(team => TeamChoice.From(team, people[team.Id])).ToList();
     }
 
     public async Task<IReadOnlyList<RecentAssignee>> ListRecentAssigneesAsync(long teamId, bool isTeamOnly, CancellationToken cancellationToken)

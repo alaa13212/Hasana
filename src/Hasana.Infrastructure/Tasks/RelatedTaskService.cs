@@ -63,7 +63,7 @@ internal sealed class RelatedTaskService(HasanaDbContext db, IWorkChanges change
         IQueryable<long> readableProjects = db.Projects.Where(scope.Projects).Select(project => project.Id);
         return await db.Tasks.AsNoTracking().ReadableNamed(scope, query.Text).Where(other => other.Id != task.Id && !kin.Contains(other.Id) && !related.Contains(other.Id))
             .OrderBy(other => other.Name).ThenBy(other => other.Id).Take(RelatableQuery.MAX_COUNT)
-            .Select(other => new SearchSuggestion(other.Id, other.Name, readableProjects.Contains(other.ProjectId) ? other.Project.Name : null))
+            .Select(SearchSuggestion.FromTaskIn(readableProjects))
             .ToListAsync(cancellationToken);
     }
 }

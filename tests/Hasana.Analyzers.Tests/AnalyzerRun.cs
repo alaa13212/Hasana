@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Emit;
 
 namespace Hasana.Analyzers.Tests;
 
@@ -42,8 +43,19 @@ internal static class AnalyzerRun
     /// <summary>The ids raised in the upper assembly when it compiles against the lower one, as a layer compiles against the layers below it.</summary>
     public static Task<string[]> IdsAboveAsync((string Name, string Source) lower, (string Name, string Source) upper)
     {
-        MetadataReference below = Compile(lower.Name, [("Lower/Lower.cs", lower.Source)]).ToMetadataReference();
+        MetadataReference below = Emit(Compile(lower.Name, [("Lower/Lower.cs", lower.Source)]));
         return IdsAsync(Compile(upper.Name, [("Sample/Upper.cs", upper.Source)]).AddReferences(below));
+    }
+
+    /// <summary>The compiled assembly, which shows less of its types than its source does.</summary>
+    private static PortableExecutableReference Emit(CSharpCompilation compilation)
+    {
+        using MemoryStream image = new();
+        EmitResult result = compilation.Emit(image, cancellationToken: TestContext.Current.CancellationToken);
+        if (!result.Success)
+            throw new InvalidOperationException(string.Join(Environment.NewLine, result.Diagnostics));
+
+        return MetadataReference.CreateFromImage(image.ToArray());
     }
 
     private static CSharpCompilation Compile(string assemblyName, (string Path, string Source)[] files)

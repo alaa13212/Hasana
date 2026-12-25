@@ -1,8 +1,21 @@
+using System.Linq.Expressions;
+using Hasana.Domain;
+using Hasana.Domain.SavedSearches;
+using Hasana.Domain.Teams;
+
 namespace Hasana.Application.Palette;
 
 /// <summary>An item the Command palette opens.</summary>
 public sealed record PaletteItem
 {
+    /// <summary>The Intake of the team a membership is of, as the database reads it.</summary>
+    public static readonly Expression<Func<TeamMembership, PaletteItem>> FROM_INTAKE = membership =>
+        new PaletteItem { Kind = PaletteKind.Intake, Id = membership.TeamId, Name = membership.Team.Name };
+
+    /// <summary>A saved search, as the database reads it.</summary>
+    public static readonly Expression<Func<SavedSearch, PaletteItem>> FROM_SAVED_SEARCH = search =>
+        new PaletteItem { Kind = PaletteKind.SavedSearch, Id = search.Id, Name = search.Name };
+
     public required PaletteKind Kind { get; init; }
 
     public required long Id { get; init; }
@@ -17,4 +30,8 @@ public sealed record PaletteItem
 
     /// <summary>Whether the item is a closed task or an archived project.</summary>
     public bool IsClosed { get; init; }
+
+    /// <summary><paramref name="item" />, with what <paramref name="readout" /> holds.</summary>
+    public static PaletteItem From(INamed item, PaletteItemReadout readout) =>
+        new() { Kind = readout.Kind, Id = item.Id, Name = item.Name, Place = readout.Place, ProjectId = readout.ProjectId, IsClosed = readout.IsClosed };
 }

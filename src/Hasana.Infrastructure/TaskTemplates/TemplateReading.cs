@@ -42,7 +42,7 @@ internal sealed class TemplateReading(HasanaDbContext db, ITemplateOffers offers
 
     private static IReadOnlyList<TemplateProject> ProjectsOf(TaskTemplateTask task, TemplateOffer offer) => task.Projects
         .Where(listing => offer.IsReadable(listing.ProjectId))
-        .Select(listing => new TemplateProject(listing.ProjectId, listing.Project.Name))
+        .Select(listing => TemplateProject.From(listing.Project))
         .OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase).ThenBy(project => project.Id).ToList();
 
     /// <summary>What the caller may read of the fields, and the id of the template's own project.</summary>

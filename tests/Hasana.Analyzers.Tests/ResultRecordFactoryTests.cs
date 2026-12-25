@@ -1,6 +1,6 @@
 namespace Hasana.Analyzers.Tests;
 
-/// <summary>View, row and summary records built outside their own file.</summary>
+/// <summary>Records that services return, and view, row and summary records, built outside their own file.</summary>
 public sealed class ResultRecordFactoryTests
 {
     private const string VIEW = """
@@ -15,6 +15,58 @@ public sealed class ResultRecordFactoryTests
         """;
 
     private const string ID = "HSN0023";
+
+    /// <summary>A layer with a service that finds items: a result as it is listed, one inside another, and what it takes.</summary>
+    private const string SERVICE = """
+        namespace Hasana.RemoteService
+        {
+            public sealed class RemoteServiceAttribute : System.Attribute;
+        }
+
+        namespace Lower
+        {
+            public sealed record PaletteItem
+            {
+                public required long Id { get; init; }
+
+                public string? Place { get; init; }
+
+                public static PaletteItem Of(long id) => new() { Id = id };
+            }
+
+            public readonly record struct RuleRunTask(long Id, long? PageProjectId)
+            {
+                public static RuleRunTask Readable(long id) => new(id, null);
+            }
+
+            public abstract record ItemBase(long Id);
+
+            public sealed record KeptItem(long Id) : ItemBase(Id);
+
+            public sealed record RunList(RuleRunTask[] Tasks, KeptItem? Kept);
+
+            public sealed record FindForm(long Id, Place Near);
+
+            public sealed record Place(long Id);
+
+            public sealed record Found(System.Collections.Generic.IReadOnlyList<PaletteItem> Items, Place Near, int Count);
+
+            public sealed record Unserved(long Id);
+
+            [Hasana.RemoteService.RemoteService]
+            public interface IFinder
+            {
+                System.Threading.Tasks.Task<Found> FindAsync(FindForm form);
+
+                System.Threading.Tasks.Task<RunList> GetRunsAsync(long id);
+            }
+
+            public interface IInnerFinder
+            {
+                Unserved Find();
+            }
+        }
+        """;
 
     [Theory]
     [InlineData("namespace Sample; static class TagService { static TagView Read(Tag tag) => new TagView(tag.Id, tag.Name); }")]
@@ -134,4 +186,65 @@ public sealed class ResultRecordFactoryTests
 
         Assert.Equal(expected, string.Join(",", ids.Where(id => id == ID)));
     }
+
+    [Theory]
+    [InlineData("static PaletteItem Read() => new() { Id = 1 };")]
+    [InlineData("static PaletteItem Read() => PaletteItem.Of(1) with { Place = \"Garden\" };")]
+    [InlineData("static RuleRunTask Read() => new(1, 2);")]
+    [InlineData("static RuleRunTask Read() => RuleRunTask.Readable(1) with { PageProjectId = 2 };")]
+    [InlineData("static KeptItem Read() => new(1);")]
+    public async Task A_record_of_an_item_that_a_service_returns_built_in_another_layer_raises_HSN0023(string member)
+    {
+        string[] ids = await AnalyzerRun.IdsAboveAsync(("Lower", SERVICE), ("Upper", Reader(member)));
+
+        Assert.Contains(ID, ids);
+    }
+
+    [Theory]
+    [InlineData("static PaletteItem Read() => PaletteItem.Of(1);")]
+    [InlineData("static FindForm Ask() => new(1, null!);")]
+    [InlineData("static Place Near() => new(1);")]
+    [InlineData("static Unserved Read() => new(1);")]
+    [InlineData("static RunList Read() => new([], null);")]
+    public async Task Input_a_record_no_service_returns_and_one_without_an_id_raise_nothing(string member)
+    {
+        string[] ids = await AnalyzerRun.IdsAboveAsync(("Lower", SERVICE), ("Upper", Reader(member)));
+
+        Assert.DoesNotContain(ID, ids);
+    }
+
+    [Fact]
+    public async Task A_record_a_service_returns_built_in_its_own_layer_raises_HSN0023()
+    {
+        string[] ids = await AnalyzerRun.IdsAsync(("Sample/Lower.cs", SERVICE), ("Sample/Reader.cs", Reader("static PaletteItem Read() => new() { Id = 1 };")));
+
+        Assert.Contains(ID, ids);
+    }
+
+    [Theory]
+    [InlineData("static PointView Read() => new(1, 2);", ID)]
+    [InlineData("static Lower.PlainView Read() => new(1);", "")]
+    public async Task A_struct_view_of_another_layer_raises_HSN0023_only_when_it_is_a_record(string member, string expected)
+    {
+        const string lower = """
+            namespace Lower;
+
+            public readonly record struct PointView(int X, int Y);
+
+            public readonly struct PlainView(int x)
+            {
+                public int X { get; } = x;
+
+                public static bool operator ==(PlainView left, PlainView right) => left.X == right.X;
+
+                public static bool operator !=(PlainView left, PlainView right) => left.X != right.X;
+            }
+            """;
+
+        string[] ids = await AnalyzerRun.IdsAboveAsync(("Lower", lower), ("Upper", Reader(member)));
+
+        Assert.Equal(expected, string.Join(",", ids.Where(id => id == ID)));
+    }
+
+    private static string Reader(string member) => $"using Lower; namespace Upper; static class Reader {{ {member} }}";
 }

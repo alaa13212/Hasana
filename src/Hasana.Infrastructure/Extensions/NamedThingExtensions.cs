@@ -1,4 +1,5 @@
 using Hasana.Application.Filtering;
+using Hasana.Domain;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -32,7 +33,7 @@ internal static class NamedThingExtensions
 }
 
 /// <summary>A person, team, project, section, tag or task: its id and name, a detail and the text a search matches it by.</summary>
-internal sealed class NamedThing
+internal sealed class NamedThing : INamed
 {
     public long Id { get; init; }
 
