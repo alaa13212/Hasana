@@ -32,7 +32,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
     {
         List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Rule!.Project).Include(item => item.Task).Include(item => item.Team).Include(item => item.AsanaProject).Include(item => item.Project).Include(item => item.Form).Include(item => item.Portfolio).Include(item => item.Goal)
             .Include(item => item.AccessRequest!.Project!.Team).Include(item => item.AccessRequest!.Portfolio!.Team).Include(item => item.AccessRequest!.Goal!.Team).Include(item => item.AccessRequest!.AnsweredBy)
-            .Include(item => item.AgentConnection!.AgentClient).AsNoTracking().ToListAsync(cancellationToken);
+            .Include(item => item.AgentConnection!.AgentClient).Include(item => item.DecisionRounds).AsNoTracking().ToListAsync(cancellationToken);
         Dictionary<long, TaskPage> pages = (await db.ReadTaskPagesAsync(scope, read.Select(item => item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken))
             .ToDictionary(task => task.Id);
         Language language = pageLanguage.Current ?? await db.People.Where(person => person.Id == scope.PersonId).Select(person => person.Language).SingleAsync(cancellationToken);
@@ -71,7 +71,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
         InboxItem item = placed.Item;
         AccessRequest? request = item.AccessRequest;
         NoticeWording wording = request is null
-            ? new NoticeWording(item.Kind, item.ActorKind, placed.IsRuleKnown && item.ActorKind == ActorKind.Rule ? item.Rule!.Name : item.ActorKind.NameOf(item.Actor), item.Task?.Name, item.Team?.Name, item.IsInDescription,
+            ? new NoticeWording(item.Kind, item.ActorKind, placed.IsRuleKnown && item.ActorKind == ActorKind.Rule ? item.Rule!.Name : item.ActorKind.NameOf(item.Actor), item.Task?.Name, item.Team?.Name, item.MentionPlace,
                 item.AgentConnection?.AgentClient.Name, item.FileName, item.RefusedItems, item.MappingRows, item.AsanaProject?.Name ?? item.Form?.Name ?? item.Project?.Name ?? item.Portfolio?.Name ?? item.Goal?.Name ?? item.GoalName,
                 GoalResult: item.GoalResult, Rule: placed.IsRuleKnown ? item.Rule!.Name : null)
             : AccessWordingOf(item, placed.ReadableAskedFor.Contains(request.Item));
@@ -88,7 +88,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
     private static NoticeWording AccessWordingOf(InboxItem item, bool isReadable)
     {
         AccessRequest request = item.AccessRequest!;
-        return new NoticeWording(item.Kind, item.ActorKind, item.ActorKind.NameOf(item.Actor), Task: null, request.ItemTeam?.Name, IsInDescription: false, Project: isReadable ? request.ItemName : null,
+        return new NoticeWording(item.Kind, item.ActorKind, item.ActorKind.NameOf(item.Actor), Task: null, request.ItemTeam?.Name, MentionedIn: null, Project: isReadable ? request.ItemName : null,
             AccessKind: request.Item.Kind);
     }
 

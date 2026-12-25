@@ -4,10 +4,12 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.People;
@@ -23,6 +25,7 @@ internal sealed class StatusUpdateCommentService(
     IRichText richText,
     IMarkdownText markdownText,
     INoticeProducer notices,
+    IDraftClearing drafts,
     IChangeActor actor,
     TimeProvider clock) : IStatusUpdateCommentService
 {
@@ -62,6 +65,7 @@ internal sealed class StatusUpdateCommentService(
             added.Write(body);
             db.StatusUpdateComments.Add(added);
             await notices.ProduceStatusUpdateCommentAsync(added, mentioned, cancellationToken);
+            await drafts.ClearAsync(DraftPlace.OfStatusUpdateComment(form.StatusUpdateId), cancellationToken);
         }, cancellationToken);
         return added.Id;
     }

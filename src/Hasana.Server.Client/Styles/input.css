@@ -12796,6 +12796,20 @@
         padding-block-end: 0;
     }
 
+    /* The line about its draft stands above that last line. */
+    .composer-box.is-plain:has(> .draft-place > *) {
+        padding-block-end: 2.5rem;
+
+        .fieldset {
+            padding-block-end: 0;
+        }
+
+        > .draft-place {
+            padding-inline: 0.75rem 0.25rem;
+            font-size: 0.8125rem;
+        }
+    }
+
     .composer > button[type=submit] {
         position: absolute;
         z-index: 1;
@@ -14120,6 +14134,10 @@
         .composer > button[type=submit] {
             block-size: 2.95rem;
             padding-inline: 0.65rem;
+        }
+
+        .composer-box.is-plain:has(> .draft-place > *) {
+            padding-block-end: 3.45rem;
         }
 
         .composer .editor-bar .btn {

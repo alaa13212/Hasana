@@ -3,6 +3,7 @@ using Hasana.Application.Agents;
 using Hasana.Application.Appreciations;
 using Hasana.Application.Calendar;
 using Hasana.Application.Comments;
+using Hasana.Application.Decisions;
 using Hasana.Application.Filtering;
 using Hasana.Application.MyWork;
 using Hasana.Application.Projects;
@@ -10,6 +11,8 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Projects;
+using Hasana.Domain.Reviews;
 using Hasana.Infrastructure.Appreciations;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -17,8 +20,6 @@ using Hasana.Infrastructure.Portfolios;
 using Hasana.Infrastructure.Projects;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
-
-using Hasana.Domain.Projects;
 
 namespace Hasana.Infrastructure.Agents;
 
@@ -50,13 +51,14 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             detail.Fields.Select(AgentFieldValue.From).ToList(),
             detail.SubtaskSections.Select(section => new AgentSection(section.Id, section.Name, section.Tasks.Select(row => AgentTaskRow.From(row, new AgentListedTaskReadout(AgentTaskPlaceReadout.NONE, given[row.Id]))).ToList())).ToList(),
             (detail.Attachments ?? []).Select(AgentAttachment.From).ToList(),
-            (detail.Review?.Deliverables ?? []).Select(ToDeliverable).ToList(),
+            await ReadDeliverablesAsync(detail, cancellationToken),
             await ReadCommentsAsync(detail, cancellationToken),
             AgentRelatedTasks.From(detail.RelatedTasks ?? RelatedTasksView.None),
             AgentRepeat.From(detail.Repeat),
             detail.IsMilestone,
             AgentLikes.From(detail.Likes),
-            given[taskId].Select(AgentAppreciation.From).ToList());
+            given[taskId].Select(AgentAppreciation.From).ToList(),
+            await ReadDecisionRequestsAsync(detail, cancellationToken));
     }
 
     public async Task<AgentProject> GetProjectAsync(long projectId, long? statusUpdateId, CancellationToken cancellationToken)
@@ -170,6 +172,42 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
     {
         ReviewRoundView? round = deliverable.Rounds.MaxBy(candidate => candidate.Number);
         return new AgentDeliverable(deliverable.Id, deliverable.Name, deliverable.Outcome, round?.Number, deliverable.CanAttach, (round?.Attachments ?? []).Select(AgentAttachment.From).ToList(), deliverable.Kind is { } kind ? kind.Name.Length > 0 ? kind.Name : kind.Carries.ToString() : null, deliverable.Link.Length == 0 ? null : deliverable.Link);
+    }
+
+    /// <summary>The deliverables of <paramref name="task" />, each with the verdicts of all its rounds.</summary>
+    private async Task<IReadOnlyList<AgentDeliverable>> ReadDeliverablesAsync(TaskDetail task, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<DeliverableView> deliverables = task.Review?.Deliverables ?? [];
+        long[] ids = deliverables.Select(deliverable => deliverable.Id).ToArray();
+        List<ReviewVerdict> stored = await db.ReviewVerdicts.AsNoTracking().Include(verdict => verdict.Round).Include(verdict => verdict.Reviewer)
+            .Where(verdict => ids.Contains(verdict.Round.DeliverableId)).OrderBy(verdict => verdict.At).ThenBy(verdict => verdict.Id).ToListAsync(cancellationToken);
+        List<(long DeliverableId, AgentVerdict Verdict)> verdicts = [];
+        foreach (ReviewVerdict verdict in stored)
+        {
+            string words = await richText.NameForAgentAsync(verdict.Comment, task.CanEdit, cancellationToken);
+            verdicts.Add((verdict.Round.DeliverableId, new AgentVerdict(verdict.Reviewer.Name, verdict.Round.Number, verdict.Kind, words, verdict.At)));
+        }
+
+        return deliverables.Select(deliverable => ToDeliverable(deliverable) with { Verdicts = verdicts.Where(verdict => verdict.DeliverableId == deliverable.Id).Select(verdict => verdict.Verdict).ToList() }).ToList();
+    }
+
+    /// <summary>The Decision requests of <paramref name="task" />, each as its last round stands.</summary>
+    private async Task<IReadOnlyList<AgentDecisionRequest>> ReadDecisionRequestsAsync(TaskDetail task, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<DecisionRequestView> requests = task.DecisionRequests ?? [];
+        long[] ids = requests.Select(request => request.Id).ToArray();
+        List<DecisionRound> stored = await db.DecisionRounds.AsNoTracking().Where(round => ids.Contains(round.RequestId)).ToListAsync(cancellationToken);
+        List<AgentDecisionRequest> read = [];
+        foreach (DecisionRequestView request in requests)
+        {
+            DecisionRoundView round = request.Rounds.MaxBy(candidate => candidate.Number)!;
+            DecisionRound texts = stored.Single(candidate => candidate.RequestId == request.Id && candidate.Number == round.Number);
+            read.Add(new AgentDecisionRequest(request.Id, round.Number, round.Question, await richText.NameForAgentAsync(texts.Context, task.CanEdit, cancellationToken),
+                round.Options.Select(option => option.Name).ToList(), round.Decider?.Name, round.Outcome, round.Options.FirstOrDefault(option => option.IsChosen)?.Name,
+                await richText.NameForAgentAsync(texts.Answer, task.CanEdit, cancellationToken)));
+        }
+
+        return read;
     }
 
     private async Task<IReadOnlyList<AgentComment>> ReadCommentsAsync(TaskDetail task, CancellationToken cancellationToken)

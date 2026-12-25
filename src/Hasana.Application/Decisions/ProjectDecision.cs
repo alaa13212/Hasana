@@ -15,8 +15,8 @@ public sealed record ProjectDecision(
     DateTimeOffset DecidedAt,
     SupersedingDecisionView? SupersededBy = null)
 {
-    /// <summary>The Decision of a deciding <paramref name="round" /> read with its request, task, chosen option, decider and the Recorded decisions that supersede it, naming one of those only on the <paramref name="readableProjectIds" />, those the reader may read.</summary>
-    public static ProjectDecision From(DecisionRound round, IReadOnlySet<long> readableProjectIds) =>
-        new(round.RequestId, round.Request.TaskId, round.Request.Task.Name, round.Question, DecisionResult.From(round),
-            PersonSummary.From(round.Decider!), round.DecidedAt!.Value, SupersedingDecisionView.From(round.Request, readableProjectIds));
+    /// <summary>The Decision of a deciding <paramref name="round" /> read with its request, task, chosen option, decider and the Recorded decisions that supersede it, as <paramref name="reading" /> reads it.</summary>
+    public static ProjectDecision From(DecisionRound round, ProjectDecisionReading reading) =>
+        new(round.RequestId, round.Request.TaskId, round.Request.Task.Name, round.Question, DecisionResult.From(round, reading.Words),
+            PersonSummary.From(round.Decider!), round.DecidedAt!.Value, SupersedingDecisionView.From(round.Request, reading.ReadableProjectIds));
 }

@@ -203,11 +203,13 @@
     public async ValueTask DisposeAsync()
     {
         _isGone = true;
-        if (_editor is not null)
-            await _editor.DisposeAsync();
+        (IAsyncDisposable? editor, IAsyncDisposable? phoneWatch) = (_editor, _phoneWatch);
+        (_editor, _phoneWatch) = (null, null);
+        if (editor is not null)
+            await editor.DisposeAsync();
 
-        if (_phoneWatch is not null)
-            await _phoneWatch.DisposeAsync();
+        if (phoneWatch is not null)
+            await phoneWatch.DisposeAsync();
     }
 
     /// <summary>Takes the files picked in <paramref name="source" />, a file input, as if they were chosen in the bar.</summary>

@@ -42,6 +42,9 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     /// <summary>The settings of each editor started, in order.</summary>
     public List<EditorSettings> Started { get; } = new();
 
+    /// <summary>What each editor waits for before it has started.</summary>
+    public Task Loading { get; set; } = Task.CompletedTask;
+
     /// <summary>How many times an editor was asked to show a text the page changed.</summary>
     public int ShownCount { get; private set; }
 
@@ -63,10 +66,11 @@ internal sealed class StubBrowserTextArea : IBrowserTextArea
     /// <summary>The boxes shown at the cursor, in order, with null for each time none did.</summary>
     public List<EditorBox?> Boxes { get; } = new();
 
-    public Task<IAsyncDisposable> StartEditorAsync(ElementReference textArea, EditorSettings settings)
+    public async Task<IAsyncDisposable> StartEditorAsync(ElementReference textArea, EditorSettings settings)
     {
         Started.Add(settings);
-        return Task.FromResult<IAsyncDisposable>(new MemoryStream());
+        await Loading;
+        return new MemoryStream();
     }
 
     public Task ShowAsync(ElementReference textArea)

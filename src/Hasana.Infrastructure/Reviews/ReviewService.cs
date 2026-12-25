@@ -6,23 +6,28 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Teams;
 using Hasana.Application.Validation;
 using Hasana.Domain.Calendar;
+using Hasana.Domain.Comments;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.Extensions;
 using Hasana.Domain.GitHub;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Reviews;
+using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.GitHub;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Reviews;
 
-internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, ITeamRights rights, IReviewTypes types, IDeliverableKinds kinds, IReviewFollowUp followUp, INoticeProducer notices, IWorkingCalendarService calendars, IPullRequests pulls, ICurrentSession session, TimeProvider clock) : IReviewService
+internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, ITaskAccess tasks, ITaskReviews reviews, ITaskReviewers reviewers, ITeamRights rights, IReviewTypes types, IDeliverableKinds kinds, IReviewFollowUp followUp, INoticeProducer notices, IWorkingCalendarService calendars, IPullRequests pulls, IDraftClearing drafts, IMentionFollowing following, IMarkdownText markdown, ICurrentSession session, TimeProvider clock) : IReviewService
 {
     public async Task RequestApprovalAsync(RequestApprovalForm form, CancellationToken cancellationToken)
     {
@@ -181,6 +186,8 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     public async Task GiveVerdictAsync(VerdictForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        StoredText words = TextLimit.OF_VERDICT_COMMENT.Store(form.Comment, markdown, cancellationToken);
+        MentioningTask mentioning = new(form.TaskId, words.Value.Mentions(cancellationToken));
         await changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
             TaskReviewState state = await reviews.FindStateAsync(task, cancellationToken);
@@ -194,9 +201,11 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
             if (await reviewers.FindBarAsync(task, personId, cancellationToken) is { } bar)
                 throw new RefusedException(bar == ReviewerBar.Guest ? Refusal.GuestCannotReview : Refusal.PersonDeactivated);
 
-            ReviewVerdict verdict = new() { ReviewerId = personId, Kind = form.Verdict, Comment = form.Comment.Trim(), At = clock.GetUtcNow() };
+            ReviewVerdict verdict = new() { ReviewerId = personId, Kind = form.Verdict, Comment = words.Value, At = clock.GetUtcNow() };
             ReviewTransition transition = new ReviewedTask(task, state).GiveVerdict(deliverable, verdict);
-            await notices.ProduceVerdictAsync(task, verdict, cancellationToken);
+            await following.FollowMentionedPeopleAsync([mentioning], cancellationToken);
+            await notices.ProduceVerdictAsync(task, new VerdictGiven(verdict, mentioning.Mentions), cancellationToken);
+            await drafts.ClearAsync(DraftPlace.OfVerdict(deliverable.Id), cancellationToken);
             await followUp.ApplyAsync(task, transition, cancellationToken);
 
             if (verdict.Kind == Verdict.Reject && transition.Status == WorkStatus.ReviewRejected && transition.PreviousStatus != WorkStatus.ReviewRejected

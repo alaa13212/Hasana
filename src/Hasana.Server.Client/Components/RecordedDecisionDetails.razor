@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using System.Text.Json
 @using Hasana.Application.Attachments
 @using Hasana.Application.Decisions
 @using Hasana.Application.LiveUpdates
@@ -7,12 +8,14 @@
 @using Hasana.Application.Teams
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Projects
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IRecordedDecisionService RecordedDecisions
 @inject ITeamService Teams
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<Modal Id="@Id" Title="@Localizer["RecordedDecision"]" BoxClass="is-wide">
+<Modal Id="@Id" Title="@Localizer["RecordedDecision"]" BoxClass="is-wide" OnClosed="AskBeforeCancelAsync">
     <div id="@($"{Id}-body")" class="flex flex-col gap-4">
         <RefusalAlert Refusal="Refusal"/>
         @if (_shown is not { } shown || shown.Summary.Id != DecisionId)
@@ -24,14 +27,14 @@
         }
         else if (_edit is { } edit)
         {
-            <RefusalForm Id="@($"{Id}-edit")" Model="edit" Send="SaveAsync" SubmitText="@Localizer["Save"]" OnAccepted="EditedAsync">
+            <RefusalForm Id="@($"{Id}-edit")" Model="edit" Send="SaveAsync" SubmitText="@Localizer["Save"]" OnAccepted="EditedAsync" OnAnswerChanged="AnswerChanged">
                 <FormSection>
                     <RecordedDecisionFields Id="@($"{Id}-edit-fields")" Form="edit" People="_people" ProjectId="shown.Summary.ProjectId" TaskNames="TaskNames(shown)"
                                             HiddenTaskCount="shown.Tasks.Count(task => task.IsPrivate)" DeletedTaskCount="shown.Tasks.Count(task => task.IsDeleted)"
                                             Supersedes="shown.Supersedes" DecisionId="shown.Summary.Id"/>
                 </FormSection>
             </RefusalForm>
-            <ActionButton Id="@($"{Id}-cancel")" Class="btn-ghost btn-sm self-start" Text="@Localizer["Cancel"]" OnClick="CancelEdit"/>
+            <ActionButton Id="@($"{Id}-cancel")" Class="btn-ghost btn-sm self-start" Text="@Localizer["Cancel"]" OnClick="AskBeforeCancelAsync"/>
         }
         else
         {
@@ -199,6 +202,7 @@
         }
     </div>
 </Modal>
+<LeaveUnsaved @ref="_leaving" Id="@($"{Id}-leave")" IsUnsaved="() => _edit is { } edit && _guard.IsChanged(Print(edit))" OnStay="() => Elements.ShowDialogAsync(Id)"/>
 
 @code {
     private readonly Dictionary<long, string> _whysBefore = new();
@@ -207,6 +211,8 @@
     private IReadOnlyList<RecordedDecisionChangeView> _history = [];
     private bool _hasMoreHistory;
     private int _historyPages = 1;
+    private readonly LiveGuard<string> _guard = new();
+    private LeaveUnsaved? _leaving;
     private RecordedDecisionEditForm? _edit;
     private bool _isEditing;
     private IReadOnlyList<PersonSummary> _people = [];
@@ -292,7 +298,23 @@
 
         _people = [.. _people, .. shown.Summary.Deciders.Where(decider => _people.All(person => person.Id != decider.Id))];
         _edit = RecordedDecisionEditForm.Of(shown);
+        _guard.Filled(Print(_edit));
     }
+
+    private static string Print(RecordedDecisionEditForm form) => JsonSerializer.Serialize(form);
+
+    /// <summary>Has the browser ask before the page closes from the first answer that changes.</summary>
+    private void AnswerChanged()
+    {
+    }
+
+    /// <summary>Stops editing, asking first when that loses a change.</summary>
+    private Task AskBeforeCancelAsync() => _leaving is null || _edit is null ? Task.CompletedTask : _leaving.AskBeforeAsync(() =>
+    {
+        CancelEdit();
+        StateHasChanged();
+        return Task.CompletedTask;
+    });
 
     private void CancelEdit()
     {

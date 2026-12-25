@@ -322,7 +322,7 @@ public sealed class TextFilesTests : LocalisedContextBase
         pane.Find(COMMENT).Input("Look");
         Task sending = _textArea.Started[0].FilesOffered([HERO]);
         await CloseAsync();
-        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(0, default), new FoundDraft(new DraftView("Look again", 7, false, [], [])));
+        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default), new FoundDraft(new DraftView("Look again", 7, false, [], [])));
 
         gate.SetResult();
         await sending;
@@ -416,7 +416,7 @@ public sealed class TextFilesTests : LocalisedContextBase
         _textArea.IsGone = true;
         await DisposeComponentsAsync();
         SaveDraftForm saved = Saves[^1];
-        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(0, default), new FoundDraft(new DraftView(saved.Text, 1, false, [], [])));
+        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default), new FoundDraft(new DraftView(saved.Text, 1, false, [], [])));
     }
 
     private IRenderedComponent<TaskPane> Show() => WaitUntilEditable(Render<TaskPane>(parameters => parameters

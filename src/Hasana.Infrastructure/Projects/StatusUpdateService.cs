@@ -5,12 +5,14 @@ using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Likes;
@@ -34,6 +36,7 @@ internal sealed class StatusUpdateService(
     IWorkingCalendarService calendars,
     IMilestoneReader milestones,
     IGivenLikes likes,
+    IDraftClearing drafts,
     TimeProvider clock) : IStatusUpdateService
 {
     public async Task<StatusUpdateList> GetStatusUpdatesAsync(long projectId, CancellationToken cancellationToken)
@@ -97,6 +100,7 @@ internal sealed class StatusUpdateService(
                 await completion.ReopenAsync(project, cancellationToken);
 
             await notices.ProduceStatusUpdateMentionsAsync(posted, mentioned, cancellationToken);
+            await drafts.ClearAsync(DraftPlace.OfStatusUpdate(form.ProjectId), cancellationToken);
         }, cancellationToken);
         return posted.Id;
     }

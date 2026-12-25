@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Hasana.Domain.Comments;
 using Hasana.Domain.People;
 using Hasana.Domain.Search;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,9 @@ public sealed class ReviewVerdict : IWorkRecord, ISearchable
 {
     public const int MAX_COMMENT_LENGTH = 5_000;
 
+    /// <summary>The longest comment as typed, whose mentions still hold names that are not stored.</summary>
+    public const int MAX_TYPED_COMMENT_LENGTH = MAX_COMMENT_LENGTH * MentionLink.TYPED_LENGTH_FACTOR;
+
     public long Id { get; set; }
 
     public long RoundId { get; set; }
@@ -19,7 +23,7 @@ public sealed class ReviewVerdict : IWorkRecord, ISearchable
 
     public Verdict Kind { get; set; }
 
-    /// <summary>The reviewer's words, as plain text; empty for an Approve given without any.</summary>
+    /// <summary>The reviewer's words, as stored: Rich text whose mentions name their items by id; empty for an Approve given without any.</summary>
     [StringLength(MAX_COMMENT_LENGTH)] public string Comment { get; set; } = string.Empty;
 
     public DateTimeOffset At { get; set; }
@@ -38,5 +42,5 @@ public sealed class ReviewVerdict : IWorkRecord, ISearchable
     public Person Reviewer { get; set; } = null!;
 
     /// <summary>Folds the comment into <see cref="SearchText" />.</summary>
-    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(Comment);
+    public void UpdateSearchText(IMarkdownText markdown) => SearchText = SearchFolding.Index(markdown.TextOf(Comment));
 }

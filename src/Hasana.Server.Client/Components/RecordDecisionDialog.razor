@@ -1,4 +1,5 @@
 @inherits ActingComponentBase
+@using System.Text.Json
 @using Hasana.Application.Decisions
 @using Hasana.Application.People
 @using Hasana.Application.Projects
@@ -9,7 +10,7 @@
 @inject IOrganisationCalendar OrganisationCalendar
 @inject IStringLocalizer<Strings> Localizer
 
-<FormDialog Id="@Id" Title="@Localizer["RecordADecision"]" Model="_form" Send="SendAsync" ButtonClass="@ButtonClass" ButtonContent="ButtonContent" OnOpening="LoadAsync" OnAccepted="RecordedAsync">
+<FormDialog Id="@Id" Title="@Localizer["RecordADecision"]" Model="_form" Send="SendAsync" ButtonClass="@ButtonClass" ButtonContent="ButtonContent" OnOpening="LoadAsync" OnAccepted="RecordedAsync" OnClosed="Start" IsUnsaved="() => _guard.IsChanged(Print(_form))">
     <RefusalAlert Refusal="Refusal"/>
     @if (Projects.Count > 1)
     {
@@ -20,6 +21,7 @@
 </FormDialog>
 
 @code {
+    private readonly LiveGuard<string> _guard = new();
     private RecordDecisionForm _form = new();
     private IReadOnlyList<PersonSummary> _people = [];
 
@@ -66,16 +68,23 @@
         if (_people.Count == 0)
             _people = await Teams.GetPeopleAsync(cancellationToken);
 
-        _form.DecidedOn ??= (await OrganisationCalendar.ReadAsync(cancellationToken))?.Today;
+        DateOnly? today = (await OrganisationCalendar.ReadAsync(cancellationToken))?.Today;
+        _guard.Prefill(() => Print(_form), () => _form.DecidedOn ??= today);
     }
 
     private string ProjectText(long projectId) => Projects.FirstOrDefault(project => project.Id == projectId)?.Name ?? string.Empty;
 
-    private void Start() => _form = new RecordDecisionForm
+    private static string Print(RecordDecisionForm form) => JsonSerializer.Serialize(form);
+
+    private void Start()
     {
-        ProjectId = Projects.FirstOrDefault()?.Id ?? 0,
-        TaskIds = TaskId is { } taskId ? [taskId] : [],
-    };
+        _form = new RecordDecisionForm
+        {
+            ProjectId = Projects.FirstOrDefault()?.Id ?? 0,
+            TaskIds = TaskId is { } taskId ? [taskId] : [],
+        };
+        _guard.Filled(Print(_form));
+    }
 
     private Task SendAsync(RecordDecisionForm form) => RecordedDecisions.RecordAsync(form, CancellationToken.None);
 

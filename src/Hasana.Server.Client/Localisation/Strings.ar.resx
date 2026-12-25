@@ -3063,8 +3063,8 @@
   <data name="DraftNotKept" xml:space="preserve">
     <value>لا تُحفظ هذه المسودة. {0}</value>
   </data>
-  <data name="CommentDraftUnreadNote" xml:space="preserve">
-    <value>تعذّر تحميل مسودتك المحفوظة، لذا لا يُحفظ ما تكتبه هنا. نشر تعليق يحذف المسودة المحفوظة. افتح المهمة من جديد لتحميلها.</value>
+  <data name="DraftUnreadNote" xml:space="preserve">
+    <value>تعذّر تحميل مسودتك المحفوظة، لذا لا يُحفظ ما تكتبه هنا. النشر يحذف المسودة المحفوظة. افتح هذه الصفحة من جديد لتحميلها.</value>
   </data>
   <data name="ReviewDueDate" xml:space="preserve">
     <value>موعد المراجعة</value>
@@ -8880,8 +8880,23 @@
   <data name="NothingWaiting" xml:space="preserve">
     <value>لا شيء بانتظار الآخرين. تظهر هنا المهمة التي ترسلها للمراجعة حتى يصل الرد.</value>
   </data>
+  <data name="DraftKindComment" xml:space="preserve">
+    <value>تعليق</value>
+  </data>
+  <data name="DraftKindStatusUpdate" xml:space="preserve">
+    <value>تحديث حالة</value>
+  </data>
+  <data name="DraftKindGoalStatusUpdate" xml:space="preserve">
+    <value>تحديث حالة هدف</value>
+  </data>
+  <data name="DraftKindStatusUpdateComment" xml:space="preserve">
+    <value>تعليق على تحديث حالة</value>
+  </data>
+  <data name="DraftKindVerdict" xml:space="preserve">
+    <value>مراجعة</value>
+  </data>
   <data name="NoDrafts" xml:space="preserve">
-    <value>لا توجد مسودات. يظهر هنا ما تكتبه في مهمة ولم تنشره بعد.</value>
+    <value>لا توجد مسودات. يظهر هنا ما تكتبه ولم تنشره بعد.</value>
   </data>
   <data name="WidgetKindTodayStrip" xml:space="preserve">
     <value>اليوم</value>

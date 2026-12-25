@@ -1,0 +1,177 @@
+using Bunit;
+using Hasana.Application.Decisions;
+using Hasana.Application.Projects;
+using Hasana.Application.Tasks;
+using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Components;
+using Hasana.Server.Client.LiveUpdates;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hasana.Server.Client.Tests;
+
+/// <summary>What asks before leaving a Decision request, its answer or a Recorded decision that is not sent.</summary>
+public sealed class LeaveTextScreenTests : LocalisedContextBase
+{
+    private const long TASK = DefaultServerAnswers.SETUP_TASK;
+    private const string ELSEWHERE = "/projects";
+
+    private readonly StubBrowserElements _elements = new();
+
+    private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
+
+    public LeaveTextScreenTests()
+    {
+        Services.AddSingleton<IBrowserTextArea>(new StubBrowserTextArea());
+        Services.AddSingleton<IBrowserElements>(_elements);
+        Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
+        Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
+        Server.Answer<IDecisionRequestService>(service => service.AskAsync(default!, default));
+        Server.Answer<IDecisionRequestService>(service => service.DecideAsync(default!, default));
+    }
+
+    [Theory]
+    [InlineData("en", "Leave without saving?", "Keep editing")]
+    [InlineData("ar", "المغادرة دون حفظ؟", "متابعة التعديل")]
+    public void Closing_an_unsent_Decision_request_asks_first_and_staying_opens_it_as_it_was(string code, string asks, string stay)
+    {
+        UseLanguage(code);
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#review-kind-DecisionRequest").Change(true);
+        pane.Find("#decision-context").Input("Two quotes came in.");
+
+        Close(pane, "request-approval");
+
+        Assert.Equal(["request-approval-leave-dialog"], _elements.OpenedDialogs);
+        Assert.Equal(asks, pane.Find("#request-approval-leave-dialog-title").TextContent);
+        Assert.Equal(stay, pane.Find("#request-approval-leave-stay").TextContent.Trim());
+        pane.Find("#request-approval-leave-stay").Click();
+        Assert.Equal(["request-approval-leave-dialog", "request-approval"], _elements.OpenedDialogs);
+        Assert.Equal("Two quotes came in.", pane.Find("#decision-context").GetAttribute("value"));
+        Close(pane, "request-approval");
+        pane.Find("#request-approval-leave").Click();
+        pane.Find("#review-kind-DecisionRequest").Change(true);
+        Assert.Empty(pane.Find("#decision-context").GetAttribute("value") ?? string.Empty);
+    }
+
+    [Fact]
+    public void An_untouched_or_sent_Decision_request_closes_without_asking()
+    {
+        UseLanguage("en");
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#review-kind-DecisionRequest").Change(true);
+        Close(pane, "request-approval");
+        Assert.Empty(_elements.OpenedDialogs);
+
+        pane.Find("#review-kind-DecisionRequest").Change(true);
+        pane.Find("#decision-question").Change("Which vendor?");
+        pane.Find("#decision-decider").Change("1");
+        pane.Find("#request-approval-form").Submit();
+        pane.WaitForAssertion(() => Assert.Equal(["request-approval"], _elements.ClosedDialogs));
+        Close(pane, "request-approval");
+
+        Navigation.NavigateTo(ELSEWHERE);
+        Assert.Empty(_elements.OpenedDialogs);
+        Assert.EndsWith(ELSEWHERE, Navigation.Uri);
+    }
+
+    [Fact]
+    public void Leaving_the_page_with_an_unsent_answer_asks_first()
+    {
+        UseLanguage("en");
+        Ask(Asked(8));
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#decide-answer-8").Input("Vendor A");
+        string here = Navigation.Uri;
+
+        Navigation.NavigateTo(ELSEWHERE);
+
+        Assert.Equal(["decide-leave-8-dialog"], _elements.OpenedDialogs);
+        Assert.Equal(here, Navigation.Uri);
+        pane.Find("#decide-leave-8").Click();
+        Assert.EndsWith(ELSEWHERE, Navigation.Uri);
+    }
+
+    [Fact]
+    public void Agreeing_to_lose_each_of_two_unsent_answers_leaves_the_page()
+    {
+        UseLanguage("en");
+        Ask(Asked(8), Asked(9));
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#decide-answer-8").Input("Vendor A");
+        pane.Find("#decide-answer-9").Input("In May");
+        Navigation.NavigateTo(ELSEWHERE);
+
+        pane.Find("#decide-leave-8").Click();
+        pane.Find("#decide-leave-9").Click();
+
+        Assert.EndsWith(ELSEWHERE, Navigation.Uri);
+    }
+
+    [Fact]
+    public void A_sent_answer_leaves_nothing_to_ask_about()
+    {
+        UseLanguage("en");
+        Ask(Asked(8));
+        IRenderedComponent<TaskPane> pane = Show();
+        pane.Find("#decide-answer-8").Input("Vendor A");
+        pane.Find("#decide-form-8").Submit();
+
+        Navigation.NavigateTo(ELSEWHERE);
+
+        Assert.Empty(_elements.OpenedDialogs);
+        Assert.Equal("Vendor A", Assert.Single(Server.Sent<IDecisionRequestService, DecideForm>(service => service.DecideAsync(default!, default))).Answer);
+    }
+
+    [Theory]
+    [InlineData("en", "Leave without saving?")]
+    [InlineData("ar", "المغادرة دون حفظ؟")]
+    public void Closing_an_unsaved_Recorded_decision_asks_first(string code, string asks)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RecordDecisionDialog> dialog = Render<RecordDecisionDialog>(parameters => parameters.Add(shown => shown.Id, "record").Add(shown => shown.Projects, [new ProjectChoice(1, "Launch")]));
+        dialog.Find("#record-open").Click();
+        Close(dialog, "record");
+        Assert.Empty(_elements.OpenedDialogs);
+        dialog.Find("#record-fields-why").Input("It is cheaper");
+
+        Close(dialog, "record");
+
+        Assert.Equal(["record-leave-dialog"], _elements.OpenedDialogs);
+        Assert.Equal(asks, dialog.Find("#record-leave-dialog-title").TextContent);
+        dialog.Find("#record-leave").Click();
+        Assert.Empty(dialog.Find("#record-fields-why").GetAttribute("value") ?? string.Empty);
+    }
+
+    [Fact]
+    public void Cancelling_a_changed_Recorded_decision_asks_first_and_an_unchanged_one_does_not()
+    {
+        UseLanguage("en");
+        Server.Answer<IRecordedDecisionService, RecordedDecisionView>(service => service.GetAsync(0, default),
+            new RecordedDecisionView(new RecordedDecisionSummary(5, 1, "Ship in May", new DateOnly(2026, 12, 7), []), "Launch", true, "Budget", "<p>Budget</p>", [], [], new RecordedDecisionHistory([], HasMore: false), [], 2));
+        IRenderedComponent<RecordedDecisionDetails> details = Render<RecordedDecisionDetails>(parameters => parameters.Add(shown => shown.Id, "details").Add(shown => shown.DecisionId, 5));
+        details.WaitForElement("#details-edit-open").Click();
+        details.WaitForElement("#details-cancel").Click();
+        Assert.Empty(_elements.OpenedDialogs);
+        details.Find("#details-edit-open").Click();
+        details.WaitForElement("#details-edit-fields-why").Input("Budget and time");
+
+        details.Find("#details-cancel").Click();
+
+        Assert.Equal(["details-leave-dialog"], _elements.OpenedDialogs);
+        Assert.NotEmpty(details.FindAll("#details-edit-fields-why"));
+        details.Find("#details-leave").Click();
+        Assert.Empty(details.FindAll("#details-edit-fields-why"));
+    }
+
+    private static void Close<TComponent>(IRenderedComponent<TComponent> screen, string dialogId) where TComponent : IComponent =>
+        screen.Find($"dialog#{dialogId}").TriggerEvent("onclose", EventArgs.Empty);
+
+    private static DecisionRequestView Asked(long id) => new(id, 3, true, true, true, false,
+        [new DecisionRoundView(1, DefaultServerAnswers.OMAR, DefaultServerAnswers.SARA, "Which vendor?", string.Empty, new(new DateOnly(2026, 12, 3), 2), [], DefaultServerAnswers.POSTED)], true);
+
+    private void Ask(params DecisionRequestView[] decisions) =>
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), DefaultServerAnswers.SETUP_TASK_DETAIL with { DecisionRequests = decisions });
+
+    private IRenderedComponent<TaskPane> Show() => Render<TaskPane>(parameters => parameters.Add(pane => pane.TaskId, TASK));
+}

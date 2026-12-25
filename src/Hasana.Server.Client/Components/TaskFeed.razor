@@ -119,9 +119,9 @@
                             }
                             <RelativeTime At="entry.At"/>
                         </p>
-                        @if (step.Verdict is { Comment.Length: > 0 } said)
+                        @if (step.Verdict is { CommentHtml.Length: > 0 } said)
                         {
-                            <UserText Text="@said.Comment" IsBlock="true"/>
+                            <RichTextView Html="@said.CommentHtml" EmptyText="@string.Empty" class="rich-text"/>
                         }
                         else if (step.Verdict is null)
                         {

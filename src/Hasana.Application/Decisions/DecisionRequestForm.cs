@@ -20,7 +20,8 @@ public sealed class DecisionRequestForm : ICompositeForm
     [MaxTextLength(Refusal.QuestionTooLong, DecisionRound.MAX_QUESTION_LENGTH)]
     public string Question { get; set; } = string.Empty;
 
-    [MaxTextLength(Refusal.DecisionContextTooLong, DecisionRound.MAX_CONTEXT_LENGTH)]
+    /// <summary>What the decider should know, as Markdown.</summary>
+    [MaxTextLength(Refusal.DecisionContextTooLong, DecisionRound.MAX_TYPED_CONTEXT_LENGTH)]
     public string Context { get; set; } = string.Empty;
 
     /// <summary>The ways to go; none leaves the decider to write the answer.</summary>

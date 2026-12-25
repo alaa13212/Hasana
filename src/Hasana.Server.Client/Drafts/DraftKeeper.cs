@@ -60,7 +60,7 @@ public sealed class DraftKeeper : IAsyncDisposable
         FoundDraft found;
         try
         {
-            found = await _drafts.GetDraftAsync(_editor.TaskId, CancellationToken.None);
+            found = await _drafts.GetDraftAsync(_editor.Place, CancellationToken.None);
         }
         catch (Exception)
         {
@@ -166,7 +166,7 @@ public sealed class DraftKeeper : IAsyncDisposable
         await HoldAsync();
         try
         {
-            await _drafts.DiscardDraftAsync(_editor.TaskId, CancellationToken.None);
+            await _drafts.DiscardDraftAsync(_editor.Place, CancellationToken.None);
             Empty();
         }
         finally
@@ -190,14 +190,14 @@ public sealed class DraftKeeper : IAsyncDisposable
             return;
 
         (long, long) asked = (++_reads, _changes);
-        FoundDraft found = await _drafts.GetDraftAsync(_editor.TaskId, CancellationToken.None);
+        FoundDraft found = await _drafts.GetDraftAsync(_editor.Place, CancellationToken.None);
         if (_isHeld || !_isStarted || asked != (_reads, _changes))
             return;
 
         if (found.Draft is { } draft)
         {
             if (!IsChanged)
-                Show(draft.Version == Version ? draft.Holding(_editor.Snapshot().Text) : draft);
+                Show(draft.Version == Version ? draft.Holding(_editor.Snapshot()) : draft);
         }
         else if (Version > 0)
         {
@@ -234,7 +234,7 @@ public sealed class DraftKeeper : IAsyncDisposable
     }
 
     private static string Print(SaveDraftForm form) =>
-        JsonSerializer.Serialize((object[])[form.Text, form.AttachmentIds, form.Links.Select(link => new[] { link.Url, link.Name })]);
+        JsonSerializer.Serialize((object?[])[form.Text, form.Update, form.AttachmentIds, form.Links.Select(link => new[] { link.Url, link.Name })]);
 
     private void Show(DraftView draft)
     {
@@ -249,7 +249,7 @@ public sealed class DraftKeeper : IAsyncDisposable
         FoundDraft found;
         try
         {
-            found = await _drafts.GetDraftAsync(_editor.TaskId, CancellationToken.None);
+            found = await _drafts.GetDraftAsync(_editor.Place, CancellationToken.None);
         }
         catch (Exception)
         {

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225131201_TemplateRolesAndRules";
+    public override string LastMigrationId => "20261225150500_KeepDraftsOfUpdatesAndVerdicts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -896,11 +896,37 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("author_id");
 
+                b.Property<long?>("DeliverableId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("deliverable_id");
+
+                b.Property<long?>("GoalId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("goal_id");
+
+                b.Property<int?>("GoalStatus")
+                    .HasColumnType("integer")
+                    .HasColumnName("goal_status");
+
                 b.Property<bool>("IsTaskClosedAtStart")
                     .HasColumnType("boolean")
                     .HasColumnName("is_task_closed_at_start");
 
-                b.Property<long>("TaskId")
+                b.Property<string>("NextSteps")
+                    .IsRequired()
+                    .HasMaxLength(100000)
+                    .HasColumnType("character varying(100000)")
+                    .HasColumnName("next_steps");
+
+                b.Property<long?>("ProjectId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("project_id");
+
+                b.Property<long?>("StatusUpdateId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("status_update_id");
+
+                b.Property<long?>("TaskId")
                     .HasColumnType("bigint")
                     .HasColumnName("task_id");
 
@@ -910,9 +936,19 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100000)")
                     .HasColumnName("text");
 
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("title");
+
                 b.Property<DateTimeOffset>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("updated_at");
+
+                b.Property<int?>("Value")
+                    .HasColumnType("integer")
+                    .HasColumnName("value");
 
                 b.Property<long>("Version")
                     .HasColumnType("bigint")
@@ -921,14 +957,31 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_drafts");
 
+                b.HasIndex("DeliverableId")
+                    .HasDatabaseName("ix_drafts_deliverable_id");
+
+                b.HasIndex("GoalId")
+                    .HasDatabaseName("ix_drafts_goal_id");
+
+                b.HasIndex("ProjectId")
+                    .HasDatabaseName("ix_drafts_project_id");
+
+                b.HasIndex("StatusUpdateId")
+                    .HasDatabaseName("ix_drafts_status_update_id");
+
                 b.HasIndex("TaskId")
                     .HasDatabaseName("ix_drafts_task_id");
 
-                b.HasIndex("AuthorId", "TaskId")
+                var index = b.HasIndex("AuthorId", "TaskId", "ProjectId", "GoalId", "StatusUpdateId", "DeliverableId")
                     .IsUnique()
-                    .HasDatabaseName("ix_drafts_author_id_task_id");
+                    .HasDatabaseName("ix_drafts_author_id_task_id_project_id_goal_id_status_update_i");
 
-                b.ToTable("drafts");
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
+
+                b.ToTable("drafts", t =>
+                    {
+                        t.HasCheckConstraint("ck_drafts_one_place", "num_nonnulls(task_id, project_id, goal_id, status_update_id, deliverable_id) = 1");
+                    });
             });
 
         modelBuilder.Entity("Hasana.Domain.Forms.FilledForm", b =>
@@ -9564,11 +9617,34 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_drafts_people_author_id");
 
+                b.HasOne("Hasana.Domain.Reviews.Deliverable", "Deliverable")
+                    .WithMany()
+                    .HasForeignKey("DeliverableId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_drafts_deliverables_deliverable_id");
+
+                b.HasOne("Hasana.Domain.Goals.Goal", "Goal")
+                    .WithMany()
+                    .HasForeignKey("GoalId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_drafts_goals_goal_id");
+
+                b.HasOne("Hasana.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_drafts_projects_project_id");
+
+                b.HasOne("Hasana.Domain.Projects.StatusUpdate", "StatusUpdate")
+                    .WithMany()
+                    .HasForeignKey("StatusUpdateId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_drafts_status_updates_status_update_id");
+
                 b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
                     .WithMany()
                     .HasForeignKey("TaskId")
                     .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
                     .HasConstraintName("fk_drafts_tasks_task_id");
 
                 b.OwnsMany("Hasana.Domain.Drafts.DraftLink", "Links", b1 =>
@@ -9601,7 +9677,15 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.Navigation("Author");
 
+                b.Navigation("Deliverable");
+
+                b.Navigation("Goal");
+
                 b.Navigation("Links");
+
+                b.Navigation("Project");
+
+                b.Navigation("StatusUpdate");
 
                 b.Navigation("Task");
             });

@@ -1,24 +1,28 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.Reviews
+@using Hasana.Domain.Drafts
 @using Hasana.Domain.Reviews
+@using Hasana.Server.Client.Drafts
 @using Hasana.Server.Client.Extensions
 @inject IReviewService Reviews
 @inject IStringLocalizer<Strings> Localizer
 
-<RefusalForm @key="_verdict" Id="@FormIdOf(DeliverableId)" Model="_verdict" Send="SendAsync" Class="verdict-form" OnAccepted="AcceptedAsync" OnRefused="RefusedAsync">
-    <ChildContent>
-        <TextField Id="@FieldIdOf(DeliverableId)" Label="@Localizer["VerdictCommentLabel"]" IsLabelHidden="true" Placeholder="@Localizer["VerdictCommentPlaceholder"]" IsWrapping="true"
-                   MaxLength="ReviewVerdict.MAX_COMMENT_LENGTH" @bind-Value="_verdict.Comment"/>
-    </ChildContent>
-    <Buttons Context="isSending">
-        @foreach (Verdict verdict in Offered)
-        {
-            <button @key="verdict" id="verdict-@DeliverableId-@verdict" type="submit" class="btn @ButtonClassOf(verdict)" disabled="@isSending" @onclick="() => _verdict.Verdict = verdict">
-                <UserText Text="@VerdictText(verdict)"/>
-            </button>
-        }
-    </Buttons>
-</RefusalForm>
+<KeptDraft @ref="_draft" Id="@($"verdict-draft-{DeliverableId}")" Place="DraftPlace.OfVerdict(DeliverableId)" Content="new DraftContent(_verdict.Comment)" ContentChanged="draft => _verdict.Comment = draft.Text" Empty="NOTHING">
+    <RefusalForm @key="_verdict" Id="@FormIdOf(DeliverableId)" Model="_verdict" Send="SendAsync" Class="verdict-form" OnAccepted="AcceptedAsync" OnRefused="RefusedAsync">
+        <ChildContent>
+            <RichTextField @ref="_editor" Id="@FieldIdOf(DeliverableId)" Label="@Localizer["VerdictCommentLabel"]" IsLabelHidden="true" Placeholder="@Localizer["VerdictCommentPlaceholder"]"
+                           CanMention="true" MentionTaskId="TaskId" MentionProjectId="ProjectId" @bind-Value="_verdict.Comment"/>
+        </ChildContent>
+        <Buttons Context="isSending">
+            @foreach (Verdict verdict in Offered)
+            {
+                <button @key="verdict" id="verdict-@DeliverableId-@verdict" type="submit" class="btn @ButtonClassOf(verdict)" disabled="@isSending" @onclick="() => _verdict.Verdict = verdict">
+                    <UserText Text="@VerdictText(verdict)"/>
+                </button>
+            }
+        </Buttons>
+    </RefusalForm>
+</KeptDraft>
 
 @code {
     /// <summary>What the element id of the box for the person's comment starts with.</summary>
@@ -26,7 +30,12 @@
 
     private static readonly IReadOnlyList<Verdict> VERDICTS = Enum.GetValues<Verdict>();
 
+    private static readonly DraftContent NOTHING = new(string.Empty);
+
     private VerdictForm _verdict = new();
+    private KeptDraft _draft = null!;
+    private RichTextField? _editor;
+    private string _sent = string.Empty;
 
     /// <summary>The team's words for the verdicts; null for Hasana's.</summary>
     [Parameter]
@@ -37,6 +46,10 @@
     /// <summary>The id of the task reviewed.</summary>
     [Parameter, EditorRequired]
     public long TaskId { get; set; }
+
+    /// <summary>The id of the project whose tasks come before others to mention; null for none.</summary>
+    [Parameter]
+    public long? ProjectId { get; set; }
 
     /// <summary>The id of the deliverable answered.</summary>
     [Parameter, EditorRequired]
@@ -77,15 +90,22 @@
         verdict.DeliverableId = DeliverableId;
         verdict.Round = Round;
         verdict.Revision = Revision;
-        return Reviews.GiveVerdictAsync(verdict, CancellationToken.None);
+        _sent = verdict.Comment;
+        return _draft.PostAsync(() => Reviews.GiveVerdictAsync(verdict, CancellationToken.None));
     }
 
     /// <summary>Shows the attachments as they are now, keeping what was chosen and written.</summary>
     private Task RefusedAsync(Refusal refusal) => refusal == Refusal.ReviewAttachmentsChanged ? OnAccepted.InvokeAsync() : Task.CompletedTask;
 
-    private Task AcceptedAsync()
+    /// <summary>Starts another verdict, with what was typed since the last was sent.</summary>
+    private async Task AcceptedAsync()
     {
+        if (_editor is not null)
+            await _editor.FlushAsync();
+
+        DraftContent left = new(DraftContent.TypedSince(_verdict.Comment, _sent));
         _verdict = new VerdictForm();
-        return OnAccepted.InvokeAsync();
+        await _draft.FinishAsync(left);
+        await OnAccepted.InvokeAsync();
     }
 }

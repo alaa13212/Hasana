@@ -39,7 +39,7 @@
     }
     else if (Decision.CanAnswer)
     {
-        <GiveDecision TaskId="TaskId" Decision="Decision" OnAccepted="OnChanged"/>
+        <GiveDecision TaskId="TaskId" ProjectId="ProjectId" Decision="Decision" OnAccepted="OnChanged"/>
     }
     else
     {
@@ -57,8 +57,8 @@
         @if (Decision.CanAskAgain)
         {
             <FormDialog Id="@($"ask-again-{Decision.Id}")" Title="@Localizer["AskAgain"]" ButtonIcon="IconName.Checks" ButtonClass="btn-primary btn-sm"
-                        Model="_form" Send="AskAgainAsync" OnAccepted="ChangedAsync" OnClosed="Abandon">
-                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" Deciders="Options.Candidates" Teams="Options.Teams" Prefill="Prefill" AnswerDays="Round.AnswerDue.WorkingDays"/>
+                        Model="_form" Send="AskAgainAsync" OnAccepted="ChangedAsync" OnClosed="Abandon" IsUnsaved="() => _guard.IsChanged(Print(_form))">
+                <DecisionFields Id="@($"again-{Decision.Id}")" Form="_form" TaskId="TaskId" ProjectId="ProjectId" Deciders="Options.Candidates" Teams="Options.Teams" Prefill="Prefill" AnswerDays="Round.AnswerDue.WorkingDays"/>
             </FormDialog>
         }
     </div>
@@ -66,8 +66,8 @@
         @if (Decision.CanChange)
         {
             <FormDialog Id="@($"change-decision-{Decision.Id}")" Title="@Localizer["ChangeDecision"]" SubmitText="@Localizer["SaveDecision"]" ButtonIcon="IconName.Pencil" ButtonClass="btn-ghost btn-sm"
-                        Model="_form" Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="Abandon">
-                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" Deciders="Options.Candidates" Teams="Options.Teams" Prefill="Prefill"/>
+                        Model="_form" Send="ChangeAsync" OnAccepted="ChangedAsync" OnClosed="Abandon" IsUnsaved="() => _guard.IsChanged(Print(_form))">
+                <DecisionFields Id="@($"change-{Decision.Id}")" Form="_form" TaskId="TaskId" ProjectId="ProjectId" Deciders="Options.Candidates" Teams="Options.Teams" Prefill="Prefill"/>
             </FormDialog>
         }
         @if (Decision.CanWithdraw)
@@ -91,6 +91,10 @@
     /// <summary>The id of the task asked about.</summary>
     [Parameter, EditorRequired]
     public long TaskId { get; set; }
+
+    /// <summary>The id of the project whose tasks come before others to mention; null for none.</summary>
+    [Parameter]
+    public long? ProjectId { get; set; }
 
     /// <summary>The open request shown.</summary>
     [Parameter, EditorRequired]

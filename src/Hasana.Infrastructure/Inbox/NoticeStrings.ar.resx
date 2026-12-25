@@ -27,6 +27,18 @@
   <data name="MentionedYourTeamInDescription" xml:space="preserve">
     <value>تمت الإشارة إلى فريقك {2} في وصف المهمة {1} بواسطة {0}</value>
   </data>
+  <data name="MentionedYouInVerdict" xml:space="preserve">
+    <value>تمت الإشارة إليك في مراجعة المهمة {1} بواسطة {0}</value>
+  </data>
+  <data name="MentionedYourTeamInVerdict" xml:space="preserve">
+    <value>تمت الإشارة إلى فريقك {2} في مراجعة المهمة {1} بواسطة {0}</value>
+  </data>
+  <data name="MentionedYouInDecision" xml:space="preserve">
+    <value>تمت الإشارة إليك في قرار على المهمة {1} بواسطة {0}</value>
+  </data>
+  <data name="MentionedYourTeamInDecision" xml:space="preserve">
+    <value>تمت الإشارة إلى فريقك {2} في قرار على المهمة {1} بواسطة {0}</value>
+  </data>
   <data name="LandedInIntake" xml:space="preserve">
     <value>وصلت المهمة {1} إلى طلبات فريق {2} من {0}</value>
   </data>

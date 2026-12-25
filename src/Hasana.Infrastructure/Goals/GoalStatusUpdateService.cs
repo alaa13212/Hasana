@@ -4,9 +4,11 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Search;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Drafts;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
 using Hasana.Infrastructure.Likes;
@@ -16,7 +18,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Goals;
 
-internal sealed class GoalStatusUpdateService(HasanaDbContext db, IGoalAccess access, IGoalStandings standings, IGoalActivityLog activity, IVisibility visibility, IRichText richText, IMarkdownText markdownText, INoticeProducer notices, IGivenLikes likes, ICurrentSession session, TimeProvider clock) : IGoalStatusUpdateService
+internal sealed class GoalStatusUpdateService(HasanaDbContext db, IGoalAccess access, IGoalStandings standings, IGoalActivityLog activity, IVisibility visibility, IRichText richText, IMarkdownText markdownText, INoticeProducer notices, IGivenLikes likes, IDraftClearing drafts, ICurrentSession session, TimeProvider clock) : IGoalStatusUpdateService
 {
     public async Task<GoalStatusUpdateList> GetStatusUpdatesAsync(long goalId, CancellationToken cancellationToken)
     {
@@ -53,6 +55,7 @@ internal sealed class GoalStatusUpdateService(HasanaDbContext db, IGoalAccess ac
             written.WriteTo(posted);
             Record(posted, GoalActivityKind.StatusUpdatePosted);
             await notices.ProduceGoalStatusUpdateMentionsAsync(new GoalStatusUpdateMentions(goal.Id, mentioned, ToldId: null), cancellationToken);
+            await drafts.ClearAsync(DraftPlace.OfGoalStatusUpdate(form.GoalId), cancellationToken);
         }, cancellationToken);
         return posted.Id;
     }

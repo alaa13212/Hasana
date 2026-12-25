@@ -5,6 +5,7 @@ using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -51,7 +52,7 @@ internal sealed class CommentService(HasanaDbContext db, IWorkChanges changes, I
             TaskItem task = await tasks.RequireReadAsync(form.TaskId, cancellationToken);
             added = await writer.AddAsync(written, cancellationToken);
             await AnswerAsync(task, added, cancellationToken);
-            await drafts.ClearAsync(form.TaskId, cancellationToken);
+            await drafts.ClearAsync(DraftPlace.OfComment(form.TaskId), cancellationToken);
         }, cancellationToken);
         return added!.Id;
     }

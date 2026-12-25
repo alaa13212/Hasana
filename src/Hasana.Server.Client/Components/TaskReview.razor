@@ -1,4 +1,4 @@
-@inherits ActingComponentBase
+@inherits TaskSectionBase
 @using Hasana.Domain.Calendar
 @using System.Text.Json
 @using Hasana.Application.SignIn
@@ -92,9 +92,9 @@
                                         <VerdictBadge Verdict="decided ?? asked?.Standing" Names="deliverable.Verdicts"/>
                                     }
                                 </div>
-                                @foreach (VerdictView verdict in given.Where(verdict => verdict.Comment.Length > 0))
+                                @foreach (VerdictView verdict in given.Where(verdict => verdict.CommentHtml.Length > 0))
                                 {
-                                    <div class="verdict-words"><UserText Text="@verdict.Comment" IsBlock="true"/></div>
+                                    <RichTextView Html="@verdict.CommentHtml" EmptyText="@string.Empty" class="verdict-words rich-text"/>
                                 }
                             </li>
                         }
@@ -112,7 +112,7 @@
                     }
                     @if (deliverable.CanAnswer)
                     {
-                        <GiveVerdict TaskId="Detail.Id" DeliverableId="deliverable.Id" Round="deliverable.Rounds[^1].Number" Revision="deliverable.Rounds[^1].Revision" Names="deliverable.Verdicts" OnAccepted="OnChanged"/>
+                        <GiveVerdict TaskId="Detail.Id" ProjectId="ProjectId" DeliverableId="deliverable.Id" Round="deliverable.Rounds[^1].Number" Revision="deliverable.Rounds[^1].Revision" Names="deliverable.Verdicts" OnAccepted="OnChanged"/>
                     }
                     @if (review.Deliverables.Count > 1)
                     {
@@ -177,19 +177,9 @@
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
-    /// <summary>The task whose review is shown.</summary>
-    [Parameter, EditorRequired]
-    public TaskDetail Detail { get; set; } = null!;
-
-    /// <summary>Classes added to the section; null for none.</summary>
-    [Parameter]
-    public string? Class { get; set; }
-
     /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
     [CascadingParameter]
     private WorkingCalendar? Calendar { get; set; }
-
-    protected override ReadSource LoadsFor => new(Detail);
 
     /// <summary>Whether rejected work waits for the caller to close it or rework it.</summary>
     private bool IsChoosingAfterRejection => Detail is { Status: WorkStatus.ReviewRejected, CanEdit: true };

@@ -51,7 +51,7 @@ public sealed record DeliverableView(
             deliverable.Approvals, deliverable.ApprovalsNeeded,
             reviewers.Select(reviewer => ReviewerView.From(deliverable, reviewer)).ToList(),
             reviewers.Where(reviewer => waiting.Contains(reviewer.PersonId)).Select(reviewer => PersonSummary.From(reviewer.Person)).ToList(),
-            deliverable.Rounds.Select(round => ReviewRoundView.From(round, rights.CanAttach && round == current)).ToList(),
+            deliverable.Rounds.Select(round => ReviewRoundView.From(round, new RoundReading(rights.CanAttach && round == current, reading.Texts))).ToList(),
             rights.CanAnswer,
             rights.CanResubmit, deliverable.ApprovalsAsked, rights.CanAttach,
             deliverable.Team is null ? null : TeamSummary.From(deliverable.Team),

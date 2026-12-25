@@ -20,8 +20,9 @@ public sealed class VerdictForm
     [DefinedValue(Refusal.UnknownVerdict)]
     public Verdict Verdict { get; set; }
 
+    /// <summary>The reviewer's words as Markdown.</summary>
     [NotBlank(Refusal.MissingVerdictComment, Unless = nameof(IsApproval))]
-    [MaxTextLength(Refusal.VerdictCommentTooLong, ReviewVerdict.MAX_COMMENT_LENGTH)]
+    [MaxTextLength(Refusal.VerdictCommentTooLong, ReviewVerdict.MAX_TYPED_COMMENT_LENGTH)]
     public string Comment { get; set; } = string.Empty;
 
     /// <summary>Whether the verdict is Approve, the one that needs no comment.</summary>

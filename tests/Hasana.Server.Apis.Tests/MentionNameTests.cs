@@ -9,6 +9,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Drafts;
 using Hasana.Domain.Localisation;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
@@ -286,10 +287,10 @@ public sealed class MentionNameTests(PostgresContainer postgres) : IAsyncLifetim
     private IDraftService Drafts(TestWorkspace.Member member) => _workspace.Server.Api<IDraftService>(member.Browser);
 
     private Task<long> SaveDraftAsync(TestWorkspace.Member member, string text) =>
-        Drafts(member).SaveDraftAsync(new SaveDraftForm { TaskId = _task, Text = text }, Ct);
+        Drafts(member).SaveDraftAsync(new SaveDraftForm { Place = DraftPlace.OfComment(_task), Text = text }, Ct);
 
     private async Task<DraftView?> DraftAsync(TestWorkspace.Member member) =>
-        (await Drafts(member).GetDraftAsync(_task, Ct)).Draft;
+        (await Drafts(member).GetDraftAsync(DraftPlace.OfComment(_task), Ct)).Draft;
 
     private Task<IReadOnlyList<ActivityView>> HistoryAsync() => _workspace.Server.Api<ITaskActivityService>(_mona.Browser).GetActivityAsync(_task, Ct);
 

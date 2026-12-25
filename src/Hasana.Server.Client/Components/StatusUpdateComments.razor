@@ -2,6 +2,8 @@
 @using Hasana.Application.SignIn
 @using Hasana.Application.Comments
 @using Hasana.Application.Projects
+@using Hasana.Domain.Drafts
+@using Hasana.Server.Client.Drafts
 @inject IStatusUpdateCommentService CommentService
 @inject IStringLocalizer<Strings> Localizer
 
@@ -22,19 +24,25 @@
         {
             <PersonAvatar PersonId="me.Id" Name="@me.Name" IsSmall="true"/>
         }
-        <div class="composer-box is-plain">
+        <KeptDraft @ref="_draft" Id="@($"status-update-comment-draft-{StatusUpdateId}")" Class="composer-box is-plain" Place="DraftPlace.OfStatusUpdateComment(StatusUpdateId)" Content="new DraftContent(_form.Body)"
+                   ContentChanged="draft => _form.Body = draft.Text" Empty="NOTHING">
             <RefusalForm Id="@($"status-update-comment-form-{StatusUpdateId}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
                 <FormSection>
-                    <RichTextField Id="@($"status-update-comment-body-{StatusUpdateId}")" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]"
+                    <RichTextField @ref="_editor" Id="@($"status-update-comment-body-{StatusUpdateId}")" Label="@Localizer["Comment"]" IsLabelHidden="true" Placeholder="@Localizer["CommentPlaceholder"]"
                                    IsSentByKeys="true" CanMention="true" MentionProjectId="ProjectId" @bind-Value="_form.Body"/>
                 </FormSection>
             </RefusalForm>
-        </div>
+        </KeptDraft>
     </div>
 </section>
 
 @code {
+    private static readonly DraftContent NOTHING = new(string.Empty);
+
     private readonly NewStatusUpdateCommentForm _form = new();
+    private KeptDraft _draft = null!;
+    private RichTextField? _editor;
+    private string _sent = string.Empty;
 
     /// <summary>The id of the Status update whose comments show.</summary>
     [Parameter, EditorRequired]
@@ -58,12 +66,20 @@
         _form.StatusUpdateId = StatusUpdateId;
     }
 
-    private Task AddAsync(NewStatusUpdateCommentForm form) => CommentService.AddCommentAsync(form, CancellationToken.None);
-
-    private Task AddedAsync()
+    private Task AddAsync(NewStatusUpdateCommentForm form)
     {
-        _form.Body = string.Empty;
-        return OnChanged.InvokeAsync();
+        _sent = form.Body;
+        return _draft.PostAsync(() => CommentService.AddCommentAsync(form, CancellationToken.None));
+    }
+
+    /// <summary>Empties the composer of the comment that was added, and keeps what was typed since it was sent.</summary>
+    private async Task AddedAsync()
+    {
+        if (_editor is not null)
+            await _editor.FlushAsync();
+
+        await _draft.FinishAsync(new DraftContent(DraftContent.TypedSince(_form.Body, _sent)));
+        await OnChanged.InvokeAsync();
     }
 
     private Task DeleteAsync(long commentId) => ActAsync(() => CommentService.DeleteCommentAsync(commentId, CancellationToken.None), shouldReload: false);

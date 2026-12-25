@@ -1,4 +1,5 @@
 using Hasana.Application.Refusals;
+using Hasana.Domain.Drafts;
 using Hasana.RemoteService;
 
 namespace Hasana.Application.Drafts;
@@ -6,18 +7,18 @@ namespace Hasana.Application.Drafts;
 [RemoteService]
 public interface IDraftService
 {
-    /// <summary>The caller's draft on a task; none when there is none or the task is one they may not read.</summary>
-    Task<FoundDraft> GetDraftAsync(long taskId, CancellationToken cancellationToken);
+    /// <summary>The caller's draft in a place; none when there is none or it belongs to what they may not read.</summary>
+    Task<FoundDraft> GetDraftAsync(DraftPlace place, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Keeps the text as the caller's draft and answers its version; 0 when none stands because it is empty. Refuses with <see cref="Refusal.UnknownTask" />,
-    ///     <see cref="Refusal.DraftGone" /> or a too-long text.
+    ///     Keeps the text as the caller's draft and answers its version; 0 when none stands because it is empty. Refuses with <see cref="Refusal.DraftGone" />, for what it belongs to
+    ///     that the caller may not read, or for a text too long to post.
     /// </summary>
     Task<long> SaveDraftAsync(SaveDraftForm form, CancellationToken cancellationToken);
 
-    /// <summary>Throws away the caller's draft on a task, releasing the files uploaded for it; nothing happens when there is none.</summary>
-    Task DiscardDraftAsync(long taskId, CancellationToken cancellationToken);
+    /// <summary>Throws away the caller's draft in a place, releasing the files uploaded for it; nothing happens when there is none.</summary>
+    Task DiscardDraftAsync(DraftPlace place, CancellationToken cancellationToken);
 
-    /// <summary>The caller's drafts on tasks they may read, most recently saved first.</summary>
+    /// <summary>The caller's drafts on what they may read, most recently saved first.</summary>
     Task<IReadOnlyList<DraftSummary>> GetMyDraftsAsync(CancellationToken cancellationToken);
 }

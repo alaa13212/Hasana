@@ -4,9 +4,11 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
+@using Hasana.Domain.Drafts
 @using Hasana.Domain.Projects
 @inject IStatusUpdateService StatusUpdates
 @inject IProjectService ProjectService
+@inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsMissing)
@@ -19,7 +21,7 @@ else if (_project is not { } project)
 }
 else
 {
-    <StatusUpdateComposer TValue="StatusUpdateValue" Form="Form" Values="VALUES" IsEditing="IsEditing" Crumbs="Crumbs(project)" BackHref="@ProjectLink.OverviewPathOf(ProjectId)" Refusal="Refusal" NotAllowed="NotAllowed"
+    <StatusUpdateComposer TValue="StatusUpdateValue" Form="Form" Values="VALUES" IsEditing="IsEditing" Place="@(IsEditing ? null : DraftPlace.OfStatusUpdate(ProjectId))" Crumbs="Crumbs(project)" BackHref="@ProjectLink.OverviewPathOf(ProjectId)" Refusal="Refusal" NotAllowed="NotAllowed"
                           MentionProjectId="ProjectId" Progress="@(_progress is { } progress ? FactsOf(progress) : null)" Send="SendAsync" OnRefused="ReadOvertakenAsync"/>
 }
 
@@ -60,6 +62,14 @@ else
 
         await base.OnParametersSetAsync();
         await LoadAsync();
+    }
+
+    /// <summary>Takes the value it started with out of the address, which opening the page again would otherwise put over a later choice.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (_project is not null && StartValue is not null)
+            Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(ProjectLink.VALUE_QUERY, (string?)null), replace: true);
     }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)

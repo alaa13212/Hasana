@@ -37,6 +37,21 @@ public sealed class RichTextFieldTests : LocalisedContextBase
     }
 
     [Fact]
+    public async Task A_text_that_leaves_the_page_while_its_editor_starts_ends_quietly()
+    {
+        TaskCompletionSource loaded = new();
+        _textArea.Loading = loaded.Task;
+        Services.AddSingleton<IBrowserDocument>(new StubBrowserDocument());
+        Show();
+
+        await DisposeComponentsAsync();
+        await Renderer.Dispatcher.InvokeAsync(loaded.SetResult);
+        await Renderer.Dispatcher.InvokeAsync(() => { });
+
+        Assert.False(Renderer.UnhandledException.IsCompleted);
+    }
+
+    [Fact]
     public void The_bar_of_a_comment_stands_under_its_text()
     {
         IRenderedComponent<TaskPane> pane = Show();
