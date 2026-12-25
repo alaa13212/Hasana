@@ -73,9 +73,9 @@ internal sealed class MentionService(HasanaDbContext db, IVisibility visibility,
     private static async Task<IReadOnlyList<MentionCandidate>> SearchAsync(string text, MentionableItems items, CancellationToken cancellationToken)
     {
         long? number = NumberIn(text);
-        List<IQueryable<RankedMention>> found = new();
+        List<IQueryable<RankedCandidate<MentionCandidate>>> found = new();
         if (number is not null)
-            found.Add(items.Tasks.Where(task => task.Id == number).Select(task => new RankedMention { Item = task, Match = MentionMatch.Number }));
+            found.Add(items.Tasks.Where(task => task.Id == number).Select(task => new RankedCandidate<MentionCandidate> { Item = task, Match = MentionMatch.Number }));
 
         if (SearchFolding.Terms(text) is { Count: > 0 } terms)
         {

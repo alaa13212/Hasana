@@ -64,30 +64,10 @@
         {
             <ItemTable TItem="GoalSummary" Id="goals" Class="goal-list" Columns="Columns" Items="@(_choices is null ? null : _goals)" ItemKey="goal => goal.Id" EmptyText="@EmptyText" EmptyAction="@(CanFill ? CreateLink : null)">
                 <ItemTemplate Context="goal">
-                    <span class="item-name">
-                        <a class="row-link font-medium" href="@GoalLink.PathOf(goal.Id)" title="@goal.Name"><UserText Text="@goal.Name"/></a>
-                        @if (goal.Status is { } status)
-                        {
-                            <StatusUpdateValueBadge Value="status"/>
-                        }
-                        @if (goal.IsOverdue)
-                        {
-                            <LateBadge Class="goal-overdue" Text="@Localizer["GoalOverdue"]"/>
-                        }
-                        <VisibilityBadge Visibility="goal.Visibility" Class="badge-sm"/>
-                    </span>
+                    <GoalNameCell Goal="goal"/>
                     @if (Scope == GoalScope.Mine)
                     {
-                        <span class="item-cell goal-team">
-                            @if (goal.TeamName is { } team)
-                            {
-                                <span class="truncate" title="@team"><UserText Text="@team"/></span>
-                            }
-                            else
-                            {
-                                @Localizer["OrganisationGoal"]
-                            }
-                        </span>
+                        <GoalTeamCell Goal="goal"/>
                     }
                     else
                     {

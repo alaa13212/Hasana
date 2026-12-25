@@ -16,5 +16,10 @@ public enum PaletteKind
 
     Portfolio,
 
+    Goal,
+
+    /// <summary>A Form that takes answers.</summary>
+    Form,
+
     SavedSearch,
 }

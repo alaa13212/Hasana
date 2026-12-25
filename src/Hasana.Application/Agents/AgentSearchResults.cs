@@ -8,4 +8,6 @@ public sealed record AgentSearchResults(
     AgentPage<AgentNamed> Projects,
     AgentPage<AgentNamed> Teams,
     AgentPage<AgentNamed> People,
-    AgentPage<AgentRecordedDecision> RecordedDecisions);
+    AgentPage<AgentRecordedDecision> RecordedDecisions,
+    AgentPage<AgentGoal> Goals,
+    AgentPage<AgentForm> Forms);

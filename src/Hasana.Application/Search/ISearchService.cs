@@ -7,8 +7,8 @@ namespace Hasana.Application.Search;
 public interface ISearchService
 {
     /// <summary>
-    ///     Finds tasks and subtasks, projects, teams, people and Recorded decisions having every word of the form; with a filter or a scope, only the tasks passing it, words or none.
-    ///     Leaves out, and does not count, what the caller may not read, deleted items, deactivated people and unposted drafts.
+    ///     Finds tasks and subtasks, projects, teams, people, Recorded decisions, goals and Forms taking answers having every word of the form; with a filter or a scope, only the tasks passing it, words or none.
+    ///     Leaves out, and does not count, what the caller may not read, deleted items, deactivated people and unposted drafts; an Offered form is found whether or not the caller may read its project.
     ///     Refuses with <see cref="Refusal.SearchTooLong" /> and <see cref="Refusal.InvalidFilter" />.
     /// </summary>
     Task<SearchResults> SearchAsync(SearchForm form, CancellationToken cancellationToken);

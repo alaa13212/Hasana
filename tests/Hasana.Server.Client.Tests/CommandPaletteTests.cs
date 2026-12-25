@@ -28,6 +28,9 @@ public sealed class CommandPaletteTests : LocalisedContextBase
         COVER,
         new() { Kind = PaletteKind.Task, Id = 119, Name = "تصميم Design", IsClosed = true },
         new() { Kind = PaletteKind.Portfolio, Id = 6, Name = "Design work" },
+        new() { Kind = PaletteKind.Form, Id = 71, Name = "Design request", Place = "Art", LinkKey = new Guid("6f1c2a52-6f0f-4f3b-9f53-3f0f9f1a7d11") },
+        new() { Kind = PaletteKind.Goal, Id = 61, Name = "Design faster" },
+        new() { Kind = PaletteKind.Goal, Id = 62, Name = "Design awards", Place = "Art", IsClosed = true },
         new() { Kind = PaletteKind.Person, Id = 10, Name = "Dina Design", Place = "dina@alnoor.example" },
         new() { Kind = PaletteKind.Team, Id = 3, Name = "Design" },
         new() { Kind = PaletteKind.Project, Id = 4, Name = "Design system", Place = "Design", IsClosed = true },
@@ -77,9 +80,10 @@ public sealed class CommandPaletteTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", new[] { "Projects", "Teams", "People", "Tasks", "Portfolios" }, "Archived", "Closed", "Search for design", "6 results")]
-    [InlineData("ar", new[] { "المشاريع", "الفرق", "الأشخاص", "المهام", "المحافظ" }, "مؤرشف", "مغلقة", "البحث عن design", "6 نتائج")]
-    public async Task Typed_words_find_items_in_groups_of_a_fixed_order_with_Search_last(string code, string[] groups, string archived, string closed, string search, string count)
+    [InlineData("en", new[] { "Projects", "Teams", "People", "Tasks", "Portfolios", "Goals", "Forms" }, "Archived", "Closed", "Closed", "Organisation goal", "Search for design", "9 results")]
+    [InlineData("ar", new[] { "المشاريع", "الفرق", "الأشخاص", "المهام", "المحافظ", "الأهداف", "النماذج" }, "مؤرشف", "مغلقة", "مغلق", "هدف المنظمة", "البحث عن design", "9 نتائج")]
+    public async Task Typed_words_find_items_in_groups_of_a_fixed_order_with_Search_last(string code, string[] groups, string archived, string closed, string closedGoal, string organisation,
+        string search, string count)
     {
         UseLanguage(code);
         IRenderedComponent<MainLayout> shell = await OpenAsync();
@@ -89,19 +93,40 @@ public sealed class CommandPaletteTests : LocalisedContextBase
 
         Assert.Equal(groups, Headings(shell));
         IReadOnlyList<IElement> options = Options(shell);
-        Assert.Equal(["Design system", "Design", "Dina Design", "Design the cover", "تصميم Design", "Design work"], Names(shell).SkipLast(1));
+        Assert.Equal(["Design system", "Design", "Dina Design", "Design the cover", "تصميم Design", "Design work", "Design faster", "Design awards", "Design request"], Names(shell).SkipLast(1));
         Assert.Equal(search, Plain(Names(shell)[^1]));
         Assert.Contains(archived, options[0].TextContent);
         Assert.Contains(closed, options[4].TextContent);
         Assert.DoesNotContain(closed, options[3].TextContent);
+        Assert.Contains(organisation, options[6].TextContent);
+        Assert.Contains(closedGoal, options[7].TextContent);
+        Assert.Contains("Art", options[8].TextContent);
         Assert.Equal(count, shell.Find("#palette-status").TextContent);
         AssertFitsAPhone(shell);
+    }
+
+    [Theory]
+    [InlineData("en", "goals")]
+    [InlineData("ar", "الأهداف")]
+    [InlineData("ar", "goals")]
+    public async Task Typing_the_name_of_the_Goals_page_goes_there(string code, string typed)
+    {
+        UseLanguage(code);
+        IRenderedComponent<MainLayout> shell = await OpenAsync();
+        AnswerFound([]);
+        await SearchAsync(shell, typed);
+
+        await PressAsync(shell, KeyNames.ENTER);
+
+        Assert.Equal("goals", Address);
     }
 
     [Theory]
     [InlineData(118, "projects/1?task=118")]
     [InlineData(119, "my-tasks?task=119")]
     [InlineData(6, "portfolios/6")]
+    [InlineData(61, "goals/61")]
+    [InlineData(71, "forms/6f1c2a52-6f0f-4f3b-9f53-3f0f9f1a7d11")]
     [InlineData(10, "people/10")]
     [InlineData(3, "teams/3")]
     [InlineData(4, "projects/4")]

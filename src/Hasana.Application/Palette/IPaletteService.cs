@@ -9,7 +9,8 @@ public interface IPaletteService
 {
     /// <summary>
     ///     With words, the first few of each kind that has them all in its name; without, what was opened last, then the caller's Intakes and
-    ///     saved searches. Leaves out what the caller may not read, deleted items and deactivated people. Refuses with <see cref="Refusal.SearchTooLong" />.
+    ///     saved searches. Leaves out what the caller may not read, deleted items, deactivated people and Forms
+    ///     that take no answers; an Offered form is found whether or not the caller may read its project. Refuses with <see cref="Refusal.SearchTooLong" />.
     /// </summary>
     Task<IReadOnlyList<PaletteItem>> FindAsync(PaletteForm form, CancellationToken cancellationToken);
 }

@@ -3001,7 +3001,7 @@
     <value>Search</value>
   </data>
   <data name="SearchHint" xml:space="preserve">
-    <value>Search tasks, projects, teams, people and Recorded decisions.</value>
+    <value>Search tasks, projects, teams, people, Recorded decisions, goals and open forms.</value>
   </data>
   <data name="NoSearchResults" xml:space="preserve">
     <value>Nothing matches “{0}”.</value>
@@ -3020,6 +3020,12 @@
   </data>
   <data name="SearchKindRecordedDecision" xml:space="preserve">
     <value>Recorded decisions</value>
+  </data>
+  <data name="SearchKindGoal" xml:space="preserve">
+    <value>Goals</value>
+  </data>
+  <data name="SearchKindForm" xml:space="preserve">
+    <value>Forms</value>
   </data>
   <data name="SeeAll" xml:space="preserve">
     <value>See all</value>
@@ -8279,6 +8285,9 @@
   </data>
   <data name="CommandPalette" xml:space="preserve">
     <value>Command palette</value>
+  </data>
+  <data name="PaletteGoalClosed" xml:space="preserve">
+    <value>Closed</value>
   </data>
   <data name="PalettePlaceholder" xml:space="preserve">
     <value>Act, create or go to anything</value>

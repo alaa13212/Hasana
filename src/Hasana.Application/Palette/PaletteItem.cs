@@ -22,16 +22,19 @@ public sealed record PaletteItem
 
     public required string Name { get; init; }
 
-    /// <summary>What tells the item from others of its name: the project of a task, the team of a project or portfolio, a person's email; null for none.</summary>
+    /// <summary>What tells the item from others of its name: the project of a task, the team of a project, portfolio, goal or Form, a person's email; null for none, as for an Organisation goal.</summary>
     public string? Place { get; init; }
 
     /// <summary>The id of the project whose page shows the task; null for another kind and when the person may read no project the task is in.</summary>
     public long? ProjectId { get; init; }
 
-    /// <summary>Whether the item is a closed task or an archived project.</summary>
+    /// <summary>What the link of a Form names it by; null for another kind.</summary>
+    public Guid? LinkKey { get; init; }
+
+    /// <summary>Whether the item is a closed task or goal or an archived project.</summary>
     public bool IsClosed { get; init; }
 
     /// <summary><paramref name="item" />, with what <paramref name="readout" /> holds.</summary>
     public static PaletteItem From(INamed item, PaletteItemReadout readout) =>
-        new() { Kind = readout.Kind, Id = item.Id, Name = item.Name, Place = readout.Place, ProjectId = readout.ProjectId, IsClosed = readout.IsClosed };
+        new() { Kind = readout.Kind, Id = item.Id, Name = item.Name, Place = readout.Place, ProjectId = readout.ProjectId, LinkKey = readout.LinkKey, IsClosed = readout.IsClosed };
 }
