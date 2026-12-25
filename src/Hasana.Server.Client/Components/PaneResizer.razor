@@ -1,0 +1,17 @@
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<div id="@Id" class="pane-resizer hidden lg:block" role="separator" aria-orientation="vertical" tabindex="0" aria-label="@Localizer["ResizePane"]" title="@Localizer["ResizePaneHint"]"></div>
+
+@code {
+    /// <summary>The element id of the edge that resizes the pane it stands in.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await Elements.EnableResizingAsync(Id);
+    }
+}

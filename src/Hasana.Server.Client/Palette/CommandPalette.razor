@@ -10,6 +10,7 @@
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Navigation
 @inject IPaletteService Palette
+@inject IPaletteActions Actions
 @inject IRecentItems Recent
 @inject ISignOut Leaving
 @inject IShortcuts Shortcuts
@@ -33,28 +34,34 @@
                    aria-label="@Localizer["CommandPalette"]" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="@LIST_ID"
                    aria-activedescendant="@(highlighted is null ? null : PaletteOption.IdOf(highlighted))" value="@_text" @oninput="TypeAsync" @onkeydown="PressAsync"/>
         </label>
-        <div id="@LIST_ID" class="palette-list" role="listbox" aria-label="@Localizer["CommandPalette"]" aria-busy="@(_isFinding ? "true" : "false")" @onmousedown:preventDefault>
+        <div id="@LIST_ID" class="palette-list" role="listbox" aria-label="@Localizer["CommandPalette"]" aria-busy="@(IsAwaited ? "true" : "false")" @onmousedown:preventDefault>
             <div class="palette-groups" role="presentation">
-                @if (_awaitedCount > 0 && !IsTyped)
-                {
-                    <p class="palette-heading" aria-hidden="true">@Localizer["PaletteRecent"]</p>
-                    @Lines(_awaitedCount)
-                }
                 @foreach (PaletteGroup group in groups)
                 {
+                    if (group is { AwaitedCount: > 0, Entries.Count: 0 })
+                    {
+                        <p class="palette-heading" aria-hidden="true">@HeadingOf(group)</p>
+                        @Lines(group.AwaitedCount)
+                        continue;
+                    }
+
                     <div @key="group.HeadingKey" role="group" aria-labelledby="@($"palette-group-{group.HeadingKey}")">
-                        <p id="@($"palette-group-{group.HeadingKey}")" class="palette-heading" role="presentation">@Localizer[group.HeadingKey]</p>
+                        <p id="@($"palette-group-{group.HeadingKey}")" class="palette-heading" role="presentation">@HeadingOf(group)</p>
                         @foreach (PaletteEntry entry in group.Entries)
                         {
                             <PaletteOption @key="entry.Key" Entry="entry" IsHighlighted="entry.Key == highlighted?.Key" OnPick="() => PickAsync(entry)"/>
                         }
                     </div>
+                    @if (group.AwaitedCount > 0)
+                    {
+                        @Lines(group.AwaitedCount)
+                    }
                 }
-                @if (IsTyped && _isFinding)
+                @if (IsTyped && (_isFinding || _creates is null))
                 {
                     @Lines(WAITING_LINES)
                 }
-                else if (_didFail || (IsTyped && entries.Count == 1))
+                else if (!IsAwaited && (_didFail || (IsTyped && entries.Count == 1)))
                 {
                     <p class="palette-none text-muted" aria-hidden="true">
                         @if (_didFail)
@@ -114,6 +121,8 @@
     private ElementReference _field;
     private IReadOnlyList<PaletteItem> _own = [];
     private IReadOnlyList<PaletteItem> _found = [];
+    private IReadOnlyList<PaletteGroup> _acts = [];
+    private IReadOnlyList<PaletteEntry>? _creates = [];
     private string _text = string.Empty;
     private string? _highlightedKey;
     private int _awaitedCount;
@@ -130,7 +139,13 @@
 
     private bool IsTyped => !string.IsNullOrWhiteSpace(_text);
 
-    private IReadOnlyList<PaletteGroup> Groups => (IsTyped ? MatchingGroups() : OpeningGroups()).Where(group => group.Entries.Count > 0).ToList();
+    /// <summary>Whether something the list shows is still being read.</summary>
+    private bool IsAwaited => _isFinding || AreActsAwaited || (IsTyped && _creates is null);
+
+    /// <summary>Whether the actions of a task are still being read.</summary>
+    private bool AreActsAwaited => _acts.Any(group => group.AwaitedCount > 0);
+
+    private IReadOnlyList<PaletteGroup> Groups => (IsTyped ? MatchingGroups() : OpeningGroups()).Where(group => group.Entries.Count > 0 || group.AwaitedCount > 0).ToList();
 
     private IEnumerable<PaletteEntry> Pages =>
     [
@@ -166,13 +181,17 @@
 
         Forget();
         _own = [];
+        _acts = Actions.ListActs();
+        _creates = null;
         _didOwnFail = false;
         _isOpen = true;
         _isFinding = true;
         StateHasChanged();
+        long opening = ++_openings;
+        Task reading = AreActsAwaited ? ReadActsAsync(opening) : Task.CompletedTask;
         await Elements.ShowDialogAsync(ID);
-        _opening = ReadOwnAsync(++_openings);
-        await _opening;
+        _opening = Task.WhenAll(ReadOwnAsync(opening), ReadCreatesAsync(opening));
+        await Task.WhenAll(reading, _opening);
     }
 
     protected override void OnInitialized() => Shortcuts.Changed += Refresh;
@@ -213,16 +232,22 @@
         _shouldPick = false;
     }
 
-    /// <summary>The items opened last, then the pages with Shortcuts.</summary>
+    private RenderFragment HeadingOf(PaletteGroup group) => group.ItemName is { } name ? Localizer.WithUserText(group.HeadingKey, name) : @<text>@Localizer[group.HeadingKey]</text>;
+
+    /// <summary>The actions on what is open, the items opened last, then the pages with Shortcuts.</summary>
     private IEnumerable<PaletteGroup> OpeningGroups() =>
     [
-        new("PaletteRecent", _own.Where(item => item.Kind is PaletteKind.Task or PaletteKind.Project).Select(item => PaletteEntry.OfItem(Localizer, item)).ToList()),
+        .. _acts,
+        new("PaletteRecent", _own.Where(item => item.Kind is PaletteKind.Task or PaletteKind.Project).Select(item => PaletteEntry.OfItem(Localizer, item)).ToList()) { AwaitedCount = _awaitedCount },
         new("PalettePages", Pages.Where(page => page.Shortcut is not null).ToList()),
     ];
 
-    /// <summary>The pages, then what the server found once it has answered, with what is done to the account last.</summary>
+    /// <summary>The actions on what is open and the pages, then what the server found once it has answered, with what is created and done to the account last.</summary>
     private IEnumerable<PaletteGroup> MatchingGroups()
     {
+        foreach (PaletteGroup acts in _acts)
+            yield return acts with { Entries = PaletteMatch.Matching(acts.Entries, _text) };
+
         yield return new PaletteGroup("PalettePages", PaletteMatch.Matching(Pages, _text));
         if (_isFinding)
             yield break;
@@ -234,6 +259,10 @@
                 : EntriesOf(_found, kind).ToList());
         }
 
+        if (_creates is null)
+            yield break;
+
+        yield return new PaletteGroup("PaletteCreate", PaletteMatch.Matching(_creates, _text));
         yield return new PaletteGroup("PaletteAccount", PaletteMatch.Matching(AccountEntries, _text));
     }
 
@@ -250,17 +279,45 @@
     private PaletteEntry? HighlightedOf(IReadOnlyList<PaletteEntry> entries) =>
         entries.FirstOrDefault(entry => entry.Key == _highlightedKey) ?? (IsFirstAwaited(entries) ? null : entries.FirstOrDefault());
 
-    private bool IsFirstAwaited(IReadOnlyList<PaletteEntry> entries) => _isFinding && (IsTyped ? entries.Count == 1 : _awaitedCount > 0);
+    private bool IsFirstAwaited(IReadOnlyList<PaletteEntry> entries) => (IsTyped && IsAwaited && entries.Count == 1) || Groups is [{ Entries.Count: 0 }, ..];
 
     private string StatusOf(IReadOnlyList<PaletteEntry> entries)
     {
-        if (!_isOpen || _isFinding || (!IsTyped && !_didFail))
+        if (!_isOpen || IsAwaited || (!IsTyped && !_didFail))
             return string.Empty;
 
         int count = entries.Count - 1;
         return _didFail ? Localizer["PaletteFailed"]
             : count == 0 ? Localizer["PaletteNothing", _text.Trim().Isolated()]
             : Localizer["MenuResults".PluralKey(count), count.ToString(CultureInfo.CurrentCulture)];
+    }
+
+    private async Task ReadActsAsync(long opening)
+    {
+        IReadOnlyList<PaletteGroup>? acts = await TryReadAsync(_ => Actions.ReadActsAsync(Me.Id), CancellationToken.None);
+        if (opening != _openings)
+            return;
+
+        _acts = acts ?? _acts.Select(group => group with { AwaitedCount = 0 }).ToList();
+        await ShowReadAsync(acts is null);
+    }
+
+    private async Task ReadCreatesAsync(long opening)
+    {
+        IReadOnlyList<PaletteEntry>? creates = await TryReadAsync(Actions.ReadCreatesAsync, CancellationToken.None);
+        if (opening != _openings)
+            return;
+
+        _creates = creates ?? [];
+        await ShowReadAsync(creates is null);
+    }
+
+    /// <summary>Shows what was read for this opening, or that reading it failed.</summary>
+    private Task ShowReadAsync(bool didReadFail)
+    {
+        _didOwnFail |= didReadFail;
+        _didFail |= didReadFail;
+        return ShowAndPickAsync();
     }
 
     /// <summary>Reads what the person opened last, their Intakes and their saved searches.</summary>
@@ -277,7 +334,7 @@
             return;
 
         _own = own ?? [];
-        _didOwnFail = own is null;
+        _didOwnFail |= own is null;
         _awaitedCount = 0;
         if (IsTyped)
         {
@@ -317,23 +374,36 @@
         await SettleAsync();
     }
 
-    /// <summary>Shows what was found, and picks the first when the person already pressed Enter.</summary>
-    private async Task SettleAsync()
+    /// <summary>Shows what was found, and opens the first when the person already pressed Enter.</summary>
+    private Task SettleAsync()
     {
         _isFinding = false;
+        return ShowAndPickAsync();
+    }
+
+    /// <summary>Shows what is known, and once the first entry is, opens it when the person already pressed Enter and it is somewhere to go.</summary>
+    private async Task ShowAndPickAsync()
+    {
         StateHasChanged();
-        if (_shouldPick && HighlightedOf(EntriesOf(Groups)) is { } first)
+        if (!_shouldPick || HighlightedOf(EntriesOf(Groups)) is not { } first)
+            return;
+
+        _shouldPick = false;
+        if (first.Href is not null)
             await PickAsync(first);
     }
 
     /// <summary>What the server finds for <paramref name="form" />; null when it fails, takes too long or <paramref name="cancellation" /> ends it.</summary>
-    private async Task<IReadOnlyList<PaletteItem>?> FindAsync(PaletteForm form, CancellationToken cancellation)
+    private Task<IReadOnlyList<PaletteItem>?> FindAsync(PaletteForm form, CancellationToken cancellation) => TryReadAsync(token => Palette.FindAsync(form, token), cancellation);
+
+    /// <summary>What <paramref name="read" /> answers; null when it fails, takes too long or <paramref name="cancellation" /> ends it.</summary>
+    private async Task<T?> TryReadAsync<T>(Func<CancellationToken, Task<T>> read, CancellationToken cancellation) where T : class
     {
         using CancellationTokenSource limit = new(FIND_LIMIT, Clock);
         using CancellationTokenSource either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellation);
         try
         {
-            return await Palette.FindAsync(form, either.Token).WaitAsync(either.Token);
+            return await read(either.Token).WaitAsync(either.Token);
         }
         catch (Exception) when (cancellation.IsCancellationRequested)
         {
@@ -341,7 +411,7 @@
         }
         catch (Exception exception)
         {
-            Logger.LogWarning(exception, "Command palette: finding names failed or timed out for PersonId={PersonId}.", Me.Id);
+            Logger.LogWarning(exception, "Command palette: reading its entries failed or timed out for PersonId={PersonId}.", Me.Id);
             return null;
         }
     }
@@ -368,6 +438,7 @@
         int index = highlighted is null ? -1 : entries.IndexOf(entries.First(entry => entry.Key == highlighted.Key));
         index = args.Key == KeyNames.ARROW_DOWN ? (index + 1) % entries.Count : (index <= 0 ? entries.Count : index) - 1;
         _highlightedKey = entries[index].Key;
+        _shouldPick = false;
         await Elements.RevealAsync(PaletteOption.IdOf(entries[index]));
     }
 

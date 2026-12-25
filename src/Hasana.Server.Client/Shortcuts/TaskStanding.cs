@@ -15,6 +15,18 @@ public sealed record TaskStanding(TaskDetail Task, AssigneeCandidates Candidates
     /// <summary>Whether the person may complete the task, or take it back to To do.</summary>
     public bool CanComplete => Task is { CanEdit: true, CompletionRefusal: null };
 
+    /// <summary>Whether the person may say that work on the task has begun.</summary>
+    public bool CanStart => Task is { CanEdit: true, Review: null, Status: WorkStatus.ToDo };
+
+    /// <summary>Whether the person may say that work on the task has not begun after all.</summary>
+    public bool CanStop => Task is { CanEdit: true, Review: null, Status: WorkStatus.InProgress };
+
+    /// <summary>The id of the first deliverable that waits for the person's verdict; null for none.</summary>
+    public long? AnswerableDeliverableId => Task.Review?.Deliverables.FirstOrDefault(deliverable => deliverable.CanAnswer)?.Id;
+
+    /// <summary>The id of the first Decision request that waits for the person's decision; null for none.</summary>
+    public long? AnswerableDecisionId => (Task.DecisionRequests ?? []).FirstOrDefault(decision => decision is { IsOpen: true, IsWaiting: true, CanAnswer: true })?.Id;
+
     /// <summary>The status that completes the task, or takes a completed one back.</summary>
     public WorkStatus NextStatus => Task.Status.NextByHand();
 

@@ -5,6 +5,7 @@
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Comments
 @using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Undo
 @using Microsoft.Extensions.Logging
@@ -13,6 +14,7 @@
 @inject IUndoOffers UndoOffers
 @inject TimeProvider Clock
 @inject ILogger<TaskTriage> Logger
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <RefusalAlert Refusal="Refusal"/>
@@ -26,7 +28,7 @@
         <div class="triage-actions">
             @if (Detail.Triage.CanTriage && _assignable.Count > 0)
             {
-                <FormDialog Id="accept-task" Title="@Localizer["AcceptTask"]" ButtonIcon="IconName.Check" ButtonClass="btn-primary btn-sm" Model="_accept"
+                <FormDialog Id="@ACCEPT_ID" Title="@Localizer["AcceptTask"]" ButtonIcon="IconName.Check" ButtonClass="btn-primary btn-sm" Model="_accept"
                             Send="AcceptAsync" OnAccepted="OnChanged" OnClosed="AbandonAccept">
                     <OptionField TValue="long?" Id="accept-assignee" Label="@Localizer["Assignee"]" Items="AssignableIds" ItemText="AssignableText"
                                  @bind-Value="_accept.PersonId">
@@ -57,20 +59,20 @@
             {
                 @if (Detail.Requester is not null)
                 {
-                    <FormDialog Id="ask-requester" Title="@Localizer["AskRequester"]" ButtonIcon="IconName.Quote" ButtonClass="btn-soft btn-sm" Model="_question"
+                    <FormDialog Id="@ASK_ID" Title="@Localizer["AskRequester"]" ButtonIcon="IconName.Quote" ButtonClass="btn-soft btn-sm" Model="_question"
                                 Send="form => Intake.AskRequesterAsync(form, CancellationToken.None)" OnAccepted="AskedAsync">
                         <TextField Id="ask-question" Label="@Localizer["Question"]" MaxLength="Comment.MAX_BODY_LENGTH" IsWrapping="true" @bind-Value="_question.Question"/>
                     </FormDialog>
                 }
-                <SendToTeamDialog Id="forward-task" TeamFieldId="forward-team" Title="@Localizer["Forward"]" TeamLabel="@Localizer["ForwardTo"]"
+                <SendToTeamDialog Id="@FORWARD_ID" TeamFieldId="forward-team" Title="@Localizer["Forward"]" TeamLabel="@Localizer["ForwardTo"]"
                                   ButtonClass="@($"btn-sm {(IsWithoutPeople && !Detail.Triage.CanClaim ? "btn-primary" : "btn-soft")}")"
                                   Detail="Detail" Teams="Teams" Send="form => Intake.ForwardAsync(form, CancellationToken.None)" OnSent="OnChanged"/>
-                <MoreActionsMenu Id="triage-more" @bind-IsOpen="_isMenuOpen">
-                    <FormDialog Id="merge-task" Title="@Localizer["MergeDuplicate"]" ButtonIcon="IconName.Checks" ButtonClass="btn-ghost btn-sm justify-start" Model="_merge"
+                <MoreActionsMenu Id="@MENU_ID" @ref="_menu" @bind-IsOpen="_isMenuOpen">
+                    <FormDialog Id="@MERGE_ID" Title="@Localizer["MergeDuplicate"]" ButtonIcon="IconName.Checks" ButtonClass="btn-ghost btn-sm justify-start" Model="_merge"
                                 Send="form => Intake.MergeAsync(form, CancellationToken.None)" OnAccepted="OnChanged">
                         <OptionField TValue="long?" Id="merge-original" Label="@Localizer["DuplicateOf"]" Items="OriginalIds" ItemText="OriginalText" @bind-Value="_merge.OriginalId"/>
                     </FormDialog>
-                    <FormDialog Id="decline-task" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm justify-start menu-danger" Model="_decline"
+                    <FormDialog Id="@DECLINE_ID" Title="@Localizer["Decline"]" ButtonIcon="IconName.Close" ButtonClass="btn-ghost btn-sm justify-start menu-danger" Model="_decline"
                                 Send="form => UndoOffers.DeclineAsync(Intake, new TaskDecline(Detail.Name, form))" OnAccepted="DeclinedAsync">
                         <TextField Id="decline-reason" Label="@Localizer["DeclineReason"]" MaxLength="DeclineForm.MAX_REASON_LENGTH" IsWrapping="true" @bind-Value="_decline.Reason"/>
                     </FormDialog>
@@ -81,6 +83,24 @@
 }
 
 @code {
+    /// <summary>The element id of the dialog that accepts the task.</summary>
+    public const string ACCEPT_ID = "accept-task";
+
+    /// <summary>The element id of the dialog that asks the Requester.</summary>
+    public const string ASK_ID = "ask-requester";
+
+    /// <summary>The element id of the dialog that sends the task to another team's Intake.</summary>
+    public const string FORWARD_ID = "forward-task";
+
+    /// <summary>The element id of the dialog that merges the task as a duplicate.</summary>
+    public const string MERGE_ID = "merge-task";
+
+    /// <summary>The element id of the dialog that declines the task.</summary>
+    public const string DECLINE_ID = "decline-task";
+
+    /// <summary>The element id of the menu of the further choices.</summary>
+    public const string MENU_ID = "triage-more";
+
     private readonly AssignTaskForm _accept = new();
     private readonly AskRequesterForm _question = new();
     private readonly MergeDuplicateForm _merge = new();
@@ -91,7 +111,9 @@
     private IReadOnlyList<PersonSummary> _assignable = [];
     private IReadOnlyList<OriginalChoice> _originals = [];
     private bool _areAssignableRead;
+    private bool _isAcceptPressed;
     private bool _isMenuOpen;
+    private MoreActionsMenu? _menu;
 
     /// <summary>The task as the pane shows it.</summary>
     [Parameter, EditorRequired]
@@ -132,8 +154,30 @@
         return base.DisposeAsync();
     }
 
+    /// <summary>Presses the choice with <paramref name="controlId" /> in the menu of further choices; false when there is no menu.</summary>
+    public async Task<bool> PressInMenuAsync(string controlId) => _menu is not null && await _menu.PressAsync(controlId);
+
+    /// <summary>Presses the choice to accept the task, once whom it could be accepted for is read; false when there is none.</summary>
+    public async Task<bool> PressAcceptAsync()
+    {
+        if (_areAssignableRead)
+            return await Elements.PressAsync(FormDialog<object>.OpenIdOf(ACCEPT_ID));
+
+        _isAcceptPressed = true;
+        return true;
+    }
+
     protected override void OnInitialized() =>
         _assigneeReads = new AssigneePickerReads(TaskService, true, Clock, Logger, () => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isAcceptPressed || !_areAssignableRead)
+            return;
+
+        _isAcceptPressed = false;
+        await Elements.PressAsync(FormDialog<object>.OpenIdOf(ACCEPT_ID));
+    }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {

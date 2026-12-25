@@ -7846,6 +7846,23 @@
         opacity: 0.7;
     }
 
+    .new-task-form {
+        padding-block-start: 0.75rem;
+    }
+
+    /* The name starts where the fields under it do. */
+    .new-task-form textarea.task-title-input {
+        margin-inline-start: 0;
+        inline-size: 100%;
+    }
+
+    .new-task-form .name-tile {
+        inline-size: 1.5rem;
+        block-size: 1.5rem;
+        border-radius: 0.375rem;
+        font-size: 0.75rem;
+    }
+
     .palette-option :is(.name-tile, .avatar-initials) {
         flex: none;
         inline-size: 1.5rem;
@@ -11591,6 +11608,7 @@
     /* The task pane */
     .task-pane {
         border-inline-start: 1px solid var(--color-base-300);
+        outline: none;
     }
 
     /* A pane risen from the bottom of a narrow screen, and room under the page before it as tall as the pane can be, so the page's last rows scroll up above it. */

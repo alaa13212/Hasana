@@ -1,0 +1,36 @@
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject NavigationManager Navigation
+
+@code {
+    private const string QUERY = "create";
+
+    private bool _isPressed;
+
+    /// <summary>Whether the address asks for the dialog.</summary>
+    [SupplyParameterFromQuery(Name = QUERY)]
+    private bool? IsAsked { get; set; }
+
+    /// <summary>The element id of the dialog, whose open button the page shows.</summary>
+    [Parameter, EditorRequired]
+    public string DialogId { get; set; } = string.Empty;
+
+    /// <summary>The address of the page at <paramref name="route" /> with its dialog open.</summary>
+    public static string PathOf(string route) => $"{route}?{QUERY}=true";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (IsAsked != true)
+        {
+            _isPressed = false;
+            return;
+        }
+
+        if (_isPressed)
+            return;
+
+        _isPressed = true;
+        await Elements.PressAsync(FormDialog<object>.OpenIdOf(DialogId));
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(QUERY, (bool?)null), replace: true);
+    }
+}

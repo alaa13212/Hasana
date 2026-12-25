@@ -162,10 +162,7 @@
         <RecordedDecisionDetails Id="@DECISION_DETAILS_ID" DecisionId="_openDecisionId" OnOpenTask="ShowTask" OnChanged="ReloadAsync"/>
     </ChildContent>
     <Pane>
-        @if (_openTaskId is { } taskId)
-        {
-            <TaskPane @key="taskId" TaskId="taskId" ProjectId="OpenProjectId" OnClose="Close" OnOpen="id => _openTaskId = id" OnChanged="ReloadAsync"/>
-        }
+        <OpenTaskPane TaskId="_openTaskId" ProjectId="OpenProjectId" OnClose="Close" OnOpen="id => _openTaskId = id" OnChanged="ReloadAsync"/>
     </Pane>
 </PaneLayout>
 

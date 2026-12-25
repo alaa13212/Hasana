@@ -7,6 +7,7 @@ using Hasana.Server.Client.Calendar;
 using Hasana.Server.Client.LiveUpdates;
 using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Navigation;
+using Hasana.Server.Client.Palette;
 using Hasana.Server.Client.Selecting;
 using Hasana.Server.Client.Shortcuts;
 using Hasana.Server.Client.Undo;
@@ -48,6 +49,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPinnedProjects, PinnedProjects>();
         services.AddScoped<IOfferedForms, OfferedForms>();
         services.AddScoped<IRecentItems, RecentItems>();
+        services.AddScoped<IPageInView, PageInView>();
+        services.AddScoped<IPaletteActions, PaletteActions>();
         services.AddScoped<ISignOut, SignOut>();
         services.AddSingleton<IBrowserBranding, BrowserBranding>();
         services.AddSingleton<IBrowserCelebrations, BrowserCelebrations>();

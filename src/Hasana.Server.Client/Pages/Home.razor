@@ -72,14 +72,14 @@
         </div>
     </ChildContent>
     <Pane>
-        @if (OpenTask is { } taskId)
-        {
-            <TaskPane @key="taskId" TaskId="taskId" OnClose="Close" OnOpen="Open" OnChanged="RefreshAsync"/>
-        }
-        else if (_isAdding && Arrangement is { } arrangement)
-        {
-            <AddWidgetPane Kinds="arrangement.MissingKinds()" OnAdd="AddAsync" OnClose="StopAddingAsync"/>
-        }
+        <OpenTaskPane TaskId="OpenTask" OnClose="Close" OnOpen="Open" OnChanged="RefreshAsync">
+            <Otherwise>
+                @if (_isAdding && Arrangement is { } arrangement)
+                {
+                    <AddWidgetPane Kinds="arrangement.MissingKinds()" OnAdd="AddAsync" OnClose="StopAddingAsync"/>
+                }
+            </Otherwise>
+        </OpenTaskPane>
     </Pane>
 </PaneLayout>
 

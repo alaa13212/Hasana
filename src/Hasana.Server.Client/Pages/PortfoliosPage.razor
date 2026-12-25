@@ -22,13 +22,14 @@
         @if (CanCreate)
         {
             <div class="view-toolbar">
-                <FormDialog Id="create-portfolio" Title="@Localizer["CreatePortfolio"]" Model="_newPortfolio" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnOpening="ReadPeopleAsync"
+                <FormDialog Id="@CREATE_ID" Title="@Localizer["CreatePortfolio"]" Model="_newPortfolio" Send="CreateAsync" ButtonClass="btn-primary btn-sm" OnOpening="ReadPeopleAsync"
                             OnAccepted="OpenCreated">
                     <TextField Id="portfolio-name" Label="@Localizer["PortfolioName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_newPortfolio.Name"/>
                     <OptionField TValue="long?" Id="portfolio-team" Label="@Localizer["OwningTeam"]" Items="Teams" ItemText="TeamText" @bind-Value="_newPortfolio.TeamId"/>
                     <p class="field-hint">@Localizer["PortfolioTeamHint"]</p>
                     <VisibilityFields Kind="portfolio" Label="@Localizer["PortfolioVisibility"]" TeamHint="@Localizer["PortfolioSharedWithTeam"]" Form="_newPortfolio" People="_people"/>
                 </FormDialog>
+                <DialogByAddress DialogId="@CREATE_ID"/>
             </div>
         }
 
@@ -57,6 +58,8 @@
     /// <summary>Where the list of portfolios lives.</summary>
     public const string ROUTE = PortfolioLink.ROOT;
 
+    private const string CREATE_ID = "create-portfolio";
+
     private readonly NewPortfolioForm _newPortfolio = new();
     private IReadOnlyList<PortfolioSummary>? _portfolios;
     private IReadOnlyList<PersonSummary> _people = [];
@@ -70,7 +73,7 @@
 
     private IReadOnlyList<ItemColumn> Columns => [new(Localizer["Name"]), new(Localizer["Team"]), new(Localizer["Projects"])];
 
-    private RenderFragment CreateLink => @<DialogLink DialogId="create-portfolio" Text="@Localizer["CreatePortfolio"]" OnOpening="ReadPeopleAsync"/>;
+    private RenderFragment CreateLink => @<DialogLink DialogId="@CREATE_ID" Text="@Localizer["CreatePortfolio"]" OnOpening="ReadPeopleAsync"/>;
 
     protected override IEnumerable<LiveItem> Watching => [LiveItem.PortfolioList];
 

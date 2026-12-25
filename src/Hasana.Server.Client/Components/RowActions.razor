@@ -3,6 +3,7 @@
 @using Hasana.Application.SignIn
 @using Hasana.Application.Tasks
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
 @inject ITaskService Tasks
 @inject IQuickTaskActions QuickActions
@@ -23,31 +24,30 @@
     public void Dispose() => _isDisposed = true;
 
     /// <summary>
-    ///     Runs the action of <paramref name="shortcut" /> on the task of <paramref name="row" /> once the one before has ended, or opens the task
+    ///     Runs <paramref name="action" /> on the task of <paramref name="row" /> once the one before has ended, or opens the task
     ///     for an action that asks something; leaves it to the pane once that shows the task, and says so when the person may not take it.
     /// </summary>
-    public Task ActAsync(ShortcutTarget row, Shortcut shortcut) => _queue.RunAsync(() => ActNowAsync(row, shortcut));
+    public Task ActAsync(ShortcutTarget row, TaskAction action) => _queue.RunAsync(() => ActNowAsync(row, action));
 
-    private async Task ActNowAsync(ShortcutTarget row, Shortcut shortcut)
+    private async Task ActNowAsync(ShortcutTarget row, TaskAction action)
     {
-        if (row.TaskId is not { } taskId || TaskAction.Of(shortcut) is not { IsForOpenTaskOnly: false } action)
+        if (row.TaskId is not { } taskId || action.IsForOpenTaskOnly)
             return;
 
         try
         {
-            TaskDetail task = await Tasks.GetTaskAsync(taskId, CancellationToken.None);
-            TaskStanding standing = new(task, await AssigneeCandidates.ReadAsync(Tasks, task), Me?.Id);
+            TaskStanding standing = await Tasks.ReadStandingAsync(taskId, Me?.Id);
             if (_isDisposed)
                 return;
 
             if (Shortcuts.OpenTask is { } open && open.TaskId == taskId)
-                await open.ActAsync(shortcut);
+                await open.ActAsync(action);
             else if (!action.IsAllowed(standing))
                 Shortcuts.Say(Localizer.WhyNot(action, standing));
-            else if (action.ControlId is not null || (shortcut == Shortcut.CompleteTask && StatusRequest.From(standing.Task, standing.NextStatus).ShouldWarn))
-                await OpenForAsync(row, shortcut);
+            else if (action.ControlId is not null || (action.StatusOf is { } statusOf && StatusRequest.From(standing.Task, statusOf(standing)).ShouldWarn))
+                await OpenForAsync(row, action);
             else
-                await RunAsync(shortcut, standing);
+                await RunAsync(action, standing);
         }
         catch (RefusedException refused)
         {
@@ -55,29 +55,31 @@
         }
     }
 
-    /// <summary>Opens the task of <paramref name="row" />, whose pane then runs <paramref name="shortcut" />.</summary>
-    private Task OpenForAsync(ShortcutTarget row, Shortcut shortcut)
+    /// <summary>Opens the task of <paramref name="row" />, whose pane then runs <paramref name="action" />.</summary>
+    private Task OpenForAsync(ShortcutTarget row, TaskAction action)
     {
-        Shortcuts.Await(row.TaskId!.Value, shortcut);
+        Shortcuts.Await(row.TaskId!.Value, action);
         return row.OpenAsync();
     }
 
-    private async Task RunAsync(Shortcut shortcut, TaskStanding standing)
+    private async Task RunAsync(TaskAction action, TaskStanding standing)
     {
-        await QuickActions.RunAsync(shortcut, standing);
-        if (DoneKeyOf(shortcut, standing.Task) is { } done)
+        await QuickActions.RunAsync(action, standing);
+        if (DoneKeyOf(action, standing) is { } done)
             Shortcuts.Say(Localizer[done, standing.Task.Name.Isolated()]);
 
         if (!_isDisposed)
             await OnChanged.InvokeAsync();
     }
 
-    /// <summary>The words for what was done to <paramref name="task" />; null for what the message that offers to undo it says.</summary>
-    private static string? DoneKeyOf(Shortcut shortcut, TaskDetail task) => shortcut switch
+    /// <summary>The key of the words for what was done to the task as <paramref name="standing" /> showed it before; null for what another message says.</summary>
+    private static string? DoneKeyOf(TaskAction action, TaskStanding standing) => action switch
     {
-        Shortcut.FollowTask => task.IsFollowing ? "StoppedFollowingNamed" : "FollowingNamed",
-        Shortcut.LikeTask => task.Likes.IsLiked ? "LikeTakenBackNamed" : "LikedNamed",
-        Shortcut.AssignToMe when task.Triage.CanClaim => "ClaimedNamed",
+        { Shortcut: Shortcut.FollowTask } => standing.Task.IsFollowing ? "StoppedFollowingNamed" : "FollowingNamed",
+        { Shortcut: Shortcut.LikeTask } => standing.Task.Likes.IsLiked ? "LikeTakenBackNamed" : "LikedNamed",
+        { Shortcut: Shortcut.AssignToMe } when standing.Task.Triage.CanClaim => "ClaimedNamed",
+        { Shortcut: null, StatusOf: { } statusOf } => statusOf(standing) == WorkStatus.InProgress ? "InProgressNamed" : "NotStartedNamed",
+        _ when action.Is(TaskAction.MARK_MILESTONE) => standing.Task.IsMilestone ? "NoMilestoneNamed" : "MilestoneNamed",
         _ => null,
     };
 }

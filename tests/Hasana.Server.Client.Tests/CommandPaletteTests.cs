@@ -186,8 +186,8 @@ public sealed class CommandPaletteTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Couldn't look up names just now. Search may still find what you need.")]
-    [InlineData("ar", "تعذّر البحث عن الأسماء الآن. قد يجد البحث ما تريده.")]
+    [InlineData("en", "Couldn't read everything just now, so something may be missing here.")]
+    [InlineData("ar", "تعذّرت قراءة كل شيء الآن، وقد تكون القائمة ناقصة.")]
     public async Task Names_that_fail_to_arrive_are_said_and_Search_still_works(string code, string failed)
     {
         UseLanguage(code);
@@ -204,7 +204,7 @@ public sealed class CommandPaletteTests : LocalisedContextBase
     [Fact]
     public async Task Intakes_and_saved_searches_that_fail_to_arrive_are_said()
     {
-        const string failed = "Couldn't look up names just now. Search may still find what you need.";
+        const string failed = "Couldn't read everything just now, so something may be missing here.";
         Server.Fault<IPaletteService, IReadOnlyList<PaletteItem>>(service => service.FindAsync(default!, default), new HttpRequestException("Offline"));
         IRenderedComponent<MainLayout> shell = await OpenAsync();
         Assert.Equal(failed, shell.Find("#palette-status").TextContent);

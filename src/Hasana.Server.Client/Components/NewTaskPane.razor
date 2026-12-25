@@ -1,0 +1,108 @@
+@using Hasana.Application.Projects
+@using Hasana.Application.Refusals
+@using Hasana.Application.Tasks
+@using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject ITaskService Tasks
+@inject IProjectService Projects
+@inject ITeamService Teams
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<SidePane Id="new-task-pane" Label="@Localizer["NewTask"]" CloseId="close-new-task" CloseText="@Localizer["CloseNewTask"]" OnClose="OnClose">
+    <Edge>
+        <PaneResizer Id="new-task-pane-resizer"/>
+    </Edge>
+    <Bar>
+        <h2 class="font-medium">@Localizer["NewTask"]</h2>
+    </Bar>
+    <ChildContent>
+        <div class="task-pane-body">
+            <RefusalForm Id="new-task-form" Model="_form" Send="CreateAsync" SubmitText="@Localizer["CreateTask"]" Class="field-form new-task-form" IsMarkedOnSend="true">
+                <FormSection>
+                    <TextField Id="@NAME_ID" Label="@Localizer["TaskName"]" IsLabelHidden="true" Placeholder="@Localizer["TaskName"]" IsWrapping="true" InputClass="task-title-input"
+                               MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
+                    <OptionField TValue="long?" Id="new-task-project" Label="@Localizer["TaskProject"]" Items="ProjectIds" ItemText="ProjectText" @bind-Value="_form.ProjectId">
+                        <Control Context="choice">
+                            <div class="assignee-field">
+                                <span class="assignee-field-label">@choice.Label</span>
+                                <PropertyPicker TValue="long?" Id="@choice.Id" Label="@choice.Label" Items="choice.Items" ItemText="choice.ItemText" SearchLabel="@Localizer["FindProjectToPick"]"
+                                                ButtonLabel="@Localizer["SettingValue", Localizer["TaskProject"], ProjectText(choice.Value).Isolated()]" EmptyIcon="IconName.Projects" EmptyText="@Localizer["NoProjectsToPick"]"
+                                                IsReading="_projects is null" Class="assignee-field-picker" Value="@(_projects is null ? null : choice.Value)" ValueChanged="choice.ValueChanged">
+                                    <Leading Context="projectId">
+                                        <NameTile ItemId="projectId!.Value" Name="@ProjectText(projectId)" IsSmall="true"/>
+                                    </Leading>
+                                </PropertyPicker>
+                            </div>
+                        </Control>
+                    </OptionField>
+                </FormSection>
+            </RefusalForm>
+        </div>
+    </ChildContent>
+</SidePane>
+
+@code {
+    private const string NAME_ID = "new-task-name";
+
+    private readonly NewTaskForm _form = new();
+    private IReadOnlyList<ProjectSummary>? _projects;
+    private Task _reading = Task.CompletedTask;
+
+    /// <summary>The id of the project picked at first, when the person may add a task to it; null for none.</summary>
+    [Parameter]
+    public long? ProjectId { get; set; }
+
+    /// <summary>Whether the task is its maker's own where they may assign themselves.</summary>
+    [Parameter]
+    public bool IsOwn { get; set; }
+
+    /// <summary>Runs when the person closes the pane, which leaves no task behind.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Runs with the id of the task once it is created.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<long> OnCreated { get; set; }
+
+    private IReadOnlyList<long?> ProjectIds => (_projects ?? []).Select(project => (long?)project.Id).ToList();
+
+    protected override Task OnInitializedAsync()
+    {
+        _form.ProjectId = ProjectId;
+        _reading = ReadProjectsAsync();
+        return _reading;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        await Elements.SubmitOnEnterAsync(NAME_ID);
+        await Elements.FocusAsync(NAME_ID);
+    }
+
+    /// <summary>Reads the projects to pick from, and leaves none picked when the person may not add tasks to the one picked at first.</summary>
+    private async Task ReadProjectsAsync()
+    {
+        _projects = await Projects.GetWorkedProjectsAsync(Teams);
+        if (!ProjectIds.Contains(_form.ProjectId))
+            _form.ProjectId = null;
+    }
+
+    private string ProjectText(long? projectId) => _projects?.FirstOrDefault(project => project.Id == projectId)?.Name ?? Localizer["ChooseProject"];
+
+    private async Task CreateAsync(NewTaskForm form)
+    {
+        await _reading;
+        if (form.ProjectId is null)
+            throw new RefusedException(Refusal.MissingProject);
+
+        form.IsOwnWhereAllowed = IsOwn;
+        await OnCreated.InvokeAsync(await Tasks.CreateTaskAsync(form, CancellationToken.None));
+    }
+}

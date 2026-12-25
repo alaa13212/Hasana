@@ -1462,4 +1462,7 @@ public enum Refusal
 
     /// <summary>The person has given the task no Appreciation to change.</summary>
     UnknownAppreciation,
+
+    /// <summary>No project was picked for a new task.</summary>
+    MissingProject,
 }

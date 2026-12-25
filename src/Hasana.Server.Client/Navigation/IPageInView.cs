@@ -1,0 +1,26 @@
+namespace Hasana.Server.Client.Navigation;
+
+/// <summary>What the page on the screen shows that can be acted on from outside it: its project and where a new task opens.</summary>
+public interface IPageInView
+{
+    /// <summary>The project whose page is open; null on any other page.</summary>
+    IOpenProject? Project { get; }
+
+    /// <summary>Has <paramref name="project" /> be the one open.</summary>
+    void Follow(IOpenProject project);
+
+    /// <summary>Forgets <paramref name="project" />, unless another took its place.</summary>
+    void Leave(IOpenProject project);
+
+    /// <summary>Has new tasks open in <paramref name="place" />.</summary>
+    void Follow(INewTaskPlace place);
+
+    /// <summary>Stops opening new tasks in <paramref name="place" />, unless another took its place.</summary>
+    void Leave(INewTaskPlace place);
+
+    /// <summary>Opens the pane of a new task on the page, or on My Tasks from a page that shows none.</summary>
+    Task BeginTaskAsync();
+
+    /// <summary>Whether a new task was begun on a page that shows no pane and still waits for one; it waits no longer afterwards.</summary>
+    bool TakeBegunTask();
+}

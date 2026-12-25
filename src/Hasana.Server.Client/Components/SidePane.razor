@@ -2,7 +2,7 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<aside id="@Id" class="@($"{PANE} {(IsSheet ? SHEET : COVER)}")" aria-label="@Label">
+<aside id="@Id" class="@($"{PANE} {(IsSheet ? SHEET : COVER)}")" aria-label="@Label" tabindex="-1">
     @Edge
     <header class="task-pane-head">
         @Heading
