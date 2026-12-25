@@ -35,6 +35,10 @@ pre-commit:
     third-party-notices:
       priority: 8
       run: sh scripts/third-party-notices.sh --check
+    glossary:
+      priority: 9
+      glob: "{GLOSSARY.md,scripts/check-glossary*.sh}"
+      run: sh scripts/check-glossary.sh && sh scripts/check-glossary.test.sh
 
 pre-push:
   piped: true

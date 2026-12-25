@@ -1,6 +1,7 @@
 #!/bin/sh
-# The quick check before a push: duplicated blocks across the solution (scripts/check-duplicates.sh), then whitespace
-# and build for the projects the changes can break (scripts/affected-projects.sh) since the branch they are based on.
+# The quick check before a push: the glossary's entries (scripts/check-glossary.sh), duplicated blocks across the
+# solution (scripts/check-duplicates.sh), then whitespace and build for the projects the changes can break
+# (scripts/affected-projects.sh) since the branch they are based on.
 # It runs no tests: run those that cover the change with `dotnet test --filter`.
 # --full adds inspectcode on the changed files (scripts/inspect.sh), unused accessors (scripts/unused-accessors.cs) and
 # every affected test. It is slow: run it once for
@@ -30,6 +31,7 @@ fi
 git fetch -q origin
 base=${1:-$(closest_base)}
 echo "check: $(git rev-parse --short HEAD) against $base"
+sh scripts/check-glossary.sh
 sh scripts/check-duplicates.sh
 projects=$(sh scripts/affected-projects.sh "$base")
 if [ -z "$projects" ]; then
