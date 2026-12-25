@@ -253,7 +253,7 @@
         }
         catch (RefusedException refused) when (refused.Reason == Application.Refusals.Refusal.MoreReadersNotConfirmed)
         {
-            offering.Form = offering.Form.On(task with { HasMoreReaders = true });
+            offering.Form = offering.Form.On(task.WithMoreReaders());
             StateHasChanged();
             throw;
         }

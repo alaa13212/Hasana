@@ -23,10 +23,8 @@ public sealed class FilterScreenTests : LocalisedContextBase
         [new FilterChoice(5, "Spring release")],
         [],
         [new TagSummary(9, "Urgent", TagColour.Red)],
-        [new FilterCustomField("Size", CustomFieldKind.Dropdown, ["Falcon", "Hawk"])])
-    {
-        Forms = [new FilterChoice(17, "Banner request")],
-    };
+        [new FilterCustomField("Size", CustomFieldKind.Dropdown, ["Falcon", "Hawk"])],
+        [new FilterChoice(17, "Banner request")]);
 
     public FilterScreenTests()
     {

@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.Web;
 using Hasana.Application.Filtering;
-using Hasana.Application.Reports;
-using Hasana.Domain.Extensions;
 
 namespace Hasana.Application.Search;
 
@@ -63,21 +61,6 @@ public static class SearchAddress
     public static SearchQuery Read(string? queryString)
     {
         System.Collections.Specialized.NameValueCollection values = HttpUtility.ParseQueryString(queryString ?? string.Empty);
-        return Read(new SearchAddressParts(values[TEXT_QUERY], values[FilterAddress.QUERY], values[SCOPE_QUERY], values[KIND_QUERY], values[REPORT_QUERY]));
-    }
-
-    /// <summary>
-    ///     The search the parameters of an address hold; what they name wrongly is left out. The operators typed in the words, such as <c>assignee:me</c>,
-    ///     become conditions of the filter, and a value that names nobody stays in the words. A filter of projects drops the scope and the
-    ///     number of a Report.
-    /// </summary>
-    public static SearchQuery Read(SearchAddressParts parts)
-    {
-        FilterGroup? filter = FilterAddress.Read(parts.Filter);
-        SearchTyped typed = TypedConditions.For(filter?.Of ?? FilterOf.Tasks).Extract(parts.Text ?? string.Empty, SearchOperators.EnglishNames);
-        FilterGroup? where = typed.Within(filter);
-        SearchScope? scope = where?.Of == FilterOf.Projects ? null : SearchScope.Read(parts.Scope);
-        ReportCondition? report = where?.Of == FilterOf.Projects ? null : ReportCondition.Read(parts.Report);
-        return new SearchQuery(typed.Words, where, scope, EnumParser.ReadDefined<SearchKind>(parts.Kind), report);
+        return SearchQuery.From(new SearchAddressParts(values[TEXT_QUERY], values[FilterAddress.QUERY], values[SCOPE_QUERY], values[KIND_QUERY], values[REPORT_QUERY]));
     }
 }

@@ -10,7 +10,6 @@ using Hasana.Domain.Forms;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Search;
 using Hasana.Domain.Teams;
-using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Attachments;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -258,7 +257,7 @@ internal sealed class FormService(
     private async Task RequireValidAsync(FormContentForm content, Form saved, CancellationToken cancellationToken)
     {
         IReadOnlyList<CustomFieldSummary> offered = await fields.GetProjectFieldsAsync(saved.ProjectId, cancellationToken);
-        content.RequireValid(new FormTaskPlaces(offered, await ReadTagsAsync(saved.ProjectId, cancellationToken)));
+        content.RequireValid(FormTaskPlaces.ToCheck(offered, await ReadTagsAsync(saved.ProjectId, cancellationToken)));
         long[] sectionIds = content.SectionIds();
         if (content.Target.RoleId is not null)
             throw new RefusedException(Refusal.UnknownTemplateRole);
@@ -269,12 +268,12 @@ internal sealed class FormService(
 
     /// <summary>What <paramref name="project" /> has for answers to fill.</summary>
     private async Task<FormTaskPlaces> ReadPlacesAsync(Project project, CancellationToken cancellationToken) =>
-        new(await fields.GetProjectFieldsAsync(project.Id, cancellationToken), await ReadTagsAsync(project.Id, cancellationToken),
-            await projects.CanWorkAsync(project.TeamId, cancellationToken), project.Visibility == ItemVisibility.Private)
-        {
-            Sections = await db.Sections.Where(section => section.ProjectId == project.Id).OrderBy(section => section.Position).ThenBy(section => section.Id)
+        FormTaskPlaces.In(project, new FormTaskPlacesReadout(
+            await fields.GetProjectFieldsAsync(project.Id, cancellationToken),
+            await ReadTagsAsync(project.Id, cancellationToken),
+            await db.Sections.Where(section => section.ProjectId == project.Id).OrderBy(section => section.Position).ThenBy(section => section.Id)
                 .Select(FilterChoice.FromItem<Section>()).ToListAsync(cancellationToken),
-        };
+            await projects.CanWorkAsync(project.TeamId, cancellationToken)));
 
     /// <summary>The Tags the project with <paramref name="projectId" /> lists, and those it has taken off its list, by name.</summary>
     private async Task<IReadOnlyList<FormTag>> ReadTagsAsync(long projectId, CancellationToken cancellationToken) =>

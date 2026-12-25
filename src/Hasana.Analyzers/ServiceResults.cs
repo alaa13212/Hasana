@@ -4,8 +4,9 @@ using Microsoft.CodeAnalysis;
 namespace Hasana.Analyzers;
 
 /// <summary>
-///     The records of an item, by its id, that the application's remote services return, themselves or inside another type, and never take as
-///     input. Only records declared in the assembly of the service count, not the value objects of a layer below.
+///     The records that the application's remote services return, themselves or inside another type, and never take as input, when they hold an
+///     item's id or a construction may leave out one of their values. Only records declared in the assembly of the service count, not the value
+///     objects of a layer below.
 /// </summary>
 internal sealed class ServiceResults
 {
@@ -36,9 +37,13 @@ internal sealed class ServiceResults
         return results;
     }
 
-    /// <summary>Whether the record holds an item's id, and services return it and never take it.</summary>
+    /// <summary>Whether services return the record and never take it, and it holds an item's id or a value that its construction may leave out.</summary>
     public bool Contains(INamedTypeSymbol record) =>
-        HasId(record) && _returned.Contains(record.OriginalDefinition) && !_taken.Contains(record.OriginalDefinition);
+        IsResult(record) && (HasId(record) || record.OriginalDefinition.HasOptionalValue());
+
+    /// <summary>Whether services return the record and never take it.</summary>
+    public bool IsResult(INamedTypeSymbol record) =>
+        _returned.Contains(record.OriginalDefinition) && !_taken.Contains(record.OriginalDefinition);
 
     private static bool HasId(INamedTypeSymbol record)
     {

@@ -64,14 +64,7 @@ internal sealed class OrganisationSettingsService(
         return await db.OrganisationSettingChanges
             .OrderByDescending(change => change.ChangedAt)
             .ThenByDescending(change => change.Id)
-            .Select(change => new SettingChange
-            {
-                Setting = change.Setting,
-                From = change.From,
-                To = change.To,
-                ChangedBy = change.ChangedByName,
-                ChangedAt = change.ChangedAt,
-            })
+            .Select(SettingChange.FROM_CHANGE)
             .ToListAsync(cancellationToken);
     }
 }

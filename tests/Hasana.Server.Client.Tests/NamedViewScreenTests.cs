@@ -38,7 +38,7 @@ public sealed class NamedViewScreenTests : LocalisedContextBase
         Services.AddSingleton<IBrowserDragging>(new StubBrowserDragging());
         Services.AddSingleton<IBrowserElements>(new StubBrowserElements());
         Services.AddSingleton<IChangeFeed>(new StubChangeFeed());
-        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], []));
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([], [], [], [], [], [], []));
         Server.Answer<ISavedViewService, PageViews>(service => service.GetViewsAsync(default!, default), new PageViews(
             [new ViewListing(PLAIN, "Plain", false), new ViewListing(BOARD, "Late board", true)], true));
         Server.Answer<ISavedViewService, ViewReference, FoundView>(service => service.GetViewAsync(default!, default), reference => new FoundView(reference.ViewId switch

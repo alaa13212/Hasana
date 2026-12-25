@@ -51,11 +51,11 @@ internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnect
         return await SettingsForAsync(admin, provider, cancellationToken);
     }
 
-    private async Task<SignInProviderSettings> SettingsForAsync(Person admin, SignInProvider? provider, CancellationToken cancellationToken) => new(
-        provider is null ? null : ConnectedProvider.From(provider, await HasRefreshTokensAsync(provider, cancellationToken)),
-        SignInProvider.IsPasswordSignInOn(provider),
-        provider is not null && admin.ProviderSubject is not null,
-        await db.ReadTeamSourceAsync(cancellationToken) == TeamSource.ProviderGroups);
+    private async Task<SignInProviderSettings> SettingsForAsync(Person admin, SignInProvider? provider, CancellationToken cancellationToken) =>
+        SignInProviderSettings.From(provider, new SignInSettingsReadout(
+            admin,
+            provider is not null && await HasRefreshTokensAsync(provider, cancellationToken),
+            await db.ReadTeamSourceAsync(cancellationToken)));
 
     /// <summary>
     ///     Whether the last sign-in of every active person who signed in through <paramref name="provider" /> brought a refresh token, or,

@@ -28,4 +28,22 @@ public sealed record ProjectDependencies
 
     /// <summary>The ids of the open tasks whose dates break a dependency on an open task they wait on that the caller may read, found anew at each call.</summary>
     public IReadOnlySet<long> FindTaskIdsInConflict() => Lines.Where(line => line.IsInConflict).Select(line => line.BlockedTaskId).ToHashSet();
+
+    /// <summary>The dependencies <paramref name="readout" /> holds, its outside tasks the earliest first.</summary>
+    public static ProjectDependencies From(ProjectDependenciesReadout readout) => new()
+    {
+        Lines = readout.Lines,
+        OutsideTasks = readout.OutsideTasks.OrderBy(row => row.StartDate ?? row.DueDate).ThenBy(row => row.Id).ToList(),
+        OutsideProjectNames = readout.OutsideProjectNames,
+        TaskIdsWaitingOnPrivate = readout.TaskIdsWaitingOnPrivate,
+        ChangeableTaskIds = readout.ChangeableTaskIds,
+    };
 }
+
+/// <summary>What is read for the dependencies of the tasks a project shows, its outside tasks in any order.</summary>
+public readonly record struct ProjectDependenciesReadout(
+    IReadOnlyList<DependencyLine> Lines,
+    IReadOnlyList<TaskRow> OutsideTasks,
+    IReadOnlyDictionary<long, string> OutsideProjectNames,
+    IReadOnlyList<long> TaskIdsWaitingOnPrivate,
+    IReadOnlySet<long> ChangeableTaskIds);

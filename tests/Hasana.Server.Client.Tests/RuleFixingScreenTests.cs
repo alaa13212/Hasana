@@ -108,7 +108,7 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     public void A_condition_whose_role_nobody_stands_in_for_says_why_and_takes_somebody_in_its_place(string code, RuleFaultReason reason, string why, string condition)
     {
         UseLanguage(code);
-        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([new PersonSummary(OMAR, "Omar Haddad", string.Empty)], [], [], [], [], []));
+        Server.Answer<ITaskFilterService, FilterChoices>(service => service.GetChoicesAsync(default, default), new FilterChoices([new PersonSummary(OMAR, "Omar Haddad", string.Empty)], [], [], [], [], [], []));
         Server.Answer<IRuleService, SavedRule>(service => service.SaveRuleAsync(default!, default), new SavedRule(3, 2));
         Answer(canChange: true, RuleNamingRole(reason));
 

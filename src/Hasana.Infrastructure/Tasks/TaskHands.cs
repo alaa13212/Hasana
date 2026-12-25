@@ -244,7 +244,7 @@ internal sealed class TaskHands(
     {
         AssignTaskForm form = request.Form;
         RefusalRules.Enforce(form);
-        AssignmentChangeResult result = new();
+        AssignmentChangeResult result = AssignmentChangeResult.NONE;
         await shifts.ChangeWithDependentsAsync(new ShiftRoots([form.TaskId], () => MayShiftDependentsAsync(form, cancellationToken)), downstream => changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
             if (actor.Rule is not null && IsWhereAsked(task, form))
@@ -322,7 +322,7 @@ internal sealed class TaskHands(
     private async Task<AssignmentChangeResult> FinishAssignmentAsync(AssignmentOutcome outcome, CancellationToken cancellationToken)
     {
         if (outcome.Trace is not { } trace)
-            return new AssignmentChangeResult { Dates = outcome.Dates };
+            return AssignmentChangeResult.WithoutUndo(outcome.Dates);
 
         TaskItem task = outcome.Task;
         AssignmentChange record = trace.Record;
@@ -335,7 +335,7 @@ internal sealed class TaskHands(
             db.AssignmentChanges.Remove(record);
 
         if (!hasAssignmentChanged && outcome.Dates is null)
-            return new AssignmentChangeResult();
+            return AssignmentChangeResult.NONE;
 
         if (hasAssignmentChanged)
         {
@@ -355,16 +355,7 @@ internal sealed class TaskHands(
         string? assigneeName = task.AssigneeId is { } assigneeId ? await PersonNameAsync(assigneeId, cancellationToken) : null;
         string? teamName = task.AssigneeTeamId is { } teamId ? await TeamNameAsync(teamId, cancellationToken) : null;
         string? suggestedName = task.SuggestedAssigneeId is { } suggestedId ? await PersonNameAsync(suggestedId, cancellationToken) : null;
-        return new AssignmentChangeResult
-        {
-            UndoToken = trace.Ticket.Token,
-            UndoExpiresAt = trace.Ticket.ExpiresAt,
-            AssigneeName = assigneeName,
-            TeamName = teamName,
-            SuggestedAssigneeName = suggestedName,
-            IsInIntake = task.IsInIntake,
-            Dates = outcome.Dates,
-        };
+        return AssignmentChangeResult.From(task, new AssignmentChangeReadout(trace.Ticket.Token, trace.Ticket.ExpiresAt, assigneeName, teamName, suggestedName, outcome.Dates));
     }
 
     /// <summary>Whether the dates <paramref name="form" /> names may shift dependents: any Start date, a Due date later than the task's, or one for a task without.</summary>

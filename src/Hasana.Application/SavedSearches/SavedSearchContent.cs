@@ -22,5 +22,5 @@ public sealed class SavedSearchContent
     public static SavedSearchContent From(SearchQuery query) => new() { Text = query.Text, Where = query.Where, Scope = query.Scope, Report = query.Report };
 
     /// <summary>The search this content holds, showing the first few results of each kind.</summary>
-    public SearchQuery ToQuery() => new(Text, Where, Scope, Report: Report);
+    public SearchQuery ToQuery() => SearchQuery.From(this);
 }

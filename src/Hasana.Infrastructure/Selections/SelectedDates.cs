@@ -13,7 +13,7 @@ internal sealed class SelectedDates(ISelectionReader reader, IDateShifts shifts,
     {
         RefusalRules.Enforce(form);
         long[] ids = SelectedTasks.IdsOf(form.TaskIds);
-        SelectionDatesResult result = new(0);
+        SelectionDatesResult result = SelectionDatesResult.NONE;
         await shifts.ChangeWithDependentsAsync(new ShiftRoots(ids, () => MayPushLaterAsync(ids, form, cancellationToken)), async downstream =>
         {
             SelectedTasks tasks = await reader.ReadAsync(ids, cancellationToken);
@@ -27,7 +27,8 @@ internal sealed class SelectedDates(ISelectionReader reader, IDateShifts shifts,
                 Downstream = downstream,
                 Fixed = left,
             };
-            result = ResultOf(group, await moves.MoveTogetherAsync(group, cancellationToken));
+            MovedTogether moved = await moves.MoveTogetherAsync(group, cancellationToken);
+            result = SelectionDatesResult.From(moved.Changes, moved.Shifts.ToReadout(group.Ticket));
         }, cancellationToken);
         return result;
     }
@@ -39,21 +40,6 @@ internal sealed class SelectedDates(ISelectionReader reader, IDateShifts shifts,
     /// <summary>Why <paramref name="task" /> cannot hold the Start date asked for beside the Due date it then has; null when it can.</summary>
     private static Refusal? FaultOf(TaskItem task, SelectionDatesForm form) =>
         form.Start is { Date: { } start } ? task.CheckStartDate(start, form.Due is { } due ? due.Date : task.DueDate).ToRefusal() : null;
-
-    private static SelectionDatesResult ResultOf(DueDateMoveGroup group, MovedTogether moved)
-    {
-        int count = moved.Changes.Count(change => change.Due.IsMoved || change.Start.IsMoved);
-        return count == 0
-            ? new SelectionDatesResult(0)
-            : new SelectionDatesResult(count)
-            {
-                UndoToken = group.Ticket?.Token,
-                UndoExpiresAt = group.Ticket?.ExpiresAt,
-                IsDueDateLater = moved.Changes.Any(change => change.IsPushedLater),
-                Shifted = moved.Shifts.Shifted,
-                Kept = moved.Shifts.Kept,
-            };
-    }
 
     private async Task<bool> MayPushLaterAsync(long[] ids, SelectionDatesForm form, CancellationToken cancellationToken) =>
         (await reader.ReadAsync(ids, cancellationToken)).Readable.Values.Any(task => SpanMove.Of(MoveOf(task, form)).IsLater);

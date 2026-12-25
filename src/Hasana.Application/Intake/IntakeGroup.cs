@@ -1,3 +1,5 @@
+using Hasana.Domain.Teams;
+
 namespace Hasana.Application.Intake;
 
 /// <summary>One team's part of an Intake page: the tasks waiting in its Intake, those to reassign, and for triagers each member's load against capacity.</summary>
@@ -7,4 +9,15 @@ public sealed record IntakeGroup(
     IReadOnlyList<IntakeRow> Tasks,
     IReadOnlyList<ReassignmentRow> ToReassign,
     IReadOnlyList<MemberLoad>? Members = null,
-    int MemberCapacity = 0);
+    int MemberCapacity = 0)
+{
+    /// <summary>The part of <paramref name="team" />.</summary>
+    public static IntakeGroup From(Team team, IntakeGroupReadout readout) =>
+        new(team.Id, team.Name, readout.Tasks, readout.ToReassign, readout.Members, readout.MemberCapacity);
+
+    /// <summary>This part without the waiting tasks with <paramref name="taskIds" />.</summary>
+    public IntakeGroup Without(IReadOnlySet<long> taskIds) => this with { Tasks = Tasks.Where(task => !taskIds.Contains(task.Id)).ToList() };
+}
+
+/// <summary>What is read beside a team for its part of an Intake page; no members and no capacity for a reader who does not triage there.</summary>
+public readonly record struct IntakeGroupReadout(IReadOnlyList<IntakeRow> Tasks, IReadOnlyList<ReassignmentRow> ToReassign, IReadOnlyList<MemberLoad> Members, int MemberCapacity);

@@ -33,7 +33,7 @@
         else
         {
             <div id="search-panel" class="search-panel z-20 flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-3 shadow-lg">
-                <ReadyFilterLinks Text="@_text" Scope="Scope"/>
+                <ReadyFilterLinks Search="SearchQuery.EMPTY.WithWords(_text).In(Scope)"/>
                 <FilterBuilder Id="search-filter" Text="@_draft" TextChanged="Draft" IsOpenAtFirst="true"/>
                 <ActionButton Id="search-panel-apply" Class="btn-primary btn-sm self-end" Text="@Localizer["FilterShowResults"]" IsDisabled="_draft is null" OnClick="Apply"/>
             </div>
@@ -47,7 +47,7 @@
 
     private SearchNameLookup _names = null!;
     private SearchValueSuggestions _suggestions = null!;
-    private SearchQuery _query = new(string.Empty);
+    private SearchQuery _query = SearchQuery.EMPTY;
     private string _text = string.Empty;
     private string? _draft;
     private bool _isPanelOpen;
@@ -89,7 +89,7 @@
     /// <summary>Shows what the address searches by, or the place of the page open.</summary>
     private void ReadLocation(object? sender, LocationChangedEventArgs args)
     {
-        _query = SearchPage.QueryOf(Navigation) ?? new SearchQuery(string.Empty);
+        _query = SearchPage.QueryOf(Navigation) ?? SearchQuery.EMPTY;
         _text = _query.Text;
         SearchScope? place = IsSearching ? null : Navigation.PlaceOf();
         if (place != _place)
@@ -140,11 +140,11 @@
         FilterGroup? where = _draft is null ? Where : FilterAddress.Read(_draft);
         TypedConditions reading = TypedConditions.For(where?.Of ?? FilterOf.Tasks);
         SearchTyped typed = isFinal ? reading.Extract(_text, OperatorNames) : reading.ExtractSettled(_text, OperatorNames);
-        Show(_query with { Text = typed.Words, Where = typed.Within(where), Scope = Scope });
+        Show(_query.WithWords(typed.Words).WithFilter(typed.Within(where)).In(Scope));
     }
 
     /// <summary>Opens the search page on <paramref name="query" />, without its scope and the number of a Report when it lists projects.</summary>
-    private void Show(SearchQuery query) => Navigation.NavigateTo(SearchAddress.Write(query.IsProjectsOnly ? query with { Scope = null, Report = null } : query, SavedId), replace: IsSearching);
+    private void Show(SearchQuery query) => Navigation.NavigateTo(SearchAddress.Write(query.Fitted(), SavedId), replace: IsSearching);
 
     private void Submit()
     {
@@ -160,30 +160,30 @@
         string words = _suggestions.Active is { } active ? SearchOperators.Without(_text, active) : _text;
         _typing.Cancel();
         FilterGroup? where = value.Switch is { } of ? new SearchTyped(string.Empty, [], of).Within(Where) : (Where ?? new FilterGroup()).With([value.Condition!]);
-        Show(_query with { Text = words, Where = where, Scope = Scope });
+        Show(_query.WithWords(words).WithFilter(where).In(Scope));
     }
 
     private void RemoveScope()
     {
         if (IsSearching)
-            Show(_query with { Scope = null });
+            Show(_query.In(null));
         else
             _isPlaceDismissed = true;
     }
 
-    private void RemoveReport() => Show(_query with { Report = null });
+    private void RemoveReport() => Show(_query.WithoutReport());
 
     private void RemoveCondition(int index)
     {
         FilterGroup rest = Where!.Without(index);
-        Show(_query with { Where = rest.IsEmpty && rest.Of == FilterOf.Tasks ? null : rest });
+        Show(_query.WithFilter(rest.IsEmpty && rest.Of == FilterOf.Tasks ? null : rest));
     }
 
     /// <summary>Takes off the conditions, keeping the filter of projects when it is one.</summary>
-    private void ClearFilter() => Show(_query with { Where = _query.IsProjectsOnly ? new FilterGroup { Of = FilterOf.Projects } : null });
+    private void ClearFilter() => Show(_query.WithFilter(_query.IsProjectsOnly ? new FilterGroup { Of = FilterOf.Projects } : null));
 
     /// <summary>Switches the search back to tasks, taking off the conditions of projects.</summary>
-    private void ClearSwitch() => Show(_query with { Where = null });
+    private void ClearSwitch() => Show(_query.WithFilter(null));
 
     /// <summary>Opens the builder under the box, on every page but the search page, which shows its own.</summary>
     private void Open() => _isPanelOpen = !IsSearching;

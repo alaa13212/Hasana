@@ -23,7 +23,7 @@ public sealed class ReportPageTests : LocalisedContextBase
 
     private static readonly ReviewFigures REVIEWS = new() { Asked = 4, Late = 1 };
 
-    private static readonly WorkReport REPORT = new(DATES, TASKS, new CycleFigures(), REVIEWS, new ReviewFigures()) { Points = [new ReportPoint(DATES, TASKS, REVIEWS)] };
+    private static readonly WorkReport REPORT = DefaultServerAnswers.EMPTY_REPORT with { Dates = DATES, Tasks = TASKS, Reviews = REVIEWS, Points = [new ReportPoint(DATES, TASKS, REVIEWS)] };
 
     private readonly StubChangeFeed _feed = new();
 

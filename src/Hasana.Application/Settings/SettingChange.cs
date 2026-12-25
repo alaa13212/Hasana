@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Hasana.Domain.Organisations;
 
 namespace Hasana.Application.Settings;
@@ -5,6 +6,16 @@ namespace Hasana.Application.Settings;
 /// <summary>One organisation setting change in the change list, with the values it recorded when it was made.</summary>
 public sealed record SettingChange
 {
+    /// <summary>The change <see cref="OrganisationSettingChange" /> records, for the database to select.</summary>
+    public static readonly Expression<Func<OrganisationSettingChange, SettingChange>> FROM_CHANGE = change => new SettingChange
+    {
+        Setting = change.Setting,
+        From = change.From,
+        To = change.To,
+        ChangedBy = change.ChangedByName,
+        ChangedAt = change.ChangedAt,
+    };
+
     /// <summary>The setting changed.</summary>
     public OrganisationSetting Setting { get; init; }
 

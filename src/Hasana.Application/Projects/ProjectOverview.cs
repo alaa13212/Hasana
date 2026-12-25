@@ -3,6 +3,8 @@ using Hasana.Application.Decisions;
 using Hasana.Application.Goals;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
+using Hasana.Domain.People;
+using Hasana.Domain.Projects;
 
 namespace Hasana.Application.Projects;
 
@@ -44,4 +46,51 @@ public sealed record ProjectOverview(
 
     /// <summary>The goals the project is connected to that the caller may read, the period that ends first leading, then by name.</summary>
     public IReadOnlyList<GoalRow> Goals { get; init; } = [];
+
+    /// <summary>The Overview of <paramref name="project" />.</summary>
+    public static ProjectOverview From(Project project, ProjectOverviewReadout readout) => new(
+        readout.CanEdit,
+        readout.Description,
+        readout.DescriptionHtml,
+        readout.Members,
+        readout.Counts,
+        readout.Activity,
+        readout.HasMoreActivity,
+        readout.Owner is null ? null : PersonSummary.From(readout.Owner))
+    {
+        DescriptionVersion = project.DescriptionVersion,
+        Decisions = readout.Decisions,
+        Milestones = readout.Milestones,
+        Roles = readout.Roles,
+        KeyResources = readout.KeyResources,
+        Headline = readout.Headline,
+        Portfolios = readout.Portfolios,
+        Goals = readout.Goals,
+    };
+}
+
+/// <summary>What is read beside a project for its Overview, as far as the caller may see it.</summary>
+public sealed record ProjectOverviewReadout(
+    bool CanEdit,
+    string Description,
+    string DescriptionHtml,
+    IReadOnlyList<ProjectMemberSummary>? Members,
+    OverviewCounts Counts,
+    IReadOnlyList<ProjectActivityView> Activity,
+    bool HasMoreActivity,
+    Person? Owner)
+{
+    public required IReadOnlyList<ProjectDecisionEntry> Decisions { get; init; }
+
+    public required ProjectMilestones? Milestones { get; init; }
+
+    public required IReadOnlyList<ProjectRoleView> Roles { get; init; }
+
+    public required IReadOnlyList<AttachmentView> KeyResources { get; init; }
+
+    public required ProjectHeadline? Headline { get; init; }
+
+    public required IReadOnlyList<PortfolioSummary> Portfolios { get; init; }
+
+    public required IReadOnlyList<GoalRow> Goals { get; init; }
 }

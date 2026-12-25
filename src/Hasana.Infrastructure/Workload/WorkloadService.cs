@@ -47,7 +47,7 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
             .Select(person =>
             {
                 List<WorkloadTask> own = tasks[person.Id].ToList();
-                return new WorkloadMember(PersonSummary.From(person), capacities[person.Id], weekStarts.Select(start => loads.Sum(start, own)).ToList(), own.Select(Shown).ToList());
+                return new WorkloadMember(PersonSummary.From(person), capacities[person.Id], weekStarts.Select(start => loads.Sum(start, own)).ToList(), own.Select(task => task.AsShown()).ToList());
             })
             .ToList(), triage.TryGetValue(team.TeamId, out TriageRights rights) ? new WorkloadIntake(waiting[team.TeamId].ToList(), rights) : null)).ToList();
         return new WorkloadDetail(opening.Scope, opening.Name, measure, weekStarts, calendar.StartOfWeek(calendar.Today), settings.WorkWeek, groups);
@@ -77,9 +77,6 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
         DateOnly first = calendar.StartOfWeek(day);
         return Enumerable.Range(0, query.Weeks).Select(week => first.AddDays(week * WorkingCalendar.DAYS_IN_WEEK)).ToArray();
     }
-
-    /// <summary>The task as the reader sees it: one they may not read keeps its dates and kind, and shows no value though its weeks sum it.</summary>
-    private static WorkloadTask Shown(WorkloadTask task) => task.Kind == WorkloadTaskKind.Private ? task with { Value = null } : task;
 
     /// <summary>The open tasks with a Due date that span the window's days.</summary>
     private IQueryable<TaskItem> DatedIn(TaskWindow window)
@@ -129,9 +126,16 @@ internal sealed class WorkloadService(HasanaDbContext db, IVisibility visibility
                     : null,
             })
             .ToListAsync(cancellationToken);
-        return rows.Select(row => new AssignedTask(row.AssigneeId, row.AssigneeTeamId, row.IsReadable
-            ? new WorkloadTask(row.Id, row.Name, row.ProjectName, row.StartDate ?? row.DueDate, row.DueDate, row.IsInView ? WorkloadTaskKind.InView : WorkloadTaskKind.Other, row.Value)
-            : new WorkloadTask(null, null, null, row.StartDate ?? row.DueDate, row.DueDate, WorkloadTaskKind.Private, row.Value))).ToList();
+        return rows.Select(row => new AssignedTask(row.AssigneeId, row.AssigneeTeamId, WorkloadTask.From(
+            new WorkloadTaskReadout(row.Id, row.Name, row.ProjectName, row.StartDate, row.DueDate, KindOf(row.IsReadable, row.IsInView), row.Value)))).ToList();
+    }
+
+    private static WorkloadTaskKind KindOf(bool isReadable, bool isInView)
+    {
+        if (!isReadable)
+            return WorkloadTaskKind.Private;
+
+        return isInView ? WorkloadTaskKind.InView : WorkloadTaskKind.Other;
     }
 
     /// <summary>A Workload task with the person and team it is assigned to; no person while it waits in the team's Intake.</summary>

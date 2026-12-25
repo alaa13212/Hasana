@@ -2,7 +2,6 @@ using System.Linq.Expressions;
 using Hasana.Application.Activity;
 using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
-using Hasana.Application.People;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
@@ -41,10 +40,9 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
         IReadOnlyList<ProjectActivityView> latest = await ReadActivityAsync(projectId, LATEST_ACTIVITY + 1, cancellationToken);
         Person? owner = await db.People.AsNoTracking().SingleOrDefaultAsync(person => person.Id == project.OwnerId, cancellationToken);
         (string description, string descriptionHtml) = await richText.ShowAsync(project.Description, canEdit, cancellationToken);
-        return new ProjectOverview(canEdit, description, descriptionHtml, members, await CountAsync(projectId, cancellationToken),
-            latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY, owner is null ? null : PersonSummary.From(owner))
+        return ProjectOverview.From(project, new ProjectOverviewReadout(canEdit, description, descriptionHtml, members, await CountAsync(projectId, cancellationToken),
+            latest.Take(LATEST_ACTIVITY).ToList(), latest.Count > LATEST_ACTIVITY, owner)
         {
-            DescriptionVersion = project.DescriptionVersion,
             Decisions = await decisions.ReadAsync(new ProjectDecisionsQuery { ProjectId = projectId }, ProjectOverview.LATEST_DECISIONS, cancellationToken),
             Milestones = project.Kind == ProjectKind.Delivery ? await milestones.ReadAsync(projectId, cancellationToken) : null,
             Roles = await ReadRolesAsync(project, cancellationToken),
@@ -54,7 +52,7 @@ internal sealed class ProjectOverviewService(HasanaDbContext db, IWorkChanges ch
             Headline = (await headlines.ReadAsync(db.Projects.Where(item => item.Id == projectId), cancellationToken)).Single().Headline,
             Portfolios = await portfolios.ReadListingAsync(projectId, cancellationToken),
             Goals = await goals.ReadAsync(new GoalItem(GoalItemKind.Project, projectId), cancellationToken),
-        };
+        });
     }
 
     public async Task<IReadOnlyList<ProjectActivityView>> GetActivityAsync(long projectId, CancellationToken cancellationToken)

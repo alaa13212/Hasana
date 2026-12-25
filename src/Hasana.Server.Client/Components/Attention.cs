@@ -28,7 +28,7 @@ public sealed record Attention(TodayView Today, MyTasks Mine, IReadOnlyList<Inta
         HashSet<long> listed = [.. owed.Select(answers => answers.TaskId), .. Today.Tasks.Select(task => task.TaskId)];
         HashSet<long> late = Today.Intake.Select(item => item.TaskId).ToHashSet();
         return owed.Select(answers => AttentionLine.OwedNext(answers, localizer))
-            .Concat(Intake.SelectMany(group => AttentionLine.IntakeNext(group with { Tasks = group.Tasks.Where(row => !late.Contains(row.Id)).ToList() }, localizer)))
+            .Concat(Intake.SelectMany(group => AttentionLine.IntakeNext(group.Without(late), localizer)))
             .Concat(rows.Where(row => row.IsAssigned && !listed.Contains(row.Task.Id)).Select(row => AttentionLine.AssignedNext(row, localizer)))
             .OrderBy(line => line.DueDate ?? DateOnly.MaxValue)
             .ToList();

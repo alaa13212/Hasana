@@ -1,5 +1,4 @@
 using Hasana.Application.Filtering;
-using Hasana.Application.Reports;
 using Hasana.Application.Search;
 using Hasana.Domain.SavedSearches;
 
@@ -15,5 +14,5 @@ public sealed record SavedSearchSummary(long Id, string Name, SearchQuery Search
 
     /// <summary>The summary of <paramref name="search" /> for the person with <paramref name="readerId" />.</summary>
     public static SavedSearchSummary From(SavedSearch search, long readerId) =>
-        new(search.Id, search.Name, new SearchQuery(search.Text, FilterAddress.Read(search.FilterText), SearchScope.Read(search.ScopeText), Report: ReportCondition.Read(search.ReportText)), search.OwnerId == readerId);
+        new(search.Id, search.Name, SearchQuery.From(search), search.OwnerId == readerId);
 }

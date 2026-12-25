@@ -52,7 +52,7 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
-            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [ART_CHECK]));
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [ART_CHECK], []));
         IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
 
         Assert.Equal("Art check", ask.Find("#ask-type-8").TextContent.Trim());
@@ -121,7 +121,7 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
         UseLanguage(code);
         OfferedReviewType budget = new(9, ReviewKind.DecisionRequest, "Budget call", "Art", 2, null, new DateOnly(2026, 12, 18), ApprovalRule.All, null, true, false);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
-            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [budget]));
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [budget], []));
         IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEdit = true }));
 
         ask.Find("#ask-type-9").Click();
@@ -155,7 +155,7 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
         UseLanguage(code);
         SignedInPerson me = new(DefaultServerAnswers.OMAR.Id, DefaultServerAnswers.OMAR.Name, false, HasLetterShortcuts: true);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
-            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], [], [ART_CHECK]));
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [DefaultServerAnswers.OMAR], [], [ART_CHECK], []));
         TaskDetail detail = Asked(DefaultServerAnswers.OMAR, DefaultServerAnswers.SAAD);
         IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.AddCascadingValue(me).Add(component => component.Detail, detail));
         IRenderedComponent<TaskReview> review = Render<TaskReview>(parameters => parameters.AddCascadingValue(me).Add(component => component.Detail, detail));
@@ -174,7 +174,7 @@ public sealed class ReviewTypeScreenTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
-            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [ART_CHECK]));
+            new ReviewRequestOptions([DefaultServerAnswers.SAAD], [], [], [ART_CHECK], []));
         IRenderedComponent<RequestApproval> ask = Render<RequestApproval>(parameters => parameters.Add(component => component.Detail, Asked(DefaultServerAnswers.OMAR)));
 
         ask.Find("#ask-type-8").Click();

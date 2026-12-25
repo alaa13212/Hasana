@@ -5,4 +5,20 @@ namespace Hasana.Application.Workload;
 ///     no id, name or project when the reader may not read it.
 ///     In a number field, its value from the first Home whose project has the field, null when it has none; null in task count.
 /// </summary>
-public sealed record WorkloadTask(long? TaskId, string? Name, string? ProjectName, DateOnly StartDate, DateOnly DueDate, WorkloadTaskKind Kind, decimal? Value = null);
+public sealed record WorkloadTask(long? TaskId, string? Name, string? ProjectName, DateOnly StartDate, DateOnly DueDate, WorkloadTaskKind Kind, decimal? Value = null)
+{
+    /// <summary>The task <paramref name="readout" /> holds, without its id, name and project when the reader may not read it.</summary>
+    public static WorkloadTask From(WorkloadTaskReadout readout)
+    {
+        DateOnly start = readout.StartDate ?? readout.DueDate;
+        return readout.Kind == WorkloadTaskKind.Private
+            ? new WorkloadTask(null, null, null, start, readout.DueDate, readout.Kind, readout.Value)
+            : new WorkloadTask(readout.TaskId, readout.Name, readout.ProjectName, start, readout.DueDate, readout.Kind, readout.Value);
+    }
+
+    /// <summary>The task as the reader sees it: one they may not read keeps its dates and kind, and shows no value though its weeks sum it.</summary>
+    public WorkloadTask AsShown() => Kind == WorkloadTaskKind.Private ? this with { Value = null } : this;
+}
+
+/// <summary>A dated task as it is read for a Workload, whoever may read it.</summary>
+public readonly record struct WorkloadTaskReadout(long TaskId, string Name, string? ProjectName, DateOnly? StartDate, DateOnly DueDate, WorkloadTaskKind Kind, decimal? Value);

@@ -289,7 +289,7 @@ internal sealed class ReviewService(HasanaDbContext db, IWorkChanges changes, IT
     {
         TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
         if (!await tasks.CanChangeAsync(task, cancellationToken))
-            return new ReviewRequestOptions([], [], []);
+            return ReviewRequestOptions.None;
 
         long personId = session.RequirePersonId();
         IReadOnlyList<PersonSummary> eligible = await reviewers.ReadEligibleAsync(task, cancellationToken);

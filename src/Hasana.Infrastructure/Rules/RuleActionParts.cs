@@ -69,15 +69,13 @@ internal sealed class RuleActionParts(HasanaDbContext db, IVisibility visibility
             .Select(TagSummary.FROM_TAG).ToListAsync(cancellationToken);
         IReadOnlyList<RuleProject> projects = await WithSectionsAsync(readable.Where(project => projectIds.Contains(project.Id)), cancellationToken);
         IReadOnlyList<string> excerpts = await richText.ExcerptAsync(comments, RuleCommentExcerpt.MAX_LENGTH, cancellationToken);
-        return RuleChoices.NONE with
-        {
-            People = PersonSummary.ByName(people),
-            Teams = teams,
-            Fields = fields.Select(CustomFieldSummary.From).ToList(),
-            Tags = tags,
-            Projects = projects,
-            Comments = comments.Zip(excerpts, (comment, excerpt) => new RuleCommentExcerpt(comment, excerpt)).ToList(),
-        };
+        return RuleChoices.From(new RuleNamesReadout(
+            PersonSummary.ByName(people),
+            teams,
+            fields.Select(CustomFieldSummary.From).ToList(),
+            tags,
+            projects,
+            comments.Zip(excerpts, (comment, excerpt) => new RuleCommentExcerpt(comment, excerpt)).ToList()));
     }
 
     public async Task<IReadOnlyList<RuleProject>> ReadProjectsAsync(long owningTeamId, CancellationToken cancellationToken)

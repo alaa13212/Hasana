@@ -50,7 +50,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         {
             Expression<Func<Project, bool>>? passing = await projectFiltering.CompileAsync(new FilterRequest(where, scope), cancellationToken);
             SearchRequest projects = new(scope, terms, SearchKind.Project, PageSize(form), null, Math.Max(form.Offset, 0));
-            return SearchResults.Empty with { Projects = await FindProjectsAsync(projects, passing, cancellationToken) };
+            return SearchResults.Of(await FindProjectsAsync(projects, passing, cancellationToken));
         }
 
         if (where is not null || form.Scope is not null || form.Report is not null)
@@ -67,7 +67,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
             SearchRequest tasks = new(scope, terms, SearchKind.Task, PageSize(form), passes, Math.Max(form.Offset, 0));
             return form.Report is { } report
                 ? await FindReportedAsync(tasks, report, cancellationToken)
-                : SearchResults.Empty with { Tasks = await FindTasksAsync(tasks, cancellationToken) };
+                : SearchResults.Of(await FindTasksAsync(tasks, cancellationToken));
         }
 
         SearchRequest request = form.Kind is null ? new(scope, terms, null, SearchForm.PREVIEW_COUNT) : new(scope, terms, form.Kind, PageSize(form), null, Math.Max(form.Offset, 0));
@@ -78,7 +78,8 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
             await FindAsync(new SearchSource<Person, PersonSummary>(SearchKind.Person, db.People.Where(person => person.DeactivatedAt == null), PersonSummary.From), request, cancellationToken),
             await FindRecordedDecisionsAsync(request, cancellationToken),
             await FindGoalsAsync(request, cancellationToken),
-            await FindFormsAsync(request, cancellationToken));
+            await FindFormsAsync(request, cancellationToken),
+            Remainder: null);
     }
 
     public async Task<IReadOnlyList<SearchSuggestion>> SuggestAsync(SearchSuggestForm form, CancellationToken cancellationToken)
@@ -140,11 +141,9 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
 
         long[] shownIds = foundIds.OrderByDescending(id => reading.Tasks[id].Time).ThenBy(id => id).Skip(request.Skip).Take(request.Take).ToArray();
         List<TaskResult> results = await ReadResultsAsync(new ShownTasks(shownIds, reading.Tasks), request.Scope, cancellationToken);
-        return SearchResults.Empty with
-        {
-            Tasks = new SearchGroup<TaskResult>(results, foundIds.Count - (shownIds.Length - results.Count)),
-            Remainder = ReportRemainder.From(new ReportRemainderReadout(reading.Tasks.Count, readable, reading.OtherReviews)),
-        };
+        return SearchResults.OfReport(
+            new SearchGroup<TaskResult>(results, foundIds.Count - (shownIds.Length - results.Count)),
+            ReportRemainder.From(new ReportRemainderReadout(reading.Tasks.Count, readable, reading.OtherReviews)));
     }
 
     /// <summary>The tasks of <paramref name="tasks" />, in that order, less those gone since they were found.</summary>

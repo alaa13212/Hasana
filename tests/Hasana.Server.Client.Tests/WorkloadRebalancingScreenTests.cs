@@ -58,10 +58,10 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         Server.Answer<IWorkloadMoveService, WorkloadMoveResult>(service => service.MoveAsync(default!, default), new WorkloadMoveResult(Moved(), false));
         Server.Answer<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default), new WorkloadMoveChoices(null,
         [
-            new WorkloadReassignChoice(new WorkloadSeat(ART, LINA.Id), LINA, false),
-            new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), MONA, false),
+            new WorkloadReassignChoice(new WorkloadSeat(ART, LINA.Id), LINA, false, null),
+            new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), MONA, false, null),
             new WorkloadReassignChoice(new WorkloadSeat(ART, HALA.Id), HALA, false, Refusal.AssignmentNotAllowed),
-            new WorkloadReassignChoice(new WorkloadSeat(CHARACTERS, SARA.Id), SARA, true),
+            new WorkloadReassignChoice(new WorkloadSeat(CHARACTERS, SARA.Id), SARA, true, null),
         ]));
     }
 
@@ -70,7 +70,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
     {
         UseLanguage("en");
         Server.Answer<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default),
-            new WorkloadMoveChoices(null, [new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), MONA, false), new WorkloadReassignChoice(new WorkloadSeat(CHARACTERS, SARA.Id), SARA, false)]));
+            new WorkloadMoveChoices(null, [new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), MONA, false, null), new WorkloadReassignChoice(new WorkloadSeat(CHARACTERS, SARA.Id), SARA, false, null)]));
         IRenderedComponent<WorkloadPage> page = RenderPage();
 
         page.Find("#workload-cell-1-4-2026-12-06 .workload-cell-open").Click();
@@ -148,7 +148,7 @@ public sealed class WorkloadRebalancingScreenTests : LocalisedContextBase
         Server.Answer<IWorkloadService, WorkloadDetail>(service => service.GetAsync(default!, default),
             team with { Scope = WorkloadScope.OfPortfolio(PROGRAMME), Groups = [team.Groups[0] with { Members = [team.Groups[0].Members[1]], Intake = null }] });
         Server.Answer<IWorkloadMoveService, WorkloadMoveChoices>(service => service.GetChoicesAsync(default!, default),
-            new WorkloadMoveChoices(null, [new WorkloadReassignChoice(new WorkloadSeat(ART, LINA.Id), LINA, false), new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), MONA, false)]));
+            new WorkloadMoveChoices(null, [new WorkloadReassignChoice(new WorkloadSeat(ART, LINA.Id), LINA, false, null), new WorkloadReassignChoice(new WorkloadSeat(ART, MONA.Id), MONA, false, null)]));
         IRenderedComponent<WorkloadPage> page = Render<WorkloadPage>(parameters => parameters.Add(shown => shown.PortfolioId, PROGRAMME));
         page.WaitForElement("#workload-member-1-4");
 

@@ -45,6 +45,7 @@ public sealed class ReportNumberScreenTests : LocalisedContextBase
             new ReviewerRow(new Reviewer(ReviewerKind.Person, 8, "Mona Al-Saud"), REVIEWS),
             new ReviewerRow(new Reviewer(ReviewerKind.Others, null, null), REVIEWS with { Listed = default }),
         ], REVIEWS),
+        Given = null,
     };
 
     private static readonly ReportCondition LATE = new() { Subject = new ReportSubject(ReportSubjectKind.Project, LAUNCH), Dates = DATES, Number = ReportNumber.Late, By = BY_TAG };

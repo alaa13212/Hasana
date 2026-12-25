@@ -224,7 +224,7 @@ public sealed partial class TaskReviewTests : LocalisedContextBase
     {
         UseLanguage(code);
         Server.Answer<IReviewService, ReviewRequestOptions>(service => service.GetRequestOptionsAsync(0, default),
-            new ReviewRequestOptions([DefaultServerAnswers.OMAR, DefaultServerAnswers.SARA], [DefaultServerAnswers.OMAR]));
+            new ReviewRequestOptions([DefaultServerAnswers.OMAR, DefaultServerAnswers.SARA], [DefaultServerAnswers.OMAR], [], [], []));
         IRenderedComponent<TaskPane> pane = Show();
 
         Assert.Empty(pane.FindAll("#review-optional-0, #remove-deliverable-0"));

@@ -2,12 +2,14 @@ using System.Collections.Immutable;
 using Hasana.Analyzers.Extensions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace Hasana.Analyzers;
 
 /// <summary>
 ///     Reports result records built or copied with <c>with</c> outside their own file, in production code and Razor components: the
-///     records with an id that remote services return and never take, and those named as a view, row or summary.
+///     records of <see cref="ServiceResults" />, those named as a view, row or summary, and any other record struct that services return, when
+///     made through the constructor every struct has.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ResultRecordFactoryAnalyzer : ProductionCodeAnalyzerBase
@@ -26,7 +28,7 @@ public sealed class ResultRecordFactoryAnalyzer : ProductionCodeAnalyzerBase
     private static void AnalyzeBuild(OperationAnalysisContext context, ServiceResults results)
     {
         IOperation build = context.Operation;
-        if (build.Type is not INamedTypeSymbol result || !result.IsRecordType() || !(IsResultName(result.Name) || results.Contains(result)))
+        if (build.Type is not INamedTypeSymbol result || !result.IsRecordType() || !(IsResultName(result.Name) || results.Contains(result) || IsLeavingOutValues(build) && results.IsResult(result)))
             return;
 
         if (IsInside(context.ContainingSymbol, result.OriginalDefinition) || IsDeclaredIn(result.OriginalDefinition, build.Syntax.SyntaxTree) || build.Syntax.IsWrittenByTool())
@@ -37,6 +39,9 @@ public sealed class ResultRecordFactoryAnalyzer : ProductionCodeAnalyzerBase
 
     private static bool IsResultName(string name) =>
         RESULT_SUFFIXES.Any(suffix => name.EndsWith(suffix, StringComparison.Ordinal));
+
+    private static bool IsLeavingOutValues(IOperation build) =>
+        build is IObjectCreationOperation { Constructor: { } constructor } && constructor.IsSkippingOwnConstructors();
 
     private static bool IsInside(ISymbol symbol, INamedTypeSymbol result)
     {

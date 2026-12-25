@@ -4,6 +4,7 @@ using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.TaskTemplates;
 using Hasana.Application.Tasks;
+using Hasana.Domain.People;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
@@ -48,16 +49,53 @@ public sealed record RuleChoices(
     [JsonIgnore]
     public IReadOnlyList<RuleFault> Faults { get; init; } = [];
 
-    /// <summary>What <paramref name="template" />, read with its sections, Tags, roles and Forms, has for its Rules to name, <paramref name="fields" /> being its Custom fields.</summary>
-    public static RuleChoices In(ProjectTemplate template, IReadOnlyList<CustomField> fields)
+    /// <summary>What <paramref name="template" />, read with its sections, Tags, roles and Forms, has for its Rules to name.</summary>
+    public static RuleChoices In(ProjectTemplate template, TemplateRuleChoicesReadout readout)
     {
-        TemplateOwnLists own = TemplateOwnLists.From(template, fields);
+        TemplateOwnLists own = TemplateOwnLists.From(template, readout.Fields);
         IReadOnlyList<RuleSection> sections = RuleSection.ListOf(template);
-        return NONE with { Sections = sections, Fields = own.Fields, Tags = own.Tags, Roles = own.Roles, Forms = FilterChoice.FormsOf(template), Projects = [RuleProject.From(template, sections)] };
+        return NONE with
+        {
+            Sections = sections,
+            Fields = own.Fields,
+            Tags = own.Tags,
+            Roles = own.Roles,
+            Forms = FilterChoice.FormsOf(template),
+            Projects = [RuleProject.From(template, sections)],
+            Assignees = readout.Assignees,
+        };
     }
 
+    /// <summary>What the Rules of a project or an Intake can choose from or name.</summary>
+    public static RuleChoices From(RuleChoicesReadout readout) =>
+        new(readout.Sections, readout.People, readout.Teams, readout.Fields, readout.Tags)
+        {
+            Forms = readout.Forms,
+            Projects = readout.Projects,
+            Assignees = readout.Assignees,
+            IsOfIntake = readout.IsOfIntake,
+            FieldProjects = readout.FieldProjects,
+        };
+
+    /// <summary>What the actions of Rules name.</summary>
+    public static RuleChoices From(RuleNamesReadout readout) => NONE with
+    {
+        People = readout.People,
+        Teams = readout.Teams,
+        Fields = readout.Fields,
+        Tags = readout.Tags,
+        Projects = readout.Projects,
+        Comments = readout.Comments,
+    };
+
+    /// <summary>The <paramref name="people" />, by name, and <paramref name="teams" /> alone.</summary>
+    public static RuleChoices Of(IEnumerable<Person> people, IReadOnlyList<FilterChoice> teams) => NONE with { People = PersonSummary.ByName(people), Teams = teams };
+
     /// <summary>These, read for <paramref name="rule" />.</summary>
-    public RuleChoices For(RuleView rule) => this with { Faults = rule.Faults };
+    public RuleChoices For(RuleView rule) => WithFaults(rule.Faults);
+
+    /// <summary>These with <paramref name="faults" /> as all that the Rule cannot use.</summary>
+    public RuleChoices WithFaults(IReadOnlyList<RuleFault> faults) => this with { Faults = faults };
 
     /// <summary>The fault the Rule has with the <paramref name="thing" /> with <paramref name="id" />; null for none.</summary>
     public RuleFault? FaultWith(RuleThing thing, long? id) => Faults.FirstOrDefault(fault => fault.Part.Thing == thing && fault.Part.Id == id);
@@ -103,3 +141,31 @@ public sealed record RuleChoices(
         return trigger.OptionId is { } optionId && named.Options.All(option => option.Id != optionId) ? Refusal.UnknownOption : null;
     }
 }
+
+/// <summary>
+///     What the triggers of Rules name, or everything they may name, the project's sections, none for an Intake, whom their actions can assign tasks to, and
+///     the names of the projects of an Intake's fields, by the id of the field; empty for a project.
+/// </summary>
+public readonly record struct RuleChoicesReadout(
+    IReadOnlyList<RuleSection> Sections,
+    IReadOnlyList<PersonSummary> People,
+    IReadOnlyList<FilterChoice> Teams,
+    IReadOnlyList<CustomFieldSummary> Fields,
+    IReadOnlyList<TagSummary> Tags,
+    IReadOnlyList<FilterChoice> Forms,
+    IReadOnlyList<RuleProject> Projects,
+    IReadOnlyList<RuleAssignee> Assignees,
+    bool IsOfIntake,
+    IReadOnlyDictionary<long, string> FieldProjects);
+
+/// <summary>The Custom fields of a project template, and whom its Rules can assign tasks to.</summary>
+public readonly record struct TemplateRuleChoicesReadout(IReadOnlyList<CustomField> Fields, IReadOnlyList<RuleAssignee> Assignees);
+
+/// <summary>What the actions of Rules name, as far as the reader may see it, and the start of the comments they add.</summary>
+public readonly record struct RuleNamesReadout(
+    IReadOnlyList<PersonSummary> People,
+    IReadOnlyList<FilterChoice> Teams,
+    IReadOnlyList<CustomFieldSummary> Fields,
+    IReadOnlyList<TagSummary> Tags,
+    IReadOnlyList<RuleProject> Projects,
+    IReadOnlyList<RuleCommentExcerpt> Comments);
