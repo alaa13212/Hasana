@@ -45,7 +45,7 @@ internal sealed class GoalConnectionService(HasanaDbContext db, IGoalAccess acce
 
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<GoalConnection> connected = db.GoalConnections.Where(connection => connection.GoalId == goalId);
-        IQueryable<long> above = SelfAndAbove(goalId);
+        IQueryable<long> above = SelfAndAbove(goalId, []);
         IQueryable<GoalItemChoice> choices = kind switch
         {
             GoalItemKind.Goal => db.Goals.Where(scope.Goals).Where(candidate => !above.Contains(candidate.Id) && !connected.Any(connection => connection.SubgoalId == candidate.Id))
@@ -68,8 +68,7 @@ internal sealed class GoalConnectionService(HasanaDbContext db, IGoalAccess acce
             if (form.Item.SubgoalId is { } subgoalId)
             {
                 await db.HoldGoalNestingAsync(cancellationToken);
-                if (await SelfAndAbove(goal.Id).ContainsAsync(subgoalId, cancellationToken))
-                    throw new RefusedException(Refusal.GoalCycle);
+                await RequireNoCircleAsync(goal.Id, subgoalId, cancellationToken);
             }
 
             GoalConnection added = GoalConnection.Of(goal.Id, form.Item);
@@ -134,13 +133,31 @@ internal sealed class GoalConnectionService(HasanaDbContext db, IGoalAccess acce
             throw new RefusedException(refusal);
     }
 
-    /// <summary>The ids of the goal with <paramref name="goalId" /> and of every goal it sits under at any depth, each once.</summary>
-    private IQueryable<long> SelfAndAbove(long goalId) =>
+    /// <summary>
+    ///     Refuses when the goal with <paramref name="subgoalId" /> is the one with <paramref name="goalId" /> or one it sits under at any depth, naming the circle only when
+    ///     the caller may read every goal on one.
+    /// </summary>
+    private async Task RequireNoCircleAsync(long goalId, long subgoalId, CancellationToken cancellationToken)
+    {
+        IQueryable<long> above = SelfAndAbove(goalId, []);
+        if (!await above.ContainsAsync(subgoalId, cancellationToken))
+            return;
+
+        ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
+        IQueryable<Goal> readable = db.Goals.Where(scope.Goals);
+        long[] hiddenIds = await above.Where(id => !readable.Any(goal => goal.Id == id)).ToArrayAsync(cancellationToken);
+        bool isCircleReadable = await SelfAndAbove(goalId, hiddenIds).ContainsAsync(subgoalId, cancellationToken);
+        throw new RefusedException(isCircleReadable ? Refusal.GoalCycle : Refusal.GoalNotConnectable);
+    }
+
+    /// <summary>The ids of the goal with <paramref name="goalId" /> and of every goal it sits under at any depth without passing one of <paramref name="hiddenIds" />, each once.</summary>
+    private IQueryable<long> SelfAndAbove(long goalId, long[] hiddenIds) =>
         db.Database.SqlQuery<long>($"""
             WITH RECURSIVE above(id) AS (
                 SELECT {goalId}
                 UNION
-                SELECT connection.goal_id FROM goal_connections connection JOIN above ON connection.subgoal_id = above.id)
+                SELECT connection.goal_id FROM goal_connections connection JOIN above ON connection.subgoal_id = above.id
+                WHERE connection.goal_id <> ALL({hiddenIds}))
             SELECT id AS "Value" FROM above
             """);
 }

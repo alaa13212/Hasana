@@ -7530,6 +7530,9 @@
   <data name="RefusalGoalCycle" xml:space="preserve">
     <value>لا يمكن أن يندرج الهدف تحت نفسه، مباشرة أو عبر الأهداف التي تحته.</value>
   </data>
+  <data name="RefusalGoalNotConnectable" xml:space="preserve">
+    <value>لا يمكن ربط هذا الهدف هنا.</value>
+  </data>
   <data name="RefusalGoalItemNotConnected" xml:space="preserve">
     <value>لم يعد هذا مرتبطًا بالهدف.</value>
   </data>
