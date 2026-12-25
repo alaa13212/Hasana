@@ -65,8 +65,10 @@
             if (await Push.ReadAbilityAsync() != PushAbility.Allowed)
                 return;
 
-            await RenewAsync();
-            _renewedAt = Clock.GetUtcNow();
+            if (await RenewAsync())
+                _renewedAt = Clock.GetUtcNow();
+            else
+                Logger.LogWarning("Push: the browser gave no registration, so its push device was not renewed.");
         }
         catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException or RefusedException)
         {
@@ -78,13 +80,19 @@
         }
     }
 
-    /// <summary>Hands Hasana the browser's registration, made afresh when it expired, and drops one Hasana does not have the person's push on for.</summary>
-    private async Task RenewAsync()
+    /// <summary>Hands Hasana the browser's registration, made afresh when it expired, and drops one Hasana does not have the person's push on for; false when push is on here but the browser gives no registration.</summary>
+    private async Task<bool> RenewAsync()
     {
         PushSetup setup = await Devices.GetAsync(CancellationToken.None);
-        PushDeviceForm? registration = setup is { IsOnHere: true, PublicKey: { } key } ? await Push.RegisterAsync(key) : await Push.FindAsync();
-        if (registration is not null && !await IsRenewedAsync(registration))
+        string? key = setup.IsOnHere ? setup.PublicKey : null;
+        PushDeviceForm? registration = key is not null ? await Push.RegisterAsync(key) : await Push.FindAsync();
+        if (registration is null)
+            return key is null;
+
+        if (!await IsRenewedAsync(registration))
             await Push.EndAsync();
+
+        return true;
     }
 
     private async Task<bool> IsRenewedAsync(PushDeviceForm registration)

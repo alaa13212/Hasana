@@ -579,7 +579,7 @@ The tie between a person and their one Slack account, made by the person signing
 _Avoid_: Slack user, connection
 
 **Push device**:
-A browser on one device where a person turned push on; signing out there or removing it from their list ends it. It goes quiet, and gets no messages, once 3 days pass without its person opening Hasana or a message there, and at once when a re-check there fails; it stays on their list and starts again when they next open Hasana there signed in, while a notice made meanwhile stays only in the Inbox. An install offers push, and sends any, only while its address is set to an https one.
+A browser on one device where a person turned push on; signing out there or removing it from their list ends it. It goes quiet, and gets no messages, once 3 days pass without its person opening Hasana or a message there, and at once when a re-check there fails or the browser's push service no longer knows it; it stays on their list and starts again when they next open Hasana there signed in, while a notice made meanwhile stays only in the Inbox. An install offers push, and sends any, only while its address is set to an https one.
 _Avoid_: Subscription, endpoint
 
 **Reminder hour**:

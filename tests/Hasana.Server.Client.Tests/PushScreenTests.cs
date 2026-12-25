@@ -241,6 +241,23 @@ public sealed class PushScreenTests : LocalisedContextBase
         Assert.Equal(1, Renewals());
     }
 
+    [Fact]
+    public async Task A_renewal_the_browser_gave_no_registration_for_is_made_again_at_the_next_use()
+    {
+        StubBrowserDocument document = new();
+        Services.AddSingleton<IBrowserDocument>(document);
+        Push.Ability = PushAbility.Allowed;
+        Push.Offered = null;
+        AnswerWith(new PushSetup(KEY, true, [HERE]));
+        Render<PushKeeper>();
+        Assert.Equal(0, Renewals());
+        Push.Offered = StubBrowserPush.REGISTRATION;
+
+        await document.ShowAsync();
+
+        Assert.Equal(1, Renewals());
+    }
+
     [Theory]
     [InlineData("en", "for 3 days gets none until you open it there again.")]
     [InlineData("ar", "منذ 3 أيام لا تصل إليه الإشعارات حتى تفتحه عليه من جديد.")]
