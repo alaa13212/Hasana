@@ -1,6 +1,7 @@
 using Hasana.Application.Comments;
 using Hasana.Application.Inbox;
 using Hasana.Application.Intake;
+using Hasana.Application.Jobs;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
 using Hasana.Domain.Inbox;
@@ -9,6 +10,7 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Projects;
+using Hasana.Infrastructure.Tasks;
 using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Client;
@@ -345,12 +347,9 @@ public sealed class OneRowPerTaskTests(PostgresContainer postgres) : IAsyncLifet
     {
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(3));
         await using HasanaDbContext db = _workspace.OpenDatabase();
-        for (int tries = 0; await db.DateChanges.AnyAsync(change => change.Token == token && change.IsNoticeHeld, Ct); tries++)
-        {
-            Assert.True(tries < 100, "The expiry job did not run");
-            _workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, Ct);
-        }
+        using DueJobs due = new(_workspace.Server.Services, JobRunner<TaskUndoExpiry>.Type);
+        while (await db.DateChanges.AnyAsync(change => change.Token == token && change.IsNoticeHeld, Ct))
+            Assert.True(await due.TryRunNextAsync(), "The offer did not run out");
     }
 
     /// <summary>Ends the offer to undo the change Mona made under <paramref name="token" />.</summary>

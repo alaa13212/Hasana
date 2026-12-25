@@ -32,24 +32,8 @@ internal sealed class JobWorker(IServiceScopeFactory scopes, TimeProvider clock,
         await Task.WhenAll(running);
     }
 
-    /// <summary>Runs the lane's jobs until <paramref name="lanes" /> is cancelled, which it does itself when it ends.</summary>
-    private async Task RunLaneAsync(JobLane lane, CancellationTokenSource lanes)
-    {
-        try
-        {
-            while (!lanes.IsCancellationRequested)
-            {
-                if (!await TryRunNextAsync(lane, lanes.Token))
-                    await Task.Delay(POLL_INTERVAL, clock, lanes.Token);
-            }
-        }
-        finally
-        {
-            await lanes.CancelAsync();
-        }
-    }
-
-    private async Task<bool> TryRunNextAsync(JobLane lane, CancellationToken stoppingToken)
+    /// <summary>Runs the next due job of the lane; false when none is due.</summary>
+    internal async Task<bool> TryRunNextAsync(JobLane lane, CancellationToken stoppingToken)
     {
         await using AsyncServiceScope scope = scopes.CreateAsyncScope();
         IJobLeases leases = scope.ServiceProvider.GetRequiredService<IJobLeases>();
@@ -76,6 +60,23 @@ internal sealed class JobWorker(IServiceScopeFactory scopes, TimeProvider clock,
 
         await TryRecordAsync(job, () => leases.CompleteAsync(job));
         return true;
+    }
+
+    /// <summary>Runs the lane's jobs until <paramref name="lanes" /> is cancelled, which it does itself when it ends.</summary>
+    private async Task RunLaneAsync(JobLane lane, CancellationTokenSource lanes)
+    {
+        try
+        {
+            while (!lanes.IsCancellationRequested)
+            {
+                if (!await TryRunNextAsync(lane, lanes.Token))
+                    await Task.Delay(POLL_INTERVAL, clock, lanes.Token);
+            }
+        }
+        finally
+        {
+            await lanes.CancelAsync();
+        }
     }
 
     private async Task<Job?> TryClaimNextAsync(IJobLeases leases, JobLane lane, CancellationToken stoppingToken)
