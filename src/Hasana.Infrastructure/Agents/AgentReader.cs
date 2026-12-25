@@ -48,7 +48,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             detail.Homes.Select(home => new AgentHome(home.ProjectId, home.ProjectName, home.SectionId, home.SectionName)).ToList(),
             detail.Tags.Select(tag => new AgentNamed(tag.Id, tag.Name)).ToList(),
             detail.Fields.Select(AgentFieldValue.From).ToList(),
-            detail.SubtaskSections.Select(section => new AgentSection(section.Id, section.Name, section.Tasks.Select(row => AgentTaskRow.From(row, AgentTaskPlaceReadout.NONE).Appreciated(given[row.Id])).ToList())).ToList(),
+            detail.SubtaskSections.Select(section => new AgentSection(section.Id, section.Name, section.Tasks.Select(row => AgentTaskRow.From(row, new AgentListedTaskReadout(AgentTaskPlaceReadout.NONE, given[row.Id]))).ToList())).ToList(),
             (detail.Attachments ?? []).Select(AgentAttachment.From).ToList(),
             (detail.Review?.Deliverables ?? []).Select(ToDeliverable).ToList(),
             await ReadCommentsAsync(detail, cancellationToken),
@@ -112,7 +112,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
 
         int offset = AgentCursor.Read(request.Cursor);
         if (string.IsNullOrWhiteSpace(request.Query))
-            return await AppreciatedAsync(await projectTasks.ListAsync(new ProjectTaskPage(request.ProjectId!.Value, request.SectionId, offset), cancellationToken), cancellationToken);
+            return await projectTasks.ListAsync(new ProjectTaskPage(request.ProjectId!.Value, request.SectionId, offset), cancellationToken);
 
         SearchQuery query = AgentSearchQueries.Read(request.Query);
         SearchScope? scope = query.Scope ?? (request.ProjectId is { } id ? new SearchScope(SearchScopeKind.Project, id) : null);
@@ -120,7 +120,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
         SearchForm form = (query with { Where = where, Scope = scope, Kind = SearchKind.Task }).ToForm();
         (form.Offset, form.Count) = (offset, AgentPage<AgentTaskRow>.SIZE);
         SearchResults found = await search.SearchAsync(form, cancellationToken);
-        return await AppreciatedAsync(PageOf(new SearchGroup<AgentTaskRow>(await projectTasks.ShowAsync(found.Tasks.Items, cancellationToken), found.Tasks.Total), offset), cancellationToken);
+        return PageOf(new SearchGroup<AgentTaskRow>(await projectTasks.ShowAsync(found.Tasks.Items, cancellationToken), found.Tasks.Total), offset);
     }
 
     public async Task<AgentPage<AgentTaskRow>> ListMyTasksAsync(AgentMyTasksRequest request, CancellationToken cancellationToken)
@@ -128,22 +128,16 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
         SearchQuery query = AgentSearchQueries.Read(request.Query ?? string.Empty);
         int offset = AgentCursor.Read(request.Cursor);
         MyTasks mine = await myWork.GetMyTasksAsync(new MyTasksQuery { Where = query.Where, Offset = offset, Count = AgentPage<AgentTaskRow>.SIZE + 1 }, cancellationToken);
-        List<AgentTaskRow> rows =
+        List<(TaskRow Task, AgentTaskPlaceReadout Place)> listed =
         [
             .. mine.Groups.SelectMany(group => RowsOf(group.YourMove, AgentTaskPlaceReadout.InPart(AgentMyTasksPart.YourMove, group.Name))),
             .. mine.Groups.SelectMany(group => RowsOf(group.WaitingOnOthers, AgentTaskPlaceReadout.InPart(AgentMyTasksPart.WaitingOnOthers, group.Name))),
             .. mine.Groups.SelectMany(group => RowsOf(group.CompletedThisWeek, AgentTaskPlaceReadout.InPart(AgentMyTasksPart.CompletedThisWeek, group.Name))),
         ];
-        bool hasMore = rows.Count > AgentPage<AgentTaskRow>.SIZE;
-        AgentPage<AgentTaskRow> page = new(rows.Take(AgentPage<AgentTaskRow>.SIZE).ToList(), hasMore ? (offset + AgentPage<AgentTaskRow>.SIZE).ToString(CultureInfo.InvariantCulture) : null);
-        return await AppreciatedAsync(page, cancellationToken);
-    }
-
-    /// <summary>The <paramref name="page" /> with the Appreciations of each of its tasks.</summary>
-    private async Task<AgentPage<AgentTaskRow>> AppreciatedAsync(AgentPage<AgentTaskRow> page, CancellationToken cancellationToken)
-    {
-        ILookup<long, GivenAppreciation> given = await appreciations.ReadAsync(page.Items.Select(row => row.Id).ToArray(), cancellationToken);
-        return page with { Items = page.Items.Select(row => row.Appreciated(given[row.Id])).ToList() };
+        bool hasMore = listed.Count > AgentPage<AgentTaskRow>.SIZE;
+        ILookup<long, GivenAppreciation> given = await appreciations.ReadAsync(listed.Select(row => row.Task.Id).ToArray(), cancellationToken);
+        List<AgentTaskRow> rows = listed.Take(AgentPage<AgentTaskRow>.SIZE).Select(row => AgentTaskRow.From(row.Task, new AgentListedTaskReadout(row.Place, given[row.Task.Id]))).ToList();
+        return new AgentPage<AgentTaskRow>(rows, hasMore ? (offset + AgentPage<AgentTaskRow>.SIZE).ToString(CultureInfo.InvariantCulture) : null);
     }
 
     private async Task<AgentStatusUpdate> ReadStatusUpdateAsync(long projectId, long statusUpdateId, CancellationToken cancellationToken)
@@ -159,7 +153,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
             await richText.NameForAgentAsync(stored.NextSteps, view.CanEdit, cancellationToken), view.Progress, AgentLikes.From(view.Likes));
     }
 
-    private static IEnumerable<AgentTaskRow> RowsOf(IEnumerable<MyTaskRow> rows, AgentTaskPlaceReadout place) => rows.Select(row => AgentTaskRow.From(row.Task, place));
+    private static IEnumerable<(TaskRow Task, AgentTaskPlaceReadout Place)> RowsOf(IEnumerable<MyTaskRow> rows, AgentTaskPlaceReadout place) => rows.Select(row => (row.Task, place));
 
     private static SearchGroup<TOut> Show<TIn, TOut>(SearchGroup<TIn> group, Func<TIn, TOut> show) => new(group.Items.Select(show).ToList(), group.Total);
 

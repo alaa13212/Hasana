@@ -8,8 +8,10 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.DependencyInjection;
 using Hasana.Server.Client.LiveUpdates;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
 
@@ -194,6 +196,56 @@ public sealed class AppreciationScreenTests : LocalisedContextBase
     }
 
     [Fact]
+    public void Focus_returns_to_the_picker_when_the_celebration_already_given_is_picked_again()
+    {
+        IRenderedComponent<TaskPane> pane = ShowPane(new AppreciationsView([OWN], CanGive: true));
+
+        pane.Find("#appreciate-button").Click();
+        pane.Find("#appreciate-flowers").Click();
+
+        Assert.Equal("appreciate-button", Assert.Single(_elements.Focused));
+    }
+
+    [Fact]
+    public void Focus_returns_to_the_picker_as_it_closes_and_again_once_the_pick_is_refused()
+    {
+        IRenderedComponent<TaskPane> pane = ShowPane(NONE_YET);
+        TaskCompletionSource<object?> saving = Server.Hold<IAppreciationService>(service => service.GiveAppreciationAsync(default!, default));
+
+        pane.Find("#appreciate-button").Click();
+        pane.Find("#appreciate-trophy").Click();
+        Assert.Equal(["appreciate-button"], _elements.Focused);
+        saving.SetException(new RefusedException(Refusal.TaskNotAppreciable));
+
+        pane.WaitForAssertion(() => Assert.Equal(["appreciate-button", "appreciate-button"], _elements.Focused));
+    }
+
+    [Fact]
+    public void A_helper_that_fails_leaves_nothing_over_the_pane()
+    {
+        UseBrowser(TimeProvider.System).Fail();
+        IRenderedComponent<TaskPane> pane = ShowPane(new AppreciationsView([BY_LINA], CanGive: true));
+
+        pane.Find("#appreciation-11").Click();
+
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("canvas, .celebration-caption")));
+    }
+
+    [Fact]
+    public async Task A_helper_that_never_answers_leaves_the_pane_after_a_while()
+    {
+        FakeTimeProvider clock = new();
+        UseBrowser(clock);
+        IRenderedComponent<TaskPane> pane = ShowPane(new AppreciationsView([BY_LINA], CanGive: true));
+
+        pane.Find("#appreciation-11").Click();
+        Assert.Single(pane.FindAll(".celebration-caption"));
+        await pane.InvokeAsync(() => clock.Advance(TimeSpan.FromSeconds(3)));
+
+        pane.WaitForAssertion(() => Assert.Empty(pane.FindAll("canvas, .celebration-caption")));
+    }
+
+    [Fact]
     public void One_for_a_task_without_an_assignee_plays_without_a_name()
     {
         IRenderedComponent<TaskPane> pane = ShowPane(NONE_YET, assignee: null);
@@ -215,6 +267,15 @@ public sealed class AppreciationScreenTests : LocalisedContextBase
 
         Assert.Equal([Celebration.Trophy, Celebration.Flowers], _celebrations.Played);
         Assert.Equal("For سارة", WordsOf(pane.Find("#task-celebration")));
+    }
+
+    /// <summary>Plays celebrations as the app does, by the time of <paramref name="clock" />, and gives what answers the loading of the module, which waits until then.</summary>
+    private StubModuleLoading UseBrowser(TimeProvider clock)
+    {
+        StubModuleLoading loading = new();
+        JSInterop.AddInvocationHandler(loading);
+        Services.AddSingleton(new ServiceCollection().AddServerClient().AddSingleton(JSInterop.JSRuntime).AddSingleton(clock).BuildServiceProvider().GetRequiredService<IBrowserCelebrations>());
+        return loading;
     }
 
     private static string WordsOf(IElement element) => string.Join(' ', element.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));

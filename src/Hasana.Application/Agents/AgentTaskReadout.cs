@@ -1,3 +1,4 @@
+using Hasana.Application.Appreciations;
 using Hasana.Application.Likes;
 
 namespace Hasana.Application.Agents;
@@ -11,4 +12,7 @@ public sealed record AgentTaskReadout(string? Assignee, DateOnly? DueDate, DateO
 
     /// <summary>The Likes of the task.</summary>
     public LikesView? Likes { get; init; }
+
+    /// <summary>The Appreciations of the task, in the order they were given.</summary>
+    public IEnumerable<GivenAppreciation>? Appreciations { get; init; }
 }

@@ -86,7 +86,6 @@
     private bool _isUnfolded;
     private bool _isSaving;
     private bool _isFocusOwed;
-    private Celebration? _ownBeforeChange;
 
     /// <summary>The task whose Appreciations show.</summary>
     [Parameter, EditorRequired]
@@ -100,10 +99,10 @@
         : Appreciations.Own is { } own && !Appreciations.Given.Take(SHOWN).Contains(own) ? Appreciations.Given.Take(SHOWN - 1).Append(own)
         : Appreciations.Given.Take(SHOWN);
 
-    /// <summary>Moves focus to what opens the picker, or to the pane's close button when nothing does, once the reader's change shows and took away what had focus.</summary>
+    /// <summary>Moves focus to what opens the picker, or to the pane's close button when nothing does, when what had focus is gone: as the reader's change closes the picker, and once it is over, whatever came of it.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_isFocusOwed || Appreciations.Own?.Celebration == _ownBeforeChange)
+        if (!_isFocusOwed)
             return;
 
         _isFocusOwed = false;
@@ -135,15 +134,14 @@
 
         _isSaving = true;
         _isFocusOwed = true;
-        _ownBeforeChange = Appreciations.Own?.Celebration;
         try
         {
             await ActAsync(change, shouldReload: false);
-            _isFocusOwed &= Refusal is null;
         }
         finally
         {
             _isSaving = false;
+            _isFocusOwed = true;
         }
     }
 

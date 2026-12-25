@@ -55,7 +55,7 @@ export async function play(canvas, name) {
     }, { capture: true, signal: removal.signal });
 
     try {
-        const pictures = LARGE[name] ? await loadPictures(name, LARGE[name]) : [];
+        const pictures = LARGE[name] ? await loadPictures(name, LARGE[name], removal.signal) : [];
         const stage = stageOf(canvas, pictures);
         const start = performance.now();
         while (!isOver && canvas.isConnected) {
@@ -67,6 +67,9 @@ export async function play(canvas, name) {
             stage.context.clearRect(0, 0, stage.width, stage.height);
             SCENES[name](stage, Math.max(0, second));
         }
+    } catch (error) {
+        if (!isOver)
+            throw error;
     } finally {
         end();
     }
@@ -84,9 +87,9 @@ function stageOf(canvas, pictures) {
     return { context, width, height, middle: width / 2, size: Math.min(width * 0.8, height * 0.5, Math.max(width, height) * 0.42), pictures };
 }
 
-/** The drawing of a celebration as pictures: one for each of its parts, or a single one of the whole. */
-async function loadPictures(name, parts) {
-    const response = await fetch(new URL(`../celebrations/${name}.svg`, import.meta.url), { signal: AbortSignal.timeout(LENGTH * 1000) });
+/** The drawing of a celebration as pictures: one for each of its parts, or a single one of the whole. Loading ends with the signal. */
+async function loadPictures(name, parts, signal) {
+    const response = await fetch(new URL(`../celebrations/${name}.svg`, import.meta.url), { signal: AbortSignal.any([signal, AbortSignal.timeout(LENGTH * 1000)]) });
     if (!response.ok)
         throw new Error(`The drawing of ${name} did not load.`);
 

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Hasana.Application.Activity;
 using Hasana.Application.Agents;
 using Hasana.Application.Appreciations;
+using Hasana.Application.Deletion;
 using Hasana.Application.Intake;
 using Hasana.Application.LiveUpdates;
 using Hasana.Application.Projects;
@@ -177,6 +178,35 @@ public sealed class AppreciationTests(PostgresContainer postgres) : IAsyncLifeti
 
         Assert.Equal(Refusal.AlreadyAppreciated, Assert.IsType<RefusedException>(Assert.Single(ends, end => end is not null)).Reason);
         Assert.Single((await ReadAsync(_omar)).Given);
+    }
+
+    [Fact]
+    public async Task A_Guest_gives_one_for_a_task_in_a_private_project_shared_with_them()
+    {
+        long shared = await _mona.CreateProjectAsync("Secret", (_art, ItemVisibility.Private));
+        long task = await _mona.QuickAddAsync(shared, "Plan the launch");
+        await SetStatusAsync(WorkStatus.Done, task);
+        await RefusedAsync(Refusal.UnknownTask, () => GiveAsync(_guest, Form(Celebration.Flowers, task)));
+        await _mona.Projects.AddMemberAsync(new ProjectMemberForm { ProjectId = shared, PersonId = _guest.Id }, Ct);
+
+        await GiveAsync(_guest, Form(Celebration.Flowers, task));
+
+        AppreciationView given = Assert.Single((await ReadAsync(_guest, task)).Given);
+        Assert.Equal((_guest.Id, Celebration.Flowers, true), (given.PersonId, given.Celebration, given.IsOwn));
+    }
+
+    [Fact]
+    public async Task A_deleted_task_keeps_them_for_when_it_is_restored()
+    {
+        await GiveAsync(_omar, Celebration.Trophy);
+        AppreciationsView before = await ReadAsync(_guest);
+
+        await _workspace.Server.Api<IDeletionService>(_mona.Browser).DeleteTaskAsync(_task, Ct);
+        await RefusedAsync(Refusal.UnknownTask, () => GiveAsync(_guest, Celebration.Flowers));
+        await _workspace.Server.Api<IDeletionService>(_workspace.Admin.Browser).RestoreAsync(new DeletedItemForm { Kind = DeletedKind.Task, Id = _task }, Ct);
+
+        Assert.Equal(before.Given, (await ReadAsync(_guest)).Given);
+        Assert.Single(before.Given);
     }
 
     [Fact]
