@@ -33,8 +33,12 @@ internal sealed class PrivateNoteService(
     IJobQueue jobs,
     ICurrentSession session) : IPrivateNoteService
 {
-    public async Task<IReadOnlyList<PrivateNoteSummary>> GetNotesAsync(CancellationToken cancellationToken) =>
-        await db.OwnPrivateNotes(session).OrderByDescending(note => note.Id).Select(PrivateNoteSummary.FROM_NOTE).ToListAsync(cancellationToken);
+    public async Task<IReadOnlyList<PrivateNoteSummary>> GetNotesAsync(CancellationToken cancellationToken)
+    {
+        List<ListedPrivateNote> notes = await db.OwnPrivateNotes(session).OrderByDescending(note => note.Id).Select(ListedPrivateNote.FROM_NOTE).ToListAsync(cancellationToken);
+        IReadOnlyList<string> excerpts = await richText.ExcerptAsync(notes.Select(note => note.UntitledText), PrivateNoteSummary.EXCERPT_LENGTH, cancellationToken);
+        return notes.Zip(excerpts, PrivateNoteSummary.From).ToList();
+    }
 
     public async Task<PrivateNoteDetail> GetNoteAsync(long noteId, CancellationToken cancellationToken)
     {
@@ -71,7 +75,7 @@ internal sealed class PrivateNoteService(
     public async Task<SavedDescription> DescribeNoteAsync(PrivateNoteTextForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        StoredText text = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
+        StoredText text = TextLimit.OF_PRIVATE_NOTE.Store(form.Description, markdownText, cancellationToken);
         string standing = string.Empty;
         int version = 0;
         await ChangeAsync(async notes =>
@@ -90,7 +94,7 @@ internal sealed class PrivateNoteService(
         return ChangeAsync(async notes =>
         {
             PrivateNote note = await notes.RequireAsync(form.NoteId, cancellationToken);
-            note.Describe(TextLimit.OF_DESCRIPTION.Store(note.Description.AppendWord(form.Markdown), markdownText, cancellationToken), new SaveTurn());
+            note.Describe(TextLimit.OF_PRIVATE_NOTE.Store(note.Description.AppendWord(form.Markdown), markdownText, cancellationToken), new SaveTurn());
         }, cancellationToken);
     }
 
@@ -132,8 +136,7 @@ internal sealed class PrivateNoteService(
 
         await changes.SaveSoFarAsync(cancellationToken);
         db.PrivateNotes.Remove(note);
-        foreach (Attachment infected in files.Where(file => file.Scan == ScanState.Infected))
-            await notices.ProduceFileInfectedAsync(infected, cancellationToken);
+        await notices.ProduceFilesInfectedAsync(files, cancellationToken);
     }
 
     /// <summary>Changes the caller's notes, which are held while <paramref name="decide" /> runs on them.</summary>

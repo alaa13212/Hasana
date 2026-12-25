@@ -18,4 +18,7 @@ public sealed class SaveTurn
 
     /// <summary>Whether the same editor sent this save before <paramref name="other" />.</summary>
     public bool IsBefore(SaveTurn other) => IsNumbered && EditorId == other.EditorId && Number < other.Number;
+
+    /// <summary>The turn that stands once this save follows the one of <paramref name="standing" />; null when that is a later save of the same editor.</summary>
+    public SaveTurn? After(SaveTurn standing) => IsBefore(standing) ? null : IsNumbered ? this : standing;
 }

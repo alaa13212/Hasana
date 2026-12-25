@@ -22,7 +22,7 @@
             <div id="private-note-titles" class="note-titles" role="group" aria-label="@Localizer["WidgetKindPrivateNotes"]">
                 @foreach (PrivateNoteSummary note in notes)
                 {
-                    string title = TitleOf(note);
+                    string title = TitleOf(note, notes);
                     <ActionButton @key="note.Id" Id="@ButtonOf(note.Id)" Class="btn-sm" Text="@title" title="@title" aria-pressed="@(note.Id == _openId ? "true" : "false")" OnClick="() => OpenAsync(note.Id)">
                         <UserText Text="@title"/>
                     </ActionButton>
@@ -81,11 +81,20 @@
 
     private static string ButtonOf(long noteId) => $"private-note-{noteId}-open";
 
-    /// <summary>The title of <paramref name="note" /> as it is typed by now, or the words that stand in for an empty one.</summary>
-    private string TitleOf(PrivateNoteSummary note)
+    /// <summary>The title of <paramref name="note" /> as it is typed by now; the first words of a note without one, or its number among the <paramref name="notes" /> with neither.</summary>
+    private string TitleOf(PrivateNoteSummary note, IReadOnlyList<PrivateNoteSummary> notes)
+    {
+        if (WordsOf(note) is { Length: > 0 } words)
+            return words;
+
+        int olderCount = notes.Count(other => other.Id < note.Id && WordsOf(other).Length == 0);
+        return olderCount == 0 ? Localizer["UntitledPrivateNote"] : Localizer["UntitledPrivateNoteNumbered", olderCount + 1];
+    }
+
+    private string WordsOf(PrivateNoteSummary note)
     {
         string title = note.Id == _openId && _typedTitle is not null ? _typedTitle : note.Title;
-        return string.IsNullOrWhiteSpace(title) ? Localizer["UntitledPrivateNote"] : title;
+        return string.IsNullOrWhiteSpace(title) ? note.Excerpt.Trim() : title;
     }
 
     private Task OpenAsync(long noteId) => noteId == _openId ? Task.CompletedTask : AskBeforeAsync(() => ShowAsync(noteId));

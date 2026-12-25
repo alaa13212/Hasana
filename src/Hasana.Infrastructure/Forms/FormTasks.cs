@@ -59,7 +59,7 @@ internal sealed class FormTasks(
         IReadOnlyList<Attachment> files = await AttachAsync(new TaskFilling(task, form, filling), cancellationToken);
         await changes.SaveSoFarAsync(cancellationToken);
         await SendAsync(task, form, cancellationToken);
-        await TellOfInfectedAsync(files, cancellationToken);
+        await notices.ProduceFilesInfectedAsync(files, cancellationToken);
         return task.Id;
     }
 
@@ -86,7 +86,7 @@ internal sealed class FormTasks(
         foreach (Attachment file in files)
             activity.Record(task, new ActivityChange(ActivityKind.AttachmentAdded, To: file.Name));
 
-        await TellOfInfectedAsync(files, cancellationToken);
+        await notices.ProduceFilesInfectedAsync(files, cancellationToken);
     }
 
     /// <summary>Writes what <paramref name="outcome" /> has for the description of <paramref name="task" /> below what it says, unless that is nothing.</summary>
@@ -116,12 +116,6 @@ internal sealed class FormTasks(
             (file.Task, file.FormId, file.IsDraft) = (filled.Task, null, false);
 
         return files;
-    }
-
-    private async Task TellOfInfectedAsync(IReadOnlyList<Attachment> files, CancellationToken cancellationToken)
-    {
-        foreach (Attachment infected in files.Where(file => file.Scan == ScanState.Infected))
-            await notices.ProduceFileInfectedAsync(infected, cancellationToken);
     }
 
     /// <summary>Lands the saved <paramref name="task" /> in the Intake <paramref name="form" /> sends to, or leaves it with nobody and tells the team that owns the project.</summary>

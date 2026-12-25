@@ -5,10 +5,10 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Changes;
 
-/// <summary>The one way a task or project is changed.</summary>
+/// <summary>The one way a task, a project or a Private note is changed.</summary>
 /// <remarks>
-///     A decision saves nothing itself, and may run more than once. Rows are held in one order: projects before tasks, and tasks
-///     by id.
+///     A decision saves nothing itself, and may run more than once. Rows are held in one order: projects, then tasks by id, then the
+///     person who keeps the Private notes.
 /// </remarks>
 internal interface IWorkChanges
 {

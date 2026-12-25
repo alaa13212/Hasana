@@ -60,7 +60,7 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
         Services.AddSingleton<TimeProvider>(_clock);
         Server.Answer<IHomePageService, WidgetArrangement>(service => service.GetArrangementAsync(default), new WidgetArrangement([new WidgetPlace(WidgetKind.PrivateNotes)], true));
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(null, TeamRight.Lead | TeamRight.WorkOnProjects)));
-        Server.Answer<IPrivateNoteService, IReadOnlyList<PrivateNoteSummary>>(service => service.GetNotesAsync(default), () => _notes.Select(note => new PrivateNoteSummary(note.Id, note.Title)).ToList());
+        Server.Answer<IPrivateNoteService, IReadOnlyList<PrivateNoteSummary>>(service => service.GetNotesAsync(default), () => _notes.Select(note => new PrivateNoteSummary(note.Id, note.Title, note.Title.Length == 0 ? note.Text.Description : string.Empty)).ToList());
         Server.Answer<IPrivateNoteService, long, PrivateNoteDetail>(service => service.GetNoteAsync(0, default), id => _notes.Single(note => note.Id == id));
         Server.Answer<IPrivateNoteService, long>(service => service.AddNoteAsync(default), () =>
         {
@@ -68,6 +68,7 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
             return ADDED;
         });
         Server.Answer<IPrivateNoteService, long>(service => service.DeleteNoteAsync(0, default), id => _notes.RemoveAll(note => note.Id == id));
+        Server.Answer<IAttachmentService, long>(service => service.RemoveAsync(0, default), id => _notes[0] = _notes[0] with { Files = _notes[0].Files.Where(file => file.Id != id).ToList() });
         Server.Answer<IPrivateNoteService, PrivateNoteTaskForm, long>(service => service.TurnIntoTaskAsync(default!, default), form =>
         {
             _notes.RemoveAll(note => note.Id == form.NoteId);
@@ -221,10 +222,10 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
 
         home.Find("#delete-private-note").Click();
         Assert.Contains(question, home.Find("#private-note").TextContent, StringComparison.Ordinal);
-        Assert.Equal(keep, home.Find("#keep-private-note").TextContent.Trim());
-        Assert.Equal("keep-private-note", _elements.Focused[^1]);
+        Assert.Equal(keep, home.Find("#delete-private-note-keep").TextContent.Trim());
+        Assert.Equal("delete-private-note-keep", _elements.Focused[^1]);
         AssertFitsAPhone(home);
-        home.Find("#keep-private-note").Click();
+        home.Find("#delete-private-note-keep").Click();
         Assert.Empty(Server.CallsTo<IPrivateNoteService>(service => service.DeleteNoteAsync(0, default)));
 
         home.Find("#delete-private-note").Click();
@@ -303,6 +304,71 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
         Assert.Equal(["Paper and ink", "Ideas"], TitlesOf(home));
     }
 
+    [Fact]
+    public void A_file_on_its_way_to_a_note_left_for_another_holds_its_task_back()
+    {
+        TaskCompletionSource sent = new();
+        _files.Gate = sent.Task;
+        IRenderedComponent<Home> home = Show();
+        home.Find("#private-note-attach-file").Change("picked");
+        home.Find("#turn-private-note").Click();
+        PickProject(home);
+        TitleOf(home, IDEAS).Click();
+        home.WaitForAssertion(() => Assert.Equal("Ideas", home.Find(TITLE).GetAttribute("value")));
+
+        home.Find("#new-task-form").Submit();
+
+        home.WaitForAssertion(() => Assert.Contains("Part of the note is not saved yet.", home.Find(PANE).TextContent, StringComparison.Ordinal));
+        Assert.Empty(Turned);
+
+        sent.SetResult();
+        home.WaitForAssertion(() =>
+        {
+            home.Find("#new-task-form").Submit();
+            Assert.Equal(PAPER, Assert.Single(Turned).NoteId);
+        });
+    }
+
+    [Theory]
+    [InlineData("en", "for good?", "Delete file", "Keep it")]
+    [InlineData("ar", "نهائيًا؟", "حذف الملف", "إبقاؤه")]
+    public void Deleting_a_file_asks_in_its_place(string code, string question, string delete, string keep)
+    {
+        UseLanguage(code);
+        IRenderedComponent<Home> home = Show();
+
+        home.Find("#remove-private-note-files-70").Click();
+
+        IElement file = home.Find("#private-note-files-70");
+        Assert.Contains("brief-7.pdf", file.TextContent, StringComparison.Ordinal);
+        Assert.Contains(question, file.TextContent, StringComparison.Ordinal);
+        Assert.Equal([delete, keep], file.QuerySelectorAll("button").Select(button => button.TextContent.Trim()));
+        Assert.Equal("remove-private-note-files-70-keep", _elements.Focused[^1]);
+        AssertFitsAPhone(home);
+        home.Find("#remove-private-note-files-70-keep").Click();
+        Assert.Equal("remove-private-note-files-70", _elements.Focused[^1]);
+        Assert.Empty(Server.CallsTo<IAttachmentService>(service => service.RemoveAsync(0, default)));
+
+        home.Find("#remove-private-note-files-70").Click();
+        home.Find("#remove-private-note-files-70-confirm").Click();
+
+        home.WaitForAssertion(() => Assert.Empty(home.FindAll("#private-note-files")));
+        Assert.Equal([70], Server.Sent<IAttachmentService, long>(service => service.RemoveAsync(0, default)));
+        Assert.Equal("private-note-attach-file", _elements.Focused[^1]);
+    }
+
+    [Theory]
+    [InlineData("en", "Untitled note", "Untitled note 2")]
+    [InlineData("ar", "ملاحظة بلا عنوان", "ملاحظة بلا عنوان 2")]
+    public void Notes_without_a_title_go_by_their_first_words_or_a_number(string code, string untitled, string second)
+    {
+        UseLanguage(code);
+        _notes.Clear();
+        _notes.AddRange([NoteOf(4, (string.Empty, string.Empty)), NoteOf(3, (string.Empty, "<p>Buy A4</p>")) with { Text = new SavedDescription("Buy A4", "<p>Buy A4</p>", 1) }, NoteOf(2, (string.Empty, string.Empty))]);
+
+        Assert.Equal([second, "Buy A4", untitled], TitlesOf(Show()));
+    }
+
     [Theory]
     [InlineData("en", "You can keep 100 private notes at most. Delete one, or turn one into a task.")]
     [InlineData("ar", "يمكنك الاحتفاظ بـ100 ملاحظة خاصة على الأكثر. احذف واحدة أو حوّلها إلى مهمة.")]
@@ -329,6 +395,22 @@ public sealed class PrivateNoteScreenTests : LocalisedContextBase
         home.WaitForAssertion(() => Assert.Equal("Paper and ink", home.Find(TITLE).GetAttribute("value")));
         Assert.Equal("Buy A3", home.Find($"{TEXT}-text").TextContent.Trim());
         Assert.Equal(["Paper and ink", "Ideas"], TitlesOf(home));
+    }
+
+    [Fact]
+    public async Task The_button_shows_a_title_written_on_another_device_after_one_typed_here()
+    {
+        IRenderedComponent<Home> home = Show();
+        home.Find(TITLE).Input("Paper");
+        home.Find(TITLE).Input("Paper and ink");
+        _clock.Advance(PAUSE);
+        home.WaitForAssertion(() => Assert.Single(Titles));
+        _notes[0] = _notes[0] with { Title = "Ink", TitleVersion = 5 };
+
+        await home.InvokeAsync(() => _feed.RaiseAsync(new LiveItem(LiveItemKind.PrivateNotes, ME.Id)));
+
+        home.WaitForAssertion(() => Assert.Equal("Ink", home.Find(TITLE).GetAttribute("value")));
+        Assert.Equal(["Ink", "Ideas"], TitlesOf(home));
     }
 
     private static PrivateNoteDetail NoteOf(long id, (string Title, string Html) words) =>

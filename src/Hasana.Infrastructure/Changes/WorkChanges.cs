@@ -59,7 +59,7 @@ internal sealed class WorkChanges(HasanaDbContext db, ITaskAccess tasks, IProjec
         }, cancellationToken);
 
     public Task ChangeOfPersonAsync(long personId, Func<Task> decide, CancellationToken cancellationToken) =>
-        ChangeHoldingAsync($"SELECT 1 FROM people WHERE id = {personId} FOR NO KEY UPDATE", decide, cancellationToken);
+        ChangeHoldingAsync(DbContextExtensions.PersonHold(personId), decide, cancellationToken);
 
     public async Task AddProjectAsync(Project project, CancellationToken cancellationToken)
     {

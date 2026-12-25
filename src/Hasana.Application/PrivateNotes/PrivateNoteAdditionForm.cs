@@ -10,6 +10,6 @@ public sealed class PrivateNoteAdditionForm
     public long NoteId { get; set; }
 
     /// <summary>What is added, as Markdown.</summary>
-    [MaxTextLength(Refusal.DescriptionTooLong, TaskItem.MAX_TYPED_DESCRIPTION_LENGTH)]
+    [MaxTextLength(Refusal.PrivateNoteTextTooLong, TaskItem.MAX_TYPED_DESCRIPTION_LENGTH)]
     public string Markdown { get; set; } = string.Empty;
 }

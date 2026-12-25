@@ -46,12 +46,21 @@ export async function watchPhone(listener) {
     };
 }
 
+/** The event that has every text on the page hand over what was written, before the page is told that it is left. */
+export const LEAVING = 'hasana:leaving';
+
+/** Has listener hear of method as the page is closed or left for another, once every text handed over what was written. */
+function tellLeaving(listener, method) {
+    window.dispatchEvent(new Event(LEAVING));
+    listener.invokeMethodAsync(method);
+}
+
 export function watchHidden(listener) {
     const hidden = () => {
         if (document.visibilityState === 'hidden')
             listener.invokeMethodAsync('HiddenAsync');
     };
-    const left = () => listener.invokeMethodAsync('HiddenAsync');
+    const left = () => tellLeaving(listener, 'HiddenAsync');
     document.addEventListener('visibilitychange', hidden);
     window.addEventListener('pagehide', left);
     return {
@@ -64,7 +73,7 @@ export function watchHidden(listener) {
 
 /** Tells the listener as the page is closed or left for another. */
 export function watchLeft(listener) {
-    const left = () => listener.invokeMethodAsync('LeftAsync');
+    const left = () => tellLeaving(listener, 'LeftAsync');
     window.addEventListener('pagehide', left);
     return {
         remove() {

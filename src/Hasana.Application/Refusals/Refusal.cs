@@ -1559,6 +1559,9 @@ public enum Refusal
     /// <summary>The title of a Private note is too long.</summary>
     PrivateNoteTitleTooLong,
 
-    /// <summary>The Private note to be made a task holds words that are not saved.</summary>
+    /// <summary>The text of a Private note is too long.</summary>
+    PrivateNoteTextTooLong,
+
+    /// <summary>The Private note to be made a task holds words or files that are not saved.</summary>
     PrivateNoteNotSaved,
 }

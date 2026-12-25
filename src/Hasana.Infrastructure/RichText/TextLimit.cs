@@ -18,6 +18,8 @@ internal readonly record struct TextLimit(int MaxLength, Refusal TooLong)
     public static readonly TextLimit OF_POSTED_COMMENT = OF_COMMENT with { IsTrimmed = true };
     public static readonly TextLimit OF_DESCRIPTION = new(TaskItem.MAX_DESCRIPTION_LENGTH, Refusal.DescriptionTooLong);
 
+    public static readonly TextLimit OF_PRIVATE_NOTE = OF_DESCRIPTION with { TooLong = Refusal.PrivateNoteTextTooLong };
+
     public static readonly TextLimit OF_STATUS_UPDATE_TEXT = new(TaskItem.MAX_DESCRIPTION_LENGTH, Refusal.StatusUpdateTextTooLong) { IsTrimmed = true };
 
     public static readonly TextLimit OF_RECORDED_DECISION_WHY = new(TaskItem.MAX_DESCRIPTION_LENGTH, Refusal.RecordedDecisionWhyTooLong) { IsTrimmed = true };

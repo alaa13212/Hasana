@@ -29,24 +29,20 @@
             </p>
         }
         <SelfSavingDescription @ref="_text" Id="private-note-text" Label="@Localizer["PrivateNoteText"]" EditText="@Localizer["EditPrivateNoteText"]" Placeholder="@Localizer["PrivateNoteTextPlaceholder"]" IsInSection="true"
-                               Saved="note.Text" Store="_store" FilePlace="_place" OnFileSent="ReloadAsync" OnWritten="GoOnAsync"/>
-        <AttachmentList Id="private-note-files" Items="note.Files" OnChanged="ReloadAsync"/>
+                               Saved="note.Text" Store="_store" FilePlace="_place" OnFileSent="ReloadAsync" OnWritten="GoOnAsync" IsAskingOnLeave="false"/>
+        <AttachmentList Id="private-note-files" Items="note.Files" IsRemovalFinal="true" AfterRemovalId="@($"{ATTACH_ID}-file")" OnChanged="ReloadAsync"/>
         @if (_isDeleting)
         {
-            <div class="note-asking" role="group" aria-labelledby="@($"{DELETE_ID}-question")">
-                <p id="@($"{DELETE_ID}-question")">@Localizer["DeletePrivateNoteQuestion"]</p>
-                <div class="note-actions">
-                    <ActionButton Id="@($"{DELETE_ID}-confirm")" Class="btn-error btn-sm" Text="@Localizer["DeletePrivateNote"]" OnClick="DeleteAsync"/>
-                    <ActionButton Id="@KEEP_ID" Class="btn-ghost btn-sm" Text="@Localizer["KeepPrivateNote"]" OnClick="KeepAsync"/>
-                </div>
-            </div>
+            <DeletionQuestion Id="@DELETE_ID" DeleteText="@Localizer["DeletePrivateNote"]" KeepText="@Localizer["KeepPrivateNote"]" OnDelete="DeleteAsync" OnKeep="KeepAsync">
+                @Localizer["DeletePrivateNoteQuestion"]
+            </DeletionQuestion>
         }
         else
         {
             <div class="note-actions">
-                <AttachmentAdder Id="private-note-attach" Place="_place" IsFilesOnly="true" OnSending="isSending => _isAttaching = isSending" OnChanged="ReloadAsync"/>
+                <AttachmentAdder Id="@ATTACH_ID" Place="_place" Offer="AttachmentOffer.Files" OnSending="isSending => _isAttaching = isSending" OnChanged="ReloadAsync"/>
                 <ActionButton Id="@TURN_ID" Class="btn-ghost btn-sm" LeadingIcon="IconName.Check" Text="@Localizer["TurnIntoTask"]" OnClick="TurnAsync"/>
-                <ActionButton Id="@DELETE_ID" Class="btn-ghost btn-sm" LeadingIcon="IconName.Trash" Text="@Localizer["DeletePrivateNote"]" OnClick="AskToDeleteAsync"/>
+                <ActionButton Id="@DELETE_ID" Class="btn-ghost btn-sm" LeadingIcon="IconName.Trash" Text="@Localizer["DeletePrivateNote"]" OnClick="() => _isDeleting = true"/>
             </div>
         }
     }
@@ -62,7 +58,7 @@
     private const string TITLE_ID = "private-note-title";
     private const string TURN_ID = "turn-private-note";
     private const string DELETE_ID = "delete-private-note";
-    private const string KEEP_ID = "keep-private-note";
+    private const string ATTACH_ID = "private-note-attach";
 
     private DescriptionStore _store = null!;
     private DescriptionSaver _title = null!;
@@ -79,11 +75,11 @@
     [Parameter, EditorRequired]
     public long NoteId { get; set; }
 
-    /// <summary>Whether the note was just added, so typing starts in its title.</summary>
+    /// <summary>Whether the note was just added.</summary>
     [Parameter]
     public bool IsNew { get; set; }
 
-    /// <summary>Runs with the title as it is typed.</summary>
+    /// <summary>Runs with the title in the field, as it is typed and when a newer one is read.</summary>
     [Parameter]
     public EventCallback<string> OnTitled { get; set; }
 
@@ -147,6 +143,7 @@
             _title.Open();
 
         _note = note;
+        await TellTitleAsync();
         if (_text is not null)
             await _text.RefreshFilesAsync();
     }
@@ -160,11 +157,14 @@
     private async Task TypeTitleAsync(ChangeEventArgs change)
     {
         await _title.ChangeAsync((string?)change.Value ?? string.Empty);
-        await OnTitled.InvokeAsync(_title.Text);
+        await TellTitleAsync();
     }
+
+    private Task TellTitleAsync() => _isGone ? Task.CompletedTask : OnTitled.InvokeAsync(_title.Text);
 
     private async Task DrawAsync()
     {
+        await TellTitleAsync();
         await GoOnAsync();
         StateHasChanged();
     }
@@ -186,24 +186,17 @@
         await OnTurn.InvokeAsync(new NewTaskStart { Name = _title.Text, Details = @<PrivateNotePreview NoteId="noteId"/>, Create = CreateTaskAsync, ButtonId = TURN_ID });
     }
 
-    /// <summary>Makes a task of the note once all of it is saved, and refuses while some of it is not.</summary>
+    /// <summary>Makes a task of the note, and refuses while a file is on its way to it or words the person did not agree to lose are not saved.</summary>
     private async Task<long> CreateTaskAsync(NewTaskForm form)
     {
+        bool isAllSent = _text is null || await _text.WhenFilesSentAsync();
         if (!_isGone)
-        {
-            bool isAllSent = _text is null || await _text.WhenFilesSentAsync();
             await SettleAsync();
-            if (!isAllSent || _isAttaching || IsUnsaved)
-                throw new RefusedException(Application.Refusals.Refusal.PrivateNoteNotSaved);
-        }
+
+        if (!isAllSent || _isAttaching || (!_isGone && IsUnsaved))
+            throw new RefusedException(Application.Refusals.Refusal.PrivateNoteNotSaved);
 
         return await Notes.TurnIntoTaskAsync(new PrivateNoteTaskForm { NoteId = NoteId, Name = form.Name, ProjectId = form.ProjectId }, CancellationToken.None);
-    }
-
-    private Task AskToDeleteAsync()
-    {
-        _isDeleting = true;
-        return Elements.FocusAsync(KEEP_ID);
     }
 
     private Task KeepAsync()

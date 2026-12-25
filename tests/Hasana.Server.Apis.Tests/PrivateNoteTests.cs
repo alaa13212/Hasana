@@ -15,6 +15,7 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.HomePages;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.PrivateNotes;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
@@ -50,7 +51,7 @@ public sealed class PrivateNoteTests(PostgresContainer postgres) : IAsyncLifetim
         long file = await UploadAsync(first, "prices.pdf");
         await Notes(_mona).AddToNoteAsync(new PrivateNoteAdditionForm { NoteId = first, Markdown = $"![sheet.png]({AddressOf(MentionKind.Attachment, picture)})" }, Ct);
 
-        Assert.Equal([new PrivateNoteSummary(second, "Ink"), new PrivateNoteSummary(first, "Paper")], await Notes(_mona).GetNotesAsync(Ct));
+        Assert.Equal([new PrivateNoteSummary(second, "Ink", string.Empty), new PrivateNoteSummary(first, "Paper", string.Empty)], await Notes(_mona).GetNotesAsync(Ct));
         PrivateNoteDetail note = await Notes(_mona).GetNoteAsync(first, Ct);
         Assert.Equal([picture, file], note.Files.Select(item => item.Id));
         Assert.All(note.Files, item => Assert.True(item.CanRemove));
@@ -58,6 +59,28 @@ public sealed class PrivateNoteTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Contains(AttachmentRoutes.ContentPathOf(picture), note.Text.DescriptionHtml);
         Assert.Equal(HttpStatusCode.OK, await Files(_mona).DownloadStatusAsync(file));
         Assert.Equal([picture, file], (await Files(_mona).Service.GetRunAsync(file, Ct)).Files.Select(item => item.Id));
+    }
+
+    [Fact]
+    public async Task A_note_without_a_title_is_listed_with_its_first_words()
+    {
+        long note = await AddAsync(string.Empty, NOTE_TEXT + "\n\n" + new string('a', 200));
+
+        PrivateNoteSummary listed = Assert.Single(await Notes(_mona).GetNotesAsync(Ct));
+        Assert.Equal((note, string.Empty), (listed.Id, listed.Title));
+        Assert.StartsWith("Ask Print about the paper", listed.Excerpt, StringComparison.Ordinal);
+        Assert.InRange(listed.Excerpt.Length, 1, PrivateNoteSummary.EXCERPT_LENGTH);
+    }
+
+    [Fact]
+    public async Task A_text_that_is_too_long_is_refused()
+    {
+        long note = await AddAsync("Paper", "Ink");
+        string tooLong = new('a', TaskItem.MAX_DESCRIPTION_LENGTH);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.PrivateNoteTextTooLong, () => Notes(_mona).DescribeNoteAsync(new PrivateNoteTextForm { NoteId = note, Description = tooLong + "a" }, Ct));
+        await TestWorkspace.AssertRefusedAsync(Refusal.PrivateNoteTextTooLong, () => Notes(_mona).AddToNoteAsync(new PrivateNoteAdditionForm { NoteId = note, Markdown = tooLong }, Ct));
+        Assert.Equal("Ink", (await Notes(_mona).GetNoteAsync(note, Ct)).Text.Description);
     }
 
     [Fact]

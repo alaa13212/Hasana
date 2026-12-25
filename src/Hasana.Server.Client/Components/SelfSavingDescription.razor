@@ -39,7 +39,7 @@
                       class="@($"task-description rich-text {(_saver.Shown.DescriptionHtml.Length == 0 ? "text-muted" : null)}".TrimEnd())"/>
     }
 </section>
-@if (_saver.IsOpen && !OnWritten.HasDelegate)
+@if (_saver.IsOpen && IsAskingOnLeave)
 {
     <LeaveUnsaved @ref="_leaving" Id="@($"{Id}-leave")" IsUnsaved="() => IsUnsaved" IsLostOnClosing="() => IsLostOnClosing" Settle="SettleAsync" OnStay="StayAsync"/>
 }
@@ -118,9 +118,13 @@
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
-    /// <summary>Runs after the text changed or a save ended, on a page that asks before the person leaves any of its texts; without it the description asks.</summary>
+    /// <summary>Runs after the text changed or a save ended.</summary>
     [Parameter]
     public EventCallback OnWritten { get; set; }
+
+    /// <summary>Whether the person is asked before they leave a text that is not saved; false on a page that asks for all of its texts.</summary>
+    [Parameter]
+    public bool IsAskingOnLeave { get; set; } = true;
 
     /// <summary>Classes added to the section.</summary>
     [Parameter]
@@ -171,7 +175,7 @@
         return Task.CompletedTask;
     }
 
-    /// <summary>Runs <paramref name="leave" />, which takes the description off the page, once its text is saved or the person agrees to lose it.</summary>
+    /// <summary>Runs <paramref name="leave" />, which takes the description off the page, once its text is saved or the person agrees to lose it; at once, unsaved, without <see cref="IsAskingOnLeave" />.</summary>
     public Task AskBeforeAsync(Func<Task> leave) => _leaving?.AskBeforeAsync(leave) ?? leave();
 
     /// <summary>Saves what is left before the person goes elsewhere, for as long as <see cref="SETTLE_LIMIT" />.</summary>

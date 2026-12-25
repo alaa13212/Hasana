@@ -54,12 +54,10 @@ public sealed class PrivateNote : IDescribed
     /// <summary>Writes <paramref name="title" /> as saved by <paramref name="turn" />, unless a later save of the same editor stands.</summary>
     public void Rename(string title, SaveTurn turn)
     {
-        if (turn.IsBefore(TitleTurn))
+        if (turn.After(TitleTurn) is not { } standing)
             return;
 
-        if (turn.IsNumbered)
-            TitleTurn = turn;
-
+        TitleTurn = standing;
         if (title == Title)
             return;
 

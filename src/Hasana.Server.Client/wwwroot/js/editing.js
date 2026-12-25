@@ -1,7 +1,7 @@
 import { gather, within } from "./asking.js";
 import { INTERLUDE } from "./elements.js";
 import { describe, forget, offer } from "./files.js";
-import { takeOpening } from "./page.js";
+import { LEAVING, takeOpening } from "./page.js";
 import { keepOverBar, PhoneBar } from "./phoneBar.js";
 import { replaceText } from "./plainText.js";
 import { TableTools } from "./tableTools.js";
@@ -314,7 +314,8 @@ class Editing {
                 this.#listener.invokeMethodAsync("LeftAsync");
             });
         }, { signal });
-        window.addEventListener("pagehide", () => this.#leave(), { capture: true, signal });
+        for (const leaving of ["pagehide", LEAVING])
+            window.addEventListener(leaving, () => this.#leave(), { signal });
     }
 
     #leaveOnKeys(event) {

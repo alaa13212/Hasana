@@ -2367,8 +2367,9 @@
         gap: 0.25rem 0.5rem;
     }
 
-    .note-asking {
+    .deletion-question {
         display: flex;
+        flex: auto;
         flex-direction: column;
         gap: 0.5rem;
         padding: 0.75rem;

@@ -11340,6 +11340,21 @@
   <data name="RefusalPrivateNoteTitleTooLong" xml:space="preserve">
     <value>لا يزيد العنوان على 500 حرف.</value>
   </data>
+  <data name="RefusalPrivateNoteTextTooLong" xml:space="preserve">
+    <value>النص طويل جدًا. اختصره.</value>
+  </data>
+  <data name="UntitledPrivateNoteNumbered" xml:space="preserve">
+    <value>ملاحظة بلا عنوان {0}</value>
+  </data>
+  <data name="DeleteAttachmentQuestion" xml:space="preserve">
+    <value>هل تريد حذف {0} نهائيًا؟</value>
+  </data>
+  <data name="DeleteAttachment" xml:space="preserve">
+    <value>حذف الملف</value>
+  </data>
+  <data name="KeepAttachment" xml:space="preserve">
+    <value>إبقاؤه</value>
+  </data>
   <data name="RefusalPrivateNoteNotSaved" xml:space="preserve">
     <value>لم يُحفظ جزء من الملاحظة بعد. حاول مرة أخرى بعد قليل.</value>
   </data>
