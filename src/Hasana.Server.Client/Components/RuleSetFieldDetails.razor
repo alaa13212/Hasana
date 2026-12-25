@@ -1,0 +1,83 @@
+@using Hasana.Application.Extensions
+@using Hasana.Application.Rules
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Rules
+@using Hasana.Domain.Tasks
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Fields.Count == 0)
+{
+    <p id="rule-action-field-none" class="field-hint">@Localizer["RuleNoFields"]</p>
+}
+else
+{
+    <RuleNamePicker Id="rule-action-field" Label="@Localizer["RuleField"]" SearchLabel="@Localizer["FindField"]" ChooseText="@Localizer["RuleChooseField"]" Names="Fields" Value="Action.FieldId"
+                    ValueChanged="PickFieldAsync"/>
+    @if (Action.Kind == RuleActionKind.SetField && Field is { } field)
+    {
+        <div @key="field.Id" class="contents">
+            @switch (field.Kind)
+            {
+                case CustomFieldKind.Dropdown:
+                    <OptionPicker TValue="long?" Id="rule-action-option" Label="@Localizer["RuleFieldAnswer"]" Items="OptionsOf(field)"
+                                  ItemText="@(id => field.Options.NameOf(id) ?? Localizer["RuleChooseOption"])" Value="PickedOf(field)" ValueChanged="PickOptionAsync"/>
+                    break;
+                case CustomFieldKind.Number:
+                    <NumberField TValue="decimal?" Id="rule-action-number" Label="@Localizer["RuleFieldAnswer"]" IsWhole="false" Value="Action.FieldNumber" ValueChanged="TypeNumberAsync"
+                                 ValueExpression="() => Action.FieldNumber"/>
+                    break;
+                default:
+                    <TextField Id="rule-action-text" Label="@Localizer["RuleFieldAnswer"]" MaxLength="CustomField.MAX_TEXT_LENGTH" Value="@Action.FieldText" ValueChanged="TypeTextAsync"
+                               ValueExpression="() => Action.FieldText"/>
+                    break;
+            }
+        </div>
+    }
+}
+
+@code {
+    /// <summary>The action that sets or clears a Custom field, which the choices change.</summary>
+    [Parameter, EditorRequired]
+    public RuleActionForm Action { get; set; } = null!;
+
+    /// <summary>The project's Custom fields, in their order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CustomFieldSummary> Fields { get; set; } = [];
+
+    /// <summary>Runs once the action is changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private CustomFieldSummary? Field => Fields.FirstOrDefault(item => item.Id == Action.FieldId);
+
+    /// <summary>The options, after words that ask for one while none is chosen.</summary>
+    private IReadOnlyList<long?> OptionsOf(CustomFieldSummary field) => [.. PickedOf(field) is null ? [null] : Array.Empty<long?>(), .. field.Options.Select(option => option.Id)];
+
+    private long? PickedOf(CustomFieldSummary field) => field.Options.NameOf(Action.OptionId) is null ? null : Action.OptionId;
+
+    private Task PickFieldAsync(long? fieldId)
+    {
+        if (fieldId != Action.FieldId)
+            (Action.FieldId, Action.FieldText, Action.FieldNumber, Action.OptionId) = (fieldId, string.Empty, null, null);
+
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task PickOptionAsync(long? optionId)
+    {
+        Action.OptionId = optionId;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task TypeNumberAsync(decimal? number)
+    {
+        Action.FieldNumber = number;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task TypeTextAsync(string? text)
+    {
+        Action.FieldText = text ?? string.Empty;
+        return OnChanged.InvokeAsync();
+    }
+}

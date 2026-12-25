@@ -93,7 +93,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// <summary>The first Due date the team committed to, kept across pushes and hand-offs; null while no Due date was ever set.</summary>
     public DateOnly? OriginalDueDate { get; set; }
 
-    /// <summary>How many times a person pushed the Due date later.</summary>
+    /// <summary>How many times a person or a Rule pushed the Due date later.</summary>
     public int PushCount { get; set; }
 
     /// <summary>How many times a shift pushed the Due date later.</summary>
@@ -432,7 +432,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return new DueDateChange(from, dueDate, didPassRequested, shouldTellRequester) { Start = start, DidStopRepeat = StopRepeatWithoutDueDate() };
     }
 
-    /// <summary>Changes or clears the Due date by hand, incrementing <see cref="PushCount" /> when moved later; a Milestone's plain date just moves.</summary>
+    /// <summary>Changes or clears the Due date by hand or by a Rule, incrementing <see cref="PushCount" /> when moved later; a Milestone's plain date just moves.</summary>
     public DueDateChange ChangeDueDate(DateOnly? dueDate)
     {
         DateOnly? from = DueDate;

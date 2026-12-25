@@ -115,7 +115,7 @@ internal static class EntityReach
     /// <summary>
     ///     The entities no watched screen shows: sign-in, secrets, setup and agent access, background jobs, Push devices, what is on its way to them and what people choose to have sent there, the histories of settings and team policies, the
     ///     workings of an import, Project templates, Task templates, when a person last opened a Report, the
-    ///     dates a Rule started for, and what only the choices of a form being filled in show.
+    ///     dates a Rule started for or led to, and what only the choices of a form being filled in show.
     /// </summary>
     private static readonly HashSet<Type> UNSEEN =
     [
@@ -131,6 +131,7 @@ internal static class EntityReach
         typeof(ImportedDependency),
         typeof(Invite),
         typeof(Job),
+        typeof(RuleDateCause),
         typeof(RuleDateRun),
         typeof(RuleProgress),
         typeof(NoticeDelivery),

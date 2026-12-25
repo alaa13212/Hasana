@@ -48,6 +48,23 @@ public sealed class DateRuleTests
     }
 
     [Fact]
+    public void A_Rule_changes_the_dates_of_tasks_of_its_own_team_only()
+    {
+        TaskItem task = new() { Status = WorkStatus.InProgress, AssigneeId = 2 };
+        TaskItem milestone = new() { Status = WorkStatus.ToDo };
+        TaskItem closed = new() { Status = WorkStatus.Done };
+        TaskChanger rule = new(PersonId: null, CanChangeTask: true) { IsRule = true };
+        TeamRights ownTeam = new(TeamRole.Member, TeamRight.None);
+        milestone.MarkMilestone();
+
+        Assert.True(task.MayChangeDates(rule, ownTeam));
+        Assert.True(milestone.MayChangeDates(rule, ownTeam));
+        Assert.False(task.MayChangeDates(rule, TeamRights.NONE));
+        Assert.False(milestone.MayChangeDates(rule, TeamRights.NONE));
+        Assert.False(closed.MayChangeDates(rule, ownTeam));
+    }
+
+    [Fact]
     public void An_Actor_that_is_no_person_is_not_taken_for_a_missing_Requester_or_assignee()
     {
         TaskItem unassigned = new() { Status = WorkStatus.ToDo };

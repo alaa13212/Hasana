@@ -12,11 +12,9 @@ namespace Hasana.Infrastructure.Rules;
 /// <summary>Since when an open task has stood as it does for the Rules that wait for days counted from its dates.</summary>
 internal sealed class RuleDayStanding
 {
-    private static readonly ActivityKind[] MOVES_OF_DUE_DATE =
-        [ActivityKind.DueDateChanged, ActivityKind.DueDateShifted, ActivityKind.DueDateShiftedByLink, ActivityKind.DueDateExtended, ActivityKind.MilestoneDateChanged];
+    private static readonly ActivityKind[] MOVES = Enum.GetValues<RuleDate>().SelectMany(date => date.Moves()).ToArray();
 
-    private static readonly ActivityKind[] KINDS =
-        [.. MOVES_OF_DUE_DATE, ActivityKind.StartDateChanged, ActivityKind.RequestedDateChanged, ActivityKind.HomeAdded, ActivityKind.TaskRestored, ActivityKind.ImportedFromAsana];
+    private static readonly ActivityKind[] KINDS = [.. MOVES, ActivityKind.HomeAdded, ActivityKind.TaskRestored, ActivityKind.ImportedFromAsana];
 
     private readonly DateTimeOffset _createdAt;
     private readonly DateTimeOffset? _resumedAt;
@@ -61,9 +59,7 @@ internal sealed class RuleDayStanding
     private static bool Concerns(TaskMoment moment, Rule rule) => moment.Kind switch
     {
         ActivityKind.HomeAdded => moment.TargetId == rule.ProjectId,
-        ActivityKind.StartDateChanged => rule.TriggerDate == RuleDate.Start,
-        ActivityKind.RequestedDateChanged => rule.TriggerDate == RuleDate.Requested,
-        _ => !MOVES_OF_DUE_DATE.Contains(moment.Kind) || rule.TriggerDate == RuleDate.Due,
+        _ => !MOVES.Contains(moment.Kind) || rule.TriggerDate is { } date && date.Moves().Contains(moment.Kind),
     };
 
     /// <summary>The last time an entry of <paramref name="Kind" /> about the target with <paramref name="TargetId" /> was recorded.</summary>

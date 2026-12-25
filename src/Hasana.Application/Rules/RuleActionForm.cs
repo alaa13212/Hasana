@@ -2,6 +2,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Rules;
+using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Rules;
 
@@ -10,6 +11,9 @@ public sealed class RuleActionForm : RuleStepFormBase
 {
     /// <summary>What the Rule does; null until it is chosen.</summary>
     public RuleActionKind? Kind { get; set; }
+
+    /// <summary>Whether the section the action named was removed and nothing was chosen in its place.</summary>
+    public bool IsSectionGone { get; set; }
 
     /// <summary>The comment to add, as Markdown.</summary>
     [MaxTextLength(Refusal.RuleCommentTooLong, RuleEffect.MAX_COMMENT_LENGTH * MentionLink.TYPED_LENGTH_FACTOR)]
@@ -21,6 +25,22 @@ public sealed class RuleActionForm : RuleStepFormBase
     /// <summary>Whom a comment mentions, or who is to follow, by what they are to the task.</summary>
     public RuleRoles Roles { get; set; }
 
+    /// <summary>The text a Text field is set to.</summary>
+    [MaxTextLength(Refusal.InvalidFieldValue, CustomField.MAX_TEXT_LENGTH)]
+    public string FieldText { get; set; } = string.Empty;
+
+    /// <summary>The number a Number field is set to.</summary>
+    public decimal? FieldNumber { get; set; }
+
+    /// <summary>The date of the task that <see cref="RuleStepFormBase.Day" /> is counted from; null for the day the Rule runs.</summary>
+    public RuleDate? CountedFrom { get; set; }
+
+    /// <summary>The project to add the task to or make one in.</summary>
+    public long? ProjectId { get; set; }
+
+    /// <summary>The subtasks to add, or the one task to make.</summary>
+    public List<RuleNewTaskForm> NewTasks { get; set; } = new();
+
     /// <summary>Whether nothing is left to choose.</summary>
     [Complete(Refusal.IncompleteRule)]
     public bool IsComplete => ToEffect() is { IsComplete: true };
@@ -28,14 +48,26 @@ public sealed class RuleActionForm : RuleStepFormBase
     /// <summary>What the action does, as chosen; null until its kind is.</summary>
     public RuleEffect? ToEffect() => Kind is not { } kind ? null : new RuleEffect(kind, SectionId, Status)
     {
+        IsSectionGone = IsSectionGone && SectionId is null,
         PersonId = PersonId,
         TeamId = TeamId,
         Comment = Comment.Length == 0 ? null : Comment,
         People = RulePeople.Of(FollowerIds),
         Roles = Roles,
+        FieldId = FieldId,
+        Value = new FieldAnswer(FieldText.Trim() is { Length: > 0 } text ? text : null, FieldNumber, OptionId) is { IsEmpty: false } value ? value : null,
+        TagId = TagId,
+        Date = Date,
+        CountedFrom = CountedFrom,
+        Day = Day,
+        ProjectId = ProjectId,
+        NewTasks = RuleNewTasks.Of(NewTasks.Select(task => task.ToTask())),
     };
 
-    /// <summary>Turns the action into one of <paramref name="kind" /> with everything left to choose, unless it is one already.</summary>
+    /// <summary>
+    ///     Turns the action into one of <paramref name="kind" /> with everything left to choose but the Due date and one unnamed task for a kind about dates or new tasks, unless
+    ///     it is one already.
+    /// </summary>
     public void Become(RuleActionKind? kind)
     {
         if (kind == Kind)
@@ -43,6 +75,9 @@ public sealed class RuleActionForm : RuleStepFormBase
 
         Take(kind is { } chosen ? RuleEffect.Of(chosen) : default);
         Kind = kind;
+        Date = kind is RuleActionKind.SetDate or RuleActionKind.ClearDate ? RuleDate.Due : null;
+        Day = kind == RuleActionKind.SetDate ? RuleDay.ON_THE_DATE : null;
+        NewTasks = kind is RuleActionKind.AddSubtasks or RuleActionKind.CreateTask ? [new RuleNewTaskForm()] : [];
     }
 
     /// <summary>The answers of <paramref name="effect" />, to be changed.</summary>
@@ -56,7 +91,12 @@ public sealed class RuleActionForm : RuleStepFormBase
     private void Take(RuleEffect effect)
     {
         (Kind, SectionId, Status) = (effect.Kind, effect.SectionId, effect.Status);
+        IsSectionGone = effect.IsSectionGone;
         (PersonId, TeamId, Comment) = (effect.PersonId, effect.TeamId, effect.Comment ?? string.Empty);
         (FollowerIds, Roles) = (effect.People?.Ids.ToList() ?? [], effect.Roles);
+        (FieldId, FieldText, FieldNumber, OptionId) = (effect.FieldId, effect.Value?.Text ?? string.Empty, effect.Value?.Number, effect.Value?.OptionId);
+        (TagId, ProjectId) = (effect.TagId, effect.ProjectId);
+        (Date, CountedFrom, Day) = (effect.Date, effect.CountedFrom, effect.Day);
+        NewTasks = effect.NewTasks?.Tasks.Select(RuleNewTaskForm.From).ToList() ?? [];
     }
 }

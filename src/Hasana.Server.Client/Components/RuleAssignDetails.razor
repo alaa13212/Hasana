@@ -2,35 +2,57 @@
 @using Hasana.Application.Rules
 @inject IStringLocalizer<Strings> Localizer
 
-<SegmentedTabs Id="rule-assign-to" Class="self-start" role="group" aria-label="@Localizer["RuleAssignTo"]">
-    <SegmentedTab Id="rule-assign-person" IsActive="!_isTeam" OnClick="() => ShowAsync(false)">@Localizer["RulePerson"]</SegmentedTab>
-    <SegmentedTab Id="rule-assign-team" IsActive="_isTeam" OnClick="() => ShowAsync(true)">@Localizer["RuleTeam"]</SegmentedTab>
-</SegmentedTabs>
-@if (_isTeam)
+<div class="@(CanBeNobody ? "assignee-field mt-2" : "assignee-field")">
+    @if (CanBeNobody)
+    {
+        <span class="label">@Localizer["Assignee"]</span>
+    }
+    <SegmentedTabs Id="@($"{Id}-to")" Class="self-start" role="group" aria-label="@Localizer[CanBeNobody ? "Assignee" : "RuleAssignTo"]">
+        @if (CanBeNobody)
+        {
+            <SegmentedTab Id="@($"{Id}-to-nobody")" IsActive="_side == Side.Nobody" OnClick="() => ShowAsync(Side.Nobody)">@Localizer["RuleAssignNobody"]</SegmentedTab>
+        }
+        <SegmentedTab Id="@($"{Id}-to-person")" IsActive="_side == Side.Person" OnClick="() => ShowAsync(Side.Person)">@Localizer["RulePerson"]</SegmentedTab>
+        <SegmentedTab Id="@($"{Id}-to-team")" IsActive="_side == Side.Team" OnClick="() => ShowAsync(Side.Team)">@Localizer["RuleTeam"]</SegmentedTab>
+    </SegmentedTabs>
+</div>
+@if (_side == Side.Team)
 {
-    <RuleNamePicker Id="rule-action-team" Label="@Localizer["RuleTeam"]" SearchLabel="@Localizer["FindTeam"]" ChooseText="@Localizer["RuleChooseTeam"]" Names="Offered.Teams" Value="Action.TeamId"
-                    ValueChanged="PickTeamAsync"/>
+    <RuleNamePicker Id="@($"{Id}-team")" Label="@Localizer["RuleTeam"]" SearchLabel="@Localizer["FindTeam"]" ChooseText="@Localizer["RuleChooseTeam"]" Names="Offered.Teams" Value="TeamId"
+                    ValueChanged="teamId => OnPicked.InvokeAsync((null, teamId))"/>
 }
-else
+else if (_side == Side.Person)
 {
-    <RuleNamePicker Id="rule-action-person" Label="@Localizer["RulePerson"]" SearchLabel="@Localizer["FindPerson"]" ChooseText="@Localizer["RuleChoosePerson"]" Names="People" Value="Action.PersonId"
-                    ValueChanged="PickPersonAsync"/>
+    <RuleNamePicker Id="@($"{Id}-person")" Label="@Localizer["RulePerson"]" SearchLabel="@Localizer["FindPerson"]" ChooseText="@Localizer["RuleChoosePerson"]" Names="People" Value="PersonId"
+                    ValueChanged="personId => OnPicked.InvokeAsync((personId, null))"/>
 }
 
 @code {
-    private bool _isTeam;
+    private Side _side;
 
-    /// <summary>The action that assigns, which the choices change.</summary>
+    /// <summary>What the element ids of the choices start with.</summary>
     [Parameter, EditorRequired]
-    public RuleActionForm Action { get; set; } = null!;
+    public string Id { get; set; } = string.Empty;
 
-    /// <summary>What the action may name.</summary>
+    /// <summary>What may be named.</summary>
     [Parameter, EditorRequired]
     public RuleChoices Offered { get; set; } = RuleChoices.NONE;
 
-    /// <summary>Runs once the action is changed.</summary>
+    /// <summary>The id of the person picked; null for none.</summary>
     [Parameter]
-    public EventCallback OnChanged { get; set; }
+    public long? PersonId { get; set; }
+
+    /// <summary>The id of the team picked; null for none.</summary>
+    [Parameter]
+    public long? TeamId { get; set; }
+
+    /// <summary>Whether the task may be assigned to nobody.</summary>
+    [Parameter]
+    public bool CanBeNobody { get; set; }
+
+    /// <summary>Runs with the person or the team picked, both null once neither is.</summary>
+    [Parameter]
+    public EventCallback<(long? PersonId, long? TeamId)> OnPicked { get; set; }
 
     /// <summary>Those a task can be assigned to, and the one picked already.</summary>
     private IReadOnlyList<PersonSummary> People
@@ -38,31 +60,37 @@ else
         get
         {
             HashSet<long> assignable = Offered.Assignees.Select(assignee => assignee.PersonId).ToHashSet();
-            return Offered.People.Where(person => person.Id == Action.PersonId || assignable.Contains(person.Id)).ToList();
+            return Offered.People.Where(person => person.Id == PersonId || assignable.Contains(person.Id)).ToList();
         }
     }
 
-    protected override void OnInitialized() => _isTeam = Action.TeamId is not null;
-
-    /// <summary>Shows the teams or the people to choose from, with none of them chosen yet.</summary>
-    private Task ShowAsync(bool isTeam)
+    protected override void OnInitialized() => _side = (PersonId, TeamId) switch
     {
-        if (isTeam == _isTeam)
+        (_, not null) => Side.Team,
+        (null, null) when CanBeNobody => Side.Nobody,
+        _ => Side.Person,
+    };
+
+    /// <summary>Shows the teams or the people to choose from, or neither, with none of them chosen yet.</summary>
+    private Task ShowAsync(Side side)
+    {
+        if (side == _side)
             return Task.CompletedTask;
 
-        _isTeam = isTeam;
-        return isTeam ? PickTeamAsync(null) : PickPersonAsync(null);
+        _side = side;
+        return OnPicked.InvokeAsync((null, null));
     }
 
-    private Task PickPersonAsync(long? personId)
+    /// <summary>Whom the task is assigned to.</summary>
+    private enum Side
     {
-        (Action.PersonId, Action.TeamId) = (personId, null);
-        return OnChanged.InvokeAsync();
-    }
+        /// <summary>No one.</summary>
+        Nobody,
 
-    private Task PickTeamAsync(long? teamId)
-    {
-        (Action.PersonId, Action.TeamId) = (null, teamId);
-        return OnChanged.InvokeAsync();
+        /// <summary>A person.</summary>
+        Person,
+
+        /// <summary>A team, whose Intake the task goes to.</summary>
+        Team,
     }
 }

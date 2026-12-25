@@ -19,7 +19,7 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
             throw new RefusedException(Refusal.ClosedTaskDatesNotChanged);
 
         TeamRights teamRights = await actor.RightsInAsync(task.AssigningTeamId, cancellationToken);
-        if (!task.MayChangeDates(new TaskChanger(actor.PersonId, task.IsMilestone && await CanChangeAsync(task, cancellationToken)), teamRights))
+        if (!task.MayChangeDates(new TaskChanger(actor.PersonId, task.IsMilestone && await CanChangeAsync(task, cancellationToken)) { IsRule = actor.Rule is not null }, teamRights))
             throw new RefusedException(Refusal.DueDateNotAllowed);
     }
 
@@ -36,7 +36,7 @@ internal sealed class TaskAccess(HasanaDbContext db, IProjectAccess projects, IV
         IReadOnlySet<long> changeable = owned.Exists(task => task.Task.Standing.IsMilestone)
             ? await FindChangeableAsync(open.Where(task => task.IsMilestone), teamRights, cancellationToken)
             : new HashSet<long>();
-        return owned.Select(task => TaskDateRights.From(task.Task, new TaskDateReadout(new TaskChanger(actor.PersonId, changeable.Contains(task.Task.Id)), teamRights[task.Task.TeamId]))).ToList();
+        return owned.Select(task => TaskDateRights.From(task.Task, new TaskDateReadout(new TaskChanger(actor.PersonId, changeable.Contains(task.Task.Id)) { IsRule = actor.Rule is not null }, teamRights[task.Task.TeamId]))).ToList();
     }
 
     public async Task<TaskItem> RequireReadAsync(long taskId, CancellationToken cancellationToken)

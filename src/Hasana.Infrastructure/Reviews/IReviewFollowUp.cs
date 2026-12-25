@@ -12,6 +12,6 @@ internal interface IReviewFollowUp
     /// <summary>As <see cref="ApplyAsync(TaskItem, ReviewTransition, CancellationToken)" />, noting on the transition's record what undoing it puts back and holding there the notices it holds.</summary>
     Task ApplyAsync(TracedTransition traced, CancellationToken cancellationToken);
 
-    /// <summary>Notes that the Due date of <paramref name="task" /> was changed by hand, from which an open pause counts.</summary>
+    /// <summary>Notes that the Due date of <paramref name="task" /> was changed by hand or by a Rule, from which an open pause counts.</summary>
     Task NoteDueDateChangedAsync(TaskItem task, CancellationToken cancellationToken);
 }

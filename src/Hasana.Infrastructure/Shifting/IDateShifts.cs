@@ -17,7 +17,7 @@ internal interface IDateShifts
 
     /// <summary>
     ///     The dependents <paramref name="cause" /> moved, as pushes of the caller undone under its token if it has a ticket, and those it left in conflict with why. Tells the
-    ///     assignees of the open dependents a moved task left in conflict, and of the tasks moved by hand now in conflict with a task they wait on, or, when its
+    ///     assignees of the open dependents a moved task left in conflict, and of the tasks moved by hand or by a Rule now in conflict with a task they wait on, or, when its
     ///     ticket holds notices, holds those notices under its token until its changes are closed or end, and drops them when they are undone.
     /// </summary>
     Task<ShiftList> ShiftAsync(ShiftCause cause, CancellationToken cancellationToken);

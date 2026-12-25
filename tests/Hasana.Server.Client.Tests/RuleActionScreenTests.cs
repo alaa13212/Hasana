@@ -1,9 +1,11 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Comments;
 using Hasana.Application.Filtering;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
+using Hasana.Application.Tasks;
 using Hasana.Domain.People;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
@@ -24,11 +26,25 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
     private const long OMAR = 43;
     private const long ART = 51;
     private const long UNSEEN = 99;
+    private const long PHASE = 61;
+    private const long HOURS = 62;
+    private const long NOTE = 63;
+    private const long BUILD = 71;
+    private const long URGENT = 81;
+    private const long PRINT = 91;
+    private const long QUEUE = 92;
     private const string HELLO = "Hello [@Mona Al-Saud](hasana:person/41)";
 
     private static readonly RuleChoices CHOICES = new([], [new PersonSummary(MONA, "Mona Al-Saud", string.Empty), new PersonSummary(SAMI, "سامي ناصر", string.Empty), new PersonSummary(OMAR, "Omar Haddad", string.Empty)],
-        [new FilterChoice(ART, "Art")], [], [])
+        [new FilterChoice(ART, "Art")],
+        [
+            new CustomFieldSummary(PHASE, "Phase", CustomFieldKind.Dropdown, [new CustomFieldOptionSummary(BUILD, "Build")]),
+            new CustomFieldSummary(HOURS, "Hours", CustomFieldKind.Number, []),
+            new CustomFieldSummary(NOTE, "Note", CustomFieldKind.Text, []),
+        ],
+        [new TagSummary(URGENT, "Urgent", default)])
     {
+        Projects = [new RuleProject(DefaultServerAnswers.LAUNCH, "Launch", []), new RuleProject(PRINT, "Print", [new RuleSection(QUEUE, "Queue")])],
         Assignees = [new RuleAssignee(MONA, "Art", IsDirect: true), new RuleAssignee(SAMI, "Studio", IsDirect: false)],
         Comments = [new RuleCommentExcerpt(HELLO, "Hello @Mona Al-Saud")],
     };
@@ -84,7 +100,7 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
         Assert.Equal(suggested, page.Find("#rule-action-0-hint").TextContent);
         Assert.Equal(RuleEffect.Of(RuleActionKind.Assign) with { PersonId = SAMI }, Save(page));
 
-        page.Find("#rule-assign-team").Click();
+        page.Find("#rule-action-to-team").Click();
         Assert.Empty(page.FindAll("#rule-action-0-hint"));
         Pick(page, ("team", "Art"));
         Assert.Equal(team, page.Find("#rule-action-0-hint").TextContent);
@@ -128,6 +144,172 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Set the field “Phase” to “Build”", "Set the field “Hours” to 2.5", "Set the field “Note” to “Ready”")]
+    [InlineData("ar", "حدِّد الحقل «Phase» بالقيمة «Build»", "حدِّد الحقل «Hours» بالقيمة ", "حدِّد الحقل «Note» بالقيمة «Ready»")]
+    public void A_field_is_set_to_a_value_of_its_kind(string code, string option, string number, string text)
+    {
+        UseLanguage(code);
+        RuleEffect set = RuleEffect.Of(RuleActionKind.SetField);
+        IRenderedComponent<RulePage> page = OpenAction("SetField");
+        Pick(page, ("field", "Phase"));
+        page.Find("#rule-action-option").Change("1");
+        AssertDoes(page, option);
+        Assert.Equal(set with { FieldId = PHASE, Value = new FieldAnswer(null, null, BUILD) }, Save(page));
+
+        Pick(page, ("field", "Hours"));
+        page.Find("#rule-action-number").Change("2.5");
+        AssertDoes(page, number);
+        Assert.Equal(set with { FieldId = HOURS, Value = new FieldAnswer(null, 2.5m, null) }, Save(page));
+
+        Pick(page, ("field", "Note"));
+        page.Find("#rule-action-text").Change("Ready");
+        AssertDoes(page, text);
+        Assert.Equal(set with { FieldId = NOTE, Value = new FieldAnswer("Ready", null, null) }, Save(page));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Clear the field “Note”", "Remove the tag “Urgent”")]
+    [InlineData("ar", "امسح الحقل «Note»", "أزل الوسم «Urgent»")]
+    public void A_field_to_clear_and_a_tag_are_picked_by_name(string code, string cleared, string removed)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RulePage> page = OpenAction("ClearField");
+        Pick(page, ("field", "Note"));
+        Assert.Empty(page.FindAll("#rule-action-text"));
+        AssertDoes(page, cleared);
+        Assert.Equal(RuleEffect.Of(RuleActionKind.ClearField) with { FieldId = NOTE }, Save(page));
+
+        page.Find("#rule-choice-RuleActionKindRemoveTag").Click();
+        Pick(page, ("tag", "Urgent"));
+        AssertDoes(page, removed);
+        Assert.Equal(RuleEffect.Of(RuleActionKind.RemoveTag) with { TagId = URGENT }, Save(page));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Set the due date to the day the rule runs", "Move the due date 1 day later", "Move the due date 2 working days later", "Moving the due date later counts as a push.", "Only for tasks without a Requester")]
+    [InlineData("ar", "حدِّد تاريخ الاستحقاق في يوم تشغيل القاعدة", "أخِّر تاريخ الاستحقاق بمقدار يوم واحد", "أخِّر تاريخ الاستحقاق بمقدار يومي عمل", "ويُحسب تأخير تاريخ الاستحقاق تأجيلًا.", "للمهام التي ليس لها طالب فقط")]
+    public void A_date_is_set_from_the_day_the_rule_runs_or_moved_from_where_it_is(string code, string set, string moved, string workingDays, string push, string requested)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RulePage> page = OpenAction("SetDate");
+        AssertDoes(page, set);
+        Assert.Contains(push, page.Find("#rule-action-0-hint").TextContent);
+
+        page.Find("#rule-action-from").Change("1");
+        AssertDoes(page, moved);
+        Assert.Equal(2, page.FindAll("#rule-action-side option").Count);
+
+        page.Find("#rule-action-count").Change("2");
+        page.Find("#rule-action-unit").Change("1");
+        AssertDoes(page, workingDays);
+        Assert.Equal(RuleEffect.Of(RuleActionKind.SetDate) with { Date = RuleDate.Due, CountedFrom = RuleDate.Due, Day = new RuleDay(2, RuleDayUnit.WorkingDays) }, Save(page));
+
+        page.Find("#rule-choice-RuleActionKindClearDate").Click();
+        page.Find("#rule-action-date").Change("2");
+        Assert.Contains(requested, page.Find("#rule-action-0-hint").TextContent);
+        Assert.Equal(RuleEffect.Of(RuleActionKind.ClearDate) with { Date = RuleDate.Requested }, Save(page));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Add the task to “Queue” in the project “Print”")]
+    [InlineData("ar", "أضف المهمة إلى القسم «Queue» في المشروع «Print»")]
+    public void Another_project_of_the_team_is_picked_with_a_section(string code, string sentence)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RulePage> page = OpenAction("AddToProject");
+        page.Find("#rule-action-project").Click();
+        Assert.Equal(["Print"], page.FindAll("#rule-action-project-options .picker-option").Select(option => option.TextContent.Trim()));
+        page.Find("#rule-action-project").Click();
+
+        Pick(page, ("project", "Print"));
+        Assert.Equal(RuleEffect.Of(RuleActionKind.AddToProject) with { ProjectId = PRINT }, Save(page));
+        page.Find("#rule-action-project-section").Change("1");
+
+        AssertDoes(page, sentence);
+        Assert.Equal(RuleEffect.Of(RuleActionKind.AddToProject) with { ProjectId = PRINT, SectionId = QUEUE }, Save(page));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Choose a section")]
+    [InlineData("ar", "اختر قسمًا")]
+    public void A_removed_section_is_asked_for_again_and_may_be_left_out(string code, string ask)
+    {
+        UseLanguage(code);
+        Answer(RuleEffect.Of(RuleActionKind.AddToProject) with { ProjectId = PRINT, IsSectionGone = true });
+        IRenderedComponent<RulePage> page = Render<RulePage>(parameters => parameters.Add(rule => rule.ProjectId, DefaultServerAnswers.LAUNCH).Add(rule => rule.RuleId, 1));
+        page.Find("#rule-action-0").Click();
+        IElement section = page.Find("#rule-action-project-section");
+        Assert.Equal((3, ask), (section.Children.Length, section.Children[0].TextContent));
+
+        section.Change("1");
+
+        Assert.Equal(2, page.Find("#rule-action-project-section").Children.Length);
+        Assert.Equal(RuleEffect.Of(RuleActionKind.AddToProject) with { ProjectId = PRINT }, Save(page));
+    }
+
+    [Theory]
+    [InlineData("en", "Add subtasks: “Test: {task name}” (for the team “Art”, due in 3 days), “Ship”", "Assignee")]
+    [InlineData("ar", "أضف مهام فرعية: «Test: {اسم المهمة}» (مُسنَدة إلى الفريق «Art»، تُستحق بعد 3 أيام)، «Ship»", "المُسنَد إليه")]
+    public void Subtasks_are_named_assigned_and_dated(string code, string sentence, string label)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RulePage> page = OpenAction("AddSubtasks");
+        page.Find("#rule-subtask-0-name").Change("Test:");
+        page.Find("#rule-subtask-0-insert").Click();
+        Assert.Empty(page.FindAll("#rule-subtask-0-insert"));
+        page.Find("#rule-subtask-0-to-team").Click();
+        page.Find("#rule-subtask-0-team").Click();
+        page.Find("#rule-subtask-0-team-options .picker-option").Click();
+        page.Find("#rule-subtask-0-due-side").Change("2");
+        page.Find("#rule-subtask-0-due-count").Change("3");
+        page.Find("#rule-add-subtask").Click();
+        page.Find("#rule-subtask-1-name").Change("Pack");
+        page.Find("#rule-add-subtask").Click();
+        page.Find("#rule-subtask-2-name").Change("Ship");
+        page.Find("#rule-subtask-1-remove").Click();
+
+        Assert.Equal(label, page.Find("#rule-subtask-0-to").ParentElement!.QuerySelector(".label")!.TextContent);
+        AssertDoes(page, sentence);
+        RuleNewTasks made = RuleNewTasks.Of([new RuleNewTask("Test: {task}", null, ART, new RuleDay(3, RuleDayUnit.Days)), new RuleNewTask("Ship", null, null, null)])!;
+        Assert.Equal(RuleEffect.Of(RuleActionKind.AddSubtasks) with { NewTasks = made }, Save(page));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "Create the task “Check {task name}” in the project “Launch”", "becomes the Requester of the new one.", "{task name}")]
+    [InlineData("ar", "أنشئ المهمة «Check {اسم المهمة}» في المشروع «Launch»", "طالب المهمة الجديدة.", "{اسم المهمة}")]
+    public void A_separate_task_is_named_in_a_project_of_the_team(string code, string sentence, string hint, string place)
+    {
+        UseLanguage(code);
+        IRenderedComponent<RulePage> page = OpenAction("CreateTask");
+        Pick(page, ("project", "Launch"));
+        Assert.Empty(page.FindAll("#rule-action-0-hint"));
+        page.Find("#rule-new-task-name").Change($"Check {place}");
+
+        AssertDoes(page, sentence);
+        Assert.EndsWith(hint, page.Find("#rule-action-0-hint").TextContent);
+        Assert.Equal(RuleEffect.Of(RuleActionKind.CreateTask) with { ProjectId = DefaultServerAnswers.LAUNCH, NewTasks = RuleNewTasks.Of([new RuleNewTask("Check {task}", null, null, null)]) }, Save(page));
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void Every_reason_a_new_action_is_skipped_for_has_words(string code)
+    {
+        UseLanguage(code);
+        IStringLocalizer<Strings> words = Services.GetRequiredService<IStringLocalizer<Strings>>();
+
+        Assert.All([Refusal.RuleProjectOfOtherTeam, Refusal.RuleDateMissing, Refusal.TaskNeedsAHome, Refusal.DueDateNotAllowed, Refusal.UnknownOption, Refusal.FieldNotOnTask, Refusal.TagNotOffered],
+            reason => Assert.False(words[$"RuleSkipped{reason}"].ResourceNotFound));
+        Assert.All([Refusal.RuleProjectOfOtherTeam, Refusal.RuleDateMissing], reason => Assert.False(words[$"Refusal{reason}"].ResourceNotFound));
+    }
+
+    [Theory]
     [MemberData(nameof(LANGUAGES))]
     public void Every_kind_of_action_is_offered_and_asks_for_what_it_names(string code)
     {
@@ -140,8 +322,10 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
             LocalizedString offer = words[$"RuleActionKind{kind}"];
             Assert.False(offer.ResourceNotFound, offer.Name);
             page.Find($"#rule-choice-{offer.Name}").Click();
-            Assert.Single(page.FindAll("#rule-choice-details"));
-            Assert.Contains(offer.Value, page.Find("#rule-action-0").TextContent);
+            Assert.Equal(kind == RuleActionKind.RemoveFromProject ? 0 : 1, page.FindAll("#rule-choice-details").Count);
+            Assert.Equal("true", page.Find($"#rule-choice-{offer.Name}").GetAttribute("aria-pressed"));
+            if (kind is not (RuleActionKind.SetDate or RuleActionKind.ClearDate or RuleActionKind.RemoveFromProject))
+                Assert.Contains(offer.Value, page.Find("#rule-action-0").TextContent);
         }
     }
 
@@ -214,6 +398,24 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
         yield return (comment with { Comment = HELLO, Roles = RuleRoles.Requester }, "Add the comment “Hello @Mona Al-Saud” and mention the Requester", "أضف التعليق «Hello @Mona Al-Saud» مع الإشارة إلى طالب المهمة");
         yield return (follow with { People = RulePeople.Of([MONA, SAMI]), Roles = RuleRoles.Assignee }, "Add followers: Mona Al-Saud, سامي ناصر, the assignee", "أضف متابعين: Mona Al-Saud، سامي ناصر، المُسنَد إليه");
         yield return (follow with { People = RulePeople.Of([UNSEEN]) }, "Add followers: something that was removed", "أضف متابعين: شيء أُزيل");
+        RuleEffect field = RuleEffect.Of(RuleActionKind.SetField);
+        RuleEffect date = RuleEffect.Of(RuleActionKind.SetDate) with { Date = RuleDate.Due };
+        yield return (field with { FieldId = PHASE }, "Set the field “Phase” to something that was removed", "حدِّد الحقل «Phase» بالقيمة شيء أُزيل");
+        yield return (RuleEffect.Of(RuleActionKind.ClearField), "Clear something that was removed", "امسح شيء أُزيل");
+        yield return (RuleEffect.Of(RuleActionKind.AddTag) with { TagId = URGENT }, "Add the tag “Urgent”", "أضف الوسم «Urgent»");
+        yield return (RuleEffect.Of(RuleActionKind.RemoveTag) with { TagId = UNSEEN }, "Remove a tag that is off the project's list", "أزل وسم ليس في قائمة المشروع");
+        yield return (date with { CountedFrom = RuleDate.Start, Day = new RuleDay(3, RuleDayUnit.WorkingDays) }, "Set the due date to 3 working days after the start date", "حدِّد تاريخ الاستحقاق بعد 3 أيام عمل من تاريخ البدء");
+        yield return (date with { CountedFrom = RuleDate.Requested, Day = new RuleDay(-1, RuleDayUnit.Days) }, "Set the due date to 1 day before the requested date", "حدِّد تاريخ الاستحقاق قبل يوم واحد من التاريخ المطلوب");
+        yield return (date with { CountedFrom = RuleDate.Due, Day = new RuleDay(-2, RuleDayUnit.Days) }, "Move the due date 2 days earlier", "قدِّم تاريخ الاستحقاق بمقدار يومين");
+        yield return (RuleEffect.Of(RuleActionKind.ClearDate) with { Date = RuleDate.Start }, "Clear the start date", "امسح تاريخ البدء");
+        yield return (RuleEffect.Of(RuleActionKind.AddToProject) with { ProjectId = PRINT }, "Add the task to the project “Print”", "أضف المهمة إلى المشروع «Print»");
+        yield return (RuleEffect.Of(RuleActionKind.AddToProject) with { ProjectId = PRINT, IsSectionGone = true }, "Add the task to the project “Print”, in a section that was removed", "أضف المهمة إلى المشروع «Print»، في قسم أُزيل");
+        yield return (RuleEffect.Of(RuleActionKind.AddToProject), "Add the task to something that was removed", "أضف المهمة إلى شيء أُزيل");
+        yield return (RuleEffect.Of(RuleActionKind.RemoveFromProject), "Remove the task from this project", "أزل المهمة من هذا المشروع");
+        RuleNewTasks made = RuleNewTasks.Of([new RuleNewTask("Test: {task}", MONA, null, RuleDay.ON_THE_DATE)])!;
+        yield return (RuleEffect.Of(RuleActionKind.CreateTask) with { ProjectId = PRINT, SectionId = QUEUE, NewTasks = made },
+            "Create the task “Test: {task name}” (for Mona Al-Saud, due the same day) in “Queue” in the project “Print”",
+            "أنشئ المهمة «Test: {اسم المهمة}» (مُسنَدة إلى Mona Al-Saud، تُستحق في اليوم نفسه) في القسم «Queue» في المشروع «Print»");
     }
 
     /// <summary>Picks the item with a name in the picker of one part of the action.</summary>
@@ -222,6 +424,8 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
         page.Find($"#rule-action-{item.Part}").Click();
         page.FindAll($"#rule-action-{item.Part}-options .picker-option").Single(option => option.TextContent.Trim() == item.Name).Click();
     }
+
+    private static void AssertDoes(IRenderedComponent<RulePage> page, string sentence) => Assert.Contains(sentence, page.Find("#rule-action-0").TextContent);
 
     private void Answer(params RuleEffect[] effects) => Answer(canChange: true, effects);
 

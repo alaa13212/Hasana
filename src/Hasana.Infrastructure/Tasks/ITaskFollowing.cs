@@ -10,10 +10,10 @@ internal interface ITaskFollowing
     Task FollowAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Makes those with <paramref name="personIds" /> followers of the task with <paramref name="taskId" /> who are active and never stopped following it; answers whether any of them follows
-    ///     it now.
+    ///     Makes those with <paramref name="personIds" /> who are active followers of each of the tasks they never stopped following; answers whether any of them follows any of
+    ///     the tasks now.
     /// </summary>
-    Task<bool> AddAsync(long taskId, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken);
+    Task<bool> AddAsync(IReadOnlyCollection<long> taskIds, IReadOnlyCollection<long> personIds, CancellationToken cancellationToken);
 
     /// <summary>Stops following those of the tasks the caller follows.</summary>
     Task StopAsync(IReadOnlyCollection<long> taskIds, CancellationToken cancellationToken);

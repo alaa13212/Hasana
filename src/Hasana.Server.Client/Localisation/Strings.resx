@@ -10599,4 +10599,235 @@
   <data name="OwedKindWizardRoundOther" xml:space="preserve">
     <value>{0} sets of questions to answer</value>
   </data>
+  <data name="RuleActionKindSetField" xml:space="preserve">
+    <value>Set a custom field you choose</value>
+  </data>
+  <data name="RuleActionKindClearField" xml:space="preserve">
+    <value>Clear a custom field you choose</value>
+  </data>
+  <data name="RuleActionKindAddTag" xml:space="preserve">
+    <value>Add a tag you choose</value>
+  </data>
+  <data name="RuleActionKindRemoveTag" xml:space="preserve">
+    <value>Remove a tag you choose</value>
+  </data>
+  <data name="RuleActionKindSetDate" xml:space="preserve">
+    <value>Set or move a date you choose</value>
+  </data>
+  <data name="RuleActionKindClearDate" xml:space="preserve">
+    <value>Clear a date you choose</value>
+  </data>
+  <data name="RuleActionKindAddToProject" xml:space="preserve">
+    <value>Add the task to another project you choose</value>
+  </data>
+  <data name="RuleActionKindRemoveFromProject" xml:space="preserve">
+    <value>Remove the task from this project</value>
+  </data>
+  <data name="RuleActionKindAddSubtasks" xml:space="preserve">
+    <value>Add subtasks you name</value>
+  </data>
+  <data name="RuleActionKindCreateTask" xml:space="preserve">
+    <value>Create a separate task you name</value>
+  </data>
+  <data name="RuleActionSetField" xml:space="preserve">
+    <value>Set {0} to {1}</value>
+  </data>
+  <data name="RuleActionClear" xml:space="preserve">
+    <value>Clear {0}</value>
+  </data>
+  <data name="RuleActionAdd" xml:space="preserve">
+    <value>Add {0}</value>
+  </data>
+  <data name="RuleActionRemove" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="RuleActionDateOn" xml:space="preserve">
+    <value>Set the {0} to the {1}</value>
+  </data>
+  <data name="RuleActionDateAfter" xml:space="preserve">
+    <value>Set the {0} to {1} after the {2}</value>
+  </data>
+  <data name="RuleActionDateBefore" xml:space="preserve">
+    <value>Set the {0} to {1} before the {2}</value>
+  </data>
+  <data name="RuleActionDateLater" xml:space="preserve">
+    <value>Move the {0} {1} later</value>
+  </data>
+  <data name="RuleActionDateEarlier" xml:space="preserve">
+    <value>Move the {0} {1} earlier</value>
+  </data>
+  <data name="RuleActionDateClear" xml:space="preserve">
+    <value>Clear the {0}</value>
+  </data>
+  <data name="RuleActionAddTo" xml:space="preserve">
+    <value>Add the task to {0}</value>
+  </data>
+  <data name="RuleActionAddToInGoneSection" xml:space="preserve">
+    <value>Add the task to {0}, in a section that was removed</value>
+  </data>
+  <data name="RuleActionAddToInSection" xml:space="preserve">
+    <value>Add the task to “{0}” in {1}</value>
+  </data>
+  <data name="RuleActionSubtasks" xml:space="preserve">
+    <value>Add subtasks: {0}</value>
+  </data>
+  <data name="RuleActionCreate" xml:space="preserve">
+    <value>Create the task {0} in {1}</value>
+  </data>
+  <data name="RuleActionCreateInGoneSection" xml:space="preserve">
+    <value>Create the task {0} in {1}, in a section that was removed</value>
+  </data>
+  <data name="RuleActionCreateInSection" xml:space="preserve">
+    <value>Create the task {0} in “{1}” in {2}</value>
+  </data>
+  <data name="RuleTheProject" xml:space="preserve">
+    <value>the project “{0}”</value>
+  </data>
+  <data name="RuleNewTaskWith" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="RuleNewTaskFor" xml:space="preserve">
+    <value>for {0}</value>
+  </data>
+  <data name="RuleNewTaskDueToday" xml:space="preserve">
+    <value>due the same day</value>
+  </data>
+  <data name="RuleNewTaskDueIn" xml:space="preserve">
+    <value>due in {0}</value>
+  </data>
+  <data name="RuleTaskNamePlace" xml:space="preserve">
+    <value>task name</value>
+  </data>
+  <data name="RuleInsertTaskName" xml:space="preserve">
+    <value>Insert the name of the task that starts the rule</value>
+  </data>
+  <data name="RuleNewSubtask" xml:space="preserve">
+    <value>Subtask {0}</value>
+  </data>
+  <data name="RuleAddNewSubtask" xml:space="preserve">
+    <value>Add another subtask</value>
+  </data>
+  <data name="RuleRemoveNewSubtask" xml:space="preserve">
+    <value>Remove subtask {0}</value>
+  </data>
+  <data name="RuleNewTasksFull" xml:space="preserve">
+    <value>One action adds at most {0} subtasks.</value>
+  </data>
+  <data name="RuleAssignNobody" xml:space="preserve">
+    <value>Nobody</value>
+  </data>
+  <data name="RuleNoOtherProjects" xml:space="preserve">
+    <value>Your team has no other project you can read.</value>
+  </data>
+  <data name="RuleFieldAnswer" xml:space="preserve">
+    <value>Set it to</value>
+  </data>
+  <data name="RuleChooseOption" xml:space="preserve">
+    <value>Choose an option</value>
+  </data>
+  <data name="RuleCountedFrom" xml:space="preserve">
+    <value>Counted from</value>
+  </data>
+  <data name="RuleRunDay" xml:space="preserve">
+    <value>The day the rule runs</value>
+  </data>
+  <data name="RuleRunDayInPhrase" xml:space="preserve">
+    <value>day the rule runs</value>
+  </data>
+  <data name="RuleNewDay" xml:space="preserve">
+    <value>New date</value>
+  </data>
+  <data name="RuleDayEarlier" xml:space="preserve">
+    <value>Earlier</value>
+  </data>
+  <data name="RuleDaySame" xml:space="preserve">
+    <value>The same day</value>
+  </data>
+  <data name="RuleDayLater" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="RuleNoDue" xml:space="preserve">
+    <value>No due date</value>
+  </data>
+  <data name="RuleDueSameDay" xml:space="preserve">
+    <value>The day the rule runs</value>
+  </data>
+  <data name="RuleDueLater" xml:space="preserve">
+    <value>After the rule runs</value>
+  </data>
+  <data name="RuleTeamDateHint" xml:space="preserve">
+    <value>Only for tasks of the team that owns this project, or of no team. Moving the due date later counts as a push.</value>
+  </data>
+  <data name="RuleRequestedDateHint" xml:space="preserve">
+    <value>Only for tasks without a Requester, who otherwise changes this date alone.</value>
+  </data>
+  <data name="RuleRemoveHint" xml:space="preserve">
+    <value>A task that is in no other project stays here.</value>
+  </data>
+  <data name="RuleCreateHint" xml:space="preserve">
+    <value>The two tasks are related to each other. Whoever asked for the first one, or else created it, becomes the Requester of the new one.</value>
+  </data>
+  <data name="RuleSkippedUnknownOption" xml:space="preserve">
+    <value>The option was removed.</value>
+  </data>
+  <data name="RuleSkippedUnknownField" xml:space="preserve">
+    <value>The field was removed.</value>
+  </data>
+  <data name="RuleSkippedUnknownTag" xml:space="preserve">
+    <value>The tag was removed.</value>
+  </data>
+  <data name="RuleSkippedUnknownProject" xml:space="preserve">
+    <value>The project was removed.</value>
+  </data>
+  <data name="RuleSkippedUnknownTask" xml:space="preserve">
+    <value>The task was deleted.</value>
+  </data>
+  <data name="RuleSkippedFieldNotOnTask" xml:space="preserve">
+    <value>The task does not have this field.</value>
+  </data>
+  <data name="RuleSkippedTagNotOffered" xml:space="preserve">
+    <value>None of the task's projects lists this tag.</value>
+  </data>
+  <data name="RuleSkippedDueDateNotAllowed" xml:space="preserve">
+    <value>The task is with another team, so its dates stay as they are.</value>
+  </data>
+  <data name="RuleSkippedClosedTaskDatesNotChanged" xml:space="preserve">
+    <value>The task is closed, so its dates stay as they are.</value>
+  </data>
+  <data name="RuleSkippedRequestedDateNotAllowed" xml:space="preserve">
+    <value>The task has a Requester, who alone changes this date.</value>
+  </data>
+  <data name="RuleSkippedTaskNeedsAHome" xml:space="preserve">
+    <value>The task is in no other project, so it stays here.</value>
+  </data>
+  <data name="RuleSkippedProjectChangeNotAllowed" xml:space="preserve">
+    <value>Another team owns the task, so the rule cannot change it like this.</value>
+  </data>
+  <data name="RuleSkippedAssignmentNotAllowed" xml:space="preserve">
+    <value>The rule may not assign tasks of the team that owns the task.</value>
+  </data>
+  <data name="RuleSkippedRelatedLimitReached" xml:space="preserve">
+    <value>The task has as many related tasks as it can have.</value>
+  </data>
+  <data name="RuleSkippedRuleProjectOfOtherTeam" xml:space="preserve">
+    <value>The project belongs to another team now.</value>
+  </data>
+  <data name="RuleSkippedRuleDateMissing" xml:space="preserve">
+    <value>The task does not have the date to count from.</value>
+  </data>
+  <data name="RefusalRuleProjectOfOtherTeam" xml:space="preserve">
+    <value>Choose a project of the team that owns this rule's project.</value>
+  </data>
+  <data name="RefusalRuleDateMissing" xml:space="preserve">
+    <value>The task does not have the date this rule counts from.</value>
+  </data>
+  <data name="ActivityMovedByRule" xml:space="preserve">
+    <value>moved by the rule “{0}”</value>
+  </data>
+  <data name="ActivityMovedByARule" xml:space="preserve">
+    <value>moved by a rule</value>
+  </data>
+  <data name="RuleGroupTasks" xml:space="preserve">
+    <value>New tasks</value>
+  </data>
 </root>

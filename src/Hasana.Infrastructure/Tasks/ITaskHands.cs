@@ -52,8 +52,20 @@ internal interface ITaskHands
     Task<AssignmentPlacement> PlaceNewOnCallerAsync(long teamId, CancellationToken cancellationToken);
 
     /// <summary>
+    ///     The place of a new task of <paramref name="teamId" /> that <paramref name="form" /> names a person or team for, within the open change; refuses as assigning it to
+    ///     them does.
+    /// </summary>
+    Task<AssignmentPlacement> PlaceNewAsAskedAsync(long teamId, AssignTaskForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Finds where each of <paramref name="made" /> goes, asking <paramref name="places" /> once for each assignee, and dates it for that: another team is only asked for the Due date, unless the task is a Milestone, and a task that waits in Intake gets no Start date. Answers those that go
+    ///     to someone, to be given with <see cref="GiveNewAsync" />.
+    /// </summary>
+    Task<IReadOnlyList<PlacedTask>> PlaceDatedAsync<TAssignee>(IEnumerable<DatedTask<TAssignee>> made, AssigneePlaces<TAssignee> places) where TAssignee : notnull;
+
+    /// <summary>
     ///     Gives each of <paramref name="given" />, new, open and saved with nobody assigned or following, to where its placement says, in the same queries however many there are;
-    ///     landing in Intake, as a Milestone given to a team does not, makes the caller its Requester. Nobody is told of a subtask whose parent is given to them too.
+    ///     landing in Intake, as a Milestone given to a team does not, makes the caller, when a person, the Requester of one that has none. Nobody is told of a subtask whose parent is given to them too.
     /// </summary>
     Task GiveNewAsync(IReadOnlyCollection<PlacedTask> given, CancellationToken cancellationToken);
 

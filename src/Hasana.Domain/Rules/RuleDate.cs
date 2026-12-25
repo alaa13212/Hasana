@@ -1,6 +1,6 @@
 namespace Hasana.Domain.Rules;
 
-/// <summary>A date of a task that starts a <see cref="Rule" />.</summary>
+/// <summary>A date of a task that starts a <see cref="Rule" />, or that one sets.</summary>
 public enum RuleDate
 {
     /// <summary>The date the team committed to deliver the task.</summary>
