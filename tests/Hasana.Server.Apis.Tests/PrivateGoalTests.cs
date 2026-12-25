@@ -148,9 +148,9 @@ public sealed class PrivateGoalTests(PostgresContainer postgres) : IAsyncLifetim
     [Fact]
     public async Task A_Private_goal_is_named_nowhere_to_whoever_may_not_read_it()
     {
-        long growth = await Goals(_huda).CreateGoalAsync(new NewGoalForm { Name = "Growth", TeamId = _air, Period = PERIOD }, Ct);
+        long growth = await MakeAirGoalAsync("Growth");
         await SetVisibilityAsync(ItemVisibility.Public);
-        await Connections(_huda).ConnectAsync(new GoalItemForm { GoalId = growth, Kind = GoalItemKind.Goal, ItemId = _runway }, Ct);
+        await ConnectAsync(_huda, (growth, _runway));
         await SetVisibilityAsync(ItemVisibility.Private);
 
         GoalConnections seen = await Connections(_huda).GetConnectionsAsync(growth, Ct);
@@ -164,6 +164,30 @@ public sealed class PrivateGoalTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.Equal(["Growth"], (await Connections(_mona).GetConnectionsAsync(_runway, Ct)).Parents.Select(goal => goal.Name));
         await Goals(_huda).SetVisibilityAsync(new GoalVisibilityForm { GoalId = growth, Visibility = ItemVisibility.Private }, Ct);
         Assert.Empty((await Connections(_mona).GetConnectionsAsync(_runway, Ct)).Parents);
+    }
+
+    [Fact]
+    public async Task A_circle_is_named_only_to_whoever_may_read_every_goal_on_it_and_is_never_saved()
+    {
+        long growth = await MakeAirGoalAsync("Growth");
+        long revenue = await MakeAirGoalAsync("Revenue");
+        long sales = await MakeAirGoalAsync("Sales");
+        await ConnectAsync(_sara, (revenue, _runway));
+        await ConnectAsync(_sara, (_runway, growth));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.GoalNotConnectable, () => ConnectAsync(_huda, (growth, revenue)));
+        await TestWorkspace.AssertRefusedAsync(Refusal.GoalCycle, () => ConnectAsync(_sara, (growth, revenue)));
+        Assert.Equal([sales], await OfferedAsync());
+
+        await ConnectAsync(_huda, (revenue, sales));
+        await ConnectAsync(_huda, (sales, growth));
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.GoalCycle, () => ConnectAsync(_huda, (growth, revenue)));
+        Assert.Empty(await OfferedAsync());
+        GoalConnections seen = await Connections(_sara).GetConnectionsAsync(growth, Ct);
+        Assert.Equal((0, false), (seen.Subgoals.Count, seen.HasHiddenGoals));
+
+        async Task<IEnumerable<long>> OfferedAsync() => (await Connections(_huda).GetChoicesAsync(growth, GoalItemKind.Goal, Ct)).Select(choice => choice.Id).Intersect([growth, revenue, sales, _runway]);
     }
 
     [Fact]
@@ -200,7 +224,7 @@ public sealed class PrivateGoalTests(PostgresContainer postgres) : IAsyncLifetim
     public async Task Coming_to_read_a_goal_reaches_the_lists_of_goals_and_the_page_of_one_it_sits_under(string change)
     {
         long growth = await Goals(_lina).CreateGoalAsync(new NewGoalForm { Name = "Growth", TeamId = _art, Period = PERIOD }, Ct);
-        await Connections(_lina).ConnectAsync(new GoalItemForm { GoalId = growth, Kind = GoalItemKind.Goal, ItemId = _runway }, Ct);
+        await ConnectAsync(_lina, (growth, _runway));
         ChangeSignal list = new();
         ChangeSignal page = new();
         await using IAsyncDisposable listWatch = await _workspace.Server.ChangeFeed(_omar.Browser).WatchAsync(LiveItem.GoalList, list.SignalAsync);
@@ -264,6 +288,12 @@ public sealed class PrivateGoalTests(PostgresContainer postgres) : IAsyncLifetim
 
     /// <summary>Connects <paramref name="item" /> to Runway.</summary>
     private Task ConnectAsync(GoalItem item) => Connections(_lina).ConnectAsync(new GoalItemForm { GoalId = _runway, Kind = item.Kind, ItemId = item.Id }, Ct);
+
+    private Task<long> MakeAirGoalAsync(string name) => Goals(_huda).CreateGoalAsync(new NewGoalForm { Name = name, TeamId = _air, Period = PERIOD }, Ct);
+
+    /// <summary>Connects one goal under another.</summary>
+    private Task ConnectAsync(TestWorkspace.Member member, (long GoalId, long SubgoalId) nesting) =>
+        Connections(member).ConnectAsync(new GoalItemForm { GoalId = nesting.GoalId, Kind = GoalItemKind.Goal, ItemId = nesting.SubgoalId }, Ct);
 
     private IGoalService Goals(TestWorkspace.Member member) => _workspace.Server.Api<IGoalService>(member.Browser);
 

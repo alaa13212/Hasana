@@ -50,6 +50,6 @@ public sealed class AssignmentChange : UndoableChangeBase
     /// <summary>The id of the person to tell of being assigned once the offer closes or expires; null for none.</summary>
     public long? HeldAssignedToPersonId { get; set; }
 
-    /// <summary>The id of the team whose leads and Dispatchers to tell of landing in Intake once the offer closes or expires; null for none.</summary>
+    /// <summary>The id of the team whose Intake the task landed in, to be told of once the offer closes or expires; null for none.</summary>
     public long? HeldLandedInTeamId { get; set; }
 }

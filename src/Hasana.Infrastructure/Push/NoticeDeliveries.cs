@@ -143,7 +143,19 @@ internal sealed class NoticeDeliveries(HasanaDbContext db, IPushMessages message
         await DeleteAsync(dropped, cancellationToken);
     }
 
-    private Task DeleteAsync(IReadOnlyList<NoticeDelivery> done, CancellationToken cancellationToken) => Among(done).ExecuteDeleteAsync(cancellationToken);
+    /// <summary>Deletes the deliveries <paramref name="done" />, and what was kept behind their Inbox items once no delivery of those is left.</summary>
+    private async Task DeleteAsync(IReadOnlyList<NoticeDelivery> done, CancellationToken cancellationToken)
+    {
+        if (done.Count == 0)
+            return;
+
+        long[] itemIds = done.Select(delivery => delivery.InboxItemId).ToArray();
+        await db.ChangeHoldingAsync($"SELECT 1 FROM inbox_items WHERE id = ANY({itemIds}) ORDER BY id FOR NO KEY UPDATE", async () =>
+        {
+            await Among(done).ExecuteDeleteAsync(cancellationToken);
+            await db.InboxItemsDoneBehind().Where(item => itemIds.Contains(item.InFrontId!.Value)).ExecuteDeleteAsync(cancellationToken);
+        });
+    }
 
     private IQueryable<NoticeDelivery> Among(IReadOnlyList<NoticeDelivery> deliveries)
     {

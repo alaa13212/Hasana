@@ -7530,6 +7530,9 @@
   <data name="RefusalGoalCycle" xml:space="preserve">
     <value>A goal cannot sit under itself, directly or through the goals under it.</value>
   </data>
+  <data name="RefusalGoalNotConnectable" xml:space="preserve">
+    <value>This goal can't be connected here.</value>
+  </data>
   <data name="RefusalGoalItemNotConnected" xml:space="preserve">
     <value>This is no longer connected to the goal.</value>
   </data>
@@ -10009,7 +10012,7 @@
     <value>Task</value>
   </data>
   <data name="RuleRunAt" xml:space="preserve">
-    <value>When it ran</value>
+    <value>When it started</value>
   </data>
   <data name="RuleRunCause" xml:space="preserve">
     <value>What set it off</value>
@@ -10019,6 +10022,15 @@
   </data>
   <data name="RuleLastRan" xml:space="preserve">
     <value>Last ran {0}</value>
+  </data>
+  <data name="RuleLastStarted" xml:space="preserve">
+    <value>Last started {0}</value>
+  </data>
+  <data name="RuleStoppedMark" xml:space="preserve">
+    <value>Stopped: started too often</value>
+  </data>
+  <data name="RuleRunStopped" xml:space="preserve">
+    <value>Stopped: other rules started it too often after one change.</value>
   </data>
   <data name="RuleSkippedAction" xml:space="preserve">
     <value>Skipped an action</value>

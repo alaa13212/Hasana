@@ -16,7 +16,7 @@ internal sealed class PersonService(HasanaDbContext db, ICurrentPerson currentPe
         return await db.People.AsNoTracking()
             .OrderBy(person => person.Name)
             .ThenBy(person => person.Id)
-            .Select(person => new ListedPerson(person.Id, person.Name, person.Email, person.IsWorkspaceAdmin, person.DeactivatedAt != null))
+            .Select(ListedPerson.FROM_PERSON)
             .ToListAsync(cancellationToken);
     }
 

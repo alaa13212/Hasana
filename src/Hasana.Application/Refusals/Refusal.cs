@@ -1202,6 +1202,9 @@ public enum Refusal
     /// <summary>A goal would sit under itself, directly or through the goals under it.</summary>
     GoalCycle,
 
+    /// <summary>A goal would sit under itself and every circle that would close passes a goal the caller may not read.</summary>
+    GoalNotConnectable,
+
     /// <summary>The item to reweight is not connected to the goal.</summary>
     GoalItemNotConnected,
 

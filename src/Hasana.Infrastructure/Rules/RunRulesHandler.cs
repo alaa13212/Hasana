@@ -18,9 +18,9 @@ using Microsoft.Extensions.Logging;
 namespace Hasana.Infrastructure.Rules;
 
 /// <summary>
-///     Runs the Rules started for a task, each with the rights of a plain member of its project's team. A Rule runs when the task passes its conditions as the Rules before it
-///     left the task, and its <see cref="RuleRun" /> keeps which actions were done and why the others were not. Each step reads the Rule again while its project is held, and one
-///     that was deleted, switched off or changed does nothing more. What the job finished in an earlier attempt is not done again.
+///     Runs the Rules started for a task, each with the rights of a plain member of its project's team. A Rule runs when the task passes its conditions as the Rules before
+///     it left the task, and its <see cref="RuleRun" /> keeps which actions were done and why the others were not, or that it was stopped. Each step reads the Rule again
+///     while its project is held, and one that was deleted, switched off or changed does nothing more. What the job finished in an earlier attempt is not done again.
 /// </summary>
 internal sealed class RunRulesHandler(
     HasanaDbContext db,
@@ -63,7 +63,7 @@ internal sealed class RunRulesHandler(
         }
     }
 
-    /// <summary>Begins the run of the Rule whose turn it is, or finds the one an earlier attempt began; null when the Rule does not run or has already.</summary>
+    /// <summary>Begins the run of the Rule whose turn it is, or finds the one an earlier attempt began; null when the Rule does not run, was stopped or has run already.</summary>
     private async Task<BegunRun?> TryBeginAsync(RuleTurn turn, CancellationToken cancellationToken)
     {
         BegunRun? begun = null;
@@ -87,7 +87,14 @@ internal sealed class RunRulesHandler(
                 if (await FindToRunAsync(turn, cancellationToken) is not { } rule)
                     return;
 
+                if (await IsWornOutAsync(turn, cancellationToken))
+                {
+                    await StopAsync(turn, rule, cancellationToken);
+                    return;
+                }
+
                 RuleRun run = RunOf(turn.Job, rule);
+                run.Actions = rule.Actions.Select(action => RuleRunAction.Of(action, nameof(Refusal.RuleActionNotReached))).ToList();
                 db.RuleRuns.Add(run);
                 await changes.SaveSoFarAsync(cancellationToken);
                 begun = new BegunRun(run.Id, rule.Version);
@@ -111,27 +118,39 @@ internal sealed class RunRulesHandler(
         if (rule is null || rule.Trigger != turn.Job.Triggers[turn.Place - 1] || !await db.Tasks.AnyAsync(task => task.Id == taskId, cancellationToken))
             return null;
 
-        if (!await IsStillStartedAsync(turn, cancellationToken) || await IsWornOutAsync(turn, cancellationToken) || !await conditions.AreMetAsync(rule, taskId, cancellationToken))
+        if (!await IsStillStartedAsync(turn, cancellationToken) || !await conditions.AreMetAsync(rule, taskId, cancellationToken))
             return null;
 
         return rule;
     }
 
     /// <summary>Whether other Rules started the Rule on the task <see cref="RuleRun.MAX_SET_OFF_BY_RULES" /> times already after the change the job goes back to.</summary>
-    private async Task<bool> IsWornOutAsync(RuleTurn turn, CancellationToken cancellationToken)
+    private async Task<bool> IsWornOutAsync(RuleTurn turn, CancellationToken cancellationToken) =>
+        turn.Job.Cause.Chain.Length > 0 && await EarlierInLoop(turn).CountAsync(run => !run.IsStopped, cancellationToken) >= RuleRun.MAX_SET_OFF_BY_RULES;
+
+    /// <summary>Keeps that the Rule was stopped on the task, once for all starts that go back to one change.</summary>
+    private async Task StopAsync(RuleTurn turn, Rule rule, CancellationToken cancellationToken)
     {
-        if (turn.Job.Cause.Chain.Length == 0)
-            return false;
+        logger.LogWarning("Rule {RuleId} of project {ProjectId} left task {TaskId} alone: other Rules set it off {Count} times after one change",
+            rule.Id, rule.ProjectId, turn.Job.TaskId, RuleRun.MAX_SET_OFF_BY_RULES);
+        if (await EarlierInLoop(turn).AnyAsync(run => run.IsStopped, cancellationToken))
+            return;
 
-        (long ruleId, long taskId, Guid causeId) = (turn.Rule.Id, turn.Job.TaskId, turn.Job.CauseId);
-        bool isWornOut = await db.RuleRuns.CountAsync(run => run.CauseId == causeId && run.RuleId == ruleId && run.TaskId == taskId && run.SetOffByKind == ActorKind.Rule, cancellationToken)
-                         >= RuleRun.MAX_SET_OFF_BY_RULES;
-        if (isWornOut)
-            logger.LogWarning("Rule {RuleId} of project {ProjectId} left task {TaskId} alone: other Rules set it off {Count} times after one change", ruleId, turn.Rule.ProjectId, taskId, RuleRun.MAX_SET_OFF_BY_RULES);
-
-        return isWornOut;
+        RuleRun stopped = RunOf(turn.Job, rule);
+        stopped.IsStopped = true;
+        db.RuleRuns.Add(stopped);
+        await changes.SaveSoFarAsync(cancellationToken);
+        reach.Record(db, [new LiveItem(LiveItemKind.RuleRuns, rule.ProjectId)]);
     }
 
+    /// <summary>The runs of the Rule on the task that other Rules set off after the change the job goes back to.</summary>
+    private IQueryable<RuleRun> EarlierInLoop(RuleTurn turn)
+    {
+        (long ruleId, long taskId, Guid causeId) = (turn.Rule.Id, turn.Job.TaskId, turn.Job.CauseId);
+        return db.RuleRuns.Where(run => run.CauseId == causeId && run.RuleId == ruleId && run.TaskId == taskId && run.SetOffByKind == ActorKind.Rule);
+    }
+
+    /// <summary>A run of <paramref name="rule" /> for <paramref name="job" />, without actions yet.</summary>
     private RuleRun RunOf(RunRules job, Rule rule)
     {
         bool isSetOffByRule = job.Cause.Chain.Length > 0;
@@ -145,7 +164,6 @@ internal sealed class RunRulesHandler(
             SetOffById = isSetOffByRule ? null : job.Cause.SetOffBy.PersonId,
             SetOffByRuleId = isSetOffByRule ? job.Cause.Chain[^1] : null,
             CauseId = job.CauseId,
-            Actions = rule.Actions.Select(action => RuleRunAction.Of(action, nameof(Refusal.RuleActionNotReached))).ToList(),
         };
     }
 

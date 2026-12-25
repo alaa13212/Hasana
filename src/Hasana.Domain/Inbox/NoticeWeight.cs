@@ -9,7 +9,7 @@ public enum NoticeWeight
     /// <summary>The task is assigned to them.</summary>
     Assignment,
 
-    /// <summary>The task waits in the Intake of a team they lead or dispatch, or asks something of that team, or a Form of that team made it for nobody.</summary>
+    /// <summary>The task waits in the Intake of a team they lead or dispatch or are told for, or asks something of that team, or a Form of that team made it for nobody.</summary>
     Intake,
 
     /// <summary>Something they wait on moved.</summary>

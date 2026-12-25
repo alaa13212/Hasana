@@ -5,6 +5,7 @@ using Hasana.Application.Likes;
 using Hasana.Application.People;
 using Hasana.Application.Reviews;
 using Hasana.Application.Sections;
+using Hasana.Domain.People;
 using Hasana.Domain.Tasks;
 
 namespace Hasana.Application.Tasks;
@@ -71,4 +72,38 @@ public sealed record TaskDetail(
     /// <summary>Every subtask, in the order the sections list them.</summary>
     [JsonIgnore]
     public IReadOnlyList<TaskRow> Subtasks => SubtaskSections.SelectMany(section => section.Tasks).ToList();
+
+    /// <summary>The pane of <paramref name="task" />, whose people, assignee team and hand-offs are loaded, with what <paramref name="readout" /> holds.</summary>
+    public static TaskDetail From(TaskItem task, TaskDetailReadout readout)
+    {
+        TaskChanger caller = readout.Caller;
+        bool canChange = caller.CanChangeTask;
+        return new TaskDetail(task.Id, task.ProjectId, readout.Homes.FirstOrDefault(home => home.ProjectId == task.ProjectId)?.ProjectName, task.ParentId, task.Name,
+            readout.Description, readout.DescriptionHtml, task.Status,
+            canChange, readout.SubtaskSections,
+            SummaryOf(task.Assignee), readout.CanAssign,
+            readout.Homes, readout.Fields, readout.Tags,
+            readout.Followers, readout.Followers.Any(follower => follower.Id == caller.PersonId),
+            readout.CanAddToProject, readout.Dependencies,
+            task.AssigneeTeam is null ? null : AssigneeTeam.From(task.AssigneeTeam),
+            SummaryOf(task.Requester), SummaryOf(task.SuggestedAssignee), AssignmentRule.MayPassOn(task.AssigneeId, caller.PersonId) && !task.IsClosed,
+            readout.Review, readout.Triage,
+            task.HandOffs.Count == 0 ? null : task.RequestChain().Select(PersonSummary.From).ToList(), SummaryOf(task.PersonBeforeAssignee()),
+            readout.DecisionRequests, readout.Attachments, readout.IsToReassign,
+            task.RequestedDate, task.DueDate, task.OriginalDueDate, task.PushCount, task.ShiftPushCount,
+            task.MayChangeRequestedDate(caller), task.MayChangeDates(caller, readout.TeamRights),
+            readout.IsLate, readout.CanDelete, readout.Pause,
+            task.PendingTypeName, canChange ? task.Description : string.Empty, task.StartDate,
+            task.MayChangeStartDate(caller, readout.TeamRights),
+            readout.RelatedTasks,
+            task.Repeat is { } repeat ? RepeatView.From(repeat) : null, task.MayChangeRepeat(caller) && (task.Repeat is not null || task.CanHaveRepeat),
+            readout.IsRepeatCopyInIntake,
+            task.IsMilestone, task.MayMarkMilestone(canChange),
+            readout.CanFollow)
+        {
+            Likes = readout.Likes,
+        };
+    }
+
+    private static PersonSummary? SummaryOf(Person? person) => person is null ? null : PersonSummary.From(person);
 }

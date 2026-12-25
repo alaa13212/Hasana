@@ -1,0 +1,69 @@
+using Hasana.Application.Attachments;
+using Hasana.Application.Decisions;
+using Hasana.Application.Likes;
+using Hasana.Application.People;
+using Hasana.Application.Reviews;
+using Hasana.Application.Sections;
+using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
+
+namespace Hasana.Application.Tasks;
+
+/// <summary>What a task's pane shows besides what the task itself holds.</summary>
+public sealed record TaskDetailReadout
+{
+    /// <summary>The caller, and whether they may change the task.</summary>
+    public required TaskChanger Caller { get; init; }
+
+    /// <summary>The caller's rights in the task's assigning team.</summary>
+    public required TeamRights TeamRights { get; init; }
+
+    /// <summary>The description as the editor shows it to the caller.</summary>
+    public required string Description { get; init; }
+
+    public required string DescriptionHtml { get; init; }
+
+    public required IReadOnlyList<SectionView> SubtaskSections { get; init; }
+
+    public required bool CanAssign { get; init; }
+
+    /// <summary>The projects the task lives in that the caller may read.</summary>
+    public required IReadOnlyList<TaskHomeView> Homes { get; init; }
+
+    public required IReadOnlyList<TaskFieldView> Fields { get; init; }
+
+    public required IReadOnlyList<TagSummary> Tags { get; init; }
+
+    public required IReadOnlyList<PersonSummary> Followers { get; init; }
+
+    public required bool CanAddToProject { get; init; }
+
+    public required TaskDependencies Dependencies { get; init; }
+
+    public required WorkReviewView? Review { get; init; }
+
+    public required TriageRights Triage { get; init; }
+
+    public required IReadOnlyList<DecisionRequestView> DecisionRequests { get; init; }
+
+    public required IReadOnlyList<AttachmentView> Attachments { get; init; }
+
+    /// <summary>Whether the open task's assignee has left its team.</summary>
+    public required bool IsToReassign { get; init; }
+
+    public required bool IsLate { get; init; }
+
+    public required bool CanDelete { get; init; }
+
+    /// <summary>The pause of the Due date; null while it runs.</summary>
+    public required DuePauseView? Pause { get; init; }
+
+    public required RelatedTasksView? RelatedTasks { get; init; }
+
+    /// <summary>Whether the task is a copy a repeating task made that waits in an Intake.</summary>
+    public required bool IsRepeatCopyInIntake { get; init; }
+
+    public required bool CanFollow { get; init; }
+
+    public required LikesView Likes { get; init; }
+}

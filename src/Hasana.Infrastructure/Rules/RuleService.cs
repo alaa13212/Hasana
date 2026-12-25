@@ -13,6 +13,7 @@ using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
@@ -98,7 +99,7 @@ internal sealed class RuleService(
             db.Rules.Add(saved);
             Record(saved, ProjectActivityKind.RuleMade);
         }, cancellationToken);
-        return new SavedRule(saved!.Id, saved.Version);
+        return SavedRule.From(saved!);
     }
 
     public async Task<RuleMatches> CountMatchesAsync(RuleMatchForm form, CancellationToken cancellationToken)
@@ -236,7 +237,7 @@ internal sealed class RuleService(
             .Select(RuleSection.FROM_SECTION).ToListAsync(cancellationToken);
         List<Person> people = await db.People.AsNoTracking().Where(person => (personIds.Contains(person.Id) || shouldOffer) && person.DeactivatedAt == null || personIds.Contains(person.Id) && !isNew).ToListAsync(cancellationToken);
         List<FilterChoice> teams = await db.Teams.Where(team => shouldOffer || teamIds.Contains(team.Id)).OrderBy(team => team.Name).ThenBy(team => team.Id)
-            .Select(team => new FilterChoice(team.Id, team.Name)).ToListAsync(cancellationToken);
+            .Select(FilterChoice.FromItem<Team>()).ToListAsync(cancellationToken);
         List<CustomField> fields = await db.CustomFields.AsNoTracking().WithOptions<CustomField, CustomFieldOption>()
             .Where(field => field.ProjectId == projectId && ((fieldIds.Contains(field.Id) || shouldOffer) && !field.IsOffList || fieldIds.Contains(field.Id) && !isNew))
             .OrderBy(field => field.Position).ThenBy(field => field.Id).ToListAsync(cancellationToken);
