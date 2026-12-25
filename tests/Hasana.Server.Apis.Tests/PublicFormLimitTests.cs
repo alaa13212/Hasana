@@ -243,16 +243,7 @@ public sealed class PublicFormLimitTests(PostgresContainer postgres) : PublicFor
     {
         PublicFormSubmission filled = await FillAsync(await OpenKeyAsync());
         using ServerLog log = new(LogLevel.Trace);
-        HasanaServer server = Cast.Workspace.AddServer(builder =>
-        {
-            HasanaServer.WebOnly(builder);
-            builder.UseSetting(TrustedProxyExtensions.KEY, trusted);
-            builder.UseSetting("Logging:LogLevel:Default", nameof(LogLevel.Trace));
-            builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore", nameof(LogLevel.Trace));
-            builder.UseSetting($"Logging:{typeof(ServerLog).FullName}:LogLevel:Default", nameof(LogLevel.Trace));
-            // ReSharper disable once AccessToDisposedClosure -- The server starts before the log goes.
-            builder.ConfigureLogging(logging => logging.AddProvider(log));
-        });
+        HasanaServer server = Cast.Workspace.AddServer(TrustingAndLogging(trusted, log));
         server.VisitorAddress = IPAddress.Parse(from);
         using HttpClient visitor = server.CreateClient();
         visitor.DefaultRequestHeaders.Add(FORWARDED_HEADER, forwarded);
@@ -291,6 +282,17 @@ public sealed class PublicFormLimitTests(PostgresContainer postgres) : PublicFor
 
         Assert.Contains("ASPNETCORE_FORWARDEDHEADERS_ENABLED", Assert.Throws<InvalidOperationException>(() => server.Services).Message);
     }
+
+    /// <summary>Has a server believe the proxies <paramref name="trusted" /> names and write everything it logs to <paramref name="log" />.</summary>
+    private static Action<IWebHostBuilder> TrustingAndLogging(string? trusted, ServerLog log) => builder =>
+    {
+        HasanaServer.WebOnly(builder);
+        builder.UseSetting(TrustedProxyExtensions.KEY, trusted);
+        builder.UseSetting("Logging:LogLevel:Default", nameof(LogLevel.Trace));
+        builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore", nameof(LogLevel.Trace));
+        builder.UseSetting($"Logging:{typeof(ServerLog).FullName}:LogLevel:Default", nameof(LogLevel.Trace));
+        builder.ConfigureLogging(logging => logging.AddProvider(log));
+    };
 
     private async Task<Guid> OpenKeyAsync() => await Forms.KeyAsync(await OpenToAnyoneAsync());
 

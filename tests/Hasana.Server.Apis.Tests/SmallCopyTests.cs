@@ -175,14 +175,7 @@ public sealed class SmallCopyTests(PostgresContainer postgres) : IAsyncLifetime
     {
         using ManualResetEventSlim isMaking = new();
         using ManualResetEventSlim mayEnd = new();
-        await UseMakerAsync(new FakeMaker(picture =>
-        {
-            // ReSharper disable AccessToDisposedClosure -- The copy is made before the test ends.
-            isMaking.Set();
-            Assert.True(mayEnd.Wait(TimeSpan.FromSeconds(30)));
-            // ReSharper restore AccessToDisposedClosure
-            return picture;
-        }));
+        await UseMakerAsync(HeldMaker(isMaking, mayEnd));
         long id = await UploadAsync("hero.png", PICTURE);
         await UntilAsync(() => Task.FromResult(isMaking.IsSet));
 
@@ -242,6 +235,14 @@ public sealed class SmallCopyTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.NotFound, await SmallStatusAsync(_omar, id));
     }
+
+    /// <summary>A maker that says when it has begun by <paramref name="isMaking" /> and ends only once <paramref name="mayEnd" /> is set.</summary>
+    private static FakeMaker HeldMaker(ManualResetEventSlim isMaking, ManualResetEventSlim mayEnd) => new(picture =>
+    {
+        isMaking.Set();
+        Assert.True(mayEnd.Wait(TimeSpan.FromSeconds(30)));
+        return picture;
+    });
 
     private async Task SeedAsync(TestWorkspace workspace)
     {

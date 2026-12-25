@@ -3,6 +3,8 @@ using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Tasks;
 
+// ReSharper disable UnusedAutoPropertyAccessor.Global -- an agent reads these answer fields, not this code.
+
 namespace Hasana.Application.Agents;
 
 /// <summary>What an agent's Date change moved, of one task or of several, with the token that undoes it all.</summary>
@@ -41,7 +43,6 @@ public sealed record AgentDatesResult
     public IReadOnlyList<ShiftedTask> Shifted { get; init; } = [];
 
     /// <summary>The dependent tasks left in conflict, with why.</summary>
-    // ReSharper disable once UnusedAutoPropertyAccessor.Global -- An agent reads it.
     public IReadOnlyList<KeptTask> Kept { get; init; } = [];
 
     /// <summary>The answer for one task.</summary>
