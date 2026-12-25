@@ -198,7 +198,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTest
         TaskDetail task = await OnlyTaskAsync();
         Assert.Equal(("A banner", true, null, "Art", null), (task.Name, task.IsOutside, task.Requester, task.AssigneeTeam!.Name, task.Assignee));
         Assert.Empty(task.Followers);
-        Assert.Equal("**Name**\n\nNada Karim\n\n**Email**\n\nnada@client.example\n\nA **sale**\n\n**Which channel?**\n\nWeb", task.StoredDescription);
+        Assert.Equal("**Name**\n\nNada Karim\n\n**Email**\n\nnada@client.example\n\nA **sale**\n\n**Which channel?**\n\nWeb", task.Description);
         ActivityView made = (await Cast.Workspace.Server.Api<ITaskActivityService>(Cast.Dina.Browser).GetActivityAsync(task.Id, Ct)).Single(entry => entry.Kind == ActivityKind.CreatedThroughForm);
         Assert.Equal((ActorKind.Outside, null, false, "Banner request"), (made.Actor.Kind, made.Actor.Id, made.Actor.IsNamed, made.To));
         InboxItemView told = Assert.Single(await Cast.Workspace.Server.Api<IInboxService>(Cast.Dina.Browser).GetItemsAsync(InboxQueue.TeamIntake, Ct), item => item.TaskId == task.Id);
@@ -211,7 +211,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTest
     {
         await SendAsync(await OpenToAnyoneAsync(content => content.Name = "طلب لافتة"));
 
-        Assert.StartsWith("**الاسم**\n\nNada Karim\n\n**البريد الإلكتروني**\n\nnada@client.example", (await OnlyTaskAsync()).StoredDescription);
+        Assert.StartsWith("**الاسم**\n\nNada Karim\n\n**البريد الإلكتروني**\n\nnada@client.example", (await OnlyTaskAsync()).Description);
     }
 
     [Theory]
@@ -254,7 +254,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTest
         await Cast.Workspace.Server.Api<IPublicFormService>(Cast.Omar.Browser).SendPublicFormAsync(filled, Ct);
 
         TaskDetail task = await OnlyTaskAsync();
-        Assert.Equal((false, "Omar Haddad", string.Empty), (task.IsOutside, task.Requester!.Name, task.StoredDescription));
+        Assert.Equal((false, "Omar Haddad", string.Empty), (task.IsOutside, task.Requester!.Name, task.Description));
     }
 
     [Fact]
@@ -339,7 +339,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTest
             $"**Hello** [x]({new MentionLink(MentionKind.Person, Cast.Mona.Id).ToAddress()})[y]({new MentionLink(MentionKind.Task, task).ToAddress()})![z]({new MentionLink(MentionKind.Attachment, 1).ToAddress()}) there");
 
         long made = await NewestTaskIdAsync();
-        Assert.EndsWith("**Tell us more**\n\n**Hello**  there", (await Cast.Dina.Tasks.GetTaskAsync(made, Ct)).StoredDescription);
+        Assert.EndsWith("**Tell us more**\n\n**Hello**  there", (await Cast.Dina.Tasks.GetTaskAsync(made, Ct)).Description);
         Assert.Equal(0, await Cast.Workspace.ToldAsync(Cast.Mona, NoticeKind.MentionedYou));
         Assert.Equal(0, (await Cast.Mona.Tasks.GetTaskAsync(task, Ct)).RelatedTasks?.ReadableCount ?? 0);
     }
@@ -383,7 +383,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTest
 
         await SendFilledAsync(await FillLongAsync(tangled, "**Kept**"));
 
-        Assert.EndsWith($"**Tell us more**\n\n````\n{tangled}\n````\n\n**Anything else?**\n\n```\n**Kept**\n```", (await OnlyTaskAsync()).StoredDescription);
+        Assert.EndsWith($"**Tell us more**\n\n````\n{tangled}\n````\n\n**Anything else?**\n\n```\n**Kept**\n```", (await OnlyTaskAsync()).Description);
         await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
         Assert.Contains("zebra", (await db.Tasks.SingleAsync(Ct)).SearchText);
     }
@@ -451,7 +451,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTest
         await Cast.Workspace.WhileHeldAsync($"UPDATE custom_fields SET is_off_list = true WHERE id = {brand} AND (SELECT id FROM projects WHERE id = {Cast.ProjectId} FOR UPDATE) IS NOT NULL",
             () => SendFilledAsync(filled));
 
-        Assert.EndsWith("**Which brand?**\n\nAcme", (await OnlyTaskAsync()).StoredDescription);
+        Assert.EndsWith("**Which brand?**\n\nAcme", (await OnlyTaskAsync()).Description);
     }
 
     [Fact]
@@ -503,7 +503,7 @@ public sealed class PublicFormTests(PostgresContainer postgres) : PublicFormTest
 
         await SendAsync(id, filling => filling.Answers[2].Text = written);
 
-        string stored = (await Cast.Dina.Tasks.GetTaskAsync(await NewestTaskIdAsync(), Ct)).StoredDescription;
+        string stored = (await Cast.Dina.Tasks.GetTaskAsync(await NewestTaskIdAsync(), Ct)).Description;
         Assert.Contains("Tell us more", stored);
         Assert.DoesNotContain(stored.ParseMarkdown(Ct).Descendants<LinkInline>(), link => MentionLink.TryParseKind(link.Url, out _));
     }

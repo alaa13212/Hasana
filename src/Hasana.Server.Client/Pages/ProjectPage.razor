@@ -143,7 +143,7 @@ else
                 <div class="view-toolbar">
                     @if (detail.CanEdit)
                     {
-                        <AddTaskButton Id="add-task" ProjectId="ProjectId" OnClick="() => _arrangement!.BeginAddAsync()" OnAdded="ReloadAsync" OnOpen="id => Open(id, false)"/>
+                        <AddTaskButton Id="add-task" ProjectId="ProjectId" OnClick="() => _arrangement!.BeginAddAsync()" OnAdded="ReloadAsync" OnOpen="id => OpenFromPageAsync(id, false)"/>
                     }
                     <div class="view-tools">
                         @FilterOf(detail)
@@ -160,7 +160,7 @@ else
             {
                 @if (_overview is { } overview)
                 {
-                    <ProjectOverviewTab ProjectId="ProjectId" Kind="detail.Kind" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => Open(id, false)"/>
+                    <ProjectOverviewTab ProjectId="ProjectId" Kind="detail.Kind" Overview="overview" OnChanged="ReloadAsync" OnOpen="id => OpenFromPageAsync(id, false)"/>
                 }
                 else
                 {
@@ -169,7 +169,7 @@ else
             }
             else if (IsDecisions)
             {
-                <ProjectDecisionsTab ProjectId="ProjectId" Detail="detail" OnOpen="id => Open(id, false)"/>
+                <ProjectDecisionsTab ProjectId="ProjectId" Detail="detail" OnOpen="id => OpenFromPageAsync(id, false)"/>
             }
             else if (IsReport)
             {
@@ -177,21 +177,21 @@ else
             }
             else if (IsTimeline)
             {
-                <Timeline Detail="detail" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnOpen="id => Open(id, false)" OnOpenName="id => Open(id, true)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
+                <Timeline Detail="detail" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id, false)" OnOpenName="id => OpenFromPageAsync(id, true)" OnChanged="ReloadAsync" OnExpandHere="ExpandHereAsync"/>
             }
             else if (IsCalendar)
             {
-                <CalendarView Detail="detail" IsFiltered="@(IsFiltered || detail.Filter != TaskFilter.All)" Messages="ListMessages" OnListOpen="isOpen => _isDayListed = isOpen" Span="_calendarSpan" Day="_calendarDay" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnMove="MoveCalendar" OnOpen="id => Open(id, false)" OnOpenName="id => Open(id, true)"
+                <CalendarView Detail="detail" IsFiltered="@(IsFiltered || detail.Filter != TaskFilter.All)" Messages="ListMessages" OnListOpen="isOpen => _isDayListed = isOpen" Span="_calendarSpan" Day="_calendarDay" Tools="FilterTools(detail)" OpenTaskId="_openTaskId" OnMove="MoveCalendar" OnOpen="id => OpenFromPageAsync(id, false)" OnOpenName="id => OpenFromPageAsync(id, true)"
                               OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else if (IsBoard)
             {
-                <Board @ref="_arrangement" Detail="detail" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => Open(id, false)" OnOpenName="id => Open(id, true)"
+                <Board @ref="_arrangement" Detail="detail" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id, false)" OnOpenName="id => OpenFromPageAsync(id, true)"
                        OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
             else
             {
-                <ListView @ref="_arrangement" Detail="detail" IsFiltered="IsFiltered" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => Open(id, false)" OnOpenName="id => Open(id, true)"
+                <ListView @ref="_arrangement" Detail="detail" IsFiltered="IsFiltered" IsDoneGrouped="_isDoneGrouped" OpenTaskId="_openTaskId" OnOpen="id => OpenFromPageAsync(id, false)" OnOpenName="id => OpenFromPageAsync(id, true)"
                           OnStatus="change => _guard.RequestAsync(StatusRequest.From(change.Task, change.Status))" OnChanged="ReloadAsync"/>
             }
 
@@ -203,7 +203,7 @@ else
             }
             @if (_openTaskId is { } taskId)
             {
-                <TaskPane @key="_paneKey" TaskId="taskId" ProjectId="ProjectId" SelectName="_isNameSelected" OnClose="CloseAsync" OnOpen="id => Open(id, false)"
+                <TaskPane @key="_paneKey" @ref="_pane" TaskId="taskId" ProjectId="ProjectId" SelectName="_isNameSelected" OnClose="CloseAsync" OnOpen="id => Open(id, false)"
                           OnChanged="ReloadAsync"/>
             }
         </Pane>
@@ -239,6 +239,7 @@ else
     private long? _namedTaskId;
     private bool _isNameSelected;
     private int _paneKey;
+    private TaskPane? _pane;
     private bool _isMenuOpen;
     private long? _keptProjectId;
 
@@ -509,6 +510,19 @@ else
     }
 
     private void GroupDone(bool isGrouped) => _isDoneGrouped = isGrouped;
+
+    /// <summary>Opens a task from the page beside the pane, once the pane's description is saved or the person agrees to lose what is not.</summary>
+    private Task OpenFromPageAsync(long taskId, bool isNameSelected)
+    {
+        return _openTaskId is null || _pane is null ? OpenAsync() : _pane.AskBeforeAsync(OpenAsync);
+
+        Task OpenAsync()
+        {
+            Open(taskId, isNameSelected);
+            StateHasChanged();
+            return Task.CompletedTask;
+        }
+    }
 
     private void Open(long taskId, bool isNameSelected)
     {

@@ -26,10 +26,6 @@ internal static class MarkdownExtensions
     /// <summary>The person, task, team, project and portfolio links of <paramref name="markdown" />, each once, in the order they first appear.</summary>
     public static IReadOnlyList<MentionLink> Mentions(this string markdown, CancellationToken cancellationToken = default) => markdown.ParseMarkdown(cancellationToken).Mentions();
 
-    /// <summary>The <see cref="Mentions(string, CancellationToken)" /> of <paramref name="text" /> that <paramref name="previous" /> does not have.</summary>
-    public static IReadOnlyList<MentionLink> NewMentions(this StoredText text, StoredText previous, CancellationToken cancellationToken) =>
-        text.Value.Mentions(cancellationToken).Except(previous.Value.Mentions(cancellationToken)).ToList();
-
     /// <summary>The person, task, team, project and portfolio links of the document, each once, in the order they first appear.</summary>
     public static IReadOnlyList<MentionLink> Mentions(this MarkdownDocument document)
     {

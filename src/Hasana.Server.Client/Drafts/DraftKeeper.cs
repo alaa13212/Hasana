@@ -1,26 +1,25 @@
 using System.Text.Json;
 using Hasana.Application.Drafts;
 using Hasana.Application.Refusals;
-using Hasana.Domain.Drafts;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Saving;
 
 namespace Hasana.Server.Client.Drafts;
 
 /// <summary>Restores one editor's draft and autosaves it, one call at a time, a moment after the person stops typing.</summary>
-public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimeProvider clock) : IAsyncDisposable
+public sealed class DraftKeeper : IAsyncDisposable
 {
     /// <summary>How long after the last change the draft is saved.</summary>
     public static readonly TimeSpan IDLE = TimeSpan.FromMilliseconds(1500);
 
-    private static readonly TimeSpan MAX_WAIT = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan RETRY = TimeSpan.FromSeconds(5);
 
+    private readonly DraftEditor _editor;
+    private readonly IDraftService _drafts;
+    private readonly SavePause _pause;
     private long _changes;
     private long _reads;
     private string _standing = string.Empty;
     private string _noticed = string.Empty;
-    private DateTimeOffset? _changedSince;
-    private CancellationTokenSource? _wait;
     private Task _saving = Task.CompletedTask;
     private IAsyncDisposable? _hiddenWatch;
     private bool _isStarted;
@@ -45,7 +44,14 @@ public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimePr
     /// <summary>Whether a draft stands or the last autosave was refused.</summary>
     public bool IsKeptOrRefused => Version > 0 || NotKept is not null;
 
-    private bool IsChanged => _isStarted && Print(editor.Snapshot()) != _standing;
+    private bool IsChanged => _isStarted && Print(_editor.Snapshot()) != _standing;
+
+    public DraftKeeper(DraftEditor editor, IDraftService drafts, TimeProvider clock)
+    {
+        _editor = editor;
+        _drafts = drafts;
+        _pause = new SavePause(clock, IDLE, SaveAsync);
+    }
 
     /// <summary>Puts the stored draft in the editor, which takes no typing meanwhile.</summary>
     public async Task RestoreAsync()
@@ -54,7 +60,7 @@ public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimePr
         FoundDraft found;
         try
         {
-            found = await drafts.GetDraftAsync(editor.Query, CancellationToken.None);
+            found = await _drafts.GetDraftAsync(_editor.TaskId, CancellationToken.None);
         }
         catch (Exception)
         {
@@ -70,11 +76,11 @@ public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimePr
     /// <summary>Takes what the editor holds now as what stands, at <paramref name="version" />.</summary>
     public void Start(long version)
     {
-        CancelWait();
+        _pause.Cancel();
         Version = version;
-        _standing = Print(editor.Snapshot());
+        _standing = Print(_editor.Snapshot());
         _noticed = _standing;
-        _changedSince = null;
+        _pause.Reset();
         _isStarted = true;
         IsUnread = false;
         IsTaskClosedSince = false;
@@ -91,7 +97,7 @@ public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimePr
     /// <summary>Stops saving until started again.</summary>
     public void Stop()
     {
-        CancelWait();
+        _pause.Cancel();
         _isStarted = false;
         IsUnread = false;
         IsTaskClosedSince = false;
@@ -105,24 +111,20 @@ public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimePr
         if (!_isStarted || _isHeld)
             return;
 
-        string print = Print(editor.Snapshot());
+        string print = Print(_editor.Snapshot());
         if (print == _noticed)
             return;
 
         _noticed = print;
-        CancelWait();
+        _pause.Cancel();
         if (print == _standing)
         {
-            _changedSince = null;
+            _pause.Reset();
             NotKept = null;
             return;
         }
 
-        DateTimeOffset now = clock.GetUtcNow();
-        _changedSince ??= now;
-        TimeSpan left = _changedSince.Value + MAX_WAIT - now;
-        TimeSpan wait = left < IDLE ? left : IDLE;
-        Schedule(wait > TimeSpan.Zero ? wait : TimeSpan.Zero);
+        _pause.Await();
     }
 
     /// <summary>Saves what is left whenever <paramref name="page" /> is hidden or left.</summary>
@@ -164,7 +166,7 @@ public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimePr
         await HoldAsync();
         try
         {
-            await drafts.DiscardDraftAsync(editor.Query, CancellationToken.None);
+            await _drafts.DiscardDraftAsync(_editor.TaskId, CancellationToken.None);
             Empty();
         }
         finally
@@ -182,20 +184,20 @@ public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimePr
         if (!_isStarted)
             return;
 
-        string before = Print(editor.Snapshot());
+        string before = Print(_editor.Snapshot());
         await _saving;
         if (_isHeld || !_isStarted)
             return;
 
         (long, long) asked = (++_reads, _changes);
-        FoundDraft found = await drafts.GetDraftAsync(editor.Query, CancellationToken.None);
+        FoundDraft found = await _drafts.GetDraftAsync(_editor.TaskId, CancellationToken.None);
         if (_isHeld || !_isStarted || asked != (_reads, _changes))
             return;
 
         if (found.Draft is { } draft)
         {
             if (!IsChanged)
-                Show(draft.Version == Version ? draft.Holding(editor.Snapshot().Text) : draft);
+                Show(draft.Version == Version ? draft.Holding(_editor.Snapshot().Text) : draft);
         }
         else if (Version > 0)
         {
@@ -207,14 +209,14 @@ public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimePr
     }
 
     /// <summary>
-    ///     Makes <paramref name="change" /> in what the draft holds now and saves it at once, also after the editor closed. A comment whose
-    ///     draft is gone by then is started anew, and a description whose draft is gone stays as it is.
+    ///     Makes <paramref name="change" /> in what the draft holds now and saves it at once, also after the editor closed. A draft that is
+    ///     gone by then is started anew.
     /// </summary>
     public async Task ChangeLateAsync(Action change)
     {
         await _saving;
-        if (_isStarted && !_isHeld && !IsChanged && !await ReadAgainAsync())
-            return;
+        if (_isStarted && !_isHeld && !IsChanged)
+            await ReadAgainAsync();
 
         change();
         await SaveAsync();
@@ -228,7 +230,7 @@ public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimePr
             await _hiddenWatch.DisposeAsync();
 
         await SaveAsync();
-        CancelWait();
+        _pause.Dispose();
     }
 
     private static string Print(SaveDraftForm form) =>
@@ -236,40 +238,33 @@ public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimePr
 
     private void Show(DraftView draft)
     {
-        editor.Show(draft);
+        _editor.Show(draft);
         Start(draft.Version);
         IsTaskClosedSince = draft.IsTaskClosedSince;
     }
 
-    /// <summary>
-    ///     Shows the stored draft when it is another than the one shown; one that cannot be read stays as it is shown. False for a description whose
-    ///     draft is gone.
-    /// </summary>
-    private async Task<bool> ReadAgainAsync()
+    /// <summary>Shows the stored draft when it is another than the one shown, or that it is gone; one that cannot be read stays as it is shown.</summary>
+    private async Task ReadAgainAsync()
     {
         FoundDraft found;
         try
         {
-            found = await drafts.GetDraftAsync(editor.Query, CancellationToken.None);
+            found = await _drafts.GetDraftAsync(_editor.TaskId, CancellationToken.None);
         }
         catch (Exception)
         {
-            return true;
+            return;
         }
 
         if (found.Draft is { } draft && draft.Version != Version)
             Show(draft);
-
-        if (found.Draft is not null || Version == 0)
-            return true;
-
-        Empty();
-        return editor.Query.Kind == DraftKind.Comment;
+        else if (found.Draft is null && Version > 0)
+            Empty();
     }
 
     private void Empty()
     {
-        editor.Empty();
+        _editor.Empty();
         Start(0);
     }
 
@@ -293,7 +288,7 @@ public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimePr
     /// <summary>Saves what changed now, after any save already on its way.</summary>
     private Task SaveAsync()
     {
-        CancelWait();
+        _pause.Cancel();
         return _saving = SaveNextAsync(_saving);
     }
 
@@ -302,22 +297,8 @@ public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimePr
     {
         _isHeld = true;
         _changes++;
-        CancelWait();
+        _pause.Cancel();
         return _saving;
-    }
-
-    private async Task SaveAfterAsync(TimeSpan wait, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await Task.Delay(wait, clock, cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        await SaveAsync();
     }
 
     /// <summary>Sends what changed, after <paramref name="previous" />; it never fails.</summary>
@@ -327,14 +308,14 @@ public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimePr
         if (_isHeld || !IsChanged)
             return;
 
-        SaveDraftForm form = editor.Snapshot();
+        SaveDraftForm form = _editor.Snapshot();
         form.BaseVersion = Version;
         string print = Print(form);
-        _changedSince = null;
+        _pause.Reset();
         _changes++;
         try
         {
-            Version = await drafts.SaveDraftAsync(form, CancellationToken.None);
+            Version = await _drafts.SaveDraftAsync(form, CancellationToken.None);
             _standing = print;
             NotKept = null;
         }
@@ -350,24 +331,10 @@ public sealed class DraftKeeper(DraftEditor editor, IDraftService drafts, TimePr
         }
         catch (Exception)
         {
-            Schedule(RETRY);
+            _pause.Retry();
             return;
         }
 
-        await editor.Changed();
-    }
-
-    private void Schedule(TimeSpan wait)
-    {
-        CancelWait();
-        _wait = new CancellationTokenSource();
-        _ = SaveAfterAsync(wait, _wait.Token);
-    }
-
-    private void CancelWait()
-    {
-        _wait?.Cancel();
-        _wait?.Dispose();
-        _wait = null;
+        await _editor.Changed();
     }
 }

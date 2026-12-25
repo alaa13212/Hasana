@@ -7,7 +7,6 @@ using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Domain.Comments;
-using Hasana.Domain.Drafts;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
@@ -53,7 +52,7 @@ public sealed class TangledTextTests(PostgresContainer postgres) : IAsyncLifetim
         Assert.EndsWith($" {TANGLED}</p>\n", detail.DescriptionHtml);
         Assert.Equal(1, await _workspace.ToldAsync(omar, NoticeKind.MentionedYou));
 
-        await _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = _task, Description = "**Flat**", PreviousDescription = detail.Description }, Ct);
+        await _mona.Tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = _task, Description = "**Flat**" }, Ct);
         Assert.Contains("<strong>Flat</strong>", (await _mona.Tasks.GetTaskAsync(_task, Ct)).DescriptionHtml);
     }
 
@@ -89,7 +88,7 @@ public sealed class TangledTextTests(PostgresContainer postgres) : IAsyncLifetim
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask,
             () => _workspace.Server.Api<ICommentService>(huda.Browser).AddCommentAsync(new NewCommentForm { TaskId = hidden, Body = tooLong }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask,
-            () => _workspace.Server.Api<IDraftService>(huda.Browser).SaveDraftAsync(new SaveDraftForm { TaskId = hidden, Kind = DraftKind.Comment, Text = tooLong }, Ct));
+            () => _workspace.Server.Api<IDraftService>(huda.Browser).SaveDraftAsync(new SaveDraftForm { TaskId = hidden, Text = tooLong }, Ct));
     }
 
     [Fact]

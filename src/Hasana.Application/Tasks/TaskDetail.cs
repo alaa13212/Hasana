@@ -13,7 +13,7 @@ using Hasana.Domain.Tasks;
 namespace Hasana.Application.Tasks;
 
 /// <summary>A task as its pane shows it, its subtasks by section with those in no section first; <c>ProjectName</c> is null when the caller may not read the owning project, <c>RequestChain</c> while nobody handed the task off; <c>IsToReassign</c> when the open task's assignee has left its team.</summary>
-/// <param name="Description">As the editor shows it, with names looked up for the caller.</param> <param name="StoredDescription">Without mention names; like <paramref name="Description" />, empty for who may not change the task.</param>
+/// <param name="Description">As the editor shows it, with names looked up for the caller.</param> <param name="DescriptionVersion">Which writing of the description it is.</param>
 /// <param name="CanEdit">Whether the caller works on the owning team's projects, is the assignee, or leads or dispatches the assignee team.</param> <param name="CanReturn">Whether the caller is the assignee and the task is open.</param> <param name="CanMarkMilestone">Whether the caller may change the task, and a Delivery project owns it or it is a Milestone already.</param> <param name="CanFollow">Whether the caller may make themselves a Follower.</param>
 public sealed record TaskDetail(
     long Id,
@@ -57,7 +57,7 @@ public sealed record TaskDetail(
     bool CanDelete = false,
     DuePauseView? Pause = null,
     string? StatusName = null,
-    string StoredDescription = "",
+    int DescriptionVersion = 0,
     DateOnly? StartDate = null,
     bool CanEditStartDate = false,
     RelatedTasksView? RelatedTasks = null,
@@ -104,7 +104,7 @@ public sealed record TaskDetail(
             task.RequestedDate, task.DueDate, task.OriginalDueDate, task.PushCount, task.ShiftPushCount,
             task.MayChangeRequestedDate(caller), task.MayChangeDates(caller, readout.TeamRights),
             readout.IsLate, readout.CanDelete, readout.Pause,
-            task.PendingTypeName, canChange ? task.Description : string.Empty, task.StartDate,
+            task.PendingTypeName, task.DescriptionVersion, task.StartDate,
             task.MayChangeStartDate(caller, readout.TeamRights),
             readout.RelatedTasks,
             task.Repeat is { } repeat ? RepeatView.From(repeat) : null, task.MayChangeRepeat(caller) && (task.Repeat is not null || task.CanHaveRepeat),

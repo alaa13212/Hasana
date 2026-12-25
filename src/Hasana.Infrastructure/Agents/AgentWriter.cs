@@ -113,7 +113,6 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         if (update.TeamId is { } teamId && teamId != task.AssigneeTeam?.Id)
             throw new RefusedException(Refusal.AgentHandOffNotAllowed);
 
-        TaskDescriptionForm? description = DescriptionOf(task.Id, update);
         AssignTaskForm? assign = await AssignmentOfAsync(task, update, cancellationToken);
         MoveTaskForm? move = HomeMoveOf(task, update);
         List<SetFieldValueForm> values = (update.Fields ?? []).Select(change => ValueOf(task, change)).ToList();
@@ -125,8 +124,8 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
             if (update.Name is not null)
                 await tasks.RenameTaskAsync(new TaskRenameForm { TaskId = task.Id, Name = update.Name }, cancellationToken);
 
-            if (description is not null)
-                await tasks.DescribeTaskAsync(description, cancellationToken);
+            if (update.Description is { } description)
+                await tasks.DescribeTaskAsync(new TaskDescriptionForm { TaskId = task.Id, Description = description }, cancellationToken);
 
             if (assign is not null)
                 await tasks.AssignTaskAsync(assign, cancellationToken);
@@ -148,7 +147,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
         changes.ChangeTogetherAsync(async () =>
         {
             if (update.Description is { } description)
-                await overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = update.ProjectId, Description = description, PreviousDescription = update.PreviousDescription ?? string.Empty }, cancellationToken);
+                await overviews.DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = update.ProjectId, Description = description }, cancellationToken);
 
             if (update.OwnerId is { } ownerId)
                 await projects.SetOwnerAsync(new ProjectOwnerForm { ProjectId = update.ProjectId, PersonId = ownerId.UnlessNone() }, cancellationToken);
@@ -318,15 +317,6 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
     /// <summary>Each of <paramref name="links" /> once, as it was last named.</summary>
     private static List<AgentDependencyLink> OncePerLink(IReadOnlyList<AgentDependencyLink>? links) =>
         (links ?? []).GroupBy(link => (link.OtherTaskId, link.Direction)).Select(named => named.Last()).ToList();
-
-    private static TaskDescriptionForm? DescriptionOf(long taskId, AgentTaskUpdate update) => update.Description is null
-        ? null
-        : new TaskDescriptionForm
-        {
-            TaskId = taskId,
-            Description = update.Description,
-            PreviousDescription = update.PreviousDescription ?? throw new RefusedException(Refusal.DescriptionChanged),
-        };
 
     /// <summary>The subtask <paramref name="place" /> puts a subtask next to, null when it goes first among none; <paramref name="place" /> is not last.</summary>
     private static Neighbour? Locate(IReadOnlyList<TaskRow> others, AgentPlace place) => place.AfterSubtaskId is { } after

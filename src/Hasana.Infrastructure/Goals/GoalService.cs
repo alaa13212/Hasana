@@ -3,11 +3,13 @@ using Hasana.Application.Calendar;
 using Hasana.Application.Goals;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.RichText;
 using Hasana.Application.SignIn;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Search;
 using Hasana.Domain.People;
@@ -15,15 +17,17 @@ using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.AccessRequests;
 using Hasana.Infrastructure.Activity;
+using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Inbox;
+using Hasana.Infrastructure.Mentions;
 using Hasana.Infrastructure.RichText;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Goals;
 
-internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalActivityLog activity, IGoalActivityReader activityReader, ICurrentSession session, IWorkingCalendarService calendars, IRichText richText, IMarkdownText markdownText, INoticeProducer notices, IVisibility visibility, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IGoalService
+internal sealed class GoalService(HasanaDbContext db, IWorkChanges changes, IGoalAccess access, IGoalActivityLog activity, IGoalActivityReader activityReader, ICurrentSession session, IWorkingCalendarService calendars, IRichText richText, IMarkdownText markdownText, INoticeProducer notices, IDescriptionMentions mentions, IVisibility visibility, IItemMembers members, IAccessRequestSettling accessRequests, TimeProvider clock) : IGoalService
 {
     private const int LATEST_ACTIVITY = 10;
 
@@ -72,11 +76,11 @@ internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalA
             made.Members.AddRange(memberIds.Select(personId => new GoalMember { PersonId = personId }));
             db.Goals.Add(made);
             activity.Record(new GoalActivity { Goal = made, Kind = GoalActivityKind.Made });
-            await db.SaveChangesAsync(cancellationToken);
+            await changes.SaveSoFarAsync(cancellationToken);
             if (memberIds.Count > 0)
                 await notices.ProduceAddedToGoalAsync(made.Id, memberIds, cancellationToken);
 
-            await db.SaveChangesAsync(cancellationToken);
+            await changes.SaveSoFarAsync(cancellationToken);
         });
         return made!.Id;
     }
@@ -122,27 +126,34 @@ internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalA
         }, cancellationToken);
     }
 
-    public async Task DescribeAsync(GoalDescriptionForm form, CancellationToken cancellationToken)
+    public async Task<SavedDescription> DescribeAsync(GoalDescriptionForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
         await access.RequireChangeAsync(form.GoalId, cancellationToken);
         StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
-        StoredText seen = TextLimit.OF_DESCRIPTION.Read(form.PreviousDescription, markdownText, cancellationToken);
-        IReadOnlyList<MentionLink> mentioned = description.NewMentions(seen, cancellationToken);
-        await access.ChangeAsync(form.GoalId, async goal =>
+        string standing = string.Empty;
+        int version = 0;
+        await changes.ChangeTogetherAsync(async () =>
         {
-            string previous = goal.Description;
-            if (description.Value == previous)
-                return;
+            await access.ChangeAsync(form.GoalId, async goal =>
+            {
+                string previous = goal.Description;
+                if (goal.Describe(description, form.Turn))
+                {
+                    await activity.RecordDescriptionAsync(new GoalDescriptionEdit(goal.Id, previous, description.Value), cancellationToken);
+                    await mentions.HoldAsync(new DescriptionWriting(Described(goal.Id), previous, description.Value), cancellationToken);
+                }
 
-            if (seen.Value != previous)
-                throw new RefusedException(Refusal.DescriptionChanged);
-
-            goal.Describe(description);
-            await activity.RecordDescriptionAsync(new GoalDescriptionEdit(goal.Id, previous, description.Value), cancellationToken);
-            await notices.ProduceGoalDescriptionMentionsAsync(goal, mentioned, cancellationToken);
+                standing = goal.Description;
+                version = goal.DescriptionVersion;
+            }, cancellationToken);
+            if (form.IsLeaving)
+                await LeaveDescriptionAsync(form.GoalId, cancellationToken);
         }, cancellationToken);
+        return (await richText.ShowAsync(standing, canEdit: true, cancellationToken)).AsSaved(version);
     }
+
+    public Task LeaveDescriptionAsync(long goalId, CancellationToken cancellationToken) => mentions.SettleAsync(Described(goalId), cancellationToken);
 
     public Task SetOwnerAsync(GoalOwnerForm form, CancellationToken cancellationToken) => form.PersonId is not { } namedId
         ? ChangeOwnerAsync(form, cancellationToken)
@@ -212,6 +223,8 @@ internal sealed class GoalService(HasanaDbContext db, IGoalAccess access, IGoalA
         await access.ChangeAsync(form.GoalId, async goal =>
             db.GoalMembers.RemoveRange(await db.GoalMembers.Where(member => member.GoalId == goal.Id && member.PersonId == form.PersonId).ToListAsync(cancellationToken)), cancellationToken);
     }
+
+    private static DescribedItem Described(long goalId) => new(DescribedKind.Goal, goalId);
 
     /// <summary>Names another Goal owner, or none; the caller holds whoever is named and the team tree.</summary>
     private Task ChangeOwnerAsync(GoalOwnerForm form, CancellationToken cancellationToken) =>

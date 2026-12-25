@@ -1,18 +1,13 @@
-@using Hasana.Domain.Drafts
 @inject IStringLocalizer<Strings> Localizer
 
 <ConfirmButton Id="@Id" Class="btn-ghost btn-sm" Text="@Localizer["DiscardDraft"]" Title="@Localizer["DiscardDraft"]" OnConfirm="OnDiscard">
-    <Message>@Localizer[Kind == DraftKind.Description ? "DiscardDescriptionDraftIntro" : "DiscardDraftIntro"]</Message>
+    <Message>@Localizer["DiscardDraftIntro"]</Message>
 </ConfirmButton>
 
 @code {
     /// <summary>The element id of the button, which the ids in its dialog start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
-
-    /// <summary>The kind of draft thrown away.</summary>
-    [Parameter, EditorRequired]
-    public DraftKind Kind { get; set; }
 
     /// <summary>Runs once the person confirms they are throwing the draft away.</summary>
     [Parameter, EditorRequired]

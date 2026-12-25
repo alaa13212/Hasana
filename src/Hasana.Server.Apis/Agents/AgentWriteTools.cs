@@ -30,7 +30,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
                  AgentToolText.WRITTEN_MARKDOWN +
                  "isMilestone true marks the task a Milestone, dropping its Start date and Original due date, which only a Delivery project owns (MilestoneNeedsDeliveryProject otherwise); false makes it an ordinary task again, its date becoming its Due date. " +
                  "addRelatedTaskIds and removeRelatedLinkIds (the linkId of a related task) relate and unrelate tasks as the person could: it never blocks or moves anything, it is refused with a task or its own parent or subtask, and over 100 per task. " +
-                 "A new description needs previousDescription, the description get_task gave: a change by someone else since is refused. " +
+                 "A new description replaces whatever it says now, so read it with get_task first; what it replaces stays in the task's Activity history. " +
                  AgentToolText.ONE_OR_SEVERAL_TASKS +
                  "Several tasks take only assigneeId, sectionId with projectId, addTags, removeTags and fields; anything else is refused as AgentChangeForOneTaskOnly. For several tasks addTags, removeTags and fields each take at most 10 entries in one call. They take tags one of their projects lists already, a field of a project they all are in, and a section of projectId, which may be left out when they share one project; My Tasks sections are not for agents. " +
                  "The assignee must be in the task's team; a teamId other than its team asks to hand the task to another team, which is refused. sectionId 0 means no section.")]
@@ -39,7 +39,7 @@ internal sealed class AgentWriteTools(IAgentWriter writer)
     [McpServerTool(Name = "update_project", Title = "Update a project")]
     [Description("Changes a project's Overview text (its description) as Markdown, with the people it newly mentions told, its Project owner and a Delivery project's dates; what is left out stays. " +
                  AgentToolText.WRITTEN_MARKDOWN +
-                 "A description needs previousDescription, the description get_project gave: a change by someone else since is refused. " +
+                 "A new description replaces whatever it says now, so read it with get_project first; what it replaces stays in the Project activity. " +
                  "ownerId names a person who works on the owning team's projects, who is told, or 0 for no owner. " +
                  "A Delivery project's start and targetFinish each take a date, or no date to clear it; the first Target finish stays as it was, a start after the Target finish is refused as ProjectStartAfterTargetFinish, and a Backlog's as ProjectDatesNeedDeliveryProject.")]
     public Task UpdateProjectAsync(AgentProjectUpdate update, CancellationToken cancellationToken) => writer.UpdateProjectAsync(update, cancellationToken);

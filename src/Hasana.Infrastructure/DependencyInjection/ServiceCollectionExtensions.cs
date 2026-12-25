@@ -349,6 +349,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMentionFollowing, MentionFollowing>();
         services.AddScoped<IMentionRelating, MentionRelating>();
         services.AddScoped<IMentionService, MentionService>();
+        services.AddScoped<IDescriptionMentions, DescriptionMentions>();
+        services.AddJob<WritingEnd, WritingEndHandler>();
         services.AddScoped<ICommentService, CommentService>();
         services.AddScoped<ILikeService, LikeService>();
         services.AddScoped<IGivenLikes, GivenLikes>();

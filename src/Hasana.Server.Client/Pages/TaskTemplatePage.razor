@@ -1,5 +1,5 @@
 @attribute [Route(TaskTemplatePage.ROUTE)]
-@inherits LoadOnParametersComponentBase
+@inherits TemplatePageBase<TaskTemplateDetail>
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
 @using Hasana.Application.TaskTemplates
@@ -9,12 +9,12 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<TemplatePageBody @key="TemplateId" TTemplate="TaskTemplateDetail" IsMissing="IsMissing" Template="@(_template?.Id == TemplateId ? _template : null)" Context="template">
+<TemplatePageBody @key="TemplateId" TTemplate="TaskTemplateDetail" IsMissing="IsMissing" Template="@(Template?.Id == TemplateId ? Template : null)" Context="template">
     <PageHeading Text="@template.Name" IsTyped="true" Crumbs="Crumbs(template.Project)">
         <Facts>
             @if (template.LastChange is { } change)
             {
-                <TemplateLastChange Change="change"/>
+                <TemplateLastChange Change="LatestOf(change)"/>
             }
         </Facts>
         <Actions>
@@ -26,7 +26,7 @@
 
     @if (template.CanChange)
     {
-        <TaskTemplateEditor Template="template" OnSaved="LoadAsync"/>
+        <TaskTemplateEditor Template="template" OnSaved="LoadAsync" OnDescribed="NoteChange"/>
         <DeleteTemplateSection OnConfirm="DeleteAsync">@Localizer.WithUserText("DeleteTaskTemplateIntro", template.Name)</DeleteTemplateSection>
     }
     else
@@ -39,23 +39,17 @@
     /// <summary>Where a Task template is shown and changed.</summary>
     public const string ROUTE = "/projects/{ProjectId:long}/" + ProjectLink.TASK_TEMPLATES_SEGMENT + "/{TemplateId:long}";
 
-    private TaskTemplateDetail? _template;
-
     /// <summary>The id of the project the template belongs to.</summary>
     [Parameter]
     public long ProjectId { get; set; }
 
-    /// <summary>The id of the Task template the page shows.</summary>
-    [Parameter]
-    public long TemplateId { get; set; }
-
-    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    protected override async Task<TaskTemplateDetail> ReadTemplateAsync(CancellationToken cancellationToken)
     {
         TaskTemplateDetail template = await Templates.GetTemplateAsync(TemplateId, cancellationToken);
         if (template.Project.Id != ProjectId)
             throw new RefusedException(Application.Refusals.Refusal.UnknownTaskTemplate);
 
-        _template = template;
+        return template;
     }
 
     private IReadOnlyList<Crumb> Crumbs(TaskTemplateProject project) =>

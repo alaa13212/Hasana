@@ -126,7 +126,7 @@ else
                         </Progress>
                     </GoalItemSection>
                 }
-                <GoalDescription Goal="goal" OnChanged="ReloadAsync" Class="order-3"/>
+                <GoalDescription @key="goal.Id" Goal="goal" OnChanged="ReloadAsync" Class="order-3"/>
                 @if (goal.CanEdit || related.Count > 0)
                 {
                     <GoalItemSection TRow="ConnectedWorkRow" Id="connected-work" Heading="@Localizer["RelatedWork"]" GoalId="goal.Id" Rows="related" LineOf="LineOf" FactName="@Localizer["Team"]" Fact="TeamOf" Badges="BadgesOf"

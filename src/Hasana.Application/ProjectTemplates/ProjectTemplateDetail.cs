@@ -34,6 +34,9 @@ public sealed record ProjectTemplateDetail
 
     public required string DescriptionHtml { get; init; }
 
+    /// <summary>Which writing of the Project description it is.</summary>
+    public int DescriptionVersion { get; init; }
+
     public required ShiftMode ShiftMode { get; init; }
 
     public required StatusCadence StatusCadence { get; init; }
@@ -74,6 +77,7 @@ public sealed record ProjectTemplateDetail
         ProjectVisibility = template.ProjectVisibility,
         Description = readout.Description,
         DescriptionHtml = readout.DescriptionHtml,
+        DescriptionVersion = template.DescriptionVersion,
         ShiftMode = template.ShiftMode,
         StatusCadence = template.StatusCadence,
         Sections = template.Sections.OrderBy(section => section.Position).Select(TemplateSectionAnswer.From).ToList(),

@@ -8,7 +8,6 @@ using Hasana.Application.MyWork;
 using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
-using Hasana.Domain.Drafts;
 using Hasana.Domain.HomePages;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
@@ -403,14 +402,14 @@ public sealed class HomeWidgetScreenTests : LocalisedContextBase
     public void Drafts_shows_five_at_half_and_the_rest_on_asking()
     {
         Server.Answer<IDraftService, IReadOnlyList<DraftSummary>>(service => service.GetMyDraftsAsync(default),
-            Enumerable.Range(1, 7).Select(id => new DraftSummary(id, $"Task {id}", DraftKind.Comment, "Words", 0, NOW)).ToList());
+            Enumerable.Range(1, 7).Select(id => new DraftSummary(id, $"Task {id}", "Words", 0, NOW)).ToList());
         IRenderedComponent<Home> home = Render<Home>();
         Assert.Equal(5, home.FindAll("#draft-list > li").Count);
 
         home.Find("#drafts-all").Click();
 
         Assert.Equal(7, home.FindAll("#draft-list > li").Count);
-        Assert.Equal("draft-6-comment-open", _elements.Focused[^1]);
+        Assert.Equal("draft-6-open", _elements.Focused[^1]);
     }
 
     private static List<string?> Order(IRenderedComponent<Home> home) => home.FindAll(".widget").Select(widget => widget.Id).ToList();

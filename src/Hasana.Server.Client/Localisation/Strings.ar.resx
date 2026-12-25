@@ -657,12 +657,6 @@
   <data name="RefusalDescriptionTooLong" xml:space="preserve">
     <value>الوصف طويل جدًا. اختصره.</value>
   </data>
-  <data name="RefusalDescriptionChanged" xml:space="preserve">
-    <value>غيّر شخص آخر الوصف. اقرأ نصه وأضف ما تحتاج إليه إلى نصك ثم احفظ من جديد.</value>
-  </data>
-  <data name="DescriptionChangedNote" xml:space="preserve">
-    <value>تغيّر الوصف أثناء كتابتك. هذا نصه الآن، ونصك محفوظ أدناه.</value>
-  </data>
   <data name="RefusalUnknownStatus" xml:space="preserve">
     <value>اختر إحدى حالات المهمة.</value>
   </data>
@@ -3024,9 +3018,6 @@
   <data name="SearchShowingFirst" xml:space="preserve">
     <value>يظهر أول {0} من {1}.</value>
   </data>
-  <data name="RefusalUnknownDraftKind" xml:space="preserve">
-    <value>هذا النوع من المسودات غير محفوظ.</value>
-  </data>
   <data name="RefusalDraftGone" xml:space="preserve">
     <value>تم تجاهل هذه المسودة أو نشرها في مكان آخر.</value>
   </data>
@@ -3045,26 +3036,11 @@
   <data name="DraftAttachmentCount" xml:space="preserve">
     <value>المرفقات: {0}</value>
   </data>
-  <data name="DraftDescriptionChangedNote" xml:space="preserve">
-    <value>تغيّر الوصف بعد أن بدأت هذه المسودة. هذا نصه الآن، ومسودتك محفوظة أدناه.</value>
-  </data>
-  <data name="DraftKindDescription" xml:space="preserve">
-    <value>الوصف</value>
-  </data>
-  <data name="DraftKindComment" xml:space="preserve">
-    <value>التعليق</value>
-  </data>
-  <data name="DiscardDescriptionDraftIntro" xml:space="preserve">
-    <value>تُحذف المسودة، وتبقى الصور والملفات التي أضفتها في المهمة. لا يمكن التراجع عن ذلك.</value>
-  </data>
   <data name="DraftNotKept" xml:space="preserve">
     <value>لا تُحفظ هذه المسودة. {0}</value>
   </data>
   <data name="CommentDraftUnreadNote" xml:space="preserve">
     <value>تعذّر تحميل مسودتك المحفوظة، لذا لا يُحفظ ما تكتبه هنا. نشر تعليق يحذف المسودة المحفوظة. افتح المهمة من جديد لتحميلها.</value>
-  </data>
-  <data name="DescriptionDraftUnreadNote" xml:space="preserve">
-    <value>تعذّر تحميل مسودتك المحفوظة، لذا لا يُحفظ ما تكتبه هنا. حفظ الوصف يحذف المسودة المحفوظة. افتح المهمة من جديد لتحميلها.</value>
   </data>
   <data name="ReviewDueDate" xml:space="preserve">
     <value>موعد المراجعة</value>
@@ -6410,6 +6386,15 @@
   </data>
   <data name="EditDescription" xml:space="preserve">
     <value>تعديل الوصف</value>
+  </data>
+  <data name="DescriptionNotSaved" xml:space="preserve">
+    <value>لم يُحفظ. يعيد Hasana المحاولة، ويبقى ما كتبته هنا في هذه الأثناء.</value>
+  </data>
+  <data name="DescriptionRefused" xml:space="preserve">
+    <value>لم يُحفظ. {0}</value>
+  </data>
+  <data name="EditDescriptionOf" xml:space="preserve">
+    <value>تعديل وصف {0}</value>
   </data>
   <data name="AssignToMe" xml:space="preserve">
     <value>أسندها إليّ</value>

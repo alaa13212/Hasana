@@ -8,7 +8,7 @@
 
 <RefusalAlert Refusal="Refusal"/>
 <WidgetList TItem="DraftSummary" Id="drafts" Items="_drafts" LinkId="LinkIdOf" Context="shown">
-    <ItemList TItem="DraftSummary" Id="draft-list" Items="shown" EmptyText="@Localizer["NoDrafts"]" IsPlain="true" ItemKey="draft => KeyOf(draft)" ItemId="@(draft => $"draft-{KeyOf(draft)}")" ItemClass="@(_ => "row-linked")">
+    <ItemList TItem="DraftSummary" Id="draft-list" Items="shown" EmptyText="@Localizer["NoDrafts"]" IsPlain="true" ItemKey="draft => draft.TaskId" ItemId="@(draft => $"draft-{draft.TaskId}")" ItemClass="@(_ => "row-linked")">
         <ItemTemplate Context="draft">
             <div class="list-col-grow flex min-w-0 flex-col gap-0.5">
                 <a id="@LinkIdOf(draft)" class="row-link" href="@Home.PathOf(draft.TaskId)"><UserText Text="@draft.TaskName"/></a>
@@ -17,7 +17,7 @@
                     <div class="line-clamp-1 text-sm"><UserText Text="@draft.Excerpt"/></div>
                 }
                 <p class="text-muted flex flex-wrap items-center gap-x-2 text-sm">
-                    <span>@Localizer.Name(draft.Kind)</span>
+                    <span>@Localizer["Comment"]</span>
                     @if (draft.AttachmentCount > 0)
                     {
                         <span aria-hidden="true">·</span>
@@ -28,7 +28,7 @@
                 </p>
             </div>
             <div class="relative">
-                <DiscardDraftButton Id="@($"discard-{KeyOf(draft)}")" Kind="draft.Kind" OnDiscard="() => DiscardAsync(draft)"/>
+                <DiscardDraftButton Id="@($"discard-{draft.TaskId}")" OnDiscard="() => DiscardAsync(draft)"/>
             </div>
         </ItemTemplate>
     </ItemList>
@@ -51,10 +51,8 @@
 
     protected override async Task ReadAsync(CancellationToken cancellationToken) => _drafts = await Drafts.GetMyDraftsAsync(cancellationToken);
 
-    private static string KeyOf(DraftSummary draft) => $"{draft.TaskId}-{draft.Kind.ToString().ToLowerInvariant()}";
-
-    private static string LinkIdOf(DraftSummary draft) => $"draft-{KeyOf(draft)}-open";
+    private static string LinkIdOf(DraftSummary draft) => $"draft-{draft.TaskId}-open";
 
     private Task DiscardAsync(DraftSummary draft) =>
-        ActAsync(() => Drafts.DiscardDraftAsync(new DraftQuery { TaskId = draft.TaskId, Kind = draft.Kind }, CancellationToken.None));
+        ActAsync(() => Drafts.DiscardDraftAsync(draft.TaskId, CancellationToken.None));
 }

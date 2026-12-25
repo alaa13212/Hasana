@@ -1,3 +1,6 @@
+using Hasana.Server.Client.Tests.Extensions;
+using Hasana.Application.SignIn;
+using Hasana.Application.RichText;
 using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Projects;
@@ -14,14 +17,18 @@ namespace Hasana.Server.Client.Tests;
 
 public sealed class TaskTemplatePageTests : LocalisedContextBase
 {
+    private static readonly SignedInPerson YUSUF = new(70, "Yusuf", false, true);
+
     private readonly StubBrowserElements _elements = new();
     private readonly StubBrowserDragging _dragging = new();
+    private readonly StubBrowserTextArea _textArea = new();
     private TaskTemplateDetail _template = TaskTemplateAnswers.Trailer();
 
     public TaskTemplatePageTests()
     {
         Services.AddSingleton<IBrowserElements>(_elements);
         Services.AddSingleton<IBrowserDragging>(_dragging);
+        Services.AddSingleton<IBrowserTextArea>(_textArea);
         Server.Answer<ITaskTemplateService, TaskTemplateDetail>(service => service.GetTemplateAsync(0, default), () => _template);
         Server.Answer<ITaskTemplateService, IReadOnlyList<TeamChoice>>(service => service.GetAssigneeChoicesAsync(default), TaskTemplateAnswers.TEAMS);
         Server.Answer<ITaskTemplateService>(service => service.ChangeTemplateAsync(default!, default));
@@ -84,6 +91,32 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
         Assert.Equal(DefaultServerAnswers.HUDA.Name, page.Find(".template-task-facts bdi").TextContent);
     }
 
+    [Theory]
+    [InlineData("en", "Edit the description of Cut the trailer", "Changed by Yusuf,")]
+    [InlineData("ar", "تعديل وصف Cut the trailer", "آخر تعديل بواسطة Yusuf،")]
+    public async Task The_description_of_a_saved_task_saves_itself_without_the_form_and_stays_after_its_details_are_folded(string code, string edit, string change)
+    {
+        UseLanguage(code);
+        Server.Answer<ITaskTemplateService, SavedDescription>(service => service.DescribeTaskAsync(default!, default), new SavedDescription("Short", "<p>Short</p>", 1));
+        IRenderedComponent<TaskTemplatePage> page = Show();
+        Assert.Contains("<strong>new</strong>", page.Find("#template-task-description-text").InnerHtml);
+        Assert.Equal(edit, Plain(page.Find("#edit-template-task-description").GetAttribute("aria-label")!));
+
+        page.Find("#template-subtask-1-details").Click();
+        page.Find("#edit-template-subtask-1-description").Click();
+        page.Find("#template-subtask-1-description").Input("Short");
+        await page.LeaveTextAsync(_textArea, "template-subtask-1-description");
+        page.Find("#template-subtask-1-details").Click();
+        page.Find("#template-subtask-1-details").Click();
+
+        TemplateTaskDescriptionForm sent = Assert.Single(Server.Sent<ITaskTemplateService, TemplateTaskDescriptionForm>(service => service.DescribeTaskAsync(default!, default)));
+        Assert.Equal((TaskTemplateAnswers.TRAILER, _template.Tasks[1].Id, "Short"), (sent.TemplateId, sent.TemplateTaskId, sent.Description));
+        Assert.Equal("Short", page.Find("#template-subtask-1-description-text").TextContent.Trim());
+        Assert.StartsWith(change, Plain(page.Find("#template-last-change").TextContent), StringComparison.Ordinal);
+        Assert.Empty(Server.CallsTo<ITaskTemplateService>(service => service.ChangeTemplateAsync(default!, default)));
+        AssertFitsAPhone(page);
+    }
+
     [Fact]
     public void Saving_sends_everything_the_template_holds_with_the_changes()
     {
@@ -91,7 +124,10 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
         page.Find("#template-name").Change("Trailer");
         page.Find("#template-task-name").Change("Cut a trailer");
         page.Find("#template-task-start").Change("2");
-        page.Find("#template-task-description").Input("Short");
+        page.Find("#template-subtask-add").Click();
+        page.Find("#template-subtask-4").Change("Upload");
+        page.Find("#template-subtask-4-details").Click();
+        page.Find("#template-subtask-4-description").Input("Short");
         page.Find("#template-task-assignee").Click();
         Pick(page, DefaultServerAnswers.MONA.Name);
         page.Find("#template-subtask-1-details").Click();
@@ -104,7 +140,8 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
         TaskTemplateForm sent = Sent();
         Assert.Equal((TaskTemplateAnswers.TRAILER, 4, "Trailer"), (sent.TemplateId, sent.Version, sent.Name));
         TemplateTaskForm task = sent.Tasks[0];
-        Assert.Equal(("Cut a trailer", 2, 5, "Short"), (task.Name, task.StartAfter, task.DueAfter, task.Description));
+        Assert.Equal(("Cut a trailer", 2, 5), (task.Name, task.StartAfter, task.DueAfter));
+        Assert.Equal(("Upload", "Short"), (sent.Tasks[4].Name, sent.Tasks[4].Description));
         Assert.Equal(TemplateAssignee.Person(DefaultServerAnswers.MONA.Id, DefaultServerAnswers.CHARACTERS), task.Assignee);
         Assert.Equal((null, TemplateAssignee.NOBODY), (sent.Tasks[1].DueAfter, sent.Tasks[1].Assignee));
         Assert.Equal(("Mix", TemplateAssignee.Person(99, DefaultServerAnswers.ART)), (sent.Tasks[3].Name, sent.Tasks[3].Assignee));
@@ -386,7 +423,8 @@ public sealed class TaskTemplatePageTests : LocalisedContextBase
 
     private IRenderedComponent<TaskTemplatePage> Show() => Render<TaskTemplatePage>(parameters => parameters
         .Add(page => page.ProjectId, DefaultServerAnswers.LAUNCH)
-        .Add(page => page.TemplateId, TaskTemplateAnswers.TRAILER));
+        .Add(page => page.TemplateId, TaskTemplateAnswers.TRAILER)
+        .AddCascadingValue(YUSUF));
 
     /// <summary>The page as someone who may not change the template reads it.</summary>
     private IRenderedComponent<TaskTemplatePage> ShowToReader()

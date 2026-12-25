@@ -4,7 +4,7 @@
 @using Hasana.Application.Drafts
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.SignIn
-@using Hasana.Domain.Drafts
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Drafts
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
@@ -18,7 +18,7 @@
 @inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
-<DraftNotes IdPrefix="comment-draft" Kind="DraftKind.Comment" IsTaskClosedSince="_keeper.IsTaskClosedSince" IsUnread="_keeper.IsUnread"/>
+<DraftNotes IdPrefix="comment-draft" IsTaskClosedSince="_keeper.IsTaskClosedSince" IsUnread="_keeper.IsUnread"/>
 <div class="composer-line">
     @if (Me is { } me)
     {
@@ -48,7 +48,7 @@
             <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendFiles="source => _editor!.OfferFilesAsync(source)" SendLink="KeepLinkAsync"/>
             @if (_keeper.IsKeptOrRefused)
             {
-                <DraftBar Id="comment-draft" Kind="DraftKind.Comment" HasDraft="_keeper.Version > 0" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
+                <DraftBar Id="comment-draft" HasDraft="_keeper.Version > 0" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
             }
         </div>
     </fieldset>
@@ -100,8 +100,7 @@
     protected override async Task OnInitializedAsync()
     {
         _form.TaskId = TaskId;
-        DraftQuery query = new() { TaskId = TaskId, Kind = DraftKind.Comment };
-        _keeper = new DraftKeeper(new DraftEditor(query, Snapshot, Show, Clear, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
+        _keeper = new DraftKeeper(new DraftEditor(TaskId, Snapshot, Show, Clear, () => InvokeAsync(StateHasChanged)), Drafts, Clock);
         _watches = new LiveWatches(LiveFeed);
         _uploads = new UnsentFiles(Attachments);
         await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshFilesAsync));
@@ -172,7 +171,6 @@
     private SaveDraftForm Snapshot() => new()
     {
         TaskId = TaskId,
-        Kind = DraftKind.Comment,
         Text = _form.Body,
         AttachmentIds = [.. _form.AttachmentIds],
         Links = [.. _form.Links],

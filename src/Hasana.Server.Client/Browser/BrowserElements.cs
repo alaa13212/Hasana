@@ -10,6 +10,7 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     private const string SELECT_TEXT = "selectText";
     private const string SUBMIT_ON_ENTER = "submitOnEnter";
     private const string AUTO_SAVE = "autoSave";
+    private const string OPEN_ON_CLICK = "openOnClick";
     private const string FOLD_OVERFLOW = "foldOverflow";
     private const string FOCUS = "focus";
     private const string FOCUS_IF_LOST = "focusIfLost";
@@ -30,6 +31,8 @@ internal sealed class BrowserElements(IJSRuntime js) : IBrowserElements
     public Task SubmitOnEnterAsync(string elementId) => CallAsync(SUBMIT_ON_ENTER, elementId);
 
     public Task AutoSaveAsync(string elementId) => CallAsync(AUTO_SAVE, elementId);
+
+    public Task OpenOnClickAsync(string elementId) => CallAsync(OPEN_ON_CLICK, elementId);
 
     public Task FoldOverflowAsync(string elementId) => CallAsync(FOLD_OVERFLOW, elementId);
 

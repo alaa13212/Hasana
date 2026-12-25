@@ -69,7 +69,7 @@ test("Ctrl+Enter completes the task from a text box of an answer, such as a verd
 });
 
 test("Ctrl+Enter leaves the task alone in the comment and the description, and in text boxes outside the pane", () => {
-    const own = elementIn(["#task-pane", "#comment-form, #task-form"], true);
+    const own = elementIn(["#task-pane", "#comment-form, #task-description-section .editor-field"], true);
 
     assert.deepEqual(press([TASK], { key: "Enter", ctrlKey: true }, own), []);
     assert.deepEqual(press([TASK], { key: "Enter", ctrlKey: true }, elementIn([], true)), []);

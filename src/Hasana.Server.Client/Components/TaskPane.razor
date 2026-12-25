@@ -5,9 +5,7 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.Decisions
 @using Hasana.Application.Deletion
-@using Hasana.Application.Drafts
 @using Hasana.Application.SignIn
-@using Hasana.Server.Client.Drafts
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Refusals
 @using Hasana.Application.Tasks
@@ -30,11 +28,8 @@
 @inject IShortcuts Shortcuts
 @inject IUndoableAssignments UndoableAssignments
 @inject IDeletionService Deletion
-@inject IDraftService Drafts
 @inject IOrganisationCalendar OrganisationCalendar
-@inject TimeProvider Clock
 @inject ISelection Selection
-@inject IBrowserDocument Document
 @inject IRecentItems Recent
 @inject IBrowserElements Elements
 @inject IChangeFeed LiveFeed
@@ -53,7 +48,7 @@
 {
     <LinkedFile CanOpen="_task is not null"/>
 }
-<SidePane Id="@PANE_ID" Label="@Localizer["TaskPane"]" CloseId="@CLOSE_ID" CloseText="@Localizer["CloseTask"]" OnClose="OnClose">
+<SidePane Id="@PANE_ID" Label="@Localizer["TaskPane"]" CloseId="@CLOSE_ID" CloseText="@Localizer["CloseTask"]" OnClose="LeaveAsync">
     <Edge>
         <div id="@RESIZER_ID" class="pane-resizer hidden lg:block" role="separator" aria-orientation="vertical" tabindex="0" aria-label="@Localizer["ResizePane"]" title="@Localizer["ResizePaneHint"]"></div>
     </Edge>
@@ -140,7 +135,7 @@
         <StatusGuard @ref="_guard" OnApproved="SetStatusAsync"/>
         @if (_task?.ParentId is { } parentId && _parent is not null)
         {
-            <button id="subtask-of" type="button" class="subtask-of" @onclick="() => OnOpen.InvokeAsync(parentId)">
+            <button id="subtask-of" type="button" class="subtask-of" @onclick="() => LeaveForAsync(parentId)">
                 <Icon Name="IconName.ArrowBackUp" Class="size-4 shrink-0"/>
                 <span>@Localizer.WithUserText("SubtaskOf", _parent.Name)</span>
             </button>
@@ -286,7 +281,7 @@
                     }
                     <TaskDates Detail="task" OnChanged="ReloadPaneAsync"/>
                     <TaskRepeat Detail="task" OnChanged="ReloadPaneAsync"/>
-                    <TaskDependencyLinks Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
+                    <TaskDependencyLinks Detail="task" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
                     @if (Decided is [_, ..] decided)
                     {
                         <PageSection Heading="@Localizer["Decision"]" HeadingLevel="3" Class="task-property">
@@ -340,9 +335,9 @@
 
                 <TaskWizardRounds Detail="task" OnChanged="ReloadPaneAsync"/>
 
-                <TaskDescription @ref="_descriptionView" Detail="task" Editor="_description" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync" OnOutdated="RefreshAsync"/>
+                <TaskDescription @ref="_descriptionView" Detail="task" ProjectId="MentionProjectId" OnChanged="ReloadPaneAsync"/>
 
-                <SubtaskList Detail="task" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
+                <SubtaskList Detail="task" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
                 @if (task.CanEdit || task.Attachments is [_, ..])
                 {
                     <PageSection Id="task-attachments" Heading="@Localizer["Attachments"]" HeadingLevel="3" Facts="task.Attachments is [_, ..] attached ? CountOf(attached.Count) : null">
@@ -358,8 +353,8 @@
                     </PageSection>
                 }
 
-                <TaskRelated Detail="task" IsAdding="_isRelating" OnOpen="OnOpen" OnChanged="ReloadPaneAsync"/>
-                <TaskRecordedDecisions Detail="task" ViewedProjectId="ProjectId" OnOpen="OnOpen"/>
+                <TaskRelated Detail="task" IsAdding="_isRelating" OnOpen="LeaveForAsync" OnChanged="ReloadPaneAsync"/>
+                <TaskRecordedDecisions Detail="task" ViewedProjectId="ProjectId" OnOpen="LeaveForAsync"/>
                 <TaskFeed @ref="_feed" TaskId="TaskId" Review="task.Review" DecisionRequests="task.DecisionRequests ?? []" OnChanged="ReloadPaneAsync"/>
             }
         </div>
@@ -396,7 +391,6 @@
     private readonly ReturnTaskForm _return = new();
     private readonly LiveGuard<string> _nameGuard = new();
     private LiveWatches _watches = null!;
-    private DescriptionEditor _description = null!;
     private TaskDescription? _descriptionView;
     private TaskFeed? _feed;
     private TaskTags? _tags;
@@ -467,11 +461,13 @@
         Shortcuts.Changed -= Redraw;
         Shortcuts.Leave(this);
         await _watches.DisposeAsync();
-        await _description.DisposeAsync();
         await base.DisposeAsync();
     }
 
     public Task ActAsync(Shortcut shortcut) => _presses.RunAsync(() => ActNowAsync(shortcut));
+
+    /// <summary>Runs <paramref name="leave" />, which takes the task off the page, once its description is saved or the person agrees to lose what is not; at once when the task is gone.</summary>
+    public Task AskBeforeAsync(Func<Task> leave) => _task is null || _descriptionView is null ? leave() : _descriptionView.AskBeforeAsync(leave);
 
     protected override async Task OnInitializedAsync()
     {
@@ -480,12 +476,9 @@
         if (Shortcuts.TakeAwaited(TaskId) is { } awaited)
             _awaited.Add(awaited);
 
-        _description = new DescriptionEditor(TaskId, TaskService, Drafts, Clock, () => InvokeAsync(StateHasChanged));
         _isNamePending = SelectName;
         _watches = new LiveWatches(LiveFeed);
         await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshAsync));
-        if (Me is not null)
-            await _watches.AddAsync(new LiveItem(LiveItemKind.Drafts, Me.Id), EventCallback.Factory.Create(this, _description.FollowAsync));
 
         await OrganisationCalendar.ReadAsync(CancellationToken.None);
         if (!await FetchAsync())
@@ -494,8 +487,6 @@
         ResetName();
         if (Me is not null)
             await Recent.AddAsync(Me.Id, new MentionLink(MentionKind.Task, TaskId));
-
-        await _description.ReadAsync(_task);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -504,7 +495,6 @@
         {
             await Elements.EnableResizingAsync(RESIZER_ID);
             await Elements.AutoSaveAsync(PANE_ID);
-            await _description.Draft.SaveWhenHiddenAsync(Document);
         }
 
         if (_toFocus is { } target)
@@ -600,7 +590,7 @@
                 await ChangeAsync(() => QuickActions.RunAsync(action.Shortcut, standing));
                 return true;
             case { ControlId: TaskDescription.FIELD_ID }:
-                _descriptionView?.Edit();
+                await (_descriptionView?.EditAsync() ?? Task.CompletedTask);
                 return true;
             case { ControlId: CommentComposer.FIELD_ID }:
                 _composer?.Focus();
@@ -636,8 +626,6 @@
 
         if (_task is not null && _descriptionView is not null)
             await _descriptionView.RefreshFilesAsync();
-
-        await _description.ReadAsync(_task);
     }
 
     /// <summary>Reloads after a change, leaving alone a name or description being typed, and tells the page; closes the pane when the change took the task out of the person's sight.</summary>
@@ -654,6 +642,12 @@
         await ReloadFeedAsync();
         await OnChanged.InvokeAsync();
     }
+
+    /// <summary>Closes the pane, once the description is saved or the person agrees to lose what is not.</summary>
+    private Task LeaveAsync() => AskBeforeAsync(OnClose.InvokeAsync);
+
+    /// <summary>Opens another task in place of this one, as <see cref="LeaveAsync()" /> closes it.</summary>
+    private Task LeaveForAsync(long taskId) => AskBeforeAsync(() => OnOpen.InvokeAsync(taskId));
 
     /// <summary>Closes the pane's menu and reloads after a change made from it.</summary>
     private Task ReloadFromMenuAsync()

@@ -1,14 +1,19 @@
 using Hasana.Application.Refusals;
+using Hasana.Application.RichText;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Application.Validation;
+using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Projects;
+using Hasana.Domain.Search;
 using Hasana.Domain.TaskTemplates;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Projects;
+using Hasana.Infrastructure.RichText;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,6 +31,8 @@ internal sealed class TaskTemplateService(
     ITasksAsTemplates tasksAsTemplates,
     INewTaskMentions mentions,
     ITaskHands hands,
+    IRichText richText,
+    IMarkdownText markdownText,
     ICurrentSession session,
     TimeProvider clock) : ITaskTemplateService
 {
@@ -83,6 +90,26 @@ internal sealed class TaskTemplateService(
             template.Name = form.Name.Trim();
             template.MarkChanged(session.RequirePersonId(), clock.GetUtcNow());
         }, cancellationToken);
+    }
+
+    public async Task<SavedDescription> DescribeTaskAsync(TemplateTaskDescriptionForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        await access.RequireChangeAsync(form.TemplateId, cancellationToken);
+        StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
+        string standing = string.Empty;
+        int version = 0;
+        await ChangeTemplateAsync(form.TemplateId, async template =>
+        {
+            TaskTemplateTask task = await db.TaskTemplateTasks.SingleOrDefaultAsync(item => item.Id == form.TemplateTaskId && item.TaskTemplateId == template.Id, cancellationToken)
+                                    ?? throw new RefusedException(Refusal.InvalidTemplateTasks);
+            if (task.Describe(description, form.Turn))
+                template.MarkDescribed(session.RequirePersonId(), clock.GetUtcNow());
+
+            standing = task.Description;
+            version = task.DescriptionVersion;
+        }, cancellationToken);
+        return (await richText.ShowAsync(standing, canEdit: true, cancellationToken)).AsSaved(version);
     }
 
     public Task DeleteTemplateAsync(long templateId, CancellationToken cancellationToken) =>

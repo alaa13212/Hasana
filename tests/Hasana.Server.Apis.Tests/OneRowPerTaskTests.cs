@@ -52,7 +52,7 @@ public sealed class OneRowPerTaskTests(PostgresContainer postgres) : IAsyncLifet
     {
         await using McpClient agent = await OpenAgentAsync(_mona);
 
-        await agent.CallOkAsync("update_task", new { update = new { taskId = _sketch, previousDescription = "", description = Mention(_huda), assigneeId = _huda.Id } });
+        await agent.CallOkAsync("update_task", new { update = new { taskId = _sketch, description = Mention(_huda), assigneeId = _huda.Id } });
 
         Assert.Equal([(InboxQueue.AssignedToMe, NoticeKind.Assigned, _sketch)], await RowsAsync(_huda));
     }
@@ -62,7 +62,7 @@ public sealed class OneRowPerTaskTests(PostgresContainer postgres) : IAsyncLifet
     {
         await using McpClient agent = await OpenAgentAsync(_mona);
 
-        object update = new { taskId = _sketch, previousDescription = "", description = Mention(_huda), assigneeId = _huda.Id, addRelatedTaskIds = new[] { TestWorkspace.UNKNOWN_ID } };
+        object update = new { taskId = _sketch, description = Mention(_huda), assigneeId = _huda.Id, addRelatedTaskIds = new[] { TestWorkspace.UNKNOWN_ID } };
         CallToolResult refused = await agent.CallToolAsync("update_task", new Dictionary<string, object?> { ["update"] = update }, cancellationToken: Ct);
         Assert.True(refused.IsError);
         await _mona.AssignAsync(await _mona.QuickAddAsync(_project, "Ink the hero"), _huda.Id);

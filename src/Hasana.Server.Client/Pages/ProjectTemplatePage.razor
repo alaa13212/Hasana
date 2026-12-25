@@ -1,5 +1,5 @@
 @attribute [Route(ProjectTemplatePage.ROUTE)]
-@inherits LoadOnParametersComponentBase
+@inherits TemplatePageBase<ProjectTemplateDetail>
 @using Hasana.Application.ProjectTemplates
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.ProjectTemplates
@@ -7,7 +7,7 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<TemplatePageBody @key="TemplateId" TTemplate="ProjectTemplateDetail" IsMissing="IsMissing" Template="@(_template?.Id == TemplateId ? _template : null)" Context="template">
+<TemplatePageBody @key="TemplateId" TTemplate="ProjectTemplateDetail" IsMissing="IsMissing" Template="@(Template?.Id == TemplateId ? Template : null)" Context="template">
     <PageHeading Text="@template.Name" IsTyped="true" Crumbs="[new Crumb(TeamPage.RouteOf(template.TeamId), template.TeamName, IsTyped: true)]">
         <Facts>
             <span>@Localizer["TemplateFor", Localizer.Name(template.Kind)]</span>
@@ -15,7 +15,7 @@
             @if (template.LastChange is { } change)
             {
                 <span aria-hidden="true">·</span>
-                <TemplateLastChange Change="change"/>
+                <TemplateLastChange Change="LatestOf(change)"/>
             }
         </Facts>
         <Actions>
@@ -31,7 +31,7 @@
 
     @if (template.CanChange)
     {
-        <ProjectTemplateEditor Template="template" OnSaved="LoadAsync"/>
+        <ProjectTemplateEditor Template="template" OnSaved="LoadAsync" OnDescribed="NoteChange"/>
         <DeleteTemplateSection OnConfirm="DeleteAsync">@Localizer.WithUserText("DeleteTemplateIntro", template.Name)</DeleteTemplateSection>
     }
     else
@@ -44,18 +44,13 @@
     /// <summary>Where a project template's page lives.</summary>
     public const string ROUTE = "/project-templates/{TemplateId:long}";
 
-    private ProjectTemplateDetail? _template;
     private ProjectFromTemplate? _made;
 
-    /// <summary>The id of the project template the page shows.</summary>
-    [Parameter]
-    public long TemplateId { get; set; }
-
-    protected override async Task ReadAsync(CancellationToken cancellationToken) => _template = await Templates.GetTemplateAsync(TemplateId, cancellationToken);
+    protected override Task<ProjectTemplateDetail> ReadTemplateAsync(CancellationToken cancellationToken) => Templates.GetTemplateAsync(TemplateId, cancellationToken);
 
     private async Task DeleteAsync()
     {
-        long teamId = _template!.TeamId;
+        long teamId = Template!.TeamId;
         await ActAsync(() => Templates.DeleteTemplateAsync(TemplateId, CancellationToken.None), shouldReload: false);
         if (Refusal is null)
             Navigation.NavigateTo(TeamPage.RouteOf(teamId));

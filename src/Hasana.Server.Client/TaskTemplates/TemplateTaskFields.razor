@@ -62,7 +62,14 @@
             <p id="@($"{Id}-no-repeat")" class="field-hint">@Localizer["TemplateRepeatInTeam"]</p>
         }
     }
-    <RichTextField Id="@($"{Id}-description")" Label="@Localizer["Description"]" CanMention="true" MentionProjectId="Choices.Assignees.Template.Project.Id" @bind-Value="Task.Description"/>
+    @if (Choices.IsSaved(Task))
+    {
+        <TemplateTaskDescription Id="@Id" Name="@Name" Task="Task" Choices="Choices"/>
+    }
+    else
+    {
+        <RichTextField Id="@($"{Id}-description")" Label="@Localizer["Description"]" CanMention="true" MentionProjectId="Choices.Template.Project.Id" @bind-Value="Task.Description"/>
+    }
     <TemplateTaskParts Id="@Id" Task="Task" Choices="Choices"/>
 </div>
 

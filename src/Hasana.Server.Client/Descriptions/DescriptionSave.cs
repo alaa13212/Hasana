@@ -1,0 +1,6 @@
+using Hasana.Domain.Comments;
+
+namespace Hasana.Server.Client.Descriptions;
+
+/// <summary>One save of a description: its Markdown, whether its writer leaves the text with it, and which of its editor's saves it is.</summary>
+public sealed record DescriptionSave(string Text, bool IsLeaving, SaveTurn Turn);

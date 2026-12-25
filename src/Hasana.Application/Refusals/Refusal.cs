@@ -183,9 +183,6 @@ public enum Refusal
     /// <summary>The description is longer than the limit.</summary>
     DescriptionTooLong,
 
-    /// <summary>The description changed since the caller last saw it.</summary>
-    DescriptionChanged,
-
     /// <summary>The comment is empty.</summary>
     MissingComment,
 
@@ -651,9 +648,6 @@ public enum Refusal
 
     /// <summary>The task has no description change with this id.</summary>
     UnknownDescriptionChange,
-
-    /// <summary>The kind of draft is not one Hasana keeps.</summary>
-    UnknownDraftKind,
 
     /// <summary>The draft was discarded or posted since the caller last saw it.</summary>
     DraftGone,

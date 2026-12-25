@@ -6,6 +6,7 @@ using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Refusals;
+using Hasana.Application.RichText;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Application.Templates;
@@ -393,9 +394,9 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
     {
         long id = await Templates(Mona).CreateTemplateAsync(New("Zanzibar"), Ct);
         ProjectTemplateForm form = await FormAsync(Mona, id);
-        form.Description = "All about Zanzibar.";
         form.Sections = [new TemplateSectionAnswer(null, "Zanzibar")];
         await Templates(Mona).ChangeTemplateAsync(form, Ct);
+        await Templates(Mona).DescribeTemplateAsync(new ProjectTemplateDescriptionForm { TemplateId = id, Description = "All about Zanzibar." }, Ct);
         ISearchService search = Workspace.Server.Api<ISearchService>(Mona.Browser);
 
         SearchResults results = await search.SearchAsync(new SearchForm { Text = "Zanzibar" }, Ct);
@@ -417,6 +418,23 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
         Assert.Equal(["Hidden", "Launch"], (await Templates(Mona).GetTeamTemplatesAsync(_cast.ArtId, Ct)).Select(template => template.Name));
         Assert.Equal(["Launch"], (await Templates(_huda).GetTeamTemplatesAsync(_cast.ArtId, Ct)).Select(template => template.Name));
         Assert.Equal(["Flight"], (await Templates(Mona).GetTeamTemplatesAsync(_air, Ct)).Select(template => template.Name));
+    }
+
+    [Fact]
+    public async Task A_description_saves_by_itself_beside_a_form_that_is_open_and_marks_who_changed_the_template()
+    {
+        long id = await Templates(Mona).CreateTemplateAsync(New("Launch"), Ct);
+        ProjectTemplateForm open = await FormAsync(Mona, id);
+
+        SavedDescription saved = await Templates(Sami).DescribeTemplateAsync(new ProjectTemplateDescriptionForm { TemplateId = id, Description = "Ship **it**" }, Ct);
+        open.Name = "Launch day";
+        await Templates(Mona).ChangeTemplateAsync(open, Ct);
+        await Templates(Sami).DescribeTemplateAsync(new ProjectTemplateDescriptionForm { TemplateId = id, Description = "Ship **all**" }, Ct);
+
+        Assert.Equal(("Ship **it**", "<p dir=\"ltr\">Ship <strong>it</strong></p>\n"), (saved.Description, saved.DescriptionHtml));
+        ProjectTemplateDetail seen = await Templates(Mona).GetTemplateAsync(id, Ct);
+        Assert.Equal(("Launch day", "Ship **all**", saved.Version + 1, "Sami Nasser"), (seen.Name, seen.Description, seen.DescriptionVersion, seen.LastChange!.Name));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownProjectTemplate, () => Templates(Mona).DescribeTemplateAsync(new ProjectTemplateDescriptionForm { TemplateId = 987654, Description = "x" }, Ct));
     }
 
     [Fact]
@@ -598,11 +616,8 @@ public sealed class ProjectTemplateTests(PostgresContainer postgres) : IAsyncLif
         return id;
     }
 
-    private async Task DescribeAsync(long projectId, string description)
-    {
-        ProjectOverview seen = await Overviews(Mona).GetOverviewAsync(projectId, Ct);
-        await Overviews(Mona).DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = projectId, PreviousDescription = seen.Description, Description = description }, Ct);
-    }
+    private Task DescribeAsync(long projectId, string description) =>
+        Overviews(Mona).DescribeProjectAsync(new ProjectDescriptionForm { ProjectId = projectId, Description = description, IsLeaving = true }, Ct);
 
     private Task DeactivateAsync(TestWorkspace.Member person) => Workspace.Server.Api<IPersonService>(Workspace.Admin.Browser).DeactivateAsync(person.Id, Ct);
 

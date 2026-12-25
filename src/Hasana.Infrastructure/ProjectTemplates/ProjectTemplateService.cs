@@ -3,11 +3,13 @@ using Hasana.Application.People;
 using Hasana.Application.Portfolios;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Refusals;
+using Hasana.Application.RichText;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Application.Validation;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Portfolios;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
@@ -103,7 +105,6 @@ internal sealed class ProjectTemplateService(HasanaDbContext db, IWorkChanges ch
         foreach (TemplateFieldForm field in form.Fields)
             field.Kind.RequireOptionsFit(field.OptionNames.Count);
 
-        StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
         await ChangeHoldingAsync(form.TemplateId, async template =>
         {
             if (template.Version != form.Version)
@@ -114,7 +115,6 @@ internal sealed class ProjectTemplateService(HasanaDbContext db, IWorkChanges ch
             template.ProjectVisibility = form.ProjectVisibility;
             template.ShiftMode = form.ShiftMode;
             template.StatusCadence = form.StatusCadence;
-            template.Describe(description);
             template.MarkChanged(session.RequirePersonId(), clock.GetUtcNow());
             await ReplaceFieldsAsync(form, cancellationToken);
             await ReplaceTagsAsync(form, cancellationToken);
@@ -122,6 +122,24 @@ internal sealed class ProjectTemplateService(HasanaDbContext db, IWorkChanges ch
             await ReplacePortfoliosAsync(form, cancellationToken);
             await ReplaceViewsAsync(form, await ReplaceSectionsAsync(form, cancellationToken), cancellationToken);
         }, cancellationToken);
+    }
+
+    public async Task<SavedDescription> DescribeTemplateAsync(ProjectTemplateDescriptionForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        StoredText description = TextLimit.OF_DESCRIPTION.Store(form.Description, markdownText, cancellationToken);
+        string standing = string.Empty;
+        int version = 0;
+        await ChangeHoldingAsync(form.TemplateId, template =>
+        {
+            if (template.Describe(description, form.Turn))
+                template.MarkDescribed(session.RequirePersonId(), clock.GetUtcNow());
+
+            standing = template.Description;
+            version = template.DescriptionVersion;
+            return Task.CompletedTask;
+        }, cancellationToken);
+        return (await richText.ShowAsync(standing, canEdit: true, cancellationToken)).AsSaved(version);
     }
 
     public Task DeleteTemplateAsync(long templateId, CancellationToken cancellationToken) =>

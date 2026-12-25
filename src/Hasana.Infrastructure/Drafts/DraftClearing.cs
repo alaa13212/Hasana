@@ -1,5 +1,4 @@
 using Hasana.Application.Attachments;
-using Hasana.Application.Drafts;
 using Hasana.Application.Jobs;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Drafts;
@@ -13,13 +12,13 @@ namespace Hasana.Infrastructure.Drafts;
 
 internal sealed class DraftClearing(HasanaDbContext db, IJobQueue jobs, IChangeActor actor) : IDraftClearing
 {
-    public async Task ClearAsync(long taskId, DraftKind kind, CancellationToken cancellationToken)
+    public async Task ClearAsync(long taskId, CancellationToken cancellationToken)
     {
         if (actor.Kind != ActorKind.Person)
             return;
 
         long me = actor.RequirePersonId();
-        Draft? draft = await db.Drafts.Of(me, new DraftQuery { TaskId = taskId, Kind = kind }).SingleOrDefaultAsync(cancellationToken);
+        Draft? draft = await db.Drafts.Of(me, taskId).SingleOrDefaultAsync(cancellationToken);
         if (draft is not null)
             await RemoveAsync(draft, cancellationToken);
     }

@@ -19,7 +19,7 @@ namespace Hasana.Domain.Projects;
 [Index(nameof(TeamId))]
 [Index(nameof(OwnerId))]
 [Index(nameof(ImportLoadId), nameof(AsanaGid))]
-public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, IImported
+public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, IImported, IDescribed
 {
     private static readonly Func<ReaderFacts, bool> IS_READABLE = new ReaderConditions<ReaderFacts>(facts => facts.IsWorkspaceAdmin, facts => facts.IsPublic,
         facts => facts.CanWorkOnTeam, facts => facts.IsMember).MayRead.Compile();
@@ -131,6 +131,12 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     /// <summary>The Project description as stored: Rich text whose mentions name their items by id.</summary>
     [StringLength(TaskItem.MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
 
+    /// <summary>How many times the description was written.</summary>
+    public int DescriptionVersion { get; private set; }
+
+    /// <summary>The last save of the description that an editor numbered.</summary>
+    public SaveTurn DescriptionTurn { get; set; } = new();
+
     /// <summary>The folded text of the row that search looks in.</summary>
     public string SearchText { get; set; } = string.Empty;
 
@@ -155,7 +161,11 @@ public sealed class Project : DeletableBase, INamed, IWorkRecord, ISearchable, I
     public bool IsTakingFormAnswers => TAKES_FORM_ANSWERS(this);
 
     /// <summary>Replaces the Project description.</summary>
-    public void Describe(StoredText description) => Description = description.Value;
+    public void Describe(StoredText description)
+    {
+        Description = description.Value;
+        DescriptionVersion++;
+    }
 
     /// <summary>Marks the project completed by <paramref name="personId" />, null for a completion in Asana, at <paramref name="at" />.</summary>
     public void Complete(long? personId, DateTimeOffset at)

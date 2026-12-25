@@ -142,6 +142,7 @@ internal static class EntityReach
         typeof(OutsideDay),
         typeof(OutsideSending),
         typeof(PasswordReset),
+        typeof(PendingMention),
         typeof(ProjectTemplate),
         typeof(ProjectTemplateField),
         typeof(ProjectTemplateMember),

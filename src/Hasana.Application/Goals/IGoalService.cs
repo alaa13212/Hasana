@@ -1,6 +1,7 @@
 using Hasana.Application.Activity;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
+using Hasana.Application.RichText;
 using Hasana.RemoteService;
 
 namespace Hasana.Application.Goals;
@@ -38,10 +39,13 @@ public interface IGoalService
     Task RenameAsync(GoalNameForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Replaces a goal's description and tells the people newly mentioned in it, under the same rule as <see cref="RenameAsync" />; refuses with
-    ///     <see cref="Refusal.DescriptionChanged" /> when it is no longer the one the caller saw.
+    ///     Replaces a goal's description, whatever it says now, under the same rule as <see cref="RenameAsync" />. Whoever it newly mentions is told once the
+    ///     caller leaves the text or some minutes after they last saved it.
     /// </summary>
-    Task DescribeAsync(GoalDescriptionForm form, CancellationToken cancellationToken);
+    Task<SavedDescription> DescribeAsync(GoalDescriptionForm form, CancellationToken cancellationToken);
+
+    /// <summary>Tells those the caller put into a goal's description and that it still mentions; nothing when there are none.</summary>
+    Task LeaveDescriptionAsync(long goalId, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Names the Goal owner, who is told unless they did it themselves, or clears it, under the same rule as <see cref="RenameAsync" />; refuses with

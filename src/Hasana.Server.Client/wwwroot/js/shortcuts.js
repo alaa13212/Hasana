@@ -31,7 +31,7 @@ const PANE_CLOSE = "[data-pane-close]";
 const PANE = ".task-pane";
 
 /** Where in the pane Ctrl+Enter is for the text being written: the comment, which it posts, and the description. */
-const OWN_ENTER = "#comment-form, #task-form";
+const OWN_ENTER = "#comment-form, #task-description-section .editor-field";
 
 /** What takes no text though it is an input. */
 const NOT_TYPED = ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"];

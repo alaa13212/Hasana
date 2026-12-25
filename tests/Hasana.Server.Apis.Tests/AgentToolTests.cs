@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Hasana.Application.Activity;
+using Hasana.Domain.Activity;
 using Hasana.Application.Agents;
 using Hasana.Application.Attachments;
 using Hasana.Application.Comments;
@@ -72,7 +74,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
             Named("create_subtasks", new { subtasks = new { parentId = _task, names = new[] { "One" } } }),
             Named("move_subtask", new { move = new { subtaskId = _task } }),
             Named("update_task", new { update = new { taskId = _task, name = "Renamed" } }),
-            Named("update_project", new { update = new { projectId = _project, description = "New", previousDescription = "" } }),
+            Named("update_project", new { update = new { projectId = _project, description = "New" } }),
             Named("post_status_update", new { statusUpdate = new { projectId = _project, value = "OnTrack", title = "Week" } }),
             Named("edit_status_update", new { statusUpdate = new { statusUpdateId = 1, title = "Week" } }),
             Named("delete_status_update", new { statusUpdateId = 1 }),
@@ -228,15 +230,13 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         await using McpClient agent = await OpenAsync(_mona);
 
         AgentProject first = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
-        await agent.CallOkAsync("update_project", new { update = new { projectId = _project, description = $"For [Omar](hasana:person/{_omar.Id}).", previousDescription = first.Description } });
+        await agent.CallOkAsync("update_project", new { update = new { projectId = _project, description = $"For [Omar](hasana:person/{_omar.Id})." } });
         AgentProject read = await agent.ReadAsync<AgentProject>("get_project", new { projectId = _project });
-        CallToolResult stale = await agent.CallToolAsync("update_project", Args(new { update = new { projectId = _project, description = "Again", previousDescription = first.Description } }), cancellationToken: Ct);
 
         Assert.Equal(("Spring release", "Art", ItemVisibility.Public, string.Empty, true), (first.Name, first.TeamName, first.Visibility, first.Description, first.CanEdit));
         Assert.Equal((StatusCadence.EveryTwoWeeks, false), (first.StatusCadence, first.IsStatusLate));
         Assert.Contains($"[@Omar Haddad](hasana:person/{_omar.Id})", read.Description);
-        Assert.True(stale.IsError);
-        Assert.Equal("Refused: DescriptionChanged.", TextOf(stale));
+        Assert.Equal(1, await _workspace.ToldAsync(_omar, NoticeKind.MentionedInProject));
         ProjectActivityView entry = Assert.Single((await _workspace.Server.Api<IProjectOverviewService>(_mona.Browser).GetOverviewAsync(_project, Ct)).Activity);
         Assert.Equal("Mona Al-Saud[bot]", entry.Actor.Name);
     }
@@ -371,21 +371,17 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_description_changed_by_someone_else_since_get_task_is_refused_as_in_the_app()
+    public async Task An_agents_description_replaces_a_persons_which_stays_in_the_history_and_settles_its_Mentions_at_once()
     {
-        await _mona.DescribeAsync(_task, "First draft.");
+        await _mona.DescribeAsync(_task, "Mona's words.");
         await using McpClient agent = await OpenAsync(_mona);
-        AgentTask seen = await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task });
-        await _mona.DescribeAsync(_task, "Someone else's edit.");
 
-        CallToolResult stale = await agent.CallToolAsync("update_task", Args(new { update = new { taskId = _task, name = "Renamed", description = "Mine.", previousDescription = seen.Description } }), cancellationToken: Ct);
-        Assert.True(stale.IsError);
-        Assert.Equal("Refused: DescriptionChanged.", TextOf(stale));
-        Assert.Equal("Sketch the hero", (await _mona.Tasks.GetTaskAsync(_task, Ct)).Name);
+        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, description = $"Ask [Omar](hasana:person/{_omar.Id})." } });
 
-        AgentTask fresh = await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task });
-        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, description = "Mine.", previousDescription = fresh.Description } });
-        Assert.Equal("Mine.", (await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task })).Description);
+        Assert.Equal(1, await _workspace.ToldAsync(_omar, NoticeKind.MentionedYou));
+        IReadOnlyList<ActivityView> history = await _workspace.Server.Api<ITaskActivityService>(_mona.Browser).GetActivityAsync(_task, Ct);
+        Assert.Equal(2, history.Count(entry => entry.Kind == ActivityKind.DescriptionChanged));
+        Assert.Equal($"Ask [@Omar Haddad](hasana:person/{_omar.Id}).", (await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task })).Description);
     }
 
     [Fact]
@@ -688,7 +684,7 @@ public sealed class AgentToolTests(PostgresContainer postgres) : IAsyncLifetime
         await using McpClient agent = await OpenAsync(_mona);
 
         string before = (await agent.ReadAsync<AgentTask>("get_task", new { taskId = _task })).Description;
-        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, description = $"- [x] Rig\n\n{before.Replace("small", "full")}", previousDescription = before } });
+        await agent.CallOkAsync("update_task", new { update = new { taskId = _task, description = $"- [x] Rig\n\n{before.Replace("small", "full")}" } });
         await agent.CallOkAsync("add_comment", new { comment = new { taskId = _task, body = "- [ ] Print" } });
         await agent.CallOkAsync("post_status_update", new { statusUpdate = new { projectId = _project, value = "OnTrack", title = "Week one", currentProgress = "- [x] Hero", nextSteps = "1. [ ] Post" } });
 

@@ -22,7 +22,7 @@ namespace Hasana.Domain.Tasks;
 [Index(nameof(AssigneeTeamId), nameof(AssigneeId))]
 [Index(nameof(ParentId), nameof(Position))]
 [Index(nameof(ImportLoadId), nameof(AsanaGid))]
-public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchable, IImported
+public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchable, IImported, IDescribed
 {
     public const int MAX_NAME_LENGTH = 500;
 
@@ -62,6 +62,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
 
     /// <summary>The description as sanitised HTML.</summary>
     [StringLength(MAX_DESCRIPTION_LENGTH)] public string Description { get; private set; } = string.Empty;
+
+    /// <summary>How many times the description was written.</summary>
+    public int DescriptionVersion { get; private set; }
+
+    /// <summary>The last save of the description that an editor numbered.</summary>
+    public SaveTurn DescriptionTurn { get; set; } = new();
 
     public WorkStatus Status { get; set; }
 
@@ -600,7 +606,11 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         return copy;
     }
 
-    public void Describe(StoredText description) => (Description, _descriptionWords) = (description.Value, description.Words);
+    public void Describe(StoredText description)
+    {
+        (Description, _descriptionWords) = (description.Value, description.Words);
+        DescriptionVersion++;
+    }
 
     /// <summary>Folds the name and description into <see cref="SearchText" /> and the name into <see cref="NameSearchText" />.</summary>
     public void UpdateSearchText(IMarkdownText markdown)

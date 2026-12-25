@@ -7,10 +7,11 @@ namespace Hasana.Server.Client.Tests;
 internal sealed class StubBrowserDocument : IBrowserDocument
 {
     private readonly List<Func<Task>> _watchers = new();
+    private readonly List<Func<Task>> _leftWatchers = new();
     private readonly List<Func<Task>> _shownWatchers = new();
     private readonly List<Func<bool, Task>> _phoneWatchers = new();
 
-    public int Watchers => _watchers.Count;
+    public int Watchers => _watchers.Count + _leftWatchers.Count;
 
     /// <summary>Completes when the page can be listened to.</summary>
     public Task Ready { get; set; } = Task.CompletedTask;
@@ -28,6 +29,13 @@ internal sealed class StubBrowserDocument : IBrowserDocument
         await Ready;
         _watchers.Add(hidden);
         return new StopWatching(() => _watchers.Remove(hidden));
+    }
+
+    public async Task<IAsyncDisposable> WatchLeftAsync(Func<Task> left)
+    {
+        await Ready;
+        _leftWatchers.Add(left);
+        return new StopWatching(() => _leftWatchers.Remove(left));
     }
 
     public Task<IAsyncDisposable> WatchShownAsync(Func<Task> shown)
@@ -55,6 +63,9 @@ internal sealed class StubBrowserDocument : IBrowserDocument
 
     /// <summary>Hides the page, as switching tabs or closing one would.</summary>
     public Task HideAsync() => TellAsync(_watchers);
+
+    /// <summary>Leaves the page, as closing its tab would.</summary>
+    public Task LeaveAsync() => TellAsync(_leftWatchers);
 
     /// <summary>Shows the page again, as coming back to its tab would.</summary>
     public Task ShowAsync() => TellAsync(_shownWatchers);

@@ -1,3 +1,4 @@
+using Hasana.Server.Client.Browser;
 using Bunit;
 using Hasana.Application.AccessRequests;
 using Hasana.Application.Goals;
@@ -81,8 +82,13 @@ public sealed class GoalScreenTests : LocalisedContextBase
     };
 
     private readonly StubChangeFeed _feed = new();
+    private readonly StubBrowserTextArea _textArea = new();
 
-    public GoalScreenTests() => Services.AddSingleton<IChangeFeed>(_feed);
+    public GoalScreenTests()
+    {
+        Services.AddSingleton<IChangeFeed>(_feed);
+        Services.AddSingleton<IBrowserTextArea>(_textArea);
+    }
 
     [Theory]
     [MemberData(nameof(PERIODS))]
@@ -292,7 +298,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
 
     [Theory]
     [MemberData(nameof(LANGUAGES))]
-    public void Whoever_may_change_the_goal_renames_it_and_changes_its_owner_period_and_description(string code)
+    public async Task Whoever_may_change_the_goal_renames_it_and_changes_its_owner_period_and_description(string code)
     {
         UseLanguage(code);
         IRenderedComponent<GoalPage> page = Show();
@@ -307,14 +313,14 @@ public sealed class GoalScreenTests : LocalisedContextBase
         page.Find("#change-goal-period-form").Submit();
         page.Find("#edit-goal-description").Click();
         page.Find("#goal-description").Input("Open in Doha");
-        page.Find("#goal-description-form").Submit();
+        await page.LeaveTextAsync(_textArea, "goal-description");
 
         Assert.Equal("Grow", Assert.Single(Server.Sent<IGoalService, GoalNameForm>(service => service.RenameAsync(default!, default))).Name);
         Assert.Null(Assert.Single(Server.Sent<IGoalService, GoalOwnerForm>(service => service.SetOwnerAsync(default!, default))).PersonId);
         Assert.Equal(DefaultServerAnswers.GOAL_CALENDAR.Year.PeriodOf(GoalPeriodKind.Year, 1),
             Assert.Single(Server.Sent<IGoalService, GoalPeriodForm>(service => service.SetPeriodAsync(default!, default))).Period);
         GoalDescriptionForm described = Assert.Single(Server.Sent<IGoalService, GoalDescriptionForm>(service => service.DescribeAsync(default!, default)));
-        Assert.Equal((DefaultServerAnswers.GROWTH, "Open in Doha", "Open in *Dubai*"), (described.GoalId, described.Description, described.PreviousDescription));
+        Assert.Equal((DefaultServerAnswers.GROWTH, "Open in Doha", true), (described.GoalId, described.Description, described.IsLeaving));
     }
 
     [Fact]

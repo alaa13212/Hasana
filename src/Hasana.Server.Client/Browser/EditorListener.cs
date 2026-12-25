@@ -16,6 +16,9 @@ internal sealed class EditorListener(EditorSettings settings)
     public Task MenuKeyAsync(string key) => settings.MenuKeyPressed(key);
 
     [JSInvokable]
+    public Task LeftAsync() => settings.Left();
+
+    [JSInvokable]
     public Task LinkPressedAsync(LinkText? link) => settings.LinkPressed(link);
 
     [JSInvokable]
