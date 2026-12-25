@@ -492,14 +492,16 @@ public sealed class GoalScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "A goal cannot sit under itself, directly or through the goals under it.", "This is no longer connected to the goal.")]
-    [InlineData("ar", "لا يمكن أن يندرج الهدف تحت نفسه، مباشرة أو عبر الأهداف التي تحته.", "لم يعد هذا مرتبطًا بالهدف.")]
-    public void A_refused_connection_or_weight_says_why_and_the_saved_weight_shows_again(string code, string cycle, string gone)
+    [InlineData("en", Refusal.GoalCycle, "A goal cannot sit under itself, directly or through the goals under it.", "This is no longer connected to the goal.")]
+    [InlineData("ar", Refusal.GoalCycle, "لا يمكن أن يندرج الهدف تحت نفسه، مباشرة أو عبر الأهداف التي تحته.", "لم يعد هذا مرتبطًا بالهدف.")]
+    [InlineData("en", Refusal.GoalNotConnectable, "This goal can't be connected here.", "This is no longer connected to the goal.")]
+    [InlineData("ar", Refusal.GoalNotConnectable, "لا يمكن ربط هذا الهدف هنا.", "لم يعد هذا مرتبطًا بالهدف.")]
+    public void A_refused_connection_or_weight_says_why_and_the_saved_weight_shows_again(string code, Refusal refusal, string reason, string gone)
     {
         UseLanguage(code);
         AnswerConnections(CONNECTED);
         Server.Answer<IGoalConnectionService, IReadOnlyList<GoalItemChoice>>(service => service.GetChoicesAsync(0, default, default), [new GoalItemChoice(5, "Installs", null)]);
-        Server.Refuse<IGoalConnectionService>(service => service.ConnectAsync(default!, default), Refusal.GoalCycle);
+        Server.Refuse<IGoalConnectionService>(service => service.ConnectAsync(default!, default), refusal);
         Server.Refuse<IGoalConnectionService>(service => service.SetWeightAsync(default!, default), Refusal.GoalItemNotConnected);
         IRenderedComponent<GoalPage> page = Show();
 
@@ -508,7 +510,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
         page.Find("#goal-weight-project-7").Input("4");
         page.Find("#goal-weight-project-7").Change("4");
 
-        Assert.Contains(cycle, page.Find("#sub-goals [role=alert]").TextContent, StringComparison.Ordinal);
+        Assert.Contains(reason, page.Find("#sub-goals [role=alert]").TextContent, StringComparison.Ordinal);
         Assert.Contains(gone, page.Find("#connected-work [role=alert]").TextContent, StringComparison.Ordinal);
         Assert.Equal("30", page.Find("#goal-weight-project-7").GetAttribute("value"));
     }

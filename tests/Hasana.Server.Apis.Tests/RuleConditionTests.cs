@@ -233,7 +233,11 @@ public sealed class RuleConditionTests(PostgresContainer postgres) : RuleFinishe
         await Rules.RunAsync();
 
         foreach (long rule in rules)
-            Assert.InRange((await RunsAsync(rule)).Count, 1, 1 + RuleRun.MAX_SET_OFF_BY_RULES);
+        {
+            IReadOnlyList<RuleRunView> runs = await RunsAsync(rule);
+            Assert.InRange(runs.Count(run => !run.IsStopped), 1, 1 + RuleRun.MAX_SET_OFF_BY_RULES);
+            Assert.InRange(runs.Count(run => run.IsStopped), 0, 1);
+        }
     }
 
     private static FilterCondition Named(string words) => new() { Field = FilterField.Name, Operator = FilterOperator.Contains, Values = [words] };

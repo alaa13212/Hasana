@@ -4,6 +4,7 @@ using Hasana.Application.Tasks;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
@@ -22,16 +23,16 @@ internal sealed class TaskFilterService(HasanaDbContext db, IVisibility visibili
             await access.RequireReadAsync(shown, cancellationToken);
 
         List<FilterChoice> projects = await db.Projects.Where(scope.Projects).Where(Project.IsActive).OrderBy(project => project.Name).ThenBy(project => project.Id)
-            .Select(project => new FilterChoice(project.Id, project.Name))
+            .Select(FilterChoice.FromItem<Project>())
             .ToListAsync(cancellationToken);
         long[] listIds = projectId is { } one ? [one] : await db.Projects.Where(scope.Projects).Select(project => project.Id).ToArrayAsync(cancellationToken);
         List<PersonSummary> people = (await db.People.AsNoTracking().OrderBy(person => person.Name).ThenBy(person => person.Id).ToListAsync(cancellationToken))
             .Select(PersonSummary.From).ToList();
         List<FilterChoice> teams = await db.Teams.OrderBy(team => team.Name).ThenBy(team => team.Id)
-            .Select(team => new FilterChoice(team.Id, team.Name))
+            .Select(FilterChoice.FromItem<Team>())
             .ToListAsync(cancellationToken);
         List<FilterChoice> sections = await db.Sections.Where(section => section.ProjectId == projectId).OrderBy(section => section.Position).ThenBy(section => section.Id)
-            .Select(section => new FilterChoice(section.Id, section.Name))
+            .Select(FilterChoice.FromItem<Section>())
             .ToListAsync(cancellationToken);
         List<TagSummary> tags = await db.TagsListedBy(listIds).OrderBy(tag => tag.Name.ToLower()).ThenBy(tag => tag.Id)
             .Select(TagSummary.FROM_TAG)

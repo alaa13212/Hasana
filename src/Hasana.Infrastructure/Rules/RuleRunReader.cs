@@ -27,11 +27,10 @@ internal sealed class RuleRunReader(HasanaDbContext db, IVisibility visibility, 
         {
             rule.Id,
             Count = kept.Count(run => run.RuleId == rule.Id),
-            Last = kept.Where(run => run.RuleId == rule.Id).OrderByDescending(run => run.At).ThenByDescending(run => run.Id)
-                .Select(run => new { run.At, HasSkipped = run.Actions.Any(action => action.SkippedFor != null) }).FirstOrDefault(),
+            Last = kept.Include(run => run.Actions).Where(run => run.RuleId == rule.Id).OrderByDescending(run => run.At).ThenByDescending(run => run.Id).FirstOrDefault(),
         }).ToListAsync(cancellationToken))
             .Where(rule => rule.Last is not null)
-            .ToDictionary(rule => rule.Id, rule => new RecentRuns(rule.Last!.At, rule.Last.HasSkipped, rule.Count));
+            .ToDictionary(rule => rule.Id, rule => RecentRuns.From(rule.Last!, rule.Count));
     }
 
     public async Task<RuleRunList> ReadAsync(RuleRunsQuery query, CancellationToken cancellationToken)
@@ -50,7 +49,7 @@ internal sealed class RuleRunReader(HasanaDbContext db, IVisibility visibility, 
     private async Task<Dictionary<long, RuleRunTask>> ReadTasksAsync(ReadScope scope, long[] taskIds, CancellationToken cancellationToken)
     {
         Dictionary<long, RuleRunTask> tasks = (await db.ReadTaskPagesAsync(scope, taskIds, cancellationToken))
-            .ToDictionary(page => page.Id, page => RuleRunTask.Readable(page.Id, page.Name) with { PageProjectId = page.PageProjectId });
+            .ToDictionary(page => page.Id, page => RuleRunTask.Readable(page, page.PageProjectId));
         List<long> deleted = await db.Tasks.IgnoreQueryFilters().Where(task => taskIds.Contains(task.Id) && task.DeletedAt != null).Where(scope.Tasks).Select(task => task.Id).ToListAsync(cancellationToken);
         foreach (long taskId in deleted)
             tasks[taskId] = RuleRunTask.Deleted(taskId);

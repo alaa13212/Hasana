@@ -15,7 +15,7 @@ using Hasana.Infrastructure.Teams;
 
 namespace Hasana.Infrastructure.Inbox;
 
-/// <summary>Produces the notices that the caller's changes call for; of those one change produces about a task, each person gets only the one that asks most of them.</summary>
+/// <summary>Produces the notices that the caller's changes call for; of those one change produces about a task, each person's Inbox gets only the one that asks most of them, while a Notice channel may send another.</summary>
 internal interface INoticeProducer
 {
     /// <summary>Tells every workspace admin how a crawl of Asana ended.</summary>
@@ -36,7 +36,10 @@ internal interface INoticeProducer
     /// <summary>Tells the person with <paramref name="assigneeId" /> that the caller assigned them <paramref name="task" />; nobody is told of assigning themselves.</summary>
     Task ProduceAssignedAsync(TaskItem task, long assigneeId, CancellationToken cancellationToken);
 
-    /// <summary>Tells the leads and Dispatchers of the team with <paramref name="teamId" /> itself, apart from the caller, that <paramref name="task" /> landed in its Intake.</summary>
+    /// <summary>
+    ///     Tells the leads and Dispatchers of the team with <paramref name="teamId" />, or while it has neither the leads of the nearest team above with one, apart from the caller,
+    ///     that <paramref name="task" /> landed in its Intake.
+    /// </summary>
     Task ProduceLandedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
 
     /// <summary>

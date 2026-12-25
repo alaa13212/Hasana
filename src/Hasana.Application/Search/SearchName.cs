@@ -4,4 +4,12 @@ namespace Hasana.Application.Search;
 
 /// <summary>The name of the person, team, project, section, tag or task a search points at; <c>Name</c> is null when it is gone or the asker may not read it.</summary>
 /// <param name="Type">What is named: a person, team, project, section, tag or task.</param>
-public sealed record SearchName(FilterValueType Type, long Id, string? Name);
+public sealed record SearchName(FilterValueType Type, long Id, string? Name)
+{
+    /// <summary>The names of the things of <paramref name="type" /> that <paramref name="wanted" /> asks for, in its order.</summary>
+    public static IEnumerable<SearchName> ListOf(FilterValueType type, SearchNameReadout wanted) =>
+        wanted.Ids.Select(id => new SearchName(type, id, wanted.Found.GetValueOrDefault(id)));
+}
+
+/// <summary>The ids to name, and the names found for them by id.</summary>
+public readonly record struct SearchNameReadout(IReadOnlyList<long> Ids, IReadOnlyDictionary<long, string> Found);

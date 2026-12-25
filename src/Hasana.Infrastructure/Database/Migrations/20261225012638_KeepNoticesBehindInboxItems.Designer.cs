@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261225021542_AddProviderEmail")]
-partial class AddProviderEmail
+[Migration("20261225012638_KeepNoticesBehindInboxItems")]
+partial class KeepNoticesBehindInboxItems
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -270,10 +270,6 @@ partial class AddProviderEmail
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
 
-                b.Property<DateTimeOffset?>("GroupsReadAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("groups_read_at");
-
                 b.Property<long>("PersonId")
                     .HasColumnType("bigint")
                     .HasColumnName("person_id");
@@ -289,10 +285,6 @@ partial class AddProviderEmail
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("return_address");
-
-                b.Property<int>("SessionVersion")
-                    .HasColumnType("integer")
-                    .HasColumnName("session_version");
 
                 b.Property<string>("SignInMethod")
                     .IsRequired()
@@ -416,10 +408,6 @@ partial class AddProviderEmail
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("ended_at");
 
-                b.Property<DateTimeOffset?>("GroupsReadAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("groups_read_at");
-
                 b.Property<DateTimeOffset>("LastUsedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("last_used_at");
@@ -451,10 +439,6 @@ partial class AddProviderEmail
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("return_address");
-
-                b.Property<int>("SessionVersion")
-                    .HasColumnType("integer")
-                    .HasColumnName("session_version");
 
                 b.Property<string>("SignInMethod")
                     .IsRequired()
@@ -2061,15 +2045,11 @@ partial class AddProviderEmail
                     .HasColumnType("character varying(40)")
                     .HasColumnName("gid");
 
-                b.Property<bool?>("IsActive")
+                b.Property<bool>("IsActive")
                     .HasColumnType("boolean")
                     .HasColumnName("is_active");
 
-                b.Property<bool>("IsArrivalChosen")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_arrival_chosen");
-
-                b.Property<bool?>("IsGuest")
+                b.Property<bool>("IsGuest")
                     .HasColumnType("boolean")
                     .HasColumnName("is_guest");
 
@@ -2516,6 +2496,10 @@ partial class AddProviderEmail
                     .HasColumnType("bigint")
                     .HasColumnName("goal_id");
 
+                b.Property<long?>("InFrontId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("in_front_id");
+
                 b.Property<string>("Kind")
                     .IsRequired()
                     .HasMaxLength(40)
@@ -2592,6 +2576,9 @@ partial class AddProviderEmail
 
                 b.HasIndex("GoalId")
                     .HasDatabaseName("ix_inbox_items_goal_id");
+
+                b.HasIndex("InFrontId")
+                    .HasDatabaseName("ix_inbox_items_in_front_id");
 
                 b.HasIndex("PortfolioId")
                     .HasDatabaseName("ix_inbox_items_portfolio_id");
@@ -3051,11 +3038,6 @@ partial class AddProviderEmail
                     .HasColumnType("text")
                     .HasColumnName("password_hash");
 
-                b.Property<string>("ProviderEmail")
-                    .HasMaxLength(320)
-                    .HasColumnType("character varying(320)")
-                    .HasColumnName("provider_email");
-
                 b.Property<string>("ProviderSubject")
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)")
@@ -3065,10 +3047,6 @@ partial class AddProviderEmail
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("search_text");
-
-                b.Property<int>("SessionVersion")
-                    .HasColumnType("integer")
-                    .HasColumnName("session_version");
 
                 b.HasKey("Id")
                     .HasName("pk_people");
@@ -5822,10 +5800,6 @@ partial class AddProviderEmail
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("encrypted_given_token");
-
-                b.Property<DateTimeOffset?>("GroupsReadAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("groups_read_at");
 
                 b.Property<DateTimeOffset>("TradedAt")
                     .HasColumnType("timestamp with time zone")
@@ -8758,6 +8732,12 @@ partial class AddProviderEmail
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_inbox_items_goals_goal_id");
 
+                b.HasOne("Hasana.Domain.Inbox.InboxItem", "InFront")
+                    .WithMany()
+                    .HasForeignKey("InFrontId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_inbox_items_inbox_items_in_front_id");
+
                 b.HasOne("Hasana.Domain.Portfolios.Portfolio", "Portfolio")
                     .WithMany()
                     .HasForeignKey("PortfolioId")
@@ -8812,6 +8792,8 @@ partial class AddProviderEmail
                 b.Navigation("Comment");
 
                 b.Navigation("Goal");
+
+                b.Navigation("InFront");
 
                 b.Navigation("Portfolio");
 

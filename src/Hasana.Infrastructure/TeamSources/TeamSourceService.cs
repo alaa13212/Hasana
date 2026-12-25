@@ -115,7 +115,7 @@ internal sealed class TeamSourceService(HasanaDbContext db, ICurrentPerson curre
     {
         DateTimeOffset recentSince = clock.GetUtcNow() - SeenGroup.RECENT;
         List<MappedGroup> mappings = await db.GroupMappings.AsNoTracking()
-            .Select(mapping => new MappedGroup(mapping.Id, mapping.Group, mapping.TeamId, mapping.Team == null ? null : mapping.Team.Name, mapping.Role))
+            .Select(MappedGroup.FROM_MAPPING)
             .ToListAsync(cancellationToken);
         HashSet<string> mapped = mappings.Select(mapping => mapping.Group).ToHashSet(StringComparer.Ordinal);
         List<string> seen = await db.SeenGroups.AsNoTracking().Where(group => group.LastSeenAt >= recentSince).Select(group => group.Name).ToListAsync(cancellationToken);

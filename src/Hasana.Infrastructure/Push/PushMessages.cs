@@ -27,7 +27,8 @@ internal sealed class PushMessages(HasanaDbContext db, IChangeActor actor, IVisi
     {
         List<InboxItem> unseen = await db.InboxItems.AsNoTracking().Include(item => item.Recipient).Include(item => item.Comment).Include(item => item.StatusUpdateComment)
             .Include(item => item.Verdict).Include(item => item.DecisionRounds).ThenInclude(link => link.DecisionRound)
-            .Where(item => itemIds.Contains(item.Id) && item.SeenAt == null && item.ArchivedAt == null && item.SnoozedUntil == null && item.Recipient.DeactivatedAt == null)
+            .Where(item => (itemIds.Contains(item.Id) || itemIds.Contains(item.InFrontId!.Value)) && item.Recipient.DeactivatedAt == null
+                           && db.InboxItems.Any(shown => shown.Id == (item.InFrontId ?? item.Id) && shown.SeenAt == null && shown.ArchivedAt == null && shown.SnoozedUntil == null))
             .ToListAsync(cancellationToken);
         if (unseen.Count == 0)
             return null;
@@ -38,15 +39,21 @@ internal sealed class PushMessages(HasanaDbContext db, IChangeActor actor, IVisi
         List<InboxItem> wanted = unseen.Where(item => sent.Contains(item.Topic)).ToList();
         Dictionary<long, InboxItemView> waiting = await ReadWaitingAsync(recipient.Id, wanted, cancellationToken);
         List<InboxItem> told = wanted.Where(item => waiting.ContainsKey(item.Id))
-            .OrderBy(item => NoticeFacts.WeightOf(item.Kind, item.Queue)).ThenByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id).ToList();
+            .GroupBy(ShownIdOf, (_, change) => change.OrderBy(WeightOf).ThenBy(item => item.InFrontId is not null).ThenBy(item => item.Id).First())
+            .OrderBy(WeightOf).ThenByDescending(item => item.CreatedAt).ThenByDescending(ShownIdOf).ToList();
         if (told is not [{ } first, .. { } others])
             return null;
 
         Language language = recipient.Language;
         string[] body = [others.Count == 0 ? string.Empty : writer.WriteMore(others.Count, language), await ExcerptOfAsync(first, cancellationToken)];
-        return new PushMessage(waiting[first.Id].Text.CutTo(MAX_TITLE_LENGTH), string.Join('\n', body.Where(line => line.Length > 0)), InboxLink.PathOfMessage(told.Select(item => item.Id).ToList()),
-            language.Code, language.HtmlDirection, $"inbox-{first.Id.ToInvariantString()}");
+        return new PushMessage(waiting[first.Id].Text.CutTo(MAX_TITLE_LENGTH), string.Join('\n', body.Where(line => line.Length > 0)), InboxLink.PathOfMessage(told.Select(ShownIdOf).ToList()),
+            language.Code, language.HtmlDirection, $"inbox-{ShownIdOf(first).ToInvariantString()}");
     }
+
+    /// <summary>The id of the item in the Inbox that <paramref name="item" /> is or is kept behind.</summary>
+    private static long ShownIdOf(InboxItem item) => item.InFrontId ?? item.Id;
+
+    private static NoticeWeight WeightOf(InboxItem item) => NoticeFacts.WeightOf(item.Kind, item.Queue);
 
     /// <summary>Those of <paramref name="wanted" /> their recipient may still read and whose request still waits, by id.</summary>
     private async Task<Dictionary<long, InboxItemView>> ReadWaitingAsync(long recipientId, IReadOnlyList<InboxItem> wanted, CancellationToken cancellationToken)
@@ -54,7 +61,7 @@ internal sealed class PushMessages(HasanaDbContext db, IChangeActor actor, IVisi
         actor.RecordAs(recipientId);
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         long[] ids = wanted.Select(item => item.Id).ToArray();
-        return (await items.ReadAsync(scope, items.ReadableBy(scope).Where(item => ids.Contains(item.Id)), cancellationToken))
+        return (await items.ReadAsync(scope, items.ReadableWithBehindBy(scope).Where(item => ids.Contains(item.Id)), cancellationToken))
             .Where(view => !view.Standing.IsSettled).ToDictionary(view => view.Id);
     }
 

@@ -51,7 +51,7 @@ internal sealed class DependencyService(HasanaDbContext db, IWorkChanges changes
 
         IQueryable<long> readableProjects = db.Projects.Where(scope.Projects).Select(project => project.Id);
         return await found.OrderBy(other => other.Name).ThenBy(other => other.Id).Take(LinkableQuery.MAX_COUNT)
-            .Select(other => new SearchSuggestion(other.Id, other.Name, readableProjects.Contains(other.ProjectId) ? other.Project.Name : null))
+            .Select(SearchSuggestion.FromTaskIn(readableProjects))
             .ToListAsync(cancellationToken);
     }
 }

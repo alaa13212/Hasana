@@ -15,7 +15,9 @@ namespace Hasana.Infrastructure.Inbox;
 
 internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility, IPageLanguage pageLanguage, INoticeWriter writer, IInboxStandingReader standings) : IInboxItemReader
 {
-    public IQueryable<InboxItem> ReadableBy(ReadScope scope) =>
+    public IQueryable<InboxItem> ReadableBy(ReadScope scope) => ReadableWithBehindBy(scope).Where(item => item.InFrontId == null);
+
+    public IQueryable<InboxItem> ReadableWithBehindBy(ReadScope scope) =>
         db.InboxItems.Where(item => item.RecipientId == scope.PersonId
                                     && (item.Comment == null || item.Comment.DeletedAt == null)
                                     && (item.StatusUpdateComment == null || item.StatusUpdateComment.DeletedAt == null)

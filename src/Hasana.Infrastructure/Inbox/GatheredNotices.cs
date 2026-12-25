@@ -24,9 +24,8 @@ internal sealed class GatheredNotices(HasanaDbContext db, IEnumerable<INoticeCha
         if (_gathered.Count == 0)
             return false;
 
-        List<Told> kept = OnePerTask(_gathered);
+        List<DeliveredNotice> delivered = OnePerTask(_gathered);
         _gathered.Clear();
-        List<DeliveredNotice> delivered = kept.Select(told => new DeliveredNotice(told.Notice, told.Recipient, InboxItem.Of(told.Notice, told.Recipient.Id))).ToList();
         db.InboxItems.AddRange(delivered.Select(told => told.Item));
         foreach (INoticeChannel channel in channels)
             await channel.DeliverAsync(delivered, cancellationToken);
@@ -34,14 +33,16 @@ internal sealed class GatheredNotices(HasanaDbContext db, IEnumerable<INoticeCha
         return true;
     }
 
-    /// <summary>Of <paramref name="gathered" />, in its order, reminders, what is about no task and, for each person and task, what asks most.</summary>
-    private static List<Told> OnePerTask(IReadOnlyList<Told> gathered)
+    /// <summary>Of <paramref name="gathered" />, in its order, reminders, what is about no task and, for each person and task, what asks most with the others behind it.</summary>
+    private static List<DeliveredNotice> OnePerTask(IReadOnlyList<Told> gathered)
     {
-        HashSet<Told> most = gathered.Where(item => item.IsReducible)
+        Dictionary<Told, List<Told>> byLeading = gathered.Where(item => item.IsReducible)
             .GroupBy(item => (item.Recipient.Id, item.Notice.TaskId))
-            .Select(told => told.MinBy(item => item.Notice.WeightFor(item.Recipient.Id))!)
-            .ToHashSet<Told>(ReferenceEqualityComparer.Instance);
-        return gathered.Where(item => !item.IsReducible || most.Contains(item)).ToList();
+            .Select(told => told.OrderBy(item => item.Notice.WeightFor(item.Recipient.Id)).ToList())
+            .ToDictionary<List<Told>, Told>(told => told[0], ReferenceEqualityComparer.Instance);
+        return gathered.Where(item => !item.IsReducible || byLeading.ContainsKey(item))
+            .Select(item => DeliveredNotice.Of(item.Recipient, byLeading.GetValueOrDefault(item, [item]).Select(told => told.Notice).ToList()))
+            .ToList();
     }
 
     /// <summary>Drops what a change that was never saved left behind.</summary>
