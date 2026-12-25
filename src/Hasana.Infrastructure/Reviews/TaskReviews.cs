@@ -91,10 +91,11 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         (TeamTree tree, WorkspaceStanding standing) = await ReadDispatchStandingAsync(viewerId, review.Deliverables.Any(d => d.TeamId is not null), cancellationToken);
         DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
         ReviewTexts texts = await ReadTextsAsync(review.Deliverables.SelectMany(deliverable => deliverable.Rounds).SelectMany(round => round.Verdicts).Select(verdict => verdict.Comment), canEdit: false, cancellationToken);
+        HashSet<long> drafted = await ReadDraftedAsync(review.Id, cancellationToken);
         List<DeliverableView> deliverables = review.Deliverables.Select(deliverable =>
         {
             bool canRoute = deliverable.TeamId is { } teamId && tree.RightsIn(teamId, standing).Has(TeamRight.Dispatch);
-            return DeliverableView.From(deliverable, new ReviewReading(viewer with { CanRoute = canRoute }, today, texts));
+            return DeliverableView.From(deliverable, new ReviewReading(viewer with { CanRoute = canRoute }, today, texts) { HasDraft = drafted.Contains(deliverable.Id) });
         }).ToList();
         return WorkReviewView.From(review, new WorkReviewReadout(rights, deliverables));
     }
@@ -113,6 +114,16 @@ internal sealed class TaskReviews(HasanaDbContext db, ICurrentSession session, I
         List<string> texts = stored.Where(text => text.Length > 0).Distinct().ToList();
         List<(string Stored, ShownText Shown)> shown = texts.Zip(await richText.ShowAllAsync(texts, canEdit, cancellationToken)).ToList();
         return new ReviewTexts(shown.ToDictionary(text => text.Stored, text => text.Shown.Html), shown.ToDictionary(text => text.Stored, text => text.Shown.Markdown));
+    }
+
+    /// <summary>The ids of the deliverables of the Work review that the caller keeps drafts of Verdicts on; none for an agent.</summary>
+    private async Task<HashSet<long>> ReadDraftedAsync(long reviewId, CancellationToken cancellationToken)
+    {
+        if (session.IsAgent)
+            return [];
+
+        long me = session.RequirePersonId();
+        return await db.Drafts.Where(draft => draft.AuthorId == me && draft.Deliverable!.ReviewId == reviewId).Select(draft => draft.DeliverableId!.Value).ToHashSetAsync(cancellationToken);
     }
 
     private async Task<(TeamTree Tree, WorkspaceStanding Standing)> ReadDispatchStandingAsync(long personId, bool hasUnrouted, CancellationToken cancellationToken)

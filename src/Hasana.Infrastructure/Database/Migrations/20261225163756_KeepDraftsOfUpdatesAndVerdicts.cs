@@ -14,6 +14,13 @@ internal partial class KeepDraftsOfUpdatesAndVerdicts : Migration
             name: "ix_drafts_author_id_task_id",
             table: "drafts");
 
+        migrationBuilder.AddColumn<bool>(
+            name: "is_mentioned_in_answer",
+            table: "inbox_items",
+            type: "boolean",
+            nullable: false,
+            defaultValue: false);
+
         migrationBuilder.AlterColumn<long>(
             name: "task_id",
             table: "drafts",
@@ -181,6 +188,10 @@ internal partial class KeepDraftsOfUpdatesAndVerdicts : Migration
         migrationBuilder.DropCheckConstraint(
             name: "ck_drafts_one_place",
             table: "drafts");
+
+        migrationBuilder.DropColumn(
+            name: "is_mentioned_in_answer",
+            table: "inbox_items");
 
         migrationBuilder.DropColumn(
             name: "deliverable_id",

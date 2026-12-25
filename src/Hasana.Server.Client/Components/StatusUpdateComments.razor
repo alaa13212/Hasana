@@ -24,7 +24,7 @@
         {
             <PersonAvatar PersonId="me.Id" Name="@me.Name" IsSmall="true"/>
         }
-        <KeptDraft @ref="_draft" Id="@($"status-update-comment-draft-{StatusUpdateId}")" Class="composer-box is-plain" Place="DraftPlace.OfStatusUpdateComment(StatusUpdateId)" Content="new DraftContent(_form.Body)"
+        <KeptDraft @ref="_draft" Id="@($"status-update-comment-draft-{StatusUpdateId}")" About="@UpdateName" Class="composer-box is-plain" Place="DraftPlace.OfStatusUpdateComment(StatusUpdateId)" Content="new DraftContent(_form.Body)"
                    ContentChanged="draft => _form.Body = draft.Text" Empty="NOTHING">
             <RefusalForm Id="@($"status-update-comment-form-{StatusUpdateId}")" Model="_form" Send="AddAsync" SubmitText="@Localizer["AddComment"]" Class="composer" OnAccepted="AddedAsync">
                 <FormSection>
@@ -47,6 +47,10 @@
     /// <summary>The id of the Status update whose comments show.</summary>
     [Parameter, EditorRequired]
     public long StatusUpdateId { get; set; }
+
+    /// <summary>The title of the Status update, or its status when it has none.</summary>
+    [Parameter, EditorRequired]
+    public string UpdateName { get; set; } = string.Empty;
 
     /// <summary>The id of the update's project, whose tasks can be mentioned.</summary>
     [Parameter, EditorRequired]

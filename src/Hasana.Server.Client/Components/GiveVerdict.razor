@@ -7,7 +7,7 @@
 @inject IReviewService Reviews
 @inject IStringLocalizer<Strings> Localizer
 
-<KeptDraft @ref="_draft" Id="@($"verdict-draft-{DeliverableId}")" Place="DraftPlace.OfVerdict(DeliverableId)" Content="new DraftContent(_verdict.Comment)" ContentChanged="draft => _verdict.Comment = draft.Text" Empty="NOTHING">
+<KeptDraft @ref="_draft" Id="@($"verdict-draft-{DeliverableId}")" About="@About" Place="DraftPlace.OfVerdict(DeliverableId)" Content="new DraftContent(_verdict.Comment)" ContentChanged="draft => _verdict.Comment = draft.Text" Empty="NOTHING">
     <RefusalForm @key="_verdict" Id="@FormIdOf(DeliverableId)" Model="_verdict" Send="SendAsync" Class="verdict-form" OnAccepted="AcceptedAsync" OnRefused="RefusedAsync">
         <ChildContent>
             <RichTextField @ref="_editor" Id="@FieldIdOf(DeliverableId)" Label="@Localizer["VerdictCommentLabel"]" IsLabelHidden="true" Placeholder="@Localizer["VerdictCommentPlaceholder"]"
@@ -54,6 +54,10 @@
     /// <summary>The id of the deliverable answered.</summary>
     [Parameter, EditorRequired]
     public long DeliverableId { get; set; }
+
+    /// <summary>What the draft of the words is about, as <see cref="KeptDraft.About" /> has it.</summary>
+    [Parameter, EditorRequired]
+    public string About { get; set; } = string.Empty;
 
     /// <summary>The number of the round the person answers.</summary>
     [Parameter, EditorRequired]

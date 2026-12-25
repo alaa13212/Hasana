@@ -6,6 +6,7 @@
 @using Hasana.Application.People
 @using Hasana.Application.Reviews
 @using Hasana.Application.Tasks
+@using Hasana.Domain.Drafts
 @using Hasana.Domain.Reviews
 @using Hasana.Domain.Tasks
 @using Hasana.Server.Client.Extensions
@@ -112,7 +113,11 @@
                     }
                     @if (deliverable.CanAnswer)
                     {
-                        <GiveVerdict TaskId="Detail.Id" ProjectId="ProjectId" DeliverableId="deliverable.Id" Round="deliverable.Rounds[^1].Number" Revision="deliverable.Rounds[^1].Revision" Names="deliverable.Verdicts" OnAccepted="OnChanged"/>
+                        <GiveVerdict TaskId="Detail.Id" About="@AboutOf(deliverable)" ProjectId="ProjectId" DeliverableId="deliverable.Id" Round="deliverable.Rounds[^1].Number" Revision="deliverable.Rounds[^1].Revision" Names="deliverable.Verdicts" OnAccepted="OnChanged"/>
+                    }
+                    else if (deliverable.HasDraft || _answered.Contains(deliverable.Id))
+                    {
+                        <LeftDraft Id="@($"verdict-left-{deliverable.Id}")" Place="DraftPlace.OfVerdict(deliverable.Id)" About="@AboutOf(deliverable)"/>
                     }
                     @if (review.Deliverables.Count > 1)
                     {
@@ -174,6 +179,9 @@
     private ReviewRequestOptions _options = ReviewRequestOptions.None;
     private readonly LiveGuard<string> _guard = new();
 
+    /// <summary>The ids of the deliverables the person could answer since the task opened, whose words may be kept only as their form goes.</summary>
+    private readonly HashSet<long> _answered = [];
+
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
@@ -186,6 +194,12 @@
 
     /// <summary>How the review's other actions look: quiet while the two choices after a rejection show.</summary>
     private string ActionClass => IsChoosingAfterRejection ? "btn-ghost" : "btn-primary";
+
+    protected override Task OnParametersSetAsync()
+    {
+        _answered.UnionWith((Detail.Review?.Deliverables ?? []).Where(deliverable => deliverable.CanAnswer).Select(deliverable => deliverable.Id));
+        return base.OnParametersSetAsync();
+    }
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
@@ -207,6 +221,9 @@
                 _handCandidates[deliverable.Id] = await Reviews.GetHandCandidatesAsync(Detail.Id, deliverable.Id, cancellationToken).OrIfRefusedAsync([]);
         }
     }
+
+    /// <summary>The deliverable's name, or what it is when it has none.</summary>
+    private string AboutOf(DeliverableView deliverable) => deliverable.Name.Length > 0 ? deliverable.Name : Localizer.Name(ReviewKind.WorkReview);
 
     /// <summary>The reviewers, then those taken off the deliverable who answered its current round; nobody while it waits for the signed-in person alone.</summary>
     private IReadOnlyList<PersonSummary> ListedIn(DeliverableView deliverable)

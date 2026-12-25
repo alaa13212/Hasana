@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Hasana.Infrastructure.Database.Migrations;
 
 [DbContext(typeof(HasanaDbContext))]
-[Migration("20261225150500_KeepDraftsOfUpdatesAndVerdicts")]
+[Migration("20261225163756_KeepDraftsOfUpdatesAndVerdicts")]
 partial class KeepDraftsOfUpdatesAndVerdicts
 {
     /// <inheritdoc />
@@ -3086,6 +3086,10 @@ partial class KeepDraftsOfUpdatesAndVerdicts
                 b.Property<bool>("IsGroupClosed")
                     .HasColumnType("boolean")
                     .HasColumnName("is_group_closed");
+
+                b.Property<bool>("IsMentionedInAnswer")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_mentioned_in_answer");
 
                 b.Property<string>("Kind")
                     .IsRequired()

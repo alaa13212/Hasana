@@ -108,6 +108,49 @@ public sealed class LeaveTextScreenTests : LocalisedContextBase
         Assert.EndsWith(ELSEWHERE, Navigation.Uri);
     }
 
+    [Theory]
+    [InlineData("en", "Leave without saving?")]
+    [InlineData("ar", "المغادرة دون حفظ؟")]
+    public void Closing_the_task_with_unsent_answers_asks_once_for_all_and_staying_keeps_them(string code, string asks)
+    {
+        UseLanguage(code);
+        Ask(Asked(8), Asked(9));
+        int closings = 0;
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK).Add(shown => shown.OnClose, () => closings++));
+        pane.Find("#decide-answer-8").Input("Vendor A");
+        pane.Find("#decide-answer-9").Input("In May");
+
+        pane.Find($"#{TaskPane.CLOSE_ID}").Click();
+
+        Assert.Equal(["decide-leave-8-dialog"], _elements.OpenedDialogs);
+        Assert.Equal(asks, pane.Find("#decide-leave-8-dialog-title").TextContent);
+        pane.Find("#decide-leave-8-stay").Click();
+        Assert.Equal(0, closings);
+        Assert.Equal("Vendor A", pane.Find("#decide-answer-8").GetAttribute("value"));
+
+        pane.Find($"#{TaskPane.CLOSE_ID}").Click();
+        pane.Find("#decide-leave-8").Click();
+
+        Assert.Equal(1, closings);
+        Assert.Equal(["decide-leave-8-dialog", "decide-leave-8-dialog"], _elements.OpenedDialogs);
+    }
+
+    [Fact]
+    public void Agreeing_to_lose_unsent_answers_goes_where_closing_the_task_leads_without_asking_again()
+    {
+        UseLanguage("en");
+        Ask(Asked(8), Asked(9));
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK).Add(shown => shown.OnClose, () => Navigation.NavigateTo(ELSEWHERE)));
+        pane.Find("#decide-answer-8").Input("Vendor A");
+        pane.Find("#decide-answer-9").Input("In May");
+
+        pane.Find($"#{TaskPane.CLOSE_ID}").Click();
+        pane.Find("#decide-leave-8").Click();
+
+        Assert.EndsWith(ELSEWHERE, Navigation.Uri);
+        Assert.Equal(["decide-leave-8-dialog"], _elements.OpenedDialogs);
+    }
+
     [Fact]
     public void A_sent_answer_leaves_nothing_to_ask_about()
     {

@@ -39,6 +39,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
                 sentBack.CheckAskAgain(new ReviewViewer(authorId, CanChange: true, task.IsClosed)).ThrowIfDenied();
 
             TypeOffer? offer = sentBack is null && form.TypeId is { } typeId ? await types.RequireOfferedAsync(new TypeChoice(task, typeId, ReviewKind.DecisionRequest), cancellationToken) : null;
+            List<MentionLink> mentioned = context.Value.Mentions(cancellationToken).Except(sentBack?.CurrentRound.Context.Mentions(cancellationToken) ?? []).ToList();
             DateOnly defaultAnswerBy = await DefaultAnswerByAsync(sentBack?.CurrentRound.AnswerDue.WorkingDays ?? offer?.Type.DueWorkingDays, cancellationToken);
             DecisionTerms terms = await TermsOfAsync(new Asking(task, authorId, defaultAnswerBy, clock.GetUtcNow(), sentBack?.CurrentRound.DeciderId ?? offer?.PersonBeforeId) { Context = context }, form, cancellationToken);
             DecisionRequest request = sentBack ?? new DecisionRequest { TaskId = task.Id };
@@ -56,7 +57,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             await followUp.ApplyAsync(task, transition, cancellationToken);
 
             await TellAskedAsync(task, request.CurrentRound, cancellationToken);
-            await TellMentionedAsync(task, new DecisionMentions(request.CurrentRound, context.Value.Mentions(cancellationToken), AskedBy(request.CurrentRound)), cancellationToken);
+            await TellMentionedAsync(task, new DecisionMentions(request.CurrentRound, mentioned, AskedBy(request.CurrentRound)), cancellationToken);
         }, cancellationToken);
     }
 
@@ -110,7 +111,7 @@ internal sealed class DecisionRequestService(HasanaDbContext db, IWorkChanges ch
             await followUp.ApplyAsync(task, transition, cancellationToken);
             await notices.ProduceDecisionAsync(task, request.CurrentRound, cancellationToken);
             long[] told = task.AssigneeId is { } assigneeId ? [request.CurrentRound.AuthorId, assigneeId] : [request.CurrentRound.AuthorId];
-            await TellMentionedAsync(task, new DecisionMentions(request.CurrentRound, words.Value.Mentions(cancellationToken), told), cancellationToken);
+            await TellMentionedAsync(task, new DecisionMentions(request.CurrentRound, words.Value.Mentions(cancellationToken), told) { IsInAnswer = true }, cancellationToken);
         }, cancellationToken);
     }
 

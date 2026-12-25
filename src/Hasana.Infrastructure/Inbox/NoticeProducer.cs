@@ -415,7 +415,7 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
     public async Task ProduceDecisionMentionsAsync(TaskItem task, DecisionMentions mentions, CancellationToken cancellationToken)
     {
-        Notice notice = new() { Kind = NoticeKind.MentionedYou, ActorId = MakerId(), TaskId = task.Id, At = clock.GetUtcNow(), DecisionRounds = [mentions.Round] };
+        Notice notice = new() { Kind = NoticeKind.MentionedYou, ActorId = MakerId(), TaskId = task.Id, At = clock.GetUtcNow(), DecisionRounds = [mentions.Round], IsMentionedInAnswer = mentions.IsInAnswer };
         await DeliverAsync(await MentionDeliveriesAsync(new Mentioning(notice, mentions.Mentioned, mentions.AlreadyTold), cancellationToken), cancellationToken);
     }
 

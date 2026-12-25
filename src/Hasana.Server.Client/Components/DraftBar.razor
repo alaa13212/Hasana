@@ -13,7 +13,7 @@
     }
     @if (HasDraft)
     {
-        <DiscardDraftButton Id="@($"{Id}-discard")" OnDiscard="OnDiscard"/>
+        <DiscardDraftButton Id="@($"{Id}-discard")" About="@About" OnDiscard="OnDiscard"/>
     }
 </div>
 
@@ -21,6 +21,10 @@
     /// <summary>The element id, which the ids of the discard button and its dialog start with.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = string.Empty;
+
+    /// <summary>What the draft is about, as <see cref="DiscardDraftButton.About" /> has it.</summary>
+    [Parameter, EditorRequired]
+    public string About { get; set; } = string.Empty;
 
     /// <summary>Whether the server keeps a draft, which can be thrown away.</summary>
     [Parameter, EditorRequired]

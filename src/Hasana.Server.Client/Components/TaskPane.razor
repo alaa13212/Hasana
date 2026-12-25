@@ -49,7 +49,7 @@
 {
     <LinkedFile CanOpen="_task is not null"/>
 }
-<SidePane Id="@PANE_ID" Label="@Localizer["TaskPane"]" CloseId="@CLOSE_ID" CloseText="@Localizer["CloseTask"]" OnClose="LeaveAsync">
+<SidePane @ref="_pane" Id="@PANE_ID" Label="@Localizer["TaskPane"]" CloseId="@CLOSE_ID" CloseText="@Localizer["CloseTask"]" OnClose="LeaveAsync">
     <Edge>
         <PaneResizer Id="task-pane-resizer"/>
     </Edge>
@@ -403,6 +403,7 @@
     private readonly ReturnTaskForm _return = new();
     private readonly LiveGuard<string> _nameGuard = new();
     private LiveWatches _watches = null!;
+    private SidePane? _pane;
     private TaskDescription? _descriptionView;
     private TaskFeed? _feed;
     private TaskTriage? _triage;
@@ -479,8 +480,8 @@
 
     public Task ActAsync(TaskAction action) => _presses.RunAsync(() => ActNowAsync(action));
 
-    /// <summary>Runs <paramref name="leave" />, which takes the task off the page, once its description is saved or the person agrees to lose what is not; at once when the task is gone.</summary>
-    public Task AskBeforeAsync(Func<Task> leave) => _task is null || _descriptionView is null ? leave() : _descriptionView.AskBeforeAsync(leave);
+    /// <summary>Runs <paramref name="leave" />, which takes the task off the page, once what is written in it is saved or the person agrees to lose what is not.</summary>
+    public Task AskBeforeAsync(Func<Task> leave) => _pane?.AskBeforeAsync(leave) ?? leave();
 
     protected override async Task OnInitializedAsync()
     {
@@ -653,7 +654,7 @@
         await OnChanged.InvokeAsync();
     }
 
-    /// <summary>Closes the pane, once the description is saved or the person agrees to lose what is not.</summary>
+    /// <summary>Closes the pane, once what is written in it is saved or the person agrees to lose what is not.</summary>
     private Task LeaveAsync() => AskBeforeAsync(OnClose.InvokeAsync);
 
     /// <summary>Opens another task in place of this one, as <see cref="LeaveAsync()" /> closes it.</summary>

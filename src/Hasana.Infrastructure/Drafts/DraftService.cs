@@ -29,7 +29,7 @@ internal sealed class DraftService(HasanaDbContext db, IDraftPlaces places, IDra
             return new FoundDraft(null);
 
         IReadOnlyList<ShownText> shown = await richText.ShowAllAsync([draft.Text, draft.NextSteps], canEdit: true, cancellationToken);
-        return new FoundDraft(DraftView.From(draft, new DraftReadout(item.IsTaskClosed, shown[0].Markdown, shown[1].Markdown)));
+        return new FoundDraft(DraftView.From(draft, new DraftReadout(item.IsTaskClosed, shown[0].Markdown, shown[1].Markdown) { Html = shown[0].Html, NextStepsHtml = shown[1].Html }));
     }
 
     public async Task<long> SaveDraftAsync(SaveDraftForm form, CancellationToken cancellationToken)
@@ -39,7 +39,7 @@ internal sealed class DraftService(HasanaDbContext db, IDraftPlaces places, IDra
             throw new RefusedException(Refusal.UnknownTask);
 
         await places.RequireReadAsync(form.Place, cancellationToken);
-        TextLimit limit = LimitOf(form.Place.Kind);
+        TextLimit limit = DraftKindFacts.Of(form.Place.Kind).Limit;
         Written written = new(limit.Store(form.Text, markdown, cancellationToken), limit.Store(form.Update?.NextSteps ?? string.Empty, markdown, cancellationToken));
         long version = 0;
         await places.ChangeAsync(form.Place, async () => version = await KeepAsync(form, written, cancellationToken), cancellationToken);
@@ -80,14 +80,6 @@ internal sealed class DraftService(HasanaDbContext db, IDraftPlaces places, IDra
     /// <summary>The links that stand on the comment the form is a draft of; none for a draft of anything else.</summary>
     private static List<DraftLink> LinksOf(SaveDraftForm form) =>
         form.Place.Kind == DraftKind.Comment ? form.Links.Select(link => new DraftLink { Url = link.Url, Name = link.Name.Trim() }).ToList() : [];
-
-    /// <summary>How long the text of a draft may be: as long as the text that is posted.</summary>
-    private static TextLimit LimitOf(DraftKind kind) => kind switch
-    {
-        DraftKind.StatusUpdate or DraftKind.GoalStatusUpdate => TextLimit.OF_STATUS_UPDATE_TEXT with { IsTrimmed = false },
-        DraftKind.Verdict => TextLimit.OF_VERDICT_COMMENT with { IsTrimmed = false },
-        _ => TextLimit.OF_COMMENT,
-    };
 
     private static bool IsChanged(Draft draft, Save save) =>
         draft.Version == 0

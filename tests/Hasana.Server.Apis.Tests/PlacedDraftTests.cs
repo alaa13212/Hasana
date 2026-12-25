@@ -3,7 +3,6 @@ using Hasana.Application.Goals;
 using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Reviews;
-using Hasana.Application.Tasks;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Names;
@@ -138,6 +137,36 @@ public sealed class PlacedDraftTests(PostgresContainer postgres) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task A_deliverable_tells_its_reviewer_alone_of_the_words_left_there_and_they_read_formatted_once_the_round_is_over()
+    {
+        long deliverable = await AskReviewAsync();
+        await SaveAsync(_sami, (DraftPlace.OfVerdict(deliverable), "The hand is **too** big"));
+
+        await _mona.Reviews.CancelRequestAsync(_task, Ct);
+
+        DeliverableView left = await ReadDeliverableAsync(_sami);
+        Assert.Equal((false, true), (left.CanAnswer, left.HasDraft));
+        Assert.False((await ReadDeliverableAsync(_mona)).HasDraft);
+        Assert.Contains("<strong>too</strong>", (await ReadAsync(_sami, DraftPlace.OfVerdict(deliverable)))!.Html, StringComparison.Ordinal);
+
+        await Drafts(_sami).DiscardDraftAsync(DraftPlace.OfVerdict(deliverable), Ct);
+
+        Assert.False((await ReadDeliverableAsync(_sami)).HasDraft);
+    }
+
+    [Fact]
+    public async Task The_draft_of_a_Status_update_reads_formatted_in_both_its_texts()
+    {
+        DraftPlace place = DraftPlace.OfStatusUpdate(_project);
+        await Drafts(_mona).SaveDraftAsync(new SaveDraftForm { Place = place, Text = "**Rig** done", Update = new DraftUpdateForm { NextSteps = "*Skin* it" } }, Ct);
+
+        DraftView draft = (await ReadAsync(_mona, place))!;
+
+        Assert.Contains("<strong>Rig</strong>", draft.Html, StringComparison.Ordinal);
+        Assert.Contains("<em>Skin</em>", draft.NextStepsHtml, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_draft_goes_with_the_Status_update_it_comments_on()
     {
         long update = await PostUpdateAsync(_mona);
@@ -233,7 +262,8 @@ public sealed class PlacedDraftTests(PostgresContainer postgres) : IAsyncLifetim
     private async Task<long> AskReviewAsync()
     {
         await _mona.Reviews.RequestApprovalAsync(new RequestApprovalForm { TaskId = _task, Deliverables = [new DeliverableForm { ReviewerIds = [_sami.Id] }] }, Ct);
-        TaskDetail detail = await _mona.Tasks.GetTaskAsync(_task, Ct);
-        return Assert.Single(detail.Review!.Deliverables).Id;
+        return (await ReadDeliverableAsync(_mona)).Id;
     }
+
+    private async Task<DeliverableView> ReadDeliverableAsync(TestWorkspace.Member member) => Assert.Single((await member.Tasks.GetTaskAsync(_task, Ct)).Review!.Deliverables);
 }

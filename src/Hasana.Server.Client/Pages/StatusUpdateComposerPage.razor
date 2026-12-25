@@ -64,7 +64,7 @@ else
         await LoadAsync();
     }
 
-    /// <summary>Takes the value it started with out of the address, which opening the page again would otherwise put over a later choice.</summary>
+    /// <summary>Takes the value it started with out of the address.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);

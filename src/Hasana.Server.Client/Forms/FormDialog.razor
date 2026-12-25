@@ -28,7 +28,7 @@
                 <h2 id="@TitleId" class="dialog-title">@Title</h2>
             </div>
             @Header
-            <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="Send" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" BesideSubmit="BesideSubmit" OnAccepted="AcceptedAsync" OnRefused="OnRefused" OnAnswerChanged="AnswerChanged">
+            <RefusalForm @key="Model" Id="@($"{Id}-form")" Model="Model" Send="Send" SubmitText="@(SubmitText ?? Title)" Class="field-form dialog-form" BesideSubmit="BesideSubmit" OnAccepted="AcceptedAsync" OnRefused="OnRefused" OnAnswerChanged="() => _leaving?.Refresh()">
                 <ChildContent>
                     <FormSection>
                         @ChildContent
@@ -143,11 +143,6 @@
         _isAccepted = true;
         await Elements.CloseDialogAsync(Id);
         await OnAccepted.InvokeAsync();
-    }
-
-    /// <summary>Has the browser ask before the page closes from the first answer that changes.</summary>
-    private void AnswerChanged()
-    {
     }
 
     /// <summary>Asks before answers are lost, the dialog opening again when the person stays.</summary>

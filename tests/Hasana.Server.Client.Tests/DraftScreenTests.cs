@@ -222,6 +222,7 @@ public sealed class DraftScreenTests : LocalisedContextBase
         Assert.Contains(comment, home.Find("#draft-Comment-22").TextContent);
         Assert.Contains(files, home.Find("#draft-Comment-22").TextContent);
         Assert.Equal(discard, home.Find("#discard-Comment-22").TextContent.Trim());
+        Assert.Equal($"{discard}: ⁨{comment} · ⁨Paint it⁩⁩", home.Find("#discard-Comment-22").GetAttribute("aria-label"));
         AssertFitsAPhone(home);
 
         home.Find("#discard-Comment-22-confirm").Click();

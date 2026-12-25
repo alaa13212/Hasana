@@ -5,6 +5,7 @@
 @using Hasana.Application.Projects
 @using Hasana.Application.SignIn
 @using Hasana.Domain.Drafts
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Extensions
 @inject IDraftService Drafts
 @inject IStringLocalizer<Strings> Localizer
@@ -41,7 +42,7 @@
                 </p>
             </div>
             <div class="relative">
-                <DiscardDraftButton Id="@($"discard-{draft.Place.Kind}-{draft.Place.ItemId}")" OnDiscard="() => DiscardAsync(draft)"/>
+                <DiscardDraftButton Id="@($"discard-{draft.Place.Kind}-{draft.Place.ItemId}")" About="@AboutOf(draft)" OnDiscard="() => DiscardAsync(draft)"/>
             </div>
         </ItemTemplate>
     </ItemList>
@@ -85,6 +86,10 @@
         { Place: { Kind: DraftKind.GoalStatusUpdate, ItemId: var goalId } } => new LiveItem(LiveItemKind.Goal, goalId),
         _ => null,
     };
+
+    /// <summary>What kind of text the draft is and what it belongs to.</summary>
+    private string AboutOf(DraftSummary draft) =>
+        string.Join(" · ", new[] { Localizer.Name(draft.Place.Kind), draft.ItemName.Isolated(), draft.PartName.Isolated() }.Take(draft.PartName.Length > 0 ? 3 : 2));
 
     /// <summary>The status picked in a Status update; null for none.</summary>
     private string? StatusOf(DraftSummary draft) =>

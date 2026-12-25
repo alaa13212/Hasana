@@ -100,13 +100,11 @@ internal sealed class RichTextService(HasanaDbContext db, IVisibility visibility
         return document.RewriteMentions(markdown, mentions.EditedTextOf);
     }
 
-    public async Task<string> NameForAgentAsync(string markdown, bool isAddressKept, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<string>> NameAllForAgentAsync(IReadOnlyList<string> texts, bool isAddressKept, CancellationToken cancellationToken)
     {
-        if (isAddressKept)
-            return await NameForEditingAsync(markdown, cancellationToken);
-
-        MarkdownDocument document = markdown.ParseMarkdown(cancellationToken);
-        return document.ShowMentions(markdown, await ReadReaderMentionsAsync([document], cancellationToken));
+        MarkdownDocument[] documents = texts.Select(text => text.ParseMarkdown(cancellationToken)).ToArray();
+        ReaderMentions mentions = await ReadReaderMentionsAsync(documents, cancellationToken);
+        return documents.Zip(texts, (document, text) => isAddressKept ? document.RewriteMentions(text, mentions.EditedTextOf) : document.ShowMentions(text, mentions)).ToList();
     }
 
     public async Task<IReadOnlyList<string>> ExcerptAsync(IReadOnlyList<ExcerptSource> texts, int length, CancellationToken cancellationToken)

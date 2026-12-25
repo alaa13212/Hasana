@@ -5,6 +5,8 @@ using Hasana.Application.Inbox;
 using Hasana.Application.Localisation;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Localisation;
+using Hasana.Domain.Reviews;
+using Hasana.Domain.Teams;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -50,6 +52,26 @@ public sealed class PushJoinedMessageTests(PostgresContainer postgres) : PushTes
         string[] body = Of(Assert.Single(Service.MessagesOf(Phone)), "body").Split('\n');
         Assert.Equal("and 1 more about this task", body[0]);
         Assert.StartsWith("the newer", body[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_mention_in_the_context_of_a_Decision_request_quotes_the_context_though_who_wrote_it_answered_since()
+    {
+        TestWorkspace.Member omar = await Workspace.AddPersonToAsync("Omar Haddad", (ArtId, TeamRole.Member));
+        TestWorkspace.Member sami = await Workspace.AddPersonToAsync("Sami Nasser", (ArtId, TeamRole.Member));
+        DecisionRequestForm form = new() { TaskId = TaskId, Question = "Which style?", DeciderId = sami.Id };
+        await Mona.DecisionRequests.AskAsync(form, Ct);
+        form.DecisionRequestId = (await AskedAsync()).Id;
+        form.Context = $"Two quotes for [@x](hasana:person/{Huda.Id})";
+        await omar.DecisionRequests.ChangeAsync(form, Ct);
+        form.DeciderId = omar.Id;
+        await Mona.DecisionRequests.ChangeAsync(form, Ct);
+        DecisionRequestView asked = await AskedAsync();
+        await omar.DecisionRequests.DecideAsync(new DecideForm { TaskId = TaskId, DecisionRequestId = asked.Id, Version = asked.Version, Outcome = DecisionOutcome.Answered, Answer = "Go flat" }, Ct);
+
+        await PassAsync(MINUTE);
+
+        Assert.StartsWith("Two quotes for", Of(Assert.Single(Service.MessagesOf(Phone)), "body"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -107,4 +129,6 @@ public sealed class PushJoinedMessageTests(PostgresContainer postgres) : PushTes
         Assert.All(await HudaInbox.GetItemsAsync(InboxQueue.Activity, Ct), item => Assert.False(item.IsNew));
         Assert.True(Assert.Single(await monaInbox.GetItemsAsync(InboxQueue.AssignedToMe, Ct)).IsNew);
     }
+
+    private async Task<DecisionRequestView> AskedAsync() => Assert.Single((await Mona.Tasks.GetTaskAsync(TaskId, Ct)).DecisionRequests!);
 }

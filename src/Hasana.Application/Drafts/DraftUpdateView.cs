@@ -15,6 +15,9 @@ public sealed record DraftUpdateView(StatusUpdateValue? Value, GoalStatus? GoalS
     /// <summary>What <paramref name="form" /> holds.</summary>
     public static DraftUpdateView From(DraftUpdateForm form) => new(form.Value, form.GoalStatus, form.Title, form.NextSteps);
 
+    /// <summary>This with the status picked in <paramref name="other" />, if any, in place of its own.</summary>
+    public DraftUpdateView Picking(DraftUpdateView? other) => this with { Value = other?.Value ?? Value, GoalStatus = other?.GoalStatus ?? GoalStatus };
+
     /// <summary>This holding the next steps of <paramref name="form" />, if any, in place of its own.</summary>
     public DraftUpdateView Holding(DraftUpdateForm? form) => form is null ? this : this with { NextSteps = form.NextSteps };
 }

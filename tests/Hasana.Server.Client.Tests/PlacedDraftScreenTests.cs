@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Drafts;
 using Hasana.Application.Goals;
@@ -93,8 +94,67 @@ public sealed class PlacedDraftScreenTests : LocalisedContextBase
         Assert.Equal((StatusUpdateValue.OffTrack, "Week four", "Sound"), (Saves[0].Update!.Value, Saves[0].Update!.Title, Saves[0].Update!.NextSteps));
         page.Find("#status-update-form").Submit();
         page.WaitForAssertion(() => Assert.EndsWith(ProjectLink.OverviewPathOf(DefaultServerAnswers.LAUNCH), Navigation.Uri));
+        Assert.False(page.Find("#status-update-value-OffTrack").HasAttribute("checked"));
+        page.Render();
         _clock.Advance(PAUSE);
         Assert.Single(Saves);
+    }
+
+    [Fact]
+    public void Discarding_the_draft_of_a_Status_update_clears_the_picked_status_and_keeps_no_more()
+    {
+        UseLanguage("en");
+        Keep(Draft("Rig done") with { Update = Update(StatusUpdateValue.AtRisk, null) });
+        IRenderedComponent<StatusUpdateComposerPage> page = Compose();
+
+        page.Find("#status-update-draft-discard-confirm").Click();
+
+        page.WaitForAssertion(() => Assert.False(page.Find("#status-update-value-AtRisk").HasAttribute("checked")));
+        _clock.Advance(PAUSE);
+        Assert.Empty(Saves);
+        Assert.Empty(page.FindAll("#status-update-draft"));
+    }
+
+    [Fact]
+    public async Task A_status_picked_on_another_device_shows_here_and_is_not_overwritten()
+    {
+        UseLanguage("en");
+        Keep(Draft("Rig done") with { Update = Update(StatusUpdateValue.AtRisk, null) });
+        IRenderedComponent<StatusUpdateComposerPage> page = WaitUntilEditable(Render<StatusUpdateComposerPage>(parameters =>
+            parameters.Add(composer => composer.ProjectId, DefaultServerAnswers.LAUNCH).AddCascadingValue(DefaultServerAnswers.ADMIN)));
+
+        Keep(Draft("Rig done") with { Version = 4, Update = Update(StatusUpdateValue.OnHold, null) });
+        await page.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Drafts, DefaultServerAnswers.ADMIN.Id)));
+
+        page.WaitForAssertion(() => Assert.True(page.Find("#status-update-value-OnHold").HasAttribute("checked")));
+        _clock.Advance(PAUSE);
+        Assert.Empty(Saves);
+    }
+
+    [Theory]
+    [InlineData("en", "You wrote this but did not send it, and it can no longer be sent.", "Discard draft: ⁨Status update⁩")]
+    [InlineData("ar", "كتبت هذا ولم ترسله، ولم يعد إرساله ممكنًا.", "تجاهل المسودة: ⁨تحديث حالة⁩")]
+    public void A_Status_update_the_person_may_no_longer_post_shows_what_they_wrote(string code, string note, string discard)
+    {
+        UseLanguage(code);
+        Server.Answer<IStatusUpdateService, StatusUpdateList>(service => service.GetStatusUpdatesAsync(0, default), new StatusUpdateList(false, null, []));
+        Keep(Draft("Rig **done**") with { Update = Update(StatusUpdateValue.AtRisk, null), Html = "<p>Rig <strong>done</strong></p>", NextStepsHtml = "<p>Shots</p>" });
+
+        IRenderedComponent<StatusUpdateComposerPage> page = Render<StatusUpdateComposerPage>(parameters => parameters.Add(composer => composer.ProjectId, DefaultServerAnswers.LAUNCH));
+
+        IElement left = page.WaitForElement("#status-update-left");
+        Assert.Contains(note, left.TextContent, StringComparison.Ordinal);
+        Assert.Contains("Week three", left.TextContent, StringComparison.Ordinal);
+        Assert.Equal("done", page.Find("#status-update-left-text strong").TextContent);
+        Assert.Equal("Shots", page.Find("#status-update-left-next").TextContent.Trim());
+        Assert.Empty(page.FindAll("#status-update-form"));
+        Assert.Equal(discard, page.Find("#status-update-left-discard").GetAttribute("aria-label"));
+        AssertFitsAPhone(page);
+        Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default), new FoundDraft(null));
+        page.Find("#status-update-left-discard-confirm").Click();
+
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll("#status-update-left")));
+        Assert.Equal([DraftPlace.OfStatusUpdate(DefaultServerAnswers.LAUNCH)], Server.Sent<IDraftService, DraftPlace>(service => service.DiscardDraftAsync(default, default)));
     }
 
     [Fact]
@@ -109,6 +169,8 @@ public sealed class PlacedDraftScreenTests : LocalisedContextBase
         page.WaitForAssertion(() => Assert.EndsWith("/status-updates/new", Navigation.Uri));
         Assert.True(page.Find("#status-update-value-OffTrack").HasAttribute("checked"));
         Assert.Equal("Rig done", page.Find("#status-update-current").GetAttribute("value"));
+        _clock.Advance(PAUSE);
+        page.WaitForAssertion(() => Assert.Equal((StatusUpdateValue.OffTrack, "Rig done"), (Assert.Single(Saves).Update!.Value, Saves[0].Text)));
     }
 
     [Fact]
@@ -165,6 +227,57 @@ public sealed class PlacedDraftScreenTests : LocalisedContextBase
         Assert.Empty(pane.FindAll("#verdict-draft-5"));
     }
 
+    [Theory]
+    [InlineData("en", "You wrote this but did not send it, and it can no longer be sent.", "Discard draft: ⁨Work review⁩")]
+    [InlineData("ar", "كتبت هذا ولم ترسله، ولم يعد إرساله ممكنًا.", "تجاهل المسودة: ⁨مراجعة العمل⁩")]
+    public void Words_left_when_a_round_ended_show_read_only_and_can_be_discarded(string code, string note, string discard)
+    {
+        UseLanguage(code);
+        Review(deliverable => deliverable with { CanAnswer = false, HasDraft = true });
+        Keep(Draft("**Darker**") with { Html = "<p><strong>Darker</strong></p>" });
+
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK));
+
+        Assert.Contains(note, pane.WaitForElement("#verdict-left-5").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Darker", pane.Find("#verdict-left-5-text strong").TextContent);
+        Assert.Empty(pane.FindAll("#verdict-comment-5"));
+        Assert.Equal(discard, pane.Find("#verdict-left-5-discard").GetAttribute("aria-label"));
+        AssertFitsAPhone(pane);
+        pane.Find("#verdict-left-5-discard-confirm").Click();
+        Assert.Equal([DraftPlace.OfVerdict(DELIVERABLE)], Server.Sent<IDraftService, DraftPlace>(service => service.DiscardDraftAsync(default, default)));
+    }
+
+    [Fact]
+    public async Task Words_being_typed_as_the_round_ends_show_once_they_are_kept()
+    {
+        UseLanguage("en");
+        Review();
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK).AddCascadingValue(DefaultServerAnswers.ADMIN));
+        pane.Find("#verdict-comment-5").Input("Darker");
+
+        Review(deliverable => deliverable with { CanAnswer = false });
+        await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Task, TASK)));
+        pane.WaitForAssertion(() => Assert.Equal("Darker", Assert.Single(Saves).Text));
+        Assert.Empty(pane.FindAll("#verdict-left-5"));
+        Keep(Draft("Darker") with { Html = "<p>Darker</p>" });
+        await pane.InvokeAsync(() => _changes.RaiseAsync(new LiveItem(LiveItemKind.Drafts, DefaultServerAnswers.ADMIN.Id)));
+
+        pane.WaitForAssertion(() => Assert.Equal("Darker", pane.Find("#verdict-left-5-text").TextContent.Trim()));
+    }
+
+    [Fact]
+    public void Each_draft_in_a_task_is_discarded_by_a_button_named_after_what_it_is_about()
+    {
+        UseLanguage("en");
+        Review(deliverable => deliverable with { Name = "Poster" });
+        Keep(Draft("Darker"));
+
+        IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, TASK));
+
+        pane.WaitForAssertion(() => Assert.Equal("Discard draft: ⁨Poster⁩", pane.Find("#verdict-draft-5-discard").GetAttribute("aria-label")));
+        Assert.Equal("Discard draft: ⁨Comment⁩", pane.Find("#comment-draft-discard").GetAttribute("aria-label"));
+    }
+
     [Fact]
     public async Task Words_of_a_Verdict_typed_on_another_device_show_here()
     {
@@ -185,12 +298,12 @@ public sealed class PlacedDraftScreenTests : LocalisedContextBase
 
     private void Keep(DraftView draft) => Server.Answer<IDraftService, FoundDraft>(service => service.GetDraftAsync(default, default), new FoundDraft(draft));
 
-    private void Review()
+    private void Review(Func<DeliverableView, DeliverableView>? change = null)
     {
         DeliverableView deliverable = new(DELIVERABLE, string.Empty, false, ApprovalRule.All, ReviewOutcome.Pending, false, 0, 1, [new ReviewerView(DefaultServerAnswers.SARA)], [DefaultServerAnswers.SARA],
             [new ReviewRoundView(1, DefaultServerAnswers.OMAR, DefaultServerAnswers.POSTED, [])]);
         Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default),
-            DefaultServerAnswers.SETUP_TASK_DETAIL with { Status = WorkStatus.InReview, Review = new WorkReviewView(ReviewOutcome.Pending, false, [deliverable with { CanAnswer = true }]) });
+            DefaultServerAnswers.SETUP_TASK_DETAIL with { Status = WorkStatus.InReview, Review = new WorkReviewView(ReviewOutcome.Pending, false, [(change ?? (same => same))(deliverable with { CanAnswer = true })]) });
     }
 
     private IRenderedComponent<StatusUpdateComposerPage> Compose() =>

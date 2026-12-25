@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225150500_KeepDraftsOfUpdatesAndVerdicts";
+    public override string LastMigrationId => "20261225163756_KeepDraftsOfUpdatesAndVerdicts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3088,6 +3088,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsGroupClosed")
                     .HasColumnType("boolean")
                     .HasColumnName("is_group_closed");
+
+                b.Property<bool>("IsMentionedInAnswer")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_mentioned_in_answer");
 
                 b.Property<string>("Kind")
                     .IsRequired()

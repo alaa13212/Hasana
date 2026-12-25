@@ -8,6 +8,7 @@
 @using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Drafts
 @using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.LiveUpdates
 @inject ICommentService Comments
 @inject IAttachmentService Attachments
@@ -48,7 +49,7 @@
             <AttachmentAdder Id="comment-attach" Place="Place" IsCompact="true" SendFiles="source => _editor!.OfferFilesAsync(source)" SendLink="KeepLinkAsync"/>
             @if (_keeper.IsKeptOrRefused)
             {
-                <DraftBar Id="comment-draft" HasDraft="_keeper.Version > 0" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
+                <DraftBar Id="comment-draft" About="@Localizer.Name(DraftKind.Comment)" HasDraft="_keeper.Version > 0" NotKept="_keeper.NotKept" OnDiscard="_keeper.DiscardAsync"/>
             }
         </div>
     </fieldset>

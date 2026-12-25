@@ -134,7 +134,7 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
             return null;
 
         DecisionRound round = item.DecisionRounds[0].DecisionRound;
-        return round.DeciderId == item.ActorId && round.DecidedAt is not null ? round.Answer : round.Context;
+        return item.IsMentionedInAnswer ? round.Answer : round.Context;
     }
 
     /// <summary>The start of <paramref name="words" />.</summary>

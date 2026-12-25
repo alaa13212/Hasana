@@ -79,16 +79,10 @@ internal sealed class ProjectDecisionsReader(HasanaDbContext db, IVisibility vis
     }
 
     /// <summary>What the decider said in each of <paramref name="rounds" />, in their order: as HTML, or as Markdown when an agent reads.</summary>
-    private async Task<IReadOnlyList<string>> ReadWordsAsync(IReadOnlyList<DecisionRound> rounds, CancellationToken cancellationToken)
+    private Task<IReadOnlyList<string>> ReadWordsAsync(IReadOnlyList<DecisionRound> rounds, CancellationToken cancellationToken)
     {
-        if (!session.IsAgent)
-            return await richText.RenderAllAsync(rounds.Select(round => round.Answer).ToList(), cancellationToken);
-
-        List<string> words = [];
-        foreach (DecisionRound round in rounds)
-            words.Add(await richText.NameForAgentAsync(round.Answer, isAddressKept: false, cancellationToken));
-
-        return words;
+        List<string> answers = rounds.Select(round => round.Answer).ToList();
+        return session.IsAgent ? richText.NameAllForAgentAsync(answers, isAddressKept: false, cancellationToken) : richText.RenderAllAsync(answers, cancellationToken);
     }
 
     /// <summary>Reads each task <paramref name="decisions" /> link as the reader sees it.</summary>

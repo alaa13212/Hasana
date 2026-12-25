@@ -1,3 +1,4 @@
+using Hasana.Application.Decisions;
 using Hasana.Domain.Reviews;
 
 // ReSharper disable NotAccessedPositionalProperty.Global -- an agent reads these answer fields, not this code.
@@ -16,4 +17,13 @@ public sealed record AgentDecisionRequest(
     string? Decider,
     DecisionOutcome? Outcome,
     string? Picked,
-    string Answer);
+    string Answer)
+{
+    /// <summary>The last round of <paramref name="request" />, with its texts as <paramref name="texts" /> has them.</summary>
+    public static AgentDecisionRequest From(DecisionRequestView request, AgentDecisionTexts texts)
+    {
+        DecisionRoundView round = request.Rounds.MaxBy(candidate => candidate.Number)!;
+        return new AgentDecisionRequest(request.Id, round.Number, round.Question, texts.Context, round.Options.Select(option => option.Name).ToList(), round.Decider?.Name, round.Outcome,
+            round.Options.FirstOrDefault(option => option.IsChosen)?.Name, texts.Answer);
+    }
+}

@@ -38,9 +38,20 @@
     [Parameter]
     public EventCallback OnStay { get; set; }
 
+    /// <summary>What the pane around it asks about as a whole; null outside a pane.</summary>
+    [CascadingParameter]
+    private LeaveGuards? Guards { get; set; }
+
     private string DialogId => $"{Id}-dialog";
 
-    public void Dispose() => Navigation.LocationChanged -= Forget;
+    public void Dispose()
+    {
+        Guards?.Remove(this);
+        Navigation.LocationChanged -= Forget;
+    }
+
+    /// <summary>Has the browser ask before the page closes, or no longer, as <see cref="IsUnsaved" /> now answers.</summary>
+    public void Refresh() => StateHasChanged();
 
     /// <summary>Runs <paramref name="leave" />, which loses the changes, once the person agrees; at once when there are none.</summary>
     public async Task AskBeforeAsync(Func<Task> leave)
@@ -61,10 +72,8 @@
         await LeaveAsync(leave);
     }
 
-    protected override void OnInitialized() => Navigation.LocationChanged += Forget;
-
     /// <summary>Whether nothing is unsaved, once what can be is saved.</summary>
-    private async Task<bool> IsNothingLostAsync()
+    internal async Task<bool> IsNothingLostAsync()
     {
         if (Settle is not null)
             await Settle();
@@ -72,10 +81,31 @@
         return !IsUnsaved();
     }
 
-    private Task AskAsync(Func<Task> leave)
+    /// <summary>Asks the person whether to lose the changes and runs <paramref name="leave" /> once they agree.</summary>
+    internal Task AskAsync(Func<Task> leave)
     {
         _leave = leave;
         return Elements.ShowDialogAsync(DialogId);
+    }
+
+    /// <summary>Runs <paramref name="leave" /> without asking about the pages it goes to.</summary>
+    internal async Task LeaveAsync(Func<Task> leave)
+    {
+        _isLeaving = true;
+        try
+        {
+            await leave();
+        }
+        finally
+        {
+            _isLeaving = false;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Guards?.Add(this);
+        Navigation.LocationChanged += Forget;
     }
 
     private async Task HoldAsync(LocationChangingContext leaving)
@@ -107,17 +137,4 @@
     private Task StayAsync() => TakeLeave() is null ? Task.CompletedTask : OnStay.InvokeAsync();
 
     private Task LeaveAsync() => TakeLeave() is { } leave ? LeaveAsync(leave) : Task.CompletedTask;
-
-    private async Task LeaveAsync(Func<Task> leave)
-    {
-        _isLeaving = true;
-        try
-        {
-            await leave();
-        }
-        finally
-        {
-            _isLeaving = false;
-        }
-    }
 }

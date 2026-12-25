@@ -20,7 +20,7 @@
     {
         if (Place is { } place)
         {
-            <KeptDraft @ref="_draft" Id="status-update-draft" Place="place" Content="Content" ContentChanged="Show" Empty="_empty">
+            <KeptDraft @ref="_draft" Id="status-update-draft" Place="place" About="@Localizer.Name(place.Kind)" Content="Content" ContentChanged="Show" Restored="KeepPicked" Empty="_empty">
                 @Editor
             </KeptDraft>
         }
@@ -32,6 +32,10 @@
     }
     else
     {
+        @if (Place is { } left)
+        {
+            <LeftDraft Id="status-update-left" Place="left" About="@Localizer.Name(left.Kind)"/>
+        }
         <a id="status-update-cancel" class="btn btn-ghost self-start" href="@BackHref">@Localizer["Cancel"]</a>
     }
 </div>
@@ -39,9 +43,9 @@
 @code {
     private KeptDraft? _draft;
     private StatusUpdateContentBase<TValue>? _started;
+    private DraftContent _opened = null!;
     private DraftContent _empty = null!;
     private bool _isSaved;
-    private bool _isRestored;
 
     /// <summary>What the person writes.</summary>
     [Parameter, EditorRequired]
@@ -143,25 +147,25 @@
             return;
 
         _started = Form;
-        _empty = Content;
+        _opened = Content;
+        _empty = Place is null ? Content : new DraftContent(string.Empty, DraftUpdateView.From(new DraftUpdateForm()));
         _isSaved = false;
-        _isRestored = false;
     }
 
-    /// <summary>Puts <paramref name="draft" /> in the form, the first time keeping the status the page was opened with.</summary>
+    /// <summary>Puts <paramref name="draft" /> in the form.</summary>
     private void Show(DraftContent draft)
     {
         Form.CurrentProgress = draft.Text;
         if (draft.Update is not { } update)
             return;
 
-        if (_isRestored || Form.Value is null)
-            Form.Value = (TValue?)(update.Value ?? (object?)update.GoalStatus);
-
-        _isRestored = true;
+        Form.Value = (TValue?)(update.Value ?? (object?)update.GoalStatus);
         Form.Title = update.Title;
         Form.NextSteps = update.NextSteps;
     }
+
+    /// <summary>The stored draft with the status the page was opened with, if any, in place of its own.</summary>
+    private DraftContent KeepPicked(DraftContent stored) => stored with { Update = stored.Update?.Picking(_opened.Update) };
 
     private Task SendAsync(StatusUpdateContentBase<TValue> form) => _draft is null ? Send(form) : _draft.PostAsync(() => Send(form));
 

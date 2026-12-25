@@ -34,6 +34,9 @@ public sealed record DeliverableView(
     DeliverableKindSummary? Kind = null,
     string Link = "")
 {
+    /// <summary>Whether the reader keeps a draft of a Verdict on it.</summary>
+    public bool HasDraft { get; init; }
+
     /// <summary>
     ///     The view of <paramref name="deliverable" /> as <paramref name="reading" /> reads it, which needs its team, kind, reviewers, and rounds
     ///     with their authors, verdicts and attachments loaded.
@@ -58,6 +61,9 @@ public sealed record DeliverableView(
             rights.CanDecline, rights.CanHand, rights.CanRoute, deliverable.IsPending, current.DueDate,
             !reading.Viewer.IsTaskClosed && deliverable.IsReviewLate(reading.Today), deliverable.TypeId, deliverable.Verdicts,
             deliverable.PullRequest is null ? null : PullRequestView.From(deliverable),
-            deliverable.Kind is null ? null : DeliverableKindSummary.From(deliverable.Kind), deliverable.Link);
+            deliverable.Kind is null ? null : DeliverableKindSummary.From(deliverable.Kind), deliverable.Link)
+        {
+            HasDraft = reading.HasDraft,
+        };
     }
 }

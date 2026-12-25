@@ -3051,6 +3051,12 @@
   <data name="DiscardDraft" xml:space="preserve">
     <value>تجاهل المسودة</value>
   </data>
+  <data name="DiscardDraftOf" xml:space="preserve">
+    <value>تجاهل المسودة: {0}</value>
+  </data>
+  <data name="LeftDraftNote" xml:space="preserve">
+    <value>كتبت هذا ولم ترسله، ولم يعد إرساله ممكنًا.</value>
+  </data>
   <data name="DiscardDraftIntro" xml:space="preserve">
     <value>تُحذف المسودة وما رُفع لها من ملفات، ولا يمكن التراجع عن ذلك.</value>
   </data>

@@ -108,6 +108,26 @@ public sealed class ReviewTextTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Asking_again_tells_only_whom_the_context_newly_mentions()
+    {
+        DecisionRequestForm form = Asking(AskOmar);
+        await _mona.DecisionRequests.AskAsync(form, Ct);
+        await _omar.Followers.UnfollowTaskAsync(_task, Ct);
+        DecisionRequestView asked = await DecisionAsync();
+        DecideForm sendBack = Answering((asked, _task), "What does it cost?");
+        sendBack.Outcome = DecisionOutcome.RevisionAsked;
+        await _huda.DecisionRequests.DecideAsync(sendBack, Ct);
+
+        form.DecisionRequestId = asked.Id;
+        form.Context = $"{asked.Rounds[0].Context} or [@y](hasana:person/{_lina.Id})";
+        await _mona.DecisionRequests.AskAsync(form, Ct);
+
+        Assert.Single(await ItemsAsync(_lina));
+        Assert.Empty(await ItemsAsync(_omar));
+        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownTask, () => _omar.Tasks.GetTaskAsync(_task, Ct));
+    }
+
+    [Fact]
     public async Task The_deciders_words_show_formatted_and_whoever_they_mention_is_told_and_follows()
     {
         await _mona.DecisionRequests.AskAsync(Asking(string.Empty), Ct);

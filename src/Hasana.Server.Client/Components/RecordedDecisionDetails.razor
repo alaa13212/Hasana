@@ -27,7 +27,7 @@
         }
         else if (_edit is { } edit)
         {
-            <RefusalForm Id="@($"{Id}-edit")" Model="edit" Send="SaveAsync" SubmitText="@Localizer["Save"]" OnAccepted="EditedAsync" OnAnswerChanged="AnswerChanged">
+            <RefusalForm Id="@($"{Id}-edit")" Model="edit" Send="SaveAsync" SubmitText="@Localizer["Save"]" OnAccepted="EditedAsync" OnAnswerChanged="() => _leaving?.Refresh()">
                 <FormSection>
                     <RecordedDecisionFields Id="@($"{Id}-edit-fields")" Form="edit" People="_people" ProjectId="shown.Summary.ProjectId" TaskNames="TaskNames(shown)"
                                             HiddenTaskCount="shown.Tasks.Count(task => task.IsPrivate)" DeletedTaskCount="shown.Tasks.Count(task => task.IsDeleted)"
@@ -302,11 +302,6 @@
     }
 
     private static string Print(RecordedDecisionEditForm form) => JsonSerializer.Serialize(form);
-
-    /// <summary>Has the browser ask before the page closes from the first answer that changes.</summary>
-    private void AnswerChanged()
-    {
-    }
 
     /// <summary>Stops editing, asking first when that loses a change.</summary>
     private Task AskBeforeCancelAsync() => _leaving is null || _edit is null ? Task.CompletedTask : _leaving.AskBeforeAsync(() =>

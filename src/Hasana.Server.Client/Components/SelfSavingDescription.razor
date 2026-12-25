@@ -149,9 +149,6 @@
         return Task.CompletedTask;
     }
 
-    /// <summary>Runs <paramref name="leave" />, which takes the description off the page, once its text is saved or the person agrees to lose it.</summary>
-    public Task AskBeforeAsync(Func<Task> leave) => _leaving?.AskBeforeAsync(leave) ?? leave();
-
     protected override void OnInitialized()
     {
         _saver = new DescriptionSaver(Store, Clock, new DescriptionScreen(() => InvokeAsync(DrawAsync), FlushAsync));

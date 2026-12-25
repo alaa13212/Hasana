@@ -266,7 +266,11 @@ internal readonly record struct TeamReviewAsk(long TeamId, IReadOnlyList<ReviewR
 internal readonly record struct VerdictGiven(ReviewVerdict Verdict, IReadOnlyList<MentionLink> Mentioned);
 
 /// <summary>Those a text of <paramref name="Round" /> mentions, and the ids of the people told of the same change already.</summary>
-internal readonly record struct DecisionMentions(DecisionRound Round, IReadOnlyList<MentionLink> Mentioned, params long[] AlreadyTold);
+internal readonly record struct DecisionMentions(DecisionRound Round, IReadOnlyList<MentionLink> Mentioned, params long[] AlreadyTold)
+{
+    /// <summary>Whether the text is what the decider said, rather than the context.</summary>
+    public bool IsInAnswer { get; init; }
+}
 
 internal readonly record struct DecisionAsk(DecisionRound Round, long DeciderId);
 
