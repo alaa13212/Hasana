@@ -59,4 +59,7 @@ public enum ImportReportKind
 
     /// <summary>The load brought in status updates without the comments they may have in Asana, which are not crawled; one entry about the whole load says it.</summary>
     StatusUpdateCommentsLeftOut,
+
+    /// <summary>The project arrived Private with its Asana members: Asana gave no privacy setting Hasana knows.</summary>
+    ProjectPrivacyUnknown,
 }

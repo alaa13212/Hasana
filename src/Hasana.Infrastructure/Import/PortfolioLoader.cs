@@ -62,7 +62,7 @@ internal sealed class PortfolioLoader(HasanaDbContext db, IImportedWork imported
         StoredRawItems items = crawl.SharedItems;
         JsonObject record = await crawl.Portfolios.ReadAsync(gid, cancellationToken) ?? throw new InvalidOperationException($"The crawl holds no record of the portfolio {gid}.");
         JsonNode listed = await items.ReadAsync(RawItemKind.PortfolioItems, gid, cancellationToken) ?? throw new InvalidOperationException($"The crawl holds no items of the portfolio {gid}.");
-        IEnumerable<PortfolioShare?> shares = await items.ReadAsync(RawItemKind.PortfolioMembers, gid, cancellationToken) is { } memberships
+        IEnumerable<PortfolioShare?> shares = await items.ReadLatestAsync(RawItemKind.PortfolioMembers, gid, cancellationToken) is { } memberships
             ? memberships.RecordsOf().Select(PortfolioShare.Of)
             : record["members"].RecordsOf().Select(PortfolioShare.OfListed);
         List<JsonObject> held = listed.RecordsOf().Where(item => item.GidOf() is not null).DistinctBy(item => item.GidOf()).ToList();

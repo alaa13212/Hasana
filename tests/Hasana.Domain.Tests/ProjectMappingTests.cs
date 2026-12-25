@@ -37,6 +37,8 @@ public sealed class ProjectMappingTests
     [InlineData("a@b.example", true, true, true, PersonArrival.Deactivated)]
     [InlineData("a@b.example", false, false, true, PersonArrival.Deactivated)]
     [InlineData(null, false, true, true, PersonArrival.Deactivated)]
-    public void Members_await_and_guests_leavers_and_users_without_email_arrive_deactivated(string? email, bool isGuest, bool isActive, bool canSignIn, PersonArrival expected) =>
+    [InlineData("a@b.example", null, true, true, PersonArrival.Deactivated)]
+    [InlineData("a@b.example", false, null, true, PersonArrival.Deactivated)]
+    public void Members_await_and_guests_leavers_users_without_email_and_users_of_unknown_membership_arrive_deactivated(string? email, bool? isGuest, bool? isActive, bool canSignIn, PersonArrival expected) =>
         Assert.Equal(expected, AsanaUser.ArrivalOf(new AsanaUserFacts(email, isGuest, isActive, canSignIn)));
 }

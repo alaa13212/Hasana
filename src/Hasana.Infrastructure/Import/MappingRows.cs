@@ -9,12 +9,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Import;
 
-internal sealed class MappingRows(HasanaDbContext db, IAttachmentStorage storage, IPortfolioRows portfolios, IMappingNotices notices, TimeProvider clock) : IMappingRows
+internal sealed class MappingRows(HasanaDbContext db, IAttachmentStorage storage, IRawCrawl crawl, IPortfolioRows portfolios, IMappingNotices notices, TimeProvider clock) : IMappingRows
 {
     public async Task AddAsync(long starterId, CancellationToken cancellationToken)
     {
         await AddProjectRowsAsync(cancellationToken);
-        await AddUserRowsAsync(cancellationToken);
+        await SyncUserRowsAsync(cancellationToken);
         await portfolios.SyncAsync(cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await notices.SyncAsync(starterId, isActorTold: true, cancellationToken);
@@ -49,42 +49,36 @@ internal sealed class MappingRows(HasanaDbContext db, IAttachmentStorage storage
         db.ProjectMappings.AddRange(rows);
     }
 
-    private async Task AddUserRowsAsync(CancellationToken cancellationToken)
+    /// <summary>Adds a row for each user the crawl lists that has none, and has every row follow what the crawl says of its user; one the crawl's list of users leaves out counts as inactive.</summary>
+    private async Task SyncUserRowsAsync(CancellationToken cancellationToken)
     {
-        JsonArray? users = await ReadStoredAsync(RawItemKind.Users, cancellationToken) as JsonArray;
-        if (users is null)
+        if (!await db.RawItems.AnyAsync(item => item.Kind == RawItemKind.Users && item.ProjectId == null, cancellationToken))
             return;
 
-        JsonArray memberships = await ReadStoredAsync(RawItemKind.WorkspaceMemberships, cancellationToken) as JsonArray ?? [];
-        Dictionary<string, JsonObject> membershipOf = memberships.OfType<JsonObject>().Where(membership => membership["user"].GidOf() is not null)
-            .DistinctBy(membership => membership["user"].GidOf()).ToDictionary(membership => membership["user"].GidOf()!);
-        HashSet<string> known = (await db.AsanaUsers.Select(user => user.Gid).ToListAsync(cancellationToken)).ToHashSet();
-        bool canSignIn = await db.SignInProviders.AnyAsync(cancellationToken);
-        foreach (JsonObject listed in users.OfType<JsonObject>().DistinctBy(user => user.GidOf()))
-        {
-            if (listed.GidOf() is not { } gid || !known.Add(gid))
-                continue;
+        JsonNode? users = await crawl.SharedItems.ReadLatestAsync(RawItemKind.Users, string.Empty, cancellationToken);
+        JsonNode? memberships = await crawl.SharedItems.ReadLatestAsync(RawItemKind.WorkspaceMemberships, string.Empty, cancellationToken);
+        Dictionary<string, JsonObject> listed = ByGid(users, user => user.GidOf());
+        Dictionary<string, JsonObject> membershipOf = ByGid(memberships, membership => membership["user"].GidOf());
+        Dictionary<string, AsanaUser> rows = await db.AsanaUsers.ToDictionaryAsync(user => user.Gid, cancellationToken);
+        foreach (string gid in listed.Keys.Where(gid => !rows.ContainsKey(gid)).ToList())
+            rows[gid] = db.AsanaUsers.Add(new AsanaUser { Gid = gid }).Entity;
 
-            membershipOf.TryGetValue(gid, out JsonObject? membership);
-            AsanaUserFacts facts = new(listed.EmailOf(), IsGuest: membership?["is_guest"].AsFlag() ?? false, IsActive: membership?["is_active"].AsFlag() ?? true, canSignIn);
-            db.AsanaUsers.Add(new AsanaUser
-            {
-                Gid = gid,
-                Name = listed["name"].AsText()?.CutTo(AsanaImport.MAX_NAME_LENGTH) ?? string.Empty,
-                Email = facts.Email,
-                IsGuest = facts.IsGuest,
-                IsActive = facts.IsActive,
-                Arrival = AsanaUser.ArrivalOf(facts),
-            });
+        bool canSignIn = await db.SignInProviders.AnyAsync(cancellationToken);
+        foreach ((string gid, AsanaUser row) in rows)
+        {
+            JsonObject? user = listed.GetValueOrDefault(gid);
+            JsonObject? membership = membershipOf.GetValueOrDefault(gid);
+            bool isGone = users is not null && user is null;
+            if (user is not null)
+                row.Name = user["name"].AsText()?.CutTo(AsanaImport.MAX_NAME_LENGTH) ?? string.Empty;
+
+            row.Follow(new AsanaUserFacts(user is null ? row.Email : user.EmailOf(), membership?["is_guest"].AsFlag(), isGone ? false : membership?["is_active"].AsFlag(), canSignIn));
         }
     }
 
-    /// <summary>The stored content of the workspace's one item of <paramref name="kind" />; null when none is stored.</summary>
-    private async Task<JsonNode?> ReadStoredAsync(RawItemKind kind, CancellationToken cancellationToken)
-    {
-        string? key = await db.RawItems.Where(item => item.Kind == kind && item.ProjectId == null && item.IsStored).Select(item => item.StorageKey).FirstOrDefaultAsync(cancellationToken);
-        return key is null ? null : await ReadAsync(key, cancellationToken);
-    }
+    /// <summary>The records of <paramref name="list" /> by the Asana id <paramref name="gidOf" /> reads from each, those with none left out.</summary>
+    private static Dictionary<string, JsonObject> ByGid(JsonNode? list, Func<JsonObject, string?> gidOf) =>
+        list.RecordsOf().Where(record => gidOf(record) is not null).DistinctBy(gidOf).ToDictionary(record => gidOf(record)!);
 
     private async Task<JsonNode?> ReadAsync(string key, CancellationToken cancellationToken)
     {
