@@ -58,6 +58,9 @@
                         <WaitingReader @ref="_waitingReader" OnRead="read => _waitingTasks = read"/>
                         <AttentionWidget @ref="_waiting" Id="waiting" Lines="WaitingLines" TotalCount="_waitingTasks?.TotalCount" RestHref="@WaitingReader.ALL_HREF" EmptyText="@Localizer["NothingWaiting"]" OpenTaskId="OpenTask" OnOpen="Keep" OnStatus="_guard.RequestAsync"/>
                         break;
+                    case WidgetKind.PrivateNotes:
+                        <PrivateNotesWidget @ref="_privateNotes" OnTurn="start => _pane.BeginTaskAsync(start)"/>
+                        break;
                     case WidgetKind.Drafts:
                         <DraftsWidget @ref="_drafts"/>
                         break;
@@ -72,7 +75,7 @@
         </div>
     </ChildContent>
     <Pane>
-        <OpenTaskPane TaskId="OpenTask" OnClose="Close" OnOpen="Open" OnChanged="RefreshAsync">
+        <OpenTaskPane @ref="_pane" TaskId="OpenTask" OnClose="Close" OnOpen="Open" OnChanged="RefreshAsync">
             <Otherwise>
                 @if (_isAdding && Arrangement is { } arrangement)
                 {
@@ -95,6 +98,7 @@
 
     private readonly ArrangementChanges _changes = new();
     private StatusGuard _guard = null!;
+    private OpenTaskPane _pane = null!;
     private AttentionReader? _reader;
     private Attention? _attention;
     private AttentionWidget? _today;
@@ -102,6 +106,7 @@
     private WaitingReader? _waitingReader;
     private WaitingTasks? _waitingTasks;
     private AttentionWidget? _waiting;
+    private PrivateNotesWidget? _privateNotes;
     private DraftsWidget? _drafts;
     private MyNumbersWidget? _myNumbers;
     private TeamNumbersWidget? _teamNumbers;
@@ -229,7 +234,9 @@
         return ArrangeAsync(arrangement.FollowingOwnTeams(kind), () => HomePages.FollowOwnTeamsAsync(new WidgetForm { Kind = kind }, CancellationToken.None));
     }
 
-    private async Task RemoveAsync(WidgetKind kind)
+    private Task RemoveAsync(WidgetKind kind) => kind == WidgetKind.PrivateNotes && _privateNotes is not null ? _privateNotes.AskBeforeAsync(() => TakeOffAsync(kind)) : TakeOffAsync(kind);
+
+    private async Task TakeOffAsync(WidgetKind kind)
     {
         if (Arrangement is not { } arrangement)
             return;
@@ -354,6 +361,7 @@
         {
             ShowsAttention ? _reader?.RefreshAsync() : null,
             _waitingReader?.RefreshAsync(),
+            _privateNotes?.RefreshAsync(),
             _drafts?.RefreshAsync(),
             _myNumbers?.RefreshAsync(),
             _teamNumbers?.RefreshAsync(),

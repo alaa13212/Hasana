@@ -131,13 +131,14 @@ public static class AttachmentEndpointExtensions
         return media.IsSvg ? SecurityHeaderValues.SANDBOXED_PICTURE : SHOWN_POLICY;
     }
 
-    /// <summary>The place the query names; null when it names no task, project, Form or Task template.</summary>
+    /// <summary>The place the query names; null when it names no task, project, Form, Task template or Private note.</summary>
     private static AttachmentPlace? PlaceOf(IQueryCollection query)
     {
         long? projectId = long.TryParse(query[AttachmentRoutes.PROJECT_PARAMETER], out long project) ? project : null;
         long? formId = long.TryParse(query[AttachmentRoutes.FORM_PARAMETER], out long form) ? form : null;
         long? templateId = long.TryParse(query[AttachmentRoutes.TASK_TEMPLATE_PARAMETER], out long template) ? template : null;
-        if (!long.TryParse(query[AttachmentRoutes.TASK_PARAMETER], out long taskId) && projectId is null && formId is null && templateId is null)
+        long? noteId = long.TryParse(query[AttachmentRoutes.PRIVATE_NOTE_PARAMETER], out long note) ? note : null;
+        if (!long.TryParse(query[AttachmentRoutes.TASK_PARAMETER], out long taskId) && projectId is null && formId is null && templateId is null && noteId is null)
             return null;
 
         return new AttachmentPlace
@@ -147,6 +148,7 @@ public static class AttachmentEndpointExtensions
             RecordedDecisionId = long.TryParse(query[AttachmentRoutes.RECORDED_DECISION_PARAMETER], out long recordedDecisionId) ? recordedDecisionId : null,
             FormId = formId,
             TaskTemplateId = templateId,
+            PrivateNoteId = noteId,
             IsForComment = bool.TryParse(query[AttachmentRoutes.COMMENT_PARAMETER], out bool isForComment) && isForComment,
             DeliverableId = long.TryParse(query[AttachmentRoutes.DELIVERABLE_PARAMETER], out long deliverableId) ? deliverableId : null,
             DecisionRequestId = long.TryParse(query[AttachmentRoutes.DECISION_PARAMETER], out long decisionId) ? decisionId : null,

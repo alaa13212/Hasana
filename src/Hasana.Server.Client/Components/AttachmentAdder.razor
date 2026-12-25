@@ -15,10 +15,13 @@
                 <input @ref="_input" id="@($"{Id}-file")" type="file" multiple class="sr-only" disabled="@_isSending" @onchange="SendAsync"/>
             </label>
         }
-        <FormDialog Id="@($"{Id}-link")" Title="@Localizer["AddLink"]" ButtonIcon="IconName.Link" IsIconOnly="IsCompact" Model="_link" Send="SendLinkAsync" DialogSection="@DialogSection" OnAccepted="LinkedAsync">
-            <TextField Id="@($"{Id}-link-url")" Label="@Localizer["LinkAddress"]" MaxLength="Attachment.MAX_URL_LENGTH" @bind-Value="_link.Url"/>
-            <TextField Id="@($"{Id}-link-name")" Label="@Localizer["LinkTitle"]" MaxLength="Attachment.MAX_NAME_LENGTH" @bind-Value="_link.Name"/>
-        </FormDialog>
+        @if (!IsFilesOnly)
+        {
+            <FormDialog Id="@($"{Id}-link")" Title="@Localizer["AddLink"]" ButtonIcon="IconName.Link" IsIconOnly="IsCompact" Model="_link" Send="SendLinkAsync" DialogSection="@DialogSection" OnAccepted="LinkedAsync">
+                <TextField Id="@($"{Id}-link-url")" Label="@Localizer["LinkAddress"]" MaxLength="Attachment.MAX_URL_LENGTH" @bind-Value="_link.Url"/>
+                <TextField Id="@($"{Id}-link-name")" Label="@Localizer["LinkTitle"]" MaxLength="Attachment.MAX_NAME_LENGTH" @bind-Value="_link.Name"/>
+            </FormDialog>
+        }
         @if (_isSending)
         {
             <span class="text-muted text-sm" role="status">@Localizer["Uploading"]</span>
@@ -53,6 +56,10 @@
     /// <summary>Whether only links are taken.</summary>
     [Parameter]
     public bool IsLinksOnly { get; set; }
+
+    /// <summary>Whether only files are taken.</summary>
+    [Parameter]
+    public bool IsFilesOnly { get; set; }
 
     /// <summary>The section outlet the dialog for a link stands in, as <see cref="DialogPlace.Section" /> tells; null to stand beside its button.</summary>
     [Parameter]

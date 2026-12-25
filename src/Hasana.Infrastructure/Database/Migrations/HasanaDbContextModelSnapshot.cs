@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225131201_TemplateRolesAndRules";
+    public override string LastMigrationId => "20261225153932_AddPrivateNotes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -544,6 +544,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(255)")
                     .HasColumnName("name");
 
+                b.Property<long?>("PrivateNoteId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("private_note_id");
+
                 b.Property<long?>("ProjectId")
                     .HasColumnType("bigint")
                     .HasColumnName("project_id");
@@ -612,6 +616,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("FormId")
                     .HasDatabaseName("ix_attachments_form_id");
 
+                b.HasIndex("PrivateNoteId")
+                    .HasDatabaseName("ix_attachments_private_note_id");
+
                 b.HasIndex("ProjectId")
                     .HasDatabaseName("ix_attachments_project_id");
 
@@ -635,7 +642,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("attachments", t =>
                     {
-                        t.HasCheckConstraint("ck_attachments_one_owner", "num_nonnulls(task_id, project_id, form_id, task_template_id) = 1");
+                        t.HasCheckConstraint("ck_attachments_one_owner", "num_nonnulls(task_id, project_id, form_id, task_template_id, private_note_id) = 1");
                     });
             });
 
@@ -3878,6 +3885,74 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_portfolio_members_person_id");
 
                 b.ToTable("portfolio_members");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.PrivateNotes.PrivateNote", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(100000)
+                    .HasColumnType("character varying(100000)")
+                    .HasColumnName("description");
+
+                b.Property<int>("DescriptionVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("description_version");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("title");
+
+                b.Property<int>("TitleVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("title_version");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "DescriptionTurn", "Hasana.Domain.PrivateNotes.PrivateNote.DescriptionTurn#SaveTurn", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<Guid>("EditorId")
+                            .HasColumnType("uuid")
+                            .HasColumnName("description_turn_editor_id");
+
+                        b1.Property<int>("Number")
+                            .HasColumnType("integer")
+                            .HasColumnName("description_turn_number");
+                    });
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "TitleTurn", "Hasana.Domain.PrivateNotes.PrivateNote.TitleTurn#SaveTurn", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<Guid>("EditorId")
+                            .HasColumnType("uuid")
+                            .HasColumnName("title_turn_editor_id");
+
+                        b1.Property<int>("Number")
+                            .HasColumnType("integer")
+                            .HasColumnName("title_turn_number");
+                    });
+
+                b.HasKey("Id")
+                    .HasName("pk_private_notes");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_private_notes_person_id");
+
+                b.ToTable("private_notes");
             });
 
         modelBuilder.Entity("Hasana.Domain.ProjectTemplates.ProjectTemplate", b =>
@@ -9401,6 +9476,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_attachments_forms_form_id");
 
+                b.HasOne("Hasana.Domain.PrivateNotes.PrivateNote", "PrivateNote")
+                    .WithMany("Attachments")
+                    .HasForeignKey("PrivateNoteId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_attachments_private_notes_private_note_id");
+
                 b.HasOne("Hasana.Domain.Projects.Project", "Project")
                     .WithMany()
                     .HasForeignKey("ProjectId")
@@ -9448,6 +9529,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Draft");
 
                 b.Navigation("Form");
+
+                b.Navigation("PrivateNote");
 
                 b.Navigation("Project");
 
@@ -10632,6 +10715,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Person");
 
                 b.Navigation("Portfolio");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.PrivateNotes.PrivateNote", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_private_notes_people_person_id");
+
+                b.Navigation("Person");
             });
 
         modelBuilder.Entity("Hasana.Domain.ProjectTemplates.ProjectTemplate", b =>
@@ -12879,6 +12974,11 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Hasana.Domain.Portfolios.PortfolioItem", b =>
             {
                 b.Navigation("Values");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.PrivateNotes.PrivateNote", b =>
+            {
+                b.Navigation("Attachments");
             });
 
         modelBuilder.Entity("Hasana.Domain.ProjectTemplates.ProjectTemplate", b =>

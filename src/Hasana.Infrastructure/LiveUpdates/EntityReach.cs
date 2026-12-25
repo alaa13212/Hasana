@@ -18,6 +18,7 @@ using Hasana.Domain.Organisations;
 using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
+using Hasana.Domain.PrivateNotes;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Push;
@@ -89,6 +90,7 @@ internal static class EntityReach
         On<SavedView>(AddSavedView),
         On<HomePage>((page, reach) => reach.Add(LiveItemKind.HomePage, page.PersonId)),
         On<PlacedWidget>((widget, reach) => reach.Add(LiveItemKind.HomePage, widget.PersonId)),
+        On<PrivateNote>((note, reach) => reach.Add(LiveItemKind.PrivateNotes, note.PersonId)),
         On<InboxItem>((item, reach) => reach.Add(LiveItemKind.Inbox, item.RecipientId)),
         On<Attachment>(AddAttachment),
         OnChange<TaskItem>(AddTask),
@@ -442,6 +444,8 @@ internal static class EntityReach
             reach.Add(LiveItemKind.Project, keyResourceOf);
         else if (file.TaskId is { } taskId)
             reach.Add(LiveItemKind.Task, taskId);
+        else if (file is { PrivateNoteId: not null, AddedById: { } keeperId })
+            reach.Add(LiveItemKind.PrivateNotes, keeperId);
     }
 
     private static void AddTask(PendingChange change, SaveReach reach)

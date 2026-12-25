@@ -1549,4 +1549,16 @@ public enum Refusal
 
     /// <summary>Someone saved the Form or Rule of the project template after the caller opened it.</summary>
     TemplatePartSavedMeanwhile,
+
+    /// <summary>The caller keeps no Private note with this id.</summary>
+    UnknownPrivateNote,
+
+    /// <summary>The caller keeps the most Private notes there may be.</summary>
+    TooManyPrivateNotes,
+
+    /// <summary>The title of a Private note is too long.</summary>
+    PrivateNoteTitleTooLong,
+
+    /// <summary>The Private note to be made a task holds words that are not saved.</summary>
+    PrivateNoteNotSaved,
 }

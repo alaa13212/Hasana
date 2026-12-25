@@ -2,7 +2,7 @@ namespace Hasana.Application.Attachments;
 
 /// <summary>
 ///     Where an attachment goes: on the task itself unless it is for a comment not posted yet, or names a deliverable or a Decision
-///     request, whose current round it goes on. One that names a project, a Form or a Task template goes there and names nothing else.
+///     request, whose current round it goes on. One that names a project, a Form, a Task template or a Private note goes there and names nothing else.
 /// </summary>
 public sealed class AttachmentPlace
 {
@@ -22,6 +22,9 @@ public sealed class AttachmentPlace
 
     /// <summary>The Task template it goes on once the caller saves that with it.</summary>
     public long? TaskTemplateId { get; set; }
+
+    /// <summary>The Private note of the caller it goes on.</summary>
+    public long? PrivateNoteId { get; set; }
 
     public long? DeliverableId { get; set; }
 

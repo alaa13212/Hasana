@@ -11286,6 +11286,63 @@
   <data name="AboutWidgetKindTeamNumbers" xml:space="preserve">
     <value>The same counts for your teams, or for any others you pick</value>
   </data>
+  <data name="WidgetKindPrivateNotes" xml:space="preserve">
+    <value>Private notes</value>
+  </data>
+  <data name="AboutWidgetKindPrivateNotes" xml:space="preserve">
+    <value>Notes only you can read, with pictures and files</value>
+  </data>
+  <data name="AddPrivateNote" xml:space="preserve">
+    <value>Add note</value>
+  </data>
+  <data name="NoPrivateNotes" xml:space="preserve">
+    <value>No notes yet. What you write here is for you alone, until you turn it into a task.</value>
+  </data>
+  <data name="UntitledPrivateNote" xml:space="preserve">
+    <value>Untitled note</value>
+  </data>
+  <data name="PrivateNoteTitle" xml:space="preserve">
+    <value>Note title</value>
+  </data>
+  <data name="PrivateNoteText" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="EditPrivateNoteText" xml:space="preserve">
+    <value>Edit text</value>
+  </data>
+  <data name="PrivateNoteTextPlaceholder" xml:space="preserve">
+    <value>Write anything. Only you can read it.</value>
+  </data>
+  <data name="TurnIntoTask" xml:space="preserve">
+    <value>Turn into a task</value>
+  </data>
+  <data name="DeletePrivateNote" xml:space="preserve">
+    <value>Delete note</value>
+  </data>
+  <data name="DeletePrivateNoteQuestion" xml:space="preserve">
+    <value>Delete this note and its files for good?</value>
+  </data>
+  <data name="KeepPrivateNote" xml:space="preserve">
+    <value>Keep it</value>
+  </data>
+  <data name="PrivateNoteTaken" xml:space="preserve">
+    <value>From your note</value>
+  </data>
+  <data name="PrivateNoteTakenIntro" xml:space="preserve">
+    <value>This goes with the task, and the note leaves Home once the task is created.</value>
+  </data>
+  <data name="RefusalUnknownPrivateNote" xml:space="preserve">
+    <value>There is no such note.</value>
+  </data>
+  <data name="RefusalTooManyPrivateNotes" xml:space="preserve">
+    <value>You can keep 100 private notes at most. Delete one, or turn one into a task.</value>
+  </data>
+  <data name="RefusalPrivateNoteTitleTooLong" xml:space="preserve">
+    <value>The title can have 500 characters at most.</value>
+  </data>
+  <data name="RefusalPrivateNoteNotSaved" xml:space="preserve">
+    <value>Part of the note is not saved yet. Try again in a moment.</value>
+  </data>
   <data name="NumberOpen" xml:space="preserve">
     <value>Open tasks</value>
   </data>

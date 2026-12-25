@@ -15,9 +15,9 @@
     @if (_saver.IsOpen)
     {
         <CascadingValue Value="_answers" IsFixed="true">
-            <RichTextField @ref="_field" Id="@Id" Label="@Localizer["Description"]" Placeholder="@Placeholder" FilePlace="@FilePlace" OnFileSent="() => OnFileSent.InvokeAsync()" OnFileLate="KeepLateAsync"
-                           CanMention="true" MentionTaskId="@FilePlace?.TaskId" MentionProjectId="ProjectId" OnLeft="LeaveAsync"
-                           Value="@_saver.Text" ValueChanged="_saver.ChangeAsync" ValueExpression="() => _saver.Text"/>
+            <RichTextField @ref="_field" Id="@Id" Label="@LabelText" Placeholder="@Placeholder" FilePlace="@FilePlace" OnFileSent="() => OnFileSent.InvokeAsync()" OnFileLate="KeepLateAsync"
+                           CanMention="true" MentionTaskId="@(FilePlace is { TaskId: > 0 } place ? place.TaskId : null)" MentionProjectId="ProjectId" OnLeft="LeaveAsync"
+                           Value="@_saver.Text" ValueChanged="WriteAsync" ValueExpression="() => _saver.Text"/>
         </CascadingValue>
         @if (_saver.IsFailing)
         {
@@ -32,16 +32,16 @@
             @Heading
             @if (CanEdit)
             {
-                <ActionButton Id="@ButtonId" Class="btn-ghost btn-sm btn-square" Icon="IconName.Pencil" Text="@Localizer["EditDescription"]" Shortcut="EditShortcut" AriaLabel="@EditLabel" OnClick="Open"/>
+                <ActionButton Id="@ButtonId" Class="btn-ghost btn-sm btn-square" Icon="IconName.Pencil" Text="@EditWords" Shortcut="EditShortcut" AriaLabel="@EditLabel" OnClick="Open"/>
             }
         </div>
         <RichTextView Html="@_saver.Shown.DescriptionHtml" EmptyText="@(CanEdit && Placeholder is not null ? Placeholder : Localizer["NoDescription"])" id="@($"{Id}-text")"
                       class="@($"task-description rich-text {(_saver.Shown.DescriptionHtml.Length == 0 ? "text-muted" : null)}".TrimEnd())"/>
     }
 </section>
-@if (_saver.IsOpen)
+@if (_saver.IsOpen && !OnWritten.HasDelegate)
 {
-    <LeaveUnsaved @ref="_leaving" Id="@($"{Id}-leave")" IsUnsaved="() => _saver.IsUnsaved" IsLostOnClosing="() => _saver.IsLostOnClosing" Settle="SettleAsync" OnStay="StayAsync"/>
+    <LeaveUnsaved @ref="_leaving" Id="@($"{Id}-leave")" IsUnsaved="() => IsUnsaved" IsLostOnClosing="() => IsLostOnClosing" Settle="SettleAsync" OnStay="StayAsync"/>
 }
 
 @code {
@@ -82,6 +82,14 @@
     [Parameter]
     public bool CanEdit { get; set; } = true;
 
+    /// <summary>What the text is called on the screen; null for a description.</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>The words of the button that opens the editor; null for those of a description.</summary>
+    [Parameter]
+    public string? EditText { get; set; }
+
     /// <summary>What an empty description asks of whoever may write it; null for nothing.</summary>
     [Parameter]
     public string? Placeholder { get; set; }
@@ -110,9 +118,19 @@
     [Parameter]
     public EventCallback OnChanged { get; set; }
 
+    /// <summary>Runs after the text changed or a save ended, on a page that asks before the person leaves any of its texts; without it the description asks.</summary>
+    [Parameter]
+    public EventCallback OnWritten { get; set; }
+
     /// <summary>Classes added to the section.</summary>
     [Parameter]
     public string? Class { get; set; }
+
+    /// <summary>Whether the editor holds words the server has not confirmed.</summary>
+    public bool IsUnsaved => _saver.IsUnsaved;
+
+    /// <summary>Whether closing the page now could lose words.</summary>
+    public bool IsLostOnClosing => _saver.IsLostOnClosing;
 
     private string SectionId => $"{Id}-section";
 
@@ -120,11 +138,15 @@
 
     private string ButtonId => EditId ?? $"edit-{Id}";
 
-    private string EditLabel => Name is null ? Localizer["EditDescription"] : Localizer["EditDescriptionOf", Name.Isolated()];
+    private string LabelText => Label ?? Localizer["Description"];
+
+    private string EditWords => EditText ?? Localizer["EditDescription"];
+
+    private string EditLabel => Name is null ? EditWords : Localizer["EditDescriptionOf", Name.Isolated()];
 
     private RenderFragment Heading => IsInSection
-        ? @<h3 id="@HeadingId" class="section-title">@Localizer["Description"]</h3>
-        : @<h2 id="@HeadingId" class="section-title">@Localizer["Description"]</h2>;
+        ? @<h3 id="@HeadingId" class="section-title">@LabelText</h3>
+        : @<h2 id="@HeadingId" class="section-title">@LabelText</h2>;
 
     public async ValueTask DisposeAsync()
     {
@@ -151,6 +173,17 @@
 
     /// <summary>Runs <paramref name="leave" />, which takes the description off the page, once its text is saved or the person agrees to lose it.</summary>
     public Task AskBeforeAsync(Func<Task> leave) => _leaving?.AskBeforeAsync(leave) ?? leave();
+
+    /// <summary>Saves what is left before the person goes elsewhere, for as long as <see cref="SETTLE_LIMIT" />.</summary>
+    public async Task SettleAsync()
+    {
+        await FlushAsync();
+        if (_saver.IsUnsaved)
+            await Task.WhenAny(_saver.LeaveAsync(), Task.Delay(SETTLE_LIMIT, Clock));
+    }
+
+    /// <summary>Waits until no file is on its way into the text; whether all became attachments.</summary>
+    public Task<bool> WhenFilesSentAsync() => FormUploads.Of(_answers).WhenSentAsync();
 
     protected override void OnInitialized()
     {
@@ -220,18 +253,17 @@
             await _leaving.GoOnAsync();
 
         StateHasChanged();
+        await OnWritten.InvokeAsync();
+    }
+
+    private async Task WriteAsync(string text)
+    {
+        await _saver.ChangeAsync(text);
+        await OnWritten.InvokeAsync();
     }
 
     /// <summary>Has the saver take what was typed up to now.</summary>
     private Task FlushAsync() => _saver.IsOpen && _field is not null ? _field.FlushAsync() : Task.CompletedTask;
-
-    /// <summary>Saves what is left before the person goes elsewhere, for as long as <see cref="SETTLE_LIMIT" />.</summary>
-    private async Task SettleAsync()
-    {
-        await FlushAsync();
-        if (_saver.IsUnsaved)
-            await Task.WhenAny(_saver.LeaveAsync(), Task.Delay(SETTLE_LIMIT, Clock));
-    }
 
     private Task KeepLateAsync(SentFile file) => file.Markdown is { } markdown ? _saver.AppendLateAsync(markdown) : Task.CompletedTask;
 

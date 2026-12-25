@@ -4,6 +4,7 @@ using Hasana.Domain.Deletion;
 using Hasana.Domain.Drafts;
 using Hasana.Domain.Forms;
 using Hasana.Domain.People;
+using Hasana.Domain.PrivateNotes;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Reviews;
 using Hasana.Domain.Search;
@@ -17,7 +18,7 @@ namespace Hasana.Domain.Attachments;
 /// <summary>
 ///     A stored file or a link to an outside service on a task, one of its comments or a round of one of its reviews, or on a project,
 ///     as a Key resource or on one of its Recorded decisions, or in answers to a Form that are not sent yet, or on a Task template,
-///     whose tasks get copies of it.
+///     whose tasks get copies of it, or on a Private note.
 /// </summary>
 [Index(nameof(TaskId))]
 [Index(nameof(ProjectId))]
@@ -26,6 +27,7 @@ namespace Hasana.Domain.Attachments;
 [Index(nameof(FormId))]
 [Index(nameof(TaskTemplateId))]
 [Index(nameof(TaskTemplateTaskId))]
+[Index(nameof(PrivateNoteId))]
 public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 {
     public const int MAX_NAME_LENGTH = 255;
@@ -37,7 +39,7 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 
     public long Id { get; set; }
 
-    /// <summary>The task it belongs to; null for a Key resource, in answers to a Form not sent yet and on a Task template.</summary>
+    /// <summary>The task it belongs to; null for a Key resource, in answers to a Form not sent yet, on a Task template and on a Private note.</summary>
     public long? TaskId { get; set; }
 
     /// <summary>The project it is a Key resource of, or whose Recorded decision it is on; null otherwise.</summary>
@@ -54,6 +56,9 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
 
     /// <summary>The task of <see cref="TaskTemplateId" /> it is on; null while the template is not saved with it, and on no template.</summary>
     public long? TaskTemplateTaskId { get; set; }
+
+    /// <summary>The Private note it is on, which only its keeper reads; null otherwise.</summary>
+    public long? PrivateNoteId { get; set; }
 
     /// <summary>The comment it is on; null when it is on the task or a round, or while its comment is not posted.</summary>
     public long? CommentId { get; set; }
@@ -104,6 +109,8 @@ public sealed class Attachment : DeletableBase, IWorkRecord, ISearchable
     public TaskTemplate? TaskTemplate { get; set; }
 
     public TaskTemplateTask? TaskTemplateTask { get; set; }
+
+    public PrivateNote? PrivateNote { get; set; }
 
     public Comment? Comment { get; set; }
 

@@ -18,6 +18,9 @@ public sealed class ReadScope
     /// <summary>The id of the person the scope belongs to; <see cref="NOBODY_ID" /> for an Actor that is no person.</summary>
     public long PersonId { get; }
 
+    /// <summary>Whether an agent of the person reads.</summary>
+    public bool IsAgent { get; init; }
+
     /// <summary>Whether the person works on the projects of at least one team.</summary>
     public bool CanWorkOnProjects { get; }
 

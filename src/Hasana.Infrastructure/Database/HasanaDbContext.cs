@@ -18,6 +18,7 @@ using Hasana.Domain.Organisations;
 using Hasana.Domain.PasswordResets;
 using Hasana.Domain.People;
 using Hasana.Domain.Portfolios;
+using Hasana.Domain.PrivateNotes;
 using Hasana.Domain.Projects;
 using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Push;
@@ -132,6 +133,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
     public DbSet<HomePage> HomePages => Set<HomePage>();
 
     public DbSet<PlacedWidget> PlacedWidgets => Set<PlacedWidget>();
+
+    public DbSet<PrivateNote> PrivateNotes => Set<PrivateNote>();
 
     public DbSet<ProjectTemplate> ProjectTemplates => Set<ProjectTemplate>();
 
