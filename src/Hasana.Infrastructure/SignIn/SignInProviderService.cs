@@ -3,6 +3,7 @@ using Hasana.Application.SignIn;
 using Hasana.Domain.People;
 using Hasana.Domain.SignIn;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -32,6 +33,8 @@ internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnect
     public async Task<SignInProviderSettings> SwitchPasswordSignInAsync(PasswordSignInSwitch change, CancellationToken cancellationToken)
     {
         Person admin = await WorkspaceAdminAsync(cancellationToken);
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.HoldSignInProviderAsync(cancellationToken);
         SignInProvider? provider = await connections.FindAsync(cancellationToken);
         if (provider is null)
             return change.IsOn ? SettingsFor(admin, provider) : throw new RefusedException(Refusal.NoSignInProvider);
@@ -42,6 +45,7 @@ internal sealed class SignInProviderService(HasanaDbContext db, IProviderConnect
         if (!change.IsOn)
             await RequireAdminWhoCanSignInAsync(provider, cancellationToken);
         await currentPerson.SaveAsWorkspaceAdminAsync(Refusal.WorkspaceAdminsOnly, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return SettingsFor(admin, provider);
     }
 

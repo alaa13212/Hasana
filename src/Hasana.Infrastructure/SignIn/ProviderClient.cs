@@ -187,13 +187,13 @@ internal sealed class ProviderClient(IHttpClientFactory httpClients, TimeProvide
         return PayloadText(token, GROUPS_CLAIM) is { Length: > 0 } single ? [single] : null;
     }
 
-    /// <summary>Whether the token's <c>email_verified</c> claim is true, sent as a JSON Boolean or as the text "true".</summary>
-    private static bool IsEmailVerified(JsonWebToken token)
+    /// <summary>Whether the token's <c>email_verified</c> claim is true, sent as a JSON Boolean or as the text "true"; null when the token has no such claim.</summary>
+    private static bool? IsEmailVerified(JsonWebToken token)
     {
         if (token.TryGetPayloadValue(EMAIL_VERIFIED_CLAIM, out bool isVerified))
             return isVerified;
 
-        return string.Equals(PayloadText(token, EMAIL_VERIFIED_CLAIM), bool.TrueString, StringComparison.OrdinalIgnoreCase);
+        return PayloadText(token, EMAIL_VERIFIED_CLAIM) is { } text ? string.Equals(text, bool.TrueString, StringComparison.OrdinalIgnoreCase) : null;
     }
 
     private async Task<TokenResponse> RequestTokensAsync(OpenedProvider provider, Dictionary<string, string> form, CancellationToken cancellationToken)

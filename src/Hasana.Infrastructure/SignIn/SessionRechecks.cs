@@ -181,12 +181,16 @@ internal sealed class SessionRechecks(
         return identity;
     }
 
+    /// <summary>Notes the email <paramref name="identity" /> gives for <paramref name="person" />, or nothing when the provider does not say whether it verified it; refuses one it has not.</summary>
     private Task NoteEmailAsync(Person person, ProviderIdentity identity)
     {
+        if (identity.IsEmailVerified is null)
+            return Task.CompletedTask;
+
         if (!identity.HasVerifiedEmail)
             throw new RefusedException(Refusal.ProviderEmailNotVerified);
 
-        return db.People.Where(candidate => candidate.Id == person.Id).NoteProviderEmailAsync(identity.Email, CancellationToken.None);
+        return db.People.Where(candidate => candidate.Id == person.Id && candidate.ProviderSubject == identity.Subject).NoteProviderEmailAsync(identity.Email, CancellationToken.None);
     }
 
     /// <summary>A trade of <paramref name="RefreshToken" /> for the session of <paramref name="Person" /> that came from <paramref name="SignIn" />.</summary>

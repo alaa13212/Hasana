@@ -4,6 +4,7 @@ using Hasana.Application.Validation;
 using Hasana.Domain.People;
 using Hasana.Domain.SignIn;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Secrets;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
@@ -19,7 +20,7 @@ internal sealed class ProviderConnections(HasanaDbContext db, IProviderClient cl
 
     /// <summary>
     ///     Checks <paramref name="form" />, reads the provider's configuration and records the connection in the context,
-    ///     unsaved. A provider with another issuer unlinks every person, who joins again by verified email.
+    ///     unsaved, holding it in the open transaction. A provider with another issuer unlinks every person, who joins again by verified email.
     /// </summary>
     public async Task<SignInProvider> ConnectAsync(SignInProviderForm form, CancellationToken cancellationToken)
     {
@@ -27,6 +28,7 @@ internal sealed class ProviderConnections(HasanaDbContext db, IProviderClient cl
 
         string encryptedSecret = secrets.Encrypt(form.ClientSecret.Trim());
         OpenIdConnectConfiguration configuration = await client.DiscoverAsync(form.Issuer, cancellationToken);
+        await db.HoldSignInProviderAsync(cancellationToken);
         SignInProvider? provider = await FindAsync(cancellationToken);
         if (provider is null)
         {
@@ -36,7 +38,7 @@ internal sealed class ProviderConnections(HasanaDbContext db, IProviderClient cl
         else if (provider.Issuer != configuration.Issuer)
         {
             await db.People.Where(person => person.ProviderSubject != null)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(person => person.ProviderSubject, (string?)null), cancellationToken);
+                .ExecuteUpdateAsync(setters => setters.SetProperty(person => person.ProviderSubject, (string?)null).SetProperty(person => person.ProviderEmail, (string?)null), cancellationToken);
         }
 
         provider.Issuer = configuration.Issuer;

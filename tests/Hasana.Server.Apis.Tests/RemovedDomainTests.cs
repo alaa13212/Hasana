@@ -161,6 +161,31 @@ public sealed class RemovedDomainTests(PostgresContainer postgres) : IAsyncLifet
     }
 
     [Fact]
+    public async Task A_re_check_that_does_not_say_whether_the_email_is_verified_goes_on_by_the_last_verified_one()
+    {
+        CookieContainer sara = await SignInAsync(AT_KEPT);
+        await AllowAsync(KEPT);
+        Server.Provider.RefreshedAccount = AT_PARTNER;
+        Server.Provider.ChangeRefreshedIdToken = token => token.Claims.Remove("email_verified");
+
+        Server.Clock.Advance(RECHECK);
+
+        Assert.True(await IsLiveAsync(sara));
+    }
+
+    [Fact]
+    public async Task A_code_an_agent_got_before_the_domain_was_removed_connects_nothing()
+    {
+        CookieContainer sara = await SignInAsync(AT_PARTNER);
+        Attempt attempt = NewAttempt(await Server.Agents.RegisterAsync());
+        string code = await AgentSignInTests.ApproveThroughProviderAsync(new AgentSignInTests.Approval(_workspace, sara, attempt), AT_PARTNER);
+
+        await AllowAsync(KEPT);
+
+        Assert.Equal("invalid_grant", (await Server.Agents.PostTokenAsync(CodeForm(attempt, code))).Text("error"));
+    }
+
+    [Fact]
     public async Task A_sign_in_refused_for_its_domain_ends_the_persons_other_provider_sessions_too()
     {
         Server.Provider.HasRefreshTokens = false;
@@ -181,6 +206,35 @@ public sealed class RemovedDomainTests(PostgresContainer postgres) : IAsyncLifet
         await TestWorkspace.AssertRefusedAsync(Refusal.NoAdminCouldSignIn, () => AllowAsync(ONLY_PARTNER));
 
         Assert.Equal([KEPT, ONLY_PARTNER], (await Settings().GetSettingsAsync(Ct)).Provider!.AllowedDomains);
+    }
+
+    [Fact]
+    public async Task Another_provider_judges_people_by_their_own_email_and_not_the_one_the_old_provider_gave()
+    {
+        await SignInProviderTests.TurnPasswordSignInOffAsync(Server, _workspace.Admin.Browser);
+        await SignInAsync(HUDA with { Email = "huda@partner.example" });
+        await using HasanaDbContext db = Server.OpenDatabase();
+        await db.SignInProviders.ExecuteUpdateAsync(setters => setters.SetProperty(provider => provider.Issuer, "https://old.example"), Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.NoAdminCouldSignIn, () => AllowAsync(ONLY_PARTNER));
+        await AllowAsync(KEPT);
+
+        Assert.False(await db.People.AnyAsync(person => person.ProviderEmail != null, Ct));
+        await Server.SignInThroughProviderAsync(_workspace.Admin.Browser, HUDA);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Password_sign_in_turned_off_while_the_admins_domain_is_removed_never_locks_every_admin_out(bool isSwitchFirst)
+    {
+        await Server.SignInThroughProviderAsync(_workspace.Admin.Browser, HUDA);
+        Func<Task> remove = () => AllowAsync(ONLY_PARTNER);
+        Func<Task> turnOff = () => Settings().SwitchPasswordSignInAsync(new PasswordSignInSwitch { IsOn = false }, Ct);
+
+        (Refusal? first, Refusal? second) = await Server.InTurnAsync($"SELECT 1 FROM sign_in_providers FOR UPDATE", isSwitchFirst ? (turnOff, remove) : (remove, turnOff));
+
+        Assert.Equal((null, Refusal.NoAdminCouldSignIn), (first, second));
     }
 
     [Fact]

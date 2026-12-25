@@ -44,8 +44,8 @@ public sealed class Person : INamed, ISearchable
     [StringLength(MAX_PROVIDER_SUBJECT_LENGTH)] public string? ProviderSubject { get; set; }
 
     /// <summary>
-    ///     The verified email the sign-in provider last gave for the person's account there, normalised by
-    ///     <see cref="EmailAddress.Normalise" />, also when Hasana refused it; null until the first provider sign-in.
+    ///     The verified email the connected sign-in provider last gave for the person's account there, normalised by
+    ///     <see cref="EmailAddress.Normalise" />, also when Hasana refused it; null while it has given none.
     /// </summary>
     [StringLength(EmailAddress.MAX_LENGTH)] public string? ProviderEmail { get; set; }
 

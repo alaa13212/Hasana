@@ -147,6 +147,10 @@ internal static class DbContextExtensions
     public static Task HoldTeamSourceAsync(this DbContext db, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlRawAsync("SELECT 1 FROM organisations FOR KEY SHARE", cancellationToken);
 
+    /// <summary>Keeps the connected sign-in provider from changing until the open transaction ends, waiting for a change that is being made.</summary>
+    public static Task HoldSignInProviderAsync(this DbContext db, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlRawAsync("SELECT 1 FROM sign_in_providers FOR NO KEY UPDATE", cancellationToken);
+
     /// <summary>
     ///     As <see cref="ChangeHoldingAsync" />, holding the row of the authorization code with <paramref name="hash" />
     ///     while no client is being blocked, nobody deactivated and no password reset.
