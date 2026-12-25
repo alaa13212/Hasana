@@ -24,6 +24,9 @@ internal interface IWizardAsks
     /// <summary>Asks everyone still to finish the round with <paramref name="roundId" />, whose file is restored and saved, telling those who were not told yet once the round is open.</summary>
     Task RenewAsync(long roundId, CancellationToken cancellationToken);
 
+    /// <summary>Tells those named for the open rounds of the tasks with <paramref name="taskIds" />, which are restored and saved, who were not told yet.</summary>
+    Task TellRestoredAsync(long[] taskIds, CancellationToken cancellationToken);
+
     /// <summary>As <see cref="RenewAsync" /> for a round reopened by hand, telling them all.</summary>
     Task AskAgainAsync(long roundId, CancellationToken cancellationToken);
 

@@ -76,6 +76,9 @@ internal sealed class WizardAsks(HasanaDbContext db, ITaskReaders readers, IChan
         await TellUntoldAsync(await unfinished.InOpenRounds().ToListAsync(cancellationToken), cancellationToken);
     }
 
+    public async Task TellRestoredAsync(long[] taskIds, CancellationToken cancellationToken) =>
+        await TellUntoldAsync(await db.WaitingWizardAsks().Where(ask => taskIds.Contains(ask.TaskId) && !ask.IsTold).ToListAsync(cancellationToken), cancellationToken);
+
     public async Task AskAgainAsync(long roundId, CancellationToken cancellationToken) =>
         await TellAsync(await RenewAsync(db.UnfinishedWizardAsks().Where(ask => ask.RoundId == roundId), cancellationToken), cancellationToken);
 

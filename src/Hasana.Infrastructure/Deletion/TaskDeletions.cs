@@ -7,12 +7,13 @@ using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.LiveUpdates;
+using Hasana.Infrastructure.WizardRounds;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Deletion;
 
 /// <summary>What the deleted list, restoring and purging do for deleted tasks.</summary>
-internal sealed class TaskDeletions(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, ILiveReach reach, ITaskRemoval removal, IDeletedContainers containers) : IDeletedKindHandler
+internal sealed class TaskDeletions(HasanaDbContext db, IWorkChanges changes, IActivityLog activity, ILiveReach reach, ITaskRemoval removal, IDeletedContainers containers, IWizardAsks wizardAsks) : IDeletedKindHandler
 {
     public DeletedKind Kind => DeletedKind.Task;
 
@@ -50,6 +51,9 @@ internal sealed class TaskDeletions(HasanaDbContext db, IWorkChanges changes, IA
             activity.RecordAll([id, .. subtaskIds], new ActivityChange(ActivityKind.TaskRestored));
             if (task.ParentId is { } parentId)
                 activity.RecordAll([parentId], new ActivityChange(ActivityKind.SubtaskRestored, To: task.Name, TargetId: id));
+
+            await changes.SaveSoFarAsync(cancellationToken);
+            await wizardAsks.TellRestoredAsync([id, .. subtaskIds], cancellationToken);
         }, cancellationToken);
     }
 
