@@ -9,6 +9,6 @@ public sealed class StatusCadenceForm
 {
     public long ProjectId { get; set; }
 
-    [DefinedValue(Refusal.UnknownStatusCadence)]
+    [DefinedValue(Refusal.UnknownStatusCadence, Except = StatusCadence.Quarterly)]
     public StatusCadence Cadence { get; set; }
 }

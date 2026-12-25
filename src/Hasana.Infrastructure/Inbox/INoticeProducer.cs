@@ -230,6 +230,12 @@ internal interface INoticeProducer
     /// <summary>Tells the owner of <paramref name="goal" />, apart from the caller, that it was deleted.</summary>
     Task ProduceGoalDeletedAsync(Goal goal, CancellationToken cancellationToken);
 
+    /// <summary>
+    ///     Sends the reminder <paramref name="kind" /> of <paramref name="goal" /> to its owner, or with none to the team's own lead and Dispatchers or the nearest
+    ///     lead above, and to the workspace admins for an Organisation goal.
+    /// </summary>
+    Task ProduceGoalReminderAsync(Goal goal, NoticeKind kind, CancellationToken cancellationToken);
+
     /// <summary>Tells the people <paramref name="mentions" /> holds, and the leads and Dispatchers of the teams, apart from the caller and whoever is told already.</summary>
     Task ProduceGoalStatusUpdateMentionsAsync(GoalStatusUpdateMentions mentions, CancellationToken cancellationToken);
 

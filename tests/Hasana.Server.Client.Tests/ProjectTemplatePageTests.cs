@@ -111,7 +111,8 @@ public sealed class ProjectTemplatePageTests : LocalisedContextBase
         page.Find("#template-sections-add").Click();
         page.Find("#template-sections-1").Change("Done");
         page.Find("#template-members-remove-99").Click();
-        page.Find("#template-cadence").Change("0");
+        Assert.Equal(4, page.FindAll("#template-cadence option").Count);
+        page.Find("#template-cadence").Change("3");
         page.Find("#template-form").Submit();
 
         ProjectTemplateForm sent = Sent();

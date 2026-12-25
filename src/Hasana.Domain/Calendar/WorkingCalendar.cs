@@ -62,6 +62,16 @@ public sealed class WorkingCalendar
         return before;
     }
 
+    /// <summary>The last working day from <paramref name="first" /> to <paramref name="last" />; <paramref name="first" /> when none of them is one.</summary>
+    public DateOnly LastWorkingDayWithin(DateOnly first, DateOnly last)
+    {
+        DateOnly day = last;
+        while (day > first && !IsWorkingDay(day))
+            day = day.AddDays(-1);
+
+        return day;
+    }
+
     /// <summary>The first working day after <paramref name="day" />; null when the calendar ends before one.</summary>
     public DateOnly? WorkingDayAfter(DateOnly day)
     {

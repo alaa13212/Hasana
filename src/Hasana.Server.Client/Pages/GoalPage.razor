@@ -7,8 +7,10 @@
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
 @using Hasana.Domain.Deletion
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Goals
 @using Hasana.Domain.Names
+@using Hasana.Domain.Projects
 @using Hasana.Server.Client.Calendar
 @using Hasana.Server.Client.Extensions
 @inject IGoalService GoalService
@@ -183,6 +185,8 @@ else
                         }
                     </div>
                 </PageSection>
+                <SettingPicker TValue="StatusCadence" Id="goal-cadence" Heading="@Localizer["StatusCadence"]" Intro="@Localizer["GoalCadenceHint"]" Items="StatusCadenceExtensions.OF_GOALS" ItemText="Localizer.Name"
+                               Value="goal.StatusCadence" ValueChanged="SetCadenceAsync" CanEdit="goal.CanEdit" PickerClass="w-full" Class="order-5"/>
                 @if (connections.Parents.Count > 0)
                 {
                     <PageSection Id="parent-goals" Heading="@Localizer["ParentGoals"]" Class="is-tabled order-5">
@@ -287,6 +291,8 @@ else
     }
 
     private Task SetPeriodAsync(GoalPeriodForm form) => GoalService.SetPeriodAsync(form, CancellationToken.None);
+
+    private Task SetCadenceAsync(StatusCadence cadence) => ActAsync(() => GoalService.SetCadenceAsync(new GoalCadenceForm { GoalId = GoalId, Cadence = cadence }, CancellationToken.None));
 
     /// <summary>Deletes the goal and leaves its page for the list it was in.</summary>
     private async Task DeleteAsync()

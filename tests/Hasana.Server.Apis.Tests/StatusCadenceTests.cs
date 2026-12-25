@@ -303,8 +303,11 @@ public sealed class StatusCadenceTests(PostgresContainer postgres) : IAsyncLifet
             () => Updates(_cast.Omar).SetCadenceAsync(new StatusCadenceForm { ProjectId = _cast.ProjectId, Cadence = StatusCadence.Monthly }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.StatusUpdateNeedsDeliveryProject,
             () => Updates(_cast.Mona).SetCadenceAsync(new StatusCadenceForm { ProjectId = backlog, Cadence = StatusCadence.Monthly }, Ct));
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownStatusCadence,
-            () => Updates(_cast.Mona).SetCadenceAsync(new StatusCadenceForm { ProjectId = _cast.ProjectId, Cadence = (StatusCadence)99 }, Ct));
+        foreach (StatusCadence other in new[] { StatusCadence.Quarterly, (StatusCadence)99 })
+        {
+            await TestWorkspace.AssertRefusedAsync(Refusal.UnknownStatusCadence,
+                () => Updates(_cast.Mona).SetCadenceAsync(new StatusCadenceForm { ProjectId = _cast.ProjectId, Cadence = other }, Ct));
+        }
 
         await CheckOnAsync(new DateOnly(2027, 3, 1));
         Assert.DoesNotContain(await ActivityAsync(_cast.Sami), item => item.ProjectId == backlog);

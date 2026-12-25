@@ -1,6 +1,6 @@
 @typeparam TValue
 
-<PageSection Id="@($"{Id}-section")" Heading="@Heading" Hint="@Intro">
+<PageSection Id="@($"{Id}-section")" Heading="@Heading" Hint="@Intro" Class="@Class">
     @if (CanEdit)
     {
         <OptionPicker TValue="TValue" Id="@Id" Label="@Heading" IsLabelHidden="true" Items="Items" ItemText="ItemText" Value="Value" ValueChanged="ValueChanged"
@@ -9,7 +9,10 @@
     else
     {
         <p id="@($"{Id}-text")">@ItemText(Value)</p>
-        <SettingNote Id="@($"{Id}-note")" Key="ProjectChangeNote" TeamName="@TeamName"/>
+        @if (TeamName is { } team)
+        {
+            <SettingNote Id="@($"{Id}-note")" Key="ProjectChangeNote" TeamName="@team"/>
+        }
     }
     @ChildContent
 </PageSection>
@@ -47,13 +50,17 @@
     [Parameter]
     public EventCallback<TValue> ValueChanged { get; set; }
 
-    /// <summary>Whether the reader may change the setting; otherwise it shows read-only with who may change it.</summary>
+    /// <summary>Whether the reader may change the setting; otherwise it shows read-only.</summary>
     [Parameter]
     public bool CanEdit { get; set; }
 
-    /// <summary>The name of the team that owns the project.</summary>
-    [Parameter, EditorRequired]
-    public string TeamName { get; set; } = string.Empty;
+    /// <summary>The name of the team that owns the project the setting is of; null for no note on who may change it.</summary>
+    [Parameter]
+    public string? TeamName { get; set; }
+
+    /// <summary>The section's own classes.</summary>
+    [Parameter]
+    public string? Class { get; set; }
 
     /// <summary>What follows the setting in its section; null for nothing.</summary>
     [Parameter]

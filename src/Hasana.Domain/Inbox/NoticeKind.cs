@@ -284,4 +284,13 @@ public enum NoticeKind
 
     /// <summary>As <see cref="RuleSkipsAction" />, for a Rule that does not run any more.</summary>
     RuleStopped,
+
+    /// <summary>A goal the recipient owns, or without an owner answers for, owes a Status update.</summary>
+    GoalStatusUpdateDue,
+
+    /// <summary>The Goal period of an open goal the recipient owns, or without an owner answers for, is ending.</summary>
+    GoalPeriodEnding,
+
+    /// <summary>As <see cref="GoalPeriodEnding" />, of a goal that also owes a Status update.</summary>
+    GoalPeriodEndingWithUpdateDue,
 }

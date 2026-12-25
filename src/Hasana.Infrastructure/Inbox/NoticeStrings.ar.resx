@@ -240,6 +240,15 @@
   <data name="GoalDeleted" xml:space="preserve">
     <value>حذف {0} هدفك {7}</value>
   </data>
+  <data name="GoalStatusUpdateDue" xml:space="preserve">
+    <value>تحديث حالة الهدف {7} مستحق</value>
+  </data>
+  <data name="GoalPeriodEnding" xml:space="preserve">
+    <value>فترة الهدف {7} على وشك الانتهاء والهدف لا يزال مفتوحًا</value>
+  </data>
+  <data name="GoalPeriodEndingWithUpdateDue" xml:space="preserve">
+    <value>فترة الهدف {7} على وشك الانتهاء والهدف لا يزال مفتوحًا، وتحديث حالته مستحق</value>
+  </data>
   <data name="MentionedInGoalStatusUpdate" xml:space="preserve">
     <value>ذكرك {0} في تحديث حالة للهدف {7}</value>
   </data>

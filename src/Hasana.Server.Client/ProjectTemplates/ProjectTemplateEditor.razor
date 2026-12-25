@@ -6,6 +6,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Application.RichText
 @using Hasana.Application.Teams
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Names
 @using Hasana.Domain.Projects
 @using Hasana.Domain.Visibility
@@ -42,7 +43,7 @@
         <p class="field-hint">@Localizer["ShiftModeIntro"]</p>
         @if (Template.Kind == ProjectKind.Delivery)
         {
-            <EnumField TEnum="StatusCadence" Id="template-cadence" Label="@Localizer["StatusCadence"]" @bind-Value="Form.StatusCadence"/>
+            <OptionField TValue="StatusCadence" Id="template-cadence" Label="@Localizer["StatusCadence"]" Items="StatusCadenceExtensions.OF_PROJECTS" ItemText="Localizer.Name" @bind-Value="Form.StatusCadence"/>
             <p class="field-hint">@Localizer["StatusCadenceHint"]</p>
         }
         <PickedField TItem="PortfolioSummary" Id="template-portfolios" Label="@Localizer["PortfoliosToJoin"]" Items="Portfolios" ItemText="PortfolioText" @bind-Value="Form.PortfolioIds"/>
