@@ -1,0 +1,21 @@
+@using Hasana.Server.Client.Navigation
+@inject ISignOut Leaving
+@inject IStringLocalizer<Strings> Localizer
+
+<EntryLayout>
+    <Body>
+        <div class="entry-long">
+            @ChildContent
+        </div>
+    </Body>
+    <Foot>
+        <PersonLanguagePicker/>
+        <ActionButton Id="sign-out" Class="btn-ghost btn-sm" LeadingIcon="IconName.Logout" Text="@Localizer["SignOut"]" OnClick="Leaving.SignOutAsync"/>
+    </Foot>
+</EntryLayout>
+
+@code {
+    /// <summary>The page open to a person who must add an authenticator code before they go on.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = null!;
+}

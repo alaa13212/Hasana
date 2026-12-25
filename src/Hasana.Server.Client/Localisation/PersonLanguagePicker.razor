@@ -1,0 +1,8 @@
+@using Hasana.Application.Localisation
+@inject IPersonLanguageService PersonLanguageService
+
+<LanguagePicker OnPicking="SaveAsync"/>
+
+@code {
+    private Task SaveAsync(Language language) => PersonLanguageService.SaveAsync(language, CancellationToken.None);
+}

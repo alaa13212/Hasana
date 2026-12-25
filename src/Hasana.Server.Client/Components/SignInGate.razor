@@ -45,7 +45,7 @@ else
         _state = await SignInService.GetStateAsync(CancellationToken.None);
         string route = RouteOf(_state);
         if (route != Route)
-            Navigation.NavigateTo(route);
+            Navigation.NavigateTo(route, replace: true);
     }
 
     protected override void OnParametersSet()

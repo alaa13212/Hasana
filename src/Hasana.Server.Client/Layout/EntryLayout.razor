@@ -5,5 +5,18 @@
     <div class="entry-card">
         @Body
     </div>
-    <LanguagePicker/>
+    @if (Foot is null)
+    {
+        <LanguagePicker/>
+    }
+    else
+    {
+        @Foot
+    }
 </main>
+
+@code {
+    /// <summary>What stands under the card; null for the language alone.</summary>
+    [Parameter]
+    public RenderFragment? Foot { get; set; }
+}

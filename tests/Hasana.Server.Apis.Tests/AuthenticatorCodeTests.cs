@@ -1,12 +1,14 @@
 using System.Net;
 using Hasana.Application.AuthenticatorCodes;
 using Hasana.Application.Invites;
+using Hasana.Application.Localisation;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.Refusals;
 using Hasana.Application.Settings;
 using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Domain.AuthenticatorCodes;
+using Hasana.Domain.Localisation;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
 using Hasana.RemoteService;
@@ -365,6 +367,18 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     }
 
     [Fact]
+    public async Task A_member_who_must_add_a_code_can_still_pick_their_language()
+    {
+        await using Install install = await IsolatedInstallAsync();
+        await install.AdminRequiresCodesAsync();
+
+        await install.OmarLanguage.SaveAsync(Language.ARABIC, Ct);
+
+        await using HasanaDbContext db = install.Server.OpenDatabase();
+        Assert.Contains(await db.People.Select(person => person.Language).ToListAsync(Ct), language => language == Language.ARABIC);
+    }
+
+    [Fact]
     public async Task The_requirement_holds_a_member_who_signs_in_afterwards_and_the_workspace_admin_too()
     {
         await using Install install = await IsolatedInstallAsync();
@@ -513,6 +527,8 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
         public CookieContainer AdminBrowser { get; } = adminBrowser;
 
         public IAuthenticatorCodeService OmarCodes { get; } = server.Api<IAuthenticatorCodeService>(omarBrowser);
+
+        public IPersonLanguageService OmarLanguage { get; } = server.Api<IPersonLanguageService>(omarBrowser);
 
         public ISignInService OmarSession { get; } = server.Api<ISignInService>(omarBrowser);
 
