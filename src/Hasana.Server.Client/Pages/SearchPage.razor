@@ -341,12 +341,6 @@
     /// <summary>The id of the saved search the page open in <paramref name="navigation" /> shows; null on any other page or for none.</summary>
     public static long? SavedIdOf(NavigationManager navigation) => IsSearching(navigation) ? SearchAddress.ReadSaved(new Uri(navigation.Uri).Query) : null;
 
-    protected override async Task OnInitializedAsync()
-    {
-        await base.OnInitializedAsync();
-        _today = (await OrganisationCalendar.ReadAsync(CancellationToken.None))?.Today ?? default;
-    }
-
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
@@ -387,6 +381,7 @@
         string address = SearchAddress.Write(Query);
         SearchForm form = Query.ToForm();
         int shown = form.Report is not null && _resultsAddress == address ? _results?.Tasks.Items.Count ?? 0 : 0;
+        Task<WorkingCalendar?> calendar = OrganisationCalendar.ReadAsync(cancellationToken);
         SearchResults results = await Search.SearchAsync(form, cancellationToken);
         while (results.Tasks.Items.Count < Math.Min(shown, results.Tasks.Total))
         {
@@ -397,6 +392,7 @@
             results = longer;
         }
 
+        _today = (await calendar)?.Today ?? default;
         _results = results;
         _resultsAddress = address;
     }

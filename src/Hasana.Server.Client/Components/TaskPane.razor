@@ -405,6 +405,10 @@
     private readonly ReturnTaskForm _return = new();
     private readonly LiveGuard<string> _nameGuard = new();
     private LiveWatches _watches = null!;
+
+    /// <summary>The read of the organisation's calendar, which the task waits for before it shows.</summary>
+    private Task _calendarRead = Task.CompletedTask;
+
     private SidePane? _pane;
     private TaskDescription? _descriptionView;
     private TaskFeed? _feed;
@@ -504,7 +508,7 @@
         _watches = new LiveWatches(LiveFeed);
         await _watches.AddAsync(new LiveItem(LiveItemKind.Task, TaskId), EventCallback.Factory.Create(this, RefreshAsync));
 
-        await OrganisationCalendar.ReadAsync(CancellationToken.None);
+        _calendarRead = OrganisationCalendar.ReadAsync(CancellationToken.None);
         if (!await FetchAsync())
             return;
 
@@ -688,6 +692,7 @@
             TaskDetail task = await TaskService.GetTaskAsync(TaskId, CancellationToken.None);
             TaskDetail? parent = await FetchParentAsync(task);
             _candidates = await AssigneeCandidates.ReadAsync(TaskService, task);
+            await _calendarRead;
             _parent = parent;
             _task = task;
             _copiedAt = reading.CopiedAt;

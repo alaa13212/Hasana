@@ -198,8 +198,9 @@ else
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        await OrganisationCalendar.ReadAsync(cancellationToken);
-        _page = await People.GetPageAsync(new PersonPageQuery { PersonId = PersonId, Where = FilterAddress.Read(Where) }, cancellationToken);
+        Task<PersonDetail> page = People.GetPageAsync(new PersonPageQuery { PersonId = PersonId, Where = FilterAddress.Read(Where) }, cancellationToken);
+        await Task.WhenAll(page, OrganisationCalendar.ReadAsync(cancellationToken));
+        _page = await page;
     }
 
     private static string RowId(PersonTaskRow row) => $"person-task-{row.Task.Id}";

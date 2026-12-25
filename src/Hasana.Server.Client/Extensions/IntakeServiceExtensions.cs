@@ -14,10 +14,8 @@ public static class IntakeServiceExtensions
         if (triaged.Count == 0)
             return null;
 
-        List<IntakeGroup> groups = [];
-        foreach (long teamId in triaged.Where(id => teams.First(team => team.Id == id).ParentId is not { } parent || !triaged.Contains(parent)))
-            groups.AddRange(await intake.GetIntakeAsync(new IntakeQuery { TeamId = teamId }, cancellationToken));
-
-        return groups.DistinctBy(group => group.TeamId).ToList();
+        IEnumerable<long> topmost = triaged.Where(id => teams.First(team => team.Id == id).ParentId is not { } parent || !triaged.Contains(parent));
+        IReadOnlyList<IntakeGroup>[] intakes = await Task.WhenAll(topmost.Select(teamId => intake.GetIntakeAsync(new IntakeQuery { TeamId = teamId }, cancellationToken)));
+        return intakes.SelectMany(groups => groups).DistinctBy(group => group.TeamId).ToList();
     }
 }

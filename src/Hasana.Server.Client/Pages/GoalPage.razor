@@ -251,13 +251,13 @@ else
 
     protected override async Task ReadAsync(CancellationToken cancellationToken)
     {
-        await OrganisationCalendar.ReadAsync(cancellationToken);
-        GoalDetail goal = await GoalService.GetGoalAsync(GoalId, cancellationToken);
-        GoalConnections connections = await ConnectionService.GetConnectionsAsync(GoalId, cancellationToken);
-        GoalProgress progress = await ProgressService.GetProgressAsync(GoalId, cancellationToken);
-        GoalStatusUpdateList updates = await StatusUpdates.GetStatusUpdatesAsync(GoalId, cancellationToken);
-        _period.Period ??= goal.Period;
-        (_goal, _connections, _progress, _updates) = (goal, connections, progress, updates);
+        Task<GoalDetail> goal = GoalService.GetGoalAsync(GoalId, cancellationToken);
+        Task<GoalConnections> connections = ConnectionService.GetConnectionsAsync(GoalId, cancellationToken);
+        Task<GoalProgress> progress = ProgressService.GetProgressAsync(GoalId, cancellationToken);
+        Task<GoalStatusUpdateList> updates = StatusUpdates.GetStatusUpdatesAsync(GoalId, cancellationToken);
+        await Task.WhenAll(goal, connections, progress, updates, OrganisationCalendar.ReadAsync(cancellationToken));
+        (_goal, _connections, _progress, _updates) = (await goal, await connections, await progress, await updates);
+        _period.Period ??= _goal.Period;
     }
 
     private static GoalItemLine LineOf(ConnectedGoalRow row) => new(new GoalItem(GoalItemKind.Goal, row.Goal.Id), row.Goal.Name, GoalLink.PathOf(row.Goal.Id), row.Weight);

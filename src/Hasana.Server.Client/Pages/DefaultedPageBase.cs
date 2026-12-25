@@ -18,6 +18,9 @@ public abstract class DefaultedPageBase : ActingComponentBase
     /// <summary>The page whose default read has finished, which <see cref="Default" /> holds; null while a read for a new page is pending.</summary>
     private SavedViewTarget? _defaultReadFor;
 
+    /// <summary>The first read of a default, with the page it is for; null once it is taken.</summary>
+    private (SavedViewTarget Page, Task<PageDefault?> Read)? _firstRead;
+
     /// <summary>What the last load of the page asked by; null before the first and after one that failed.</summary>
     private object? _loaded;
 
@@ -62,6 +65,12 @@ public abstract class DefaultedPageBase : ActingComponentBase
         await base.DisposeAsync();
         _pageLeft.Dispose();
         GC.SuppressFinalize(this);
+    }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _firstRead = (Target, Views.TryGetDefaultAsync(Target));
     }
 
     protected override void OnAfterRender(bool firstRender)
@@ -152,7 +161,7 @@ public abstract class DefaultedPageBase : ActingComponentBase
     {
         SavedViewTarget page = Target;
         object named = Named;
-        PageDefault? read = await Views.TryGetDefaultAsync(page);
+        PageDefault? read = await (TakeFirstRead(page) ?? Views.TryGetDefaultAsync(page));
         if (HasMovedOn(named))
             return false;
 
@@ -205,6 +214,14 @@ public abstract class DefaultedPageBase : ActingComponentBase
     {
         if (Default?.View is { } view && !IsAddressNaming)
             ShowAndNavigate(view.Settings);
+    }
+
+    /// <summary>The first read of a default when it is for <paramref name="page" /> and not taken yet; null otherwise.</summary>
+    private Task<PageDefault?>? TakeFirstRead(SavedViewTarget page)
+    {
+        Task<PageDefault?>? read = _firstRead is var (readPage, started) && readPage == page ? started : null;
+        _firstRead = null;
+        return read;
     }
 
     private void LeavePage()
