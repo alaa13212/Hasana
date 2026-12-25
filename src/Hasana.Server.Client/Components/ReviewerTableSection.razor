@@ -1,0 +1,106 @@
+@using Hasana.Application.Reports
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Reports
+@inject IStringLocalizer<Strings> Localizer
+
+<PageSection Id="@Id" Heading="@Heading" Hint="@Hint">
+    @if (Table.Rows.Count == 0)
+    {
+        <EmptyLine Id="@($"{Id}-empty")" Text="@Localizer["ReviewersEmpty"]"/>
+    }
+    else
+    {
+        <table class="report-table reviewer-table" role="table" aria-label="@Heading">
+            <thead role="rowgroup">
+                <tr role="row">
+                    @foreach (ReviewerSort sort in SORTS)
+                    {
+                        <th @key="sort" scope="col" role="columnheader" aria-label="@TitleOf(sort)" aria-sort="@AriaSortOf(sort)">
+                            <ActionButton Id="@($"{Id}-by-{sort}")" Class="btn-ghost btn-sm" Text="@TitleOf(sort)" AriaLabel="@Localizer["ReviewersSort", TitleOf(sort).Isolated(), Heading.Isolated()]" OnClick="() => _order = _order.Pick(sort)">
+                                <span>@TitleOf(sort)</span>
+                                @if (sort == _order.Sort)
+                                {
+                                    <Icon Name="@(_order.IsDescending ? IconName.ArrowDown : IconName.ArrowUp)" Class="size-4 shrink-0"/>
+                                }
+                            </ActionButton>
+                        </th>
+                    }
+                </tr>
+            </thead>
+            <tbody role="rowgroup">
+                @foreach (ReviewerRow row in _order.Arrange(Table.Rows))
+                {
+                    <tr @key="row.Reviewer" role="row">
+                        <th scope="row" role="rowheader">@NameOf(row.Reviewer)</th>
+                        @FiguresOf(row.Figures)
+                    </tr>
+                }
+            </tbody>
+            <tfoot role="rowgroup">
+                <tr role="row">
+                    <th scope="row" role="rowheader">@Localizer["ReviewersEveryone"]</th>
+                    @FiguresOf(Table.Everyone)
+                </tr>
+            </tfoot>
+        </table>
+    }
+</PageSection>
+
+@code {
+    private static readonly IReadOnlyList<ReviewerSort> SORTS = Enum.GetValues<ReviewerSort>();
+
+    private ReviewerOrder _order = ReviewerOrder.START;
+
+    /// <summary>The section's element id.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Which reviews the table tells of.</summary>
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>One line on whose reviews they are.</summary>
+    [Parameter, EditorRequired]
+    public string Hint { get; set; } = string.Empty;
+
+    /// <summary>The reviewers and their figures.</summary>
+    [Parameter, EditorRequired]
+    public ReviewerTable Table { get; set; } = null!;
+
+    private string? AriaSortOf(ReviewerSort sort) => sort != _order.Sort ? null : _order.IsDescending ? "descending" : "ascending";
+
+    private string TitleOf(ReviewerSort sort) => sort switch
+    {
+        ReviewerSort.Name => Localizer["ReviewersReviewer"],
+        ReviewerSort.Asked => Localizer["ReportAsked"],
+        ReviewerSort.Late => Localizer["ReportLate"],
+        ReviewerSort.Answer => Localizer["ReportTypicalAnswer"],
+        ReviewerSort.LateBy => Localizer["ReportTypicalLate"],
+        ReviewerSort.Waiting => Localizer["ReportWaiting"],
+        _ => throw new ArgumentOutOfRangeException(nameof(sort), sort, "No heading names this order."),
+    };
+
+    private RenderFragment NameOf(Reviewer reviewer) => reviewer.Kind switch
+    {
+        ReviewerKind.Person => @<UserText Text="@reviewer.Name"/>,
+        ReviewerKind.UnroutedTeam => Localizer.WithUserText("ReviewersUnrouted", reviewer.Name!),
+        _ => @<span>@Localizer.Name(reviewer.Kind)</span>,
+    };
+
+    /// <summary>The cells of a row after its name, each with its heading for a phone, where the headings stand apart from the cards.</summary>
+    private RenderFragment FiguresOf(ReviewFigures figures) =>
+        @<text>
+            <td role="cell" data-title="@TitleOf(ReviewerSort.Asked)">@(((double)figures.Asked).ToCountText())</td>
+            <td role="cell" data-title="@TitleOf(ReviewerSort.Late)" class="@LateClass(figures.Late)">@figures.LateText().Isolated()</td>
+            <td role="cell" data-title="@TitleOf(ReviewerSort.Answer)">@(figures.TypicalAnswer is { } answer ? Localizer.Duration(answer.ToShownHours()) : ReportText.NO_FIGURE)</td>
+            <td role="cell" data-title="@TitleOf(ReviewerSort.LateBy)">@(figures.TypicalDaysLate is { } days ? Localizer.WorkingDays(days) : ReportText.NO_FIGURE)</td>
+            <td role="cell" data-title="@TitleOf(ReviewerSort.Waiting)" class="@LateClass(figures.WaitingLate)">@WaitingText(figures)</td>
+        </text>;
+
+    private static string? LateClass(int late) => late > 0 ? "is-late" : null;
+
+    private string WaitingText(ReviewFigures figures) => figures.WaitingLate == 0
+        ? ((double)figures.Waiting).ToCountText()
+        : Localizer["ReviewersWaitingLate", figures.Waiting, figures.WaitingLate];
+}

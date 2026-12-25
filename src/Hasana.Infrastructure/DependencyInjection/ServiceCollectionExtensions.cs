@@ -221,6 +221,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IReportListService, ReportListService>();
         services.AddScoped<IOpenedReports, OpenedReports>();
         services.AddScoped<ICycleTimeReader, CycleTimeReader>();
+        services.AddScoped<IReviewerTableReader, ReviewerTableReader>();
         services.AddScoped<ITaskHands, TaskHands>();
         services.AddScoped<INewTasks, NewTasks>();
         services.AddScoped<INewTaskMentions, NewTaskMentions>();

@@ -2869,6 +2869,34 @@
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
     }
 
+    .reviewer-table thead th {
+        padding-block: 0;
+        vertical-align: bottom;
+    }
+
+    .reviewer-table thead .btn {
+        margin-inline-start: -0.75rem;
+        font-weight: 500;
+        text-align: start;
+    }
+
+    .reviewer-table thead [aria-sort] .btn {
+        color: var(--color-base-content);
+    }
+
+    .reviewer-table tbody th {
+        overflow-wrap: anywhere;
+    }
+
+    .reviewer-table td.is-late {
+        color: var(--color-error);
+    }
+
+    .reviewer-table tfoot :is(th, td) {
+        border-block-end: 0;
+        font-weight: 600;
+    }
+
     .report-day {
         display: flex;
         align-items: center;
@@ -2886,6 +2914,50 @@
 
         .report-charts {
             grid-template-columns: minmax(0, 1fr);
+        }
+
+        /* Each reviewer is a card with its figures named; the headings stay above them to sort by. */
+        .reviewer-table,
+        .reviewer-table :is(thead, tbody, tfoot, tr, th, td) {
+            display: block;
+        }
+
+        .reviewer-table thead tr {
+            display: flex;
+            flex-wrap: wrap;
+            column-gap: 1rem;
+        }
+
+        .reviewer-table thead th {
+            padding: 0;
+            border: 0;
+        }
+
+        .reviewer-table :is(tbody, tfoot) tr {
+            margin-block-start: 0.75rem;
+            padding: 0.75rem;
+            border: 1px solid var(--color-base-300);
+            border-radius: var(--radius-box);
+        }
+
+        .reviewer-table :is(tbody, tfoot) th {
+            padding: 0 0 0.25rem;
+            border: 0;
+            font-weight: 600;
+        }
+
+        .reviewer-table td {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.25rem 0;
+            border: 0;
+        }
+
+        .reviewer-table td::before {
+            color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+            font-weight: 400;
+            content: attr(data-title);
         }
     }
 

@@ -617,8 +617,12 @@ The time a task spent in a team's Intake with no assignee, counted for that team
 _Avoid_: Triage time, queue time
 
 **Late review**:
-A Review round, or an asking of a Decision request, answered after its due date or still unanswered past it. In a Report it belongs to whoever answered it, else to whoever it last waited on: a person, an unrouted team or GitHub.
+A Review round, or an asking of a Decision request, answered after its due date or still unanswered past it. In a Report it belongs to whoever answered it, else to whoever it last waited on (a person, an unrouted team or GitHub), and also to a team that routed it late.
 _Avoid_: Overdue approval
+
+**Former member**:
+A reviewer whom a Report counts without a name: a deactivated person or, among the reviews a team gives, one who left that team or became its Guest.
+_Avoid_: Ex-member, inactive user
 
 ## Migration
 

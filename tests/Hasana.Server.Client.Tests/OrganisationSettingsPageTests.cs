@@ -116,6 +116,25 @@ public sealed class OrganisationSettingsPageTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Figures about named people", "On", "Off")]
+    [InlineData("ar", "أرقام الأشخاص بأسمائهم", "قيد التشغيل", "متوقف")]
+    public void Figures_about_named_people_are_a_switch_the_form_sends_and_the_change_list_shows(string code, string setting, string before, string after)
+    {
+        UseLanguage(code);
+        Server.Answer<IOrganisationSettingsService, IReadOnlyList<SettingChange>>(service => service.GetChangesAsync(default),
+            [new SettingChange { Setting = OrganisationSetting.NamedFigures, From = ["True"], To = ["False"], ChangedBy = "Huda", ChangedAt = NINE_UTC }]);
+        IRenderedComponent<OrganisationSettingsPage> page = RenderAs(DefaultServerAnswers.ADMIN);
+        Assert.Equal(setting, page.Find("label[for=named-figures]").TextContent.Trim());
+        Assert.True(page.Find("#named-figures").HasAttribute("checked"));
+        Assert.Equal([setting, before, after], page.FindAll("#change-list li p, #change-list li dd").Take(3).Select(part => part.TextContent));
+
+        page.Find("#named-figures").Change(false);
+        page.Find("form").Submit();
+
+        Assert.False(Assert.Single(Server.Sent<IOrganisationSettingsService, OrganisationSettingsForm>(service => service.ChangeAsync(default!, default))).HasNamedFigures);
+    }
+
+    [Theory]
     [InlineData("en", "Push messages", "On", "Off")]
     [InlineData("ar", "الإشعارات الفورية", "قيد التشغيل", "متوقف")]
     public void The_change_list_shows_push_as_a_switch_and_the_Reminder_hour_as_a_time(string code, string push, string before, string after)

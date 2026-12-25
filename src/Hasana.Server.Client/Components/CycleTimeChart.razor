@@ -38,7 +38,6 @@
     private const int COLUMN_WIDTH = 2;
 
     private const int COLUMN_MIDDLE = COLUMN_WIDTH / 2;
-    private const string NO_FIGURE = "–";
 
     private TimeSpan Longest => Points.Max(point => point.Tasks.Typical) ?? TimeSpan.Zero;
 
@@ -58,7 +57,7 @@
 
     private double HeightOf(TimeSpan time) => Scale.PercentOf(AmountOf(time));
 
-    private string TimeText(TimeSpan? time) => time is { } known ? Localizer.Duration(known.ToShownHours()) : NO_FIGURE;
+    private string TimeText(TimeSpan? time) => time is { } known ? Localizer.Duration(known.ToShownHours()) : ReportText.NO_FIGURE;
 
     private IReadOnlyList<string> FactsOf(ReportPoint point)
     {

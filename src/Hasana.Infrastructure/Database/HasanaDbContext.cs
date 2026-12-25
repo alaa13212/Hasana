@@ -96,6 +96,8 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
 
     public DbSet<TeamMembership> TeamMemberships => Set<TeamMembership>();
 
+    public DbSet<TeamDeparture> TeamDepartures => Set<TeamDeparture>();
+
     public DbSet<WeeklyCapacityDefault> WeeklyCapacityDefaults => Set<WeeklyCapacityDefault>();
 
     public DbSet<WeeklyCapacityOverride> WeeklyCapacityOverrides => Set<WeeklyCapacityOverride>();

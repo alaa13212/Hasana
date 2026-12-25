@@ -10950,4 +10950,52 @@
   <data name="PickedTeamsOther" xml:space="preserve">
     <value>{0} فريق</value>
   </data>
+  <data name="OrganisationSettingNamedFigures" xml:space="preserve">
+    <value>أرقام الأشخاص بأسمائهم</value>
+  </data>
+  <data name="NamedFiguresHint" xml:space="preserve">
+    <value>تُظهر التقارير أرقام كل مراجع باسمه لقادة فرقه والفرق الأعلى منها ولمديري مساحة العمل. عند الإيقاف يرى كل شخص أرقامه وحده. وتظهر المجاميع دائمًا.</value>
+  </data>
+  <data name="ReviewsGiven" xml:space="preserve">
+    <value>مراجعات نقدّمها</value>
+  </data>
+  <data name="ReviewsGivenHint" xml:space="preserve">
+    <value>من أعضاء هذا الفريق والفرق التي تحته، على مهام أي فريق. المراجعة التي مرّت بأكثر من شخص تظهر في صف كل منهم وتُحسب مرة واحدة للجميع.</value>
+  </data>
+  <data name="ReviewsAwaited" xml:space="preserve">
+    <value>مراجعات ننتظرها</value>
+  </data>
+  <data name="ReviewsAwaitedHint" xml:space="preserve">
+    <value>على مهام هذا الفريق والفرق التي تحته، من أي شخص.</value>
+  </data>
+  <data name="ReviewersHint" xml:space="preserve">
+    <value>على المهام هنا، من أي شخص. المراجعة التي مرّت بأكثر من شخص تظهر في صف كل منهم وتُحسب مرة واحدة للجميع.</value>
+  </data>
+  <data name="ReviewersEmpty" xml:space="preserve">
+    <value>لم تُطلب أي مراجعة أو قرار في هذه الفترة. قد تُظهر فترة أطول بعضها.</value>
+  </data>
+  <data name="ReviewersReviewer" xml:space="preserve">
+    <value>المراجع</value>
+  </data>
+  <data name="ReviewersSort" xml:space="preserve">
+    <value>{0}، ترتيب {1}</value>
+  </data>
+  <data name="ReviewersEveryone" xml:space="preserve">
+    <value>الجميع</value>
+  </data>
+  <data name="ReviewersUnrouted" xml:space="preserve">
+    <value>{0}، لم تُوجَّه بعد</value>
+  </data>
+  <data name="ReviewerKindOthers" xml:space="preserve">
+    <value>مراجعون آخرون</value>
+  </data>
+  <data name="ReviewerKindGitHub" xml:space="preserve">
+    <value>GitHub، طلبات الدمج</value>
+  </data>
+  <data name="ReviewerKindFormerMembers" xml:space="preserve">
+    <value>أعضاء سابقون</value>
+  </data>
+  <data name="ReviewersWaitingLate" xml:space="preserve">
+    <value>{0}، المتأخر منها: {1}</value>
+  </data>
 </root>

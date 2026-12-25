@@ -4,7 +4,10 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace Hasana.Application.Reports;
 
-/// <summary>Reports: durations and Late review figures over a period.</summary>
+/// <summary>
+///     Reports: durations and Late review figures over a period. A reviewer is named only to themselves and, while the organisation shows named figures, to
+///     the leads of their teams and of those above and to workspace admins.
+/// </summary>
 [RemoteService]
 public interface IReportService
 {
