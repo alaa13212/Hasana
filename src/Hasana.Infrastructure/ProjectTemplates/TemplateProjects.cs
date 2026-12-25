@@ -33,6 +33,7 @@ internal sealed class TemplateProjects(
     IProjectOwners owners,
     INoticeProducer notices,
     IPastTargetFinishes pastTargetFinishes,
+    IProjectActivityLog activity,
     IMarkdownText markdownText,
     TimeProvider clock) : ITemplateProjects
 {
@@ -62,6 +63,7 @@ internal sealed class TemplateProjects(
                 FormsWithoutTeam = madeParts.FormsWithoutTeam,
                 RulesToFix = madeParts.RulesToFix,
                 PartialTaskTemplates = madeParts.PartialTaskTemplates,
+                SkippedRoles = template.Roles.Where(role => !fills.ContainsKey(role.Id)).OrderBy(role => role.Position).Select(role => role.Name).ToList(),
             });
             await changes.SaveSoFarAsync(cancellationToken);
             List<long> memberIds = members.Where(member => !member.IsDeactivated).Select(member => member.PersonId).ToList();
@@ -98,6 +100,7 @@ internal sealed class TemplateProjects(
         project.Describe(StoredText.Of(template.Description, markdownText, cancellationToken));
         project.Plan(form.StartDate, form.TargetFinish);
         await changes.AddProjectAsync(project, cancellationToken);
+        activity.Record(project.Id, new ProjectActivityChange(ProjectActivityKind.Made));
         return project;
     }
 

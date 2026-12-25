@@ -7,6 +7,7 @@ using Hasana.Application.Projects;
 using Hasana.Application.Refusals;
 using Hasana.Application.Selections;
 using Hasana.Application.Tasks;
+using Hasana.Application.TaskTemplates;
 using Hasana.Application.Validation;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
@@ -19,12 +20,15 @@ using Hasana.Infrastructure.Tasks;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyEdits dependencyEdits, IDateShifts shifts, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IStatusUpdateCommentService statusUpdateComments, IPortfolioService portfolios, IPortfolioFieldService portfolioFields, IPortfolioFieldReader portfolioFieldReader, ITaskAccess access, IWorkChanges changes, ISelectionService selections, IAgentTaskListUpdate listUpdate) : IAgentWriter
+internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, ITaskHomeService homes, ITagService tags, ICustomFieldService fields, IDependencyEdits dependencyEdits, IDateShifts shifts, ICommentService comments, IProjectOverviewService overviews, IRelatedTaskService related, IProjectService projects, IAgentAttachments attachments, IStatusUpdateService statusUpdates, IStatusUpdateCommentService statusUpdateComments, IPortfolioService portfolios, IPortfolioFieldService portfolioFields, IPortfolioFieldReader portfolioFieldReader, ITaskAccess access, IWorkChanges changes, ISelectionService selections, IAgentTaskListUpdate listUpdate, ITaskTemplateService templates) : IAgentWriter
 {
     /// <summary>Creates the task, sending its Due date and Repeat before any hand-off when the caller may set them then, else after it, and its Start date after, as Intake refuses one.</summary>
-    public async Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
+    public async Task<AgentMadeTask> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken)
     {
         AgentList.RequireWithinLimits(new AgentList(nameof(task.Files), task.Files?.Count), new AgentList(nameof(task.Links), task.Links?.Count), WeekdaysOf(task.Repeat));
+        if (task.TemplateId is { } templateId)
+            return await CreateFromTemplateAsync(task, templateId, cancellationToken);
+
         IReadOnlyList<DecodedFile> files = await attachments.DecodeAsync(task.Files ?? [], cancellationToken);
         long id = 0;
         await changes.ChangeTogetherAsync(async () =>
@@ -53,7 +57,7 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
             await attachments.LinkAsync(place, task.Links ?? [], cancellationToken);
             await attachments.StoreAsync(place, files, cancellationToken);
         }, cancellationToken);
-        return id;
+        return new AgentMadeTask(id);
     }
 
     public async Task<IReadOnlyList<long>> CreateSubtasksAsync(NewAgentSubtasks subtasks, CancellationToken cancellationToken)
@@ -301,6 +305,19 @@ internal sealed class AgentWriter(ITaskService tasks, ITaskDateService dates, IT
             await attachments.LinkAsync(place, added.Links ?? [], cancellationToken);
             await attachments.StoreAsync(place, files, cancellationToken);
         }, cancellationToken);
+    }
+
+    private async Task<AgentMadeTask> CreateFromTemplateAsync(NewAgentTask task, long templateId, CancellationToken cancellationToken)
+    {
+        if (task.HasPartOfTemplate)
+            throw new RefusedException(Refusal.AgentPartNotWithTemplate);
+
+        ProjectTaskTemplates listed = await templates.GetTemplatesAsync(task.ProjectId, cancellationToken);
+        if (listed.Templates.All(template => template.Id != templateId))
+            throw new RefusedException(Refusal.UnknownTaskTemplate);
+
+        TaskFromTemplate made = await templates.CreateTaskAsync(new TaskFromTemplateForm { TemplateId = templateId, Name = task.Name, SectionId = task.SectionId }, cancellationToken);
+        return new AgentMadeTask(made.TaskId, made);
     }
 
     private async Task SetDueDateAndRepeatAsync(long id, NewAgentTask task, CancellationToken cancellationToken)

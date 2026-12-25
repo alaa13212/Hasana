@@ -113,19 +113,19 @@ public sealed class ProjectCompletionScreenTests : ProjectPageContextBase
     }
 
     [Theory]
-    [InlineData("en", "completed the project", "reopened the project", "archived the project", "unarchived the project")]
-    [InlineData("ar", "أكمل المشروع", "أعاد فتح المشروع", "أرشف المشروع", "ألغى أرشفة المشروع")]
-    public void The_Project_activity_tells_completing_reopening_archiving_and_unarchiving(string code, string completedText, string reopenedText, string archivedText, string unarchivedText)
+    [InlineData("en", "completed the project", "reopened the project", "archived the project", "unarchived the project", "made the project")]
+    [InlineData("ar", "أكمل المشروع", "أعاد فتح المشروع", "أرشف المشروع", "ألغى أرشفة المشروع", "أنشأ المشروع")]
+    public void The_Project_activity_tells_making_completing_reopening_archiving_and_unarchiving(string code, string completedText, string reopenedText, string archivedText, string unarchivedText, string madeText)
     {
         UseLanguage(code);
-        ProjectActivityKind[] kinds = [ProjectActivityKind.Unarchived, ProjectActivityKind.Archived, ProjectActivityKind.Reopened, ProjectActivityKind.Completed];
+        ProjectActivityKind[] kinds = [ProjectActivityKind.Unarchived, ProjectActivityKind.Archived, ProjectActivityKind.Reopened, ProjectActivityKind.Completed, ProjectActivityKind.Made];
         ProjectActivityView[] latest = kinds.Select((kind, index) => new ProjectActivityView(MONA.AsActor(), DefaultServerAnswers.POSTED.AddMinutes(-index), kind, null, null)).ToArray();
 
         IRenderedComponent<ProjectActivityList> list = Render<ProjectActivityList>(parameters => parameters
             .Add(activity => activity.ProjectId, DefaultServerAnswers.LAUNCH)
             .Add(activity => activity.Latest, latest));
 
-        Assert.Equal([$"Mona Al-Saud {unarchivedText}", $"Mona Al-Saud {archivedText}", $"Mona Al-Saud {reopenedText}", $"Mona Al-Saud {completedText}"],
+        Assert.Equal([$"Mona Al-Saud {unarchivedText}", $"Mona Al-Saud {archivedText}", $"Mona Al-Saud {reopenedText}", $"Mona Al-Saud {completedText}", $"Mona Al-Saud {madeText}"],
             list.FindAll(".activity-text").Select(text => text.TextContent.Trim()));
     }
 }

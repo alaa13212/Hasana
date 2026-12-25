@@ -47,4 +47,7 @@ internal interface IRichText
     ///     reader may not read or that is gone reads as the private words of its kind, with its address kept when <paramref name="isAddressKept" />.
     /// </summary>
     Task<string> NameForAgentAsync(string markdown, bool isAddressKept, CancellationToken cancellationToken);
+
+    /// <summary>Each of <paramref name="texts" /> as <see cref="NameForAgentAsync" /> answers it with no address kept; one there was no time to read stays as it is stored.</summary>
+    Task<IReadOnlyList<string>> NameAllForAgentAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken);
 }

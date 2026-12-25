@@ -568,6 +568,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAgentReader, AgentReader>();
         services.AddScoped<IAgentProjectTasks, AgentProjectTasks>();
         services.AddScoped<IAgentWriter, AgentWriter>();
+        services.AddScoped<IAgentProjectWriter, AgentProjectWriter>();
+        services.AddScoped<IAgentTemplateReader, AgentTemplateReader>();
         services.AddScoped<IAgentTaskListUpdate, AgentTaskListUpdate>();
         services.AddScoped<IAgentAttachments, AgentAttachments>();
         services.AddScoped<IAgentWizardRounds, AgentWizardRounds>();

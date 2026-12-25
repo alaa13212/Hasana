@@ -20,6 +20,9 @@ public sealed record ProjectFromTemplate(long ProjectId, IReadOnlyList<string> L
     /// <summary>The names of the Task templates that came along without everything they hold.</summary>
     public IReadOnlyList<string> PartialTaskTemplates { get; init; } = [];
 
+    /// <summary>The names of the Template roles nobody was named for, in order; the project is whole without them.</summary>
+    public IReadOnlyList<string> SkippedRoles { get; init; } = [];
+
     /// <summary>Whether the project holds everything the template names.</summary>
     public bool IsWhole => PrivatePortfolioCount == 0 && !HasUsualReviewRules
                                                       && new[] { LeftOutMembers, LeftOutPortfolios, LeftOutRolePeople, FormsWithoutTeam, RulesToFix, PartialTaskTemplates }.All(names => names.Count == 0);
@@ -32,5 +35,6 @@ public sealed record ProjectFromTemplate(long ProjectId, IReadOnlyList<string> L
         FormsWithoutTeam = leftOut.FormsWithoutTeam,
         RulesToFix = leftOut.RulesToFix,
         PartialTaskTemplates = leftOut.PartialTaskTemplates,
+        SkippedRoles = leftOut.SkippedRoles,
     };
 }

@@ -227,6 +227,7 @@ public sealed class FormTests(PostgresContainer postgres) : FormTestsBase(postgr
                 (ProjectActivityKind.FormOpened, "Banners", "Sami Nasser"),
                 (ProjectActivityKind.FormChanged, "Banners", "Dina Saleh"),
                 (ProjectActivityKind.FormMade, "Banner request", "Dina Saleh"),
+                (ProjectActivityKind.Made, null, "Mona Al-Saud"),
             ],
             activity.Select(entry => (entry.Kind, entry.ToLabelOrName, entry.Actor.Name)));
     }

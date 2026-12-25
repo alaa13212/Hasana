@@ -149,7 +149,7 @@ internal sealed class TaskTemplateService(
             }, cancellationToken);
             await mentions.SettleAsync(made!.TaskIds, cancellationToken);
         }, cancellationToken);
-        return new TaskFromTemplate(made!.TaskIds[0], made.LeftOut);
+        return new TaskFromTemplate(made!.TaskIds[0], made.LeftOut) { DivertedTasks = made.Diverted };
     }
 
     public async Task<SavedTaskTemplate> CopyTemplateAsync(CopyTaskTemplateForm form, CancellationToken cancellationToken)

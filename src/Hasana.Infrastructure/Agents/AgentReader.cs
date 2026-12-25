@@ -68,6 +68,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
         StatusUpdateList updates = await statusUpdates.GetStatusUpdatesAsync(projectId, cancellationToken);
         return new AgentProject(settings.Id, settings.Name, settings.TeamName, settings.Visibility, await richText.NameForAgentAsync(stored.Description, settings.CanEdit, cancellationToken), settings.CanEdit, owner)
         {
+            Sections = await db.ReadSectionNamesAsync(projectId, cancellationToken),
             IsCompleted = stored.IsCompleted,
             IsArchived = stored.IsArchived,
             ShiftMode = settings.ShiftMode,

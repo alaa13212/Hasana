@@ -5586,6 +5586,9 @@
   <data name="RefusalInvalidWorkloadRange" xml:space="preserve">
     <value>لا يمكن عرض هذه الأسابيع.</value>
   </data>
+  <data name="ProjectActivityMade" xml:space="preserve">
+    <value>أنشأ المشروع</value>
+  </data>
   <data name="ProjectActivityCompleted" xml:space="preserve">
     <value>أكمل المشروع</value>
   </data>
@@ -10811,6 +10814,9 @@
   </data>
   <data name="RefusalAgentChangeForOneTaskOnly" xml:space="preserve">
     <value>يغيّر الوكيل الاسم والوصف والمهام المرتبطة والتكرار وعلامة المعلم في مهمة واحدة فقط في كل مرة.</value>
+  </data>
+  <data name="RefusalAgentPartNotWithTemplate" xml:space="preserve">
+    <value>لا يحدد الوكيل عند استخدام قالب إلا ما يتركه القالب مفتوحًا.</value>
   </data>
   <data name="RefusalSessionEndedBySecurityChange" xml:space="preserve">
     <value>أُعيد تعيين كلمة مرورك، أو أُضيف رمز المصادقة أو أُزيل، بعد تسجيل دخولك هنا. سجّل الدخول من جديد.</value>

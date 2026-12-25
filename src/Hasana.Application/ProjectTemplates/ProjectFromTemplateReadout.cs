@@ -18,4 +18,7 @@ public readonly record struct ProjectFromTemplateReadout(IReadOnlyList<string> M
 
     /// <summary>The Task templates that came along without everything they hold.</summary>
     public required IReadOnlyList<string> PartialTaskTemplates { get; init; }
+
+    /// <summary>The Template roles nobody was named for, in order.</summary>
+    public required IReadOnlyList<string> SkippedRoles { get; init; }
 }

@@ -1427,6 +1427,9 @@ public enum Refusal
     /// <summary>An agent asks a change of several tasks that only one task at a time takes.</summary>
     AgentChangeForOneTaskOnly,
 
+    /// <summary>An agent uses a template and also asks for something the template sets.</summary>
+    AgentPartNotWithTemplate,
+
     /// <summary>The person's password was reset, or their authenticator code added or removed, since the session started, so it ends at its next re-check.</summary>
     SessionEndedBySecurityChange,
 

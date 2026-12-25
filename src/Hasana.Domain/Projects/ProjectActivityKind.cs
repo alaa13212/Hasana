@@ -122,4 +122,7 @@ public enum ProjectActivityKind
 
     /// <summary>A Form's link was replaced, with its name.</summary>
     FormLinkReplaced,
+
+    /// <summary>The project was made.</summary>
+    Made,
 }

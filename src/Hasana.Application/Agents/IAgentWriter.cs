@@ -1,5 +1,6 @@
 using Hasana.Application.Portfolios;
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 using Hasana.Application.Selections;
 
 namespace Hasana.Application.Agents;
@@ -8,8 +9,11 @@ namespace Hasana.Application.Agents;
 /// <remarks>Refuses a call with a list longer than its limit, before anything is held or changed, with <see cref="AgentListTooLongException" />.</remarks>
 public interface IAgentWriter
 {
-    /// <summary>Creates a task as the person could in the app, and answers its id.</summary>
-    Task<long> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken);
+    /// <summary>
+    ///     Creates a task as the person could in the app, from a Task template as <see cref="TaskTemplates.ITaskTemplateService.CreateTaskAsync" /> does when one is named; refuses with
+    ///     <see cref="Refusal.UnknownTaskTemplate" /> a template of another project, and with <see cref="Refusal.AgentPartNotWithTemplate" /> what the template sets.
+    /// </summary>
+    Task<AgentMadeTask> CreateTaskAsync(NewAgentTask task, CancellationToken cancellationToken);
 
     /// <summary>Creates subtasks in the order sent, and answers their ids in that order.</summary>
     Task<IReadOnlyList<long>> CreateSubtasksAsync(NewAgentSubtasks subtasks, CancellationToken cancellationToken);
