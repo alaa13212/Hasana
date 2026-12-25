@@ -96,6 +96,8 @@ docker compose run --rm hasana admin-link you@example.com https://hasana.example
 
 The link signs in the workspace admin with that email (the first workspace admin when you give none) and works once, within an hour. Without the address it prints a path to open on your Hasana address.
 
+After 10 wrong passwords in a row for one email, Hasana refuses every password for that email, the right one too, until a minute after the last try. If someone keeps guessing at a workspace admin's email so that the admin never gets their turn, the admin can sign in with this link, or reset the password by email when email is set up.
+
 When teams come from the provider's groups (**Team source**), a workspace admin with a Hasana password can also sign in with it on the sign-in page, under **Organisation sign-in not working?**, while the provider does not answer, is no longer at its issuer address, or refuses the client ID or secret Hasana holds, or while Hasana cannot read that secret because `Hasana__SecretKey` changed. The session ends within 30 minutes of the provider working again. Hasana cannot tell that a group is mapped wrongly, so use the link then.
 
 ## Bigger installs

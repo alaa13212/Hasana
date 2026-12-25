@@ -60,6 +60,20 @@ public sealed class SignInPageTests : LocalisedContextBase
         Assert.Empty(Services.GetRequiredService<BunitNavigationManager>().History);
     }
 
+    [Theory]
+    [InlineData("en", "Too many wrong passwords for this email. Wait one minute, then try again.")]
+    [InlineData("ar", "أُدخلت كلمات مرور خاطئة كثيرة لهذا البريد الإلكتروني. انتظر دقيقة واحدة ثم حاول مرة أخرى.")]
+    public void After_too_many_wrong_passwords_the_page_says_how_long_to_wait(string code, string refusal)
+    {
+        UseLanguage(code);
+        Server.Refuse<ISignInService>(service => service.SignInAsync(default!, default), Refusal.TooManySignInAttempts);
+        IRenderedComponent<SignInPage> page = Render<SignInPage>();
+
+        page.Find("form").Submit();
+
+        Assert.Equal(refusal, page.Find("[role=alert]").TextContent);
+    }
+
     [Fact]
     public void An_account_with_a_code_is_asked_for_it_and_signs_in_once_it_is_sent()
     {

@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225041755_RememberRefreshTokens";
+    public override string LastMigrationId => "20261225043247_LimitSignInAttempts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2969,6 +2969,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
 
+                b.Property<DateTimeOffset?>("EmailedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("emailed_at");
+
                 b.Property<DateTimeOffset>("ExpiresAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
@@ -5919,6 +5923,30 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_sign_in_providers");
 
                 b.ToTable("sign_in_providers");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.SignIn.WrongPasswordCount", b =>
+            {
+                b.Property<string>("EmailHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("email_hash");
+
+                b.Property<int>("Count")
+                    .HasColumnType("integer")
+                    .HasColumnName("count");
+
+                b.Property<DateTimeOffset>("LastTriedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_tried_at");
+
+                b.HasKey("EmailHash")
+                    .HasName("pk_wrong_password_counts");
+
+                b.HasIndex("LastTriedAt")
+                    .HasDatabaseName("ix_wrong_password_counts_last_tried_at");
+
+                b.ToTable("wrong_password_counts");
             });
 
         modelBuilder.Entity("Hasana.Domain.TaskTemplates.TaskTemplate", b =>

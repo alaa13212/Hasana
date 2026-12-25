@@ -6,10 +6,8 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Hasana.Server.Apis.Tests;
@@ -37,11 +35,7 @@ public sealed class ReassignedEmailTests(PostgresContainer postgres) : IAsyncLif
 
     public async ValueTask InitializeAsync()
     {
-        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, builder =>
-        {
-            HasanaServer.Email(_outbox)(builder);
-            builder.ConfigureTestServices(services => services.AddSingleton<ILoggerProvider>(_log));
-        });
+        _workspace = await TestWorkspace.StartIsolatedAsync(postgres, HasanaServer.Email(_outbox, _log));
         await SignInProviderTests.ConnectAsync(Server, _workspace.Admin.Browser);
         _sara = await SignInAsync(SARA);
     }

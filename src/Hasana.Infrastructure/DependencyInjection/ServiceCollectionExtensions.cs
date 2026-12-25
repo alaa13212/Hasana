@@ -191,6 +191,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProviderConnections, ProviderConnections>();
         services.AddScoped<IProviderSignIns, ProviderSignIns>();
         services.AddScoped<IPasswordSignIns, PasswordSignIns>();
+        services.AddScoped<IPasswordAttempts, PasswordAttempts>();
         services.AddScoped<ISessionRechecks, SessionRechecks>();
         services.AddScoped<IPersonService, PersonService>();
         services.AddScoped<IPersonPageService, PersonPageService>();
@@ -402,6 +403,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<LateMilestoneWorker>();
         services.AddHostedService<RuleDateWorker>();
         services.AddHostedService<OldRuleRunWorker>();
+        services.AddHostedService<OldWrongPasswordWorker>();
         services.AddHostedService<PurgeWorker>();
         services.AddHostedService<PullRequestPollWorker>();
         return services;
