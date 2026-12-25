@@ -5,8 +5,8 @@ using Hasana.Domain.Projects;
 
 namespace Hasana.Domain.Goals;
 
-/// <summary>What the reminders of an open goal follow: its Status cadence, its Goal period, the day of its last reminder and its latest Status update.</summary>
-public sealed record GoalReminders(long GoalId, long? OwnerId, GoalPeriod Period, StatusCadence Cadence, DateTimeOffset CadenceSetAt, DateTimeOffset SetAt, DateOnly? RemindedOn, DateTimeOffset? LatestPostedAt)
+/// <summary>What the reminders of an open goal follow: its Status cadence, its Goal period, what its owner was last reminded of and its latest Status update.</summary>
+public sealed record GoalReminders(long GoalId, long? OwnerId, GoalPeriod Period, StatusCadence Cadence, DateTimeOffset CadenceSetAt, DateTimeOffset SetAt, DateOnly? UpdateRemindedFor, DateOnly? PeriodRemindedOf, DateTimeOffset? PeriodRemindedAt, DateTimeOffset? LatestPostedAt)
 {
     /// <summary>Reads the reminders of a goal.</summary>
     public static readonly Expression<Func<Goal, GoalReminders>> FROM_GOAL = goal => new GoalReminders(
@@ -16,26 +16,31 @@ public sealed record GoalReminders(long GoalId, long? OwnerId, GoalPeriod Period
         goal.StatusCadence,
         goal.StatusCadenceSetAt,
         goal.RemindersSetAt,
-        goal.RemindedOn,
+        goal.UpdateRemindedFor,
+        goal.PeriodRemindedOf,
+        goal.PeriodRemindedAt,
         goal.StatusUpdates.Max(update => (DateTimeOffset?)update.PostedAt));
+
+    /// <summary>Whether the end of the Goal period, or a later one, was reminded of.</summary>
+    private bool IsPeriodReminded => PeriodRemindedOf >= Period.EndsOn;
 
     /// <summary>The reminder to send today, by a due day of today or one that passed without its reminder; null for none.</summary>
     /// <param name="calendar">The organisation's Working calendar.</param>
     /// <param name="goalYearStartMonth">The month a goal year starts.</param>
-    public NoticeKind? DueToday(WorkingCalendar calendar, int goalYearStartMonth) =>
-        (IsUpdateDue(calendar, goalYearStartMonth), IsUnsent(PeriodDueDate(calendar), calendar)) switch
-        {
-            (true, true) => NoticeKind.GoalPeriodEndingWithUpdateDue,
-            (true, false) => NoticeKind.GoalStatusUpdateDue,
-            (false, true) => NoticeKind.GoalPeriodEnding,
-            _ => null,
-        };
+    public DueGoalReminder? DueToday(WorkingCalendar calendar, int goalYearStartMonth)
+    {
+        DueGoalReminder due = new(UpdateDueOn(calendar, goalYearStartMonth), !IsPeriodReminded && HasCome(calendar.LastWorkingDayWithin(Period.StartsOn, Period.EndsOn), calendar));
+        return due == default ? null : due;
+    }
 
-    /// <summary>Whether what <paramref name="reminder" /> asks of the open goal is still to be done: no update was posted and no other cadence set since, or the Goal period was not moved to a later one.</summary>
+    /// <summary>
+    ///     Whether what <paramref name="reminder" /> asks of the open goal is still to be done: no update was posted and no other cadence set since, and the Goal period
+    ///     had begun by then; or the Goal period was not moved to a later one.
+    /// </summary>
     public bool IsWaiting(InboxItem reminder, WorkingCalendar calendar)
     {
-        bool isUpdateWaiting = Cadence != StatusCadence.Off && CadenceSetAt <= reminder.CreatedAt && !(LatestPostedAt >= reminder.CreatedAt);
-        bool isPeriodWaiting = PeriodDueDate(calendar) <= calendar.DayOf(reminder.CreatedAt);
+        bool isUpdateWaiting = Cadence != StatusCadence.Off && CadenceSetAt <= reminder.CreatedAt && !(LatestPostedAt >= reminder.CreatedAt) && calendar.DayOf(reminder.CreatedAt) >= Period.StartsOn;
+        bool isPeriodWaiting = IsPeriodReminded && PeriodRemindedAt <= reminder.CreatedAt;
         return reminder.Kind switch
         {
             NoticeKind.GoalStatusUpdateDue => isUpdateWaiting,
@@ -44,22 +49,21 @@ public sealed record GoalReminders(long GoalId, long? OwnerId, GoalPeriod Period
         };
     }
 
-    /// <summary>Whether the last cadence period to fall due, due on or after the goal's first day, has neither an update nor its reminder.</summary>
-    private bool IsUpdateDue(WorkingCalendar calendar, int goalYearStartMonth)
+    /// <summary>The due day of the last cadence period to fall due, on or after the goal's first day, when it has neither an update nor its reminder; else null.</summary>
+    private DateOnly? UpdateDueOn(WorkingCalendar calendar, int goalYearStartMonth)
     {
         if (Cadence == StatusCadence.Off)
-            return false;
+            return null;
 
         CadencePeriods periods = new(Cadence, calendar.DayOf(CadenceSetAt), calendar) { GoalYearStartMonth = goalYearStartMonth };
         StatusPeriod current = periods.PeriodOf(calendar.Today);
         StatusPeriod last = periods.DueDateOf(current) <= calendar.Today ? current : periods.Before(current);
         DateOnly due = periods.DueDateOf(last);
         bool hasUpdate = LatestPostedAt is { } postedAt && calendar.DayOf(postedAt) >= last.First;
-        return periods.IsOwed(last) && due >= Period.StartsOn && !hasUpdate && IsUnsent(due, calendar);
+        bool isReminded = UpdateRemindedFor >= last.First;
+        return periods.IsOwed(last) && due >= Period.StartsOn && !hasUpdate && !isReminded && HasCome(due, calendar) ? due : null;
     }
 
-    private DateOnly PeriodDueDate(WorkingCalendar calendar) => calendar.LastWorkingDayWithin(Period.StartsOn, Period.EndsOn);
-
-    /// <summary>Whether <paramref name="due" /> has come, no earlier than the reminders were set, and no reminder was sent since.</summary>
-    private bool IsUnsent(DateOnly due, WorkingCalendar calendar) => due <= calendar.Today && due >= calendar.DayOf(SetAt) && !(RemindedOn >= due);
+    /// <summary>Whether <paramref name="due" /> has come, no earlier than the reminders were set.</summary>
+    private bool HasCome(DateOnly due, WorkingCalendar calendar) => due <= calendar.Today && due >= calendar.DayOf(SetAt);
 }

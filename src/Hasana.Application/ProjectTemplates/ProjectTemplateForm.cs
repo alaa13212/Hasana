@@ -28,7 +28,7 @@ public sealed class ProjectTemplateForm : ICompositeForm
     public ShiftMode ShiftMode { get; set; }
 
     /// <summary>The Status cadence, which a template for a Backlog holds and nothing uses.</summary>
-    [DefinedValue(Refusal.UnknownStatusCadence, Except = StatusCadence.Quarterly)]
+    [ProjectStatusCadence]
     public StatusCadence StatusCadence { get; set; }
 
     /// <summary>The sections, in order; one the template has that is missing here goes.</summary>

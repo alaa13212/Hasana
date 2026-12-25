@@ -160,7 +160,7 @@ internal sealed class AccessRequestService(
     private async Task RequireAnswererAsync(AccessItem item, long personId, CancellationToken cancellationToken)
     {
         ItemOwner owner = await OwnerOfAsync(item, cancellationToken) ?? throw new RefusedException(Refusal.UnknownAccessRequest);
-        if (!(await db.ReadAccessAnswerersAsync(owner.TeamId, exceptPersonId: null, cancellationToken)).Contains(personId))
+        if (!(await db.ReadRoutersOrAdminsAsync(owner.TeamId, exceptPersonId: null, cancellationToken)).Contains(personId))
             throw new RefusedException(Refusal.UnknownAccessRequest);
     }
 
