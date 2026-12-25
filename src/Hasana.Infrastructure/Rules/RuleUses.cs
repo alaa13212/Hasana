@@ -13,7 +13,7 @@ internal static class RuleUses
     public static IReadOnlyList<RuleUse> Of(Rule rule, CancellationToken cancellationToken) =>
     [
         .. InTrigger(rule),
-        .. (RuleFilter.Read(rule.ConditionsText)?.AllConditions() ?? []).SelectMany(condition => InCondition(condition, rule.ProjectId)).Distinct(),
+        .. (RuleFilter.Read(rule.ConditionsText)?.AllConditions() ?? []).SelectMany(condition => InCondition(condition, rule.Holder)).Distinct(),
         .. rule.Actions.OrderBy(action => action.Position).SelectMany(action => InAction(action, rule, cancellationToken).Distinct()),
     ];
 
@@ -25,10 +25,10 @@ internal static class RuleUses
     private static IEnumerable<RuleUse> InTrigger(Rule rule)
     {
         RuleTrigger trigger = rule.Trigger;
-        RuleUse any = new(rule.ProjectId, RulePart.Of(RuleStepKind.Trigger));
+        RuleUse any = new(rule.Holder, RulePart.Of(RuleStepKind.Trigger));
         return
         [
-            .. any.Each(RuleThing.Section, [trigger.SectionId]).Select(use => use with { WithinId = rule.ProjectId }),
+            .. any.Each(RuleThing.Section, [trigger.SectionId]).Select(use => use with { WithinId = rule.Holder.ProjectId }),
             .. any.Each(RuleThing.Person, [trigger.PersonId]),
             .. any.Each(RuleThing.Team, [trigger.TeamId]),
             .. any.Each(RuleThing.Role, [trigger.RoleId]),
@@ -38,15 +38,18 @@ internal static class RuleUses
         ];
     }
 
-    private static IEnumerable<RuleUse> InCondition(FilterCondition condition, long projectId)
+    private static IEnumerable<RuleUse> InCondition(FilterCondition condition, RuleHolder holder)
     {
-        RuleUse any = new(projectId, RulePart.Of(RuleStepKind.Conditions));
+        RuleUse any = new(holder, RulePart.Of(RuleStepKind.Conditions));
         if (condition.Field != FilterField.CustomField)
         {
             return RuleThings.NamedBy(FilterFields.ShapeOf(condition).ValueType) is { } thing
-                ? any.Each(thing, condition.NamedIds().Select(id => (long?)id)).Select(use => use with { WithinId = thing == RuleThing.Section ? projectId : null })
+                ? any.Each(thing, condition.NamedIds().Select(id => (long?)id)).Select(use => use with { WithinId = thing == RuleThing.Section ? holder.ProjectId : null })
                 : [];
         }
+
+        if (holder.IsIntake)
+            return any.Each(RuleThing.Field, [0]).Select(use => use with { WrittenName = condition.CustomName, WrittenKind = condition.CustomKind });
 
         IEnumerable<RuleUse> field = any.Each(RuleThing.Field, [condition.FieldId ?? 0]).Select(use => use with { WrittenName = condition.CustomName });
         return condition.OptionIds is null
@@ -57,13 +60,13 @@ internal static class RuleUses
     private static IEnumerable<RuleUse> InAction(RuleAction action, Rule rule, CancellationToken cancellationToken)
     {
         RuleEffect effect = action.Effect;
-        RuleUse any = new(rule.ProjectId, RulePart.Of(RuleStepKind.Action, action.Position));
+        RuleUse any = new(rule.Holder, RulePart.Of(RuleStepKind.Action, action.Position));
         IReadOnlyList<RuleNewTask> tasks = effect.NewTasks?.Tasks ?? [];
         IReadOnlyList<MentionLink> mentions = effect.Comment?.Mentions(cancellationToken) ?? [];
         return
         [
             .. any.Each(RuleThing.Project, [effect.ProjectId]),
-            .. any.Each(RuleThing.Section, [effect.SectionId]).Select(use => use with { WithinId = effect.ProjectId ?? rule.ProjectId }),
+            .. any.Each(RuleThing.Section, [effect.SectionId]).Select(use => use with { WithinId = effect.ProjectId ?? rule.Holder.ProjectId }),
             .. any.Each(RuleThing.Field, [effect.FieldId]),
             .. any.Each(RuleThing.Option, [effect.Value?.OptionId]).Select(use => use with { WithinId = effect.FieldId }),
             .. any.Each(RuleThing.Tag, [effect.TagId]),

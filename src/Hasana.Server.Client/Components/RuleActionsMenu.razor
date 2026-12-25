@@ -1,14 +1,14 @@
-@using Hasana.Application.Projects
 @using Hasana.Application.Rules
+@using Hasana.Domain.Rules
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
 <MoreActionsMenu Id="@($"rule-actions-{Rule.Id}")" Name="@Rule.Name" @bind-IsOpen="_isOpen">
-    <a id="@($"rule-edit-{Rule.Id}")" class="btn btn-ghost btn-sm justify-start" href="@ProjectLink.RulePathOf(ProjectId, Rule.Id)">
+    <a id="@($"rule-edit-{Rule.Id}")" class="btn btn-ghost btn-sm justify-start" href="@RuleLink.PathOf(Holder, Rule.Id)">
         <Icon Name="IconName.Pencil" Class="size-4"/>
         @Localizer["Edit"]
     </a>
-    <a id="@($"rule-runs-{Rule.Id}")" class="btn btn-ghost btn-sm justify-start" href="@ProjectLink.RuleRunsPathOf(ProjectId, Rule.Id)">
+    <a id="@($"rule-runs-{Rule.Id}")" class="btn btn-ghost btn-sm justify-start" href="@RuleLink.RunsPathOf(Holder, Rule.Id)">
         <Icon Name="IconName.Clock" Class="size-4"/>
         @Localizer["RuleRuns"]
     </a>
@@ -33,9 +33,9 @@
     [Parameter, EditorRequired]
     public RuleView Rule { get; set; } = null!;
 
-    /// <summary>The project the Rule belongs to.</summary>
+    /// <summary>What the Rule belongs to.</summary>
     [Parameter, EditorRequired]
-    public long ProjectId { get; set; }
+    public RuleHolder Holder { get; set; }
 
     /// <summary>Whether no Rule runs before this one.</summary>
     [Parameter]
@@ -45,7 +45,7 @@
     [Parameter]
     public bool IsLast { get; set; }
 
-    /// <summary>Whether the project has no room for a copy.</summary>
+    /// <summary>Whether there is no room for a copy.</summary>
     [Parameter]
     public bool IsFull { get; set; }
 

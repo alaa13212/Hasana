@@ -20,4 +20,19 @@ public enum RuleTriggerChoice
 
     /// <summary>A value taken away.</summary>
     Cleared,
+
+    /// <summary>An assignment to the team, or anything else no other way of landing in an Intake covers.</summary>
+    Assigned,
+
+    /// <summary>A Form that was sent.</summary>
+    ByForm,
+
+    /// <summary>A Forward from another Intake.</summary>
+    Forwarded,
+
+    /// <summary>A Hand-off from another team.</summary>
+    HandedOff,
+
+    /// <summary>A return, by its assignee or on an approval.</summary>
+    Returned,
 }

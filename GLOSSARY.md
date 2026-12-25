@@ -487,7 +487,7 @@ The part of the Home page with what the member should see to today: tasks, verdi
 One part of the Inbox: Assigned to me, Team intake (what a team's lead or Dispatcher must handle), Reviews for me (verdicts, decisions and Wizard round answers asked of the member), Waiting on others (what happens on tasks they requested, and answers they wait for) or Activity (everything else).
 
 **Inbox group**:
-Two or more items of one Inbox queue shown as one row with a count, because they are the same kind of notice from the same person, or from the Rules of one project, on the same day; outside requests group by their Form. Anything that asks the member for an answer never groups.
+Two or more items of one Inbox queue shown as one row with a count, because they are the same kind of notice from the same person, or from the Rules of one project or one Intake, on the same day; outside requests group by their Form. Anything that asks the member for an answer never groups.
 _Avoid_: Bundle, digest, thread, stack
 
 **New**:

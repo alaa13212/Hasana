@@ -2,24 +2,27 @@
 @using Hasana.Application.Rules
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="@(CanBeNobody ? "assignee-field mt-2" : "assignee-field")">
-    @if (CanBeNobody)
-    {
-        <span class="label">@Localizer["Assignee"]</span>
-    }
-    <SegmentedTabs Id="@($"{Id}-to")" Class="self-start" role="group" aria-label="@Localizer[CanBeNobody ? "Assignee" : "RuleAssignTo"]">
+@if (!IsToPersonOnly)
+{
+    <div class="@(CanBeNobody ? "assignee-field mt-2" : "assignee-field")">
         @if (CanBeNobody)
         {
-            <SegmentedTab Id="@($"{Id}-to-nobody")" IsActive="_side == Side.Nobody" OnClick="() => ShowAsync(Side.Nobody)">@Localizer["RuleAssignNobody"]</SegmentedTab>
+            <span class="label">@Localizer["Assignee"]</span>
         }
-        <SegmentedTab Id="@($"{Id}-to-person")" IsActive="_side == Side.Person" OnClick="() => ShowAsync(Side.Person)">@Localizer["RulePerson"]</SegmentedTab>
-        <SegmentedTab Id="@($"{Id}-to-team")" IsActive="_side == Side.Team" OnClick="() => ShowAsync(Side.Team)">@Localizer["RuleTeam"]</SegmentedTab>
-        @if (Offered.Roles.Count > 0 || Value.RoleId is not null)
-        {
-            <SegmentedTab Id="@($"{Id}-to-role")" IsActive="_side == Side.Role" OnClick="() => ShowAsync(Side.Role)">@Localizer["TemplateRole"]</SegmentedTab>
-        }
-    </SegmentedTabs>
-</div>
+        <SegmentedTabs Id="@($"{Id}-to")" Class="self-start" role="group" aria-label="@Localizer[CanBeNobody ? "Assignee" : "RuleAssignTo"]">
+            @if (CanBeNobody)
+            {
+                <SegmentedTab Id="@($"{Id}-to-nobody")" IsActive="_side == Side.Nobody" OnClick="() => ShowAsync(Side.Nobody)">@Localizer["RuleAssignNobody"]</SegmentedTab>
+            }
+            <SegmentedTab Id="@($"{Id}-to-person")" IsActive="_side == Side.Person" OnClick="() => ShowAsync(Side.Person)">@Localizer["RulePerson"]</SegmentedTab>
+            <SegmentedTab Id="@($"{Id}-to-team")" IsActive="_side == Side.Team" OnClick="() => ShowAsync(Side.Team)">@Localizer["RuleTeam"]</SegmentedTab>
+            @if (Offered.Roles.Count > 0 || Value.RoleId is not null)
+            {
+                <SegmentedTab Id="@($"{Id}-to-role")" IsActive="_side == Side.Role" OnClick="() => ShowAsync(Side.Role)">@Localizer["TemplateRole"]</SegmentedTab>
+            }
+        </SegmentedTabs>
+    </div>
+}
 @if (_side == Side.Team)
 {
     <RuleNamePicker Id="@($"{Id}-team")" Label="@Localizer["RuleTeam"]" SearchLabel="@Localizer["FindTeam"]" ChooseText="@Localizer["RuleChooseTeam"]" Names="Offered.Teams" Value="Value.TeamId"
@@ -56,6 +59,10 @@ else if (_side == Side.Role)
     /// <summary>Whether the task may be assigned to nobody.</summary>
     [Parameter]
     public bool CanBeNobody { get; set; }
+
+    /// <summary>Whether the task can only be assigned to a person.</summary>
+    [Parameter]
+    public bool IsToPersonOnly { get; set; }
 
     /// <summary>Those a task can be assigned to, and the one picked already.</summary>
     private IReadOnlyList<PersonSummary> People

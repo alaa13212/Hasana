@@ -255,8 +255,14 @@
   <data name="RuleSkipsAction" xml:space="preserve">
     <value>تحتاج القاعدة {8} في {7} إلى إصلاح: صارت تتخطى إجراءً لأن شيئًا يحتاج إليه لم يعد موجودًا</value>
   </data>
+  <data name="RuleSkipsActionOfIntake" xml:space="preserve">
+    <value>تحتاج القاعدة {8} في وارد {2} إلى إصلاح: صارت تتخطى إجراءً لأن شيئًا يحتاج إليه لم يعد موجودًا</value>
+  </data>
   <data name="RuleStopped" xml:space="preserve">
     <value>تحتاج القاعدة {8} في {7} إلى إصلاح: توقفت لأن شيئًا تحتاج إليه لم يعد موجودًا</value>
+  </data>
+  <data name="RuleStoppedOfIntake" xml:space="preserve">
+    <value>تحتاج القاعدة {8} في وارد {2} إلى إصلاح: توقفت لأن شيئًا تحتاج إليه لم يعد موجودًا</value>
   </data>
   <data name="FormTaskUnassigned" xml:space="preserve">
     <value>أرسل {0} المهمة {1} عبر نموذج، ولم تُسنَد إلى أحد</value>
@@ -350,6 +356,9 @@
   </data>
   <data name="RulesOfProject" xml:space="preserve">
     <value>قواعد المشروع {0}</value>
+  </data>
+  <data name="RulesOfIntake" xml:space="preserve">
+    <value>قواعد وارد {0}</value>
   </data>
   <data name="GroupAssignedTwo" xml:space="preserve">
     <value>أُسندت إليك مهمتان بواسطة {0}</value>

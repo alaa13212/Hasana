@@ -3,7 +3,10 @@
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<OptionPicker TValue="RuleDate?" Id="rule-trigger-date" Label="@Localizer["RuleDate"]" Items="DATES" ItemText="date => Localizer.Name(date!.Value)" Value="Trigger.Date" ValueChanged="PickDateAsync"/>
+@if (!IsDateSettled)
+{
+    <OptionPicker TValue="RuleDate?" Id="rule-trigger-date" Label="@Localizer["RuleDate"]" Items="DATES" ItemText="date => Localizer.Name(date!.Value)" Value="Trigger.Date" ValueChanged="PickDateAsync"/>
+}
 @if (Trigger.Day is not null)
 {
     <RuleDayPicker Id="rule-trigger" Label="@Localizer["RuleDay"]" Sides="SIDES" SideText="side => Localizer[SideKeyOf(side)]" Value="Trigger.Day" ValueChanged="PickDayAsync"/>
@@ -22,6 +25,10 @@ else
     /// <summary>The trigger about a date, which the choices change.</summary>
     [Parameter, EditorRequired]
     public RuleTriggerForm Trigger { get; set; } = null!;
+
+    /// <summary>Whether the trigger is about one date only, which is not asked for.</summary>
+    [Parameter]
+    public bool IsDateSettled { get; set; }
 
     /// <summary>Runs once the trigger is changed.</summary>
     [Parameter]

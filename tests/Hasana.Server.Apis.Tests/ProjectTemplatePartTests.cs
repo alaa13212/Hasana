@@ -121,7 +121,7 @@ public sealed class ProjectTemplatePartTests(PostgresContainer postgres) : Proje
         for (int count = 0; count < Form.MAX_PER_PROJECT; count++)
             await AddFormAsync($"Form {count}");
 
-        for (int count = 0; count < Rule.MAX_PER_PROJECT; count++)
+        for (int count = 0; count < Rule.MAX_PER_HOLDER; count++)
             await AddRuleAsync(($"Rule {count}", RuleCast.Added), RuleCast.Say("Hello"));
 
         await TestWorkspace.AssertRefusedAsync(Refusal.TooManyForms, () => AddFormAsync("One more"));

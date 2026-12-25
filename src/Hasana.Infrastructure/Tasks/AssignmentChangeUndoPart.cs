@@ -95,7 +95,7 @@ internal sealed class AssignmentChangeUndoPart(
                                || task.AssigneeTeamId != change.AssigneeTeamIdAfter
                                || task.SuggestedAssigneeId != change.SuggestedAssigneeIdAfter
                                || task.RequesterId != change.RequesterIdAfter
-                               || task.QuestionAskedById != change.QuestionAskedByIdAfter
+                               || task.QuestionAsker != change.QuestionAskerAfter
                                || task.IsClosed != change.IsClosed
                                || task.IsMilestone != change.IsMilestone
                                || change.DidDropStartDate && task.StartDate is not null;

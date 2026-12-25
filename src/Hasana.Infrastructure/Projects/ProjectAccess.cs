@@ -17,6 +17,9 @@ internal sealed class ProjectAccess(HasanaDbContext db, IVisibility visibility, 
     public async Task<IReadOnlySet<long>> WorkedAmongAsync(IEnumerable<long> teamIds, CancellationToken cancellationToken) =>
         (await actor.RightsInEachAsync(teamIds, cancellationToken)).Where(team => team.Value.Has(TeamRight.WorkOnProjects)).Select(team => team.Key).ToHashSet();
 
+    public async Task<IReadOnlySet<long>> DispatchedAmongAsync(IEnumerable<long> teamIds, CancellationToken cancellationToken) =>
+        (await actor.RightsInEachAsync(teamIds, cancellationToken)).Where(team => team.Value.Has(TeamRight.Dispatch)).Select(team => team.Key).ToHashSet();
+
     public Task<bool> CanLeadAsync(long teamId, CancellationToken cancellationToken) => HasAsync(TeamRight.Lead, teamId, cancellationToken);
 
     public Task<bool> CanDispatchAsync(long teamId, CancellationToken cancellationToken) => HasAsync(TeamRight.Dispatch, teamId, cancellationToken);

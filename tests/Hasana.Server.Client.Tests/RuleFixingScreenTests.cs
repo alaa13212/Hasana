@@ -113,7 +113,7 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
     public void Removing_what_rules_use_names_them_first_and_goes_on_once_confirmed(string code, string title, string skips, string stops, string more, string hidden)
     {
         UseLanguage(code);
-        Uses(new RulesInUse([new RuleInUse(4, "Tag it", "Launch", HasToStop: false), new RuleInUse(5, "Watch it", "Launch", HasToStop: true)], 3, 1));
+        Uses(new RulesInUse([new RuleInUse(4, "Tag it", "Launch", HasToStop: false), new RuleInUse(5, "Watch it", "Art", HasToStop: true) { IsOfIntake = true }], 3, 1));
         IRenderedComponent<ProjectTags> tags = ShowTags();
 
         tags.Find($"#unlist-tag-{TAG}").Click();
@@ -123,6 +123,7 @@ public sealed class RuleFixingScreenTests : LocalisedContextBase
         Assert.Equal(title, tags.Find("#tag-rules-title").TextContent);
         Assert.Contains(skips, tags.Find("#tag-rules-rules-4").TextContent, StringComparison.Ordinal);
         Assert.Contains(stops, tags.Find("#tag-rules-rules-5").TextContent, StringComparison.Ordinal);
+        Assert.Contains(code == "ar" ? "طلبات فريق" : "Intake of", tags.Find("#tag-rules-rules-5").TextContent, StringComparison.Ordinal);
         Assert.Equal((more, hidden), (tags.Find("#tag-rules-rules-more").TextContent, tags.Find("#tag-rules-rules-hidden").TextContent));
         AssertFitsAPhone(tags);
 

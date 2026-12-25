@@ -18,6 +18,8 @@ internal sealed class NoticeWriter : INoticeWriter
     private const string RULE_KEY = "ARule";
     private const string NAMED_RULE_KEY = "NamedRule";
     private const string PROJECT_RULES_KEY = "RulesOfProject";
+    private const string INTAKE_RULES_KEY = "RulesOfIntake";
+    private const string INTAKE_SUFFIX = "OfIntake";
     private const string GROUP_PREFIX = "Group";
     private const string OUTSIDE_KEY = "Outside";
     private const string MORE_KEY = "MoreAboutTask";
@@ -35,6 +37,9 @@ internal sealed class NoticeWriter : INoticeWriter
         if (wording is { Kind: NoticeKind.FileInfected, Task: null })
             key += PROJECT_SUFFIX;
 
+        if (wording is { Kind: NoticeKind.RuleStopped or NoticeKind.RuleSkipsAction, Project: null })
+            key += INTAKE_SUFFIX;
+
         return string.Format(culture, TemplateOf(key, culture), ActorOf(wording, culture), wording.Task.Isolated(), wording.Team.Isolated(), wording.Client.Isolated(), wording.File.Isolated(), wording.RefusedItems, wording.MappingRows, ItemOf(wording, culture), wording.Rule.Isolated());
     }
 
@@ -44,7 +49,7 @@ internal sealed class NoticeWriter : INoticeWriter
         string actor = wording switch
         {
             { ActorKind: ActorKind.Rule, Actor.Length: 0 } => TemplateOf(RULE_KEY, culture),
-            { ActorKind: ActorKind.Rule } => string.Format(culture, TemplateOf(PROJECT_RULES_KEY, culture), wording.Actor.Isolated()),
+            { ActorKind: ActorKind.Rule } => string.Format(culture, TemplateOf(wording.IsOfIntakeRules ? INTAKE_RULES_KEY : PROJECT_RULES_KEY, culture), wording.Actor.Isolated()),
             { ActorKind: ActorKind.Outside } => TemplateOf(OUTSIDE_KEY, culture),
             _ => wording.Actor.Isolated(),
         };

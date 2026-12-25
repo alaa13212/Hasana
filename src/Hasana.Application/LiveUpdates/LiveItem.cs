@@ -1,3 +1,5 @@
+using Hasana.Domain.Rules;
+
 namespace Hasana.Application.LiveUpdates;
 
 /// <summary>The kind and id of an item that browsers watch and that live updates name.</summary>
@@ -26,6 +28,12 @@ public readonly record struct LiveItem(LiveItemKind Kind, long Id)
 
     /// <summary>The mapping of the crawled Asana projects and portfolios to teams and of the Asana users to people.</summary>
     public static LiveItem ImportMapping => new(LiveItemKind.ImportMapping, 0);
+
+    /// <summary>What names a change to the Rules of <paramref name="holder" />.</summary>
+    public static LiveItem RulesOf(RuleHolder holder) => holder.TeamId is { } teamId ? new LiveItem(LiveItemKind.IntakeRules, teamId) : new LiveItem(LiveItemKind.Project, holder.ProjectId!.Value);
+
+    /// <summary>What names a change to the runs of the Rules of <paramref name="holder" />.</summary>
+    public static LiveItem RuleRunsOf(RuleHolder holder) => holder.TeamId is { } teamId ? new LiveItem(LiveItemKind.IntakeRules, teamId) : new LiveItem(LiveItemKind.RuleRuns, holder.ProjectId!.Value);
 
     /// <summary>The name of the group of connections watching this item.</summary>
     public string ToGroupName() => $"{Kind}:{Id}";

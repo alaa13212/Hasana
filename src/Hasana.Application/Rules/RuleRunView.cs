@@ -5,7 +5,7 @@ using Hasana.Domain.Rules;
 namespace Hasana.Application.Rules;
 
 /// <summary>One time a Rule ran or was stopped: the task, what set it off and what became of each action.</summary>
-/// <param name="SetOffBy">Who made the change that set the Rule off; null for a day that came, and on a task the reader may not read.</param>
+/// <param name="SetOffBy">Who made the change that set the Rule off; null for a day or Triage target that came, and on a task the reader may not read.</param>
 public sealed record RuleRunView(long Id, DateTimeOffset At, RuleRunTask Task, RuleTriggerKind Trigger, ActorSummary? SetOffBy, IReadOnlyList<RuleRunActionView> Actions)
 {
     /// <summary>Whether the Rule did nothing, set off too often by other Rules after one change.</summary>
@@ -22,7 +22,7 @@ public sealed record RuleRunView(long Id, DateTimeOffset At, RuleRunTask Task, R
     private static ActorSummary? CauseOf(RuleRun run, RuleRunReadout readout) => run.SetOffByKind switch
     {
         ActorKind.Rule => ActorSummary.OfRule(readout.IsCauseKnown ? run.SetOffByRule : null),
-        _ when run.Trigger == RuleTriggerKind.DateComing => null,
+        _ when run.Trigger is RuleTriggerKind.DateComing or RuleTriggerKind.TriageTargetPassed => null,
         _ => ActorSummary.Of(run.SetOffBy, run.SetOffByKind),
     };
 }

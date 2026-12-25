@@ -18,10 +18,10 @@ public enum RuleActionKind
     /// <summary>Makes people follow the task.</summary>
     AddFollowers,
 
-    /// <summary>Sets a Custom field of the Rule's project.</summary>
+    /// <summary>Sets a Custom field of a project of the task.</summary>
     SetField,
 
-    /// <summary>Clears a Custom field of the Rule's project.</summary>
+    /// <summary>Clears a Custom field of a project of the task.</summary>
     ClearField,
 
     /// <summary>Adds a Tag to the task.</summary>
@@ -47,4 +47,10 @@ public enum RuleActionKind
 
     /// <summary>Makes a separate task in a project of the same team, related to the task.</summary>
     CreateTask,
+
+    /// <summary>Forwards the task to another team's Intake.</summary>
+    Forward,
+
+    /// <summary>Asks the task's Requester a question.</summary>
+    AskRequester,
 }

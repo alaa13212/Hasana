@@ -137,7 +137,18 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     public DateTimeOffset? AssignedAt { get; set; }
 
     /// <summary>The id of the person whose question to the Requester is unanswered; null while none is.</summary>
-    public long? QuestionAskedById { get; set; }
+    public long? QuestionAskedById { get; private set; }
+
+    /// <summary>The id of the team whose Intake has the Rule whose question to the Requester is unanswered; null while none is.</summary>
+    public long? QuestionAskedByTeamId { get; private set; }
+
+    /// <summary>Whose question to the Requester is unanswered.</summary>
+    [NotMapped]
+    public QuestionAsker QuestionAsker
+    {
+        get => new(QuestionAskedById, QuestionAskedByTeamId);
+        set => (QuestionAskedById, QuestionAskedByTeamId) = value;
+    }
 
     /// <summary>Whether a deliverable of its Work review sits with its reviewers, or a Decision request of it waits on its decider.</summary>
     public bool IsWithReviewers { get; set; }
@@ -273,7 +284,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         }
 
         ClosedAt = now;
-        QuestionAskedById = null;
+        QuestionAsker = default;
         LeaveIntake();
         return default;
     }
@@ -411,7 +422,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
             AssignedAt = placement.AssigneeId is null ? null : now;
 
         if (placement.AssigneeId is not null && placement.AssigneeId == RequesterId)
-            QuestionAskedById = null;
+            QuestionAsker = default;
 
         AssigneeTeamId = placement.TeamId;
         AssigneeId = placement.AssigneeId;
@@ -503,7 +514,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
         IntakeEnteredAt = change.IntakeEnteredAtBefore;
         TriageTargetRemindedAt = change.TriageTargetRemindedAtBefore;
         RequesterId = change.RequesterIdBefore;
-        QuestionAskedById = change.QuestionAskedByIdBefore;
+        QuestionAsker = change.QuestionAskerBefore;
         if (change.DidDropStartDate)
             StartDate = change.StartDateBefore;
     }
@@ -513,7 +524,7 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     {
         Status = change.StatusBefore;
         ClosedAt = change.ClosedAtBefore;
-        QuestionAskedById = change.QuestionAskedByIdBefore;
+        QuestionAsker = change.QuestionAskerBefore;
         IntakeEnteredAt = change.IntakeEnteredAtBefore;
         TriageTargetRemindedAt = change.TriageTargetRemindedAtBefore;
         MilestoneLateToldFor = change.MilestoneLateToldForBefore;

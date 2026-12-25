@@ -49,7 +49,7 @@ public sealed class RuleFieldActionTests(PostgresContainer postgres) : RuleActio
     [Fact]
     public async Task A_rule_adds_a_tag_and_removes_it()
     {
-        long urgent = await AddTagAsync("Urgent");
+        long urgent = await Rules.AddTagToProjectAsync("Urgent");
         await Rules.MakeAsync(("Tag", RuleCast.Added), RuleCast.AddTag(urgent));
         await Rules.MakeAsync(("Untag", RuleCast.Gets(WorkStatus.InProgress)), RuleCast.RemoveTag(urgent));
 
@@ -80,12 +80,6 @@ public sealed class RuleFieldActionTests(PostgresContainer postgres) : RuleActio
 
     private Task<long> AddFieldAsync(string name, CustomFieldKind kind) =>
         Cast.Mona.Fields.CreateCustomFieldAsync(new NewCustomFieldForm { ProjectId = Cast.ProjectId, Name = name, Kind = kind, OptionNames = kind == CustomFieldKind.Dropdown ? ["Small", "Large"] : [] }, Ct);
-
-    private async Task<long> AddTagAsync(string name)
-    {
-        await Cast.Mona.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = Cast.ProjectId, Name = name }, Ct);
-        return (await Rules.Of(Cast.Mona).GetRuleChoicesAsync(Cast.ProjectId, null, Ct)).Tags.Single(tag => tag.Name == name).Id;
-    }
 
     private async Task<CustomFieldSummary> ReadFieldAsync(long fieldId) => (await Cast.Mona.Fields.GetProjectFieldsAsync(Cast.ProjectId, Ct)).Single(field => field.Id == fieldId);
 

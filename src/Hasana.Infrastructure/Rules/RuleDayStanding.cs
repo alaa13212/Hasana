@@ -52,7 +52,7 @@ internal sealed class RuleDayStanding
     public DateTimeOffset SinceFor(Rule rule) =>
         _moments.Where(moment => Concerns(moment, rule)).Select(moment => moment.At)
             .Append(rule.WaitsSince).Append(_createdAt)
-            .Append(_reopenedProjects.GetValueOrDefault(rule.ProjectId))
+            .Append(_reopenedProjects.GetValueOrDefault(rule.ProjectId ?? 0))
             .Append(rule.TriggerDate == RuleDate.Due ? _resumedAt.GetValueOrDefault() : default)
             .Max();
 

@@ -105,7 +105,7 @@ public sealed class RuleHistoryScreenTests : LocalisedContextBase
     public void A_full_project_offers_no_copy(string code)
     {
         UseLanguage(code);
-        Answer(RULES with { Rules = Enumerable.Range(1, Rule.MAX_PER_PROJECT).Select(id => CLOSING with { Id = id }).ToList() });
+        Answer(RULES with { Rules = Enumerable.Range(1, Rule.MAX_PER_HOLDER).Select(id => CLOSING with { Id = id }).ToList() });
         IRenderedComponent<ProjectRulesPage> page = ShowRules();
 
         page.Find("#rule-actions-1-button").Click();

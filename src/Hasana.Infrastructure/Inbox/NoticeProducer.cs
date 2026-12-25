@@ -146,8 +146,8 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     public async Task ProduceRuleBrokenAsync(Rule rule, CancellationToken cancellationToken)
     {
         NoticeKind kind = rule.Health == RuleHealth.Stops ? NoticeKind.RuleStopped : NoticeKind.RuleSkipsAction;
-        Notice notice = new() { Kind = kind, ActorId = null, ProjectId = rule.ProjectId, RuleId = rule.Id, At = clock.GetUtcNow() };
-        await DeliverAsync([new Delivery(notice, await TeamLeadersOrAncestorLeadsAsync(rule.Project.TeamId, exceptPersonId: null, cancellationToken))], cancellationToken);
+        Notice notice = new() { Kind = kind, ActorId = null, ProjectId = rule.ProjectId, TeamId = rule.TeamId, RuleId = rule.Id, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, await TeamLeadersOrAncestorLeadsAsync(rule.OwningTeamId, exceptPersonId: null, cancellationToken))], cancellationToken);
     }
 
     public async Task ProducePlacedAsync(IReadOnlyCollection<PlacedTask> placed, CancellationToken cancellationToken)
@@ -218,7 +218,8 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
 
     public async Task ProduceAnswerAsync(TaskItem task, Comment answer, CancellationToken cancellationToken)
     {
-        long[] told = new[] { task.AssigneeId, task.QuestionAskedById }.OfType<long>().Distinct().ToArray();
+        long[] leaders = task.QuestionAskedByTeamId is { } teamId ? await TeamLeadersOrAncestorLeadsAsync(teamId, exceptPersonId: null, cancellationToken) : [];
+        long[] told = [.. new[] { task.AssigneeId, task.QuestionAskedById }.OfType<long>().Union(leaders)];
         Notice notice = new() { Kind = NoticeKind.QuestionAnswered, ActorId = answer.AuthorId, TaskId = task.Id, At = answer.CreatedAt, Comment = answer };
         await DeliverAsync([new Delivery(notice, told)], cancellationToken);
     }

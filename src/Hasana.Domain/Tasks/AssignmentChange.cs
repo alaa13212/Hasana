@@ -21,7 +21,8 @@ public sealed class AssignmentChange : UndoableChangeBase
 
     public long? RequesterIdBefore { get; set; }
 
-    public long? QuestionAskedByIdBefore { get; set; }
+    /// <summary>Whose question to the Requester was unanswered before the change.</summary>
+    public QuestionAsker QuestionAskerBefore { get; set; }
 
     public DateOnly? StartDateBefore { get; set; }
 
@@ -35,7 +36,8 @@ public sealed class AssignmentChange : UndoableChangeBase
 
     public long? RequesterIdAfter { get; set; }
 
-    public long? QuestionAskedByIdAfter { get; set; }
+    /// <summary>Whose question to the Requester was unanswered after the change.</summary>
+    public QuestionAsker QuestionAskerAfter { get; set; }
 
     public bool IsClosed { get; set; }
 

@@ -9175,7 +9175,7 @@
     <value>هذه القاعدة غير موجودة.</value>
   </data>
   <data name="RefusalRuleChangeNotAllowed" xml:space="preserve">
-    <value>لا ينشئ قواعد المشروع ولا يغيّرها إلا من يعمل على مشاريع الفريق المالك. ولا يستطيع ذلك أي وكيل.</value>
+    <value>لا يغيّر قواعد المشروع إلا من يعمل على مشاريع الفريق المالك، ولا يغيّر قواعد طلبات الفريق إلا قائده والموزّعون. ولا يستطيع ذلك أي وكيل.</value>
   </data>
   <data name="RefusalMissingRuleName" xml:space="preserve">
     <value>أدخل اسم القاعدة.</value>
@@ -9184,7 +9184,7 @@
     <value>اختر ما ينقص أولًا.</value>
   </data>
   <data name="RefusalTooManyRules" xml:space="preserve">
-    <value>لا يزيد المشروع على 50 قاعدة.</value>
+    <value>لا يزيد عدد القواعد هنا على 50 قاعدة.</value>
   </data>
   <data name="RefusalTooManyRuleActions" xml:space="preserve">
     <value>لا تزيد القاعدة على 20 إجراءً.</value>
@@ -11197,7 +11197,7 @@
     <value>ليس للمهمة التاريخ الذي يُحسب منه.</value>
   </data>
   <data name="RefusalRuleProjectOfOtherTeam" xml:space="preserve">
-    <value>اختر مشروعًا للفريق المالك لمشروع هذه القاعدة.</value>
+    <value>اختر مشروعًا للفريق الذي تتبعه هذه القاعدة.</value>
   </data>
   <data name="RefusalRuleDateMissing" xml:space="preserve">
     <value>ليس للمهمة التاريخ الذي تحسب منه هذه القاعدة.</value>
@@ -11210,6 +11210,150 @@
   </data>
   <data name="RuleGroupTasks" xml:space="preserve">
     <value>مهام جديدة</value>
+  </data>
+  <data name="IntakeRulesOrder" xml:space="preserve">
+    <value>تعمل القواعد تلقائيًا على المهام المنتظرة في طلبات هذا الفريق، من الأعلى إلى الأسفل. ومتى أسندت قاعدة مهمة أو حوّلتها، تركت القواعد التي تحتها تلك المهمة. يغيّرها قائد الفريق والموزّعون.</value>
+  </data>
+  <data name="NoIntakeRules" xml:space="preserve">
+    <value>لا قواعد بعد. يمكن للقاعدة أن تُسند المهمة المنتظرة هنا أو تحوّلها أو تسأل عنها، دون أن يفتحها أحد.</value>
+  </data>
+  <data name="NoIntakeRule" xml:space="preserve">
+    <value>لا شيء</value>
+  </data>
+  <data name="IntakeRuleEdited" xml:space="preserve">
+    <value>تغيّرت خطواتها</value>
+  </data>
+  <data name="TeamPolicyIntakeRules" xml:space="preserve">
+    <value>قواعد طلبات الفريق</value>
+  </data>
+  <data name="RuleInIntakeOf" xml:space="preserve">
+    <value>طلبات فريق {0}</value>
+  </data>
+  <data name="RuleInProject" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="RuleFieldOf" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="RuleFieldInProject" xml:space="preserve">
+    <value>{0} في «{1}»</value>
+  </data>
+  <data name="RuleNoFieldsAnywhere" xml:space="preserve">
+    <value>لا حقول مخصصة في المشاريع التي يمكنك الاطلاع عليها.</value>
+  </data>
+  <data name="RuleNoTagsAnywhere" xml:space="preserve">
+    <value>لا وسوم في المشاريع التي يمكنك الاطلاع عليها.</value>
+  </data>
+  <data name="RuleTriggerLandedHere" xml:space="preserve">
+    <value>تصل مهمة إلى طلبات هذا الفريق بأي طريقة</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeAssigned" xml:space="preserve">
+    <value>تصل مهمة لأنها أُسندت إلى الفريق</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeByForm" xml:space="preserve">
+    <value>تصل مهمة عبر نموذج</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeForwarded" xml:space="preserve">
+    <value>تصل مهمة لأن فريقًا آخر حوّلها</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeHandedOff" xml:space="preserve">
+    <value>تصل مهمة لأنها سُلّمت إلى الفريق</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeReturned" xml:space="preserve">
+    <value>تصل مهمة لأنها أُعيدت</value>
+  </data>
+  <data name="RuleTriggerKindTriageTargetPassedAny" xml:space="preserve">
+    <value>تنتظر مهمة هنا أطول من هدف الفرز</value>
+  </data>
+  <data name="RuleTriggerKindTriageTargetPassedCause" xml:space="preserve">
+    <value>تجاوزت هدف الفرز</value>
+  </data>
+  <data name="RuleTriggerRequestedDateMoves" xml:space="preserve">
+    <value>يتغير التاريخ المطلوب لمهمة</value>
+  </data>
+  <data name="RuleActionAssignMember" xml:space="preserve">
+    <value>أسنِد المهمة إلى أحد أعضاء الفريق</value>
+  </data>
+  <data name="RuleActionAddToTeamProject" xml:space="preserve">
+    <value>أضف المهمة إلى أحد مشاريع الفريق</value>
+  </data>
+  <data name="RuleActionKindForward" xml:space="preserve">
+    <value>حوّل المهمة إلى فريق تختاره</value>
+  </data>
+  <data name="RuleActionKindAskRequester" xml:space="preserve">
+    <value>اسأل طالب المهمة سؤالًا تكتبه</value>
+  </data>
+  <data name="RuleActionForwardTo" xml:space="preserve">
+    <value>حوّل المهمة إلى {0}</value>
+  </data>
+  <data name="RuleActionAsk" xml:space="preserve">
+    <value>اسأل طالب المهمة «{0}»</value>
+  </data>
+  <data name="RuleActionAskQuestion" xml:space="preserve">
+    <value>اسأل طالب المهمة سؤالًا</value>
+  </data>
+  <data name="RuleAssignsHere" xml:space="preserve">
+    <value>تصل المهمة إلى {0} مباشرة، ويبدأ تاريخ استحقاقها بالتاريخ المطلوب.</value>
+  </data>
+  <data name="RuleForwardHint" xml:space="preserve">
+    <value>تخرج المهمة من طلبات هذا الفريق وتنتظر في طلبات فريق {0}.</value>
+  </data>
+  <data name="RuleAskHint" xml:space="preserve">
+    <value>تنتظر المهمة إجابة طالبها، ويصل إشعار بها إلى قائد الفريق والموزّعين. وإن لم يكن لها طالب، يُتخطى هذا الإجراء.</value>
+  </data>
+  <data name="RuleOnSubtasksIntakeHint" xml:space="preserve">
+    <value>المهام الفرعية التي تصل إلى طلبات هذا الفريق. ما دام هذا الخيار متوقفًا، تتركها القاعدة.</value>
+  </data>
+  <data name="RuleByRulesIntakeHint" xml:space="preserve">
+    <value>مثل قاعدة مشروع ترسل مهمة إلى هنا. ما دام هذا الخيار متوقفًا، تترك القاعدة تلك المهمة. ولا تعمل مرة أخرى بسبب تغييرها هي.</value>
+  </data>
+  <data name="RuleSkipsSubtasksInIntake" xml:space="preserve">
+    <value>تترك المهام الفرعية التي تصل إلى هنا.</value>
+  </data>
+  <data name="RuleNotSetOffByRulesInIntake" xml:space="preserve">
+    <value>تترك المهام التي أرسلتها قواعد أخرى إلى هنا.</value>
+  </data>
+  <data name="RuleMatchesWaitingZero" xml:space="preserve">
+    <value>لا مهام منتظرة تطابق الآن.</value>
+  </data>
+  <data name="RuleMatchesWaitingOne" xml:space="preserve">
+    <value>مهمة منتظرة واحدة تطابق الآن.</value>
+  </data>
+  <data name="RuleMatchesWaitingTwo" xml:space="preserve">
+    <value>مهمتان منتظرتان تطابقان الآن.</value>
+  </data>
+  <data name="RuleMatchesWaitingFew" xml:space="preserve">
+    <value>{0} مهام منتظرة تطابق الآن.</value>
+  </data>
+  <data name="RuleMatchesWaitingMany" xml:space="preserve">
+    <value>{0} مهمة منتظرة تطابق الآن.</value>
+  </data>
+  <data name="RuleMatchesWaitingOther" xml:space="preserve">
+    <value>{0} مهمة منتظرة تطابق الآن.</value>
+  </data>
+  <data name="RuleExampleFormWork" xml:space="preserve">
+    <value>طلبات النماذج تذهب إلى شخص واحد</value>
+  </data>
+  <data name="RuleExampleAskForDate" xml:space="preserve">
+    <value>لا تاريخ بعد؟ اسأل عنه</value>
+  </data>
+  <data name="RuleExampleLongWait" xml:space="preserve">
+    <value>لا شيء ينتظر طويلًا</value>
+  </data>
+  <data name="RuleExampleQuestion" xml:space="preserve">
+    <value>متى تحتاج إلى هذا؟</value>
+  </data>
+  <data name="RuleSkippedNoRequester" xml:space="preserve">
+    <value>لا يوجد طالب لهذه المهمة، فلم يكن هناك من يُسأل.</value>
+  </data>
+  <data name="RuleSkippedAlreadyInThatIntake" xml:space="preserve">
+    <value>المهمة موجودة في طلبات ذلك الفريق بالفعل.</value>
+  </data>
+  <data name="RuleSkippedNotInIntake" xml:space="preserve">
+    <value>لم تعد المهمة منتظرة في طلبات الفريق.</value>
+  </data>
+  <data name="RefusalRuleStepNotAllowed" xml:space="preserve">
+    <value>لا يمكن لقاعدة هنا أن تبدأ بهذا أو تفعله. اختر خطوة أخرى.</value>
   </data>
   <data name="WizardProblemKindWrongRanking" xml:space="preserve">
     <value>يحتاج سؤال الترتيب إلى ما بين خيارين و10 خيارات، لذا يُعرض الملف شيفرةً.</value>

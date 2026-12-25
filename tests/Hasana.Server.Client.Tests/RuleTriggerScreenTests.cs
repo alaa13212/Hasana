@@ -199,8 +199,8 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
     public void Every_kind_of_trigger_is_offered_asks_for_what_it_names_and_is_told_with_it(string code)
     {
         UseLanguage(code);
-        List<RuleTrigger> complete = [.. Enum.GetValues<RuleTriggerKind>().SelectMany(CompleteTriggers)];
-        Assert.Equal(Enum.GetValues<RuleTriggerKind>(), complete.Select(trigger => trigger.Kind).Distinct());
+        List<RuleTrigger> complete = [.. Enum.GetValues<RuleTriggerKind>().SelectMany(CompleteTriggers).Where(RuleHolder.OfProject(DefaultServerAnswers.LAUNCH).CanStartOn)];
+        Assert.Equal(Enum.GetValues<RuleTriggerKind>().Except([RuleTriggerKind.TriageTargetPassed]), complete.Select(trigger => trigger.Kind).Distinct());
         IRenderedComponent<RulePage> page = OpenTrigger();
         foreach (IGrouping<string, RuleTrigger> offered in complete.GroupBy(OfferOf))
         {
@@ -220,7 +220,7 @@ public sealed class RuleTriggerScreenTests : LocalisedContextBase
         }
     }
 
-    private static string OfferOf(RuleTrigger trigger) => RuleText.KeyOf(trigger.Kind, trigger.Kind.HasOneEntry() ? RuleTriggerChoice.Any : trigger.Choice);
+    private static string OfferOf(RuleTrigger trigger) => RuleText.KeyOf(trigger with { Choice = trigger.Kind.HasOneEntry() ? RuleTriggerChoice.Any : trigger.Choice }, isOfIntake: false);
 
     private static bool IsNamingNothing(RuleTrigger trigger) => trigger == new RuleTrigger(trigger.Kind, trigger.Choice, null, null);
 

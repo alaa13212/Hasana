@@ -152,7 +152,7 @@ internal sealed class StatusChangeUndoPart(
     /// </summary>
     private async Task EndQuestionAsync(TaskItem task, StatusChange change, CancellationToken cancellationToken)
     {
-        if (task.QuestionAskedById is null)
+        if (task.QuestionAsker.IsNobody)
             return;
 
         DateTimeOffset? assignedAt = await EntriesAfter(change)
@@ -166,6 +166,6 @@ internal sealed class StatusChangeUndoPart(
         if (answer is not null)
             await answers.TakeAsync(task, answer, cancellationToken);
         else if (assignedAt is not null)
-            task.QuestionAskedById = null;
+            task.QuestionAsker = default;
     }
 }

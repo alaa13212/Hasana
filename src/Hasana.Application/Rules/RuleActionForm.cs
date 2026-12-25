@@ -15,7 +15,7 @@ public sealed class RuleActionForm : RuleStepFormBase
     /// <summary>Whether the person was chosen since the Rule was read, the same one again too: they are then assigned in the team they are in now.</summary>
     public bool IsPersonChosen { get; set; }
 
-    /// <summary>The comment to add, as Markdown.</summary>
+    /// <summary>The comment to add or the question to ask, as Markdown.</summary>
     [MaxTextLength(Refusal.RuleCommentTooLong, RuleEffect.MAX_COMMENT_LENGTH * MentionLink.TYPED_LENGTH_FACTOR)]
     public string Comment { get; set; } = string.Empty;
 

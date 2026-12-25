@@ -6,6 +6,7 @@
 @using Hasana.Application.Intake
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
+@using Hasana.Application.Rules
 @using Hasana.Application.Teams
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Extensions
@@ -16,6 +17,7 @@
 @using Hasana.Application.SignIn
 @using Hasana.Application.Views
 @using Hasana.Domain.Inbox
+@using Hasana.Domain.Rules
 @using Hasana.Domain.Views
 @inject IInboxService Inbox
 @inject IIntakeService IntakeService
@@ -589,12 +591,13 @@
     /// <summary>The address of the page an item about no task opens; null when it opens none.</summary>
     private static string? PageOf(InboxItemView item) => (NoticeFacts.Of(item.Kind).Opens, item) switch
     {
-        (InboxPlace.Intake, { TeamId: { } teamId }) => IntakePage.PathOf(teamId),
+        (InboxPlace.Intake, { TeamId: { } teamId }) => IntakeLink.PathOf(teamId),
         (InboxPlace.Portfolio or InboxPlace.GrantedItem, { PortfolioId: { } portfolioId }) => PortfolioLink.PathOf(portfolioId),
         (InboxPlace.Goal or InboxPlace.GrantedItem, { GoalId: { } goalId }) => GoalLink.PathOf(goalId),
         (InboxPlace.ProjectOverview or InboxPlace.GrantedItem, { ProjectId: { } projectId }) => ProjectLink.OverviewPathOf(projectId),
         (InboxPlace.ProjectDecisions, { ProjectId: { } projectId }) => ProjectLink.DecisionsPathOf(projectId),
-        (InboxPlace.Rule, { ProjectId: { } projectId, AboutRuleId: { } ruleId }) => ProjectLink.RulePathOf(projectId, ruleId),
+        (InboxPlace.Rule, { ProjectId: { } projectId, AboutRuleId: { } ruleId }) => RuleLink.PathOf(RuleHolder.OfProject(projectId), ruleId),
+        (InboxPlace.Rule, { TeamId: { } teamId, AboutRuleId: { } ruleId }) => RuleLink.PathOf(RuleHolder.OfIntake(teamId), ruleId),
         (InboxPlace.ProjectForms, { ProjectId: { } projectId }) => ProjectLink.FormsPathOf(projectId),
         (InboxPlace.Import, _) => RawCrawlRoutes.PAGE,
         (InboxPlace.OrganisationSettings, _) => OrganisationSettingsPage.ROUTE,

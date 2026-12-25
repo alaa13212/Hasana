@@ -43,7 +43,7 @@
 
     <PageSection Id="template-rules-section" Heading="@Localizer["Rules"]" Hint="@Localizer["TemplateRulesHint"]">
         <Actions>
-            @if (Template.CanChange && parts.Rules.Rules.Count < Rule.MAX_PER_PROJECT)
+            @if (Template.CanChange && parts.Rules.Rules.Count < Rule.MAX_PER_HOLDER)
             {
                 <a id="new-template-rule" class="btn btn-sm" href="@ProjectTemplateLink.NewRulePathOf(Template.Id)">
                     <Icon Name="IconName.Plus" Class="size-4"/>
@@ -76,7 +76,7 @@
                     }
                 </Tool>
             </TemplatePartList>
-            @if (Template.CanChange && parts.Rules.Rules.Count >= Rule.MAX_PER_PROJECT)
+            @if (Template.CanChange && parts.Rules.Rules.Count >= Rule.MAX_PER_HOLDER)
             {
                 <p id="template-rules-full" class="field-hint">@Localizer["TemplateRulesFull"]</p>
             }

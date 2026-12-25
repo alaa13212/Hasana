@@ -16,10 +16,10 @@ internal sealed class VisibilityService(HasanaDbContext db, IChangeActor actor, 
     private static readonly TeamTree NO_TEAMS = new([]);
 
     public async Task<ReadScope> GetScopeAsync(CancellationToken cancellationToken) =>
-        await ScopeOfAsync(actor.PersonId ?? ReadScope.NOBODY_ID, await actor.ReadStandingAsync(cancellationToken), cancellationToken);
+        await ScopeOfAsync(new Reader(actor.PersonId ?? ReadScope.NOBODY_ID, await actor.ReadStandingAsync(cancellationToken)) { HeldTaskIds = actor.Rule?.HeldTaskId is { } taskId ? [taskId] : [] }, cancellationToken);
 
     public async Task<ReadScope> GetScopeOfAsync(long personId, CancellationToken cancellationToken) =>
-        await ScopeOfAsync(personId, await db.ReadStandingAsync(personId, cancellationToken), cancellationToken);
+        await ScopeOfAsync(new Reader(personId, await db.ReadStandingAsync(personId, cancellationToken)), cancellationToken);
 
     public async Task<IReadOnlyList<ReadScope>> GetScopesOfAsync(IReadOnlyCollection<long> personIds, CancellationToken cancellationToken)
     {
@@ -47,9 +47,9 @@ internal sealed class VisibilityService(HasanaDbContext db, IChangeActor actor, 
         return new HashSet<AccessItem>([.. projects.Select(AccessItem.OfProject), .. portfolios.Select(AccessItem.OfPortfolio), .. goals.Select(AccessItem.OfGoal)]);
     }
 
-    /// <summary>What a person with <paramref name="personId" />, or an Actor that is no person, may read with <paramref name="standing" />.</summary>
-    private async Task<ReadScope> ScopeOfAsync(long personId, WorkspaceStanding standing, CancellationToken cancellationToken) =>
-        new(personId, ReachIn(standing.Roles.Count == 0 ? NO_TEAMS : await reads.ReadTeamTreeAsync(db, cancellationToken), standing));
+    /// <summary>What <paramref name="reader" /> may read.</summary>
+    private async Task<ReadScope> ScopeOfAsync(Reader reader, CancellationToken cancellationToken) =>
+        new(reader.PersonId, ReachIn(reader.Standing.Roles.Count == 0 ? NO_TEAMS : await reads.ReadTeamTreeAsync(db, cancellationToken), reader.Standing) with { HeldTaskIds = reader.HeldTaskIds });
 
     /// <summary>What <paramref name="standing" /> lets a person read through the teams of <paramref name="tree" />.</summary>
     private static ReadReach ReachIn(TeamTree tree, WorkspaceStanding standing)
@@ -66,5 +66,12 @@ internal sealed class VisibilityService(HasanaDbContext db, IChangeActor actor, 
         }
 
         return new ReadReach(standing.IsWorkspaceAdmin, tree.IsTopLead(standing), workedTeamIds, dispatchedTeamIds);
+    }
+
+    /// <summary>A person, or an Actor that is no person, and what they may do in the workspace.</summary>
+    private readonly record struct Reader(long PersonId, WorkspaceStanding Standing)
+    {
+        /// <summary>The ids of the tasks they hold beside those their standing gives them.</summary>
+        public IReadOnlyCollection<long> HeldTaskIds { get; init; } = [];
     }
 }

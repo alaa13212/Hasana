@@ -20,10 +20,10 @@ internal sealed class RuleRunReader(HasanaDbContext db, IVisibility visibility, 
         }
     }
 
-    public async Task<IReadOnlyDictionary<long, RecentRuns>> ReadRecentAsync(long projectId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<long, RecentRuns>> ReadRecentAsync(RuleHolder holder, CancellationToken cancellationToken)
     {
         IQueryable<RuleRun> kept = Kept;
-        return (await db.Rules.Standing().Where(rule => rule.ProjectId == projectId).Select(rule => new
+        return (await db.Rules.Of(holder).Select(rule => new
         {
             rule.Id,
             Count = kept.Count(run => run.RuleId == rule.Id),

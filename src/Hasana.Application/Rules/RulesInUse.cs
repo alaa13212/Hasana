@@ -1,6 +1,6 @@
 namespace Hasana.Application.Rules;
 
-/// <summary>The Rules that use something about to be removed: those of projects the caller may read, in the order of their projects and places, and how many the caller may not read.</summary>
+/// <summary>The Rules that use something about to be removed: those of projects the caller may read and of Intakes, in the order of what they belong to and their places, and how many the caller may not read.</summary>
 /// <param name="MoreCount">How many Rules the caller may read there are beyond the first <see cref="MAX_NAMED" />.</param>
 public sealed record RulesInUse(IReadOnlyList<RuleInUse> Rules, int MoreCount, int HiddenCount)
 {

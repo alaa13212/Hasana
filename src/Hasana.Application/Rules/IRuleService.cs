@@ -4,12 +4,18 @@ using Hasana.RemoteService;
 
 namespace Hasana.Application.Rules;
 
-/// <summary>Makes, changes, orders, switches and deletes a project's Rules.</summary>
+/// <summary>Makes, changes, orders, switches and deletes the Rules of projects and Intakes.</summary>
 [RemoteService]
 public interface IRuleService
 {
     /// <summary>The Rules of a project the caller may read, in the order they run, with what they name.</summary>
     Task<ProjectRules> GetRulesAsync(long projectId, CancellationToken cancellationToken);
+
+    /// <summary>The Rules of the Intake of the team with <paramref name="teamId" />, in the order they run, for whoever reads the Intake, with what they name that the caller may see; refuses with <see cref="Refusal.UnknownTeam" />.</summary>
+    Task<ProjectRules> GetIntakeRulesAsync(long teamId, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="GetRuleChoicesAsync" /> for a Rule of the Intake of the team with <paramref name="teamId" />, for its lead and Dispatchers and those above.</summary>
+    Task<RuleChoices> GetIntakeRuleChoicesAsync(long teamId, long? ruleId, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Everything a Rule of the project may name, and what the Rule with <paramref name="ruleId" />, null for a new one, names already; refuses with
@@ -27,7 +33,7 @@ public interface IRuleService
     /// <summary>How many open tasks a Rule with these conditions would be about now, counting only those the caller may read; no number when a condition names something that is gone or the caller may not read.</summary>
     Task<RuleMatches> CountMatchesAsync(RuleMatchForm form, CancellationToken cancellationToken);
 
-    /// <summary>The runs of a Rule in the last <see cref="RuleRun.DAYS_KEPT" /> days, for whoever may read its project.</summary>
+    /// <summary>The runs of a Rule in the last <see cref="RuleRun.DAYS_KEPT" /> days, for whoever may read its project or Intake.</summary>
     Task<RuleRunList> GetRunsAsync(RuleRunsQuery query, CancellationToken cancellationToken);
 
     /// <summary>Adds a copy of a Rule right below it, switched off and without its runs; answers the copy's id.</summary>

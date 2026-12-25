@@ -62,4 +62,7 @@ public enum LiveItemKind
 
     /// <summary>The runs of a project's Rules, named by the project's id.</summary>
     RuleRuns,
+
+    /// <summary>The Rules of a team's Intake and their runs, named by the team's id.</summary>
+    IntakeRules,
 }

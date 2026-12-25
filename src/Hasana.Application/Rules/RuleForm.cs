@@ -6,10 +6,8 @@ using Hasana.Domain.Rules;
 namespace Hasana.Application.Rules;
 
 /// <summary>A Rule as it is saved, all together.</summary>
-public sealed class RuleForm : ICompositeForm
+public sealed class RuleForm : RuleHolderFormBase, ICompositeForm
 {
-    public long ProjectId { get; set; }
-
     /// <summary>The Rule to change; null for a new one.</summary>
     public long? RuleId { get; set; }
 
@@ -25,7 +23,7 @@ public sealed class RuleForm : ICompositeForm
     [Complete(Refusal.IncompleteRule)]
     public bool HasCompleteConditions => Conditions is null || !FilterRules.IsValid(Conditions) || RuleFilter.IsComplete(Conditions);
 
-    /// <summary>Whether the Rule runs on the subtasks of the project's tasks too.</summary>
+    /// <summary>Whether the Rule runs on subtasks too: those of the project's tasks, or those that land in the Intake.</summary>
     public bool CanRunOnSubtasks { get; set; }
 
     /// <summary>Whether changes made by other Rules start the Rule too.</summary>
@@ -38,6 +36,10 @@ public sealed class RuleForm : ICompositeForm
     [Complete(Refusal.IncompleteRule)]
     public bool IsAddingToOtherProjects => Actions.All(action => action.Kind != RuleActionKind.AddToProject || action.ProjectId != ProjectId);
 
+    /// <summary>Whether what the Rule belongs to can have its trigger and its actions, those still to choose left out.</summary>
+    [Complete(Refusal.RuleStepNotAllowed)]
+    public bool HasOnlyOwnSteps => (Trigger.ToTrigger() is not { } trigger || Holder.CanStartOn(trigger)) && Actions.All(action => action.ToEffect() is not { } effect || Holder.CanDo(effect));
+
     /// <summary>What the Rule does, in order.</summary>
     [MaxCount(Refusal.TooManyRuleActions, Rule.MAX_ACTIONS)]
     [NotEmpty(Refusal.IncompleteRule)]
@@ -47,6 +49,17 @@ public sealed class RuleForm : ICompositeForm
 
     /// <summary>The answers of a new Rule of the project with <paramref name="projectId" />, its trigger and its first action still to choose.</summary>
     public static RuleForm ForNew(long projectId) => new() { ProjectId = projectId, Actions = [new RuleActionForm()] };
+
+    /// <summary>The answers of a new Rule of the Intake of the team with <paramref name="teamId" />, its trigger and its first action still to choose.</summary>
+    public static RuleForm ForNewInIntake(long teamId) => new() { TeamId = teamId, Actions = [new RuleActionForm()] };
+
+    /// <summary>The content of <paramref name="rule" /> of the Intake of the team with <paramref name="teamId" />, to be changed.</summary>
+    public static RuleForm FromIntake(RuleView rule, long teamId)
+    {
+        RuleForm form = From(rule, 0);
+        form.TeamId = teamId;
+        return form;
+    }
 
     /// <summary>The content of <paramref name="rule" />, to be changed.</summary>
     public static RuleForm From(RuleView rule, long projectId) => new()

@@ -1,27 +1,35 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using Hasana.Domain.Names;
 using Hasana.Domain.People;
 using Hasana.Domain.Positions;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Domain.Rules;
 
-/// <summary>Something a project does by itself: one trigger and one or more actions in order.</summary>
+/// <summary>Something a project or a team's Intake does by itself: one trigger and one or more actions in order.</summary>
 [Index(nameof(ProjectId), nameof(Position))]
+[Index(nameof(TeamId), nameof(Position))]
 public sealed class Rule : INamed, IWorkRecord, IPositioned
 {
-    public const int MAX_PER_PROJECT = 50;
+    /// <summary>The most Rules one project or Intake has.</summary>
+    public const int MAX_PER_HOLDER = 50;
     public const int MAX_ACTIONS = 20;
 
     public long Id { get; set; }
 
-    public long ProjectId { get; set; }
+    /// <summary>The id of the project the Rule belongs to; null for a Rule of an Intake.</summary>
+    public long? ProjectId { get; private init; }
+
+    /// <summary>The id of the team whose Intake the Rule belongs to; null for a Rule of a project.</summary>
+    public long? TeamId { get; private init; }
 
     [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;
 
-    /// <summary>Where the Rule stands among its project's Rules, counting from 1.</summary>
+    /// <summary>Where the Rule stands among those of its project or Intake, counting from 1.</summary>
     public int Position { get; set; }
 
     public bool IsOn { get; private set; }
@@ -69,7 +77,7 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
     /// <summary>The filter a task must pass for the Rule to run, written as a page address keeps one; null for none.</summary>
     public string? ConditionsText { get; set; }
 
-    /// <summary>Whether the Rule runs on the subtasks of its project's tasks too, and not only on those added to the project themselves.</summary>
+    /// <summary>Whether the Rule runs on subtasks too: those of its project's tasks, and not only the ones added to the project themselves, or those that land in its Intake.</summary>
     public bool CanRunOnSubtasks { get; private set; }
 
     /// <summary>Whether changes made by other Rules start the Rule too.</summary>
@@ -89,7 +97,9 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
     /// <summary>How far the Rule worked when it was last looked over, which the leads and Dispatchers of its team were told of.</summary>
     public RuleHealth Health { get; private set; }
 
-    public Project Project { get; set; } = null!;
+    public Project? Project { get; set; }
+
+    public Team? Team { get; set; }
 
     public Person SavedBy { get; set; } = null!;
 
@@ -102,8 +112,22 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
     /// <summary>What the trigger, the conditions and the actions name, each thing once.</summary>
     public List<RuleNaming> Namings { get; set; } = new();
 
-    /// <summary>Whether the Rule, read with its project, is switched on in a project that is not completed.</summary>
-    public bool IsRunning => IsOn && Project.CompletedAt is null;
+    /// <summary>What the Rule belongs to.</summary>
+    [NotMapped]
+    public RuleHolder Holder
+    {
+        get => new(ProjectId, TeamId);
+        init => (ProjectId, TeamId) = value;
+    }
+
+    /// <summary>The id of the team that looks after the Rule, read with its project: the one that owns it or whose Intake it is of.</summary>
+    public long OwningTeamId => TeamId ?? Project!.TeamId;
+
+    /// <summary>The name of the project the Rule belongs to, or of the team whose Intake it is of, read with it.</summary>
+    public string HolderName => Team?.Name ?? Project!.Name;
+
+    /// <summary>Whether the Rule, read with its project, is switched on and not in a completed project.</summary>
+    public bool IsRunning => IsOn && Project?.CompletedAt is null;
 
     /// <summary>What starts the Rule.</summary>
     public RuleTrigger Trigger => new(TriggerKind, TriggerChoice, TriggerSectionId, TriggerStatus)
@@ -190,10 +214,10 @@ public sealed class Rule : INamed, IWorkRecord, IPositioned
         return isChanged;
     }
 
-    /// <summary>A Rule called <paramref name="name" /> that does what this one does, switched off and with no place among its project's Rules yet.</summary>
+    /// <summary>A Rule called <paramref name="name" /> that does what this one does, switched off and with no place among the others yet.</summary>
     public Rule Copy(string name, DateTimeOffset at)
     {
-        Rule copy = new() { ProjectId = ProjectId, Name = name, ConditionsText = ConditionsText, CanBeSetOffByRules = CanBeSetOffByRules, Health = Health };
+        Rule copy = new() { Holder = Holder, Name = name, ConditionsText = ConditionsText, CanBeSetOffByRules = CanBeSetOffByRules, Health = Health };
         copy.StartOn(Trigger, at);
         copy.RunOnSubtasks(CanRunOnSubtasks, at);
         copy.Actions = Actions.OrderBy(action => action.Position).Select(action => RuleAction.Of(action.Effect)).ToList();

@@ -52,7 +52,7 @@ internal sealed class NoticeJoiner(HasanaDbContext db, IChangeActor actor, IVisi
     private async Task<Dictionary<long, ToldItem>> ReadToldAsync(WaitingNotices waiting, CancellationToken cancellationToken)
     {
         long[] itemIds = waiting.Notices.Select(notice => notice.Item.Id).Distinct().ToArray();
-        List<InboxItem> unseen = await db.InboxItems.AsNoTracking().Include(item => item.Recipient).Include(item => item.Actor).Include(item => item.Rule!.Project).Include(item => item.Team)
+        List<InboxItem> unseen = await db.InboxItems.AsNoTracking().Include(item => item.Recipient).Include(item => item.Actor).Include(item => item.Rule!.Project).Include(item => item.Rule!.Team).Include(item => item.Team)
             .Include(item => item.Comment).Include(item => item.StatusUpdateComment).Include(item => item.Verdict).Include(item => item.DecisionRounds).ThenInclude(link => link.DecisionRound)
             .Include(item => item.WizardRound)
             .Where(item => (itemIds.Contains(item.Id) || itemIds.Contains(item.InFrontId!.Value)) && item.Recipient.DeactivatedAt == null

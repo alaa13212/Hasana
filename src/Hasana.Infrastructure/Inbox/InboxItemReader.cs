@@ -30,7 +30,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
 
     public async Task<IReadOnlyList<InboxItemView>> ReadAsync(ReadScope scope, IQueryable<InboxItem> items, CancellationToken cancellationToken)
     {
-        List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Rule!.Project).Include(item => item.Task).Include(item => item.Team).Include(item => item.AsanaProject).Include(item => item.Project).Include(item => item.Form).Include(item => item.Portfolio).Include(item => item.Goal)
+        List<InboxItem> read = await items.Include(item => item.Actor).Include(item => item.Rule!.Project).Include(item => item.Rule!.Team).Include(item => item.Task).Include(item => item.Team).Include(item => item.AsanaProject).Include(item => item.Project).Include(item => item.Form).Include(item => item.Portfolio).Include(item => item.Goal)
             .Include(item => item.AccessRequest!.Project!.Team).Include(item => item.AccessRequest!.Portfolio!.Team).Include(item => item.AccessRequest!.Goal!.Team).Include(item => item.AccessRequest!.AnsweredBy)
             .Include(item => item.AgentConnection!.AgentClient).AsNoTracking().ToListAsync(cancellationToken);
         Dictionary<long, TaskPage> pages = (await db.ReadTaskPagesAsync(scope, read.Select(item => item.TaskId).OfType<long>().Distinct().ToArray(), cancellationToken))
@@ -58,7 +58,7 @@ internal sealed class InboxItemReader(HasanaDbContext db, IVisibility visibility
                 continue;
 
             GroupWording wording = GroupWording.Of(group.ToList(), reader.KnownRules);
-            InboxGroupView view = InboxGroupView.Of(ids, new InboxGroupWords(writer.WriteGroup(wording, reader.Language), wording.Project));
+            InboxGroupView view = InboxGroupView.Of(ids, new InboxGroupWords(writer.WriteGroup(wording, reader.Language), wording.RulesOf));
             foreach (long id in ids)
                 groups.Add(id, view);
         }

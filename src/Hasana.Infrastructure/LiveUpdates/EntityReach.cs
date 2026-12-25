@@ -58,7 +58,7 @@ internal static class EntityReach
         On<ProjectRequiredReviewer>((reviewer, reach) => reach.Add(LiveItemKind.Project, reviewer.ProjectId)),
         On<ProjectRole>((role, reach) => reach.Add(LiveItemKind.Project, role.ProjectId)),
         On<Section>((section, reach) => reach.Add(LiveItemKind.Project, section.ProjectId)),
-        On<Rule>((rule, reach) => reach.Add(LiveItemKind.Project, rule.ProjectId)),
+        On<Rule>((rule, reach) => reach.Items.Add(LiveItem.RulesOf(rule.Holder))),
         On<StatusUpdate>(AddStatusUpdate),
         On<StatusUpdateLike>(AddStatusUpdateLike),
         OnChange<StatusUpdateComment>(AddStatusUpdateComment),

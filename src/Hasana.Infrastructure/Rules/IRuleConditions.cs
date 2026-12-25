@@ -16,15 +16,18 @@ internal interface IRuleConditions
     Task<bool> AreMetAsync(Rule rule, long taskId, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Has <paramref name="conditions" /> of a Rule of the project with <paramref name="projectId" /> keep the ids of the Custom fields and options they name, call those what they
-    ///     are called now, and marks each condition that names something gone; refuses with <see cref="Refusal.InvalidFilter" /> conditions that cannot be run.
+    ///     Has <paramref name="conditions" /> of a Rule of <paramref name="holder" /> keep the ids of the Custom fields and options they name and call those what they are called now, or for an Intake
+    ///     go by their names alone, and marks each condition that names something gone; refuses with <see cref="Refusal.InvalidFilter" /> conditions that cannot be run.
     /// </summary>
-    Task FollowAsync(FilterGroup? conditions, long projectId, CancellationToken cancellationToken);
+    Task FollowAsync(FilterGroup? conditions, RuleHolder holder, CancellationToken cancellationToken);
 
-    /// <summary>As <see cref="FollowAsync(FilterGroup?, long, CancellationToken)" /> for several Rules of the project at once.</summary>
-    Task FollowAsync(IReadOnlyCollection<FilterGroup> conditions, long projectId, CancellationToken cancellationToken);
+    /// <summary>As <see cref="FollowAsync(FilterGroup?, RuleHolder, CancellationToken)" /> for several Rules at once.</summary>
+    Task FollowAsync(IReadOnlyCollection<FilterGroup> conditions, RuleHolder holder, CancellationToken cancellationToken);
 
-    /// <summary>How many open tasks a Rule of <paramref name="wanted" /> would be about now, counting those the caller may read; null when a condition names something that is gone or the caller may not read.</summary>
+    /// <summary>Has each of <paramref name="conditions" /> of Rules of an Intake that is on a Custom field of projects the caller may not read say nothing of it, as <see cref="FilterCondition.Hide" /> does.</summary>
+    Task HideAsync(IReadOnlyCollection<FilterGroup> conditions, CancellationToken cancellationToken);
+
+    /// <summary>How many open tasks a Rule of <paramref name="wanted" /> would be about now, for an Intake those that wait there, counting those the caller may read; null when a condition names something that is gone or the caller may not read.</summary>
     Task<int?> CountOpenAsync(ConditionsWanted wanted, CancellationToken cancellationToken);
 
     /// <summary>
@@ -33,7 +36,7 @@ internal interface IRuleConditions
     /// </summary>
     Task RequireKnownAsync(ConditionsWanted wanted, CancellationToken cancellationToken);
 
-    /// <summary>As <see cref="FollowAsync(FilterGroup?, long, CancellationToken)" /> for a Rule of <paramref name="template" />, read with its setup.</summary>
+    /// <summary>As <see cref="FollowAsync(FilterGroup?, RuleHolder, CancellationToken)" /> for a Rule of <paramref name="template" />, read with its setup.</summary>
     Task FollowInTemplateAsync(FilterGroup? conditions, ProjectTemplate template, CancellationToken cancellationToken);
 
     /// <summary>As <see cref="FollowInTemplateAsync(FilterGroup?, ProjectTemplate, CancellationToken)" /> for several Rules of the template at once.</summary>

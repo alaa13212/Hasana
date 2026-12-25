@@ -9175,7 +9175,7 @@
     <value>This rule does not exist.</value>
   </data>
   <data name="RefusalRuleChangeNotAllowed" xml:space="preserve">
-    <value>Only those who work on the owning team's projects make and change its rules. An agent cannot.</value>
+    <value>Only those who work on the owning team’s projects change a project’s rules, and only the team’s lead and Dispatchers those of its Intake. An agent cannot.</value>
   </data>
   <data name="RefusalMissingRuleName" xml:space="preserve">
     <value>Enter the rule's name.</value>
@@ -9184,7 +9184,7 @@
     <value>Choose what is still missing first.</value>
   </data>
   <data name="RefusalTooManyRules" xml:space="preserve">
-    <value>A project can have at most 50 rules.</value>
+    <value>There can be at most 50 rules here.</value>
   </data>
   <data name="RefusalTooManyRuleActions" xml:space="preserve">
     <value>A rule can have at most 20 actions.</value>
@@ -11197,7 +11197,7 @@
     <value>The task does not have the date to count from.</value>
   </data>
   <data name="RefusalRuleProjectOfOtherTeam" xml:space="preserve">
-    <value>Choose a project of the team that owns this rule's project.</value>
+    <value>Choose a project of the team this rule belongs to.</value>
   </data>
   <data name="RefusalRuleDateMissing" xml:space="preserve">
     <value>The task does not have the date this rule counts from.</value>
@@ -11210,6 +11210,150 @@
   </data>
   <data name="RuleGroupTasks" xml:space="preserve">
     <value>New tasks</value>
+  </data>
+  <data name="IntakeRulesOrder" xml:space="preserve">
+    <value>Rules run by themselves on the tasks waiting in this team’s Intake, from top to bottom. Once a rule assigns or forwards a task, the rules below it leave that task alone. The team’s lead and Dispatchers change them.</value>
+  </data>
+  <data name="NoIntakeRules" xml:space="preserve">
+    <value>No rules yet. A rule can assign, forward or ask about a task while it waits here, without anyone opening it.</value>
+  </data>
+  <data name="NoIntakeRule" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="IntakeRuleEdited" xml:space="preserve">
+    <value>its steps were changed</value>
+  </data>
+  <data name="TeamPolicyIntakeRules" xml:space="preserve">
+    <value>Rules of the Intake</value>
+  </data>
+  <data name="RuleInIntakeOf" xml:space="preserve">
+    <value>Intake of {0}</value>
+  </data>
+  <data name="RuleInProject" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="RuleFieldOf" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="RuleFieldInProject" xml:space="preserve">
+    <value>{0} of “{1}”</value>
+  </data>
+  <data name="RuleNoFieldsAnywhere" xml:space="preserve">
+    <value>The projects you can read list no custom fields.</value>
+  </data>
+  <data name="RuleNoTagsAnywhere" xml:space="preserve">
+    <value>The projects you can read list no tags.</value>
+  </data>
+  <data name="RuleTriggerLandedHere" xml:space="preserve">
+    <value>A task lands in this Intake, in any way</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeAssigned" xml:space="preserve">
+    <value>A task lands because it was assigned to the team</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeByForm" xml:space="preserve">
+    <value>A task lands by a form</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeForwarded" xml:space="preserve">
+    <value>A task lands because another team forwarded it</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeHandedOff" xml:space="preserve">
+    <value>A task lands because it was handed off to the team</value>
+  </data>
+  <data name="RuleTriggerKindLandedInIntakeReturned" xml:space="preserve">
+    <value>A task lands because it was returned</value>
+  </data>
+  <data name="RuleTriggerKindTriageTargetPassedAny" xml:space="preserve">
+    <value>A task waits here past the Triage target</value>
+  </data>
+  <data name="RuleTriggerKindTriageTargetPassedCause" xml:space="preserve">
+    <value>Triage target passed</value>
+  </data>
+  <data name="RuleTriggerRequestedDateMoves" xml:space="preserve">
+    <value>The Requested date of a task changes</value>
+  </data>
+  <data name="RuleActionAssignMember" xml:space="preserve">
+    <value>Assign the task to a member of the team</value>
+  </data>
+  <data name="RuleActionAddToTeamProject" xml:space="preserve">
+    <value>Add the task to a project of the team</value>
+  </data>
+  <data name="RuleActionKindForward" xml:space="preserve">
+    <value>Forward the task to a team you choose</value>
+  </data>
+  <data name="RuleActionKindAskRequester" xml:space="preserve">
+    <value>Ask the Requester a question you write</value>
+  </data>
+  <data name="RuleActionForwardTo" xml:space="preserve">
+    <value>Forward the task to {0}</value>
+  </data>
+  <data name="RuleActionAsk" xml:space="preserve">
+    <value>Ask the Requester “{0}”</value>
+  </data>
+  <data name="RuleActionAskQuestion" xml:space="preserve">
+    <value>Ask the Requester a question</value>
+  </data>
+  <data name="RuleAssignsHere" xml:space="preserve">
+    <value>{0} gets the task at once. Its Due date starts as the Requested date.</value>
+  </data>
+  <data name="RuleForwardHint" xml:space="preserve">
+    <value>The task leaves this Intake and waits in {0}’s Intake.</value>
+  </data>
+  <data name="RuleAskHint" xml:space="preserve">
+    <value>The task waits for the Requester’s answer, and the team’s lead and Dispatchers are told when it comes. Without a Requester, this action is skipped.</value>
+  </data>
+  <data name="RuleOnSubtasksIntakeHint" xml:space="preserve">
+    <value>Subtasks that land in this Intake. While this is off, the rule leaves them alone.</value>
+  </data>
+  <data name="RuleByRulesIntakeHint" xml:space="preserve">
+    <value>Such as a project’s rule that sends a task here. While this is off, the rule leaves such a task alone. It never runs again because of its own change.</value>
+  </data>
+  <data name="RuleSkipsSubtasksInIntake" xml:space="preserve">
+    <value>It leaves subtasks that land here alone.</value>
+  </data>
+  <data name="RuleNotSetOffByRulesInIntake" xml:space="preserve">
+    <value>It leaves tasks that other rules sent here alone.</value>
+  </data>
+  <data name="RuleMatchesWaitingZero" xml:space="preserve">
+    <value>No waiting tasks match right now.</value>
+  </data>
+  <data name="RuleMatchesWaitingOne" xml:space="preserve">
+    <value>One waiting task matches right now.</value>
+  </data>
+  <data name="RuleMatchesWaitingTwo" xml:space="preserve">
+    <value>{0} waiting tasks match right now.</value>
+  </data>
+  <data name="RuleMatchesWaitingFew" xml:space="preserve">
+    <value>{0} waiting tasks match right now.</value>
+  </data>
+  <data name="RuleMatchesWaitingMany" xml:space="preserve">
+    <value>{0} waiting tasks match right now.</value>
+  </data>
+  <data name="RuleMatchesWaitingOther" xml:space="preserve">
+    <value>{0} waiting tasks match right now.</value>
+  </data>
+  <data name="RuleExampleFormWork" xml:space="preserve">
+    <value>Requests from a form go to one person</value>
+  </data>
+  <data name="RuleExampleAskForDate" xml:space="preserve">
+    <value>No date yet? Ask for one</value>
+  </data>
+  <data name="RuleExampleLongWait" xml:space="preserve">
+    <value>Nothing waits too long</value>
+  </data>
+  <data name="RuleExampleQuestion" xml:space="preserve">
+    <value>When do you need this?</value>
+  </data>
+  <data name="RuleSkippedNoRequester" xml:space="preserve">
+    <value>Nobody asked for the task, so there was nobody to ask.</value>
+  </data>
+  <data name="RuleSkippedAlreadyInThatIntake" xml:space="preserve">
+    <value>The task was in that team’s Intake already.</value>
+  </data>
+  <data name="RuleSkippedNotInIntake" xml:space="preserve">
+    <value>The task was not waiting in the Intake any more.</value>
+  </data>
+  <data name="RefusalRuleStepNotAllowed" xml:space="preserve">
+    <value>A rule here cannot start on this or do this. Choose another step.</value>
   </data>
   <data name="WizardProblemKindWrongRanking" xml:space="preserve">
     <value>a ranking needs 2 to 10 options, so the file shows as code.</value>

@@ -17,6 +17,7 @@ internal sealed class RuleChecks(HasanaDbContext db, IJobQueue jobs, IRuleGoneNa
     private List<NamedThings> _things = [];
     private List<long> _ruleIds = [];
     private List<long> _projectIds = [];
+    private bool _hasFieldNews;
 
     public async Task NoteAsync(CancellationToken cancellationToken)
     {
@@ -24,6 +25,7 @@ internal sealed class RuleChecks(HasanaDbContext db, IJobQueue jobs, IRuleGoneNa
         await goneNames.KeepSectionsAsync(sections, cancellationToken);
         Note(RuleThing.Section, sections.Select(section => section.Id));
         Note(RuleThing.Field, Entries<CustomField>(entry => IsChanged(entry, nameof(CustomField.IsOffList))).Select(entry => entry.Entity.Id));
+        _hasFieldNews |= Entries<CustomField>(entry => IsChanged(entry, nameof(CustomField.IsOffList)) || IsChanged(entry, nameof(CustomField.Name))).Count > 0;
         Note(RuleThing.Tag, Entries<ProjectTag>(entry => entry.State is EntityState.Added or EntityState.Deleted).Select(entry => entry.Entity.TagId));
         Note(RuleThing.Person, Entries<TeamMembership>(entry => entry.State is EntityState.Added or EntityState.Deleted || IsChanged(entry, nameof(TeamMembership.Role))).Select(entry => entry.Entity.PersonId)
             .Concat(Entries<Person>(entry => IsChanged(entry, nameof(Person.DeactivatedAt))).Select(entry => entry.Entity.Id)));
@@ -33,21 +35,24 @@ internal sealed class RuleChecks(HasanaDbContext db, IJobQueue jobs, IRuleGoneNa
 
     public async Task QueueNotedAsync(CancellationToken cancellationToken)
     {
-        if (_things.Count == 0 && _ruleIds.Count == 0 && _projectIds.Count == 0)
+        if (_things.Count == 0 && _ruleIds.Count == 0 && _projectIds.Count == 0 && !_hasFieldNews)
             return;
 
-        (List<NamedThings> things, List<long> ruleIds, List<long> projectIds) = (_things, _ruleIds, _projectIds);
+        (List<NamedThings> things, List<long> ruleIds, List<long> projectIds, bool hasFieldNews) = (_things, _ruleIds, _projectIds, _hasFieldNews);
         Forget();
         foreach (NamedThings named in things)
             ruleIds.AddRange(await IdsNamingAsync(named, cancellationToken));
 
+        if (hasFieldNews)
+            ruleIds.AddRange(await db.Rules.Standing().Where(rule => rule.TeamId != null && rule.ConditionsText != null).Select(rule => rule.Id).ToListAsync(cancellationToken));
+
         if (projectIds.Count > 0)
-            ruleIds.AddRange(await db.Rules.Standing().Where(rule => projectIds.Contains(rule.ProjectId)).Select(rule => rule.Id).ToListAsync(cancellationToken));
+            ruleIds.AddRange(await db.Rules.Standing().Where(rule => rule.ProjectId != null && projectIds.Contains(rule.ProjectId.Value)).Select(rule => rule.Id).ToListAsync(cancellationToken));
 
         await QueueAsync(ruleIds, cancellationToken);
     }
 
-    public void Forget() => (_things, _ruleIds, _projectIds) = ([], [], []);
+    public void Forget() => (_things, _ruleIds, _projectIds, _hasFieldNews) = ([], [], [], false);
 
     public async Task QueueUsersAsync(NamedThings things, CancellationToken cancellationToken) =>
         await QueueAsync(await IdsNamingAsync(things, cancellationToken), cancellationToken);

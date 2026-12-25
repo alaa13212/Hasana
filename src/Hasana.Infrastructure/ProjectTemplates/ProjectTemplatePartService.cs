@@ -148,7 +148,7 @@ internal sealed class ProjectTemplatePartService(
                 if (saved.Version != rule.Version)
                     throw new RefusedException(Refusal.RuleSavedMeanwhile);
             }
-            else if (held.Count >= Rule.MAX_PER_PROJECT)
+            else if (held.Count >= Rule.MAX_PER_HOLDER)
                 throw new RefusedException(Refusal.TooManyRules);
 
             await rules.RequireKnownAsync(new TemplateRuleCheck(template, rule, saved is null ? null : rules.ContentOf(saved)), cancellationToken);

@@ -39,6 +39,13 @@ internal sealed class RuleCast(ArtTeamCast cast)
     /// <summary>Started by <paramref name="day" />, counted from <paramref name="date" />.</summary>
     public static RuleTriggerForm Comes(RuleDate date, RuleDay day) => new() { Kind = RuleTriggerKind.DateComing, Date = date, Day = day };
 
+    /// <summary>Started by a task that lands in an Intake in the way <paramref name="landing" /> says.</summary>
+    public static RuleTriggerForm Lands(RuleTriggerChoice landing = RuleTriggerChoice.Any) => new() { Kind = RuleTriggerKind.LandedInIntake, Choice = landing };
+
+    public static RuleActionForm ForwardTo(long teamId) => new() { Kind = RuleActionKind.Forward, TeamId = teamId };
+
+    public static RuleActionForm Ask(string question) => new() { Kind = RuleActionKind.AskRequester, Comment = question };
+
     public static RuleActionForm MoveTo(long sectionId) => new() { Kind = RuleActionKind.MoveToSection, SectionId = sectionId };
 
     public static RuleActionForm Set(WorkStatus status) => new() { Kind = RuleActionKind.SetStatus, Status = status };
@@ -92,6 +99,20 @@ internal sealed class RuleCast(ArtTeamCast cast)
     public Task<long> MakeAsync((string Name, RuleTriggerForm Trigger) rule, params RuleActionForm[] actions) =>
         MakeAsync(cast.Mona, new RuleForm { ProjectId = cast.ProjectId, Name = rule.Name, Trigger = rule.Trigger, Actions = [.. actions] });
 
+    /// <summary>Has Dina make a Rule in the Intake of Art.</summary>
+    public Task<long> MakeInIntakeAsync((string Name, RuleTriggerForm Trigger) rule, params RuleActionForm[] actions) => MakeAsync(cast.Dina, InIntake(rule, actions));
+
+    /// <summary>A Rule of the Intake of Art to make.</summary>
+    public RuleForm InIntake((string Name, RuleTriggerForm Trigger) rule, params RuleActionForm[] actions) => new() { TeamId = cast.ArtId, Name = rule.Name, Trigger = rule.Trigger, Actions = [.. actions] };
+
+    /// <summary>Has Mona add a task to the cast's project and assign it to Art, in whose Intake it lands.</summary>
+    public async Task<long> LandAsync(string name)
+    {
+        long task = await cast.Mona.QuickAddAsync(cast.ProjectId, name);
+        await cast.Mona.AssignTeamAsync(task, cast.ArtId);
+        return task;
+    }
+
     /// <summary>Has <paramref name="member" /> make <paramref name="form" />.</summary>
     public async Task<long> MakeAsync(TestWorkspace.Member member, RuleForm form) => (await Of(member).SaveRuleAsync(form, Ct)).Id;
 
@@ -102,6 +123,13 @@ internal sealed class RuleCast(ArtTeamCast cast)
         await projects.AddSectionAsync(new NewSectionForm { ProjectId = projectId ?? cast.ProjectId, Name = name }, Ct);
         await using HasanaDbContext db = cast.Workspace.OpenDatabase();
         return await db.Sections.Where(section => section.ProjectId == (projectId ?? cast.ProjectId) && section.Name == name).Select(section => section.Id).SingleAsync(Ct);
+    }
+
+    /// <summary>Adds the Tag called <paramref name="name" /> to the cast's project.</summary>
+    public async Task<long> AddTagToProjectAsync(string name)
+    {
+        await cast.Mona.Tags.CreateTagAsync(new NewProjectTagForm { ProjectId = cast.ProjectId, Name = name }, Ct);
+        return (await Of(cast.Mona).GetRuleChoicesAsync(cast.ProjectId, null, Ct)).Tags.Single(tag => tag.Name == name).Id;
     }
 
     /// <summary>Lets the job worker of <paramref name="worker" />, or of the cast's own server, run until no Rule waits to run or to be looked over.</summary>

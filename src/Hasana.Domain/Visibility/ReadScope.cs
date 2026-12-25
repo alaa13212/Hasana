@@ -45,7 +45,7 @@ public sealed class ReadScope
     /// <summary>The tasks the person may read only because they follow a task below them, which they may not make themselves a Follower of.</summary>
     public Expression<Func<TaskItem, bool>> TasksOnlyFromBelow { get; }
 
-    /// <summary>The tasks in the person's hands: assigned to them or to a team they lead or dispatch, and the subtasks of those tasks.</summary>
+    /// <summary>The tasks in the person's hands: assigned to them or to a team they lead or dispatch, or given to them by <see cref="ReadReach.HeldTaskIds" />, and the subtasks of those tasks.</summary>
     public Expression<Func<TaskItem, bool>> HeldTasks { get; }
 
     /// <summary>Creates the scope of <paramref name="personId" /> with <paramref name="reach" />.</summary>
@@ -68,7 +68,8 @@ public sealed class ReadScope
         ProjectTemplates = template => template.Visibility == ItemVisibility.Public || workedTeamIds.Contains(template.TeamId);
         TasksThroughProjects = ThroughProjects(Projects);
         IReadOnlyCollection<long> dispatchedTeamIds = reach.DispatchedTeamIds;
-        HeldTasks = WithSubtasks(task => task.AssigneeId == personId
+        IReadOnlyCollection<long> heldTaskIds = reach.HeldTaskIds;
+        HeldTasks = WithSubtasks(task => task.AssigneeId == personId || heldTaskIds.Contains(task.Id)
                                          || (task.AssigneeTeamId != null && dispatchedTeamIds.Contains(task.AssigneeTeamId.Value)));
         Expression<Func<TaskItem, bool>> awaited = WithSubtasks(task => task.RequesterId == personId
                                                                         || task.Followers.Any(follower => follower.PersonId == personId)

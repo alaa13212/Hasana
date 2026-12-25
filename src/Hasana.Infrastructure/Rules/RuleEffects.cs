@@ -1,4 +1,5 @@
 using Hasana.Application.Comments;
+using Hasana.Application.Intake;
 using Hasana.Application.Refusals;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Comments;
@@ -24,6 +25,7 @@ internal sealed class RuleEffects(
     IRuleDateSetter dates,
     IRuleDates waiting,
     IRuleTaskMaker maker,
+    IIntakeService intake,
     ITaskAccess access,
     ITaskFollowing following,
     ICommentWriter comments) : IRuleEffects
@@ -34,13 +36,19 @@ internal sealed class RuleEffects(
         switch (effect)
         {
             case { Kind: RuleActionKind.MoveToSection, SectionId: { } sectionId }:
-                await homes.MoveTaskAsync(new MoveTaskForm { TaskId = taskId, ProjectId = rule.ProjectId, SectionId = sectionId }, cancellationToken);
+                await homes.MoveTaskAsync(new MoveTaskForm { TaskId = taskId, ProjectId = rule.ProjectId!.Value, SectionId = sectionId }, cancellationToken);
                 break;
             case { Kind: RuleActionKind.SetStatus, Status: { } status }:
                 await tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = status }, cancellationToken);
                 break;
             case { Kind: RuleActionKind.Assign }:
-                await waiting.ChangeNotingCausesAsync(taskId, () => tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = effect.PersonId, TeamId = effect.TeamId }, cancellationToken), cancellationToken);
+                await waiting.ChangeNotingCausesAsync(taskId, () => tasks.AssignTaskAsync(new AssignTaskForm { TaskId = taskId, PersonId = effect.PersonId, TeamId = effect.TeamId ?? rule.TeamId }, cancellationToken), cancellationToken);
+                break;
+            case { Kind: RuleActionKind.Forward }:
+                await intake.ForwardAsync(new SendToTeamForm { TaskId = taskId, TeamId = effect.TeamId }, cancellationToken);
+                break;
+            case { Kind: RuleActionKind.AskRequester, Comment: { } question }:
+                await intake.AskRequesterAsync(new AskRequesterForm { TaskId = taskId, Question = question }, cancellationToken);
                 break;
             case { Kind: RuleActionKind.AddComment, Comment: { } comment }:
                 await CommentAsync(effect with { Comment = comment }, taskId, cancellationToken);
@@ -72,7 +80,7 @@ internal sealed class RuleEffects(
                 await homes.AddHomeAsync(new AddHomeForm { TaskId = taskId, ProjectId = effect.ProjectId, SectionId = effect.SectionId }, cancellationToken);
                 break;
             case { Kind: RuleActionKind.RemoveFromProject }:
-                await homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = taskId, ProjectId = rule.ProjectId }, cancellationToken);
+                await homes.RemoveHomeAsync(new RemoveHomeForm { TaskId = taskId, ProjectId = rule.ProjectId!.Value }, cancellationToken);
                 break;
             case { Kind: RuleActionKind.AddSubtasks }:
                 await maker.AddSubtasksAsync(deed, cancellationToken);
@@ -86,15 +94,15 @@ internal sealed class RuleEffects(
         }
     }
 
-    /// <summary>Refuses with <see cref="Refusal.UnknownProject" /> when the project <paramref name="deed" /> names is gone, and with <see cref="Refusal.RuleProjectOfOtherTeam" /> unless the team of the Rule's project owns it.</summary>
+    /// <summary>Refuses with <see cref="Refusal.UnknownProject" /> when the project <paramref name="deed" /> names is gone, and with <see cref="Refusal.RuleProjectOfOtherTeam" /> unless the team that looks after the Rule owns it.</summary>
     private async Task RequirePlaceAsync(RuleDeed deed, CancellationToken cancellationToken)
     {
-        (long ownId, long? namedId) = (deed.Rule.ProjectId, deed.Effect.ProjectId);
+        (long? ownId, long? namedId) = (deed.Rule.ProjectId, deed.Effect.ProjectId);
         Dictionary<long, long> teamIds = await db.Projects.Where(project => project.Id == ownId || project.Id == namedId).ToDictionaryAsync(project => project.Id, project => project.TeamId, cancellationToken);
         if (namedId is not { } otherId || !teamIds.TryGetValue(otherId, out long teamId))
             throw new RefusedException(Refusal.UnknownProject);
 
-        if (teamId != teamIds[ownId])
+        if (teamId != (deed.Rule.TeamId ?? teamIds[ownId!.Value]))
             throw new RefusedException(Refusal.RuleProjectOfOtherTeam);
     }
 

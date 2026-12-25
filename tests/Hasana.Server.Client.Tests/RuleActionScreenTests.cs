@@ -337,7 +337,7 @@ public sealed class RuleActionScreenTests : LocalisedContextBase
         IStringLocalizer<Strings> words = Services.GetRequiredService<IStringLocalizer<Strings>>();
         IRenderedComponent<RulePage> page = OpenAction("SetStatus");
 
-        foreach (RuleActionKind kind in Enum.GetValues<RuleActionKind>())
+        foreach (RuleActionKind kind in RuleHolder.PROJECT_ACTIONS)
         {
             LocalizedString offer = words[$"RuleActionKind{kind}"];
             Assert.False(offer.ResourceNotFound, offer.Name);

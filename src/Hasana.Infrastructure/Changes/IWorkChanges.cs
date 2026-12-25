@@ -7,7 +7,7 @@ namespace Hasana.Infrastructure.Changes;
 
 /// <summary>The one way a task or project is changed.</summary>
 /// <remarks>
-///     A decision saves nothing itself, and may run more than once. Rows are held in one order: projects before tasks, and tasks
+///     A decision saves nothing itself, and may run more than once. Rows are held in one order: teams before projects, projects before tasks, and tasks
 ///     by id.
 /// </remarks>
 internal interface IWorkChanges
@@ -43,6 +43,9 @@ internal interface IWorkChanges
 
     /// <summary>As <see cref="ChangeOnProjectAsync" />, holding several projects and none of the tasks they have.</summary>
     Task ChangeOnProjectsAsync(long[] projectIds, Func<Task> decide, CancellationToken cancellationToken);
+
+    /// <summary>Changes what hangs off a team, holding it and the projects of <paramref name="hold" /> and none of the tasks they have, for a decision that checks the caller's rights.</summary>
+    Task ChangeOnTeamAsync(TeamHold hold, Func<Task> decide, CancellationToken cancellationToken);
 
     /// <summary>Changes a project the caller works on; refuses with <see cref="Refusal.UnknownProject" /> or <see cref="Refusal.ProjectChangeNotAllowed" />.</summary>
     Task ChangeProjectAsync(long projectId, Func<Task> decide, CancellationToken cancellationToken);

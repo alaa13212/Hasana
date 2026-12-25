@@ -14,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Teams;
 
-internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrentSession session, TimeProvider clock) : ITeamService
+internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ITeamPolicyLog policies, ICurrentSession session, TimeProvider clock) : ITeamService
 {
     private long CallerId => session.RequirePersonId();
 
@@ -168,19 +168,19 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
             Team team = await db.Teams.SingleAsync(candidate => candidate.Id == form.TeamId, cancellationToken);
             if (team.IsLeadOnly != form.IsLeadOnly)
             {
-                await AddPolicyChangeAsync(new PolicyEdit(team.Id, TeamPolicy.WhoAssignsInsideTeam, [team.IsLeadOnly.ToString()], [form.IsLeadOnly.ToString()]), cancellationToken);
+                await policies.RecordAsync(new PolicyEdit(team.Id, TeamPolicy.WhoAssignsInsideTeam, [team.IsLeadOnly.ToString()], [form.IsLeadOnly.ToString()]), cancellationToken);
                 team.IsLeadOnly = form.IsLeadOnly;
             }
 
             if (team.IsClaimingAllowed != form.IsClaimingAllowed)
             {
-                await AddPolicyChangeAsync(new PolicyEdit(team.Id, TeamPolicy.MembersMayClaim, [team.IsClaimingAllowed.ToString()], [form.IsClaimingAllowed.ToString()]), cancellationToken);
+                await policies.RecordAsync(new PolicyEdit(team.Id, TeamPolicy.MembersMayClaim, [team.IsClaimingAllowed.ToString()], [form.IsClaimingAllowed.ToString()]), cancellationToken);
                 team.IsClaimingAllowed = form.IsClaimingAllowed;
             }
 
             if (team.TriageTargetWorkingDays != form.TriageTargetWorkingDays)
             {
-                await AddPolicyChangeAsync(new PolicyEdit(team.Id, TeamPolicy.TriageTarget, [team.TriageTargetWorkingDays.ToInvariantString()], [form.TriageTargetWorkingDays.ToInvariantString()]), cancellationToken);
+                await policies.RecordAsync(new PolicyEdit(team.Id, TeamPolicy.TriageTarget, [team.TriageTargetWorkingDays.ToInvariantString()], [form.TriageTargetWorkingDays.ToInvariantString()]), cancellationToken);
                 team.TriageTargetWorkingDays = form.TriageTargetWorkingDays;
             }
 
@@ -203,7 +203,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
             Fill(type, form);
             string[] after = ReviewTypeRecord.From(type).ToValues();
             if (!before.SequenceEqual(after))
-                await AddPolicyChangeAsync(new PolicyEdit(form.TeamId, TeamPolicy.ReviewTypes, before, after), cancellationToken);
+                await policies.RecordAsync(new PolicyEdit(form.TeamId, TeamPolicy.ReviewTypes, before, after), cancellationToken);
         }), cancellationToken);
     }
 
@@ -236,7 +236,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
         {
             ReviewType type = await db.ReviewTypes.SingleOrDefaultAsync(candidate => candidate.Id == reviewTypeId && candidate.TeamId == teamId, cancellationToken)
                               ?? throw new RefusedException(Refusal.UnknownReviewType);
-            await AddPolicyChangeAsync(new PolicyEdit(teamId, TeamPolicy.ReviewTypes, ReviewTypeRecord.From(type).ToValues(), []), cancellationToken);
+            await policies.RecordAsync(new PolicyEdit(teamId, TeamPolicy.ReviewTypes, ReviewTypeRecord.From(type).ToValues(), []), cancellationToken);
             db.ReviewTypes.Remove(type);
         }, cancellationToken);
     }
@@ -467,15 +467,7 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
     {
         DispatcherSnapshot current = DispatchersAmong(change.Memberships);
         if (!change.Previous.Ids.SequenceEqual(current.Ids))
-            await AddPolicyChangeAsync(new PolicyEdit(change.TeamId, TeamPolicy.Dispatchers, change.Previous.Names, current.Names), cancellationToken);
-    }
-
-    private async Task AddPolicyChangeAsync(PolicyEdit edit, CancellationToken cancellationToken)
-    {
-        Person caller = await db.People.AsNoTracking().SingleAsync(person => person.Id == CallerId, cancellationToken);
-        TeamPolicyChange change = new() { TeamId = edit.TeamId, Policy = edit.Policy, From = edit.From, To = edit.To };
-        change.RecordAuthor(caller, clock.GetUtcNow());
-        db.TeamPolicyChanges.Add(change);
+            await policies.RecordAsync(new PolicyEdit(change.TeamId, TeamPolicy.Dispatchers, change.Previous.Names, current.Names), cancellationToken);
     }
 
     private static DispatcherSnapshot DispatchersAmong(IEnumerable<TeamMembership> memberships)
@@ -517,6 +509,4 @@ internal sealed class TeamService(HasanaDbContext db, ILiveReach reach, ICurrent
     private readonly record struct MemberChange(long TeamId, long PersonId, Func<List<TeamMembership>, Task<bool>> ApplyAsync);
 
     private readonly record struct NewMembership(long TeamId, Person Person, TeamRole Role, List<TeamMembership> Memberships);
-
-    private readonly record struct PolicyEdit(long TeamId, TeamPolicy Policy, string[] From, string[] To);
 }

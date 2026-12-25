@@ -11,9 +11,9 @@
     [Parameter, EditorRequired]
     public RuleActionForm Action { get; set; } = null!;
 
-    /// <summary>The project whose tasks come first among those to mention.</summary>
+    /// <summary>The project whose tasks come first among those to mention; null for none.</summary>
     [Parameter, EditorRequired]
-    public long ProjectId { get; set; }
+    public long? ProjectId { get; set; }
 
     /// <summary>Runs once the action is changed.</summary>
     [Parameter]

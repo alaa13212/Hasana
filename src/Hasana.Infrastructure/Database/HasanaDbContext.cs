@@ -506,8 +506,11 @@ internal sealed class HasanaDbContext(DbContextOptions<HasanaDbContext> options)
         return new WorkspaceStanding(isWorkspaceAdmin, roles);
     }
 
-    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
         configurationBuilder.Properties<Language>().HaveConversion<LanguageConverter>().HaveMaxLength(LanguageConverter.MAX_LENGTH);
+        configurationBuilder.ComplexProperties<QuestionAsker>();
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -35,4 +35,7 @@ public enum RuleTriggerKind
 
     /// <summary>A day counted from a date of the task comes.</summary>
     DateComing,
+
+    /// <summary>The task waited in the Intake past its team's Triage target.</summary>
+    TriageTargetPassed,
 }
