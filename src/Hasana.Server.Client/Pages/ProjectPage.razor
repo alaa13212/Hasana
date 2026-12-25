@@ -1,5 +1,6 @@
 @attribute [Route(ProjectPage.ROUTE)]
 @inherits NamedViewPageBase
+@implements IOpenProject
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.SignIn
@@ -25,6 +26,8 @@
 @inject IProjectOverviewService OverviewService
 @inject IOrganisationCalendar OrganisationCalendar
 @inject IRecentItems Recent
+@inject IPinnedProjects Pins
+@inject IPageInView Page
 @inject IStringLocalizer<Strings> Localizer
 
 @if (IsMissing)
@@ -121,16 +124,10 @@ else
 
             <div class="view-bar">
                 <ViewTabs Id="view-tabs">
-                    <ViewTab Id="view-overview" IsSelected="IsOverview" Href="@ProjectLink.OverviewPathOf(ProjectId)" Icon="IconName.Overview">@Localizer["ViewOverview"]</ViewTab>
-                    <ViewTab Id="view-list" IsSelected="IsList" Href="@WithPageState(ProjectLink.PathOf(ProjectId))" Icon="IconName.LayoutList">@Localizer["ViewList"]</ViewTab>
-                    <ViewTab Id="view-board" IsSelected="IsBoard" Href="@WithPageState(ProjectLink.BoardPathOf(ProjectId))" Icon="IconName.LayoutBoard">@Localizer["ViewBoard"]</ViewTab>
-                    <ViewTab Id="view-calendar" IsSelected="IsCalendar" Href="@WithPageState(ProjectLink.CalendarPathOf(ProjectId, _calendarSpan))" Icon="IconName.Calendar">@Localizer["ViewCalendar"]</ViewTab>
-                    @if (detail.Kind == ProjectKind.Delivery)
+                    @foreach (ProjectTab tab in Tabs)
                     {
-                        <ViewTab Id="view-timeline" IsSelected="IsTimeline" Href="@WithPageState(ProjectLink.TimelinePathOf(ProjectId))" Icon="IconName.Timeline">@Localizer["ViewTimeline"]</ViewTab>
+                        <ViewTab @key="tab.Id" Id="@tab.Id" IsSelected="tab.IsSelected" Href="@tab.Href" Icon="tab.Icon">@Localizer[tab.NameKey]</ViewTab>
                     }
-                    <ViewTab Id="view-decisions" IsSelected="IsDecisions" Href="@ProjectLink.DecisionsPathOf(ProjectId)" Icon="IconName.Decision">@Localizer["ViewDecisions"]</ViewTab>
-                    <ViewTab Id="view-report" IsSelected="IsReport" Href="@ProjectLink.ReportPathOf(ProjectId)" Icon="IconName.Report">@Localizer["ViewReport"]</ViewTab>
                 </ViewTabs>
                 @if (!IsDecisions && !IsReport)
                 {
@@ -197,15 +194,12 @@ else
 
         </ChildContent>
         <Pane>
-            @if (_openTaskId is null)
-            {
-                <LinkedFile/>
-            }
-            @if (_openTaskId is { } taskId)
-            {
-                <TaskPane @key="_paneKey" TaskId="taskId" ProjectId="ProjectId" SelectName="_isNameSelected" OnClose="CloseAsync" OnOpen="id => Open(id, false)"
-                          OnChanged="ReloadAsync"/>
-            }
+            <OpenTaskPane TaskId="_openTaskId" ProjectId="ProjectId" Opening="_opening" IsNameSelected="_isNameSelected" NewTaskProjectId="ProjectId" OnClose="CloseAsync" OnOpen="id => Open(id, false)"
+                          OnChanged="ReloadAsync">
+                <Otherwise>
+                    <LinkedFile/>
+                </Otherwise>
+            </OpenTaskPane>
         </Pane>
     </PaneLayout>
 }
@@ -238,7 +232,7 @@ else
     private long? _openTaskId;
     private long? _namedTaskId;
     private bool _isNameSelected;
-    private int _paneKey;
+    private int _opening;
     private bool _isMenuOpen;
     private long? _keptProjectId;
 
@@ -265,6 +259,21 @@ else
     [CascadingParameter]
     private SignedInPerson? Me { get; set; }
 
+    public ProjectDetail? Detail => _detail;
+
+    public IReadOnlyList<ProjectTab> Tabs =>
+    [
+        new("view-overview", "ViewOverview", IconName.Overview, ProjectLink.OverviewPathOf(ProjectId)) { IsSelected = IsOverview },
+        new("view-list", "ViewList", IconName.LayoutList, WithPageState(ProjectLink.PathOf(ProjectId))) { IsSelected = IsList },
+        new("view-board", "ViewBoard", IconName.LayoutBoard, WithPageState(ProjectLink.BoardPathOf(ProjectId))) { IsSelected = IsBoard },
+        new("view-calendar", "ViewCalendar", IconName.Calendar, WithPageState(ProjectLink.CalendarPathOf(ProjectId, _calendarSpan))) { IsSelected = IsCalendar },
+        .. _detail?.Kind == ProjectKind.Delivery
+            ? [new ProjectTab("view-timeline", "ViewTimeline", IconName.Timeline, WithPageState(ProjectLink.TimelinePathOf(ProjectId))) { IsSelected = IsTimeline }]
+            : Array.Empty<ProjectTab>(),
+        new("view-decisions", "ViewDecisions", IconName.Decision, ProjectLink.DecisionsPathOf(ProjectId)) { IsSelected = IsDecisions },
+        new("view-report", "ViewReport", IconName.Report, ProjectLink.ReportPathOf(ProjectId)) { IsSelected = IsReport },
+    ];
+
     protected override IEnumerable<LiveItem> Watching =>
         IsMissing ? [LiveItem.ProjectList]
         : _detail is not null ? [new(LiveItemKind.Project, ProjectId)]
@@ -272,6 +281,20 @@ else
 
     /// <summary>The List view of the project with <paramref name="projectId" />.</summary>
     public static string RouteOf(long projectId) => ProjectLink.PathOf(projectId);
+
+    public override ValueTask DisposeAsync()
+    {
+        Page.Leave(this);
+        return base.DisposeAsync();
+    }
+
+    public Task PinAsync(bool isPinned) => ActAsync(() => Pins.SetAsync(ProjectId, isPinned));
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Page.Follow(this);
+    }
 
     protected override void TakeUpAddress()
     {
@@ -514,7 +537,7 @@ else
     {
         _openTaskId = taskId;
         _isNameSelected = isNameSelected;
-        _paneKey++;
+        _opening++;
     }
 
     private Task CloseAsync()

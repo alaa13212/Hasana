@@ -47,6 +47,8 @@
     /// <summary>The element id of the row highlighted, else of the one open in the pane; null for neither.</summary>
     private string? CurrentElementId => (_isShown && PlaceNow() != NOWHERE ? _elementId : null) ?? _openElementId;
 
+    public ShortcutTarget? Current => Rows.FirstOrDefault(row => row.ElementId == CurrentElementId);
+
     public void Dispose() => Shortcuts.Leave(this);
 
     public Task StepAsync(bool isUp)
@@ -102,12 +104,14 @@
 
     public async Task ActAsync(Shortcut shortcut)
     {
-        if (Rows.FirstOrDefault(row => row.ElementId == CurrentElementId) is not { } current)
+        if (Current is not { } current)
             return;
 
         if (current.Actions.FirstOrDefault(action => action.Shortcut == shortcut) is not { } own)
         {
-            await _actions.ActAsync(current, shortcut);
+            if (TaskAction.Of(shortcut) is { } onTask)
+                await _actions.ActAsync(current, onTask);
+
             return;
         }
 
@@ -121,6 +125,8 @@
         if (!IsPaneOpen && Rows.Count > 0 && PlaceOf(current.ElementId) == NOWHERE)
             await HighlightAsync(Rows[Math.Min(_place, Rows.Count - 1)].ElementId, false);
     }
+
+    public Task ActAsync(TaskAction action) => Current is { } current ? _actions.ActAsync(current, action) : Task.CompletedTask;
 
     public Task CopyAsync() => _selection.CopyAsync();
 

@@ -58,7 +58,7 @@
         [
             Shortcut.NextRow, Shortcut.PreviousRow, Shortcut.ColumnToTheLeft, Shortcut.ColumnToTheRight, Shortcut.OpenRow, Shortcut.MoveRowUp, Shortcut.MoveRowDown,
         ]),
-        ("ShortcutsOnTask", [.. TaskAction.ALL.Select(action => action.Shortcut)]),
+        ("ShortcutsOnTask", [.. TaskAction.ALL.Select(action => action.Shortcut).OfType<Shortcut>()]),
         ("ShortcutsInInbox", [Shortcut.ArchiveItem, Shortcut.SnoozeItem, Shortcut.RestoreItem]),
         (SELECTING, [Shortcut.SelectDown, Shortcut.SelectUp, Shortcut.CopySelection]),
     ];

@@ -420,8 +420,9 @@ public sealed class TaskShortcutTests : LocalisedContextBase
     [Fact]
     public void Every_action_on_a_task_has_one_key()
     {
-        Assert.Distinct(TaskAction.ALL.Select(action => action.Shortcut));
-        Assert.All(TaskAction.ALL, action => Assert.Single(ShortcutKey.Of(action.Shortcut)));
+        List<Shortcut> shortcuts = TaskAction.ALL.Select(action => action.Shortcut).OfType<Shortcut>().ToList();
+        Assert.Distinct(shortcuts);
+        Assert.All(shortcuts, shortcut => Assert.Single(ShortcutKey.Of(shortcut)));
     }
 
     private static TaskDependencies Blocked() => TaskDependencies.None with { OpenBlockingCount = 1 };

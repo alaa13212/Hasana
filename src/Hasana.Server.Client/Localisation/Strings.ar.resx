@@ -8104,13 +8104,13 @@
     <value>{0} ({1})</value>
   </data>
   <data name="ShortcutOpenPalette" xml:space="preserve">
-    <value>الانتقال إلى أي شيء باسمه</value>
+    <value>تنفيذ إجراء أو إنشاء أو الانتقال إلى أي شيء باسمه</value>
   </data>
   <data name="CommandPalette" xml:space="preserve">
     <value>لوحة الأوامر</value>
   </data>
   <data name="PalettePlaceholder" xml:space="preserve">
-    <value>انتقل إلى صفحة أو مشروع أو مهمة أو شخص أو فريق</value>
+    <value>نفّذ أو أنشئ أو انتقل إلى أي شيء</value>
   </data>
   <data name="PalettePages" xml:space="preserve">
     <value>الصفحات</value>
@@ -10295,5 +10295,65 @@
   </data>
   <data name="ClaimedNamed" xml:space="preserve">
     <value>{0} مُسنَدة إليك الآن.</value>
+  </data>
+  <data name="ReopenTask" xml:space="preserve">
+    <value>إعادة فتح المهمة</value>
+  </data>
+  <data name="TakeLikeBack" xml:space="preserve">
+    <value>التراجع عن الإعجاب</value>
+  </data>
+  <data name="GiveVerdict" xml:space="preserve">
+    <value>تقديم قرار المراجعة</value>
+  </data>
+  <data name="GiveDecision" xml:space="preserve">
+    <value>اتخاذ القرار المطلوب</value>
+  </data>
+  <data name="TaskLinkCopied" xml:space="preserve">
+    <value>نُسخ الرابط.</value>
+  </data>
+  <data name="InProgressNamed" xml:space="preserve">
+    <value>{0} قيد التنفيذ الآن.</value>
+  </data>
+  <data name="NotStartedNamed" xml:space="preserve">
+    <value>{0} محددة الآن كغير مبدوءة.</value>
+  </data>
+  <data name="MilestoneNamed" xml:space="preserve">
+    <value>{0} معلم الآن.</value>
+  </data>
+  <data name="NoMilestoneNamed" xml:space="preserve">
+    <value>{0} مهمة عادية من جديد.</value>
+  </data>
+  <data name="CreateTask" xml:space="preserve">
+    <value>إنشاء مهمة</value>
+  </data>
+  <data name="NewTask" xml:space="preserve">
+    <value>مهمة جديدة</value>
+  </data>
+  <data name="CloseNewTask" xml:space="preserve">
+    <value>إغلاق دون إنشاء</value>
+  </data>
+  <data name="FindProjectToPick" xml:space="preserve">
+    <value>ابحث عن مشروع</value>
+  </data>
+  <data name="NoProjectsToPick" xml:space="preserve">
+    <value>لا يوجد هنا مشروع يمكنك إضافة مهام إليه.</value>
+  </data>
+  <data name="PaletteTaskActions" xml:space="preserve">
+    <value>المهمة: {0}</value>
+  </data>
+  <data name="PaletteItemActions" xml:space="preserve">
+    <value>العنصر المميَّز</value>
+  </data>
+  <data name="PaletteProjectActions" xml:space="preserve">
+    <value>المشروع: {0}</value>
+  </data>
+  <data name="PaletteCreate" xml:space="preserve">
+    <value>إنشاء</value>
+  </data>
+  <data name="PaletteTab" xml:space="preserve">
+    <value>علامة تبويب</value>
+  </data>
+  <data name="RefusalMissingProject" xml:space="preserve">
+    <value>اختر المشروع الذي توضع فيه المهمة.</value>
   </data>
 </root>

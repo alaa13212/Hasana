@@ -154,17 +154,14 @@
         }
     </ChildContent>
     <Pane>
-        @if (_openTaskId is { } taskId)
-        {
-            <TaskPane @key="taskId" TaskId="taskId" ProjectId="_openProjectId" OnClose="Close" OnOpen="id => _openTaskId = id" OnChanged="PaneChangedAsync">
-                <Steps>
-                    @if (NextId is { } nextId)
-                    {
-                        <a id="@NEXT_ID" class="btn btn-ghost btn-sm" href="@StepPath(nextId)" @onclick="() => _isStepping = true">@Localizer["NextItem"]</a>
-                    }
-                </Steps>
-            </TaskPane>
-        }
+        <OpenTaskPane TaskId="_openTaskId" ProjectId="_openProjectId" OnClose="Close" OnOpen="id => _openTaskId = id" OnChanged="PaneChangedAsync">
+            <Steps>
+                @if (NextId is { } nextId)
+                {
+                    <a id="@NEXT_ID" class="btn btn-ghost btn-sm" href="@StepPath(nextId)" @onclick="() => _isStepping = true">@Localizer["NextItem"]</a>
+                }
+            </Steps>
+        </OpenTaskPane>
     </Pane>
 </PaneLayout>
 

@@ -139,17 +139,21 @@ internal sealed class TaskService(
         return teams.Select(task => new TaskRowRights(task.Key, assigning.Contains(task.Value), dates.GetValueOrDefault(task.Key))).ToList();
     }
 
-    public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
+    public Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        TaskItem? added = null;
-        await changes.ChangeProjectAsync(form.ProjectId, async () =>
+        return AddToProjectAsync(new NewTask(form.ProjectId, form.Name.Trim(), new ActivityChange(ActivityKind.Created)) { SectionId = form.SectionId },
+            added => form.OwnDueDate is null ? Task.CompletedTask : GiveToCallerAsync(added, form.OwnDueDate, cancellationToken), cancellationToken);
+    }
+
+    public Task<long> CreateTaskAsync(NewTaskForm form, CancellationToken cancellationToken)
+    {
+        RefusalRules.Enforce(form);
+        return AddToProjectAsync(new NewTask(form.ProjectId!.Value, form.Name.Trim(), new ActivityChange(ActivityKind.Created)), async added =>
         {
-            added = await newTasks.AddAsync(new NewTask(form.ProjectId, form.Name.Trim(), new ActivityChange(ActivityKind.Created)) { SectionId = form.SectionId }, cancellationToken);
-            if (form.OwnDueDate is { } due)
-                await GiveToCallerAsync(added, due, cancellationToken);
+            if (form.IsOwnWhereAllowed && await hands.MayAssignSelfAsync(await OwningTeamOfAsync(added, cancellationToken), cancellationToken))
+                await GiveToCallerAsync(added, null, cancellationToken);
         }, cancellationToken);
-        return added!.Id;
     }
 
     public async Task<long> AddSubtaskAsync(NewSubtaskForm form, CancellationToken cancellationToken)
@@ -371,15 +375,31 @@ internal sealed class TaskService(
             projectActivity.Record(task.ProjectId, ProjectActivityChange.OfMilestone(ProjectActivityKind.MilestoneMarked, task));
         }, cancellationToken);
 
-    /// <summary>Assigns <paramref name="task" />, just added to its project, to the caller, due on <paramref name="due" />.</summary>
-    private async Task GiveToCallerAsync(TaskItem task, DateOnly due, CancellationToken cancellationToken)
+    /// <summary>Adds <paramref name="task" /> and finishes it with <paramref name="complete" /> in the same change; answers its id.</summary>
+    private async Task<long> AddToProjectAsync(NewTask task, Func<TaskItem, Task> complete, CancellationToken cancellationToken)
     {
-        long teamId = await db.Projects.Where(project => project.Id == task.ProjectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
-        AssignmentPlacement placement = await hands.PlaceNewOnCallerAsync(teamId, cancellationToken);
-        task.AcceptDueDate(due);
+        TaskItem? added = null;
+        await changes.ChangeProjectAsync(task.ProjectId, async () =>
+        {
+            added = await newTasks.AddAsync(task, cancellationToken);
+            await complete(added);
+        }, cancellationToken);
+        return added!.Id;
+    }
+
+    /// <summary>Assigns <paramref name="task" />, just added to its project, to the caller, due on <paramref name="due" /> if any.</summary>
+    private async Task GiveToCallerAsync(TaskItem task, DateOnly? due, CancellationToken cancellationToken)
+    {
+        AssignmentPlacement placement = await hands.PlaceNewOnCallerAsync(await OwningTeamOfAsync(task, cancellationToken), cancellationToken);
+        if (due is { } day)
+            task.AcceptDueDate(day);
+
         await changes.SaveSoFarAsync(cancellationToken);
         await hands.GiveNewAsync([new PlacedTask(task, placement)], cancellationToken);
     }
+
+    private Task<long> OwningTeamOfAsync(TaskItem task, CancellationToken cancellationToken) =>
+        db.Projects.Where(project => project.Id == task.ProjectId).Select(project => project.TeamId).SingleAsync(cancellationToken);
 
     /// <summary>The attachments on the task and on its comments, as the caller, who may change the task when <paramref name="canChange" />, sees them.</summary>
     private async Task<IReadOnlyList<AttachmentView>> ReadAttachmentsAsync(long taskId, bool canChange, CancellationToken cancellationToken)

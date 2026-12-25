@@ -6,7 +6,7 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-<FormDialog Id="save-task-as-template" Title="@Localizer["SaveAsTemplate"]" SubmitText="@Localizer["SaveTemplate"]" ButtonIcon="IconName.Copy" ButtonClass="btn-ghost btn-sm justify-start" Model="_form"
+<FormDialog Id="@ID" Title="@Localizer["SaveAsTemplate"]" SubmitText="@Localizer["SaveTemplate"]" ButtonIcon="IconName.Copy" ButtonClass="btn-ghost btn-sm justify-start" Model="_form"
             OnOpening="StartAnswers" Send="SaveAsync" OnAccepted="() => _leftOut.TellAsync(_saved.LeftOut)">
     <TextField Id="save-task-as-template-name" Label="@Localizer["TemplateName"]" MaxLength="DisplayName.MAX_LENGTH" @bind-Value="_form.Name"/>
     @if (Homes.Count > 1)
@@ -19,6 +19,9 @@
 <LeftOutDialog @ref="_leftOut" Id="save-left-out" Title="@Localizer["TemplateMadeInPart"]" OpenText="@Localizer["OpenTemplate"]" OnOpen="OpenSaved" OnClosed="OnDone"/>
 
 @code {
+    /// <summary>The element id of the dialog.</summary>
+    public const string ID = "save-task-as-template";
+
     private readonly TaskAsTemplateForm _form = new();
     private SavedTaskTemplate _saved = null!;
     private LeftOutDialog _leftOut = null!;

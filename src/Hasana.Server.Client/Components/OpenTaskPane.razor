@@ -1,9 +1,26 @@
-@if (TaskId is { } taskId)
+@implements INewTaskPlace
+@implements IDisposable
+@using Hasana.Server.Client.Navigation
+@inject IPageInView Page
+
+@if (_isNaming)
 {
-    <TaskPane @key="taskId" TaskId="taskId" ProjectId="ProjectId" OnClose="OnClose" OnOpen="OnOpen" OnChanged="OnChanged"/>
+    <NewTaskPane ProjectId="NewTaskProjectId" IsOwn="_isOwn" OnClose="StopNaming" OnCreated="ShowCreatedAsync"/>
+}
+else if (TaskId is { } taskId)
+{
+    <TaskPane @key="(taskId, Opening)" TaskId="taskId" ProjectId="ProjectId" SelectName="IsNameSelected" OnClose="OnClose" OnOpen="OnOpen" OnChanged="OnChanged" Steps="Steps"/>
+}
+else
+{
+    @Otherwise
 }
 
 @code {
+    private long? _shownTaskId;
+    private bool _isNaming;
+    private bool _isOwn;
+
     /// <summary>The task whose pane is open beside a page's tasks; null for none.</summary>
     [Parameter, EditorRequired]
     public long? TaskId { get; set; }
@@ -11,6 +28,30 @@
     /// <summary>The project the task opens in; null for none.</summary>
     [Parameter]
     public long? ProjectId { get; set; }
+
+    /// <summary>How often the page opened a task; another number starts the pane of the same task anew.</summary>
+    [Parameter]
+    public int Opening { get; set; }
+
+    /// <summary>Whether the pane opens with the task's name selected, ready to retype.</summary>
+    [Parameter]
+    public bool IsNameSelected { get; set; }
+
+    /// <summary>What moves on to another task of the page's list; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Steps { get; set; }
+
+    /// <summary>What stands beside the page while no task is open; null for nothing.</summary>
+    [Parameter]
+    public RenderFragment? Otherwise { get; set; }
+
+    /// <summary>The page's own project, which a task created here starts with; null for none.</summary>
+    [Parameter]
+    public long? NewTaskProjectId { get; set; }
+
+    /// <summary>Whether a task created from this page is its maker's own.</summary>
+    [Parameter]
+    public bool AreNewTasksOwn { get; set; }
 
     /// <summary>Closes the pane.</summary>
     [Parameter]
@@ -23,4 +64,38 @@
     /// <summary>Called after the task changed.</summary>
     [Parameter]
     public EventCallback OnChanged { get; set; }
+
+    public void Dispose() => Page.Leave(this);
+
+    public async Task BeginTaskAsync()
+    {
+        if (TaskId is not null)
+            await OnClose.InvokeAsync();
+
+        _isOwn = AreNewTasksOwn;
+        _isNaming = true;
+        StateHasChanged();
+    }
+
+    protected override void OnInitialized()
+    {
+        Page.Follow(this);
+        _isNaming = Page.TakeBegunTask();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (TaskId is not null && TaskId != _shownTaskId)
+            _isNaming = false;
+
+        _shownTaskId = TaskId;
+    }
+
+    private void StopNaming() => _isNaming = false;
+
+    private async Task ShowCreatedAsync(long taskId)
+    {
+        await OnOpen.InvokeAsync(taskId);
+        await OnChanged.InvokeAsync();
+    }
 }

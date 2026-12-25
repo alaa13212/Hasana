@@ -7,7 +7,7 @@ internal sealed class ShortcutState : IShortcuts
 
     public event EventHandler<string>? Said;
 
-    private (long TaskId, Shortcut Shortcut)? _awaited;
+    private (long TaskId, TaskAction Action)? _awaited;
 
     public bool HasLetters { get; private set; } = true;
 
@@ -45,11 +45,11 @@ internal sealed class ShortcutState : IShortcuts
             OpenTask = null;
     }
 
-    public void Await(long taskId, Shortcut shortcut) => _awaited = (taskId, shortcut);
+    public void Await(long taskId, TaskAction action) => _awaited = (taskId, action);
 
-    public Shortcut? TakeAwaited(long taskId)
+    public TaskAction? TakeAwaited(long taskId)
     {
-        Shortcut? taken = _awaited?.TaskId == taskId ? _awaited.Value.Shortcut : null;
+        TaskAction? taken = _awaited?.TaskId == taskId ? _awaited.Value.Action : null;
         _awaited = null;
         return taken;
     }

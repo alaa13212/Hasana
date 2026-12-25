@@ -20,6 +20,9 @@ public interface ITaskService
     /// </summary>
     Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken);
 
+    /// <summary>Adds a To do task with no section after the last one of its project and answers its id, under the same rule as <see cref="QuickAddAsync" />.</summary>
+    Task<long> CreateTaskAsync(NewTaskForm form, CancellationToken cancellationToken);
+
     /// <summary>Adds a subtask after the task's last one and answers its id, for whoever may change the task: those <see cref="QuickAddAsync" /> accepts, its assignee, and its assignee team's lead and Dispatchers.</summary>
     Task<long> AddSubtaskAsync(NewSubtaskForm form, CancellationToken cancellationToken);
 

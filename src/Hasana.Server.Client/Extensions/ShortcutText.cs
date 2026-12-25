@@ -59,7 +59,7 @@ public static class ShortcutText
 
     /// <summary>Why the person may not take <paramref name="action" /> on the task as <paramref name="standing" /> shows it.</summary>
     public static string WhyNot(this IStringLocalizer<Strings> localizer, TaskAction action, TaskStanding standing) =>
-        action.ReasonKeyAgainst(standing) is { } reason ? localizer[reason] : localizer.NotAvailable(action.Shortcut);
+        action.ReasonKeyAgainst(standing) is { } reason ? localizer[reason] : localizer["ShortcutNotAvailable", action.Shortcut is { } shortcut ? localizer.Name(shortcut) : localizer[action.NameKeyOf(standing)]];
 
     /// <summary>That what <paramref name="shortcut" /> does is not the person's to do here.</summary>
     public static string NotAvailable(this IStringLocalizer<Strings> localizer, Shortcut shortcut) => localizer["ShortcutNotAvailable", localizer.Name(shortcut)];

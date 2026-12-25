@@ -39,11 +39,11 @@ public interface IShortcuts
     /// <summary>Stops acting on <paramref name="task" />, unless another took its place.</summary>
     void Leave(IShortcutTask task);
 
-    /// <summary>Leaves <paramref name="shortcut" /> for the pane of the task <paramref name="taskId" />, which is about to open.</summary>
-    void Await(long taskId, Shortcut shortcut);
+    /// <summary>Leaves <paramref name="action" /> for the pane of the task <paramref name="taskId" />, which is about to open.</summary>
+    void Await(long taskId, TaskAction action);
 
-    /// <summary>Takes the Shortcut left for the pane of the task <paramref name="taskId" />; null when none was. What was left for another task is forgotten.</summary>
-    Shortcut? TakeAwaited(long taskId);
+    /// <summary>Takes the action left for the pane of the task <paramref name="taskId" />; null when none was. What was left for another task is forgotten.</summary>
+    TaskAction? TakeAwaited(long taskId);
 
     /// <summary>Shows the person <paramref name="words" /> for a moment.</summary>
     void Say(string words);

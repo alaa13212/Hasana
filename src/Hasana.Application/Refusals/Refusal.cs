@@ -1378,4 +1378,7 @@ public enum Refusal
 
     /// <summary>The provider's groups are the Team source, so the person signs in through the provider and not with their password.</summary>
     ProviderSignInNeeded,
+
+    /// <summary>No project was picked for a new task.</summary>
+    MissingProject,
 }

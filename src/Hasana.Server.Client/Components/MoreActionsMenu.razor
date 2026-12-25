@@ -1,4 +1,6 @@
 @using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
 @inject IStringLocalizer<Strings> Localizer
 
 <button id="@ButtonIdOf(Id)" type="button" class="btn btn-ghost btn-sm @(ButtonText is null ? "btn-square" : null) sheet-menu-button" popovertarget="@ContentIdOf(Id)" aria-expanded="@(IsOpen ? "true" : "false")"
@@ -22,6 +24,9 @@
 
 @code {
     private bool _wasOpen;
+
+    /// <summary>The element id of the action to press once the menu shows it; null for none.</summary>
+    private string? _toPress;
 
     /// <summary>How often the menu closed; a new number puts a closed menu in place of the one the browser shows.</summary>
     private int _closings;
@@ -62,12 +67,35 @@
     /// <summary>The element id of what the menu with <paramref name="id" /> shows.</summary>
     public static string ContentIdOf(string id) => $"{id}-menu";
 
+    /// <summary>Opens the menu and presses its action with <paramref name="actionId" /> as a click would; false when the menu has no button to open it.</summary>
+    public async Task<bool> PressAsync(string actionId)
+    {
+        if (IsOpen)
+            return await Elements.PressAsync(actionId);
+
+        _toPress = actionId;
+        if (await Elements.PressAsync(ButtonIdOf(Id)))
+            return true;
+
+        _toPress = null;
+        return false;
+    }
+
     protected override void OnParametersSet()
     {
         if (_wasOpen && !IsOpen)
             _closings++;
 
         _wasOpen = IsOpen;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_toPress is not { } actionId || !IsOpen)
+            return;
+
+        _toPress = null;
+        await Elements.PressAsync(actionId);
     }
 
     /// <summary>Notes that the browser opened or closed the menu.</summary>

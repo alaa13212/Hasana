@@ -1,31 +1,83 @@
+using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Components;
 using Hasana.Server.Client.Extensions;
+using Hasana.Server.Client.Forms;
+using Hasana.Server.Client.TaskTemplates;
 
 namespace Hasana.Server.Client.Shortcuts;
 
-/// <summary>An action on one task that a Shortcut runs, and who may take it.</summary>
-public sealed record TaskAction(Shortcut Shortcut, Func<TaskStanding, bool> IsAllowed)
+/// <summary>An action on one task that a Shortcut or the Command palette runs, its key in <see cref="Localisation.Strings" /> as the task stands, and who may take it.</summary>
+public sealed record TaskAction(Func<TaskStanding, string> NameKeyOf, Func<TaskStanding, bool> IsAllowed)
 {
-    /// <summary>Every action on a task that has a key.</summary>
+    /// <summary>Copies the address of the task.</summary>
+    public static readonly TaskAction COPY_LINK = new("CopyTaskLink", _ => true) { Icon = IconName.Link };
+
+    /// <summary>Marks the task as a milestone, or takes the mark off.</summary>
+    public static readonly TaskAction MARK_MILESTONE = new(standing => standing.Task.IsMilestone ? "UnmarkMilestone" : "MarkMilestone", standing => standing.Task.CanMarkMilestone) { Icon = IconName.Milestone };
+
+    /// <summary>Opens the form for a verdict on the review that waits for the person.</summary>
+    public static readonly TaskAction GIVE_VERDICT = new("GiveVerdict", standing => standing.AnswerableDeliverableId is not null) { Icon = IconName.Checks, ControlId = GiveVerdict.FIELD_ID };
+
+    /// <summary>Opens the form for the decision that waits for the person.</summary>
+    public static readonly TaskAction GIVE_DECISION = new("GiveDecision", standing => standing.AnswerableDecisionId is not null) { Icon = IconName.Decision, ControlId = GiveDecision.FIELD_ID };
+
+    /// <summary>Every action on a task, in the order the Command palette lists them.</summary>
     public static readonly IReadOnlyList<TaskAction> ALL =
     [
-        new(Shortcut.CompleteTask, standing => standing.CanComplete) { ReasonKeyAgainst = standing => standing.HeldByReview is { } held ? EnumStringExtensions.KeyOf(held) : null },
-        new(Shortcut.AssignTask, standing => standing.Task.CanAssign) { ControlId = TaskPane.ASSIGNEE_ID },
-        new(Shortcut.AssignToMe, standing => standing.CanTakeOn) { ReasonKeyAgainst = standing => standing.IsOwn ? "TaskAlreadyYours" : null },
-        new(Shortcut.SetTaskDates, standing => standing.Task.CanEditDueDate) { ControlId = TaskDates.DUE_DATE_ID },
-        new(Shortcut.DescribeTask, standing => standing.Task.CanEdit) { ControlId = TaskDescription.FIELD_ID },
-        new(Shortcut.CommentOnTask, _ => true) { ControlId = CommentComposer.FIELD_ID },
-        new(Shortcut.AddSubtask, standing => standing.Task.CanEdit) { ControlId = AddSubtask.FIELD_ID },
-        new(Shortcut.AddSubtaskSection, standing => standing.Task.CanEdit) { ControlId = SubtaskList.NEW_SECTION_ID, IsForOpenTaskOnly = true },
-        new(Shortcut.TagTask, standing => standing.Task.CanEdit) { ControlId = TaskTags.PICKER_ID },
-        new(Shortcut.AddToProject, standing => standing.Task.CanAddToProject) { ControlId = TaskProjects.ADD_ID },
-        new(Shortcut.FollowTask, standing => standing.Task.IsFollowing || standing.Task.CanFollow),
-        new(Shortcut.LikeTask, _ => true),
-        new(Shortcut.HandOffTask, standing => standing.CanHandOff) { ControlId = TaskPane.HAND_OFF_ID },
+        GIVE_VERDICT,
+        GIVE_DECISION,
+        new("AcceptTask", standing => standing.Task.Triage.CanTriage && standing.Candidates.People.Count > 0) { Icon = IconName.Check, ControlId = OpenerOf(TaskTriage.ACCEPT_ID) },
+        new(Shortcuts.Shortcut.CompleteTask, standing => standing.CanComplete)
+        {
+            NameKeyOf = standing => standing.NextStatus == WorkStatus.Done ? "MarkComplete" : "ReopenTask",
+            Icon = IconName.Check,
+            StatusOf = standing => standing.NextStatus,
+            ReasonKeyAgainst = standing => standing.HeldByReview is { } held ? EnumStringExtensions.KeyOf(held) : null,
+        },
+        new("MarkInProgress", standing => standing.CanStart) { Icon = IconName.Clock, StatusOf = _ => WorkStatus.InProgress },
+        new("MarkNotStarted", standing => standing.CanStop) { Icon = IconName.ArrowBackUp, StatusOf = _ => WorkStatus.ToDo },
+        new(Shortcuts.Shortcut.AssignTask, standing => standing.Task.CanAssign) { Icon = IconName.Person, ControlId = TaskPane.ASSIGNEE_ID },
+        new(Shortcuts.Shortcut.AssignToMe, standing => standing.CanTakeOn)
+        {
+            NameKeyOf = standing => standing.Task.Triage.CanClaim ? "Claim" : "AssignToMe",
+            Icon = IconName.Person,
+            ReasonKeyAgainst = standing => standing.IsOwn ? "TaskAlreadyYours" : null,
+        },
+        new("AskRequester", standing => standing.Task is { Triage.CanTriage: true, Requester: not null }) { Icon = IconName.Quote, ControlId = OpenerOf(TaskTriage.ASK_ID) },
+        new("Forward", standing => standing.Task.Triage.CanTriage) { Icon = IconName.Exchange, ControlId = OpenerOf(TaskTriage.FORWARD_ID) },
+        new("MergeDuplicate", standing => standing.Task.Triage.CanTriage) { Icon = IconName.Checks, ControlId = OpenerOf(TaskTriage.MERGE_ID), MenuId = TaskTriage.MENU_ID },
+        new("Decline", standing => standing.Task.Triage.CanTriage) { Icon = IconName.Close, ControlId = OpenerOf(TaskTriage.DECLINE_ID), MenuId = TaskTriage.MENU_ID },
+        new(Shortcuts.Shortcut.SetTaskDates, standing => standing.Task.CanEditDueDate) { Icon = IconName.Calendar, ControlId = TaskDates.DUE_DATE_ID },
+        new(Shortcuts.Shortcut.DescribeTask, standing => standing.Task.CanEdit) { Icon = IconName.Pencil, ControlId = TaskDescription.FIELD_ID },
+        new(Shortcuts.Shortcut.CommentOnTask, _ => true) { Icon = IconName.Quote, ControlId = CommentComposer.FIELD_ID },
+        new(Shortcuts.Shortcut.AddSubtask, standing => standing.Task.CanEdit) { Icon = IconName.Subtask, ControlId = AddSubtask.FIELD_ID },
+        new(Shortcuts.Shortcut.AddSubtaskSection, standing => standing.Task.CanEdit) { Icon = IconName.LayoutList, ControlId = SubtaskList.NEW_SECTION_ID, IsForOpenTaskOnly = true },
+        new(Shortcuts.Shortcut.TagTask, standing => standing.Task.CanEdit) { Icon = IconName.Bookmark, ControlId = TaskTags.PICKER_ID },
+        new(Shortcuts.Shortcut.AddToProject, standing => standing.Task.CanAddToProject) { Icon = IconName.Projects, ControlId = TaskProjects.ADD_ID },
+        new(Shortcuts.Shortcut.FollowTask, standing => standing.Task.IsFollowing || standing.Task.CanFollow) { NameKeyOf = standing => standing.Task.IsFollowing ? "Unfollow" : "Follow", Icon = IconName.Bell },
+        new(Shortcuts.Shortcut.LikeTask, _ => true) { NameKeyOf = standing => standing.Task.Likes.IsLiked ? "TakeLikeBack" : "Like", Icon = IconName.ThumbUp },
+        new("RequestApproval", standing => RequestApproval.IsOfferedFor(standing.Task)) { Icon = IconName.Checks, ControlId = OpenerOf(RequestApproval.ID), MenuId = TaskPane.MENU_ID },
+        new(Shortcuts.Shortcut.HandOffTask, standing => standing.CanHandOff) { Icon = IconName.Exchange, ControlId = OpenerOf(TaskPane.HAND_OFF_ID), MenuId = TaskPane.MENU_ID },
+        new("ReturnToIntake", standing => standing.Task.CanReturn) { Icon = IconName.ArrowBackUp, ControlId = OpenerOf(TaskPane.RETURN_ID), MenuId = TaskPane.MENU_ID },
+        MARK_MILESTONE,
+        COPY_LINK,
+        new("SaveAsTemplate", standing => SaveTaskAsTemplateDialog.HomesFor(standing.Task).Count > 0) { Icon = IconName.Copy, ControlId = OpenerOf(SaveTaskAsTemplateDialog.ID), MenuId = TaskPane.MENU_ID },
+        new("DeleteTask", standing => standing.Task.CanDelete) { Icon = IconName.Trash, ControlId = TaskPane.DELETE_ID, MenuId = TaskPane.MENU_ID },
     ];
+
+    /// <summary>The Shortcut that runs the action; null for one without a key.</summary>
+    public Shortcut? Shortcut { get; private init; }
+
+    public IconName Icon { get; init; }
 
     /// <summary>The element id of the pane's own control that the action opens for the person's answer; null for an action that asks for none.</summary>
     public string? ControlId { get; init; }
+
+    /// <summary>The element id of the pane's menu that holds the control; null for one that stands in the pane itself.</summary>
+    public string? MenuId { get; init; }
+
+    /// <summary>The status the action moves the task to; null for an action that sets none.</summary>
+    public Func<TaskStanding, WorkStatus>? StatusOf { get; init; }
 
     /// <summary>Whether the action does nothing for a highlighted row while no task is open.</summary>
     public bool IsForOpenTaskOnly { get; init; }
@@ -33,6 +85,14 @@ public sealed record TaskAction(Shortcut Shortcut, Func<TaskStanding, bool> IsAl
     /// <summary>The key of the words for why the task does not allow the action; null for one that is just not the person's.</summary>
     public Func<TaskStanding, string?> ReasonKeyAgainst { get; init; } = _ => null;
 
+    private TaskAction(string nameKey, Func<TaskStanding, bool> isAllowed) : this(_ => nameKey, isAllowed)
+    {
+    }
+
+    private TaskAction(Shortcut shortcut, Func<TaskStanding, bool> isAllowed) : this(EnumStringExtensions.KeyOf(shortcut), isAllowed) => Shortcut = shortcut;
+
     /// <summary>The action <paramref name="shortcut" /> runs; null when it runs none on a task.</summary>
     public static TaskAction? Of(Shortcut shortcut) => ALL.FirstOrDefault(action => action.Shortcut == shortcut);
+
+    private static string OpenerOf(string dialogId) => FormDialog<object>.OpenIdOf(dialogId);
 }
