@@ -51,7 +51,7 @@
                     @if (IsCalendar)
                     {
                         <div id="filter-panel" class="filter-panel">
-                            <ShowTasksChoice Filters="SHOWN_FILTERS" Value="CompletionFilter" ValueChanged="PickCompletionFilterAsync"/>
+                            <ShowTasksChoice Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" ValueChanged="PickCompletionFilterAsync"/>
                         </div>
                     }
                     <div class="filter-popover-section">
@@ -228,7 +228,7 @@
 
     protected override bool IsCalendar => Layout == ViewLayout.Calendar;
 
-    protected override TaskFilter OwnCompletionFilter => TaskFilter.Incomplete;
+    protected override TaskFilter? OwnCompletionFilter => TaskFilter.Incomplete;
 
     private bool IsBoard => !_isPhone && Layout == ViewLayout.Board;
 
@@ -322,6 +322,7 @@
         [ProjectLink.VIEW_QUERY] = LayoutAddress.Write(layout),
         [ProjectLink.SPAN_QUERY] = layout == ViewLayout.Calendar ? LayoutAddress.WriteSpan(CalendarSpan) : null,
         [ProjectLink.DAY_QUERY] = layout == ViewLayout.Calendar ? CalendarDayText : null,
+        [ProjectLink.SHOW_QUERY] = layout == ViewLayout.Calendar ? LayoutAddress.WriteShow(PickedCompletionFilter) : null,
         [TASK_QUERY] = taskId,
         [FilterAddress.QUERY] = string.IsNullOrEmpty(Where) ? null : Where,
         [SortAddress.QUERY] = string.IsNullOrEmpty(SortText) ? null : SortText,

@@ -30,7 +30,7 @@
                         <FilterBuilder @key="TeamId" Text="@Where" TextChanged="WriteFilter" ToggleId="filter-menu" Summary="@Localizer.Name(CompletionFilter)"
                                        ToggleLabel="@Localizer["FilterTasks", Localizer.Name(CompletionFilter)]">
                             <div id="filter-panel" class="filter-panel">
-                                <ShowTasksChoice Filters="SHOWN_FILTERS" Value="CompletionFilter" ValueChanged="PickCompletionFilterAsync"/>
+                                <ShowTasksChoice Filters="UNWINDOWED_FILTERS" Value="CompletionFilter" ValueChanged="PickCompletionFilterAsync"/>
                             </div>
                         </FilterBuilder>
                         <ViewMenu Target="Target" Default="Default" Active="ActiveView" Current="Current" IsViewGone="IsViewGone" AddressOf="AddressOfView" OnPickActive="ResetToActiveViewAsync"
@@ -77,9 +77,9 @@
 
     protected override bool IsCalendar => true;
 
-    protected override TaskFilter OwnCompletionFilter => TaskFilter.All;
+    protected override TaskFilter? OwnCompletionFilter => TaskFilter.All;
 
-    protected override bool IsAddressNaming => CalendarSpanText is not null || CalendarDayText is not null || base.IsAddressNaming;
+    protected override bool IsAddressNaming => CalendarSpanText is not null || CalendarDayText is not null || ShowText is not null || base.IsAddressNaming;
 
     protected override SavedViewTarget Target => new() { Page = SavedViewPage.TeamCalendar, TeamId = TeamId };
 

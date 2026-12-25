@@ -74,11 +74,36 @@ public sealed class TeamCalendarScreenTests : TaskCalendarContextBase
         await page.Find("#new-view-name").ChangeAsync("Open work");
         await page.Find("#new-view-form").SubmitAsync();
 
-        Assert.Equal([false, true], Server.Sent<ITaskCalendarService, CalendarQuery>(service => service.GetOfTeamAsync(default, default!, default), argumentIndex: 1).Select(query => query.IsOpenOnly).Distinct());
+        Assert.Equal([false, true], Asked().Select(query => query.IsOpenOnly).Distinct());
         NewViewForm form = Assert.Single(Server.Sent<ISavedViewService, NewViewForm>(service => service.CreateViewAsync(default!, default)));
         Assert.Equal((SavedViewPage.TeamCalendar, ART), (form.Target.Page, form.Target.TeamId));
         Assert.Equal((CalendarSpan.Week, TaskFilter.Incomplete), (form.Settings.CalendarSpan, form.Settings.CompletionFilter));
     }
+
+    [Fact]
+    public async Task What_a_default_shows_and_what_the_reader_picks_instead_both_survive_a_reload()
+    {
+        UseLanguage("en");
+        Server.Answer<ISavedViewService, PageDefault>(service => service.GetDefaultAsync(default!, default),
+            new PageDefault(new SavedViewSummary(5, "Open work", true, new SavedViewSettings { CompletionFilter = TaskFilter.Incomplete }), true));
+        Show();
+        Assert.Contains("show=Incomplete", Navigation.Uri);
+        Assert.Contains("day=2026-12-08", Navigation.Uri);
+
+        IRenderedComponent<TeamCalendarPage> page = await ShowAgainAsync();
+        Assert.True(Asked()[^1].IsOpenOnly);
+
+        await page.Find("#filter-menu").ClickAsync();
+        await page.Find("#task-filter-All").ChangeAsync(true);
+        Assert.False(Asked()[^1].IsOpenOnly);
+
+        page = await ShowAgainAsync();
+        Assert.False(Asked()[^1].IsOpenOnly);
+        Assert.Contains("All tasks", page.Find("#filter-menu").TextContent);
+    }
+
+    [Fact]
+    public Task An_organisation_calendar_that_cannot_be_read_is_a_failed_load() => AssertFailsWithoutCalendarAsync(() => Show());
 
     [Fact]
     public async Task It_reads_again_when_a_task_of_the_team_changes()
@@ -91,6 +116,15 @@ public sealed class TeamCalendarScreenTests : TaskCalendarContextBase
 
         page.WaitForAssertion(() => Assert.Equal(["Cape"], Names(page, "#calendar")));
     }
+
+    /// <summary>Renders the page anew at the address it left, as a browser's reload does.</summary>
+    private async Task<IRenderedComponent<TeamCalendarPage>> ShowAgainAsync()
+    {
+        await DisposeComponentsAsync();
+        return ShowPage<TeamCalendarPage>(parameters => parameters.Add(page => page.TeamId, ART));
+    }
+
+    private IReadOnlyList<CalendarQuery> Asked() => Server.Sent<ITaskCalendarService, CalendarQuery>(service => service.GetOfTeamAsync(default, default!, default), argumentIndex: 1);
 
     private IRenderedComponent<TeamCalendarPage> Show(string query = "")
     {

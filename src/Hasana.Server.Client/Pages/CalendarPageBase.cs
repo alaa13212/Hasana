@@ -1,6 +1,7 @@
 using Hasana.Application.Projects;
 using Hasana.Application.Views;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Projects;
 using Hasana.Domain.Views;
 using Hasana.Server.Client.Calendar;
 using Hasana.Server.Client.CalendarViews;
@@ -9,9 +10,12 @@ using Microsoft.AspNetCore.Components;
 
 namespace Hasana.Server.Client.Pages;
 
-/// <summary>A page of tasks with a Calendar view, whose month or week and chosen day its address holds.</summary>
+/// <summary>A page of tasks with a Calendar view, whose month or week, chosen day and picked completion filter its address holds.</summary>
 public abstract class CalendarPageBase : NamedViewPageBase
 {
+    /// <summary>The completion filters a view that shows tasks by their dates offers.</summary>
+    protected static readonly IReadOnlyList<TaskFilter> UNWINDOWED_FILTERS = [TaskFilter.All, TaskFilter.Incomplete];
+
     /// <summary>What the address has the Calendar view show at a time: <see cref="ProjectLink.WEEK_SPAN" />, anything else for a month.</summary>
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.SPAN_QUERY)]
     public string? CalendarSpanText { get; set; }
@@ -20,11 +24,21 @@ public abstract class CalendarPageBase : NamedViewPageBase
     [Parameter, SupplyParameterFromQuery(Name = ProjectLink.DAY_QUERY)]
     public string? CalendarDayText { get; set; }
 
+    /// <summary>The completion filter the address has the Calendar view show its tasks by; anything unknown for the one it starts with.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = ProjectLink.SHOW_QUERY)]
+    public string? ShowText { get; set; }
+
     /// <summary>What the Calendar view shows at a time, which the page keeps while it shows another layout.</summary>
     protected CalendarSpan CalendarSpan { get; private set; }
 
     /// <summary>The day the Calendar view stands on; null for today.</summary>
     protected DateOnly? CalendarDay { get; private set; }
+
+    /// <summary>The completion filter picked in place of <see cref="OwnCompletionFilter" />; null for none.</summary>
+    protected TaskFilter? PickedCompletionFilter { get; private set; }
+
+    /// <summary>The completion filter the layout shown starts with; null while that is not known.</summary>
+    protected abstract TaskFilter? OwnCompletionFilter { get; }
 
     /// <summary>Whether the Calendar view's list of a day is open.</summary>
     protected bool IsDayListed { get; set; }
@@ -40,6 +54,7 @@ public abstract class CalendarPageBase : NamedViewPageBase
         base.ShowAfresh();
         CalendarSpan = CalendarSpan.Month;
         CalendarDay = null;
+        PickedCompletionFilter = null;
         IsDayListed = false;
     }
 
@@ -54,12 +69,14 @@ public abstract class CalendarPageBase : NamedViewPageBase
 
         CalendarSpan = LayoutAddress.ReadSpan(CalendarSpanText);
         CalendarDay = CalendarDayText.TryParseIsoDate(out DateOnly day) ? day : null;
+        PickedCompletionFilter = LayoutAddress.ReadShow(ShowText);
     }
 
     protected override void Show(SavedViewSettings settings)
     {
         CalendarSpan = settings.CalendarSpan ?? CalendarSpan.Month;
         CalendarDay = null;
+        PickedCompletionFilter = settings.CompletionFilter;
         base.Show(settings);
     }
 
@@ -67,6 +84,7 @@ public abstract class CalendarPageBase : NamedViewPageBase
     {
         [ProjectLink.SPAN_QUERY] = LayoutAddress.WriteSpan(settings.CalendarSpan),
         [ProjectLink.DAY_QUERY] = null,
+        [ProjectLink.SHOW_QUERY] = IsCalendar ? LayoutAddress.WriteShow(settings.CompletionFilter) : null,
     };
 
     /// <summary>Has the address hold the day a Calendar view opened on.</summary>
@@ -77,6 +95,16 @@ public abstract class CalendarPageBase : NamedViewPageBase
 
         if (await OrganisationCalendar.ReadAsync(CancellationToken.None) is { } calendar && IsCalendar)
             NavigateAfterRender(Navigation.GetUriWithQueryParameter(ProjectLink.DAY_QUERY, calendar.Today.ToIsoDate()));
+    }
+
+    /// <summary><paramref name="filter" /> as a view that shows tasks by their dates takes it: one with a completion window becomes All.</summary>
+    protected static TaskFilter? WithoutWindow(TaskFilter? filter) => filter is null or TaskFilter.Incomplete ? filter : TaskFilter.All;
+
+    /// <summary>Shows the tasks <paramref name="filter" /> lets through, which the address of a Calendar view then holds.</summary>
+    protected virtual Task PickCompletionFilterAsync(TaskFilter filter)
+    {
+        PickedCompletionFilter = filter == OwnCompletionFilter ? null : filter;
+        return IsCalendar ? MoveToAsync(Navigation.GetUriWithQueryParameter(ProjectLink.SHOW_QUERY, LayoutAddress.WriteShow(PickedCompletionFilter))) : LoadAsync();
     }
 
     /// <summary>Shows another month or week, or another day of the one shown, and names it in the address.</summary>

@@ -1,6 +1,6 @@
 namespace Hasana.Domain.Views;
 
-/// <summary>How a project page opens: its tasks as a list, a board, a Timeline or a Calendar view, or its Overview tab.</summary>
+/// <summary>How a project page or My Tasks opens: its tasks as a list, a board or a Calendar view and, on a project page alone, as a Timeline, or on its Overview tab.</summary>
 public enum ViewLayout
 {
     /// <summary>The List view.</summary>

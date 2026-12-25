@@ -140,6 +140,42 @@ public sealed class MyCalendarScreenTests : TaskCalendarContextBase
         Assert.Empty(Server.Sent<IMyWorkService, MyTasksQuery>(service => service.GetMyTasksAsync(default!, default)));
     }
 
+    [Theory]
+    [InlineData("en", "", "Nothing here matches the filter.")]
+    [InlineData("ar", "", "لا شيء هنا يطابق عامل التصفية.")]
+    [InlineData("en", "&show=All", "No tasks on this day.")]
+    public void An_empty_day_says_tasks_may_be_hidden_unless_all_are_shown(string code, string show, string empty)
+    {
+        UseLanguage(code);
+
+        IRenderedComponent<MyTasksPage> page = ShowCalendar($"&day=2026-12-25{show}");
+
+        Assert.Equal(empty, EmptyDayText(page));
+    }
+
+    [Fact]
+    public async Task What_it_shows_stays_in_the_address_through_a_reload_an_open_task_and_the_other_tabs()
+    {
+        UseLanguage("en");
+        IRenderedComponent<MyTasksPage> page = ShowCalendar();
+        await page.Find("#filter-menu").ClickAsync();
+        await page.Find("#task-filter-All").ChangeAsync(true);
+        Assert.Contains("show=All", Navigation.Uri);
+
+        await page.Find($"#{THIS_WEEK}-task-{WALK}-decision-2026-12-10").ClickAsync();
+        Assert.Contains("show=All", Navigation.Uri);
+        Assert.Contains("show=All", page.Find("#view-calendar").GetAttribute("href"));
+        Assert.DoesNotContain("show=", page.Find("#view-list").GetAttribute("href"));
+
+        await DisposeComponentsAsync();
+        page = ShowPage<MyTasksPage>();
+        Assert.False(Asked()[^1].IsOpenOnly);
+        Assert.Contains("All tasks", page.Find("#filter-menu").TextContent);
+    }
+
+    [Fact]
+    public Task An_organisation_calendar_that_cannot_be_read_is_a_failed_load() => AssertFailsWithoutCalendarAsync(() => ShowCalendar());
+
     [Fact]
     public async Task A_personal_Named_view_holds_the_Calendar_its_week_and_what_it_shows_but_no_day()
     {

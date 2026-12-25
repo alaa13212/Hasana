@@ -1,7 +1,10 @@
 using Bunit;
+using Hasana.Application.Calendar;
+using Hasana.Application.Setup;
 using Hasana.Application.SignIn;
 using Hasana.Application.TaskCalendars;
 using Hasana.Application.Tasks;
+using Hasana.Domain.Calendar;
 using Hasana.Domain.Tasks;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.LiveUpdates;
@@ -54,6 +57,18 @@ public abstract class TaskCalendarContextBase : LocalisedContextBase
         Server.Answer<ITaskDateService, DateChangeResult>(service => service.ChangeDatesAsync(default!, default), new DateChangeResult { Due = new DateMove(NINTH, TENTH) });
     }
 
+    /// <summary>Checks that a page whose organisation calendar cannot be read fails to load, and loads once it can be.</summary>
+    private protected async Task AssertFailsWithoutCalendarAsync<TPage>(Func<IRenderedComponent<TPage>> show) where TPage : IComponent
+    {
+        Server.Fault<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default), new HttpRequestException("The network is down."));
+        InvalidOperationException failure = Assert.Throws<InvalidOperationException>(() => show());
+        Assert.Contains("working calendar", failure.Message);
+
+        Server.Answer<IWorkingCalendarService, CalendarSettings>(service => service.GetCalendarSettingsAsync(default), new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"));
+        await DisposeComponentsAsync();
+        Assert.NotEmpty(show().FindAll("#calendar"));
+    }
+
     /// <summary>The names in a week or list, in order.</summary>
     protected static IEnumerable<string> Names<TPage>(IRenderedComponent<TPage> page, string within) where TPage : IComponent =>
         page.FindAll($"{within} .timeline-task-name").Select(name => name.TextContent.Trim());
@@ -80,6 +95,9 @@ public abstract class TaskCalendarContextBase : LocalisedContextBase
         new(taskId, TimelineDragStage.Dropped, TASKS.Single(shown => shown.Task.Id == taskId).Task.DueDate?.DayNumber, day.DayNumber, new TimelinePoint(500, 300));
 
     private protected Task DragAsync<TPage>(IRenderedComponent<TPage> page, CalendarDrag drag) where TPage : IComponent => page.InvokeAsync(() => Dragging.DragOnCalendarAsync(drag));
+
+    /// <summary>What the list of the first day with no task says.</summary>
+    protected static string EmptyDayText<TPage>(IRenderedComponent<TPage> page) where TPage : IComponent => page.Find("#calendar-phone .empty-line").TextContent.Trim();
 
     protected IReadOnlyList<ChangeDatesForm> SentDates() => Server.Sent<ITaskDateService, ChangeDatesForm>(service => service.ChangeDatesAsync(default!, default));
 

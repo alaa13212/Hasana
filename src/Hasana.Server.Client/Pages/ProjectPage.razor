@@ -209,9 +209,6 @@ else
     /// <summary>Where a project's List view lives.</summary>
     public const string ROUTE = "/projects/{ProjectId:long}";
 
-    /// <summary>The completion filters the Timeline and the Calendar view offer.</summary>
-    private static readonly IReadOnlyList<TaskFilter> UNWINDOWED_FILTERS = [TaskFilter.All, TaskFilter.Incomplete];
-
     private const int PROJECT_TAB_COUNT = 7;
 
     private readonly HashSet<long> _expandedHere = [];
@@ -222,7 +219,6 @@ else
     private ProjectOverview? _overview;
     private StatusGuard _guard = null!;
     private TaskArrangementBase? _arrangement;
-    private TaskFilter? _filter;
     private int? _windowDays;
     private int? _ownWindowDays;
     private DateOnly? _since;
@@ -257,7 +253,7 @@ else
         new("view-overview", "ViewOverview", IconName.Overview, ProjectLink.OverviewPathOf(ProjectId)) { IsSelected = IsOverview },
         new("view-list", "ViewList", IconName.LayoutList, WithPageState(ProjectLink.PathOf(ProjectId))) { IsSelected = IsList },
         new("view-board", "ViewBoard", IconName.LayoutBoard, WithPageState(ProjectLink.BoardPathOf(ProjectId))) { IsSelected = IsBoard },
-        new("view-calendar", "ViewCalendar", IconName.Calendar, WithPageState(ProjectLink.CalendarPathOf(ProjectId, CalendarSpan))) { IsSelected = IsCalendar },
+        new("view-calendar", "ViewCalendar", IconName.Calendar, WithPageState(ProjectLink.CalendarPathOf(ProjectId, CalendarSpan)).WithShow(PickedCompletionFilter)) { IsSelected = IsCalendar },
         .. _detail?.Kind == ProjectKind.Delivery
             ? [new ProjectTab("view-timeline", "ViewTimeline", IconName.Timeline, WithPageState(ProjectLink.TimelinePathOf(ProjectId))) { IsSelected = IsTimeline }]
             : Array.Empty<ProjectTab>(),
@@ -332,7 +328,7 @@ else
         return new ProjectQuery
         {
             ProjectId = ProjectId,
-            Filter = isByDate && _filter is not (null or TaskFilter.Incomplete) ? TaskFilter.All : _filter,
+            Filter = isByDate ? WithoutWindow(PickedCompletionFilter) : PickedCompletionFilter,
             WindowDays = _windowDays,
             Since = _since,
             Sort = isByDate ? TaskSort.Position : Sort,
@@ -349,8 +345,7 @@ else
         };
     }
 
-    /// <summary>The completion filter the layout shown starts with; null while the project is read.</summary>
-    private TaskFilter? OwnFilter => _detail is { } detail ? Project.DefaultFilterOf(detail.Kind, Layout) : null;
+    protected override TaskFilter? OwnCompletionFilter => _detail is { } detail ? Project.DefaultFilterOf(detail.Kind, Layout) : null;
 
     /// <summary>The layout named by the address that is read from the server otherwise than the List and the Board are; null for one of those.</summary>
     private ViewLayout? NamedDateLayout => LayoutAddress.Read(View) is var named and (ViewLayout.Timeline or ViewLayout.Calendar) ? named : null;
@@ -363,7 +358,6 @@ else
         _overview = null;
         _openTaskId = null;
         _namedTaskId = null;
-        _filter = null;
         _windowDays = null;
         _ownWindowDays = null;
         _since = null;
@@ -384,7 +378,7 @@ else
     {
         Layout = Layout,
         CalendarSpan = IsCalendar ? CalendarSpan : null,
-        CompletionFilter = _filter,
+        CompletionFilter = PickedCompletionFilter,
         WindowDays = _windowDays == _ownWindowDays ? null : _windowDays,
         Since = _since,
         Where = Filter,
@@ -393,13 +387,12 @@ else
         IsDoneGrouped = _isDoneGrouped,
     };
 
-    protected override object AskedBesides => (_filter, _windowDays, _since, IsOverview, IsDecisions, IsReport, NamedDateLayout);
+    protected override object AskedBesides => (PickedCompletionFilter, _windowDays, _since, IsOverview, IsDecisions, IsReport, NamedDateLayout);
 
     protected override bool IsAddressNaming => View is not null || base.IsAddressNaming;
 
     protected override void Show(SavedViewSettings settings)
     {
-        _filter = settings.CompletionFilter;
         _windowDays = settings.WindowDays;
         _since = settings.Since;
         _isDoneGrouped = settings.IsDoneGrouped;
@@ -471,10 +464,10 @@ else
         return LoadAsync();
     }
 
-    private Task FilterAsync(TaskFilter filter)
+    protected override Task PickCompletionFilterAsync(TaskFilter filter)
     {
-        _filter = filter == OwnFilter ? null : filter;
-        return LoadFilteredAsync();
+        Selection.Clear();
+        return base.PickCompletionFilterAsync(filter);
     }
 
     private Task WindowDaysAsync(int days)
@@ -544,11 +537,11 @@ else
                                                                              Summary="@CompletionFilters.SummaryOf(detail, Localizer, _calendar)" ToggleLabel="@Localizer["FilterTasks", CompletionFilters.SummaryOf(detail, Localizer, _calendar)]">
         @if (IsTimeline || IsCalendar)
         {
-            <CompletionFilters Detail="detail" Filters="UNWINDOWED_FILTERS" OnFilter="FilterAsync"/>
+            <CompletionFilters Detail="detail" Filters="UNWINDOWED_FILTERS" OnFilter="PickCompletionFilterAsync"/>
         }
         else
         {
-            <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="FilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync" OnGroupDone="GroupDone"/>
+            <CompletionFilters Detail="detail" IsDoneGrouped="_isDoneGrouped" OnFilter="PickCompletionFilterAsync" OnWindowDays="WindowDaysAsync" OnSince="SinceAsync" OnGroupDone="GroupDone"/>
         }
     </FilterBuilder>;
 }

@@ -79,14 +79,14 @@ internal sealed class TaskCalendarService(
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
         IQueryable<TaskItem> open = passing.Where(task => task.ClosedAt == null);
         Expression<Func<OwedAnswer, bool>> isShown = answer => answer.Kind != OwedKind.WizardRound && answer.DueDate >= query.From && answer.DueDate <= query.To;
-        List<OwedAnswer> answers = await (await owedAnswers.QueryAsync(scope.PersonId, cancellationToken)).Where(isShown).Where(answer => open.Any(task => task.Id == answer.TaskId)).ToListAsync(cancellationToken);
-        long[] taskIds = answers.Select(answer => answer.TaskId).Distinct().ToArray();
-        IReadOnlyDictionary<long, CalendarTaskView> tasks = await calendarTasks.ReadAsync(db.Tasks.Where(task => taskIds.Contains(task.Id)), cancellationToken);
+        IQueryable<OwedAnswer> owedOnDays = (await owedAnswers.QueryAsync(scope.PersonId, cancellationToken)).Where(isShown);
+        List<OwedAnswer> answers = await owedOnDays.Where(answer => open.Any(task => task.Id == answer.TaskId)).ToListAsync(cancellationToken);
+        IReadOnlyDictionary<long, CalendarTaskView> tasks = await calendarTasks.ReadAsync(open.Where(task => owedOnDays.Any(answer => answer.TaskId == task.Id)), cancellationToken);
         DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
         return answers.Where(answer => tasks.ContainsKey(answer.TaskId))
             .GroupBy(answer => (answer.DueDate, answer.TaskId, answer.Kind))
             .OrderBy(owed => owed.Key)
-            .Select(owed => new OwedOnDay(tasks[owed.Key.TaskId], new OwedOfKind(owed.Key.Kind, owed.Count(), owed.Key.DueDate), owed.Key.DueDate < today))
+            .Select(owed => OwedOnDay.From(tasks[owed.Key.TaskId], new OwedOnDayReadout(new OwedOfKind(owed.Key.Kind, owed.Count(), owed.Key.DueDate), today)))
             .ToList();
     }
 }
