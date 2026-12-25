@@ -5,6 +5,7 @@ using Hasana.Domain.Extensions;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.People;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Organisations;
 using Hasana.Infrastructure.People;
 using Microsoft.EntityFrameworkCore;
@@ -39,7 +40,10 @@ internal sealed class OrganisationSettingsService(
 
         await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         if (!organisation.IsPushOn)
+        {
             await db.NoticeDeliveries.ExecuteDeleteAsync(cancellationToken);
+            await db.InboxItemsDoneBehind().ExecuteDeleteAsync(cancellationToken);
+        }
 
         await transaction.CommitAsync(cancellationToken);
     }

@@ -5,6 +5,9 @@ using Hasana.Application.Push;
 using Hasana.Application.Settings;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Teams;
+using Hasana.Infrastructure.Agents;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -75,6 +78,30 @@ public abstract class PushTestsBase(PostgresContainer postgres) : IAsyncLifetime
 
     private protected Task<long> MentionHudaAsync(string words, long? taskId = null) =>
         MonaComments.AddCommentAsync(new NewCommentForm { TaskId = taskId ?? TaskId, Body = $"{words} [@x](hasana:person/{Huda.Id})" }, Ct);
+
+    /// <summary>Has Huda see, archive or snooze the Inbox item, as <paramref name="dealt" /> says.</summary>
+    private protected Task DealWithAsync(long itemId, string dealt) => dealt switch
+    {
+        "seen" => HudaInbox.MarkSeenAsync(itemId, Ct),
+        "archived" => HudaInbox.ArchiveAsync(itemId, Ct),
+        _ => HudaInbox.SnoozeAsync(new SnoozeInboxItemForm { ItemId = itemId, Period = SnoozePeriod.ThreeHours }, Ct),
+    };
+
+    /// <summary>Runs <paramref name="act" /> while the install's address is set to <paramref name="address" />.</summary>
+    private protected async Task AtAddressAsync(string address, Func<Task> act)
+    {
+        IConfiguration configuration = Workspace.Server.Services.GetRequiredService<IConfiguration>();
+        string? before = configuration[ConfiguredAddress.PUBLIC_URL_KEY];
+        try
+        {
+            configuration[ConfiguredAddress.PUBLIC_URL_KEY] = address;
+            await act();
+        }
+        finally
+        {
+            configuration[ConfiguredAddress.PUBLIC_URL_KEY] = before;
+        }
+    }
 
     /// <summary>Lets <paramref name="time" /> go by and sends what is due then.</summary>
     private protected async Task PassAsync(TimeSpan time)
