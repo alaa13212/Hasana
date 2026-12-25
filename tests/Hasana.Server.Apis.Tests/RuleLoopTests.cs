@@ -87,6 +87,7 @@ public sealed class RuleLoopTests(PostgresContainer postgres) : RuleFinishedTest
 
         await using HasanaDbContext db = Cast.Workspace.OpenDatabase();
         await db.RuleRuns.Where(run => run.IsStopped).ExecuteUpdateAsync(setters => setters.SetProperty(run => run.At, run => run.At.AddDays(-RuleRun.DAYS_KEPT)), Ct);
+        Cast.Workspace.Server.Clock.Advance(TimeSpan.FromSeconds(1));
         Assert.All((await ReadAsync(Cast.Mona, rule)).Runs, run => Assert.False(run.IsStopped));
         await Cast.Workspace.Server.RunCheckAsync<OldRuleRunWorker>();
         Assert.False(await db.RuleRuns.AnyAsync(run => run.IsStopped, Ct));
