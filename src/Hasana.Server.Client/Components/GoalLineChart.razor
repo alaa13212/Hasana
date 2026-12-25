@@ -29,9 +29,10 @@
                 <polyline points="@string.Join(' ', points.Select(point => FormattableString.Invariant($"{point.Along:0.##},{ChartScale.WHOLE - point.Height:0.##}")))" vector-effect="non-scaling-stroke"/>
             </svg>
             <ul role="list" aria-label="@Localizer["GoalLineLabel", Localizer.AmountText(Measure.AmountOf(Measure.Target))]">
-                @foreach (LinePoint point in points)
+                @foreach ((int index, LinePoint point) in points.Index())
                 {
-                    <li @key="point.Key" class="@($"goal-line-point {SideOf(point)}")" style="@FormattableString.Invariant($"--at: {point.Along:0.##}%; {ChartScale.ShareStyle(point.Height)}")" tabindex="-1">
+                    <li @key="point.Key" class="@($"goal-line-point {SideOf(point)} {(Measure.Kind.IsAutomatic() ? point == points[^1] ? "is-sliced" : "is-sliced is-daily" : null)}")"
+                        style="@FormattableString.Invariant($"--at: {point.Along:0.##}%; {ChartScale.ShareStyle(point.Height)}; {SliceStyle(points, index)}")" tabindex="-1">
                         <span class="sr-only" dir="@Language.Current.HtmlDirection">@point.Words</span>
                         <span class="@($"chart-dot {(point.Key == START_KEY ? "is-hollow" : null)}")"></span>
                         <span class="chart-tip" aria-hidden="true">
@@ -56,7 +57,13 @@
     /// <summary>The key of the point the line begins at, which no value has.</summary>
     private const long START_KEY = 0;
 
+    /// <summary>The key of the point an automatic goal is at now, which no value has.</summary>
+    private const long CURRENT_KEY = -1;
+
     private const double SIDE_PERCENT = 25;
+
+    /// <summary>How far the slices of the first and the last point reach beyond them, in percent.</summary>
+    private const double OUTER_SLICE_PERCENT = 2;
 
     /// <summary>The measure and the values drawn, one at least.</summary>
     [Parameter, EditorRequired]
@@ -72,25 +79,34 @@
 
     private GoalMeasure Measure => Progress.Measure;
 
-    private DateTimeOffset LastAt => Progress.Values[^1].At;
+    private DateTimeOffset LastAt => StopsOf(Progress)[^1].At;
 
     private DateTimeOffset PeriodEnd => new(EndsOn.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
+
+    /// <summary>
+    ///     What the line of <paramref name="progress" /> passes: the starting value and those set by hand, or for an automatic goal the ones kept by the day and how far it
+    ///     is now, or was at its closing.
+    /// </summary>
+    private static IReadOnlyList<LineStop> StopsOf(GoalProgress progress)
+    {
+        IEnumerable<LineStop> values = progress.Values.Select(value => new LineStop(value.Id, value.Amount.Number, value.At, value.Person?.Name));
+        if (!progress.Measure.Kind.IsAutomatic())
+            return [new LineStop(START_KEY, progress.Measure.Start, progress.LineStartedAt, null), .. values];
+
+        return progress.Current is { } current ? [.. values, new LineStop(CURRENT_KEY, current, progress.CurrentAt, null)] : values.ToList();
+    }
 
     /// <summary>The scale the starting value, the target and every value of <paramref name="progress" /> fit on.</summary>
     private static ChartScale ScaleOf(GoalProgress progress)
     {
-        List<decimal> drawn = [progress.Measure.Start, progress.Measure.Target, .. progress.Values.Select(value => value.Amount.Number)];
+        List<decimal> drawn = [progress.Measure.Start, progress.Measure.Target, .. StopsOf(progress).Select(stop => stop.Number)];
         return ChartScale.Between((double)drawn.Min(), (double)drawn.Max());
     }
 
     private static IReadOnlyList<(double Value, string Text)> MarksOf(ChartScale scale) => scale.Marks.Select(mark => (mark, mark.ToGroupedString(CultureInfo.CurrentCulture))).ToList();
 
-    /// <summary>The points of the line, the starting value first, as high as <paramref name="scale" /> puts them.</summary>
-    private IReadOnlyList<LinePoint> PointsOn(ChartScale scale) =>
-    [
-        PointOf(new LineStop(START_KEY, Measure.Start, Progress.LineStartedAt, null), scale),
-        .. Progress.Values.Select(value => PointOf(new LineStop(value.Id, value.Amount.Number, value.At, value.Person.Name), scale)),
-    ];
+    /// <summary>The points of the line, the earliest first, as high as <paramref name="scale" /> puts them.</summary>
+    private IReadOnlyList<LinePoint> PointsOn(ChartScale scale) => StopsOf(Progress).Select(stop => PointOf(stop, scale)).ToList();
 
     /// <summary>How far along the chart <paramref name="at" /> stands, in percent.</summary>
     private double AlongOf(DateTimeOffset at)
@@ -106,15 +122,33 @@
         return new LinePoint(stop.Key, AlongOf(stop.At), scale.PercentOf((double)stop.Number), stop.At)
         {
             Amount = amount,
-            Fact = stop.SetBy is { } name ? Localizer["GoalValueSetBy", name.Isolated()] : Localizer["GoalStartValue"],
-            Words = stop.SetBy is { } setter ? Localizer["GoalValuePoint", amount, at.Isolated(), setter.Isolated()] : Localizer["GoalStartPoint", amount, at.Isolated()],
+            Fact = stop.SetBy is { } name ? Localizer["GoalValueSetBy", name.Isolated()] : Localizer[FactKeyOf(stop)],
+            Words = stop.SetBy is { } setter ? Localizer["GoalValuePoint", amount, at.Isolated(), setter.Isolated()] : Localizer["GoalUnsetPoint", Localizer[FactKeyOf(stop)], amount, at.Isolated()],
         };
     }
+
+    /// <summary>The key of the words for a number nobody set.</summary>
+    private static string FactKeyOf(LineStop stop) => stop.Key switch
+    {
+        START_KEY => "GoalStartValue",
+        CURRENT_KEY => "GoalLatestValue",
+        _ => "GoalDailyValue",
+    };
 
     /// <summary>Which way the point's facts open; null for both ways.</summary>
     private static string? SideOf(LinePoint point) => point.Along < SIDE_PERCENT ? "is-first" : point.Along > ChartScale.WHOLE - SIDE_PERCENT ? "is-last" : null;
 
-    /// <summary>A number the line passes, when, and who set it; null for the starting value.</summary>
+    /// <summary>The part of the chart that shows the facts of the point at <paramref name="index" />, halfway to the points beside it, and where in it the point stands.</summary>
+    private static string SliceStyle(IReadOnlyList<LinePoint> points, int index)
+    {
+        double along = points[index].Along;
+        double from = index == 0 ? along - OUTER_SLICE_PERCENT : (points[index - 1].Along + along) / 2;
+        double to = index == points.Count - 1 ? along + OUTER_SLICE_PERCENT : (along + points[index + 1].Along) / 2;
+        double within = to > from ? (along - from) / (to - from) * ChartScale.WHOLE : 0;
+        return FormattableString.Invariant($"--from: {from:0.###}%; --to: {to:0.###}%; --within: {within:0.##}%");
+    }
+
+    /// <summary>A number the line passes, when, and who set it; null when nobody did.</summary>
     private readonly record struct LineStop(long Key, decimal Number, DateTimeOffset At, string? SetBy);
 
     /// <summary>A point of the line, placed in percent from its beginning and from the bottom.</summary>
@@ -122,7 +156,7 @@
     {
         public required string Amount { get; init; }
 
-        /// <summary>Who set the value, or that it is the starting one.</summary>
+        /// <summary>Who set the value, or what it is when nobody did.</summary>
         public required string Fact { get; init; }
 
         /// <summary>The whole point as a screen reader says it.</summary>

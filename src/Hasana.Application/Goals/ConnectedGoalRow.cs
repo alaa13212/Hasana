@@ -3,8 +3,13 @@ using Hasana.Domain.Goals;
 namespace Hasana.Application.Goals;
 
 /// <summary>A sub-goal, as the page of a goal it sits under lists it.</summary>
-public sealed record ConnectedGoalRow(GoalSummary Goal, int Weight)
+/// <param name="Standing">How far the sub-goal is, whatever of it counts; null while it is nowhere.</param>
+/// <param name="Counting">Whether the sub-goal counts towards the goal.</param>
+public sealed record ConnectedGoalRow(GoalSummary Goal, int Weight, GoalStanding? Standing, GoalItemCounting Counting)
 {
-    /// <summary>The row of <paramref name="connection" />, whose sub-goal <paramref name="goal" /> sums up.</summary>
-    public static ConnectedGoalRow From(GoalConnection connection, GoalSummary goal) => new(goal, connection.Weight);
+    /// <summary>The row of <paramref name="connection" />, whose sub-goal <paramref name="readout" /> sums up.</summary>
+    public static ConnectedGoalRow From(GoalConnection connection, ConnectedGoalReadout readout) => new(readout.Goal, connection.Weight, readout.Standing, readout.Counting);
 }
+
+/// <summary>What the row of a sub-goal adds to its connection: the goal in short, how far it is and whether it counts.</summary>
+public readonly record struct ConnectedGoalReadout(GoalSummary Goal, GoalStanding? Standing, GoalItemCounting Counting);

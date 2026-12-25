@@ -1,5 +1,6 @@
 @typeparam TRow
 @inherits ActingComponentBase
+@using Hasana.Application.Extensions
 @using Hasana.Application.Goals
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Goals
@@ -11,12 +12,12 @@
         @if (CanEdit)
         {
             <div class="flex flex-wrap items-center">
-                @foreach (GoalItemKind kind in Kinds)
+                @foreach (GoalChoiceKind kind in Kinds)
                 {
                     <PropertyPicker @key="kind" TValue="long?" Id="@($"connect-{kind.ToString().ToLowerInvariant()}")" Class="goal-item-picker" Label="@Localizer[$"ConnectToGoal{kind}"]" Items="ChoiceIds"
                                     ItemText="@(id => ChoiceOf(id)?.Name ?? Localizer[$"ConnectToGoal{kind}"].Value)" GroupText="@(id => ChoiceOf(id)?.TeamName ?? Localizer["OrganisationGoal"].Value)"
                                     EmptyIcon="IconName.Plus" SearchLabel="@Localizer[$"FindToConnect{kind}"]" EmptyText="@Localizer["NothingToConnect"]" IsReading="IsReading" Value="null"
-                                    OnOpening="() => ReadChoicesAsync(kind)" ValueChanged="id => ConnectAsync(new GoalItem(kind, id!.Value))"/>
+                                    OnOpening="() => ReadChoicesAsync(kind)" ValueChanged="id => ConnectAsync(new GoalItem(kind.ToItemKind(), id!.Value))"/>
                 }
             </div>
         }
@@ -25,7 +26,7 @@
         <RefusalAlert Refusal="Refusal"/>
         @if (Rows.Count > 0 || EmptyText is not null)
         {
-            <ItemTable TItem="TRow" Id="@($"{Id}-list")" Label="@Heading" Class="@($"goal-item-table {(CanEdit ? "has-tools" : null)}")" Columns="Columns" Items="Rows" ItemKey="row => LineOf(row).Item"
+            <ItemTable TItem="TRow" Id="@($"{Id}-list")" Label="@Heading" Class="@($"goal-item-table {(Progress is null ? null : "has-progress")} {(HasWeights ? "has-weights" : null)} {(CanEdit ? "has-tools" : null)}")" Columns="Columns" Items="Rows" ItemKey="row => LineOf(row).Item"
                        ItemId="@(row => $"goal-item-{LineOf(row).Key}")" EmptyText="@(EmptyText ?? string.Empty)">
                 <ItemTemplate Context="row">
                     @{ GoalItemLine line = LineOf(row); }
@@ -38,17 +39,24 @@
                         @Badges(row)
                     </span>
                     <span class="item-cell">@Fact(row)</span>
-                    <span class="item-cell goal-weight-cell">
-                        <span class="cell-words">@Localizer["Weight"]</span>
-                        @if (CanEdit)
-                        {
-                            <GoalWeightField Id="@($"goal-weight-{line.Key}")" Name="@line.Name" Weight="line.Weight" OnSet="weight => WeighAsync(line.Item, weight)"/>
-                        }
-                        else
-                        {
-                            <span class="goal-weight">@line.Weight</span>
-                        }
-                    </span>
+                    @if (Progress is not null)
+                    {
+                        <span class="item-cell goal-item-progress">@Progress(row)</span>
+                    }
+                    @if (HasWeights)
+                    {
+                        <span class="item-cell goal-weight-cell">
+                            <span class="cell-words">@Localizer["Weight"]</span>
+                            @if (CanEdit)
+                            {
+                                <GoalWeightField Id="@($"goal-weight-{line.Key}")" Name="@line.Name" Weight="line.Weight" OnSet="weight => WeighAsync(line.Item, weight)"/>
+                            }
+                            else
+                            {
+                                <span class="goal-weight">@line.Weight</span>
+                            }
+                        </span>
+                    }
                     @if (CanEdit)
                     {
                         <span class="item-cell is-tool row-tools">
@@ -64,7 +72,7 @@
 
 @code {
     private IReadOnlyList<GoalItemChoice>? _choices;
-    private GoalItemKind _choosing;
+    private GoalChoiceKind _choosing;
 
     /// <summary>The section's element id, which its list's id starts with.</summary>
     [Parameter, EditorRequired]
@@ -97,9 +105,17 @@
     [Parameter, EditorRequired]
     public RenderFragment<TRow> Fact { get; set; } = null!;
 
-    /// <summary>The kinds of item that may be connected here.</summary>
+    /// <summary>How far an item is and what keeps it from counting; null for no such column.</summary>
+    [Parameter]
+    public RenderFragment<TRow>? Progress { get; set; }
+
+    /// <summary>Whether the items' weights are shown.</summary>
+    [Parameter]
+    public bool HasWeights { get; set; }
+
+    /// <summary>What may be connected here, each kind with its own picker.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<GoalItemKind> Kinds { get; set; } = [];
+    public IReadOnlyList<GoalChoiceKind> Kinds { get; set; } = [];
 
     /// <summary>The words shown when nothing is connected; null for no table then.</summary>
     [Parameter]
@@ -113,7 +129,14 @@
     [Parameter]
     public string? Class { get; set; }
 
-    private IReadOnlyList<ItemColumn> Columns => [new(Localizer["Name"]), new(FactName), new(Localizer["Weight"]), .. CanEdit ? [new ItemColumn(string.Empty, "is-tool")] : Array.Empty<ItemColumn>()];
+    private IReadOnlyList<ItemColumn> Columns =>
+    [
+        new(Localizer["Name"]),
+        new(FactName),
+        .. Progress is null ? Array.Empty<ItemColumn>() : [new ItemColumn(Localizer["GoalProgress"])],
+        .. HasWeights ? [new ItemColumn(Localizer["Weight"])] : Array.Empty<ItemColumn>(),
+        .. CanEdit ? [new ItemColumn(string.Empty, "is-tool")] : Array.Empty<ItemColumn>(),
+    ];
 
     private bool IsReading => _choices is null && Refusal is null;
 
@@ -123,7 +146,7 @@
         _choices = await Connections.GetChoicesAsync(GoalId, _choosing, cancellationToken);
 
     /// <summary>Reads what of <paramref name="kind" /> may be connected.</summary>
-    private Task ReadChoicesAsync(GoalItemKind kind)
+    private Task ReadChoicesAsync(GoalChoiceKind kind)
     {
         _choosing = kind;
         _choices = null;

@@ -2629,6 +2629,26 @@
         --share: 50%;
     }
 
+    /* A point of an automatic goal's line, which takes the chart from halfway to the point before it to halfway to the one after. */
+    .goal-line-point.is-sliced {
+        inset-inline-start: var(--from);
+        inline-size: calc(var(--to) - var(--from));
+    }
+
+    .goal-line-point.is-sliced > .chart-dot {
+        inset-inline-start: calc(var(--within) - 5px);
+        pointer-events: none;
+    }
+
+    .goal-line-point.is-sliced:not(.is-first, .is-last) > .chart-tip {
+        inset-inline-start: var(--within);
+    }
+
+    /* A daily value, whose dot shows only while it is pointed at or focused. */
+    .goal-line-point.is-daily:not(:hover, :focus) > .chart-dot {
+        visibility: hidden;
+    }
+
     .goal-line-ends {
         position: absolute;
         inset-block-start: calc(100% + 0.4rem);
@@ -5892,6 +5912,24 @@
         inline-size: 9rem;
     }
 
+    /* How far a connected item is, then what keeps it from counting. */
+    .goal-item-progress {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 0.6rem;
+        padding-block: 0.25rem;
+    }
+
+    .goal-item-progress .goal-standing-facts {
+        gap: 0 0.6rem;
+    }
+
+    .goal-counting-note {
+        color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+        font-size: 0.8125rem;
+    }
+
     /* A weight's digits stand under the column's heading while its input keeps room around them. */
     input.goal-weight {
         inline-size: 3.75rem;
@@ -7659,8 +7697,10 @@
     .portfolio-list { --item-columns: minmax(0, 1fr) 14rem 9rem; }
     .goal-list { --item-columns: minmax(0, 1fr) 14rem 13rem; }
     .report-list { --item-columns: minmax(0, 1fr) minmax(0, 18rem); }
-    .goal-item-table { --item-columns: minmax(0, 1fr) 11rem 6rem; --item-indent: 0rem; }
-    .goal-item-table.has-tools { --item-columns: minmax(0, 1fr) 11rem 6rem 2.75rem; }
+    .goal-item-table { --item-columns: minmax(0, 1fr) var(--fact, 11rem) var(--progress,) var(--weight,) var(--tool,); --item-indent: 0rem; }
+    .goal-item-table.has-progress { --fact: 8rem; --progress: 11rem; }
+    .goal-item-table.has-weights { --weight: 5rem; }
+    .goal-item-table.has-tools { --tool: 2.75rem; }
     .team-table { --item-columns: minmax(0, 1fr) 15rem 8rem 9rem; }
     .member-table { --item-columns: minmax(0, 1fr) 8.5rem; }
     .member-table.has-tools { --item-columns: minmax(0, 1fr) 8.5rem 2.75rem; }

@@ -5,6 +5,7 @@
 @using Hasana.Application.LiveUpdates
 @using Hasana.Application.Projects
 @using Hasana.Application.Refusals
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Goals
 @using Hasana.Server.Client.Extensions
 @inject IGoalStatusUpdateService StatusUpdates
@@ -29,7 +30,7 @@ else
             {
                 <p id="status-update-reopens" class="field-hint">@Localizer["StatusUpdateReopensGoal"]</p>
             }
-            @if (Form is NewGoalStatusUpdateForm posting && _progress is { Measure.IsMeasured: true } progress)
+            @if (Form is NewGoalStatusUpdateForm posting && _progress is { } progress && progress.Measure.Kind.IsByHand())
             {
                 <NumberField TValue="decimal?" Id="status-update-number" Label="@Localizer.FieldName("GoalCurrentValue", progress.Measure.AmountOf(0))" IsWhole="false" CanTakeArabicDigits="true"
                              @bind-Value="posting.Number"/>
@@ -115,7 +116,7 @@ else
             return;
 
         form.Line = progress.Line;
-        form.Number = progress.Measure.IsMeasured ? progress.Current : null;
+        form.Number = progress.Measure.Kind.IsByHand() ? progress.Current : null;
     }
 
     private Task ReadChangedAsync(Refusal refusal) => refusal == Application.Refusals.Refusal.GoalMeasureChanged ? ReloadAsync() : ReadOvertakenAsync(refusal);

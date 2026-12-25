@@ -7,7 +7,7 @@ namespace Hasana.Infrastructure.Goals;
 /// <summary>How far goals are.</summary>
 internal interface IGoalStandings
 {
-    /// <summary>How far <paramref name="goal" /> is: a closed one as it was when it closed; null for a goal without a measure.</summary>
+    /// <summary>How far <paramref name="goal" /> is: a closed one as it was when it closed, an automatic one worked out now from every item that counts, whoever may read it; null for a goal without a measure or with nothing that counts.</summary>
     Task<GoalStanding?> ReadAsync(Goal goal, CancellationToken cancellationToken);
 
     /// <summary>

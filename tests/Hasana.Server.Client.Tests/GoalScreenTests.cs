@@ -54,7 +54,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
 
     /// <summary>What a goal may be connected to: a sub-goal, an archived project and a Private portfolio, under one parent.</summary>
     private static readonly GoalConnections CONNECTED = new(
-        [new ConnectedGoalRow(DefaultServerAnswers.GOALS[1] with { Id = 2, IsOverdue = true }, 1)],
+        [new ConnectedGoalRow(DefaultServerAnswers.GOALS[1] with { Id = 2, IsOverdue = true }, 1, null, GoalItemCounting.Related)],
         [
             new ConnectedWorkRow(new GoalItem(GoalItemKind.Project, 7), "Launch", "Art", ItemVisibility.Public, IsArchived: true, 30),
             new ConnectedWorkRow(new GoalItem(GoalItemKind.Portfolio, 8), "خريطة الطريق", "Art", ItemVisibility.Private, IsArchived: false, 1),
@@ -62,6 +62,9 @@ public sealed class GoalScreenTests : LocalisedContextBase
         [DefaultServerAnswers.GOALS[0] with { Id = 9 }],
         HasHiddenGoals: false,
         HasHiddenWork: false);
+
+    /// <summary>As <see cref="CONNECTED" />, with the project counted towards a goal measured by Milestones.</summary>
+    private static readonly GoalConnections COUNTED = CONNECTED with { Work = [CONNECTED.Work[0] with { Counting = GoalItemCounting.Counted }, CONNECTED.Work[1]] };
 
     /// <summary>A change to a connected item, then its sentence with and without the item's name in English and in Arabic.</summary>
     public static readonly TheoryData<(GoalActivityKind Kind, GoalItemKind Item), string, string, string, string> ITEM_CHANGES = new()
@@ -373,9 +376,9 @@ public sealed class GoalScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Sub-goals", "Connected work", "Parent goals", "Weight", "Archived", "Private", "Overdue")]
-    [InlineData("ar", "الأهداف الفرعية", "العمل المرتبط", "الأهداف الأعلى", "الوزن", "مؤرشف", "خاص", "انتهت فترته")]
-    public void A_goals_page_lists_its_sub_goals_its_work_and_its_parents(string code, string subgoals, string work, string parents, string weight, string archived, string restricted, string overdue)
+    [InlineData("en", "Sub-goals", "Related work", "Parent goals", "Archived", "Private", "Overdue")]
+    [InlineData("ar", "الأهداف الفرعية", "العمل ذو الصلة", "الأهداف الأعلى", "مؤرشف", "خاص", "انتهت فترته")]
+    public void A_goals_page_lists_its_sub_goals_its_work_and_its_parents(string code, string subgoals, string work, string parents, string archived, string restricted, string overdue)
     {
         UseLanguage(code);
         AnswerConnections(CONNECTED);
@@ -391,8 +394,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
         Assert.Equal(archived, page.Find("#goal-item-project-7 .badge").TextContent.Trim());
         Assert.Contains(restricted, page.Find("#goal-item-portfolio-8 .badge").TextContent, StringComparison.Ordinal);
         Assert.Contains("Art", page.Find("#goal-item-project-7").TextContent, StringComparison.Ordinal);
-        Assert.Equal(weight, page.Find("#goal-item-project-7 .cell-words").TextContent);
-        Assert.Equal("30", page.Find("#goal-weight-project-7").GetAttribute("value"));
+        Assert.Empty(page.FindAll(".goal-weight-cell"));
         Assert.Equal([GoalLink.PathOf(9)], page.FindAll("#parent-goals a").Select(link => link.GetAttribute("href")));
         AssertFitsAPhone(page);
     }
@@ -415,12 +417,12 @@ public sealed class GoalScreenTests : LocalisedContextBase
     public void A_reader_who_may_not_change_the_goal_sees_weights_but_changes_nothing()
     {
         AnswerGoal(DefaultServerAnswers.GROWTH_DETAIL with { CanEdit = false });
-        AnswerConnections(CONNECTED);
+        AnswerCounted(COUNTED);
 
         IRenderedComponent<GoalPage> page = Show();
 
         Assert.Equal("30", page.Find("#goal-item-project-7 .goal-weight").TextContent);
-        Assert.Empty(page.FindAll("#sub-goals :is(button, input), #connected-work :is(button, input)"));
+        Assert.Empty(page.FindAll("#sub-goals :is(button, input), #goal-projects :is(button, input), #connected-work :is(button, input)"));
     }
 
     [Theory]
@@ -446,14 +448,15 @@ public sealed class GoalScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "A weight is a whole number from 1 to 100.", "Remove \u2068Launch\u2069 from the goal")]
-    [InlineData("ar", "الوزن عدد صحيح من 1 إلى 100.", "إزالة \u2068Launch\u2069 من الهدف")]
-    public void A_weight_is_changed_in_place_and_an_item_is_removed_from_its_row(string code, string invalid, string remove)
+    [InlineData("en", "Weight", "A weight is a whole number from 1 to 100.", "Remove \u2068Launch\u2069 from the goal")]
+    [InlineData("ar", "الوزن", "الوزن عدد صحيح من 1 إلى 100.", "إزالة \u2068Launch\u2069 من الهدف")]
+    public void A_weight_is_changed_in_place_and_an_item_is_removed_from_its_row(string code, string weight, string invalid, string remove)
     {
         UseLanguage(code);
-        AnswerConnections(CONNECTED);
+        AnswerCounted(COUNTED);
         IRenderedComponent<GoalPage> page = Show();
 
+        Assert.Equal(weight, page.Find("#goal-item-project-7 .cell-words").TextContent);
         foreach (string typed in new[] { "0", "101", "2.5", "many", "" })
         {
             page.Find("#goal-weight-project-7").Change(typed);
@@ -461,7 +464,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
         }
 
         Assert.Empty(Server.CallsTo<IGoalConnectionService>(service => service.SetWeightAsync(default!, default)));
-        AnswerConnections(CONNECTED with { Work = [CONNECTED.Work[0] with { Weight = 100 }] });
+        AnswerConnections(COUNTED with { Work = [COUNTED.Work[0] with { Weight = 100 }] });
         page.Find("#goal-weight-project-7").Change("100");
         Assert.Empty(page.FindAll("#goal-weight-project-7-refusal"));
         Assert.Equal("100", page.Find("#goal-weight-project-7").GetAttribute("value"));
@@ -480,9 +483,9 @@ public sealed class GoalScreenTests : LocalisedContextBase
     public void A_weight_typed_in_Arabic_digits_is_saved_and_shows_in_Western_digits(string code)
     {
         UseLanguage(code);
-        AnswerConnections(CONNECTED);
+        AnswerCounted(COUNTED);
         IRenderedComponent<GoalPage> page = Show();
-        AnswerConnections(CONNECTED with { Work = [CONNECTED.Work[0] with { Weight = 3 }] });
+        AnswerConnections(COUNTED with { Work = [COUNTED.Work[0] with { Weight = 3 }] });
 
         page.Find("#goal-weight-project-7").Input("٣");
         page.Find("#goal-weight-project-7").Change("٣");
@@ -499,7 +502,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
     public void A_refused_connection_or_weight_says_why_and_the_saved_weight_shows_again(string code, Refusal refusal, string reason, string gone)
     {
         UseLanguage(code);
-        AnswerConnections(CONNECTED);
+        AnswerCounted(COUNTED);
         Server.Answer<IGoalConnectionService, IReadOnlyList<GoalItemChoice>>(service => service.GetChoicesAsync(0, default, default), [new GoalItemChoice(5, "Installs", null)]);
         Server.Refuse<IGoalConnectionService>(service => service.ConnectAsync(default!, default), refusal);
         Server.Refuse<IGoalConnectionService>(service => service.SetWeightAsync(default!, default), Refusal.GoalItemNotConnected);
@@ -511,7 +514,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
         page.Find("#goal-weight-project-7").Change("4");
 
         Assert.Contains(reason, page.Find("#sub-goals [role=alert]").TextContent, StringComparison.Ordinal);
-        Assert.Contains(gone, page.Find("#connected-work [role=alert]").TextContent, StringComparison.Ordinal);
+        Assert.Contains(gone, page.Find("#goal-projects [role=alert]").TextContent, StringComparison.Ordinal);
         Assert.Equal("30", page.Find("#goal-weight-project-7").GetAttribute("value"));
     }
 
@@ -696,6 +699,13 @@ public sealed class GoalScreenTests : LocalisedContextBase
     private IRenderedComponent<GoalsPage> ShowList(string? list) => Render<GoalsPage>(parameters => parameters.Add(page => page.List, list));
 
     private void AnswerGoal(GoalDetail goal) => Server.Answer<IGoalService, GoalDetail>(service => service.GetGoalAsync(0, default), goal);
+
+    /// <summary>Has the goal measured by the Milestones of what <paramref name="connections" /> count.</summary>
+    private void AnswerCounted(GoalConnections connections)
+    {
+        AnswerConnections(connections);
+        Server.Answer<IGoalProgressService, GoalProgress>(service => service.GetProgressAsync(0, default), DefaultServerAnswers.NO_PROGRESS with { Measure = GoalMeasure.AverageOf(GoalMeasureKind.Milestones) });
+    }
 
     private void AnswerConnections(GoalConnections connections) => Server.Answer<IGoalConnectionService, GoalConnections>(service => service.GetConnectionsAsync(0, default), connections);
 

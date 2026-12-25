@@ -1,5 +1,4 @@
 using Hasana.Application.Refusals;
-using Hasana.Domain.Goals;
 using Hasana.RemoteService;
 
 namespace Hasana.Application.Goals;
@@ -12,7 +11,7 @@ namespace Hasana.Application.Goals;
 [RemoteService]
 public interface IGoalConnectionService
 {
-    /// <summary>What the goal is connected to that the caller may read; refuses with <see cref="Refusal.UnknownGoal" />.</summary>
+    /// <summary>What the goal is connected to that the caller may read, with how far each sub-goal is and what counts towards the goal; refuses with <see cref="Refusal.UnknownGoal" />.</summary>
     Task<GoalConnections> GetConnectionsAsync(long goalId, CancellationToken cancellationToken);
 
     /// <summary>
@@ -20,7 +19,7 @@ public interface IGoalConnectionService
     ///     archived projects and goals that would close a circle. Refuses with <see cref="Refusal.UnknownGoal" />, with <see cref="Refusal.GoalChangeNotAllowed" /> and with
     ///     <see cref="Refusal.UnknownGoalItemKind" />.
     /// </summary>
-    Task<IReadOnlyList<GoalItemChoice>> GetChoicesAsync(long goalId, GoalItemKind kind, CancellationToken cancellationToken);
+    Task<IReadOnlyList<GoalItemChoice>> GetChoicesAsync(long goalId, GoalChoiceKind kind, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Connects an item with a weight of 1; one connected already stays as it is. Refuses with <see cref="Refusal.GoalChangeNotAllowed" />, <see cref="Refusal.GoalChangeNotForAgents" />, <see cref="Refusal.UnknownGoalItemKind" />,

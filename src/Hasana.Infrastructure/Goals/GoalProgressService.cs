@@ -14,7 +14,8 @@ internal sealed class GoalProgressService(HasanaDbContext db, IGoalAccess access
         Goal goal = await access.RequireReadAsync(goalId, cancellationToken);
         List<GoalValue> values = await db.GoalValues.AsNoTracking().Include(value => value.Person).Where(value => value.GoalId == goalId)
             .OrderBy(value => value.At).ThenBy(value => value.Id).ToListAsync(cancellationToken);
-        return GoalProgress.From(goal, new GoalProgressReadout(values, await standings.ReadAsync(goal, cancellationToken), !goal.IsClosed && await access.CanReportAsync(goal, cancellationToken)));
+        DateTimeOffset at = await db.GoalStatusUpdates.Where(update => update.Id == goal.ClosingUpdateId).Select(update => (DateTimeOffset?)update.PostedAt).SingleOrDefaultAsync(cancellationToken) ?? clock.GetUtcNow();
+        return GoalProgress.From(goal, new GoalProgressReadout(values, await standings.ReadAsync(goal, cancellationToken), at, !goal.IsClosed && await access.CanReportAsync(goal, cancellationToken)));
     }
 
     public async Task SetMeasureAsync(GoalMeasureForm form, CancellationToken cancellationToken)
@@ -49,7 +50,7 @@ internal sealed class GoalProgressService(HasanaDbContext db, IGoalAccess access
     public Task RemoveValueAsync(long goalId, long valueId, CancellationToken cancellationToken) =>
         access.ChangeValuesAsync(goalId, async goal =>
         {
-            GoalValue value = await db.GoalValues.SingleOrDefaultAsync(candidate => candidate.Id == valueId && candidate.GoalId == goal.Id, cancellationToken)
+            GoalValue value = await db.GoalValues.SingleOrDefaultAsync(candidate => candidate.Id == valueId && candidate.GoalId == goal.Id && candidate.PersonId != null, cancellationToken)
                               ?? throw new RefusedException(Refusal.UnknownGoalValue);
             db.GoalValues.Remove(value);
         }, cancellationToken);

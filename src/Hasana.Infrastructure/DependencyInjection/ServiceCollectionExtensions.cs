@@ -248,6 +248,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGoalProgressService, GoalProgressService>();
         services.AddScoped<IGoalStatusUpdateService, GoalStatusUpdateService>();
         services.AddScoped<IGoalStandings, GoalStandings>();
+        services.AddScoped<IGoalTrees, GoalTrees>();
         services.AddScoped<IGoalAccess, GoalAccess>();
         services.AddScoped<IGoalActivityReader, GoalActivityReader>();
         services.AddScoped<IGoalActivityLog, GoalActivityLog>();
@@ -404,6 +405,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<StatusCadenceWorker>();
         services.AddHostedService<PastTargetFinishWorker>();
         services.AddHostedService<LateMilestoneWorker>();
+        services.AddHostedService<DailyGoalValueWorker>();
         services.AddHostedService<RuleDateWorker>();
         services.AddHostedService<OldRuleRunWorker>();
         services.AddHostedService<PurgeWorker>();

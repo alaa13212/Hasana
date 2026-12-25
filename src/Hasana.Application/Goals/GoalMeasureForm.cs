@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Hasana.Application.Refusals;
 using Hasana.Application.Validation;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Goals;
 
 namespace Hasana.Application.Goals;
@@ -20,25 +21,32 @@ public sealed class GoalMeasureForm
     public GoalMeasureKind Kind { get; set; }
 
     /// <summary>What a number counts; passed over for any other way.</summary>
-    [RequiredText(Refusal.InvalidGoalUnit, GoalMeasure.MAX_UNIT_LENGTH, When = nameof(IsNumber))]
+    [RequiredText(Refusal.InvalidGoalUnit, GoalMeasure.MAX_UNIT_LENGTH, When = nameof(HasUnit))]
     public string Unit { get; set; } = string.Empty;
 
-    [GoalNumber(When = nameof(IsMeasured))]
+    /// <summary>The starting value; passed over, as is <see cref="Target" />, for a way that has none.</summary>
+    [GoalNumber(When = nameof(HasEnds))]
     public decimal? Start { get; set; }
 
-    [GoalNumber(When = nameof(IsMeasured))]
+    [GoalNumber(When = nameof(HasEnds))]
     [LeftOut(Refusal.GoalTargetIsStart, When = nameof(IsTargetAtStart))]
     public decimal? Target { get; set; }
 
     [JsonIgnore]
-    public bool IsMeasured => Kind != GoalMeasureKind.None;
+    public bool HasEnds => Kind.HasEnds();
 
     [JsonIgnore]
-    public bool IsNumber => Kind == GoalMeasureKind.Number;
+    public bool HasUnit => Kind.HasUnit();
 
     [JsonIgnore]
-    public bool IsTargetAtStart => IsMeasured && Start == Target;
+    public bool IsTargetAtStart => HasEnds && Start == Target;
 
     /// <summary>The measure asked for, with 0 for a number not answered yet.</summary>
-    public GoalMeasure ToMeasure() => IsMeasured ? new GoalMeasure(Kind, IsNumber ? Unit.Trim() : string.Empty, Start.GetValueOrDefault(), Target.GetValueOrDefault()) : GoalMeasure.NONE;
+    public GoalMeasure ToMeasure()
+    {
+        if (HasEnds)
+            return new GoalMeasure(Kind, HasUnit ? Unit.Trim() : string.Empty, Start.GetValueOrDefault(), Target.GetValueOrDefault());
+
+        return Kind.IsAverage() ? GoalMeasure.AverageOf(Kind) : GoalMeasure.NONE;
+    }
 }

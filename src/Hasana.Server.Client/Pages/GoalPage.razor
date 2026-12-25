@@ -6,6 +6,7 @@
 @using Hasana.Application.People
 @using Hasana.Application.Portfolios
 @using Hasana.Application.Projects
+@using Hasana.Domain.Extensions
 @using Hasana.Domain.Goals
 @using Hasana.Domain.Names
 @using Hasana.Server.Client.Calendar
@@ -28,6 +29,10 @@ else if (_goal is not { } goal || _connections is not { } connections || _progre
 }
 else
 {
+    bool hasProjects = progress.Measure.Kind == GoalMeasureKind.Milestones;
+    ILookup<bool, ConnectedWorkRow> work = connections.Work.ToLookup(row => row.Counting == GoalItemCounting.Related);
+    IReadOnlyList<ConnectedWorkRow> projects = work[false].ToList();
+    IReadOnlyList<ConnectedWorkRow> related = work[true].ToList();
     <PaneLayout>
         <PageHeading Text="@goal.Name" IsTyped="true" Crumbs="CrumbsOf(goal)">
             <Beside>
@@ -84,7 +89,8 @@ else
                 @if (goal.CanEdit || connections.Subgoals.Count > 0)
                 {
                     <GoalItemSection TRow="ConnectedGoalRow" Id="sub-goals" Heading="@Localizer["SubGoals"]" GoalId="goal.Id" Rows="connections.Subgoals" LineOf="LineOf" FactName="@Localizer["GoalPeriod"]"
-                                     Kinds="[GoalItemKind.Goal]" EmptyText="@(connections.HasHiddenGoals ? null : Localizer["NoSubGoals"].Value)" CanEdit="goal is { CanEdit: true, IsClosed: false }" OnChanged="ReloadAsync" Class="order-2">
+                                     Kinds="[GoalChoiceKind.Goal]" EmptyText="@(connections.HasHiddenGoals ? null : Localizer["NoSubGoals"].Value)" HasWeights="progress.Measure.Kind is GoalMeasureKind.SubgoalAverage"
+                                     CanEdit="goal is { CanEdit: true, IsClosed: false }" OnChanged="ReloadAsync" Class="order-2">
                         <Badges Context="row">
                             @if (row.Goal.Status is { } rowStatus)
                             {
@@ -97,23 +103,36 @@ else
                             <VisibilityBadge Visibility="row.Goal.Visibility" Class="badge-sm"/>
                         </Badges>
                         <Fact Context="row">@Localizer.PeriodName(row.Goal.Period, goal.Calendar.Today)</Fact>
+                        <Progress Context="row">
+                            @if (row.Standing is { } standing)
+                            {
+                                <GoalStandingFacts Standing="standing"/>
+                            }
+                            <GoalCountingNote Measure="progress.Measure" Counting="row.Counting"/>
+                        </Progress>
+                    </GoalItemSection>
+                }
+                @if (hasProjects && (goal.CanEdit || projects.Count > 0))
+                {
+                    <GoalItemSection TRow="ConnectedWorkRow" Id="goal-projects" Heading="@Localizer["Projects"]" GoalId="goal.Id" Rows="projects" LineOf="LineOf" FactName="@Localizer["Team"]" Fact="TeamOf" Badges="BadgesOf"
+                                     Kinds="[GoalChoiceKind.DeliveryProject]" EmptyText="@(connections.HasHiddenWork ? null : Localizer["NoGoalProjects"].Value)" CanEdit="goal is { CanEdit: true, IsClosed: false }" OnChanged="ReloadAsync"
+                                     HasWeights="true" Class="order-2">
+                        <Progress Context="row">
+                            @if (row.Milestones is { Count: > 0 } milestones)
+                            {
+                                <ProgressFigure DoneCount="milestones.ReachedCount" Count="milestones.Count" Text="@Localizer["ProgressMilestones", milestones.ReachedCount, milestones.Count]"/>
+                            }
+                            <GoalCountingNote Measure="progress.Measure" Counting="row.Counting"/>
+                        </Progress>
                     </GoalItemSection>
                 }
                 <GoalDescription Goal="goal" OnChanged="ReloadAsync" Class="order-3"/>
-                @if (goal.CanEdit || connections.Work.Count > 0)
+                @if (goal.CanEdit || related.Count > 0)
                 {
-                    <GoalItemSection TRow="ConnectedWorkRow" Id="connected-work" Heading="@Localizer["ConnectedWork"]" GoalId="goal.Id" Rows="connections.Work" LineOf="LineOf" FactName="@Localizer["Team"]"
-                                     Kinds="[GoalItemKind.Project, GoalItemKind.Portfolio]" EmptyText="@(connections.HasHiddenWork ? null : Localizer["NoConnectedWork"].Value)" CanEdit="goal is { CanEdit: true, IsClosed: false }"
-                                     OnChanged="ReloadAsync" Class="order-4">
-                        <Badges Context="row">
-                            @if (row.IsArchived)
-                            {
-                                <span class="badge badge-ghost badge-sm">@Localizer["Archived"]</span>
-                            }
-                            <VisibilityBadge Visibility="row.Visibility" Class="badge-sm"/>
-                        </Badges>
-                        <Fact Context="row"><span class="truncate" title="@row.TeamName"><UserText Text="@row.TeamName"/></span></Fact>
-                    </GoalItemSection>
+                    <GoalItemSection TRow="ConnectedWorkRow" Id="connected-work" Heading="@Localizer["RelatedWork"]" GoalId="goal.Id" Rows="related" LineOf="LineOf" FactName="@Localizer["Team"]" Fact="TeamOf" Badges="BadgesOf"
+                                     Kinds="@(hasProjects ? [GoalChoiceKind.Backlog, GoalChoiceKind.Portfolio] : [GoalChoiceKind.Project, GoalChoiceKind.Portfolio])"
+                                     EmptyText="@(connections.HasHiddenWork ? null : Localizer[hasProjects ? "NoRelatedWork" : "NoConnectedWork"].Value)" CanEdit="goal is { CanEdit: true, IsClosed: false }"
+                                     OnChanged="ReloadAsync" Class="order-4"/>
                 }
                 @if (updates.Earlier.Count > 0)
                 {
@@ -194,6 +213,17 @@ else
     public long GoalId { get; set; }
 
     private RenderFragment NewUpdateLink => @<a id="new-status-update" class="btn btn-sm" href="@GoalLink.NewStatusUpdatePathOf(GoalId)">@Localizer["NewStatusUpdate"]</a>;
+
+    private RenderFragment<ConnectedWorkRow> TeamOf => row => @<span class="truncate" title="@row.TeamName"><UserText Text="@row.TeamName"/></span>;
+
+    /// <summary>What follows the name of a project or portfolio.</summary>
+    private RenderFragment<ConnectedWorkRow> BadgesOf => row => @<text>
+        @if (row.IsArchived)
+        {
+            <span class="badge badge-ghost badge-sm">@Localizer["Archived"]</span>
+        }
+        <VisibilityBadge Visibility="row.Visibility" Class="badge-sm"/>
+    </text>;
 
     protected override IEnumerable<LiveItem> Watching => _goal is null || IsMissing ? [] : [new LiveItem(LiveItemKind.Goal, GoalId)];
 

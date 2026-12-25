@@ -40,7 +40,7 @@ internal sealed class TaskOwnership(HasanaDbContext db, IWorkChanges changes, IL
         await changes.UpdateInBulkAsync(new BulkUpdate<TaskItem>(affected,
             setters => setters.SetProperty(task => task.ProjectId, toProjectId)
                 .SetProperty(task => task.DeletedWithProjectId, task => task.DeletedWithProjectId == fromProjectId ? toProjectId : task.DeletedWithProjectId),
-            reach.HandOver(handOver with { TaskIds = affectedIds })), cancellationToken);
+            await reach.ReachOfHandOverAsync(db, handOver with { TaskIds = affectedIds }, cancellationToken)), cancellationToken);
         if (!await db.Projects.IgnoreQueryFilters().AnyAsync(project => project.Id == toProjectId && project.Kind != ProjectKind.Delivery, cancellationToken))
             return;
 
