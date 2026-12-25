@@ -17,6 +17,9 @@ public sealed record DateNotes
     /// <summary>Whether the Due date is paused.</summary>
     public bool IsPaused { get; private init; }
 
+    /// <summary>Whether the dates are those the task is accepted with, whose Requester is told only of another Due date than the Requested date.</summary>
+    public bool IsAccepting { get; private init; }
+
     /// <summary>Whether a Due date past the Requested date is news, which the leads of the team are told of.</summary>
     public bool ShouldTellLeads => Stakes.RequestedDate is { } requested && !(DueDate > requested);
 
@@ -24,6 +27,9 @@ public sealed record DateNotes
     public static DateNotes? From(TaskDetail task, long? readerId) => task.IsMilestone
         ? null
         : new DateNotes { DueDate = task.DueDate, OriginalDueDate = Moved(task.OriginalDueDate, task.DueDate), Stakes = TaskDateStakes.From(task, readerId), IsPaused = task.Pause is not null };
+
+    /// <summary>The notes for the reader with <paramref name="readerId" /> on the dates they accept the task a pane shows with; null for a Milestone, whose date stands alone.</summary>
+    public static DateNotes? ForAccepting(TaskDetail task, long? readerId) => From(task, readerId) is { } notes ? notes with { IsAccepting = true } : null;
 
     /// <summary>The notes on the dates of the task a row shows, to which the reader has <paramref name="rights" />; null for a Milestone, whose date stands alone.</summary>
     public static DateNotes? From(TaskRow task, TaskRowRights? rights) => task.IsMilestone

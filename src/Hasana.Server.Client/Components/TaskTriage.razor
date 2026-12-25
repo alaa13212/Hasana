@@ -49,7 +49,7 @@
                         </Control>
                     </OptionField>
                     <DatePicker Id="accept-due-date" Label="@Localizer["DueDate"]" HasShortcuts="true" HasStart="true" Start="_accept.StartDate" Value="_accept.DueDate"
-                                RangeChanged="dates => (_accept.StartDate, _accept.DueDate) = (dates.Start, dates.End)" Notes="DateNotes.From(Detail, Me?.Id)"/>
+                                RangeChanged="dates => (_accept.StartDate, _accept.DueDate) = (dates.Start, dates.End)" Notes="DateNotes.ForAccepting(Detail, Me?.Id)"/>
                 </FormDialog>
             }
             @if (Detail.Triage.CanClaim)

@@ -13,9 +13,17 @@
         {
             <div class="date-warning">@Localizer["ClearDateStopsRepeat"]</div>
         }
-        @if (RequestedNoticeKey is { } key)
+        @if (Notes.Stakes.IsRequesterTold)
         {
-            <div class="@(IsPastRequested ? "date-warning" : "text-muted")">@Localizer[key, Localizer.ShortDate(Notes.Stakes.RequestedDate!.Value, Calendar)]</div>
+            <div class="text-muted">@(Notes is { IsAccepting: true, Stakes.RequestedDate: not null } ? WithRequested("AcceptTellsRequester") : Localizer["DueDateTellsRequester"])</div>
+        }
+        @if (Notes.ShouldTellLeads)
+        {
+            <div class="@(IsPastRequested ? "date-warning" : "text-muted")">@WithRequested("PastRequestedTellsLeads")</div>
+        }
+        else if (IsPastRequested)
+        {
+            <div class="date-warning">@WithRequested("PastRequested")</div>
         }
         @if (Notes.IsPaused)
         {
@@ -51,17 +59,6 @@
 
     private bool IsPastRequested => Notes?.Stakes.RequestedDate is { } requested && Dates.End > requested;
 
-    /// <summary>The key of who is told of a Due date after the Requested date; null when nobody is or there is none.</summary>
-    private string? RequestedNoticeKey => Notes is not { Stakes.RequestedDate: not null } notes
-        ? null
-        : (notes.ShouldTellLeads, notes.Stakes.IsRequesterTold) switch
-        {
-            (true, true) => "PastRequestedTellsBoth",
-            (true, false) => "PastRequestedTellsLeads",
-            (false, true) => "PastRequestedTellsRequester",
-            (false, false) => null,
-        };
-
     /// <summary>What was understood of the dates, or what is wrong with them.</summary>
     private string Words => Fault ?? Dates switch
     {
@@ -74,4 +71,7 @@
     private string WordsOf(DateOnly day) => day.ToShortWeekdayAndDay(Calendar.Today);
 
     private string WithRemarks(string words) => new[] { Dates.Start, Dates.End }.OfType<DateOnly>().All(Calendar.IsWorkingDay) ? words : $"{words}. {Localizer["NonWorkingDay"]}";
+
+    /// <summary>The words of <paramref name="key" />, which name the Requested date.</summary>
+    private LocalizedString WithRequested(string key) => Localizer[key, Localizer.ShortDate(Notes!.Stakes.RequestedDate!.Value, Calendar)];
 }

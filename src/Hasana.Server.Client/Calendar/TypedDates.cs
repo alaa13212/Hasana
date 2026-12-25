@@ -12,6 +12,10 @@ public sealed class TypedDates(WorkingCalendar calendar)
     private const char SLASH = '/';
     private const char DASH = '-';
     private const char PLUS = '+';
+
+    /// <summary>How many parts a date with its year is written in.</summary>
+    private const int WHOLE_DATE_PARTS = 3;
+
     private const int YEAR_LENGTH = 4;
     private const int SHORT_YEAR_LENGTH = 2;
     private const int CENTURY = 2000;
@@ -78,7 +82,7 @@ public sealed class TypedDates(WorkingCalendar calendar)
     {
         NamedDay.Today => calendar.Today,
         NamedDay.Tomorrow => calendar.Today.AddDays(1),
-        NamedDay.NextWeek => calendar.NextWeek(),
+        NamedDay.NextWeek => calendar.FirstWorkingDayOfNextWeek(),
         _ => throw new ArgumentOutOfRangeException(nameof(named), named, null),
     };
 
@@ -89,10 +93,10 @@ public sealed class TypedDates(WorkingCalendar calendar)
     {
         string[] slashed = folded.Split(SLASH, StringSplitOptions.TrimEntries);
         if (slashed.Length > 1)
-            return slashed.Length <= 3 && NumberOf(slashed[1]) is { } month ? WrittenDayOf(new DateParts(slashed[0], month, slashed.ElementAtOrDefault(2))) : null;
+            return slashed.Length <= WHOLE_DATE_PARTS && NumberOf(slashed[1]) is { } month ? WrittenDayOf(new DateParts(slashed[0], month, slashed.ElementAtOrDefault(2))) : null;
 
         string[] dashed = folded.Split(DASH, StringSplitOptions.TrimEntries);
-        if (dashed.Length == 3 && NumberOf(dashed[1]) is { } dashedMonth)
+        if (dashed.Length == WHOLE_DATE_PARTS && NumberOf(dashed[1]) is { } dashedMonth)
             return dashed[0].Length == YEAR_LENGTH ? WrittenDayOf(new DateParts(dashed[2], dashedMonth, dashed[0])) : WrittenDayOf(new DateParts(dashed[0], dashedMonth, dashed[2]));
 
         return folded.Split(SPACE) switch

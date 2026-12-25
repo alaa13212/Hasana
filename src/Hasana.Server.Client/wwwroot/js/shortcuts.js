@@ -21,8 +21,8 @@ const REPEATED = [ROWS, COLUMNS, `[${HIGHLIGHTED}]`, SELECTABLE, SELECTION];
 const DIALOG = "dialog[open], [role=dialog]";
 const MENU_BACKDROP = "[data-menu-backdrop]";
 
-/** A menu the browser opens over the page, which closes on Escape by itself; a sheet of a phone is closed like the menus in the page. */
-const POPOVER = "[popover]:popover-open:not([data-phone-sheet])";
+/** A menu the browser opens over the page, which closes on Escape by itself, unlike one with a backdrop of its own. */
+const POPOVER = "[popover]:popover-open:not([data-phone-sheet], [data-menu-backdrop])";
 
 /** A list or box open in the page itself, which closes on Escape pressed in it. */
 const OPEN_LIST = "[data-closes-on-escape]";

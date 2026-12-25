@@ -11,14 +11,14 @@ internal readonly record struct WrittenDay(int Day, int? Month = null, int? Year
     /// <summary>How many months ago a day without a year may be and still be of this year.</summary>
     private const int MONTHS_AGO = 6;
 
-    /// <summary>The nearest day it can be, read on <paramref name="today" />: without a month today or the next to come, without a year in this year unless that is long ago; null for no day at all.</summary>
+    /// <summary>The nearest day it can be, read on <paramref name="today" />: without a month today or the next to come, without a year in this year or, when that is long ago, in the next to have it; null for no day at all.</summary>
     public DateOnly? Near(DateOnly today)
     {
         if (Year is { } year)
             return DayIn(year, Month!.Value);
 
         DateOnly earliest = Month is null ? today : today.AddMonths(-MONTHS_AGO);
-        return Candidates(earliest, 1).Cast<DateOnly?>().FirstOrDefault(day => day >= earliest);
+        return Candidates(today, 1).Cast<DateOnly?>().FirstOrDefault(day => day >= earliest);
     }
 
     /// <summary>The last day it can be that is not after <paramref name="end" />; null for no day at all.</summary>

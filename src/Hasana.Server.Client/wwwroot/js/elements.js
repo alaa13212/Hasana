@@ -6,6 +6,12 @@ const INTERACTIVE = "a, button, input, summary, audio, video";
 /** A dialog that stands over what is being written and gives focus back to it. */
 export const INTERLUDE = "[data-interlude]";
 
+/** The least space between a menu over the page and the edge of the window. */
+const EDGE_PX = 8;
+
+/** The space between a menu over the page and what opened it. */
+const GAP_PX = 6;
+
 /** Marks a menu that is a sheet from the bottom on a phone. */
 const PHONE_SHEET = "data-phone-sheet";
 
@@ -160,13 +166,13 @@ export function focus(elementId) {
 
 /**
  * Shows the whole menu with this id: above what opened it when only that side has the room, and below it otherwise, and lined up with the end
- * of what opened it when it would run off the window from its start. One marked for it is a sheet over everything on a phone.
+ * of what opened it when it would run off the window from its start. One that is a popover
+ * is shown over everything, with the backdrop before it.
  */
 export function showMenu(elementId) {
     const menu = document.getElementById(elementId);
-    if (menu?.hasAttribute(PHONE_SHEET) && isPhone()) {
-        menu.popover = "manual";
-        menu.togglePopover(true);
+    if (menu?.popover) {
+        showOverPage(menu);
         return;
     }
 
@@ -180,6 +186,62 @@ export function showMenu(elementId) {
     const { left, right } = menu.getBoundingClientRect();
     menu.classList.toggle("is-at-end", left < 0 || right > document.documentElement.clientWidth);
     menu.scrollIntoView({ block: "nearest" });
+}
+
+/** Shows a popover menu and its backdrop, and keeps all of the menu in the window while it is open. */
+function showOverPage(menu) {
+    if (menu.matches(":popover-open")) {
+        placeOverPage(menu);
+        return;
+    }
+
+    menu.previousElementSibling.showPopover();
+    menu.showPopover();
+    placeOverPage(menu);
+
+    const following = new AbortController();
+    const { signal } = following;
+    const follow = move => {
+        if (menu.isConnected)
+            move(menu);
+        else
+            following.abort();
+    };
+    const sizes = new ResizeObserver(() => follow(keepInWindow));
+    sizes.observe(menu);
+    signal.addEventListener("abort", () => sizes.disconnect());
+    window.addEventListener("resize", () => follow(placeOverPage), { signal });
+    document.addEventListener("scroll", event => {
+        if (!menu.contains(event.target))
+            follow(placeOverPage);
+    }, { capture: true, passive: true, signal });
+}
+
+/** Puts a popover menu below what opened it, or above it when only that side has the room; a sheet on a phone is placed by its styles. */
+function placeOverPage(menu) {
+    Object.assign(menu.style, { top: "", bottom: "", left: "" });
+    menu.classList.remove("is-above");
+    if (menu.hasAttribute(PHONE_SHEET) && isPhone())
+        return;
+
+    const opener = menu.parentElement.getBoundingClientRect();
+    const { clientWidth, clientHeight } = document.documentElement;
+    const { offsetWidth: width, offsetHeight: height } = menu;
+    const isAbove = opener.bottom + GAP_PX + height > clientHeight - EDGE_PX && opener.top - GAP_PX - height >= EDGE_PX;
+    const left = getComputedStyle(menu).direction === "rtl" ? opener.right - width : opener.left;
+    menu.classList.toggle("is-above", isAbove);
+    menu.style.left = `${Math.max(EDGE_PX, Math.min(left, clientWidth - width - EDGE_PX))}px`;
+    menu.style[isAbove ? "bottom" : "top"] = isAbove ? `${clientHeight - opener.top + GAP_PX}px` : `${opener.bottom + GAP_PX}px`;
+    keepInWindow(menu);
+}
+
+/** Moves a popover menu that has grown the least that puts all of it in the window. */
+function keepInWindow(menu) {
+    const { top, bottom } = menu.style;
+    const side = top ? "top" : "bottom";
+    const place = parseFloat(top || bottom);
+    if (!Number.isNaN(place))
+        menu.style[side] = `${Math.max(EDGE_PX, Math.min(place, document.documentElement.clientHeight - menu.offsetHeight - EDGE_PX))}px`;
 }
 
 /** Scrolls the element with this id sideways until this many pixels of what it holds are past its left edge. */

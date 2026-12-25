@@ -7,11 +7,11 @@ internal sealed class DatesDraft
 {
     private readonly bool _canHaveStart;
     private DateRange _held;
-    private DateBox _startBox = new();
-    private DateBox _endBox = new();
+    private TypedBox _startBox = new();
+    private TypedBox _endBox = new();
 
-    /// <summary>The dates as they stood before the text now being typed, and whether there was a Start date box.</summary>
-    private (DateRange Dates, bool HasStartBox)? _beforeText;
+    /// <summary>What the draft held before the text now being typed, and what reads that text.</summary>
+    private BeforeText? _beforeText;
 
     /// <summary>The dates as picked and typed so far.</summary>
     public DateRange Dates { get; private set; }
@@ -58,10 +58,13 @@ internal sealed class DatesDraft
         DateRange followed = new(dates.Start == _held.Start ? held.Start : dates.Start, dates.End == _held.End ? held.End : dates.End);
         _held = held;
         if (_beforeText is { } before)
-            _beforeText = before with { Dates = followed };
-        else
-            Dates = followed;
+        {
+            _beforeText = before with { Dates = followed, HasStartBox = before.HasStartBox || followed.Start is not null };
+            ReadText(TextOf(IsPickingStart)!);
+            return;
+        }
 
+        Dates = followed;
         HasStartBox = HasStartBox || followed.Start is not null;
     }
 
@@ -87,7 +90,7 @@ internal sealed class DatesDraft
     {
         TurnTo(false);
         EndText();
-        _startBox = new DateBox();
+        _startBox = new TypedBox();
         Dates = Dates with { Start = null };
         HasStartBox = false;
     }
@@ -112,7 +115,7 @@ internal sealed class DatesDraft
             return;
 
         Dates = With(day);
-        BoxOf(IsPickingStart) = new DateBox();
+        BoxOf(IsPickingStart) = new TypedBox();
         EndText();
         TurnTo(!IsPickingStart && HasStartBox && Dates.Start is null);
     }
@@ -120,9 +123,17 @@ internal sealed class DatesDraft
     /// <summary>Takes <paramref name="text" /> as all that is typed in the box being picked, a range too where there can be a Start date; one not understood leaves the dates as they were before it.</summary>
     public void Type(string text, TypedDates reader)
     {
-        _beforeText ??= (Dates, HasStartBox);
-        (Dates, HasStartBox) = _beforeText.Value;
-        BoxOf(IsPickingStart) = new DateBox { Text = text, Fault = IsPickingStart ? TypeStart(text, reader) : TypeEnd(text, reader) };
+        _beforeText ??= new BeforeText(Dates, HasStartBox, reader);
+        ReadText(text);
+    }
+
+    /// <summary>Sets the dates to those before the text being typed, changed as <paramref name="text" /> says.</summary>
+    private void ReadText(string text)
+    {
+        BeforeText before = _beforeText!.Value;
+        Dates = before.Dates;
+        HasStartBox = before.HasStartBox;
+        BoxOf(IsPickingStart) = new TypedBox { Text = text, Fault = IsPickingStart ? TypeStart(text, before.Reader) : TypeEnd(text, before.Reader) };
     }
 
     private DateFault? TypeStart(string text, TypedDates reader)
@@ -155,7 +166,7 @@ internal sealed class DatesDraft
             return null;
         }
 
-        _startBox = new DateBox();
+        _startBox = new TypedBox();
         Dates = typed;
         HasStartBox = true;
         return null;
@@ -166,24 +177,17 @@ internal sealed class DatesDraft
     {
         _beforeText = null;
         if (_startBox.Fault is null)
-            _startBox = new DateBox();
+            _startBox = new TypedBox();
 
         if (_endBox.Fault is null)
-            _endBox = new DateBox();
+            _endBox = new TypedBox();
     }
 
-    private ref DateBox BoxOf(bool isStart) => ref isStart ? ref _startBox : ref _endBox;
+    private ref TypedBox BoxOf(bool isStart) => ref isStart ? ref _startBox : ref _endBox;
+
+    /// <summary>The dates before a text is typed, whether the Start date had a box, and what reads the text.</summary>
+    private readonly record struct BeforeText(DateRange Dates, bool HasStartBox, TypedDates Reader);
 
     /// <summary>The text typed in a box and what is wrong with it.</summary>
-    private readonly record struct DateBox(string? Text, DateFault? Fault);
-}
-
-/// <summary>What is wrong with a date typed.</summary>
-internal enum DateFault
-{
-    /// <summary>The text says no day Hasana understands.</summary>
-    NotUnderstood,
-
-    /// <summary>The text says a Start date after the Due date.</summary>
-    AfterDueDate,
+    private readonly record struct TypedBox(string? Text, DateFault? Fault);
 }

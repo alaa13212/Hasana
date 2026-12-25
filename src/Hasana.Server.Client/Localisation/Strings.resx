@@ -11949,13 +11949,16 @@
   <data name="DueDateClockStopped" xml:space="preserve">
     <value>The clock is stopped while a review or a decision is waited for. The Due date moves out by itself afterwards.</value>
   </data>
-  <data name="PastRequestedTellsBoth" xml:space="preserve">
-    <value>After the Requested date, {0}, the Requester and the team’s leads are told.</value>
-  </data>
   <data name="PastRequestedTellsLeads" xml:space="preserve">
     <value>After the Requested date, {0}, the team’s leads are told.</value>
   </data>
-  <data name="PastRequestedTellsRequester" xml:space="preserve">
-    <value>After the Requested date, {0}, the Requester is told.</value>
+  <data name="PastRequested" xml:space="preserve">
+    <value>This is after the Requested date, {0}.</value>
+  </data>
+  <data name="DueDateTellsRequester" xml:space="preserve">
+    <value>The Requester is told when the Due date changes.</value>
+  </data>
+  <data name="AcceptTellsRequester" xml:space="preserve">
+    <value>The Requester is told when the Due date changes to another day than the Requested date, {0}.</value>
   </data>
 </root>

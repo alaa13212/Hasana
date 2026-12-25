@@ -212,8 +212,8 @@ public sealed class DateRangePickerTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Original due date: 24 Dec", "Requested date: 29 Dec", "After the Requested date, 29 Dec, the Requester and the team’s leads are told.")]
-    [InlineData("ar", "تاريخ الاستحقاق الأصلي: 24 ديسمبر", "التاريخ المطلوب: 29 ديسمبر", "بعد التاريخ المطلوب، 29 ديسمبر، يُبلَّغ طالب المهمة وقادة الفريق.")]
+    [InlineData("en", "Original due date: 24 Dec", "Requested date: 29 Dec", "After the Requested date, 29 Dec, the team’s leads are told.")]
+    [InlineData("ar", "تاريخ الاستحقاق الأصلي: 24 ديسمبر", "التاريخ المطلوب: 29 ديسمبر", "بعد التاريخ المطلوب، 29 ديسمبر، يُبلَّغ قادة الفريق.")]
     public void The_original_and_requested_dates_are_marked_and_passing_the_latter_warns_before_it_is_picked(string code, string original, string requested, string told)
     {
         UseLanguage(code);
@@ -232,15 +232,33 @@ public sealed class DateRangePickerTests : LocalisedContextBase
         AssertFitsAPhone(picker);
     }
 
-    [Fact]
-    public void Only_whoever_is_told_is_named()
+    [Theory]
+    [InlineData("en", "The Requester is told when the Due date changes.", "After the Requested date, 29 Dec, the team’s leads are told.", "This is after the Requested date, 29 Dec.")]
+    [InlineData("ar", "يُبلَّغ طالب المهمة عند تغيير تاريخ الاستحقاق.", "بعد التاريخ المطلوب، 29 ديسمبر، يُبلَّغ قادة الفريق.", "هذا بعد التاريخ المطلوب، 29 ديسمبر.")]
+    public void Whoever_a_change_of_the_due_date_tells_is_named_and_nobody_else(string code, string requester, string leads, string past)
     {
+        UseLanguage(code);
         TaskDetail task = DefaultServerAnswers.SETUP_TASK_DETAIL with { DueDate = DUE, RequestedDate = REQUESTED, Requester = DefaultServerAnswers.OMAR };
+        TaskDetail late = task with { DueDate = REQUESTED.AddDays(1) };
 
-        Assert.Contains("the team’s leads are told", ToldOf(task with { Requester = null }));
-        Assert.Contains("29 Dec, the team’s leads are told", ToldOf(task with { Requester = DefaultServerAnswers.SARA }));
-        Assert.Contains("29 Dec, the Requester is told", ToldOf(task with { DueDate = REQUESTED.AddDays(1) }));
-        Assert.DoesNotContain("told", ToldOf(task with { DueDate = REQUESTED.AddDays(1), Requester = null }));
+        Assert.Equal([requester, leads], ToldOf(task));
+        Assert.Equal([requester], ToldOf(task with { RequestedDate = null }));
+        Assert.Equal([leads], ToldOf(task with { Requester = null }));
+        Assert.Equal([leads], ToldOf(task with { Requester = DefaultServerAnswers.SARA }));
+        Assert.Equal([requester, past], ToldOf(late));
+        Assert.Equal([past], ToldOf(late with { Requester = null }));
+    }
+
+    [Theory]
+    [InlineData("en", "The Requester is told when the Due date changes to another day than the Requested date, 29 Dec.", "The Requester is told when the Due date changes.")]
+    [InlineData("ar", "يُبلَّغ طالب المهمة إذا تغيّر تاريخ الاستحقاق إلى يوم غير التاريخ المطلوب، 29 ديسمبر.", "يُبلَّغ طالب المهمة عند تغيير تاريخ الاستحقاق.")]
+    public void Accepting_tells_the_requester_only_of_another_date_than_the_requested_one(string code, string withRequested, string without)
+    {
+        UseLanguage(code);
+        TaskDetail task = DefaultServerAnswers.SETUP_TASK_DETAIL with { DueDate = null, RequestedDate = REQUESTED, Requester = DefaultServerAnswers.OMAR };
+
+        Assert.Equal(withRequested, ToldOf(DateNotes.ForAccepting(task, DefaultServerAnswers.SARA.Id))[0]);
+        Assert.Equal([without], ToldOf(DateNotes.ForAccepting(task with { RequestedDate = null }, DefaultServerAnswers.SARA.Id)));
     }
 
     [Theory]
@@ -273,6 +291,59 @@ public sealed class DateRangePickerTests : LocalisedContextBase
         picker.Find("#due-done").Click();
 
         Assert.Equal([new DateRange(START.AddDays(1), REQUESTED)], _saved);
+    }
+
+    [Fact]
+    public void A_start_someone_else_sets_while_the_due_date_is_typed_is_kept()
+    {
+        IRenderedComponent<DatePicker> picker = Open(new DateRange(null, new DateOnly(2026, 12, 24)));
+        picker.Find("#due-end").Input("28 dec");
+
+        picker.Render(parameters => parameters.Add(shown => shown.Start, START));
+        Assert.Equal(("20 Dec", "28 dec"), (picker.Find("#due-start").GetAttribute("value"), picker.Find("#due-end").GetAttribute("value")));
+        picker.Find("#due-end").KeyDown("Enter");
+
+        Assert.Equal([new DateRange(START, DUE)], _saved);
+    }
+
+    [Fact]
+    public void A_due_date_someone_else_sets_while_the_start_is_typed_is_kept()
+    {
+        IRenderedComponent<DatePicker> picker = Open(new DateRange(START, DUE));
+        picker.Find("#due-start").Input("21 dec");
+
+        picker.Render(parameters => parameters.Add(shown => shown.Value, REQUESTED));
+        picker.Find("#due-start").KeyDown("Enter");
+
+        Assert.Equal([new DateRange(START.AddDays(1), REQUESTED)], _saved);
+    }
+
+    [Fact]
+    public void Enter_picks_a_day_of_the_calendar_and_on_the_day_already_picked_saves_both_dates()
+    {
+        IRenderedComponent<DatePicker> picker = Open(new DateRange(START, DUE));
+
+        picker.Find("[data-date='2026-12-28']").KeyDown("ArrowRight");
+        picker.Find("[data-date='2026-12-29']").KeyDown("Enter");
+        Assert.Empty(_saved);
+        Assert.NotEmpty(picker.FindAll("[role=dialog]"));
+        picker.Find("[data-date='2026-12-29']").KeyDown("Enter");
+
+        Assert.Equal([new DateRange(START, REQUESTED)], _saved);
+        Assert.Empty(picker.FindAll("[role=dialog]"));
+    }
+
+    [Fact]
+    public void What_a_day_is_marked_for_is_listed_with_the_comma_of_the_language()
+    {
+        UseLanguage("ar");
+        DateOnly friday = new(2026, 12, 25);
+        TaskDetail task = DefaultServerAnswers.SETUP_TASK_DETAIL with { DueDate = DUE, OriginalDueDate = friday, RequestedDate = friday };
+
+        IElement day = Open(new DateRange(null, DUE), DateNotes.From(task, DefaultServerAnswers.SARA.Id)).Find("[data-date='2026-12-25']");
+
+        Assert.Equal("25 ديسمبر، تاريخ الاستحقاق الأصلي، التاريخ المطلوب", day.GetAttribute("aria-label"));
+        Assert.Equal("تاريخ الاستحقاق الأصلي، التاريخ المطلوب، خارج أسبوع العمل", day.GetAttribute("title"));
     }
 
     [Theory]
@@ -333,7 +404,10 @@ public sealed class DateRangePickerTests : LocalisedContextBase
 
     private static string SayingOf(IRenderedComponent<DatePicker> picker) => picker.Find("#due-saying > div").TextContent.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty);
 
-    private string ToldOf(TaskDetail task) => Open(new DateRange(null, task.DueDate), DateNotes.From(task, DefaultServerAnswers.SARA.Id)).Find("#due-saying").TextContent;
+    private string[] ToldOf(TaskDetail task) => ToldOf(DateNotes.From(task, DefaultServerAnswers.SARA.Id));
+
+    /// <summary>What the picker says of <paramref name="notes" /> under the date it holds.</summary>
+    private string[] ToldOf(DateNotes? notes) => Open(new DateRange(null, notes!.DueDate), notes).FindAll("#due-saying > div").Skip(1).Select(line => line.TextContent).ToArray();
 
     private IRenderedComponent<DatePicker> Open(DateRange dates, DateNotes? notes = null)
     {

@@ -175,7 +175,7 @@ public sealed class WorkingCalendar
     }
 
     /// <summary>The first working day of next week in the organisation's time zone.</summary>
-    public DateOnly NextWeek() => AddWorkingDays(EndOfWeek(StartOfWeek(Today)), 1);
+    public DateOnly FirstWorkingDayOfNextWeek() => AddWorkingDays(EndOfWeek(StartOfWeek(Today)), 1);
 
     /// <summary>The last working day of the current week in the organisation's time zone.</summary>
     public DateOnly LastWorkingDayOfWeek()

@@ -236,7 +236,7 @@ internal sealed class TaskHands(
         AssignTaskForm form = request.Form;
         RefusalRules.Enforce(form);
         AssignmentChangeResult result = new();
-        await shifts.ChangeWithDependentsAsync(new ShiftRoots([form.TaskId], () => MayPushDueLaterAsync(form, cancellationToken)), downstream => changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
+        await shifts.ChangeWithDependentsAsync(new ShiftRoots([form.TaskId], () => MayShiftDependentsAsync(form, cancellationToken)), downstream => changes.ChangeTaskAsReaderAsync(form.TaskId, async task =>
         {
             if (actor.Rule is not null && IsWhereAsked(task, form))
                 return;
@@ -351,8 +351,8 @@ internal sealed class TaskHands(
         };
     }
 
-    /// <summary>Whether <paramref name="form" /> names a Start date, a Due date later than the task's or one for a task without, as only such a move shifts dependents.</summary>
-    private async Task<bool> MayPushDueLaterAsync(AssignTaskForm form, CancellationToken cancellationToken)
+    /// <summary>Whether the dates <paramref name="form" /> names may shift dependents: any Start date, a Due date later than the task's, or one for a task without.</summary>
+    private async Task<bool> MayShiftDependentsAsync(AssignTaskForm form, CancellationToken cancellationToken)
     {
         if (form.StartDate is not null)
             return true;

@@ -11,7 +11,7 @@
     <span aria-live="polite">@Focused.ToMonthAndYear()</span>
     <ChevronButton IsForward="true" AriaLabel="@Localizer["NextMonth"]" OnClick="() => ShowMonthAsync(FORWARD)"/>
 </div>
-<table role="grid" @ref="KeyTarget" @onkeydown="MoveAsync" @onmouseleave="() => OnPoint.InvokeAsync(null)">
+<table role="grid" @ref="KeyTarget" @onkeydown="HandleKeyAsync" @onmouseleave="() => OnPoint.InvokeAsync(null)">
     <thead>
     <tr>
         @foreach (DateOnly day in FirstDay.WeeksOfMonth(Focused).First())
@@ -61,18 +61,9 @@
     private const string SELECTED_DAY_CLASS = "btn-active btn-primary";
     private const string TODAY_CLASS = "today";
     private const string PAST_DAY_CLASS = "past-day";
-    private const string REMARK_SEPARATOR = ", ";
-    private const string ARROW_RIGHT_KEY = "ArrowRight";
-    private const string ARROW_LEFT_KEY = "ArrowLeft";
-    private const string ARROW_DOWN_KEY = "ArrowDown";
-    private const string ARROW_UP_KEY = "ArrowUp";
-    private const string PAGE_DOWN_KEY = "PageDown";
-    private const string PAGE_UP_KEY = "PageUp";
-    private const string HOME_KEY = "Home";
-    private const string END_KEY = "End";
 
-    private static readonly string[] NAVIGATION_KEYS =
-        [ARROW_RIGHT_KEY, ARROW_LEFT_KEY, ARROW_DOWN_KEY, ARROW_UP_KEY, PAGE_DOWN_KEY, PAGE_UP_KEY, HOME_KEY, END_KEY];
+    private static readonly string[] GRID_KEYS =
+        [KeyNames.ARROW_RIGHT, KeyNames.ARROW_LEFT, KeyNames.ARROW_DOWN, KeyNames.ARROW_UP, KeyNames.PAGE_DOWN, KeyNames.PAGE_UP, KeyNames.HOME, KeyNames.END, KeyNames.ENTER];
 
     private static DateTimeFormatInfo Format => CultureInfo.CurrentCulture.DateTimeFormat;
 
@@ -106,11 +97,15 @@
     [Parameter]
     public EventCallback<DateOnly> OnPick { get; set; }
 
+    /// <summary>Runs with the day the person is on as they press Enter.</summary>
+    [Parameter]
+    public EventCallback<DateOnly> OnEnter { get; set; }
+
     /// <summary>Runs with the day the person points at or moves to, and with null once they point elsewhere.</summary>
     [Parameter]
     public EventCallback<DateOnly?> OnPoint { get; set; }
 
-    protected override IReadOnlyList<string> HandledKeys => NAVIGATION_KEYS;
+    protected override IReadOnlyList<string> HandledKeys => GRID_KEYS;
 
     /// <summary>The organisation's first day of the week, which the columns start from.</summary>
     private DayOfWeek FirstDay => Calendar.StartOfWeek(Calendar.Today).DayOfWeek;
@@ -140,14 +135,14 @@
             return null;
 
         string name = day.ToString(day.Year == Calendar.Today.Year ? DAY_NAME_FORMAT : DAY_NAME_WITH_YEAR_FORMAT, CultureInfo.CurrentCulture);
-        return string.Join(REMARK_SEPARATOR, marks.Prepend(name));
+        return string.Join(Localizer["ListSeparator"], marks.Prepend(name));
     }
 
     /// <summary>What <paramref name="day" /> is marked for and whether it is a day off, shown on hover; null for neither.</summary>
     private string? RemarksOn(DateOnly day, bool isWorkingDay)
     {
         string[] remarks = [.. MarksOn(day).Select(mark => mark.Name), .. isWorkingDay ? Array.Empty<string>() : [Localizer["NonWorkingDay"]]];
-        return remarks.Length == 0 ? null : string.Join(REMARK_SEPARATOR, remarks);
+        return remarks.Length == 0 ? null : string.Join(Localizer["ListSeparator"], remarks);
     }
 
     private IEnumerable<DateMark> MarksOn(DateOnly day) => Marks.Where(mark => mark.Day == day);
@@ -177,8 +172,14 @@
     /// <summary>Tells that <paramref name="day" /> is pointed at, unless it came under a pointer that did not move.</summary>
     private Task PointAsync(MouseEventArgs pointer, DateOnly day) => pointer is { MovementX: 0, MovementY: 0 } ? Task.CompletedTask : OnPoint.InvokeAsync(day);
 
-    private async Task MoveAsync(KeyboardEventArgs key)
+    private async Task HandleKeyAsync(KeyboardEventArgs key)
     {
+        if (key.Key == KeyNames.ENTER)
+        {
+            await OnEnter.InvokeAsync(Focused);
+            return;
+        }
+
         if (DayAfter(key.Key) is not { } day)
             return;
 
@@ -194,14 +195,14 @@
         bool isRightToLeft = Language.Current.Direction == TextDirection.Rtl;
         return key switch
         {
-            ARROW_RIGHT_KEY => Focused.AddDays(isRightToLeft ? BACKWARD : FORWARD),
-            ARROW_LEFT_KEY => Focused.AddDays(isRightToLeft ? FORWARD : BACKWARD),
-            ARROW_DOWN_KEY => Focused.AddDays(WorkingCalendar.DAYS_IN_WEEK),
-            ARROW_UP_KEY => Focused.AddDays(-WorkingCalendar.DAYS_IN_WEEK),
-            PAGE_DOWN_KEY => Focused.AddMonths(FORWARD),
-            PAGE_UP_KEY => Focused.AddMonths(BACKWARD),
-            HOME_KEY => FirstDay.FirstDayOfWeekOf(Focused),
-            END_KEY => FirstDay.FirstDayOfWeekOf(Focused).AddDays(WorkingCalendar.DAYS_IN_WEEK - 1),
+            KeyNames.ARROW_RIGHT => Focused.AddDays(isRightToLeft ? BACKWARD : FORWARD),
+            KeyNames.ARROW_LEFT => Focused.AddDays(isRightToLeft ? FORWARD : BACKWARD),
+            KeyNames.ARROW_DOWN => Focused.AddDays(WorkingCalendar.DAYS_IN_WEEK),
+            KeyNames.ARROW_UP => Focused.AddDays(-WorkingCalendar.DAYS_IN_WEEK),
+            KeyNames.PAGE_DOWN => Focused.AddMonths(FORWARD),
+            KeyNames.PAGE_UP => Focused.AddMonths(BACKWARD),
+            KeyNames.HOME => FirstDay.FirstDayOfWeekOf(Focused),
+            KeyNames.END => FirstDay.FirstDayOfWeekOf(Focused).AddDays(WorkingCalendar.DAYS_IN_WEEK - 1),
             _ => null,
         };
     }

@@ -22,8 +22,8 @@
         </button>
     @if (_draft is { } draft)
     {
-        <MenuBackdrop OnClick="LeaveAsync"/>
-        <div id="@MenuId" class="dropdown-content date-menu z-20" role="dialog" aria-label="@Label" data-closes-on-escape="true" data-phone-sheet="true"
+        <MenuBackdrop IsOverPage="true" OnClick="LeaveAsync"/>
+        <div id="@MenuId" class="dropdown-content date-menu z-20" role="dialog" aria-label="@Label" data-closes-on-escape="true" popover="manual" data-phone-sheet="true"
              @onkeydown="HandleKeyAsync" @onkeydown:stopPropagation>
             <div class="@(draft.HasStartBox || HasStart ? "date-ends" : null)">
                 @if (draft.HasStartBox)
@@ -50,7 +50,7 @@
                 </div>
             }
             <DateSaying Id="@SayingId" Dates="_pointed is { } pointed && !(pointed > draft.LatestDay) ? draft.With(pointed) : draft.Dates" HeldDate="Value" Fault="@FaultText" Notes="Notes" Calendar="Calendar"/>
-            <DateMonth @ref="_month" Calendar="Calendar" @bind-Focused="_focused" Dates="draft.Dates" LatestDay="draft.LatestDay" Marks="Marks" OnPick="PickAsync" OnPoint="Point"/>
+            <DateMonth @ref="_month" Calendar="Calendar" @bind-Focused="_focused" Dates="draft.Dates" LatestDay="draft.LatestDay" Marks="Marks" OnPick="PickAsync" OnEnter="EnterAsync" OnPoint="Point"/>
             @if (HasDone || Marks.Count > 0)
             {
                 <div class="date-foot">
@@ -76,9 +76,6 @@
 </div>
 
 @code {
-    private const string ESCAPE_KEY = "Escape";
-    private const string ENTER_KEY = "Enter";
-    private const string ARROW_DOWN_KEY = "ArrowDown";
     private const string ORIGINAL_MARK_CLASS = "original-day";
     private const string REQUESTED_MARK_CLASS = "requested-day";
 
@@ -123,7 +120,7 @@
     [Parameter]
     public DateOnly? Start { get; set; }
 
-    /// <summary>Runs with both dates once either is picked or cleared.</summary>
+    /// <summary>Runs with both dates once they are saved.</summary>
     [Parameter]
     public EventCallback<DateRange> RangeChanged { get; set; }
 
@@ -219,7 +216,7 @@
     [
         ("Today", Today),
         ("RelativeDayTomorrow", Today.AddDays(1)),
-        ("NextWeek", Calendar!.NextWeek()),
+        ("NextWeek", Calendar!.FirstWorkingDayOfNextWeek()),
     ];
 
     protected override void OnParametersSet() => _draft?.Follow(Held);
@@ -272,7 +269,7 @@
 
     private async Task HandleKeyAsync(KeyboardEventArgs key)
     {
-        if (key.Key != ESCAPE_KEY)
+        if (key.Key != KeyNames.ESCAPE)
             return;
 
         Close();
@@ -281,9 +278,9 @@
 
     private async Task HandleBoxKeyAsync(KeyboardEventArgs key)
     {
-        if (key.Key == ARROW_DOWN_KEY)
+        if (key.Key == KeyNames.ARROW_DOWN)
             _month?.FocusDay();
-        else if (key.Key == ENTER_KEY)
+        else if (key.Key == KeyNames.ENTER)
             await SaveAsync();
     }
 
@@ -345,6 +342,13 @@
         _month?.FocusDay();
     }
 
+    /// <summary>Saves the dates when <paramref name="day" /> is already the date being picked, and otherwise picks it.</summary>
+    private Task EnterAsync(DateOnly day)
+    {
+        DateOnly? picked = _draft!.IsPickingStart ? _draft.Dates.Start : _draft.Dates.End;
+        return day == picked && _draft.CanSave(IsClearable) ? SaveAsync() : PickAsync(day);
+    }
+
     /// <summary>Closes the picker on a click outside it, saving what was picked unless that cannot be saved.</summary>
     private async Task LeaveAsync()
     {
@@ -365,7 +369,7 @@
 
     private Task ClearAsync() => ReturnAndSendAsync(default);
 
-    /// <summary>Gives focus back to the trigger, which may go once the dates are saved, and tells of <paramref name="range" />.</summary>
+    /// <summary>Gives focus back to the trigger and tells of <paramref name="range" />.</summary>
     private async Task ReturnAndSendAsync(DateRange range)
     {
         Close();

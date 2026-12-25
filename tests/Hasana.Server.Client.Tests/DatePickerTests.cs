@@ -157,7 +157,7 @@ public sealed class DatePickerTests : LocalisedContextBase
 
         picker.Find("#due-date").Click();
 
-        Assert.Equal(["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "End", "Home", "PageDown", "PageUp"], KeptFrom(picker.Find("table")));
+        Assert.Equal(["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "End", "Enter", "Home", "PageDown", "PageUp"], KeptFrom(picker.Find("table")));
         Assert.Equal(["ArrowDown", "Enter"], KeptFrom(picker.Find("#due-date-end")));
 
         IEnumerable<string> KeptFrom(IElement element) => keyboard.Invocations["preventKeyDefaults"]

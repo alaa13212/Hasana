@@ -72,6 +72,19 @@ public sealed class TypedDatesTests
     public void A_range_sets_both_days(string text, string start, string end) => Assert.Equal((start, end), Read(text));
 
     [Theory]
+    [InlineData("2027-01-10", "1 nov", null, "2027-11-01")]
+    [InlineData("2027-01-10", "28 dec", null, "2027-12-28")]
+    [InlineData("2027-01-10", "3 jan", null, "2027-01-03")]
+    [InlineData("2027-04-10", "1 nov", null, "2027-11-01")]
+    [InlineData("2027-04-10", "1 jan", null, "2027-01-01")]
+    [InlineData("2027-04-10", "29 feb", null, "2028-02-29")]
+    [InlineData("2027-01-10", "28 dec - 5 jan", "2026-12-28", "2027-01-05")]
+    [InlineData("2027-01-10", "28 - 5 jan", "2026-12-28", "2027-01-05")]
+    [InlineData("2027-04-10", "20 - 28 dec", "2027-12-20", "2027-12-28")]
+    public void Early_in_a_year_a_day_without_a_year_is_never_of_the_last_one_but_as_the_start_of_a_range_over_the_new_year(string today, string text, string? start, string day) =>
+        Assert.Equal((start, day), Read(text, new DateTimeOffset(today.ParseIsoDate(), new TimeOnly(9, 0), TimeSpan.Zero)));
+
+    [Theory]
     [InlineData("")]
     [InlineData("soon")]
     [InlineData("32")]
@@ -101,7 +114,7 @@ public sealed class TypedDatesTests
     public void A_start_typed_alone_is_read_near_the_day_the_range_ends_on(string text, string? end, string start) =>
         Assert.Equal(start, Reader().ReadStart(text, end?.ParseIsoDate()).ToIsoDate());
 
-    private static (string?, string?)? Read(string text) => Reader().Read(text) is { } range ? (range.Start.ToIsoDate(), range.End.ToIsoDate()) : null;
+    private static (string?, string?)? Read(string text, DateTimeOffset? now = null) => Reader(now).Read(text) is { } range ? (range.Start.ToIsoDate(), range.End.ToIsoDate()) : null;
 
-    private static TypedDates Reader() => new(new WorkingCalendar(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), new FakeTimeProvider(LATE_ON_TUESDAY)));
+    private static TypedDates Reader(DateTimeOffset? now = null) => new(new WorkingCalendar(new CalendarSettings(SetupForm.DEFAULT_WORK_WEEK, "Asia/Riyadh"), new FakeTimeProvider(now ?? LATE_ON_TUESDAY)));
 }
