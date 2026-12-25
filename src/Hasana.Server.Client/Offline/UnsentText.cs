@@ -22,7 +22,12 @@ public sealed record UnsentText
     public required SaveTurn Turn { get; init; }
 
     /// <summary>Why Hasana did not take it; null while it only waits for a connection.</summary>
+    [JsonConverter(typeof(StoredRefusalConverter))]
     public Refusal? Reason { get; init; }
+
+    /// <summary>What the browser stores of it; null for a text that was not read from there.</summary>
+    [JsonIgnore]
+    public string? Stored { get; init; }
 
     /// <summary>Whether somebody else changed the same text meanwhile, so that the writer has to pick one.</summary>
     [JsonIgnore]

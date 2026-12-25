@@ -21,6 +21,7 @@ builder.Services.AddScoped(services => new HttpClient(new SessionEndedHandler(se
 });
 builder.Services.AddApplicationClient();
 builder.Services.AddServerClient();
+builder.Services.SoftenConnectionLosses();
 
 WebAssemblyHost host = builder.Build();
 IBrandingState branding = host.Services.GetRequiredService<IBrandingState>();

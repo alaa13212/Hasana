@@ -5,10 +5,16 @@ namespace Hasana.Server.Client.Offline;
 /// <summary>What the signed-in person read lately, stored on this device to be read without a connection.</summary>
 public interface IDeviceCopies
 {
-    /// <summary>The answer stored for <paramref name="read" />; null for none.</summary>
+    /// <summary>How often everything was removed since the page opened.</summary>
+    int ClearCount { get; }
+
+    /// <summary>The answer stored for <paramref name="read" />; null for none, or when the browser does not answer.</summary>
     Task<StoredCopy?> FindAsync(StoredRead read);
 
-    /// <summary>Stores <paramref name="json" /> as what Hasana now answers to <paramref name="read" />, unless nobody is signed in here.</summary>
+    /// <summary>Whether the answer stored for <paramref name="read" /> is recent enough not to be read again.</summary>
+    Task<bool> IsFreshAsync(StoredRead read);
+
+    /// <summary>Stores <paramref name="json" /> as what Hasana now answers to <paramref name="read" />, unless nobody is signed in here or everything is removed meanwhile.</summary>
     Task KeepAsync(StoredRead read, string json);
 
     /// <summary>Removes the answer stored for <paramref name="read" />.</summary>
@@ -22,6 +28,9 @@ public interface IDeviceCopies
 
     /// <summary>The projects and tasks with a copy, the one read last first.</summary>
     Task<IReadOnlyList<LiveItem>> ListItemsAsync();
+
+    /// <summary>The reads about neither a project nor a task whose copy was made before <paramref name="time" />, the one read last first.</summary>
+    Task<IReadOnlyList<StoredRead>> ListUncheckedAsync(DateTimeOffset time);
 
     /// <summary>Removes the copies about <paramref name="items" />.</summary>
     Task ForgetAboutAsync(IReadOnlyCollection<LiveItem> items);

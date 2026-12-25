@@ -163,6 +163,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IJobQueue, JobQueue>();
         services.AddScoped<IAboutService, AboutService>();
         services.AddScoped<IDeviceCopyService, DeviceCopyService>();
+        services.AddScoped<ISelfSavedTexts, SelfSavedTexts>();
         services.AddScoped<IPasswordHasher<Person>, PasswordHasher<Person>>();
         services.TryAddScoped<ICurrentSession, NoSession>();
         services.TryAddScoped<IPageLanguage, NoPageLanguage>();
@@ -497,6 +498,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<OldRuleRunWorker>();
         services.AddHostedService<OldSendingWorker>();
         services.AddHostedService<OldWrongPasswordWorker>();
+        services.AddHostedService<OldTakenSaveWorker>();
         services.AddHostedService<PurgeWorker>();
         services.AddHostedService<PullRequestPollWorker>();
         return services;

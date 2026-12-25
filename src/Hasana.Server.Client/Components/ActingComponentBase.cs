@@ -21,6 +21,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     private bool _isDisposed;
     private bool _isReloadOwed;
     private bool _isAwaitingConnection;
+    private bool _isReadAgainAtOnce;
     private ReadSource? _readFor;
 
     /// <summary>Runs after a change was made, so the page reads what changed again.</summary>
@@ -195,7 +196,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             await reading;
     }
 
-    /// <summary>Reads again once the connection is back.</summary>
+    /// <summary>Reads again once the connection is back; at once, but only one time, when it already is.</summary>
     protected void AwaitConnection()
     {
         if (_isAwaitingConnection)
@@ -203,6 +204,12 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 
         _isAwaitingConnection = true;
         Connection.Changed += ReloadOnReturn;
+        if (Connection.IsOffline || _isReadAgainAtOnce)
+            return;
+
+        _isReadAgainAtOnce = true;
+        StopAwaitingConnection();
+        _ = InvokeAsync(ReloadSoonAsync);
     }
 
     /// <summary>Reads again what was read without a connection, now that there is one.</summary>
@@ -330,6 +337,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
             if (version != _loadVersion || _isDisposed)
                 return;
 
+            CopiedAt = null;
             IsMissing = true;
             Refusal = refused.Reason;
             _isLoadRefusal = true;
@@ -343,9 +351,23 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         if (Connection.IsOffline)
             return;
 
+        _isReadAgainAtOnce = false;
+        StopAwaitingConnection();
+        _ = InvokeAsync(ReloadOnReturnAsync);
+    }
+
+    private void StopAwaitingConnection()
+    {
         _isAwaitingConnection = false;
         Connection.Changed -= ReloadOnReturn;
-        _ = InvokeAsync(ReloadOnReturnAsync);
+    }
+
+    /// <summary>Reads again after the read under way has ended.</summary>
+    private async Task ReloadSoonAsync()
+    {
+        await Task.Yield();
+        if (!_isDisposed)
+            await ReloadOnReturnAsync();
     }
 
     private void CancelInFlightLoad()

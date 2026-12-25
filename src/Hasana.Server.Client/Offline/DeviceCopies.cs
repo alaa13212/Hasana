@@ -7,89 +7,153 @@ namespace Hasana.Server.Client.Offline;
 /// <summary><see cref="IDeviceCopies" /> in the database of the browser.</summary>
 public sealed class DeviceCopies(IBrowserCopies browser, TimeProvider clock) : IDeviceCopies
 {
-    private const string OWNER = "owner";
     private const string ANSWERED = "answered";
 
     /// <summary>How long copies stay readable without a connection.</summary>
     public static readonly TimeSpan READABLE_FOR = TimeSpan.FromDays(3);
+
+    /// <summary>How old a copy may get before it is read again.</summary>
+    public static readonly TimeSpan FRESH_FOR = TimeSpan.FromHours(1);
+
+    /// <summary>How long the browser has to answer.</summary>
+    public static readonly TimeSpan PATIENCE = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan CONFIRM_EVERY = TimeSpan.FromMinutes(1);
 
+    private Task _settling = Task.CompletedTask;
     private long? _owner;
     private DateTimeOffset? _confirmedAt;
     private bool _isOwnerRead;
-    private bool _isCleared;
 
-    public async Task<StoredCopy?> FindAsync(StoredRead read)
-    {
-        if (await ReadOwnerAsync() is null || await RemoveIfTooOldAsync())
-            return null;
+    public int ClearCount { get; private set; }
 
-        return await browser.GetAsync(read.Key) is { } text ? JsonSerializer.Deserialize<StoredCopy>(text) : null;
-    }
+    public Task<StoredCopy?> FindAsync(StoredRead read) => InTimeAsync(ReadCopyAsync(read), null);
+
+    public async Task<bool> IsFreshAsync(StoredRead read) => await FindAsync(read) is { } copy && clock.GetUtcNow() - copy.At < FRESH_FOR;
 
     public async Task KeepAsync(StoredRead read, string json)
     {
-        if (await ReadOwnerAsync() is not null)
-            await browser.SetAsync(read.Key, JsonSerializer.Serialize(new StoredCopy(clock.GetUtcNow(), json)));
+        StoredCopy copy = new(clock.GetUtcNow(), json, StoredCopy.CURRENT);
+        int clearCount = ClearCount;
+        await _settling;
+        if (await ReadOwnerAsync() is { } owner && clearCount == ClearCount)
+            await browser.SetAsync(new OwnedCopy(read.Key, JsonSerializer.Serialize(copy), TextOf(owner)));
     }
 
-    public Task ForgetAsync(StoredRead read) => browser.RemoveAsync([read.Key]);
+    public Task ForgetAsync(StoredRead read) => InTimeAsync(browser.RemoveAsync([read.Key]));
 
     public async Task ConfirmAsync()
+    {
+        await _settling;
+        await MarkAnsweredAsync();
+    }
+
+    public Task BelongToAsync(long? personId) => _settling = SettleAsync(_settling, personId);
+
+    public async Task<IReadOnlyList<LiveItem>> ListItemsAsync() => (await ListAsync()).Select(read => read.About).OfType<LiveItem>().Distinct().ToList();
+
+    public async Task<IReadOnlyList<StoredRead>> ListUncheckedAsync(DateTimeOffset time)
+    {
+        List<StoredRead> older = [];
+        foreach (StoredRead read in (await ListAsync()).Where(read => read.About is null))
+        {
+            if (await FindAsync(read) is not { } copy || copy.At < time)
+                older.Add(read);
+        }
+
+        return older;
+    }
+
+    public async Task ForgetAboutAsync(IReadOnlyCollection<LiveItem> items)
+    {
+        if (items.Count > 0)
+            await InTimeAsync(browser.RemoveAsync((await ListAsync()).Where(read => read.About is { } about && items.Contains(about)).Select(read => read.Key).ToList()));
+    }
+
+    public Task ClearAsync()
+    {
+        ClearCount++;
+        _owner = null;
+        _isOwnerRead = true;
+        _confirmedAt = null;
+        return InTimeAsync(browser.ClearAsync());
+    }
+
+    private static string TextOf(long personId) => personId.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>The answer of <paramref name="work" />; <paramref name="instead" /> when the browser takes longer than <see cref="PATIENCE" />.</summary>
+    private async Task<T> InTimeAsync<T>(Task<T> work, T instead)
+    {
+        try
+        {
+            return await work.WaitAsync(PATIENCE, clock);
+        }
+        catch (TimeoutException)
+        {
+            return instead;
+        }
+    }
+
+    /// <summary>Waits for <paramref name="work" />, for no longer than <see cref="PATIENCE" />.</summary>
+    private Task InTimeAsync(Task work) => InTimeAsync(EndAsync(work), false);
+
+    private static async Task<bool> EndAsync(Task work)
+    {
+        await work;
+        return true;
+    }
+
+    private async Task<StoredCopy?> ReadCopyAsync(StoredRead read) =>
+        await IsReadableAsync() && await browser.GetAsync(read.Key) is { } text ? StoredCopy.Read(text) : null;
+
+    private Task<IReadOnlyList<StoredRead>> ListAsync() => InTimeAsync(ReadListAsync(), []);
+
+    private async Task<IReadOnlyList<StoredRead>> ReadListAsync() =>
+        await IsReadableAsync() ? (await browser.ListAsync()).Select(StoredRead.Parse).OfType<StoredRead>().ToList() : [];
+
+    /// <summary>Whether the copies belong to someone and are not too old, once it is settled whose they are.</summary>
+    private async Task<bool> IsReadableAsync()
+    {
+        await _settling;
+        return await ReadOwnerAsync() is not null && !await RemoveIfTooOldAsync();
+    }
+
+    /// <summary>Has the copies belong to <paramref name="personId" /> once <paramref name="before" /> has ended, unless everything is removed meanwhile.</summary>
+    private async Task SettleAsync(Task before, long? personId)
+    {
+        await before;
+        int clearCount = ClearCount;
+        bool isOwn = await ReadOwnerAsync() == personId && personId is not null;
+        if (clearCount != ClearCount)
+            return;
+
+        if (!isOwn)
+        {
+            await ClearAsync();
+            clearCount++;
+        }
+
+        if (personId is not { } id || _owner == id || clearCount != ClearCount)
+            return;
+
+        _owner = id;
+        await browser.MarkAsync(IBrowserCopies.OWNER, TextOf(id));
+        await MarkAnsweredAsync();
+    }
+
+    private async Task MarkAnsweredAsync()
     {
         DateTimeOffset now = clock.GetUtcNow();
         if (now - _confirmedAt < CONFIRM_EVERY || await ReadOwnerAsync() is null)
             return;
 
         _confirmedAt = now;
-        await browser.SetAsync(ANSWERED, now.ToString("O", CultureInfo.InvariantCulture));
-    }
-
-    public async Task BelongToAsync(long? personId)
-    {
-        if (await ReadOwnerAsync() != personId || personId is null)
-            await ClearAsync();
-
-        if (personId is not { } id)
-            return;
-
-        _isCleared = false;
-        if (_owner == id)
-            return;
-
-        _owner = id;
-        await browser.SetAsync(OWNER, id.ToString(CultureInfo.InvariantCulture));
-        await ConfirmAsync();
-    }
-
-    public async Task<IReadOnlyList<LiveItem>> ListItemsAsync()
-    {
-        if (await ReadOwnerAsync() is null || await RemoveIfTooOldAsync())
-            return [];
-
-        return (await browser.ListAsync()).Select(StoredRead.Parse).Select(read => read?.About).OfType<LiveItem>().Distinct().ToList();
-    }
-
-    public async Task ForgetAboutAsync(IReadOnlyCollection<LiveItem> items)
-    {
-        if (items.Count > 0)
-            await browser.RemoveAsync((await browser.ListAsync()).Where(key => StoredRead.Parse(key)?.About is { } about && items.Contains(about)).ToList());
-    }
-
-    public async Task ClearAsync()
-    {
-        _owner = null;
-        _isOwnerRead = true;
-        _isCleared = true;
-        _confirmedAt = null;
-        await browser.ClearAsync();
+        await browser.MarkAsync(ANSWERED, now.ToString("O", CultureInfo.InvariantCulture));
     }
 
     /// <summary>Removes everything once Hasana has not answered for <see cref="READABLE_FOR" />; whether it did.</summary>
     private async Task<bool> RemoveIfTooOldAsync()
     {
-        string? answered = await browser.GetAsync(ANSWERED);
-        if (answered is not null && clock.GetUtcNow() - DateTimeOffset.Parse(answered, CultureInfo.InvariantCulture) < READABLE_FOR)
+        if (DateTimeOffset.TryParse(await browser.GetAsync(ANSWERED), CultureInfo.InvariantCulture, out DateTimeOffset answeredAt) && clock.GetUtcNow() - answeredAt < READABLE_FOR)
             return false;
 
         await ClearAsync();
@@ -101,8 +165,8 @@ public sealed class DeviceCopies(IBrowserCopies browser, TimeProvider clock) : I
         if (_isOwnerRead)
             return _owner;
 
-        string? owner = await browser.GetAsync(OWNER);
-        if (!_isOwnerRead && !_isCleared && long.TryParse(owner, CultureInfo.InvariantCulture, out long id))
+        string? owner = await browser.GetAsync(IBrowserCopies.OWNER);
+        if (!_isOwnerRead && long.TryParse(owner, CultureInfo.InvariantCulture, out long id))
             _owner = id;
 
         _isOwnerRead = true;

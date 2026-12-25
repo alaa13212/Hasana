@@ -55,6 +55,47 @@ public sealed class ActingComponentBaseTests : BunitContext
     }
 
     [Fact]
+    public void A_copy_shown_as_the_connection_comes_back_is_read_again_at_once()
+    {
+        int readCount = 0;
+        IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters
+            .Add(component => component.OnRead, _ => Task.FromResult(readCount++ == 0 ? ReadCopy() : "loaded")));
+
+        cut.WaitForAssertion(() => Assert.Equal("loaded", cut.Instance.Value));
+        Assert.Null(cut.Instance.CopiedNow);
+    }
+
+    [Fact]
+    public async Task Copies_shown_again_and_again_with_a_connection_are_read_again_only_once()
+    {
+        int readCount = 0;
+        IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters.Add(component => component.OnRead, _ =>
+        {
+            readCount++;
+            return Task.FromResult(ReadCopy());
+        }));
+
+        cut.WaitForAssertion(() => Assert.Equal(2, readCount));
+        await cut.InvokeAsync(async () => await Task.Yield());
+
+        Assert.Equal(2, readCount);
+    }
+
+    [Fact]
+    public async Task What_Hasana_says_is_missing_is_no_copy_any_more()
+    {
+        _connection.Lose();
+        IRenderedComponent<ProbeComponent> cut = Render<ProbeComponent>(parameters => parameters
+            .Add(component => component.OnRead, _ => _connection.IsOffline ? Task.FromResult(ReadCopy()) : throw new RefusedException(Refusal.UnknownProject)));
+        Assert.NotNull(cut.Instance.CopiedNow);
+
+        await cut.InvokeAsync(_connection.Answer);
+
+        cut.WaitForAssertion(() => Assert.True(cut.Instance.IsMissingNow));
+        Assert.Null(cut.Instance.CopiedNow);
+    }
+
+    [Fact]
     public async Task Refused_read_marks_missing_and_a_later_successful_reload_clears_it()
     {
         bool[] shouldRefuse = [true];
@@ -410,6 +451,12 @@ public sealed class ActingComponentBaseTests : BunitContext
         Assert.Equal(1, readCount[0]);
     }
 
+    private static string ReadCopy()
+    {
+        CopyReading.Note(DefaultServerAnswers.POSTED);
+        return "copy";
+    }
+
     private sealed class HoldingWatchFeed : IChangeFeed
     {
         private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -457,6 +504,8 @@ public sealed class ActingComponentBaseTests : BunitContext
         public string Value { get; private set; } = string.Empty;
 
         public bool IsMissingNow => IsMissing;
+
+        public DateTimeOffset? CopiedNow => CopiedAt;
 
         public Refusal? CurrentRefusal => Refusal;
 

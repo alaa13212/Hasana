@@ -87,6 +87,21 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>Wraps every logger registered so far in a <see cref="ConnectionLossLoggerProvider" />.</summary>
+    public static IServiceCollection SoftenConnectionLosses(this IServiceCollection services)
+    {
+        foreach (ServiceDescriptor registered in services.Where(service => service.ServiceType == typeof(ILoggerProvider)).ToList())
+        {
+            if (registered.ImplementationInstance is not ILoggerProvider provider)
+                continue;
+
+            services.Remove(registered);
+            services.AddSingleton<ILoggerProvider>(new ConnectionLossLoggerProvider(provider));
+        }
+
+        return services;
+    }
+
     private static HubConnection ConnectToLiveUpdates(Uri hubUrl) =>
         new HubConnectionBuilder().WithUrl(hubUrl).Build();
 }

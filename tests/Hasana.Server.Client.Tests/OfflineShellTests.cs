@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.DeviceCopies;
 using Hasana.Application.HomePages;
@@ -9,6 +10,7 @@ using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Tasks;
 using Hasana.RemoteService;
 using Hasana.Server.Client.Browser;
@@ -45,6 +47,8 @@ public sealed class OfflineShellTests : LocalisedContextBase
     private IUnsentTexts Unsent => Services.GetRequiredService<IUnsentTexts>();
 
     private IReadOnlyList<long> TasksRead => Server.Sent<ITaskService, long>(service => service.GetTaskAsync(default, default));
+
+    private int StoreCount => Server.CallsTo<IHomePageService>(service => service.GetArrangementAsync(default)).Count;
 
     private int AskCount => Server.CallsTo<ISignInService>(service => service.GetStateAsync(default)).Count;
 
@@ -166,10 +170,23 @@ public sealed class OfflineShellTests : LocalisedContextBase
 
         IRenderedComponent<MainLayout> shell = Render<MainLayout>();
         await LoseAsync(shell);
+        Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, DefaultServerAnswers.ADMIN, false));
         await shell.InvokeAsync(Connection.Answer);
 
         shell.WaitForAssertion(() => Assert.Single(Server.CallsTo<IHomePageService>(service => service.GetArrangementAsync(default))));
         Assert.Equal([new LiveItem(LiveItemKind.Task, 12)], await copies.ListItemsAsync());
+    }
+
+    [Fact]
+    public void A_page_left_open_stores_what_is_read_most_again_every_hour()
+    {
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+        _clock.Advance(OfflineKeeper.STORE_AFTER);
+        shell.WaitForAssertion(() => Assert.Equal(1, StoreCount));
+
+        _clock.Advance(OfflineKeeper.STORE_EVERY);
+
+        shell.WaitForAssertion(() => Assert.Equal(2, StoreCount));
     }
 
     [Fact]
@@ -187,7 +204,7 @@ public sealed class OfflineShellTests : LocalisedContextBase
         await ReturnAsync(shell);
         shell.WaitForAssertion(() => Assert.Equal([11, 21], TasksRead));
         Server.ClearCalls();
-        _clock.Advance(MyTaskCopies.FRESH_FOR);
+        _clock.Advance(DeviceCopies.FRESH_FOR);
         await ReturnAsync(shell);
 
         shell.WaitForAssertion(() => Assert.Contains(13, TasksRead));
@@ -253,6 +270,22 @@ public sealed class OfflineShellTests : LocalisedContextBase
         AssertFitsAPhone(shell);
         shell.Find($"#unsent-TaskDescription-{PLACE.ItemId}-discard").Click();
         shell.WaitForAssertion(() => Assert.Empty(shell.FindAll(MARK)));
+    }
+
+    [Theory]
+    [InlineData("en", "Compare texts: Description of the task Hero", "Copy: Description of the task Hero", "Discard: Description of the task Hero")]
+    [InlineData("ar", "قارن النصين: وصف المهمة Hero", "نسخ: وصف المهمة Hero", "تجاهل: وصف المهمة Hero")]
+    public async Task Each_change_not_sent_names_its_buttons_by_its_text(string code, string compare, string copy, string discard)
+    {
+        UseLanguage(code);
+        IRenderedComponent<MainLayout> shell = Render<MainLayout>();
+
+        await shell.InvokeAsync(() => Unsent.KeepAsync(TextOf(Refusal.DescriptionChangedMeanwhile)));
+
+        IReadOnlyList<IElement> buttons = shell.FindAll(".unsent-actions button").ToList();
+        Assert.Equal([compare, copy, discard], buttons.Select(button => button.GetAttribute("aria-label")!.Replace("\u2068", string.Empty).Replace("\u2069", string.Empty)));
+        Assert.All(buttons, button => Assert.Contains("Hero".Isolated(), button.GetAttribute("aria-label"), StringComparison.Ordinal));
+        Assert.Equal([true, false, false], buttons.Select(button => button.HasAttribute("data-needs-connection")));
     }
 
     [Theory]

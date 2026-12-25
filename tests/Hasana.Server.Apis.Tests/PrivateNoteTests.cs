@@ -8,6 +8,7 @@ using Hasana.Application.LiveUpdates;
 using Hasana.Application.People;
 using Hasana.Application.PrivateNotes;
 using Hasana.Application.Refusals;
+using Hasana.Application.RichText;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Attachments;
@@ -31,8 +32,10 @@ public sealed class PrivateNoteTests(PostgresContainer postgres) : IAsyncLifetim
 {
     private const string NOTE_TEXT = "Ask **Print** about the paper";
 
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private readonly Guid _titleEditor = Guid.NewGuid();
     private TestWorkspace _workspace = null!;
     private TestWorkspace.Member _mona = null!;
     private TestWorkspace.Member _sara = null!;
@@ -81,6 +84,36 @@ public sealed class PrivateNoteTests(PostgresContainer postgres) : IAsyncLifetim
         await TestWorkspace.AssertRefusedAsync(Refusal.PrivateNoteTextTooLong, () => Notes(_mona).DescribeNoteAsync(new PrivateNoteTextForm { NoteId = note, Description = tooLong + "a" }, Ct));
         await TestWorkspace.AssertRefusedAsync(Refusal.PrivateNoteTextTooLong, () => Notes(_mona).AddToNoteAsync(new PrivateNoteAdditionForm { NoteId = note, Markdown = tooLong }, Ct));
         Assert.Equal("Ink", (await Notes(_mona).GetNoteAsync(note, Ct)).Text.Description);
+    }
+
+    [Fact]
+    public async Task A_save_taken_before_its_answer_was_lost_leaves_what_was_written_on_another_device_since()
+    {
+        long note = await AddAsync(string.Empty, string.Empty);
+        PrivateNoteTextForm lost = new() { NoteId = note, Description = "Typed first", Turn = new SaveTurn { EditorId = Guid.NewGuid(), Number = 2 } };
+        await WriteAsync("First title", lost);
+        await WriteAsync("Second title", new PrivateNoteTextForm { NoteId = note, Description = "Typed on the phone since" });
+
+        SavedDescription title = await Notes(_mona).RenameNoteAsync(new PrivateNoteTitleForm { NoteId = note, Title = "First title", Turn = new SaveTurn { EditorId = _titleEditor, Number = 2 } }, Ct);
+        SavedDescription text = await Notes(_mona).DescribeNoteAsync(lost, Ct);
+
+        Assert.Equal(("Second title", true), (title.Description, title.IsNewer));
+        Assert.Equal(("Typed on the phone since", true), (text.Description, text.IsNewer));
+        PrivateNoteDetail standing = await Notes(_mona).GetNoteAsync(note, Ct);
+        Assert.Equal(("Second title", "Typed on the phone since"), (standing.Title, standing.Text.Description));
+    }
+
+    [Fact]
+    public async Task A_text_that_never_arrived_replaces_what_was_written_on_another_device_since()
+    {
+        long note = await AddAsync("Paper", "Ink");
+        Guid editor = Guid.NewGuid();
+        await Notes(_mona).DescribeNoteAsync(new PrivateNoteTextForm { NoteId = note, Description = "Ink and", Turn = new SaveTurn { EditorId = editor, Number = 1 } }, Ct);
+        await Notes(_mona).DescribeNoteAsync(new PrivateNoteTextForm { NoteId = note, Description = "Typed on the phone since" }, Ct);
+
+        SavedDescription saved = await Notes(_mona).DescribeNoteAsync(new PrivateNoteTextForm { NoteId = note, Description = "Ink and glue", Turn = new SaveTurn { EditorId = editor, Number = 2 } }, Ct);
+
+        Assert.Equal(("Ink and glue", false), (saved.Description, saved.IsNewer));
     }
 
     [Fact]
@@ -361,10 +394,10 @@ public sealed class PrivateNoteTests(PostgresContainer postgres) : IAsyncLifetim
         return note;
     }
 
-    /// <summary>Saves a title and a text of Mona's note, both in the turn of the text.</summary>
+    /// <summary>Saves a title and a text of Mona's note, each in an editor of its own and both with the number of the text's save.</summary>
     private async Task WriteAsync(string title, PrivateNoteTextForm text)
     {
-        await Notes(_mona).RenameNoteAsync(new PrivateNoteTitleForm { NoteId = text.NoteId, Title = title, Turn = text.Turn }, Ct);
+        await Notes(_mona).RenameNoteAsync(new PrivateNoteTitleForm { NoteId = text.NoteId, Title = title, Turn = new SaveTurn { EditorId = text.Turn.IsNumbered ? _titleEditor : Guid.Empty, Number = text.Turn.Number } }, Ct);
         await Notes(_mona).DescribeNoteAsync(text, Ct);
     }
 

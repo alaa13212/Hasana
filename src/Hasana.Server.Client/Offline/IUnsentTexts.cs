@@ -20,8 +20,8 @@ public interface IUnsentTexts
     /// <summary>Stores <paramref name="text" /> in place of what was stored for the same place; whether this device could.</summary>
     Task<bool> KeepAsync(UnsentText text);
 
-    /// <summary>Removes what is stored for <paramref name="place" />, which Hasana now has.</summary>
-    Task ForgetAsync(UnsentPlace place);
+    /// <summary>Removes <paramref name="sent" />, which Hasana now has, unless other words were stored for its place since.</summary>
+    Task ForgetAsync(UnsentText sent);
 
     /// <summary>Removes what is stored for <paramref name="place" /> and takes it out of its open editor, which loses it.</summary>
     Task DiscardAsync(UnsentPlace place);

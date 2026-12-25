@@ -3,13 +3,19 @@ namespace Hasana.Server.Client.Offline;
 /// <summary>The browser's database of copies: texts by key that outlive a reload, of which the oldest go once there are too many.</summary>
 public interface IBrowserCopies
 {
+    /// <summary>The key of the mark that names whom the copies belong to.</summary>
+    const string OWNER = "owner";
+
     /// <summary>The text stored under <paramref name="key" />; null when there is none or the browser blocks storage.</summary>
     Task<string?> GetAsync(string key);
 
-    /// <summary>Stores <paramref name="text" /> under <paramref name="key" />.</summary>
-    Task SetAsync(string key, string text);
+    /// <summary>Stores <paramref name="copy" />, unless the copies belong to someone else or nobody by then.</summary>
+    Task SetAsync(OwnedCopy copy);
 
-    /// <summary>The key of everything stored, newest first.</summary>
+    /// <summary>Stores <paramref name="text" />, which tells of the copies, under <paramref name="key" />; it is no copy itself and never goes for others.</summary>
+    Task MarkAsync(string key, string text);
+
+    /// <summary>The key of every copy, newest first.</summary>
     Task<IReadOnlyList<string>> ListAsync();
 
     /// <summary>Removes what is stored under <paramref name="keys" />.</summary>

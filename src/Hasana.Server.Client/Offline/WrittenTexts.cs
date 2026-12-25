@@ -31,7 +31,7 @@ internal sealed class WrittenTexts(
         UnsentKind.TemplateTaskDescription => taskTemplates.DescribeTaskAsync(
             new TemplateTaskDescriptionForm { TemplateId = place.HolderId, TemplateTaskId = place.ItemId, Description = save.Text, Turn = save.Turn, Over = save.Over }, CancellationToken.None),
         UnsentKind.PrivateNoteText => notes.DescribeNoteAsync(new PrivateNoteTextForm { NoteId = place.ItemId, Description = save.Text, Turn = save.Turn }, CancellationToken.None),
-        UnsentKind.PrivateNoteTitle => RenameNoteAsync(place.ItemId, save),
+        UnsentKind.PrivateNoteTitle => notes.RenameNoteAsync(new PrivateNoteTitleForm { NoteId = place.ItemId, Title = save.Text, Turn = save.Turn }, CancellationToken.None),
         _ => throw new UnreachableException(),
     };
 
@@ -57,11 +57,5 @@ internal sealed class WrittenTexts(
             default:
                 throw new UnreachableException();
         }
-    }
-
-    private async Task<SavedDescription> RenameNoteAsync(long noteId, DescriptionSave save)
-    {
-        int version = await notes.RenameNoteAsync(new PrivateNoteTitleForm { NoteId = noteId, Title = save.Text, Turn = save.Turn }, CancellationToken.None);
-        return new SavedDescription(save.Text, string.Empty, version);
     }
 }

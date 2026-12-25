@@ -95,7 +95,7 @@ internal sealed class FormTasks(
         string previous = task.Description;
         string answers = outcome.ToDescription(Read);
         TextLimit limit = previous.Length == 0 ? TextLimit.OF_FORM_ANSWERS : TextLimit.OF_FORM_ANSWERS_BELOW;
-        if (answers.Length == 0 || !task.Describe(limit.Store(previous.WithBelow(answers, Read), markdownText, cancellationToken), new SaveTurn()))
+        if (answers.Length == 0 || !task.TryDescribe(limit.Store(previous.WithBelow(answers, Read), markdownText, cancellationToken)))
             return;
 
         await descriptions.RecordAsync(new DescriptionEdit(task, previous, task.Description), cancellationToken);

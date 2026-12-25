@@ -9,9 +9,6 @@ public interface IDescribed
     /// <summary>Which writing of the description this is.</summary>
     int DescriptionVersion { get; }
 
-    /// <summary>The last save an editor numbered.</summary>
-    SaveTurn DescriptionTurn { get; set; }
-
     /// <summary>Replaces the description.</summary>
     void Describe(StoredText description);
 }

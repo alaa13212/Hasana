@@ -10,29 +10,50 @@ const ANSWER_MS = 500;
 /** How long opening a page waits for the version Hasana has now. */
 const WAIT_MS = 3000;
 
+/** How long the whole opening may take before Hasana's answer is shown as it comes. */
+const OPEN_MS = 5000;
+
+/** How long looking up a file on this device may take. */
+const READ_MS = 2000;
+
+/** How long a version that takes over may hold up the pages. */
+const ACTIVATE_MS = 2000;
+
 const { version: VERSION, assets: ASSETS } = self.assetsManifest;
 const VERSION_CACHE = "hasana-app-";
 const STATE_CACHE = "hasana-state";
 const NEWEST = "newest";
+
+/** The version that this device could not keep. */
+const FAILED = "failed";
 const PAGE = "./";
 const PAGE_HEADER = "X-Hasana-Page";
 const LEFT_OUT = /^service-worker|^index\.html$|\.(br|gz|map)$/;
+
+/** What Hasana's server answers itself, with no page of the app. */
+const SERVER_ADDRESSES = /^\/((api|raw-crawl|mcp|live|github|\.well-known)(\/|$)|oauth\/(token|register)$)/;
+
+/** The answers of what stands before Hasana while Hasana is away. */
+const AWAY = new Set([502, 503, 504]);
+
+/** The version of each page that this device had no room to note. */
+const unwritten = new Map();
 
 /** The address of every file of this version. */
 const addresses = new Set(ASSETS.map(({ url }) => new URL(url, self.location.href).href));
 
 self.addEventListener("install", event => event.waitUntil(install()));
 
-self.addEventListener("activate", event => event.waitUntil(activate()));
+self.addEventListener("activate", event => event.waitUntil(within(ACTIVATE_MS, activate())));
 
 self.addEventListener("fetch", event => {
     const { request } = event;
     if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin)
         return;
 
-    if (request.mode === "navigate")
+    if (request.mode === "navigate" && !isServerAddress(request.url) && !isAsset(request.url))
         event.respondWith(openPage(event));
-    else if (isAsset(request.url))
+    else if (request.mode !== "navigate" && isAsset(request.url))
         event.respondWith(readAsset(event));
 });
 
@@ -91,17 +112,33 @@ function isTaken(page, url) {
     });
 }
 
-/** Keeps every file of this version and the page they belong to, then takes over from the version before. */
+/** Keeps this version, then takes over from the version before; one that cannot be kept is noted as failed. */
 async function install() {
+    try {
+        await keepVersion();
+        await writeState(NEWEST, VERSION);
+    } catch (error) {
+        if (await readState(NEWEST) !== VERSION) {
+            await caches.delete(VERSION_CACHE + VERSION);
+            await writeState(FAILED, VERSION);
+        }
+
+        throw error;
+    }
+
+    await self.skipWaiting();
+}
+
+/** Keeps every file of this version and the page they belong to. */
+async function keepVersion() {
     const cache = await caches.open(VERSION_CACHE + VERSION);
     const files = ASSETS.filter(({ url }) => !LEFT_OUT.test(url));
     await cache.addAll(files.map(({ url, hash }) => new Request(url, { integrity: hash, cache: "no-cache" })));
     const page = await fetch(PAGE, { cache: "no-cache", headers: { Accept: "text/html" } });
-    if (isAppPage(page))
-        await cache.put(PAGE, page);
+    if (!isAppPage(page))
+        throw new Error(`Hasana sent no page to keep, but ${page.status}.`);
 
-    await writeState(NEWEST, VERSION);
-    await self.skipWaiting();
+    await cache.put(PAGE, page);
 }
 
 async function activate() {
@@ -111,72 +148,96 @@ async function activate() {
         client.postMessage({ newest: VERSION });
 }
 
-/** The page at an address: as Hasana sends it while it does so in time and this device has that version, else as this device keeps it. */
+/** The page at an address, as Hasana or this device has it; Hasana's answer once choosing takes too long. */
 async function openPage(event) {
-    const answer = fetch(event.request).then(response => ({ response }), () => ({}));
-    const isCurrent = answer.then(({ response }) => response ? isNewestHere() : false);
-    const late = new Promise(resolve => setTimeout(resolve, WAIT_MS, null));
-    const { response } = await Promise.race([answer, late]) ?? {};
-    if (response && !isAppPage(response))
-        return response;
+    const opening = { answer: fetch(event.request).then(response => ({ response }), () => ({})), current: readCurrent(), isOver: false };
+    const page = await within(OPEN_MS, choosePage(event, opening));
+    opening.isOver = true;
+    if (!page)
+        return (await opening.answer).response ?? Response.error();
 
-    const hasNewest = await Promise.race([isCurrent, late]);
-    const version = await readState(NEWEST);
-    const cache = version && await caches.open(VERSION_CACHE + version);
-    const kept = await cache?.match(PAGE);
-    if (!cache || (!kept && !response))
-        return response ?? (await answer).response ?? Response.error();
-
-    if (event.resultingClientId)
-        await writeState(event.resultingClientId, version);
-
-    event.waitUntil(dropUnused());
-    if (!response || (kept && !hasNewest)) {
-        answer.then(({ response: unread }) => unread?.body?.cancel());
-        return kept;
-    }
-
-    if (!hasNewest)
-        return response;
-
-    event.waitUntil(cache.put(PAGE, response.clone()));
-    return response;
+    opening.answer.then(({ response }) => response !== page && response?.body?.cancel());
+    return page;
 }
 
-/** Whether this device has all of the version Hasana has now. It does not ask the browser to update, which can hold the page up while a version takes over. */
-async function isNewestHere() {
+/** The page as Hasana sends it while it does so in time and this device has that version or could not keep it, else as this device keeps it; null for neither. */
+async function choosePage(event, opening) {
+    const late = new Promise(resolve => setTimeout(resolve, WAIT_MS, null));
+    const { response } = await Promise.race([opening.answer, late]) ?? {};
+    const isAnswered = response && !AWAY.has(response.status);
+    if (isAnswered && !isAppPage(response))
+        return response;
+
+    const current = isAnswered ? await Promise.race([opening.current, late]) : null;
+    if (current && current === await readState(FAILED)) {
+        await noteVersion(event.resultingClientId, current);
+        return response;
+    }
+
+    const newest = await readState(NEWEST);
+    const cache = await openVersion(newest);
+    const kept = await cache?.match(PAGE);
+    if (!kept || opening.isOver)
+        return null;
+
+    await noteVersion(event.resultingClientId, newest);
+    event.waitUntil(dropUnused());
+    if (current === newest) {
+        event.waitUntil(cache.put(PAGE, response.clone()));
+        return response;
+    }
+
+    return kept;
+}
+
+/** The version Hasana has now; null when it does not say. */
+async function readCurrent() {
     try {
         const manifest = await (await fetch(MANIFEST, { cache: "no-cache" })).text();
         const [, version] = /"version":\s*("[^"]*")/.exec(manifest);
-        return JSON.parse(version) === await readState(NEWEST);
+        return JSON.parse(version);
     } catch {
-        return false;
+        return null;
     }
 }
 
 /** A file of the app, in the version that the page asking for it opened with. */
 async function readAsset(event) {
-    const version = await readState(event.clientId) ?? await readState(NEWEST);
-    const cache = version && await caches.open(VERSION_CACHE + version);
-    return await cache?.match(event.request.url, { ignoreSearch: true }) ?? await fetch(event.request);
+    return await within(READ_MS, findAsset(event)) ?? await fetch(event.request);
+}
+
+async function findAsset(event) {
+    const cache = await openVersion(await readState(event.clientId) ?? await readState(NEWEST));
+    return await cache?.match(event.request.url, { ignoreSearch: true });
+}
+
+/** The files this device keeps of a version; null for none. */
+async function openVersion(version) {
+    const name = VERSION_CACHE + version;
+    return version && await caches.has(name) ? await caches.open(name) : null;
+}
+
+/** What the work gives; null when it fails or takes longer than the time. */
+function within(ms, work) {
+    return Promise.race([work.catch(() => null), new Promise(resolve => setTimeout(resolve, ms, null))]);
 }
 
 /** Tells a page which version it opened with and which one opens next. */
 async function tellVersion(event) {
     const newest = await readState(NEWEST);
     const own = await readState(event.source.id) ?? newest;
-    await writeState(event.source.id, own);
-    event.ports[0].postMessage({ own, newest });
+    await noteVersion(event.source.id, own);
+    event.ports[0].postMessage({ own, newest: own === await readState(FAILED) ? own : newest });
 }
 
-/** Removes the versions that no open page uses, except the newest. It never asks for a page by its id: a page still opening answers once it is open, which waits for this. */
+/** Removes the versions that no page uses, open or opening, except the newest. */
 async function dropUnused() {
     const open = new Set((await self.clients.matchAll({ type: "window", includeUncontrolled: true })).map(client => client.id));
     const state = await caches.open(STATE_CACHE);
     const used = new Set([VERSION, await readState(NEWEST)]);
     for (const { url } of await state.keys()) {
         const id = new URL(url).searchParams.get("of");
-        if (id !== NEWEST && !open.has(id) && await isOld(id))
+        if (id !== NEWEST && id !== FAILED && !open.has(id) && await isOld(id))
             await state.delete(url);
         else
             used.add(await readState(id));
@@ -198,6 +259,9 @@ async function readState(id) {
     if (!id)
         return null;
 
+    if (unwritten.has(id))
+        return unwritten.get(id);
+
     const kept = await (await caches.open(STATE_CACHE)).match(stateUrl(id));
     return await kept?.text() ?? null;
 }
@@ -207,12 +271,28 @@ async function writeState(id, value) {
     await state.put(stateUrl(id), new Response(value, { headers: { "X-At": String(Date.now()) } }));
 }
 
+/** Notes the version a page opened with. */
+async function noteVersion(id, version) {
+    if (!id || !version)
+        return;
+
+    try {
+        await writeState(id, version);
+    } catch {
+        unwritten.set(id, version);
+    }
+}
+
 function stateUrl(id) {
     return new URL(`state?of=${encodeURIComponent(id)}`, self.location.href).href;
 }
 
 function isAppPage(response) {
     return response.ok && response.headers.has(PAGE_HEADER);
+}
+
+function isServerAddress(url) {
+    return SERVER_ADDRESSES.test(new URL(url).pathname);
 }
 
 /** Whether an address is a file of the app, in this version or, by its folder, in one before it. */

@@ -9,33 +9,52 @@ internal sealed class StubBrowserCopies : IBrowserCopies
 
     public Dictionary<string, string> Texts { get; } = new();
 
-    public Task<string?> GetAsync(string key) => Task.FromResult(Texts.GetValueOrDefault(key));
+    /// <summary>What every call waits for before it does anything; a source that never completes is a database that never answers.</summary>
+    public Task Answering { get; set; } = Task.CompletedTask;
 
-    public Task SetAsync(string key, string text)
+    public async Task<string?> GetAsync(string key)
     {
-        Texts[key] = text;
-        _order.Remove(key);
-        _order.Insert(0, key);
-        return Task.CompletedTask;
+        await Answering;
+        return Texts.GetValueOrDefault(key);
     }
 
-    public Task<IReadOnlyList<string>> ListAsync() => Task.FromResult<IReadOnlyList<string>>(_order.ToList());
-
-    public Task RemoveAsync(IReadOnlyList<string> keys)
+    public async Task SetAsync(OwnedCopy copy)
     {
+        await Answering;
+        if (Texts.GetValueOrDefault(IBrowserCopies.OWNER) != copy.Owner)
+            return;
+
+        Texts[copy.Key] = copy.Text;
+        _order.Remove(copy.Key);
+        _order.Insert(0, copy.Key);
+    }
+
+    public async Task MarkAsync(string key, string text)
+    {
+        await Answering;
+        Texts[key] = text;
+    }
+
+    public async Task<IReadOnlyList<string>> ListAsync()
+    {
+        await Answering;
+        return _order.ToList();
+    }
+
+    public async Task RemoveAsync(IReadOnlyList<string> keys)
+    {
+        await Answering;
         foreach (string key in keys)
         {
             Texts.Remove(key);
             _order.Remove(key);
         }
-
-        return Task.CompletedTask;
     }
 
-    public Task ClearAsync()
+    public async Task ClearAsync()
     {
+        await Answering;
         Texts.Clear();
         _order.Clear();
-        return Task.CompletedTask;
     }
 }

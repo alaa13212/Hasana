@@ -7,4 +7,7 @@ internal sealed record ShownText(string Markdown, string Html)
 {
     /// <summary>The text as the <paramref name="version" />th writing of a description.</summary>
     public SavedDescription AsSaved(int version) => new(Markdown, Html, version);
+
+    /// <summary>The text as what a save left standing.</summary>
+    public SavedDescription AsSaved(StandingText standing) => AsSaved(standing.Version) with { IsNewer = standing.IsNewer };
 }

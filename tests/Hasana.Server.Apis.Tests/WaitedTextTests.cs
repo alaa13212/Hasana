@@ -8,16 +8,19 @@ using Hasana.Domain.Comments;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.RichText;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Server.Apis.Tests;
 
 /// <summary>Texts written without a connection and sent later, and the copies a device keeps meanwhile.</summary>
 public sealed class WaitedTextTests(PostgresContainer postgres) : IAsyncLifetime
 {
-    private static readonly Guid EDITOR = Guid.NewGuid();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private readonly Guid _editor = Guid.NewGuid();
     private TestWorkspace _workspace = null!;
     private TestWorkspace.Member _writer = null!;
     private TestWorkspace.Member _colleague = null!;
@@ -62,11 +65,78 @@ public sealed class WaitedTextTests(PostgresContainer postgres) : IAsyncLifetime
     public async Task A_text_that_waited_may_be_sent_again_after_a_save_whose_answer_was_lost()
     {
         int read = (await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw", Turn = TurnOf(1) })).Version;
-        await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw and", Over = WaitedOver(read, 1), Turn = TurnOf(2) });
+        await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw and", Over = WaitedOver(read), Turn = TurnOf(2) });
 
-        SavedDescription again = await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw and ink", Over = WaitedOver(read, 1), Turn = TurnOf(3) });
+        SavedDescription again = await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw and ink", Over = WaitedOver(read), Turn = TurnOf(3) });
 
         Assert.Equal("Draw and ink", again.Description);
+    }
+
+    [Fact]
+    public async Task Two_saves_whose_answers_were_lost_do_not_make_their_writer_conflict_with_themselves()
+    {
+        int read = (await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw", Turn = TurnOf(1) })).Version;
+        await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw and", Over = WaitedOver(read), Turn = TurnOf(2) });
+        await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw and ink", Over = WaitedOver(read), Turn = TurnOf(3) });
+
+        SavedDescription third = await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw and ink it", Over = WaitedOver(read), Turn = TurnOf(4) });
+
+        Assert.Equal("Draw and ink it", third.Description);
+    }
+
+    [Fact]
+    public async Task What_a_page_opened_again_goes_on_from_is_no_conflict_until_somebody_else_writes()
+    {
+        int read = (await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw", Turn = TurnOf(1) })).Version;
+        await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw and", Over = WaitedOver(read), Turn = TurnOf(2) });
+        TaskDescriptionForm typedOn = new() { TaskId = _task, Description = "Draw and ink", Over = new WrittenOver { Version = read, After = TurnOf(2) }, Turn = new SaveTurn { EditorId = Guid.NewGuid(), Number = 3 } };
+
+        Assert.Equal("Draw and ink", (await DescribeAsync(_writer, typedOn)).Description);
+
+        await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw in the first tab", Turn = TurnOf(3) });
+        typedOn.Turn = new SaveTurn { EditorId = Guid.NewGuid(), Number = 3 };
+        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionChangedMeanwhile, () => DescribeAsync(_writer, typedOn));
+    }
+
+    [Fact]
+    public async Task A_text_taken_before_its_answer_was_lost_is_done_when_sent_again_and_asks_nothing()
+    {
+        int read = (await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw", Turn = TurnOf(1) })).Version;
+        TaskDescriptionForm lost = new() { TaskId = _task, Description = "Draw and ink", Over = WaitedOver(read), Turn = TurnOf(2) };
+        await DescribeAsync(_writer, lost);
+        await DescribeAsync(_colleague, new TaskDescriptionForm { TaskId = _task, Description = "Draw in blue" });
+
+        SavedDescription again = await DescribeAsync(_writer, lost);
+
+        Assert.Equal(("Draw in blue", true), (again.Description, again.IsNewer));
+        Assert.Equal("Draw in blue", (await _writer.Tasks.GetTaskAsync(_task, Ct)).Description);
+    }
+
+    [Fact]
+    public async Task What_somebody_added_after_a_save_whose_answer_was_lost_is_not_replaced()
+    {
+        int read = (await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw", Turn = TurnOf(1) })).Version;
+        await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw and", Over = WaitedOver(read), Turn = TurnOf(2) });
+        await _colleague.Tasks.AddToTaskDescriptionAsync(new TaskDescriptionAdditionForm { TaskId = _task, Markdown = "with care" }, Ct);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionChangedMeanwhile, () => DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw and ink", Over = WaitedOver(read), Turn = TurnOf(3) }));
+    }
+
+    [Fact]
+    public async Task The_record_of_an_editors_last_save_goes_after_ninety_days()
+    {
+        await using TestWorkspace own = await TestWorkspace.StartIsolatedAsync(postgres);
+        await using HasanaDbContext db = own.Server.OpenDatabase();
+        db.TakenSaves.Add(new TakenSave { EditorId = _editor, Number = 1, Version = 1, TakenAt = own.Server.Clock.GetUtcNow() });
+        await db.SaveChangesAsync(Ct);
+        own.Server.Clock.Advance(TakenSave.KEPT_FOR - TimeSpan.FromMinutes(1));
+        await own.Server.RunCheckAsync<OldTakenSaveWorker>();
+        Assert.True(await db.TakenSaves.AnyAsync(Ct));
+
+        own.Server.Clock.Advance(TimeSpan.FromMinutes(2));
+        await own.Server.RunCheckAsync<OldTakenSaveWorker>();
+
+        Assert.False(await db.TakenSaves.AnyAsync(Ct));
     }
 
     [Fact]
@@ -75,7 +145,7 @@ public sealed class WaitedTextTests(PostgresContainer postgres) : IAsyncLifetime
         int read = (await DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw", Turn = TurnOf(1) })).Version;
         await _colleague.Tasks.AddToTaskDescriptionAsync(new TaskDescriptionAdditionForm { TaskId = _task, Markdown = "with care" }, Ct);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionChangedMeanwhile, () => DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw and ink", Over = WaitedOver(read, 1), Turn = TurnOf(2) }));
+        await TestWorkspace.AssertRefusedAsync(Refusal.DescriptionChangedMeanwhile, () => DescribeAsync(_writer, new TaskDescriptionForm { TaskId = _task, Description = "Draw and ink", Over = WaitedOver(read), Turn = TurnOf(2) }));
     }
 
     [Fact]
@@ -125,13 +195,13 @@ public sealed class WaitedTextTests(PostgresContainer postgres) : IAsyncLifetime
             () => Goals(_writer).DescribeAsync(new GoalDescriptionForm { GoalId = goal, Description = "All installs", Over = WaitedOver(read.Version) }, Ct));
     }
 
-    private static WrittenOver WaitedOver(int version, int number = 0) => new() { Version = version, Number = number };
+    private static WrittenOver WaitedOver(int version) => new() { Version = version };
 
     private IProjectOverviewService Overviews(TestWorkspace.Member member) => _workspace.Server.Api<IProjectOverviewService>(member.Browser);
 
     private IGoalService Goals(TestWorkspace.Member member) => _workspace.Server.Api<IGoalService>(member.Browser);
 
-    private static SaveTurn TurnOf(int number) => new() { EditorId = EDITOR, Number = number };
+    private SaveTurn TurnOf(int number) => new() { EditorId = _editor, Number = number };
 
     private static Task<SavedDescription> DescribeAsync(TestWorkspace.Member writer, TaskDescriptionForm form) => writer.Tasks.DescribeTaskAsync(form, Ct);
 }

@@ -36,9 +36,6 @@ public sealed class ProjectTemplate : TemplateBase, IDescribed
     /// <summary>How many times the description was written.</summary>
     public int DescriptionVersion { get; private set; }
 
-    /// <summary>The last save of the description that an editor numbered.</summary>
-    public SaveTurn DescriptionTurn { get; set; } = new();
-
     public ShiftMode ShiftMode { get; set; }
 
     /// <summary>The Status cadence of the projects made from a template for a Delivery project.</summary>

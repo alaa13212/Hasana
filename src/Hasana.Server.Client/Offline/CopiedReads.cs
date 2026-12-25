@@ -31,32 +31,44 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
         }
         catch (RefusedException refused) when (refused.Reason == Refusal.NoConnection)
         {
-            if (await copies.FindAsync(read) is { } copy)
-                return Read<TResult>(copy);
+            if (await FindAsync<TResult>(read) is { } copied)
+                return copied.Take();
 
             throw;
         }
         catch (TimeoutException)
         {
-            if (await copies.FindAsync(read) is not { } copy)
+            if (await FindAsync<TResult>(read) is not { } copied || answer.IsCompleted)
                 return await answer;
 
             Ignore(answer);
-            return Read<TResult>(copy);
+            connection.Lose();
+            return copied.Take();
         }
-    }
-
-    private static TResult Read<TResult>(StoredCopy copy)
-    {
-        CopyReading.Note(copy.At);
-        return JsonSerializer.Deserialize<TResult>(copy.Json, RemoteJson.OPTIONS)!;
     }
 
     /// <summary>Lets <paramref name="answer" />, which nobody waits for any more, fail unnoticed.</summary>
     private static void Ignore(Task answer) => answer.ContinueWith(late => late.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
 
+    /// <summary>What this device stored for <paramref name="read" />; null when it stored nothing it can read.</summary>
+    private async Task<CopiedAnswer<TResult>?> FindAsync<TResult>(StoredRead read)
+    {
+        if (await copies.FindAsync(read) is not { } copy)
+            return null;
+
+        try
+        {
+            return JsonSerializer.Deserialize<TResult>(copy.Json, RemoteJson.OPTIONS) is { } answer ? new CopiedAnswer<TResult>(copy.At, answer) : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     private async Task<TResult> AskAndKeepAsync<TResult>(StoredRead read, Func<Task<TResult>> ask, CancellationToken cancellationToken)
     {
+        int clearCount = copies.ClearCount;
         TResult result;
         try
         {
@@ -64,15 +76,24 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
         }
         catch (RefusedException refused) when (refused.Reason != Refusal.NoConnection)
         {
-            await copies.ForgetAsync(read);
+            _ = copies.ForgetAsync(read);
             throw;
         }
 
-        if (result is SignInState state)
+        if (clearCount == copies.ClearCount)
+            _ = StoreAsync(read, result);
+
+        return result;
+    }
+
+    /// <summary>Stores <paramref name="answer" /> as what Hasana now answers to <paramref name="read" />, for the person it says is signed in.</summary>
+    private async Task StoreAsync<TResult>(StoredRead read, TResult answer)
+    {
+        string json = JsonSerializer.Serialize(answer, RemoteJson.OPTIONS);
+        if (answer is SignInState state)
             await copies.BelongToAsync(state.Person?.Id);
 
-        await copies.KeepAsync(read, JsonSerializer.Serialize(result, RemoteJson.OPTIONS));
-        return result;
+        await copies.KeepAsync(read, json);
     }
 
     /// <summary>What Hasana answers; refused for want of a connection when it cannot be reached, at once when that is known and the call does not find it out.</summary>
@@ -84,7 +105,7 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
         try
         {
             TResult result = await ask();
-            await NoteAnswerAsync();
+            NoteAnswer();
             return result;
         }
         catch (Exception failure) when (IsUnreachable(failure, cancellationToken))
@@ -94,15 +115,15 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
         }
         catch (RefusedException)
         {
-            await NoteAnswerAsync();
+            NoteAnswer();
             throw;
         }
     }
 
-    private Task NoteAnswerAsync()
+    private void NoteAnswer()
     {
         connection.Answer();
-        return copies.ConfirmAsync();
+        _ = copies.ConfirmAsync();
     }
 
     private static bool IsUnreachable(Exception failure, CancellationToken cancellationToken) => failure switch
@@ -112,4 +133,15 @@ public sealed class CopiedReads(IRemoteServiceInvoker server, IConnection connec
         RemoteServiceException remote => (HttpStatusCode)remote.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout,
         _ => false,
     };
+
+    /// <summary>An answer that this device stored at <paramref name="At" />.</summary>
+    private sealed record CopiedAnswer<TResult>(DateTimeOffset At, TResult Answer)
+    {
+        /// <summary>The answer, noted as a copy for the read under way.</summary>
+        public TResult Take()
+        {
+            CopyReading.Note(At);
+            return Answer;
+        }
+    }
 }

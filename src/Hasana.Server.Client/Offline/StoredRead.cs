@@ -17,6 +17,9 @@ public sealed record StoredRead(string Route, string Arguments, LiveItem? About)
     public static StoredRead? Find(string route, JsonElement[] arguments) =>
         StoredReads.ABOUT.TryGetValue(route, out Func<JsonElement[], LiveItem?>? about) ? new StoredRead(route, JsonSerializer.Serialize(arguments), about(arguments)) : null;
 
+    /// <summary>What was asked, as <see cref="Find" /> takes it.</summary>
+    public JsonElement[] ReadArguments() => JsonSerializer.Deserialize<JsonElement[]>(Arguments) ?? [];
+
     /// <summary>The read whose answer is stored under <paramref name="key" />; null when it is none.</summary>
     public static StoredRead? Parse(string key) =>
         key.Split(SEPARATOR, 2) is [{ } route, { } arguments] ? Find(route, JsonSerializer.Deserialize<JsonElement[]>(arguments) ?? []) : null;

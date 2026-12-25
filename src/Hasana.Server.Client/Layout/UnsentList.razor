@@ -1,4 +1,5 @@
 @implements IDisposable
+@using Hasana.Domain.Extensions
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Offline
@@ -21,10 +22,10 @@
                     <div class="unsent-actions">
                         @if (item.IsContested)
                         {
-                            <ActionButton Id="@IdOf(item, "compare")" Class="btn-sm" Text="@Localizer["CompareTexts"]" OnClick="() => CompareAsync(item)"/>
+                            <ActionButton Id="@IdOf(item, "compare")" Class="btn-sm" Text="@Localizer["CompareTexts"]" AriaLabel="@Localizer["CompareTextsOf", TitleOf(item).Isolated()]" OnClick="() => CompareAsync(item)" data-needs-connection/>
                         }
-                        <CopyButton Id="@IdOf(item, "copy")" Class="btn-ghost btn-sm" Text="@Localizer["Copy"]" Content="@item.Text"/>
-                        <ActionButton Id="@IdOf(item, "discard")" Class="btn-ghost btn-sm" Text="@Localizer["Discard"]" OnClick="() => DiscardAsync(item)"/>
+                        <CopyButton Id="@IdOf(item, "copy")" Class="btn-ghost btn-sm" Text="@Localizer["Copy"]" AriaLabel="@Localizer["CopyTextOf", TitleOf(item).Isolated()]" Content="@item.Text"/>
+                        <ActionButton Id="@IdOf(item, "discard")" Class="btn-ghost btn-sm" Text="@Localizer["Discard"]" AriaLabel="@Localizer["DiscardTextOf", TitleOf(item).Isolated()]" OnClick="() => DiscardAsync(item)"/>
                     </div>
                 </li>
             }
@@ -50,6 +51,10 @@
     private static string IdOf(UnsentText item, string action) => $"unsent-{item.Place.Kind}-{item.Place.ItemId}-{action}";
 
     private RenderFragment NameOf(UnsentText item) => string.IsNullOrWhiteSpace(item.Name) ? @<text>@Localizer.Name(item.Place.Kind)</text> : Localizer.WithUserText($"{nameof(UnsentKind)}{item.Place.Kind}Of", item.Name);
+
+    /// <summary>What <see cref="NameOf" /> shows, for a screen reader.</summary>
+    private string TitleOf(UnsentText item) =>
+        string.IsNullOrWhiteSpace(item.Name) ? Localizer.Name(item.Place.Kind) : Localizer[$"{nameof(UnsentKind)}{item.Place.Kind}Of", item.Name.Isolated()];
 
     private async Task CompareAsync(UnsentText item)
     {

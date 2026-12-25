@@ -1,14 +1,19 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.PrivateNotes;
 using Hasana.Application.Refusals;
 using Hasana.Application.RichText;
 using Hasana.Application.Tasks;
 using Hasana.Domain.Comments;
+using Hasana.RemoteService;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Components;
+using Hasana.Server.Client.Extensions;
+using Hasana.Server.Client.Localisation;
 using Hasana.Server.Client.Offline;
 using Hasana.Server.Client.Tests.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Hasana.Server.Client.Tests;
@@ -223,6 +228,179 @@ public sealed class UnsentTextTests : LocalisedContextBase
         Assert.Equal((7, "A4"), (sent.NoteId, sent.Description));
         Assert.Empty(Unsent.Items);
     }
+
+    [Fact]
+    public async Task A_page_closed_before_its_save_was_answered_sends_the_same_save_again()
+    {
+        await Unsent.OpenAsync(ME);
+        Server.Hold<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default));
+        IRenderedComponent<TaskDescription> task = Show();
+        task.EditDescription();
+        task.Find(TEXT).Input("Ink");
+        _ = _page.LeaveAsync();
+        AcceptSaves();
+
+        IUnsentTexts opened = OpenAgain();
+        await opened.OpenAsync(ME);
+        await opened.SendAsync();
+
+        Assert.Equal(["Ink", "Ink"], Saves.Select(save => save.Description));
+        Assert.Equal((Saves[0].Turn.EditorId, Saves[0].Turn.Number), (Saves[1].Turn.EditorId, Saves[1].Turn.Number));
+        Assert.Empty(_storage.Values);
+    }
+
+    [Fact]
+    public async Task Each_text_without_an_answer_has_its_own_number_and_keeps_it()
+    {
+        await Unsent.OpenAsync(ME);
+        IRenderedComponent<TaskDescription> task = Type("Ink");
+        task.Find(TEXT).Input("Ink and colour");
+        _clock.Advance(PAUSE);
+        task.WaitForAssertion(() => Assert.Equal(2, Saves.Count));
+
+        await task.InvokeAsync(Unsent.SendAsync);
+
+        Assert.Equal([("Ink", 1), ("Ink and colour", 2), ("Ink and colour", 2)], Saves.Select(save => (save.Description, save.Turn.Number)));
+        Assert.Single(Saves.Select(save => save.Turn.EditorId).Distinct());
+    }
+
+    [Fact]
+    public async Task What_is_typed_after_a_stored_text_was_opened_goes_on_from_its_save_as_another_editor()
+    {
+        await StoreAsync("Ink");
+        IRenderedComponent<TaskDescription> task = Show();
+        task.WaitForAssertion(() => Assert.Single(Saves));
+
+        task.Find(TEXT).Input("Ink and colour");
+        await task.InvokeAsync(Unsent.SendAsync);
+
+        SaveTurn stored = Saves[0].Turn;
+        Assert.NotEqual(stored.EditorId, Saves[^1].Turn.EditorId);
+        Assert.Equal((stored.EditorId, stored.Number, TASK.DescriptionVersion), (Saves[^1].Over!.After!.EditorId, Saves[^1].Over!.After!.Number, Saves[^1].Over!.Version));
+    }
+
+    [Fact]
+    public async Task A_text_that_was_taken_before_gives_way_to_what_was_written_since()
+    {
+        await StoreAsync("Ink");
+        Server.Answer<ITaskService, SavedDescription>(service => service.DescribeTaskAsync(default!, default),
+            new SavedDescription("Pencil", "<p>Pencil</p>", TASK.DescriptionVersion) { IsNewer = true });
+
+        IRenderedComponent<TaskDescription> task = Show();
+
+        task.WaitForAssertion(() => Assert.Equal("Pencil", task.Find("#task-description-text").TextContent.Trim()));
+        Assert.Empty(Unsent.Items);
+    }
+
+    [Fact]
+    public async Task Texts_stored_at_the_same_time_and_by_other_tabs_all_stay()
+    {
+        IUnsentTexts other = OpenAgain();
+        await Unsent.OpenAsync(ME);
+        await other.OpenAsync(ME);
+
+        await Task.WhenAll(Unsent.KeepAsync(TextOf(7, "A4")), Unsent.KeepAsync(TextOf(8, "A5")), other.KeepAsync(TextOf(9, "A6")));
+
+        Assert.Equal(3, _storage.Values.Count);
+        await Unsent.OpenAsync(ME);
+        Assert.Equal(["A4", "A5", "A6"], Unsent.Items.Select(item => item.Text));
+    }
+
+    [Fact]
+    public async Task A_tab_still_open_for_somebody_else_leaves_the_texts_of_the_person_signed_in()
+    {
+        IUnsentTexts other = OpenAgain();
+        await other.OpenAsync(ME + 1);
+        await Unsent.OpenAsync(ME);
+        await Unsent.KeepAsync(TextOf(7, "A4"));
+
+        await other.KeepAsync(TextOf(7, "Chalk"));
+
+        await Unsent.OpenAsync(ME);
+        Assert.Equal("A4", Assert.Single(Unsent.Items).Text);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Refusal.UnknownPrivateNote)]
+    public async Task Words_stored_while_older_ones_are_being_sent_stay(Refusal? refusal)
+    {
+        await Unsent.OpenAsync(ME);
+        await Unsent.KeepAsync(TextOf(7, "A4"));
+        TaskCompletionSource<SavedDescription> sending = Server.Hold<IPrivateNoteService, SavedDescription>(service => service.DescribeNoteAsync(default!, default));
+        Task sent = Unsent.SendAsync();
+
+        IUnsentTexts other = OpenAgain();
+        await other.OpenAsync(ME);
+        await other.KeepAsync(TextOf(7, "A4 and A5"));
+        if (refusal is { } reason)
+            sending.SetException(new RefusedException(reason));
+        else
+            sending.SetResult(new SavedDescription("A4", "<p>A4</p>", 5));
+
+        await sent;
+
+        UnsentText kept = Assert.Single(Unsent.Items);
+        Assert.Equal(("A4 and A5", null), (kept.Text, kept.Reason));
+    }
+
+    [Fact]
+    public async Task A_text_that_fails_does_not_keep_the_others_from_being_sent()
+    {
+        await Unsent.OpenAsync(ME);
+        await Unsent.KeepAsync(TextOf(7, "A4"));
+        await Unsent.KeepAsync(TextOf(8, "A5"));
+        Server.Answer<IPrivateNoteService, PrivateNoteTextForm, SavedDescription>(service => service.DescribeNoteAsync(default!, default),
+            form => form.NoteId == 7 ? throw new RemoteServiceException("Failed", 500) : new SavedDescription(form.Description, string.Empty, 5));
+
+        await Unsent.SendAsync();
+
+        Assert.Equal("A4", Assert.Single(Unsent.Items).Text);
+    }
+
+    [Fact]
+    public async Task Texts_of_another_version_stay_readable_and_one_that_is_not_stays_stored()
+    {
+        await Unsent.OpenAsync(ME);
+        await Unsent.KeepAsync(TextOf(7, "A4") with { Reason = Refusal.UnknownPrivateNote });
+        string key = Assert.Single(_storage.Values).Key;
+        _storage.Values[key] = _storage.Values[key].Replace(nameof(Refusal.UnknownPrivateNote), "GoneSince", StringComparison.Ordinal);
+        _storage.Values[$"{key}1"] = "{}";
+
+        await Unsent.OpenAsync(ME);
+
+        UnsentText kept = Assert.Single(Unsent.Items);
+        Assert.Equal(("A4", null), (kept.Text, kept.Reason));
+        Assert.Equal(2, _storage.Values.Count);
+        await Unsent.DiscardAsync(kept.Place);
+        Assert.Equal("{}", Assert.Single(_storage.Values).Value);
+    }
+
+    [Fact]
+    public async Task A_stored_copy_is_never_offered_as_the_newer_text()
+    {
+        await StoreAsync("Ink");
+        RefuseSaves(Refusal.DescriptionChangedMeanwhile);
+        IRenderedComponent<TaskDescription> task = Show();
+        Server.Answer<ITaskService, TaskDetail>(service => service.GetTaskAsync(0, default), () =>
+        {
+            CopyReading.Note(DefaultServerAnswers.POSTED);
+            return TASK;
+        });
+        IElement compare = task.WaitForElement($"{NOTE}-compare");
+        Assert.True(compare.HasAttribute("data-needs-connection"));
+
+        compare.Click();
+
+        Assert.Empty(task.FindAll($"{COMPARISON}-newer"));
+        Assert.Equal(Services.GetRequiredService<IStringLocalizer<Strings>>().Name(Refusal.NoConnection), task.Find($"{COMPARISON} [role=alert]").TextContent.Trim());
+    }
+
+    private static UnsentText TextOf(long noteId, string text) =>
+        new() { Place = new UnsentPlace(UnsentKind.PrivateNoteText, noteId), Name = "Paper", Text = text, Over = new WrittenOver { Version = 1 }, Turn = new SaveTurn { EditorId = Guid.NewGuid(), Number = 1 } };
+
+    /// <summary>The unsent texts as another page of the same browser has them.</summary>
+    private IUnsentTexts OpenAgain() => Services.GetRequiredService<IServiceScopeFactory>().CreateScope().ServiceProvider.GetRequiredService<IUnsentTexts>();
 
     /// <summary>Types <paramref name="text" /> as a description on a page that is then closed.</summary>
     private async Task StoreAsync(string text)

@@ -1794,7 +1794,7 @@
         font-size: 0.875rem;
     }
 
-    /* What is stored shows sooner than this, so that these words do not flash before it. */
+    /* The words for a page this device does not store. */
     .not-stored {
         padding-block: 1rem;
         animation: not-stored 0.2s 0.6s both;
@@ -1836,11 +1836,6 @@
     [data-offline] [data-needs-connection] {
         opacity: 0.5;
         cursor: not-allowed;
-    }
-
-    /* What a page could not read for want of a connection is no error to report. */
-    [data-offline] #blazor-error-ui {
-        display: none !important;
     }
 
     [data-offline] .attachment-thumb img {
@@ -1909,7 +1904,7 @@
         inline-size: 100%;
     }
 
-    /* The bars stay, so that the buttons below do not move away from under a press that leaves an editor. */
+    /* The bars of both editors, shown whether or not the person is in one. */
     .compare-text .editor-field .editor-bar.editor-bar {
         align-items: start;
         visibility: visible;

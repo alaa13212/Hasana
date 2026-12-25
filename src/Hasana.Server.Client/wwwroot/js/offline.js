@@ -19,9 +19,6 @@ const BLOCKED_EVENTS = ["click", "beforeinput", "submit", "change", "pointerdown
 
 let reason = null;
 
-/** Whether the page had reported an error before the connection was lost; one it met since goes away with the connection back. */
-let hadErrors = false;
-
 /** Calls the listener when the browser's network comes or goes, when the person tries what is off, and when a newer version of Hasana is ready. */
 export function watch(listener) {
     const moved = () => listener.invokeMethodAsync("NetworkChangedAsync");
@@ -54,12 +51,6 @@ export function watch(listener) {
 
 /** Turns off what needs a connection for the reason given, or on again for null. */
 export function turn(words) {
-    const errors = document.getElementById("blazor-error-ui");
-    if (reason === null && words !== null)
-        hadErrors = errors?.style.display === "block";
-    else if (reason !== null && words === null && !hadErrors)
-        errors?.style.removeProperty("display");
-
     reason = words;
     document.documentElement.toggleAttribute("data-offline", words !== null);
     if (words === null)
@@ -131,7 +122,7 @@ async function keepApp(listener) {
     }
 }
 
-/** Has a version take over once it is all here: browsers now and then leave it waiting for the version before, which has nothing left to do. */
+/** Has a version that is all here, and still waits for the one before, take over. */
 function followInstall(registration) {
     const takeOver = () => setTimeout(() => registration.waiting?.postMessage({ ask: "take over" }), TAKE_OVER_MS);
     registration?.installing?.addEventListener("statechange", takeOver);

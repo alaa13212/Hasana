@@ -13095,6 +13095,18 @@
   <data name="NotStoredHere" xml:space="preserve">
     <value>لا يوجد اتصال، وهذا غير محفوظ على هذا الجهاز.</value>
   </data>
+  <data name="NoConnectionYet" xml:space="preserve">
+    <value>لا يوجد اتصال. سيُفتح Hasana فور عودة الاتصال.</value>
+  </data>
+  <data name="CompareTextsOf" xml:space="preserve">
+    <value>قارن النصين: {0}</value>
+  </data>
+  <data name="CopyTextOf" xml:space="preserve">
+    <value>نسخ: {0}</value>
+  </data>
+  <data name="DiscardTextOf" xml:space="preserve">
+    <value>تجاهل: {0}</value>
+  </data>
   <data name="TextStoredHere" xml:space="preserve">
     <value>لا يوجد اتصال. نصك محفوظ على هذا الجهاز ويُرسل عند عودة الاتصال.</value>
   </data>

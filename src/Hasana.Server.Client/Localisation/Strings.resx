@@ -13095,6 +13095,18 @@
   <data name="NotStoredHere" xml:space="preserve">
     <value>No connection, and this is not stored on this device.</value>
   </data>
+  <data name="NoConnectionYet" xml:space="preserve">
+    <value>No connection. Hasana opens as soon as there is one.</value>
+  </data>
+  <data name="CompareTextsOf" xml:space="preserve">
+    <value>Compare texts: {0}</value>
+  </data>
+  <data name="CopyTextOf" xml:space="preserve">
+    <value>Copy: {0}</value>
+  </data>
+  <data name="DiscardTextOf" xml:space="preserve">
+    <value>Discard: {0}</value>
+  </data>
   <data name="TextStoredHere" xml:space="preserve">
     <value>No connection. Your text is stored on this device and sent once the connection is back.</value>
   </data>

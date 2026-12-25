@@ -6,7 +6,7 @@
 {
     <div id="@Id" class="alert alert-warning alert-soft" role="alert">
         <span class="flex-1">@Localizer["UnsentContested"]</span>
-        <ActionButton Id="@($"{Id}-compare")" Class="btn-sm" Text="@Localizer["CompareTexts"]" OnClick="OnCompare"/>
+        <ActionButton Id="@($"{Id}-compare")" Class="btn-sm" Text="@Localizer["CompareTexts"]" OnClick="OnCompare" data-needs-connection/>
     </div>
 }
 else if (Saver is { IsKept: true, Refused: null })

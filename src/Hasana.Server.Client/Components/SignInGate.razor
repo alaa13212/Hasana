@@ -1,10 +1,14 @@
 @using Hasana.Application.SignIn
 @using Hasana.Server.Client.Extensions
-@inject ISignInService SignInService
+@inherits SignInStateBase
 @inject NavigationManager Navigation
 @inject IStringLocalizer<Strings> Localizer
 
-@if (_shownState is null || IsVisitorGone(_shownState))
+@if (IsUnreachable)
+{
+    <NoConnectionYet/>
+}
+else if (_shownState is null || IsVisitorGone(_shownState))
 {
     <p class="p-4">@Localizer["Loading"]</p>
 }
@@ -34,24 +38,24 @@ else
     [Parameter]
     public RenderFragment? Visitor { get; set; }
 
-    /// <summary>The browser's sign-in state, wherever it belongs; null until it is read.</summary>
-    private SignInState? _state;
-
     /// <summary>The sign-in state the content is shown for; null until it belongs here.</summary>
     private SignInState? _shownState;
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnParametersSet() => ShowIfItBelongsHere();
+
+    protected override void OnStateRead()
     {
-        _state = await SignInService.GetStateAsync(CancellationToken.None);
-        string route = RouteOf(_state);
+        string route = RouteOf(State!);
         if (route != Route)
             Navigation.NavigateTo(route);
+
+        ShowIfItBelongsHere();
     }
 
-    protected override void OnParametersSet()
+    private void ShowIfItBelongsHere()
     {
-        if (_shownState is null && _state is not null && RouteOf(_state) == Route)
-            _shownState = _state;
+        if (_shownState is null && State is not null && RouteOf(State) == Route)
+            _shownState = State;
     }
 
     /// <summary>

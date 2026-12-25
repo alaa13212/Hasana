@@ -35,8 +35,11 @@
     /// <summary>How long after Hasana did not answer it is asked again.</summary>
     public static readonly TimeSpan ASK_EVERY = TimeSpan.FromSeconds(10);
 
-    /// <summary>How long after the page opened this device stores what the person reads most, so that the page itself is read first.</summary>
+    /// <summary>How long after the page opened this device stores what the person reads most.</summary>
     public static readonly TimeSpan STORE_AFTER = TimeSpan.FromSeconds(10);
+
+    /// <summary>How often it does so again while the page stays open.</summary>
+    public static readonly TimeSpan STORE_EVERY = TimeSpan.FromHours(1);
 
     private IAsyncDisposable? _watch;
     private ITimer? _asking;
@@ -71,7 +74,7 @@
         }
 
         await FollowAsync();
-        _storing = Clock.CreateTimer(_ => _ = InvokeAsync(StoreAsync), null, STORE_AFTER, Timeout.InfiniteTimeSpan);
+        _storing = Clock.CreateTimer(_ => _ = InvokeAsync(StoreAsync), null, STORE_AFTER, STORE_EVERY);
     }
 
     private void Follow(object? sender, EventArgs args) => _ = InvokeAsync(FollowAsync);

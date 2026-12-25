@@ -26,12 +26,14 @@ public sealed class CopiedReadsTests
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
     private readonly StubBrowserCopies _browser = new();
     private readonly Connection _connection;
+    private readonly DeviceCopies _copies;
     private CopiedReads _reads;
 
     public CopiedReadsTests()
     {
         _connection = new Connection(_clock);
-        _reads = Open();
+        _copies = new DeviceCopies(_browser, _clock);
+        _reads = new CopiedReads(_server, _connection, _copies, _clock);
         AnswerAs(1);
         _server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default), [new PersonSummary(5, "Huda Nasser", "huda@example.com")]);
     }
@@ -164,6 +166,87 @@ public sealed class CopiedReadsTests
         _clock.Advance(CopiedReads.PATIENCE);
 
         Assert.Single(await reading);
+        Assert.True(_connection.IsOffline);
+    }
+
+    [Fact]
+    public async Task A_database_that_never_answers_holds_up_no_answer_and_no_signing_out()
+    {
+        _browser.Answering = new TaskCompletionSource().Task;
+
+        await SignInAsync();
+        Assert.Single(await ReadAssignableAsync());
+        Task leaving = _copies.ClearAsync();
+        _clock.Advance(DeviceCopies.PATIENCE);
+
+        await leaving.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_database_that_never_answers_leaves_a_read_without_a_connection_refused()
+    {
+        await SignInAsync();
+        Disconnect();
+        _browser.Answering = new TaskCompletionSource().Task;
+
+        Task<IReadOnlyList<PersonSummary>> reading = ReadAssignableAsync();
+        _clock.Advance(DeviceCopies.PATIENCE);
+
+        await AssertNoConnectionAsync(() => reading.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task An_answer_that_arrives_after_signing_out_is_not_stored()
+    {
+        await SignInAsync();
+        TaskCompletionSource<IReadOnlyList<PersonSummary>> held = _server.Hold<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default));
+        Task<IReadOnlyList<PersonSummary>> reading = ReadAssignableAsync();
+
+        await _copies.ClearAsync();
+        await _copies.BelongToAsync(2);
+        held.SetResult([]);
+        await reading;
+
+        Assert.Empty(await _browser.ListAsync());
+    }
+
+    [Fact]
+    public async Task A_copy_still_being_stored_does_not_come_back_after_signing_out()
+    {
+        await SignInAsync();
+        TaskCompletionSource answering = new();
+        _browser.Answering = answering.Task;
+        await ReadAssignableAsync();
+
+        Task leaving = _copies.ClearAsync();
+        answering.SetResult();
+        await leaving;
+
+        Assert.Empty(await _browser.ListAsync());
+    }
+
+    [Theory]
+    [InlineData("{\"At\":\"2027-03-01T09:00:00+00:00\",\"Json\":\"[]\",\"Version\":\"older\"}")]
+    [InlineData("{\"At\":\"2027-03-01T09:00:00+00:00\",\"Json\":\"[]\"}")]
+    [InlineData("not JSON")]
+    public async Task A_copy_of_another_version_or_that_cannot_be_read_counts_as_none(string stored)
+    {
+        await SignInAsync();
+        await ReadAssignableAsync();
+        _browser.Texts[Assert.Single(await _browser.ListAsync(), key => key.StartsWith(ASSIGNABLE, StringComparison.Ordinal))] = stored;
+        Disconnect();
+
+        await AssertNoConnectionAsync(ReadAssignableAsync);
+    }
+
+    [Fact]
+    public async Task A_copy_whose_answer_has_another_form_counts_as_none()
+    {
+        await SignInAsync();
+        await _copies.KeepAsync(StoredRead.Find(ASSIGNABLE, [RemoteJson.ToElement(TASK_ID)])!, "{}");
+        Disconnect();
+
+        await AssertNoConnectionAsync(ReadAssignableAsync);
     }
 
     [Fact]

@@ -40,7 +40,6 @@ const REASON = "There is no connection";
 let marked;
 let told;
 let handlers;
-let errors;
 
 function send(name, target) {
     const event = { type: name, target, cancelable: true, isStopped: false, isPrevented: false };
@@ -56,12 +55,10 @@ beforeEach(() => {
     marked = [];
     told = [];
     handlers = new Map();
-    errors = null;
     globalThis.Element = FakeControl;
     globalThis.document = {
         documentElement: { toggleAttribute: (name, isOn) => marked.push([name, isOn]) },
         querySelectorAll: () => [],
-        getElementById: () => errors,
         addEventListener() {},
         removeEventListener() {},
     };
@@ -147,19 +144,4 @@ test("a version left waiting by the browser is asked to take over", async contex
     watching.remove();
 
     assert.deepEqual(asked, ["take over"]);
-});
-
-test("an error met without a connection goes once it is back, and one from before stays", () => {
-    const style = { display: "", removeProperty: name => style[name] = "" };
-    errors = { style };
-    turn(REASON);
-    style.display = "block";
-    turn(null);
-    assert.equal(style.display, "");
-
-    style.display = "block";
-    turn(REASON);
-    turn(null);
-
-    assert.equal(style.display, "block");
 });

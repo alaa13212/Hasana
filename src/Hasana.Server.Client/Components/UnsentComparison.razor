@@ -62,7 +62,12 @@
     {
         try
         {
-            _newer = await Texts.ReadAsync(_place!);
+            CopyReading reading = CopyReading.Start();
+            SavedDescription newer = await Texts.ReadAsync(_place!);
+            if (reading.CopiedAt is not null)
+                throw new RefusedException(Refusal.NoConnection);
+
+            _newer = newer;
             _theirs = _newer.Description;
             _opening++;
         }
@@ -84,7 +89,7 @@
             if (refused.Reason == Refusal.DescriptionChangedMeanwhile)
                 await ReadNewerAsync();
 
-            _refusal = refused.Reason;
+            _refusal ??= refused.Reason;
             return;
         }
 

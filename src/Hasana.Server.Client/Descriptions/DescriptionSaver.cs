@@ -28,10 +28,13 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
     private WrittenOver? _over;
     private string? _standing = string.Empty;
     private SavedDescription? _newer;
+    private UnsentText? _kept;
+    private string? _unansweredText;
     private Task _saving = Task.CompletedTask;
     private int _sentCount;
     private int _answeredTurn;
     private bool _isSending;
+    private bool _isResumed;
     private bool _isLeaving;
     private bool _isLeaveOwed;
 
@@ -125,9 +128,11 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
         IsKept = true;
         Text = kept.Text;
         _standing = null;
+        _isResumed = true;
+        _kept = kept;
         _editorId = kept.Turn.EditorId;
         _sentCount = kept.Turn.Number;
-        _answeredTurn = kept.Over.Number;
+        _unansweredText = kept.Text;
         _over = kept.Over;
         Fail(kept.Reason);
         return true;
@@ -141,6 +146,7 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
 
         _newer = null;
         IsKept = false;
+        _kept = null;
         _over = null;
         IsFailing = false;
         Refused = null;
@@ -159,6 +165,9 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
             return;
 
         Text = text;
+        if (_isResumed)
+            GoOnFromResumed();
+
         if (!IsUnsaved)
         {
             await SettleAsync();
@@ -250,19 +259,26 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
     /// <summary>Sends <paramref name="text" />; whether it was saved. A save that fails without an answer is made again after a pause.</summary>
     private async Task<bool> SendAsync(string text, bool isLeaving)
     {
-        int turn = ++_sentCount;
+        int turn = NumberOf(text);
+        _sentCount = turn;
+        _unansweredText = text;
         _isSending = true;
         _pause.Reset();
         try
         {
             SavedDescription saved = await _store.Save(new DescriptionSave(text, isLeaving, new SaveTurn { EditorId = _editorId, Number = turn }) { Over = _over });
-            if (saved.Version >= Shown.Version)
+            if (saved.IsNewer)
+                _newer = saved;
+            else if (saved.Version >= Shown.Version)
                 Shown = saved;
 
             if (turn < _answeredTurn)
                 return true;
 
             _answeredTurn = turn;
+            if (turn == _sentCount)
+                _unansweredText = null;
+
             _standing = text;
             _isLeaveOwed = !isLeaving;
         }
@@ -295,24 +311,42 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
 
         IsFailing = false;
         Refused = null;
-        await StopWaitingAsync();
         await TakeNewerAsync();
+        await StopWaitingAsync();
         return true;
     }
 
+    /// <summary>The number of the save that sends <paramref name="text" />: the last one's while that was not answered and said the same.</summary>
+    private int NumberOf(string text) => text == _unansweredText ? _sentCount : _sentCount + 1;
+
+    /// <summary>Has what is typed from here on count as another editor's, after the save this device stored.</summary>
+    private void GoOnFromResumed()
+    {
+        if (_over is { } over)
+            _over = new WrittenOver { Version = over.Version, After = new SaveTurn { EditorId = _editorId, Number = _sentCount } };
+
+        _isResumed = false;
+        _editorId = Guid.NewGuid();
+        _unansweredText = null;
+    }
+
     /// <summary>What stands on the server as far as this editor knows.</summary>
-    private WrittenOver CurrentOver() => new() { Version = Shown.Version, Number = _answeredTurn };
+    private WrittenOver CurrentOver() => new() { Version = Shown.Version };
 
     /// <summary>Stores the text on this device until the server has it.</summary>
-    private async Task KeepAsync() => IsKept = await _store.Unsent.KeepAsync(new UnsentText
+    private async Task KeepAsync()
     {
-        Place = _store.Place,
-        Name = _store.Name(),
-        Text = Text,
-        Over = _over!,
-        Turn = new SaveTurn { EditorId = _editorId, Number = _sentCount },
-        Reason = Refused,
-    });
+        _kept = new UnsentText
+        {
+            Place = _store.Place,
+            Name = _store.Name(),
+            Text = Text,
+            Over = _over!,
+            Turn = new SaveTurn { EditorId = _editorId, Number = NumberOf(Text) },
+            Reason = Refused,
+        };
+        IsKept = await _store.Unsent.KeepAsync(_kept);
+    }
 
     /// <summary>Stores what was typed since the last save, or nothing once the server has all of it.</summary>
     private Task StopWaitingAsync()
@@ -320,12 +354,17 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
         if (_over is null)
             return Task.CompletedTask;
 
-        _over = Text == _standing ? null : CurrentOver();
-        if (_over is not null)
-            return KeepAsync();
+        if (Text != _standing)
+        {
+            if (_newer is null)
+                _over = CurrentOver();
 
+            return KeepAsync();
+        }
+
+        _over = null;
         IsKept = false;
-        return _store.Unsent.ForgetAsync(_store.Place);
+        return _kept is null ? Task.CompletedTask : _store.Unsent.ForgetAsync(_kept);
     }
 
     private void Fail(Refusal? reason)
@@ -354,7 +393,7 @@ public sealed class DescriptionSaver : IUnsentEditor, IAsyncDisposable
         if (_newer is not { } newer)
             return;
 
-        if (newer.Version > Shown.Version)
+        if (newer.Version > Shown.Version || newer is { IsNewer: true } && newer.Version == Shown.Version)
         {
             if (IsUnsaved)
                 return;

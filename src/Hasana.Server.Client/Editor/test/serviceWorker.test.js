@@ -10,10 +10,13 @@ let stores;
 let network;
 let clients;
 let skips;
+let isFull;
+let held;
 
 /** The browser's caches, which every version of the worker shares. */
 const caches = {
     async open(name) {
+        await held;
         if (!stores.has(name))
             stores.set(name, new Map());
 
@@ -24,13 +27,19 @@ const caches = {
                 for (const request of requests)
                     store.set(key(request), await network(new URL(request.url, ORIGIN).pathname));
             },
-            put: async (request, response) => void store.set(key(request), response),
+            async put(request, response) {
+                if (isFull && !key(request).endsWith("of=failed"))
+                    throw new Error("The device is full.");
+
+                store.set(key(request), response);
+            },
             match: async request => store.get(key(request))?.clone(),
             keys: async () => [...store.keys()].map(url => ({ url })),
             delete: async request => store.delete(key(request)),
         };
     },
     keys: async () => [...stores.keys()],
+    has: async name => stores.has(name),
     delete: async name => stores.delete(name),
 };
 
@@ -52,7 +61,7 @@ function startWorker(version) {
     };
     vm.runInNewContext(SOURCE, {
         self, caches, clearTimeout, Date, JSON, URL, Set, Map, Promise, Response, MessageChannel, encodeURIComponent,
-        setTimeout: (run, _, value) => setTimeout(run, 20, value),
+        setTimeout: (run, ms, value) => setTimeout(run, ms / 100, value),
         fetch: async request => await network(new URL(typeof request === "string" ? request : request.url, ORIGIN).pathname),
         Request: class {
             constructor(url) {
@@ -99,6 +108,8 @@ beforeEach(() => {
     stores = new Map();
     clients = [];
     skips = 0;
+    isFull = false;
+    held = null;
     serve(1);
 });
 
@@ -217,4 +228,97 @@ test("calls to Hasana never go through this device", async () => {
     await worker.install();
 
     assert.equal(await worker.read("/api/v1/TaskService/GetTask"), null);
+});
+
+for (const path of ["/api/v1/attachments/7", "/raw-crawl/3", "/mcp", "/.well-known/oauth-protected-resource", "/oauth/token", "/js/page.js"]) {
+    test(`opening ${path} is left to Hasana`, async () => {
+        const worker = startWorker("1");
+        await worker.install();
+
+        assert.equal(await worker.open(path), null);
+    });
+}
+
+test("the page that asks a person to let an agent in opens as every page", async () => {
+    const worker = startWorker("1");
+    await worker.install();
+    disconnect();
+
+    assert.equal(await (await worker.open("/oauth/authorize")).text(), "page 1");
+});
+
+for (const status of [502, 503, 504]) {
+    test(`a page answered with ${status} opens from this device`, async () => {
+        const worker = startWorker("1");
+        await worker.install();
+        network = async () => new Response("Away", { status });
+
+        assert.equal(await (await worker.open("/")).text(), "page 1");
+    });
+}
+
+test("a version whose page Hasana does not send is not installed", async () => {
+    await startWorker("1").install();
+    serve(2);
+    const send = network;
+    network = async path => path === "/" ? new Response("Away", { status: 502 }) : await send(path);
+    const second = startWorker("2");
+
+    await assert.rejects(second.send("install"));
+    disconnect();
+
+    assert.equal(await (await second.open("/")).text(), "page 1");
+});
+
+test("a version this device cannot keep opens from Hasana, with its files and no word of another", async () => {
+    const first = startWorker("1");
+    await first.install();
+    serve(2);
+    isFull = true;
+    await assert.rejects(startWorker("2").send("install"));
+
+    assert.equal(await (await first.open("/")).text(), "page 2");
+    assert.equal(await (await first.read("/js/page.js")).text(), "/js/page.js 2");
+    assert.equal(stores.has("hasana-app-2"), false);
+    let answer = null;
+    await first.send("message", { data: { ask: "version" }, source: { id: "page" }, ports: [{ postMessage: message => answer = message }] });
+    assert.deepEqual({ ...answer }, { own: "2", newest: "2" });
+});
+
+test("a version this device could not keep before is kept once there is room", async () => {
+    await startWorker("1").install();
+    serve(2);
+    isFull = true;
+    await assert.rejects(startWorker("2").send("install"));
+    isFull = false;
+    const second = startWorker("2");
+    await second.install();
+    disconnect();
+
+    assert.equal(await (await second.open("/")).text(), "page 2");
+});
+
+test("the version Hasana has is asked for together with the page", async () => {
+    const worker = startWorker("1");
+    await worker.install();
+    const asked = [];
+    const send = network;
+    network = async path => {
+        asked.push(path);
+        return await send(path);
+    };
+
+    const opening = worker.open("/");
+    assert.deepEqual(asked, ["/", "/service-worker-assets.js"]);
+    await opening;
+});
+
+test("storage that never answers holds up neither a page, nor a file, nor a version taking over", async () => {
+    const worker = startWorker("1");
+    await worker.install();
+    held = new Promise(() => {});
+
+    assert.equal(await (await worker.open("/")).text(), "page 1");
+    assert.equal(await (await worker.read("/js/page.js")).text(), "/js/page.js 1");
+    await worker.send("activate");
 });
