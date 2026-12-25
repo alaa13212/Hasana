@@ -14,6 +14,9 @@ public sealed record SearchName(FilterValueType Type, long Id, string? Name)
     /// <summary>The name of <paramref name="section" />.</summary>
     public static SearchName Of(RuleSection section) => new(FilterValueType.Section, section.Id, section.Name);
 
+    /// <summary>The name of <paramref name="form" />, a Form.</summary>
+    public static SearchName OfForm(FilterChoice form) => new(FilterValueType.Form, form.Id, form.Name);
+
     /// <summary>The same thing under <paramref name="name" />.</summary>
     public SearchName Named(string? name) => this with { Name = name };
 }

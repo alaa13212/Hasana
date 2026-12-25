@@ -177,7 +177,7 @@ public sealed class AgentFormToolTests(PostgresContainer postgres) : FormTestsBa
         await Cast.Sami.Teams.ChangePoliciesAsync(new TeamPoliciesForm { TeamId = Cast.ArtId, IsFormRequired = true, DispatcherIds = null }, Ct);
         McpClient agent = await OpenAsync(huda);
 
-        string held = TextOf(await agent.CallToolAsync("create_task", McpClientCalls.Args(new { task = new { projectId = await ProjectOfAsync(task), name = "Sign", requestToTeamId = Cast.ArtId } }), cancellationToken: Ct));
+        string held = McpClientCalls.TextOf(await agent.CallToolAsync("create_task", McpClientCalls.Args(new { task = new { projectId = await ProjectOfAsync(task), name = "Sign", requestToTeamId = Cast.ArtId } }), cancellationToken: Ct));
         Assert.StartsWith("Refused: FormRequired.", held);
         Assert.Contains($"{id} \"Banner request\": http", held);
         AgentFormDetail form = await agent.ReadAsync<AgentFormDetail>("get_form", new { formId = id, taskId = task });
@@ -208,6 +208,33 @@ public sealed class AgentFormToolTests(PostgresContainer postgres) : FormTestsBa
         Assert.Null((await huda.Tasks.GetTaskAsync(task, Ct)).AssigneeTeam);
         await agent.CallOkAsync("send_form", new { form = new { key = form.Key, version = form.Version, taskId = task, hasConfirmedReaders = true } });
         Assert.Equal("Art", (await huda.Tasks.GetTaskAsync(task, Ct)).AssigneeTeam?.Name);
+    }
+
+    [Fact]
+    public async Task More_readers_are_asked_about_last_so_no_word_is_asked_for_what_is_refused_anyway()
+    {
+        (TestWorkspace.Member huda, long storeId) = await AddStoreAsync();
+        long secret = await huda.CreateProjectAsync("Secret sale", (storeId, ItemVisibility.Private));
+        long milestone = await huda.QuickAddAsync(secret, "Sale opens");
+        await huda.Tasks.SetMilestoneAsync(new MilestoneForm { TaskId = milestone, IsMilestone = true }, Ct);
+        long held = await huda.QuickAddAsync(secret, "Name the sale");
+        await huda.AssignAsync(held, huda.Id);
+        long free = await huda.QuickAddAsync(secret, "Pick a colour");
+        long id = await Forms.OfferAsync("Banner request");
+        await Forms.ChangeAsync(id, content => content.Questions.Add(FormCast.RequiredQuestion(FormQuestionKind.Number, "How many?")));
+        McpClient agent = await OpenAsync(huda);
+
+        Assert.StartsWith("Refused: MilestoneNotForIntake.", await SendOnAsync(milestone));
+        Assert.StartsWith("Refused: AgentHandOffNotAllowed.", await SendOnAsync(held));
+        Assert.Contains("\"How many?\": MissingAnswer", await SendOnAsync(free));
+        return;
+
+        async Task<string> SendOnAsync(long task)
+        {
+            AgentFormDetail form = await agent.ReadAsync<AgentFormDetail>("get_form", new { formId = id, taskId = task });
+            Assert.True(form.HasMoreReaders);
+            return await RefusedAsync(agent, new { key = form.Key, version = form.Version, taskId = task });
+        }
     }
 
     [Fact]
@@ -262,8 +289,6 @@ public sealed class AgentFormToolTests(PostgresContainer postgres) : FormTestsBa
     private static object SendingOf(AgentFormDetail form, params object[] answers) =>
         new { key = form.Key, version = form.Version, answers = answers.Prepend(new { questionId = form.Questions[0].Id, text = "A mural" }) };
 
-    private static string TextOf(CallToolResult result) => string.Concat(result.Content.OfType<TextContentBlock>().Select(block => block.Text));
-
     private static Task<CallToolResult> CallAsync(McpClient agent, object sending) => agent.CallToolAsync("send_form", McpClientCalls.Args(new { form = sending }), cancellationToken: Ct).AsTask();
 
     /// <summary>What the agent is told when its sending is refused.</summary>
@@ -271,7 +296,7 @@ public sealed class AgentFormToolTests(PostgresContainer postgres) : FormTestsBa
     {
         CallToolResult result = await CallAsync(agent, sending);
         Assert.True(result.IsError);
-        return TextOf(result);
+        return McpClientCalls.TextOf(result);
     }
 
     private static async Task<IReadOnlyList<AgentForm>> ListAsync(McpClient agent, object arguments) => (await agent.ReadAsync<AgentPage<AgentForm>>("list_forms", arguments)).Items;

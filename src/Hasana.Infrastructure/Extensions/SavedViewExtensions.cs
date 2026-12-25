@@ -1,4 +1,3 @@
-using System.Globalization;
 using Hasana.Application.Filtering;
 using Hasana.Application.Views;
 using Hasana.Domain.Views;
@@ -21,7 +20,7 @@ internal static class SavedViewExtensions
         SavedView copy = new() { Name = view.Name, IsDefault = view.IsDefault, Page = SavedViewPage.Project };
         FilterGroup? filter = FilterAddress.Read(view.FilterText);
         foreach (FilterCondition condition in filter?.AllConditions().Where(condition => condition.Field == FilterField.Form) ?? [])
-            condition.Values = condition.NamedIds().Select(id => ids.FormOf(id).ToString(CultureInfo.InvariantCulture)).ToList();
+            condition.RenameIds(ids.FormOf);
 
         SavedViewSettings.From(view, filter).WriteTo(copy, ids.Sections);
         return copy;
@@ -35,7 +34,7 @@ internal static class SavedViewExtensions
     {
         IEnumerable<FilterCondition> conditions = settings.Where?.AllConditions() ?? [];
         foreach (FilterCondition condition in conditions.Where(condition => condition.Field == FilterField.Section))
-            condition.Values = condition.NamedIds().Select(id => sectionIds.GetValueOrDefault(id, MISSING_SECTION_ID).ToString(CultureInfo.InvariantCulture)).ToList();
+            condition.RenameIds(id => sectionIds.GetValueOrDefault(id, MISSING_SECTION_ID));
 
         settings.ForPage(SavedViewPage.Project).WriteTo(view);
         view.Since = null;

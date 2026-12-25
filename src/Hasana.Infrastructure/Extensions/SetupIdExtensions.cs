@@ -1,4 +1,3 @@
-using System.Globalization;
 using Hasana.Application.Filtering;
 using Hasana.Application.Forms;
 using Hasana.Application.ProjectTemplates;
@@ -84,7 +83,7 @@ internal static class SetupIdExtensions
             _ => null,
         };
         if (follow is not null)
-            condition.Values = condition.NamedIds().Select(id => follow(id).ToString(CultureInfo.InvariantCulture)).ToList();
+            condition.RenameIds(follow);
     }
 
     /// <summary>Has <paramref name="trigger" /> wait for the person or team that fills its Template role, in the way that suits them.</summary>

@@ -9660,6 +9660,9 @@
   <data name="RuleMissingProject" xml:space="preserve">
     <value>المشروع {0}</value>
   </data>
+  <data name="RuleMissingForm" xml:space="preserve">
+    <value>النموذج {0}</value>
+  </data>
   <data name="RuleMissingTask" xml:space="preserve">
     <value>المهمة {0}</value>
   </data>

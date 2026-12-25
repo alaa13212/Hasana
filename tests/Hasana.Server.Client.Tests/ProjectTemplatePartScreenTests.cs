@@ -1,13 +1,17 @@
+using System.Globalization;
 using Bunit;
+using Hasana.Application.Filtering;
 using Hasana.Application.Forms;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
+using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Application.TaskTemplates;
 using Hasana.Domain.Forms;
 using Hasana.Domain.Projects;
+using Hasana.Domain.ProjectTemplates;
 using Hasana.Domain.Rules;
 using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
@@ -153,6 +157,23 @@ public sealed class ProjectTemplatePartScreenTests : LocalisedContextBase
         TemplateReviewRulesForm sent = Assert.Single(Server.Sent<IProjectTemplateService, TemplateReviewRulesForm>(service => service.SetReviewRulesAsync(default!, default)));
         Assert.Equal((TemplateAnswers.RELEASE, true), (sent.TemplateId, sent.Rules.ShouldRequireMerge));
         Assert.Empty(Server.CallsTo<IProjectTemplateService>(service => service.ChangeTemplateAsync(default!, default)));
+    }
+
+    [Theory]
+    [MemberData(nameof(LANGUAGES))]
+    public void A_condition_of_a_template_rule_calls_a_form_of_the_template_by_its_name(string code)
+    {
+        const long FORM = ProjectTemplatePart.FIRST_FORM_ID + TemplateAnswers.BANNER;
+        UseLanguage(code);
+        FilterCondition condition = new() { Field = FilterField.Form, Operator = FilterOperator.Is, Values = [FORM.ToString(CultureInfo.InvariantCulture)] };
+        RuleView rule = TemplateAnswers.RULE with { Conditions = new FilterGroup { Conditions = [condition] } };
+        Server.Answer<IProjectTemplatePartService, ProjectRules>(service => service.GetRulesAsync(0, default), TemplateAnswers.RulesOf(rule));
+        Server.Answer<IProjectTemplatePartService, RuleChoices>(service => service.GetRuleChoicesAsync(0, null, default), TemplateAnswers.CHOICES with { Forms = [new FilterChoice(FORM, "Banner request")] });
+        Server.Answer<ISearchService, SearchNames>(service => service.NameAsync(default!, default), new SearchNames([new SearchName(FilterValueType.Form, FORM, null)]));
+
+        IRenderedComponent<RulePage> page = Render<RulePage>(parameters => parameters.Add(shown => shown.TemplateId, TemplateAnswers.RELEASE).Add(shown => shown.RuleId, TemplateAnswers.HAND_OVER));
+
+        Assert.Contains("Banner request", page.Find("#rule-conditions").TextContent, StringComparison.Ordinal);
     }
 
     [Theory]

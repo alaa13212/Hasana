@@ -2,6 +2,7 @@ using Hasana.Application.Agents;
 using Hasana.Application.Deletion;
 using Hasana.Application.Filtering;
 using Hasana.Application.Projects;
+using Hasana.Application.Refusals;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Application.Views;
@@ -123,6 +124,27 @@ public sealed class FormConditionTests(PostgresContainer postgres) : FormTestsBa
         {
             Assert.Equal([made], (await agent.ReadAsync<AgentSearchResults>("search", new { search = new { query } })).Tasks.Items.Select(task => task.Id));
             Assert.Equal([made], (await agent.ReadAsync<AgentPage<AgentTaskRow>>("list_tasks", new { list = new { query } })).Items.Select(task => task.Id));
+        }
+    }
+
+    [Fact]
+    public async Task An_agents_search_refuses_a_typed_form_that_is_missing_deleted_or_hidden_from_its_person()
+    {
+        long hidden = await Forms.OpenAsync(projectId: await Cast.Mona.CreateProjectAsync("Secret launch", (Cast.ArtId, ItemVisibility.Private)));
+        long campaign = await Cast.Mona.CreateProjectAsync("Campaign", Cast.ArtId);
+        long deleted = await Forms.OpenAsync(projectId: campaign);
+        await Cast.Workspace.Server.Api<IDeletionService>(Cast.Sami.Browser).DeleteProjectAsync(campaign, Ct);
+        long known = await Forms.OfferAsync("Banner request");
+        await using McpClient agent = await Cast.Workspace.Server.Agents.OpenMcpAsync((await Cast.Workspace.Server.Agents.ConnectAsync(Cast.Omar.Browser, AgentAccess.ReadOnly)).AccessToken);
+
+        foreach (long form in new[] { hidden, deleted, TestWorkspace.UNKNOWN_ID })
+        {
+            foreach (string query in new[] { $"form:{form}", $"?q=form:{form}", $"form:{known} form:{form}" })
+            {
+                await agent.AssertRefusedAsync(Refusal.UnknownForm, ("search", McpClientCalls.Args(new { search = new { query } })));
+                await agent.AssertRefusedAsync(Refusal.UnknownForm, ("list_tasks", McpClientCalls.Args(new { list = new { query } })));
+                await agent.AssertRefusedAsync(Refusal.UnknownForm, ("list_my_tasks", McpClientCalls.Args(new { mine = new { query } })));
+            }
         }
     }
 

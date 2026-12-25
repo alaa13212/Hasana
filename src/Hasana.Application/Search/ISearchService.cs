@@ -15,13 +15,13 @@ public interface ISearchService
 
     /// <summary>
     ///     What the typed value of an operator may mean: at most <see cref="SearchSuggestForm.MAX_COUNT" /> of the people, teams, projects,
-    ///     sections or tags whose name has the typed words, that the caller may read, in name order. Empty for an operator whose values need no lookup.
+    ///     sections, tags or Forms whose name has the typed words, that the caller may read, in name order. Empty for an operator whose values need no lookup.
     ///     Refuses with <see cref="Refusal.SearchTooLong" />.
     /// </summary>
     Task<IReadOnlyList<SearchSuggestion>> SuggestAsync(SearchSuggestForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     The names the filter and scope of <paramref name="form" /> give to the people, teams, projects, sections and tags they point at,
+    ///     The names the filter and scope of <paramref name="form" /> give to the people, teams, projects, sections, tags, tasks and Forms they point at,
     ///     the name of one that is gone or that the caller may not read left empty. Refuses with <see cref="Refusal.InvalidFilter" />.
     /// </summary>
     Task<SearchNames> NameAsync(SearchNameForm form, CancellationToken cancellationToken);

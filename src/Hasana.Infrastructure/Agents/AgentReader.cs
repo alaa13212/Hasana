@@ -22,7 +22,7 @@ using Hasana.Domain.Projects;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IProjectService projects, IMyWorkService myWork, IAgentProjectTasks projectTasks, IStatusUpdateService statusUpdates, IBacklogHealthReader health, IMilestoneReader milestones, IGivenAppreciations appreciations, IPortfolioAccess portfolios, IWorkingCalendarService calendars, TimeProvider clock) : IAgentReader
+internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskService tasks, ICommentService comments, ISearchService search, IProjectService projects, IMyWorkService myWork, IAgentProjectTasks projectTasks, IStatusUpdateService statusUpdates, IBacklogHealthReader health, IMilestoneReader milestones, IGivenAppreciations appreciations, IPortfolioAccess portfolios, IWorkingCalendarService calendars, IAgentSearchQueries queries, TimeProvider clock) : IAgentReader
 {
     public async Task<AgentTask> GetTaskAsync(long taskId, CancellationToken cancellationToken)
     {
@@ -85,7 +85,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
 
     public async Task<AgentSearchResults> SearchAsync(AgentSearchRequest request, CancellationToken cancellationToken)
     {
-        SearchQuery query = AgentSearchQueries.Read(request.Query);
+        SearchQuery query = await queries.ReadAsync(request.Query, cancellationToken);
         SearchKind? kind = request.Kind ?? query.Kind;
         int offset = AgentCursor.Read(request.Cursor);
         if (kind is null && offset > 0)
@@ -116,7 +116,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
         if (string.IsNullOrWhiteSpace(request.Query))
             return await projectTasks.ListAsync(new ProjectTaskPage(request.ProjectId!.Value, request.SectionId, offset), cancellationToken);
 
-        SearchQuery query = AgentSearchQueries.Read(request.Query);
+        SearchQuery query = await queries.ReadAsync(request.Query, cancellationToken);
         SearchScope? scope = query.Scope ?? (request.ProjectId is { } id ? new SearchScope(SearchScopeKind.Project, id) : null);
         FilterGroup? where = request.SectionId is { } sectionId ? (query.Where ?? new FilterGroup()).With([SectionCondition(sectionId)]) : query.Where;
         SearchForm form = (query with { Where = where, Scope = scope, Kind = SearchKind.Task }).ToForm();
@@ -127,7 +127,7 @@ internal sealed class AgentReader(HasanaDbContext db, IRichText richText, ITaskS
 
     public async Task<AgentPage<AgentTaskRow>> ListMyTasksAsync(AgentMyTasksRequest request, CancellationToken cancellationToken)
     {
-        SearchQuery query = AgentSearchQueries.Read(request.Query ?? string.Empty);
+        SearchQuery query = await queries.ReadAsync(request.Query ?? string.Empty, cancellationToken);
         int offset = AgentCursor.Read(request.Cursor);
         MyTasks mine = await myWork.GetMyTasksAsync(new MyTasksQuery { Where = query.Where, Offset = offset, Count = AgentPage<AgentTaskRow>.SIZE + 1 }, cancellationToken);
         List<(TaskRow Task, AgentTaskPlaceReadout Place)> listed =

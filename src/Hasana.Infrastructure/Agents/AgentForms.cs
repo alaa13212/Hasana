@@ -5,11 +5,14 @@ using Hasana.Application.Forms;
 using Hasana.Application.Refusals;
 using Hasana.Application.Visibility;
 using Hasana.Domain.Forms;
+using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Changes;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
+using Hasana.Infrastructure.Forms;
 using Hasana.Infrastructure.RichText;
+using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Agents;
@@ -19,6 +22,8 @@ internal sealed class AgentForms(
     IWorkChanges changes,
     IFormService forms,
     ITaskFormService taskForms,
+    ITaskAccess tasks,
+    ITaskFillings fillings,
     IAgentAttachments attachments,
     IVisibility visibility,
     IRichText richText,
@@ -42,7 +47,9 @@ internal sealed class AgentForms(
     public async Task<AgentFormDetail> GetAsync(AgentFormQuery query, CancellationToken cancellationToken)
     {
         Guid key = query.FormId is { } formId ? await FindKeyAsync(formId, cancellationToken) : query.Key ?? throw new RefusedException(Refusal.UnknownForm);
-        OpenFormView form = await OpenAsync(key, query.TaskId, cancellationToken);
+        OpenFormView form = query.TaskId is { } taskId
+            ? await taskForms.GetFormAsync(new TaskFormQuery { TaskId = taskId, Key = key }, cancellationToken)
+            : await forms.GetOpenFormAsync(key, cancellationToken);
         string introduction = await db.Forms.Where(item => item.Id == form.Id).Select(item => item.Introduction).SingleAsync(cancellationToken);
         return AgentFormDetail.From(form, await richText.NameForAgentAsync(introduction, isAddressKept: true, cancellationToken));
     }
@@ -80,25 +87,30 @@ internal sealed class AgentForms(
     }
 
     /// <summary>
-    ///     The id of the Form and those of the questions that show and are answered, once the Form takes <paramref name="answers" />; refuses one changed since, answers that are missing or wrong, and more
-    ///     readers of the task that are not confirmed.
+    ///     The id of the Form and those of the questions that show and are answered, once the Form takes <paramref name="answers" />; refuses one changed since, answers that are missing or wrong, and, on a
+    ///     task, whatever <see cref="ITaskFillings.AcceptAsync" /> does.
     /// </summary>
     private async Task<(long FormId, IReadOnlySet<long> GivenIds)> RequireAcceptedAsync(AgentFormSending sending, IReadOnlyList<AgentFormAnswer> answers, CancellationToken cancellationToken)
     {
-        OpenFormView form = await OpenAsync(sending.Key, sending.TaskId, cancellationToken);
+        FormSubmission submission = new() { Key = sending.Key, Version = sending.Version };
+        submission.Answers.AddRange(answers.Select(answer => answer.ToSubmitted((answer.Files ?? []).Select(file => new AnswerFile(file.Name, NOT_STORED_ID)))));
+        if (sending.TaskId is { } taskId)
+        {
+            TaskItem task = await tasks.RequireReadAsync(taskId, cancellationToken);
+            TaskFilling accepted = await fillings.AcceptAsync(task, new TaskFormSubmission { TaskId = taskId, Answers = submission, HasConfirmedReaders = sending.HasConfirmedReaders }, cancellationToken);
+            return (accepted.Form.Id, GivenIn(accepted.Filling));
+        }
+
+        OpenFormView form = await forms.GetOpenFormAsync(sending.Key, cancellationToken);
         if (form.Version != sending.Version)
             throw new RefusedException(Refusal.FormChanged);
 
         FormFilling filling = new(form, (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today);
-        filling.Accept(answers.Select(answer => answer.ToSubmitted((answer.Files ?? []).Select(file => new AnswerFile(file.Name, NOT_STORED_ID)))).ToList());
-        if (form.Task is { HasMoreReaders: true } && !sending.HasConfirmedReaders)
-            throw new RefusedException(Refusal.MoreReadersNotConfirmed);
-
-        return (form.Id, filling.Answers.Where(answer => answer.IsGiven).Select(answer => answer.Question.Id).ToHashSet());
+        filling.Accept(submission.Answers);
+        return (form.Id, GivenIn(filling));
     }
 
-    private Task<OpenFormView> OpenAsync(Guid key, long? taskId, CancellationToken cancellationToken) =>
-        taskId is { } id ? taskForms.GetFormAsync(new TaskFormQuery { TaskId = id, Key = key }, cancellationToken) : forms.GetOpenFormAsync(key, cancellationToken);
+    private static HashSet<long> GivenIn(FormFilling filling) => filling.Answers.Where(answer => answer.IsGiven).Select(answer => answer.Question.Id).ToHashSet();
 
     /// <summary>The key of the link of the Form with <paramref name="formId" />; refuses with <see cref="Refusal.UnknownForm" /> unless the caller may see it named.</summary>
     private async Task<Guid> FindKeyAsync(long formId, CancellationToken cancellationToken)

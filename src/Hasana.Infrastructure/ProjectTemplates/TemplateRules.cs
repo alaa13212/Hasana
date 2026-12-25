@@ -91,7 +91,7 @@ internal sealed class TemplateRules(HasanaDbContext db, IRuleFaults faults, IRul
         return rule;
     }
 
-    /// <summary>The sections, Custom fields, Tags and roles of <paramref name="template" />, and what <paramref name="rules" /> name besides, as far as the caller may see it.</summary>
+    /// <summary>The sections, Custom fields, Tags, Forms and roles of <paramref name="template" />, and what <paramref name="rules" /> name besides, as far as the caller may see it.</summary>
     private async Task<RuleChoices> ReadNamesAsync(ProjectTemplate template, IReadOnlyList<Rule> rules, CancellationToken cancellationToken)
     {
         long[] personIds = rules.Select(rule => rule.TriggerPersonId).OfType<long>().ToArray();

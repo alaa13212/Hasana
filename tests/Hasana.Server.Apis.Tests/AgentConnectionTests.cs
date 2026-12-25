@@ -16,6 +16,7 @@ using Hasana.Domain.Localisation;
 using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
 using Hasana.Server.Apis.Agents;
+using Hasana.Server.Apis.Tests.Extensions;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol;
@@ -69,7 +70,7 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
         foreach (CallToolResult refused in new[] { unmarked, writing })
         {
             Assert.True(refused.IsError);
-            Assert.Equal("Refused: AgentIsReadOnly.", TextOf(refused));
+            Assert.Equal("Refused: AgentIsReadOnly.", McpClientCalls.TextOf(refused));
         }
 
         Assert.NotEqual(true, reading.IsError);
@@ -86,7 +87,7 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
         CallToolResult answer = await client.CallToolAsync("test_comment", Comment(UNKNOWN_ID, "Hello"), cancellationToken: Ct);
 
         Assert.True(answer.IsError);
-        Assert.Equal("Refused: UnknownTask.", TextOf(answer));
+        Assert.Equal("Refused: UnknownTask.", McpClientCalls.TextOf(answer));
     }
 
     [Fact]
@@ -467,8 +468,6 @@ public sealed class AgentConnectionTests(PostgresContainer postgres)
     }
 
     private static Dictionary<string, object?> Comment(long taskId, string body) => new() { ["taskId"] = taskId, ["body"] = body };
-
-    private static string TextOf(CallToolResult result) => string.Concat(result.Content.OfType<TextContentBlock>().Select(block => block.Text));
 
     private static async Task<(long TeamId, long TaskId, Member Owner)> CreateTaskAsync(TestWorkspace workspace)
     {
