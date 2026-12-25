@@ -4434,6 +4434,12 @@
   <data name="AsanaInactiveUser" xml:space="preserve">
     <value>Inactive in Asana</value>
   </data>
+  <data name="AsanaMembershipUnknown" xml:space="preserve">
+    <value>Membership unknown</value>
+  </data>
+  <data name="AsanaMembershipUnknownHint" xml:space="preserve">
+    <value>Asana did not say whether they are a member, a guest or inactive, so they arrive deactivated unless you choose otherwise.</value>
+  </data>
   <data name="MappingSignOffAwaiting" xml:space="preserve">
     <value>Awaiting sign-off</value>
   </data>
@@ -6632,6 +6638,9 @@
   </data>
   <data name="ImportReportKindStatusUpdateCommentsLeftOut" xml:space="preserve">
     <value>Comments on Asana status updates are not brought in</value>
+  </data>
+  <data name="ImportReportKindProjectPrivacyUnknown" xml:space="preserve">
+    <value>Arrived Private: Asana did not say who may see it</value>
   </data>
   <data name="ImportReportKindCommentAuthorMissing" xml:space="preserve">
     <value>Task with comments shown as by a Former Asana user</value>

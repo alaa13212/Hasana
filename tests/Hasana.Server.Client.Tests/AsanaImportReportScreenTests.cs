@@ -46,6 +46,19 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
     }
 
     [Theory]
+    [InlineData("en", "Arrived Private: Asana did not say who may see it")]
+    [InlineData("ar", "وصل خاصًا لأن Asana لم توضّح من يمكنه رؤيته")]
+    public void A_project_of_unknown_privacy_is_listed_under_its_name(string code, string told)
+    {
+        ImportReportRow entry = new(1, ImportReportKind.ProjectPrivacyUnknown, "1001", "Spring release", null, null);
+
+        IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, [entry], 1));
+
+        Assert.Equal(told, Assert.Single(report.FindAll("#import-report-1001 li")).TextContent.Trim());
+        AssertFitsAPhone(report);
+    }
+
+    [Theory]
     [InlineData("en", "Archived portfolio left out|Left out of the portfolio|Can no longer edit the portfolio|Team not added to the portfolio")]
     [InlineData("ar", "محفظة مؤرشفة لم تُستورد|لم يُضف إلى المحفظة|فقد صلاحية تعديل المحفظة|فريق لم يُضف إلى المحفظة")]
     public void What_a_portfolio_lost_is_listed_under_its_name(string code, string kinds)

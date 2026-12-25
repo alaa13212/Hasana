@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224202547_AddSignInMethods";
+    public override string LastMigrationId => "20261225012500_TrackAsanaMembershipAndChosenArrival";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2047,11 +2047,15 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(40)")
                     .HasColumnName("gid");
 
-                b.Property<bool>("IsActive")
+                b.Property<bool?>("IsActive")
                     .HasColumnType("boolean")
                     .HasColumnName("is_active");
 
-                b.Property<bool>("IsGuest")
+                b.Property<bool>("IsArrivalChosen")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_arrival_chosen");
+
+                b.Property<bool?>("IsGuest")
                     .HasColumnType("boolean")
                     .HasColumnName("is_guest");
 

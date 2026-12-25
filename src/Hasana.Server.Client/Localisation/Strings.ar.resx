@@ -4434,6 +4434,12 @@
   <data name="AsanaInactiveUser" xml:space="preserve">
     <value>غير نشط في Asana</value>
   </data>
+  <data name="AsanaMembershipUnknown" xml:space="preserve">
+    <value>العضوية غير معروفة</value>
+  </data>
+  <data name="AsanaMembershipUnknownHint" xml:space="preserve">
+    <value>لم توضّح Asana هل هو عضو أم ضيف أم غير نشط، فيصل معطَّلًا ما لم تختر غير ذلك.</value>
+  </data>
   <data name="MappingSignOffAwaiting" xml:space="preserve">
     <value>بانتظار الموافقة</value>
   </data>
@@ -6632,6 +6638,9 @@
   </data>
   <data name="ImportReportKindStatusUpdateCommentsLeftOut" xml:space="preserve">
     <value>لا تُستورد التعليقات على تحديثات الحالة في Asana</value>
+  </data>
+  <data name="ImportReportKindProjectPrivacyUnknown" xml:space="preserve">
+    <value>وصل خاصًا لأن Asana لم توضّح من يمكنه رؤيته</value>
   </data>
   <data name="ImportReportKindCommentAuthorMissing" xml:space="preserve">
     <value>مهمة يظهر كاتب تعليقات فيها مستخدمًا سابقًا في Asana</value>

@@ -6,6 +6,7 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
+using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Projects;
 using Microsoft.EntityFrameworkCore;
@@ -124,6 +125,25 @@ public sealed class AsanaPlanImportTests(PostgresContainer postgres) : IAsyncLif
                 (ImportReportKind.MilestoneMadeTask, "Beta", null),
             ],
             report.Entries.Select(entry => (entry.Kind, entry.Subject, entry.Date)));
+    }
+
+    [Theory]
+    [InlineData("\"public_to_workspace\"", ItemVisibility.Public, false)]
+    [InlineData("\"private_to_team\"", ItemVisibility.Private, false)]
+    [InlineData("\"private\"", ItemVisibility.Private, false)]
+    [InlineData("\"shared_with_some\"", ItemVisibility.Private, true)]
+    [InlineData("null", ItemVisibility.Private, true)]
+    public async Task Only_a_project_Asana_shows_its_whole_workspace_arrives_Public_and_an_unknown_setting_is_listed(string setting, ItemVisibility expected, bool isListed)
+    {
+        _crawl.Staff([("600", "Lina Haddad", _lead.Email)]);
+        _crawl.Describe("1001", $$"""{"privacy_setting":{{setting}},"members":[{"gid":"600","name":"Lina Haddad"}]}""");
+
+        await ImportAsync();
+
+        await using HasanaDbContext db = _workspace.Server.OpenDatabase();
+        Assert.Equal(expected, (await db.Projects.SingleAsync(Ct)).Visibility);
+        Assert.Equal(expected == ItemVisibility.Private ? [_lead.Id] : [], await db.ProjectMembers.Select(member => member.PersonId).ToListAsync(Ct));
+        Assert.Equal(isListed ? [(ImportReportKind.ProjectPrivacyUnknown, "Spring release")] : [], (await ReportAsync()).Entries.Select(entry => (entry.Kind, entry.SourceName)));
     }
 
     [Fact]
