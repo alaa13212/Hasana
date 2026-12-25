@@ -8,6 +8,8 @@ internal sealed class BuildScope
 {
     private readonly Dictionary<long, int> _homePositions = new();
 
+    private readonly Dictionary<string, string> _parentGids = new();
+
     /// <summary>What the load brings in.</summary>
     public required ImportSource Source { get; init; }
 
@@ -41,6 +43,9 @@ internal sealed class BuildScope
 
     /// <summary>The Asana ids of the milestones the Import report of the load lists as made tasks.</summary>
     public HashSet<string> ReportedMilestones { get; } = new();
+
+    /// <summary>Places the subtask <paramref name="gid" /> under the task <paramref name="parentGid" />, both Asana ids; false when the project has it under another task.</summary>
+    public bool TryPlaceUnder(string gid, string parentGid) => _parentGids.TryAdd(gid, parentGid) || _parentGids[gid] == parentGid;
 
     /// <summary>The next place among the tasks of the section with <paramref name="sectionId" /> (none for no section), counting from 1.</summary>
     public int NextHomePosition(long? sectionId)

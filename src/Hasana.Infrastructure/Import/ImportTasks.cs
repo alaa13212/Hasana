@@ -15,11 +15,14 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
     public async Task AddAsync(ImportBatch batch, CancellationToken cancellationToken)
     {
         BuildScope scope = batch.Scope;
+        Dictionary<string, long> existing = await ExistingAsync(batch.Tasks, cancellationToken);
         List<TaskNode> nodes = new();
         foreach (JsonObject task in batch.Tasks)
-            nodes.Add(await ReadNodeAsync(batch.Items, task, cancellationToken));
+        {
+            string gid = task.GidOf()!;
+            nodes.Add(await ReadNodeAsync(new TaskTree(scope, batch.Items, gid) { IsInHasana = existing.ContainsKey(gid) }, task, cancellationToken));
+        }
 
-        Dictionary<string, long> existing = await ExistingAsync(nodes, cancellationToken);
         List<TaskNode> fresh = nodes.Where(node => !existing.ContainsKey(node.Gid)).ToList();
         scope.People = await people.EnsureAsync(fresh.SelectMany(node => node.WithDescendants()).SelectMany(node => node.People()).ToList(), cancellationToken);
         scope.ActiveApprovers = await ActiveApproversAsync(fresh, scope, cancellationToken);
@@ -52,18 +55,40 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
         }
     }
 
-    private static async Task<TaskNode> ReadNodeAsync(StoredRawItems items, JsonObject task, CancellationToken cancellationToken)
+    private async Task<TaskNode> ReadNodeAsync(TaskTree tree, JsonObject task, CancellationToken cancellationToken)
     {
-        string gid = task["gid"]!.GetValue<string>();
+        string gid = task.GidOf()!;
+        StoredRawItems items = tree.Items;
         List<TaskNode> children = new();
-        foreach (JsonObject subtask in (await items.ReadListAsync(RawItemKind.Subtasks, gid, cancellationToken)).RecordsOf())
-            children.Add(await ReadNodeAsync(items, subtask, cancellationToken));
+        foreach (JsonObject subtask in await SubtasksOfAsync(tree, gid, cancellationToken))
+            children.Add(await ReadNodeAsync(tree, subtask, cancellationToken));
 
         DependencyLists described = new(await items.ReadListAsync(RawItemKind.Dependencies, gid, cancellationToken), await items.ReadListAsync(RawItemKind.Dependents, gid, cancellationToken));
         return new TaskNode(task, children, await items.ReadListAsync(RawItemKind.Stories, gid, cancellationToken) ?? [], await items.ReadListAsync(RawItemKind.Attachments, gid, cancellationToken) ?? [])
         {
             Dependencies = AsanaDependency.ListOf(task, described),
         };
+    }
+
+    /// <summary>The subtasks the crawl listed under the task <paramref name="parentGid" /> that <paramref name="tree" /> takes there.</summary>
+    private async Task<List<JsonObject>> SubtasksOfAsync(TaskTree tree, string parentGid, CancellationToken cancellationToken)
+    {
+        List<JsonObject> listed = (await tree.Items.ReadListAsync(RawItemKind.Subtasks, parentGid, cancellationToken)).RecordsOf().ToList();
+        if (listed.Count == 0)
+            return listed;
+
+        HashSet<string> elsewhere = tree.IsInHasana ? [] : await MadeUnderAnotherAsync(new SubtaskList(tree.LoadId, parentGid, listed), cancellationToken);
+        return listed.Where(subtask => subtask.GidOf() is { } gid && !elsewhere.Contains(gid) && tree.Take(gid, parentGid)).ToList();
+    }
+
+    /// <summary>The Asana ids of the subtasks of <paramref name="list" /> that the load already made under a task other than the one the list is of.</summary>
+    private async Task<HashSet<string>> MadeUnderAnotherAsync(SubtaskList list, CancellationToken cancellationToken)
+    {
+        (long loadId, string parentGid, List<JsonObject> listed) = list;
+        string[] gids = listed.Select(subtask => subtask.GidOf()).OfType<string>().ToArray();
+        return (await db.Tasks.IgnoreQueryFilters().AsNoTracking()
+            .Where(task => task.ImportLoadId == loadId && task.AsanaGid != null && gids.Contains(task.AsanaGid) && task.ParentId != null && task.Parent!.AsanaGid != parentGid)
+            .Select(task => task.AsanaGid!).ToListAsync(cancellationToken)).ToHashSet();
     }
 
     private async Task<HashSet<long>> ActiveApproversAsync(List<TaskNode> fresh, BuildScope scope, CancellationToken cancellationToken)
@@ -101,11 +126,14 @@ internal sealed class ImportTasks(HasanaDbContext db, IImportedWork imported, II
         return changed.ToList();
     }
 
-    private async Task<Dictionary<string, long>> ExistingAsync(List<TaskNode> nodes, CancellationToken cancellationToken)
+    private async Task<Dictionary<string, long>> ExistingAsync(IReadOnlyList<JsonObject> listed, CancellationToken cancellationToken)
     {
-        string[] gids = nodes.Select(node => node.Gid).ToArray();
+        string[] gids = listed.Select(task => task.GidOf()!).ToArray();
         return (await db.Tasks.IgnoreQueryFilters().AsNoTracking().Where(task => task.AsanaGid != null && gids.Contains(task.AsanaGid) && task.ParentId == null)
                 .Select(task => new { task.Id, Gid = task.AsanaGid! }).ToListAsync(cancellationToken))
             .DistinctBy(task => task.Gid).ToDictionary(task => task.Gid, task => task.Id);
     }
+
+    /// <summary>The records the crawl of the load <paramref name="LoadId" /> listed as the subtasks of the task <paramref name="ParentGid" />.</summary>
+    private readonly record struct SubtaskList(long LoadId, string ParentGid, List<JsonObject> Listed);
 }
