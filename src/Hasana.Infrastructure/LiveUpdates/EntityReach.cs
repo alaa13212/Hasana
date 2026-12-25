@@ -196,6 +196,7 @@ internal static class EntityReach
         [typeof(ReviewRound)] = typeof(WorkReview),
         [typeof(ReviewVerdict)] = typeof(WorkReview),
         [typeof(RuleAction)] = typeof(ProjectActivity),
+        [typeof(RuleSeat)] = typeof(Rule),
         [typeof(TaskAncestor)] = typeof(TaskItem),
         [typeof(WizardAnswer)] = typeof(WizardAnswerSet),
         [typeof(WizardAnswersFile)] = typeof(Attachment),
@@ -205,6 +206,9 @@ internal static class EntityReach
     private static readonly HashSet<Type> RECORDED_BY_SERVICE =
     [
         typeof(ProjectPin),
+        typeof(RuleGoneName),
+        typeof(RuleGoneProject),
+        typeof(RuleNaming),
         typeof(RuleRun),
         typeof(RuleRunAction),
         typeof(WeeklyCapacityDefault),
