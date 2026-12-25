@@ -11,7 +11,7 @@
 @if (_teams is not null)
 {
     <div class="widget-teams">
-        <DropdownMenu IsOpen="_isOpen" IsOpenChanged="Toggle" IsStartAligned="true" ButtonId="@Id" ContentId="@($"{Id}-menu")" ButtonIcon="IconName.ChevronDown" IsTextShown="true"
+        <DropdownMenu IsOpen="_isOpen" IsOpenChanged="ToggleAsync" IsStartAligned="true" ButtonId="@Id" ContentId="@($"{Id}-menu")" ButtonIcon="IconName.ChevronDown" IsTextShown="true"
                       ButtonText="@Words" ButtonWords="ButtonWords" AriaLabel="@Localizer["WidgetTeamsOf", Localizer.Name(Slot.Kind).Isolated(), Words.Isolated()]" ContentClass="picker-menu widget-teams-menu">
             <label class="picker-search">
                 <Icon Name="IconName.Search" Class="size-4 shrink-0"/>
@@ -39,20 +39,35 @@
 
 @code {
     private IReadOnlyList<TeamSummary>? _teams;
+    private readonly List<long> _firstPick = [];
     private string _search = string.Empty;
     private bool _isOpen;
     private bool _isSearchToFocus;
 
-    /// <summary>Runs with the ids of the teams ticked, in the order ticked; none for the person's own.</summary>
+    /// <summary>Runs with the ids of the teams to tick beside those ticked already: each at once, or all of a first pick by a person in no team when the list closes.</summary>
     [Parameter, EditorRequired]
-    public EventCallback<IReadOnlyList<long>> OnChoose { get; set; }
+    public EventCallback<IReadOnlyList<long>> OnTick { get; set; }
+
+    /// <summary>Runs with the id of the team to untick.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<long> OnUntick { get; set; }
+
+    /// <summary>Runs when the Widget is to follow the person's own teams.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnFollowOwn { get; set; }
 
     [CascadingParameter]
     private WidgetSlot Slot { get; set; } = null!;
 
     private string Id => $"{WidgetGrid.IdOf(Slot.Kind)}-teams";
 
-    private IReadOnlyList<long> Picked => Slot.Place.TeamIds ?? [];
+    private IReadOnlyList<long> Stored => Slot.Place.TeamIds ?? [];
+
+    /// <summary>The ids of the teams ticked, those of a first pick still to be sent too.</summary>
+    private IReadOnlyList<long> Picked => Stored.Union(_firstPick).ToList();
+
+    /// <summary>Whether the Widget asks a person in no team to pick some.</summary>
+    private bool IsAsking => Own.Count == 0 && Stored.Count == 0;
 
     private IReadOnlyList<TeamSummary> Own => (_teams ?? []).Where(IsOwn).ToList();
 
@@ -69,6 +84,13 @@
     };
 
     private RenderFragment? ButtonWords => OnlyName is { } name ? @<UserText Text="@name"/> : null;
+
+    /// <summary>Sends a first pick when the page is left with the list open.</summary>
+    public override async ValueTask DisposeAsync()
+    {
+        await SendFirstPickAsync();
+        await base.DisposeAsync();
+    }
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -101,21 +123,43 @@
 
     private void Search(ChangeEventArgs change) => _search = (change.Value?.ToString() ?? string.Empty).Trim();
 
-    private void Toggle(bool isOpen)
+    /// <summary>Opens or closes the list, which sends a first pick when it closes.</summary>
+    private Task ToggleAsync(bool isOpen)
     {
         _isOpen = isOpen;
         _isSearchToFocus = isOpen;
         _search = string.Empty;
+        return SendFirstPickAsync();
     }
 
-    private Task ToggleTeamAsync(TeamSummary team) =>
-        OnChoose.InvokeAsync(Picked.Contains(team.Id) ? Picked.Where(id => id != team.Id).ToList() : [.. Picked, team.Id]);
+    private async Task SendFirstPickAsync()
+    {
+        if (_firstPick.Count == 0)
+            return;
+
+        long[] picked = _firstPick.ToArray();
+        _firstPick.Clear();
+        await OnTick.InvokeAsync(picked);
+    }
+
+    private async Task ToggleTeamAsync(TeamSummary team)
+    {
+        if (_firstPick.Remove(team.Id))
+            return;
+
+        if (Stored.Contains(team.Id))
+            await OnUntick.InvokeAsync(team.Id);
+        else if (IsAsking)
+            _firstPick.Add(team.Id);
+        else
+            await OnTick.InvokeAsync([team.Id]);
+    }
 
     private async Task FollowOwnAsync()
     {
         _isOpen = false;
         if (Picked.Count > 0)
-            await OnChoose.InvokeAsync([]);
+            await OnFollowOwn.InvokeAsync();
 
         await Elements.FocusIfLostAsync(Id);
     }

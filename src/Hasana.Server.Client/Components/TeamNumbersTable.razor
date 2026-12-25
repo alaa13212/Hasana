@@ -1,17 +1,18 @@
 @using System.Globalization
 @using Hasana.Application.HomePages
 @using Hasana.Domain.Extensions
+@using Hasana.Domain.HomePages
 @using Hasana.Server.Client.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<div class="number-table-scroll" role="region" tabindex="0" aria-label="@Localizer.Name(Hasana.Domain.HomePages.WidgetKind.TeamNumbers)">
+<div class="number-table-scroll" role="region" tabindex="0" aria-label="@Localizer.Name(WidgetKind.TeamNumbers)">
     <table id="@Id" class="number-table">
         <thead>
             <tr>
                 <th scope="col">@Localizer["Team"]</th>
                 @foreach (CountedNumber number in Rows[0].Numbers)
                 {
-                    <th @key="number.Key" scope="col">@number.Label</th>
+                    <th @key="number.Kind" scope="col">@number.Label</th>
                 }
             </tr>
         </thead>
@@ -22,7 +23,7 @@
                     <th scope="row"><UserText Text="@row.Team.TeamName"/></th>
                     @foreach (CountedNumber number in row.Numbers)
                     {
-                        <td @key="number.Key">
+                        <td @key="number.Kind">
                             <a class="@($"number-link {(number.IsLate ? "is-late" : null)}".TrimEnd())" href="@number.Href"
                                aria-label="@Localizer["TeamNumberLink", row.Team.TeamName.Isolated(), number.Label.Isolated(), number.Count]">@number.Count.ToString("N0", CultureInfo.CurrentCulture)</a>
                         </td>

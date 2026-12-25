@@ -65,7 +65,7 @@
                         <MyNumbersWidget @ref="_myNumbers"/>
                         break;
                     case WidgetKind.TeamNumbers:
-                        <TeamNumbersWidget @ref="_teamNumbers" OnChooseTeams="teamIds => ChooseTeamsAsync(kind, teamIds)"/>
+                        <TeamNumbersWidget @ref="_teamNumbers" OnTickTeams="teamIds => TickTeamsAsync(kind, teamIds)" OnUntickTeam="teamId => UntickTeamAsync(kind, teamId)" OnFollowOwnTeams="() => FollowOwnTeamsAsync(kind)"/>
                         break;
                 }
             </WidgetGrid>
@@ -203,13 +203,30 @@
         return ArrangeAsync(arrangement.Sized(place.Kind, place.IsFullWidth), () => HomePages.SizeWidgetAsync(form, CancellationToken.None));
     }
 
-    private Task ChooseTeamsAsync(WidgetKind kind, IReadOnlyList<long> teamIds)
+    private Task TickTeamsAsync(WidgetKind kind, IReadOnlyList<long> teamIds)
     {
         if (Arrangement is not { } arrangement)
             return Task.CompletedTask;
 
         WidgetTeamsForm form = new() { Kind = kind, TeamIds = teamIds.ToList() };
-        return ArrangeAsync(arrangement.WithTeams(kind, teamIds.Count == 0 ? null : teamIds), () => HomePages.ChooseTeamsAsync(form, CancellationToken.None));
+        return ArrangeAsync(arrangement.WithTeamsTicked(kind, teamIds), () => HomePages.TickTeamsAsync(form, CancellationToken.None));
+    }
+
+    private Task UntickTeamAsync(WidgetKind kind, long teamId)
+    {
+        if (Arrangement is not { } arrangement)
+            return Task.CompletedTask;
+
+        WidgetTeamForm form = new() { Kind = kind, TeamId = teamId };
+        return ArrangeAsync(arrangement.WithTeamUnticked(kind, teamId), () => HomePages.UntickTeamAsync(form, CancellationToken.None));
+    }
+
+    private Task FollowOwnTeamsAsync(WidgetKind kind)
+    {
+        if (Arrangement is not { } arrangement)
+            return Task.CompletedTask;
+
+        return ArrangeAsync(arrangement.FollowingOwnTeams(kind), () => HomePages.FollowOwnTeamsAsync(new WidgetForm { Kind = kind }, CancellationToken.None));
     }
 
     private async Task RemoveAsync(WidgetKind kind)

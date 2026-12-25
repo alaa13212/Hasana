@@ -29,8 +29,9 @@ public sealed class HomeNumbersScreenTests : LocalisedContextBase
     {
         Services.AddSingleton<IBrowserElements>(_elements);
         Server.Answer<IHomePageService, WidgetArrangement>(service => service.GetArrangementAsync(default), () => _stored);
-        Server.Answer<IHomePageService, WidgetTeamsForm>(service => service.ChooseTeamsAsync(default!, default),
-            form => _stored = _stored.WithTeams(form.Kind, form.TeamIds.Count == 0 ? null : form.TeamIds));
+        Server.Answer<IHomePageService, WidgetTeamsForm>(service => service.TickTeamsAsync(default!, default), form => _stored = _stored.WithTeamsTicked(form.Kind, form.TeamIds));
+        Server.Answer<IHomePageService, WidgetTeamForm>(service => service.UntickTeamAsync(default!, default), form => _stored = _stored.WithTeamUnticked(form.Kind, form.TeamId));
+        Server.Answer<IHomePageService, WidgetForm>(service => service.FollowOwnTeamsAsync(default!, default), form => _stored = _stored.FollowingOwnTeams(form.Kind));
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default),
             DefaultServerAnswers.TeamListWithRights(team => team.Id == DefaultServerAnswers.ENGINEERING ? MEMBER : TeamRights.NONE));
         Server.Answer<IWidgetNumbersService, TeamNumbersQuery, IReadOnlyList<TeamNumbers>>(service => service.GetTeamsAsync(default!, default),
@@ -86,7 +87,7 @@ public sealed class HomeNumbersScreenTests : LocalisedContextBase
     public void Several_teams_have_a_line_each_and_no_total(string code, string choice, string late)
     {
         UseLanguage(code);
-        _stored = _stored.WithTeams(WidgetKind.TeamNumbers, [ART.TeamId, ENGINEERING.TeamId]);
+        _stored = _stored.WithTeamsTicked(WidgetKind.TeamNumbers, [ART.TeamId, ENGINEERING.TeamId]);
 
         IRenderedComponent<Home> home = Render<Home>();
 
@@ -123,12 +124,55 @@ public sealed class HomeNumbersScreenTests : LocalisedContextBase
         home.Find($"#{TEAMS}-search").Input(string.Empty);
         home.Find($"#{TEAMS}-team-{ENGINEERING.TeamId}").Change(true);
         Assert.Equal(2, home.FindAll("#team-numbers-table tbody tr").Count);
+        home.Find($"#{TEAMS}-team-{ART.TeamId}").Change(false);
+        Assert.Equal("Engineering", home.Find($"#{TEAMS}").TextContent.Trim());
         home.Find($"#{TEAMS}-own").Click();
 
         Assert.Empty(home.FindAll($"#{TEAMS}-menu"));
         Assert.Equal("5", home.Find("#team-number-open .number-value").TextContent);
-        Assert.Equal([[ART.TeamId], [ART.TeamId, ENGINEERING.TeamId], []],
-            Server.Sent<IHomePageService, WidgetTeamsForm>(service => service.ChooseTeamsAsync(default!, default)).Select(form => form.TeamIds));
+        Assert.Equal([[ART.TeamId], [ENGINEERING.TeamId]], Ticked());
+        Assert.Equal([ART.TeamId], Server.Sent<IHomePageService, WidgetTeamForm>(service => service.UntickTeamAsync(default!, default)).Select(form => form.TeamId));
+        Assert.Single(Server.CallsTo<IHomePageService>(service => service.FollowOwnTeamsAsync(default!, default)));
+    }
+
+    [Fact]
+    public void The_first_pick_of_someone_in_no_team_is_sent_whole_when_the_list_closes_and_each_later_tick_at_once()
+    {
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => TeamRights.NONE));
+        IRenderedComponent<Home> home = Render<Home>();
+
+        home.Find($"#{TEAMS}").Click();
+        home.Find($"#{TEAMS}-team-{DefaultServerAnswers.RIGGING}").Change(true);
+        home.Find($"#{TEAMS}-team-{ART.TeamId}").Change(true);
+        home.Find($"#{TEAMS}-team-{ENGINEERING.TeamId}").Change(true);
+        home.Find($"#{TEAMS}-team-{DefaultServerAnswers.RIGGING}").Change(false);
+
+        Assert.Equal("2 teams", home.Find($"#{TEAMS}").TextContent.Trim());
+        Assert.Empty(Ticked());
+
+        home.Find($"#{TEAMS}-search").KeyDown("Escape");
+
+        Assert.Empty(home.FindAll($"#{TEAMS}-menu"));
+        Assert.Equal([[ART.TeamId, ENGINEERING.TeamId]], Ticked());
+        Assert.Equal(2, home.FindAll("#team-numbers-table tbody tr").Count);
+
+        home.Find($"#{TEAMS}").Click();
+        home.Find($"#{TEAMS}-team-{DefaultServerAnswers.RIGGING}").Change(true);
+
+        Assert.Equal([[ART.TeamId, ENGINEERING.TeamId], [DefaultServerAnswers.RIGGING]], Ticked());
+    }
+
+    [Fact]
+    public async Task A_first_pick_is_sent_when_Home_is_left_with_the_list_open()
+    {
+        Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => TeamRights.NONE));
+        IRenderedComponent<Home> home = Render<Home>();
+        home.Find($"#{TEAMS}").Click();
+        home.Find($"#{TEAMS}-team-{ART.TeamId}").Change(true);
+
+        await DisposeComponentsAsync();
+
+        Assert.Equal([[ART.TeamId]], Ticked());
     }
 
     [Theory]
@@ -152,7 +196,7 @@ public sealed class HomeNumbersScreenTests : LocalisedContextBase
     [Fact]
     public void A_refused_choice_of_teams_is_explained_and_leaves_the_Widget_as_it_was()
     {
-        Server.Refuse<IHomePageService>(service => service.ChooseTeamsAsync(default!, default), Refusal.WidgetNotOnHomePage);
+        Server.Refuse<IHomePageService>(service => service.TickTeamsAsync(default!, default), Refusal.WidgetNotOnHomePage);
         IRenderedComponent<Home> home = Render<Home>();
 
         home.Find($"#{TEAMS}").Click();
@@ -161,6 +205,9 @@ public sealed class HomeNumbersScreenTests : LocalisedContextBase
         Assert.Contains("That widget is no longer on your Home.", home.Find("[role=alert]").TextContent);
         Assert.Equal("All my teams", home.Find($"#{TEAMS}").TextContent.Trim());
     }
+
+    /// <summary>The ids of the teams each tick sent.</summary>
+    private IEnumerable<List<long>> Ticked() => Server.Sent<IHomePageService, WidgetTeamsForm>(service => service.TickTeamsAsync(default!, default)).Select(form => form.TeamIds);
 
     private static SearchQuery QueryOf(IElement link) => SearchAddress.Read(new Uri(new Uri("http://localhost"), link.GetAttribute("href")).Query);
 

@@ -4,7 +4,7 @@
 @inject IStringLocalizer<Strings> Localizer
 
 <WidgetFrame Id="team-numbers">
-    <Choice><WidgetTeams OnChoose="OnChooseTeams"/></Choice>
+    <Choice><WidgetTeams OnTick="OnTickTeams" OnUntick="OnUntickTeam" OnFollowOwn="OnFollowOwnTeams"/></Choice>
     <ChildContent>
         <RefusalAlert Refusal="Refusal"/>
         @switch (_teams)
@@ -28,9 +28,17 @@
 @code {
     private IReadOnlyList<TeamNumbers>? _teams;
 
-    /// <summary>Runs with the ids of the teams ticked, in the order ticked; none for the person's own.</summary>
+    /// <summary>Runs with the ids of the teams to tick beside those ticked already.</summary>
     [Parameter, EditorRequired]
-    public EventCallback<IReadOnlyList<long>> OnChooseTeams { get; set; }
+    public EventCallback<IReadOnlyList<long>> OnTickTeams { get; set; }
+
+    /// <summary>Runs with the id of the team to untick.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<long> OnUntickTeam { get; set; }
+
+    /// <summary>Runs when the Widget is to follow the person's own teams.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnFollowOwnTeams { get; set; }
 
     [CascadingParameter]
     private WidgetSlot Slot { get; set; } = null!;

@@ -538,7 +538,9 @@ internal static class DefaultServerAnswers
         server.Answer<IMyWorkService, TodayView>(service => service.GetTodayAsync(default), new TodayView([], [], [], []));
         server.Answer<IMyWorkService, WaitingTasks>(service => service.GetWaitingTasksAsync(default!, default), new WaitingTasks(0, []));
         server.Answer<IHomePageService, WidgetArrangement>(service => service.GetArrangementAsync(default), WidgetArrangement.START);
-        server.Answer<IHomePageService>(service => service.ChooseTeamsAsync(default!, default));
+        server.Answer<IHomePageService>(service => service.TickTeamsAsync(default!, default));
+        server.Answer<IHomePageService>(service => service.UntickTeamAsync(default!, default));
+        server.Answer<IHomePageService>(service => service.FollowOwnTeamsAsync(default!, default));
         server.Answer<IWidgetNumbersService, MyNumbers>(service => service.GetMineAsync(default), new MyNumbers(0, 0, 0, 0, 0));
         server.Answer<IWidgetNumbersService, IReadOnlyList<TeamNumbers>>(service => service.GetTeamsAsync(default!, default), []);
         server.Answer<IMyWorkService>(service => service.MoveAsync(default!, default));

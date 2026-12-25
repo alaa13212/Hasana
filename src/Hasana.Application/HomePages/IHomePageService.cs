@@ -18,10 +18,23 @@ public interface IHomePageService
     Task SizeWidgetAsync(SizeWidgetForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Sets which teams a Widget is about. For a person in no team, the first pick in a Widget also sets the others that have none ticked. Refuses with
-    ///     <see cref="Refusal.UnknownWidget" />, for a Widget that is not about teams too, <see cref="Refusal.WidgetNotOnHomePage" /> or <see cref="Refusal.UnknownTeam" />.
+    ///     Ticks teams in a Widget about teams, beside those ticked already. For a person in no team, the first pick in a Widget with none ticked also ticks them in the
+    ///     others with none. Refuses with <see cref="Refusal.UnknownWidget" />, for a Widget that is not about teams too, <see cref="Refusal.WidgetNotOnHomePage" /> or
+    ///     <see cref="Refusal.UnknownTeam" />.
     /// </summary>
-    Task ChooseTeamsAsync(WidgetTeamsForm form, CancellationToken cancellationToken);
+    Task TickTeamsAsync(WidgetTeamsForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Unticks a team in a Widget about teams, which follows the caller's own once none is ticked; nothing happens when it was not ticked. Refuses with
+    ///     <see cref="Refusal.UnknownWidget" />, for a Widget that is not about teams too, or <see cref="Refusal.WidgetNotOnHomePage" />.
+    /// </summary>
+    Task UntickTeamAsync(WidgetTeamForm form, CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Unticks every team in a Widget about teams, which then follows the caller's own. Refuses with <see cref="Refusal.UnknownWidget" />, for a Widget that is not
+    ///     about teams too, or <see cref="Refusal.WidgetNotOnHomePage" />.
+    /// </summary>
+    Task FollowOwnTeamsAsync(WidgetForm form, CancellationToken cancellationToken);
 
     /// <summary>Adds a Widget last, at half width; nothing happens when it is there. Refuses with <see cref="Refusal.UnknownWidget" />.</summary>
     Task AddWidgetAsync(WidgetForm form, CancellationToken cancellationToken);

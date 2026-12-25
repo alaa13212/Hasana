@@ -11,8 +11,7 @@ public sealed record TeamNumbers(long TeamId, string TeamName, int OpenCount, in
     /// <summary>The numbers of <paramref name="team" /> among those <paramref name="readout" /> counted.</summary>
     public static TeamNumbers From(Team team, TeamNumbersReadout readout)
     {
-        return new TeamNumbers(team.Id, team.Name, In(readout.Open), In(readout.Late), In(readout.Completed), In(readout.InIntake), In(readout.UnderReview), In(readout.ActiveProjects));
-
-        int In(IReadOnlyDictionary<long, int> counts) => counts.GetValueOrDefault(team.Id);
+        TeamTaskCounts tasks = readout.Tasks.GetValueOrDefault(team.Id) ?? new TeamTaskCounts();
+        return new TeamNumbers(team.Id, team.Name, tasks.Open, tasks.Late, tasks.Completed, tasks.InIntake, tasks.UnderReview, readout.ActiveProjects.GetValueOrDefault(team.Id));
     }
 }

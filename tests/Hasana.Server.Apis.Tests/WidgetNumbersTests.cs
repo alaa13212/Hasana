@@ -1,13 +1,17 @@
+using System.Text;
+using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Filtering;
 using Hasana.Application.HomePages;
 using Hasana.Application.Projects;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
+using Hasana.Application.WizardRounds;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Teams;
 using Hasana.Domain.Visibility;
+using Hasana.Domain.WizardRounds;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -81,6 +85,24 @@ public sealed class WidgetNumbersTests(PostgresContainer postgres) : IAsyncLifet
         Assert.Equal(new MyNumbers(1, 0, 0, 2, 1), await Numbers(_tariq).GetMineAsync(Ct));
         Assert.Equal(["Decided", "Reviewed"], await FoundAsync(_tariq, NumberFilters.OwedByMe()));
         Assert.Equal(["Decided", "Reviewed"], await FoundAsync(_mona, ReadyFilters.WaitingOnOthers()));
+    }
+
+    [Fact]
+    public async Task A_Wizard_round_asked_of_me_is_an_answer_I_owe_until_I_finish_it()
+    {
+        long task = await _mona.QuickAddOwnAsync(_project, "Checkout");
+        const string ROUND = """{ "config": { "title": "Checkout" }, "questions": [{ "id": "hero", "section": "Look", "title": "Hero", "options": ["Blue", "Red"] }] }""";
+        long round = await new AttachmentCalls(_workspace, _mona).UploadAsync(new AttachmentPlace { TaskId = task }, ("checkout.json", new ByteArrayContent(Encoding.UTF8.GetBytes(ROUND))));
+        await _workspace.Server.Api<IWizardRoundService>(_mona.Browser).ChangeAskedAsync(new WizardAskForm { AttachmentId = round, PersonIds = [_omar.Id] }, Ct);
+
+        Assert.Equal(new MyNumbers(0, 0, 0, 1, 0), await Numbers(_omar).GetMineAsync(Ct));
+        Assert.Equal(["Checkout"], await FoundAsync(_omar, NumberFilters.OwedByMe()));
+
+        IWizardRoundService rounds = _workspace.Server.Api<IWizardRoundService>(_omar.Browser);
+        await rounds.AnswerAsync(WizardAnswerForm.Of(round, new WizardReply("hero") { Choice = "Blue" }), Ct);
+        await rounds.FinishAsync(round, Ct);
+
+        Assert.Equal(0, (await Numbers(_omar).GetMineAsync(Ct)).OwedCount);
     }
 
     [Fact]

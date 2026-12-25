@@ -68,7 +68,7 @@
         if (!_didCloseOnKey)
             return;
 
-        await ToggleAsync();
         await _button.FocusAsync();
+        await ToggleAsync();
     }
 }

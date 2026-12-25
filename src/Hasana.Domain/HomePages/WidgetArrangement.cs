@@ -1,5 +1,3 @@
-using Hasana.Domain.Extensions;
-
 namespace Hasana.Domain.HomePages;
 
 /// <summary>The Widgets on a person's Home page in order, one of each kind at most, and whether the person ever changed them since they began or were reset.</summary>
@@ -26,12 +24,20 @@ public sealed record WidgetArrangement(IReadOnlyList<WidgetPlace> Places, bool I
     public WidgetArrangement Sized(WidgetKind kind, bool isFullWidth) =>
         Changed(Places.Select(place => place.Kind == kind ? place with { IsFullWidth = isFullWidth } : place));
 
-    /// <summary>With the Widget of <paramref name="kind" /> about the teams that <paramref name="teamIds" /> ticks, or about the person's own for null.</summary>
-    public WidgetArrangement WithTeams(WidgetKind kind, IReadOnlyList<long>? teamIds) => Changed(Places.Select(place => place.Kind == kind ? place.WithTeams(teamIds) : place));
+    /// <summary>With the teams of <paramref name="teamIds" /> ticked in the Widget of <paramref name="kind" />, beside those ticked already.</summary>
+    public WidgetArrangement WithTeamsTicked(WidgetKind kind, IReadOnlyList<long> teamIds) => Changed(Places.Select(place => place.Kind == kind ? place.Ticked(teamIds) : place));
 
-    /// <summary>With every Widget about teams that has none ticked about those that <paramref name="teamIds" /> ticks.</summary>
-    public WidgetArrangement WithTeamsWhereNoneTicked(IReadOnlyList<long> teamIds) =>
-        Changed(Places.Select(place => place.Kind.IsAboutTeams() && place.TeamIds is null ? place.WithTeams(teamIds) : place));
+    /// <summary>With the team <paramref name="teamId" /> no longer ticked in the Widget of <paramref name="kind" />, which follows the person's own once none is.</summary>
+    public WidgetArrangement WithTeamUnticked(WidgetKind kind, long teamId) => Changed(Places.Select(place => place.Kind == kind ? place.Unticked(teamId) : place));
+
+    /// <summary>With the Widget of <paramref name="kind" /> about the person's own teams.</summary>
+    public WidgetArrangement FollowingOwnTeams(WidgetKind kind) => Changed(Places.Select(place => place.Kind == kind ? place.FollowingOwnTeams() : place));
+
+    /// <summary>With the teams of <paramref name="teamIds" /> ticked in every Widget about teams that has none ticked.</summary>
+    public WidgetArrangement WithFirstPick(IReadOnlyList<long> teamIds) => Changed(Places.Select(place => place.HasNoneTicked ? place.Ticked(teamIds) : place));
+
+    /// <summary>Whether the Widget of <paramref name="kind" /> is about teams and has none ticked.</summary>
+    public bool HasNoneTicked(WidgetKind kind) => Places.Any(place => place.Kind == kind && place.HasNoneTicked);
 
     /// <summary>With a fresh Widget of <paramref name="kind" /> last, unless there is one.</summary>
     public WidgetArrangement Added(WidgetKind kind) => Holds(kind) ? this : With(new WidgetPlace(kind), null);

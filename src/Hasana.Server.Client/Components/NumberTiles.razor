@@ -3,7 +3,7 @@
 <div id="@Id" class="number-tiles">
     @foreach (CountedNumber number in Numbers)
     {
-        <a @key="number.Key" id="@($"{Id}-{number.Key}")" class="@($"number-tile {(number.IsLate ? "is-late" : null)}".TrimEnd())" href="@number.Href">
+        <a @key="number.Kind" id="@($"{Id}-{number.Kind.ToString().ToLowerInvariant()}")" class="@($"number-tile {(number.IsLate ? "is-late" : null)}".TrimEnd())" href="@number.Href">
             <span class="number-value">@number.Count.ToString("N0", CultureInfo.CurrentCulture)</span>
             <span class="number-name">@number.Label</span>
         </a>
