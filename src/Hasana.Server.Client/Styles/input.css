@@ -2411,7 +2411,7 @@
     }
 
     /* A typed text cut short loses its own end, whichever way it reads, not the end of the line it stands in. */
-    :is(.truncate, .task-name, .attachment-name, .timeline-task-name, .widget-teams .btn-words) > bdi:only-child {
+    :is(.truncate, .task-name, .attachment-name, .timeline-task-name, .sticker-name, .widget-teams .btn-words) > bdi:only-child {
         display: inline-block;
         max-inline-size: 100%;
         overflow: hidden;
@@ -7320,8 +7320,9 @@
         -webkit-touch-callout: none;
     }
 
-    /* The names of those who like something, over the page beside their button. */
-    .like-names {
+    /* The names of those who like something, and who gave which Appreciation, over the page beside their button. */
+    .like-names,
+    .sticker-tip {
         display: none;
         position: fixed;
         position-anchor: --like;
@@ -7375,6 +7376,243 @@
     @media (hover: none) {
         .like-button:focus + .like-names {
             display: block;
+        }
+    }
+
+    /* The Appreciations of a task under its status: a round sticker each, set a little askew, then a dashed one to give or change one. */
+    .appreciate {
+        margin-inline-start: -0.6rem;
+    }
+
+    .stickers {
+        display: flex;
+        flex-wrap: wrap;
+        flex-basis: 100%;
+        gap: 0.25rem 0.5rem;
+        margin-block: 0.35rem 0.15rem;
+    }
+
+    .stickers > li {
+        position: relative;
+        flex: none;
+        inline-size: 4.25rem;
+        anchor-scope: --sticker;
+    }
+
+    .sticker {
+        --face: 3.25rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.2rem;
+        inline-size: 100%;
+        padding: 0.15rem;
+        border-radius: 0.5rem;
+        font-size: 0.8125rem;
+        line-height: 1.25;
+        cursor: pointer;
+        anchor-name: --sticker;
+    }
+
+    .sticker-face {
+        display: grid;
+        place-items: center;
+        inline-size: var(--face);
+        block-size: var(--face);
+        border: 2px solid color-mix(in oklab, var(--color-warning) 55%, var(--color-base-100));
+        border-radius: 9999px;
+        background: color-mix(in oklab, var(--color-warning) 14%, var(--color-base-100));
+        transition: scale 0.15s;
+    }
+
+    li:nth-child(5n + 1) > .sticker > .sticker-face:has(> img) {
+        rotate: -7deg;
+    }
+
+    li:nth-child(5n + 2) > .sticker > .sticker-face:has(> img) {
+        rotate: 5deg;
+    }
+
+    li:nth-child(5n + 3) > .sticker > .sticker-face:has(> img) {
+        rotate: -3deg;
+    }
+
+    li:nth-child(5n + 4) > .sticker > .sticker-face:has(> img) {
+        rotate: 8deg;
+    }
+
+    li:nth-child(5n) > .sticker > .sticker-face:has(> img) {
+        rotate: -5deg;
+    }
+
+    .sticker:hover > .sticker-face {
+        scale: 1.08;
+    }
+
+    .sticker-face > .celebration-art {
+        inline-size: 72%;
+    }
+
+    .sticker-name {
+        max-inline-size: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .is-own > .sticker-name {
+        font-weight: 600;
+    }
+
+    .sticker-more > .sticker-face {
+        border-color: var(--color-base-300);
+        background: var(--color-base-200);
+        font-size: 0.9375rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .sticker-add > .sticker-face {
+        border-style: dashed;
+        background: none;
+        color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+    }
+
+    .sticker-add > .sticker-name,
+    .sticker-more > .sticker-name {
+        max-inline-size: none;
+        overflow: visible;
+        overflow-wrap: normal;
+        white-space: normal;
+        text-align: center;
+    }
+
+    .sticker-tip {
+        position-anchor: --sticker;
+    }
+
+    .sticker:is(:hover, :focus-visible) + .sticker-tip {
+        display: block;
+    }
+
+    /* Five stickers, how many more there are and the dashed one fit in one row of a phone. */
+    @media (width < 40rem) {
+        .stickers {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 0.25rem;
+        }
+
+        .stickers > li {
+            inline-size: auto;
+        }
+
+        .sticker {
+            --face: min(2.75rem, 11.5vw);
+            padding-inline: 0;
+            font-size: 0.75rem;
+        }
+    }
+
+    @media (hover: none) {
+        .sticker:focus + .sticker-tip {
+            display: block;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .sticker-face {
+            transition: none;
+        }
+    }
+
+    .dropdown-content.celebration-menu {
+        padding: 0.75rem;
+    }
+
+    @media (width >= 40rem) {
+        .dropdown-content.celebration-menu {
+            inline-size: 24rem;
+            max-inline-size: 24rem;
+        }
+    }
+
+    .celebration-heading {
+        margin-block-end: 0.5rem;
+        padding-inline: 0.25rem;
+        font-weight: 600;
+    }
+
+    .celebration-picks {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.35rem;
+    }
+
+    .celebration-pick {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.5rem 0.2rem 0.4rem;
+        border: 1px solid transparent;
+        border-radius: 0.6rem;
+        font-size: 0.8125rem;
+        line-height: 1.25;
+        text-align: center;
+        cursor: pointer;
+    }
+
+    .celebration-pick > .celebration-art {
+        inline-size: 2.9rem;
+    }
+
+    .celebration-pick:hover {
+        background: var(--color-base-200);
+    }
+
+    .celebration-pick[aria-pressed="true"] {
+        border-color: color-mix(in oklab, var(--color-warning) 55%, var(--color-base-100));
+        background: color-mix(in oklab, var(--color-warning) 14%, var(--color-base-100));
+        font-weight: 600;
+    }
+
+    /* What plays over the Task pane, which goes on working under it. */
+    .celebration {
+        position: absolute;
+        inset: 0;
+        z-index: 40;
+        overflow: hidden;
+        pointer-events: none;
+    }
+
+    .celebration > canvas {
+        display: block;
+        inline-size: 100%;
+        block-size: 100%;
+    }
+
+    .celebration-caption {
+        position: absolute;
+        inset-inline: 0;
+        inset-block-end: 15%;
+        inline-size: fit-content;
+        max-inline-size: 86%;
+        margin-inline: auto;
+        padding: 0.5rem 1.25rem;
+        border-radius: 1.5rem;
+        background: rgb(23 32 29 / 0.93);
+        color: #fff;
+        font-size: 1.0625rem;
+        font-weight: 600;
+        text-align: center;
+        overflow-wrap: anywhere;
+        box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .celebration {
+            display: none;
         }
     }
 

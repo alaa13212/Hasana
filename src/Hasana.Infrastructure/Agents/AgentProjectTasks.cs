@@ -1,5 +1,6 @@
 using System.Globalization;
 using Hasana.Application.Agents;
+using Hasana.Application.Appreciations;
 using Hasana.Application.Calendar;
 using Hasana.Application.Likes;
 using Hasana.Application.Projects;
@@ -9,6 +10,7 @@ using Hasana.Application.Visibility;
 using Hasana.Domain.Projects;
 using Hasana.Domain.Tasks;
 using Hasana.Domain.Visibility;
+using Hasana.Infrastructure.Appreciations;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Likes;
@@ -18,7 +20,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Agents;
 
-internal sealed class AgentProjectTasks(HasanaDbContext db, IProjectAccess access, IProjectListHomes listHomes, IGivenLikes likes, IVisibility visibility, ITaskRows taskRows, IWorkingCalendarService calendar, TimeProvider clock) : IAgentProjectTasks
+internal sealed class AgentProjectTasks(HasanaDbContext db, IProjectAccess access, IProjectListHomes listHomes, IGivenLikes likes, IGivenAppreciations appreciations, IVisibility visibility, ITaskRows taskRows, IWorkingCalendarService calendar, TimeProvider clock) : IAgentProjectTasks
 {
     public async Task<AgentPage<AgentTaskRow>> ListAsync(ProjectTaskPage page, CancellationToken cancellationToken)
     {
@@ -43,9 +45,10 @@ internal sealed class AgentProjectTasks(HasanaDbContext db, IProjectAccess acces
             .ThenBy(home => home.TaskId);
         TaskRowsSource<TaskHome> source = new(new TaskRowsReader(scope, (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today), ordered, home => home.Task, home => home.SectionId);
         List<GroupedTaskRow> read = await taskRows.ReadPageAsync(source, new TaskRowsWindow(offset, AgentPage<AgentTaskRow>.SIZE + 1), cancellationToken);
+        ILookup<long, GivenAppreciation> given = await appreciations.ReadAsync(read.Select(row => row.Row.Id).ToArray(), cancellationToken);
         List<AgentTaskRow> rows = read
             .Take(AgentPage<AgentTaskRow>.SIZE)
-            .Select(row => AgentTaskRow.From(row.Row, AgentTaskPlaceReadout.OnPage(project.Name, row.GroupId is { } id ? sections[id] : null)))
+            .Select(row => AgentTaskRow.From(row.Row, new AgentListedTaskReadout(AgentTaskPlaceReadout.OnPage(project.Name, row.GroupId is { } id ? sections[id] : null), given[row.Row.Id])))
             .ToList();
         return new AgentPage<AgentTaskRow>(rows, read.Count > rows.Count ? (offset + rows.Count).ToString(CultureInfo.InvariantCulture) : null);
     }
@@ -63,12 +66,13 @@ internal sealed class AgentProjectTasks(HasanaDbContext db, IProjectAccess acces
             .Where(home => ids.Contains(home.TaskId) && home.SectionId != null)
             .Select(home => new Placement(home.TaskId, home.ProjectId, home.Section!.Name))
             .ToListAsync(cancellationToken);
-        IReadOnlyDictionary<long, LikesView> given = await likes.ReadOfTasksAsync(ids, cancellationToken);
+        IReadOnlyDictionary<long, LikesView> liked = await likes.ReadOfTasksAsync(ids, cancellationToken);
+        ILookup<long, GivenAppreciation> given = await appreciations.ReadAsync(ids, cancellationToken);
         return found.Select(task =>
         {
             Facts? fact = facts.GetValueOrDefault(task.Id);
             string? section = placements.FirstOrDefault(place => place.TaskId == task.Id && place.ProjectId == task.ProjectId)?.SectionName;
-            return AgentTaskRow.From(task, new AgentTaskReadout(fact?.AssigneeName, fact?.DueDate, fact?.StartDate, section) { Likes = given[task.Id] });
+            return AgentTaskRow.From(task, new AgentTaskReadout(fact?.AssigneeName, fact?.DueDate, fact?.StartDate, section) { Likes = liked[task.Id], Appreciations = given[task.Id] });
         }).ToList();
     }
 

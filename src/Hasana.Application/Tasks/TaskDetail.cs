@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Hasana.Application.Appreciations;
 using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Likes;
@@ -76,6 +77,9 @@ public sealed record TaskDetail(
     /// <summary>Why nobody may complete the task by hand, or take it back to To do once it is closed; null when whoever may change it may.</summary>
     public Refusal? CompletionRefusal { get; init; }
 
+    /// <summary>The Appreciations of the task.</summary>
+    public AppreciationsView Appreciations { get; init; } = AppreciationsView.NONE;
+
     /// <summary>Every subtask, in the order the sections list them.</summary>
     [JsonIgnore]
     public IReadOnlyList<TaskRow> Subtasks => SubtaskSections.SelectMany(section => section.Tasks).ToList();
@@ -111,6 +115,7 @@ public sealed record TaskDetail(
             Likes = readout.Likes,
             CompletionRefusal = readout.CompletionRefusal,
             IsOutside = task.IsOutside,
+            Appreciations = readout.Appreciations,
         };
     }
 

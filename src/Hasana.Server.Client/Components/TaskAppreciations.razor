@@ -1,0 +1,162 @@
+@inherits ActingComponentBase
+@using System.Globalization
+@using Hasana.Application.Appreciations
+@using Hasana.Application.Tasks
+@using Hasana.Domain.Extensions
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
+@using Hasana.Server.Client.Extensions
+@inject IAppreciationService AppreciationService
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+@if (Appreciations is { CanGive: true, Given.Count: 0 })
+{
+    <span class="appreciate">
+        <AppreciationPicker Id="@ID" ButtonText="@Localizer["Appreciate"]" ButtonClass="btn btn-ghost btn-sm btn-square like-button" OnPick="GiveAsync">
+            <ButtonContent>
+                <Icon Name="IconName.Confetti" Class="size-4"/>
+            </ButtonContent>
+        </AppreciationPicker>
+    </span>
+}
+<RefusalAlert Refusal="Refusal" IsSmall="true"/>
+@if (Appreciations.Given.Count > 0)
+{
+    <ul id="task-appreciations" class="stickers" aria-label="@Localizer["Appreciations"]">
+        @foreach (AppreciationView given in Shown)
+        {
+            <li @key="given.PersonId">
+                <button id="@StickerIdOf(given)" type="button" class="@($"sticker {(given.IsOwn ? "is-own" : null)}")" aria-labelledby="@($"{StickerIdOf(given)}-tip")" @onclick="() => Replay(given)">
+                    <span class="sticker-face"><CelebrationArt Celebration="given.Celebration"/></span>
+                    <span class="sticker-name">@if (given.IsOwn) { @Localizer["AppreciationByYou"] } else { <UserText Text="@given.Name"/> }</span>
+                </button>
+                <span id="@($"{StickerIdOf(given)}-tip")" class="sticker-tip">@Localizer.WithUserText("AppreciationOf", given.IsOwn ? Localizer["AppreciationByYou"].Value : given.Name, Localizer.Name(given.Celebration))</span>
+            </li>
+        }
+        @if (Appreciations.Given.Count > SHOWN)
+        {
+            <li>
+                <button id="more-appreciations" type="button" class="sticker sticker-more" aria-expanded="@(_isUnfolded ? "true" : "false")" @onclick="() => _isUnfolded = !_isUnfolded">
+                    @if (_isUnfolded)
+                    {
+                        <span class="sticker-face"><Icon Name="IconName.ChevronUp" Class="size-5"/></span>
+                        <span class="sticker-name">@Localizer["FewerAppreciations"]</span>
+                    }
+                    else
+                    {
+                        <span class="sticker-face"><bdi dir="ltr">+@((Appreciations.Given.Count - SHOWN).ToString(CultureInfo.CurrentCulture))</bdi></span>
+                        <span class="sticker-name">@Localizer["MoreAppreciations"]</span>
+                    }
+                </button>
+            </li>
+        }
+        @if (Appreciations.CanGive)
+        {
+            <li>
+                <AppreciationPicker Id="@ID" ButtonText="@Localizer[Appreciations.Own is null ? "Appreciate" : "ChangeAppreciation"]" ButtonClass="sticker sticker-add" Own="Appreciations.Own?.Celebration"
+                                    OnPick="GiveAsync" OnTakeBack="TakeBackAsync">
+                    <ButtonContent>
+                        <span class="sticker-face"><Icon Name="@(Appreciations.Own is null ? IconName.Plus : IconName.Pencil)" Class="size-5"/></span>
+                        <span class="sticker-name">@Localizer[Appreciations.Own is null ? "Appreciate" : "ChangeAppreciation"]</span>
+                    </ButtonContent>
+                </AppreciationPicker>
+            </li>
+        }
+        else if (Appreciations.Own is not null)
+        {
+            <li>
+                <button id="take-back-appreciation" type="button" class="sticker sticker-add" @onclick="TakeBackAsync">
+                    <span class="sticker-face"><Icon Name="IconName.ArrowBackUp" Class="size-5"/></span>
+                    <span class="sticker-name">@Localizer["TakeBackAppreciation"]</span>
+                </button>
+            </li>
+        }
+    </ul>
+}
+<CelebrationPlayer @ref="_player" Id="task-celebration"/>
+
+@code {
+    private const string ID = "appreciate";
+
+    /// <summary>How many stickers show before the rest are unfolded.</summary>
+    private const int SHOWN = 5;
+
+    private CelebrationPlayer _player = null!;
+    private bool _isUnfolded;
+    private bool _isSaving;
+    private bool _isFocusOwed;
+
+    /// <summary>The task whose Appreciations show.</summary>
+    [Parameter, EditorRequired]
+    public TaskDetail Detail { get; set; } = null!;
+
+    private AppreciationsView Appreciations => Detail.Appreciations;
+
+    /// <summary>The Appreciations that show: all when unfolded, else the first ones, the reader's own in the last place when it came later.</summary>
+    private IEnumerable<AppreciationView> Shown =>
+        _isUnfolded ? Appreciations.Given
+        : Appreciations.Own is { } own && !Appreciations.Given.Take(SHOWN).Contains(own) ? Appreciations.Given.Take(SHOWN - 1).Append(own)
+        : Appreciations.Given.Take(SHOWN);
+
+    /// <summary>Moves focus to what opens the picker, or to the pane's close button when nothing does, when what had focus is gone: as the reader's change closes the picker, and once it is over, whatever came of it.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isFocusOwed)
+            return;
+
+        _isFocusOwed = false;
+        await Elements.FocusIfLostAsync(Appreciations.CanGive ? MoreActionsMenu.ButtonIdOf(ID) : TaskPane.CLOSE_ID);
+    }
+
+    private static string StickerIdOf(AppreciationView given) => $"appreciation-{given.PersonId.ToString(CultureInfo.InvariantCulture)}";
+
+    /// <summary>Gives the reader's Appreciation, or changes the one they gave, and plays it.</summary>
+    private Task GiveAsync(Celebration celebration)
+    {
+        AppreciationForm form = new() { TaskId = Detail.Id, Celebration = celebration };
+        AppreciationView? own = Appreciations.Own;
+        string? thanked = own is null ? Detail.Assignee?.Name : own.ThankedName;
+        return SaveAsync(async () =>
+        {
+            await (own is null ? AppreciationService.GiveAppreciationAsync(form, CancellationToken.None) : AppreciationService.ChangeAppreciationAsync(form, CancellationToken.None));
+            _player.Play(celebration, CaptionFor(thanked));
+        });
+    }
+
+    private Task TakeBackAsync() => SaveAsync(() => AppreciationService.TakeBackAppreciationAsync(Detail.Id, CancellationToken.None));
+
+    /// <summary>Makes a change unless the last one is still being saved.</summary>
+    private async Task SaveAsync(Func<Task> change)
+    {
+        if (_isSaving)
+            return;
+
+        _isSaving = true;
+        _isFocusOwed = true;
+        try
+        {
+            await ActAsync(change, shouldReload: false);
+        }
+        finally
+        {
+            _isSaving = false;
+            _isFocusOwed = true;
+        }
+    }
+
+    /// <summary>Plays <paramref name="given" /> again for the reader alone.</summary>
+    private void Replay(AppreciationView given)
+    {
+        RenderFragment? caption = given switch
+        {
+            { IsOwn: true } => CaptionFor(given.ThankedName),
+            { ThankedName: { } thanked, IsForReader: false } => Localizer.WithUserText("AppreciationFromTo", given.Name, thanked),
+            _ => Localizer.WithUserText("AppreciationFrom", given.Name),
+        };
+        _player.Play(given.Celebration, caption);
+    }
+
+    /// <summary>Whom the reader's own Appreciation is for; null when it thanks nobody.</summary>
+    private RenderFragment? CaptionFor(string? thanked) => thanked is null ? null : Localizer.WithUserText("AppreciationFor", thanked);
+}

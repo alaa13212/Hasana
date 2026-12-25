@@ -1,0 +1,54 @@
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Browser
+@inject IBrowserCelebrations Celebrations
+
+<div id="@Id" class="celebration" role="status">
+    @if (_playing is { } shown)
+    {
+        <canvas @key="shown" @ref="_canvas" aria-hidden="true"></canvas>
+        @if (shown.Caption is { } caption)
+        {
+            <p class="celebration-caption">@caption</p>
+        }
+    }
+</div>
+
+@code {
+    private ElementReference _canvas;
+    private Played? _playing;
+    private bool _isToStart;
+
+    /// <summary>The element id of what covers the pane while a celebration plays.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Plays <paramref name="celebration" /> over the pane around the player with <paramref name="caption" />, if any, in place of what plays.</summary>
+    public void Play(Celebration celebration, RenderFragment? caption)
+    {
+        _playing = new Played(celebration, caption);
+        _isToStart = true;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isToStart || _playing is not { } started)
+            return;
+
+        _isToStart = false;
+        await Celebrations.PlayAsync(_canvas, started.Celebration);
+        if (_playing != started)
+            return;
+
+        _playing = null;
+        StateHasChanged();
+    }
+
+    /// <summary>One playing of a celebration.</summary>
+    private sealed class Played(Celebration celebration, RenderFragment? caption)
+    {
+        public Celebration Celebration => celebration;
+
+        public RenderFragment? Caption => caption;
+    }
+}

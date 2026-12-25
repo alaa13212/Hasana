@@ -1,3 +1,4 @@
+using Hasana.Application.Appreciations;
 using Hasana.Application.Attachments;
 using Hasana.Application.Decisions;
 using Hasana.Application.Likes;
@@ -70,4 +71,6 @@ public sealed record TaskDetailReadout
 
     /// <summary>Why the task is not completed by hand, or taken back to To do once it is closed; null when it is.</summary>
     public required Refusal? CompletionRefusal { get; init; }
+
+    public required AppreciationsView Appreciations { get; init; }
 }

@@ -330,6 +330,12 @@ public sealed class TaskItem : DeletableBase, ISectioned, IWorkRecord, ISearchab
     /// </summary>
     public bool MayMarkMilestone(bool canChangeTask) => canChangeTask && (IsMilestone || Project.Kind == ProjectKind.Delivery);
 
+    /// <summary>
+    ///     Whether the person with <paramref name="personId" />, who may read the task, may give it an Appreciation or, when they
+    ///     <paramref name="hasAppreciated" /> it, change theirs.
+    /// </summary>
+    public bool MayBeAppreciatedBy(long personId, bool hasAppreciated) => AssigneeId != personId && (hasAppreciated || Status.IsReached());
+
     /// <summary>Why the task cannot hold the Start date <paramref name="start" /> beside the Due date <paramref name="due" />.</summary>
     public StartDateFault CheckStartDate(DateOnly start, DateOnly? due)
     {

@@ -6,6 +6,7 @@ using Hasana.Application.Deletion;
 using Hasana.Application.About;
 using Hasana.Application.Activity;
 using Hasana.Application.Agents;
+using Hasana.Application.Appreciations;
 using Hasana.Application.Attachments;
 using Hasana.Application.AuthenticatorCodes;
 using Hasana.Application.Branding;
@@ -643,6 +644,9 @@ internal static class DefaultServerAnswers
         server.Answer<ICommentService>(service => service.RestoreCommentAsync(0, default));
 
         server.Answer<ILikeService>(service => service.SetLikeAsync(default!, default));
+        server.Answer<IAppreciationService>(service => service.GiveAppreciationAsync(default!, default));
+        server.Answer<IAppreciationService>(service => service.ChangeAppreciationAsync(default!, default));
+        server.Answer<IAppreciationService>(service => service.TakeBackAppreciationAsync(default, default));
 
         server.Answer<ITaskActivityService, IReadOnlyList<ActivityView>>(service => service.GetActivityAsync(0, default), ACTIVITY);
         server.Answer<ITaskActivityService, IReadOnlyList<AgentActionView>>(service => service.GetByAgentsAsync(default!, default), Array.Empty<AgentActionView>());

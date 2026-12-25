@@ -1,15 +1,22 @@
 @using Hasana.Domain.Extensions
 @inject IStringLocalizer<Strings> Localizer
 
-<button id="@ButtonIdOf(Id)" type="button" class="btn btn-ghost btn-sm @(ButtonText is null ? "btn-square" : null) sheet-menu-button" popovertarget="@ContentIdOf(Id)" aria-expanded="@(IsOpen ? "true" : "false")"
+<button id="@ButtonIdOf(Id)" type="button" class="@(ButtonClass ?? $"btn btn-ghost btn-sm {(ButtonText is null ? "btn-square" : null)} sheet-menu-button")" popovertarget="@ContentIdOf(Id)" aria-expanded="@(IsOpen ? "true" : "false")"
         aria-label="@(Name is { } named ? Localizer["MoreActionsFor", named.Isolated()] : ButtonName)" title="@ButtonName" @onclick="() => FollowAsync(true)">
-    <Icon Name="ButtonIcon" Class="size-4"/>
-    @if (ButtonText is not null)
+    @if (ButtonContent is not null)
     {
-        <span class="btn-words">@ButtonText</span>
+        @ButtonContent
+    }
+    else
+    {
+        <Icon Name="ButtonIcon" Class="size-4"/>
+        @if (ButtonText is not null)
+        {
+            <span class="btn-words">@ButtonText</span>
+        }
     }
 </button>
-<div @key="_closings" id="@ContentIdOf(Id)" class="dropdown-content action-menu sheet-menu" popover @onmenutoggle="args => FollowAsync(args.IsOpen)">
+<div @key="_closings" id="@ContentIdOf(Id)" class="@($"dropdown-content action-menu sheet-menu {MenuClass}".TrimEnd())" popover @onmenutoggle="args => FollowAsync(args.IsOpen)">
     @if (IsOpen)
     {
         @if (Name is { } name)
@@ -41,6 +48,18 @@
     /// <summary>The icon on the button.</summary>
     [Parameter]
     public IconName ButtonIcon { get; set; } = IconName.Dots;
+
+    /// <summary>What the button shows in place of its icon and words, which still name it; null to show those.</summary>
+    [Parameter]
+    public RenderFragment? ButtonContent { get; set; }
+
+    /// <summary>The classes of the button; null for a quiet button.</summary>
+    [Parameter]
+    public string? ButtonClass { get; set; }
+
+    /// <summary>Classes added to what the button opens; null for none.</summary>
+    [Parameter]
+    public string? MenuClass { get; set; }
 
     /// <summary>Whether the menu shows its actions.</summary>
     [Parameter, EditorRequired]

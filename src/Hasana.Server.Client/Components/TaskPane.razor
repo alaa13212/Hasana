@@ -186,6 +186,7 @@
                     <DuePauseLine Pause="pause"/>
                 }
                 <LikeButton Id="like-task" Shortcut="Shortcut.LikeTask" Kind="LikedKind.Task" ItemId="titled.Id" Likes="titled.Likes" Label="@Localizer["LikeTask", titled.Name.Isolated()]" OnChanged="ReloadPaneAsync"/>
+                <TaskAppreciations Detail="titled" OnChanged="ReloadPaneAsync"/>
             </div>
         }
     </Head>

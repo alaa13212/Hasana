@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225075535_AddPublicFormLimits";
+    public override string LastMigrationId => "20261225075659_AddAppreciations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -6685,6 +6685,40 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("template_task_tags");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Tasks.Appreciation", b =>
+            {
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<long>("PersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("person_id");
+
+                b.Property<int>("Celebration")
+                    .HasColumnType("integer")
+                    .HasColumnName("celebration");
+
+                b.Property<DateTimeOffset>("GivenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("given_at");
+
+                b.Property<long?>("ThankedPersonId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("thanked_person_id");
+
+                b.HasKey("TaskId", "PersonId")
+                    .HasName("pk_appreciations");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_appreciations_person_id");
+
+                b.HasIndex("ThankedPersonId")
+                    .HasDatabaseName("ix_appreciations_thanked_person_id");
+
+                b.ToTable("appreciations");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Tasks.AssignmentChange", b =>
             {
                 var id = b.Property<long>("Id")
@@ -11147,6 +11181,34 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Tag");
 
                 b.Navigation("TaskTemplateTask");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Tasks.Appreciation", b =>
+            {
+                b.HasOne("Hasana.Domain.People.Person", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_appreciations_people_person_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_appreciations_tasks_task_id");
+
+                b.HasOne("Hasana.Domain.People.Person", "ThankedPerson")
+                    .WithMany()
+                    .HasForeignKey("ThankedPersonId")
+                    .HasConstraintName("fk_appreciations_people_thanked_person_id");
+
+                b.Navigation("Person");
+
+                b.Navigation("Task");
+
+                b.Navigation("ThankedPerson");
             });
 
         modelBuilder.Entity("Hasana.Domain.Tasks.AssignmentChange", b =>

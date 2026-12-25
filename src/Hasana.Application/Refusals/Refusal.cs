@@ -1453,4 +1453,19 @@ public enum Refusal
 
     /// <summary>The Form took as many requests from outside today as it takes in a day.</summary>
     FormFullToday,
+
+    /// <summary>There is no such celebration to give as an Appreciation.</summary>
+    UnknownCelebration,
+
+    /// <summary>A task's assignee gives it no Appreciation and changes none.</summary>
+    AppreciationByAssignee,
+
+    /// <summary>The person has given the task an Appreciation already.</summary>
+    AlreadyAppreciated,
+
+    /// <summary>Only a task closed as Done or Approved takes a new Appreciation.</summary>
+    TaskNotAppreciable,
+
+    /// <summary>The person has given the task no Appreciation to change.</summary>
+    UnknownAppreciation,
 }
