@@ -10221,4 +10221,16 @@
   <data name="SwitchToProviderGroupsPasswords" xml:space="preserve">
     <value>Switching also signs out everyone who signed in with a password, including you if you did, and ends their agents, within 30 minutes; from then on they sign in through the provider.</value>
   </data>
+  <data name="ConfirmInvite" xml:space="preserve">
+    <value>Is the invite for this person?</value>
+  </data>
+  <data name="ConfirmInviteIntro" xml:space="preserve">
+    <value>{0} is the email of {1}, who already signs in with their organisation account. The invite adds a password to that account, so send it only if it is for them.</value>
+  </data>
+  <data name="RefusalInviteNotConfirmed" xml:space="preserve">
+    <value>This email belongs to someone who signs in with their organisation account. Confirm that the invite is for them.</value>
+  </data>
+  <data name="RefusalInvitedPersonChanged" xml:space="preserve">
+    <value>The person you confirmed no longer has this email, so nothing was sent. Send the invite again to see whose it is now.</value>
+  </data>
 </root>

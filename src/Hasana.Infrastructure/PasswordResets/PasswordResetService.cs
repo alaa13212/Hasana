@@ -31,16 +31,11 @@ internal sealed class PasswordResetService(
 
         RefusalRules.Enforce(request);
         string email = EmailAddress.Normalise(request.Email);
-        Person? person = await db.People.SingleOrDefaultAsync(candidate => candidate.Email == email && candidate.PasswordHash != null, cancellationToken);
+        SecretToken token = SecretToken.Create();
+        Person? person = null;
+        await db.ChangeTogetherAsync(async () => person = await KeepAsync(token, email, cancellationToken));
         if (person is null)
             return;
-
-        SecretToken token = SecretToken.Create();
-        PasswordReset reset = await db.PasswordResets.SingleOrDefaultAsync(candidate => candidate.PersonId == person.Id, cancellationToken)
-                              ?? db.PasswordResets.Add(new PasswordReset { Person = person }).Entity;
-        reset.TokenHash = token.Hash;
-        reset.ExpiresAt = clock.GetUtcNow() + PasswordResetLink.LIFETIME;
-        await db.SaveChangesAsync(cancellationToken);
 
         EmailBrand brand = await branding.ReadAsync(cancellationToken);
         try
@@ -64,5 +59,21 @@ internal sealed class PasswordResetService(
         RefusalRules.Enforce(form);
         return await completion.TryCompleteAsync(reset, form.Password, cancellationToken)
                ?? throw new RefusedException(Refusal.InvalidPasswordResetLink);
+    }
+
+    /// <summary>Saves <paramref name="token" /> as the password reset of the person with <paramref name="email" /> and a password account; that person, or null with nothing saved when there is none.</summary>
+    private async Task<Person?> KeepAsync(SecretToken token, string email, CancellationToken cancellationToken)
+    {
+        await db.HoldEmailAsync(email, cancellationToken);
+        Person? person = await db.People.SingleOrDefaultAsync(candidate => candidate.Email == email && candidate.PasswordHash != null, cancellationToken);
+        if (person is null)
+            return null;
+
+        PasswordReset reset = await db.PasswordResets.SingleOrDefaultAsync(candidate => candidate.PersonId == person.Id, cancellationToken)
+                              ?? db.PasswordResets.Add(new PasswordReset { Person = person }).Entity;
+        reset.TokenHash = token.Hash;
+        reset.ExpiresAt = clock.GetUtcNow() + PasswordResetLink.LIFETIME;
+        await db.SaveChangesAsync(cancellationToken);
+        return person;
     }
 }

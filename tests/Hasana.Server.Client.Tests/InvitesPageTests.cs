@@ -1,7 +1,9 @@
 using Bunit;
 using Hasana.Application.Invites;
+using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Server.Client.Browser;
 using Hasana.Server.Client.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -12,8 +14,11 @@ public sealed class InvitesPageTests : LocalisedContextBase
 {
     private static readonly DateTimeOffset EXPIRES = new(2026, 12, 15, 9, 0, 0, TimeSpan.Zero);
 
+    private readonly StubBrowserElements _elements = new();
+
     public InvitesPageTests()
     {
+        Services.AddSingleton<IBrowserElements>(_elements);
         FakeTimeProvider browserClock = new();
         browserClock.SetLocalTimeZone(TimeZoneInfo.FindSystemTimeZoneById("Asia/Riyadh"));
         Services.AddSingleton<TimeProvider>(browserClock);
@@ -77,6 +82,53 @@ public sealed class InvitesPageTests : LocalisedContextBase
         Assert.Contains("The invite was emailed.", page.Find("#sent-invite").TextContent);
         page.Find("#invite-link-copy").Click();
         Assert.Equal("Copied", page.Find("#invite-link-copy").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("en", "Is the invite for this person?", "is the email of", "Confirm that the invite is for them.")]
+    [InlineData("ar", "هل الدعوة موجّهة إلى هذا الشخص؟", "هو البريد الإلكتروني لحساب", "أكّد أن الدعوة موجّهة إليه.")]
+    public void An_email_of_someone_who_signs_in_with_the_provider_is_invited_only_once_the_admin_confirms_whom_it_is_for(string code, string title, string words, string refusal)
+    {
+        UseLanguage(code);
+        Server.Fault<IInviteService>(service => service.InviteAsync(default!, default), new UnconfirmedInviteException(new PersonSummary(12, "Sara Al-Qahtani", "sara@alnoor.example")));
+        IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
+        page.Find("#invite-name").Change("Salem Nasser");
+        page.Find("#invite-email").Change("Sara@alnoor.example");
+
+        page.Find("form").Submit();
+
+        Assert.Null(Assert.Single(SentForms()).ConfirmedPersonId);
+        Assert.Equal(["confirm-invite"], _elements.OpenedDialogs);
+        Assert.Equal(title, page.Find("#confirm-invite-title").TextContent);
+        Assert.Contains(words, page.Find("#confirm-invite p").TextContent);
+        Assert.Equal(["sara@alnoor.example", "Sara Al-Qahtani"], page.FindAll("#confirm-invite bdi").Select(name => name.TextContent));
+        Assert.Contains(refusal, page.Find("#invite").TextContent);
+        Assert.Empty(page.FindAll("#sent-invite"));
+        AssertFitsAPhone(page);
+
+        Server.Answer<IInviteService, SentInvite>(service => service.InviteAsync(default!, default), new SentInvite(1, DefaultServerAnswers.TOKEN, false));
+        page.Find("#confirm-invite-send").Click();
+
+        InviteForm confirmed = SentForms()[^1];
+        Assert.Equal((12L, "sara@alnoor.example"), (confirmed.ConfirmedPersonId, confirmed.Email));
+        Assert.Equal("Sara Al-Qahtani", page.Find("#sent-invite bdi").TextContent);
+    }
+
+    [Fact]
+    public void A_confirmed_invite_whose_person_changed_says_so_and_is_not_shown_as_sent()
+    {
+        UseLanguage("en");
+        Server.Fault<IInviteService>(service => service.InviteAsync(default!, default), new UnconfirmedInviteException(new PersonSummary(12, "Sara Al-Qahtani", "sara@alnoor.example")));
+        IRenderedComponent<InvitesPage> page = Render<InvitesPage>();
+        page.Find("#invite-name").Change("Salem Nasser");
+        page.Find("#invite-email").Change("sara@alnoor.example");
+        page.Find("form").Submit();
+        Server.Refuse<IInviteService>(service => service.InviteAsync(default!, default), Refusal.InvitedPersonChanged);
+
+        page.Find("#confirm-invite-send").Click();
+
+        Assert.StartsWith("The person you confirmed no longer has this email", page.Find("[role=alert]").TextContent);
+        Assert.Empty(page.FindAll("#sent-invite"));
     }
 
     [Fact]
@@ -189,4 +241,6 @@ public sealed class InvitesPageTests : LocalisedContextBase
 
         AssertFitsAPhone(Render<InvitesPage>());
     }
+
+    private IReadOnlyList<InviteForm> SentForms() => Server.Sent<IInviteService, InviteForm>(service => service.InviteAsync(default!, default));
 }

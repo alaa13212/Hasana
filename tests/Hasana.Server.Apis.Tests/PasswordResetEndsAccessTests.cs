@@ -200,8 +200,8 @@ public sealed class PasswordResetEndsAccessTests(PostgresContainer postgres) : I
     {
         await SignInProviderTests.ConnectAsync(Server, _workspace.Admin.Browser);
         CookieContainer sara = new();
-        await Server.SignInThroughProviderAsync(sara, new ProviderAccount("sara-at-provider", "sara@alnoor.example", Name: "Sara Al-Qahtani"));
-        SentInvite sent = await Server.Api<IInviteService>(_workspace.Admin.Browser).InviteAsync(new InviteForm { Name = "Sara Al-Qahtani", Email = "sara@alnoor.example" }, Ct);
+        SignedInPerson? invitee = await Server.SignInThroughProviderAsync(sara, new ProviderAccount("sara-at-provider", "sara@alnoor.example", Name: "Sara Al-Qahtani"));
+        SentInvite sent = await Server.Api<IInviteService>(_workspace.Admin.Browser).InviteAsync(new InviteForm { Name = "Sara Al-Qahtani", Email = "sara@alnoor.example", ConfirmedPersonId = invitee?.Id }, Ct);
         CookieContainer invited = new();
 
         await Server.Api<IInviteService>(invited).AcceptAsync(InviteTests.Accept(sent.Token), Ct);
