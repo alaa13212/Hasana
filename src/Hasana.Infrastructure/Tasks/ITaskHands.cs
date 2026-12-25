@@ -30,8 +30,8 @@ internal interface ITaskHands
     /// </summary>
     Task<IReadOnlyList<TeamChoice>> ListChoicesForAllAsync(IReadOnlyCollection<TaskItem> given, CancellationToken cancellationToken);
 
-    /// <summary>Whether one of <paramref name="given" /> waits in an Intake and gets a span, or a later Start date or Due date, when it is accepted with no Due date named.</summary>
-    Task<bool> MayAcceptingPushLaterAsync(IReadOnlyCollection<TaskItem> given, CancellationToken cancellationToken);
+    /// <summary>The ids of those of <paramref name="given" /> that wait in an Intake and get a span, or a later Start date or Due date, when they are accepted with no Due date named.</summary>
+    Task<long[]> FindPushedByAcceptingAsync(IReadOnlyCollection<TaskItem> given, CancellationToken cancellationToken);
 
     /// <summary>
     ///     The other people the caller last assigned tasks to and may assign to a task of <paramref name="teamId" />, most recent first, a handful at most;

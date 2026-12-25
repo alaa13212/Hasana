@@ -36,9 +36,9 @@ internal sealed class SharedReads : ISharedReads
         return answer;
     }
 
-    public void Forget<T>()
+    public void ForgetAllBut<T>()
     {
-        foreach ((Type Type, object Key) fact in _known?.Keys.Where(fact => fact.Type == typeof(T)).ToList() ?? [])
+        foreach ((Type Type, object Key) fact in _known?.Keys.Where(fact => fact.Type != typeof(T)).ToList() ?? [])
             _known!.Remove(fact);
     }
 }

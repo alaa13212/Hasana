@@ -5,9 +5,12 @@ using Hasana.Application.Tasks;
 using Hasana.Domain.Activity;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.Tasks;
+using Hasana.Domain.Teams;
 using Hasana.Infrastructure.Database;
+using Hasana.Infrastructure.Shifting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hasana.Server.Apis.Tests;
@@ -142,6 +145,38 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
     }
 
     [Fact]
+    public async Task Accepting_a_task_that_moves_later_never_counts_the_dependents_of_one_that_stays()
+    {
+        await _cast.Workspace.Server.Api<IDependencyService>(Mona.Browser).SetDependencyAsync(new DependencyForm { TaskId = _ink, OtherTaskId = _sketch, Direction = DependencyDirection.BlockedBy }, Ct);
+        await AddLongChainAsync(_ink);
+        long rig = await Mona.QuickAddAsync(_cast.ProjectId, "Rig");
+        await Mona.Tasks.SetRequestedDateAsync(new TaskDateForm { TaskId = rig, Date = DateOnly.FromDateTime(_cast.Workspace.Server.Clock.GetUtcNow().Date).AddDays(7) }, Ct);
+        await SendAsync(rig, _sketch);
+
+        await AssignAsync(Lina, new SelectionAssignmentForm { TaskIds = [rig, _sketch], PersonId = _cast.Omar.Id });
+
+        Assert.Equal((_cast.Omar.Id, "Engineering"), await HandsAsync(rig));
+        Assert.Equal((_cast.Omar.Id, "Engineering"), await HandsAsync(_sketch));
+    }
+
+    [Fact]
+    public async Task A_team_that_turns_lead_only_while_an_assignment_waits_for_the_person_refuses_it()
+    {
+        TestWorkspace.Member rana = await _cast.Workspace.AddPersonToAsync("Rana Aziz", (_cast.ArtId, TeamRole.Member));
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        await using IDbContextTransaction policies = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM people WHERE id = {rana.Id} FOR UPDATE", Ct);
+        Task<SelectionRefusedException> assigning = RefusedAsync(() => AssignAsync(Mona, new SelectionAssignmentForm { TaskIds = [_sketch, _ink], PersonId = rana.Id }));
+        await _cast.Workspace.Server.WaitForBlockedAsync(1).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+
+        await db.Database.ExecuteSqlAsync($"UPDATE teams SET is_lead_only = true WHERE id = {_cast.ArtId}", Ct);
+        await policies.CommitAsync(Ct);
+
+        Assert.Equal([_sketch, _ink], (await assigning).Tasks.Select(task => task.TaskId));
+        Assert.Null((await Mona.Tasks.GetTaskAsync(_sketch, Ct)).Assignee);
+    }
+
+    [Fact]
     public async Task Tasks_that_wait_in_an_Intake_are_forwarded_together()
     {
         await SendAsync(_sketch, _ink);
@@ -240,6 +275,20 @@ public sealed class SelectionHandsTests(PostgresContainer postgres) : IAsyncLife
     private Task AssignAsync(TestWorkspace.Member member, SelectionAssignmentForm form) => Of(member).AssignAsync(form, Ct);
 
     private Task DeclineAsync(string reason, params long[] taskIds) => Of(Lina).DeclineAsync(new SelectionDeclineForm { TaskIds = [.. taskIds], Reason = reason }, Ct);
+
+    /// <summary>Has more tasks wait on <paramref name="blockingId" />, one after another, than a shift follows.</summary>
+    private async Task AddLongChainAsync(long blockingId)
+    {
+        await using HasanaDbContext db = _cast.Workspace.OpenDatabase();
+        for (int step = 0; step <= HeldDownstream.MAX_DEPTH; step++)
+        {
+            long next = await Mona.QuickAddAsync(_cast.ProjectId, $"Step {step}");
+            db.Dependencies.Add(new Dependency { BlockingTaskId = blockingId, BlockedTaskId = next, Type = DependencyType.FinishToStart });
+            blockingId = next;
+        }
+
+        await db.SaveChangesAsync(Ct);
+    }
 
     /// <summary>Has Mona ask Engineering for the tasks.</summary>
     private async Task SendAsync(params long[] taskIds)

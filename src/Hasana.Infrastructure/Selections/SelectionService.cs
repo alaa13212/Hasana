@@ -247,11 +247,11 @@ internal sealed class SelectionService(
         return changes.ChangeTasksAsync(ids, () => ReadAndChangeAsync(ids, change, cancellationToken), cancellationToken);
     }
 
-    /// <summary>As <see cref="ChangeAsync" />, for a change that accepts those waiting in an Intake, holding the tasks downstream before it when that may shift them.</summary>
+    /// <summary>As <see cref="ChangeAsync" />, for a change that accepts those waiting in an Intake, holding the tasks downstream of those it pushes later before it.</summary>
     private Task ChangeAcceptingAsync(IReadOnlyList<long> taskIds, Func<SelectedTasks, Task> change, CancellationToken cancellationToken)
     {
         long[] ids = SelectedTasks.IdsOf(taskIds);
-        ShiftRoots roots = new(ids, async () => await hands.MayAcceptingPushLaterAsync((await reader.ReadAsync(ids, cancellationToken)).Readable.Values.ToList(), cancellationToken));
+        ShiftRoots roots = new(ids, async () => await hands.FindPushedByAcceptingAsync((await reader.ReadAsync(ids, cancellationToken)).Readable.Values.ToList(), cancellationToken));
         return shifts.ChangeWithDependentsAsync(roots, _ => ReadAndChangeAsync(ids, change, cancellationToken), cancellationToken);
     }
 
