@@ -40,7 +40,7 @@ public sealed class AuthenticatorCodeTests(PostgresContainer postgres)
     [Fact]
     public async Task The_longest_organisation_name_still_gives_a_QR_code_a_camera_can_read()
     {
-        await using Install install = await SharedInstallAsync();
+        await using Install install = await IsolatedInstallAsync();
         await using HasanaDbContext db = install.Server.OpenDatabase();
         await db.Organisations.ExecuteUpdateAsync(update => update.SetProperty(organisation => organisation.Name, new string('漢', 200)), Ct);
 
