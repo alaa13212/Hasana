@@ -5,6 +5,7 @@ import * as commonmark from "@milkdown/kit/preset/commonmark";
 import * as gfm from "@milkdown/kit/preset/gfm";
 import { toggleMark } from "@milkdown/kit/prose/commands";
 import { keydownHandler } from "@milkdown/kit/prose/keymap";
+import { undo } from "@milkdown/kit/prose/history";
 import { DOMSerializer, Slice } from "@milkdown/kit/prose/model";
 import { Plugin, Selection, TextSelection } from "@milkdown/kit/prose/state";
 import { isInTable } from "@milkdown/kit/prose/tables";
@@ -17,9 +18,12 @@ import { isInCode, linkAt, linkTarget, setLink, textBefore } from "./links.js";
 import { cells, codeView, filesOf, hasanaMarkdown, heading, linkView, meansTheSame, mention, mentionView, picture } from "./markdown.js";
 import { cleanHtml, markOwn } from "./pastedHtml.js";
 import { forCell, forTable, isWordsAlone, pasteInCell, pasteText } from "./pasting.js";
-import { deletePlace, fillPlace, markPlaces, pendingAddressOf, placedKeys, restorePlaces, undoPlaces, uploads } from "./uploads.js";
+import { deletePiece, deletePieceBefore } from "./pieces.js";
+import { goBelow, tableAt, tableEditsOf } from "./tables.js";
+import { fillPlace, markPlaces, pendingAddressOf, placedKeys, restorePlaces, undoPlaces, uploads } from "./uploads.js";
 
-const PIECES = ["mention", "image"];
+/** The room kept between the cursor and the sides of the window. */
+const ROOM_PX = 5;
 /** The name of the bar's button that opens the link box. */
 const LINK = "link";
 const LEFT_OUT = new Set([
@@ -34,10 +38,10 @@ const KIT = [
  * whether it can be typed in, and what EditorSettings has; onChange runs after each change of the text and onSelect after
  * each move of the cursor, onLink with the words and address of a link that was pressed, and onMention with the address of a mention. findItem
  * answers the words and address of a mention of the item at an address of this site, or nothing, and runsIntoWord whether a word put after a text
- * needs a space. keepFile keeps the file of a pasted picture and answers its key, onArrived hears the keys of those that stand in the text, and
+ * needs a space. coveredHeight answers how much of the window's end a bar over the text covers. keepFile keeps the file of a pasted picture and answers its key, onArrived hears the keys of those that stand in the text, and
  * onLeftOut runs for each picture or file that is pasted and does not go in.
  */
-export async function createEditor(root, { attributes, placeholder, isEditable, codeLanguage, onChange, onSelect, onLink, runsIntoWord, keepFile, onArrived, onLeftOut, ...settings }) {
+export async function createEditor(root, { attributes, placeholder, isEditable, codeLanguage, onChange, onSelect, onLink, runsIntoWord, coveredHeight, keepFile, onArrived, onLeftOut, ...settings }) {
     const addresses = addressesOf(settings);
     const files = filesOf(settings);
     let arriving = {};
@@ -53,6 +57,7 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
             handleKeyDown: keydownHandler({
                 "Mod-e": (state, dispatch) => toggleMark(state.schema.marks.inlineCode)(state, dispatch),
                 "Mod-Shift-x": (state, dispatch) => toggleMark(state.schema.marks.strike_through)(state, dispatch),
+                Enter: goBelow,
                 "Shift-Enter": isInTable,
                 Backspace: deletePiece,
                 "Mod-z": undoPlaces,
@@ -82,13 +87,13 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
             ctx.set(rootCtx, root);
             ctx.set(preserveSourceCtx, true);
             ctx.update(remarkStringifyOptionsCtx, options => ({ ...options, bullet: "-", rule: "-" }));
-            ctx.set(editorViewOptionsCtx, { attributes, editable: isEditable });
+            ctx.set(editorViewOptionsCtx, { attributes, editable: isEditable, scrollMargin: roomAround(ROOM_PX, coveredHeight), scrollThreshold: roomAround(0, coveredHeight) });
         })
         .use(KIT).use([hasanaMarkdown(settings), mention, mentionView(settings), heading, linkView(settings), picture, cells, files.view, uploads({ onArrived }), codeView(settings), directions, history, gapCursorPlugin, addresses.plugin, behaviour].flat())
         .create();
     const { ctx } = editor;
     const view = ctx.get(editorViewCtx);
-    const formats = formatsOf(view, ctx);
+    const formats = { ...formatsOf(view, ctx), ...tableEditsOf(view), undo: { run: () => undoPlaces(view.state, view.dispatch) || undo(view.state, view.dispatch) } };
 
     /** Whether the editor gives back all that markdown says. */
     function keeps(markdown) {
@@ -289,6 +294,7 @@ export async function createEditor(root, { attributes, placeholder, isEditable, 
         selectedPicture,
         setPictureSize,
         typeSign,
+        table: () => tableAt(view),
         pointAt,
         markdown,
         show,
@@ -320,26 +326,16 @@ function nameCodeBlocks(dom, name) {
     dom.querySelectorAll(".editor-code > select").forEach((choice, index) => choice.ariaLabel = name.replace("{0}", index + 1));
 }
 
-/** Takes out the mention, picture or place of a file on its way right before the cursor, whole. */
-function deletePiece(state, dispatch) {
-    if (deletePlace(state, dispatch))
-        return true;
-
-    const { empty, $from } = state.selection;
-    if (!empty || !PIECES.includes($from.nodeBefore?.type.name))
-        return false;
-
-    dispatch(state.tr.delete($from.pos - $from.nodeBefore.nodeSize, $from.pos).scrollIntoView());
-    return true;
-}
-
-/** Does what deletePiece does for a phone's keyboard, which sends no key. */
-function deletePieceBefore(view, event) {
-    if (event.inputType !== "deleteContentBackward" || !deletePiece(view.state, view.dispatch))
-        return false;
-
-    event.preventDefault();
-    return true;
+/** room between the cursor and the top and bottom of the window, with what coveredHeight answers more at the bottom. */
+function roomAround(room, coveredHeight) {
+    return {
+        top: room,
+        left: room,
+        right: room,
+        get bottom() {
+            return room + coveredHeight();
+        },
+    };
 }
 
 function copySerializerOf(schema) {

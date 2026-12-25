@@ -10221,4 +10221,31 @@
   <data name="SwitchToProviderGroupsPasswords" xml:space="preserve">
     <value>ويُسجّل التبديل أيضًا خروج كل من دخل بكلمة مرور، وأنت منهم إن دخلت بها، ويُنهي ارتباطات وكلائهم خلال 30 دقيقة، ثم يسجّلون الدخول عبر المزوّد.</value>
   </data>
+  <data name="Table" xml:space="preserve">
+    <value>جدول</value>
+  </data>
+  <data name="EditorFormatTable" xml:space="preserve">
+    <value>جدول</value>
+  </data>
+  <data name="Formatting" xml:space="preserve">
+    <value>التنسيق</value>
+  </data>
+  <data name="WritingTools" xml:space="preserve">
+    <value>أدوات الكتابة</value>
+  </data>
+  <data name="TableEditAddRow" xml:space="preserve">
+    <value>إضافة صف</value>
+  </data>
+  <data name="TableEditAddColumn" xml:space="preserve">
+    <value>إضافة عمود</value>
+  </data>
+  <data name="TableEditDeleteRow" xml:space="preserve">
+    <value>حذف الصف</value>
+  </data>
+  <data name="TableEditDeleteColumn" xml:space="preserve">
+    <value>حذف العمود</value>
+  </data>
+  <data name="TableEditDeleteTable" xml:space="preserve">
+    <value>حذف الجدول</value>
+  </data>
 </root>

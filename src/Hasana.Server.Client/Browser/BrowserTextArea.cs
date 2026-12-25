@@ -9,6 +9,7 @@ namespace Hasana.Server.Client.Browser;
 /// <summary><see cref="IBrowserTextArea" /> over <c>js/textarea.js</c>.</summary>
 internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
 {
+    private const string EDIT_TABLE = "editTable";
     private const string FLUSH = "flush";
     private const string FORMAT = "format";
     private const string IMPORT = "import";
@@ -25,6 +26,7 @@ internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
     private const string SHOW_BOX = "showBox";
     private const string START = "startEditing";
     private const string TYPE_SIGN = "typeSign";
+    private const string UNDO = "undo";
     private const string MODULE = "./js/textarea.js";
 
     public async Task<IAsyncDisposable> StartEditorAsync(ElementReference textArea, EditorSettings settings)
@@ -36,7 +38,11 @@ internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
     public Task ShowAsync(ElementReference textArea) => TellAsync(SHOW, textArea);
 
     public Task<string?> FormatAsync(ElementReference textArea, EditorFormat format) =>
-        AskAsync<string>(FORMAT, textArea, JsonNamingPolicy.CamelCase.ConvertName(format.ToString()));
+        AskAsync<string>(FORMAT, textArea, NameOf(format));
+
+    public Task<string?> EditTableAsync(ElementReference textArea, TableEdit edit) => AskAsync<string>(EDIT_TABLE, textArea, NameOf(edit));
+
+    public Task<string?> UndoAsync(ElementReference textArea) => AskAsync<string>(UNDO, textArea);
 
     public async Task<LinkText> ReadLinkAsync(ElementReference textArea) => await AskAsync<LinkText>(READ_LINK, textArea) ?? new LinkText(string.Empty, string.Empty);
 
@@ -61,6 +67,9 @@ internal sealed class BrowserTextArea(IJSRuntime js) : IBrowserTextArea
     public Task<string?> PutFileAsync(ElementReference textArea, FileInText file) => AskAsync<string>(PUT_FILE, textArea, file.Key, file.Markdown);
 
     public Task<string?> SetPictureSizeAsync(ElementReference textArea, PictureSize size) => AskAsync<string>(SET_PICTURE_SIZE, textArea, MentionLink.AddressNameOf(size));
+
+    /// <summary>What the script calls <paramref name="value" />.</summary>
+    private static string NameOf<TValue>(TValue value) where TValue : struct, Enum => JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
 
     /// <summary>What <paramref name="function" /> of the module answers; null when the browser could not run it.</summary>
     private async Task<T?> AskAsync<T>(string function, params object?[] arguments) where T : class

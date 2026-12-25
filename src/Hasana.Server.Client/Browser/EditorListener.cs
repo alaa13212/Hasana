@@ -28,6 +28,9 @@ internal sealed class EditorListener(EditorSettings settings)
     public Task PictureSelectedAsync(string? size) => settings.PictureSelected(size is null ? null : Enum.Parse<PictureSize>(size, ignoreCase: true));
 
     [JSInvokable]
+    public Task TableAsync(TableAtCursor? table) => settings.TableChanged(table);
+
+    [JSInvokable]
     public Task<IReadOnlyDictionary<long, FileState>> FileStatesAsync(IReadOnlyList<long> ids) => settings.FindFileStates(ids);
 
     [JSInvokable]

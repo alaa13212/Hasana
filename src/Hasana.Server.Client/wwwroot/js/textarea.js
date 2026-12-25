@@ -13,6 +13,7 @@ const LINE_STARTS = {
     quote: { marker: /^> ?/, prefix: () => "> " },
 };
 const DIVIDER = "\n\n---\n\n";
+const TABLE = "\n\n|  |  |\n| --- | --- |\n|  |  |\n|  |  |\n\n";
 
 /** Asks again for each file in the text that did not show. */
 export function refreshFiles(textArea) {
@@ -57,8 +58,8 @@ export async function format(textArea, name) {
         return editor.format(name);
 
     textArea.focus();
-    if (name === "divider")
-        textArea.setRangeText(DIVIDER, textArea.selectionEnd, textArea.selectionEnd, "end");
+    if (name === "divider" || name === "table")
+        textArea.setRangeText(name === "table" ? TABLE : DIVIDER, textArea.selectionEnd, textArea.selectionEnd, "end");
     else if (name === "codeBlock")
         fence(textArea);
     else if (LINE_STARTS[name])
@@ -66,6 +67,22 @@ export async function format(textArea, name) {
     else
         wrap(textArea, WRAPS[name]);
 
+    return textArea.value;
+}
+
+/** Changes the table the cursor of textArea is in as name says, and returns the text box's new text; null while the person writes in the text box itself. */
+export function editTable(textArea, name) {
+    return editorOf(textArea)?.format(name) ?? null;
+}
+
+/** Takes back the last change of the text of textArea, and returns the text box's new text. */
+export function undo(textArea) {
+    const editor = editorOf(textArea);
+    if (editor)
+        return editor.format("undo");
+
+    textArea.focus();
+    document.execCommand("undo");
     return textArea.value;
 }
 
