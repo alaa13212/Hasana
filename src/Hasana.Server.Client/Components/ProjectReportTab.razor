@@ -5,8 +5,8 @@
 @inject IReportService Reports
 
 <div id="project-report" class="report">
-    <ReportSheet Picked="Picked" Dates="Report?.Dates" Refusal="Refusal">
-        <ReportBody Report="Report!"/>
+    <ReportSheet Picked="Picked" Dates="Report?.Dates" Breakdown="Report?.Breakdown" Refusal="Refusal">
+        <ReportBody Report="Report!" Counted="Counted"/>
     </ReportSheet>
 </div>
 
@@ -17,5 +17,5 @@
 
     protected override ReportSubject? Subject => new ReportSubject(ReportSubjectKind.Project, ProjectId);
 
-    protected override Task<WorkReport> ReadReportAsync(ReportPeriodQuery query, CancellationToken cancellationToken) => Reports.GetProjectAsync(ProjectId, query, cancellationToken);
+    protected override Task<WorkReport> ReadReportAsync(ReportQuery query, CancellationToken cancellationToken) => Reports.GetProjectAsync(ProjectId, query, cancellationToken);
 }

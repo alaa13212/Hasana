@@ -6,8 +6,8 @@ namespace Hasana.Infrastructure.Reports;
 /// <summary>The days a Report counts and the period before them, as moments in the organisation's calendar.</summary>
 internal sealed record ReportWindow(ReportDates Dates, WorkingCalendar Calendar)
 {
-    /// <summary>When the period before begins.</summary>
-    public DateTimeOffset StartBefore => Calendar.StartOf(Dates.Before().From);
+    /// <summary>The period before.</summary>
+    public ReportWindow Before => new(Dates.Before(), Calendar);
 
     /// <summary>When the period begins.</summary>
     public DateTimeOffset Start { get; } = Calendar.StartOf(Dates.From);

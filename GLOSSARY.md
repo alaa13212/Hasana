@@ -588,7 +588,7 @@ A filter that Hasana offers on the search page: Waiting on me, Requested by me, 
 _Avoid_: Preset, smart filter
 
 **Saved search**:
-A search, its words and filter, that a person keeps under a name in their own sidebar and that runs again each time it opens. Only its owner may change it; anyone with its link sees the results they may read.
+A search, with its words, its filter and the number of a Report it lists, that a person keeps under a name in their own sidebar and that runs again each time it opens. Only its owner may change it; anyone with its link sees the results they may read.
 _Avoid_: Saved filter, smart folder
 
 **Selection**:

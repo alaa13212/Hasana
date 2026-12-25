@@ -49,7 +49,22 @@ public sealed record TaskCourse(CompletedTask Task, IReadOnlyList<TaskStep> Step
                 review += calendar.TimeOnWorkingDays(from.OrLater(pause.From), pause.To is { } resumed && resumed < stretch.To ? resumed : stretch.To);
         }
 
-        return new CycleTime(Task.CompletedAt, whole - review, review, intake) { IsIntakeOnly = isIntakeOnly };
+        return new CycleTime(Task.CompletedAt, whole - review, review, intake) { TaskId = Task.Id, IsIntakeOnly = isIntakeOnly };
+    }
+
+    /// <summary>
+    ///     What <see cref="Measure" /> gives for each team that had the task, only for those with <paramref name="teamIds" /> unless those are null, or for the whole
+    ///     of a task that was with no team.
+    /// </summary>
+    public IEnumerable<CycleTime> MeasureByTeam(WorkingCalendar calendar, IReadOnlyCollection<long>? teamIds)
+    {
+        long[] held = Stretches().Select(stretch => stretch.Standing.TeamId).OfType<long>().Distinct().ToArray();
+        if (held.Length == 0)
+            return teamIds is null && Measure(calendar) is { } whole ? [whole] : [];
+
+        return held.Where(teamId => teamIds is null || teamIds.Contains(teamId))
+            .Select(teamId => Measure(calendar, [teamId]) is { } part ? part with { TeamId = teamId } : (CycleTime?)null)
+            .OfType<CycleTime>();
     }
 
     /// <summary>Whether the task was with one of the teams with <paramref name="teamIds" /> before it was completed, or with no team at all.</summary>

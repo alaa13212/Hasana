@@ -12561,4 +12561,169 @@
   <data name="DraftKindVerdict" xml:space="preserve">
     <value>Review</value>
   </data>
+  <data name="ReportGroupBy" xml:space="preserve">
+    <value>Group by</value>
+  </data>
+  <data name="ReportGroupingTeam" xml:space="preserve">
+    <value>Team</value>
+  </data>
+  <data name="ReportGroupingProject" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="ReportGroupingReviewType" xml:space="preserve">
+    <value>Review type</value>
+  </data>
+  <data name="ReportGroupingTag" xml:space="preserve">
+    <value>Tag</value>
+  </data>
+  <data name="ReportGroupingField" xml:space="preserve">
+    <value>Field</value>
+  </data>
+  <data name="ReportNoneTeam" xml:space="preserve">
+    <value>No team</value>
+  </data>
+  <data name="ReportNoneProject" xml:space="preserve">
+    <value>No project</value>
+  </data>
+  <data name="ReportNoneReviewType" xml:space="preserve">
+    <value>No review</value>
+  </data>
+  <data name="ReportNoneTag" xml:space="preserve">
+    <value>No tag</value>
+  </data>
+  <data name="ReportNoneField" xml:space="preserve">
+    <value>No value</value>
+  </data>
+  <data name="ReportPrivateProjects" xml:space="preserve">
+    <value>Private projects</value>
+  </data>
+  <data name="ReportUntypedWorkReview" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="ReportUntypedDecisionRequest" xml:space="preserve">
+    <value>Decision request</value>
+  </data>
+  <data name="ReportTypeWithKind" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="ReportBreakdown" xml:space="preserve">
+    <value>Breakdown</value>
+  </data>
+  <data name="ReportBreakdownHint" xml:space="preserve">
+    <value>A task that belongs in several rows counts in each, and once in All.</value>
+  </data>
+  <data name="ReportBreakdownEmpty" xml:space="preserve">
+    <value>Nothing to break down in this period. A longer period may show some.</value>
+  </data>
+  <data name="ReportBreakdownAll" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="ReportNumberFrom" xml:space="preserve">
+    <value>From the report on {0}:</value>
+  </data>
+  <data name="ReportNumberFromMine" xml:space="preserve">
+    <value>From my report:</value>
+  </data>
+  <data name="ReportNumberOf" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="ReportNumberUnknown" xml:space="preserve">
+    <value>From a report</value>
+  </data>
+  <data name="ReportNumberCompleted" xml:space="preserve">
+    <value>Completed tasks</value>
+  </data>
+  <data name="ReportNumberSlowestTenth" xml:space="preserve">
+    <value>Slowest tenth</value>
+  </data>
+  <data name="ReportNumberReviewWait" xml:space="preserve">
+    <value>Waited for reviews</value>
+  </data>
+  <data name="ReportNumberIntakeWait" xml:space="preserve">
+    <value>Waited in Intake</value>
+  </data>
+  <data name="ReportNumberAsked" xml:space="preserve">
+    <value>Reviews asked</value>
+  </data>
+  <data name="ReportNumberLate" xml:space="preserve">
+    <value>Late reviews</value>
+  </data>
+  <data name="ReportNumberAnswered" xml:space="preserve">
+    <value>Answered reviews</value>
+  </data>
+  <data name="ReportNumberWaiting" xml:space="preserve">
+    <value>Reviews waiting</value>
+  </data>
+  <data name="ReportGivenNumberAsked" xml:space="preserve">
+    <value>Reviews asked of the team</value>
+  </data>
+  <data name="ReportGivenNumberLate" xml:space="preserve">
+    <value>Late reviews by the team</value>
+  </data>
+  <data name="ReportGivenNumberAnswered" xml:space="preserve">
+    <value>Reviews the team answered</value>
+  </data>
+  <data name="ReportGivenNumberWaiting" xml:space="preserve">
+    <value>Reviews waiting on the team</value>
+  </data>
+  <data name="ReportCycleTime" xml:space="preserve">
+    <value>Cycle time</value>
+  </data>
+  <data name="ReportIntakeTime" xml:space="preserve">
+    <value>Wait in Intake</value>
+  </data>
+  <data name="ReportAnswerTime" xml:space="preserve">
+    <value>Time to answer</value>
+  </data>
+  <data name="ReportedReviewAsked" xml:space="preserve">
+    <value>asked {0}</value>
+  </data>
+  <data name="ReportedReviewAnswered" xml:space="preserve">
+    <value>answered in {0}</value>
+  </data>
+  <data name="ReportedReviewWaiting" xml:space="preserve">
+    <value>waiting for {0}</value>
+  </data>
+  <data name="ReportedReviewEnded" xml:space="preserve">
+    <value>ended after {0} without an answer</value>
+  </data>
+  <data name="ReportedReviewLate" xml:space="preserve">
+    <value>{0}, {1} late</value>
+  </data>
+  <data name="ReportListDates" xml:space="preserve">
+    <value>{0}, longest first.</value>
+  </data>
+  <data name="ReportListBack" xml:space="preserve">
+    <value>Back to the report</value>
+  </data>
+  <data name="ReportNumberFromAnother" xml:space="preserve">
+    <value>From another person’s report:</value>
+  </data>
+  <data name="SearchShowMore" xml:space="preserve">
+    <value>Show more</value>
+  </data>
+  <data name="ReportListOnlyPrivate" xml:space="preserve">
+    <value>Every task this number counts is private to others.</value>
+  </data>
+  <data name="ReportListOnlyOthers" xml:space="preserve">
+    <value>Every review this number counts is by other reviewers.</value>
+  </data>
+  <data name="ReportListOnlyHidden" xml:space="preserve">
+    <value>Everything this number counts is private to others or by other reviewers.</value>
+  </data>
+  <data name="ReportListNothing" xml:space="preserve">
+    <value>This number no longer counts any task.</value>
+  </data>
+  <data name="ReportListPrivate" xml:space="preserve">
+    <value>Tasks left out because they are private to others: {0}</value>
+  </data>
+  <data name="ReportListOthers" xml:space="preserve">
+    <value>Reviews left out because they are by other reviewers: {0}</value>
+  </data>
+  <data name="RefusalReportNumberNotShown" xml:space="preserve">
+    <value>This report no longer shows this number, or not to you.</value>
+  </data>
+  <data name="RefusalReportNotForAgents" xml:space="preserve">
+    <value>Agents see no reports, so they cannot list the tasks behind a number of one.</value>
+  </data>
 </root>

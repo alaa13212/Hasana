@@ -13,10 +13,13 @@ namespace Hasana.Infrastructure.Agents;
 
 internal sealed class AgentSearchQueries(HasanaDbContext db, IVisibility visibility) : IAgentSearchQueries
 {
-    private static readonly Regex LINK_QUERY = new(@"^(\?|(q|filter|scope|kind)=)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex LINK_QUERY = new(@"^(\?|(q|filter|scope|kind|report)=)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    public Task<SearchQuery> ReadAsync(string text, CancellationToken cancellationToken) =>
-        WithFormsAsync(LINK_QUERY.IsMatch(text.TrimStart()) ? SearchAddress.Read(text.Trim()) : SearchAddress.Read(new SearchAddressParts(text, null, null, null)), cancellationToken);
+    public Task<SearchQuery> ReadAsync(string text, CancellationToken cancellationToken)
+    {
+        SearchQuery query = LINK_QUERY.IsMatch(text.TrimStart()) ? SearchAddress.Read(text.Trim()) : SearchAddress.Read(new SearchAddressParts(text, null, null, null));
+        return query.Report is null ? WithFormsAsync(query, cancellationToken) : throw new RefusedException(Refusal.ReportNotForAgents);
+    }
 
     /// <summary><paramref name="query" /> with the ids of Forms typed in its words as conditions of its filter of tasks; refuses an id of none that the person may see named.</summary>
     private async Task<SearchQuery> WithFormsAsync(SearchQuery query, CancellationToken cancellationToken)

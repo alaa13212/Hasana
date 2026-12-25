@@ -1,5 +1,6 @@
 @using Hasana.Server.Client.Browser
 @using Hasana.Application.Filtering
+@using Hasana.Application.Reports
 @using Hasana.Application.Search
 @using Hasana.Server.Client.Extensions
 @inject NavigationManager Navigation
@@ -13,7 +14,8 @@
     <form role="search" class="@($"w-full {(IsOverlaid ? "relative z-20" : null)}")" @onsubmit="Submit">
         <label class="@($"search-field input input-sm {(IsSearching ? "flex-wrap" : null)}")">
             <Icon Name="IconName.Search" Class="size-4 opacity-60"/>
-            <SearchChips Scope="Scope" Where="Where" Names="_names.Names" OnRemoveScope="RemoveScope" OnRemoveCondition="RemoveCondition" OnClearFilter="ClearFilter" OnClearSwitch="ClearSwitch"/>
+            <SearchChips Scope="Scope" Where="Where" Names="_names.Names" OnRemoveScope="RemoveScope" OnRemoveCondition="RemoveCondition" OnClearFilter="ClearFilter" OnClearSwitch="ClearSwitch"
+                         Report="Report" OnRemoveReport="RemoveReport"/>
             <input id="@ID" type="search" class="w-auto min-w-16 flex-1 basis-20" dir="auto" autocomplete="off" maxlength="@SearchForm.MAX_TEXT_LENGTH" placeholder="@Localizer["SearchPlaceholder"]"
                    aria-label="@Localizer["Search"]" title="@Localizer.HintOf(Shortcuts, Shortcut.GoToSearch)" aria-keyshortcuts="@Shortcuts.AriaKeysOf(Shortcut.GoToSearch)" value="@_text" @oninput="Typed" @onclick="Open"/>
         </label>
@@ -64,6 +66,8 @@
 
     private FilterGroup? Where => IsSearching ? _query.Where : null;
 
+    private ReportCondition? Report => IsSearching ? _query.Report : null;
+
     private bool IsOverlaid => _isPanelOpen || _suggestions.IsShown;
 
     public void Dispose()
@@ -82,7 +86,7 @@
         ReadLocation(this, new LocationChangedEventArgs(Navigation.Uri, false));
     }
 
-    /// <summary>Shows the words, filter and scope the address searches by, and the place of the page open when it is none of them.</summary>
+    /// <summary>Shows what the address searches by, or the place of the page open.</summary>
     private void ReadLocation(object? sender, LocationChangedEventArgs args)
     {
         _query = SearchPage.QueryOf(Navigation) ?? new SearchQuery(string.Empty);
@@ -104,7 +108,7 @@
 
     private async Task NameChipsAsync()
     {
-        if (await _names.LoadAsync(Where, Scope))
+        if (await _names.LoadAsync(new SearchNameForm { Where = Where, Scope = Scope, Report = Report }))
             StateHasChanged();
     }
 
@@ -136,11 +140,11 @@
         FilterGroup? where = _draft is null ? Where : FilterAddress.Read(_draft);
         TypedConditions reading = TypedConditions.For(where?.Of ?? FilterOf.Tasks);
         SearchTyped typed = isFinal ? reading.Extract(_text, OperatorNames) : reading.ExtractSettled(_text, OperatorNames);
-        Show(new SearchQuery(typed.Words, typed.Within(where), Scope, _query.Kind));
+        Show(_query with { Text = typed.Words, Where = typed.Within(where), Scope = Scope });
     }
 
-    /// <summary>Opens the search page on <paramref name="query" />, without its scope when it lists projects.</summary>
-    private void Show(SearchQuery query) => Navigation.NavigateTo(SearchAddress.Write(query.IsProjectsOnly ? query with { Scope = null } : query, SavedId), replace: IsSearching);
+    /// <summary>Opens the search page on <paramref name="query" />, without its scope and the number of a Report when it lists projects.</summary>
+    private void Show(SearchQuery query) => Navigation.NavigateTo(SearchAddress.Write(query.IsProjectsOnly ? query with { Scope = null, Report = null } : query, SavedId), replace: IsSearching);
 
     private void Submit()
     {
@@ -156,7 +160,7 @@
         string words = _suggestions.Active is { } active ? SearchOperators.Without(_text, active) : _text;
         _typing.Cancel();
         FilterGroup? where = value.Switch is { } of ? new SearchTyped(string.Empty, [], of).Within(Where) : (Where ?? new FilterGroup()).With([value.Condition!]);
-        Show(new SearchQuery(words, where, Scope, _query.Kind));
+        Show(_query with { Text = words, Where = where, Scope = Scope });
     }
 
     private void RemoveScope()
@@ -166,6 +170,8 @@
         else
             _isPlaceDismissed = true;
     }
+
+    private void RemoveReport() => Show(_query with { Report = null });
 
     private void RemoveCondition(int index)
     {

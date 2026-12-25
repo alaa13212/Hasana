@@ -23,8 +23,8 @@ else
         <PageHeading Text="@Localizer["ViewReport"]"
                      Crumbs="@([new Crumb(PortfoliosPage.ROUTE, Localizer["Portfolios"], IsTyped: false), new Crumb(PortfolioLink.PathOf(portfolio.Id), portfolio.Name, IsTyped: true)])"/>
         <PageTitle>@Localizer["ReportOf", portfolio.Name.Isolated()]</PageTitle>
-        <ReportSheet Picked="Picked" Dates="Report?.Dates" Refusal="Refusal">
-            <ReportBody Report="Report!"/>
+        <ReportSheet Picked="Picked" Dates="Report?.Dates" Breakdown="Report?.Breakdown" Refusal="Refusal">
+            <ReportBody Report="Report!" Counted="Counted"/>
         </ReportSheet>
     </PaneLayout>
 }
@@ -44,7 +44,7 @@ else
     /// <summary>The address of a portfolio's Report.</summary>
     public static string PathOf(long portfolioId) => $"{PortfolioLink.PathOf(portfolioId)}/report";
 
-    protected override async Task<WorkReport> ReadReportAsync(ReportPeriodQuery query, CancellationToken cancellationToken)
+    protected override async Task<WorkReport> ReadReportAsync(ReportQuery query, CancellationToken cancellationToken)
     {
         if (_portfolio?.Id != PortfolioId)
             _portfolio = await PortfolioService.GetPortfolioSummaryAsync(PortfolioId, cancellationToken);

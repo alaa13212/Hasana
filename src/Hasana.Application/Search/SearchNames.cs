@@ -3,7 +3,7 @@ using Hasana.Application.Rules;
 
 namespace Hasana.Application.Search;
 
-/// <summary>What the people, teams, projects, sections, tags, tasks and Forms a search points at are called.</summary>
+/// <summary>What the people, teams, projects, portfolios, sections, tags, tasks and Forms a search points at are called.</summary>
 public sealed record SearchNames(IReadOnlyList<SearchName> Items)
 {
     /// <summary>The name of the thing of <paramref name="type" /> with <paramref name="id" />; null when it is gone or may not be read.</summary>

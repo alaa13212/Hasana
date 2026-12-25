@@ -15,11 +15,11 @@ public interface ISavedSearchService
     /// <summary>
     ///     Saves a search at the end of the caller's saved searches, telling nobody and recording nothing, and returns its id. The same
     ///     name may be used again. Refuses with <see cref="Refusal.InvalidSavedSearchName" />, <see cref="Refusal.SearchTooLong" />,
-    ///     <see cref="Refusal.InvalidFilter" /> or <see cref="Refusal.EmptySavedSearch" /> (no words, filter or scope), and for an agent with <see cref="Refusal.UnknownSavedSearch" />.
+    ///     <see cref="Refusal.InvalidFilter" />, <see cref="Refusal.ReportNumberNotShown" /> or <see cref="Refusal.EmptySavedSearch" /> (no words, filter, scope or number of a Report), and for an agent with <see cref="Refusal.UnknownSavedSearch" />.
     /// </summary>
     Task<long> SaveSearchAsync(NewSavedSearchForm form, CancellationToken cancellationToken);
 
-    /// <summary>Replaces the words, filter and scope of one of the caller's saved searches. Refuses with <see cref="Refusal.UnknownSavedSearch" /> and as <see cref="SaveSearchAsync" /> does.</summary>
+    /// <summary>Replaces what one of the caller's saved searches asks. Refuses with <see cref="Refusal.UnknownSavedSearch" /> and as <see cref="SaveSearchAsync" /> does.</summary>
     Task ChangeSavedSearchAsync(ChangeSavedSearchForm form, CancellationToken cancellationToken);
 
     /// <summary>Renames one of the caller's saved searches. Refuses with <see cref="Refusal.UnknownSavedSearch" /> or <see cref="Refusal.InvalidSavedSearchName" />.</summary>

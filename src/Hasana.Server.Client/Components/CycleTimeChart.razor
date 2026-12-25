@@ -46,7 +46,7 @@
 
     private ChartScale Scale => ChartScale.UpTo(AmountOf(Longest), IsInDays ? LEAST_STEP_IN_DAYS : LEAST_STEP_IN_HOURS);
 
-    private IReadOnlyList<ChartColumn> Columns => ChartColumn.ListOf(Points, FactsOf);
+    private IReadOnlyList<ChartColumn> Columns => ChartColumn.ListOf(Points, new ColumnReadout(FactsOf, point => CountedIn(point).HrefOf(ReportNumber.Completed, point.Tasks)));
 
     private IReadOnlyList<IReadOnlyList<string>> Rows => Points.Select(point => (IReadOnlyList<string>)
     [

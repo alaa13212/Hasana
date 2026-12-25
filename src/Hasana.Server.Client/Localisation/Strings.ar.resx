@@ -12561,4 +12561,169 @@
   <data name="DraftKindVerdict" xml:space="preserve">
     <value>مراجعة</value>
   </data>
+  <data name="ReportGroupBy" xml:space="preserve">
+    <value>تجميع حسب</value>
+  </data>
+  <data name="ReportGroupingTeam" xml:space="preserve">
+    <value>الفريق</value>
+  </data>
+  <data name="ReportGroupingProject" xml:space="preserve">
+    <value>المشروع</value>
+  </data>
+  <data name="ReportGroupingReviewType" xml:space="preserve">
+    <value>نوع المراجعة</value>
+  </data>
+  <data name="ReportGroupingTag" xml:space="preserve">
+    <value>الوسم</value>
+  </data>
+  <data name="ReportGroupingField" xml:space="preserve">
+    <value>الحقل</value>
+  </data>
+  <data name="ReportNoneTeam" xml:space="preserve">
+    <value>بلا فريق</value>
+  </data>
+  <data name="ReportNoneProject" xml:space="preserve">
+    <value>بلا مشروع</value>
+  </data>
+  <data name="ReportNoneReviewType" xml:space="preserve">
+    <value>بلا مراجعة</value>
+  </data>
+  <data name="ReportNoneTag" xml:space="preserve">
+    <value>بلا وسم</value>
+  </data>
+  <data name="ReportNoneField" xml:space="preserve">
+    <value>بلا قيمة</value>
+  </data>
+  <data name="ReportPrivateProjects" xml:space="preserve">
+    <value>مشاريع خاصة</value>
+  </data>
+  <data name="ReportUntypedWorkReview" xml:space="preserve">
+    <value>مراجعة</value>
+  </data>
+  <data name="ReportUntypedDecisionRequest" xml:space="preserve">
+    <value>طلب قرار</value>
+  </data>
+  <data name="ReportTypeWithKind" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="ReportBreakdown" xml:space="preserve">
+    <value>التفصيل</value>
+  </data>
+  <data name="ReportBreakdownHint" xml:space="preserve">
+    <value>المهمة التي تنتمي إلى أكثر من صف تُحسب في كل منها، ومرة واحدة في الكل.</value>
+  </data>
+  <data name="ReportBreakdownEmpty" xml:space="preserve">
+    <value>لا شيء لتفصيله في هذه الفترة. قد تُظهر فترة أطول شيئاً.</value>
+  </data>
+  <data name="ReportBreakdownAll" xml:space="preserve">
+    <value>الكل</value>
+  </data>
+  <data name="ReportNumberFrom" xml:space="preserve">
+    <value>من تقرير {0}:</value>
+  </data>
+  <data name="ReportNumberFromMine" xml:space="preserve">
+    <value>من تقريري:</value>
+  </data>
+  <data name="ReportNumberOf" xml:space="preserve">
+    <value>{0}، {1}</value>
+  </data>
+  <data name="ReportNumberUnknown" xml:space="preserve">
+    <value>من تقرير</value>
+  </data>
+  <data name="ReportNumberCompleted" xml:space="preserve">
+    <value>المهام المكتملة</value>
+  </data>
+  <data name="ReportNumberSlowestTenth" xml:space="preserve">
+    <value>العُشر الأبطأ</value>
+  </data>
+  <data name="ReportNumberReviewWait" xml:space="preserve">
+    <value>انتظرت المراجعة</value>
+  </data>
+  <data name="ReportNumberIntakeWait" xml:space="preserve">
+    <value>انتظرت في طلبات الفريق</value>
+  </data>
+  <data name="ReportNumberAsked" xml:space="preserve">
+    <value>المراجعات المطلوبة</value>
+  </data>
+  <data name="ReportNumberLate" xml:space="preserve">
+    <value>مراجعات متأخرة</value>
+  </data>
+  <data name="ReportNumberAnswered" xml:space="preserve">
+    <value>مراجعات أُجيبت</value>
+  </data>
+  <data name="ReportNumberWaiting" xml:space="preserve">
+    <value>مراجعات بالانتظار</value>
+  </data>
+  <data name="ReportGivenNumberAsked" xml:space="preserve">
+    <value>المراجعات المطلوبة من الفريق</value>
+  </data>
+  <data name="ReportGivenNumberLate" xml:space="preserve">
+    <value>مراجعات الفريق المتأخرة</value>
+  </data>
+  <data name="ReportGivenNumberAnswered" xml:space="preserve">
+    <value>مراجعات أجابها الفريق</value>
+  </data>
+  <data name="ReportGivenNumberWaiting" xml:space="preserve">
+    <value>مراجعات تنتظر الفريق</value>
+  </data>
+  <data name="ReportCycleTime" xml:space="preserve">
+    <value>زمن الإنجاز</value>
+  </data>
+  <data name="ReportIntakeTime" xml:space="preserve">
+    <value>الانتظار في طلبات الفريق</value>
+  </data>
+  <data name="ReportAnswerTime" xml:space="preserve">
+    <value>مدة الإجابة</value>
+  </data>
+  <data name="ReportedReviewAsked" xml:space="preserve">
+    <value>طُلبت {0}</value>
+  </data>
+  <data name="ReportedReviewAnswered" xml:space="preserve">
+    <value>أُجيبت خلال {0}</value>
+  </data>
+  <data name="ReportedReviewWaiting" xml:space="preserve">
+    <value>بالانتظار منذ {0}</value>
+  </data>
+  <data name="ReportedReviewEnded" xml:space="preserve">
+    <value>انتهت بعد {0} دون إجابة</value>
+  </data>
+  <data name="ReportedReviewLate" xml:space="preserve">
+    <value>{0}، متأخرة {1}</value>
+  </data>
+  <data name="ReportListDates" xml:space="preserve">
+    <value>{0}، الأطول أولاً.</value>
+  </data>
+  <data name="ReportListBack" xml:space="preserve">
+    <value>العودة إلى التقرير</value>
+  </data>
+  <data name="ReportNumberFromAnother" xml:space="preserve">
+    <value>من تقرير شخص آخر:</value>
+  </data>
+  <data name="SearchShowMore" xml:space="preserve">
+    <value>عرض المزيد</value>
+  </data>
+  <data name="ReportListOnlyPrivate" xml:space="preserve">
+    <value>كل المهام التي يحسبها هذا الرقم خاصة بآخرين.</value>
+  </data>
+  <data name="ReportListOnlyOthers" xml:space="preserve">
+    <value>كل المراجعات التي يحسبها هذا الرقم لمراجعين آخرين.</value>
+  </data>
+  <data name="ReportListOnlyHidden" xml:space="preserve">
+    <value>كل ما يحسبه هذا الرقم خاص بآخرين أو لمراجعين آخرين.</value>
+  </data>
+  <data name="ReportListNothing" xml:space="preserve">
+    <value>لم يعد هذا الرقم يحسب أي مهمة.</value>
+  </data>
+  <data name="ReportListPrivate" xml:space="preserve">
+    <value>مهام مستبعدة لأنها خاصة بآخرين: {0}</value>
+  </data>
+  <data name="ReportListOthers" xml:space="preserve">
+    <value>مراجعات مستبعدة لأنها لمراجعين آخرين: {0}</value>
+  </data>
+  <data name="RefusalReportNumberNotShown" xml:space="preserve">
+    <value>لم يعد هذا التقرير يعرض هذا الرقم، أو لا يعرضه لك.</value>
+  </data>
+  <data name="RefusalReportNotForAgents" xml:space="preserve">
+    <value>لا يرى الوكلاء التقارير، فلا يمكنهم عرض المهام وراء رقم فيها.</value>
+  </data>
 </root>

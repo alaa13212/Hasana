@@ -1630,4 +1630,10 @@ public enum Refusal
 
     /// <summary>The Private note to be made a task holds words or files that are not saved.</summary>
     PrivateNoteNotSaved,
+
+    /// <summary>A search names no number of a Report, or one the reader's Report does not show, such as that of a reviewer whose figures they may not see.</summary>
+    ReportNumberNotShown,
+
+    /// <summary>An Agent asked for the tasks behind a number of a Report.</summary>
+    ReportNotForAgents,
 }

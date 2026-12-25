@@ -1,6 +1,5 @@
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Reports;
-using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,6 +13,7 @@ internal sealed class CycleTimeReader(HasanaDbContext db) : ICycleTimeReader
     public async Task<CycleTimeReading> ReadAsync(CompletedWork work, WorkingCalendar calendar, CancellationToken cancellationToken)
     {
         List<CycleTime> times = new();
+        List<CycleTime> parts = new();
         List<DateTimeOffset> leftOut = new();
         for (long after = 0; ;)
         {
@@ -24,23 +24,21 @@ internal sealed class CycleTimeReader(HasanaDbContext db) : ICycleTimeReader
                     times.Add(time);
                 else
                     leftOut.Add(course.Task.CompletedAt);
+
+                if (work.IsByTeam)
+                    parts.AddRange(course.MeasureByTeam(calendar, work.TeamIds));
             }
 
             if (page.Count < TASKS_PER_PAGE)
-                return new CycleTimeReading(times, leftOut);
+                return new CycleTimeReading(times, leftOut) { Parts = parts };
 
             after = page[^1].Id;
         }
     }
 
-    /// <summary>The next completed tasks of <paramref name="work" /> after the one with the id <paramref name="after" />, less Milestones and Rejected ones.</summary>
-    private Task<List<CompletedTask>> PageAsync(CompletedWork work, long after, CancellationToken cancellationToken)
-    {
-        DateTimeOffset from = work.From;
-        DateTimeOffset until = work.Until;
-        return work.Tasks.Where(task => task.Id > after && task.ClosedAt >= from && task.ClosedAt < until && task.Status != WorkStatus.Rejected && !task.IsMilestone)
-            .OrderBy(task => task.Id).Select(CompletedTask.FROM_TASK).Take(TASKS_PER_PAGE).ToListAsync(cancellationToken);
-    }
+    /// <summary>The next completed tasks of <paramref name="work" /> after the one with the id <paramref name="after" />.</summary>
+    private Task<List<CompletedTask>> PageAsync(CompletedWork work, long after, CancellationToken cancellationToken) =>
+        work.Completed.Where(task => task.Id > after).OrderBy(task => task.Id).Select(CompletedTask.FROM_TASK).Take(TASKS_PER_PAGE).ToListAsync(cancellationToken);
 
     private async Task<IEnumerable<TaskCourse>> CoursesAsync(IReadOnlyList<CompletedTask> tasks, CancellationToken cancellationToken)
     {

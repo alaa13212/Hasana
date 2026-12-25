@@ -18,8 +18,8 @@ public static class FilterFields
         FilterField.ProjectStatus, FilterField.ProjectOwner,
     ];
 
-    /// <summary>The kinds of thing whose ids a filter holds and whose names can be looked up.</summary>
-    public static IReadOnlyList<FilterValueType> NamedTypes { get; } = [FilterValueType.Person, FilterValueType.Team, FilterValueType.Project, FilterValueType.Section, FilterValueType.Tag, FilterValueType.Task, FilterValueType.Form];
+    /// <summary>The kinds of thing whose ids a filter or a number of a Report holds and whose names can be looked up.</summary>
+    public static IReadOnlyList<FilterValueType> NamedTypes { get; } = [FilterValueType.Person, FilterValueType.Team, FilterValueType.Project, FilterValueType.Portfolio, FilterValueType.Section, FilterValueType.Tag, FilterValueType.Task, FilterValueType.Form];
 
     /// <summary>The built-in fields a filter of <paramref name="of" /> offers, Custom fields left out.</summary>
     public static IReadOnlyList<FilterField> FieldsOf(FilterOf of) =>

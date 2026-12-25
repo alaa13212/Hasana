@@ -122,5 +122,5 @@ public sealed class ReviewerTableScreenTests : LocalisedContextBase
     private static IEnumerable<string> People(IRenderedComponent<ReportBody> body) => Names(body).Take(3);
 
     private IRenderedComponent<ReportBody> Show(ReviewerTable table) =>
-        Render<ReportBody>(parameters => parameters.Add(report => report.Report, Report() with { Given = table, Awaited = table }));
+        Render<ReportBody>(parameters => parameters.Add(report => report.Report, Report() with { Given = table, Awaited = table }).Add(report => report.Counted, new ReportCondition()));
 }

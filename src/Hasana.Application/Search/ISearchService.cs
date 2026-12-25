@@ -7,9 +7,9 @@ namespace Hasana.Application.Search;
 public interface ISearchService
 {
     /// <summary>
-    ///     Finds tasks and subtasks, projects, teams, people, Recorded decisions, goals and Forms taking answers having every word of the form; with a filter or a scope, only the tasks passing it, words or none.
+    ///     Finds tasks and subtasks, projects, teams, people, Recorded decisions, goals and Forms taking answers having every word of the form; with a filter or a scope, only the tasks passing it, words or none. With a number of a Report, only the tasks the caller's own reading of it counts now, the longest first.
     ///     Leaves out, and does not count, what the caller may not read, deleted items, deactivated people and unposted drafts; an Offered form is found whether or not the caller may read its project.
-    ///     Refuses with <see cref="Refusal.SearchTooLong" /> and <see cref="Refusal.InvalidFilter" />.
+    ///     Refuses with <see cref="Refusal.SearchTooLong" />, <see cref="Refusal.InvalidFilter" />, <see cref="Refusal.ReportNumberNotShown" /> and as the Report does.
     /// </summary>
     Task<SearchResults> SearchAsync(SearchForm form, CancellationToken cancellationToken);
 
@@ -21,8 +21,8 @@ public interface ISearchService
     Task<IReadOnlyList<SearchSuggestion>> SuggestAsync(SearchSuggestForm form, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     The names the filter and scope of <paramref name="form" /> give to the people, teams, projects, sections, tags, tasks and Forms they point at,
-    ///     the name of one that is gone or that the caller may not read left empty. Refuses with <see cref="Refusal.InvalidFilter" />.
+    ///     The names the filter, scope and number of a Report of <paramref name="form" /> give to the people, teams, projects, portfolios, sections, tags, tasks and Forms they point at,
+    ///     the name of one that is gone or that the caller may not read left empty. Refuses with <see cref="Refusal.InvalidFilter" /> and <see cref="Refusal.ReportNumberNotShown" />.
     /// </summary>
     Task<SearchNames> NameAsync(SearchNameForm form, CancellationToken cancellationToken);
 }

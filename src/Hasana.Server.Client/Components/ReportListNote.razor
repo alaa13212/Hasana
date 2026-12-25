@@ -1,0 +1,42 @@
+@using Hasana.Application.Reports
+@using Hasana.Application.Search
+@using Hasana.Application.SignIn
+@using Hasana.Domain.Calendar
+@using Hasana.Domain.Extensions
+@using Hasana.Server.Client.Extensions
+@using Hasana.Server.Client.Reports
+@inject ISearchService Searching
+@inject NavigationManager Navigation
+@inject IStringLocalizer<Strings> Localizer
+
+<p id="search-report" class="text-muted flex flex-wrap gap-x-2 text-sm">
+    <span id="search-report-number" class="text-base-content font-medium">@Localizer.ReportNumber(Report, new ReportNaming(Localizer.NamesIn(_names.Names), Me?.Id)).Whole</span>
+    @if (Report.Dates is { } dates)
+    {
+        <span>@Localizer["ReportListDates", Localizer.ShortDates(dates, Calendar).Isolated()]</span>
+    }
+    @if (!Report.IsOfAnother(Me?.Id))
+    {
+        <a id="search-report-back" class="link" href="@Report.ReportPath(Navigation)">@Localizer["ReportListBack"]</a>
+    }
+</p>
+
+@code {
+    private SearchNameLookup _names = null!;
+
+    /// <summary>The number of a Report whose tasks are listed.</summary>
+    [Parameter, EditorRequired]
+    public ReportCondition Report { get; set; } = null!;
+
+    /// <summary>The person signed in; null while the page is not theirs yet.</summary>
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    /// <summary>The organisation's working calendar; null while it is read, which leaves dates whole.</summary>
+    [CascadingParameter]
+    private WorkingCalendar? Calendar { get; set; }
+
+    protected override void OnInitialized() => _names = new SearchNameLookup(Searching);
+
+    protected override Task OnParametersSetAsync() => _names.LoadAsync(new SearchNameForm { Report = Report });
+}

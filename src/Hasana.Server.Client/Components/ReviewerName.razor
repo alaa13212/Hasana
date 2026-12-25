@@ -1,0 +1,22 @@
+@using Hasana.Application.Reports
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+@switch (Reviewer.Kind)
+{
+    case ReviewerKind.Person:
+        <UserText Text="@(Reviewer.Name!)"/>
+        break;
+    case ReviewerKind.UnroutedTeam:
+        @Localizer.WithUserText("ReviewersUnrouted", Reviewer.Name!)
+        break;
+    default:
+        @Localizer.Name(Reviewer.Kind)
+        break;
+}
+
+@code {
+    /// <summary>Whom a review or decision waited on.</summary>
+    [Parameter, EditorRequired]
+    public Reviewer Reviewer { get; set; }
+}

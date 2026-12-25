@@ -84,7 +84,7 @@ public sealed class ReportListTests(PostgresContainer postgres) : IAsyncLifetime
     {
         long launches = await PortfolioAsync(_cast.Lina, ("Launches", _cast.ArtId, ItemVisibility.Public));
         await OpenAsync(_cast.Mona, Team(_cast.ArtId), Project(_cast.ProjectId), Portfolio(launches), Team(_cast.ArtId));
-        await Reports(_cast.Mona).GetMineAsync(new ReportPeriodQuery(), Ct);
+        await Reports(_cast.Mona).GetMineAsync(new ReportQuery(), Ct);
         await TestWorkspace.AssertRefusedAsync(Refusal.ReportNotAllowed, () => OpenAsync(_cast.Mona, Team(_engineering)));
 
         Assert.Equal([new ReportLink(Team(_cast.ArtId), "Art", null), new ReportLink(Portfolio(launches), "Launches", "Art"), new ReportLink(Project(_cast.ProjectId), "Spring release", "Art")],
@@ -95,7 +95,7 @@ public sealed class ReportListTests(PostgresContainer postgres) : IAsyncLifetime
     [Fact]
     public async Task A_Report_opened_in_several_tabs_at_once_is_listed_once()
     {
-        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Reports(_cast.Mona).GetTeamAsync(_cast.ArtId, new ReportPeriodQuery(), Ct)));
+        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Reports(_cast.Mona).GetTeamAsync(_cast.ArtId, new ReportQuery(), Ct)));
 
         Assert.Equal([Team(_cast.ArtId)], (await ListAsync(_cast.Mona)).Opened.Select(report => report.Subject));
     }
@@ -175,9 +175,9 @@ public sealed class ReportListTests(PostgresContainer postgres) : IAsyncLifetime
             _cast.Workspace.Server.Clock.Advance(TimeSpan.FromMinutes(1));
             await (subject.Kind switch
             {
-                ReportSubjectKind.Team => Reports(reader).GetTeamAsync(subject.Id, new ReportPeriodQuery(), Ct),
-                ReportSubjectKind.Project => Reports(reader).GetProjectAsync(subject.Id, new ReportPeriodQuery(), Ct),
-                _ => Reports(reader).GetPortfolioAsync(subject.Id, new ReportPeriodQuery(), Ct),
+                ReportSubjectKind.Team => Reports(reader).GetTeamAsync(subject.Id, new ReportQuery(), Ct),
+                ReportSubjectKind.Project => Reports(reader).GetProjectAsync(subject.Id, new ReportQuery(), Ct),
+                _ => Reports(reader).GetPortfolioAsync(subject.Id, new ReportQuery(), Ct),
             });
         }
     }

@@ -1,0 +1,57 @@
+@typeparam TFigures
+@using Hasana.Application.Reports
+@using Hasana.Server.Client.Reports
+
+<table class="@($"report-table figure-table {Class}")" role="table" aria-label="@Label">
+    <thead role="rowgroup">
+        <tr role="row">@Headings</tr>
+    </thead>
+    <tbody role="rowgroup">
+        @foreach (FigureRow<TFigures> row in Rows)
+        {
+            @RowOf(row)
+        }
+    </tbody>
+    <tfoot role="rowgroup">@RowOf(Total)</tfoot>
+</table>
+
+@code {
+    /// <summary>What the table is called for screen readers.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>Classes added to the table.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>The cells above the rows: one for their names, then one for each of <see cref="Columns" />.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment Headings { get; set; } = null!;
+
+    /// <summary>The figures of each row, in the order they stand in.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<FigureColumn<TFigures>> Columns { get; set; } = [];
+
+    /// <summary>The rows, in the order they stand in.</summary>
+    [Parameter, EditorRequired]
+    public IEnumerable<FigureRow<TFigures>> Rows { get; set; } = [];
+
+    /// <summary>The last row, which counts everything once.</summary>
+    [Parameter, EditorRequired]
+    public FigureRow<TFigures> Total { get; set; } = null!;
+
+    /// <summary>A row, each cell with its heading for a phone, where the headings stand apart from the cards.</summary>
+    private RenderFragment RowOf(FigureRow<TFigures> row) =>
+        @<tr @key="row.Key" role="row">
+            <th scope="row" role="rowheader">@row.Heading</th>
+            @foreach (FigureColumn<TFigures> column in Columns)
+            {
+                <td @key="column.Title" role="cell" data-title="@column.Title" class="@(column.IsLate(row.Figures) ? "is-late" : null)">
+                    <span>
+                        <ReportNumberLink Text="@column.TextOf(row.Figures)" Label="@column.Title" Href="@row.Counted.HrefOf(column.Number, column.CountedIn(row.Figures))" Row="@row.Name"/>
+                        @column.Drawing?.Invoke(row.Figures)
+                    </span>
+                </td>
+            }
+        </tr>;
+}

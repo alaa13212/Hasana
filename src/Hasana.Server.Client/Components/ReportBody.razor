@@ -7,14 +7,18 @@
 }
 @if (Report.HasTasks || (HasReviews && Report.HasReviews))
 {
-    <CycleFigureStrip Report="Report" HasReviews="HasReviews"/>
+    <CycleFigureStrip Report="Report" Counted="Counted" HasReviews="HasReviews"/>
     <div class="report-charts">
-        <CycleTimeChart Points="Report.Points"/>
+        <CycleTimeChart Points="Report.Points" Counted="Counted"/>
         @if (HasReviews)
         {
-            <ReviewsAskedChart Points="Report.Points"/>
+            <ReviewsAskedChart Points="Report.Points" Counted="Counted"/>
         }
     </div>
+}
+@if (Report.Breakdown is { } breakdown)
+{
+    <ReportBreakdownSection Report="Report" Breakdown="breakdown" Counted="Counted"/>
 }
 @if (Report.LeftOut > 0)
 {
@@ -22,18 +26,22 @@
 }
 @if (Report.Given is { } given)
 {
-    <ReviewerTableSection Id="report-given" Heading="@Localizer["ReviewsGiven"]" Hint="@Localizer["ReviewsGivenHint"]" Table="given"/>
+    <ReviewerTableSection Id="report-given" Heading="@Localizer["ReviewsGiven"]" Hint="@Localizer["ReviewsGivenHint"]" Table="given" Counted="Counted with { IsGiven = true }"/>
 }
 @if (Report.Awaited is { } awaited)
 {
     <ReviewerTableSection Id="report-awaited" Heading="@Localizer[Report.Given is null ? "Reviewers" : "ReviewsAwaited"]"
-                          Hint="@Localizer[Report.Given is null ? "ReviewersHint" : "ReviewsAwaitedHint"]" Table="awaited"/>
+                          Hint="@Localizer[Report.Given is null ? "ReviewersHint" : "ReviewsAwaitedHint"]" Table="awaited" Counted="Counted"/>
 }
 
 @code {
     /// <summary>The Report shown.</summary>
     [Parameter, EditorRequired]
     public WorkReport Report { get; set; } = null!;
+
+    /// <summary>What every number here shares, such as whose Report it is of.</summary>
+    [Parameter, EditorRequired]
+    public ReportCondition Counted { get; set; } = null!;
 
     /// <summary>Whether its reviews stand beside its tasks.</summary>
     [Parameter]

@@ -25,6 +25,9 @@ public enum FilterValueType
 
     Project,
 
+    /// <summary>A portfolio, by its id, which only a search opened from a Report names.</summary>
+    Portfolio,
+
     Section,
 
     Tag,

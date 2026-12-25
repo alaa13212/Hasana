@@ -63,5 +63,5 @@ public sealed class PortfolioReportTests(PostgresContainer postgres) : IAsyncLif
     private Task CompleteAsync(long task) => _cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = task, Status = WorkStatus.Done }, Ct);
 
     private Task<WorkReport> ReadAsync(TestWorkspace.Member reader, long portfolioId) =>
-        _cast.Workspace.Server.Api<IReportService>(reader.Browser).GetPortfolioAsync(portfolioId, new ReportPeriodQuery(), Ct);
+        _cast.Workspace.Server.Api<IReportService>(reader.Browser).GetPortfolioAsync(portfolioId, new ReportQuery(), Ct);
 }

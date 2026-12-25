@@ -16,6 +16,10 @@
                 {
                     int column = index;
                     <div @key="column" class="@($"chart-column {SideOf(column)}")" tabindex="-1">
+                        @if (Columns[column].Href is { } href)
+                        {
+                            <a class="chart-link" href="@href" aria-label="@string.Join(Localizer["ListSeparator"], Columns[column].Facts)"></a>
+                        }
                         @Mark(column)
                         <span class="chart-tip">
                             <span dir="@Language.Current.HtmlDirection">

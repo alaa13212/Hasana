@@ -4,31 +4,31 @@ using Hasana.Application.Search;
 
 namespace Hasana.Server.Client.Components;
 
-/// <summary>Asks what the people, teams, projects, sections and tags a search points at are called, once for each filter and scope.</summary>
+/// <summary>Asks what the people, teams, projects, portfolios, sections and tags a search points at are called, once for each filter, scope and number of a Report.</summary>
 public sealed class SearchNameLookup(ISearchService searching)
 {
     private string? _key;
     private long _version;
 
-    /// <summary>The names of the filter and scope last asked for; null while they are asked for and when there are none.</summary>
+    /// <summary>The names last asked for; null while they are asked for and when there are none.</summary>
     public SearchNames? Names { get; private set; }
 
-    /// <summary>Asks for the names of <paramref name="where" /> and <paramref name="scope" /> unless they are the ones already asked for; true when <see cref="Names" /> then holds them.</summary>
-    public async Task<bool> LoadAsync(FilterGroup? where, SearchScope? scope)
+    /// <summary>Asks for the names of what <paramref name="wanted" /> points at unless it is what was already asked for; true when <see cref="Names" /> then holds them.</summary>
+    public async Task<bool> LoadAsync(SearchNameForm wanted)
     {
-        string key = $"{FilterAddress.Write(where)}|{scope?.Write()}";
+        string key = $"{FilterAddress.Write(wanted.Where)}|{wanted.Scope?.Write()}|{wanted.Report?.Write()}";
         if (key == _key)
             return false;
 
         _key = key;
         Names = null;
         long version = ++_version;
-        if (where is null && scope is null)
+        if (wanted is { Where: null, Scope: null, Report: null })
             return false;
 
         try
         {
-            SearchNames names = await searching.NameAsync(new SearchNameForm { Where = where, Scope = scope }, CancellationToken.None);
+            SearchNames names = await searching.NameAsync(wanted, CancellationToken.None);
             if (version != _version)
                 return false;
 

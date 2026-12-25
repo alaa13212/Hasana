@@ -5,6 +5,7 @@ using Hasana.Application.Filtering;
 using Hasana.Application.Goals;
 using Hasana.Application.People;
 using Hasana.Application.Projects;
+using Hasana.Application.Reports;
 using Hasana.Application.Search;
 using Hasana.Application.Tasks;
 using Hasana.Application.Teams;
@@ -23,20 +24,25 @@ using Hasana.Domain.Visibility;
 using Hasana.Infrastructure.Database;
 using Hasana.Infrastructure.Extensions;
 using Hasana.Infrastructure.Filtering;
+using Hasana.Infrastructure.Reports;
 using Hasana.Infrastructure.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hasana.Infrastructure.Search;
 
-internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, ITaskFiltering filtering, IProjectFiltering projectFiltering, ISearchSuggester suggester, ISearchNamer namer, ITaskRows taskRows, IWorkingCalendarService calendars, TimeProvider clock) : ISearchService
+internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, ITaskFiltering filtering, IProjectFiltering projectFiltering, ISearchSuggester suggester, ISearchNamer namer, ITaskRows taskRows, IReportNumberReader reportNumbers, IWorkingCalendarService calendars, TimeProvider clock) : ISearchService
 {
+    /// <summary>How many of the tasks behind a number of a Report are looked up at once.</summary>
+    private const int REPORTED_PER_BATCH = 500;
+
     public async Task<SearchResults> SearchAsync(SearchForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
+        ReportCondition.Enforce(form.Report);
         SearchTyped typed = TypedConditions.For(form.Where?.Of ?? FilterOf.Tasks).Extract(form.Text, SearchOperators.EnglishNames);
         FilterGroup? where = typed.Within(form.Where);
         IReadOnlyList<SearchTerm> terms = SearchFolding.Terms(typed.Words);
-        if (terms.Count == 0 && where is null && form.Scope is null)
+        if (terms.Count == 0 && where is null && form.Scope is null && form.Report is null)
             return SearchResults.Empty;
 
         ReadScope scope = await visibility.GetScopeAsync(cancellationToken);
@@ -47,7 +53,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
             return SearchResults.Empty with { Projects = await FindProjectsAsync(projects, passing, cancellationToken) };
         }
 
-        if (where is not null || form.Scope is not null)
+        if (where is not null || form.Scope is not null || form.Report is not null)
         {
             Expression<Func<TaskItem, bool>> passes = await filtering.CompileAsync(new FilterRequest(where, scope), cancellationToken) ?? (_ => true);
             if (form.Scope is { } place)
@@ -58,7 +64,10 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
                 passes = passes.And(await filtering.CompileAsync(new FilterRequest(inPlace, scope), cancellationToken) ?? (_ => true));
             }
 
-            return SearchResults.Empty with { Tasks = await FindTasksAsync(new SearchRequest(scope, terms, SearchKind.Task, PageSize(form), passes, Math.Max(form.Offset, 0)), cancellationToken) };
+            SearchRequest tasks = new(scope, terms, SearchKind.Task, PageSize(form), passes, Math.Max(form.Offset, 0));
+            return form.Report is { } report
+                ? await FindReportedAsync(tasks, report, cancellationToken)
+                : SearchResults.Empty with { Tasks = await FindTasksAsync(tasks, cancellationToken) };
         }
 
         SearchRequest request = form.Kind is null ? new(scope, terms, null, SearchForm.PREVIEW_COUNT) : new(scope, terms, form.Kind, PageSize(form), null, Math.Max(form.Offset, 0));
@@ -81,6 +90,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
     public async Task<SearchNames> NameAsync(SearchNameForm form, CancellationToken cancellationToken)
     {
         FilterRules.Enforce(form.Where);
+        ReportCondition.Enforce(form.Report);
         return await namer.NameAsync(form, await visibility.GetScopeAsync(cancellationToken), cancellationToken);
     }
 
@@ -111,15 +121,44 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         IOrderedQueryable<TaskItem> found = new TaskSearch(db).Find(request);
         int total = await found.CountAsync(cancellationToken);
         long[] shownIds = await found.Skip(request.Skip).Take(request.Take).Select(task => task.Id).ToArrayAsync(cancellationToken);
+        List<TaskResult> results = await ReadResultsAsync(new ShownTasks(shownIds, null), request.Scope, cancellationToken);
+        return new SearchGroup<TaskResult>(results, total - (shownIds.Length - results.Count));
+    }
+
+    /// <summary>The tasks behind the number <paramref name="report" /> names that <paramref name="request" /> finds, the longest first.</summary>
+    private async Task<SearchResults> FindReportedAsync(SearchRequest request, ReportCondition report, CancellationToken cancellationToken)
+    {
+        ReportNumberReading reading = await reportNumbers.ReadAsync(report, cancellationToken);
+        TaskSearch search = new(db);
+        List<long> foundIds = new();
+        int readable = 0;
+        foreach (long[] ids in reading.Tasks.Keys.Chunk(REPORTED_PER_BATCH))
+        {
+            readable += await db.Tasks.Where(request.Scope.Tasks).CountAsync(task => ids.Contains(task.Id), cancellationToken);
+            foundIds.AddRange(await search.Find(request).Where(task => ids.Contains(task.Id)).Select(task => task.Id).ToListAsync(cancellationToken));
+        }
+
+        long[] shownIds = foundIds.OrderByDescending(id => reading.Tasks[id].Time).ThenBy(id => id).Skip(request.Skip).Take(request.Take).ToArray();
+        List<TaskResult> results = await ReadResultsAsync(new ShownTasks(shownIds, reading.Tasks), request.Scope, cancellationToken);
+        return SearchResults.Empty with
+        {
+            Tasks = new SearchGroup<TaskResult>(results, foundIds.Count - (shownIds.Length - results.Count)),
+            Remainder = ReportRemainder.From(new ReportRemainderReadout(reading.Tasks.Count, readable, reading.OtherReviews)),
+        };
+    }
+
+    /// <summary>The tasks of <paramref name="tasks" />, in that order, less those gone since they were found.</summary>
+    private async Task<List<TaskResult>> ReadResultsAsync(ShownTasks tasks, ReadScope scope, CancellationToken cancellationToken)
+    {
+        long[] shownIds = tasks.Ids;
         Dictionary<long, TaskItem> shown = await db.Tasks.AsNoTracking().Where(task => shownIds.Contains(task.Id)).ToDictionaryAsync(task => task.Id, cancellationToken);
-        Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(request.Scope, shownIds, cancellationToken)).ToDictionary(page => page.Id, page => page.PageProjectId);
+        Dictionary<long, long?> pages = (await db.ReadTaskPagesAsync(scope, shownIds, cancellationToken)).ToDictionary(page => page.Id, page => page.PageProjectId);
         long[] projectIds = pages.Values.OfType<long>().Distinct().ToArray();
         Dictionary<long, Project> projects = await db.Projects.AsNoTracking().Where(project => projectIds.Contains(project.Id)).ToDictionaryAsync(project => project.Id, cancellationToken);
         DateOnly today = (await calendars.ReadCalendarAsync(clock, cancellationToken)).Today;
         Dictionary<long, TaskRow> rows = (await taskRows.ReadRowsAsync(db.Tasks.AsNoTracking().Where(task => shownIds.Contains(task.Id)), today, cancellationToken)).ToDictionary(row => row.Id);
-        List<TaskResult> results = shownIds.Where(id => shown.ContainsKey(id) && pages.ContainsKey(id))
-            .Select(id => TaskResult.From(shown[id], new TaskResultReadout(pages[id] is { } projectId ? projects.GetValueOrDefault(projectId) : null, rows.GetValueOrDefault(id)))).ToList();
-        return new SearchGroup<TaskResult>(results, total - (shownIds.Length - results.Count));
+        return shownIds.Where(id => shown.ContainsKey(id) && pages.ContainsKey(id))
+            .Select(id => TaskResult.From(shown[id], new TaskResultReadout(pages[id] is { } projectId ? projects.GetValueOrDefault(projectId) : null, rows.GetValueOrDefault(id), tasks.Reported?[id]))).ToList();
     }
 
     /// <summary>The projects the searcher may read that have every word and pass <paramref name="passing" />, null passing every one.</summary>
@@ -193,4 +232,7 @@ internal sealed class SearchService(HasanaDbContext db, IVisibility visibility, 
         List<TRow> shown = await found.AsNoTracking().Skip(request.Skip).Take(request.Take).ToListAsync(cancellationToken);
         return new SearchGroup<TResult>(shown.Select(source.Show).ToList(), total);
     }
+
+    /// <summary>The ids of the tasks a search shows, in order, and what a number of a Report counted each for, null for a search from no Report.</summary>
+    private readonly record struct ShownTasks(long[] Ids, IReadOnlyDictionary<long, ReportedTask>? Reported);
 }

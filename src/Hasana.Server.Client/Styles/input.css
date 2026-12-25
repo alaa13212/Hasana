@@ -1795,9 +1795,56 @@
         max-inline-size: min(18rem, 100%);
     }
 
+    /* The number's name is what tells this chip from another, so where they came from gives way first. */
+    .search-chip.is-report {
+        max-inline-size: calc(100% - 8rem);
+    }
+
+    .report-source-chip {
+        display: flex;
+        gap: 0.25rem;
+    }
+
+    .report-source-chip > span {
+        overflow: hidden;
+        flex: 0 1 auto;
+        min-inline-size: 0;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .report-source-chip > .report-chip-source {
+        min-inline-size: 4rem;
+    }
+
+    .report-source-chip > .report-chip-number {
+        flex-shrink: 0;
+        max-inline-size: calc(100% - 4.25rem);
+    }
+
+    .report-source-chip > .report-chip-source:empty {
+        display: none;
+    }
+
     @media (width < 40rem) {
-        .search-field:not(.flex-wrap) .search-chip {
+        .search-field:not(.flex-wrap) .search-chip,
+        .search-field .search-chip.is-report {
             max-inline-size: 55%;
+        }
+
+        /* The bar stays one line high. */
+        .search-field:has(> .is-report) > input {
+            flex-basis: 3rem;
+            min-inline-size: 3rem;
+        }
+
+        /* The page under the bar tells the whole of it. */
+        .report-source-chip > .report-chip-source {
+            display: none;
+        }
+
+        .report-source-chip > .report-chip-number {
+            max-inline-size: 100%;
         }
     }
 
@@ -2599,6 +2646,18 @@
         line-height: 1.3;
     }
 
+    /* A number that opens the list of what it counts looks like a number until pointed at. */
+    .report-number {
+        text-decoration: underline;
+        text-decoration-color: color-mix(in oklab, currentColor 30%, transparent);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.2em;
+    }
+
+    .report-number:is(:hover, :focus-visible) {
+        text-decoration-color: currentColor;
+    }
+
     .report-change {
         display: flex;
         align-items: flex-start;
@@ -2904,7 +2963,20 @@
         outline: none;
     }
 
-    .chart-column:is(:hover, :focus) {
+    .chart-link {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+    }
+
+    /* Without a pointer that hovers, the first tap tells a column's facts and the second opens its list. */
+    @media (hover: none) {
+        .chart-column:not(:focus, :focus-within) > .chart-link {
+            pointer-events: none;
+        }
+    }
+
+    .chart-column:is(:hover, :focus, :focus-within) {
         background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
     }
 
@@ -2980,7 +3052,7 @@
         translate: none;
     }
 
-    :is(.chart-column, .goal-line-point):is(:hover, :focus) > .chart-tip {
+    :is(.chart-column, .goal-line-point):is(:hover, :focus, :focus-within) > .chart-tip {
         display: block;
     }
 
@@ -3016,32 +3088,72 @@
         color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
     }
 
-    .reviewer-table thead th {
+    .figure-table thead th {
         padding-block: 0;
         vertical-align: bottom;
     }
 
-    .reviewer-table thead .btn {
+    .report > :is(section, .report-note) + section {
+        margin-block-start: 1rem;
+    }
+
+    .figure-table td .report-split {
+        min-inline-size: 4rem;
+        max-inline-size: 7rem;
+        margin-block-end: 0;
+    }
+
+    .breakdown-table thead th {
+        padding-block: 0.4rem;
+        font-weight: 500;
+    }
+
+    .figure-table thead .btn {
         margin-inline-start: -0.75rem;
         font-weight: 500;
         text-align: start;
     }
 
-    .reviewer-table thead [aria-sort] .btn {
+    .figure-table thead [aria-sort] .btn {
         color: var(--color-base-content);
     }
 
-    .reviewer-table tbody th {
+    .figure-table tbody th {
         overflow-wrap: anywhere;
     }
 
-    .reviewer-table td.is-late {
+    .figure-table td.is-late {
         color: var(--color-error);
     }
 
-    .reviewer-table tfoot :is(th, td) {
+    .figure-table tfoot :is(th, td) {
         border-block-end: 0;
         font-weight: 600;
+    }
+
+    /* Under a task that a Report's number counts, each of its reviews counted. */
+    .list-row > .reported-reviews {
+        grid-area: 2 / 1 / auto / -1;
+        flex: 1 0 100%;
+        display: grid;
+        gap: 0.25rem;
+        padding-inline-start: var(--item-indent, 1.8rem);
+        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+        font-size: 0.875rem;
+    }
+
+    .reported-reviews > li {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 0.75rem;
+    }
+
+    .reported-reviews .reported-reviewer {
+        font-weight: 500;
+    }
+
+    .reported-reviews .is-late {
+        color: var(--color-error);
     }
 
     .report-day {
@@ -3064,44 +3176,49 @@
         }
 
         /* Each reviewer is a card with its figures named; the headings stay above them to sort by. */
-        .reviewer-table,
-        .reviewer-table :is(thead, tbody, tfoot, tr, th, td) {
+        .figure-table,
+        .figure-table :is(thead, tbody, tfoot, tr, th, td) {
             display: block;
         }
 
-        .reviewer-table thead tr {
+        .figure-table thead tr {
             display: flex;
             flex-wrap: wrap;
             column-gap: 1rem;
         }
 
-        .reviewer-table thead th {
+        .figure-table thead th {
             padding: 0;
             border: 0;
         }
 
-        .reviewer-table :is(tbody, tfoot) tr {
+        .breakdown-table thead {
+            display: none;
+        }
+
+        .figure-table :is(tbody, tfoot) tr {
             margin-block-start: 0.75rem;
             padding: 0.75rem;
             border: 1px solid var(--color-base-300);
             border-radius: var(--radius-box);
         }
 
-        .reviewer-table :is(tbody, tfoot) th {
+        .figure-table :is(tbody, tfoot) th {
             padding: 0 0 0.25rem;
             border: 0;
             font-weight: 600;
         }
 
-        .reviewer-table td {
+        .figure-table td {
             display: flex;
             justify-content: space-between;
+            text-align: end;
             gap: 1rem;
             padding: 0.25rem 0;
             border: 0;
         }
 
-        .reviewer-table td::before {
+        .figure-table td::before {
             color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
             font-weight: 400;
             content: attr(data-title);
@@ -8980,6 +9097,7 @@
     .home-table { --item-columns: minmax(0, 1fr) 11rem 12.5rem; }
     .side-table { --item-columns: minmax(0, 1fr) auto; }
     .found-task-table { --item-columns: minmax(0, 1fr) 11rem 11rem 13.5rem 9rem; }
+    .found-task-table.is-reported { --item-columns: minmax(0, 1fr) 11rem 8rem 13.5rem 9rem; }
     .found-project-table { --item-columns: minmax(0, 1fr) 11rem 8rem 13.5rem; }
     .found-person-table { --item-columns: minmax(0, 1fr) 20rem; }
     .found-name-table { --item-columns: minmax(0, 1fr); }
@@ -9010,6 +9128,11 @@
         .found-task-table > .item-table-head,
         .found-task-table .list-row {
             --item-columns: minmax(0, 1fr) 9rem 12.75rem 8.5rem;
+        }
+
+        .found-task-table.is-reported > .item-table-head,
+        .found-task-table.is-reported .list-row {
+            --item-columns: minmax(0, 1fr) 9rem 7rem 12.75rem 8.5rem;
         }
 
         .found-project-table .list-row {
@@ -9112,6 +9235,11 @@
             border: 0;
             color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
             font-size: 0.8125rem;
+        }
+
+        /* The row itself is indented here. */
+        .list-row > .reported-reviews {
+            padding-inline-start: 0;
         }
 
         .item-table.item-table .item-cell:has(> .avatar-initials) {
