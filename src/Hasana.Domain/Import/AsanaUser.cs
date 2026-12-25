@@ -13,7 +13,7 @@ public sealed class AsanaUser
 
     [StringLength(AsanaImport.MAX_NAME_LENGTH)] public string Name { get; set; } = string.Empty;
 
-    /// <summary>The email Asana gives, normalised; null when it gives none.</summary>
+    /// <summary>The email the user joins or arrives as a person by, normalised: the latest one a crawl gave, or an earlier one a person in Hasana has; null when there is none.</summary>
     public string? Email { get; set; }
 
     /// <summary>Whether the user's membership of the Asana workspace is active; null when the latest crawl was not told.</summary>
@@ -51,14 +51,15 @@ public sealed class AsanaUser
 
     /// <summary>
     ///     Takes what a crawl says of the user, a guest or inactive one staying so while it does not say, and works out the arrival again unless an admin chose it. A choice to arrive active ends when
-    ///     the user turns out to have left Asana or has no email any more.
+    ///     the user turns out to have left Asana or to be a guest, or has no email any more.
     /// </summary>
     public void Follow(AsanaUserFacts facts)
     {
         bool hasLeft = IsActive != false && facts.IsActive == false;
+        bool isNewlyGuest = IsGuest != true && facts.IsGuest == true;
         AsanaUserFacts now = facts with { IsGuest = facts.IsGuest ?? (IsGuest == true ? true : null), IsActive = facts.IsActive ?? (IsActive == false ? false : null) };
         (Email, IsGuest, IsActive) = (now.Email, now.IsGuest, now.IsActive);
-        if (IsArrivalChosen && (Arrival == PersonArrival.Deactivated || (!hasLeft && !IsArrivalFixed)))
+        if (IsArrivalChosen && (Arrival == PersonArrival.Deactivated || (!hasLeft && !isNewlyGuest && !IsArrivalFixed)))
             return;
 
         IsArrivalChosen = false;

@@ -355,7 +355,7 @@ internal sealed class CrawlSliceHandler(HasanaDbContext db, IAsanaClient asana, 
         int round = import.Round;
         await items.RemoveAsync(ItemsTaken().Where(item => item.Round < round && (item.ProjectId == null || item.Project!.Items.Any(other => other.Round == round))), cancellationToken);
         await items.RemoveUnusedSharedAsync(cancellationToken);
-        await mappingRows.AddAsync(import.StartedById!.Value, cancellationToken);
+        await mappingRows.SyncAsync(import.StartedById!.Value, cancellationToken);
         await EndAsync(import, null, cancellationToken);
     }, cancellationToken);
 

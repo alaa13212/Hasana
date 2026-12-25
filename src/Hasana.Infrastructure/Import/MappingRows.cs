@@ -11,7 +11,7 @@ namespace Hasana.Infrastructure.Import;
 
 internal sealed class MappingRows(HasanaDbContext db, IAttachmentStorage storage, IRawCrawl crawl, IPortfolioRows portfolios, IMappingNotices notices, TimeProvider clock) : IMappingRows
 {
-    public async Task AddAsync(long starterId, CancellationToken cancellationToken)
+    public async Task SyncAsync(long starterId, CancellationToken cancellationToken)
     {
         await AddProjectRowsAsync(cancellationToken);
         await SyncUserRowsAsync(cancellationToken);
@@ -63,6 +63,7 @@ internal sealed class MappingRows(HasanaDbContext db, IAttachmentStorage storage
         foreach (string gid in listed.Keys.Where(gid => !rows.ContainsKey(gid)).ToList())
             rows[gid] = db.AsanaUsers.Add(new AsanaUser { Gid = gid }).Entity;
 
+        Dictionary<string, string?> emails = await ReadEmailsAsync(listed, rows.Values, cancellationToken);
         bool canSignIn = await db.SignInProviders.AnyAsync(cancellationToken);
         foreach ((string gid, AsanaUser row) in rows)
         {
@@ -72,8 +73,29 @@ internal sealed class MappingRows(HasanaDbContext db, IAttachmentStorage storage
             if (user is not null)
                 row.Name = user["name"].AsText()?.CutTo(AsanaImport.MAX_NAME_LENGTH) ?? string.Empty;
 
-            row.Follow(new AsanaUserFacts(user is null ? row.Email : user.EmailOf(), membership?["is_guest"].AsFlag(), isGone ? false : membership?["is_active"].AsFlag(), canSignIn));
+            row.Follow(new AsanaUserFacts(emails[gid], membership?["is_guest"].AsFlag(), isGone ? false : membership?["is_active"].AsFlag(), canSignIn));
         }
+    }
+
+    /// <summary>
+    ///     The email each of <paramref name="rows" /> has after the crawl, by Asana id: the one <paramref name="listed" /> gives, or the stored one while it gives none or a person in Hasana has the stored one.
+    ///     An email stored on one row that the crawl gives to another user is that user's, and both take what the crawl gives.
+    /// </summary>
+    private async Task<Dictionary<string, string?>> ReadEmailsAsync(Dictionary<string, JsonObject> listed, IReadOnlyCollection<AsanaUser> rows, CancellationToken cancellationToken)
+    {
+        Dictionary<string, string?> given = rows.ToDictionary(row => row.Gid, row => listed.GetValueOrDefault(row.Gid)?.EmailOf());
+        ILookup<string?, string> holders = given.ToLookup(user => user.Value, user => user.Key);
+        HashSet<string?> moved = rows.Where(row => row.Email is not null && holders[row.Email].Any(gid => gid != row.Gid)).Select(row => row.Email).ToHashSet();
+        string[] changed = rows.Where(row => given[row.Gid] is not null && row.Email != given[row.Gid]).Select(row => row.Email).OfType<string>().ToArray();
+        HashSet<string> joined = (await db.People.Where(person => changed.Contains(person.Email)).Select(person => person.Email).ToListAsync(cancellationToken)).ToHashSet();
+        return rows.ToDictionary(row => row.Gid, row =>
+        {
+            string? email = given[row.Gid];
+            if (row.Email is null || moved.Contains(row.Email) || moved.Contains(email))
+                return email;
+
+            return email is null || joined.Contains(row.Email) ? row.Email : email;
+        });
     }
 
     /// <summary>The records of <paramref name="list" /> by the Asana id <paramref name="gidOf" /> reads from each, those with none left out.</summary>
