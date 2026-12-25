@@ -167,6 +167,7 @@ internal sealed class HasanaSession : IAsyncDisposable
     private IServiceScope BuildClientScope((CookieContainer Cookies, DelegatingHandler? Language) client)
     {
         CookieContainerHandler cookies = new(client.Cookies);
-        return TestApiClientFactory.CreateScope(client.Language is null ? CreateDefaultClient(cookies) : CreateDefaultClient(client.Language, cookies));
+        FailureDetailHandler details = new();
+        return TestApiClientFactory.CreateScope(client.Language is null ? CreateDefaultClient(details, cookies) : CreateDefaultClient(details, client.Language, cookies));
     }
 }
