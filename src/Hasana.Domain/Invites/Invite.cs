@@ -35,5 +35,7 @@ public sealed class Invite : IPasswordLink
 
     bool IPasswordLink.ShouldEndOtherAccess => false;
 
+    bool IPasswordLink.IsCurrentEmailNeeded => false;
+
     public bool IsExpiredAt(DateTimeOffset now) => ExpiresAt <= now;
 }

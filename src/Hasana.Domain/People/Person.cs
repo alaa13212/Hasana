@@ -18,6 +18,9 @@ public sealed class Person : INamed, ISearchable
     /// <summary>Whether a person acts as a workspace admin, which a deactivated one never does.</summary>
     public static readonly Expression<Func<Person, bool>> IS_ACTIVE_WORKSPACE_ADMIN = person => person.IsWorkspaceAdmin && person.DeactivatedAt == null;
 
+    /// <summary>Whether the sign-in provider last gave another email for a person than <see cref="Email" />.</summary>
+    public static readonly Expression<Func<Person, bool>> HAS_OUTDATED_EMAIL = person => person.ProviderEmail != null && person.ProviderEmail != person.Email;
+
     public long Id { get; set; }
 
     [StringLength(DisplayName.MAX_LENGTH)] public string Name { get; set; } = string.Empty;

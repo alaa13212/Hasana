@@ -10,8 +10,8 @@ namespace Hasana.Application.PasswordResets;
 public interface IPasswordResetService
 {
     /// <summary>
-    ///     Emails a reset link when a password account has this email, and says nothing either way; refuses with
-    ///     <see cref="Refusal.EmailNotSetUp" /> when the install sends no email, and with
+    ///     Emails a reset link when a password account has this email, and says nothing either way; sends none while one emailed less than <see cref="PasswordResetLink.RESEND_WAIT" /> ago
+    ///     is unused, nor when the sign-in provider last gave another email for the person. Refuses with <see cref="Refusal.EmailNotSetUp" /> when the install sends no email, and with
     ///     <see cref="Refusal.PasswordSignInOff" /> while password sign-in is off, whatever the email.
     /// </summary>
     [AllowAnonymous]

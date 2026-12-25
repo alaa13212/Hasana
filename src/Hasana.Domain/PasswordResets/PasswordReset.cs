@@ -16,6 +16,9 @@ public sealed class PasswordReset : IPasswordLink
     /// <summary>The <see cref="SecretToken.Hash" /> of the link last emailed.</summary>
     [StringLength(SecretToken.HASH_LENGTH)] public string TokenHash { get; set; } = string.Empty;
 
+    /// <summary>When the link was emailed, or null when sending the email failed.</summary>
+    public DateTimeOffset? EmailedAt { get; set; }
+
     public DateTimeOffset ExpiresAt { get; set; }
 
     public Person Person { get; set; } = null!;
@@ -23,6 +26,8 @@ public sealed class PasswordReset : IPasswordLink
     long? IPasswordLink.NeededAdminId => null;
 
     bool IPasswordLink.ShouldEndOtherAccess => true;
+
+    bool IPasswordLink.IsCurrentEmailNeeded => true;
 
     public bool IsExpiredAt(DateTimeOffset now) => ExpiresAt <= now;
 }

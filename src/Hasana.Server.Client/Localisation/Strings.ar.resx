@@ -325,7 +325,7 @@
     <value>أرسل لي رابطًا</value>
   </data>
   <data name="ResetLinkSent" xml:space="preserve">
-    <value>إن كان لهذا البريد الإلكتروني حساب بكلمة مرور، فرابط إعادة تعيينها في طريقه إليك. يعمل الرابط لمدة {0} دقيقة.</value>
+    <value>إن كان لهذا البريد الإلكتروني حساب بكلمة مرور، فرابط إعادة تعيينها في طريقه إليك. يعمل الرابط لمدة {0} دقيقة. إن كنا قد أرسلنا رابطًا خلال آخر {1} دقائق، فاستخدم تلك الرسالة.</value>
   </data>
   <data name="SignInWithProvider" xml:space="preserve">
     <value>تسجيل الدخول بحساب منظمتك</value>
@@ -764,6 +764,9 @@
   </data>
   <data name="RefusalTooManyPasswordAttempts" xml:space="preserve">
     <value>أخطأت في إدخال كلمة المرور مرات كثيرة. انتظر 15 دقيقة ثم حاول مرة أخرى.</value>
+  </data>
+  <data name="RefusalTooManySignInAttempts" xml:space="preserve">
+    <value>أُدخلت كلمات مرور خاطئة كثيرة لهذا البريد الإلكتروني. انتظر دقيقة واحدة ثم حاول مرة أخرى.</value>
   </data>
   <data name="RefusalNoPasswordAccount" xml:space="preserve">
     <value>لا يكون رمز المصادقة إلا لحساب كلمة المرور.</value>

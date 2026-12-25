@@ -285,6 +285,9 @@ public enum Refusal
     /// <summary>Too many passwords were wrong in a row while adding an authenticator code; every password is refused there for a while, whether or not it is right.</summary>
     TooManyPasswordAttempts,
 
+    /// <summary>Too many passwords were wrong in a row at sign-in for one email; every password for it is refused until a minute after the last wrong one that was checked, whether or not it is right.</summary>
+    TooManySignInAttempts,
+
     /// <summary>The sign-in provider's token left out the groups claim, which the Team source needs.</summary>
     ProviderGroupsMissing,
 

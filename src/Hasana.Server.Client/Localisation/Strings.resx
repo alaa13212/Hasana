@@ -325,7 +325,7 @@
     <value>Email me a link</value>
   </data>
   <data name="ResetLinkSent" xml:space="preserve">
-    <value>If that email has a password account, a link to reset its password is on its way. The link works for {0} minutes.</value>
+    <value>If that email has a password account, a link to reset its password is on its way. The link works for {0} minutes. If one was sent in the last {1} minutes, use that email instead.</value>
   </data>
   <data name="BackToSignIn" xml:space="preserve">
     <value>Back to sign in</value>
@@ -764,6 +764,9 @@
   </data>
   <data name="RefusalTooManyPasswordAttempts" xml:space="preserve">
     <value>Too many wrong passwords. Wait 15 minutes, then try again.</value>
+  </data>
+  <data name="RefusalTooManySignInAttempts" xml:space="preserve">
+    <value>Too many wrong passwords for this email. Wait one minute, then try again.</value>
   </data>
   <data name="RefusalNoPasswordAccount" xml:space="preserve">
     <value>Only a password account can have an authenticator code.</value>
