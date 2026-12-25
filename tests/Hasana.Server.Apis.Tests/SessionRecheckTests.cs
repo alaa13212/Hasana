@@ -3,9 +3,12 @@ using Hasana.Application.Invites;
 using Hasana.Application.People;
 using Hasana.Application.Refusals;
 using Hasana.Application.SignIn;
+using Hasana.Infrastructure.Database;
 using Hasana.RemoteService;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -77,6 +80,41 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
         RemoteServiceException ended = await Assert.ThrowsAsync<RemoteServiceException>(() => server.Api<IInviteService>(omar).ListAsync(Ct));
 
         Assert.Equal((int)HttpStatusCode.Unauthorized, ended.StatusCode);
+    }
+
+    [Fact]
+    public async Task Every_browser_of_a_deactivated_person_is_told_so_at_whichever_call_comes_first_and_at_each_one_after()
+    {
+        await using HasanaSession server = postgres.SharedSession();
+        CookieContainer admin = postgres.NewAdminBrowser();
+        (string email, CookieContainer omar) = await AddOmarAsync(server, admin);
+        await DeactivateAsync(server.Api<IPersonService>(admin), email);
+        using HttpClient browser = server.CreateDefaultClient(new CookieContainerHandler(omar));
+        Assert.False(await IsToldAsync(browser, "/"));
+        server.Clock.Advance(RECHECK);
+
+        Assert.True(await IsToldAsync(browser, "/"));
+        Assert.True(await IsToldAsync(browser, "/api/v1/SignInService/GetState"));
+        Assert.True(await IsToldAsync(browser, "/api/v1/InviteService/List"));
+    }
+
+    [Fact]
+    public async Task A_browser_whose_session_merely_ended_or_that_never_had_one_is_not_told_of_a_deactivated_account()
+    {
+        await using HasanaSession server = postgres.SharedSession();
+        CookieContainer admin = postgres.NewAdminBrowser();
+        (string email, CookieContainer omar) = await AddOmarAsync(server, admin);
+        await using (HasanaDbContext db = server.OpenDatabase())
+            await db.People.Where(person => person.Email == email).ExecuteUpdateAsync(update => update.SetProperty(person => person.SessionVersion, person => person.SessionVersion + 1), Ct);
+
+        server.Clock.Advance(RECHECK);
+        using HttpClient ended = server.CreateDefaultClient(new CookieContainerHandler(omar));
+        using HttpClient stranger = server.CreateDefaultClient(new CookieContainerHandler(new CookieContainer()));
+        await DeactivateAsync(server.Api<IPersonService>(admin), email);
+
+        Assert.False(await IsToldAsync(ended, "/api/v1/SignInService/GetState"));
+        Assert.False(await IsToldAsync(ended, "/api/v1/SignInService/GetState"));
+        Assert.False(await IsToldAsync(stranger, "/api/v1/SignInService/GetState"));
     }
 
     [Fact]
@@ -343,6 +381,13 @@ public sealed class SessionRecheckTests(PostgresContainer postgres)
         AuthenticationTicket ticket = format.Unprotect(cookie.Value)!;
         Assert.True(ticket.Properties.Items.Remove(item));
         cookie.Value = format.Protect(ticket);
+    }
+
+    /// <summary>Whether the answer to a request for <paramref name="address" /> tells <paramref name="browser" /> that its account is deactivated.</summary>
+    private static async Task<bool> IsToldAsync(HttpClient browser, string address)
+    {
+        using HttpResponseMessage answer = address == "/" ? await browser.GetAsync(address, Ct) : await browser.PostAsJsonAsync(address, Array.Empty<object>(), Ct);
+        return answer.Headers.Contains(SessionRecheck.DEACTIVATED_HEADER);
     }
 
     private static PasswordSignIn PasswordFor(string email) => new() { Email = email, Password = InviteTests.INVITED_PASSWORD };

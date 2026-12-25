@@ -29,8 +29,8 @@ internal sealed class SessionRechecks(
 
     public async Task<SessionRecheck> RecheckAsync(SessionToRecheck session, CancellationToken cancellationToken)
     {
-        if (await FindCurrentAsync(session, cancellationToken) is not { } person)
-            return SessionRecheck.ENDED;
+        if (await FindHolderAsync(session, cancellationToken) is not { IsDeactivated: false } person)
+            return await EndAsync(session);
 
         SessionSignIn signIn = session.SignIn;
         if (signIn.Method == SignInMethod.Password && await db.IsPasswordSignInOffAsync(cancellationToken))
@@ -45,11 +45,11 @@ internal sealed class SessionRechecks(
             catch (RefusedException refused)
             {
                 logger.LogWarning("Session re-check through the sign-in provider failed for PersonId={PersonId} Reason={Reason}", person.Id, refused.Reason);
-                return SessionRecheck.ENDED;
+                return await EndAsync(session);
             }
 
-            if (await FindCurrentAsync(session, cancellationToken) is not { } current)
-                return SessionRecheck.ENDED;
+            if (await FindHolderAsync(session, cancellationToken) is not { IsDeactivated: false } current)
+                return await EndAsync(session);
 
             person = current;
         }
@@ -63,9 +63,13 @@ internal sealed class SessionRechecks(
         return await CheckGroupsAsync(session with { SignIn = signIn }, cancellationToken);
     }
 
-    /// <summary>The person <paramref name="session" /> belongs to; null when they are not active or their <see cref="Person.SessionVersion" /> was raised since its sign-in.</summary>
-    private Task<Person?> FindCurrentAsync(SessionToRecheck session, CancellationToken cancellationToken) => db.People.AsNoTracking().SingleOrDefaultAsync(
-        candidate => candidate.Id == session.PersonId && candidate.DeactivatedAt == null && candidate.SessionVersion == session.SignIn.Version, cancellationToken);
+    /// <summary>The person <paramref name="session" /> belongs to; null when their <see cref="Person.SessionVersion" /> was raised since its sign-in.</summary>
+    private Task<Person?> FindHolderAsync(SessionToRecheck session, CancellationToken cancellationToken) => db.People.AsNoTracking().SingleOrDefaultAsync(
+        candidate => candidate.Id == session.PersonId && candidate.SessionVersion == session.SignIn.Version, cancellationToken);
+
+    /// <summary>The end of <paramref name="session" />, which says whether the person it belongs to is deactivated.</summary>
+    private async Task<SessionRecheck> EndAsync(SessionToRecheck session) =>
+        await FindHolderAsync(session, CancellationToken.None) is { IsDeactivated: true } ? SessionRecheck.DEACTIVATED : SessionRecheck.ENDED;
 
     /// <summary>Whether the connected provider's allowed email domains, as they are now, let <paramref name="person" /> sign in.</summary>
     private async Task<bool> IsAllowedAsync(Person person, CancellationToken cancellationToken) =>

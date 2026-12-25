@@ -23,6 +23,9 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     private bool _isAwaitingConnection;
     private bool _isReadAgainAtOnce;
     private ReadSource? _readFor;
+    private CopyReading? _reading;
+    private CopyReading? _late;
+    private CopyReading? _answered;
 
     /// <summary>Runs after a change was made, so the page reads what changed again.</summary>
     [Parameter]
@@ -132,6 +135,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     /// </summary>
     protected async Task ActAsync(Func<Task> change, bool shouldReload = true)
     {
+        _late?.Forget();
         Refusal = null;
         _isLoadRefusal = false;
         TaskCompletionSource acting = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -194,6 +198,36 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
     {
         while (_inFlightLoad is { } reading)
             await reading;
+    }
+
+    /// <summary>Collects what the reads that the calling method makes from here on are answered with.</summary>
+    protected CopyReading StartReading()
+    {
+        CopyReading? answered = _answered;
+        _answered = null;
+        _late = null;
+        return _reading = CopyReading.Start(answered);
+    }
+
+    /// <summary>Has what Hasana answers replace the copies that <paramref name="reading" /> was answered with, if any: a late answer as it comes, else what it answers once the connection is back.</summary>
+    protected void AwaitNewer(CopyReading reading)
+    {
+        reading.End();
+        if (reading.CopiedAt is null)
+            return;
+
+        if (!reading.IsAnswerLate || reading != _reading)
+        {
+            AwaitConnection();
+            return;
+        }
+
+        _late = reading;
+        if (!_isAwaitingConnection)
+            Connection.Changed += ReloadOnReturn;
+
+        _isAwaitingConnection = true;
+        _ = InvokeAsync(() => TakeLateAsync(reading));
     }
 
     /// <summary>Reads again once the connection is back; at once, but only one time, when it already is.</summary>
@@ -305,7 +339,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 
     private async Task ExecuteReadAsync(long version, CancellationToken cancellationToken)
     {
-        CopyReading reading = CopyReading.Start();
+        CopyReading reading = StartReading();
         try
         {
             await ReadAsync(cancellationToken);
@@ -313,8 +347,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
                 return;
 
             CopiedAt = reading.CopiedAt;
-            if (CopiedAt is not null)
-                AwaitConnection();
+            AwaitNewer(reading);
 
             IsMissing = false;
             if (_isLoadRefusal)
@@ -329,6 +362,7 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
         }
         catch (RefusedException refused) when (refused.Reason == Application.Refusals.Refusal.NoConnection)
         {
+            reading.End();
             if (version == _loadVersion && !_isDisposed)
                 AwaitConnection();
         }
@@ -353,7 +387,34 @@ public abstract class ActingComponentBase : ComponentBase, IAsyncDisposable
 
         _isReadAgainAtOnce = false;
         StopAwaitingConnection();
-        _ = InvokeAsync(ReloadOnReturnAsync);
+        CopyReading? late = _late;
+        _late = null;
+        _ = InvokeAsync(late is null ? ReloadOnReturnAsync : () => ReloadWithAsync(late));
+    }
+
+    /// <summary>Reads again with the answers that <paramref name="late" /> has by now, asking anew for the others.</summary>
+    private async Task ReloadWithAsync(CopyReading late)
+    {
+        await Task.Yield();
+        if (_isDisposed || _reading != late)
+            return;
+
+        late.ForgetLate();
+        _answered = late;
+        await ReloadOnReturnAsync();
+    }
+
+    /// <summary>Reads again as soon as one of the late answers of <paramref name="reading" /> comes, unless something else read again before.</summary>
+    private async Task TakeLateAsync(CopyReading reading)
+    {
+        await reading.WhenAnsweredAsync();
+        if (_isDisposed || _late != reading)
+            return;
+
+        StopAwaitingConnection();
+        _late = null;
+        _answered = reading;
+        await ReloadOnReturnAsync();
     }
 
     private void StopAwaitingConnection()

@@ -156,7 +156,7 @@ public sealed class CopiedReadsTests
     }
 
     [Fact]
-    public async Task A_copy_is_shown_when_Hasana_takes_too_long()
+    public async Task A_copy_is_shown_when_Hasana_takes_long_and_the_connection_counts_as_lost_only_when_no_answer_comes()
     {
         await SignInAsync();
         await ReadAssignableAsync();
@@ -166,7 +166,27 @@ public sealed class CopiedReadsTests
         _clock.Advance(CopiedReads.PATIENCE);
 
         Assert.Single(await reading);
-        Assert.True(_connection.IsOffline);
+        Assert.False(_connection.IsOffline);
+        _clock.Advance(CopiedReads.LOST_AFTER - CopiedReads.PATIENCE);
+        await WaitUntilAsync(() => _connection.IsOffline);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_call_that_gives_up_long_after_loses_the_connection_only_when_nothing_was_answered_meanwhile(bool isAnsweredMeanwhile)
+    {
+        await SignInAsync();
+        TaskCompletionSource<IReadOnlyList<PersonSummary>> held = _server.Hold<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default));
+        Task<IReadOnlyList<PersonSummary>> reading = ReadAssignableAsync();
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        if (isAnsweredMeanwhile)
+            await ReadStateAsync();
+
+        held.SetException(new TaskCanceledException());
+
+        await AssertNoConnectionAsync(() => reading);
+        Assert.Equal(!isAnsweredMeanwhile, _connection.IsOffline);
     }
 
     [Fact]
@@ -289,6 +309,12 @@ public sealed class CopiedReadsTests
         await copies.ForgetAboutAsync([task]);
 
         Assert.Empty(await copies.ListItemsAsync());
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> isSo)
+    {
+        while (!isSo())
+            await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, TestContext.Current.CancellationToken);
     }
 
     private static async Task AssertNoConnectionAsync(Func<Task> call) => Assert.Equal(Refusal.NoConnection, (await Assert.ThrowsAsync<RefusedException>(call)).Reason);
