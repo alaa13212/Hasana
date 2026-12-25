@@ -25,12 +25,6 @@ public sealed class TaskShortcutTests : ShortcutContextBase
 {
     private static readonly PersonSummary OTHER = new(2, "Omar", "omar@alnoor.example");
 
-    /// <summary>A task on which the person may do everything.</summary>
-    private static readonly TaskDetail MINE_TO_CHANGE = DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEditDueDate = true, CanReturn = true };
-
-    /// <summary>A task the person may only read.</summary>
-    private static readonly TaskDetail READ_ONLY = MINE_TO_CHANGE with { CanEdit = false, CanAssign = false, CanEditDueDate = false, CanReturn = false, CanAddToProject = false, CanFollow = false };
-
     private static readonly WorkReviewView ENDED_REVIEW = new(ReviewOutcome.Pending, false, []);
 
     public TaskShortcutTests()

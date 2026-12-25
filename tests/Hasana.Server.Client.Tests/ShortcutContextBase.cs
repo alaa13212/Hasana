@@ -23,6 +23,12 @@ public abstract class ShortcutContextBase : LocalisedContextBase
     private protected static readonly SignedInPerson ME = new(1, "Huda", IsWorkspaceAdmin: false, HasLetterShortcuts: true);
     private protected static readonly PersonSummary MYSELF = new(1, "Huda", "me@alnoor.example");
 
+    /// <summary>A task on which the person may do everything.</summary>
+    private protected static readonly TaskDetail MINE_TO_CHANGE = DefaultServerAnswers.SETUP_TASK_DETAIL with { CanEditDueDate = true, CanReturn = true };
+
+    /// <summary>A task the person may only read.</summary>
+    private protected static readonly TaskDetail READ_ONLY = MINE_TO_CHANGE with { CanEdit = false, CanAssign = false, CanEditDueDate = false, CanReturn = false, CanAddToProject = false, CanFollow = false };
+
     private IRenderedComponent<ShortcutKeys> _keys = null!;
 
     private protected StubBrowserShortcuts Keyboard { get; } = new();

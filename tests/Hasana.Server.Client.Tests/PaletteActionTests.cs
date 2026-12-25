@@ -28,20 +28,8 @@ public sealed class PaletteActionTests : ShortcutContextBase
     private const string PALETTE = "#command-palette";
     private const string FIELD = "#palette-text";
 
-    /// <summary>A task on which the person may do everything.</summary>
-    private static readonly TaskDetail MINE_TO_CHANGE = DefaultServerAnswers.SETUP_TASK_DETAIL with { Status = WorkStatus.ToDo, CanEditDueDate = true, CanReturn = true, CanDelete = true };
-
-    /// <summary>A task the person may only read.</summary>
-    private static readonly TaskDetail READ_ONLY = MINE_TO_CHANGE with
-    {
-        CanEdit = false,
-        CanAssign = false,
-        CanEditDueDate = false,
-        CanReturn = false,
-        CanAddToProject = false,
-        CanFollow = false,
-        CanDelete = false,
-    };
+    /// <summary>A task to do that the person may delete too.</summary>
+    private static readonly TaskDetail TO_DO = MINE_TO_CHANGE with { Status = WorkStatus.ToDo, CanDelete = true };
 
     private readonly StubBrowserClipboard _clipboard = new();
     private readonly FakeTimeProvider _clock = new(DefaultServerAnswers.POSTED);
@@ -61,7 +49,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
         Services.AddSingleton<TimeProvider>(_clock);
         Server.Answer<ITaskService, IReadOnlyList<PersonSummary>>(service => service.GetAssignableAsync(0, default), [MYSELF]);
         Server.Answer<ITeamService, TeamList>(service => service.GetTeamsAsync(default), DefaultServerAnswers.TeamListWithRights(_ => new TeamRights(null, TeamRight.Lead | TeamRight.WorkOnProjects)));
-        Answer(MINE_TO_CHANGE);
+        Answer(TO_DO);
     }
 
     [Theory]
@@ -159,7 +147,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
         UseLanguage(code);
         DeliverableView deliverable = new(5, string.Empty, false, ApprovalRule.AnyOne, ReviewOutcome.Pending, false, 0, 1, [new ReviewerView(MYSELF)], [MYSELF],
             [new ReviewRoundView(1, DefaultServerAnswers.OMAR, DefaultServerAnswers.POSTED, [])], CanAnswer: true);
-        Answer(MINE_TO_CHANGE with { Status = WorkStatus.InReview, Review = new WorkReviewView(ReviewOutcome.Pending, false, [deliverable]) });
+        Answer(TO_DO with { Status = WorkStatus.InReview, Review = new WorkReviewView(ReviewOutcome.Pending, false, [deliverable]) });
         IRenderedComponent<TaskPane> pane = ShowPane();
         await OpenAsync();
         Assert.Equal(action, Names[0]);
@@ -175,7 +163,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
     public async Task A_decision_goes_to_its_form_and_is_not_recorded()
     {
         DecisionRoundView round = new(1, DefaultServerAnswers.OMAR, MYSELF, "Which colour?", string.Empty, new(DateOnly.FromDateTime(DefaultServerAnswers.POSTED.Date), 2), [], DefaultServerAnswers.POSTED);
-        Answer(MINE_TO_CHANGE with { DecisionRequests = [new DecisionRequestView(7, 1, false, true, true, false, [round], CanAnswer: true)] });
+        Answer(TO_DO with { DecisionRequests = [new DecisionRequestView(7, 1, false, true, true, false, [round], CanAnswer: true)] });
         IRenderedComponent<TaskPane> pane = ShowPane();
         await OpenAsync();
 
@@ -194,7 +182,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
     [InlineData("Decline", "decline-task-open")]
     public async Task Each_triage_choice_opens_its_dialog(string action, string button)
     {
-        Answer(MINE_TO_CHANGE with { Triage = new TriageRights(CanTriage: true, CanClaim: true), Requester = DefaultServerAnswers.OMAR, Assignee = null });
+        Answer(TO_DO with { Triage = new TriageRights(CanTriage: true, CanClaim: true), Requester = DefaultServerAnswers.OMAR, Assignee = null });
         IRenderedComponent<TaskPane> pane = ShowPane();
         await OpenAsync();
 
@@ -251,7 +239,7 @@ public sealed class PaletteActionTests : ShortcutContextBase
         await PressEnterAsync();
         Assert.Empty(Statuses());
 
-        reading.SetResult(MINE_TO_CHANGE);
+        reading.SetResult(TO_DO);
         await opening;
 
         Assert.Equal([WorkStatus.Done], Statuses());
