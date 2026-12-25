@@ -17,6 +17,14 @@ public sealed class RuleEffectPartsTests
         Comment = "Hello",
         People = RulePeople.Of([5, 4]),
         Roles = RuleRoles.Requester,
+        FieldId = 6,
+        Value = new FieldAnswer("Ready", 2.5m, 7),
+        TagId = 8,
+        Date = RuleDate.Start,
+        CountedFrom = RuleDate.Requested,
+        Day = new RuleDay(-3, RuleDayUnit.WorkingDays),
+        ProjectId = 9,
+        NewTasks = RuleNewTasks.Of([new RuleNewTask("Test: {task}", 10, null, new RuleDay(2, RuleDayUnit.Days)), new RuleNewTask("Ship", null, 11, null)]),
     };
 
     [Fact]

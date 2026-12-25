@@ -34,12 +34,16 @@ public sealed class RuleForm : ICompositeForm
     /// <summary>The <see cref="RuleView.Version" /> the answers change; not asked for a new Rule.</summary>
     public int Version { get; set; }
 
+    /// <summary>Whether every project the Rule adds tasks to is another than its own.</summary>
+    [Complete(Refusal.IncompleteRule)]
+    public bool IsAddingToOtherProjects => Actions.All(action => action.Kind != RuleActionKind.AddToProject || action.ProjectId != ProjectId);
+
     /// <summary>What the Rule does, in order.</summary>
     [MaxCount(Refusal.TooManyRuleActions, Rule.MAX_ACTIONS)]
     [NotEmpty(Refusal.IncompleteRule)]
     public List<RuleActionForm> Actions { get; set; } = new();
 
-    IEnumerable<object> ICompositeForm.Parts => [Trigger, .. Actions];
+    IEnumerable<object> ICompositeForm.Parts => [Trigger, .. Actions, .. Actions.SelectMany(action => action.NewTasks)];
 
     /// <summary>The answers of a new Rule of the project with <paramref name="projectId" />, its trigger and its first action still to choose.</summary>
     public static RuleForm ForNew(long projectId) => new() { ProjectId = projectId, Actions = [new RuleActionForm()] };

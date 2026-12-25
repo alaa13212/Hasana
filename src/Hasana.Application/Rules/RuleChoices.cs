@@ -22,14 +22,20 @@ public sealed record RuleChoices(
     /// <summary>Where a task goes that a Rule assigns to a person, for those of <see cref="People" /> it can go to.</summary>
     public IReadOnlyList<RuleAssignee> Assignees { get; init; } = [];
 
+    /// <summary>The projects of the same team that a task can be added to or made in, by name, the Rules' own among them.</summary>
+    public IReadOnlyList<RuleProject> Projects { get; init; } = [];
+
     /// <summary>The start of each comment the Rules add.</summary>
     public IReadOnlyList<RuleCommentExcerpt> Comments { get; init; } = [];
 
-    /// <summary>These with the people, teams and comments of <paramref name="other" />.</summary>
+    /// <summary>These with everything <paramref name="other" /> names but its sections and assignees.</summary>
     public RuleChoices With(RuleChoices other) => this with
     {
         People = People.UnionBy(other.People, person => person.Id).ToList(),
         Teams = Teams.UnionBy(other.Teams, team => team.Id).ToList(),
+        Fields = Fields.UnionBy(other.Fields, field => field.Id).ToList(),
+        Tags = Tags.UnionBy(other.Tags, tag => tag.Id).ToList(),
+        Projects = Projects.UnionBy(other.Projects, project => project.Id).ToList(),
         Comments = Comments.UnionBy(other.Comments, comment => comment.Comment).ToList(),
     };
 

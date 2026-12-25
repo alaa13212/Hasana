@@ -169,7 +169,8 @@ internal sealed class RunRulesHandler(
     {
         try
         {
-            await changes.ChangeOnProjectAsync(step.Turn.Rule.ProjectId, async () =>
+            long[] projectIds = [step.Turn.Rule.ProjectId, .. step.Action.Effect.ProjectId is { } namedId && namedId != step.Turn.Rule.ProjectId ? [namedId] : Array.Empty<long>()];
+            await changes.ChangeOnProjectsAsync(projectIds, async () =>
             {
                 if (!await TryFinishAsync(step, cancellationToken))
                     return;
@@ -226,8 +227,8 @@ internal sealed class RunRulesHandler(
     }
 
     /// <summary>
-    ///     Whether a Rule started for a date still starts for it, holding its project and the task: the Rule runs as it did, and the task has the date unpaused, is one the
-    ///     Rule is about and is open or was closed by the job itself. Always true for a Rule a change started.
+    ///     Whether a Rule started for a date still starts for it, holding its project and the task: the Rule runs as it did, and the task has the date unpaused or had
+    ///     it changed by the Rule itself, is one the Rule is about and is open or was closed by the job itself. Always true for a Rule a change started.
     /// </summary>
     private async Task<bool> IsStillStartedAsync(RuleTurn turn, CancellationToken cancellationToken)
     {
@@ -238,7 +239,7 @@ internal sealed class RunRulesHandler(
         await changes.ChangeTaskHomeAsync(new HomeKey(turn.Job.TaskId, turn.Rule.ProjectId), async task =>
         {
             Rule? rule = await db.Rules.Running().AsNoTracking().Where(db.IsForTask(task.Id)).SingleOrDefaultAsync(item => item.Id == turn.Rule.Id, cancellationToken);
-            isStarted = rule is not null && RuleDateRun.For(rule, task) is { } now && now.IsSameAs(started)
+            isStarted = rule is not null && (RuleDateRun.For(rule, task) is { } now && now.IsSameAs(started) || await IsMovedByAsync(rule, started, cancellationToken))
                         && (started.Date != RuleDate.Due || !await db.OpenDueDatePauses.AnyAsync(pause => pause.TaskId == task.Id, cancellationToken))
                         && (task.ClosedAt is null || await IsClosedByAsync(turn.Job, cancellationToken));
         }, cancellationToken);
@@ -251,10 +252,26 @@ internal sealed class RunRulesHandler(
     /// <summary>Whether a Rule of <paramref name="job" /> made the last change of the task's status, which closed it.</summary>
     private async Task<bool> IsClosedByAsync(RunRules job, CancellationToken cancellationToken)
     {
-        TaskActivity? last = await db.TaskActivities.AsNoTracking().Where(entry => entry.TaskId == job.TaskId && entry.Kind == ActivityKind.StatusChanged)
-            .OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id).FirstOrDefaultAsync(cancellationToken);
+        TaskActivity? last = await FindLastAsync(job.TaskId, [ActivityKind.StatusChanged], cancellationToken);
         return last is { RuleId: { } ruleId } && job.RuleIds.Contains(ruleId) && WorkStatusExtensions.CLOSED_NAMES.Contains(last.To);
     }
+
+    /// <summary>Whether <paramref name="rule" /> made the last change of the date <paramref name="started" /> is about, which is no longer as it was then.</summary>
+    private async Task<bool> IsMovedByAsync(Rule rule, RuleDateRun started, CancellationToken cancellationToken)
+    {
+        ActivityKind[] kinds = started.Date switch
+        {
+            RuleDate.Due => [ActivityKind.DueDateChanged, ActivityKind.MilestoneDateChanged],
+            RuleDate.Start => [ActivityKind.StartDateChanged],
+            _ => [ActivityKind.RequestedDateChanged],
+        };
+        TaskActivity? last = await FindLastAsync(started.TaskId, kinds, cancellationToken);
+        return last?.RuleId == rule.Id;
+    }
+
+    /// <summary>The newest entry of one of <paramref name="kinds" /> in the history of the task with <paramref name="taskId" />; null for none.</summary>
+    private Task<TaskActivity?> FindLastAsync(long taskId, ActivityKind[] kinds, CancellationToken cancellationToken) =>
+        db.TaskActivities.AsNoTracking().Where(entry => entry.TaskId == taskId && kinds.Contains(entry.Kind)).OrderByDescending(entry => entry.At).ThenByDescending(entry => entry.Id).FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>A run that was begun, of the Rule as its <see cref="Rule.Version" /> then was.</summary>
     private readonly record struct BegunRun(long RunId, int RuleVersion);

@@ -52,8 +52,14 @@ internal interface ITaskHands
     Task<AssignmentPlacement> PlaceNewOnCallerAsync(long teamId, CancellationToken cancellationToken);
 
     /// <summary>
+    ///     The place of a new task of <paramref name="teamId" /> that <paramref name="form" /> names a person or team for, within the open change; refuses as assigning it to
+    ///     them does.
+    /// </summary>
+    Task<AssignmentPlacement> PlaceNewAsAskedAsync(long teamId, AssignTaskForm form, CancellationToken cancellationToken);
+
+    /// <summary>
     ///     Gives each of <paramref name="given" />, new, open and saved with nobody assigned or following, to where its placement says, in the same queries however many there are;
-    ///     landing in Intake, as a Milestone given to a team does not, makes the caller its Requester. Nobody is told of a subtask whose parent is given to them too.
+    ///     landing in Intake, as a Milestone given to a team does not, makes the caller, when a person, the Requester of one that has none. Nobody is told of a subtask whose parent is given to them too.
     /// </summary>
     Task GiveNewAsync(IReadOnlyCollection<PlacedTask> given, CancellationToken cancellationToken);
 

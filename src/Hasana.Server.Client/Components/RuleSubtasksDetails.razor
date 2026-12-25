@@ -1,0 +1,70 @@
+@using Hasana.Application.Rules
+@using Hasana.Domain.Rules
+@using Hasana.Server.Client.Browser
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+@for (int index = 0; index < Action.NewTasks.Count; index++)
+{
+    int place = index;
+    RuleNewTaskForm task = Action.NewTasks[place];
+
+    <fieldset @key="task" class="field-form">
+        <legend class="fieldset-legend w-full justify-between">
+            @Localizer["RuleNewSubtask", place + 1]
+            @if (Action.NewTasks.Count > 1)
+            {
+                <ActionButton Id="@($"{IdOf(place)}-remove")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" Text="@Localizer["RuleRemoveNewSubtask", place + 1]" OnClick="() => RemoveAsync(task)"/>
+            }
+        </legend>
+        <RuleNewTaskDetails Id="@IdOf(place)" NewTask="task" Offered="Offered" OnChanged="OnChanged"/>
+    </fieldset>
+}
+@if (Action.NewTasks.Count < RuleNewTasks.MAX_COUNT)
+{
+    <ActionButton Id="rule-add-subtask" Class="btn-ghost self-start" LeadingIcon="IconName.Plus" Text="@Localizer["RuleAddNewSubtask"]" OnClick="AddAsync"/>
+}
+else
+{
+    <p id="rule-subtasks-full" class="field-hint">@Localizer["RuleNewTasksFull", RuleNewTasks.MAX_COUNT]</p>
+}
+
+@code {
+    private bool _isAdded;
+
+    /// <summary>The action that adds subtasks, which are named here.</summary>
+    [Parameter, EditorRequired]
+    public RuleActionForm Action { get; set; } = null!;
+
+    /// <summary>What the subtasks may name.</summary>
+    [Parameter, EditorRequired]
+    public RuleChoices Offered { get; set; } = RuleChoices.NONE;
+
+    /// <summary>Runs once the action is changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isAdded)
+            return;
+
+        _isAdded = false;
+        await Elements.FocusAsync(RuleNewTaskDetails.NameIdOf(IdOf(Action.NewTasks.Count - 1)));
+    }
+
+    private static string IdOf(int place) => $"rule-subtask-{place}";
+
+    private Task AddAsync()
+    {
+        Action.NewTasks.Add(new RuleNewTaskForm());
+        _isAdded = true;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task RemoveAsync(RuleNewTaskForm task)
+    {
+        Action.NewTasks.Remove(task);
+        return OnChanged.InvokeAsync();
+    }
+}

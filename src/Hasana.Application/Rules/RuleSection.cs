@@ -9,4 +9,7 @@ public sealed record RuleSection(long Id, string Name) : INamed
 {
     /// <summary>The section as the database reads it.</summary>
     public static readonly Expression<Func<Section, RuleSection>> FROM_SECTION = section => new RuleSection(section.Id, section.Name);
+
+    /// <summary>The choices of <paramref name="sections" />, in the same order.</summary>
+    public static IReadOnlyList<RuleSection> ListOf(IEnumerable<Section> sections) => sections.Select(section => new RuleSection(section.Id, section.Name)).ToList();
 }

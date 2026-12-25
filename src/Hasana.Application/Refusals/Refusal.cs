@@ -1387,4 +1387,10 @@ public enum Refusal
 
     /// <summary>None of those the Rule makes follow the task is there, active and following or free to be added.</summary>
     RuleNobodyToFollow,
+
+    /// <summary>The project a Rule adds a task to or makes one in belongs to another team than the Rule's own.</summary>
+    RuleProjectOfOtherTeam,
+
+    /// <summary>The Rule counts from a date that the task does not have.</summary>
+    RuleDateMissing,
 }

@@ -37,9 +37,20 @@
     {
         RuleActionKind.MoveToSection => @<RuleSectionPicker Id="rule-action-section" Sections="Offered.Sections" Value="Action.SectionId" ValueChanged="PickSectionAsync"/>,
         RuleActionKind.SetStatus => @<RuleStatusPicker Id="rule-action-status" Statuses="RuleStatuses.Settable" Value="Action.Status" ValueChanged="PickStatusAsync"/>,
-        RuleActionKind.Assign => @<RuleAssignDetails Action="Action" Offered="Offered" OnChanged="TellAsync"/>,
+        RuleActionKind.Assign => @<RuleAssignDetails Id="rule-action" Offered="Offered" PersonId="Action.PersonId" TeamId="Action.TeamId" OnPicked="AssignAsync"/>,
         RuleActionKind.AddComment => @<RuleCommentDetails Action="Action" ProjectId="ProjectId" OnChanged="TellAsync"/>,
         RuleActionKind.AddFollowers => @<RuleFollowersDetails Action="Action" People="Offered.People" OnChanged="TellAsync"/>,
+        RuleActionKind.SetField or RuleActionKind.ClearField => @<RuleSetFieldDetails Action="Action" Fields="Offered.Fields" OnChanged="TellAsync"/>,
+        RuleActionKind.AddTag or RuleActionKind.RemoveTag => @<RuleNamePicker Id="rule-action-tag" Label="@Localizer["RuleTag"]" SearchLabel="@Localizer["FindTag"]" ChooseText="@Localizer["RuleChooseTag"]"
+                                                                             EmptyText="@Localizer["RuleNoTags"]" UnnamedText="@Localizer["RuleTagOffListChoice"]" Names="Offered.Tags" Value="Action.TagId" ValueChanged="PickTagAsync"/>,
+        RuleActionKind.SetDate or RuleActionKind.ClearDate => @<RuleSetDateDetails Action="Action" OnChanged="TellAsync"/>,
+        RuleActionKind.AddToProject => @<RuleProjectDetails Action="Action" Projects="Offered.Projects.Where(project => project.Id != ProjectId).ToList()" OnChanged="TellAsync"/>,
+        RuleActionKind.AddSubtasks => @<RuleSubtasksDetails Action="Action" Offered="Offered" OnChanged="TellAsync"/>,
+        RuleActionKind.CreateTask when Action.NewTasks is [{ } task, ..] =>
+            @<text>
+                <RuleProjectDetails Action="Action" Projects="Offered.Projects" OnChanged="TellAsync"/>
+                <RuleNewTaskDetails Id="rule-new-task" NewTask="task" Offered="Offered" OnChanged="TellAsync"/>
+            </text>,
         _ => null,
     };
 
@@ -49,6 +60,10 @@
         RuleActionKind.SetStatus => "RuleGroupStatus",
         RuleActionKind.Assign or RuleActionKind.AddFollowers => "RuleGroupPeople",
         RuleActionKind.AddComment => "Comment",
+        RuleActionKind.SetField or RuleActionKind.ClearField or RuleActionKind.AddTag or RuleActionKind.RemoveTag => "RuleGroupFields",
+        RuleActionKind.SetDate or RuleActionKind.ClearDate => "RuleGroupDates",
+        RuleActionKind.AddToProject or RuleActionKind.RemoveFromProject => "RuleGroupProject",
+        RuleActionKind.AddSubtasks or RuleActionKind.CreateTask => "RuleGroupTasks",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -70,6 +85,18 @@
     private Task PickStatusAsync(WorkStatus? status)
     {
         Action.Status = status;
+        return TellAsync();
+    }
+
+    private Task PickTagAsync(long? tagId)
+    {
+        Action.TagId = tagId;
+        return TellAsync();
+    }
+
+    private Task AssignAsync((long? PersonId, long? TeamId) assignee)
+    {
+        (Action.PersonId, Action.TeamId) = assignee;
         return TellAsync();
     }
 

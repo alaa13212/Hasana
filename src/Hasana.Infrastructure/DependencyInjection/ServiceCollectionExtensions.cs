@@ -167,6 +167,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRuleTriggers, RuleTriggers>();
         services.AddScoped<IRuleQueue, RuleQueue>();
         services.AddScoped<IRuleEffects, RuleEffects>();
+        services.AddScoped<IRuleDateSetter, RuleDateSetter>();
+        services.AddScoped<IRuleTaskMaker, RuleTaskMaker>();
         services.AddScoped<IRuleActionParts, RuleActionParts>();
         services.AddScoped<IRuleDates, RuleDates>();
         services.AddJob<RunRules, RunRulesHandler>();

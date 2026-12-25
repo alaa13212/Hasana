@@ -85,7 +85,7 @@ internal sealed class RuleService(
                 if (trigger != saved.Trigger)
                     await RequireKnownAsync(form.ProjectId, trigger, cancellationToken);
 
-                await parts.RequireKnownAsync(effects.Except(view.Actions).ToList(), cancellationToken);
+                await parts.RequireKnownAsync(form.ProjectId, effects.Except(view.Actions).ToList(), cancellationToken);
                 if (!RuleFilter.IsSame(form.Conditions, view.Conditions))
                     await conditions.RequireKnownAsync(WantedBy(form), cancellationToken);
 
@@ -98,7 +98,7 @@ internal sealed class RuleService(
                 throw new RefusedException(Refusal.TooManyRules);
 
             await RequireKnownAsync(form.ProjectId, trigger, cancellationToken);
-            await parts.RequireKnownAsync(effects, cancellationToken);
+            await parts.RequireKnownAsync(form.ProjectId, effects, cancellationToken);
             await conditions.RequireKnownAsync(WantedBy(form), cancellationToken);
             saved = new Rule { ProjectId = form.ProjectId, Position = rules.Count + 1 };
             saved.SwitchOn(clock.GetUtcNow());
@@ -255,6 +255,9 @@ internal sealed class RuleService(
             .Where(tag => tag.Listings.Any(listing => shouldOffer && listing.ProjectId == projectId || tagIds.Contains(tag.Id) && readable.Contains(listing.ProjectId)))
             .OrderBy(tag => tag.Name.ToLower()).ThenBy(tag => tag.Id).Select(TagSummary.FROM_TAG).ToListAsync(cancellationToken);
         RuleChoices choices = new(sections, PersonSummary.ByName(people), teams, fields.Select(CustomFieldSummary.From).ToList(), tags);
+        if (shouldOffer)
+            choices = choices with { Projects = await parts.ReadProjectsAsync(projectId, cancellationToken) };
+
         long[] assignedIds = wanted.Effects.Select(effect => effect.PersonId).OfType<long>().ToArray();
         return choices.With(await parts.ReadNamesAsync(wanted.Effects, cancellationToken)) with { Assignees = await parts.ReadAssigneesAsync(projectId, shouldOffer ? null : assignedIds, cancellationToken) };
     }
@@ -266,10 +269,10 @@ internal sealed class RuleService(
             throw new RefusedException(fault);
     }
 
-    /// <summary>Refuses with <see cref="Refusal.UnknownSection" /> unless every section the actions of <paramref name="form" /> name is one of its project.</summary>
+    /// <summary>Refuses with <see cref="Refusal.UnknownSection" /> unless every section the actions of <paramref name="form" /> move to is one of its project.</summary>
     private async Task RequireSectionsAsync(RuleForm form, CancellationToken cancellationToken)
     {
-        long[] named = form.Actions.Select(action => action.SectionId).OfType<long>().Distinct().ToArray();
+        long[] named = form.Actions.Where(action => action.Kind == RuleActionKind.MoveToSection).Select(action => action.SectionId).OfType<long>().Distinct().ToArray();
         if (await db.Sections.CountAsync(section => section.ProjectId == form.ProjectId && named.Contains(section.Id), cancellationToken) != named.Length)
             throw new RefusedException(Refusal.UnknownSection);
     }
@@ -289,7 +292,7 @@ internal sealed class RuleService(
     /// <summary>What to read for the Rules of a project: what <paramref name="Triggers" /> and <see cref="Effects" /> name and the caller may see.</summary>
     private readonly record struct ChoicesWanted(long ProjectId, IReadOnlyCollection<RuleTrigger> Triggers)
     {
-        /// <summary>The actions whose people, teams and comments are named too.</summary>
+        /// <summary>The actions whose parts are named too.</summary>
         public IReadOnlyCollection<RuleEffect> Effects { get; init; } = [];
 
         /// <summary>Whether to read everything a Rule of the project can name too.</summary>

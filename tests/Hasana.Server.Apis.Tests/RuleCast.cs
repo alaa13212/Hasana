@@ -52,6 +52,32 @@ internal sealed class RuleCast(ArtTeamCast cast)
     public static RuleActionForm Follow(RuleRoles roles, params TestWorkspace.Member[] people) =>
         new() { Kind = RuleActionKind.AddFollowers, FollowerIds = people.Select(person => person.Id).ToList(), Roles = roles };
 
+    public static RuleActionForm AnswerField(long fieldId, string text) => new() { Kind = RuleActionKind.SetField, FieldId = fieldId, FieldText = text };
+
+    public static RuleActionForm PickOption(long fieldId, long optionId) => new() { Kind = RuleActionKind.SetField, FieldId = fieldId, OptionId = optionId };
+
+    public static RuleActionForm ClearField(long fieldId) => new() { Kind = RuleActionKind.ClearField, FieldId = fieldId };
+
+    public static RuleActionForm AddTag(long tagId) => new() { Kind = RuleActionKind.AddTag, TagId = tagId };
+
+    public static RuleActionForm RemoveTag(long tagId) => new() { Kind = RuleActionKind.RemoveTag, TagId = tagId };
+
+    /// <summary>Sets <paramref name="date" /> to <paramref name="day" />, counted from the day the Rule runs.</summary>
+    public static RuleActionForm SetDate(RuleDate date, RuleDay day) => new() { Kind = RuleActionKind.SetDate, Date = date, Day = day };
+
+    /// <summary>Sets <paramref name="date" /> to a day counted from a date of the task.</summary>
+    public static RuleActionForm SetDate(RuleDate date, (RuleDay Day, RuleDate From) counted) => new() { Kind = RuleActionKind.SetDate, Date = date, Day = counted.Day, CountedFrom = counted.From };
+
+    public static RuleActionForm ClearDate(RuleDate date) => new() { Kind = RuleActionKind.ClearDate, Date = date };
+
+    public static RuleActionForm AddTo(long projectId, long? sectionId = null) => new() { Kind = RuleActionKind.AddToProject, ProjectId = projectId, SectionId = sectionId };
+
+    public static RuleActionForm RemoveFromProject() => new() { Kind = RuleActionKind.RemoveFromProject };
+
+    public static RuleActionForm AddSubtasks(params RuleNewTaskForm[] subtasks) => new() { Kind = RuleActionKind.AddSubtasks, NewTasks = [.. subtasks] };
+
+    public static RuleActionForm CreateIn(long projectId, RuleNewTaskForm task) => new() { Kind = RuleActionKind.CreateTask, ProjectId = projectId, NewTasks = [task] };
+
     /// <summary>Starts a cast on a server that runs every background worker.</summary>
     public static async Task<(ArtTeamCast Cast, RuleCast Rules)> StartWithWorkersAsync(PostgresContainer postgres)
     {
@@ -151,6 +177,13 @@ internal sealed class RuleCast(ArtTeamCast cast)
         await RunAsync();
         RuleRunList runs = await Of(cast.Mona).GetRunsAsync(new RuleRunsQuery { RuleId = ruleId }, Ct);
         return runs.Runs[0].Actions.Select(action => action.SkippedFor).ToList();
+    }
+
+    /// <summary>Has Mona set the status of the task and lets the Rules run.</summary>
+    public async Task StartAsync(long taskId, WorkStatus status = WorkStatus.InProgress)
+    {
+        await cast.Mona.Tasks.SetStatusAsync(new TaskStatusForm { TaskId = taskId, Status = status }, Ct);
+        await RunAsync();
     }
 
     /// <summary>Has Mona move the task to a section of the cast's project, or to none.</summary>

@@ -1,0 +1,66 @@
+@using Hasana.Application.Rules
+@using Hasana.Domain.Rules
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<OptionPicker TValue="RuleDate?" Id="rule-action-date" Label="@Localizer["RuleDate"]" Items="DATES" ItemText="date => Localizer.Name(date!.Value)" Value="Action.Date" ValueChanged="PickDateAsync"/>
+@if (Action.Kind == RuleActionKind.SetDate)
+{
+    <OptionPicker TValue="RuleDate?" Id="rule-action-from" Label="@Localizer["RuleCountedFrom"]" Items="ORIGINS" ItemText="@(date => date is { } from ? Localizer.Name(from) : Localizer["RuleRunDay"])"
+                  Value="Action.CountedFrom" ValueChanged="PickOriginAsync"/>
+    <RuleDayPicker Id="rule-action" Label="@Localizer["RuleNewDay"]" Sides="Sides" SideText="side => Localizer[SideKeyOf(side)]" Value="Action.Day" ValueChanged="PickDayAsync"/>
+}
+
+@code {
+    private static readonly IReadOnlyList<RuleDate?> DATES = [.. Enum.GetValues<RuleDate>()];
+
+    /// <summary>What the day is counted from: the day the Rule runs, as null, or a date of the task.</summary>
+    private static readonly IReadOnlyList<RuleDate?> ORIGINS = [null, .. DATES];
+
+    /// <summary>The action that sets, moves or clears a date, which the choices change.</summary>
+    [Parameter, EditorRequired]
+    public RuleActionForm Action { get; set; } = null!;
+
+    /// <summary>Runs once the action is changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    /// <summary>Whether the date is moved from where it is, which leaves out the day it is on.</summary>
+    private bool IsMoving => Action.CountedFrom is { } from && from == Action.Date;
+
+    private IReadOnlyList<int?> Sides => IsMoving ? [RuleDayPicker.BEFORE, RuleDayPicker.AFTER] : [RuleDayPicker.BEFORE, RuleDayPicker.ON, RuleDayPicker.AFTER];
+
+    private static string SideKeyOf(int? side) => side switch
+    {
+        RuleDayPicker.BEFORE => "RuleDayEarlier",
+        RuleDayPicker.ON => "RuleDaySame",
+        _ => "RuleDayLater",
+    };
+
+    private Task PickDateAsync(RuleDate? date)
+    {
+        Action.Date = date;
+        return SettleAsync();
+    }
+
+    private Task PickOriginAsync(RuleDate? date)
+    {
+        Action.CountedFrom = date;
+        return SettleAsync();
+    }
+
+    private Task PickDayAsync(RuleDay? day)
+    {
+        Action.Day = day;
+        return OnChanged.InvokeAsync();
+    }
+
+    /// <summary>Tells of the change, with a date that is moved from where it is going a day later unless it goes elsewhere already.</summary>
+    private Task SettleAsync()
+    {
+        if (IsMoving && Action.Day is not { Offset: not 0 })
+            Action.Day = new RuleDay(1, RuleDayUnit.Days);
+
+        return OnChanged.InvokeAsync();
+    }
+}

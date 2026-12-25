@@ -1,0 +1,68 @@
+@using Hasana.Application.Rules
+@using Hasana.Domain.Rules
+@using Hasana.Domain.Tasks
+@using Hasana.Server.Client.Extensions
+@inject IStringLocalizer<Strings> Localizer
+
+<TextField Id="@NameIdOf(Id)" Label="@Localizer["Name"]" MaxLength="TaskItem.MAX_NAME_LENGTH" Value="@Localizer.WithNamePlace(NewTask.Name)" ValueChanged="TypeNameAsync" ValueExpression="() => NewTask.Name"/>
+@if (!NewTask.Name.Contains(RuleNewTask.TASK_NAME_PLACE, StringComparison.Ordinal))
+{
+    <ActionButton Id="@($"{Id}-insert")" Class="btn-ghost btn-sm self-start h-auto text-start" LeadingIcon="IconName.Plus" Text="@Localizer["RuleInsertTaskName"]" OnClick="InsertAsync"/>
+}
+<RuleAssignDetails Id="@Id" Offered="Offered" PersonId="NewTask.PersonId" TeamId="NewTask.TeamId" CanBeNobody="true" OnPicked="AssignAsync"/>
+<RuleDayPicker Id="@($"{Id}-due")" Label="@Localizer.Name(RuleDate.Due)" Sides="SIDES" SideText="side => Localizer[SideKeyOf(side)]" Value="NewTask.Due" ValueChanged="PickDueAsync"/>
+
+@code {
+    private static readonly IReadOnlyList<int?> SIDES = [null, RuleDayPicker.ON, RuleDayPicker.AFTER];
+
+    /// <summary>What the element ids of the inputs start with.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The task the Rule makes, which the choices change.</summary>
+    [Parameter, EditorRequired]
+    public RuleNewTaskForm NewTask { get; set; } = null!;
+
+    /// <summary>What may be named.</summary>
+    [Parameter, EditorRequired]
+    public RuleChoices Offered { get; set; } = RuleChoices.NONE;
+
+    /// <summary>Runs once the task is changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    /// <summary>The element id of the name of the task whose ids start with <paramref name="id" />.</summary>
+    public static string NameIdOf(string id) => $"{id}-name";
+
+    private static string SideKeyOf(int? side) => side switch
+    {
+        null => "RuleNoDue",
+        RuleDayPicker.ON => "RuleDueSameDay",
+        _ => "RuleDueLater",
+    };
+
+    private Task TypeNameAsync(string? name)
+    {
+        NewTask.Name = Localizer.FromNamePlace(name ?? string.Empty);
+        return OnChanged.InvokeAsync();
+    }
+
+    /// <summary>Puts the place for the name of the task that starts the Rule at the end of the name.</summary>
+    private Task InsertAsync()
+    {
+        NewTask.Name = $"{NewTask.Name.TrimEnd()} {RuleNewTask.TASK_NAME_PLACE}".TrimStart();
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task AssignAsync((long? PersonId, long? TeamId) assignee)
+    {
+        (NewTask.PersonId, NewTask.TeamId) = assignee;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task PickDueAsync(RuleDay? due)
+    {
+        NewTask.Due = due;
+        return OnChanged.InvokeAsync();
+    }
+}

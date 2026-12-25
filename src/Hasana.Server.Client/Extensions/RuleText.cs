@@ -1,7 +1,6 @@
 using Hasana.Application.Extensions;
 using Hasana.Application.Refusals;
 using Hasana.Application.Rules;
-using Hasana.Application.Tasks;
 using Hasana.Domain.Names;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
@@ -27,7 +26,7 @@ public static class RuleText
     public static string NameFor(this IStringLocalizer<Strings> localizer, RuleForm rule, RuleChoices choices)
     {
         RulePhrase? trigger = rule.Trigger.IsComplete ? localizer.Drafted(rule.Trigger, choices) : null;
-        RulePhrase? action = rule.Actions is [{ IsComplete: true } first, ..] ? RuleActionText.Drafted(first, choices) : null;
+        RulePhrase? action = rule.Actions is [{ IsComplete: true } first, ..] ? localizer.Drafted(first, choices) : null;
         RulePhrase? name = trigger is not null && action is not null ? new RulePhrase("RuleMadeName", trigger, action) : trigger ?? action;
         return name?.Plain(localizer).CutTo(DisplayName.MAX_LENGTH) ?? string.Empty;
     }
@@ -77,30 +76,26 @@ public static class RuleText
     };
 
     /// <summary>The sentence of a trigger that names a person, team, field, Tag or date; null for another.</summary>
-    private static RulePhrase? Named(this IStringLocalizer<Strings> localizer, RuleTrigger trigger, RuleChoices choices)
-    {
-        CustomFieldSummary? field = choices.Fields.FirstOrDefault(item => item.Id == trigger.FieldId);
-        return (trigger.Kind, trigger.Choice) switch
+    private static RulePhrase? Named(this IStringLocalizer<Strings> localizer, RuleTrigger trigger, RuleChoices choices) =>
+        (trigger.Kind, trigger.Choice) switch
         {
             (RuleTriggerKind.AssignedToPerson, RuleTriggerChoice.Chosen) =>
                 new RulePhrase("RuleTriggerAssignedTo", (object?)choices.People.NameOf(trigger.PersonId) ?? WhyUnnamed(trigger.PersonId)),
-            (RuleTriggerKind.AssignedToTeam, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerAssignedTo", TeamName(trigger, choices)),
-            (RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerLandedInIntake", TeamName(trigger, choices)),
-            (RuleTriggerKind.TagAdded, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerTagAdded", TagName(trigger, choices)),
-            (RuleTriggerKind.TagRemoved, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerTagRemoved", TagName(trigger, choices)),
-            (RuleTriggerKind.FieldChanged, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerFieldChosen", FieldName(trigger, field),
-                field?.Options.NameOf(trigger.OptionId) is { } name ? new RulePhrase("RuleQuoted", name) : WhyUnnamed(trigger.OptionId)),
-            (RuleTriggerKind.FieldChanged, _) => new RulePhrase("RuleTriggerField" + trigger.Choice, FieldName(trigger, field)),
+            (RuleTriggerKind.AssignedToTeam, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerAssignedTo", TeamName(trigger.TeamId, choices)),
+            (RuleTriggerKind.LandedInIntake, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerLandedInIntake", TeamName(trigger.TeamId, choices)),
+            (RuleTriggerKind.TagAdded, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerTagAdded", TagName(trigger.TagId, choices)),
+            (RuleTriggerKind.TagRemoved, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerTagRemoved", TagName(trigger.TagId, choices)),
+            (RuleTriggerKind.FieldChanged, RuleTriggerChoice.Chosen) => new RulePhrase("RuleTriggerFieldChosen", FieldName(trigger.FieldId, choices),
+                OptionName((trigger.FieldId, trigger.OptionId), choices)),
+            (RuleTriggerKind.FieldChanged, _) => new RulePhrase("RuleTriggerField" + trigger.Choice, FieldName(trigger.FieldId, choices)),
             (RuleTriggerKind.DateChanged, _) when trigger.Date is { } date => new RulePhrase("RuleTriggerDate" + trigger.Choice, InPhrase(date)),
             (RuleTriggerKind.DateComing, _) when trigger is { Date: { } date, Day: { } day } => localizer.Coming(date, day),
             _ => null,
         };
-    }
 
     private static RulePhrase Coming(this IStringLocalizer<Strings> localizer, RuleDate date, RuleDay day)
     {
-        int count = Math.Abs(day.Offset);
-        string days = day.Unit == RuleDayUnit.WorkingDays ? localizer.WorkingDaysInPhrase(count) : localizer.DaysInPhrase(count);
+        string days = localizer.CountInPhrase(day);
         return day.Offset switch
         {
             0 => new RulePhrase("RuleTriggerDateComes", InPhrase(date)),
@@ -109,14 +104,27 @@ public static class RuleText
         };
     }
 
-    private static RulePhrase InPhrase(RuleDate date) => new(EnumStringExtensions.KeyOf(date) + "InPhrase");
+    /// <summary>How many days <paramref name="day" /> is from the one it is counted from, as said within a sentence.</summary>
+    internal static string CountInPhrase(this IStringLocalizer<Strings> localizer, RuleDay day)
+    {
+        int count = Math.Abs(day.Offset);
+        return day.Unit == RuleDayUnit.WorkingDays ? localizer.WorkingDaysInPhrase(count) : localizer.DaysInPhrase(count);
+    }
 
-    private static RulePhrase TeamName(RuleTrigger trigger, RuleChoices choices) =>
-        choices.Teams.NameOf(trigger.TeamId) is { } name ? new RulePhrase("RuleTheTeam", name) : WhyUnnamed(trigger.TeamId);
+    /// <summary>The name of <paramref name="date" /> within a sentence.</summary>
+    internal static RulePhrase InPhrase(RuleDate date) => new(EnumStringExtensions.KeyOf(date) + "InPhrase");
 
-    /// <summary>The words for the trigger's Tag: its name, that it was removed, or, for one the reader knows no name of, that the project does not list it.</summary>
-    private static RulePhrase TagName(RuleTrigger trigger, RuleChoices choices) =>
-        choices.Tags.NameOf(trigger.TagId) is { } name ? new RulePhrase("RuleTheTag", name) : new RulePhrase(trigger.TagId is null ? "RuleSomethingRemoved" : "RuleTagOffList");
+    /// <summary>The words for the team with <paramref name="teamId" />, or that it was removed or is private.</summary>
+    internal static RulePhrase TeamName(long? teamId, RuleChoices choices) => choices.Teams.NameOf(teamId) is { } name ? new RulePhrase("RuleTheTeam", name) : WhyUnnamed(teamId);
 
-    private static RulePhrase FieldName(RuleTrigger trigger, CustomFieldSummary? field) => field?.Name is { } name ? new RulePhrase("RuleTheField", name) : WhyUnnamed(trigger.FieldId);
+    /// <summary>The words for the Tag with <paramref name="tagId" />: its name, that it was removed, or, for one the reader knows no name of, that the project does not list it.</summary>
+    internal static RulePhrase TagName(long? tagId, RuleChoices choices) =>
+        choices.Tags.NameOf(tagId) is { } name ? new RulePhrase("RuleTheTag", name) : new RulePhrase(tagId is null ? "RuleSomethingRemoved" : "RuleTagOffList");
+
+    /// <summary>The words for the Custom field with <paramref name="fieldId" />, or that it was removed or is private.</summary>
+    internal static RulePhrase FieldName(long? fieldId, RuleChoices choices) => choices.Fields.NameOf(fieldId) is { } name ? new RulePhrase("RuleTheField", name) : WhyUnnamed(fieldId);
+
+    /// <summary>The words for an option of a Custom field, or that it was removed or is private.</summary>
+    internal static RulePhrase OptionName((long? FieldId, long? OptionId) option, RuleChoices choices) =>
+        choices.Fields.FirstOrDefault(field => field.Id == option.FieldId)?.Options.NameOf(option.OptionId) is { } name ? new RulePhrase("RuleQuoted", name) : WhyUnnamed(option.OptionId);
 }

@@ -1,5 +1,7 @@
+using System.Globalization;
 using Hasana.Application.Extensions;
 using Hasana.Application.Rules;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Rules;
 using Hasana.Server.Client.Localisation;
 using Microsoft.AspNetCore.Components;
@@ -18,11 +20,11 @@ public static class RuleActionText
     {
         { Kind: RuleActionKind.MoveToSection } when choices.Sections.NameOf(action.SectionId) is null => new RulePhrase("RuleActionSectionRemoved"),
         { Kind: RuleActionKind.Assign, PersonId: null, TeamId: null } => new RulePhrase("RuleActionAssigneeRemoved"),
-        _ => Drafted(RuleActionForm.From(action), choices),
+        _ => localizer.Told(action, choices) ?? localizer.Drafted(RuleActionForm.From(action), choices),
     }).Shown(localizer);
 
     /// <summary>The sentence for an action being chosen, which asks for what is still to choose.</summary>
-    public static RenderFragment Draft(this IStringLocalizer<Strings> localizer, RuleActionForm action, RuleChoices choices) => Drafted(action, choices).Shown(localizer);
+    public static RenderFragment Draft(this IStringLocalizer<Strings> localizer, RuleActionForm action, RuleChoices choices) => localizer.Drafted(action, choices).Shown(localizer);
 
     /// <summary>What will come of <paramref name="action" />, such as whose Intake the task goes to; null for one that says it all or still lacks a choice.</summary>
     public static RenderFragment? Hint(this IStringLocalizer<Strings> localizer, RuleEffect? action, RuleChoices choices) => (action switch
@@ -31,21 +33,96 @@ public static class RuleActionText
         { Kind: RuleActionKind.Assign, TeamId: { } teamId } when choices.Teams.NameOf(teamId) is { } team => new RulePhrase("RuleGoesToIntake", team),
         { Kind: RuleActionKind.AddComment } => new RulePhrase("RuleCommentHint"),
         { Kind: RuleActionKind.AddFollowers } => new RulePhrase("RuleFollowersHint"),
+        { Kind: RuleActionKind.SetDate or RuleActionKind.ClearDate, Date: { } date } => new RulePhrase(date == RuleDate.Requested ? "RuleRequestedDateHint" : "RuleTeamDateHint"),
+        { Kind: RuleActionKind.RemoveFromProject } => new RulePhrase("RuleRemoveHint"),
+        { Kind: RuleActionKind.CreateTask, IsComplete: true } => new RulePhrase("RuleCreateHint"),
         _ => null,
     })?.Shown(localizer);
 
     /// <summary>The words of the sentence for an action, which ask for what is still to choose.</summary>
-    internal static RulePhrase Drafted(RuleActionForm action, RuleChoices choices) => action switch
+    internal static RulePhrase Drafted(this IStringLocalizer<Strings> localizer, RuleActionForm action, RuleChoices choices) => action switch
     {
         { Kind: null } => new RulePhrase("RuleActionToChoose"),
         { Kind: RuleActionKind.MoveToSection } when choices.Sections.NameOf(action.SectionId) is { } section => new RulePhrase("RuleActionMoveTo", section),
         { Status: { } status } => new RulePhrase("RuleActionSetTo", RuleText.Words(status)),
         { PersonId: { } personId } => new RulePhrase("RuleActionAssignTo", (object?)choices.People.NameOf(personId) ?? RuleText.WhyUnnamed(personId)),
-        { TeamId: { } teamId } => new RulePhrase("RuleActionAssignTo", choices.Teams.NameOf(teamId) is { } team ? new RulePhrase("RuleTheTeam", team) : RuleText.WhyUnnamed(teamId)),
+        { TeamId: { } teamId } => new RulePhrase("RuleActionAssignTo", RuleText.TeamName(teamId, choices)),
         { Kind: RuleActionKind.AddComment, IsComplete: true } => CommentPhrase(action, choices),
         { Kind: RuleActionKind.AddFollowers, IsComplete: true } => new RulePhrase("RuleActionFollow", Joined([.. action.FollowerIds.Select(id => NameOrRemoved(id, choices)), .. RoleWords(action.Roles)])),
+        { IsComplete: true } when localizer.Told(action.ToEffect()!.Value, choices) is { } told => told,
         _ => new RulePhrase(EnumStringExtensions.KeyOf(action.Kind.Value)),
     };
+
+    /// <summary><paramref name="name" />, as a Rule keeps it, with words in place of the mark for the name of the task that starts the Rule.</summary>
+    internal static string WithNamePlace(this IStringLocalizer<Strings> localizer, string name) => name.Replace(RuleNewTask.TASK_NAME_PLACE, localizer.NamePlace(), StringComparison.Ordinal);
+
+    /// <summary><paramref name="name" />, as a person typed it, as a Rule keeps it.</summary>
+    internal static string FromNamePlace(this IStringLocalizer<Strings> localizer, string name) => name.Replace(localizer.NamePlace(), RuleNewTask.TASK_NAME_PLACE, StringComparison.CurrentCultureIgnoreCase);
+
+    private static string NamePlace(this IStringLocalizer<Strings> localizer) => $"{{{localizer["RuleTaskNamePlace"]}}}";
+
+    /// <summary>The sentence of an action about a field, Tag, date, project or new task; null for another.</summary>
+    private static RulePhrase? Told(this IStringLocalizer<Strings> localizer, RuleEffect action, RuleChoices choices) => action switch
+    {
+        { Kind: RuleActionKind.SetField } => new RulePhrase("RuleActionSetField", RuleText.FieldName(action.FieldId, choices), ValueWords(action, choices)),
+        { Kind: RuleActionKind.ClearField } => new RulePhrase("RuleActionClear", RuleText.FieldName(action.FieldId, choices)),
+        { Kind: RuleActionKind.AddTag } => new RulePhrase("RuleActionAdd", RuleText.TagName(action.TagId, choices)),
+        { Kind: RuleActionKind.RemoveTag } => new RulePhrase("RuleActionRemove", RuleText.TagName(action.TagId, choices)),
+        { Kind: RuleActionKind.SetDate, Date: { } date, Day: { } day } => localizer.DatePhrase((date, action.CountedFrom), day),
+        { Kind: RuleActionKind.ClearDate, Date: { } date } => new RulePhrase("RuleActionDateClear", RuleText.InPhrase(date)),
+        { Kind: RuleActionKind.AddToProject or RuleActionKind.CreateTask } => localizer.PlacePhrase(action, choices),
+        { Kind: RuleActionKind.AddSubtasks, NewTasks: { } made } => new RulePhrase("RuleActionSubtasks", Joined(made.Tasks.Select(task => localizer.NewTaskPhrase(task, choices)))),
+        _ => null,
+    };
+
+    /// <summary>The words for what a Custom field is set to, or that its option was removed.</summary>
+    private static object ValueWords(RuleEffect action, RuleChoices choices) => action.Value switch
+    {
+        { Text: { } text } => new RulePhrase("RuleQuoted", text),
+        { Number: { } number } => number.ToGroupedString(CultureInfo.CurrentCulture),
+        { } value => RuleText.OptionName((action.FieldId, value.OptionId), choices),
+        null => RuleText.WhyUnnamed(null),
+    };
+
+    /// <summary>The words for setting a date to <paramref name="day" />, or for moving it when it is counted from where it is.</summary>
+    private static RulePhrase DatePhrase(this IStringLocalizer<Strings> localizer, (RuleDate Set, RuleDate? CountedFrom) dates, RuleDay day)
+    {
+        RulePhrase set = RuleText.InPhrase(dates.Set);
+        if (dates.CountedFrom == dates.Set)
+            return new RulePhrase(day.Offset < 0 ? "RuleActionDateEarlier" : "RuleActionDateLater", set, localizer.CountInPhrase(day));
+
+        RulePhrase origin = dates.CountedFrom is { } from ? RuleText.InPhrase(from) : new RulePhrase("RuleRunDayInPhrase");
+        return day.Offset == 0
+            ? new RulePhrase("RuleActionDateOn", set, origin)
+            : new RulePhrase(day.Offset < 0 ? "RuleActionDateBefore" : "RuleActionDateAfter", set, localizer.CountInPhrase(day), origin);
+    }
+
+    /// <summary>The words for adding the task to a project, or for making the named task there, with the section when there is one.</summary>
+    private static RulePhrase PlacePhrase(this IStringLocalizer<Strings> localizer, RuleEffect action, RuleChoices choices)
+    {
+        string key = action.Kind == RuleActionKind.CreateTask ? "RuleActionCreate" : "RuleActionAddTo";
+        IEnumerable<object> made = action.NewTasks?.Tasks.Select(task => localizer.NewTaskPhrase(task, choices)) ?? [];
+        RuleProject? project = choices.Projects.FirstOrDefault(item => item.Id == action.ProjectId);
+        RulePhrase name = project is null ? RuleText.WhyUnnamed(action.ProjectId) : new RulePhrase("RuleTheProject", project.Name);
+        return project?.Sections.NameOf(action.SectionId) is { } section ? new RulePhrase(key + "InSection", [.. made, section, name]) : new RulePhrase(key, [.. made, name]);
+    }
+
+    /// <summary>The words for a task the Rule makes: its name, whom it is for and when it is due.</summary>
+    private static RulePhrase NewTaskPhrase(this IStringLocalizer<Strings> localizer, RuleNewTask task, RuleChoices choices)
+    {
+        RulePhrase name = new("RuleQuoted", localizer.WithNamePlace(task.Name));
+        List<object> details = new();
+        if (task.PersonId is { } personId)
+            details.Add(new RulePhrase("RuleNewTaskFor", (object?)choices.People.NameOf(personId) ?? RuleText.WhyUnnamed(personId)));
+
+        if (task.TeamId is { } teamId)
+            details.Add(new RulePhrase("RuleNewTaskFor", RuleText.TeamName(teamId, choices)));
+
+        if (task.Due is { } due)
+            details.Add(due.Offset == 0 ? new RulePhrase("RuleNewTaskDueToday") : new RulePhrase("RuleNewTaskDueIn", localizer.CountInPhrase(due)));
+
+        return details.Count == 0 ? name : new RulePhrase("RuleNewTaskWith", name, Joined(details));
+    }
 
     private static RulePhrase? AssigneeHint(long personId, RuleChoices choices)
     {

@@ -10329,4 +10329,229 @@
   <data name="SwitchToProviderGroupsPasswords" xml:space="preserve">
     <value>ويُسجّل التبديل أيضًا خروج كل من دخل بكلمة مرور، وأنت منهم إن دخلت بها، ويُنهي ارتباطات وكلائهم خلال 30 دقيقة، ثم يسجّلون الدخول عبر المزوّد.</value>
   </data>
+  <data name="RuleActionKindSetField" xml:space="preserve">
+    <value>حدِّد حقلًا مخصصًا تختاره</value>
+  </data>
+  <data name="RuleActionKindClearField" xml:space="preserve">
+    <value>امسح حقلًا مخصصًا تختاره</value>
+  </data>
+  <data name="RuleActionKindAddTag" xml:space="preserve">
+    <value>أضف وسمًا تختاره</value>
+  </data>
+  <data name="RuleActionKindRemoveTag" xml:space="preserve">
+    <value>أزل وسمًا تختاره</value>
+  </data>
+  <data name="RuleActionKindSetDate" xml:space="preserve">
+    <value>حدِّد تاريخًا تختاره أو انقله</value>
+  </data>
+  <data name="RuleActionKindClearDate" xml:space="preserve">
+    <value>امسح تاريخًا تختاره</value>
+  </data>
+  <data name="RuleActionKindAddToProject" xml:space="preserve">
+    <value>أضف المهمة إلى مشروع آخر تختاره</value>
+  </data>
+  <data name="RuleActionKindRemoveFromProject" xml:space="preserve">
+    <value>أزل المهمة من هذا المشروع</value>
+  </data>
+  <data name="RuleActionKindAddSubtasks" xml:space="preserve">
+    <value>أضف مهام فرعية تسمّيها</value>
+  </data>
+  <data name="RuleActionKindCreateTask" xml:space="preserve">
+    <value>أنشئ مهمة مستقلة تسمّيها</value>
+  </data>
+  <data name="RuleActionSetField" xml:space="preserve">
+    <value>حدِّد {0} بالقيمة {1}</value>
+  </data>
+  <data name="RuleActionClear" xml:space="preserve">
+    <value>امسح {0}</value>
+  </data>
+  <data name="RuleActionAdd" xml:space="preserve">
+    <value>أضف {0}</value>
+  </data>
+  <data name="RuleActionRemove" xml:space="preserve">
+    <value>أزل {0}</value>
+  </data>
+  <data name="RuleActionDateOn" xml:space="preserve">
+    <value>حدِّد {0} في {1}</value>
+  </data>
+  <data name="RuleActionDateAfter" xml:space="preserve">
+    <value>حدِّد {0} بعد {1} من {2}</value>
+  </data>
+  <data name="RuleActionDateBefore" xml:space="preserve">
+    <value>حدِّد {0} قبل {1} من {2}</value>
+  </data>
+  <data name="RuleActionDateLater" xml:space="preserve">
+    <value>أخِّر {0} بمقدار {1}</value>
+  </data>
+  <data name="RuleActionDateEarlier" xml:space="preserve">
+    <value>قدِّم {0} بمقدار {1}</value>
+  </data>
+  <data name="RuleActionDateClear" xml:space="preserve">
+    <value>امسح {0}</value>
+  </data>
+  <data name="RuleActionAddTo" xml:space="preserve">
+    <value>أضف المهمة إلى {0}</value>
+  </data>
+  <data name="RuleActionAddToInSection" xml:space="preserve">
+    <value>أضف المهمة إلى القسم «{0}» في {1}</value>
+  </data>
+  <data name="RuleActionSubtasks" xml:space="preserve">
+    <value>أضف مهام فرعية: {0}</value>
+  </data>
+  <data name="RuleActionCreate" xml:space="preserve">
+    <value>أنشئ المهمة {0} في {1}</value>
+  </data>
+  <data name="RuleActionCreateInSection" xml:space="preserve">
+    <value>أنشئ المهمة {0} في القسم «{1}» في {2}</value>
+  </data>
+  <data name="RuleTheProject" xml:space="preserve">
+    <value>المشروع «{0}»</value>
+  </data>
+  <data name="RuleNewTaskWith" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="RuleNewTaskFor" xml:space="preserve">
+    <value>مُسنَدة إلى {0}</value>
+  </data>
+  <data name="RuleNewTaskDueToday" xml:space="preserve">
+    <value>تُستحق في اليوم نفسه</value>
+  </data>
+  <data name="RuleNewTaskDueIn" xml:space="preserve">
+    <value>تُستحق بعد {0}</value>
+  </data>
+  <data name="RuleTaskNamePlace" xml:space="preserve">
+    <value>اسم المهمة</value>
+  </data>
+  <data name="RuleInsertTaskName" xml:space="preserve">
+    <value>أدرج اسم المهمة التي تشغّل القاعدة</value>
+  </data>
+  <data name="RuleNewSubtask" xml:space="preserve">
+    <value>المهمة الفرعية {0}</value>
+  </data>
+  <data name="RuleAddNewSubtask" xml:space="preserve">
+    <value>أضف مهمة فرعية أخرى</value>
+  </data>
+  <data name="RuleRemoveNewSubtask" xml:space="preserve">
+    <value>إزالة المهمة الفرعية {0}</value>
+  </data>
+  <data name="RuleNewTasksFull" xml:space="preserve">
+    <value>يضيف الإجراء الواحد {0} مهمة فرعية على الأكثر.</value>
+  </data>
+  <data name="RuleAssignNobody" xml:space="preserve">
+    <value>لا أحد</value>
+  </data>
+  <data name="RuleNoOtherProjects" xml:space="preserve">
+    <value>لا يوجد لفريقك مشروع آخر يمكنك قراءته.</value>
+  </data>
+  <data name="RuleFieldAnswer" xml:space="preserve">
+    <value>القيمة الجديدة</value>
+  </data>
+  <data name="RuleChooseOption" xml:space="preserve">
+    <value>اختر خيارًا</value>
+  </data>
+  <data name="RuleCountedFrom" xml:space="preserve">
+    <value>يُحسب من</value>
+  </data>
+  <data name="RuleRunDay" xml:space="preserve">
+    <value>يوم تشغيل القاعدة</value>
+  </data>
+  <data name="RuleRunDayInPhrase" xml:space="preserve">
+    <value>يوم تشغيل القاعدة</value>
+  </data>
+  <data name="RuleNewDay" xml:space="preserve">
+    <value>التاريخ الجديد</value>
+  </data>
+  <data name="RuleDayEarlier" xml:space="preserve">
+    <value>أبكر</value>
+  </data>
+  <data name="RuleDaySame" xml:space="preserve">
+    <value>في اليوم نفسه</value>
+  </data>
+  <data name="RuleDayLater" xml:space="preserve">
+    <value>لاحقًا</value>
+  </data>
+  <data name="RuleNoDue" xml:space="preserve">
+    <value>بدون تاريخ استحقاق</value>
+  </data>
+  <data name="RuleDueSameDay" xml:space="preserve">
+    <value>يوم تشغيل القاعدة</value>
+  </data>
+  <data name="RuleDueLater" xml:space="preserve">
+    <value>بعد تشغيل القاعدة</value>
+  </data>
+  <data name="RuleTeamDateHint" xml:space="preserve">
+    <value>للمهام المُسنَدة إلى الفريق المالك لهذا المشروع أو غير المُسنَدة إلى فريق فقط. ويُحسب تأخير تاريخ الاستحقاق تأجيلًا.</value>
+  </data>
+  <data name="RuleRequestedDateHint" xml:space="preserve">
+    <value>للمهام التي ليس لها طالب فقط، وإلا فهو وحده من يغيّر هذا التاريخ.</value>
+  </data>
+  <data name="RuleRemoveHint" xml:space="preserve">
+    <value>تبقى هنا المهمة التي ليست في مشروع آخر.</value>
+  </data>
+  <data name="RuleCreateHint" xml:space="preserve">
+    <value>ترتبط المهمتان إحداهما بالأخرى. ويصبح من طلب الأولى، وإلا فمن أنشأها، طالب المهمة الجديدة.</value>
+  </data>
+  <data name="RuleSkippedUnknownOption" xml:space="preserve">
+    <value>أُزيل الخيار.</value>
+  </data>
+  <data name="RuleSkippedUnknownField" xml:space="preserve">
+    <value>أُزيل الحقل.</value>
+  </data>
+  <data name="RuleSkippedUnknownTag" xml:space="preserve">
+    <value>أُزيل الوسم.</value>
+  </data>
+  <data name="RuleSkippedUnknownProject" xml:space="preserve">
+    <value>أُزيل المشروع.</value>
+  </data>
+  <data name="RuleSkippedUnknownTask" xml:space="preserve">
+    <value>حُذفت المهمة.</value>
+  </data>
+  <data name="RuleSkippedFieldNotOnTask" xml:space="preserve">
+    <value>لا يوجد هذا الحقل في المهمة.</value>
+  </data>
+  <data name="RuleSkippedTagNotOffered" xml:space="preserve">
+    <value>لا يوجد هذا الوسم في أي من مشاريع المهمة.</value>
+  </data>
+  <data name="RuleSkippedDueDateNotAllowed" xml:space="preserve">
+    <value>المهمة لدى فريق آخر، فبقيت تواريخها كما هي.</value>
+  </data>
+  <data name="RuleSkippedClosedTaskDatesNotChanged" xml:space="preserve">
+    <value>المهمة مغلقة، فبقيت تواريخها كما هي.</value>
+  </data>
+  <data name="RuleSkippedRequestedDateNotAllowed" xml:space="preserve">
+    <value>للمهمة طالب، وهو وحده من يغيّر هذا التاريخ.</value>
+  </data>
+  <data name="RuleSkippedTaskNeedsAHome" xml:space="preserve">
+    <value>المهمة ليست في مشروع آخر، فبقيت هنا.</value>
+  </data>
+  <data name="RuleSkippedProjectChangeNotAllowed" xml:space="preserve">
+    <value>المهمة ملك لفريق آخر، فلا يمكن للقاعدة تغييرها هكذا.</value>
+  </data>
+  <data name="RuleSkippedAssignmentNotAllowed" xml:space="preserve">
+    <value>لا يحق للقاعدة إسناد مهام الفريق المالك للمهمة.</value>
+  </data>
+  <data name="RuleSkippedRelatedLimitReached" xml:space="preserve">
+    <value>بلغت المهمة الحد الأقصى من المهام المرتبطة بها.</value>
+  </data>
+  <data name="RuleSkippedRuleProjectOfOtherTeam" xml:space="preserve">
+    <value>أصبح المشروع ملكًا لفريق آخر.</value>
+  </data>
+  <data name="RuleSkippedRuleDateMissing" xml:space="preserve">
+    <value>ليس للمهمة التاريخ الذي يُحسب منه.</value>
+  </data>
+  <data name="RefusalRuleProjectOfOtherTeam" xml:space="preserve">
+    <value>اختر مشروعًا للفريق المالك لمشروع هذه القاعدة.</value>
+  </data>
+  <data name="RefusalRuleDateMissing" xml:space="preserve">
+    <value>ليس للمهمة التاريخ الذي تحسب منه هذه القاعدة.</value>
+  </data>
+  <data name="ActivityMovedByRule" xml:space="preserve">
+    <value>نقلته القاعدة «{0}»</value>
+  </data>
+  <data name="ActivityMovedByARule" xml:space="preserve">
+    <value>نقلته إحدى القواعد</value>
+  </data>
+  <data name="RuleGroupTasks" xml:space="preserve">
+    <value>مهام جديدة</value>
+  </data>
 </root>
