@@ -408,6 +408,73 @@ public sealed class PublicFormScreenTests : LocalisedContextBase
         Assert.Equal("A banner", page.Find("#question-1").GetAttribute("value"));
     }
 
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(true, "new")]
+    [InlineData(false, null)]
+    [InlineData(false, "new")]
+    public void Keys_removed_or_replaced_while_the_page_is_open_are_followed_once_the_check_is_out_of_reach(bool isInBrowser, string? siteKeyOfNow)
+    {
+        PublicFormView form = BANNER_FORM with { TurnstileSiteKey = "old", FileSizeLimit = OutsideSending.MAX_FILE_BYTES };
+        AnswerForm(form);
+        _files.Answer.Add(new SentFile("hero.png", 5) { Seal = "sealed" });
+        IRenderedComponent<MainLayout> page = Show();
+        Fill(page);
+        page.Find("#question-4-attach-file").Change("hero.png");
+        page.WaitForAssertion(() => page.Find("#question-4-files"));
+        AnswerForm(form with { TurnstileSiteKey = siteKeyOfNow });
+        if (isInBrowser)
+            _robotCheck.Answer = new RobotCheckAnswer(null, IsReached: false);
+        else
+            Server.Refuse<IPublicFormService, PublicFormReceipt>(service => service.SendPublicFormAsync(default!, default), Refusal.RobotCheckUnreachable);
+
+        page.Find("#fill-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Contains("out of reach", page.Find("#fill-form").TextContent));
+        Assert.Equal(siteKeyOfNow is null ? ["old"] : ["old", "new"], _robotCheck.Started.Select(place => place.SiteKey));
+        Assert.Equal(siteKeyOfNow is null ? 0 : 1, page.FindAll("#robot-check").Count);
+        _robotCheck.Answer = new RobotCheckAnswer("a-pass", IsReached: true);
+        Server.Answer<IPublicFormService, PublicFormReceipt>(service => service.SendPublicFormAsync(default!, default), new PublicFormReceipt("Thanks"));
+        page.Find("#fill-form").Submit();
+        page.WaitForAssertion(() => page.Find("#form-sent"));
+        PublicFormSubmission sent = Sent()[^1];
+        Assert.Equal(siteKeyOfNow is null ? null : "a-pass", sent.RobotCheck);
+        Assert.Equal("hero.png", Assert.Single(sent.Answers.Answers.Single(answer => answer.QuestionId == 4).Files!).Name);
+    }
+
+    [Theory]
+    [InlineData(true, "out of reach")]
+    [InlineData(false, "Complete the check")]
+    public void A_form_that_cannot_be_read_again_leaves_the_refusal_of_the_sending(bool isInBrowser, string told)
+    {
+        AnswerForm(BANNER_FORM with { TurnstileSiteKey = "site" });
+        IRenderedComponent<MainLayout> page = Show();
+        Fill(page);
+        Server.Refuse<IPublicFormService, PublicFormView>(service => service.GetPublicFormAsync(Guid.Empty, default), Refusal.FormFullToday);
+        if (isInBrowser)
+            _robotCheck.Answer = new RobotCheckAnswer(null, IsReached: false);
+        else
+            Server.Refuse<IPublicFormService, PublicFormReceipt>(service => service.SendPublicFormAsync(default!, default), Refusal.RobotCheckNotPassed);
+
+        page.Find("#fill-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Contains(told, page.Find("#fill-form").TextContent));
+        Assert.Single(page.FindAll("#robot-check"));
+    }
+
+    [Fact]
+    public void Keys_replaced_meanwhile_are_taken_with_a_missing_answer_on_a_form_that_did_not_change()
+    {
+        AnswerForm(BANNER_FORM with { TurnstileSiteKey = "old" });
+        IRenderedComponent<MainLayout> page = Show();
+        AnswerForm(BANNER_FORM with { TurnstileSiteKey = "new" });
+
+        page.Find("#fill-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal(["old", "new"], _robotCheck.Started.Select(place => place.SiteKey)));
+        Assert.Empty(page.FindAll("#form-changed"));
+    }
+
     private static void Fill(IRenderedComponent<MainLayout> page)
     {
         page.Find("#sender-name").Change("Nada");

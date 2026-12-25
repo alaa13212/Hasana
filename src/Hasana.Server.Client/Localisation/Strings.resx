@@ -11397,6 +11397,9 @@
   <data name="RefusalTurnstileKeysRefused" xml:space="preserve">
     <value>Cloudflare does not accept this secret key. Copy it again from your Turnstile widget.</value>
   </data>
+  <data name="RefusalTurnstileSiteKeyRefused" xml:space="preserve">
+    <value>Cloudflare does not accept this site key here. Copy it again from your Turnstile widget, and check that the widget lists the host name in this page’s address.</value>
+  </data>
   <data name="RefusalRobotCheckNotPassed" xml:space="preserve">
     <value>Complete the check that you are not a robot, then send again.</value>
   </data>
@@ -11431,13 +11434,16 @@
     <value>New keys entered</value>
   </data>
   <data name="TurnstileKeyStateUnchecked" xml:space="preserve">
-    <value>Saved without a check, because Cloudflare could not be reached. The next form sent from outside checks the keys.</value>
+    <value>Saved without a full check, because Cloudflare could not be reached or did not pass your browser. The next form sent from outside checks the keys.</value>
   </data>
   <data name="TurnstileKeyStateAccepted" xml:space="preserve">
-    <value>Cloudflare accepts the keys.</value>
+    <value>Cloudflare accepted the keys. If you change the widget there, open a public form to see that its check still works: Hasana is told only when the secret key is refused.</value>
   </data>
   <data name="TurnstileKeyStateRefused" xml:space="preserve">
-    <value>Cloudflare refuses the keys, so nobody without an account can send a form. Enter new keys.</value>
+    <value>Cloudflare refuses the secret key, so nobody without an account can send a form. Enter new keys.</value>
+  </data>
+  <data name="TurnstileSecretUnreadable" xml:space="preserve">
+    <value>Hasana cannot read the secret key, so nobody without an account can send a form. Enter the keys again.</value>
   </data>
   <data name="TurnstileHeading" xml:space="preserve">
     <value>Check for robots on public forms</value>

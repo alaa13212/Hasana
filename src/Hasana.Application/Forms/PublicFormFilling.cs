@@ -30,7 +30,7 @@ public sealed class PublicFormFilling(PublicFormView form, DateOnly today) : ICo
         Answers.Restore(kept.Answers.Answers);
     }
 
-    /// <summary>What was filled in, to be kept in the browser, less the uploaded files, which the install keeps for only a day.</summary>
+    /// <summary>What was filled in, to be kept in the browser, less the uploaded files.</summary>
     public PublicFormSubmission ToKept()
     {
         PublicFormSubmission kept = ToSubmission();

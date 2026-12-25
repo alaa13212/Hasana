@@ -3,6 +3,7 @@
 @using Hasana.Application.Refusals
 @using Hasana.Domain.Calendar
 @using Hasana.Domain.Forms
+@using Hasana.RemoteService
 @using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject IPublicFormService PublicForms
@@ -112,9 +113,10 @@
     private async Task SendAsync(PublicFormFilling filling)
     {
         RobotCheck? check = _siteKey is null ? null : _robotCheck;
-        string? passed = check is null ? null : await check.RequireAsync();
+        string? passed = null;
         try
         {
+            passed = check is null ? null : await check.RequireAsync();
             PublicFormSubmission sending = await filling.ToSendingAsync(await PublicForms.GetSumAsync(CancellationToken.None));
             sending.RobotCheck = passed;
             _sent = await PublicForms.SendPublicFormAsync(sending, CancellationToken.None);
@@ -124,25 +126,31 @@
             filling.HiddenAnswer = string.Empty;
             throw;
         }
-        catch (RefusedException refused) when (refused.Reason == Application.Refusals.Refusal.RobotCheckNotPassed)
+        catch (RefusedException refused) when (refused.Reason is Application.Refusals.Refusal.RobotCheckNotPassed or Application.Refusals.Refusal.RobotCheckUnreachable)
         {
             await ShowCheckOfNowAsync();
             throw;
         }
         finally
         {
-            if (check is not null && _sent is null)
-                await check.RenewAsync();
+            if (passed is not null && _sent is null)
+                await check!.RenewAsync();
         }
 
         await Drafts.ForgetAsync(Key);
     }
 
-    /// <summary>Shows the check with the organisation's keys of now, which may be others than when the page was read.</summary>
+    /// <summary>Shows the check with the organisation's site key of now, none without keys; the one on the page stays when the Form cannot be read.</summary>
     private async Task ShowCheckOfNowAsync()
     {
-        _siteKey = (await PublicForms.GetPublicFormAsync(Key, CancellationToken.None)).TurnstileSiteKey;
-        StateHasChanged();
+        try
+        {
+            _siteKey = (await PublicForms.GetPublicFormAsync(Key, CancellationToken.None)).TurnstileSiteKey;
+            StateHasChanged();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or RemoteServiceException or RefusedException)
+        {
+        }
     }
 
     private void ShowSent() => FocusOnceShown(FormSentNote.ID);
@@ -158,13 +166,13 @@
     {
         PublicFormView? latest = null;
         await ActAsync(async () => latest = await PublicForms.GetPublicFormAsync(Key, CancellationToken.None), shouldReload: false);
+        _siteKey = latest is null ? _siteKey : latest.TurnstileSiteKey;
         bool isChanged = latest is not null && latest.Form.Version != _form!.Form.Version;
         if (isChanged)
         {
             PublicFormFilling filling = Fill(latest!);
             filling.KeepAnswersOf(_filling!);
             _form = latest;
-            _siteKey = latest!.TurnstileSiteKey;
             _filling = filling;
         }
 

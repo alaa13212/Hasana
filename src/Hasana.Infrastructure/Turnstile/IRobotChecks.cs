@@ -10,7 +10,7 @@ internal interface IRobotChecks
 
     /// <summary>
     ///     Refuses with <see cref="Refusal.RobotCheckNotPassed" /> a visitor whose <paramref name="token" /> Cloudflare gives no pass, and with <see cref="Refusal.RobotCheckUnreachable" />
-    ///     every visitor while it cannot be asked. Tells the workspace admins once when it comes to refuse the keys.
+    ///     every visitor while it cannot be asked. Tells the workspace admins once when it comes to refuse the secret.
     /// </summary>
     Task RequirePassedAsync(string? token, CancellationToken cancellationToken);
 }

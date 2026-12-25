@@ -11,6 +11,12 @@ internal sealed class StubBrowserRobotCheck : IBrowserRobotCheck
     /// <summary>What the check gives next.</summary>
     public RobotCheckAnswer Answer { get; set; } = new("a-pass", IsReached: true);
 
+    /// <summary>The checks whose answer was read, in order.</summary>
+    public List<RobotCheckPlace> Asked { get; } = new();
+
+    /// <summary>How many times the check was taken off the page.</summary>
+    public int Ends { get; private set; }
+
     /// <summary>How many times the check was to give another answer.</summary>
     public int Renewals { get; private set; }
 
@@ -20,7 +26,11 @@ internal sealed class StubBrowserRobotCheck : IBrowserRobotCheck
         return Task.CompletedTask;
     }
 
-    public Task<RobotCheckAnswer> ReadAsync(RobotCheckPlace place) => Task.FromResult(Answer);
+    public Task<RobotCheckAnswer> ReadAsync(RobotCheckPlace place)
+    {
+        Asked.Add(place);
+        return Task.FromResult(Answer);
+    }
 
     public Task RenewAsync()
     {
@@ -28,5 +38,9 @@ internal sealed class StubBrowserRobotCheck : IBrowserRobotCheck
         return Task.CompletedTask;
     }
 
-    public Task EndAsync() => Task.CompletedTask;
+    public Task EndAsync()
+    {
+        Ends++;
+        return Task.CompletedTask;
+    }
 }

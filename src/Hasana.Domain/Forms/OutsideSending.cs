@@ -19,7 +19,7 @@ public sealed class OutsideSending
     /// <summary>The most bytes a file of an Outside request may be, unless the Attachment size limit is lower.</summary>
     public const long MAX_FILE_BYTES = 25 * 1024 * 1024;
 
-    /// <summary>The time over which the sendings of one connection are counted.</summary>
+    /// <summary>The time over which the sendings and the uploaded files of one connection are counted.</summary>
     public static readonly TimeSpan LIMITED_OVER = TimeSpan.FromHours(1);
 
     /// <summary>How long a sending, and with it the connection's address, is kept.</summary>

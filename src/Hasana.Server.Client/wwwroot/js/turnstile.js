@@ -7,16 +7,22 @@ const LOOK_MS = 100;
 /** The narrowest place Turnstile's flexible widget fits. */
 const FLEXIBLE_WIDTH = 300;
 
-/** The first digits of the errors that mean the visitor failed the check, not that it is out of reach. */
-const FAILED_CHECK = /^[36]/;
+/** The errors that mean the visitor failed the check or let it time out, not that it is out of reach. */
+const FAILED_CHECK = /^(3|6|1106)/;
 
-/** The check on the page: its widget, the token it gave, whether it waits for the visitor, and whether they failed it or it is out of reach; null for none. */
+/** The errors that mean Cloudflare refuses the site key: it is wrong, unknown, disabled or not for this host. */
+const REFUSED_SITE_KEY = ["110100", "110110", "110200", "400020", "400021", "400070"];
+
+/** What a check has given before Cloudflare answers. */
+const UNANSWERED = { token: null, isWaiting: false, isFailed: false, isUnreachable: false, isSiteKeyRefused: false };
+
+/** The check on the page: its widget, the token it gave, whether it waits for the visitor, whether they failed it or it is out of reach, and whether its site key is refused; null for none. */
 let check = null;
 
 /** Shows the check in the element, in place of one started before. */
 export async function start({ elementId, siteKey, language }) {
     end();
-    const started = { widget: null, token: null, isWaiting: false, isFailed: false, isUnreachable: false };
+    const started = { widget: null, ...UNANSWERED };
     check = started;
     try {
         const turnstile = await load();
@@ -29,12 +35,12 @@ export async function start({ elementId, siteKey, language }) {
             language,
             size: place.clientWidth < FLEXIBLE_WIDTH ? "compact" : "flexible",
             "response-field": false,
-            callback: token => Object.assign(started, { token, isWaiting: false, isFailed: false, isUnreachable: false }),
+            callback: token => Object.assign(started, UNANSWERED, { token }),
             "expired-callback": () => started.token = null,
             "before-interactive-callback": () => started.isWaiting = true,
             "error-callback": code => {
                 const isFailed = FAILED_CHECK.test(String(code));
-                Object.assign(started, { token: null, isFailed, isUnreachable: !isFailed });
+                Object.assign(started, { token: null, isFailed, isUnreachable: !isFailed, isSiteKeyRefused: REFUSED_SITE_KEY.includes(String(code)) });
                 console.warn("Turnstile could not check the visitor.", code);
                 return true;
             }
@@ -51,8 +57,9 @@ export async function read(place) {
         start(place);
 
     const until = performance.now() + WAIT_MS;
-    const { token, isWaiting, isFailed } = await settle(until);
-    return { token, isReached: token !== null || isWaiting || isFailed };
+    const { token, isWaiting, isFailed, isSiteKeyRefused } = await settle(until);
+    const isShown = token !== null || isWaiting;
+    return { token, isReached: isShown || isFailed, isSiteKeyAccepted: isShown || (isSiteKeyRefused ? false : null) };
 }
 
 /** Has the check give another token. */
@@ -60,7 +67,7 @@ export function renew() {
     if (!check?.widget)
         return;
 
-    Object.assign(check, { token: null, isWaiting: false, isFailed: false, isUnreachable: false });
+    Object.assign(check, UNANSWERED);
     window.turnstile.reset(check.widget);
 }
 
@@ -75,12 +82,12 @@ async function settle(until) {
     while (check && !(check.token || check.isWaiting || check.isFailed || check.isUnreachable) && performance.now() < until)
         await new Promise(resolve => setTimeout(resolve, LOOK_MS));
 
-    return check ?? { token: null, isWaiting: false, isFailed: false };
+    return check ?? UNANSWERED;
 }
 
 /** Loads Turnstile unless it is there. */
 async function load() {
-    if (window.turnstile)
+    if (window.turnstile?.render)
         return window.turnstile;
 
     const script = document.createElement("script");

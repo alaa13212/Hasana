@@ -26,8 +26,8 @@ internal sealed class RobotChecks(HasanaDbContext db, ITurnstileClient client, I
             throw new RefusedException(Refusal.RobotCheckNotPassed);
 
         TurnstileAnswer answer = await client.AskAsync(Decrypt(keys), token, cancellationToken);
-        if (answer != TurnstileAnswer.Unreachable)
-            await RecordAsync(keys, answer == TurnstileAnswer.KeysRefused ? TurnstileKeyState.Refused : TurnstileKeyState.Accepted, cancellationToken);
+        if (answer is TurnstileAnswer.Passed or TurnstileAnswer.KeysRefused)
+            await RecordAsync(keys, answer == TurnstileAnswer.Passed ? TurnstileKeyState.Accepted : TurnstileKeyState.Refused, cancellationToken);
 
         if (answer == TurnstileAnswer.NotPassed)
             throw new RefusedException(Refusal.RobotCheckNotPassed);

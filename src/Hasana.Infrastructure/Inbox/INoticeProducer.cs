@@ -52,7 +52,7 @@ internal interface INoticeProducer
     /// <summary>Tells the people asked to act for the team that owns the project of <paramref name="form" />, which must be loaded, that the Form took its last Outside request for the day.</summary>
     Task ProduceFormFullAsync(Form form, CancellationToken cancellationToken);
 
-    /// <summary>Tells the workspace admins that Cloudflare Turnstile refuses the organisation's keys.</summary>
+    /// <summary>Tells the workspace admins that Cloudflare Turnstile refuses the organisation's secret key.</summary>
     Task ProduceTurnstileRefusedAsync(CancellationToken cancellationToken);
 
     /// <summary>Tells of each of <paramref name="placed" /> as <see cref="ProduceAssignedAsync" /> does when it goes to a person, else as <see cref="ProduceLandedAsync" /> does, in the same queries however many there are.</summary>

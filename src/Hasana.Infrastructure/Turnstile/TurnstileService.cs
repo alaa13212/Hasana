@@ -20,7 +20,8 @@ internal sealed class TurnstileService(HasanaDbContext db, ITurnstileClient clie
     public async Task<TurnstileSettings> GetSettingsAsync(CancellationToken cancellationToken)
     {
         await currentPerson.GetWorkspaceAdminAsync(cancellationToken);
-        return TurnstileSettings.From(await db.TurnstileKeys.AsNoTracking().SingleOrDefaultAsync(cancellationToken));
+        TurnstileKeys? keys = await db.TurnstileKeys.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+        return TurnstileSettings.From(keys, keys is null || CanRead(keys));
     }
 
     public async Task<TurnstileSettings> SaveKeysAsync(TurnstileKeysForm form, CancellationToken cancellationToken)
@@ -38,7 +39,7 @@ internal sealed class TurnstileService(HasanaDbContext db, ITurnstileClient clie
             TurnstileKeys keys = before ?? db.TurnstileKeys.Add(new TurnstileKeys()).Entity;
             keys.SiteKey = form.SiteKey.Trim();
             keys.EncryptedSecret = encrypted;
-            keys.State = answer == TurnstileAnswer.Unreachable ? TurnstileKeyState.Unchecked : TurnstileKeyState.Accepted;
+            keys.State = answer == TurnstileAnswer.Unreachable || !form.IsSiteKeyChecked ? TurnstileKeyState.Unchecked : TurnstileKeyState.Accepted;
             return keys;
         }, cancellationToken);
     }
@@ -68,6 +69,20 @@ internal sealed class TurnstileService(HasanaDbContext db, ITurnstileClient clie
 
             await currentPerson.SaveAsWorkspaceAdminAsync(cancellationToken);
         });
-        return TurnstileSettings.From(after);
+        return TurnstileSettings.From(after, isSecretReadable: true);
+    }
+
+    /// <summary>Whether the secret of <paramref name="keys" /> can be read, which it cannot after the secret key changed.</summary>
+    private bool CanRead(TurnstileKeys keys)
+    {
+        try
+        {
+            secrets.Decrypt(keys.EncryptedSecret);
+            return true;
+        }
+        catch (Exception exception) when (UnreadableSecrets.Match(exception))
+        {
+            return false;
+        }
     }
 }

@@ -10,13 +10,11 @@ internal sealed class FakeTurnstile : HttpMessageHandler
     public const string SITE_KEY = "0x4AAAAAAA-site";
     public const string SECRET = "0x4AAAAAAA-secret";
 
-    /// <summary>What the check gives the browser of a visitor who passes it; it is good for any number of sendings here.</summary>
-    public const string PASS = "a-pass";
-
     /// <summary>How long the test servers wait for an answer.</summary>
     public static readonly TimeSpan ANSWER_TIMEOUT = TimeSpan.FromSeconds(1);
 
     private readonly ConcurrentQueue<JsonObject> _asked = new();
+    private readonly ConcurrentDictionary<string, bool> _passes = new();
 
     /// <summary>What Hasana asked, in order.</summary>
     public IReadOnlyList<JsonObject> Asked => _asked.ToList();
@@ -33,8 +31,17 @@ internal sealed class FakeTurnstile : HttpMessageHandler
     /// <summary>What happens while Hasana waits for an answer; null for nothing.</summary>
     public Func<Task>? WhileAsked { get; set; }
 
+    /// <summary>What the check gives the browser of a visitor who passes it, good for one sending.</summary>
+    public string GivePass()
+    {
+        string pass = $"a-pass-{Guid.NewGuid()}";
+        _passes[pass] = true;
+        return pass;
+    }
+
     public void Reset()
     {
+        _passes.Clear();
         _asked.Clear();
         ShouldRefuseKeys = false;
         IsSilent = false;
@@ -59,7 +66,11 @@ internal sealed class FakeTurnstile : HttpMessageHandler
         if (ShouldRefuseKeys || asked["secret"]!.GetValue<string>() != SECRET)
             return Answer(HttpStatusCode.BadRequest, "invalid-input-secret");
 
-        return asked["response"]!.GetValue<string>() == PASS ? Answer(HttpStatusCode.OK) : Answer(HttpStatusCode.OK, "invalid-input-response");
+        string token = asked["response"]!.GetValue<string>();
+        if (_passes.TryUpdate(token, newValue: false, comparisonValue: true))
+            return Answer(HttpStatusCode.OK);
+
+        return Answer(HttpStatusCode.OK, _passes.ContainsKey(token) ? "timeout-or-duplicate" : "invalid-input-response");
     }
 
     private static HttpResponseMessage Answer(HttpStatusCode status, params string[] errors) => new(status)

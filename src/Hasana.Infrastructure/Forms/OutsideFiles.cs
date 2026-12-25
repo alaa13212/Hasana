@@ -68,6 +68,6 @@ internal sealed class OutsideFiles(
     private async Task<Form> RequireFormAsync(Guid key, CancellationToken cancellationToken)
     {
         Form form = await db.FindPublicFormAsync(key, cancellationToken);
-        return form.Questions.Any(question => question.Kind == FormQuestionKind.Files) ? form : throw new RefusedException(Refusal.UnknownAttachment);
+        return form.Questions.Any(question => question.Kind == FormQuestionKind.Files) ? form : throw new RefusedException(Refusal.FormChanged);
     }
 }

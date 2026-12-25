@@ -5,7 +5,9 @@ using Hasana.Domain.Inbox;
 using Hasana.Domain.Organisations;
 using Hasana.Domain.Turnstile;
 using Hasana.Infrastructure.Database;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Hasana.Server.Apis.Tests;
 
@@ -66,6 +68,63 @@ public sealed class PublicFormRobotCheckTests(PostgresContainer postgres) : Publ
     }
 
     [Fact]
+    public async Task Keys_whose_site_key_no_browser_checked_are_unchecked_until_a_visitor_passes()
+    {
+        TurnstileKeysForm form = KeysForm();
+        form.IsSiteKeyChecked = false;
+        Assert.Equal(TurnstileKeyState.Unchecked, (await Keys().SaveKeysAsync(form, Ct)).State);
+        long id = await OpenToAnyoneAsync();
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.RobotCheckNotPassed, () => SendCheckedAsync(id, "made up"));
+        Assert.Equal(TurnstileKeyState.Unchecked, (await Keys().GetSettingsAsync(Ct)).State);
+
+        await SendCheckedAsync(id);
+        Assert.Equal(TurnstileKeyState.Accepted, (await Keys().GetSettingsAsync(Ct)).State);
+    }
+
+    [Fact]
+    public async Task A_secret_that_cannot_be_read_any_more_is_told_until_the_keys_are_entered_again()
+    {
+        await SaveKeysAsync();
+        long id = await OpenToAnyoneAsync();
+        await using (HasanaDbContext db = Cast.Workspace.OpenDatabase())
+            await db.TurnstileKeys.ExecuteUpdateAsync(keys => keys.SetProperty(key => key.EncryptedSecret, $"v1:{Convert.ToBase64String(new byte[64])}"), Ct);
+
+        Assert.False((await Keys().GetSettingsAsync(Ct)).IsSecretReadable);
+        await TestWorkspace.AssertRefusedAsync(Refusal.RobotCheckUnreachable, () => SendCheckedAsync(id));
+
+        Assert.True((await SaveKeysAsync()).IsSecretReadable);
+        Assert.True((await Keys().GetSettingsAsync(Ct)).IsSecretReadable);
+    }
+
+    [Fact]
+    public async Task An_answer_that_is_no_verdict_is_logged_with_its_status()
+    {
+        using ServerLog log = new(LogLevel.Warning);
+        await Cast.DisposeAsync();
+        Use(await ArtTeamCast.StartAsync(Postgres, builder => builder.ConfigureLogging(logging => logging.AddProvider(log))));
+        Cloudflare.IsDown = true;
+
+        await SaveKeysAsync();
+
+        Assert.True(log.Has("answered with something other than a verdict. Status=502"));
+        Assert.False(log.Has("could not be reached"));
+    }
+
+    [Fact]
+    public async Task A_pass_is_good_for_one_sending()
+    {
+        await SaveKeysAsync();
+        long id = await OpenToAnyoneAsync();
+        string pass = Cloudflare.GivePass();
+        await SendCheckedAsync(id, pass);
+
+        await TestWorkspace.AssertRefusedAsync(Refusal.RobotCheckNotPassed, () => SendCheckedAsync(id, pass));
+
+        Assert.Single(await TaskIdsAsync());
+    }
+
+    [Fact]
     public async Task The_change_list_says_that_the_keys_changed_and_never_what_they_are()
     {
         await SaveKeysAsync();
@@ -119,7 +178,7 @@ public sealed class PublicFormRobotCheckTests(PostgresContainer postgres) : Publ
     {
         await SaveKeysAsync();
         PublicFormSubmission filled = await FillAsync(await Forms.KeyAsync(await OpenToAnyoneAsync()));
-        filled.RobotCheck = FakeTurnstile.PASS;
+        filled.RobotCheck = Cloudflare.GivePass();
 
         await TestWorkspace.AssertRefusedAsync(Refusal.SendingNotChecked, () => Outside.SendPublicFormAsync(filled, Ct));
         filled.HiddenAnswer = "typed";
@@ -174,7 +233,7 @@ public sealed class PublicFormRobotCheckTests(PostgresContainer postgres) : Publ
         Assert.Equal(TurnstileKeyState.Refused, (await Keys().GetSettingsAsync(Ct)).State);
 
         Cloudflare.ShouldRefuseKeys = false;
-        await TestWorkspace.AssertRefusedAsync(Refusal.RobotCheckNotPassed, () => SendCheckedAsync(id, "made up"));
+        await SendCheckedAsync(id);
         Cloudflare.ShouldRefuseKeys = true;
         await TestWorkspace.AssertRefusedAsync(Refusal.RobotCheckUnreachable, () => SendCheckedAsync(id));
         Assert.Equal(2, await ToldAsync());
@@ -231,7 +290,7 @@ public sealed class PublicFormRobotCheckTests(PostgresContainer postgres) : Publ
         Assert.Equal(["response", "secret"], Cloudflare.Asked[^1].Select(part => part.Key).Order());
     }
 
-    private static TurnstileKeysForm KeysForm() => new() { SiteKey = $" {FakeTurnstile.SITE_KEY} ", Secret = $" {FakeTurnstile.SECRET} " };
+    private static TurnstileKeysForm KeysForm() => new() { SiteKey = $" {FakeTurnstile.SITE_KEY} ", Secret = $" {FakeTurnstile.SECRET} ", IsSiteKeyChecked = true };
 
     private ITurnstileService Keys(TestWorkspace.Member? member = null) => Server.Api<ITurnstileService>((member ?? Cast.Workspace.Admin).Browser);
 
@@ -241,12 +300,17 @@ public sealed class PublicFormRobotCheckTests(PostgresContainer postgres) : Publ
     private Task<int> ToldAsync() => Cast.Workspace.ToldAsync(Cast.Workspace.Admin, NoticeKind.TurnstileRefused);
 
     /// <summary>The Form filled in by Nada with what the check gave their browser.</summary>
-    private async Task<PublicFormSubmission> CheckedAsync(long formId, string? token = FakeTurnstile.PASS)
+    private Task<PublicFormSubmission> CheckedAsync(long formId) => CheckedAsync(formId, Cloudflare.GivePass());
+
+    /// <summary>The Form filled in by Nada with <paramref name="token" /> as what the check gave their browser.</summary>
+    private async Task<PublicFormSubmission> CheckedAsync(long formId, string? token)
     {
         PublicFormSubmission filled = await FillAsync(await Forms.KeyAsync(formId));
         filled.RobotCheck = token;
         return filled;
     }
 
-    private async Task<PublicFormReceipt> SendCheckedAsync(long formId, string? token = FakeTurnstile.PASS) => await SendFilledAsync(await CheckedAsync(formId, token));
+    private async Task<PublicFormReceipt> SendCheckedAsync(long formId) => await SendFilledAsync(await CheckedAsync(formId));
+
+    private async Task<PublicFormReceipt> SendCheckedAsync(long formId, string? token) => await SendFilledAsync(await CheckedAsync(formId, token));
 }

@@ -2019,7 +2019,7 @@
         font-size: 0.875rem;
     }
 
-    /* As tall as the check it takes in, so that the button below stays where it is. */
+    /* The place of the check, as tall as the check itself. */
     .robot-check {
         min-block-size: 4.0625rem;
         margin-block-start: 0.75rem;

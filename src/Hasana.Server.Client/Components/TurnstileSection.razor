@@ -1,8 +1,11 @@
 @inherits ActingComponentBase
+@using Hasana.Application.Refusals
 @using Hasana.Application.Turnstile
 @using Hasana.Domain.Turnstile
+@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @inject ITurnstileService Turnstile
+@inject IBrowserRobotCheck Check
 @inject IStringLocalizer<Strings> Localizer
 
 <PageSection Id="turnstile" Heading="@Localizer["TurnstileHeading"]" Hint="@Localizer["TurnstileHint"]">
@@ -19,7 +22,14 @@
                 <dt>@Localizer["TurnstileSiteKey"]</dt>
                 <dd id="turnstile-current-key"><bdi dir="ltr">@siteKey</bdi></dd>
             </dl>
-            <p id="turnstile-state" class="@StateClass(settings.State)" role="status">@Localizer.Name(settings.State)</p>
+            @if (settings.IsSecretReadable)
+            {
+                <p id="turnstile-state" class="@StateClass(settings.State)" role="status">@Localizer.Name(settings.State)</p>
+            }
+            else
+            {
+                <p id="turnstile-state" class="@StateClass(TurnstileKeyState.Refused)" role="status">@Localizer["TurnstileSecretUnreadable"]</p>
+            }
             <ConfirmButton Id="turnstile-remove" Class="btn-outline btn-error self-start" Text="@Localizer["TurnstileRemove"]" Title="@Localizer["TurnstileRemoveTitle"]" OnConfirm="RemoveAsync">
                 <Message>@Localizer["TurnstileRemoveMessage"]</Message>
             </ConfirmButton>
@@ -29,11 +39,15 @@
                        @bind-Value="_form.SiteKey"/>
             <TextField Id="turnstile-secret" Label="@Localizer["TurnstileSecret"]" Hint="@Localizer["TurnstileSecretHint"]" Kind="TextInputKind.Password" Direction="TextDirection.Ltr"
                        AutoComplete="off" MaxLength="TurnstileKeysForm.MAX_SECRET_LENGTH" @bind-Value="_form.Secret"/>
+            <div id="@CHECK_ID"></div>
         </RefusalForm>
     }
 </PageSection>
 
 @code {
+    /// <summary>The element id of the check a new site key is tried with.</summary>
+    private const string CHECK_ID = "turnstile-check";
+
     private readonly TurnstileKeysForm _form = new();
     private TurnstileSettings? _settings;
 
@@ -49,7 +63,26 @@
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
     };
 
-    private async Task SaveAsync(TurnstileKeysForm form) => _settings = await Turnstile.SaveKeysAsync(form, CancellationToken.None);
+    private async Task SaveAsync(TurnstileKeysForm form)
+    {
+        TurnstileKeysForm keys = new() { SiteKey = form.SiteKey.Trim(), Secret = form.Secret };
+        keys.IsSiteKeyChecked = await TryAsync(keys.SiteKey);
+        _settings = await Turnstile.SaveKeysAsync(keys, CancellationToken.None);
+    }
+
+    /// <summary>Whether Cloudflare accepts <paramref name="siteKey" /> in this browser, false when it does not say; refuses a key it rejects.</summary>
+    private async Task<bool> TryAsync(string siteKey)
+    {
+        try
+        {
+            RobotCheckAnswer answer = await Check.ReadAsync(new RobotCheckPlace(CHECK_ID, siteKey, Language.Current.Code));
+            return answer.IsSiteKeyAccepted != false ? answer.IsSiteKeyAccepted == true : throw new RefusedException(Application.Refusals.Refusal.TurnstileSiteKeyRefused);
+        }
+        finally
+        {
+            await Check.EndAsync();
+        }
+    }
 
     private Task ForgetTyped()
     {

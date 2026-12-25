@@ -2,7 +2,6 @@
 @using Hasana.Application.Forms
 @using Hasana.Domain.Extensions
 @using Hasana.Domain.Forms
-@using Hasana.Server.Client.Browser
 @using Hasana.Server.Client.Extensions
 @using Hasana.Server.Client.Formatting
 @inject IFormatter Formatter
@@ -20,7 +19,7 @@
         <TextField Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" MaxLength="Answer.Question.Limits.MaxCharacters ?? QuestionAnswer.MAX_LINE_LENGTH" @bind-Value="Answer.Line"/>
         break;
     case FormQuestionKind.LongText:
-        <RichTextField Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" CanMention="!IsForOutside" @bind-Value="Answer.Text"/>
+        <RichTextField Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" CanMention="Outside is null" @bind-Value="Answer.Text"/>
         break;
     case FormQuestionKind.Number:
         <NumberField TValue="decimal?" Id="@Id" Label="@Answer.Question.Label" LabelContent="Words" IsWhole="false" @bind-Value="Answer.Number"/>
@@ -31,7 +30,7 @@
         <FieldMessages Id="@($"{Id}-refusal")" Field="Identifier"/>
         break;
     case FormQuestionKind.Files:
-        @Group(@<AnswerFilesField Id="@Id" FormId="FormId" IsForOutside="IsForOutside" OutsideFiles="OutsideFiles" Answer="Answer"/>)
+        @Group(@<AnswerFilesField Id="@Id" FormId="FormId" Outside="Outside" Answer="Answer"/>)
         break;
     case FormQuestionKind.SingleChoice or FormQuestionKind.MultipleChoice or FormQuestionKind.YesNo:
         @Group(Choices)
@@ -52,13 +51,9 @@
     [Parameter, EditorRequired]
     public long FormId { get; set; }
 
-    /// <summary>Whether someone without an account answers, who mentions nothing.</summary>
+    /// <summary>Who answers without an account; null for someone signed in.</summary>
     [Parameter]
-    public bool IsForOutside { get; set; }
-
-    /// <summary>Where someone without an account sends files; null when they give only links.</summary>
-    [Parameter]
-    public FileDestination? OutsideFiles { get; set; }
+    public OutsideSender? Outside { get; set; }
 
     [CascadingParameter]
     private EditContext EditContext { get; set; } = null!;
@@ -71,15 +66,18 @@
 
     private string? DateClass => EditContext.IsValid(Identifier) ? null : INVALID_CLASS;
 
+    /// <summary>What the answer is held to, as one line; empty for nothing.</summary>
+    private string Limits => Answer.Question.Kind == FormQuestionKind.Files ? FilesLimit : Localizer.LimitsOf(Answer.Question.Limits);
+
     /// <summary>How many files and links a question for them takes.</summary>
     private string FilesLimit
     {
         get
         {
-            if (OutsideFiles is { } files)
+            if (Outside?.Files is { } files)
                 return Localizer["AnswerMostOutsideFiles", OutsideSending.MAX_FILES.ToGroupedString(CultureInfo.CurrentCulture).Isolated(), Formatter.FileSize(files.SizeLimit).Isolated()];
 
-            return Localizer[IsForOutside ? "AnswerMostLinks" : "AnswerMostFiles", FormQuestion.MAX_FILES.ToGroupedString(CultureInfo.CurrentCulture).Isolated()];
+            return Localizer[Outside is not null ? "AnswerMostLinks" : "AnswerMostFiles", FormQuestion.MAX_FILES.ToGroupedString(CultureInfo.CurrentCulture).Isolated()];
         }
     }
 
@@ -103,7 +101,7 @@
                 <span class="text-muted font-normal">@Localizer["OptionalQuestion"]</span>
             }
             @Help
-            @if (Localizer.LimitsOf(Answer.Question, FilesLimit) is { Length: > 0 } limits)
+            @if (Limits is { Length: > 0 } limits)
             {
                 <span class="question-help">@limits</span>
             }

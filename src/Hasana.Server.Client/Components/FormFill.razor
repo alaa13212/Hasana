@@ -44,7 +44,7 @@
         @foreach (QuestionAnswer answer in Answers.Answers.Where(answer => answer.IsShown))
         {
             <div @key="answer" class="field-block form-question">
-                <QuestionField Answer="answer" FormId="Form.Id" IsForOutside="Contact is not null" OutsideFiles="OutsideFiles"/>
+                <QuestionField Answer="answer" FormId="Form.Id" Outside="Outside"/>
             </div>
         }
     </FormSection>
@@ -110,6 +110,8 @@
     /// <summary>Runs once the Form is sent.</summary>
     [Parameter]
     public EventCallback OnAccepted { get; set; }
+
+    private OutsideSender? Outside => Contact is null ? null : new OutsideSender(OutsideFiles);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

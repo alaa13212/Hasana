@@ -15,4 +15,7 @@ public sealed class TurnstileKeysForm
     /// <summary>The secret key; stored encrypted and never shown again.</summary>
     [RequiredText(Refusal.MissingTurnstileSecret, MAX_SECRET_LENGTH)]
     public string Secret { get; set; } = string.Empty;
+
+    /// <summary>Whether Cloudflare accepted the site key in the browser of the workspace admin.</summary>
+    public bool IsSiteKeyChecked { get; set; }
 }

@@ -499,7 +499,7 @@ public enum Refusal
     /// <summary>Only the owning team's lead, or the lead of a team above it, changes a project's review rules.</summary>
     ReviewRulesNotAllowed,
 
-    /// <summary>The file is larger than the attachment size limit.</summary>
+    /// <summary>The file is larger than the attachment size limit, or than one from someone without an account may be.</summary>
     AttachmentTooLarge,
 
     /// <summary>The caller reads no attachment with this id.</summary>
@@ -1498,4 +1498,7 @@ public enum Refusal
 
     /// <summary>Someone without an account sends more files with one Public form than it takes.</summary>
     TooManyOutsideFiles,
+
+    /// <summary>Cloudflare does not accept the site key given for Turnstile on the host Hasana is open at.</summary>
+    TurnstileSiteKeyRefused,
 }

@@ -95,11 +95,11 @@ Push to a browser stops when its person has not opened Hasana there for 3 days, 
 A form open to anyone with its link has Hasana's own checks against robots. A workspace admin can add the check of [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) to every such form:
 
 1. In the Cloudflare dashboard, under **Turnstile**, add a widget for the host name of your install. Copy its site key and secret key.
-2. In Hasana, open **Organisation settings** and enter both under **Check for robots on public forms**. The secret key is stored encrypted, so `Hasana__SecretKey` must be set.
+2. In Hasana, open **Organisation settings** and enter both under **Check for robots on public forms**. The secret key is stored encrypted, so `Hasana__SecretKey` must be set. Do it at the address visitors use: saving asks Cloudflare about the secret key from the server and tries the site key in your browser, and refuses keys Cloudflare rejects. When Cloudflare cannot be reached, or does not pass your browser, the keys are saved unchecked and the page says so.
 
 Let the `hasana` container (with [separate workers](#bigger-installs), the web containers) make HTTPS connections, on port 443, to `challenges.cloudflare.com`. The browsers of the people who fill in the forms connect to the same host. Without keys, neither does.
 
-While Hasana or the visitor's browser cannot reach Cloudflare, nobody without an account can send a form; the page says so and keeps what they typed. If Cloudflare refuses the keys, workspace admins get a notice in their Inbox. If an outage lasts, remove the keys to take forms again with Hasana's own checks alone.
+While Hasana or the visitor's browser cannot reach Cloudflare, nobody without an account can send a form; the page says so and keeps what they typed. If Cloudflare comes to refuse the secret key, workspace admins get a notice in the Activity of their Inbox. Hasana is not told of a site key that stops working later, such as after the widget is deleted or its host names change; visitors then read that the check is out of reach, so open a public form after you change the widget. If an outage lasts, remove the keys to take forms again with Hasana's own checks alone.
 
 People without an account can add files to a form only on an install with [malware scanning](../README.md#malware-scanning): up to 10 files a form, each at most 25 MB or the attachment size limit if that is lower. Without it they add links.
 

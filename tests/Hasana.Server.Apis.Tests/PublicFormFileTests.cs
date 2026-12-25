@@ -132,6 +132,20 @@ public sealed class PublicFormFileTests(PostgresContainer postgres) : PublicForm
     }
 
     [Fact]
+    public async Task An_11th_file_uploaded_beside_the_others_is_refused_as_the_form_is_sent()
+    {
+        long id = await OpenToAnyoneAsync(AskForFiles);
+        AnswerFile[] files = await Task.WhenAll(Enumerable.Range(0, OutsideSending.MAX_FILES + 1).Select(index => AddAsync(id, $"{index}.png")));
+
+        AnswersRefusedException refused = await Assert.ThrowsAsync<AnswersRefusedException>(() => SendWithAsync(id, files));
+
+        Assert.Equal(Refusal.TooManyOutsideFiles, Assert.Single(refused.Answers).Reason);
+        Assert.Empty(await TaskIdsAsync());
+        await SendWithAsync(id, files[1..]);
+        Assert.Equal(OutsideSending.MAX_FILES, (await FilesOfAsync((await TaskIdsAsync()).Single())).Count);
+    }
+
+    [Fact]
     public async Task A_file_made_up_of_another_form_of_someone_signed_in_or_sent_before_is_refused()
     {
         long id = await OpenToAnyoneAsync(AskForFiles);
@@ -159,7 +173,7 @@ public sealed class PublicFormFileTests(PostgresContainer postgres) : PublicForm
         long closed = await OpenToAnyoneAsync(AskForFiles);
         await Forms.SetAudienceAsync(closed, FormAudience.Organisation);
 
-        await TestWorkspace.AssertRefusedAsync(Refusal.UnknownAttachment, () => AddAsync(asksNone, "hero.png"));
+        await TestWorkspace.AssertRefusedAsync(Refusal.FormChanged, () => AddAsync(asksNone, "hero.png"));
         Assert.NotNull(await TestWorkspace.OutcomeAsync(() => AddAsync(closed, "hero.png")));
         using HttpResponseMessage keyless = await PostAsync(PublicFormRoutes.UPLOAD, new ByteArrayContent([1]));
 

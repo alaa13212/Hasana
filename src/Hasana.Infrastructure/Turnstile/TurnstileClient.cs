@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
@@ -19,9 +20,11 @@ internal sealed class TurnstileClient(IHttpClientFactory clients, ILogger<Turnst
 
     public async Task<TurnstileAnswer> AskAsync(string secret, string token, CancellationToken cancellationToken)
     {
+        HttpStatusCode? status = null;
         try
         {
             using HttpResponseMessage response = await clients.CreateClient(HTTP_CLIENT_NAME).PostAsJsonAsync(ADDRESS, new Question(secret, token), cancellationToken);
+            status = response.StatusCode;
             Verdict? verdict = await response.Content.ReadFromJsonAsync<Verdict>(cancellationToken);
             if (verdict?.IsPassed == true)
                 return TurnstileAnswer.Passed;
@@ -33,9 +36,13 @@ internal sealed class TurnstileClient(IHttpClientFactory clients, ILogger<Turnst
             if (errors.Intersect(INVALID_TOKEN).Any())
                 return TurnstileAnswer.NotPassed;
 
-            logger.LogWarning("Turnstile: Cloudflare gave no verdict. Status={Status} Errors={Errors}", (int)response.StatusCode, string.Join(',', errors));
+            logger.LogWarning("Turnstile: Cloudflare gave no verdict. Status={Status} Errors={Errors}", (int)status, string.Join(',', errors));
         }
-        catch (Exception failure) when (failure is HttpRequestException or JsonException || (failure is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        catch (JsonException failure)
+        {
+            logger.LogWarning(failure, "Turnstile: Cloudflare, or a proxy in between, answered with something other than a verdict. Status={Status}", (int?)status);
+        }
+        catch (Exception failure) when (failure is HttpRequestException || (failure is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             logger.LogWarning(failure, "Turnstile: Cloudflare could not be reached. Check that the server can connect to challenges.cloudflare.com on port 443.");
         }
