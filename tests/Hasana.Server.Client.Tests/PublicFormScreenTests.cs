@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using Hasana.Application.Branding;
 using Hasana.Application.Forms;
@@ -6,6 +7,7 @@ using Hasana.Application.SignIn;
 using Hasana.Domain.Calendar;
 using Hasana.Domain.Forms;
 using Hasana.Server.Client.Browser;
+using Hasana.Server.Client.Forms;
 using Hasana.Server.Client.Layout;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +28,8 @@ public sealed class PublicFormScreenTests : LocalisedContextBase
         new FormQuestionView(4, FormQuestionKind.Files, FormAnswerPlace.Attachments, "Any pictures?", string.Empty, IsRequired: false),
     ]), ContactAsk.Required, ContactAsk.Optional, new CalendarSettings([DayOfWeek.Sunday, DayOfWeek.Monday], "Asia/Riyadh"));
 
+    private static readonly SumAnswer SUM = new("seal", 321);
+
     private readonly StubBrowserElements _elements = new();
     private readonly StubBrowserStorage _storage = new();
     private readonly StubBrowserTextArea _textArea = new();
@@ -41,6 +45,7 @@ public sealed class PublicFormScreenTests : LocalisedContextBase
         Server.Answer<ISignInService, SignInState>(service => service.GetStateAsync(default), new SignInState(true, null, false));
         Server.Answer<IOrganisationBrandingService, OrganisationBranding>(service => service.GetAsync(default), new OrganisationBranding { Name = "Al Noor", LogoId = 5 });
         Server.Answer<IPublicFormService, PublicFormView>(service => service.GetPublicFormAsync(Guid.Empty, default), BANNER_FORM);
+        Server.Answer<IPublicFormService, SendingSum>(service => service.GetSumAsync(default), SendingSum.From("salt", SUM));
         Server.Answer<IPublicFormService, PublicFormReceipt>(service => service.SendPublicFormAsync(default!, default), new PublicFormReceipt("شكرًا لك"));
     }
 
@@ -56,7 +61,7 @@ public sealed class PublicFormScreenTests : LocalisedContextBase
         Assert.Equal(BrandingRoutes.LogoPathOf(5), page.Find(".public-form-organisation img").GetAttribute("src"));
         Assert.Equal(["العربية", "English"], page.FindAll(".public-form-band option").Select(option => option.TextContent).OrderDescending(StringComparer.Ordinal));
         Assert.Equal("طلب لافتة", page.Find("h1 bdi").TextContent);
-        Assert.Equal(["sender-name", "sender-email", "question-1"], page.FindAll("#fill-form input").Select(input => input.Id).Take(3));
+        Assert.Equal(["sender-name", "sender-email", "question-1"], page.FindAll("#fill-form input:not([tabindex='-1'])").Select(input => input.Id).Take(3));
         Assert.Equal((name, email), (Flat(page.Find("label[for=sender-name]").TextContent).Trim(), Flat(page.Find("label[for=sender-email]").TextContent).Trim()));
         Assert.Equal(kept, page.Find("#form-kept").TextContent);
         Assert.Empty(page.FindAll("a, nav, #form-sent-as"));
@@ -142,6 +147,80 @@ public sealed class PublicFormScreenTests : LocalisedContextBase
             (later.Find("#sender-name").GetAttribute("value"), later.Find("#sender-email").GetAttribute("value"), later.Find("#question-1").GetAttribute("value"), later.Find("#question-3").GetAttribute("value")));
         later.Find("#fill-form").Submit();
         later.WaitForAssertion(() => Assert.Equal(new DateOnly(2026, 12, 9), Assert.Single(Sent()).Answers.Answers.Single(answer => answer.QuestionId == 2).Date));
+    }
+
+    [Fact]
+    public async Task The_sum_is_worked_out_as_the_form_is_sent_and_the_hidden_question_goes_with_it_and_is_not_kept()
+    {
+        IRenderedComponent<MainLayout> page = Show();
+        IElement hidden = page.Find("#" + HiddenQuestion.ID);
+        Assert.Equal(("-1", "off", "true", "sr-only"),
+            (hidden.GetAttribute("tabindex"), hidden.GetAttribute("autocomplete"), hidden.ParentElement!.GetAttribute("aria-hidden"), hidden.ParentElement.ClassName));
+        page.Find("#sender-name").Change("Nada");
+        page.Find("#question-1").Change("A banner");
+        hidden.Change("Cheap watches");
+        Assert.DoesNotContain("Cheap watches", Assert.Single(_storage.Values.Values));
+
+        page.Find("#fill-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal((SUM, "Cheap watches"), (Assert.Single(Sent()).Sum, Assert.Single(Sent()).HiddenAnswer)));
+        await DisposeComponentsAsync();
+    }
+
+    [Fact]
+    public void Text_an_extension_put_in_the_hidden_question_is_gone_when_the_form_is_sent_again()
+    {
+        IRenderedComponent<MainLayout> page = Show();
+        page.Find("#sender-name").Change("Nada");
+        page.Find("#question-1").Change("A banner");
+        page.Find("#" + HiddenQuestion.ID).Change("Al Noor");
+        Server.Refuse<IPublicFormService, PublicFormReceipt>(service => service.SendPublicFormAsync(default!, default), Refusal.SendingNotChecked);
+        page.Find("#fill-form").Submit();
+        page.WaitForAssertion(() => Assert.Contains("Send it again.", page.Find("#fill-form").TextContent));
+        Assert.True(string.IsNullOrEmpty(page.Find("#" + HiddenQuestion.ID).GetAttribute("value")));
+        Server.Answer<IPublicFormService, PublicFormReceipt>(service => service.SendPublicFormAsync(default!, default), new PublicFormReceipt("Thanks"));
+
+        page.Find("#fill-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal(["Al Noor", string.Empty], Sent().Select(sent => sent.HiddenAnswer)));
+        page.WaitForAssertion(() => page.Find("#form-sent"));
+    }
+
+    [Theory]
+    [InlineData("en", Refusal.SendingNotChecked, "Hasana could not check that a person is sending this. Send it again.")]
+    [InlineData("ar", Refusal.SendingNotChecked, "تعذّر على Hasana التحقق من أن شخصًا يرسل هذا. أرسله من جديد.")]
+    [InlineData("en", Refusal.TooManyFromConnection, "Too many requests came from your internet connection. Try again later.")]
+    [InlineData("ar", Refusal.TooManyFromConnection, "وصلت طلبات كثيرة من اتصالك بالإنترنت. حاول مرة أخرى لاحقًا.")]
+    [InlineData("en", Refusal.FormFullToday, "This form takes no more requests today. Try again tomorrow.")]
+    [InlineData("ar", Refusal.FormFullToday, "لا يستقبل هذا النموذج مزيدًا من الطلبات اليوم. حاول مرة أخرى غدًا.")]
+    public void A_sending_that_is_stopped_says_why_and_keeps_the_answers(string code, Refusal reason, string told)
+    {
+        UseLanguage(code);
+        IRenderedComponent<MainLayout> page = Show();
+        page.Find("#sender-name").Change("Nada");
+        page.Find("#question-1").Change("A banner");
+        Server.Refuse<IPublicFormService, PublicFormReceipt>(service => service.SendPublicFormAsync(default!, default), reason);
+
+        page.Find("#fill-form").Submit();
+
+        page.WaitForAssertion(() => Assert.Contains(told, page.Find("#fill-form").TextContent));
+        Assert.Equal("A banner", page.Find("#question-1").GetAttribute("value"));
+        Assert.Single(_storage.Values);
+        AssertFitsAPhone(page);
+    }
+
+    [Theory]
+    [InlineData("en", "This form takes no more requests today. Try again tomorrow.")]
+    [InlineData("ar", "لا يستقبل هذا النموذج مزيدًا من الطلبات اليوم. حاول مرة أخرى غدًا.")]
+    public void A_form_that_takes_no_more_today_says_so_before_anything_is_filled_in(string code, string told)
+    {
+        UseLanguage(code);
+        Server.Refuse<IPublicFormService, PublicFormView>(service => service.GetPublicFormAsync(Guid.Empty, default), Refusal.FormFullToday);
+
+        IRenderedComponent<MainLayout> page = Show();
+
+        Assert.Equal(told, page.Find("main").TextContent.Trim());
+        Assert.Empty(page.FindAll("form"));
     }
 
     [Fact]

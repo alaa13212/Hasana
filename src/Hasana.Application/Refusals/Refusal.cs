@@ -1444,4 +1444,13 @@ public enum Refusal
 
     /// <summary>Only people signed in may send the Form.</summary>
     FormNeedsSignIn,
+
+    /// <summary>What was sent from outside through a Form did not pass the checks for robots.</summary>
+    SendingNotChecked,
+
+    /// <summary>Too much was asked or sent from one internet connection without an account.</summary>
+    TooManyFromConnection,
+
+    /// <summary>The Form took as many requests from outside today as it takes in a day.</summary>
+    FormFullToday,
 }

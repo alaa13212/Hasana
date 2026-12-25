@@ -243,6 +243,9 @@
   <data name="MentionedYourTeamInGoalStatusUpdate" xml:space="preserve">
     <value>ذكر {0} فريق {2} في تحديث حالة للهدف {7}</value>
   </data>
+  <data name="FormFullToday" xml:space="preserve">
+    <value>استقبل النموذج {7} آخر طلب يقبله من الخارج اليوم</value>
+  </data>
   <data name="FormTaskUnassigned" xml:space="preserve">
     <value>أرسل {0} المهمة {1} عبر نموذج، ولم تُسنَد إلى أحد</value>
   </data>

@@ -163,6 +163,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPublicFormService, PublicFormService>();
         services.AddScoped<IFormSubmissions, FormSubmissions>();
         services.AddScoped<IFormTasks, FormTasks>();
+        services.AddScoped<ISendingSums, SendingSums>();
+        services.AddScoped<IOutsideLimits, OutsideLimits>();
+        services.TryAddScoped<IVisitorConnection, NoVisitorConnection>();
         services.AddScoped<IRuleService, RuleService>();
         services.AddScoped<IRuleConditions, RuleConditions>();
         services.AddScoped<IRuleRunReader, RuleRunReader>();
@@ -425,6 +428,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<DailyGoalValueWorker>();
         services.AddHostedService<RuleDateWorker>();
         services.AddHostedService<OldRuleRunWorker>();
+        services.AddHostedService<OldSendingWorker>();
         services.AddHostedService<PurgeWorker>();
         services.AddHostedService<PullRequestPollWorker>();
         return services;

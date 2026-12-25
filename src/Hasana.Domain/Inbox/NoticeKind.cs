@@ -269,4 +269,7 @@ public enum NoticeKind
 
     /// <summary>Someone finished a Wizard round the recipient asked them to answer, or added.</summary>
     WizardRoundFinished,
+
+    /// <summary>A Public form of a team the recipient leads or dispatches, or of a team below with neither a lead nor a Dispatcher when theirs is the nearest led, took its last Outside request for the day.</summary>
+    FormFullToday,
 }

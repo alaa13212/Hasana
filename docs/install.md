@@ -42,6 +42,21 @@ Point your reverse proxy at the published port. Then:
 - A proxy must pass `/mcp`, `/oauth/` and `/.well-known/` along with everything else, keep the `Authorization` header and not buffer responses on `/mcp`. It must also let large requests through: up to 25 MB, and more for attachments when your attachment size limit is higher (nginx: `client_max_body_size`, 1 MB unless set).
 - Add the variable under `environment:` of the `hasana` service in `compose.yaml`.
 
+### Name the proxy
+
+A form that is open to anyone takes 20 requests an hour from one internet connection. To tell connections apart behind a proxy, Hasana has to know which proxy to believe:
+
+- Set `Hasana__TrustedProxies` on the `hasana` service to the address its requests come from, as Hasana sees it, such as `172.18.0.5`. Give several addresses or ranges with commas between them, such as `172.18.0.0/16, 10.0.0.4`. Host names do not work. With several proxies in a row, name them all.
+- For a proxy in the same Compose project, give the range of its network: `docker network inspect <network>` shows it as `Subnet`. For a proxy on the host itself, requests usually come from the `Gateway` address shown there.
+- Have the proxy send `X-Forwarded-For` with the visitor's address. Caddy and Traefik do so by themselves; nginx needs `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
+- Let nobody reach Hasana around the proxy: whoever connects from a trusted address can claim any visitor's address. With a proxy on the host, publish the port to the host alone: `"127.0.0.1:${HASANA_PORT:-8080}:8080"` under `ports:`.
+
+Without this setting Hasana ignores `X-Forwarded-For`, so no visitor can pretend to be someone else, but everyone behind the proxy counts as one connection: all visitors together can then send only 20 requests an hour through such forms, and share 120 reads a minute: each opening of a form is one read, and each sending another. People who are signed in are never limited.
+
+Do not set `ASPNETCORE_FORWARDEDHEADERS_ENABLED` to `true`: it would believe `X-Forwarded-For` from anyone, whatever `Hasana__TrustedProxies` says, so Hasana refuses to start with it.
+
+Hasana keeps the address of a connection that sent such a form for one day, for this limit alone, and neither shows nor logs it. Your proxy keeps logs of its own.
+
 ## Configure it
 
 Every setting is an environment variable on the `hasana` service. The [README](../README.md#run-it) lists them all with their defaults: the role of the container, email, Redis, ClamAV malware scanning, upload limits and [file storage](../README.md#file-storage) (local disk, S3-compatible or Azure Blob).

@@ -21,6 +21,7 @@ WebApplication app = builder.Build();
 
 if (role.ShouldServePages)
 {
+    app.UseTrustedProxies(app.Configuration);
     app.UseFramingProtection();
     app.UseCookiePolicy();
     app.MapStaticAssets();

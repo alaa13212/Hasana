@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225075437_AddPublicForms";
+    public override string LastMigrationId => "20261225075535_AddPublicFormLimits";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1187,6 +1187,77 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_form_questions_form_id_position");
 
                 b.ToTable("form_questions");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Forms.OutsideDay", b =>
+            {
+                b.Property<long>("FormId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("form_id");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<int>("Requests")
+                    .HasColumnType("integer")
+                    .HasColumnName("requests");
+
+                b.HasKey("FormId")
+                    .HasName("pk_outside_days");
+
+                b.ToTable("outside_days");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Forms.OutsideSending", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("at");
+
+                b.Property<string>("Connection")
+                    .IsRequired()
+                    .HasMaxLength(45)
+                    .HasColumnType("character varying(45)")
+                    .HasColumnName("connection");
+
+                b.HasKey("Id")
+                    .HasName("pk_outside_sendings");
+
+                b.HasIndex("At")
+                    .HasDatabaseName("ix_outside_sendings_at");
+
+                b.HasIndex("Connection", "At")
+                    .HasDatabaseName("ix_outside_sendings_connection_at");
+
+                b.ToTable("outside_sendings");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Forms.UsedSum", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_used_sums");
+
+                b.HasIndex("ExpiresAt")
+                    .HasDatabaseName("ix_used_sums_expires_at");
+
+                b.ToTable("used_sums");
             });
 
         modelBuilder.Entity("Hasana.Domain.GitHub.GitHubConnection", b =>
@@ -2691,6 +2762,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(255)")
                     .HasColumnName("file_name");
 
+                b.Property<long?>("FormId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("form_id");
+
                 b.Property<long?>("GoalId")
                     .HasColumnType("bigint")
                     .HasColumnName("goal_id");
@@ -2798,6 +2873,9 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CommentId")
                     .HasDatabaseName("ix_inbox_items_comment_id");
+
+                b.HasIndex("FormId")
+                    .HasDatabaseName("ix_inbox_items_form_id");
 
                 b.HasIndex("GoalId")
                     .HasDatabaseName("ix_inbox_items_goal_id");
@@ -8946,6 +9024,18 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Form");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Forms.OutsideDay", b =>
+            {
+                b.HasOne("Hasana.Domain.Forms.Form", "Form")
+                    .WithMany()
+                    .HasForeignKey("FormId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_outside_days_forms_form_id");
+
+                b.Navigation("Form");
+            });
+
         modelBuilder.Entity("Hasana.Domain.GitHub.GitHubReview", b =>
             {
                 b.HasOne("Hasana.Domain.Reviews.ReviewRound", "Round")
@@ -9399,6 +9489,12 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_inbox_items_comments_comment_id");
 
+                b.HasOne("Hasana.Domain.Forms.Form", "Form")
+                    .WithMany()
+                    .HasForeignKey("FormId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_inbox_items_forms_form_id");
+
                 b.HasOne("Hasana.Domain.Goals.Goal", "Goal")
                     .WithMany()
                     .HasForeignKey("GoalId")
@@ -9475,6 +9571,8 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("AsanaProject");
 
                 b.Navigation("Comment");
+
+                b.Navigation("Form");
 
                 b.Navigation("Goal");
 

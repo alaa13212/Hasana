@@ -39,6 +39,7 @@
                                 <p id="form-kept" class="text-muted text-sm">@Localizer["AnswersKeptHere"]</p>
                             }
                         </Notice>
+                        <AboveQuestions><HiddenQuestion @bind-Value="filling.HiddenAnswer"/></AboveQuestions>
                     </FormFill>
                 </CascadingValue>
             }
@@ -98,7 +99,17 @@
 
     private async Task SendAsync(PublicFormFilling filling)
     {
-        _sent = await PublicForms.SendPublicFormAsync(filling.ToSubmission(), CancellationToken.None);
+        SendingSum sum = await PublicForms.GetSumAsync(CancellationToken.None);
+        try
+        {
+            _sent = await PublicForms.SendPublicFormAsync(await filling.ToSendingAsync(sum), CancellationToken.None);
+        }
+        catch (RefusedException refused) when (refused.Reason == Application.Refusals.Refusal.SendingNotChecked)
+        {
+            filling.HiddenAnswer = string.Empty;
+            throw;
+        }
+
         await Drafts.ForgetAsync(Key);
     }
 

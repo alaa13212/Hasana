@@ -12,6 +12,9 @@ public enum InboxPlace
     /// <summary>The Decisions tab of the item's project.</summary>
     ProjectDecisions,
 
+    /// <summary>The Forms of the item's project.</summary>
+    ProjectForms,
+
     /// <summary>The item's portfolio.</summary>
     Portfolio,
 

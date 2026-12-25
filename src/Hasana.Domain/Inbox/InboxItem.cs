@@ -3,6 +3,7 @@ using Hasana.Domain.AccessRequests;
 using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
+using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Import;
 using Hasana.Domain.People;
@@ -62,7 +63,7 @@ public sealed class InboxItem
     /// <summary>The id of the verdict the item tells of; null for any other kind.</summary>
     public long? VerdictId { get; set; }
 
-    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, or that was left; null for any other kind.</summary>
+    /// <summary>The id of the team mentioned, whose Intake the task landed in, whose triage target passed, asked to review or decide, whose Form assigned a task to nobody or took its last Outside request for the day, or that was left; null for any other kind.</summary>
     public long? TeamId { get; set; }
 
     /// <summary>The name of the file found to hold malware; null for any other kind.</summary>
@@ -77,8 +78,11 @@ public sealed class InboxItem
     /// <summary>The id of the Asana project whose row was sent back; null for any other kind.</summary>
     public long? AsanaProjectId { get; set; }
 
-    /// <summary>The id of the project the recipient was named owner or added a member of, was given access to, or whose description mentions the recipient; null for any other kind.</summary>
+    /// <summary>The id of the project the recipient was named owner or added a member of, was given access to, whose description mentions the recipient, or whose Form the notice is about; null for any other kind.</summary>
     public long? ProjectId { get; set; }
+
+    /// <summary>The id of the Form that took its last Outside request for the day; null for any other kind.</summary>
+    public long? FormId { get; set; }
 
     /// <summary>The id of the portfolio the recipient was added a member of or given access to; null for any other kind.</summary>
     public long? PortfolioId { get; set; }
@@ -143,6 +147,10 @@ public sealed class InboxItem
     public AsanaProject? AsanaProject { get; set; }
 
     public Project? Project { get; set; }
+
+    /// <summary>The Form the notice is about, whose deletion takes the item with it.</summary>
+    [DeleteBehavior(DeleteBehavior.Cascade)]
+    public Form? Form { get; set; }
 
     /// <summary>The portfolio the notice is about, whose deletion takes the item with it.</summary>
     [DeleteBehavior(DeleteBehavior.Cascade)]
@@ -329,6 +337,7 @@ public sealed class InboxItem
         MappingRows = notice.MappingRows;
         AsanaProjectId = notice.AsanaProjectId;
         ProjectId = notice.ProjectId;
+        FormId = notice.FormId;
         PortfolioId = notice.PortfolioId;
         GoalId = notice.GoalId;
         GoalResult = notice.GoalResult;

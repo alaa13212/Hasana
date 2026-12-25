@@ -3,6 +3,7 @@ using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Extensions;
+using Hasana.Domain.Forms;
 using Hasana.Domain.Goals;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
@@ -127,6 +128,12 @@ internal sealed class NoticeProducer(HasanaDbContext db, IGatheredNotices gather
     {
         Notice notice = new() { Kind = NoticeKind.FormTaskUnassigned, ActorId = MakerId(), TaskId = task.Id, TeamId = teamId, At = clock.GetUtcNow() };
         await DeliverAsync([new Delivery(notice, await TeamLeadersOrAncestorLeadsAsync(teamId, exceptPersonId: null, cancellationToken))], cancellationToken);
+    }
+
+    public async Task ProduceFormFullAsync(Form form, CancellationToken cancellationToken)
+    {
+        Notice notice = new() { Kind = NoticeKind.FormFullToday, ActorId = null, TeamId = form.Project.TeamId, ProjectId = form.ProjectId, FormId = form.Id, At = clock.GetUtcNow() };
+        await DeliverAsync([new Delivery(notice, await TeamLeadersOrAncestorLeadsAsync(form.Project.TeamId, exceptPersonId: null, cancellationToken))], cancellationToken);
     }
 
     public async Task ProducePlacedAsync(IReadOnlyCollection<PlacedTask> placed, CancellationToken cancellationToken)

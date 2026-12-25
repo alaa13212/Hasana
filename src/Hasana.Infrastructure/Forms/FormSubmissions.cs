@@ -19,6 +19,7 @@ internal sealed class FormSubmissions(
     IWorkChanges changes,
     IFormTasks formTasks,
     INewTaskMentions mentions,
+    IOutsideLimits limits,
     IWorkingCalendarService calendar,
     IChangeActor actor,
     TimeProvider clock) : IFormSubmissions
@@ -51,11 +52,21 @@ internal sealed class FormSubmissions(
         long projectId = await db.Forms.Where(form => form.LinkKey == submission.Key).Select(form => (long?)form.ProjectId).SingleOrDefaultAsync(cancellationToken)
                          ?? throw new RefusedException(sender.UnknownLink);
         DateOnly today = (await calendar.ReadCalendarAsync(clock, cancellationToken)).Today;
-        FormContent? read = sender.IsOutside ? ReadFromOutside(await OpenAsync(submission, sender), today, cancellationToken) : null;
+        FormContent? read = null;
+        if (sender.IsOutside)
+        {
+            OpenedForm first = await OpenAsync(submission, sender);
+            await limits.RequireNotFullAsync(first.Form.Id, cancellationToken);
+            read = ReadFromOutside(first, today, cancellationToken);
+        }
+
         SentForm? sent = null;
         await changes.ChangeOnProjectAsync(projectId, async () =>
         {
             OpenedForm opened = await OpenAsync(submission, sender);
+            if (sender.IsOutside)
+                await limits.TakePlaceAsync(opened.Form, cancellationToken);
+
             FormContent content = read ?? new FormContent(Receive(opened, today));
             sent = new SentForm(await formTasks.MakeAsync(opened.Form, content, cancellationToken), opened.Form.AfterSending);
         }, cancellationToken);

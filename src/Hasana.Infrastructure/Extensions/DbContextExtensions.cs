@@ -27,6 +27,9 @@ internal static class DbContextExtensions
     /// <summary>The class of the two-key advisory locks that keep two trades of one provider refresh token apart.</summary>
     private const int PROVIDER_TOKEN_LOCK_CLASS = 0x48_41_53_54;
 
+    /// <summary>The class of the two-key advisory locks that keep two sendings of Outside requests from one connection apart.</summary>
+    private const int VISITOR_CONNECTION_LOCK_CLASS = 0x48_41_53_56;
+
     /// <summary>What names the open change; null outside a transaction.</summary>
     public static Guid? ChangeId(this DbContext db) => db.Database.CurrentTransaction?.TransactionId;
 
@@ -196,6 +199,10 @@ internal static class DbContextExtensions
     /// <summary>Keeps other trades of the provider refresh token with <paramref name="tokenHash" /> waiting until the open transaction ends.</summary>
     public static Task HoldProviderTokenAsync(this DbContext db, string tokenHash, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({PROVIDER_TOKEN_LOCK_CLASS}, hashtext({tokenHash}))", cancellationToken);
+
+    /// <summary>Keeps other sendings of Outside requests from the connection at <paramref name="address" /> waiting until the open transaction ends.</summary>
+    public static Task HoldVisitorConnectionAsync(this DbContext db, string address, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({VISITOR_CONNECTION_LOCK_CLASS}, hashtext({address}))", cancellationToken);
 
     /// <summary>Whether a save failed because a row with the same unique values exists.</summary>
     public static bool IsDuplicate(this DbUpdateException exception) =>

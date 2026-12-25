@@ -561,6 +561,7 @@
         (InboxPlace.Goal or InboxPlace.GrantedItem, { GoalId: { } goalId }) => GoalLink.PathOf(goalId),
         (InboxPlace.ProjectOverview or InboxPlace.GrantedItem, { ProjectId: { } projectId }) => ProjectLink.OverviewPathOf(projectId),
         (InboxPlace.ProjectDecisions, { ProjectId: { } projectId }) => ProjectLink.DecisionsPathOf(projectId),
+        (InboxPlace.ProjectForms, { ProjectId: { } projectId }) => ProjectLink.FormsPathOf(projectId),
         (InboxPlace.Import, _) => RawCrawlRoutes.PAGE,
         (InboxPlace.ConnectedAgents, _) => ConnectedAgentsPage.ROUTE,
         _ => null,

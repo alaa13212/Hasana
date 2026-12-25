@@ -3,6 +3,7 @@ using Hasana.Domain.Agents;
 using Hasana.Domain.Attachments;
 using Hasana.Domain.Comments;
 using Hasana.Domain.Goals;
+using Hasana.Domain.Forms;
 using Hasana.Domain.Inbox;
 using Hasana.Domain.People;
 using Hasana.Domain.Projects;
@@ -47,6 +48,9 @@ internal interface INoticeProducer
     ///     that a Form of the team made <paramref name="task" /> and assigned it to nobody.
     /// </summary>
     Task ProduceFormTaskUnassignedAsync(TaskItem task, long teamId, CancellationToken cancellationToken);
+
+    /// <summary>Tells the people asked to act for the team that owns the project of <paramref name="form" />, which must be loaded, that the Form took its last Outside request for the day.</summary>
+    Task ProduceFormFullAsync(Form form, CancellationToken cancellationToken);
 
     /// <summary>Tells of each of <paramref name="placed" /> as <see cref="ProduceAssignedAsync" /> does when it goes to a person, else as <see cref="ProduceLandedAsync" /> does, in the same queries however many there are.</summary>
     Task ProducePlacedAsync(IReadOnlyCollection<PlacedTask> placed, CancellationToken cancellationToken);
