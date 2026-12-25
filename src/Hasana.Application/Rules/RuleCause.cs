@@ -10,6 +10,12 @@ public sealed record RuleCause(Maker SetOffBy, long[] Chain, Guid? Id)
     /// <summary>A day that came.</summary>
     public static readonly RuleCause DAY = Of(Maker.HASANA);
 
+    /// <summary>The ids of the Rules that led to the date whose day came; empty for a change and for a date no Rule led to.</summary>
+    public long[] Earlier { get; init; } = [];
+
+    /// <summary>The ids of every Rule that led here, none of which starts again.</summary>
+    public long[] Led => Earlier.Union(Chain).ToArray();
+
     /// <summary>A change <paramref name="maker" />, no Rule, made.</summary>
     public static RuleCause Of(Maker maker) => new(maker, [], null);
 

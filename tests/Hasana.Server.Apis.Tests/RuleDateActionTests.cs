@@ -197,6 +197,85 @@ public sealed class RuleDateActionTests(PostgresContainer postgres) : RuleAction
         Assert.Equal(2, (await ReadCopiesAsync()).Count);
     }
 
+    [Theory]
+    [InlineData(RuleDate.Due, false)]
+    [InlineData(RuleDate.Due, true)]
+    [InlineData(RuleDate.Requested, false)]
+    [InlineData(RuleDate.Requested, true)]
+    public async Task Two_rules_that_make_tasks_for_each_other_stop_until_somebody_moves_a_date(RuleDate other, bool isSubtask)
+    {
+        await MakeCopierAsync((RuleDate.Due, other), isSubtask);
+        await MakeCopierAsync((other, RuleDate.Due), isSubtask);
+        long task = await Cast.Mona.QuickAddAsync(Cast.ProjectId, "Sketch");
+        if (isSubtask)
+            task = await Cast.Mona.Tasks.AddSubtaskAsync(new NewSubtaskForm { ParentId = task, Name = "Part" }, Ct);
+
+        await SetAsync(RuleDate.Due, (task, 9));
+        await ComeAsync(9);
+        await CheckAsync();
+        IReadOnlyList<long> made = await ReadCopiesAsync();
+        Assert.Equal(other == RuleDate.Due ? 4 : 2, made.Count);
+        await CheckAsync();
+        await ComeAsync(10);
+        Assert.Equal(made.Order(), (await ReadCopiesAsync()).Order());
+
+        await SetAsync(RuleDate.Due, (made.Max(), 13));
+        await ComeAsync(13);
+        Assert.True((await ReadCopiesAsync()).Count > made.Count);
+    }
+
+    [Fact]
+    public async Task Two_rules_that_move_dates_for_each_other_stop_until_somebody_moves_one()
+    {
+        await Rules.MakeAsync(("Ask", RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE)), RuleCast.SetDate(RuleDate.Requested, new RuleDay(1, RuleDayUnit.Days)));
+        await Rules.MakeAsync(("Plan", RuleCast.Comes(RuleDate.Requested, RuleDay.ON_THE_DATE)), RuleCast.SetDate(RuleDate.Due, new RuleDay(1, RuleDayUnit.Days)));
+        long task = await DatedAsync((9, null));
+
+        for (int day = 9; day <= 13; day++)
+            await ComeAsync(day);
+
+        Assert.Equal((Day(10), Day(11), null), await DatesAsync(task));
+
+        await SetAsync(RuleDate.Due, (task, 14));
+        await ComeAsync(14);
+        Assert.Equal(Day(15), (await DatesAsync(task)).Requested);
+    }
+
+    [Fact]
+    public async Task A_rule_that_ran_on_a_task_but_did_not_make_the_next_one_starts_there_too()
+    {
+        await Rules.MakeAsync(("Remind", RuleCast.Comes(RuleDate.Due, new RuleDay(-1, RuleDayUnit.Days))), RuleCast.Say("Due tomorrow"));
+        await Rules.MakeAsync(("Follow up", RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE)),
+            RuleCast.CreateIn(Cast.ProjectId, new RuleNewTaskForm { Name = "Copy", Due = new RuleDay(4, RuleDayUnit.Days) }));
+        long task = await DatedAsync((10, null));
+
+        await ComeAsync(9);
+        await ComeAsync(10);
+        long made = Assert.Single(await ReadCopiesAsync());
+        await ComeAsync(13);
+
+        Assert.Equal((1, 1), (await CountCommentsAsync(task), await CountCommentsAsync(made)));
+    }
+
+    [Fact]
+    public async Task A_rule_a_change_starts_does_not_run_again_for_a_date_it_led_to()
+    {
+        await Rules.MakeAsync(Cast.Mona, new RuleForm
+        {
+            ProjectId = Cast.ProjectId,
+            Name = "Plan",
+            Trigger = RuleCast.Added,
+            CanBeSetOffByRules = true,
+            Actions = [RuleCast.SetDate(RuleDate.Due, new RuleDay(1, RuleDayUnit.Days)), RuleCast.Say("Planned")],
+        });
+        await Rules.MakeAsync(("Follow up", RuleCast.Comes(RuleDate.Due, RuleDay.ON_THE_DATE)), RuleCast.CreateIn(Cast.ProjectId, new RuleNewTaskForm { Name = "Copy" }));
+        await AddAsync("Sketch");
+
+        await ComeAsync(9);
+
+        Assert.Equal(0, await CountCommentsAsync(Assert.Single(await ReadCopiesAsync())));
+    }
+
     [Fact]
     public async Task A_rule_that_moved_the_date_it_waits_for_does_no_more_once_a_shift_moved_it_on()
     {
@@ -267,6 +346,20 @@ public sealed class RuleDateActionTests(PostgresContainer postgres) : RuleAction
         await Cast.Lina.AssignTeamAsync(task, Cast.ArtId);
         await Cast.Sami.Tasks.AssignTaskAsync(new AssignTaskForm { TaskId = task, PersonId = Cast.Mona.Id, DueDate = Day(15) }, Ct);
         return task;
+    }
+
+    /// <summary>Makes a Rule that, on the day of the awaited one of <paramref name="dates" />, makes a task called Copy whose given one is that day.</summary>
+    private Task<long> MakeCopierAsync((RuleDate Awaited, RuleDate Given) dates, bool isSubtask)
+    {
+        RuleNewTaskForm copy = new() { Name = "Copy", TeamId = dates.Given == RuleDate.Requested ? Cast.StudioId : null, Due = RuleDay.ON_THE_DATE };
+        return Rules.MakeAsync(Cast.Mona, new RuleForm
+        {
+            ProjectId = Cast.ProjectId,
+            Name = "Copy",
+            Trigger = RuleCast.Comes(dates.Awaited, RuleDay.ON_THE_DATE),
+            CanRunOnSubtasks = isSubtask,
+            Actions = [isSubtask ? RuleCast.AddSubtasks(copy) : RuleCast.CreateIn(Cast.ProjectId, copy)],
+        });
     }
 
     private async Task ComeAsync(int day)

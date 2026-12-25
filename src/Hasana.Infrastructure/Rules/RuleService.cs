@@ -168,6 +168,7 @@ internal sealed class RuleService(
     public Task DeleteRuleAsync(long ruleId, CancellationToken cancellationToken) =>
         ChangeRuleAsync(ruleId, async (rules, rule) =>
         {
+            await db.RuleDateCauses.Where(cause => cause.RuleId == ruleId).ExecuteDeleteAsync(cancellationToken);
             await db.RuleDateRuns.Where(run => run.RuleId == ruleId).ExecuteDeleteAsync(cancellationToken);
             await db.RuleRuns.Where(run => run.RuleId == ruleId).ExecuteDeleteAsync(cancellationToken);
             rules.Remove(rule);

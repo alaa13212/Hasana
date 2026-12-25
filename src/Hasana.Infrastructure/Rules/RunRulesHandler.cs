@@ -46,7 +46,7 @@ internal sealed class RunRulesHandler(
 
     private async Task TakeTurnAsync(RuleTurn turn, CancellationToken cancellationToken)
     {
-        actor.ActAs(SystemActor.OfRule(turn.Rule, turn.Job.Cause));
+        actor.ActAs(SystemActor.OfRule(turn.Rule, await ReadCauseAsync(turn, cancellationToken)));
         if (await TryBeginAsync(turn, cancellationToken) is not { } begun)
             return;
 
@@ -60,6 +60,17 @@ internal sealed class RunRulesHandler(
         {
             reach.Record(db, [new LiveItem(LiveItemKind.RuleRuns, turn.Rule.ProjectId)]);
         }
+    }
+
+    /// <summary>What set off the Rule whose turn it is, with the Rules that led to the date it started for.</summary>
+    private async Task<RuleCause> ReadCauseAsync(RuleTurn turn, CancellationToken cancellationToken)
+    {
+        if (turn.Job.DateRuns.FirstOrDefault(run => run.RuleId == turn.Rule.Id) is not { } started)
+            return turn.Job.Cause;
+
+        long[] earlier = await db.RuleDateCauses.Where(cause => cause.TaskId == started.TaskId && cause.Date == started.Date && cause.On == started.On).Select(cause => cause.RuleId)
+            .ToArrayAsync(cancellationToken);
+        return turn.Job.Cause with { Earlier = earlier };
     }
 
     /// <summary>Begins the run of the Rule whose turn it is, or finds the one an earlier attempt began; null when the Rule does not run, was stopped or has run already.</summary>

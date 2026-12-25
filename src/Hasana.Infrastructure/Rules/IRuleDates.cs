@@ -11,7 +11,7 @@ internal interface IRuleDates
 
     /// <summary>
     ///     The ids of the open tasks whose day for <paramref name="timing" /> is one of <paramref name="days" />, and that a running Rule of that timing has not started
-    ///     for. A Due date counts for nothing while it is paused.
+    ///     for or led to. A Due date counts for nothing while it is paused.
     /// </summary>
     IQueryable<long> TasksWaiting(RuleTiming timing, DaysToStart days);
 
@@ -22,8 +22,8 @@ internal interface IRuleDates
     Task StartAsync(long taskId, DaysToStart days, CancellationToken cancellationToken);
 
     /// <summary>
-    ///     Notes, within the open change, that the Rules that led to it have started for those of <paramref name="dates" /> that <paramref name="tasks" />, saved already, have now.
-    ///     Nothing for a change no Rule makes.
+    ///     Notes, within the open change, that the Rules that led to it led to those of <paramref name="dates" /> that <paramref name="tasks" />, saved already, have now, so that
+    ///     none of them starts for one. Nothing for a change no Rule makes.
     /// </summary>
-    Task KeepFromStartingAsync(IReadOnlyCollection<TaskItem> tasks, IReadOnlyCollection<RuleDate> dates, CancellationToken cancellationToken);
+    Task NoteCausesAsync(IReadOnlyCollection<TaskItem> tasks, IReadOnlyCollection<RuleDate> dates, CancellationToken cancellationToken);
 }

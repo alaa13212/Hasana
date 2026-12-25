@@ -1,4 +1,5 @@
 using Hasana.Application.Rules;
+using Hasana.Domain.Extensions;
 using Hasana.Domain.Rules;
 using Hasana.Domain.Tasks;
 using Hasana.Infrastructure.Changes;
@@ -30,7 +31,8 @@ internal sealed class RuleDates(HasanaDbContext db, IWorkChanges changes, IRuleQ
                                                                   && listings.Any(listing => listing.TaskId == task.Id && listing.ProjectId == rule.ProjectId
                                                                                                                        && listing.CanRunOnSubtasks == rule.CanRunOnSubtasks)
                                                                   && !db.RuleDateRuns.Any(run => run.RuleId == rule.Id && run.TaskId == task.Id && run.Date == date && run.On == counted
-                                                                                                 && run.Offset == offset && run.Unit == unit))
+                                                                                                 && run.Offset == offset && run.Unit == unit)
+                                                                  && !db.RuleDateCauses.Any(cause => cause.RuleId == rule.Id && cause.TaskId == task.Id && cause.Date == date && cause.On == counted))
                select task.Id;
     }
 
@@ -41,9 +43,11 @@ internal sealed class RuleDates(HasanaDbContext db, IWorkChanges changes, IRuleQ
 
         List<Rule> rules = await Waiting.AsNoTracking().Where(db.IsForTask(taskId)).ToListAsync(cancellationToken);
         List<RuleDateRun> done = await db.RuleDateRuns.AsNoTracking().Where(run => run.TaskId == taskId).ToListAsync(cancellationToken);
+        List<RuleDateCause> causes = await db.RuleDateCauses.AsNoTracking().Where(cause => cause.TaskId == taskId).ToListAsync(cancellationToken);
         bool isPaused = await db.OpenDueDatePauses.AnyAsync(pause => pause.TaskId == taskId, cancellationToken);
         List<ComingDay> coming = rules.Select(rule => days.ComingFor(rule, open)).OfType<ComingDay>()
-            .Where(day => !(isPaused && day.Run.Date == RuleDate.Due) && !done.Exists(day.Run.IsSameAs)).ToList();
+            .Where(day => !(isPaused && day.Run.Date == RuleDate.Due) && !done.Exists(day.Run.IsSameAs)
+                                                                              && !causes.Exists(cause => (cause.RuleId, cause.Date, cause.On) == (day.Rule.Id, day.Run.Date, day.Run.On))).ToList();
         if (coming.Exists(day => day.Day < days.Calendar.Today))
         {
             RuleDayStanding standing = await RuleDayStanding.ReadAsync(db, open, cancellationToken);
@@ -54,15 +58,23 @@ internal sealed class RuleDates(HasanaDbContext db, IWorkChanges changes, IRuleQ
         await queue.AddAsync(coming.Select(day => new RuleStart(taskId, day.Rule) { DateRun = day.Run }).ToList(), RuleCause.DAY, cancellationToken);
     }, cancellationToken);
 
-    public async Task KeepFromStartingAsync(IReadOnlyCollection<TaskItem> tasks, IReadOnlyCollection<RuleDate> dates, CancellationToken cancellationToken)
+    public async Task NoteCausesAsync(IReadOnlyCollection<TaskItem> tasks, IReadOnlyCollection<RuleDate> dates, CancellationToken cancellationToken)
     {
         if (actor.Rule is not { } mark)
             return;
 
-        long[] chain = mark.Cause.Through(mark.RuleId).Chain;
+        long[] led = mark.Cause.Through(mark.RuleId).Led;
         long[] taskIds = tasks.Select(task => task.Id).ToArray();
-        List<Rule> waiting = await db.Rules.Standing().AsNoTracking().Where(rule => chain.Contains(rule.Id) && rule.TriggerKind == RuleTriggerKind.DateComing).ToListAsync(cancellationToken);
-        List<RuleDateRun> done = await db.RuleDateRuns.AsNoTracking().Where(run => taskIds.Contains(run.TaskId) && chain.Contains(run.RuleId)).ToListAsync(cancellationToken);
-        db.RuleDateRuns.AddRange(tasks.SelectMany(task => waiting.Select(rule => RuleDateRun.For(rule, task))).OfType<RuleDateRun>().Where(run => dates.Contains(run.Date) && !done.Exists(run.IsSameAs)));
+        List<long> ruleIds = await db.Rules.Standing().Where(rule => led.Contains(rule.Id)).Select(rule => rule.Id).ToListAsync(cancellationToken);
+        HashSet<(long RuleId, long TaskId, RuleDate Date, DateOnly On)> noted = (await db.RuleDateCauses.AsNoTracking().Where(cause => taskIds.Contains(cause.TaskId)).ToListAsync(cancellationToken))
+            .Select(cause => (cause.RuleId, cause.TaskId, cause.Date, cause.On)).ToHashSet();
+        db.RuleDateCauses.AddRange(
+            from task in tasks
+            from date in dates
+            let day = date.Of(task)
+            where day is not null
+            from ruleId in ruleIds
+            where !noted.Contains((ruleId, task.Id, date, day.Value))
+            select new RuleDateCause { RuleId = ruleId, TaskId = task.Id, Date = date, On = day.Value });
     }
 }

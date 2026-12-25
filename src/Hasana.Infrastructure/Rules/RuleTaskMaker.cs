@@ -76,7 +76,7 @@ internal sealed class RuleTaskMaker(
             new DatedTask<(long? PersonId, long? TeamId)>(item.Task, (item.Plan.PersonId, item.Plan.TeamId), null, item.Plan.Due?.From(calendar.Today, calendar)));
         IReadOnlyList<PlacedTask> given = await hands.PlaceDatedAsync(dated, new AssigneePlaces<(long? PersonId, long? TeamId)>(origin.TeamId, assignee => PlaceAsync(assignee, origin.TeamId, cancellationToken)));
         await hands.GiveNewAsync(given, cancellationToken);
-        await dates.KeepFromStartingAsync(made.Select(item => item.Task).ToList(), Enum.GetValues<RuleDate>(), cancellationToken);
+        await dates.NoteCausesAsync(made.Select(item => item.Task).ToList(), Enum.GetValues<RuleDate>(), cancellationToken);
         List<TaskItem> waiting = made.Select(item => item.Task).Where(task => task is { IsInIntake: true, RequesterId: null }).ToList();
         if (waiting.Count == 0 || await FindRequesterAsync(origin.Source, cancellationToken) is not { } requesterId)
             return;

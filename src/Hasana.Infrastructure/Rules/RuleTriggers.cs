@@ -26,8 +26,8 @@ internal sealed class RuleTriggers(HasanaDbContext db, IRuleQueue queue, IChange
             if (actor.Rule is null)
                 return running;
 
-            long[] chain = CauseOf(actor).Chain;
-            return running.Where(rule => rule.CanBeSetOffByRules && !chain.Contains(rule.Id));
+            long[] led = CauseOf(actor).Led;
+            return running.Where(rule => rule.CanBeSetOffByRules && !led.Contains(rule.Id));
         }
     }
 

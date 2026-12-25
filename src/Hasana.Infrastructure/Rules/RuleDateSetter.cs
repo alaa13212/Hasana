@@ -28,7 +28,7 @@ internal sealed class RuleDateSetter(
             DateOnly? day = deed.Effect.Kind == RuleActionKind.ClearDate ? null : await CountAsync(deed.Effect, task, cancellationToken);
             await ChangeAsync(deed.Effect.Date, new TaskDateForm { TaskId = task.Id, Date = day }, cancellationToken);
             TaskItem changed = await access.RequireReadAsync(deed.TaskId, cancellationToken);
-            await waiting.KeepFromStartingAsync([changed], before.Where(pair => pair.Key.Of(changed) != pair.Value).Select(pair => pair.Key).ToList(), cancellationToken);
+            await waiting.NoteCausesAsync([changed], before.Where(pair => pair.Key.Of(changed) != pair.Value).Select(pair => pair.Key).ToList(), cancellationToken);
         }, cancellationToken);
 
     /// <summary>Makes <paramref name="change" /> to the task's <paramref name="date" />.</summary>

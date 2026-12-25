@@ -5669,6 +5669,34 @@ partial class RulesSetFieldsDatesAndMakeTasks
                 b.ToTable("rule_actions");
             });
 
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleDateCause", b =>
+            {
+                b.Property<long>("TaskId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("task_id");
+
+                b.Property<string>("Date")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("date");
+
+                b.Property<DateOnly>("On")
+                    .HasColumnType("date")
+                    .HasColumnName("on");
+
+                b.Property<long>("RuleId")
+                    .HasColumnType("bigint")
+                    .HasColumnName("rule_id");
+
+                b.HasKey("TaskId", "Date", "On", "RuleId")
+                    .HasName("pk_rule_date_causes");
+
+                b.HasIndex("RuleId")
+                    .HasDatabaseName("ix_rule_date_causes_rule_id");
+
+                b.ToTable("rule_date_causes");
+            });
+
         modelBuilder.Entity("Hasana.Domain.Rules.RuleDateRun", b =>
             {
                 b.Property<long>("RuleId")
@@ -10317,6 +10345,23 @@ partial class RulesSetFieldsDatesAndMakeTasks
                 b.Navigation("Tag");
 
                 b.Navigation("Team");
+            });
+
+        modelBuilder.Entity("Hasana.Domain.Rules.RuleDateCause", b =>
+            {
+                b.HasOne("Hasana.Domain.Rules.Rule", null)
+                    .WithMany()
+                    .HasForeignKey("RuleId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_rule_date_causes_rules_rule_id");
+
+                b.HasOne("Hasana.Domain.Tasks.TaskItem", null)
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_rule_date_causes_tasks_task_id");
             });
 
         modelBuilder.Entity("Hasana.Domain.Rules.RuleDateRun", b =>

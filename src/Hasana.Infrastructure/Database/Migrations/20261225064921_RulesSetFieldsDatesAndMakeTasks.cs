@@ -1,3 +1,4 @@
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -164,6 +165,32 @@ internal partial class RulesSetFieldsDatesAndMakeTasks : Migration
             type: "bigint",
             nullable: true);
 
+        migrationBuilder.CreateTable(
+            name: "rule_date_causes",
+            columns: table => new
+            {
+                rule_id = table.Column<long>(type: "bigint", nullable: false),
+                task_id = table.Column<long>(type: "bigint", nullable: false),
+                date = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                on = table.Column<DateOnly>(type: "date", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_rule_date_causes", x => new { x.task_id, x.date, x.on, x.rule_id });
+                table.ForeignKey(
+                    name: "fk_rule_date_causes_rules_rule_id",
+                    column: x => x.rule_id,
+                    principalTable: "rules",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_rule_date_causes_tasks_task_id",
+                    column: x => x.task_id,
+                    principalTable: "tasks",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
         migrationBuilder.CreateIndex(
             name: "ix_rule_run_actions_field_id",
             table: "rule_run_actions",
@@ -203,6 +230,11 @@ internal partial class RulesSetFieldsDatesAndMakeTasks : Migration
             name: "ix_rule_actions_tag_id",
             table: "rule_actions",
             column: "tag_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_rule_date_causes_rule_id",
+            table: "rule_date_causes",
+            column: "rule_id");
 
         migrationBuilder.AddForeignKey(
             name: "fk_rule_actions_custom_field_options_option_id",
@@ -303,6 +335,9 @@ internal partial class RulesSetFieldsDatesAndMakeTasks : Migration
         migrationBuilder.DropForeignKey(
             name: "fk_rule_run_actions_tags_tag_id",
             table: "rule_run_actions");
+
+        migrationBuilder.DropTable(
+            name: "rule_date_causes");
 
         migrationBuilder.DropIndex(
             name: "ix_rule_run_actions_field_id",
