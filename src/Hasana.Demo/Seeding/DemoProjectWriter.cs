@@ -133,7 +133,7 @@ internal sealed class DemoProjectWriter(DemoScript script, DemoProject project)
         if (rule.When.Days is { } day)
             trigger.Day = new RuleDay(day, RuleDayUnit.Days);
 
-        return services.GetRequiredService<IRuleService>().SaveRuleAsync(new RuleForm { ProjectId = Id, Name = rule.Name, Trigger = trigger, Actions = rule.Do.Select(ActionOf).ToList() }, default);
+        return services.GetRequiredService<IRuleService>().SaveRuleAsync(new RuleForm { Holder = RuleHolder.OfProject(Id), Name = rule.Name, Trigger = trigger, Actions = rule.Do.Select(ActionOf).ToList() }, default);
     }
 
     private RuleActionForm ActionOf(DemoRuleAction action)
