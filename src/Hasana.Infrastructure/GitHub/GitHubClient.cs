@@ -59,7 +59,8 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
                 using JsonDocument? installation = await SendAsync(request, cancellationToken);
                 if (installation is null)
                 {
-                    Fill(reads, new Failure(repository, Refusal.GitHubAppNotInstalled));
+                    logger.LogInformation("The GitHub App is not installed on {Owner}/{Repository}, so its pull requests cannot be read.", repository.Key.Owner, repository.Key.Repository);
+                    Fill(reads, new Failure(repository, Refusal.UnknownPullRequest));
                     continue;
                 }
 
@@ -70,7 +71,7 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
             catch (GitHubException exception)
             {
                 logger.LogWarning(exception, "GitHub could not be asked about {Owner}/{Repository}.", repository.Key.Owner, repository.Key.Repository);
-                Fill(reads, new Failure(repository, exception.Reason));
+                Fill(reads, new Failure(repository, ProblemOf(exception)));
             }
         }
 
@@ -85,7 +86,7 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
             catch (GitHubException exception)
             {
                 logger.LogWarning(exception, "GitHub installation {Installation} could not be read.", id);
-                Fill(reads, new Failure(pulls.Where(address => !reads.ContainsKey(address)), exception.Reason));
+                Fill(reads, new Failure(pulls.Where(address => !reads.ContainsKey(address)), ProblemOf(exception)));
             }
         }
 
@@ -129,10 +130,16 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
 
         for (int index = 0; index < query.Batch.Count; index++)
         {
+            PullRequestAddress address = query.Batch[index];
             JsonElement repository = data.GetProperty("p" + index.ToInvariantString());
-            reads[query.Batch[index]] = repository.ValueKind == JsonValueKind.Object && repository.GetProperty("pullRequest") is { ValueKind: JsonValueKind.Object } pull
-                ? new PullRequestRead(SnapshotOf(pull, askedAt))
-                : new PullRequestRead(null, Refusal.UnknownPullRequest);
+            if (repository.ValueKind == JsonValueKind.Object && repository.GetProperty("pullRequest") is { ValueKind: JsonValueKind.Object } pull)
+            {
+                reads[address] = new PullRequestRead(SnapshotOf(pull, askedAt));
+                continue;
+            }
+
+            logger.LogInformation("GitHub shows the app no pull request {Number} in {Owner}/{Repository}.", address.Number, address.Owner, address.Repository);
+            reads[address] = new PullRequestRead(null, Refusal.UnknownPullRequest);
         }
     }
 
@@ -150,7 +157,7 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
             bool isLimited = response.StatusCode == HttpStatusCode.TooManyRequests
                              || response.Headers.RetryAfter is not null
                              || (response.Headers.TryGetValues("x-ratelimit-remaining", out IEnumerable<string>? remaining) && remaining.FirstOrDefault() == "0");
-            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.UnprocessableEntity && !isLimited)
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.UnprocessableEntity or HttpStatusCode.UnavailableForLegalReasons && !isLimited)
                 throw Refused($"GitHub answered {(int)response.StatusCode} to {request.RequestUri?.AbsolutePath}.");
 
             if (!response.IsSuccessStatusCode)
@@ -244,6 +251,10 @@ internal sealed class GitHubClient(IHttpClientFactory clients, TimeProvider cloc
         foreach (PullRequestAddress address in failure.Addresses)
             reads[address] = new PullRequestRead(null, failure.Problem);
     }
+
+    /// <summary>What a failed read says of the pull requests asked about: GitHub did not answer, or Hasana cannot read them.</summary>
+    private static Refusal ProblemOf(GitHubException exception) =>
+        exception.Reason == Refusal.GitHubUnreachable ? Refusal.GitHubUnreachable : Refusal.UnknownPullRequest;
 
     private static string RestOf(string serverAddress) => serverAddress == GitHubConnection.PUBLIC_SERVER ? "https://api.github.com" : serverAddress + "/api/v3";
 

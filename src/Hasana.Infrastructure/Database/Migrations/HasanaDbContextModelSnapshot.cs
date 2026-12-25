@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225025149_TrackAccess";
+    public override string LastMigrationId => "20261225034923_LimitPullRequestReads";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3069,6 +3069,14 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(255)
                     .HasColumnType("character varying(255)")
                     .HasColumnName("provider_subject");
+
+                b.Property<int>("PullRequestReads")
+                    .HasColumnType("integer")
+                    .HasColumnName("pull_request_reads");
+
+                b.Property<DateTimeOffset?>("PullRequestReadsSince")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("pull_request_reads_since");
 
                 b.Property<string>("SearchText")
                     .IsRequired()
