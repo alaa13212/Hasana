@@ -423,7 +423,7 @@ Who makes a change, a task, a comment or a notice: a person, their Agent, or som
 _Avoid_: User, system user, service account
 
 **Attachment**:
-A file or a link to an outside service on a task, comment, Review round, project (a Key resource) or Task template, downloadable by the people who can read what it is on. A file pasted into a text is one too, and stays one when taken out of the text.
+A file or a link to an outside service on a task, comment, Review round, project (a Key resource), Task template or Private note, downloadable by the people who can read what it is on. A file pasted into a text is one too, and stays one when taken out of the text.
 _Avoid_: File (a link attachment has no file), Version (a same-named upload is a separate attachment)
 
 **Wizard round**:

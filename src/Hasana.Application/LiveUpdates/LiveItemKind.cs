@@ -65,4 +65,7 @@ public enum LiveItemKind
 
     /// <summary>The runs of a project's Rules, named by the project's id.</summary>
     RuleRuns,
+
+    /// <summary>The Private notes of one person, named by the person's id, which only that person watches.</summary>
+    PrivateNotes,
 }

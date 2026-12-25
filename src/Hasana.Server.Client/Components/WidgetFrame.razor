@@ -16,6 +16,7 @@
         @Choice
     </Facts>
     <Actions>
+        @Adder
         <div class="widget-menu">
             <MoreActionsMenu Id="@($"{Prefix}-actions")" Name="@Name" @bind-IsOpen="_isMenuOpen">
                 @WidthChoice(false)
@@ -51,6 +52,10 @@
     /// <summary>What picks what the Widget is about, beside its name; null for nothing.</summary>
     [Parameter]
     public RenderFragment? Choice { get; set; }
+
+    /// <summary>The button that adds something to the Widget, before its menu; null for none.</summary>
+    [Parameter]
+    public RenderFragment? Adder { get; set; }
 
     /// <summary>What the Widget holds.</summary>
     [Parameter, EditorRequired]

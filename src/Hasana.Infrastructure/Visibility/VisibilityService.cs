@@ -16,10 +16,10 @@ internal sealed class VisibilityService(HasanaDbContext db, IChangeActor actor, 
     private static readonly TeamTree NO_TEAMS = new([]);
 
     public async Task<ReadScope> GetScopeAsync(CancellationToken cancellationToken) =>
-        await ScopeOfAsync(actor.PersonId ?? ReadScope.NOBODY_ID, await actor.ReadStandingAsync(cancellationToken), cancellationToken);
+        new(actor.PersonId ?? ReadScope.NOBODY_ID, await ReachOfAsync(await actor.ReadStandingAsync(cancellationToken), cancellationToken)) { IsAgent = actor.IsAgent };
 
     public async Task<ReadScope> GetScopeOfAsync(long personId, CancellationToken cancellationToken) =>
-        await ScopeOfAsync(personId, await db.ReadStandingAsync(personId, cancellationToken), cancellationToken);
+        new(personId, await ReachOfAsync(await db.ReadStandingAsync(personId, cancellationToken), cancellationToken));
 
     public async Task<IReadOnlyList<ReadScope>> GetScopesOfAsync(IReadOnlyCollection<long> personIds, CancellationToken cancellationToken)
     {
@@ -47,9 +47,9 @@ internal sealed class VisibilityService(HasanaDbContext db, IChangeActor actor, 
         return new HashSet<AccessItem>([.. projects.Select(AccessItem.OfProject), .. portfolios.Select(AccessItem.OfPortfolio), .. goals.Select(AccessItem.OfGoal)]);
     }
 
-    /// <summary>What a person with <paramref name="personId" />, or an Actor that is no person, may read with <paramref name="standing" />.</summary>
-    private async Task<ReadScope> ScopeOfAsync(long personId, WorkspaceStanding standing, CancellationToken cancellationToken) =>
-        new(personId, ReachIn(standing.Roles.Count == 0 ? NO_TEAMS : await reads.ReadTeamTreeAsync(db, cancellationToken), standing));
+    /// <summary>What <paramref name="standing" /> lets a person, or an Actor that is no person, read.</summary>
+    private async Task<ReadReach> ReachOfAsync(WorkspaceStanding standing, CancellationToken cancellationToken) =>
+        ReachIn(standing.Roles.Count == 0 ? NO_TEAMS : await reads.ReadTeamTreeAsync(db, cancellationToken), standing);
 
     /// <summary>What <paramref name="standing" /> lets a person read through the teams of <paramref name="tree" />.</summary>
     private static ReadReach ReachIn(TeamTree tree, WorkspaceStanding standing)

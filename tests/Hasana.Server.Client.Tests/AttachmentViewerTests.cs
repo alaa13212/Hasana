@@ -229,7 +229,7 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
     }
 
     [Fact]
-    public async Task The_link_leads_to_what_holds_the_file_and_an_unposted_file_has_none()
+    public async Task The_link_leads_to_what_holds_the_file_and_an_unposted_file_and_one_of_a_Private_note_have_none()
     {
         UseLanguage("en");
         AttachmentView file = File(5, "hero.png");
@@ -247,10 +247,13 @@ public sealed class AttachmentViewerTests : LocalisedContextBase
             Assert.Equal(address, viewer.FindComponent<CopyButton>().Instance.Content);
         }
 
-        Answer(new AttachmentRun([file], TASK, null, null, true));
-        await viewer.InvokeAsync(() => _browser.Actions.Open(5));
-        Assert.Empty(viewer.FindAll("#viewer-copy-link"));
-        Assert.Single(viewer.FindAll("#viewer-download"));
+        foreach (AttachmentRun run in new[] { new AttachmentRun([file], TASK, null, null, true), new AttachmentRun([file], null, null, null, false, 7) })
+        {
+            Answer(run);
+            await viewer.InvokeAsync(() => _browser.Actions.Open(5));
+            Assert.Empty(viewer.FindAll("#viewer-copy-link"));
+            Assert.Single(viewer.FindAll("#viewer-download"));
+        }
     }
 
     [Fact]

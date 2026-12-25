@@ -1,0 +1,132 @@
+@inherits ActingComponentBase
+@using Hasana.Application.LiveUpdates
+@using Hasana.Application.PrivateNotes
+@using Hasana.Application.SignIn
+@using Hasana.Server.Client.Browser
+@inject IPrivateNoteService Notes
+@inject IBrowserElements Elements
+@inject IStringLocalizer<Strings> Localizer
+
+<WidgetFrame Id="private-notes" Count="_notes?.Count ?? 0">
+    <Adder>
+        <ActionButton Id="@ADD_ID" Class="btn-ghost btn-sm" LeadingIcon="IconName.Plus" Text="@Localizer["AddPrivateNote"]" OnClick="AddAsync"/>
+    </Adder>
+    <ChildContent>
+        <RefusalAlert Refusal="Refusal"/>
+        @if (_notes is [])
+        {
+            <EmptyLine Text="@Localizer["NoPrivateNotes"]"/>
+        }
+        else if (_notes is { } notes)
+        {
+            <div id="private-note-titles" class="note-titles" role="group" aria-label="@Localizer["WidgetKindPrivateNotes"]">
+                @foreach (PrivateNoteSummary note in notes)
+                {
+                    string title = TitleOf(note, notes);
+                    <ActionButton @key="note.Id" Id="@ButtonOf(note.Id)" Class="btn-sm" Text="@title" title="@title" aria-pressed="@(note.Id == _openId ? "true" : "false")" OnClick="() => OpenAsync(note.Id)">
+                        <UserText Text="@title"/>
+                    </ActionButton>
+                }
+            </div>
+            @if (_openId is { } openId)
+            {
+                <PrivateNoteEditor @key="openId" @ref="_editor" NoteId="openId" IsNew="openId == _addedId" OnTitled="title => _typedTitle = title" OnTurn="OnTurn"
+                                   RequireShownSaved="RequireShownSavedAsync" OnDeleted="ShowNextAsync"/>
+            }
+        }
+        else if (!IsMissing)
+        {
+            <Loading/>
+        }
+    </ChildContent>
+</WidgetFrame>
+
+@code {
+    private const string ADD_ID = "add-private-note";
+
+    private IReadOnlyList<PrivateNoteSummary>? _notes;
+    private PrivateNoteEditor? _editor;
+    private long? _openId;
+    private long? _addedId;
+    private string? _typedTitle;
+
+    /// <summary>Runs with what the pane of a new task starts with, when the person makes a task of a note.</summary>
+    [Parameter]
+    public EventCallback<NewTaskStart> OnTurn { get; set; }
+
+    [CascadingParameter]
+    private SignedInPerson? Me { get; set; }
+
+    protected override IEnumerable<LiveItem> Watching => Me is null ? [] : [new LiveItem(LiveItemKind.PrivateNotes, Me.Id)];
+
+    /// <summary>Reads the notes again after a task was changed on the page.</summary>
+    public Task RefreshAsync() => ReloadAsync();
+
+    /// <summary>Runs <paramref name="leave" />, which takes the open note off the page, once its words are saved or the person agrees to lose what is not.</summary>
+    public Task AskBeforeAsync(Func<Task> leave) => _openId is null || _editor is null ? leave() : _editor.AskBeforeAsync(leave);
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    /// <summary>Reads the notes, and opens the one now in the place of an open one that is gone.</summary>
+    protected override async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<PrivateNoteSummary> notes = await Notes.GetNotesAsync(cancellationToken);
+        if (notes.All(note => note.Id != _openId))
+        {
+            int index = (_notes ?? []).TakeWhile(note => note.Id != _openId).Count();
+            Show(notes.ElementAtOrDefault(Math.Min(index, notes.Count - 1))?.Id);
+        }
+
+        _notes = notes;
+    }
+
+    private static string ButtonOf(long noteId) => $"private-note-{noteId}-open";
+
+    /// <summary>The title of <paramref name="note" /> as it is typed by now; the first words of a note without one, or its number among the <paramref name="notes" /> with neither.</summary>
+    private string TitleOf(PrivateNoteSummary note, IReadOnlyList<PrivateNoteSummary> notes)
+    {
+        if (WordsOf(note) is { Length: > 0 } words)
+            return words;
+
+        int olderCount = notes.Count(other => other.Id < note.Id && WordsOf(other).Length == 0);
+        return olderCount == 0 ? Localizer["UntitledPrivateNote"] : Localizer["UntitledPrivateNoteNumbered", olderCount + 1];
+    }
+
+    private string WordsOf(PrivateNoteSummary note)
+    {
+        string title = note.Id == _openId && _typedTitle is not null ? _typedTitle : note.Title;
+        return string.IsNullOrWhiteSpace(title) ? note.Excerpt.Trim() : title;
+    }
+
+    private Task RequireShownSavedAsync(long noteId) => noteId == _openId && _editor is not null ? _editor.RequireSavedAsync() : Task.CompletedTask;
+
+    private Task OpenAsync(long noteId) => noteId == _openId ? Task.CompletedTask : AskBeforeAsync(() => ShowAsync(noteId));
+
+    private async Task ShowAsync(long noteId)
+    {
+        _addedId = null;
+        Show(noteId);
+        await ReloadAsync();
+    }
+
+    private void Show(long? noteId)
+    {
+        _openId = noteId;
+        _typedTitle = null;
+        StateHasChanged();
+    }
+
+    private Task AddAsync() => AskBeforeAsync(() => ActAsync(async () =>
+    {
+        long added = await Notes.AddNoteAsync(CancellationToken.None);
+        _notes = await Notes.GetNotesAsync(CancellationToken.None);
+        _addedId = added;
+        Show(added);
+    }, false));
+
+    private async Task ShowNextAsync()
+    {
+        await ReloadAsync();
+        await Elements.FocusIfLostAsync(_openId is { } openId ? ButtonOf(openId) : ADD_ID);
+    }
+}

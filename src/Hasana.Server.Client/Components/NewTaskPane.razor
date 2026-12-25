@@ -27,6 +27,7 @@
                                MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
                     <ProjectPickField Id="new-task-project" Projects="_projects" @bind-Value="_form.ProjectId"/>
                 </FormSection>
+                @Start?.Details
             </RefusalForm>
         </div>
     </ChildContent>
@@ -47,6 +48,10 @@
     [Parameter]
     public bool IsOwn { get; set; }
 
+    /// <summary>What the task is made of; null for an empty task.</summary>
+    [Parameter]
+    public NewTaskStart? Start { get; set; }
+
     /// <summary>Runs when the person closes the pane, which leaves no task behind.</summary>
     [Parameter, EditorRequired]
     public EventCallback OnClose { get; set; }
@@ -57,6 +62,7 @@
 
     protected override Task OnInitializedAsync()
     {
+        _form.Name = Start?.Name ?? string.Empty;
         _form.ProjectId = ProjectId;
         _reading = ReadProjectsAsync();
         return _reading;
@@ -86,6 +92,6 @@
             throw new RefusedException(Refusal.MissingProject);
 
         form.IsOwnWhereAllowed = IsOwn;
-        await OnCreated.InvokeAsync(await Tasks.CreateTaskAsync(form, CancellationToken.None));
+        await OnCreated.InvokeAsync(await (Start?.Create(form) ?? Tasks.CreateTaskAsync(form, CancellationToken.None)));
     }
 }

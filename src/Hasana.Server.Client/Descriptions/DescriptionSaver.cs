@@ -7,7 +7,7 @@ using Hasana.Server.Client.Saving;
 
 namespace Hasana.Server.Client.Descriptions;
 
-/// <summary>One description being read or written: saves it, one call at a time, a moment after the person stops typing and again as they leave it.</summary>
+/// <summary>One text that saves itself, such as a description or the title of a Private note, being read or written: saves it, one call at a time, a moment after the person stops typing and again as they leave it.</summary>
 public sealed class DescriptionSaver : IAsyncDisposable
 {
     // What a save holds besides the text itself, in bytes, at most.
@@ -16,7 +16,7 @@ public sealed class DescriptionSaver : IAsyncDisposable
     // The most bytes one character of a text takes in a save.
     private const int MAX_CHARACTER_BYTES = 6;
 
-    /// <summary>How long after the last change the description is saved.</summary>
+    /// <summary>How long after the last change the text is saved.</summary>
     public static readonly TimeSpan IDLE = TimeSpan.FromSeconds(2);
 
     private readonly DescriptionStore _store;
@@ -32,13 +32,13 @@ public sealed class DescriptionSaver : IAsyncDisposable
     private bool _isLeaving;
     private bool _isLeaveOwed;
 
-    /// <summary>The description as it is saved, to read.</summary>
+    /// <summary>The text as it is saved, to read.</summary>
     public SavedDescription Shown { get; private set; } = new(string.Empty, string.Empty, -1);
 
-    /// <summary>The Markdown in the editor.</summary>
+    /// <summary>The text in the editor.</summary>
     public string Text { get; private set; } = string.Empty;
 
-    /// <summary>Whether the description shows in its editor.</summary>
+    /// <summary>Whether the text shows in its editor.</summary>
     public bool IsOpen { get; private set; }
 
     /// <summary>Whether the last save failed and nothing was saved since.</summary>
@@ -57,7 +57,7 @@ public sealed class DescriptionSaver : IAsyncDisposable
         Text.Length > (KeptAliveSaveHandler.MAX_BYTES - SAVE_FRAME_BYTES) / MAX_CHARACTER_BYTES
         && JsonSerializer.SerializeToUtf8Bytes(Text).Length > KeptAliveSaveHandler.MAX_BYTES - SAVE_FRAME_BYTES;
 
-    /// <param name="store">Where the description is kept.</param>
+    /// <param name="store">Where the text is kept.</param>
     /// <param name="clock">Times the pauses.</param>
     /// <param name="screen">Where it is written.</param>
     public DescriptionSaver(DescriptionStore store, TimeProvider clock, DescriptionScreen screen)
@@ -92,7 +92,7 @@ public sealed class DescriptionSaver : IAsyncDisposable
         return TakeNewerAsync();
     }
 
-    /// <summary>Opens the editor on the saved description.</summary>
+    /// <summary>Opens the editor on the saved text.</summary>
     public void Open()
     {
         IsOpen = true;
@@ -156,7 +156,7 @@ public sealed class DescriptionSaver : IAsyncDisposable
             await EndAsync();
     }
 
-    /// <summary>Puts <paramref name="markdown" /> at the end of the description as it is saved by then, for a file that was sent after the text left the page.</summary>
+    /// <summary>Puts <paramref name="markdown" /> at the end of the text as it is saved by then, for a file that was sent after the text left the page.</summary>
     public async Task AppendLateAsync(string markdown)
     {
         await _saving;

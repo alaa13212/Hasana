@@ -18,6 +18,9 @@ public sealed class KeptAliveSaveHandlerTests
     [InlineData("api/v1/GoalService/LeaveDescription", 2, true)]
     [InlineData("api/v1/ProjectTemplateService/DescribeTemplate", 100, true)]
     [InlineData("api/v1/TaskTemplateService/DescribeTask", 100, true)]
+    [InlineData("api/v1/PrivateNoteService/RenameNote", 100, true)]
+    [InlineData("api/v1/PrivateNoteService/DescribeNote", 100, true)]
+    [InlineData("api/v1/PrivateNoteService/AddToNote", 100, true)]
     [InlineData("api/v1/TaskService/RenameTask", 100, false)]
     public async Task Only_a_small_enough_save_of_a_draft_or_description_outlives_the_page(string route, int length, bool isKeptAlive)
     {

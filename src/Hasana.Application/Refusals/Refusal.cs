@@ -1615,4 +1615,19 @@ public enum Refusal
 
     /// <summary>Someone saved the Form after the caller opened it.</summary>
     FormSavedMeanwhile,
+
+    /// <summary>The caller keeps no Private note with this id.</summary>
+    UnknownPrivateNote,
+
+    /// <summary>The caller keeps the most Private notes there may be.</summary>
+    TooManyPrivateNotes,
+
+    /// <summary>The title of a Private note is too long.</summary>
+    PrivateNoteTitleTooLong,
+
+    /// <summary>The text of a Private note is too long.</summary>
+    PrivateNoteTextTooLong,
+
+    /// <summary>The Private note to be made a task holds words or files that are not saved.</summary>
+    PrivateNoteNotSaved,
 }

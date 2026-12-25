@@ -11334,6 +11334,78 @@
   <data name="AboutWidgetKindTeamNumbers" xml:space="preserve">
     <value>الأرقام نفسها لفرقك، أو لأي فرق أخرى تختارها</value>
   </data>
+  <data name="WidgetKindPrivateNotes" xml:space="preserve">
+    <value>ملاحظات خاصة</value>
+  </data>
+  <data name="AboutWidgetKindPrivateNotes" xml:space="preserve">
+    <value>ملاحظات لا يقرؤها غيرك، مع الصور والملفات</value>
+  </data>
+  <data name="AddPrivateNote" xml:space="preserve">
+    <value>إضافة ملاحظة</value>
+  </data>
+  <data name="NoPrivateNotes" xml:space="preserve">
+    <value>لا ملاحظات بعد. ما تكتبه هنا لك وحدك، إلى أن تحوّله إلى مهمة.</value>
+  </data>
+  <data name="UntitledPrivateNote" xml:space="preserve">
+    <value>ملاحظة بلا عنوان</value>
+  </data>
+  <data name="PrivateNoteTitle" xml:space="preserve">
+    <value>عنوان الملاحظة</value>
+  </data>
+  <data name="PrivateNoteText" xml:space="preserve">
+    <value>النص</value>
+  </data>
+  <data name="EditPrivateNoteText" xml:space="preserve">
+    <value>تعديل النص</value>
+  </data>
+  <data name="PrivateNoteTextPlaceholder" xml:space="preserve">
+    <value>اكتب ما تشاء. لا يقرؤه غيرك.</value>
+  </data>
+  <data name="TurnIntoTask" xml:space="preserve">
+    <value>تحويل إلى مهمة</value>
+  </data>
+  <data name="DeletePrivateNote" xml:space="preserve">
+    <value>حذف الملاحظة</value>
+  </data>
+  <data name="DeletePrivateNoteQuestion" xml:space="preserve">
+    <value>هل تريد حذف هذه الملاحظة وملفاتها نهائيًا؟</value>
+  </data>
+  <data name="KeepPrivateNote" xml:space="preserve">
+    <value>إبقاؤها</value>
+  </data>
+  <data name="PrivateNoteTaken" xml:space="preserve">
+    <value>من ملاحظتك</value>
+  </data>
+  <data name="PrivateNoteTakenIntro" xml:space="preserve">
+    <value>ينتقل هذا مع المهمة، وتختفي الملاحظة من الرئيسية بعد إنشاء المهمة.</value>
+  </data>
+  <data name="RefusalUnknownPrivateNote" xml:space="preserve">
+    <value>لا توجد ملاحظة كهذه.</value>
+  </data>
+  <data name="RefusalTooManyPrivateNotes" xml:space="preserve">
+    <value>يمكنك الاحتفاظ بـ100 ملاحظة خاصة على الأكثر. احذف واحدة أو حوّلها إلى مهمة.</value>
+  </data>
+  <data name="RefusalPrivateNoteTitleTooLong" xml:space="preserve">
+    <value>لا يزيد العنوان على 500 حرف.</value>
+  </data>
+  <data name="RefusalPrivateNoteTextTooLong" xml:space="preserve">
+    <value>النص طويل جدًا. اختصره.</value>
+  </data>
+  <data name="UntitledPrivateNoteNumbered" xml:space="preserve">
+    <value>ملاحظة بلا عنوان {0}</value>
+  </data>
+  <data name="DeleteAttachmentQuestion" xml:space="preserve">
+    <value>هل تريد حذف {0} نهائيًا؟</value>
+  </data>
+  <data name="DeleteAttachment" xml:space="preserve">
+    <value>حذف الملف</value>
+  </data>
+  <data name="KeepAttachment" xml:space="preserve">
+    <value>إبقاؤه</value>
+  </data>
+  <data name="RefusalPrivateNoteNotSaved" xml:space="preserve">
+    <value>لم يُحفظ جزء من الملاحظة بعد. حاول مرة أخرى بعد قليل.</value>
+  </data>
   <data name="NumberOpen" xml:space="preserve">
     <value>المهام المفتوحة</value>
   </data>

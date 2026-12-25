@@ -29,6 +29,7 @@ using Hasana.Application.Palette;
 using Hasana.Application.PasswordResets;
 using Hasana.Application.People;
 using Hasana.Application.Portfolios;
+using Hasana.Application.PrivateNotes;
 using Hasana.Application.Projects;
 using Hasana.Application.ProjectTemplates;
 using Hasana.Application.Push;
@@ -584,6 +585,7 @@ internal static class DefaultServerAnswers
         server.Answer<IHomePageService>(service => service.TickTeamsAsync(default!, default));
         server.Answer<IHomePageService>(service => service.UntickTeamAsync(default!, default));
         server.Answer<IHomePageService>(service => service.FollowOwnTeamsAsync(default!, default));
+        server.Answer<IPrivateNoteService, IReadOnlyList<PrivateNoteSummary>>(service => service.GetNotesAsync(default), []);
         server.Answer<IWidgetNumbersService, MyNumbers>(service => service.GetMineAsync(default), new MyNumbers(0, 0, 0, 0, 0));
         server.Answer<IWidgetNumbersService, IReadOnlyList<TeamNumbers>>(service => service.GetTeamsAsync(default!, default), []);
         server.Answer<IMyWorkService>(service => service.MoveAsync(default!, default));

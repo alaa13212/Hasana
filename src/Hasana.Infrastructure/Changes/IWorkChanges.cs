@@ -5,10 +5,10 @@ using Hasana.Domain.Tasks;
 
 namespace Hasana.Infrastructure.Changes;
 
-/// <summary>The one way a task or project is changed.</summary>
+/// <summary>The one way a task, a project or a Private note is changed.</summary>
 /// <remarks>
-///     A decision saves nothing itself, and may run more than once. Rows are held in one order: projects before tasks, and tasks
-///     by id.
+///     A decision saves nothing itself, and may run more than once. Rows are held in one order: projects, then tasks by id, then the
+///     person who keeps the Private notes.
 /// </remarks>
 internal interface IWorkChanges
 {
@@ -49,6 +49,9 @@ internal interface IWorkChanges
 
     /// <summary>Changes a project the caller may read, for a decision that checks its own right; refuses with <see cref="Refusal.UnknownProject" />.</summary>
     Task ChangeProjectAsReaderAsync(long projectId, Func<Project, Task> decide, CancellationToken cancellationToken);
+
+    /// <summary>Changes the Private notes of the person with <paramref name="personId" /> or the files on them, holding that person.</summary>
+    Task ChangeOfPersonAsync(long personId, Func<Task> decide, CancellationToken cancellationToken);
 
     /// <summary>Saves a new project with what was added to it.</summary>
     Task AddProjectAsync(Project project, CancellationToken cancellationToken);

@@ -52,7 +52,7 @@
                     <a id="viewer-download" class="btn btn-ghost btn-square" href="@AttachmentRoutes.DownloadPathOf(offered.Id)" download aria-label="@Localizer["Download"]" title="@Localizer["Download"]">
                         <Icon Name="IconName.Download" Class="size-5"/>
                     </a>
-                    @if (!_run!.IsUnposted)
+                    @if (_run is { IsUnposted: false, PrivateNoteId: null })
                     {
                         <CopyButton @key="offered.Id" Id="viewer-copy-link" Class="btn-ghost btn-square" Icon="IconName.Link" Text="@Localizer["CopyFileLink"]" Content="@LinkOf(offered)"/>
                     }
@@ -179,6 +179,7 @@
     {
         { TaskId: { } taskId } => new LiveItem(LiveItemKind.Task, taskId),
         { ProjectId: { } projectId } => new LiveItem(LiveItemKind.Project, projectId),
+        { PrivateNoteId: not null } => new LiveItem(LiveItemKind.PrivateNotes, run.Files[0].AddedBy!.Id),
         _ => new LiveItem(LiveItemKind.Drafts, run.Files[0].AddedBy!.Id),
     };
 

@@ -246,9 +246,10 @@ internal static class DbContextExtensions
     public static bool IsDuplicate(this DbUpdateException exception) =>
         exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 
-    private static FormattableString NobodyConnectsHold() => $"SELECT pg_advisory_xact_lock({CLIENT_BLOCK_LOCK_KEY})";
+    /// <summary>The SQL that holds the row of the person with <paramref name="personId" />.</summary>
+    public static FormattableString PersonHold(long personId) => $"SELECT 1 FROM people WHERE id = {personId} FOR NO KEY UPDATE";
 
-    private static FormattableString PersonHold(long personId) => $"SELECT 1 FROM people WHERE id = {personId} FOR NO KEY UPDATE";
+    private static FormattableString NobodyConnectsHold() => $"SELECT pg_advisory_xact_lock({CLIENT_BLOCK_LOCK_KEY})";
 
     private static FormattableString TeamHold(long teamId) => $"SELECT 1 FROM teams WHERE id = {teamId} FOR NO KEY UPDATE";
 
