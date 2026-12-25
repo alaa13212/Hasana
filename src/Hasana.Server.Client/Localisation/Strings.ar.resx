@@ -291,6 +291,12 @@
   <data name="InviteExpiredOn" xml:space="preserve">
     <value>انتهت في {0}</value>
   </data>
+  <data name="InviteLinkStopped" xml:space="preserve">
+    <value>لم يعد الرابط يعمل</value>
+  </data>
+  <data name="InviteLinkStoppedHint" xml:space="preserve">
+    <value>يتوقف رابط الدعوة عن العمل عندما لا يعود مرسلها مسؤولًا نشطًا لمساحة العمل. أعد إرسال الدعوة لإنشاء رابط جديد.</value>
+  </data>
   <data name="Resend" xml:space="preserve">
     <value>إعادة الإرسال</value>
   </data>

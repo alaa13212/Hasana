@@ -101,7 +101,7 @@ _Avoid_: SSO, identity provider, IdP
 A one-time link that whoever runs an install prints on the server to sign a workspace admin in when the sign-in provider has failed; it expires unused after an hour, and the session it starts goes on while password sign-in is off.
 
 **Invite**:
-A workspace admin's email or link that lets one named person create a password account; it expires unused after 7 days, and none is sent or accepted while password sign-in is off.
+A workspace admin's email or link that lets one named person create a password account; it expires unused after 7 days, its link works only while the admin who last sent it is an active workspace admin, and none is sent or accepted while password sign-in is off.
 
 ## Teams
 

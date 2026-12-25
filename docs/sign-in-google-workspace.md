@@ -55,4 +55,5 @@ Only after you have signed in with Google, turn Password account sign-in off, if
 ## Leavers and teams
 
 - Deactivate people who leave in Hasana. It ends their sessions at the next re-check, within 30 minutes. Hasana can ask a provider whether a session is still honoured only when the provider gave it a refresh token; if the sign-in provider page shows the notice that your provider gives no refresh tokens, deactivating in Hasana is the only way to end access.
+- When a workspace admin is deactivated or loses the role, the links of the invites they sent stop working. The invites stay on **Invite people** (`/invites`), where another admin can resend them with a new link. If the person becomes an admin again, their links that were not resent and have not expired work again.
 - Choose **Managed in Hasana** under **Team source** because Google's [list of ID token claims](https://developers.google.com/identity/openid-connect/reference) has no groups claim.

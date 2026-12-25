@@ -6,5 +6,8 @@ public interface IPasswordLink
     /// <summary>The person the link sets a password for.</summary>
     Person Person { get; }
 
+    /// <summary>The person who must be an active workspace admin for the link to work; null when it depends on nobody.</summary>
+    long? NeededAdminId { get; }
+
     bool IsExpiredAt(DateTimeOffset now);
 }

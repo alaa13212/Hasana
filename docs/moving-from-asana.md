@@ -90,7 +90,7 @@ A failed load removes what it added (the people stay). Fix the cause (the page s
 
 ## After the load
 
-- **Invites.** No import sends an invite. People who arrive with no sign-in yet are on the import page's People from Asana list; an admin sends invites from **Invite people** (`/invites`), when ready. With a [sign-in provider](sign-in-google-workspace.md), people simply sign in.
+- **Invites.** No import sends an invite. People who arrive with no sign-in yet are on the import page's People from Asana list; an admin sends invites from **Invite people** (`/invites`), when ready. An invite link works for 7 days, and only while the admin who sent it is an active workspace admin; otherwise another admin resends the invite. With a [sign-in provider](sign-in-google-workspace.md), people simply sign in.
 - **Work done in Asana after the freeze is redone in Hasana by hand.** There is no second bulk import.
 
 ## Later projects
