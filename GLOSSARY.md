@@ -145,7 +145,7 @@ A Team policy under which someone outside the team, or an Agent, assigns it a ta
 _Avoid_: Intake form required
 
 **Rule**:
-Something a project, a team's Intake or a person's My Tasks does by itself: one trigger, optional conditions written as a Filter, and one or more actions in order. A trigger is something that happens to a task, or a day counted from one of its dates. No Rule asks for or answers a Review.
+Something a project, a team's Intake or a person's My Tasks does by itself: one trigger, optional conditions written as a filter, and one or more actions in order. A trigger is something that happens to a task, or a day counted from one of its dates. No Rule asks for or answers a Review.
 _Avoid_: Automation, workflow, Review rules (what a project says about its reviews), Approval rule
 
 **Rule run**:
@@ -305,7 +305,7 @@ The one check of whether a person may read an item, reused by every view, search
 A named group of a project's tasks, or of a task's subtasks, kept in an order. A task's section in a project is part of its Home; a task may sit in no section.
 
 **Section progress**:
-How many of the tasks listed in a project's section are Completed tasks, subtasks left out, whatever a Filter hides. A Backlog's sections show instead their open tasks and those completed within the Backlog completion window.
+How many of the tasks listed in a project's section are Completed tasks, subtasks left out, whatever a filter hides. A Backlog's sections show instead their open tasks and those completed within the Backlog completion window.
 _Avoid_: Completion rate, percentage
 
 **Home**:
@@ -320,10 +320,6 @@ _Avoid_: Property, attribute
 A coloured label that people put on tasks: one for the whole workspace, matched by name without regard to case, and offered by the projects that list it. A task shows a Tag only while one of its Homes lists it.
 _Avoid_: Label, Mention
 
-**Board**:
-A project's view beside the List with each section a column of task cards.
-_Avoid_: Kanban
-
 **Timeline**:
 A Delivery project's view of its dated tasks as bars along a calendar, from Start date to Due date, with Milestones as diamonds and Dependencies as lines. Tasks with no Due date wait in its Unscheduled panel.
 _Avoid_: Gantt, roadmap, Calendar view (that lays tasks on a month or a week)
@@ -333,7 +329,7 @@ A layout of a Delivery project, a Backlog or My Tasks, and a page of a team, tha
 _Avoid_: Schedule, agenda, Working calendar (that counts Working days)
 
 **Named view**:
-A page's layout, Filter, sort and grouping saved under a name. A project's, an Intake's or a team calendar's are shared with every reader of the page, and one may be marked its default; My Tasks' are personal.
+A page's layout, filter, sort and grouping saved under a name. A project's, an Intake's or a team calendar's are shared with every reader of the page, and one may be marked its default; My Tasks' are personal.
 _Avoid_: Saved view, custom view, tab (a tab is a layout)
 
 **Subtask**:
@@ -485,19 +481,15 @@ What the member must act on among their My Tasks: tasks they owe a verdict, deci
 The tasks assigned to the member that wait on a reviewer, a decider, the Requester's answer or a finish to start blocking task; one the member owes an answer on is their move instead. Wider than the Due date pause, which needs every Deliverable that is not optional to be with its reviewers.
 
 **Home page**:
-The page a member opens Hasana on: their Widgets, in the order and widths they chose.
+The page a member opens Hasana on: its parts, such as the Today strip, in the order and widths they chose.
 _Avoid_: Dashboard, Home (that is a project a task is listed in)
-
-**Widget**:
-One part of the Home page, at most one of each: Today strip, Up next (what else waits for the member), My numbers, Team numbers, Projects, Upcoming deadlines, Waiting on others, Activity grid, Private notes, Drafts or Recent activity.
-_Avoid_: Card, tile, gadget
 
 **Private note**:
 A titled text, with files, that a person keeps on their Home page and nobody else reads, workspace admins and their own Agents included.
 _Avoid_: Draft (that is text not yet saved on a task or form), Comment
 
 **Today strip**:
-The Widget of what the member should see to today: tasks, verdicts, decisions and Status updates of theirs that are due today or late, and items past the Triage target in the Intake of teams they lead or dispatch for directly.
+The part of the Home page with what the member should see to today: tasks, verdicts, decisions and Status updates of theirs that are due today or late, and items past the Triage target in the Intake of teams they lead or dispatch for directly.
 
 **Inbox queue**:
 One part of the Inbox: Assigned to me, Team intake (what a team's lead or Dispatcher must handle), Reviews for me (verdicts, decisions and Wizard round answers asked of the member), Waiting on others (what happens on tasks they requested, and answers they wait for) or Activity (everything else).
@@ -588,24 +580,20 @@ The date a reviewer should give a verdict by, one per Deliverable, set in Workin
 ## Views and filters
 
 **Saved view**:
-A named record of a page's layout (List, Board, Calendar view or Timeline), Filter, sort and grouping. The Page default is the one a page opens on; further ones are Named views.
+A named record of a page's layout (list, board, Calendar view or Timeline), filter, sort and grouping. The Page default is the one a page opens on; further ones are Named views.
 _Avoid_: Saved search, preset
 
 **Page default**:
-The Saved view a page opens on unless its link names another Filter, view or sort. It is shared on a project page, an Intake page and a team's calendar, and personal on My Tasks and the Inbox; "Me" in a shared one means each viewer.
+The Saved view a page opens on unless its link names another filter, view or sort. It is shared on a project page, an Intake page and a team's calendar, and personal on My Tasks and the Inbox; "Me" in a shared one means each viewer.
 _Avoid_: Saved filter, home view
 
-**Filter**:
-The conditions, joined by AND or OR, that narrow the tasks of a page or a search. It has no name of its own. A search's Filter may instead be of projects, but never of both.
-_Avoid_: Query, saved search
-
 **Ready-made filter**:
-A Filter that Hasana offers on the search page: Waiting on me, Requested by me, In my team's intake, Late (excluding review wait) or Stale approvals.
+A filter that Hasana offers on the search page: Waiting on me, Requested by me, In my team's intake, Late (excluding review wait) or Stale approvals.
 _Avoid_: Preset, smart filter
 
 **Saved search**:
-A search, its words and Filter, that a person keeps under a name in their own sidebar and that runs again each time it opens. Only its owner may change it; anyone with its link sees the results they may read.
-_Avoid_: Saved filter, smart folder, Filter (a Filter has no name)
+A search, its words and filter, that a person keeps under a name in their own sidebar and that runs again each time it opens. Only its owner may change it; anyone with its link sees the results they may read.
+_Avoid_: Saved filter, smart folder
 
 ## Reports
 
