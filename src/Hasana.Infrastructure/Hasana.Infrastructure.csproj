@@ -24,6 +24,7 @@
     <ProjectReference Include="..\Hasana.Application\Hasana.Application.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Hasana.Demo" />
     <InternalsVisibleTo Include="Hasana.Infrastructure.Tests" />
     <InternalsVisibleTo Include="Hasana.Server.Apis.Tests" />
     <AdditionalFiles Include="PublicAPI.Shipped.txt" />

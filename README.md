@@ -53,6 +53,7 @@ With `s3` or `azureblob`, create the bucket or container yourself and keep it pr
 | `Hasana__S3__AccessKey`, `Hasana__S3__SecretKey` | The access key. With neither, Hasana signs in as the host, such as by an IAM role; a link then stops working when the role's temporary credentials expire, if that is sooner. |
 | `Hasana__AzureBlob__Container` | The container; required. |
 | `Hasana__AzureBlob__ConnectionString` | A connection string with the account key. |
+| `Hasana__AzureBlob__PublicUrl` | The address browsers reach the account's blobs at, when it differs from the one Hasana uses; download links use it. |
 | `Hasana__AzureBlob__AccountUrl` | Used without a connection string, the account's own blob address such as `https://account.blob.core.windows.net`, not a custom domain: Hasana signs in as the host, such as by a managed identity. To sign download links, the identity also needs the Storage Blob Delegator role on the storage account. |
 
 On S3, add a lifecycle rule that aborts incomplete multipart uploads, which a container stopped during a large upload leaves behind.
@@ -72,6 +73,7 @@ People without an account can add files to a form only while scanning is on; see
 - [Install with Docker Compose](docs/install.md), including upgrades.
 - [Sign in with Google Workspace](docs/sign-in-google-workspace.md).
 - [Back up Hasana](docs/backups.md) and [move files between storage backends](docs/moving-storage.md).
+- [Run a demo site](docs/demo.md) with made-up data, where visitors sign in as anyone.
 - [Moving from Asana](docs/moving-from-asana.md).
 
 ## Connect an AI agent

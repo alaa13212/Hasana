@@ -39,10 +39,10 @@ internal sealed class AzureBlobAttachmentStorage(AzureBlobStorageSettings settin
             CacheControl = AttachmentDownload.CACHE_CONTROL,
         };
         if (blob.CanGenerateSasUri)
-            return new AttachmentSignedLink(blob.GenerateSasUri(link));
+            return new AttachmentSignedLink(settings.ToPublic(blob.GenerateSasUri(link)));
 
         BlobUriBuilder address = new(blob.Uri) { Sas = link.ToSasQueryParameters(await GetDelegationAsync(cancellationToken), blob.AccountName) };
-        return new AttachmentSignedLink(address.ToUri());
+        return new AttachmentSignedLink(settings.ToPublic(address.ToUri()));
     }
 
     public async Task DeleteAsync(string key, CancellationToken cancellationToken) =>

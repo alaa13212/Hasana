@@ -151,6 +151,23 @@ public sealed class AttachmentStorageTests(ObjectStorageContainers containers) :
     }
 
     [Fact]
+    public async Task Azure_Blob_links_on_the_public_address_serve_the_file()
+    {
+        IAttachmentStorage storage = Storage(Backend.AzureBlob);
+        string key = NewKey();
+        await storage.SaveAsync(key, new MemoryStream([1, 2]), Ct);
+        Uri account = AzureBlobStorageSettings.Read(ObjectStorageContainers.Configuration(containers.AzureBlob)).Account.Uri;
+        UriBuilder reached = new(account) { Host = account.Host == "127.0.0.1" ? "localhost" : "127.0.0.1" };
+        Dictionary<string, string?> settings = new(containers.AzureBlob) { [AzureBlobStorageSettings.PUBLIC_URL_KEY] = reached.Uri.AbsoluteUri };
+        AzureBlobAttachmentStorage published = new(AzureBlobStorageSettings.Read(ObjectStorageContainers.Configuration(settings)), TimeProvider.System);
+
+        Uri link = ((AttachmentSignedLink)(await published.FindAsync(Download(key), Ct))!).Address;
+
+        Assert.Equal(reached.Host, link.Host);
+        Assert.Equal([1, 2], await _browser.GetByteArrayAsync(link, Ct));
+    }
+
+    [Fact]
     public async Task A_link_on_the_public_address_serves_the_file()
     {
         Uri store = new(containers.S3[S3StorageSettings.SERVICE_URL_KEY]!);

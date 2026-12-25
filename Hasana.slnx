@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Hasana.Analyzers/Hasana.Analyzers.csproj" />
     <Project Path="src/Hasana.Application/Hasana.Application.csproj" />
+    <Project Path="src/Hasana.Demo/Hasana.Demo.csproj" />
     <Project Path="src/Hasana.Domain/Hasana.Domain.csproj" />
     <Project Path="src/Hasana.Infrastructure/Hasana.Infrastructure.csproj" />
     <Project Path="src/Hasana.RemoteService.Generator/Hasana.RemoteService.Generator.csproj" />

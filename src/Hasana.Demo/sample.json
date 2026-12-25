@@ -1,0 +1,64 @@
+// The demo data a site without its own file starts with: a made-up company, Al Noor, that sells furniture.
+// Days count from the day of the reset (-10 is ten days before it). The records in Data/ describe every member.
+{
+  "organisation": "Al Noor",
+  "admin": "sara",
+  "dateReasons": ["Scope changed", "Waiting on another team", "Underestimated"],
+  "people": [
+    { "key": "sara", "name": "Sara Nasser", "email": "sara@alnoor.example", "title": "General manager" },
+    { "key": "omar", "name": "Omar Haddad", "email": "omar@alnoor.example", "title": "Head of Web" },
+    { "key": "lina", "name": "Lina Farouk", "email": "lina@alnoor.example", "title": "Web developer", "weeklyTasks": 5 },
+    { "key": "yusuf", "name": "Yusuf Karim", "email": "yusuf@alnoor.example", "title": "Web developer" },
+    { "key": "huda", "name": "هدى المنصور", "email": "huda@alnoor.example", "title": "مديرة التسويق", "language": "ar" },
+    { "key": "majid", "name": "ماجد الحربي", "email": "majid@alnoor.example", "title": "كاتب محتوى", "language": "ar" }
+  ],
+  "teams": [
+    { "key": "management", "name": "Management", "members": [{ "person": "sara", "role": "Lead" }] },
+    { "key": "web", "name": "Web", "members": [{ "person": "omar", "role": "Lead" }, { "person": "lina", "role": "Dispatcher" }, { "person": "yusuf", "role": "Member" }], "canClaim": true, "reviewTypes": ["Code review"] },
+    { "key": "marketing", "name": "التسويق", "members": [{ "person": "huda", "role": "Lead" }, { "person": "majid", "role": "Member" }] }
+  ],
+  "projects": [
+    {
+      "key": "shop", "name": "New online shop", "team": "web", "owner": "omar", "day": -60, "start": -58, "finish": 25, "cadence": "Weekly", "pinnedBy": ["omar", "lina"],
+      "description": "Sell the whole range online, with delivery dates customers can trust.", "sections": ["Build", "Launch"],
+      "fields": [{ "name": "Priority", "kind": "Dropdown", "options": ["High", "Medium", "Low"] }, { "name": "Points", "kind": "Number" }], "tags": ["payments", "ready to test"], "roles": { "lina": "Developer" },
+      "rules": [{ "name": "Follow the payment work", "when": { "kind": "TagAdded", "choice": "Chosen", "tag": "payments" }, "do": [{ "kind": "AddFollowers", "followers": ["omar"] }] }],
+      "updates": [{ "by": "omar", "day": -20, "value": "OnTrack", "title": "The catalogue is ready", "progress": "All 340 products are in.", "next": "Payments.", "comments": [{ "by": "sara", "day": -19, "text": "It looks great on my phone." }] }, { "by": "omar", "day": -5, "value": "AtRisk", "title": "Payments need another week", "likes": ["sara"] }],
+      "decisions": [{ "by": "omar", "day": -40, "what": "We deliver to three cities at first", "why": "Our own vans reach them within two days.", "deciders": ["omar"], "tasks": ["catalogue"] }],
+      "tasks": [
+        { "key": "catalogue", "name": "Show the catalogue", "section": "Build", "to": "lina", "created": -55, "started": -50, "from": -50, "due": -22, "done": -21, "fields": { "Priority": "High", "Points": 8 }, "likes": ["sara"], "pictures": ["Catalogue"], "praise": { "by": "omar", "day": -20, "kind": "GoldStar" },
+          "subtasks": [{ "name": "Search by room", "to": "yusuf", "due": -30, "done": -31 }] },
+        { "name": "Pay by card", "section": "Build", "to": "yusuf", "created": -25, "started": -12, "due": 3, "tags": ["payments"], "blockedBy": ["catalogue"], "fields": { "Priority": "High", "Points": 5 }, "moves": [{ "day": -6, "to": 3, "reason": "The bank answered late" }],
+          "comments": [{ "by": "lina", "day": -7, "text": "The test cards work now.", "likes": ["omar"] }],
+          "decision": { "day": -9, "decider": "omar", "question": "Which cards do we take at launch?", "options": { "All of them": "One more week", "Local cards only": "Ready now" }, "picked": "All of them", "answered": -8 } },
+        { "name": "Page for each product", "section": "Build", "to": "yusuf", "created": -30, "started": -20, "due": -10, "done": -9, "review": { "day": -13, "name": "Product page", "reviewers": ["lina"], "link": "https://design.alnoor.example/product", "verdicts": [{ "by": "lina", "day": -12, "verdict": "RequestChanges", "comment": "The price is hard to find.", "resubmitted": -11 }, { "by": "lina", "day": -9, "verdict": "Approve" }] } },
+        { "name": "Write the delivery promise", "section": "Launch", "to": "majid", "created": -8, "triaged": -7, "due": 9 },
+        { "name": "The shop opens", "section": "Launch", "isMilestone": true, "created": -55, "due": 25 }
+      ],
+      "batches": [{ "state": "Done", "from": -50, "until": -8, "section": "Build", "to": ["lina", "yusuf"], "fields": { "Points": [2, 3] }, "names": ["Basket", "Customer accounts", "Order emails"] }, { "state": "ToDo", "from": 5, "until": 15, "section": "Build", "to": ["lina", "yusuf"], "names": ["Gift cards", "Returns"] }]
+    },
+    {
+      "key": "requests", "name": "Web requests", "team": "web", "owner": "lina", "day": -70, "kind": "Backlog", "sections": ["New", "Agreed"], "fields": [{ "name": "Urgency", "kind": "Dropdown", "options": ["Soon", "Can wait"] }],
+      "forms": [{ "key": "web-request", "name": "Ask the Web team", "isOffered": true, "section": "New", "introduction": "Tell us what you need.", "afterSending": "Thank you. We read requests every day.", "questions": [{ "label": "What do you need?", "kind": "ShortText", "isRequired": true, "fills": "Name" }, { "label": "How urgent is it?", "kind": "SingleChoice", "field": "Urgency" }, { "label": "Tell us more", "kind": "LongText", "fills": "Description" }] }],
+      "tasks": [
+        { "name": "A page for the spring sale", "form": "web-request", "by": "huda", "created": -4, "answers": { "How urgent is it?": "Soon", "Tell us more": "It starts in five weeks." } },
+        { "name": "Fix the opening hours", "form": "web-request", "by": "sara", "created": -12, "to": "yusuf", "triaged": -11, "started": -10, "due": -9, "done": -9, "answers": { "How urgent is it?": "Soon" } },
+        { "name": "Weekly backup check", "section": "Agreed", "to": "lina", "created": -10, "due": -3, "done": -3, "repeat": { "kind": "Weekly", "weekdays": ["Monday"] } }
+      ]
+    },
+    {
+      "key": "spring", "name": "حملة الربيع", "team": "marketing", "owner": "huda", "day": -30, "start": -28, "finish": 30, "pinnedBy": ["huda", "majid"], "description": "حملة لتشكيلة الربيع في المتجر الجديد.", "sections": ["المحتوى", "النشر"], "tags": ["عاجل"],
+      "updates": [{ "by": "huda", "day": -6, "value": "OnTrack", "title": "المحتوى يسير حسب الخطة" }],
+      "tasks": [
+        { "name": "كتابة نصوص الحملة", "section": "المحتوى", "to": "majid", "created": -26, "started": -20, "due": -8, "done": -8, "comments": [{ "by": "huda", "day": -9, "text": "النص الثاني أوضح، لنعتمده." }] },
+        { "name": "تصوير تشكيلة الربيع", "section": "المحتوى", "to": "majid", "created": -15, "started": -4, "due": 5, "tags": ["عاجل"] },
+        { "name": "جدولة المنشورات", "section": "النشر", "to": "huda", "created": -10, "due": 12, "blockedBy": ["تصوير تشكيلة الربيع"] }
+      ]
+    }
+  ],
+  "portfolios": [{ "key": "growth", "name": "Growth", "team": "management", "by": "sara", "day": -25, "projects": ["shop", "spring"], "fields": [{ "name": "Phase", "kind": "Dropdown", "options": ["Planning", "Building"], "values": { "shop": "Building", "spring": "Planning" } }] }],
+  "goals": [
+    { "key": "orders", "name": "500 online orders a month", "team": "web", "by": "omar", "day": -50, "period": "Quarter 0", "measure": "Number", "unit": "orders", "start": 0, "target": 500, "values": [{ "day": -20, "number": 60 }, { "day": -4, "number": 140 }], "items": [{ "kind": "Project", "key": "shop" }], "updates": [{ "by": "omar", "day": -4, "value": "OnTrack", "title": "Growing each week" }] },
+    { "key": "year", "name": "A third of sales come from the web", "by": "sara", "day": -50, "period": "Year 0", "measure": "SubgoalAverage", "items": [{ "kind": "Goal", "key": "orders" }] }
+  ]
+}
