@@ -348,8 +348,7 @@ public sealed class OneRowPerTaskTests(PostgresContainer postgres) : IAsyncLifet
         _workspace.Server.Clock.Advance(TimeSpan.FromMinutes(3));
         await using HasanaDbContext db = _workspace.OpenDatabase();
         using DueJobs due = new(_workspace.Server.Services, JobRunner<TaskUndoExpiry>.Type);
-        while (await db.DateChanges.AnyAsync(change => change.Token == token && change.IsNoticeHeld, Ct))
-            Assert.True(await due.TryRunNextAsync(), "The offer did not run out");
+        await due.RunUntilAsync(async () => !await db.DateChanges.AnyAsync(change => change.Token == token && change.IsNoticeHeld, Ct), "The offer did not run out");
     }
 
     /// <summary>Ends the offer to undo the change Mona made under <paramref name="token" />.</summary>

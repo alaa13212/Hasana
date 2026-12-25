@@ -144,7 +144,7 @@ internal sealed class RuleCast(ArtTeamCast cast)
         await using HasanaDbContext db = cast.Workspace.OpenDatabase();
         for (int runs = 0; await NextAsync(db) is { } next; runs++)
         {
-            Assert.True(runs < MAX_RUNS, "The Rules never come to an end");
+            Assert.True(runs < MAX_RUNS, $"The Rules never come to an end: job {next.Id} {next.Type}, attempt {next.Attempts}, leased until {next.LeasedUntil}: {next.LastError}");
             if (await due.TryRunNextAsync())
                 continue;
 
@@ -160,8 +160,7 @@ internal sealed class RuleCast(ArtTeamCast cast)
     {
         using DueJobs due = DueOn(cast.Workspace.Server.Services);
         await using HasanaDbContext db = cast.Workspace.OpenDatabase();
-        while (await Waiting<RunRules>(db).CountAsync(job => job.LastError != null && job.LeasedUntil == null, Ct) < count)
-            Assert.True(await due.TryRunNextAsync(), "The Rules did not fail");
+        await due.RunUntilAsync(async () => await Waiting<RunRules>(db).CountAsync(job => job.LastError != null && job.LeasedUntil == null, Ct) >= count, "The Rules did not fail");
     }
 
     /// <summary>How many runs of Rules wait.</summary>
