@@ -12,7 +12,7 @@ internal sealed class ImportFiles(IAttachmentStorage storage, MalwareScanSetting
     public async Task<IReadOnlyDictionary<string, StoredFile>> CopyAsync(IEnumerable<TaskNode> nodes, StoredRawItems items, CancellationToken cancellationToken)
     {
         Dictionary<string, StoredFile> files = new();
-        foreach (JsonObject attachment in nodes.SelectMany(node => node.WithDescendants()).SelectMany(node => node.Attachments.RecordsOf()))
+        foreach (JsonObject attachment in nodes.SelectMany(node => node.Attachments.RecordsOf()))
         {
             if (attachment.GidOf() is not { } gid || files.ContainsKey(gid) || await items.FileKeyOfAsync(gid, cancellationToken) is not { } rawKey)
                 continue;

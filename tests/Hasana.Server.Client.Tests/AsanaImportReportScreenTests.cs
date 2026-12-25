@@ -24,13 +24,14 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
         new(6, ImportReportKind.MilestoneMadeTask, "1002", "Old site", "Alpha", null),
         new(7, ImportReportKind.StatusUpdateShortened, "1002", "Old site", "Week 13", null),
         new(8, ImportReportKind.StatusUpdateAuthorDropped, "1002", "Old site", "Huda Salem", null),
+        new(9, ImportReportKind.CommentAuthorMissing, "1002", "Old site", "Film", null),
     ];
 
     private static readonly ImportLoadView LATEST = new(ImportLoadKind.Bulk, ImportLoadState.Finished, 2, 2, ENDED, ENDED, new ImportAdded(2, 6, 0, 0));
 
     [Theory]
-    [InlineData("en", "Start date dropped|Target finish dropped|Completion dropped", "Not made Project owner|Status update dropped|Milestone became a task|Status update shortened|Status update author shown as Former Asana user")]
-    [InlineData("ar", "حُذف تاريخ البدء|حُذف موعد الانتهاء المستهدف|حُذف اكتمال المشروع", "لم يُعيَّن مالكًا للمشروع|حُذف تحديث الحالة|أصبح المعلم مهمة|اختُصر تحديث الحالة|يظهر كاتب تحديثات الحالة مستخدمًا سابقًا في Asana")]
+    [InlineData("en", "Start date dropped|Target finish dropped|Completion dropped", "Not made Project owner|Status update dropped|Milestone became a task|Status update shortened|Status update author shown as Former Asana user|Task with comments shown as by a Former Asana user")]
+    [InlineData("ar", "حُذف تاريخ البدء|حُذف موعد الانتهاء المستهدف|حُذف اكتمال المشروع", "لم يُعيَّن مالكًا للمشروع|حُذف تحديث الحالة|أصبح المعلم مهمة|اختُصر تحديث الحالة|يظهر كاتب تحديثات الحالة مستخدمًا سابقًا في Asana|مهمة يظهر كاتب تعليقات فيها مستخدمًا سابقًا في Asana")]
     public void The_entries_are_listed_project_by_project(string code, string ofSpring, string ofOldSite)
     {
         IRenderedComponent<AsanaImportReport> report = Show(code, new ImportReportView([BULK], BULK, ENTRIES, ENTRIES.Count));
@@ -132,7 +133,7 @@ public sealed class AsanaImportReportScreenTests : LocalisedContextBase
         report.WaitForAssertion(() => Assert.Empty(report.FindAll("#show-more-report")));
         Assert.Equal(4L, Asked()[^1].AfterId);
         Assert.Equal(["Spring release", "Old site"], report.FindAll("h3").Select(heading => heading.TextContent.Trim()));
-        Assert.Equal((3, 5), (report.FindAll("#import-report-1001 li").Count, report.FindAll("#import-report-1002 li").Count));
+        Assert.Equal((3, 6), (report.FindAll("#import-report-1001 li").Count, report.FindAll("#import-report-1002 li").Count));
         AssertFitsAPhone(report);
     }
 
