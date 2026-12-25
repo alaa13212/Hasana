@@ -235,7 +235,7 @@ The year, half, quarter or custom dates a Goal runs for; every goal has one. Yea
 _Avoid_: Time period, cycle
 
 **Goal progress**:
-How far a Goal is, measured one way: by hand as a percentage or a number with a unit, from its sub-goals, or from the Milestones reached in its Delivery projects; or not at all. It is the same for every reader, private items counted. Values set by hand are kept on its **progress line**.
+How far a Goal is, measured one way: by hand as a percentage or a number with a unit, from its sub-goals, or from the Milestones reached in its Delivery projects; or not at all. It is the same for every reader, private items counted. Values set by hand, and the one an automatic goal is at each day, are kept on its **progress line**.
 _Avoid_: Metric, score
 
 **Goal activity**:

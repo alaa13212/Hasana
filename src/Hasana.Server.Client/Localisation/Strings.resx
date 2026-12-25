@@ -7461,8 +7461,8 @@
   <data name="AddToGoal" xml:space="preserve">
     <value>Add to goal</value>
   </data>
-  <data name="ConnectedWork" xml:space="preserve">
-    <value>Connected work</value>
+  <data name="RelatedWork" xml:space="preserve">
+    <value>Related work</value>
   </data>
   <data name="NoSubGoals" xml:space="preserve">
     <value>No sub-goals yet.</value>
@@ -7653,9 +7653,6 @@
   <data name="GoalValuePoint" xml:space="preserve">
     <value>{0} on {1}, set by {2}</value>
   </data>
-  <data name="GoalStartPoint" xml:space="preserve">
-    <value>Starting value {0}, {1}</value>
-  </data>
   <data name="GoalValueSetBy" xml:space="preserve">
     <value>Set by {0}</value>
   </data>
@@ -7766,6 +7763,69 @@
   </data>
   <data name="RefusalUnknownGoalValue" xml:space="preserve">
     <value>This value was already removed.</value>
+  </data>
+  <data name="GoalMeasureKindSubgoalAverage" xml:space="preserve">
+    <value>Average of sub-goals</value>
+  </data>
+  <data name="GoalMeasureKindSubgoalSum" xml:space="preserve">
+    <value>Sum of sub-goals</value>
+  </data>
+  <data name="GoalMeasureKindMilestones" xml:space="preserve">
+    <value>Milestones of projects</value>
+  </data>
+  <data name="GoalMeasureHintSubgoalAverage" xml:space="preserve">
+    <value>Averages the progress of the sub-goals by weight, each between 0% and 100%.</value>
+  </data>
+  <data name="GoalMeasureHintSubgoalSum" xml:space="preserve">
+    <value>Adds up the values of the sub-goals that count the same unit.</value>
+  </data>
+  <data name="GoalMeasureHintMilestones" xml:space="preserve">
+    <value>Averages the share of milestones reached in the connected Delivery projects, by weight.</value>
+  </data>
+  <data name="GoalMeasureWay" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="GoalNothingCounts" xml:space="preserve">
+    <value>Nothing counts towards this goal yet.</value>
+  </data>
+  <data name="GoalLineRestarting" xml:space="preserve">
+    <value>A new line begins, worked out from what is connected. The values so far stay under Earlier values.</value>
+  </data>
+  <data name="GoalDailyValue" xml:space="preserve">
+    <value>Daily value</value>
+  </data>
+  <data name="GoalLatestValue" xml:space="preserve">
+    <value>Latest value</value>
+  </data>
+  <data name="GoalUnsetPoint" xml:space="preserve">
+    <value>{0} {1}, {2}</value>
+  </data>
+  <data name="GoalItemCountingRelated" xml:space="preserve">
+    <value>Not counted</value>
+  </data>
+  <data name="GoalItemCountingCounted" xml:space="preserve">
+    <value>Counted</value>
+  </data>
+  <data name="GoalItemCountingNoMeasure" xml:space="preserve">
+    <value>No measure</value>
+  </data>
+  <data name="GoalItemCountingNoProgress" xml:space="preserve">
+    <value>Nothing counts towards it yet</value>
+  </data>
+  <data name="GoalItemCountingAnotherUnit" xml:space="preserve">
+    <value>Another unit, not counted</value>
+  </data>
+  <data name="GoalItemCountingDropped" xml:space="preserve">
+    <value>Dropped, not counted</value>
+  </data>
+  <data name="GoalItemCountingNoMilestones" xml:space="preserve">
+    <value>No milestones yet</value>
+  </data>
+  <data name="NoGoalProjects" xml:space="preserve">
+    <value>No projects are connected yet.</value>
+  </data>
+  <data name="NoRelatedWork" xml:space="preserve">
+    <value>No related work yet.</value>
   </data>
   <data name="GoalYearName" xml:space="preserve">
     <value>{0:yyyy}</value>

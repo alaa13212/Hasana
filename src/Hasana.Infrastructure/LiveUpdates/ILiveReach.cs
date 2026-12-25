@@ -17,8 +17,8 @@ internal interface ILiveReach
     /// <summary>The items reached when access to <paramref name="projectId" /> changes: the project list, the project, the portfolios listing it and the goals it is connected to.</summary>
     Task<IReadOnlyList<LiveItem>> ProjectAccessAsync(HasanaDbContext db, long projectId, CancellationToken cancellationToken);
 
-    /// <summary>The items reached when a task and its descendants are handed over to another owning project.</summary>
-    IReadOnlyList<LiveItem> HandOver(HandOver handOver);
+    /// <summary>The items reached when a task and its descendants are handed over to another owning project, the goals counting a Milestone among them included.</summary>
+    Task<IReadOnlyList<LiveItem>> ReachOfHandOverAsync(HasanaDbContext db, HandOver handOver, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Records what a membership or tree change on <paramref name="teamId" /> reaches: the lists, private project, portfolio and goal items, the portfolios, goals
@@ -35,7 +35,7 @@ internal interface ILiveReach
 
     /// <summary>
     ///     The tasks, every project that lists or owns them, the Intake of every team they are assigned to, the Workloads of that team and those above it
-    ///     and those of the portfolios showing them or their assignees, as live-update items, deleted ones included.
+    ///     and those of the portfolios showing them or their assignees, and the goals counting a Milestone among them, as live-update items, deleted ones included.
     /// </summary>
     Task<IReadOnlyList<LiveItem>> ReachOfTasksAsync(HasanaDbContext db, TaskReach tasks, CancellationToken cancellationToken);
 

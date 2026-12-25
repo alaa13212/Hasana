@@ -9,11 +9,24 @@ namespace Hasana.Application.Goals;
 /// <param name="IsArchived">Whether it is an archived project.</param>
 public sealed record ConnectedWorkRow(GoalItem Item, string Name, string TeamName, ItemVisibility Visibility, bool IsArchived, int Weight)
 {
-    /// <summary>The row of <paramref name="connection" />, which connects <paramref name="project" />, whose team is loaded.</summary>
-    public static ConnectedWorkRow From(GoalConnection connection, Project project) =>
-        new(new GoalItem(GoalItemKind.Project, project.Id), project.Name, project.Team.Name, project.Visibility, project.IsArchived, connection.Weight);
+    /// <summary>Whether the item counts towards the goal; everything but the Delivery projects of a goal measured from them is related work.</summary>
+    public GoalItemCounting Counting { get; init; }
+
+    /// <summary>How the project stands on its Milestones; null for related work.</summary>
+    public ProjectMilestoneStanding? Milestones { get; init; }
+
+    /// <summary>The row of <paramref name="connection" />, which connects the project <paramref name="readout" /> holds.</summary>
+    public static ConnectedWorkRow From(GoalConnection connection, ConnectedProjectReadout readout) =>
+        new(new GoalItem(GoalItemKind.Project, readout.Project.Id), readout.Project.Name, readout.Project.Team.Name, readout.Project.Visibility, readout.Project.IsArchived, connection.Weight)
+        {
+            Counting = readout.Counting,
+            Milestones = readout.Milestones,
+        };
 
     /// <summary>The row of <paramref name="connection" />, which connects <paramref name="portfolio" />, whose team is loaded.</summary>
     public static ConnectedWorkRow From(GoalConnection connection, Portfolio portfolio) =>
         new(new GoalItem(GoalItemKind.Portfolio, portfolio.Id), portfolio.Name, portfolio.Team.Name, portfolio.Visibility, false, connection.Weight);
 }
+
+/// <summary>What the row of a project adds to its connection: the project, whose team is loaded, whether it counts towards the goal, and how it stands on its Milestones, null for related work.</summary>
+public readonly record struct ConnectedProjectReadout(Project Project, GoalItemCounting Counting, ProjectMilestoneStanding? Milestones);

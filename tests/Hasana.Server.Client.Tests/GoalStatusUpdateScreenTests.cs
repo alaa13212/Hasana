@@ -151,7 +151,7 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
     }
 
     [Fact]
-    public void A_value_left_as_it_is_is_not_sent_and_a_goal_without_a_measure_asks_for_none()
+    public void A_value_left_as_it_is_is_not_sent_and_a_goal_without_a_measure_or_an_automatic_one_asks_for_none()
     {
         IRenderedComponent<GoalStatusUpdateComposerPage> page = Compose(null);
         page.Find("#status-update-value-OnTrack").Change(true);
@@ -160,6 +160,8 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
         page.WaitForAssertion(() => Assert.Null(Assert.Single(Posted()).Number));
 
         Server.Answer<IGoalProgressService, GoalProgress>(service => service.GetProgressAsync(0, default), DefaultServerAnswers.NO_PROGRESS);
+        Assert.Empty(Compose(null).FindAll("#status-update-number"));
+        Server.Answer<IGoalProgressService, GoalProgress>(service => service.GetProgressAsync(0, default), PROGRESS with { Measure = GoalMeasure.AverageOf(GoalMeasureKind.SubgoalAverage) });
         Assert.Empty(Compose(null).FindAll("#status-update-number"));
     }
 
@@ -236,7 +238,7 @@ public sealed class GoalStatusUpdateScreenTests : LocalisedContextBase
         UseLanguage(code);
         GoalSummary goal = new(90, "Triage daily", null, null, DefaultServerAnswers.HUDA, DefaultServerAnswers.GROWTH_DETAIL.Period, false, ItemVisibility.Public) { Status = GoalStatus.Missed, IsClosed = true };
         Server.Answer<IGoalService, IReadOnlyList<GoalSummary>>(service => service.GetGoalsAsync(default!, default), [goal]);
-        Server.Answer<IGoalConnectionService, GoalConnections>(service => service.GetConnectionsAsync(0, default), new GoalConnections([new ConnectedGoalRow(goal, 1)], [], [goal], false, false));
+        Server.Answer<IGoalConnectionService, GoalConnections>(service => service.GetConnectionsAsync(0, default), new GoalConnections([new ConnectedGoalRow(goal, 1, null, GoalItemCounting.Related)], [], [goal], false, false));
 
         IRenderedComponent<GoalsPage> list = Render<GoalsPage>();
         list.WaitForAssertion(() => Assert.Equal(status, list.Find("#goals [data-update=Missed]").TextContent));

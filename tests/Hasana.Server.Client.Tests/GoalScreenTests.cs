@@ -54,7 +54,7 @@ public sealed class GoalScreenTests : LocalisedContextBase
 
     /// <summary>What a goal may be connected to: a sub-goal, an archived project and a Private portfolio, under one parent.</summary>
     private static readonly GoalConnections CONNECTED = new(
-        [new ConnectedGoalRow(DefaultServerAnswers.GOALS[1] with { Id = 2, IsOverdue = true }, 1)],
+        [new ConnectedGoalRow(DefaultServerAnswers.GOALS[1] with { Id = 2, IsOverdue = true }, 1, null, GoalItemCounting.Related)],
         [
             new ConnectedWorkRow(new GoalItem(GoalItemKind.Project, 7), "Launch", "Art", ItemVisibility.Public, IsArchived: true, 30),
             new ConnectedWorkRow(new GoalItem(GoalItemKind.Portfolio, 8), "خريطة الطريق", "Art", ItemVisibility.Private, IsArchived: false, 1),
@@ -373,8 +373,8 @@ public sealed class GoalScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", "Sub-goals", "Connected work", "Parent goals", "Weight", "Archived", "Private", "Overdue")]
-    [InlineData("ar", "الأهداف الفرعية", "العمل المرتبط", "الأهداف الأعلى", "الوزن", "مؤرشف", "خاص", "انتهت فترته")]
+    [InlineData("en", "Sub-goals", "Related work", "Parent goals", "Weight", "Archived", "Private", "Overdue")]
+    [InlineData("ar", "الأهداف الفرعية", "العمل ذو الصلة", "الأهداف الأعلى", "الوزن", "مؤرشف", "خاص", "انتهت فترته")]
     public void A_goals_page_lists_its_sub_goals_its_work_and_its_parents(string code, string subgoals, string work, string parents, string weight, string archived, string restricted, string overdue)
     {
         UseLanguage(code);

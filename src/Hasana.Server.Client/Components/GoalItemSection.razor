@@ -25,7 +25,7 @@
         <RefusalAlert Refusal="Refusal"/>
         @if (Rows.Count > 0 || EmptyText is not null)
         {
-            <ItemTable TItem="TRow" Id="@($"{Id}-list")" Label="@Heading" Class="@($"goal-item-table {(CanEdit ? "has-tools" : null)}")" Columns="Columns" Items="Rows" ItemKey="row => LineOf(row).Item"
+            <ItemTable TItem="TRow" Id="@($"{Id}-list")" Label="@Heading" Class="@($"goal-item-table {(Progress is null ? null : "has-progress")} {(HasWeights ? "has-weights" : null)} {(CanEdit ? "has-tools" : null)}")" Columns="Columns" Items="Rows" ItemKey="row => LineOf(row).Item"
                        ItemId="@(row => $"goal-item-{LineOf(row).Key}")" EmptyText="@(EmptyText ?? string.Empty)">
                 <ItemTemplate Context="row">
                     @{ GoalItemLine line = LineOf(row); }
@@ -38,17 +38,24 @@
                         @Badges(row)
                     </span>
                     <span class="item-cell">@Fact(row)</span>
-                    <span class="item-cell goal-weight-cell">
-                        <span class="cell-words">@Localizer["Weight"]</span>
-                        @if (CanEdit)
-                        {
-                            <GoalWeightField Id="@($"goal-weight-{line.Key}")" Name="@line.Name" Weight="line.Weight" OnSet="weight => WeighAsync(line.Item, weight)"/>
-                        }
-                        else
-                        {
-                            <span class="goal-weight">@line.Weight</span>
-                        }
-                    </span>
+                    @if (Progress is not null)
+                    {
+                        <span class="item-cell goal-item-progress">@Progress(row)</span>
+                    }
+                    @if (HasWeights)
+                    {
+                        <span class="item-cell goal-weight-cell">
+                            <span class="cell-words">@Localizer["Weight"]</span>
+                            @if (CanEdit)
+                            {
+                                <GoalWeightField Id="@($"goal-weight-{line.Key}")" Name="@line.Name" Weight="line.Weight" OnSet="weight => WeighAsync(line.Item, weight)"/>
+                            }
+                            else
+                            {
+                                <span class="goal-weight">@line.Weight</span>
+                            }
+                        </span>
+                    }
                     @if (CanEdit)
                     {
                         <span class="item-cell is-tool row-tools">
@@ -97,6 +104,14 @@
     [Parameter, EditorRequired]
     public RenderFragment<TRow> Fact { get; set; } = null!;
 
+    /// <summary>How far an item is and what keeps it from counting; null for no such column.</summary>
+    [Parameter]
+    public RenderFragment<TRow>? Progress { get; set; }
+
+    /// <summary>Whether the items' weights are shown.</summary>
+    [Parameter]
+    public bool HasWeights { get; set; } = true;
+
     /// <summary>The kinds of item that may be connected here.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<GoalItemKind> Kinds { get; set; } = [];
@@ -113,7 +128,14 @@
     [Parameter]
     public string? Class { get; set; }
 
-    private IReadOnlyList<ItemColumn> Columns => [new(Localizer["Name"]), new(FactName), new(Localizer["Weight"]), .. CanEdit ? [new ItemColumn(string.Empty, "is-tool")] : Array.Empty<ItemColumn>()];
+    private IReadOnlyList<ItemColumn> Columns =>
+    [
+        new(Localizer["Name"]),
+        new(FactName),
+        .. Progress is null ? Array.Empty<ItemColumn>() : [new ItemColumn(Localizer["GoalProgress"])],
+        .. HasWeights ? [new ItemColumn(Localizer["Weight"])] : Array.Empty<ItemColumn>(),
+        .. CanEdit ? [new ItemColumn(string.Empty, "is-tool")] : Array.Empty<ItemColumn>(),
+    ];
 
     private bool IsReading => _choices is null && Refusal is null;
 

@@ -70,7 +70,7 @@ internal static class EntityReach
         On<GoalConnection>(AddGoalConnection),
         On<GoalStatusUpdate>((update, reach) => AddGoal(update.GoalId, reach)),
         On<GoalStatusUpdateLike>(AddGoalStatusUpdateLike),
-        On<GoalValue>((value, reach) => reach.Add(LiveItemKind.Goal, value.GoalId)),
+        On<GoalValue>((value, reach) => AddCountedGoal(value.GoalId, reach)),
         On<GoalActivity>((entry, reach) => reach.Add(LiveItemKind.Goal, entry.GoalId)),
         On<AccessRequest>(AddAccessRequest),
         On<RecordedDecision>(AddRecordedDecision),
@@ -297,13 +297,19 @@ internal static class EntityReach
     private static void AddGoal(long goalId, SaveReach reach)
     {
         reach.Items.Add(LiveItem.GoalList);
+        AddCountedGoal(goalId, reach);
+    }
+
+    /// <summary>Adds the goal and the goals around it, whose progress may count its own.</summary>
+    private static void AddCountedGoal(long goalId, SaveReach reach)
+    {
         reach.Add(LiveItemKind.Goal, goalId);
         reach.ConnectedGoalIds.Add(goalId);
     }
 
     private static void AddGoalConnection(GoalConnection connection, SaveReach reach)
     {
-        reach.Add(LiveItemKind.Goal, connection.GoalId);
+        AddCountedGoal(connection.GoalId, reach);
         if (connection.SubgoalId is { } subgoalId)
             reach.Add(LiveItemKind.Goal, subgoalId);
     }
@@ -405,6 +411,9 @@ internal static class EntityReach
         if (change.HasChanged(nameof(TaskItem.ClosedAt)))
             reach.ClosedAtChangedTaskIds.Add(task.Id);
 
+        if (HasMovedMilestone(change, task))
+            reach.MilestoneProjectIds.Add(task.ProjectId);
+
         if (change.HasChanged(nameof(TaskItem.Name)))
             reach.RenamedTaskIds.Add(task.Id);
 
@@ -426,6 +435,10 @@ internal static class EntityReach
         if (change.HasChanged(nameof(TaskItem.AssigneeId), nameof(TaskItem.AssigneeTeamId), nameof(TaskItem.RequesterId)))
             reach.DescendantRoots.Add(task.Id);
     }
+
+    /// <summary>Whether the save changes how many Milestones the task's project owns or reached.</summary>
+    private static bool HasMovedMilestone(PendingChange change, TaskItem task) =>
+        change.HasChanged(nameof(TaskItem.IsMilestone)) || (task.IsMilestone && (change.State != EntityState.Modified || change.HasChanged(nameof(TaskItem.Status), nameof(TaskItem.DeletedAt))));
 
     /// <summary>Adds the task and the projects listing it.</summary>
     private static void AddListedTask(long taskId, SaveReach reach)

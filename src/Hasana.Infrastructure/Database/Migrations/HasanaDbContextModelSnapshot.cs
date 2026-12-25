@@ -17,7 +17,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225052416_AddGoalStatusUpdates";
+    public override string LastMigrationId => "20261225060307_AddDailyGoalValues";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1890,6 +1890,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("at");
 
+                b.Property<DateOnly?>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
                 b.Property<long>("GoalId")
                     .HasColumnType("bigint")
                     .HasColumnName("goal_id");
@@ -1908,7 +1912,7 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric")
                     .HasColumnName("number");
 
-                b.Property<long>("PersonId")
+                b.Property<long?>("PersonId")
                     .HasColumnType("bigint")
                     .HasColumnName("person_id");
 
@@ -1926,6 +1930,10 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("GoalId", "At")
                     .HasDatabaseName("ix_goal_values_goal_id_at");
+
+                b.HasIndex("GoalId", "Line", "Day")
+                    .IsUnique()
+                    .HasDatabaseName("ix_goal_values_goal_id_line_day");
 
                 b.ToTable("goal_values");
             });
@@ -8731,7 +8739,6 @@ partial class HasanaDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("PersonId")
                     .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_goal_values_people_person_id");
 
                 b.Navigation("Goal");

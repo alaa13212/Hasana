@@ -12,7 +12,7 @@ namespace Hasana.Application.Goals;
 [RemoteService]
 public interface IGoalConnectionService
 {
-    /// <summary>What the goal is connected to that the caller may read; refuses with <see cref="Refusal.UnknownGoal" />.</summary>
+    /// <summary>What the goal is connected to that the caller may read, with how far each sub-goal is and what counts towards the goal; refuses with <see cref="Refusal.UnknownGoal" />.</summary>
     Task<GoalConnections> GetConnectionsAsync(long goalId, CancellationToken cancellationToken);
 
     /// <summary>

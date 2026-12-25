@@ -11,12 +11,19 @@
             <span class="list-col-grow goal-value">
                 <span class="goal-value-amount">@Localizer.AmountText(value.Amount)</span>
                 <span class="goal-value-by">
-                    <PersonAvatar PersonId="value.Person.Id" Name="@value.Person.Name" IsSmall="true"/>
-                    <span class="truncate" title="@value.Person.Name"><UserText Text="@value.Person.Name"/></span>
+                    @if (value.Person is { } person)
+                    {
+                        <PersonAvatar PersonId="person.Id" Name="@person.Name" IsSmall="true"/>
+                        <span class="truncate" title="@person.Name"><UserText Text="@person.Name"/></span>
+                    }
+                    else
+                    {
+                        @Localizer["GoalDailyValue"]
+                    }
                 </span>
                 <RelativeTime At="value.At"/>
             </span>
-            @if (CanRemove)
+            @if (CanRemove && value.Person is not null)
             {
                 <ConfirmButton Id="@($"remove-goal-value-{value.Id}")" Class="btn-ghost btn-sm btn-square" Icon="IconName.Trash" Text="@Localizer["Remove"]" Title="@Localizer["RemoveGoalValue"]"
                                AriaLabel="@Localizer["RemoveGoalValueOf", Localizer.AmountText(value.Amount), Formatter.BrowserTime(value.At).Isolated()]"
@@ -39,7 +46,7 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<GoalValueRow> Values { get; set; } = [];
 
-    /// <summary>Whether the reader may remove values.</summary>
+    /// <summary>Whether the reader may remove the values someone set.</summary>
     [Parameter, EditorRequired]
     public bool CanRemove { get; set; }
 

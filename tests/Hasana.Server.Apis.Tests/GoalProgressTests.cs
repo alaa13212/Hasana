@@ -63,7 +63,7 @@ public sealed class GoalProgressTests(PostgresContainer postgres) : IAsyncLifeti
         progress = await ReadAsync(_omar);
         Assert.Equal((-10, false), (progress.Current, progress.CanSetValue));
         Assert.Equal([(new GoalAmount(GoalMeasureKind.Number, "SAR", 180.25m), "Mona Al-Saud"), (new GoalAmount(GoalMeasureKind.Number, "SAR", -10), "Sara Nasser")],
-            progress.Values.Select(value => (value.Amount, value.Person.Name)));
+            progress.Values.Select(value => (value.Amount, value.Person!.Name)));
         Assert.Equal(TimeSpan.FromDays(1), progress.Values[1].At - progress.Values[0].At);
         Assert.True((await ReadAsync(_mona)).CanSetValue);
     }

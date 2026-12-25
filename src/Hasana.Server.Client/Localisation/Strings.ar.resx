@@ -7461,8 +7461,8 @@
   <data name="AddToGoal" xml:space="preserve">
     <value>إضافة إلى الهدف</value>
   </data>
-  <data name="ConnectedWork" xml:space="preserve">
-    <value>العمل المرتبط</value>
+  <data name="RelatedWork" xml:space="preserve">
+    <value>العمل ذو الصلة</value>
   </data>
   <data name="NoSubGoals" xml:space="preserve">
     <value>لا أهداف فرعية بعد.</value>
@@ -7653,9 +7653,6 @@
   <data name="GoalValuePoint" xml:space="preserve">
     <value>{0} في {1}، سجّلها {2}</value>
   </data>
-  <data name="GoalStartPoint" xml:space="preserve">
-    <value>قيمة البداية {0}، {1}</value>
-  </data>
   <data name="GoalValueSetBy" xml:space="preserve">
     <value>سجّلها {0}</value>
   </data>
@@ -7766,6 +7763,69 @@
   </data>
   <data name="RefusalUnknownGoalValue" xml:space="preserve">
     <value>أُزيلت هذه القيمة من قبل.</value>
+  </data>
+  <data name="GoalMeasureKindSubgoalAverage" xml:space="preserve">
+    <value>متوسط الأهداف الفرعية</value>
+  </data>
+  <data name="GoalMeasureKindSubgoalSum" xml:space="preserve">
+    <value>مجموع الأهداف الفرعية</value>
+  </data>
+  <data name="GoalMeasureKindMilestones" xml:space="preserve">
+    <value>معالم المشاريع</value>
+  </data>
+  <data name="GoalMeasureHintSubgoalAverage" xml:space="preserve">
+    <value>يحسب متوسط تقدم الأهداف الفرعية بحسب أوزانها، لكل منها بين 0% و100%.</value>
+  </data>
+  <data name="GoalMeasureHintSubgoalSum" xml:space="preserve">
+    <value>يجمع قيم الأهداف الفرعية التي تعدّ الوحدة نفسها.</value>
+  </data>
+  <data name="GoalMeasureHintMilestones" xml:space="preserve">
+    <value>يحسب متوسط نسبة المعالم المتحققة في مشاريع التسليم المرتبطة بحسب أوزانها.</value>
+  </data>
+  <data name="GoalMeasureWay" xml:space="preserve">
+    <value>{0}، {1}</value>
+  </data>
+  <data name="GoalNothingCounts" xml:space="preserve">
+    <value>لا شيء يُحتسب في هذا الهدف بعد.</value>
+  </data>
+  <data name="GoalLineRestarting" xml:space="preserve">
+    <value>يبدأ خط جديد يُحسب مما هو مرتبط بالهدف. وتبقى القيم حتى الآن ضمن القيم السابقة.</value>
+  </data>
+  <data name="GoalDailyValue" xml:space="preserve">
+    <value>القيمة اليومية</value>
+  </data>
+  <data name="GoalLatestValue" xml:space="preserve">
+    <value>أحدث قيمة</value>
+  </data>
+  <data name="GoalUnsetPoint" xml:space="preserve">
+    <value>{0} {1}، {2}</value>
+  </data>
+  <data name="GoalItemCountingRelated" xml:space="preserve">
+    <value>لا يُحتسب</value>
+  </data>
+  <data name="GoalItemCountingCounted" xml:space="preserve">
+    <value>محتسب</value>
+  </data>
+  <data name="GoalItemCountingNoMeasure" xml:space="preserve">
+    <value>بلا قياس</value>
+  </data>
+  <data name="GoalItemCountingNoProgress" xml:space="preserve">
+    <value>لا شيء يُحتسب فيه بعد</value>
+  </data>
+  <data name="GoalItemCountingAnotherUnit" xml:space="preserve">
+    <value>وحدة أخرى، لا يُحتسب</value>
+  </data>
+  <data name="GoalItemCountingDropped" xml:space="preserve">
+    <value>متروك، لا يُحتسب</value>
+  </data>
+  <data name="GoalItemCountingNoMilestones" xml:space="preserve">
+    <value>لا توجد معالم بعد</value>
+  </data>
+  <data name="NoGoalProjects" xml:space="preserve">
+    <value>لا توجد مشاريع مرتبطة بعد.</value>
+  </data>
+  <data name="NoRelatedWork" xml:space="preserve">
+    <value>لا يوجد عمل ذو صلة بعد.</value>
   </data>
   <data name="GoalYearName" xml:space="preserve">
     <value>{0:yyyy}</value>

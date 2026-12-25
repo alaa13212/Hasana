@@ -39,7 +39,7 @@ public sealed class Goal : INamed
     /// <summary>The number of the goal's progress line, one more for each change of the way it is measured or of the unit.</summary>
     public int Line { get; private set; }
 
-    /// <summary>When the progress line began, at the starting value.</summary>
+    /// <summary>When the progress line began.</summary>
     public DateTimeOffset LineStartedAt { get; private set; }
 
     public DateTimeOffset CreatedAt { get; set; }
