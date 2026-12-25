@@ -11,18 +11,18 @@
 
 @if (_form is { } form)
 {
-    <div id="@Id" class="pasted-lines" role="group" aria-label="@Localizer["PastedLines"]" data-closes-on-escape @onkeydown="KeepOnEscapeAsync" @onkeydown:stopPropagation="true">
+    <div id="@Id" class="pasted-lines" role="group" aria-label="@Label" tabindex="-1" data-closes-on-escape @onkeydown="KeepOnEscapeAsync" @onkeydown:stopPropagation="true">
         @if (_refusal is not null)
         {
             <RefusalAlert Refusal="_refusal" IsSmall="true"/>
-            @Keep
+            @Keep(false)
         }
         else
         {
-            <RefusalForm @key="form" Id="@($"{Id}-form")" Model="form" Send="Send" OnAccepted="AddedAsync">
+            <RefusalForm @key="form" Id="@($"{Id}-form")" Model="form" Send="Send" OnSending="ShowSendingAsync" OnAccepted="AddedAsync" OnRefused="() => _isFocusDue = true">
                 <Buttons Context="isSending">
                     <SubmitButton Id="@AddId" Text="@Localizer["AddPastedTasks".PluralKey(form.Names.Count), form.Names.Count]" IsSending="isSending"/>
-                    @Keep
+                    @Keep(isSending)
                 </Buttons>
             </RefusalForm>
         }
@@ -33,12 +33,17 @@
     private TForm? _form;
     private Refusal? _refusal;
     private IAsyncDisposable? _watch;
+    private bool _isSending;
     private bool _isFocusDue;
     private bool _isDisposed;
 
     /// <summary>The element id of the text box a new task's name is typed in, whose pasted lines are offered.</summary>
     [Parameter, EditorRequired]
     public string BoxId { get; set; } = string.Empty;
+
+    /// <summary>What a screen reader calls the offer, which says where the tasks go.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
 
     /// <summary>Adds a task for each name of the form.</summary>
     [Parameter, EditorRequired]
@@ -54,7 +59,7 @@
 
     private string KeepId => $"{Id}-keep";
 
-    private RenderFragment Keep => @<ActionButton Id="@KeepId" Class="btn-ghost" Text="@Localizer["KeepAsOneTask"]" OnClick="KeepAsync"/>;
+    private RenderFragment<bool> Keep => isSending => @<ActionButton Id="@KeepId" Class="btn-ghost" Text="@Localizer["KeepAsOneTask"]" IsDisabled="isSending" OnClick="KeepAsync"/>;
 
     public async ValueTask DisposeAsync()
     {
@@ -63,10 +68,10 @@
             await _watch.DisposeAsync();
     }
 
-    /// <summary>Takes the offer away, leaving the text box as it is.</summary>
+    /// <summary>Takes the offer away, leaving the text box as it is; nothing while the tasks are being added.</summary>
     public void Close()
     {
-        if (_form is null)
+        if (_form is null || _isSending)
             return;
 
         _form = null;
@@ -100,8 +105,19 @@
         StateHasChanged();
     });
 
+    /// <summary>Holds the focus on the offer, whose buttons are off, while the tasks are being added.</summary>
+    private async Task ShowSendingAsync(bool isSending)
+    {
+        _isSending = isSending;
+        if (isSending)
+            await Elements.FocusAsync(Id);
+    }
+
     private Task KeepAsync()
     {
+        if (_isSending)
+            return Task.CompletedTask;
+
         Close();
         return Elements.FocusAsync(BoxId);
     }

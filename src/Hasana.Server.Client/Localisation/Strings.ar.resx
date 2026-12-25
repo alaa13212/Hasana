@@ -11928,8 +11928,14 @@
   <data name="TurnstileRemoveMessage" xml:space="preserve">
     <value>سيرسل من ليس لديهم حساب النماذج دون تحقق Cloudflare. وتبقى فحوص Hasana نفسها.</value>
   </data>
-  <data name="PastedLines" xml:space="preserve">
-    <value>الأسطر الملصقة</value>
+  <data name="PastedLinesIn" xml:space="preserve">
+    <value>الأسطر الملصقة في {0}</value>
+  </data>
+  <data name="PastedLinesInNoSection" xml:space="preserve">
+    <value>الأسطر الملصقة، بلا قسم</value>
+  </data>
+  <data name="PastedLinesAsSubtasks" xml:space="preserve">
+    <value>الأسطر الملصقة مهام فرعية</value>
   </data>
   <data name="KeepAsOneTask" xml:space="preserve">
     <value>إبقاؤها مهمة واحدة</value>

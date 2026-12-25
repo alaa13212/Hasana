@@ -18,7 +18,7 @@
         <TaskTemplateMenu Id="@($"quick-add-template-{Key}")" ProjectId="ProjectId" Label="@TemplateMenuLabel" OnPick="template => _dialog?.Open(template)"/>
     }
 </RefusalForm>
-<PastedTasksOffer @ref="Offer" TForm="QuickAddManyForm" BoxId="@InputIdOf(SectionId)" Send="AddManyAsync" OnAdded="AddedAsync"/>
+<PastedTasksOffer @ref="Offer" TForm="QuickAddManyForm" BoxId="@InputIdOf(SectionId)" Label="@PastedLinesLabel" Send="AddManyAsync" OnAdded="AddedAsync"/>
 @if (OwnDueDate is null)
 {
     <TaskFromTemplateDialog @ref="_dialog" Id="@($"quick-add-from-template-{Key}")" SectionId="SectionId" OnAdded="OnAdded" OnOpen="OnOpen"/>
@@ -55,21 +55,27 @@
 
     private string TemplateMenuLabel => SectionName is { } section ? Localizer["AddFromTemplateTo", section.Isolated()] : Localizer["AddFromTemplateToNoSection"];
 
+    private string PastedLinesLabel => SectionName is { } section ? Localizer["PastedLinesIn", section.Isolated()] : Localizer["PastedLinesInNoSection"];
+
     private async Task AddAsync(QuickAddForm form)
     {
-        form.ProjectId = ProjectId;
-        form.SectionId = SectionId;
-        form.OwnDueDate = OwnDueDate;
+        Place();
         await TaskService.QuickAddAsync(form, CancellationToken.None);
         form.Name = string.Empty;
     }
 
     private async Task AddManyAsync(QuickAddManyForm form)
     {
-        form.ProjectId = ProjectId;
-        form.SectionId = SectionId;
-        form.OwnDueDate = OwnDueDate;
-        await TaskService.QuickAddManyAsync(form, CancellationToken.None);
+        Place();
+        await TaskService.QuickAddManyAsync(QuickAddManyForm.Of(_form, form.Names), CancellationToken.None);
         _form.Name = string.Empty;
+    }
+
+    /// <summary>Sets where what is added goes.</summary>
+    private void Place()
+    {
+        _form.ProjectId = ProjectId;
+        _form.SectionId = SectionId;
+        _form.OwnDueDate = OwnDueDate;
     }
 }

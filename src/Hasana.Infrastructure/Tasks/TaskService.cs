@@ -145,7 +145,7 @@ internal sealed class TaskService(
     public async Task<long> QuickAddAsync(QuickAddForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        return (await QuickAddEachAsync(new QuickAddManyForm { ProjectId = form.ProjectId, SectionId = form.SectionId, OwnDueDate = form.OwnDueDate, Names = [form.Name] }, cancellationToken))[0];
+        return (await QuickAddEachAsync(QuickAddManyForm.Of(form, [form.Name]), cancellationToken))[0];
     }
 
     public Task<IReadOnlyList<long>> QuickAddManyAsync(QuickAddManyForm form, CancellationToken cancellationToken)
@@ -168,7 +168,7 @@ internal sealed class TaskService(
     public async Task<long> AddSubtaskAsync(NewSubtaskForm form, CancellationToken cancellationToken)
     {
         RefusalRules.Enforce(form);
-        return (await AddEachSubtaskAsync(new NewSubtasksForm { ParentId = form.ParentId, SectionId = form.SectionId, Names = [form.Name] }, cancellationToken))[0];
+        return (await AddEachSubtaskAsync(NewSubtasksForm.Of(form, [form.Name]), cancellationToken))[0];
     }
 
     public Task<IReadOnlyList<long>> AddSubtasksAsync(NewSubtasksForm form, CancellationToken cancellationToken)

@@ -9312,6 +9312,18 @@
         margin-block-start: 0;
     }
 
+    .task-table .pasted-lines {
+        padding-inline-start: calc(var(--task-fold-lane) + var(--task-check-lane));
+    }
+
+    .board-column > .pasted-lines {
+        padding-inline-start: 0.8rem;
+    }
+
+    #subtask-drag > .pasted-lines {
+        padding-inline-start: calc(var(--tick) + var(--tick-gap));
+    }
+
     .template-menu-list {
         max-block-size: 18rem;
         overflow-y: auto;

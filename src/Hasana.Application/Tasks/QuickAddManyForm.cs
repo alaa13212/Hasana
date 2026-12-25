@@ -10,4 +10,8 @@ public sealed class QuickAddManyForm : TaskNamesFormBase
 
     /// <summary>The Due date of tasks that are the caller's own from the start; null for tasks with no date that nobody is assigned.</summary>
     public DateOnly? OwnDueDate { get; set; }
+
+    /// <summary>A task for each of <paramref name="names" />, where <paramref name="placed" /> puts its one.</summary>
+    public static QuickAddManyForm Of(QuickAddForm placed, List<string> names) =>
+        new() { ProjectId = placed.ProjectId, SectionId = placed.SectionId, OwnDueDate = placed.OwnDueDate, Names = names };
 }

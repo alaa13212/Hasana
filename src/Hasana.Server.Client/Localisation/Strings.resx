@@ -11928,8 +11928,14 @@
   <data name="TurnstileRemoveMessage" xml:space="preserve">
     <value>People without an account will send forms without Cloudflare’s check. Hasana’s own checks stay.</value>
   </data>
-  <data name="PastedLines" xml:space="preserve">
-    <value>Pasted lines</value>
+  <data name="PastedLinesIn" xml:space="preserve">
+    <value>Lines pasted in {0}</value>
+  </data>
+  <data name="PastedLinesInNoSection" xml:space="preserve">
+    <value>Lines pasted in no section</value>
+  </data>
+  <data name="PastedLinesAsSubtasks" xml:space="preserve">
+    <value>Lines pasted as subtasks</value>
   </data>
   <data name="KeepAsOneTask" xml:space="preserve">
     <value>Keep as one task</value>

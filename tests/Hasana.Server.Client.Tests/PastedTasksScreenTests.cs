@@ -29,10 +29,10 @@ public sealed class PastedTasksScreenTests : LocalisedContextBase
     }
 
     [Theory]
-    [InlineData("en", null, "Pasted lines", "Add 3 tasks", "Keep as one task")]
-    [InlineData("ar", null, "الأسطر الملصقة", "إضافة 3 مهام", "إبقاؤها مهمة واحدة")]
-    [InlineData("en", ProjectLink.BOARD_VIEW, "Pasted lines", "Add 3 tasks", "Keep as one task")]
-    [InlineData("ar", ProjectLink.BOARD_VIEW, "الأسطر الملصقة", "إضافة 3 مهام", "إبقاؤها مهمة واحدة")]
+    [InlineData("en", null, "Lines pasted in \u2068Polish\u2069", "Add 3 tasks", "Keep as one task")]
+    [InlineData("ar", null, "الأسطر الملصقة في \u2068Polish\u2069", "إضافة 3 مهام", "إبقاؤها مهمة واحدة")]
+    [InlineData("en", ProjectLink.BOARD_VIEW, "Lines pasted in \u2068Polish\u2069", "Add 3 tasks", "Keep as one task")]
+    [InlineData("ar", ProjectLink.BOARD_VIEW, "الأسطر الملصقة في \u2068Polish\u2069", "إضافة 3 مهام", "إبقاؤها مهمة واحدة")]
     public async Task Lines_pasted_in_a_section_are_offered_as_tasks_first_and_added_to_it(string code, string? view, string offer, string add, string keep)
     {
         UseLanguage(code);
@@ -76,6 +76,28 @@ public sealed class PastedTasksScreenTests : LocalisedContextBase
 
         Assert.Equal("- Shade - Colour 1. Letter", Assert.Single(Server.Sent<ITaskService, QuickAddForm>(service => service.QuickAddAsync(default!, default))).Name);
         Assert.Empty(Server.CallsTo<ITaskService>(service => service.QuickAddManyAsync(default!, default)));
+    }
+
+    [Fact]
+    public async Task While_the_tasks_are_being_added_nothing_keeps_the_lines_as_one()
+    {
+        TaskCompletionSource<IReadOnlyList<long>> answer = Server.Hold<ITaskService, IReadOnlyList<long>>(service => service.QuickAddManyAsync(default!, default));
+        IRenderedComponent<ProjectPage> page = ShowProject();
+        await PasteAsync(page, ("quick-add-31", LINES));
+
+        Task sending = page.Find($"{OFFER}-form").SubmitAsync();
+
+        Assert.Equal("quick-add-31-lines", _elements.Focused[^1]);
+        Assert.True(page.Find($"{OFFER}-keep").HasAttribute("disabled"));
+        page.Find(OFFER).KeyDown("Escape");
+        page.Find("#quick-add-31").Input("More");
+        Assert.NotEmpty(page.FindAll(OFFER));
+
+        answer.SetResult([301L, 302L, 303L]);
+        await sending;
+
+        Assert.Empty(page.FindAll(OFFER));
+        Assert.Equal("quick-add-31", _elements.Focused[^1]);
     }
 
     [Fact]
@@ -128,18 +150,21 @@ public sealed class PastedTasksScreenTests : LocalisedContextBase
 
         Assert.NotEmpty(page.FindAll($"{OFFER}-add"));
         Assert.NotEmpty(page.Find(OFFER).QuerySelectorAll(".text-error, [role=alert]"));
+        Assert.Equal("quick-add-31-lines-add", _elements.Focused[^1]);
+        Assert.False(page.Find($"{OFFER}-keep").HasAttribute("disabled"));
     }
 
     [Theory]
-    [InlineData("en", "Add 3 tasks")]
-    [InlineData("ar", "إضافة 3 مهام")]
-    public async Task Lines_pasted_in_the_subtasks_of_the_pane_become_subtasks(string code, string add)
+    [InlineData("en", "Lines pasted as subtasks", "Add 3 tasks")]
+    [InlineData("ar", "الأسطر الملصقة مهام فرعية", "إضافة 3 مهام")]
+    public async Task Lines_pasted_in_the_subtasks_of_the_pane_become_subtasks(string code, string offer, string add)
     {
         UseLanguage(code);
         IRenderedComponent<TaskPane> pane = Render<TaskPane>(parameters => parameters.Add(shown => shown.TaskId, DefaultServerAnswers.REVIEW_TASK));
 
         await PasteAsync(pane, (AddSubtask.FIELD_ID, LINES));
 
+        Assert.Equal(offer, pane.Find("#subtask-name-lines").GetAttribute("aria-label"));
         Assert.Equal(add, pane.Find("#subtask-name-lines-add").TextContent.Trim());
         AssertFitsAPhone(pane);
 

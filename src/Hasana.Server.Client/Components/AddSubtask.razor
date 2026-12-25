@@ -10,7 +10,7 @@
                    MaxLength="TaskItem.MAX_NAME_LENGTH" @bind-Value="_form.Name"/>
     </FormSection>
 </RefusalForm>
-<PastedTasksOffer @ref="Offer" TForm="NewSubtasksForm" BoxId="@FIELD_ID" Send="AddManyAsync" OnAdded="AddedAsync"/>
+<PastedTasksOffer @ref="Offer" TForm="NewSubtasksForm" BoxId="@FIELD_ID" Label="@Localizer["PastedLinesAsSubtasks"]" Send="AddManyAsync" OnAdded="AddedAsync"/>
 
 @code {
     /// <summary>The element id of the box for the new subtask's name.</summary>
@@ -31,8 +31,8 @@
 
     private async Task AddManyAsync(NewSubtasksForm form)
     {
-        form.ParentId = TaskId;
-        await TaskService.AddSubtasksAsync(form, CancellationToken.None);
+        _form.ParentId = TaskId;
+        await TaskService.AddSubtasksAsync(NewSubtasksForm.Of(_form, form.Names), CancellationToken.None);
         _form.Name = string.Empty;
     }
 }
