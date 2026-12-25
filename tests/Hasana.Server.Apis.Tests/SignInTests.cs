@@ -49,6 +49,21 @@ public sealed class SignInTests(PostgresContainer postgres)
         Assert.Null((await signIn.GetStateAsync(Ct)).Person);
     }
 
+    [Theory]
+    [InlineData(-10)]
+    [InlineData(10)]
+    public async Task A_session_goes_by_the_tests_clock_however_far_that_is_from_the_real_one(int years)
+    {
+        await using HasanaSession server = postgres.SharedSession(TimeProvider.System.GetUtcNow().AddYears(years));
+        CookieContainer browser = new();
+        ISignInService signIn = await SignedInAsync(server, browser);
+
+        Assert.NotNull((await signIn.GetStateAsync(Ct)).Person);
+
+        await signIn.SignOutAsync(Ct);
+        Assert.Empty(browser.GetAllCookies());
+    }
+
     [Fact]
     public async Task A_session_ends_30_days_after_its_last_use()
     {

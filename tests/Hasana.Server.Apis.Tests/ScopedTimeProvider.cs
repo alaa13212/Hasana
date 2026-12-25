@@ -17,16 +17,16 @@ internal sealed class ScopedTimeProvider(IHttpContextAccessor accessor, Func<Fak
     public override DateTimeOffset GetUtcNow()
     {
         HttpContext? context = accessor.HttpContext;
-        if (context is not null &&
-            context.Request.Headers.TryGetValue(HEADER, out StringValues values) &&
-            long.TryParse(values.ToString(), CultureInfo.InvariantCulture, out long ticks))
-            return new DateTimeOffset(ticks, TimeSpan.Zero);
-
-        return fallback().GetUtcNow();
+        return context is not null && context.Request.Headers.TryGetValue(HEADER, out StringValues values)
+            ? Parse(values.ToString())
+            : fallback().GetUtcNow();
     }
 
     public override long GetTimestamp() => fallback().GetTimestamp();
 
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
         fallback().CreateTimer(callback, state, dueTime, period);
+
+    /// <summary>The time a <see cref="HEADER" /> of <paramref name="ticks" /> names.</summary>
+    public static DateTimeOffset Parse(string ticks) => new(long.Parse(ticks, CultureInfo.InvariantCulture), TimeSpan.Zero);
 }
